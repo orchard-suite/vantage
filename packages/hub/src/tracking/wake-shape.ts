@@ -48,6 +48,8 @@ export interface Woke extends WaitBy {
   readonly until: string;
   /** What the resumed session hears, when a person sent it back to work it left (VANW-2152). */
   readonly words?: string;
+  /** The wait has not ended: a thing a step watches changed where the hub cannot read it, so the session tries now, and still waits when its try fails. */
+  readonly hint?: true;
 }
 
 /** How a claim after a wake took the item: the session that waited resumed it, or a new one took it once that one was gone. */

@@ -211,7 +211,7 @@ export async function questionOf(ctx: AppContext, who: { readonly userId: string
   const looks = q.step ? await stepLooks(ctx, f.item) : undefined;
   const steps = q.step ? stepsFor(f.item, who).map((s) => (looks?.has(s.id) ? { ...s, look: looks.get(s.id) } : s)) : [];
   const found = steps.length ? await foundSteps(ctx.dbRead, f.item.id) : [];
-  return { card: { ...cardOf(q), ...(steps.length ? { steps } : {}), ...(found.length ? { found } : {}), ...(await cardFactsOf(ctx, f, q, who.userId)), ...(await waysOf(ctx, f.item, q.id)) }, by, at: q.at };
+  return { card: { ...cardOf(q), ...(steps.length ? { steps } : {}), ...(found.length ? { found } : {}), ...(await cardFactsOf(ctx, f, q, who.userId)), ...(await waysOf(ctx, f.item, q.id, q.step ? who : undefined)) }, by, at: q.at };
 }
 
 /** The newest note on an item: what an agent that let go says is left (VAN-5024). */

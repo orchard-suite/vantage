@@ -46,7 +46,7 @@ const ORDER: readonly Need[] = ['ruling', 'choice', 'step', 'person', 'unsorted'
 const STEP_WORDS: Readonly<Record<string, string>> = { 'sign-in': 'Your sign-in', act: 'An act you keep', hands: 'Your hands', unnamed: 'Not named' };
 const stepWords = (k: string): string => STEP_WORDS[k] ?? k;
 /** How a step ended, in the page's words, in the order drawn. */
-const STEP_ENDS: readonly (readonly [string, string])[] = [['found', 'The hub found it done'], ['did', 'You said you did it'], ['cannot', 'You said why you cannot'], ['withdrawn', 'Taken back by who asked']];
+const STEP_ENDS: readonly (readonly [string, string])[] = [['found', 'The hub found it done'], ['tried', 'The agent that asked saw it done'], ['did', 'You said you did it'], ['cannot', 'You said why you cannot'], ['withdrawn', 'Taken back by who asked']];
 
 const short = (day: string): string => `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
 const rate = (n: number | null): string => (n === null ? 'none' : n.toFixed(1));

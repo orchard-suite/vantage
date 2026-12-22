@@ -9,6 +9,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { AGING_DAYS } from '../program/facts.ts';
+import { kindById } from '../tracking/kinds.ts';
 import { plural } from './library-model.ts';
 
 /** One number and its words; a tone marks one that waits on someone. */
@@ -39,14 +40,23 @@ export interface MirrorCounts {
   readonly rows: readonly (StepRow & { readonly slug: string; readonly started: boolean; readonly nobody: number })[];
 }
 
-/** One read of the open work in the spaces that copy this one's tracker: by space and state, as the reader may see it. */
+/** One read of the open work in the spaces that copy this one's tracker, as the reader may see it: by space and step, each step by the name its kind gives it, in the order its kind lists them. */
 export async function mirrorCounts(ctx: AppContext, p: Principal, slugs: readonly string[]): Promise<MirrorCounts> {
   const vis = visibleWhere(await reachOf(ctx, p), 3);
-  const rows = await ctx.dbRead.query<{ slug: string; state: string; cls: string; n: number; stalled: number; nobody: number }>(
-    `select w.slug, i.state, i.class as cls, count(*)::int as n, count(*) filter (where least(i.state_since, i.active_at) < now() - make_interval(days => ${AGING_DAYS}))::int as stalled, count(*) filter (where i.owner_id is null)::int as nobody from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and w.slug = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${vis.sql} group by w.slug, i.state, i.class order by i.class desc, count(*) desc, i.state`,
+  const rows = await ctx.dbRead.query<{ slug: string; kind: string; state: string; cls: string; n: number; stalled: number; nobody: number }>(
+    `select w.slug, i.kind_id as kind, i.state, i.class as cls, count(*)::int as n, count(*) filter (where least(i.state_since, i.active_at) < now() - make_interval(days => ${AGING_DAYS}))::int as stalled, count(*) filter (where i.owner_id is null)::int as nobody from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and w.slug = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${vis.sql} group by w.slug, i.kind_id, i.state, i.class`,
     [p.orgId, slugs, ...vis.params],
   );
-  return { rows: rows.map((r) => ({ slug: r.slug, state: r.state, n: Number(r.n), stalled: Number(r.stalled), nobody: Number(r.nobody), started: r.cls === 'in-progress' })) };
+  const kinds = new Map((await Promise.all([...new Set(rows.map((r) => r.kind))].map((id) => kindById(ctx.db, id)))).flatMap((k) => (k ? [[k.id, k.definition.states] as const] : [])));
+  const steps = new Map<string, MirrorCounts['rows'][number] & { readonly at: number }>();
+  for (const r of rows) {
+    const states = kinds.get(r.kind) ?? [];
+    const at = states.findIndex((x) => x.id === r.state);
+    const state = states[at]?.text ?? r.state;
+    const was = steps.get(`${r.slug}\n${state}`);
+    steps.set(`${r.slug}\n${state}`, { slug: r.slug, state, at: was?.at ?? (at < 0 ? states.length : at), n: (was?.n ?? 0) + Number(r.n), stalled: (was?.stalled ?? 0) + Number(r.stalled), nobody: (was?.nobody ?? 0) + Number(r.nobody), started: r.cls === 'in-progress' });
+  }
+  return { rows: [...steps.values()].sort((x, y) => x.at - y.at || y.n - x.n).map(({ at: _, ...r }) => r) };
 }
 
 export interface PulseIn {

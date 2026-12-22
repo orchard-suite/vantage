@@ -6,7 +6,7 @@ import { accessibleWorkspaces, memberWorkspaces } from './authz.ts';
 import { documentReaders } from './mentions.ts';
 import { accessOf } from './indexing/access.ts';
 import { grantUser } from './library/invites.ts';
-import { put } from './tracking/write.ts';
+import { attach, note, put } from './tracking/write.ts';
 import { findItem } from './tracking/access.ts';
 import { cardOf } from './tracking/read.ts';
 import { agent } from './mcp/testing.ts';
@@ -88,6 +88,10 @@ describe('filers', () => {
     expect(index.members).not.toContain('00000000-0000-4000-8000-00000000000b');
     expect((await findItem(t.ctx, bob.principal, 'ASK-1')).item.title).toBe('A refund page');
     expect((await refusal(findItem(t.ctx, bob.principal, 'ASK-2'))).status).toBe(404);
+    // An asker who cannot write the space adds a note and a file to their own request, and to no other (VAN-3155 point 12).
+    expect((await note(t.ctx, bob.principal, 'ASK-1', 'A screenshot of the error', 'n1')).line).toContain('noted on ASK-1');
+    expect((await attach(t.ctx, bob.principal, 'ASK-1', { name: 'error.png', contentType: 'image/png', body: new Uint8Array([1, 2, 3]) }, 'f1')).line).toContain('attached error.png to ASK-1');
+    expect((await refusal(note(t.ctx, cy.principal, 'ASK-1', 'Not mine', 'n2'))).status).toBe(403);
     // The Members page and the API list the filer beside the members.
     const roster = (await t.json(`/api/v1/workspaces/${slug}`, { headers: ada.headers })).body['grants'] as { role: string; subject_id: string }[];
     expect(roster.find((g) => g.subject_id === bob.principal.userId)?.role).toBe('filer');

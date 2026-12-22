@@ -774,6 +774,16 @@ the event Azure sends. The hub looks again at each open step whose
 check reads or watches one of them, and ends a step only on what the
 look reads; the event carries no authority. With no event wired, a
 step still ends when its card is opened and on the hub's own clock.
+A step the hub cannot read keeps the report on its row, and the agent
+that asked is told to try.
+
+A step whose check reads the catalog needs two things of the catalog.
+The token the hub asks the catalog with (`CATALOG_ASK`) holds the
+catalog's `catalog.read` permission, so the hub reads one thing as the
+step's own person; without it the row says the hub cannot see. And the
+catalog names this hub among the products it tells when a thing it
+keeps changed (`orrery.entities.changed`), so the look runs at once and
+the hub's clock is only the net.
 
 A tracker mirror reads a ticket when its tracker says it changed. Point
 the tracker's webhook (Jira: issue created, updated, and deleted) at the

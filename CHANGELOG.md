@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.152.3](https://github.com/orchard-suite/vantage/compare/v7.152.2...v7.152.3) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** goals alone are not work on an overview ([7bda512](https://github.com/orchard-suite/vantage/commit/7bda51227f8804c3d25c85f27716c840633ff176))
+
+## [7.152.2](https://github.com/orchard-suite/vantage/compare/v7.152.1...v7.152.2) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** an asker adds notes and files ([bcad216](https://github.com/orchard-suite/vantage/commit/bcad216e3201ac34f1f7299d27665ae47fd54e52))
+* **vantage:** a line's proof starts on a note ([09b8353](https://github.com/orchard-suite/vantage/commit/09b83538ab8361774f27ca59d7da2bcdf3fa9136))
+* **vantage:** a failed job says why ([b934220](https://github.com/orchard-suite/vantage/commit/b934220bc96596a7af9dfd9bd35b0d14317e4fc1))
+* **vantage:** a re-held template keeps serving ([018b840](https://github.com/orchard-suite/vantage/commit/018b840ab49f8d29d46dd88dedce36d88be1b394))
+
+## [7.152.1](https://github.com/orchard-suite/vantage/compare/v7.152.0...v7.152.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** draw a tracker's steps by name, in order ([c08fbb4](https://github.com/orchard-suite/vantage/commit/c08fbb4b8a5474536bba2c25920e831146d405ff))
+
+## [7.152.0](https://github.com/orchard-suite/vantage/compare/v7.151.3...v7.152.0) (2026-12-22)
+
+### Features
+
+* **vantage:** a step hears its change and why ([4aafcb9](https://github.com/orchard-suite/vantage/commit/4aafcb915725ffbe5a30c73ff43bb67f2fe17b16))
+
 ## [7.151.3](https://github.com/orchard-suite/vantage/compare/v7.151.2...v7.151.3) (2026-12-22)
 
 ### Bug Fixes

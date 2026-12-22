@@ -9,7 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import { capped, TooLarge } from '../blob/blob.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
-import { findItem, requireAuthor } from './access.ts';
+import { findItem, requireAuthorOrAsker } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { shotOf, type ShotInput } from './showcase-shape.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
@@ -22,7 +22,7 @@ export async function attach(ctx: AppContext, p: Principal, ref: string, file: {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
-  requireAuthor(f);
+  requireAuthorOrAsker(f);
   const name = file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 120);
   if (!name) throw badRequest('a file has a name');
   const fileId = randomId();

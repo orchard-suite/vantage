@@ -139,7 +139,7 @@ function WorkCase({ m }: { readonly m: ItemModel }) {
             {/* The agent's runs sit in the activity, newest heard first, never as a card of their own. */}
             <Fold id="activity" title="Activity" n={m.timeline.total} right={m.folds.activity}>
               {runs ? <Runs p={runs} /> : null}
-              <Timeline t={m.timeline} api={m.api} author={m.author} reach={m.noteReach} />
+              <Timeline t={m.timeline} api={m.api} notes={!!m.notes} reach={m.noteReach} />
             </Fold>
           </div>
         </div>

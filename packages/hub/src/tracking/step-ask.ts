@@ -23,7 +23,7 @@ import { askingSide } from './still-asked.ts';
 import { lookAtSteps, refuseCheck, type StepsLooked } from './step-checks.ts';
 import { refuseAsked } from './step-asked.ts';
 import { NO_DROP } from './step-secret.ts';
-import { GRANT_ACTS, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, seenByHub, type GrantAct, type StepCheck, type StepNeeds } from '@vantage/mcp';
+import { GRANT_ACTS, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, StepWatchSchema, seenByHub, type GrantAct, type StepCheck, type StepNeeds } from '@vantage/mcp';
 import { maybe } from '../db/db.ts';
 import { askedEvent, askedOf, plainQuestion, refuseRunQuestion, titled } from './questions.ts';
 import { WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from './state.ts';
@@ -39,6 +39,8 @@ export interface StepLine {
   readonly check?: StepCheck | undefined;
   /** Why no machine can see whether it is done, in place of a check. */
   readonly unseen?: string | undefined;
+  /** With unseen: what the person will change, so a report that one changed shows on the row and wakes the run that waits. */
+  readonly watch?: readonly string[] | undefined;
 }
 
 /** One step the hub took: it always says why only the person can do it. */
@@ -75,21 +77,24 @@ export function stepsOf(input: StepInput): CheckedStep[] {
 }
 
 /** How to say a step's proof, as a refusal names it. */
-const PROOF_RULE = `A person is never asked whether they did what a machine can see (VAN-3188). Send check: one place to look and what done reads as there, {"hub": "an address on this hub", "has" or "lacks": "words", "found": "what a pass means"}, or {"connector": "an http connector", "path": "/x", "read": "$.path", "pass": ["text"], "found": "..."}, or {"url": "https://...", "read": "$.path", "pass": ["text"], "found": "..."} read as the person. Only when no machine can see it, send unseen: why, in a line they read (guide#a-step-proves-itself)`;
+const PROOF_RULE = `A person is never asked whether they did what a machine can see (VAN-3188). Send check: one place to look and what done reads as there, {"hub": "an address on this hub", "has" or "lacks": "words", "found": "what a pass means"}, or {"connector": "an http connector", "path": "/x", "read": "$.path", "pass": ["text"], "found": "..."}, or {"catalog": "kind/key", "read": "$.fields.health", "pass": ["text"], "found": "..."} for a thing the estate's catalog keeps. Only when no machine can see it, send unseen: why, in a line they read, and watch: what they will change, so a report of the change shows on the row and wakes your run (guide#a-step-proves-itself)`;
 
 /** A step's check or its reason for none, checked: one of them, unless the hub sees the step end by itself. */
-function provenBy(title: string, l: StepLine): Pick<CheckedStep, 'check' | 'unseen'> {
+function provenBy(title: string, l: StepLine): Pick<CheckedStep, 'check' | 'unseen' | 'watch'> {
   const unseen = l.unseen?.trim() || undefined;
   if (seenByHub(l)) {
-    if (l.check || unseen) throw badRequest(`the step "${title}" ends on its card, where the hub sees it: a secret is typed there and an act is granted there. Send neither check nor unseen with it`);
+    if (l.check || unseen || l.watch) throw badRequest(`the step "${title}" ends on its card, where the hub sees it: a secret is typed there and an act is granted there. Send neither check nor unseen with it`);
     return {};
   }
   if (l.check && unseen) throw badRequest(`the step "${title}" sends check or unseen, never both. ${PROOF_RULE}`);
   if (!l.check && !unseen) throw badRequest(`the step "${title}" says how the hub can tell it is done. ${PROOF_RULE}`);
   if (unseen) {
     if (unseen.length > STEP_LINE_MAX || unseen.includes('\n')) throw badRequest(`unseen is one line of at most ${STEP_LINE_MAX} characters, on the step "${title}"`);
-    return { unseen };
+    const watch = l.watch === undefined ? undefined : StepWatchSchema.safeParse(l.watch);
+    if (watch && !watch.success) throw badRequest(`watch on the step "${title}" is at most 5 addresses of 3 to 500 characters, each as its own system names the thing`);
+    return { unseen, ...(watch ? { watch: watch.data } : {}) };
   }
+  if (l.watch) throw badRequest(`the step "${title}" sends watch beside unseen; a check names what it watches in its own watch`);
   const parsed = StepCheckSchema.safeParse(l.check);
   if (!parsed.success) throw badRequest(`the check on the step "${title}" is refused (${parsed.error.issues.map((i) => i.message).join('; ')}). ${PROOF_RULE}`);
   return { check: parsed.data };
@@ -134,7 +139,7 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
       const words = stepText(l.title, l.body);
       plainQuestion(words);
       refuseRunQuestion(words);
-      return { line: l, ...(await titled(ctx, p, words, stepShape(f.item.key, { needs: l.needs, ...(l.act ? { act: l.act } : {}), ...(isLate && late ? { late } : {}), ...(l.check ? { check: l.check } : {}), ...(l.unseen ? { unseen: l.unseen } : {}) }))) };
+      return { line: l, ...(await titled(ctx, p, words, stepShape(f.item.key, { needs: l.needs, ...(l.act ? { act: l.act } : {}), ...(isLate && late ? { late } : {}), ...(l.check ? { check: l.check } : {}), ...(l.unseen ? { unseen: l.unseen } : {}), ...(l.watch ? { watch: l.watch } : {}) }))) };
     }),
   );
   const written = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
@@ -166,4 +171,4 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
 }
 
 /** Whether an open step already carries the proof a step sent again names. */
-const sameProof = (q: Question, shape: QuestionShape): boolean => JSON.stringify(q.check ?? null) === JSON.stringify(shape.check ?? null) && (q.unseen ?? '') === (shape.unseen ?? '');
+const sameProof = (q: Question, shape: QuestionShape): boolean => JSON.stringify(q.check ?? null) === JSON.stringify(shape.check ?? null) && (q.unseen ?? '') === (shape.unseen ?? '') && JSON.stringify(q.watch ?? null) === JSON.stringify(shape.watch ?? null);

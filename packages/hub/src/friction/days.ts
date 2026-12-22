@@ -28,8 +28,10 @@ export const MEASURE = {
   itemAsked: 'item-asked',
   /** Steps asked of the person, by what each needs of them: their sign-in, an act, their hands, or unnamed before steps said. A question for a fact only they hold is a question, never a step. */
   step: 'step',
-  /** Steps asked of the person that ended, by how: the hub found it done, they said they did it, they said why they cannot, or the side that asked took it back. */
+  /** Steps asked of the person that ended, by how: the hub found it done, the side that asked tried it and saw it done, they said they did it, they said why they cannot, or the side that asked took it back. */
   stepEnded: 'step-ended',
+  /** Of those, the ones seen done with nobody's word, by the sight that saw it and what woke the look, as `sight/woke`. */
+  stepSeen: 'step-seen',
   /** Items the person or their agents filed, by the kind's root. */
   filed: 'filed',
   /** Of those, the ones closed the day they were filed. */
@@ -68,6 +70,7 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
   );
   // How the person's steps ended, from the rows the step model keeps (VAN-3122).
   const stepsEnded = await db.query<{ day: string; part: string; n: number }>(`select ${DAY('at')} as day, how as part, count(*)::int as n from step_ends where org_id = $1 and user_id = $2 and at >= $4 group by 1, 2`, args);
+  const stepsSeen = await db.query<{ day: string; part: string; n: number }>(`select ${DAY('at')} as day, via || '/' || coalesce(woke, 'asked') as part, count(*)::int as n from step_ends where org_id = $1 and user_id = $2 and at >= $4 and via is not null group by 1, 2`, args);
   const filed = await db.query<{ day: string; part: string; n: number; same: number }>(
     `select ${DAY('e.at')} as day, coalesce(k.root, 'item') as part, count(*)::int as n,
             count(*) filter (where i.class = 'done' and (i.state_since at time zone $3)::date = (e.at at time zone $3)::date)::int as same
@@ -113,6 +116,7 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
     out.push({ day, measure: MEASURE.step, part: kind, n });
   }
   for (const e of stepsEnded) out.push({ day: e.day, measure: MEASURE.stepEnded, part: e.part, n: e.n });
+  for (const e of stepsSeen) out.push({ day: e.day, measure: MEASURE.stepSeen, part: e.part, n: e.n });
   for (const f of filed) out.push({ day: f.day, measure: MEASURE.filed, part: f.part, n: f.n }, { day: f.day, measure: MEASURE.sameDay, part: f.part, n: f.same });
   for (const e of ended) out.push({ day: e.day, measure: MEASURE.run, part: e.part, n: e.n });
   for (const r of restarted) out.push({ day: r.day, measure: MEASURE.run, part: 'restarted', n: r.n });

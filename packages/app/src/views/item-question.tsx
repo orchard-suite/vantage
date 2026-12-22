@@ -25,6 +25,12 @@
  * else: hands the item to Sprout's conversation, where the reader says what
  * they want in their own words; the question stays open there too.
  *
+ * On a card of steps Explain asks whether each step is still needed: the
+ * hub checks each again, then whoever asked says why on the step's row,
+ * or takes it back. The card says who is looking, then what was found,
+ * what was taken back, and what is left, and reads itself again when that
+ * is done.
+ *
  * On an item's own page the card is short (VAN-3142 point 4): the page's one card
  * says the question as its sentence, each choice is a button, and one press
  * answers. "Other, in your words" opens the box. What led here, why now,
@@ -32,9 +38,9 @@
  * open with one press of "More about this", on the same card. The Inbox
  * and Today draw the card whole.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import type { AskCard, CardChoice, Explained, StepCard } from '../../../hub/src/tracking/questions.ts';
+import type { AskCard, CardChoice, Explained } from '../../../hub/src/tracking/questions.ts';
 import type { Asked } from '../../../hub/src/web/item-acts.ts';
 import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
 import { afterSentence, cardBox } from '../../../hub/src/tracking/card-box.ts';
@@ -48,6 +54,7 @@ import { normalizeSelectedOptionValues, setPendingUserInputCustomAnswer, toggleP
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
+import { StepList } from './item-steps.tsx';
 
 /** How often the card asks whether its explanation is written, and how many times before it stops asking. */
 const LOOK_MS = 2_000;
@@ -55,191 +62,6 @@ const LOOKS = 90;
 
 /** How the card marks the asker's pick, as the chat's asking tool does. */
 const PICK = ' (Recommended)';
-
-/** Why only the person can do a step, as its row says it. */
-const NEEDS: Readonly<Record<NonNullable<StepCard['needs']>, string>> = { 'sign-in': 'Needs your sign-in', act: 'The hub keeps this act for people', secret: 'A secret only you hold', hands: 'Only your hands can do it' };
-
-/** Where a step's typed secret is sent: beside where its answer goes. */
-const secretApi = (api: string): string => api.replace(/\/answer$/, '/secret');
-
-/** Where the card asks the hub to check its steps: beside where an answer goes. */
-const lookApi = (api: string): string => api.replace(/\/answer$/, '/steps/look');
-
-/** Why the hub cannot check a step, so its person's word ends it; nothing when the hub checks it, or the step says no way to tell. */
-const blindTo = (s: StepCard): string | undefined => s.unseen ?? (s.look?.state === 'cannot-see' ? s.look.why : undefined);
-
-/** Whether the hub checks the step by itself, so nobody is asked if it is done. */
-const checked = (s: StepCard): boolean => !!s.look && s.look.state !== 'cannot-see';
-
-/**
- * Has the hub check the card's steps (VAN-3188): as the card opens, when
- * its person comes back to the page, and when they ask. A check that fails
- * leaves the card as it is. `again` is the person's own ask, which checks
- * even what was checked a moment ago.
- */
-function useStepChecks(api: string, watched: boolean): { readonly checking: boolean; readonly again: () => void } {
-  const acts = useActs();
-  const live = useRef(acts);
-  live.current = acts;
-  const flying = useRef(false);
-  const [checking, setChecking] = useState(false);
-  const check = useCallback(
-    async (now: boolean): Promise<void> => {
-      if (flying.current) return;
-      flying.current = true;
-      if (now) setChecking(true);
-      try {
-        const a = await post<{ readonly found: readonly string[]; readonly queued: number }>('POST', lookApi(api), now ? { now: true } : {});
-        if (a.found.length) live.current.say(`The hub found it done. ${a.found.join(' ')}`);
-        else if (now) live.current.say(a.queued ? 'The hub is checking. This card changes when it has an answer.' : 'Not done yet.');
-        if (a.found.length || now) await live.current.refresh();
-      } catch {
-        if (now) live.current.say('The hub could not check just now.');
-      } finally {
-        flying.current = false;
-        setChecking(false);
-      }
-    },
-    [api],
-  );
-  useEffect(() => {
-    if (!watched) return;
-    void check(false);
-    const back = (): void => {
-      if (document.visibilityState === 'visible') void check(false);
-    };
-    document.addEventListener('visibilitychange', back);
-    window.addEventListener('focus', back);
-    return () => {
-      document.removeEventListener('visibilitychange', back);
-      window.removeEventListener('focus', back);
-    };
-  }, [watched, check]);
-  return { checking, again: () => void check(true) };
-}
-
-/**
- * The box a step that asks for a secret takes it in (VAN-2044). The value
- * is read from the box only as it is sent and is cleared after; it goes to
- * a store outside the item, and nothing the page keeps holds it.
- */
-function SecretEntry({ busy, onStore }: { readonly busy: boolean; readonly onStore: (value: string) => Promise<boolean> }) {
-  const box = useRef<HTMLInputElement>(null);
-  const [typed, setTyped] = useState(false);
-  const store = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
-    e.preventDefault();
-    const el = box.current;
-    if (!el?.value) return;
-    if (!(await onStore(el.value))) return;
-    el.value = '';
-    setTyped(false);
-  };
-  return (
-    <form className="iq-secret" onSubmit={(e) => void store(e)}>
-      <input ref={box} className="field" type="password" autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" maxLength={20000} aria-label="The secret" placeholder="Type or paste it here" onChange={(e) => setTyped(!!e.currentTarget.value)} />
-      <button className="btn primary sm" disabled={busy || !typed}>
-        <Icon name="lock" size={14} />
-        Store it
-      </button>
-      <span className="iq-said">It goes to a vault, never into this item, its history, or a conversation. Only the person whose agent asked can read it there, for a short time.</span>
-    </form>
-  );
-}
-
-/**
- * Every step a job needs from its person, as one card (VAN-3188): a row
- * for each, with its words, why only the person can do it, and its own
- * buttons. A step the hub checks by itself says what the hub last saw and
- * offers Check again, never I did it: the hub ends it when it finds it
- * done. I did it ends a step the hub cannot check, with the box below as
- * its note; I cannot sends the box as why. A step that is an act a person
- * may grant their agents offers that too: the grant, and the step answered
- * so its agent takes the act itself from then on. What the hub found done
- * among the steps asked beside these folds under the list.
- */
-function StepList({ card, onDone }: { readonly card: AskCard & { readonly steps: readonly StepCard[] }; readonly onDone?: ((said: string) => void) | undefined }) {
-  const w = useWrite();
-  const [gone, setGone] = useState<readonly string[]>([]);
-  const [note, setNote] = useState('');
-  const words = note.trim();
-  const did = card.choices[0]?.label ?? 'I did it';
-  const open = card.steps.filter((s) => !gone.includes(s.id));
-  const hub = useStepChecks(card.api, card.steps.some((s) => s.look));
-  const found = card.found ?? [];
-  // A step that is not the last goes from the card; the last ends the card as any answer does.
-  const answer = (s: StepCard, body: Record<string, unknown>, said: string, api: string = card.api): Promise<boolean> => {
-    const last = open.every((x) => x.id === s.id);
-    const after = last ? (onDone ? () => onDone(`${said}${card.outcome ? ` ${card.outcome.after}` : ''}`) : undefined) : () => {
-      setNote('');
-      setGone((g) => [...g, s.id]);
-    };
-    return w.run('POST', api, { question: s.id, ...body }, after);
-  };
-  const grant = async (s: StepCard): Promise<void> => {
-    if (!s.act) return;
-    const words = s.act.words;
-    if (await w.run('POST', '/api/v1/grants', { act: s.act.act }, () => undefined)) await answer(s, { text: `I granted my agents this act once: ${words}. Take it yourself now, and from now on.` }, 'Granted to your agents.');
-  };
-  return (
-    <div className="iq-steps">
-      <ol className="iq-list">
-        {open.map((s) => (
-          <li key={s.id} className="iq-step">
-            <ChatMarkdown text={s.text} lineBreaks />
-            {s.needs || s.late ? (
-              <p className="iq-need">
-                {s.needs ? NEEDS[s.needs] : null}
-                {s.late ? `${s.needs ? '. ' : ''}New since your last steps: ${s.late}` : null}
-              </p>
-            ) : null}
-            {checked(s) ? <p className="iq-look">{s.look?.state === 'looking' ? 'The hub is checking this.' : 'Not done yet. The hub checks each time you open this card.'}</p> : null}
-            {blindTo(s) ? <p className="iq-look">The hub cannot check this. {blindTo(s)}</p> : null}
-            {s.needs === 'secret' ? <SecretEntry busy={w.busy} onStore={(value) => answer(s, { value }, 'Stored where only the asker can read it.', secretApi(card.api))} /> : null}
-            <span className="iq-acts">
-              {s.act ? (
-                <button type="button" className="btn sm" disabled={w.busy} title={`Your agents may ${s.act.words} from now on, and each time is written down. Revoke it in Settings.`} onClick={() => void grant(s)}>
-                  Let my agents do this
-                </button>
-              ) : null}
-              <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => void answer(s, { text: words }, 'Sent why you cannot.')}>
-                I cannot
-              </button>
-              {checked(s) ? (
-                <button type="button" className="btn sm" disabled={w.busy || hub.checking} onClick={hub.again}>
-                  <Icon name="refresh" size={14} />
-                  {hub.checking ? 'Checking' : 'Check again'}
-                </button>
-              ) : s.needs === 'secret' ? null : (
-                <button type="button" className="btn primary sm" disabled={w.busy} onClick={() => void answer(s, { option: did, ...(words ? { text: words } : {}) }, 'Marked as done.')}>
-                  {did}
-                </button>
-              )}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {found.length ? (
-        <details className="iq-found">
-          <summary>
-            <Icon name="check" size={14} />
-            The hub found {found.length === 1 ? 'one other step' : `${found.length} other steps`} already done
-          </summary>
-          <ul>
-            {found.map((f, i) => (
-              <li key={i}>{f}</li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
-      <div className="iq-box">
-        <textarea className="field" rows={1} maxLength={4000} aria-label={cardBox(card)} placeholder={cardBox(card)} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
-        <span className="iq-said">This box is a note that goes with the next step you press. If you cannot do one, say why here and press I cannot.</span>
-        {card.silent ? <p className="iq-silent">{card.silent}</p> : null}
-        <WriteError text={w.error} />
-      </div>
-    </div>
-  );
-}
 
 /** How an item's own page draws the card: short, under the page's one card (VAN-3142 point 4). */
 export interface Short {
@@ -274,6 +96,14 @@ export function ItemQuestion({ card, onDone, dock = shared, short }: { readonly 
   const [told, setTold] = useState<Explained | undefined>(undefined);
   const explained = told ?? card.explained;
   const ways = card.ways;
+  const acts = useActs();
+  const live = useRef(acts);
+  live.current = acts;
+  // A press on a card of steps changes its rows: once nobody is still writing, the card reads itself again and shows what it read.
+  const shown = (now: Explained): void => {
+    setTold(now);
+    if (now.steps?.done) void live.current.refresh().then(() => setTold(undefined));
+  };
   // Whoever writes it does so apart from the press, so the card looks until the words are there, then stops.
   const writing = explained?.writing;
   useEffect(() => {
@@ -283,7 +113,8 @@ export function ItemQuestion({ card, onDone, dock = shared, short }: { readonly 
       if (++looks >= LOOKS) clearInterval(timer);
       void post<Explained>('GET', `${ways.explain}?card=${encodeURIComponent(card.id ?? '')}`)
         .then((now) => {
-          if (now.text || now.failed) setTold(now);
+          if (now.steps) shown(now);
+          else if (now.text || now.failed) setTold(now);
         })
         .catch(() => undefined);
     }, LOOK_MS);
@@ -401,7 +232,14 @@ export function ItemQuestion({ card, onDone, dock = shared, short }: { readonly 
       <WriteError text={w.error} />
     </form>
   );
-  const told2 = explained?.text ? (
+  const pressed = explained?.steps;
+  const told2 = pressed?.body ? (
+    <div className="iq-explained" role="status">
+      {pressed.head ? <b>{pressed.head}</b> : null}
+      <p>{pressed.body}</p>
+      {pressed.foot ? <span>{pressed.foot}</span> : null}
+    </div>
+  ) : explained?.text ? (
     <div className="iq-explained" role="status">
       <b>{explained.by === 'agent' ? 'Explained by the agent that asked' : 'Explained by Sprout'}</b>
       <p>{explained.text}</p>
@@ -419,9 +257,15 @@ export function ItemQuestion({ card, onDone, dock = shared, short }: { readonly 
   const out = ways ? (
     <>
       <div className="iq-out">
-        <span>Not ready to answer? Explain writes here what this means. Something else opens a chat about it. The question stays open.</span>
-        <button type="button" className="btn sm" disabled={ex.busy || !!explained?.writing} title="Writes here what this is, what happened since you last acted, and what each answer does. The question stays open." onClick={() => void ex.run<Explained>('POST', ways.explain, { card: card.id }, (a) => setTold(a))}>
-          {ex.busy || explained?.writing ? 'Explaining' : explained?.text ? 'Explain again' : 'Explain'}
+        <span>{card.steps?.length ? 'Not sure a step is still needed? Explain checks each one again, then asks whoever asked for it. Something else opens a chat about it.' : 'Not ready to answer? Explain writes here what this means. Something else opens a chat about it. The question stays open.'}</span>
+        <button
+          type="button"
+          className="btn sm"
+          disabled={ex.busy || !!explained?.writing}
+          title={card.steps?.length ? 'Explain checks each step again, then asks whoever asked for it.' : 'Writes here what this is, what happened since you last acted, and what each answer does. The question stays open.'}
+          onClick={() => void ex.run<Explained>('POST', ways.explain, { card: card.id }, (a) => (a.steps ? shown(a) : setTold(a)))}
+        >
+          {ex.busy || explained?.writing ? 'Explaining' : explained?.text || pressed?.done ? 'Explain again' : 'Explain'}
         </button>
         <button
           type="button"
@@ -485,7 +329,7 @@ export function ItemQuestion({ card, onDone, dock = shared, short }: { readonly 
           </div>
         )}
         {card.steps?.length ? (
-          <StepList card={{ ...card, steps: card.steps }} onDone={onDone} />
+          <StepList card={{ ...card, steps: card.steps }} onDone={onDone} back={pressed?.back} pressed={!!pressed?.body} />
         ) : approval ? (
           <>
             {short.slot ? createPortal(buttons, short.slot) : short.slot === undefined ? <div className="iq-go">{buttons}</div> : null}
@@ -523,7 +367,7 @@ export function ItemQuestion({ card, onDone, dock = shared, short }: { readonly 
           {led}
         </div>
       ) : null}
-      {card.steps?.length ? <StepList card={{ ...card, steps: card.steps }} onDone={onDone} /> : null}
+      {card.steps?.length ? <StepList card={{ ...card, steps: card.steps }} onDone={onDone} back={pressed?.back} pressed={!!pressed?.body} /> : null}
       {card.steps?.length ? null : (
         <>
           <QuestionPanel

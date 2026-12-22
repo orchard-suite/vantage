@@ -44,6 +44,10 @@ export interface ItemPageModel {
   readonly showcaseFile?: string | undefined;
   /** Whether the reader writes the workspace: notes and holds are theirs to make. */
   readonly author: boolean;
+  /** A builder takes its kind, so its lines are met by commits first (VAN-3211). */
+  readonly code?: true;
+  /** Whether the reader adds notes: an author, or the asker of their own request (VAN-3155 point 12). */
+  readonly notes?: true;
   /** Whether an agent will read a note sent now, said before it is sent (VAN-5039). */
   readonly noteReach?: string;
   readonly held: boolean;

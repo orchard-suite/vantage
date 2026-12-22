@@ -29,9 +29,18 @@ export function Meter({ done, total, what }: { readonly done: number; readonly t
   );
 }
 
-/** Marks an open line met with one piece of evidence. */
-function Tick({ api, open, close }: { readonly api: string; readonly open: Lines['rows']; readonly close: () => void }) {
+/** The kinds of proof a line takes, each with what its box asks for. */
+const PROOFS = [
+  { kind: 'note', label: 'Note', asks: 'How it was met, in your words' },
+  { kind: 'commit', label: 'Commit', asks: 'The commit SHA, or repository@sha' },
+  { kind: 'check', label: 'Check', asks: 'The check that showed it, a name or a link' },
+  { kind: 'picture', label: 'Picture', asks: "A picture's file name on this item" },
+] as const;
+
+/** Marks an open line met with one piece of evidence: a note first, or a commit on work a builder ships in a repository. */
+function Tick({ api, open, code, close }: { readonly api: string; readonly open: Lines['rows']; readonly code: boolean; readonly close: () => void }) {
   const w = useWrite();
+  const [kind, setKind] = useState<(typeof PROOFS)[number]['kind']>(code ? 'commit' : 'note');
   const submit = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
@@ -47,13 +56,17 @@ function Tick({ api, open, close }: { readonly api: string; readonly open: Lines
           </option>
         ))}
       </select>
-      <select className="field" name="kind" aria-label="What met it">
-        <option value="commit">Commit</option>
-        <option value="check">Check</option>
-        <option value="note">Note</option>
-        <option value="picture">Picture</option>
-      </select>
-      <input className="field" name="value" required maxLength={EVIDENCE_MAX} placeholder="The SHA, the check, how, or a picture's file name" aria-label="The evidence" />
+      <label className="work-tick-proof">
+        Proof
+        <select className="field" name="kind" value={kind} onChange={(e) => setKind(e.currentTarget.value as typeof kind)}>
+          {PROOFS.map((x) => (
+            <option key={x.kind} value={x.kind}>
+              {x.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <input className="field" name="value" required maxLength={EVIDENCE_MAX} placeholder={PROOFS.find((x) => x.kind === kind)!.asks} aria-label="The evidence" />
       <button className="btn sm" type="submit" disabled={w.busy}>
         Met
       </button>
@@ -127,7 +140,7 @@ export function DoneWhen({ m }: { readonly m: ItemModel }) {
           </button>
         ) : null}
       </div>
-      {ticking ? <Tick api={m.api} open={open} close={() => setTicking(false)} /> : null}
+      {ticking ? <Tick api={m.api} open={open} code={!!c.code} close={() => setTicking(false)} /> : null}
       <List api={m.api} rows={few ? c.rows.slice(0, FIRST) : c.rows} author={m.author} />
       {few ? (
         <button type="button" className="oi-link" onClick={() => folds.set(ALL, true)}>

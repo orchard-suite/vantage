@@ -17,6 +17,7 @@ import type { Explained, QuestionCard } from '../tracking/questions.ts';
 import type { Choice, EventData, ItemState, Question } from '../tracking/state.ts';
 import { outcomeOf } from './other-end.ts';
 import { byId } from '../load/loader.ts';
+import { stepsExplained } from './explain-steps.ts';
 
 /** What the hub adds to a question's card. Each choice carries what picking it starts. */
 export interface CardFacts {
@@ -180,7 +181,8 @@ export async function explainedOf(ctx: AppContext, item: Pick<ItemState, 'id' | 
 }
 
 /** A card's two ways out beside an answer (VAN-0014 point 6), and what its Explain shows so far. */
-export async function waysOf(ctx: AppContext, item: Pick<ItemState, 'id' | 'key' | 'claim'>, cardId: string): Promise<Pick<QuestionCard, 'explained' | 'ways'>> {
-  const explained = await explainedOf(ctx, item, cardId);
+export async function waysOf(ctx: AppContext, item: Pick<ItemState, 'id' | 'key' | 'claim' | 'questions' | 'owner'>, cardId: string, steps?: { readonly userId: string; readonly teamIds: readonly string[] }): Promise<Pick<QuestionCard, 'explained' | 'ways'>> {
+  // A card of steps shows what its press did to each step; any other card shows the words written on it.
+  const explained = steps ? await stepsExplained(ctx, item, steps) : await explainedOf(ctx, item, cardId);
   return { ways: { explain: cardApi(item.key, 'explain'), back: cardApi(item.key, 'back'), item: item.key }, ...(explained ? { explained } : {}) };
 }

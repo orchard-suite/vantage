@@ -7,7 +7,7 @@
  * the waiting fact read them there.
  */
 import { requireWholeGround } from './ruling-ground.ts';
-import type { GrantAct, StepNeeds } from '@vantage/mcp';
+import { STEP_LINE_MAX, type GrantAct, type StepNeeds } from '@vantage/mcp';
 import { GRANT_WORDS } from '../grants/acts.ts';
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
@@ -18,7 +18,8 @@ import { randomId } from '../crypto.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { NOTE_MAX, QUESTION_MAX, type Choice, type EventData, type ItemState, type Owner, type Question, type QuestionShape } from './state.ts';
-import { ASKS, type Asks, type HubQuestion } from './question-shape.ts';
+import { ASKS, headOf, STEP_FOUND, type Asks, type HubQuestion, type StepSaid } from './question-shape.ts';
+import { thingName } from './event-text.ts';
 import { findItem, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
@@ -73,24 +74,32 @@ export interface AskShape {
   readonly asks?: Asks | undefined;
   /** The ask rewords an open question in place (VAN-3147): true for the newest one the caller's side asked, or its id. */
   readonly reword?: string | true | undefined;
-  /** The words are the explanation of the newest open question the caller's side asked (VAN-0014 point 7): kept on its card, and the question stays open. */
-  readonly explain?: boolean | undefined;
+  /** The words are the explanation of the newest open question the caller's side asked (VAN-0014 point 7): kept on its card, and the question stays open. A step's title or id in place of true: the words are why that step is still needed. */
+  readonly explain?: boolean | string | undefined;
 }
 
 /** The longest explanation a card keeps: it is read on a phone. */
 export const EXPLAIN_MAX = 1_200;
 
-/** The asking side explains its own open question, after its person pressed Explain. Nothing moves, and the question still waits on its answer. */
-async function explainOwn(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined): Promise<WriteAnswer> {
+/** The longest line a step's row keeps for why it is still needed. */
+export const STEP_WHY_MAX = 300;
+
+/** The asking side explains its own open question, after its person pressed Explain: the newest, or the step it names, where the words are why that step is still needed. Nothing moves, and the question still waits on its answer. */
+async function explainOwn(ctx: AppContext, p: Principal, ref: string, text: string, key: string | undefined, which?: string): Promise<WriteAnswer> {
   if (text.length > EXPLAIN_MAX) throw badRequest(`an explanation is at most ${EXPLAIN_MAX} characters: say what this is, what happened since the person last acted, and what each answer does`);
   const f = await findItem(ctx, p, ref);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
-    const old = [...s.questions].reverse().find((x) => askingSide(x, s, p));
-    if (!old) throw new HttpError(409, `${s.key} has no open question your side asked`);
-    return { events: [{ id: s.id, data: { type: 'explained', asked: old.id, text, by: 'agent' } }], line: `${s.key}: your explanation is on its card; the question stays open and still waits on the answer`, key: s.key, named: (x) => namedBy(def, x, members) };
+    const mine = [...s.questions].reverse().filter((x) => askingSide(x, s, p));
+    const want = which?.trim().toLowerCase();
+    const old = want ? mine.find((x) => x.id === which?.trim() || headOf(x.text).toLowerCase() === want) : mine[0];
+    if (!old) throw new HttpError(409, want ? `${s.key} has no open step "${which}" your side asked. Your side's open ones: ${mine.map((x) => `"${headOf(x.text)}"`).join('; ') || 'none'}` : `${s.key} has no open question your side asked`);
+    if (old.step && text.length > STEP_WHY_MAX) throw badRequest(`why a step is still needed is at most ${STEP_WHY_MAX} characters: one or two plain sentences, on its row`);
+    // On a card of steps each step is explained by name: true would explain only the newest, and leave the rest unsaid.
+    if (old.step && !want && mine.filter((x) => x.step).length > 1) throw badRequest(`${s.key} has ${mine.filter((x) => x.step).length} open steps your side asked; say why each is still needed by its title: explain: "<title>". Withdraw one that is no longer needed. They are: ${mine.filter((x) => x.step).map((x) => `"${headOf(x.text)}"`).join('; ')}`);
+    return { events: [{ id: s.id, data: { type: 'explained', asked: old.id, text, by: 'agent' } }], line: old.step ? `${s.key}: why "${headOf(old.text)}" is still needed is on its row; the step stays open` : `${s.key}: your explanation is on its card; the question stays open and still waits on the answer`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
 
@@ -133,11 +142,17 @@ export interface StepCard {
   readonly unseen?: string | undefined;
   /** What the hub last saw of it, when it says how the hub can tell it is done: its person's word ends it only where the hub cannot see. */
   readonly look?: StepLook | undefined;
+  /** What the asking side said of it since its person pressed Explain: why it is still needed, or, from Sprout, why it may not be. */
+  readonly said?: StepSaid | undefined;
+  /** A person asked for it, where most are asked by an agent. */
+  readonly byPerson?: true | undefined;
+  /** A report that a thing it watches changed, where the hub cannot read the thing: when, who reported it, and the thing by its name. */
+  readonly heard?: { readonly at: string; readonly by: string; readonly thing: string } | undefined;
 }
 
 /** The open steps on an item that ask this person, oldest first, as a step card lists them. */
 export function stepsFor(s: Pick<ItemState, 'questions'>, who: { readonly userId: string; readonly teamIds: readonly string[] }): StepCard[] {
-  return s.questions.filter((q) => q.step && asks(q, who)).map((q) => ({ id: q.id, text: q.text, ...(q.needs ? { needs: q.needs } : {}), ...(q.act ? { act: { act: q.act, words: GRANT_WORDS[q.act] } } : {}), ...(q.late ? { late: q.late } : {}), ...(q.unseen ? { unseen: q.unseen } : {}) }));
+  return s.questions.filter((q) => q.step && asks(q, who)).map((q) => ({ id: q.id, text: q.text, ...(q.needs ? { needs: q.needs } : {}), ...(q.act ? { act: { act: q.act, words: GRANT_WORDS[q.act] } } : {}), ...(q.late ? { late: q.late } : {}), ...(q.unseen ? { unseen: q.unseen } : {}), ...(q.said ? { said: q.said } : {}), ...(q.agent ? {} : { byPerson: true as const }), ...(q.heard ? { heard: { at: q.heard.at, by: q.heard.by, thing: thingName(q.heard.thing) } } : {}) }));
 }
 
 /** What a card shows of its Explain: the words and who wrote them, who is writing them now (the agent working the item, or Sprout), or that Sprout could not. */
@@ -146,6 +161,22 @@ export interface Explained {
   readonly by?: 'sprout' | 'agent';
   readonly writing?: 'sprout' | 'agent';
   readonly failed?: true;
+  /** On a card of steps, since the newest press: what the hub's look and the asking side did. */
+  readonly steps?: StepsExplained;
+}
+
+/** What a press of Explain on a card of steps has done so far (VAN-0014 points 6 and 7, for steps), in the hub's own words, counted from the item's events since the press. */
+export interface StepsExplained {
+  /** Who explained, once the press is done: the block's title. */
+  readonly head?: string;
+  /** What the look found and what is left; while someone still writes, who is looking and what they will say. */
+  readonly body: string;
+  /** What happens to the steps left, once the press is done. */
+  readonly foot?: string;
+  /** The steps taken back since the press: who took them back, and each with why. */
+  readonly back?: { readonly summary: string; readonly items: readonly string[] };
+  /** Nobody is still writing: the card reads itself again. */
+  readonly done: boolean;
 }
 
 /** A question card a page draws: where its answer goes, and what answering causes, when the hub can say. */
@@ -299,7 +330,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   if (again) return again;
   const q = question.trim();
   if (!q) throw badRequest('a question has words');
-  if (shape?.explain) return explainOwn(ctx, p, ref, q, key);
+  if (shape?.explain) return explainOwn(ctx, p, ref, q, key, typeof shape.explain === 'string' ? shape.explain : undefined);
   const f = await findItem(ctx, p, ref);
   let checked: Awaited<ReturnType<typeof titled>>;
   try {
@@ -398,9 +429,6 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
   });
 }
 
-/** What a question is called: a step's title, or a question's first line. */
-const headOf = (text: string): string => (/^\*\*(.+?)\*\*/.exec(text)?.[1] ?? text.split('\n')[0] ?? '').trim();
-
 /**
  * The side that asked withdraws an open question it no longer needs
  * (VAN-3137): the fact that settles it landed, or it was asked in error.
@@ -409,7 +437,7 @@ const headOf = (text: string): string => (/^\*\*(.+?)\*\*/.exec(text)?.[1] ?? te
  * It names one by its id or its title, else takes the newest; a name that
  * matches nothing is refused with the list to pick from.
  */
-export async function withdrawQuestion(ctx: AppContext, p: Principal, ref: string, input: { readonly note: string; readonly question?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
+export async function withdrawQuestion(ctx: AppContext, p: Principal, ref: string, input: { readonly note: string; readonly question?: string | undefined; readonly done?: boolean | undefined; }, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const note = input.note.trim();
@@ -430,6 +458,13 @@ export async function withdrawQuestion(ctx: AppContext, p: Principal, ref: strin
     const q = want ? (s.questions.find((x) => x.id === want) ?? titled[0]) : mine[0];
     if (!q) throw new HttpError(409, want ? `${s.key} has no open question "${want}".${open}` : `${s.key} has no open question your side asked`);
     if (!askingSide(q, s, p)) throw forbidden(`${s.key}'s question was asked by someone else; only the side that asked withdraws it, and only the person it asks answers it`);
+    if (input.done) {
+      // The side that asked tried what the step was for, and it works (VAN-3188): the step is found done, in the words of what it saw.
+      if (!q.step) throw badRequest('done ends a step your own try proved done; a question is answered by the person it asks, or withdrawn with why');
+      if (note.length > STEP_LINE_MAX || note.includes('\n')) throw badRequest(`what you saw is one line of at most ${STEP_LINE_MAX} characters, as a sentence the step's person reads: "The report signed in with the new token."`);
+      const found: EventData = { type: 'answered', asked: q.id, answer: STEP_FOUND, text: note, via: 'agent', when: q.heard ? 'event' : 'asked' };
+      return { events: [{ id: s.id, data: found }], line: `${s.key}: its step "${headOf(q.text)}" is found done, as you saw it; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    }
     const data: EventData = { type: 'withdrawn', asked: q.id, note };
     return { events: [{ id: s.id, data }], line: `${s.key} withdrew its ${q.step ? `step "${headOf(q.text)}"` : 'question'}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });

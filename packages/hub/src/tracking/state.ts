@@ -14,13 +14,14 @@ import { liveAfter, type LiveRun, type RunEvent } from './run-shape.ts';
 import type { Failed } from './failed-shape.ts';
 import { RESUME_MINUTES, UNFINISHED, type Claim, type ReleaseHow, type Resume } from './claim-shape.ts';
 import type { AnswerFor, WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
-import { shapeIn, type Choice, type QuestionShape } from './question-shape.ts';
+import { shapeIn, type Choice, type QuestionShape, type StepHeard, type StepSaid, type StepVia } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
 import type { OrderNews } from './order.ts';
 import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.ts';
 import type { ItemLink, LinkRel } from './link-shape.ts';
 import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
+import type { Imported, Said, TrackedChange } from './import-shape.ts';
 export type { Choice, QuestionShape };
 
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
@@ -131,6 +132,10 @@ export interface Question extends QuestionShape {
   readonly agent: string | null;
   readonly run: string | null;
   readonly at: string;
+  /** On a step: what the asking side said of it since its person last pressed Explain. */
+  readonly said?: StepSaid;
+  /** On a step the hub cannot read: the newest report that a thing it watches changed. */
+  readonly heard?: StepHeard;
 }
 
 /** Who answers for an item: a person by id, or a team by id. */
@@ -156,6 +161,7 @@ export interface Delegation {
 export * from './run-shape.ts';
 export * from './claim-shape.ts';
 export * from './link-shape.ts';
+export * from './import-shape.ts';
 
 /** Who submitted work for approval: a person, the agent acting for them, or neither when the hub read it from a commit. */
 export interface Submitter {
@@ -245,12 +251,14 @@ export type EventData =
   /** An open question in new words and shape (VAN-3147); whom it asks, who asked, and its run stay. */
   | ({ readonly type: 'reworded'; readonly asked: string; readonly text: string } & QuestionShape)
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
-  | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string }
+  | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string; /** On a step found done: who saw it, and what made them look. */ readonly via?: StepVia; readonly when?: string }
   /** A person pressed Explain on a card (VAN-0014 point 7), and then its explanation came: neither moves anything. The press counts against the card's writer (an agent, a job, a person, or a hub line by its title); `to` is who writes it: the run working the item, or `sprout`. */
-  | { readonly type: 'explain-asked'; readonly asked: string; readonly writer: { readonly kind: 'agent' | 'job' | 'person' | 'hub'; readonly name: string }; readonly to: string }
-  | { readonly type: 'explained'; readonly asked: string; readonly text: string; readonly by: 'sprout' | 'agent' }
+  | { readonly type: 'explain-asked'; readonly asked: string; readonly writer: { readonly kind: 'agent' | 'job' | 'person' | 'hub'; readonly name: string }; readonly to: string; /** The card is a card of steps: each open step is explained, or taken back. It keeps how many steps the hub's look at the press found done, and the steps left for Sprout when another writer has the rest. */ readonly steps?: { readonly found: number; readonly sprout?: readonly string[] } }
+  | { readonly type: 'explained'; readonly asked: string; readonly text: string; readonly by: 'sprout' | 'agent'; /** On a step, from Sprout: it may not be needed, and only the side that asked takes it back. */ readonly doubt?: true }
+  /** A report that a thing an open step watches changed, where the hub cannot read the thing (VAN-3188): a hint for its person and for the run that waits, never an end. */
+  | { readonly type: 'heard'; readonly asked: string; readonly thing: string; readonly by: string; readonly event?: string }
   /** An open question withdrawn by the side that asked it, with why: the fact that settled it, or that it was asked in error. It answers nothing and clears the question. */
-  | { readonly type: 'withdrawn'; readonly asked: string; readonly note: string }
+  | { readonly type: 'withdrawn'; readonly asked: string; readonly note: string; }
   /** A run in the catalog the item waits on ended (ORC-1019): how, why when not well, and its page. */
   | { readonly type: 'waited'; readonly target: string; readonly state: string; readonly well: boolean; readonly reason?: string; readonly link?: string }
   | { readonly type: 'unlinked'; readonly rel: LinkRel; readonly target: string }
@@ -283,38 +291,6 @@ export type EventData =
   | { readonly type: 'against'; readonly items: Readonly<Record<string, number>> };
 
 export type EventType = EventData['type'];
-
-/**
- * Where an item came from when an import made it (VAN-3027): the ticket,
- * where it lives, and when it was opened and closed there. The event's own
- * time is when the hub made it; the log is never backdated.
- */
-export interface Imported {
-  readonly ticket: string;
-  readonly url: string;
-  /** The tracker it came from, for the mark an item wears beside its ticket's key (VAN-3076). */
-  readonly tracker?: string;
-  readonly opened: string;
-  readonly closed?: string;
-  /** When the tracker last changed the ticket, where it says. */
-  readonly updated?: string;
-}
-
-/** Who wrote a note that came from another tracker, and when: a hub person by id, or only their name there. */
-/** One field a tracker's history entry changed, in the tracker's words; a value too long for a line is left out. */
-export interface TrackedChange {
-  readonly field: string;
-  readonly from?: string;
-  readonly to?: string;
-}
-
-export interface Said {
-  readonly by: string | null;
-  readonly name: string;
-  readonly at: string;
-  /** The comment's or history entry's id in the tracker, so a mirror never writes it twice. */
-  readonly ref?: string;
-}
 
 /** What one agent run did on an item, as the run reports it. */
 export interface RunRecord {
@@ -360,7 +336,15 @@ export const TITLE_MAX = 200;
 export { RUN_TEXT_MAX, RUN_TEXT_RULE, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 
 
+/** A question without what was said of it: a new round of Explain starts clean. */
+function unsaid(q: Question): Question {
+  if (!q.said) return q;
+  const { said: _said, ...rest } = q;
+  return rest;
+}
+
 /** Folds one event into the state before it; `undefined` before the first event. */
+
 export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string): ItemState {
   const d = e.data;
   if (d.type === 'created') {
@@ -517,15 +501,21 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       // An answer goes back to whoever asked (VAN-3146): the agent that asked, or, when the hub asked, the owner's agents; a person who asked is told.
       const q = before.questions.find((x) => x.id === d.asked);
       const answer = q && (q.agent || q.by === null) ? { agentId: q.agent, userId: q.agent ? q.by : null, at: e.at } : before.answer;
-      return { ...s, questions: before.questions.filter((x) => x.id !== d.asked), answer };
+      // The side that asked ended its own step from the session at work: nobody waits on it any more.
+      return { ...s, questions: before.questions.filter((x) => x.id !== d.asked), answer, ...(d.via === 'agent' && before.claim ? { waiter: null } : {}) };
     }
     case 'withdrawn':
       return { ...s, questions: before.questions.filter((q) => q.id !== d.asked) };
     case 'stood':
       return d.note ? { ...s, notes: before.notes + 1 } : s;
-    case 'note-edited':
     case 'explain-asked':
+      // A press on a card of steps starts a new round: each open step is explained again, or taken back.
+      return d.steps ? { ...s, questions: before.questions.map(unsaid) } : s;
     case 'explained':
+      return before.questions.some((q) => q.id === d.asked && q.step) ? { ...s, questions: before.questions.map((q) => (q.id === d.asked ? { ...q, said: { text: d.text, by: d.by, ...(d.doubt ? { doubt: true as const } : {}) } } : q)) } : s;
+    case 'heard':
+      return { ...s, questions: before.questions.map((q) => (q.id === d.asked ? { ...q, heard: { at: e.at, by: d.by, thing: d.thing, ...(d.event ? { event: d.event } : {}) } } : q)) };
+    case 'note-edited':
     case 'waited':
     case 'told':
     case 'unasked':
@@ -562,7 +552,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'unlinked':
       return { ...s, links: before.links.filter((l) => !(l.rel === d.rel && l.target === d.target)) };
     case 'woke':
-      return { ...s, waiter: null, resume: { agentId: d.agentId, run: d.run, until: d.until, woke: true } };
+      // A hint ends no wait: the session it wakes still waits when its try fails.
+      return { ...s, waiter: d.hint ? before.waiter : null, resume: { agentId: d.agentId, run: d.run, until: d.until, woke: true } };
     case 'split':
     case 'merged': {
       const add = [...(d.type === 'split' ? [{ rel: 'came-from' as const, target: d.from }] : []), ...d.links];
