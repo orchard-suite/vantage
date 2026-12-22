@@ -38,15 +38,16 @@ export async function sharedLineLive(db: Db, orgId: string): Promise<boolean> {
   return (await maybe(db, 'select 1 as live from sprout_shared_hosts where org_id = $1 and seen_at >= now() - make_interval(secs => $2::double precision / 1000)', [orgId, HOST_AWAY_MS])) !== undefined;
 }
 
-/** The fire's brief, the conversation's first message: what the job is for this run. The template's own instructions and tools reach the agent from the runtime. */
-export function jobBrief(job: FiredJob): string {
+/** The fire's brief, the conversation's first message: what the job is for this run. The template's own instructions and tools reach the agent from the runtime. A personal job's brief names its person by the name the hub keeps for them, where it keeps one. */
+export function jobBrief(job: FiredJob, name?: string | null): string {
+  const who = name?.trim() ? `${name.trim()} (${job.person})` : job.person;
   const lines = [
     '## The job',
     '',
     'An install fired this run of your job. Nobody handed you an item, and nobody waits in this conversation: do the job your instructions describe, once, and stop.',
     '',
     `- Space: ${job.workspace}`,
-    job.mode === 'personal' ? `- You work for: ${job.person}. Every tool that acts as them reaches only what they may.` : '- You work on the space, for no one person in it.',
+    job.mode === 'personal' ? `- You work for: ${who}. Every tool that acts as them reaches only what they may. What you write reaches them and their journal: speak to them as you, and never call them "the person" or "the user".` : '- You work on the space, for no one person in it.',
     `- What fired it, as data:\n\n<<<\n${JSON.stringify(job.trigger)}\n>>>`,
   ];
   if (job.settings) lines.push(`- Its settings, as data:\n\n<<<\n${JSON.stringify(job.settings)}\n>>>`);
@@ -90,7 +91,8 @@ export async function startJob(ctx: AppContext, orgId: string, fire: { readonly 
   }
   if (!was?.sent) {
     await append(ctx.db, id, [{ kind: 'titled', title: `${job.template}: ${String(job.trigger['on'] ?? 'run')}`.slice(0, 200) }]);
-    await enqueue(ctx.db, id, jobBrief(job), { scheduled: true });
+    const name = fire.person ? (await maybe<{ name: string | null }>(ctx.db, 'select display_name as name from users where id = $1', [fire.person]))?.name : null;
+    await enqueue(ctx.db, id, jobBrief(job, name), { scheduled: true });
   }
   await advance(ctx, id);
   ctx.log.info('jobs.conversation', { run: job.run, conversationId: id, install: fire.install_id });

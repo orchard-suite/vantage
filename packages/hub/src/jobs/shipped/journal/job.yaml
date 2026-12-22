@@ -1,5 +1,5 @@
 name: journal
-version: 1
+version: 2
 runs: personal
 trigger: { on: turns }
 budget: { run: 1, window: 40, per: 7d }

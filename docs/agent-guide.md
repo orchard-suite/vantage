@@ -2868,6 +2868,11 @@ Settings, and nobody writes a team journal yet; it only reads.
   bridge's environment, and is refused unless the owner turned on
   background writers in the space's settings. An automation
   token never writes a journal.
+- A day is its person's own diary, in their voice: first person. "I
+  accepted Ana's invite", never "the person accepted" or "the user
+  accepted". Everyone else is named, and an agent by what it is ("my
+  journal job", "Sprout"). A line the person wrote themselves stays as
+  they wrote it.
 - Who may write is not who does. The person's journal job
   (guide#the-journal-job) is the one writer of a personal journal's days
   (JNL-5003). An agent in a conversation, a skill, and a job never write a

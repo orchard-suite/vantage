@@ -527,7 +527,7 @@ describe('the shared host', () => {
     await h.when(job!.id, (e) => h.ended(e).length === 1);
     const [start, brief] = line.down.filter((d) => d.conversation === job!.id);
     expect(start).toMatchObject({ do: 'start', person: 'ana@example.com', template: JOB });
-    expect(brief?.do === 'send' && brief.words.startsWith('## The job') && brief.words.includes('- You work for: ana@example.com')).toBe(true);
+    expect(brief?.do === 'send' && brief.words.startsWith('## The job') && /- You work for: (.+ \()?ana@example\.com\b/.test(brief.words)).toBe(true);
     // Sent again, the fire is the same run: no second conversation.
     await h.t.ctx.db.query('update job_fires set sent_at = null where run = $1', [run]);
     await sendFires(h.t.ctx, h.orgId);
