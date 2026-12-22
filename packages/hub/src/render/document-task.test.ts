@@ -82,3 +82,13 @@ describe('a render drawn in ranges side by side', () => {
     expect(store.bundle(await render(text, 4, store, cache))).toBe(store.bundle(await render(text, 1, store)));
   });
 });
+
+describe('a redraw with the last render digest', () => {
+  test('draws again once a slide picture that failed to draw is there, so its frame is no longer empty', () => {
+    const missing = planDocument({ ...input(SHOP), resources: { ...NO_RESOURCES, slides: {} } });
+    const drawnLater = { ...NO_RESOURCES, slides: { 'slides/one.html': new Uint8Array([1]) } };
+    expect(planDocument({ ...input(SHOP), resources: drawnLater, previousDigest: missing.digest }).kind).not.toBe('skipped');
+    const kept = planDocument({ ...input(SHOP), resources: drawnLater });
+    expect(planDocument({ ...input(SHOP), resources: drawnLater, previousDigest: kept.digest }).kind).toBe('skipped');
+  });
+});
