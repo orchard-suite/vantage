@@ -6219,6 +6219,8 @@ runs.
   a scope id (`program:payments`) or a space slug. Name a window with
   `#day:2026-11-29` or `#week:2026-11-23`; the answer names the earlier
   and later windows, and past twenty runs, the read that goes on.
+  Under them it lists your own jobs in that window that failed or never
+  ran, each with its run and why, so you can say what broke.
 - Runs read at three zooms (VAN-3081). `runs/<scope>` is one scope or
   space. `runs/~` is every space your person may open: all of
   their agent work in one place. `runs/estate` is every space in the

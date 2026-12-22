@@ -212,7 +212,8 @@ async function asRuns(ctx: AppContext, p: Principal, fires: readonly FireRow[], 
   for (const f of fires) {
     const mine = acts.filter((a) => a.run === f.run);
     const c = told.get(f.run);
-    const t = !c && f.sent_at ? talk.get(f.run) : undefined;
+    // A sent fire's conversation says why it failed, whether or not the meter counted it yet.
+    const t = f.sent_at ? talk.get(f.run) : undefined;
     out.push({
       run: f.run,
       template: f.template,

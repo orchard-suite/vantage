@@ -18,6 +18,8 @@ import { eventWhat } from './event-text.ts';
 import { leftOf, type Left, type LeftItem } from './left.ts';
 import { tookText } from './took.ts';
 import { sessionOf } from './run-parts.ts';
+import { recentRuns, type DeskRun } from '../desk/acts.ts';
+import { runStand, STAND_WORD, unrun } from '../jobs/run-state.ts';
 
 export { tookText } from './took.ts';
 import { besideOf, isRun, runsIn, runWhole, whereAddress, whereOf, windowOf, windowPart, type RunLane, type RunsAnswer, type RunWhole, type RunWho, RUNS_PAGE } from './runs.ts';
@@ -55,8 +57,16 @@ function laneLine(l: RunLane): string {
   return `- runs/${l.id} "${l.name}", ${whoText(l)}, ${clockOf(l.started)} to ${clockOf(l.last)}, ${l.events} event${l.events === 1 ? '' : 's'}: ${items.join(', ') || 'no items you can see'}${standing(l)}${tags.length ? `; released in ${tags.join(', ')}` : ''}`;
 }
 
-/** A window's runs as text. */
-export function runsText(a: RunsAnswer): string {
+/** The reader's own job runs in the window that failed or never ran, each with why, so their agent reads what broke (VAN-0002). */
+function jobLines(jobs: readonly DeskRun[]): string[] {
+  const broke = jobs.filter((j) => runStand(j.state) === 'failed' || unrun(runStand(j.state)));
+  if (!broke.length) return [];
+  const line = (j: DeskRun): string => `- runs/${j.run} ${j.template}, ${clockOf(j.at.toISOString())}: ${STAND_WORD[runStand(j.state)].word.toLowerCase()}${j.why ? `: ${j.why}` : ', and it said no reason'}`;
+  return [`Your jobs that failed or did not run in this window (${broke.length}):`, ...broke.map(line)];
+}
+
+/** A window's runs as text, with the reader's own jobs that broke in it. */
+export function runsText(a: RunsAnswer, jobs: readonly DeskRun[] = []): string {
   const where = whereAddress(a.where);
   const beside = besideOf(a.window);
   const whose = a.window.mine ? 'your own run' : 'run';
@@ -68,6 +78,7 @@ export function runsText(a: RunsAnswer): string {
   if (!a.lanes.length) lines.push(a.window.mine ? 'None of your agent runs acted on items you can see in this window.' : 'No agent run acted on items you can see in this window.');
   for (const l of a.lanes) lines.push(laneLine(l));
   if (a.more) lines.push(`More than ${RUNS_PAGE} runs acted. more: vantage_read runs/${where}#${a.more}`);
+  lines.push(...jobLines(jobs));
   lines.push('One run whole: vantage_read runs/<run>');
   return lines.join('\n');
 }
@@ -154,5 +165,8 @@ export async function runsThing(ctx: AppContext, p: Principal, id: string, part:
     return runText(ctx, await runWhole(ctx, p, run, { after }), after);
   }
   if (id === THIS_RUN) return 'runs/this: this session has acted on no item yet, so it has no run to read. Its run starts with its first claim.';
-  return runsText(await runsIn(ctx, p, await whereOf(ctx, p, id), windowOf(part)));
+  const window = windowOf(part);
+  const days = Math.ceil((Date.now() - window.from.getTime()) / 86_400_000) + 1;
+  const [answer, jobs] = await Promise.all([runsIn(ctx, p, await whereOf(ctx, p, id), window), recentRuns(ctx, p, days, RUNS_PAGE * 5)]);
+  return runsText(answer, jobs.filter((j) => j.at >= window.from && j.at < window.to));
 }
