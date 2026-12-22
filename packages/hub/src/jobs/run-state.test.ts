@@ -14,7 +14,7 @@ describe('a run state', () => {
     expect(STAND_WORD[runStand('sent')].word).toBe('Waiting');
     expect(runStand('building')).toBe('working');
     // A job run the runtime holds reads waiting on Today too.
-    const held: DeskRun = { run: 'job-ins_1-a', template: 'nightly-digest', at: new Date('2026-12-10T08:00:00Z'), state: 'queued', made: [], moved: 0, report: null, open: null, moves: [], undone: 0, space: null, why: 'nightly-digest spent its budget for this window', runtime: null };
+    const held: DeskRun = { run: 'job-ins_1-a', template: 'nightly-digest', at: new Date('2026-12-10T08:00:00Z'), state: 'queued', made: [], moved: 0, report: null, open: null, moves: [], undone: 0, space: null, writesJournal: false, why: 'nightly-digest spent its budget for this window', runtime: null };
     expect(jobRun(held).state).toBe('waiting');
     // A fire the hub held back is never sent: it reads ended, never waiting forever.
     expect(jobRun({ ...held, state: 'held', why: 'the meter could not be read' }).state).toBe('failed');

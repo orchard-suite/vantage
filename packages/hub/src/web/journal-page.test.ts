@@ -72,6 +72,11 @@ describe('the Journal tab', () => {
       await t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, cause, at) values ($1, $2, $3, $4, $1, '{}', $5)", [run, ada.principal.orgId, install.id, bob.principal.userId, at(hm)]);
       await t.ctx.db.query("insert into job_acts (id, org_id, run, install_id, template, person, kind, title, thing, workspace_id) values ($1, $2, $3, $4, 'day-brief', $5, 'made', $6, $7, $8)", [`a-${run}`, ada.principal.orgId, run, install.id, bob.principal.userId, title, `document:${docId}`, wsId]);
     }
+    // The journal job's own run that day, which wrote notes and a page, is the journal's own writing.
+    await t.ctx.db.query(`insert into job_installs select (jsonb_populate_record(null::job_installs, to_jsonb(i) || '{"id": "ins-jr", "template": "journal", "trigger": {"on": "turns"}}')).* from job_installs i where i.id = $1`, [install.id]);
+    const journaling = { id: 'ins-jr' };
+    await t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, cause, at) values ('run-jr', $1, $2, $3, 'run-jr', '{}', $4)", [ada.principal.orgId, journaling.id, bob.principal.userId, at('10:15')]);
+    await t.ctx.db.query("insert into job_acts (id, org_id, run, install_id, template, person, kind, title, thing, workspace_id) values ('a-run-jr', $1, 'run-jr', $2, 'journal', $3, 'made', 'Journal page', $4, $5)", [ada.principal.orgId, journaling.id, bob.principal.userId, `document:${docId}`, wsId]);
     // The admin's own job delivered that day too, which is theirs, never part of another person's journal.
     await t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, cause, at) values ('run-ada', $1, $2, $3, 'run-ada', '{}', $4)", [ada.principal.orgId, install.id, ada.principal.userId, at('10:30')]);
     await t.ctx.db.query("insert into job_acts (id, org_id, run, install_id, template, person, kind, title, thing, workspace_id) values ('a-run-ada', $1, 'run-ada', $2, 'day-brief', $3, 'made', 'Ada brief', $4, $5)", [ada.principal.orgId, install.id, ada.principal.userId, `document:${docId}`, wsId]);
