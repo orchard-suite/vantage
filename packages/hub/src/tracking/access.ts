@@ -237,7 +237,7 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   const jobs = ws?.jobs ?? [];
   const steps = spaceSteps(ws?.steps);
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
-  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
+  return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(p.token?.kind === 'automation' ? { automation: true as const } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
 }
 
 /** Whether a delegation that gives the agent the item was granted by its owner: the person, or one in the owning team. */
@@ -260,9 +260,12 @@ export function requireAuthor(f: Found): void {
 
 /** Throws 403 unless the caller writes the item's workspace, or is its asker: an asker adds a note, with files, to their own request and nothing else, even when they cannot write its space (VAN-3155 point 12, VAN-2004). */
 export function requireAuthorOrAsker(f: Found): void {
-  if (f.item.askerId && f.item.askerId === f.caller.userId && !f.caller.job && !f.locked && !f.managed && !f.bundled) return;
+  if (notesAsAsker(f)) return;
   requireAuthor(f);
 }
+
+/** Whether the caller is the item's asker in person: never a job, nor an automation token, which holds no more than its role (VAN-2014). */
+export const notesAsAsker = (f: Found): boolean => !!f.item.askerId && f.item.askerId === f.caller.userId && !f.caller.job && !f.caller.automation && !f.locked && !f.managed && !f.bundled;
 
 /**
  * Throws 403 unless the caller may work the item (VAN-3010): claim it, renew

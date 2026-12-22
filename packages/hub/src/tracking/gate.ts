@@ -37,6 +37,8 @@ export interface Caller {
   readonly selfApproveOff?: true;
   /** A background run, a standing delegation's or a routine's (VAN-2010): a headless agent, which never approves (VAN-2031). */
   readonly background?: true;
+  /** An automation token: it holds its role and no more, never a right its maker holds as a person (VAN-2014). */
+  readonly automation?: true;
   /** A job's agent, signed in by its template's token (VAN-3106): it judges and proposes, and never approves (VAN-3111). */
   readonly job?: true;
   /** What the jobs installed and on in the item's space do (VAN-3134): a move or a state marked with one is open only where it is here. */
