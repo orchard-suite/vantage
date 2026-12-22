@@ -35,7 +35,7 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  */
 const BUDGETS: Record<string, number> = {
   '/': 36,
-  '/w/beacon': 46,
+  '/w/beacon': 47,
   '/w/beacon/work/BCN-1': 73,
   '/w/beacon/work/BCN-2': 76,
   '/w/beacon/beacon-map': 33,

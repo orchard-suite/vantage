@@ -36,7 +36,7 @@ import { maybe } from '../db/db.ts';
 import { paceGoals, statusOf, type OverviewHealth } from './overview.ts';
 import type { TodayGoals } from './today-model.ts';
 import { roomGoals, roomModel, type RoomModel } from './room.ts';
-import { spaceHolds } from '../dashboards/write.ts';
+import { holdsItems, spaceHolds } from '../dashboards/write.ts';
 import { mirrorCounts, spacePulse, type SpacePulse } from './space-pulse.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { itemHref } from './item-href.ts';
@@ -117,14 +117,16 @@ export interface SpaceBasics {
   readonly program?: WorkspaceScope;
   readonly source: MirrorView;
   readonly documents: readonly HomeDocument[];
+  /** It holds items of its own, not only a kind for them. */
+  readonly holdsItems: boolean;
 }
 
 /** How many documents the space lists. */
 export const DOCS_SHOWN = 6;
 
 export async function spaceBasics(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<SpaceBasics> {
-  const [kinds, registries, scope, program, source, documents] = await Promise.all([kindsIn(ctx.db, p.orgId, [ws.id]), listRegistries(ctx, p, ws.slug), workspaceScope(ctx, p.orgId, ws.scope), workspaceScope(ctx, p.orgId, ws.program), mirrorView(ctx, ws), homeDocuments(ctx.dbRead, [ws], p)]);
-  return { kinds, registries, ...(scope ? { scope } : {}), ...(program ? { program } : {}), source, documents };
+  const [kinds, registries, scope, program, source, documents, items] = await Promise.all([kindsIn(ctx.db, p.orgId, [ws.id]), listRegistries(ctx, p, ws.slug), workspaceScope(ctx, p.orgId, ws.scope), workspaceScope(ctx, p.orgId, ws.program), mirrorView(ctx, ws), homeDocuments(ctx.dbRead, [ws], p), holdsItems(ctx, ws)]);
+  return { kinds, registries, ...(scope ? { scope } : {}), ...(program ? { program } : {}), source, documents, holdsItems: items };
 }
 
 export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, visiting: boolean, b: SpaceBasics): Promise<SpaceFacts> {
@@ -147,7 +149,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
     maybe<{ v: number }>(ctx.dbRead, "select max(version)::int as v from standard_editions where org_id = $1 and scope = $2 and state = 'published'", [p.orgId, bindingKey(scope?.id ?? '', program?.id ?? null)]),
     live.length ? mirrorCounts(ctx, p, live.map((c) => c.slug)) : Promise.resolve(undefined),
   ]);
-  const copies = room.total === 0 ? live : [];
+  const copies = b.holdsItems ? [] : live;
   const pace = goals ? paceGoals(goals, today) : undefined;
   // Late in the year, a space that keeps goals is asked for next year's once it holds none.
   const nextYear = !keepsGoals || goals?.year === year + 1 || (pace?.daysLeft ?? 0) > 31 || (await goalsView(ctx, p, ws.slug, year + 1)).total > 0;
@@ -184,7 +186,8 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const pulse: SpacePulse = spacePulse({
     href: base,
     year,
-    holdsWork: work.length > 0,
+    // Its own two weeks when it holds work, or has no areas under it to count instead.
+    holdsWork: b.holdsItems || !view?.programs.length,
     ...(copies[0] && counts ? { tracker: { name: trackerName(copies[0].tracker ?? 'tracker'), copies, counts } } : {}),
     shipped,
     ...(facts ? (facts.pulse.lead !== undefined ? { lead: facts.pulse.lead } : {}) : room.lead ? { lead: room.lead.days } : {}),
@@ -213,7 +216,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
     health,
     docs: docs.slice(0, DOCS_SHOWN).map((d) => ({ slug: d.slug, name: d.name, form: d.form })),
     docsTotal: docs.length,
-    hasWork: work.length > 0,
+    hasWork: work.length > 0 && b.holdsItems,
     orders,
   };
 }
