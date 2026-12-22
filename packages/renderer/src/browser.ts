@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { BROWSER_ARGS, DRAW_TIMEOUT_MS, ERR_LINES, START_TIMEOUT_MS, slideFolder, type HtmlSlide } from './chrome.ts';
 
-type Message = { id?: number; method?: string; sessionId?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { message: string } };
+export type Message = { id?: number; method?: string; sessionId?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { message: string } };
 
 /** A Chromium open over its pipe: send a command, hear its events, and learn when it ends. */
 interface Live {
@@ -28,6 +28,28 @@ interface Live {
   /** Set once it has ended, with why. */
   ended: Error | undefined;
   kill(): void;
+}
+
+/**
+ * Reads Chromium's pipe, JSON messages each ended by a NUL, and calls `on`
+ * with each whole one. A picture comes in many pieces, so each piece is
+ * searched alone and joined to the ones before it once, when its message
+ * ends: joining and searching all of it again on every piece costs a
+ * picture's size times its pieces, on the thread that answers every caller.
+ */
+export function messages(on: (m: Message) => void): (piece: Buffer) => void {
+  let parts: Buffer[] = [];
+  return (piece) => {
+    let rest = piece;
+    for (let end = rest.indexOf(0); end >= 0; end = rest.indexOf(0)) {
+      parts.push(rest.subarray(0, end));
+      const whole = parts.length === 1 ? parts[0]! : Buffer.concat(parts);
+      parts = [];
+      rest = rest.subarray(end + 1);
+      on(JSON.parse(whole.toString()) as Message);
+    }
+    if (rest.length) parts.push(rest);
+  };
 }
 
 /** The pipe Chromium reads commands from (fd 3) and writes answers to (fd 4): JSON, each message ended by a NUL. */
@@ -67,20 +89,17 @@ function open(chrome: string, nice: number, ended: (why: Error) => void): Live {
     // A process that has ended is never signalled: its number may be another's by now.
     kill: () => void (live.ended || child.kill('SIGKILL')),
   };
-  let held: Buffer = Buffer.alloc(0);
-  fromChrome.on('data', (d: Buffer) => {
-    held = held.length ? Buffer.concat([held, d]) : d;
-    for (let end = held.indexOf(0); end >= 0; end = held.indexOf(0)) {
-      const m = JSON.parse(held.subarray(0, end).toString()) as Message;
-      held = held.subarray(end + 1);
+  fromChrome.on(
+    'data',
+    messages((m) => {
       if (m.id !== undefined) {
         const w = waiting.get(m.id);
         waiting.delete(m.id);
         if (m.error) w?.reject(new Error(m.error.message));
         else w?.resolve(m.result ?? {});
       } else if (m.method && m.sessionId) for (const l of listeners) if (l.sessionId === m.sessionId) l.on(m.method, m.params ?? {});
-    }
-  });
+    }),
+  );
   const end = (why: string): void => {
     if (live.ended) return;
     live.ended = new Error(`chromium ${why}${said.length ? `: ${said.join(' | ')}` : ''}`);
@@ -292,15 +311,15 @@ export class SlideBrowser {
       throw b.ended ?? e;
     } finally {
       rmSync(dir, { recursive: true, force: true });
+      // The next page is made at once, beside throwing this one away: a caller who comes right after this one finds it ready.
+      this.makeNext(b);
       // A page the draw left before it was ready is thrown away once it is.
       const thrown = page ? Promise.resolve(page) : taken;
       clearing(
-        thrown
-          .then((p) => (b.ended ? undefined : b.send('Target.disposeBrowserContext', { browserContextId: p.context })))
-          .then(
-            () => this.makeNext(b),
-            () => this.makeNext(b),
-          ),
+        thrown.then(
+          (p) => void (b.ended ? undefined : b.send('Target.disposeBrowserContext', { browserContextId: p.context }).catch(() => undefined)),
+          () => undefined,
+        ),
       );
     }
   }
