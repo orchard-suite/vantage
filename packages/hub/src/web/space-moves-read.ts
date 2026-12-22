@@ -15,7 +15,6 @@ import type { Registry, Decision } from '../decisions/types.ts';
 import type { TodayGoals } from './today-model.ts';
 import type { OrdersView } from './orders-model.ts';
 import type { RoomAsks } from './room.ts';
-import { linesUpIn, programFacts } from '../program/facts.ts';
 import { goalsView } from '../tracking/goals-view.ts';
 import { linesUp } from '../tracking/kinds.ts';
 import { isGoal } from '../tracking/goal.ts';
@@ -73,20 +72,25 @@ export interface FirstMove {
   readonly more: number;
 }
 
-/** The first of a space's moves, read alone: its own work's facts, its asks, its orders, and its goals, never the rest of its page. */
-export async function firstMove(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, b: MovesBasics): Promise<FirstMove | undefined> {
+/**
+ * The first of a space's moves, read alone: its asks, its orders, and its
+ * goals, never the rest of its page. The program read of what it serves
+ * comes read already, with other spaces': `facts` of its own work, and
+ * whether its tree lines anything up.
+ */
+export async function firstMove(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, b: MovesBasics, read: { readonly facts?: ProgramFacts; readonly lined: boolean }): Promise<FirstMove | undefined> {
+  const { facts, lined } = read;
   const work = b.kinds.filter((k) => !isGoal(k.definition));
   const keepsGoals = spaceHolds(ws, b.kinds).goals;
   const today = dayOf();
   const year = Number(today.slice(0, 4));
-  const [facts, asks, orders, goals] = await Promise.all([
-    b.serves ? programFacts(ctx, p, b.serves, new Date(), true) : Promise.resolve(undefined),
+  const [asks, orders, goals] = await Promise.all([
     roomAsks(ctx, p, work, b.registries),
     ordersView(ctx, p, { workspace: ws.id }),
     keepsGoals ? roomGoals(ctx, p, ws.slug) : Promise.resolve(undefined),
   ]);
   const pace = goals ? paceGoals(goals, today) : undefined;
-  const [nextYear, lined] = await Promise.all([nextYearHeld(ctx, p, ws.slug, keepsGoals, goals, pace, year), facts?.roadmap.length ? true : b.serves ? linesUpIn(ctx, p, b.serves) : false]);
+  const nextYear = await nextYearHeld(ctx, p, ws.slug, keepsGoals, goals, pace, year);
   const moves = spaceMoves(movesIn({ ws, name: 'it', b, today, ...(facts ? { facts } : {}), asks, orders, ...(pace ? { pace } : {}), keepsGoals, nextYear, shipped: facts?.pulse.shipped ?? 0, lined }));
   return moves.lead ? { title: `${moves.lead.title.charAt(0).toUpperCase()}${moves.lead.title.slice(1)}`, more: countOf(moves) - 1 } : undefined;
 }
