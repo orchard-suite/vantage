@@ -6,6 +6,8 @@ import { bare, testUser } from '../testing.ts';
 /** The limit tables, the revisions, and the view as a hub kept them when limits were counted in tokens. */
 const BEFORE = `
 drop view ai_use;
+drop view sprout_turns;
+alter table sprout_turn_rows rename to sprout_turns;
 alter table revisions drop column cost_usd;
 alter table sprout_turns drop column limit_hit;
 alter table ai_limits drop constraint ai_limits_person_below_org, drop column daily_usd, drop column monthly_usd, drop column org_monthly_usd,
