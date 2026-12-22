@@ -8,7 +8,7 @@
 import type { WidgetData } from '../../../hub/src/web/today-model.ts';
 import type { BuiltElsewhere, UnderRow } from '../../../hub/src/web/space-facts.ts';
 import { isUnread } from '../../../hub/src/web/today-model.ts';
-import { HEALTH_WORD, UNDER_SHOWN } from '../../../hub/src/web/overview.ts';
+import { HEALTH_WORD, UNDER_SHOWN, underTitle } from '../../../hub/src/web/overview.ts';
 import { plural } from '../../../hub/src/web/library-model.ts';
 import { calendarDay } from '../../../hub/src/day.ts';
 import { KeyChip } from '../kit/marks.tsx';
@@ -144,15 +144,13 @@ export function DecidedSide({ data }: { readonly data: Ok<'space-decided'> }) {
   );
 }
 
-const underWord = (rows: readonly UnderRow[]): string => (rows.every((r) => r.kind === 'department') ? 'Departments' : rows.every((r) => r.kind === 'program') ? 'Programs under it' : 'Under it');
-
 /** The scopes under the one it serves, worst first, each with its word and why. */
 export function UnderWidget({ data }: { readonly data: WidgetData['space-under'] }) {
   if (isUnread(data)) return <Missing kind="space-under" size="s" icon="program" why={data.missing} />;
   const u = data.under;
   if (!u?.rows.length) return null;
   return (
-    <Part kind="space-under" size="s" space={data.space} title={underWord(u.rows)} more={{ href: u.href, text: `All ${u.rows.length}` }}>
+    <Part kind="space-under" size="s" space={data.space} title={underTitle(u.rows.map((r) => r.kind))} more={{ href: u.href, text: `All ${u.rows.length}` }}>
       <ul className="sd-under">
         {u.rows.slice(0, UNDER_SHOWN).map((r) => (
           <li key={r.href} {...(r.quiet ? {} : { 'data-tone': TONE[r.grade] })}>

@@ -37,7 +37,7 @@ import { HttpError } from '../http.ts';
 import { plural } from './library-model.ts';
 import { dayOf } from '../day.ts';
 import { maybe } from '../db/db.ts';
-import { paceGoals, statusOf, UNDER_SHOWN, type OverviewHealth } from './overview.ts';
+import { paceGoals, statusOf, UNDER_SHOWN, underTitle, type OverviewHealth } from './overview.ts';
 import type { TodayGoals } from './today-model.ts';
 import { roomGoals, roomModel, type RoomModel } from './room.ts';
 import { holdsItems, spaceHolds } from '../dashboards/write.ts';
@@ -171,7 +171,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const own = ownFacts ?? facts;
   const m = movesIn({ ws, b: mb, today, ...(own ? { facts: own } : {}), asks: room, orders, ...(pace ? { pace } : {}), keepsGoals, nextYear, shipped, lined: (facts?.roadmap.length ?? 0) > 0 });
   const areas = ownFacts && under ? areasOf(under.rows) : undefined;
-  const moves: SpaceMoves = { ...spaceMoves(m), ...(areas ? { own: `These are ${ws.name}'s own moves. Each ${areas.each} keeps its own on its Overview, listed in Under it.` } : {}) };
+  const moves: SpaceMoves = { ...spaceMoves(m), ...(areas ? { own: `These are ${ws.name}'s own moves. Each ${areas.each} keeps its own on its Overview, listed in ${areas.card}.` } : {}) };
   // The owner's word and story win; else the program read grades it, and the story is the lead move's.
   const set = statusOf(ws.settings);
   const word = set?.word ?? view?.health.grade;
@@ -248,14 +248,14 @@ async function withFirstMove<R extends UnderRow & { readonly scope: string }>(ct
   return { ...r, ...(next ? { next } : {}), href: `/w/${encodeURIComponent(ws.slug)}` };
 }
 
-/** The scopes under it that keep a space, by kind: "4 departments", and "department" when they share one, else "area". */
-function areasOf(rows: readonly UnderRow[]): { readonly all: string; readonly each: string } | undefined {
+/** The scopes under it that keep a space, by kind: "4 departments", and "department" when they share one, else "area"; and the title of the card that lists them all. */
+function areasOf(rows: readonly UnderRow[]): { readonly all: string; readonly each: string; readonly card: string } | undefined {
   const kept = rows.filter((r) => r.quiet !== 'no space');
   if (!kept.length) return undefined;
   const kinds = new Map<string, number>();
   for (const r of kept) kinds.set(r.kind ?? 'area', (kinds.get(r.kind ?? 'area') ?? 0) + 1);
   const parts = [...kinds].map(([k, n]) => plural(n, k));
-  return { all: parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}` : parts[0]!, each: kinds.size === 1 ? [...kinds.keys()][0]! : 'area' };
+  return { all: parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}` : parts[0]!, each: kinds.size === 1 ? [...kinds.keys()][0]! : 'area', card: underTitle(rows.map((r) => r.kind)) };
 }
 
 /** Its lineup's open epics and next items that other spaces hold, each once, with those spaces' names. */

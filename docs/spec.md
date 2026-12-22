@@ -1601,7 +1601,9 @@ export interface IndexTarget {
   it that a space keeps is that space's (`scopeSql` with `own`). It is
   asked for a roadmap only when nothing in its whole tree lines up what
   comes next. A line under the lanes says each one's moves are on its
-  own Overview. Its
+  own Overview, and names the card that lists them by the title it
+  shows (Departments, Programs under it, else Under it). A move's buttons
+  say "it" for one and "them" for more. Its
   health still grades the whole tree, and when it reads more than its
   own work its drafted line names what it read ("Drafted from Shop and the 3
   programs under it"). An act opens a page,
