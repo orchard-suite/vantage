@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.154.5](https://github.com/orchard-suite/vantage/compare/v7.154.4...v7.154.5) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** count deliveries after the journal's runs ([955c4f7](https://github.com/orchard-suite/vantage/commit/955c4f7ec1f3e12c5dd7dd5f0d53ff8bc9c655bf))
+
 ## [7.154.4](https://github.com/orchard-suite/vantage/compare/v7.154.3...v7.154.4) (2026-12-22)
 
 ### Bug Fixes
