@@ -5,8 +5,10 @@
  * storage, cache, and page process) that is thrown away after, and its
  * slide is written to a folder of its own and loaded under the slide's
  * policy, so a slide still loads only its own files and runs no script.
- * Starting Chromium is most of what a draw cost when each draw started one.
- * A browser that dies fails the draws it held, and the next draw starts
+ * Starting Chromium is most of what a draw cost when each draw started one,
+ * and making a draw's context and tab is most of what is left beside the
+ * picture, so the next draw's is made while the browser is idle. A browser
+ * that dies fails the draws it held, says why, and the next draw starts
  * another.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -29,7 +31,7 @@ interface Live {
 }
 
 /** The pipe Chromium reads commands from (fd 3) and writes answers to (fd 4): JSON, each message ended by a NUL. */
-function open(chrome: string): Live {
+function open(chrome: string, ended: (why: Error) => void): Live {
   const home = mkdtempSync(join(tmpdir(), 'vantage-browser-'));
   const child: ChildProcess = spawn(chrome, [...BROWSER_ARGS, '--remote-debugging-pipe', `--user-data-dir=${join(home, 'profile')}`, `--crash-dumps-dir=${join(home, 'crash')}`, 'about:blank'], {
     stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
@@ -79,6 +81,7 @@ function open(chrome: string): Live {
   const end = (why: string): void => {
     if (live.ended) return;
     live.ended = new Error(`chromium ${why}${said.length ? `: ${said.join(' | ')}` : ''}`);
+    ended(live.ended);
     for (const w of waiting.values()) w.reject(live.ended);
     waiting.clear();
     rmSync(home, { recursive: true, force: true });
@@ -100,40 +103,111 @@ function within<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
+/** A page made ready before its draw: a browser context of its own, one blank tab in it, attached. */
+interface Ready {
+  readonly live: Live;
+  readonly context: string;
+  readonly sessionId: string;
+}
+
+/** What a browser says about itself: when it starts, ends, or could not warm. */
+export type BrowserLog = (message: string, fields: Record<string, unknown>) => void;
+
 export class SlideBrowser {
   private live: Live | undefined;
+  /** The page the next draw takes, made after the last draw ended, so a draw starts at its navigation. */
+  private ready: Promise<Ready> | undefined;
+  /** The draw before the next one: each waits for the last to end. */
+  private turn: Promise<void> = Promise.resolve();
 
-  constructor(private readonly chrome: string) {}
+  constructor(
+    private readonly chrome: string,
+    private readonly log: BrowserLog = () => undefined,
+  ) {}
 
   /**
    * Starts the browser now and draws one blank slide in it, so the first
-   * slide a caller waits on finds a browser that has drawn before: a
-   * browser's first draw costs several times what the next ones do.
+   * slide a caller waits on finds a browser that has drawn before, with its
+   * next page ready: a browser's first draw costs several times what the
+   * next ones do.
    */
   warm(): void {
-    this.browser();
-    void this.draw({ html: '<!doctype html><html><body></body></html>', path: 'warm.html', files: {}, width: 1920, height: 1080, scale: 2 }).catch(() => undefined);
+    const started = Date.now();
+    void this.draw({ html: '<!doctype html><html><body></body></html>', path: 'warm.html', files: {}, width: 1920, height: 1080, scale: 2 }).then(
+      () => this.log('renderer.warm', { ms: Date.now() - started }),
+      (e: Error) => this.log('renderer.warm.failed', { ms: Date.now() - started, error: e.message }),
+    );
   }
 
   /** The open browser, started when there is none or the last one ended. */
   private browser(): Live {
-    if (!this.live || this.live.ended) this.live = open(this.chrome);
+    if (!this.live || this.live.ended) {
+      const started = Date.now();
+      const live = open(this.chrome, (why) => this.log('renderer.browser.ended', { after: Date.now() - started, why: why.message }));
+      this.live = live;
+      this.ready = undefined;
+    }
     return this.live;
   }
 
-  /** Draws one slide to a PNG. `signal` ends it early: its callers left. */
-  async draw(slide: HtmlSlide, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+  /** A fresh context with one blank tab, attached: what every draw starts from, and throws away after. */
+  private async made(b: Live): Promise<Ready> {
+    const { browserContextId } = (await b.send('Target.createBrowserContext', { disposeOnDetach: true })) as { browserContextId: string };
+    try {
+      const { targetId } = await b.send('Target.createTarget', { url: 'about:blank', browserContextId });
+      const { sessionId } = (await b.send('Target.attachToTarget', { targetId, flatten: true })) as { sessionId: string };
+      await b.send('Page.enable', {}, sessionId);
+      return { live: b, context: browserContextId, sessionId };
+    } catch (e) {
+      await b.send('Target.disposeBrowserContext', { browserContextId }).catch(() => undefined);
+      throw e;
+    }
+  }
+
+  /** The page made ready for this browser, or one made now. */
+  private take(b: Live): Promise<Ready> {
+    const r = this.ready;
+    this.ready = undefined;
+    return (r ?? Promise.reject(new Error('none ready'))).then(
+      (page) => (page.live === b && !b.ended ? page : this.made(b)),
+      () => this.made(b),
+    );
+  }
+
+  /** Makes the next draw's page while the browser is idle; a failure leaves the next draw to make its own. */
+  private makeNext(b: Live): void {
+    if (b.ended || this.live !== b || this.ready) return;
+    const next = this.made(b);
+    next.catch(() => undefined);
+    this.ready = next;
+  }
+
+  /**
+   * Draws one slide to a PNG. `signal` ends it early: its callers left.
+   * A browser draws one slide at a time, its warm draw too: two pictures
+   * asked of one browser at once can wait on each other's frame for good.
+   */
+  draw(slide: HtmlSlide, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+    const mine = this.turn.then(() => this.drawNow(slide, signal));
+    this.turn = mine.then(
+      () => undefined,
+      () => undefined,
+    );
+    return mine;
+  }
+
+  private async drawNow(slide: HtmlSlide, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+    if (signal?.aborted) throw signal.reason as Error;
     const timeout = AbortSignal.timeout(DRAW_TIMEOUT_MS);
     const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
     const b = this.browser();
     const { dir, url } = slideFolder(slide);
-    let context: string | undefined;
+    const taken = this.take(b);
+    let page: Ready | undefined;
     try {
-      const made = await within(b.send('Target.createBrowserContext', { disposeOnDetach: true }), stop);
-      context = made['browserContextId'] as string;
-      const { targetId } = await within(b.send('Target.createTarget', { url: 'about:blank', browserContextId: context }), stop);
-      const { sessionId } = (await within(b.send('Target.attachToTarget', { targetId, flatten: true }), stop)) as { sessionId: string };
-      await within(Promise.all([b.send('Page.enable', {}, sessionId), b.send('Emulation.setDeviceMetricsOverride', { width: slide.width, height: slide.height, deviceScaleFactor: slide.scale, mobile: false }, sessionId)]), stop);
+      page = await within(taken, stop);
+      const { sessionId } = page;
+      await within(b.send('Emulation.setDeviceMetricsOverride', { width: slide.width, height: slide.height, deviceScaleFactor: slide.scale, mobile: false }, sessionId), stop);
       let unlisten = (): void => undefined;
       const loaded = new Promise<void>((resolve) => (unlisten = b.listen(sessionId, (method) => method === 'Page.loadEventFired' && resolve())));
       try {
@@ -155,8 +229,14 @@ export class SlideBrowser {
       }
       throw b.ended ?? e;
     } finally {
-      if (context && !b.ended) await b.send('Target.disposeBrowserContext', { browserContextId: context }).catch(() => undefined);
       rmSync(dir, { recursive: true, force: true });
+      if (page) {
+        if (!b.ended) await b.send('Target.disposeBrowserContext', { browserContextId: page.context }).catch(() => undefined);
+      } else {
+        // A page the draw left before it was ready is thrown away once it is.
+        void taken.then((p) => (b.ended ? undefined : b.send('Target.disposeBrowserContext', { browserContextId: p.context }))).catch(() => undefined);
+      }
+      this.makeNext(b);
     }
   }
 

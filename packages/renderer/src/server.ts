@@ -129,8 +129,13 @@ export function sharedDraws(draw: (slide: HtmlSlide, signal: AbortSignal, ticket
   };
 }
 
+/** One line of the renderer's log, as JSON. */
+function say(level: 'info' | 'warn', message: string, fields: Record<string, unknown>): void {
+  console.log(JSON.stringify({ level, time: new Date().toISOString(), message, ...fields }));
+}
+
 export function serve(opts: { port: number; chrome: string; browsers: number }): ReturnType<typeof Bun.serve> {
-  const browsers = Array.from({ length: Math.max(1, opts.browsers) }, () => new SlideBrowser(opts.chrome));
+  const browsers = Array.from({ length: Math.max(1, opts.browsers) }, (_, i) => new SlideBrowser(opts.chrome, (message, fields) => say(message.endsWith('.failed') || message.endsWith('.ended') ? 'warn' : 'info', message, { browser: i, ...fields })));
   for (const b of browsers) b.warm();
   const run = pool(browsers);
   const draw = sharedDraws((slide, signal, ticket) =>
@@ -160,11 +165,11 @@ export function serve(opts: { port: number; chrome: string; browsers: number }):
         const first = url.searchParams.get('first') === '1';
         const { png, shared } = await draw(new Bun.CryptoHasher('sha256').update(body).digest('hex'), slide, req.signal, first);
         // One line a draw: a caller that shared another's draw says so on a line of its own.
-        console.log(JSON.stringify({ level: 'info', time: new Date().toISOString(), message: shared ? 'slide.shared' : 'slide.drawn', ms: Date.now() - started, bytes: png.byteLength, first }));
+        say('info', shared ? 'slide.shared' : 'slide.drawn', { ms: Date.now() - started, bytes: png.byteLength, first, scale: slide.scale });
         return new Response(png, { headers: { 'content-type': 'image/png' } });
       } catch (e) {
         const gone = req.signal.aborted;
-        console.log(JSON.stringify({ level: gone ? 'info' : 'warn', time: new Date().toISOString(), message: gone ? 'slide.dropped' : 'slide.failed', ms: Date.now() - started, error: (e as Error).message }));
+        say(gone ? 'info' : 'warn', gone ? 'slide.dropped' : 'slide.failed', { ms: Date.now() - started, error: (e as Error).message });
         return Response.json({ error: (e as Error).message }, { status: 422 });
       }
     },
@@ -176,5 +181,5 @@ if (import.meta.main) {
   if (!chrome) throw new Error('no Chromium: set CHROME_PATH');
   const browsers = Number(process.env['BROWSERS'] ?? 4);
   const s = serve({ port: Number(process.env['PORT'] ?? 8080), chrome, browsers });
-  console.log(JSON.stringify({ level: 'info', time: new Date().toISOString(), message: 'renderer.listening', port: s.port, chrome, browsers }));
+  say('info', 'renderer.listening', { port: s.port, chrome, browsers });
 }
