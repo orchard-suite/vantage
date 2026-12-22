@@ -75,11 +75,14 @@ const stopAll = async (): Promise<void> => {
   if (container) spawnSync('docker', ['stop', container]);
 };
 
-/** Starts this bench's own Postgres on a free port; its rows live in a volume of their own, kept between runs. */
+/**
+ * Starts this bench's own Postgres on a free port; its rows live in a volume of their own, kept between runs.
+ * JIT is off, as on the perf twin's server, so a plan takes the time here that it takes there.
+ */
 async function postgres(): Promise<string> {
   mkdirSync(DIR, { recursive: true });
   const port = await freePort();
-  const run = spawnSync('docker', ['run', '-d', '--rm', '--name', CONTAINER, '-p', `127.0.0.1:${port}:5432`, '-v', `${CONTAINER}:/var/lib/postgresql/data`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '--shm-size=1g', IMAGE, '-c', 'max_connections=200', '-c', 'shared_buffers=1GB'], { encoding: 'utf8' });
+  const run = spawnSync('docker', ['run', '-d', '--rm', '--name', CONTAINER, '-p', `127.0.0.1:${port}:5432`, '-v', `${CONTAINER}:/var/lib/postgresql/data`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '--shm-size=1g', IMAGE, '-c', 'max_connections=200', '-c', 'shared_buffers=1GB', '-c', 'jit=off'], { encoding: 'utf8' });
   if (run.status !== 0) throw new Error(/already in use/.test(run.stderr) ? 'another speed run is working on this machine; wait for it to end' : `Postgres did not start; is Docker running?\n${run.stderr || run.error}`);
   container = run.stdout.trim();
   const url = `postgres://postgres@127.0.0.1:${port}/postgres`;
