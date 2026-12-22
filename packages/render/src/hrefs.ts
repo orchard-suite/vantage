@@ -80,6 +80,9 @@ export function fileTypeOf(ref: string): string | undefined {
 export const REMOTE = /^(https?:|data:)/;
 
 export function dataUrl(mime: string, bytes: Uint8Array): string {
+  // Where the runtime writes base64 itself, a large picture costs one string; else it is built in pieces.
+  const direct = (bytes as Uint8Array & { toBase64?: () => string }).toBase64;
+  if (direct) return `data:${mime};base64,${direct.call(bytes)}`;
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return `data:${mime};base64,${btoa(bin)}`;

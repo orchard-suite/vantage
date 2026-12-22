@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { loadModelFromText } from '@vantage/model';
 import { modelResources, pictureIcon, resourceDiagnostics } from './assets.ts';
-import { MapAssetSource } from './hrefs.ts';
+import { MapAssetSource, dataUrl } from './hrefs.ts';
 import { FileIconSource, LayeredIconSource, MapIconSource } from './icons/source.ts';
 import { renderPng } from './png.ts';
 
@@ -48,4 +48,11 @@ test('the icons and files resolve over the shipped packs, layer by layer, and wh
   expect(icons.get('b/y')).toBe('only');
   expect(icons.list()).toEqual(['a/x', 'b/y']);
   expect(icons.has('c/z')).toBe(false);
+});
+
+test('a data address is the same base64 whether the runtime writes it or it is built in pieces', () => {
+  const bytes = new Uint8Array(70_000).map((_, i) => (i * 37) % 256);
+  const plain = Object.defineProperty(bytes.slice(), 'toBase64', { value: undefined });
+  const want = `data:image/png;base64,${Buffer.from(bytes).toString('base64')}`;
+  expect([dataUrl('image/png', bytes), dataUrl('image/png', plain)]).toEqual([want, want]);
 });
