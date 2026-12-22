@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.151.0](https://github.com/orchard-suite/vantage/compare/v7.150.7...v7.151.0) (2026-12-22)
+
+### Features
+
+* **vantage:** a space's overview leads with its moves ([97b2642](https://github.com/orchard-suite/vantage/commit/97b2642a6f1271df8b8ec6e2c988a1a9fd189830))
+
+### Bug Fixes
+
+* **vantage:** turn slides without a blank flash ([e32ed86](https://github.com/orchard-suite/vantage/commit/e32ed869f64806c8eb2d625d620b27cd509ae08e))
+
 ## [7.150.7](https://github.com/orchard-suite/vantage/compare/v7.150.6...v7.150.7) (2026-12-22)
 
 ### Bug Fixes
