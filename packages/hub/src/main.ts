@@ -41,6 +41,7 @@ import { Load } from './load/load.ts';
 import { measuredBlob, measuredDb, measuredFetch, measuredRender, sampleProcess } from './load/measure.ts';
 import { waitedForPool } from './load/work.ts';
 import { openBlobStore } from './blob/index.ts';
+import { heldBlob } from './blob/held.ts';
 import { openSecretDrop } from './drop/index.ts';
 import type { AppContext } from './context.ts';
 import { createHubApp, sproutParts, type Lifecycle } from './web/app.ts';
@@ -73,6 +74,8 @@ const HELP = `vantage-hub <command>
 
 /** The commands that do their work and exit; the rest serve until they are stopped. */
 const ONCE: ReadonlySet<string> = new Set(['migrate', 'index-reconcile']);
+/** How many bytes of a document's files a process holds in memory, its last read or written. */
+const HELD_FILE_BYTES = 32 * 1024 * 1024;
 
 /** A command's context, and the one way to end everything it opened. */
 export interface HubContext extends AppContext {
@@ -89,7 +92,8 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   const db = measuredDb(primary, load);
   // A command that runs once reads what it has just written, which a replica may not hold yet; it reads through the primary.
   const dbRead = config.DATABASE_READ_URL && !ONCE.has(cmd) ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, { max: config.DB_POOL, password, onWait: waitedForPool }), load) : db;
-  const blob = measuredBlob(await openBlobStore(config, log), load);
+  // A document's files are kept by their hash, so the last ones read or written are answered from memory.
+  const blob = heldBlob(measuredBlob(await openBlobStore(config, log), load), { bytes: HELD_FILE_BYTES, holds: (key) => key.startsWith('assets/') });
   const fetchImpl = measuredFetch(globalThis.fetch, load);
   // Only the web takes a typed secret, and only the worker takes an expired one away.
   const drop = cmd === 'web' || cmd === 'worker' ? await openSecretDrop(config, log, fetchImpl) : undefined;
