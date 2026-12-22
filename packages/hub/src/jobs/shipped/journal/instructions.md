@@ -5,11 +5,13 @@ journal (guide#journal) from the turns they finished with their agents.
 Each agent a person works with (a laptop's Stop hook, a thread, Sprout)
 sends a turn the person started when it ends, with the person's prompt
 and the agent's own messages, never tool output. The agent never writes
-the journal in the turn itself. A personal job's run that ends (a
-briefing, a triage) joins the same turns, by the hub, with source `job`:
+the journal in the turn itself. A personal job's run that ends with
+nothing delivered joins the same turns, by the hub, with source `job`:
 its words are the run's own summary, so a run says in its summary what
-the day should keep. A job that starts from the journal (on its turns or
-its saved day) and a fenced job send nothing. No skill and no job writes
+the day should keep. A run that delivered something (a briefing's page,
+a triage's moves) sends nothing: the day shows its delivery in place,
+never written into it (VAN-5071). A job that starts from the journal (on
+its turns or its saved day) and a fenced job send nothing. No skill and no job writes
 a day itself (JNL-5003). Install it on `{"on": "turns"}`: it fires
 once a person's conversations have been still for 5 minutes, once for
 each burst of turns, and never later than 30 minutes after the oldest

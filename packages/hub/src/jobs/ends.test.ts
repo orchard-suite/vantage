@@ -88,7 +88,7 @@ describe("a job's run that ends", () => {
     expect(await endsPass(t.ctx, bob.principal.orgId, now)).toEqual({ told: 0, dropped: 0, open: 0 });
   });
 
-  test("hands a scheduled run's summary to its person's journal job, and never a run the journal started (JNL-5003)", async () => {
+  test("hands a scheduled run's summary to its person's journal job, and never a run the journal started or one that delivered (JNL-5003)", async () => {
     const { t, bob, install, fire } = await withJob();
     const now = new Date();
     const setTrigger = (on: object) => t.ctx.db.query('update job_installs set trigger = $2 where id = $1', [install.id, JSON.stringify(on)]);
@@ -103,6 +103,14 @@ describe("a job's run that ends", () => {
     const sent = await waiting();
     expect(sent.map((w) => [w.source, w.conversation])).toEqual([['job', 'run-brief']]);
     expect(sent[0]!.words).toContain('The 10:00 review moved to 2:00.');
+
+    // A run that delivered a page is shown in the journal as that delivery, never written into it as well (VAN-5071).
+    await fire('run-paged', now);
+    const home = (await t.ctx.db.query<{ id: string }>("select id from workspaces where kind = 'personal' and owner_user_id = $1", [bob.principal.userId]))[0]!.id;
+    await t.ctx.db.query("insert into job_acts (id, org_id, run, install_id, template, person, kind, title, thing, workspace_id) values ('a-paged', $1, 'run-paged', $2, 'day-brief', $3, 'made', 'Midday brief', 'document:d1', $4)", [bob.principal.orgId, install.id, bob.principal.userId, home]);
+    await ran(t.ctx.db, { install: install.id, run: 'run-paged', state: 'done', cost: 0.1, at: now.toISOString(), summary: 'Wrote the midday brief.' });
+    await endsPass(t.ctx, bob.principal.orgId, now);
+    expect((await waiting()).map((w) => w.conversation)).toEqual(['run-brief']);
 
     // A job its person's turns start is the journal job itself: its run would feed the journal its own words.
     await setTrigger({ on: 'turns' });
