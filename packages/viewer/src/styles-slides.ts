@@ -23,6 +23,7 @@ export const SLIDE_STYLES = `
 .v-slides-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
 .v-slides-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
 .v-slides-stage svg{display:block;width:100%;height:100%;overflow:hidden}
+.v-slide-live{display:block;border:0;transform-origin:0 0;pointer-events:none;background:transparent}
 .v-slides-bar{display:flex;align-items:center;justify-content:center;gap:12px;flex:none}
 .v-slides-count{font:590 var(--fs-s) var(--mono);color:var(--ink2);min-width:72px;text-align:center}
 .v-slides-bar .v-sep{width:1px;height:18px;background:var(--line);margin:0 2px}

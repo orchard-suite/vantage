@@ -821,16 +821,28 @@ layout: drawn
 Notes: What you would say.
 ```
 
-The hub draws it in headless Chromium and shows it edge to edge exactly as
-written, in the viewer, in present mode, and in every export, with no
-title, frame, logo, or style added. Change it by patching its HTML like
-any page (`workspace/document/slides/garden.html`), and send its files
-with the write as assets.
+The viewer and present mode show the slide's own HTML live, in a locked
+frame, the moment the deck is saved. The hub also draws it to a picture
+in headless Chromium, in the background, for your own look at a slide
+and for every export. Both show it edge to edge
+exactly as written, with no title, frame, logo, or style added. Change
+it by patching its HTML like any page
+(`workspace/document/slides/garden.html`), and send its files with the
+write as assets.
 
 - Size the page: `html, body { width: 1920px; height: 1080px; margin: 0 }`.
-- Ship every face as a `.woff2`, `.woff`, `.ttf`, or `.otf` beside the
-  slide and name it in `@font-face`. The renderer has no fonts of your
-  machine, only Liberation, DejaVu, and Noto.
+- Name a face first in every `font-family` and `font`: one the slide
+  carries, or one of the **slide font set**. The save refuses a slide
+  that names no face, names a word such as `sans-serif` or `system-ui`
+  first, or names first a face neither carries: each reader's browser
+  would pick its own, and the slide would wrap differently for each.
+- Carry a face as a `.woff2`, `.woff`, `.ttf`, or `.otf` beside the
+  slide, named in `@font-face`. The slide font set needs no file: Inter,
+  Geist, Instrument Serif, JetBrains Mono, Noto Sans, Noto Serif, Noto
+  Sans Mono, Liberation Sans, Liberation Serif, Liberation Mono, DejaVu
+  Sans, DejaVu Serif, and DejaVu Sans Mono. `Arial` and `Helvetica` are
+  Liberation Sans, `Times New Roman` and `Times` Liberation Serif, and
+  `Courier New` and `Courier` Liberation Mono, the same widths.
 - A slide loads only its own files: no web address, no font service, no
   script. Lay it out with CSS alone.
 - A slide may name files anywhere in the document's folder

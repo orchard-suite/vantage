@@ -8,27 +8,28 @@ const DECK = 'title: Talk\nviews:\n  - id: talk\n    kind: deck\n    title: Talk
 const SLIDES = '## The garden {#garden}\n\nlayout: drawn\n\n![The garden](slides/garden.html)\n\nNotes: Say it slowly.\n';
 const HTML = '<!doctype html><link rel="stylesheet" href="../style/deck.css"><h1>A platform is a garden</h1><img src="art/seed.svg">';
 const enc = (s: string): Uint8Array => new TextEncoder().encode(s);
-const FILES = { 'pages/talk.md': enc(SLIDES), 'slides/garden.html': enc(HTML), 'style/deck.css': enc('@font-face{src:url(fonts/serif.woff2)}h1{color:red}'), 'style/fonts/serif.woff2': new Uint8Array([1]), 'slides/art/seed.svg': enc('<svg/>') };
+const FILES = { 'pages/talk.md': enc(SLIDES), 'slides/garden.html': enc(HTML), 'style/deck.css': enc('@font-face{font-family:"Brand Serif";src:url(fonts/serif.woff2)}h1{color:red;font-family:"Brand Serif"}'), 'style/fonts/serif.woff2': new Uint8Array([1]), 'slides/art/seed.svg': enc('<svg/>') };
 
 function renderer() {
   const fake = fakeFetch([]);
-  const calls: { path: string; files: string[] }[] = [];
+  const calls: { html: string; first: boolean }[] = [];
   const fetch = Object.assign(async (url: string | URL | Request, init?: RequestInit) => {
-    const body = JSON.parse(String(init?.body)) as { path: string; files: Record<string, string> };
-    calls.push({ path: body.path, files: Object.keys(body.files).sort() });
+    const body = JSON.parse(String(init?.body)) as { html: string };
+    calls.push({ html: body.html, first: String(url).endsWith('?first=1') });
     return new Response(PNG, { headers: { 'content-type': 'image/png' } });
   }, { preconnect: fake.fetch.preconnect });
   return { fetch: fetch as typeof globalThis.fetch, calls };
 }
 
 describe('HTML slides', () => {
-  test('the renderer draws a slide with every file it names, followed through its stylesheet, once; a check reads only what was kept', async () => {
+  test('the renderer draws a slide as its page, every file it names carried, followed through its stylesheet, once; a check reads only what was kept', async () => {
     const r = renderer();
     const { ctx } = await bare({ fetch: r.fetch, env: { SLIDE_RENDERER_URL: 'http://renderer.test' } });
     expect(await htmlSlidesFor(ctx, DECK, FILES, 'kept')).toEqual({});
     expect(r.calls).toEqual([]);
     expect(await htmlSlidesFor(ctx, DECK, FILES, 'live')).toEqual({ 'slides/garden.html': PNG });
-    expect(r.calls).toEqual([{ path: 'slides/garden.html', files: ['slides/art/seed.svg', 'style/deck.css', 'style/fonts/serif.woff2'] }]);
+    const css = /href="data:text\/css;base64,([^"]+)"/.exec(r.calls[0]!.html)?.[1] ?? '';
+    expect([r.calls.length, r.calls[0]!.html.includes(`src="data:image/svg+xml;base64,${btoa('<svg/>')}"`), atob(css).includes('url(data:font/woff2;base64,AQ==)')]).toEqual([1, true, true]);
     expect(await htmlSlidesFor(ctx, DECK, FILES, 'live')).toEqual({ 'slides/garden.html': PNG });
     expect(await htmlSlidesFor(ctx, DECK, FILES, 'kept')).toEqual({ 'slides/garden.html': PNG });
     expect(r.calls).toHaveLength(1);
@@ -38,8 +39,9 @@ describe('HTML slides', () => {
     // An ask for one slide draws that slide alone, and a caller that gave up asks for none.
     const two = { ...FILES, 'pages/talk.md': enc(`${SLIDES}\n## The seed\n\nlayout: drawn\n\n![The seed](slides/seed.html)\n`), 'slides/seed.html': enc('<h1>A seed</h1>'), 'style/deck.css': enc('h1{color:green}') };
     expect(await htmlSlidesFor(ctx, DECK, two, 'live', { signal: AbortSignal.abort() })).toEqual({});
-    expect(Object.keys(await htmlSlidesFor(ctx, DECK, two, 'live', { only: { view: 'talk', slide: '2' } }))).toEqual(['slides/seed.html']);
-    expect(r.calls.slice(2).map((c) => c.path)).toEqual(['slides/seed.html']);
+    // A caller that waits on the slide asks the renderer to draw it first.
+    expect(Object.keys(await htmlSlidesFor(ctx, DECK, two, 'live', { only: { view: 'talk', slide: '2' }, waiting: true }))).toEqual(['slides/seed.html']);
+    expect(r.calls.slice(2).map((c) => [c.html.includes('A seed'), c.first])).toEqual([[true, true]]);
   });
 
   test('a deck saves with an HTML slide, the markup and every file it names kept as plain text where they are text, and an agent patches it at its address', async () => {

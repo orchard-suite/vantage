@@ -9,6 +9,7 @@ import { renderSvg } from '../render-svg.ts';
 import { assetHref, dataUrl, mimeOf, type DeckResources } from '../hrefs.ts';
 import { awayPicture, awayView, splitAway, type AwaySource } from '../away.ts';
 import { isHtmlSlide, slideFiles } from './html.ts';
+import { slideFontProblems } from './slide-fonts.ts';
 import { declaredSize, jpegSize, pngSize } from '../png.ts';
 import { docFileRef, docText } from '../doc-pages.ts';
 import type { Theme, ThemeName } from '../theme.ts';
@@ -28,6 +29,17 @@ export interface DrawnSlide {
   readonly notes?: string;
   readonly frame: SlideFrame;
   readonly svg: string;
+  /** Where its HTML slide shows live over the picture, on the slide, and the page it opens; a reader in the hub has one. */
+  readonly live?: LiveSlide;
+}
+
+/** An HTML slide's own page and the part of the slide it fills. */
+export interface LiveSlide {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly src: string;
 }
 
 export interface DrawnDeck {
@@ -106,21 +118,37 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
     const frame = layoutSlide(content, {
       number: i + 1,
       deckTitle: view.title,
-      figureSize: (f) => (f.kind === 'view' ? viewPicture(f.ref) : pictureSize(fileOf(f))),
+      // An HTML slide is drawn at the slide's own size, so it takes its room whether its picture is drawn yet or not.
+      figureSize: (f) => (f.kind === 'view' ? viewPicture(f.ref) : isHtmlSlide(f.ref) ? { w: RULES.slide.width, h: RULES.slide.height } : pictureSize(fileOf(f))),
       ...(style?.fonts ? { fonts: style.fonts } : {}),
       ...(chrome ? { chrome } : {}),
     });
+    const live = liveOf(frame, (ref) => res.slides?.page?.(docFileRef(view, ref)));
     return {
       id: content.id,
       title: content.title,
       line: content.line,
       layout: content.layout,
       ...(content.notes !== undefined ? { notes: content.notes } : {}),
+      ...(live ? { live } : {}),
       frame,
       svg: linkSvgText(drawSlide(frame, content.layout === 'cover' ? coverTheme(theme, style) : theme, figure, `s${i}`, { ...(style?.logo ? { logo: style.logo.href } : {}), ...(style?.cover ? { cover: style.cover.href } : {}) }), res.keys),
     };
   });
   return { view: view.id, parsed, slides, ...(style ? { style } : {}), styleProblems: resolved.problems, theme };
+}
+
+/** Where a slide's HTML figure shows live: its room, fitted to the slide's shape and centred as its picture is. */
+function liveOf(frame: SlideFrame, page: (ref: string) => string | undefined): LiveSlide | undefined {
+  for (const it of frame.items) {
+    if (it.kind !== 'figure' || it.figure.kind !== 'picture' || !isHtmlSlide(it.figure.ref)) continue;
+    const src = page(it.figure.ref);
+    if (src === undefined) return undefined;
+    const k = Math.min(it.w / RULES.slide.width, it.h / RULES.slide.height);
+    const w = RULES.slide.width * k, h = RULES.slide.height * k;
+    return { x: it.x + (it.w - w) / 2, y: it.y + (it.h - h) / 2, w, h, src };
+  }
+  return undefined;
 }
 
 /** A box's name, in this document or, as `document>id`, in another of the workspace; undefined when it is not there. */
@@ -209,6 +237,12 @@ export function deckDiagnostics(model: Model, res: DeckResources): Diagnostic[] 
     for (const p of deck.styleProblems) out.push({ severity: 'error', code: p.code, message: `deck ${v.id}: ${p.message}`, path: `views.${v.id}.style`, hint: 'Name a style document by its address (workspace/document), or none for the house look (guide#styles)' });
     for (const p of deck.parsed.problems) say(p.line, p.code, p.message, 'guide#deck-slides');
     for (const s of deck.slides) for (const p of s.frame.problems) say(s.line, p.code, `slide ${s.id} (${s.layout}): ${p.message}`, `A slide holds what its layout fits on a ${RULES.slide.width} by ${RULES.slide.height} canvas; cut words, or split the slide (guide#deck-slides)`);
+    // An HTML slide is shown live in each reader's browser and drawn by the renderer: it looks the same in both only with faces it or the set carries.
+    for (const [i, s] of deck.parsed.slides.entries()) {
+      const ref = s.figure?.kind === 'picture' && isHtmlSlide(s.figure.ref) ? docFileRef(v, s.figure.ref) : undefined;
+      if (ref === undefined || !res.assets?.read(ref)) continue;
+      for (const p of slideFontProblems(ref, (path) => res.assets!.read(path))) say(s.line, 'deck-slide-font', `slide ${deck.slides[i]?.id ?? s.id}, ${ref}: ${p}`, 'Carry the face with @font-face and its file, or name a face of the slide font set first, such as "Inter", "Geist", or "Noto Sans" (guide#deck-slides)');
+    }
     const views = new Map(model.views.map((x) => [x.id, x.kind]));
     const kindOf = (f: string): string | undefined => {
       const away = splitAway(f);

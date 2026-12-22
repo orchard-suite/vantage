@@ -5,8 +5,9 @@
  * swipe to move; under the slide, the presenter's panel (deck-notes.ts). A deck never sits on the diagram canvas. The hub sends the
  * slides as one stacked picture; each frame here shows one slide of it by
  * reference, so the deck's pictures load once however many frames show it.
+ * An HTML slide shows its own page live over its picture.
  */
-import type { BundleView } from './bundle.ts';
+import type { BundleView, LiveSlide } from './bundle.ts';
 import { h, iconButton } from './dom.ts';
 import { SpeakerPanel } from './deck-notes.ts';
 
@@ -54,7 +55,33 @@ function frame(source: string, view: BundleView, i: number): SVGSVGElement {
   use.setAttribute('href', `#${source}`);
   slide.appendChild(use);
   svg.appendChild(slide);
+  if (s.live && /^(\/|https?:)/.test(s.live.src)) svg.appendChild(liveSlide(s.live, s.title, view.width, view.deck!.slideHeight));
   return svg;
+}
+
+/**
+ * An HTML slide's own page over its picture (VAN-3033): in a frame that
+ * runs nothing, holds no access of the reader's, and takes no pointer, at
+ * the slide's own size and scaled with the frame, so what is drawn over
+ * it (a comment's region) still shows. The picture under it shows until
+ * the page loads, and wherever the page cannot.
+ */
+function liveSlide(live: LiveSlide, title: string, width: number, height: number): SVGForeignObjectElement {
+  const fo = document.createElementNS(SVG, 'foreignObject');
+  for (const [k, v] of [['x', live.x], ['y', live.y], ['width', live.w], ['height', live.h]] as const) fo.setAttribute(k, String(v));
+  const frame = document.createElement('iframe');
+  frame.className = 'v-slide-live';
+  frame.setAttribute('sandbox', '');
+  frame.setAttribute('referrerpolicy', 'no-referrer');
+  frame.setAttribute('tabindex', '-1');
+  frame.title = title;
+  // An HTML slide is written at the slide's own size, in CSS pixels.
+  frame.style.width = `${width}px`;
+  frame.style.height = `${height}px`;
+  frame.style.transform = `scale(${live.w / width})`;
+  frame.src = live.src;
+  fo.appendChild(frame);
+  return fo;
 }
 
 export class SlideShow {

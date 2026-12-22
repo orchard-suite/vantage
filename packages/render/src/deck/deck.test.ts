@@ -4,6 +4,7 @@ import { loadModelFromText, type ResolvedDeckView } from '@vantage/model';
 import { MapAssetSource } from '../hrefs.ts';
 import { deckDiagnostics } from './deck.ts';
 import { parseDeck } from './parse.ts';
+import { slidePage } from './slide-page.ts';
 
 const names = (id: string): string | undefined => ({ 'web-app': 'Web App', 'orders-api': 'Orders API' })[id];
 
@@ -92,3 +93,40 @@ test('a deck that names what does not exist, lacks its file, or sits in a diagra
   }
 });
 
+
+test('an HTML slide that leaves its face to each browser is refused, and one whose faces it or the slide font set carries is not', () => {
+  const fonts = (files: Record<string, string>): string[] => {
+    const { model } = deckOf('');
+    const assets = new MapAssetSource({ 'pages/review.md': new TextEncoder().encode('## A {#a}\n\nlayout: drawn\n\n![A](slides/a.html)\n'), ...Object.fromEntries(Object.entries(files).map(([p, t]) => [p, new TextEncoder().encode(t)])) });
+    return deckDiagnostics(model, { assets }).filter((d) => d.code === 'deck-slide-font').map((d) => d.message.slice(d.message.indexOf(': ') + 2));
+  };
+  const at = 'slide a, slides/a.html: ';
+  expect(fonts({ 'slides/a.html': '<style>h1{font:600 64px/1.1 serif}</style><h1>Hi</h1>' })).toEqual([`${at}it names serif first, which leaves the face to each browser`]);
+  expect(fonts({ 'slides/a.html': '<h1>Hi</h1>' })).toEqual([`${at}it names no face, so each browser would pick its own`]);
+  // A face named through a custom property is the property's face.
+  expect(fonts({ 'slides/a.html': '<style>:root{--f:"Brand Face", sans-serif} body{font-family:var(--f)}</style>' })).toEqual([`${at}it names "Brand Face" first, which neither the slide nor the slide font set carries`]);
+  // Carried by its own stylesheet, or one of the set, by any name it answers to.
+  expect(fonts({
+    'slides/a.html': '<link rel="stylesheet" href="../style/deck.css"><style>body{font-family:var(--f)}</style><p style="font-family: \'Noto Sans\', sans-serif">x</p><code style="font: 12px Courier New">y</code>',
+    'style/deck.css': '@font-face{font-family:"Brand Face";src:url(brand.woff2)} :root{--f:"Brand Face", sans-serif} h1{font-family:Arial, sans-serif}',
+  })).toEqual([]);
+});
+
+test('the page of an HTML slide carries its own stylesheets, pictures, and faces, and keeps a quoted style attribute whole', () => {
+  const files: Record<string, string> = {
+    'slides/a.html': '<!doctype html><html><head><link rel="stylesheet" href="../style/deck.css"></head><body style="background:url(\'bg.png\')"><img src="../../outside.png"><a href="b.html">b</a></body></html>',
+    'style/deck.css': '@font-face{font-family:"Brand Face";src:url(fonts/brand.woff2?v=2) format("woff2")}',
+    'style/fonts/brand.woff2': 'FONT',
+    'slides/bg.png': 'PNG',
+  };
+  const page = slidePage('slides/a.html', (p) => (files[p] === undefined ? undefined : new TextEncoder().encode(files[p])))!;
+  const css = /href="data:text\/css;base64,([^"]+)"/.exec(page)?.[1];
+  // The stylesheet comes in with its face written into it, from the stylesheet's own folder.
+  expect(atob(css ?? '')).toContain(`url(data:font/woff2;base64,${btoa('FONT')})`);
+  expect(page).toContain(`style="background:url(data:image/png;base64,${btoa('PNG')})"`);
+  // A path above the document, and a page it links to, stay as written: they load nothing.
+  expect(page).toContain('src="../../outside.png"');
+  expect(page).toContain('href="b.html"');
+  // The slide font set is named at the head, after <head>.
+  expect(page.indexOf('<head><style>@font-face')).toBeGreaterThan(0);
+});
