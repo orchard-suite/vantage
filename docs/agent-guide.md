@@ -2897,6 +2897,13 @@ Settings, and nobody writes a team journal yet; it only reads.
   them, and `#version:<id>` reads one. A person compares versions and
   rolls back to any one on the space's Journal tab; a rollback is a new
   version, so nothing is lost.
+- Words that should never have been written on a day (a person's own
+  circumstances, a secret) leave its saved versions too: take them off
+  the page, then `vantage_strike` with the day as `address` and each
+  passage in `text`, exactly as an old version reads. Every saved
+  version reads `[struck]` in its place, and the old text leaves the
+  page store. The day's authors strike; the audit log keeps that a
+  strike happened, never the words.
 - A person's follow-ups are items and their own decisions are records,
   never pages (VAN-3116): file a follow-up to their space's Agent
   watchlist, the type built on `follow-up` (guide#follow-ups), and
@@ -3244,19 +3251,20 @@ record.
   same decision, or `vantage_decision_supersede` when its direction is
   abandoned outright. Run `dryRun: true` first: it answers the same
   list, or that the record can be discarded.
-- `vantage_decision_strike` takes words out of a record's history that
-  should never have been written there: a person's own circumstances, a
-  secret, a name. Take them out of the record first with `vantage_patch`,
-  with a `message` that does not repeat them; the strike refuses words
-  the record still holds. Then send each passage in `text`, exactly as
-  `vantage_history` shows it: in a line, in an earlier revision, or in
-  `said:`. Every earlier revision's line and snapshot, a waiting
-  revision, and the record's audit entries read `[struck]` in its place.
-  A passage the history does not hold refuses the whole strike. Those
-  who rule the record strike any passage. Anyone else takes back only
-  their own words: a passage found nowhere but in revisions, a waiting
-  revision, and audit entries they wrote. The audit log keeps that a
-  strike happened, never the words.
+- `vantage_strike` takes words out of a record's history that should
+  never have been written there: a person's own circumstances, a secret,
+  a name. Take them out of the record first with `vantage_patch`, with a
+  `message` that does not repeat them; the strike refuses words the
+  record still holds. Then send the record as `address` and each passage
+  in `text`, exactly as `vantage_history` shows it: in a line, in an
+  earlier revision, or in `said:`. Every earlier revision's line and
+  snapshot, a waiting revision, and the record's audit entries read
+  `[struck]` in its place. A passage the history does not hold refuses
+  the whole strike. Those who rule the record strike any passage. Anyone
+  else takes back only their own words: a passage found nowhere but in
+  revisions, a waiting revision, and audit entries they wrote. The audit
+  log keeps that a strike happened, never the words. A journal day
+  takes the same tool (guide#journal).
 - `vantage_decision_fold` joins a record that amends or restates another
   into it, `into:` the one that stays (VAN-3087). The folded record goes;
   its number becomes an alias of the one that stays, resolves to it, and
@@ -3271,7 +3279,7 @@ record.
   one decision. You rule both records. Run `dryRun: true` first: it answers
   what it would rewrite, what it cannot, and the items it would relink.
 - The record tools that are not text (`vantage_decision_supersede`,
-  `vantage_decision_move`, `vantage_decision_fold`, `vantage_decision_discard`, `vantage_decision_strike`, `vantage_decision_import`,
+  `vantage_decision_move`, `vantage_decision_fold`, `vantage_decision_discard`, `vantage_decision_import`,
   `vantage_decision_next`, `vantage_registries`) are called through
   `vantage_tool`.
 - Link each record to what it governs with `governs`, one line each:
@@ -3427,7 +3435,7 @@ way changes it.
 - A `message` says what changed and why in the record's terms. It never
   repeats words you took out, or a person's circumstances. Words that
   reached a record by mistake leave its history too: patch them out,
-  then `vantage_decision_strike` them.
+  then `vantage_strike` them.
 - The hub tells a person's words from an agent's by who wrote them. A
   Decision its person typed with their own hand is their words: their
   agent accepts it as it stands with no `said:`. Once an agent rewrites

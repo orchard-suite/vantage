@@ -2275,7 +2275,9 @@ export interface IndexTarget {
   nothing and answers the day as it stands. Edits apply to the day as it
   stands and need no revision: each edit's old text, found once, holds
   them to the page. A day holds up to 256 KB. A rollback
-  writes the old text as a new version. The five verbs reach it with no
+  writes the old text as a new version. A strike (VAN-0031) replaces
+  passages the day no longer holds with `[struck]` in every saved
+  version, and the old text leaves the page store. The five verbs reach it with no
   verb of its own, `/workspaces/:workspace/journal` serves it over HTTP,
   and the workspace's Journal tab reads it by day, with the day's subjects
   beside its text, the month as a ribbon of how much each day holds, the
@@ -3486,8 +3488,7 @@ the systems they decide about (VAN-3001).
   `/api/v1/documents/:id/decisions`. MCP: `vantage_registries`,
   `vantage_decisions`, `vantage_decision`, `vantage_decision_create`,
   `vantage_decision_update`, `vantage_decision_supersede`,
-  `vantage_decision_move`, `vantage_decision_discard`,
-  `vantage_decision_strike`,
+  `vantage_decision_move`, `vantage_decision_discard`, `vantage_strike`,
   `vantage_decision_next`, `vantage_decision_import`.
 - **Import.** Markdown records (Nygard, MADR, a metadata table, front
   matter) come in with their number, dates, status, decision makers, and

@@ -15,9 +15,9 @@ import { requireWorkspace, requireWorkspaceById, type AccessibleWorkspace } from
 import { badRequest, HttpError } from '../http.ts';
 import { maybe } from '../db/db.ts';
 import { journalWorkspace } from './text.ts';
-import { dayText, isDay, journalRevision, writeDay } from './store.ts';
-import { randomId, sha256Bytes } from '../crypto.ts';
-import { assetKey } from '../documents/assets.ts';
+import { dayText, isDay, writeDay } from './store.ts';
+import { rewriteVersions } from './strike.ts';
+import { randomId } from '../crypto.ts';
 
 /** What puts a moved passage back. */
 export interface PassageBack {
@@ -42,25 +42,6 @@ const cut = (text: string, at: number, length: number): string => {
   const left = `${text.slice(0, at).trimEnd()}${text.slice(0, at).trim() && text.slice(at + length).trim() ? '\n\n' : ''}${text.slice(at + length).trimStart()}`;
   return left.trim() ? `${left.trimEnd()}\n` : '';
 };
-
-/** Cuts a moved passage from every version of the open day that still holds it, so no version of the open journal keeps it (VAN-2025). */
-async function scrub(ctx: AppContext, home: AccessibleWorkspace, day: string, passage: string): Promise<number> {
-  const rows = await ctx.db.query<{ id: string; hash: string }>('select id, hash from journal_versions where workspace_id = $1 and day = $2', [home.id, day]);
-  let n = 0;
-  for (const v of rows) {
-    const bytes = await ctx.blob.get(assetKey(home.org_id, v.hash));
-    if (!bytes) continue;
-    let text = new TextDecoder().decode(bytes);
-    if (!text.includes(passage)) continue;
-    for (let at = text.indexOf(passage); at >= 0; at = text.indexOf(passage)) text = cut(text, at, passage.length);
-    const data = new TextEncoder().encode(text);
-    const hash = await sha256Bytes(data);
-    await ctx.blob.put(assetKey(home.org_id, hash), data, 'text/markdown');
-    await ctx.db.query('update journal_versions set hash = $2, size = $3, revision = $4 where id = $1', [v.id, hash, data.byteLength, journalRevision(text)]);
-    n++;
-  }
-  return n;
-}
 
 /** A passage in a person's area with where it sat on the open day. */
 export interface PlacedPassage {
@@ -92,7 +73,12 @@ export async function movePassage(ctx: AppContext, p: Principal, from: string, d
   await write(ctx, p, home, day, cut(now.text, at, passage.length), now.revision, p.surface, 'a passage moved to the restricted area');
   const anchor = now.text.slice(Math.max(0, at - ANCHOR), at).trimEnd();
   await ctx.db.query('insert into area_passages (id, org_id, area_id, day, text, anchor) values ($1, $2, $3, $4, $5, $6)', [randomId(), area.org_id, area.id, day, passage.trim(), anchor]);
-  const scrubbed = await scrub(ctx, home, day, passage);
+  // No version of the open journal keeps it (VAN-2025).
+  const scrubbed = await rewriteVersions(ctx, home, day, (text) => {
+    let out = text;
+    for (let at = out.indexOf(passage); at >= 0; at = out.indexOf(passage)) out = cut(out, at, passage.length);
+    return out;
+  });
   ctx.log.info('journal.passage.moved', { from: home.id, to: area.id, day, chars: passage.length, scrubbed });
   return { area, back: { from: home.id, day, text: passage, anchor } };
 }

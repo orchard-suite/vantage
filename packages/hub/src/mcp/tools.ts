@@ -42,6 +42,8 @@ import { writeDeckFrom } from '../documents/deck-from.ts';
 import { documentLink } from '../text/links.ts';
 import { journalWorkspace, versionLine } from '../journal/text.ts';
 import { dayVersions } from '../journal/store.ts';
+import { dayStrikeText, strikeDay } from '../journal/strike.ts';
+import { strikeFromHistory, strikeText } from '../decisions/strike.ts';
 import { DATED, inWindow, nextPage, windowOf, type Dated } from './dated.ts';
 
 
@@ -300,6 +302,24 @@ export function registerHubTools(server: McpServer, ctx: AppContext, p: Principa
       const { d } = await doc(a.workspace, a.document, 'viewer');
       const versions = await listVersions(ctx.db, d.id, limit + 1, w, skip);
       return page(versions, (v) => `${v.id}  ${clockOf(v.created_at)}  ${v.surface}  ${v.credit_user_id ?? '-'}${v.credit_user_id !== v.author_user_id ? ' (housekeeping)' : ''}  ${v.message || '(no message)'}${v.parent_id ? '' : '  [root]'}`, 'no versions');
+    }),
+  );
+
+  server.registerTool(
+    'vantage_strike',
+    {
+      description:
+        "Strike words from the history of a decision record or a journal day that should never have been written there: a person's own circumstances, a secret, a name. First take them off what it reads now (vantage_patch), then strike each passage, copied exactly as an old revision or version reads. Every earlier revision or version reads [struck] in its place, and a record's audit entries too. On a record, those who rule it strike any passage, and anyone else only words found nowhere but in revisions they wrote; on a journal day, its authors. The audit log keeps that you struck, never the words.",
+      inputSchema: {
+        address: z.string().describe('A record such as SHOP-2001, or a journal day such as ~/journal/2026-12-01'),
+        text: z.array(z.string()).min(1).max(20).describe('Each passage to strike, exactly as the history holds it'),
+      },
+    },
+    guarded<{ address: string; text: string[] }>('vantage_strike', async ({ address, text: passages }) => {
+      const a = parseAddress(address);
+      if (a.kind === 'record') return text(strikeText(await strikeFromHistory(ctx, p, a.ref, { text: passages })));
+      if (a.kind === 'journal-day') return text(dayStrikeText(await strikeDay(ctx, p, a.workspace, a.day, passages)));
+      return text('a strike names a record (SHOP-2001) or a journal day (~/journal/2026-12-01)', true);
     }),
   );
 
