@@ -45,11 +45,11 @@ describe('an order nothing can start', () => {
     const w = await seeded();
     const key = await w.order(w.p);
     const stuck = await orderReach(w.t.ctx.db, await w.item(key));
-    expect(stuck?.why).toBe('Nothing can start its items. It runs on your machine, but you named no machine as a host, and no conversation stands for its program.');
+    expect(stuck?.why).toBe('No agent of yours is connected on a machine that can run it. No machine is set up to run work, and no conversation runs its program.');
     // Where the estate lets nobody name a host, the one fix is a standing conversation.
     expect(stuck?.fixes).toEqual(['In the conversation that runs its program on that machine, say it stands for its program. An order then wakes it, and it opens the worker.']);
     // Named for another person, the words name them.
-    expect((await orderReach(w.t.ctx.db, await w.item(key), { who: 'Ada', whose: "Ada's" }))?.why).toContain("It runs on Ada's machine, but Ada named no machine");
+    expect((await orderReach(w.t.ctx.db, await w.item(key), { who: 'Ada', whose: "Ada's" }))?.why).toContain("No agent of Ada's is connected");
   });
 
   test('a host on the machine, or an order on a template, reaches; where hosts are allowed the fix names `vantage host on` first', async () => {
@@ -66,7 +66,7 @@ describe('an order nothing can start', () => {
   test('one written by a session reaches only while a listener on its machine can wake it', async () => {
     const w = await seeded();
     const key = await w.order(w.session);
-    expect((await orderReach(w.t.ctx.db, await w.item(key)))?.why).toContain('the session that wrote it cannot be woken: laptop-1 has no listener');
+    expect((await orderReach(w.t.ctx.db, await w.item(key)))?.why).toContain('The conversation that wrote the order cannot be reached: nothing on laptop-1 is listening for the hub');
     await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: SEAT.machine, apps: ['t3'] });
     expect(await orderReach(w.t.ctx.db, await w.item(key))).toBeUndefined();
   });
@@ -79,7 +79,7 @@ describe("the order an item's page leads with", () => {
     const key = await w.order(w.p);
     const lead = await orderLeadOf(w.t.ctx, w.p, await findItem(w.t.ctx, w.p, w.goal));
     expect(lead).toMatchObject({ key, title: 'Ship the price cache', self: false, url: `/w/${w.own.slug}/work/${key}` });
-    expect(lead?.says).toStartWith('Nothing can start its items.');
+    expect(lead?.says).toStartWith('No agent of yours is connected');
     expect((await orderLeadOf(w.t.ctx, w.p, await findItem(w.t.ctx, w.p, key)))?.self).toBe(true);
   });
 });

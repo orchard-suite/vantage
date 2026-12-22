@@ -444,7 +444,7 @@ const DAY = 86_400_000;
  * so it is always open (VAN-3028); every change to a risk is tracking it,
  * and every change to a request is triage (VAN-3029).
  */
-function kindAct(def: KindDef): Act | undefined {
+export function kindAct(def: KindDef): Act | undefined {
   switch (rootOf(def)) {
     case 'proposal':
       return 'work';

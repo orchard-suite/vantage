@@ -39,7 +39,8 @@
  */
 import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
-import { OPEN_WAIT, STALE, WAIT_LINKS, stepPartSql } from './sql-rules.ts';
+import { ordersHolding } from './order-items.ts';
+import { ASKED_OUTSIDE, OPEN_WAIT, STALE, WAIT_LINKS, stepPartSql } from './sql-rules.ts';
 
 export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'waiting', 'freed', 'released', 'orphan', 'unproven', 'unclear'] as const;
 export type Fact = (typeof FACTS)[number];
@@ -136,6 +137,46 @@ const ORPHAN = `(${RELEASED} and coalesce(i.open_lines, 0) = 0 and not ${WAITS} 
 
 /** Free to start: not started, nobody at it, not stale, and every item it waits on done or parked, with at least one wait that ended well (VAN-0007, VAN-3156), or the day it starts has come (VAN-3140). */
 const FREED = `(i.class = 'not-started' and ${UNCLAIMED} and not ${WAITS} and not ${STALE} and (${START_DAY} or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and (exists (select 1 from catalog_runs cr where l.target like 'run:%' and cr.run_id = split_part(l.target, '#', 2) and cr.state = 'succeeded') or exists (select 1 from decisions d where l.target like 'record:%' and d.id = substr(l.target, 8) and d.status = 'accepted') or exists (select 1 from items w where w.id = l.target)))))`;
+
+/** The item (aliased `i`, its kind `k`) stands in a state its lifecycle marks: set aside, or started and at rest. */
+const marked = (mark: 'aside' | 'rest'): string => `exists (select 1 from jsonb_array_elements(k.definition -> 'states') ms where ms ->> 'id' = i.state and coalesce((ms ->> '${mark}')::boolean, false))`;
+
+/** The item stands in its kind's inbox, as the gate reads one: its first state, not started, with a move on to another state not started. */
+const IN_INBOX = `(i.class = 'not-started' and i.state = k.definition -> 'states' -> 0 ->> 'id' and exists (select 1 from jsonb_array_elements(k.definition -> 'moves') im join jsonb_array_elements(k.definition -> 'states') ib on ib ->> 'id' = im ->> 'to' where im ->> 'from' = i.state and ib ->> 'class' = 'not-started'))`;
+
+/** A request from outside the team that nobody has answered (VAN-3214): the one item that is asked "Should we do this?". */
+export const INCOMING = `(${IN_INBOX} and ${ASKED_OUTSIDE})`;
+
+/** Not started, and the way on from its state is an approval or a check (VAN-5043): nobody builds it until it has that yes. */
+export const UNAPPROVED = `(i.class = 'not-started' and ${AT_A_GATE})`;
+
+/** An open order holds the item (aliased `i`): it is handed out, and starts by itself when its turn comes. */
+const IN_LINE = `exists ${ordersHolding('i.id')}`;
+
+/**
+ * Where an item stands for a person who wants to start work (VAN-5084),
+ * each item in exactly one:
+ * - ready: nothing is in its way, and nobody is on it.
+ * - blocked: it waits on something open, by the one waits rule, on an answer to a question open on it, or on the approval that lets it be built.
+ * - moving: it is under way, someone holds it or claims it, or it is in line in an open order.
+ * - incoming: a request from outside the team, not answered yet.
+ * - aside: dropped, or set aside by its owner.
+ * - done.
+ */
+export const READINESS = ['ready', 'blocked', 'moving', 'incoming', 'aside', 'done'] as const;
+export type Readiness = (typeof READINESS)[number];
+
+/** Whether a word names where an item stands. */
+export const isReadiness = (v: string): v is Readiness => (READINESS as readonly string[]).includes(v);
+
+/** Where the item (aliased `i`, its kind `k`) stands, as one word. The list's start grouping, its counts, and an item's own page read this one rule. */
+export const READINESS_SQL = `(case when i.class = 'done' then 'done' when i.class = 'parked' or ${marked('aside')} then 'aside' when ${INCOMING} then 'incoming'
+  when (i.class = 'in-progress' and not ${marked('rest')}) or not ${UNCLAIMED} or ${IN_LINE} then 'moving' when ${WAITS} or ${ASKED} or ${UNAPPROVED} then 'blocked' else 'ready' end)`;
+
+/** Where one item stands now, read the way a list reads it. */
+export async function readinessOf(db: Db, itemId: string): Promise<Readiness | undefined> {
+  return (await db.query<{ r: Readiness }>(`select ${READINESS_SQL} as r from items i join item_kinds k on k.id = i.kind_id where i.id = $1`, [itemId]))[0]?.r;
+}
 
 /** The condition a list of items (aliased `i`, its kind `k`) adds to hold only the items with a fact. */
 export function factWhere(fact: Fact): string {

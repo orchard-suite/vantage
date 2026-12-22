@@ -150,8 +150,8 @@ export async function floor(hub: CaseHub, ada: Caller): Promise<Floor> {
   const keys: string[] = [];
   for (const [want, parent, title, body] of parts) {
     const key = await file('work', want, title, body, { size: 'small' });
-    // Ada accepts each as her program's, shapes it, and approves its plan.
-    await act(ada, { item: key, link: { rel: 'part-of', target: parent } }, { item: key, move: 'shaping' }, { item: key, move: 'ready' });
+    // Ada filed each, so it is her program's from the start (VAN-3214); she shapes it and approves its plan.
+    await act(ada, { item: key, link: { rel: 'part-of', target: parent } }, { item: key, move: 'ready' });
     keys.push(key);
   }
   const [cache, shown, history, keep, pick, remove, suggest, charge] = keys as [string, string, string, string, string, string, string, string];

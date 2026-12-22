@@ -10,7 +10,7 @@ import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { useWrite } from '../lib/write.ts';
 import { everyone } from '../lib/people.ts';
 import { WriteError } from '../kit/controls.tsx';
-import { Nobody, PersonLine } from '../kit/marks.tsx';
+import { AgentFace, Nobody, PersonLine } from '../kit/marks.tsx';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { Fact } from './item-lead.tsx';
 
@@ -75,7 +75,27 @@ export function OwnerFact({ m }: { readonly m: ItemModel }) {
 export function HoldersFact({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
   const [open, setOpen] = useState(false);
-  const who = m.holders.length ? m.holders.map((h) => <PersonLine key={h} who={toWho(h)} me={m.me} />) : <Nobody />;
+  // An agent at work is who works on it: the person it works for is said by the card, and is not said twice here.
+  const floor = m.agents?.floor && m.agents.floor.state !== 'stopped' ? m.agents.floor : undefined;
+  const part = m.run?.live && m.run.live.key !== m.key ? m.run.live.builder : undefined;
+  const agent = floor ? `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}` : part;
+  const people = floor && floor.person.id === m.reader ? m.holders.filter((h) => h !== m.me) : m.holders;
+  const who =
+    agent || people.length ? (
+      <>
+        {agent ? (
+          <span className="who-line">
+            <AgentFace label={agent} live size="sm" />
+            <span>{agent}</span>
+          </span>
+        ) : null}
+        {people.map((h) => (
+          <PersonLine key={h} who={toWho(h)} me={m.me} />
+        ))}
+      </>
+    ) : (
+      <Nobody />
+    );
   if (!m.assign?.hold) return <Fact label="Working on it">{who}</Fact>;
   const hold = (person: string): void => void w.run('POST', `${m.api}/hold`, { person }).then((ok) => ok && setOpen(false));
   const release = (person: string): void => void w.run('POST', `${m.api}/release`, { person });

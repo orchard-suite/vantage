@@ -118,10 +118,9 @@ describe('an item page in plain words', () => {
     expect([page(card({})).hero?.look, page(card({ holders: [] })).hero?.look, page(card({ holders: [], state: 'planned', class: 'not-started' })).hero]).toEqual(['building', 'paused', undefined]);
   });
 
-  test('work it waits on that has not started is a warning, and the forecast leads with its two dates and its range', () => {
+  test('the forecast leads with its two dates and its range, counted from the work it waits on', () => {
     setSystemTime(new Date('2026-11-29T18:00:00Z'));
     const m = page(card({ outlook: { p50: '2026-12-02', p85: '2026-12-03', basis: 'Based on how long 82 past items took.', fromParts: false, waits: [{ key: 'SHOP-49', title: 'Build the pipeline kit.', class: 'not-started' }] } }));
-    expect(m.waits?.html).toBe('<b>Waits on <a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a></b><a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a>, Build the pipeline kit, has not started. This work is under way, but it cannot finish before that does.');
     expect([m.forecast?.head, m.forecast?.sub, m.forecast?.review]).toEqual(['Likely Wed, Dec 2', 'almost surely by Thu, Dec 3', false]);
     expect(m.forecast?.range).toEqual({ likely: 0.6, surely: 0.8, likelyText: 'Wed, Dec 2', surelyText: 'Thu, Dec 3' });
     expect(m.forecast?.basis.html).toBe('Based on how long 82 past items took. Counted from when <a class="key" href="/w/shop/work/SHOP-49">SHOP-49</a> (Build the pipeline kit) finishes.');
@@ -160,13 +159,13 @@ describe('an item page in plain words', () => {
       { to: 'open', label: 'Reopen, to Open', button: 'Reopen', note: 'none', way: 'back' },
       { to: 'dropped', label: 'Drop, to Dropped', button: 'Drop', note: 'required', way: 'aside' },
     ]);
-    // The track runs the states that lead to done; a parked one stands aside of it.
+    // The road runs the states that lead to done; a parked one stands aside of it, and an item parked marks none.
     expect(m.track).toEqual([
       { text: 'Open', at: 'past' },
       { text: 'Doing', at: 'now' },
       { text: 'Shipped', at: 'next' },
     ]);
-    expect(itemModel(WS, base(card(), { lifecycle: { states, at: 'dropped' } })).track).toBeUndefined();
+    expect(itemModel(WS, base(card(), { lifecycle: { states, at: 'dropped' } })).track?.map((x) => x.at)).toEqual(['next', 'next', 'next']);
   });
 
   test('it is the reader\'s move only when the one fold names them as who moves next (ORC-4026)', () => {
@@ -183,7 +182,7 @@ describe('an item page in plain words', () => {
     const m = itemModel(WS, base(card({ criteria: [{ n: 1, text: 'The kit answers', tick: null }] }), { body }));
     const b = m.body?.kind === 'work' ? m.body : undefined;
     expect(b?.lead?.html).toContain('Every app calls the kit.');
-    expect(b?.after?.html).toContain('Later.');
+    expect(b?.sections.map((x) => [x.title, x.first])).toEqual([['Notes', 'Later']]);
     expect(b?.agent?.html).toContain('Read the kit.');
     expect(JSON.stringify(b)).not.toContain('Done when');
     expect(JSON.stringify(b)).not.toContain('reason: r');
@@ -197,9 +196,8 @@ describe('an item page in plain words', () => {
     expect(m.forecast?.basis.html).toContain('33 past items by user took.');
   });
 
-  test('work it waits on that is under way warns of nothing, and the raw forecast line is not repeated', () => {
+  test('the raw forecast line is not repeated beside the forecast', () => {
     const m = page(card({ forecast: '50% by 2026-12-02', outlook: { p50: '2026-12-02', p85: '2026-12-03', basis: 'Based on how long 3 past items took.', fromParts: false, waits: [{ key: 'SHOP-49', title: 'Build the kit', class: 'in-progress' }] } }));
-    expect(m.waits).toBeUndefined();
     expect(prop(m, 'Forecast')).toBeUndefined();
   });
 
@@ -240,7 +238,7 @@ describe("an item's place among the others (VAN-5011)", () => {
   });
 
   test('links read by relation in both directions', () => {
-    expect(page(card({ related: TREE }), WS).links?.groups.map((g) => g.label)).toEqual(['Waits on', 'Frees', 'Decisions']);
+    expect(page(card({ related: TREE }), WS).links?.groups.map((g) => g.label)).toEqual(['Blocked by', 'Frees', 'Decisions']);
   });
 
   test('a forecast from its parts links to them and names the part that sets the date', () => {
@@ -283,9 +281,9 @@ describe("the band says what the reader's move decides", () => {
   const move = (to: string, label: string): MoveOption => ({ to, toText: to, label, needs: [], approval: true, people: false, agents: false, independent: false });
   const at = (state: string, moves: readonly MoveOption[]): ItemModel => itemModel(WS, base(card({ state }), { lifecycle: { states: AGENTIC, at: state }, moves }));
 
-  test('out of the first state it asks whether to do it at all, and out of shaping whether the plan is ready', () => {
-    expect(at('triage', [move('shaping', 'approve'), move('declined', 'decline')]).state.ask).toBe('Should we do this?');
-    expect(at('shaping', [move('ready', 'approve'), move('declined', 'decline')]).state.ask).toBe('Is the design ready to build?');
+  test('work the team filed is never asked whether to do it, and a task that is the reader\'s says what Done frees (VAN-3214)', () => {
+    expect(at('triage', [move('shaping', 'approve'), move('declined', 'decline')]).state.ask).toBeUndefined();
+    expect(at('shaping', [move('ready', 'approve'), move('declined', 'decline')]).state.ask).toBeUndefined();
     // A task is an act, never a decision to take on: one that is the reader's says Done ends it and what Done frees, and Done leads.
     const step = (o: Partial<ItemPageModel>): ItemModel => itemModel(WS, base(card({ state: 'open', class: 'not-started', related: { ...NONE, links: TREE.links }, moving: { kind: 'person', who: 'u1', since: '2026-11-29T00:00:00.000Z' } }), { moves: [move('doing', 'start'), move('done', 'done')], task: true, doneTo: 'done', ...o }));
     expect(step({ reader: 'u1' }).state).toMatchObject({ ask: 'This step is yours. Do it, then press Done. That frees SHOP-60, Retire the old pipeline.', lead: 'done' });
@@ -295,10 +293,9 @@ describe("the band says what the reader's move decides", () => {
   const shaping = (plan: NonNullable<Card['plan']>, o: Partial<ItemPageModel> = {}): ItemModel =>
     itemModel(WS, base(card({ state: 'shaping', plan }), { lifecycle: { states: AGENTIC, at: 'shaping' }, moves: [move('ready', 'approve'), move('declined', 'decline')], step: { state: 'shaping', step: 'Shaping', button: 'Shape it with Sprout' }, me: 'user@example.com', ...o }));
 
-  test('a plan that lacks what its approval needs says what is missing, offers no Approve, leads with Shape it with Sprout (VAN-5043), is the reader\'s move while their own agents sit idle, and names a declined item it waits on', () => {
+  test('a plan that lacks what its approval needs says what is missing, leads with Shape it with Sprout (VAN-5043), is the reader\'s move while their own agents sit idle, and names a declined item it waits on', () => {
     const m = shaping({ ready: false, missing: ['a Done when list', 'a size'], to: 'ready' });
-    expect(m.state.ask).toBe('Its plan is not ready. It needs a Done when list and a size.');
-    expect(m.state.moves.map((o) => o.to)).toEqual(['declined']);
+    expect(m.shape).toEqual({ ready: false, missing: 'a Done when list and a size', to: 'ready' });
     expect(m.sprout).toEqual({ button: 'Shape it with Sprout', lead: true });
     expect(m.sendBack).toBeUndefined();
     // The reader's own agents hold the approval and none works it: no agent starts by itself, so the press is the reader's, never "Not your move".
@@ -313,7 +310,7 @@ describe("the band says what the reader's move decides", () => {
 
   test('a ready plan says who wrote it, asks whether it is good enough to build, and offers Send back to its writer', () => {
     const m = shaping({ ready: true, missing: [], to: 'ready', by: 'runner on box-1 for writer@example.com', writer: 'writer@example.com' });
-    expect(m.state.ask).toBe('Written by runner on box-1 for writer@example.com. Is this design good enough to build?');
+    expect(m.shape).toEqual({ ready: true, missing: '', by: 'runner on box-1 for writer@example.com', to: 'ready' });
     expect(m.state.moves.map((o) => o.to)).toEqual(['ready', 'declined']);
     expect(m.sprout).toEqual({ button: 'Shape it with Sprout', lead: false });
     expect(m.sendBack).toBe('writer@example.com');

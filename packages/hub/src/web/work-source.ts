@@ -25,13 +25,17 @@ import { STAGE_WORDS, type WorkBehind } from '../tracking/work-behind.ts';
 import { waitsOnWork } from '../tracking/request-work.ts';
 import { NO_FACTS, type Facts } from '../catalog/features.ts';
 import { featureCell, featureGroupOf, featureGrouping } from './work-features.ts';
+import type { Readiness } from '../tracking/facts.ts';
+import type { StartRow } from '../tracking/start-rows.ts';
 
 /** A row as the page read it: the item, the columns it asked for, and its forecast. */
 export interface ItemRow extends Row {
   readonly columns?: Readonly<Record<string, string>>;
   readonly forecast?: { readonly p50: string; readonly p85: string };
   /** The agent run that works it now, as the Floor reads it: its last step, how long it has run, and what it has cost. */
-  readonly working?: { readonly step?: string; readonly ms: number; readonly spend?: string };
+  readonly working?: { readonly step?: string; readonly ms: number; readonly spend?: string; /** Its conversation's page. */ readonly href?: string };
+  /** What it says about starting it, where the page read that (VAN-5084). */
+  readonly start?: StartRow;
   /** The work behind it, where the page read it. */
   readonly work?: WorkBehind;
 }
@@ -90,6 +94,7 @@ export function itemProps(k: KindDef | undefined): Prop[] {
     { id: 'parent', text: 'Parent', track: 'minmax(90px,auto)' },
     { id: 'parts', text: 'Parts', track: 'minmax(80px,auto)' },
     { id: 'waits', text: 'Blocked', track: 'minmax(110px,auto)' },
+    { id: 'next', text: 'Next step', track: 'minmax(120px,auto)' },
     { id: 'failed', text: 'Failed', track: 'minmax(72px,auto)' },
     { id: 'created', text: 'Filed', track: 'minmax(80px,auto)' },
     { id: 'updated', text: 'Updated', track: 'minmax(80px,auto)' },
@@ -100,6 +105,40 @@ export function itemProps(k: KindDef | undefined): Prop[] {
 /** The orders the item query reads (VAN-3042), the kind's hand order first. */
 export function itemOrders(k: KindDef | undefined): Choice[] {
   return [...(k ? [{ id: 'rank', text: 'By hand' }] : []), { id: 'updated', text: 'Updated' }, { id: 'created', text: 'Created' }, { id: 'age', text: 'Longest in its state' }, { id: 'forecast', text: 'Forecast' }, { id: 'key', text: 'Key' }];
+}
+
+/** The groups of a list read by what can start (VAN-5084), in the order a person works them: start, unblock, watch, answer, and what is set aside. */
+const STANDS: readonly (Pick<Group, 'text' | 'pill' | 'note' | 'folded' | 'kept'> & { readonly id: Readiness; /** What its head says while it holds nothing. */ readonly none?: string })[] = [
+  { id: 'ready', text: 'Can start now', pill: 'ready', kept: true },
+  { id: 'blocked', text: 'Blocked', pill: 'blocked', note: 'Start what is in the way first.', kept: true, none: '' },
+  { id: 'moving', text: 'In progress', pill: 'work', kept: true, none: 'Each row here says who is on it, with Open the conversation.' },
+  { id: 'incoming', text: 'New requests', pill: 'ask', note: 'Accept, decline, or mark a duplicate.' },
+  { id: 'aside', text: 'Set aside', pill: 'plain', folded: true },
+  { id: 'done', text: 'Done', pill: 'done', folded: true },
+];
+
+/** The grouping by what can start: every group with how many it holds in all, and where the rest of each is. */
+function startGrouping(counts: Readonly<Record<string, number>> | undefined, more: ((stands: string) => string) | undefined): Grouping {
+  return {
+    id: 'start',
+    text: 'What can start',
+    groups: STANDS.map(({ none, note: said, ...g }): Group => {
+      const count = counts ? (counts[g.id] ?? 0) : undefined;
+      const note = count === 0 && none !== undefined ? none : said;
+      return { ...g, ...(note ? { note } : {}), ...(count !== undefined ? { count } : {}), ...(more && count ? { more: { text: `All ${count} ${g.text.toLowerCase()}`, href: more(g.id) } } : {}) };
+    }),
+  };
+}
+
+/** What a person does next about a row: start it, what it comes after, or who is on it. None where the row says nothing. */
+function nextCell(r: ItemRow): Cell | undefined {
+  const s = r.start;
+  if (s?.stands === 'ready') return s.builds || s.frees ? { kind: 'next', ...(s.builds ? { start: { key: r.key, api: `/api/v1/items/${encodeURIComponent(r.key)}` } } : {}), ...(s.frees ? { frees: s.frees } : {}) } : undefined;
+  if (s?.stands === 'blocked') return { kind: 'next', after: s.after.map((a) => ({ text: a.text, ...(a.key && a.workspace ? { href: itemUrl(a.workspace, a.key) } : {}), ...(a.title ? { title: a.title } : {}) })), ...(s.day ? { day: shortDay(s.day) } : {}) };
+  if (s?.stands !== 'moving') return undefined;
+  const on: Mark | undefined = r.agent ? { kind: 'agent', who: r.agent, live: r.beats === true } : r.holders[0] ? { kind: 'person', who: r.holders[0] } : undefined;
+  if (on || r.working?.href) return { kind: 'next', ...(on ? { on } : {}), ...(r.working?.href ? { talk: r.working.href } : {}) };
+  return s.line ? { kind: 'next', line: { href: itemUrl(s.line.workspace, s.line.key), title: s.line.title } } : undefined;
 }
 
 /** A label's title as a heading says it. */
@@ -118,7 +157,7 @@ const epicGroup = (r: ItemRow): string => epicOf(r) ?? (!parentOf(r) && r.column
 const choiceLabels = (k: KindDef | undefined) => labelsOf(k).filter((l) => l.type === 'choice' && l.choices?.length);
 
 /** The groupings a list of a kind can make, with the groups of each; counts by state come from the page's own count. */
-export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string; /** The day grouping, which reads every row it holds (work-day.ts). */ readonly days?: Grouping; /** Each epic's and each plan's title by its key, for the groups of the Epic and Plan groupings. */ readonly titles?: ReadonlyMap<string, string>; /** The space's check level: a free lifecycle shows its review only where a check asks for one (VAN-3154). */ readonly check?: StepLevel<'check'>; /** The features and domains the rows name, read live from the catalog, where the list groups by them. */ readonly facts?: Facts }): Grouping[] {
+export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string; /** The day grouping, which reads every row it holds (work-day.ts). */ readonly days?: Grouping; /** Each epic's and each plan's title by its key, for the groups of the Epic and Plan groupings. */ readonly titles?: ReadonlyMap<string, string>; /** The space's check level: a free lifecycle shows its review only where a check asks for one (VAN-3154). */ readonly check?: StepLevel<'check'>; /** The features and domains the rows name, read live from the catalog, where the list groups by them. */ readonly facts?: Facts; /** How many stand in each place for a person who wants to start work, and where the rest of each is, where the page counted them. */ readonly startCounts?: Readonly<Record<string, number>>; readonly startMore?: (stands: string) => string }): Grouping[] {
   const seen = (f: (r: ItemRow) => string): Group[] => [...new Set(rows.map(f))].filter(Boolean).sort().map((v) => ({ id: v, text: v }));
   const owners = seen((r) => r.owner ?? '').map((g): Group => ({ ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
   const holders = seen((r) => r.agent ?? r.holders[0] ?? '').map((g): Group => (rows.some((r) => r.agent === g.id) ? { ...g, mark: { kind: 'agent', who: g.id, live: false } } : { ...g, mark: { kind: 'person', who: g.id }, text: nameOf(g.id) }));
@@ -150,7 +189,7 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
     .map((l) => ({ id: `l-${l.name}`, text: titleOf(l), groups: [...seen((r) => labelText(r.labels[l.name])), { id: '', text: `No ${titleOf(l).toLowerCase()}` }] }));
   const parents: Grouping = { id: 'parent', text: 'Parent', groups: [...seen((r) => parentOf(r) ?? ''), { id: '', text: 'No parent' }] };
   const kinds = seen((r) => r.kind).map((g): Group => ({ ...g, text: rows.find((r) => r.kind === g.id)?.kindName ?? g.text }));
-  return [...(opts.days ? [opts.days] : []), states ?? classes, { id: 'asker', text: 'Filed by', groups: [...askers, { id: '', text: 'The hub' }] }, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Working on it', groups: [...holders, nobodyGroup] }, ...(placed ? [featureGrouping(rows, opts.facts ?? NO_FACTS, opts.titles)] : []), ...labels, ...open, epics, plans, parents, ...(k ? [] : [{ id: 'kind', text: 'Work type', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
+  return [startGrouping(opts.startCounts, opts.startMore), ...(opts.days ? [opts.days] : []), states ?? classes, { id: 'asker', text: 'Filed by', groups: [...askers, { id: '', text: 'The hub' }] }, { id: 'owner', text: roleWords(k).owner, groups: [...owners, nobodyGroup] }, { id: 'holder', text: 'Working on it', groups: [...holders, nobodyGroup] }, ...(placed ? [featureGrouping(rows, opts.facts ?? NO_FACTS, opts.titles)] : []), ...labels, ...open, epics, plans, parents, ...(k ? [] : [{ id: 'kind', text: 'Work type', groups: kinds }]), { id: 'none', text: 'None', groups: [] }];
 }
 
 /** A pill for an item overdue or due soon; none for one that is neither. */
@@ -190,6 +229,8 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
     created: text(shortDay(r.created), { title: `Filed ${r.created}` }),
     ...(r.work ? { work: { kind: 'work', ...r.work } } : {}),
   };
+  const next = nextCell(r);
+  if (next) cells['next'] = next;
   const age = ageCell(cols['moved'], r.class, today);
   if (age) cells['age'] = age;
   const faceOf = (who: string | undefined): Cell => ({ kind: 'face', mark: who ? { kind: 'person', who } : { kind: 'nobody' } });
@@ -208,6 +249,7 @@ export function itemRowOf(k: KindDef | undefined, r: ItemRow, kinds: readonly Ki
   groups['epic'] = epicGroup(r);
   groups['plan'] = planOf(r);
   groups['work'] = r.work?.stage ?? '';
+  groups['start'] = r.start?.stands ?? '';
   groups['feature'] = featureGroupOf(r.labels);
   // An agent at work shows its step, its time, and its spend, as its Floor card does (VAN-5017). Who holds it is the holder's cell, so a claim alone adds no line.
   const w = r.working;
@@ -235,6 +277,9 @@ export const PLACE_GROUPS: readonly string[] = ['feature', 'epic', 'plan', 'owne
 /** What a row of work shows where the list is grouped by a place and nobody chose its fields: where the work stands (VAN-3211). */
 const PLACE_PROPS: readonly string[] = ['l-type', 'plan', 'epic', 'owner', 'state'];
 
+/** Whether a grouping reads the work itself, each piece a row, and never the epic above it (VAN-3211, VAN-5084). */
+export const readsWork = (group: string): boolean => group === 'start' || PLACE_GROUPS.includes(group);
+
 /** A list grouped by a place, with no fields chosen by its reader or its space, shows where each piece of work stands. */
 export function placeShaped<D extends { readonly view: string; readonly group: string; readonly props: readonly string[] }>(d: D, chosen: boolean, offered: readonly { readonly id: string }[]): D {
   if (chosen || d.view !== 'list' || !PLACE_GROUPS.includes(d.group)) return d;
@@ -250,7 +295,7 @@ export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], pr
   return {
     views,
     // The places every piece of work stands in lead the menu (VAN-3211): Domain › Feature, Epic, Plan, Owner, Type.
-    groups: [...PLACE_GROUPS.flatMap((id) => groupings.filter((g) => g.id === id)), ...groupings.filter((g) => !PLACE_GROUPS.includes(g.id))].map((g) => ({ id: g.id, text: g.text })),
+    groups: [...['start', ...PLACE_GROUPS].flatMap((id) => groupings.filter((g) => g.id === id)), ...groupings.filter((g) => g.id !== 'start' && !PLACE_GROUPS.includes(g.id))].map((g) => ({ id: g.id, text: g.text })),
     orders: itemOrders(def),
     props: props.map((p) => ({ id: p.id, text: p.text })),
     columns: def ? 'state' : 'class',

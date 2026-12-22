@@ -6,7 +6,7 @@
  */
 import { itemHref } from './item-href.ts';
 import { startOffer } from '../sprout/item-start.ts';
-import { startsWork } from '../tracking/start.ts';
+import { buildsFor } from '../tracking/start.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import { alignmentOn } from '../tracking/align.ts';
 import { isWorked } from '../tracking/worked.ts';
@@ -38,11 +38,12 @@ import { findersOf } from '../friction/finders.ts';
 import { frictionModel } from './friction-page.ts';
 import { lastWord } from '../tracking/queue.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
-import { asksNote, membersOf, openMoves } from '../tracking/gate.ts';
+import { asksNote, isInbox, membersOf, openMoves } from '../tracking/gate.ts';
 import { barredApprovals, evidenceRows } from './work-evidence.ts';
 import { outcomeOf } from '../desk/other-end.ts';
 import { shippedState } from '../desk/panel.ts';
 import { isOwner } from '../tracking/owner.ts';
+import { readinessOf } from '../tracking/facts.ts';
 import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, find, people } from '../tracking/read.ts';
 import { removableFiles } from '../tracking/detach.ts';
@@ -292,7 +293,10 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       body,
       moves,
       // A state the space's check hides (In review at proof, VAN-3154) is left off the path, unless the item stands in it.
-      lifecycle: { states: def.states.filter((s) => shown.has(s.id) || s.id === f.item.state).map((s) => ({ id: s.id, text: s.text ?? s.id, class: s.class })), at: f.item.state },
+      lifecycle: { states: def.states.filter((s) => shown.has(s.id) || s.id === f.item.state).map((s) => ({ id: s.id, text: s.text ?? s.id, class: s.class, ...(s.rest || s.aside ? { side: true as const } : {}), ...(isInbox(def, s.id) ? { inbox: true as const } : {}) })), at: f.item.state },
+      // Only an item in its kind's inbox can be one, so no other page pays for the read.
+      incoming: (isInbox(def, f.item.state) && (await readinessOf(ctx.dbRead, f.item.id)) === 'incoming') || undefined,
+      mover: card.moving?.kind === 'person' && card.moving.who !== p.userId ? { name: (await people(ctx, [card.moving.who])).get(card.moving.who) ?? 'Someone else', checks: def.moves.some((x) => x.from === f.item.state && x.step === 'check') } : undefined,
       timeline: tl.entries,
       older: tl.older,
       files,
@@ -329,7 +333,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       insight,
       agents: working,
       start: await startOffer(ctx, p, f),
-      builds: (startsWork(f) && !p.module && f.caller.role === 'author' && !f.locked && !f.managed && !f.bundled && f.item.class !== 'done' && f.item.class !== 'parked') || undefined,
+      builds: buildsFor(p, f) || undefined,
       step: f.caller.role === 'author' && !f.locked ? stepJob(f.kind.definition, f.item.state) : undefined,
       alignment,
       reader: p.userId,

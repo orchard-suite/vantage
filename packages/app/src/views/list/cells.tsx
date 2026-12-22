@@ -10,6 +10,7 @@ import { AgentFace, KeyChip, Nobody, NobodyFace, PersonFace, Ring } from '../../
 import { nameOf } from '../../lib/people.ts';
 import { ProgressBar } from '../item-goal.tsx';
 import { toWho } from '../../../../hub/src/auth/address.ts';
+import { NextCell } from './next.tsx';
 
 export function MarkView({ m }: { readonly m: Mark }) {
   switch (m.kind) {
@@ -82,6 +83,8 @@ export function CellView({ c }: { readonly c: Cell }) {
           <span className="work-t">{c.text}</span>
         </span>
       );
+    case 'next':
+      return <NextCell c={c} />;
     case 'waits':
       return (
         <span className="cell bad tag">

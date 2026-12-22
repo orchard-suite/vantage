@@ -7,7 +7,7 @@
  */
 export const PLAN_CSS = `
 .pl-page{display:flex;flex-direction:column;gap:0;padding-bottom:24px;container-type:inline-size}
-.pl-head{padding-bottom:14px;border-bottom:2px solid var(--mark)}
+.pl-head{padding-bottom:14px;border-bottom:1px solid var(--line)}
 .pl-hl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .pl-acts{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pl-pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--r-s);font-size:var(--fs-s);font-weight:var(--w-medium);border:1px solid var(--line2);background:var(--raise);color:var(--ink2);white-space:nowrap}

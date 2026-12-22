@@ -45,7 +45,7 @@ import { unreadableLines } from './tickets.ts';
 import { relatedOf, type Related } from './related.ts';
 import { mirrorFields, mirroredSource, type ItemSource, type MirrorFields } from './mirrored.ts';
 import type { Grade } from './grade.ts';
-import { hasFact } from './facts.ts';
+import { hasFact, READINESS_SQL } from './facts.ts';
 import { releaseField, releaseOf, type releaseUnder, showcaseLine } from './showcase-rules.ts';
 import type { Shot } from './showcase-shape.ts';
 import { orderOf } from './list-order.ts';
@@ -386,6 +386,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       type: "coalesce(nullif(i.labels ->> 'type', ''), 'none')",
       plan: "coalesce((select x.key from items x where x.id = i.plan_id), 'none')",
       epic: `case when i.parent_id is not null then (select x.key from items x where x.id = ${TOP_OF}) when not exists (select 1 from items c where c.parent_id = i.id) then 'none' end`,
+      readiness: READINESS_SQL,
     }[q.countBy];
     // A count answers its largest groups, never more than a page of them; the rest are counted as one.
     const grouped = (await ctx.dbRead.query<{ v: string | null; n: number }>(`select ${col} as v, count(*)::int as n ${from} group by 1 order by 2 desc, 1 limit ${FIND_LIMIT + 1}`, params)).filter((x): x is { v: string; n: number } => x.v !== null);

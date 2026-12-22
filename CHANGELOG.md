@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.144.0](https://github.com/orchard-suite/vantage/compare/v7.143.0...v7.144.0) (2026-12-22)
+
+### Features
+
+* **vantage:** open an item with one card ([701525f](https://github.com/orchard-suite/vantage/commit/701525f826857e29c6793df77e7efc630daf1053))
+
+### Bug Fixes
+
+* **vantage:** quiet the page head's rule ([b46c2ae](https://github.com/orchard-suite/vantage/commit/b46c2ae2b6dea6420ddf35c500b3d4511535776f))
+* **vantage:** fit the item card on a phone ([d0a120c](https://github.com/orchard-suite/vantage/commit/d0a120c4455df14ae307877d8de2eac3d9961b1b))
+
 ## [7.143.0](https://github.com/orchard-suite/vantage/compare/v7.142.1...v7.143.0) (2026-12-21)
 
 ### Features

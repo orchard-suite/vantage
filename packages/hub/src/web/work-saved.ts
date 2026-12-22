@@ -1,9 +1,9 @@
 /**
- * The views across the top of a space's Work tab (VAN-5044, VAN-5073):
- * five the hub keeps (what came in this week, what moves, what is next,
- * the reader's own, and everything), each with how many it holds, then the
- * saved views: the reader's own and those shared in the space. A view is
- * a query; opening one puts its query in the bar, and Save view keeps the
+ * The views across the top of a space's Work tab (VAN-5044, VAN-5073,
+ * VAN-5084): four the hub keeps (what can start, what came in this week,
+ * the reader's own, and everything), each with a number, then the saved
+ * views: the reader's own and those shared in the space. A view is a
+ * query; opening one puts its query in the bar, and Save view keeps the
  * query in force as one, the reader's own or shared with the space. On a
  * phone the strip is one menu.
  */
@@ -12,16 +12,28 @@ import type { SavedQuery } from '../tracking/saved-query.ts';
 import { viewHref } from './work-head.ts';
 import type { ViewId } from './list/display.ts';
 
-/** A view the hub keeps, by its words and its query; Everything has none. Incoming opens first: what was filed this week (VAN-5073). */
-/** The view a space's list opens on: what came in this week. */
+/** What came in this week. */
 export const INCOMING = 'created: -7d';
 
-export const BUILT_VIEWS: readonly { readonly id: string; readonly text: string; readonly query?: string; readonly count: boolean }[] = [
-  { id: 'incoming', text: 'Incoming', query: INCOMING, count: true },
-  { id: 'moving', text: 'Moving', query: 'class: in-progress', count: true },
-  { id: 'next', text: 'Next up', query: 'class: not-started', count: true },
-  { id: 'mine', text: 'Mine', query: 'holder: me', count: true },
-  { id: 'all', text: 'Everything', count: true },
+/** Every piece of work not done, read by what can start (VAN-5084). */
+export const WHAT_CAN_START = 'start: open';
+
+/** The view a space's list opens on: what can start. */
+export const OPENS_ON = WHAT_CAN_START;
+
+/**
+ * A list whose query names where work stands reads by what can start
+ * (VAN-5084): grouped so, each row with its next step, and its choices
+ * kept apart from the list's other views.
+ */
+export const readsByStart = (query: string | undefined): boolean => /(^|\s)-?start:/.test(query ?? '');
+
+/** A view the hub keeps, by its words and its query; Everything has none. `counts` is the query its number counts, where that is not all it holds. */
+export const BUILT_VIEWS: readonly { readonly id: string; readonly text: string; readonly query?: string; readonly counts?: string }[] = [
+  { id: 'start', text: 'What can start', query: WHAT_CAN_START, counts: 'start: ready' },
+  { id: 'incoming', text: 'Incoming', query: INCOMING },
+  { id: 'mine', text: 'Mine', query: 'holder: me' },
+  { id: 'all', text: 'Everything' },
 ];
 
 /** One view in the list. */
@@ -45,12 +57,12 @@ export interface WorkViews {
 /** The query a saved view's link puts in the bar. */
 export const savedClause = (slug: string): string => `saved: ${slug}`;
 
-/** The views list for a space's Work tab: the hub's four with their counts, then the saved views, the one in force marked. */
+/** The views list for a space's Work tab: the hub's four with their numbers, then the saved views, the one in force marked. */
 export function workViews(ws: Pick<AccessibleWorkspace, 'slug' | 'name' | 'role'>, kind: string | undefined, view: ViewId | undefined, query: string | undefined, counts: Readonly<Record<string, number>>, saved: readonly SavedQuery[]): WorkViews {
   const at = (q: string | undefined): string => viewHref(ws, kind, view, { query: q });
   const now = query?.trim() ?? '';
   return {
-    built: BUILT_VIEWS.map((b) => ({ text: b.text, href: at(b.query ?? ''), on: now === (b.query ?? ''), ...(b.count && counts[b.id] !== undefined ? { n: counts[b.id] } : {}) })),
+    built: BUILT_VIEWS.map((b) => ({ text: b.text, href: at(b.query ?? ''), on: now === (b.query ?? ''), ...(counts[b.id] !== undefined ? { n: counts[b.id] } : {}) })),
     saved: saved.map((s) => ({ text: s.name, href: at(savedClause(s.slug)), on: now === savedClause(s.slug), ...(s.space ? { shared: true as const } : {}) })),
     ...(now && !BUILT_VIEWS.some((b) => b.query === now) && !saved.some((s) => now === savedClause(s.slug)) ? { save: { query: now, ...(ws.role === 'author' ? { space: { slug: ws.slug, name: ws.name } } : {}) } } : {}),
   };
@@ -101,6 +113,8 @@ export const WORK_SAVED_CSS = `
 .wk-tally{display:flex;flex:none;align-items:center;gap:10px;margin:0 0 2px;color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
 .wk-bar{display:inline-flex;width:120px;height:6px;border-radius:var(--r-pill);overflow:hidden;background:var(--line);gap:1px}
 .wk-bar i{display:block;height:100%}
+/* The line under the views is the heading's line. */
+.work-page>.phead{border-bottom:0}
 @media (max-width:640px){
 .work-page>.phead{grid-template-columns:28px minmax(0,1fr) auto}
 .work-page>.phead>.pacts{grid-column:3;grid-row:1}

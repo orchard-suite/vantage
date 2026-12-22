@@ -13,7 +13,7 @@ export const LIST_CSS = `
 .work-bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}
 .work-bar .sp{flex:1}
 :is(.work-page:not(.gpl)>.work-bar,.work-page:not(.gpl)>.ctl>.work-bar){border-bottom:0;padding-bottom:0}
-@container main (max-width:640px){:is(.work-page:not(.gpl)>.work-bar,.work-page:not(.gpl)>.ctl>.work-bar):not(:has(.wk-save)){flex-wrap:nowrap}:is(.work-page:not(.gpl)>.work-bar,.work-page:not(.gpl)>.ctl>.work-bar)>.btn{flex:none}.wk-keep{width:44px;height:44px;padding:0;justify-content:center}.wk-keep>.wk-keep-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@container main (max-width:640px){:is(.work-page:not(.gpl)>.work-bar,.work-page:not(.gpl)>.ctl>.work-bar):not(:has(.wk-save)){flex-wrap:nowrap}:is(.work-page:not(.gpl)>.work-bar,.work-page:not(.gpl)>.ctl>.work-bar)>.btn{flex:none}.wk-keep{position:relative;width:44px;height:44px;padding:0;justify-content:center}.wk-keep>.wk-keep-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .bv-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .bv-bar .sp{flex:1}
 .bv-bar .chip{height:26px;padding:0 10px;text-decoration:none}
@@ -105,13 +105,48 @@ export const LIST_CSS = `
 .ls-p{padding:0}
 .ls-p:empty{display:none}
 }
+/* A list with a next step keeps it at the row's end at every width (VAN-5084). The key keeps its column down to a phone, where it sits on a line above the title. */
+.ls-end{grid-column:end;grid-row:1;align-self:center;justify-content:flex-end}
+.ls-list.has-end .ls-row{align-items:center}
+.ls-list.has-end:is(.comfortable,.roomy){grid-template-columns:[pick] auto [mark] auto [title] minmax(0,1fr) [end] auto}
+@container ls (max-width:780px){
+.ls-list.has-end{grid-template-columns:[pick] auto [mark] auto [key] max-content [title] minmax(0,1fr) [end] auto}
+.ls-list.has-end .ls-key{display:block}
+.ls-list.has-end .ls-kp{display:none}
+.ls-list.has-end .ls-props:not(:has(.ls-p:not(:empty))){display:none}
+.ls-list.has-end .ls-end{padding-left:12px}
+}
+@container ls (max-width:640px){
+.ls-list.has-end{grid-template-columns:[pick] auto [mark] auto [title] minmax(0,1fr) [end] auto}
+.ls-list.has-end .ls-key{grid-column:mark/-1;grid-row:1;padding:0 0 2px}
+.ls-list.has-end :is(.ls-pick,.ls-mark,.ls-title,.ls-end){grid-row:2}
+.ls-list.has-end .ls-props{grid-row:3}
+.ls-list.has-end .ls-frees{display:none}
+.ls-list.has-end .ls-row:has(.ls-next>a.btn) .ls-end{grid-column:title/-1;grid-row:3;justify-content:flex-start;margin-top:6px;padding-left:0}
+.ls-list.has-end .ls-row:has(.ls-next>a.btn) .ls-props{grid-row:4}
+.ls-fold{min-height:44px}
+.ls-start{min-height:44px;padding:0 14px}
+}
+.ls-fold{all:unset;box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;width:100%;min-height:24px;cursor:pointer;border-radius:var(--r-xs)}
+.ls-fold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ls-shut{margin-left:auto}
+.ls-next{position:relative;display:inline-flex;align-items:center;gap:10px}
+.ls-frees{color:var(--muted);font-size:var(--fs-s)}
+.ls-after{display:inline-flex;align-items:center;min-height:24px;padding:0 9px;border:1px solid var(--warn-line);border-radius:var(--r-pill);color:var(--warn-ink);font-size:var(--fs-xs);white-space:pre}
+.ls-after a{display:inline-flex;align-items:center;min-height:24px;color:inherit;text-decoration:none}
+.ls-after a:hover{text-decoration:underline;text-underline-offset:2px}
+.ls-next>.item-ask{position:absolute;right:0;top:100%;height:0;flex-basis:auto}
+.ls-next>.item-ask>.pr-pop{position:absolute;left:auto;right:0;top:6px;width:470px;max-width:calc(100vw - 32px);box-shadow:var(--shadow3);white-space:normal;text-align:left}
+.ls-list:has(.pr-pop){overflow:visible}
+.ls-row:has(.pr-pop){z-index:3}
+.wk-say{margin:0;color:var(--ink2)}
 .ls-more{grid-column:1/-1;display:block;padding:9px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-s);text-align:center;text-decoration:none}
 .ls-more:hover{background:var(--hover);color:var(--ink)}
 .ls-add{grid-column:1/-1;justify-self:start;display:flex;align-items:center;gap:6px;margin:4px 8px 8px;color:var(--muted)}
-.peek-b .it-moves{counter-reset:mv}
-.peek-b .it-moves>button:not([disabled]){counter-increment:mv}
-.peek-b .it-moves>button:not([disabled]):nth-of-type(-n+9)::after{content:counter(mv);margin-left:6px;padding:0 4px;border:1px solid currentColor;border-radius:var(--r-xs);font:var(--fs-xs)/16px var(--mono);color:inherit;opacity:.75}
-@media (hover:none){.peek-b .it-moves>button::after{display:none}}
+.peek-b .nw-acts{counter-reset:mv}
+.peek-b .nw-acts>button:not([disabled]){counter-increment:mv}
+.peek-b .nw-acts>button:not([disabled]):nth-of-type(-n+9)::after{content:counter(mv);margin-left:6px;padding:0 4px;border:1px solid currentColor;border-radius:var(--r-xs);font:var(--fs-xs)/16px var(--mono);color:inherit;opacity:.75}
+@media (hover:none){.peek-b .nw-acts>button::after{display:none}}
 /* A name in a sentence gains a 24px target without moving the words around it. */
 @media (pointer:coarse),(max-width:640px){.ls-say-d a,.who-a{display:inline-block;min-height:24px;line-height:24px;padding:0 3px;margin:0 -3px}}
 .ls-earlier{display:block;margin-top:10px;padding:10px 14px;border:1px dashed var(--line2);border-radius:var(--r-l);color:var(--accent-ink);font-size:var(--fs-s);text-align:center;text-decoration:none}

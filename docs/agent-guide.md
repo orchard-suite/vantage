@@ -4189,6 +4189,14 @@ views:
   to another state not started. A move out of it, short of starting the
   work, is the `triage` act a standing delegation may list. It draws as a flow: work reads from the first state, and done
   states sit last.
+- Only a request from outside the team waits in an inbox (VAN-3214).
+  Work a member of the space files, or their agent in their own
+  conversation, is taken on by its filing: it starts where the inbox's
+  one plain move on leads (`shaping` on the agentic base, `ready` on
+  the hybrid one), the answer says `taken on by its filing`, and nobody
+  is asked whether to do it. Never move it out of the inbox yourself:
+  it was never there. A request type, and a board whose cards go
+  anywhere, start in their first state as before.
 - Nothing runs because an item moved. A system that acts on a move reads
   the change feed.
 
@@ -4199,7 +4207,7 @@ on:
 
 | State | Class | Who moves it on |
 |---|---|---|
-| `triage` | not started | the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`); an ask from outside the team is aligned first |
+| `triage` | not started | only a request from outside the team waits here (VAN-3214); the owner, or an agent delegated triage: accept, decline (note), duplicate (`link:duplicates`), after it is aligned |
 | `shaping` | not started | an agent drafts the fix and weighs it; the plan step approves it into `ready` once it has a Done when, a `size`, no open unknown it waits on, and no line against it |
 | `ready` | not started | an author starts it, unless it is stale; back to `shaping` with a note |
 | `building` | in progress | its holder asks for a check (note) once every line is ticked, or sends it back to `shaping` |
@@ -4383,7 +4391,7 @@ narrow who makes a move, add moves and states, and declare named checks
 
 | State | Class | Who moves it |
 |---|---|---|
-| `triage` | not started | filed; its owner, a person, accepts, declines, or marks a duplicate |
+| `triage` | not started | only a request from outside the team waits here (VAN-3214); its owner, a person, accepts, declines, or marks a duplicate |
 | `ready` | not started | accepted; a person or an agent starts it |
 | `building` | in progress | its holder builds it; proof moves it back to `ready` when nobody holds it |
 | `review` | in progress | the check step: proof, a second agent, or a person passes it to `shipping` or sends it back |
@@ -4629,11 +4637,23 @@ the item that replaced it.
   they change or remove (VAN-5044). Facets beside the bar (Type, Plan,
   Epic, and Owner, the places every piece of work stands in, then Kind,
   Filed by, State, Working on it, and Created) each write one clause and count each
-  choice. Its views run across the top: Incoming (filed in the last
-  seven days), Moving, Next up, Mine, and Everything, then the reader's
+  choice. Its views run across the top: What can start, Incoming (filed
+  in the last seven days), Mine, and Everything, then the reader's
   own saved views and the ones shared in the space; Save view keeps
   what is typed as either. A link to the tab that names no query opens
-  on Incoming; an empty `query=` asks for everything. The list opens
+  on What can start (VAN-5084); an empty `query=` asks for everything.
+  What can start is the query `start: open`, and any list whose query
+  names `start:` reads the same way: one sentence counts what can start
+  now, what is blocked, and what is in progress, and the rows stand in
+  groups, Can start now, Blocked, In progress, New requests, and Set
+  aside, which is folded until it is pressed. Each row ends in its next
+  step. One that can start has Start, where a builder takes the work
+  and the reader may hand it out, and says how many items it frees. A
+  blocked one names what it comes after: the work at the root of its
+  waits, each a link, or `your answer` or `its approval` where a question
+  or an approval on its own page is what stops it. One in progress names
+  who is on it, with Open the conversation, or says it is in line, with
+  Open the order. Every other view opens
   grouped by the day each item was filed, newest first. Each day's head
   is one sentence of what was filed and by whom, the most first, with
   each person past the third counted together, and each name a link
@@ -5046,6 +5066,7 @@ them makes alternatives, and parentheses group them:
 | `due` | `soon` or `overdue` |
 | `showcase` | `due` (a done item owed its page), `made`, or `none` (VAN-3143, guide#showcases) |
 | `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, `freed`, `waiting` (an open question on it, VAN-3137), or `unclear` (a newcomer could not read its title and no rewrite passed the title judge, VAN-0023; a person retitles it); or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
+| `start` | where an item stands for someone who wants to start work (VAN-5084), each item in exactly one: `ready` (nothing is in its way and nobody is on it), `blocked` (it waits on something open, on an answer, or on its approval), `moving` (under way, held, or in line in an open order), `incoming` (a request from outside the team, not answered yet, VAN-3214), `aside` (dropped or set aside), `done`; `open` is all but done. `start: ready` is what can start now |
 | `created`, `updated`, `moved` | a day, `today`, `yesterday`, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -5149,7 +5170,12 @@ Small words, short sentences, one fact per sentence.
   to an agent, when it is planned. The organization keeps
   the list (`guide#writing-an-item`), and a title, a body, or a question
   that uses one comes back with the words to say. The same holds for
-  what you say to a person in a reply.
+  what you say to a person in a reply. A link between items is one of
+  them: never "the wait link on SW-12", or `waits-on`, `part-of`, or
+  `came-from` outside code. Say SW-12 is blocked by SW-9, is part of
+  SW-3, or came from a request. A reply that names a link is sent back
+  once, by the plugin's check at the end of a turn, for one line that
+  says it so.
 
 The hub refuses a title, a run note, or a question past its limit, and a
 question with a bare address, and names this topic. A refusal for text
@@ -5340,6 +5366,11 @@ title: <what is true when it is done, in the reader's words>
 - criterion: check
 - criteria: checks
 - handout: what an agent was handed
+- wait link: what it is blocked by
+- wait links: what it is blocked by
+- waits-on: blocked by
+- part-of: part of
+- came-from: came from
 - no model: no AI
 
 **The limits.** A write past one comes back with what reads hard; the hub never refuses a body for this.
@@ -5769,7 +5800,10 @@ note you may change has Edit or retract under it.
     card's title.
   - `why`: one line, at most 200 characters, that says what the answer
     unblocks now.
-  - The question in `ask`: the detail, short.
+  - The question in `ask`: the detail, short. Open it with the question
+    itself, in bold or as its own first line: the item's own page says
+    that as its one sentence, with each choice as a button under it
+    (VAN-3142 point 4).
   - `choices`, 2 to 8, each `{"label": "...", "line": "..."}`: the label
     in a few words, the line what it does and costs. Mark the one you
     would pick with `"pick": true` and say why in one line, `"because"`.
@@ -9659,7 +9693,12 @@ The item page opens with the same answer for a person: ready to start
 or not, then each person step in the order to clear it (records to
 decide, then questions, then approvals, then what only waits), each with
 its act beside it. A record or a question that waits on the reader is
-answered right there, with the one question card. Start is on the card's
+answered right there, with the one question card, drawn short (VAN-3142
+point 4): the question is the card's sentence, each choice is a button,
+and one press answers. What led here, why now, what each choice starts,
+what no answer does, Explain, and Something else open with one press of
+"More about this", on the same card. The Inbox and Today draw the card
+whole. Start is on the card's
 bar whenever a builder takes the work and no run works it, whatever the
 card asks and whatever it waits on: a press says what to know first, and
 the person decides (VAN-3211). On an epic nobody has handed out yet, the

@@ -33,7 +33,7 @@ export default {
     const approved = async (title: string, body: string, want: string): Promise<string> => {
       const key = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/shop-builds', text: item(title, body, { size: 'small' }) }] }));
       if (key !== want) throw new Error(`the recheck case names ${want}, and the hub filed ${key}`);
-      for (const action of [{ link: { rel: 'decision', target: writers } }, { delegate: true }, { move: 'shaping' }, { move: 'ready' }]) await ada.call('vantage_item', { actions: [{ item: key, ...action }] });
+      for (const action of [{ link: { rel: 'decision', target: writers } }, { delegate: true }, { move: 'ready' }]) await ada.call('vantage_item', { actions: [{ item: key, ...action }] });
       return key;
     };
     await approved('Show an order\'s status on the account page', 'A shopper sees where each order stands without asking support.\n\n## Done when\n\n- The account page shows each order\'s status, read from the Shop API\'s order endpoint, within a second of a change.\n', 'SHOPW-4');

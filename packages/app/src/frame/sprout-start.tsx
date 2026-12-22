@@ -24,6 +24,8 @@ export interface SproutStartProps {
   readonly small?: boolean;
   /** The lead button of its row. */
   readonly lead?: boolean;
+  /** Quiet, beside a card's other acts. */
+  readonly quiet?: boolean;
   /** Drawn as a card's verdict, with this line under its label: where the step is the card's next one (VANW-1492). */
   readonly verdict?: string;
   /** The reader's conversation already on this step (VAN-5085): the press opens it, and makes none. */
@@ -31,7 +33,7 @@ export interface SproutStartProps {
   readonly from?: DockStore;
 }
 
-export function SproutStart({ about, label, says, small, lead, verdict, opens, from = shared }: SproutStartProps) {
+export function SproutStart({ about, label, says, small, lead, quiet, verdict, opens, from = shared }: SproutStartProps) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const open = (): void => {
@@ -66,7 +68,7 @@ export function SproutStart({ about, label, says, small, lead, verdict, opens, f
           <span className="sg-vr">{verdict}</span>
         </button>
       ) : (
-        <button type="button" className={['btn', lead ? 'primary' : '', small ? 'sm' : ''].filter(Boolean).join(' ')} disabled={busy} onClick={open} title={says}>
+        <button type="button" className={['btn', lead ? 'primary' : '', quiet ? 'ghost' : '', small ? 'sm' : ''].filter(Boolean).join(' ')} disabled={busy} onClick={open} title={says}>
           <Icon name="chat" size={14} />
           <span className="lbl">{label}</span>
         </button>

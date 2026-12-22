@@ -37,7 +37,7 @@ export default {
     const plan = await file('work', 'STKW-7', 'Plan the reports service move', 'What moving the reports service takes is not known yet.', { size: 'small' });
     await act(ada, { item: plan, link: { rel: 'part-of', target: reports } });
     // Ada accepted the four parts of the stock move, approved their plans, and gave them to her own agents.
-    for (const key of [reads, writes, app, queue]) await act(ada, { item: key, link: { rel: 'part-of', target: cluster } }, { item: key, move: 'shaping' }, { item: key, move: 'ready' }, { item: key, delegate: true });
+    for (const key of [reads, writes, app, queue]) await act(ada, { item: key, link: { rel: 'part-of', target: cluster } }, { item: key, move: 'ready' }, { item: key, delegate: true });
 
     // This morning's session of Ada's own agent, in the conversation the case's run goes on.
     const me = hub.session(ada, { agent: { id: await rig.agent(ada), label: 'vantage on node-1' }, run: 'session-am' });

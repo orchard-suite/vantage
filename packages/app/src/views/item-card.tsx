@@ -1,0 +1,346 @@
+/**
+ * An item's one card (VAN-5084), at the top of its page: a word for where
+ * it stands, the road it is on, one sentence, what is in its way as rows
+ * with the root first, and its acts on one bar, at most one of them the
+ * main button. The hub answers all of it (item-acts.ts); this draws that
+ * answer and decides nothing. A form an act needs (a note, what to change,
+ * words for the agent) opens inside the card, one at a time.
+ */
+import { useState, type FormEvent, type ReactNode } from 'react';
+import type { ItemModel, MoveModel, TrackStep } from '../../../hub/src/web/item-model.ts';
+import type { CardBtn, CardRow, Tone } from '../../../hub/src/web/item-acts.ts';
+import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
+import type { StartPick } from '../../../hub/src/sprout/item-start.ts';
+import { send } from '../lib/api.ts';
+import { useWrite } from '../lib/write.ts';
+import { WriteError } from '../kit/controls.tsx';
+import { Icon } from '../kit/icon.tsx';
+import { dock } from '../frame/dock-store.ts';
+import { SproutStart } from '../frame/sprout-start.tsx';
+import { PinDialog } from '../widgets/pin.tsx';
+import { STEP_SAYS } from './desk-stage-ends.tsx';
+import { useStart } from './start-ask.tsx';
+import { hasMore, ItemQuestion } from './item-question.tsx';
+import { AcceptChanges, ProposalCards } from './item-proposal.tsx';
+import { ProofSheet } from './item-proof.tsx';
+import { SendBackForm } from './item-send-back.tsx';
+import { SayForm } from './item-runs.tsx';
+import { StampForm } from './item-sections.tsx';
+import { CardMenu } from './item-menu.tsx';
+import type { Title } from './item-title.tsx';
+import { FeedbackForm } from './feedback-form.tsx';
+
+/** How each tone of a button is drawn: the one main button, a plain act, a quiet one. */
+const TONES: Readonly<Record<Tone, string>> = { primary: 'btn primary', plain: 'btn sm', ghost: 'btn ghost sm' };
+
+/** The form open inside the card. */
+export type Panel = { readonly kind: 'note'; readonly to: string } | { readonly kind: 'send-back' | 'refine' | 'steer' | 'stamp' | 'proof' | 'pin' | 'feedback' };
+
+/** Start, from an item's own page: the one press, and a run on a place the reader picks. */
+export interface Starts {
+  readonly press: () => void;
+  readonly on: (pick: StartPick) => void;
+  /** The reader's other places to run it. */
+  readonly others: readonly StartPick[];
+  readonly busy: boolean;
+}
+
+/**
+ * A person's start (VAN-3211). The press reads what to know first: with
+ * nothing, it starts; with anything, it opens the start ask, and the
+ * person's start wins. Work no builder takes runs as a conversation on the
+ * reader's own place, which opens beside the page already at work.
+ */
+function useItemStart(m: ItemModel): Starts & { readonly error: string | null; readonly ask: ReactNode } {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const on = (pick?: StartPick): void => {
+    setBusy(true);
+    setError(null);
+    send<{ conversation: ConversationSummary }>('POST', `${m.api}/start`, pick ? { host: pick.host, ...(pick.template ? { template: pick.template } : {}) } : {})
+      .then((r) => dock.open(r.conversation.id))
+      .catch((e: Error) => setError(e.message))
+      .finally(() => setBusy(false));
+  };
+  const go = useStart(m.key, () => on());
+  const first = m.start?.default;
+  const others = (m.start?.picks ?? []).filter((x) => !(first && x.host === first.host && x.template === first.template));
+  return { press: () => void go.press(), on, others, busy: busy || go.busy, error: error ?? go.error, ask: go.ask };
+}
+
+/** The work type's road to done: what it passed, where it stands, what is ahead. */
+function Road({ steps }: { readonly steps: readonly TrackStep[] }) {
+  return (
+    <ol className="nw-road" aria-label="The road it is on">
+      {steps.map((s) => (
+        <li key={s.text} className={s.at} {...(s.at === 'now' ? { 'aria-current': 'step' as const } : {})}>
+          {s.text}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A button that sends one act. */
+function Act({ label, tone, title, method = 'POST', url, body, children }: { readonly label: string; readonly tone: Tone; readonly title?: string; readonly method?: string; readonly url: string; readonly body: unknown; readonly children?: ReactNode }) {
+  const w = useWrite();
+  return (
+    <>
+      <button type="button" className={TONES[tone]} disabled={w.busy} {...(title ? { title } : {})} onClick={() => void w.run(method, url, body)}>
+        {children}
+        {label}
+      </button>
+      <WriteError text={w.error} />
+    </>
+  );
+}
+
+/** Start on the thing in the way: a builder takes that item, under the same start ask its own page opens. */
+function RowStart({ r }: { readonly r: NonNullable<CardRow['start']> }) {
+  const w = useWrite();
+  const go = useStart(r.key, () => void w.run('POST', `${r.api}/start`, {}));
+  return (
+    <span className="nw-go">
+      <button type="button" className={r.tone === 'primary' ? 'btn primary' : 'btn sm'} disabled={go.busy || w.busy} onClick={() => void go.press()}>
+        <Icon name="play" size={14} />
+        {`Start ${r.key}`}
+      </button>
+      <WriteError text={go.error ?? w.error} />
+      {go.ask}
+    </span>
+  );
+}
+
+/** What is in its way, the root first: what each is, where it stands, and the act that clears it. */
+function Way({ rows }: { readonly rows: readonly CardRow[] }) {
+  return (
+    <ol className="nw-way">
+      {rows.map((r) => (
+        <li key={r.id}>
+          <i className={`nw-dot ${r.dot}`} aria-hidden="true" />
+          <span className="nw-t">
+            {r.key ? <code>{r.key}</code> : null}
+            <span dangerouslySetInnerHTML={{ __html: r.html }} />
+          </span>
+          {r.says ? <span className="nw-s">{r.says}</span> : null}
+          {r.start ? (
+            <RowStart r={r.start} />
+          ) : r.open ? (
+            <a className={r.open.tone === 'primary' ? 'btn primary sm nw-go' : `${TONES[r.open.tone]} nw-go`} href={r.open.href}>
+              {r.open.label}
+            </a>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A move that asks for a note: its form, in the card. */
+function MoveNote({ api, o, label, close }: { readonly api: string; readonly o: MoveModel; readonly label: string; readonly close: () => void }) {
+  const w = useWrite();
+  const submit = (e: FormEvent<HTMLFormElement>): void => {
+    e.preventDefault();
+    const note = String(new FormData(e.currentTarget).get('note') ?? '');
+    void w.run('POST', `${api}/move`, { to: o.to, ...(note ? { note } : {}) }).then((ok) => ok && close());
+  };
+  return (
+    <form className="work-move it-note" onSubmit={submit}>
+      <label className="sr-only" htmlFor={`mv-${o.to}`}>
+        Why: {label.toLowerCase()}
+      </label>
+      <input className="field" id={`mv-${o.to}`} name="note" maxLength={4000} placeholder={`Why: ${label.toLowerCase()}`} required={o.note === 'required'} autoFocus />
+      <button className={o.way === 'on' ? 'btn sm primary' : 'btn sm'} disabled={w.busy}>
+        {label}, with this note
+      </button>
+      <button type="button" className="btn sm ghost" onClick={close}>
+        Cancel
+      </button>
+      <WriteError text={w.error} />
+    </form>
+  );
+}
+
+export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: Title }) {
+  const c = m.card;
+  const w = useWrite();
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+  const [more, setMore] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const starts = useItemStart(m);
+  const runs = m.agents?.runs;
+  const moveTo = (to: string): MoveModel | undefined => m.state.moves.find((o) => o.to === to);
+  const open = (p: Panel): void => setPanel((was) => (was && was.kind === p.kind && (was.kind !== 'note' || (p.kind === 'note' && was.to === p.to)) ? null : p));
+  const close = (): void => setPanel(null);
+  const press = (to: string): void => {
+    const o = moveTo(to);
+    if (!o) return;
+    if (o.note !== 'none') return open({ kind: 'note', to });
+    close();
+    void w.run('POST', `${m.api}/move`, { to });
+  };
+  const said = panel?.kind === 'note' ? moveTo(panel.to) : undefined;
+  const words = (to: string): string => [...c.bar.flatMap((b) => (b.kind === 'move' ? [b] : [])), ...c.ends].find((b) => b.to === to)?.label ?? moveTo(to)?.button ?? '';
+  const button = (b: CardBtn, i: number): ReactNode => {
+    switch (b.kind) {
+      case 'move':
+        return (
+          <button key={`m-${b.to}`} type="button" className={TONES[b.tone]} disabled={w.busy} title={moveTo(b.to)?.label} onClick={() => press(b.to)}>
+            {b.label}
+          </button>
+        );
+      case 'start':
+        return (
+          <button key="start" type="button" className={TONES[b.tone]} disabled={starts.busy} title={b.waits ? 'Start it: it says what to know first, and you decide' : 'Start it now'} onClick={starts.press}>
+            <Icon name="play" size={14} />
+            {b.label}
+          </button>
+        );
+      case 'elsewhere':
+        return (
+          <details key="elsewhere" className="item-more item-hand nw-else">
+            <summary className="btn ghost sm">Start elsewhere</summary>
+            <div className="menu" role="menu">
+              {starts.others.map((x) => (
+                <button key={`${x.host}:${x.template ?? ''}`} role="menuitem" type="button" disabled={starts.busy} onClick={() => starts.on(x)}>
+                  {`Start on ${x.title}`}
+                </button>
+              ))}
+            </div>
+          </details>
+        );
+      case 'sprout':
+        return <SproutStart key="sprout" about={{ item: m.key, step: true }} label={b.label} says={m.sprout?.open ? 'Opens your Sprout conversation on this item, where it stands now.' : STEP_SAYS} lead={b.tone === 'primary'} quiet={b.tone === 'ghost'} small={b.tone !== 'primary'} opens={m.sprout?.open?.id} />;
+      case 'link':
+        return (
+          <a key={`l-${i}`} className={TONES[b.tone]} href={b.href}>
+            {b.label}
+          </a>
+        );
+      case 'talk':
+        return (
+          <button key="talk" type="button" className={TONES[b.tone]} onClick={() => dock.open(b.id)}>
+            {b.label}
+          </button>
+        );
+      case 'stop':
+        return b.run ? <Act key="stop" label="Stop the agent" tone="plain" url={`/api/v1/runs/${encodeURIComponent(b.run)}/stop`} body={{}} /> : <Act key="stop" label="Stop the agent" tone="plain" url={`${m.api}/release`} body={{ person: m.stops }} />;
+      case 'resume':
+        return (
+          <Act key="resume" label={b.label} tone={b.tone} url={`/api/v1/runs/${encodeURIComponent(b.run)}/resume`} body={{}}>
+            <Icon name="play" size={14} />
+          </Act>
+        );
+      case 'let-go':
+        return <Act key="let-go" label="Stop working on it" tone="plain" url={`${m.api}/release`} body={{ person: 'me' }} />;
+      case 'run':
+        return b.act === 'refine' ? (
+          <button key="refine" type="button" className={TONES[b.tone]} aria-expanded={panel?.kind === 'refine'} onClick={() => open({ kind: 'refine' })}>
+            {b.label}
+          </button>
+        ) : (
+          <Act key={b.act} label={b.label} tone={b.tone} url={`${m.api}/runs/act`} body={{ act: b.act }} {...(b.act === 'withdraw' ? { title: 'Stop the agent trying: the item stays where it is' } : {})} />
+        );
+      case 'accept':
+        return m.proposal ? <AcceptChanges key="accept" api={m.api} p={m.proposal} off={off} /> : null;
+      case 'send-back':
+        return (
+          <button key="send-back" type="button" className="btn sm" aria-expanded={panel?.kind === 'send-back'} onClick={() => open({ kind: 'send-back' })}>
+            {b.label}
+          </button>
+        );
+      case 'proof':
+        return (
+          <button key="proof" type="button" className={TONES[b.tone]} aria-expanded={panel?.kind === 'proof'} onClick={() => open({ kind: 'proof' })}>
+            Find proof
+          </button>
+        );
+      case 'watch':
+        return <Act key="watch" label={m.watching ? 'Stop watching' : 'Watch'} tone="plain" title={m.watching ? 'Stop hearing about it' : 'Hear when it moves, without working on it'} url={`${m.api}/${m.watching ? 'release' : 'hold'}`} body={{ watch: true }} />;
+      case 'holds':
+        return <Act key="holds" label="It still holds" tone="primary" title="What changed under it does not change this work" url={`${m.api}/holds`} body={{}} />;
+    }
+  };
+  const bar = c.bar.map(button).filter((n) => n !== null && n !== undefined);
+  // What the card asks, drawn short (VAN-3142 point 4): the rest of each opens with one press, here on the card.
+  const asks = c.embed === 'question' ? (runs?.question ? [{ ...runs.question, api: `${runs.api}/answer` }] : []) : c.embed === 'approvals' ? (runs?.approvals ?? []) : c.embed === 'ask' && c.ask ? [c.ask] : [];
+  // One approval's choices are the card's own buttons, at its foot.
+  const slotted = c.embed === 'approvals' && asks.length === 1;
+  const moreBtn = asks.some(hasMore) ? (
+    <button type="button" className="nw-more" aria-expanded={more} onClick={() => setMore(!more)}>
+      {more ? 'Less' : 'More about this'}
+    </button>
+  ) : null;
+  // Every act of the card is inside it (a question, an approval): it has no footer, and its menu sits in its top corner.
+  const bare = !bar.length && !c.note && !c.ends.length && !slotted;
+  return (
+    <section className={bare ? 'nw bare' : 'nw'} data-at={c.at} aria-label="Where it stands">
+      <div className="nw-in">
+        <div className="nw-top">
+          <span className={`nw-pill ${c.pill.look}`}>
+            <i aria-hidden="true" />
+            {c.pill.word}
+          </span>
+          {m.track ? <Road steps={m.track} /> : null}
+        </div>
+        <h2 className="nw-say">{c.say}</h2>
+        {c.html2 ? (
+          <p className="nw-say2" dangerouslySetInnerHTML={{ __html: c.html2 }} />
+        ) : c.say2 || moreBtn ? (
+          <p className="nw-say2">
+            {c.say2}
+            {c.say2 && moreBtn ? ' ' : null}
+            {moreBtn}
+          </p>
+        ) : null}
+        {asks.map((a) => (
+          <ItemQuestion key={a.id ?? 'question'} card={a} short={{ more, said: c.asked, ...(slotted ? { slot } : {}) }} />
+        ))}
+        {c.embed === 'proposal' && m.proposal ? <ProposalCards p={m.proposal} off={off} set={(id, on) => setOff((s) => { const n = new Set(s); if (on) n.delete(id); else n.add(id); return n; })} /> : null}
+        {c.rows.length ? <Way rows={c.rows} /> : null}
+        {c.fixes ? (
+          <ul className="nw-fixes" aria-label="How to fix it">
+            {c.fixes.map((f) => (
+              <li key={f}>{f.split('`').map((x, i) => (i % 2 ? <code key={i}>{x}</code> : x))}</li>
+            ))}
+          </ul>
+        ) : null}
+        {c.nums ? (
+          <div className="nw-nums">
+            {c.nums.map((n) => (
+              <div key={n.small}>
+                <b>{n.big}</b>
+                {n.small}
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {m.charting ? <p className="nw-quiet">Handed to your agents to shape. The next agent that takes it charts it.</p> : null}
+        {said ? <MoveNote key={said.to} api={m.api} o={said} label={words(said.to)} close={close} /> : null}
+        {panel?.kind === 'send-back' && m.sendBack ? <SendBackForm api={m.api} writer={m.sendBack} close={close} /> : null}
+        {panel?.kind === 'refine' ? <SayForm url={`${m.api}/runs/act`} body={{ act: 'refine' }} id="nw-refine" placeholder="What should the next try do differently?" label="Change and try again" /> : null}
+        {panel?.kind === 'steer' && m.agents?.floor ? <SayForm url={`/api/v1/runs/${encodeURIComponent(m.agents.floor.id)}/steer`} body={{}} id="nw-steer" placeholder="What should the agent do differently?" label="Send to the agent" /> : null}
+        {panel?.kind === 'stamp' && m.stamp ? <StampForm k={m.key} s={m.stamp} /> : null}
+        {panel?.kind === 'proof' && m.findProof ? <ProofSheet url={m.findProof} api={m.api} /> : null}
+        {panel?.kind === 'pin' ? <PinDialog what={{ kind: 'item', ref: m.key }} close={close} /> : null}
+        {panel?.kind === 'feedback' ? <FeedbackForm itemKey={m.key} onClose={close} /> : null}
+        {starts.ask}
+        <WriteError text={w.error ?? starts.error} />
+      </div>
+      <div className={bare ? 'nw-acts bare' : 'nw-acts'}>
+        {slotted ? <span className="nw-slot" ref={setSlot} /> : null}
+        {bar}
+        {c.note ? <span className="nw-note">{c.note}</span> : null}
+        <span className="nw-ends">
+          {c.ends.map((e) => (
+            <button key={e.to} type="button" className="btn ghost sm" disabled={w.busy} title={moveTo(e.to)?.label} onClick={() => press(e.to)}>
+              {e.label}
+            </button>
+          ))}
+          <CardMenu m={m} press={press} starts={starts} open={open} title={title} />
+        </span>
+      </div>
+    </section>
+  );
+}

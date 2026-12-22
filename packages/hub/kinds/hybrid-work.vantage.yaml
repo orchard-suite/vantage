@@ -17,7 +17,7 @@ views:
     direction: right
     binding: true
     states:
-      - { id: triage, text: Triage, class: not-started, description: 'Filed, not yet vetted. Its owner, a person, accepts it, declines it, or marks it a duplicate' }
+      - { id: triage, text: Triage, class: not-started, description: 'A request from outside the team, not yet vetted. Its owner, a person, accepts it, declines it, or marks it a duplicate. Work the team files itself never waits here: its filing takes it on, and it starts Ready (VAN-3214)' }
       - { id: ready, text: Ready, class: not-started, description: 'Accepted and ready to build. A person or an agent picks it up' }
       - { id: building, text: Building, class: in-progress, description: 'Built by its holder, a person or an agent. The owner stays accountable' }
       - { id: review, text: In review, class: in-progress, description: "The check: proof, a second agent, or a person who did not work it passes it, as the space sets its check step" }

@@ -11,7 +11,7 @@ export const INBOX_CSS = `
 .main:has(>.wrap>.inbox){height:100vh;height:100dvh}
 .wrap:has(>.inbox){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
 .inbox{display:flex;flex-direction:column;height:100%;min-height:0}
-.inbox>.phead{flex:none;padding:16px clamp(16px,3vw,28px) 14px;border-bottom:1px solid var(--line)}
+.inbox>.phead{flex:none;padding:16px clamp(16px,3vw,28px) 14px}
 .ib-ahead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 20px;font-size:var(--fs-s)}
 .ib-al{font:var(--w-medium) var(--fs-xs)/1 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .ib-ahead a{display:inline-flex;align-items:baseline;gap:5px;min-height:24px;color:var(--muted);text-decoration:none}

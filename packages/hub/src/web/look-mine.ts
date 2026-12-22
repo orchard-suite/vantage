@@ -58,6 +58,6 @@ export const MINE_CSS = `
 .mw-ords li a{white-space:nowrap}
 }
 @container main (max-width:479px){
-.mw-ords li a,.mw-gd{min-height:24px;line-height:24px}
+.mw-ords li a,.mw-card h2 a,.mw-gd{min-height:24px;line-height:24px}
 }
 `;

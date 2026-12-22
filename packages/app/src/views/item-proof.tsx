@@ -7,31 +7,27 @@ import { useEffect, useState } from 'react';
 import { get } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
-import { Icon } from '../kit/icon.tsx';
 import type { Found } from '../../../hub/src/tracking/message-find.ts';
 
-type Asked = { readonly at: 'idle' } | { readonly at: 'reading' } | { readonly at: 'read'; readonly found: Found } | { readonly at: 'failed'; readonly why: string };
+type Asked = { readonly at: 'reading' } | { readonly at: 'read'; readonly found: Found } | { readonly at: 'failed'; readonly why: string };
 
-export function FindProof({ url, api, lead = false, go = false }: { readonly url: string; readonly api: string; readonly lead?: boolean; /** Opened from the card's menu: it reads at once. */ readonly go?: boolean }) {
-  const [asked, setAsked] = useState<Asked>({ at: 'idle' });
+/** What the hub found, read once when the card opens it: each message with the press that names it the proof. */
+export function ProofSheet({ url, api }: { readonly url: string; readonly api: string }) {
+  const [asked, setAsked] = useState<Asked>({ at: 'reading' });
   const w = useWrite();
-  const look = (): void => {
-    setAsked({ at: 'reading' });
-    get<Found>(url).then(
-      (found) => setAsked({ at: 'read', found }),
-      (e: unknown) => setAsked({ at: 'failed', why: e instanceof Error ? e.message : 'Your mail and Teams could not be read just now.' }),
-    );
-  };
   useEffect(() => {
-    if (go) look();
-  }, [go]);
-  const open = asked.at !== 'idle';
+    let live = true;
+    get<Found>(url).then(
+      (found) => live && setAsked({ at: 'read', found }),
+      (e: unknown) => live && setAsked({ at: 'failed', why: e instanceof Error ? e.message : 'Your mail and Teams could not be read just now.' }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [url]);
   return (
-    <div className="ip">
-      <button type="button" className={lead ? 'btn primary' : 'btn'} aria-expanded={open} disabled={asked.at === 'reading'} onClick={open && asked.at !== 'reading' ? () => setAsked({ at: 'idle' }) : look}>
-        <Icon name="search" size={14} />
-        {asked.at === 'reading' ? 'Reading your mail and Teams' : 'Find proof in mail and Teams'}
-      </button>
+    <div className="ip" role="status">
+      {asked.at === 'reading' ? <p className="ip-none">Reading your mail and Teams</p> : null}
       {asked.at === 'failed' ? <p className="ip-none">{asked.why}</p> : null}
       {asked.at === 'read' ? (
         <div className="ip-sheet">

@@ -47,7 +47,7 @@ export interface Surfaces {
   readonly onAccent: string;
   /** The highlight stroke in the picture: hovered or pinned boxes and edges. */
   readonly hi: string;
-  /** Rose: what marks and is never clicked, such as the rule under a page's heading (VAN-5083). */
+  /** Rose: what marks and is never clicked, such as the answer lane's diamond (VAN-5045). */
   readonly mark: string;
   /** Sprout's own color: its leaf wherever it shows awake, and its rail button while its dock is open. */
   readonly leaf: string;

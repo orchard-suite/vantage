@@ -36,7 +36,7 @@ import { inPersonsConversation } from './filing.ts';
 import { buildersAtWork, buildersStanding } from './fuse.ts';
 import { TOGETHER } from './order.ts';
 import { fileOrder } from './order-file.ts';
-import { NOT_BUILDERS, ORDER_ITEMS } from './order-items.ts';
+import { builderTakes, ORDER_ITEMS } from './order-items.ts';
 import { setList } from './order-lists.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { fitLine, planFit } from './plan-fit.ts';
@@ -241,5 +241,8 @@ export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput 
   return startItem(ctx, p, rest.item, start === 'anyway', key);
 }
 
-/** Whether a builder takes this kind of item, so a person may start it: never a person's own work, an order, a plan, or a request. */
-export const startsWork = (f: Pick<Found, 'kind'>): boolean => !(NOT_BUILDERS as readonly string[]).includes(f.kind.definition.root ?? '');
+/** Whether a builder takes this kind of item, so a person may start it. */
+export const startsWork = (f: Pick<Found, 'kind'>): boolean => builderTakes(f.kind.definition.root);
+
+/** Whether the caller may start a builder on this item (VAN-3211): anyone who may change an open item a builder takes, never a module's own app. */
+export const buildsFor = (p: Pick<Principal, 'module'>, f: Found): boolean => startsWork(f) && !p.module && f.caller.role === 'author' && !f.locked && !f.managed && !f.bundled && f.item.class !== 'done' && f.item.class !== 'parked';

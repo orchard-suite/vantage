@@ -34,7 +34,7 @@ export interface ItemPageModel {
   readonly body: string;
   readonly moves: readonly MoveOption[];
   /** Its kind's states in order, and the one it stands in, for the track across the page's head. */
-  readonly lifecycle: { readonly states: readonly { readonly id: string; readonly text: string; readonly class: Card['class'] }[]; readonly at: string };
+  readonly lifecycle: { readonly states: readonly { readonly id: string; readonly text: string; readonly class: Card['class']; /** Off the road to done: at rest, or set aside. */ readonly side?: true; /** The work type's inbox, where a request waits to be taken on (VAN-3071). */ readonly inbox?: true }[]; readonly at: string };
   /** Its timeline, oldest first, and how many of its oldest events it leaves out. */
   readonly timeline: readonly TimelineEntry[];
   readonly older: number;
@@ -117,6 +117,10 @@ export interface ItemPageModel {
   readonly choices?: readonly { readonly name: string; readonly title: string; readonly choices: readonly string[] }[] | undefined;
   /** The reader's address, so the page names them as you. */
   readonly me?: string | undefined;
+  /** It stands in its work type's inbox and was asked from outside the team: its card asks whether to do it (VAN-3214). */
+  readonly incoming?: true | undefined;
+  /** The person who moves it next, when that is not the reader, by name, and whether their move checks the work. */
+  readonly mover?: { readonly name: string; readonly checks: boolean } | undefined;
   /** Its kind is a task: one act, started and done, with no decision whether to take it on. */
   readonly task?: true | undefined;
   /** For an open order: each item its items wait on that the reader moves next (order-stands.ts). */
