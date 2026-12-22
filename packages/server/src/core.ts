@@ -247,17 +247,18 @@ async function exportDeck(model: Model, res: DeckResources, req: DrawOptions<Exp
 
 /** A deck as one slide, or as a contact sheet of every slide, each captioned with its number and id. */
 function renderDeckView(model: Model, view: ResolvedDeckView, res: DeckResources, theme: Theme, req: DrawOptions<RenderRequest>, diagnostics: readonly Diagnostic[]): { result?: RenderResult; diagnostics: readonly Diagnostic[] } {
-  const deck = drawDeck(model, view, { ...res, theme });
+  // One slide asked for is the only one laid out.
+  const deck = drawDeck(model, view, { ...res, theme }, { only: req.slide });
   if (!deck) return { diagnostics: [...diagnostics, { severity: 'error', code: 'deck-file-missing', message: `deck ${view.id} reads ${view.file ?? 'its text'}, which the document does not carry` }] };
   // The brand face travels with the picture once; the house face only when asked.
   const fonts = (req.embedFonts ? fontCss() : '') + (deck.style?.fontCss ?? '');
   let svg: string;
   let picture: Uint8Array | undefined;
   if (req.slide !== undefined) {
-    const one = deck.slides.find((s) => s.id === req.slide || String(deck.slides.indexOf(s) + 1) === req.slide);
-    if (!one) return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-slide', message: `deck ${view.id} has no slide ${req.slide}; slides: ${deck.slides.map((s) => s.id).join(', ')}` }] };
+    const one = deck.slides[0];
+    if (!one) return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-slide', message: `deck ${view.id} has no slide ${req.slide}; slides: ${deck.parsed.slides.map((s) => s.id).join(', ')}` }] };
     svg = fonts ? one.svg.replace('<style>', `<style>${fonts}`) : one.svg;
-    // A drawn slide's picture is the slide already, at twice its size: answered as it is, never drawn a second time.
+    // A drawn slide's picture is the slide already, at the size its look asked for: answered as it is, never drawn a second time.
     picture = one.picture;
   } else {
     // A sheet that becomes a PNG is made of small pictures, so the pass that draws it never holds every slide's full picture.

@@ -60,8 +60,13 @@ export function deckViews(model: Pick<Model, 'views'>): ResolvedDeckView[] {
   return model.views.filter((v): v is ResolvedDeckView => v.kind === 'deck');
 }
 
-/** A deck's slides placed and drawn; undefined when its Markdown is missing. */
-export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResources & { readonly theme?: ThemeName }): DrawnDeck | undefined {
+/** Whether `name`, a slide's id or its number from 1, names the slide at `i`. */
+export function namesSlide(name: string, id: string, i: number): boolean {
+  return id === name || String(i + 1) === name;
+}
+
+/** A deck's slides placed and drawn, or given `only`, the one slide it names; undefined when its Markdown is missing. */
+export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResources & { readonly theme?: ThemeName }, opts: { readonly only?: string | undefined } = {}): DrawnDeck | undefined {
   const text = docText(view, res.assets);
   if (text === undefined) return undefined;
   // A deck in a file reads styles from beside it when nothing else holds them.
@@ -116,7 +121,8 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
     const h = href(f);
     return h ? { href: h } : undefined;
   };
-  const slides = parsed.slides.map((content, i) => {
+  const slides = parsed.slides.flatMap((content, i) => {
+    if (opts.only !== undefined && !namesSlide(opts.only, content.id, i)) return [];
     const frame = layoutSlide(content, {
       number: i + 1,
       deckTitle: view.title,
@@ -129,7 +135,7 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
     // A drawn slide is its picture edge to edge with nothing added, so that picture is the slide.
     const whole = content.layout === 'drawn' && frame.items.length === 1 ? frame.items[0] : undefined;
     const picture = whole?.kind === 'figure' && whole.figure.kind === 'picture' && isHtmlSlide(whole.figure.ref) ? res.slides?.get(docFileRef(view, whole.figure.ref)) : undefined;
-    return {
+    const drawn: DrawnSlide = {
       id: content.id,
       title: content.title,
       line: content.line,
@@ -140,6 +146,7 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
       frame,
       svg: linkSvgText(drawSlide(frame, content.layout === 'cover' ? coverTheme(theme, style) : theme, figure, `s${i}`, { ...(style?.logo ? { logo: style.logo.href } : {}), ...(style?.cover ? { cover: style.cover.href } : {}) }), res.keys),
     };
+    return [drawn];
   });
   return { view: view.id, parsed, slides, ...(style ? { style } : {}), styleProblems: resolved.problems, theme };
 }
