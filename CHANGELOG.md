@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.157.2](https://github.com/orchard-suite/vantage/compare/v7.157.1...v7.157.2) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** pin the release notice with the top bar ([331a091](https://github.com/orchard-suite/vantage/commit/331a091f28982453987323127c5e57ab6d9fa340))
+
 ## [7.157.1](https://github.com/orchard-suite/vantage/compare/v7.157.0...v7.157.1) (2026-12-22)
 
 ### Bug Fixes
