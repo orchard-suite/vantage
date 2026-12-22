@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { fakeFetch, bare } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { htmlSlidesFor } from './html-slides.ts';
+import { resourceInputs, type Attachment } from './assets.ts';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const DECK = 'title: Talk\nviews:\n  - id: talk\n    kind: deck\n    title: Talk\n    file: pages/talk.md\n';
@@ -81,5 +82,28 @@ describe('HTML slides', () => {
     expect([out.status, text.includes('data:image/png'), at !== undefined]).toEqual([200, false, true]);
     const served = await t.app.request(at!, { headers: me.headers });
     expect([served.status, new Uint8Array(await served.arrayBuffer())]).toEqual([200, PNG]);
+  });
+
+  test("a look at one slide is drawn from that slide's own files, its stylesheet's face too, without waiting on the rest of the deck's", async () => {
+    const r = renderer();
+    let asked = (): void => undefined;
+    const drawn = new Promise<void>((resolve) => (asked = resolve));
+    const fetch = Object.assign(async (url: string | URL | Request, init?: RequestInit) => (asked(), r.fetch(url, init)), { preconnect: r.fetch.preconnect });
+    const t = await bare({ fetch: fetch as typeof globalThis.fetch, env: { SLIDE_RENDERER_URL: 'http://renderer.test' } });
+    const me = await t.bearer('author');
+    const a = await agent(t, me.headers);
+    const b64 = (b: Uint8Array): string => Buffer.from(b).toString('base64');
+    const assets = { ...Object.fromEntries(Object.entries(FILES).filter(([p]) => p !== 'pages/talk.md').map(([p, b]) => [p, b64(b)])), 'art/other.svg': b64(enc('<svg><circle r="1"/></svg>')) };
+    expect(await a.call('vantage_write', { writes: [{ address: '~/talk', text: DECK }, { address: '~/talk/pages/talk.md', text: `${SLIDES}\n## Other {#other}\n\n![Other](art/other.svg)\n` }], assets })).toContain('saved');
+    const v = (await t.ctx.db.query<{ org_id: string; workspace_id: string; yaml: string; attachments: Attachment[] }>("select v.org_id, d.workspace_id, v.yaml, v.attachments from documents d join versions v on v.id = d.head_version_id where d.slug = 'talk'"))[0]!;
+    // The deck's other picture is read only once the slide has been asked for.
+    const other = v.attachments.find((x) => x.path === 'art/other.svg')!.hash;
+    const get = t.ctx.blob.get.bind(t.ctx.blob);
+    t.ctx.blob.get = async (key) => (key.endsWith(other) ? (await drawn, get(key)) : get(key));
+    const look = await resourceInputs(t.ctx, { orgId: v.org_id, workspaceId: v.workspace_id, attachments: v.attachments, yaml: v.yaml, read: 'live', slide: { view: 'talk', slide: 'garden' }, scale: 1, waiting: true });
+    expect([look.slides?.['slides/garden.html'], look.files['art/other.svg'] !== undefined]).toEqual([PNG, true]);
+    // The page is the one the whole deck's draw makes, every file it names carried.
+    await htmlSlidesFor(t.ctx, v.yaml, FILES, 'live', { scale: 2 });
+    expect(r.calls.map((c) => c.html.replace(/\s/g, ''))).toEqual([r.calls[1]!.html.replace(/\s/g, ''), r.calls[1]!.html.replace(/\s/g, '')]);
   });
 });

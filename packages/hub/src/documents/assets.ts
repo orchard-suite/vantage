@@ -7,10 +7,10 @@
  */
 import { stylesFor } from './styles.ts';
 import { deckDataFor, type DeckDataRead } from './deck-data.ts';
-import { htmlSlidesFor, type OneSlide, type SlideScale } from './html-slides.ts';
+import { htmlSlidePaths, htmlSlidesFor, type OneSlide, type SlideScale } from './html-slides.ts';
 import { awayInputs, readerSlugs, type AwayData } from './away.ts';
 import { ARTIFACT_DIR, isDocumentPath, type Model } from '@vantage/model';
-import { LayeredIconSource, MapAssetSource, fileTypeOf, modelResources, type Resources } from '@vantage/render';
+import { LayeredIconSource, MapAssetSource, fileTypeOf, modelResources, slideFiles, type Resources } from '@vantage/render';
 import { defaultIcons } from '@vantage/server';
 import type { AppContext } from '../context.ts';
 import { sha256Bytes } from '../crypto.ts';
@@ -168,6 +168,25 @@ async function filesToDraw(ctx: Pick<AppContext, 'blob' | 'log'>, orgId: string,
   return files;
 }
 
+/**
+ * Only the files one HTML slide is drawn from: the deck's pages, the
+ * slide, and what it names, read a step at a time as each names more. A
+ * look at one slide starts its draw on these, a few small reads, while
+ * the rest of a deck's files are still being read.
+ */
+async function oneSlideFiles(ctx: Pick<AppContext, 'blob' | 'log'>, orgId: string, attachments: readonly Attachment[], yaml: string, only: OneSlide): Promise<Record<string, Uint8Array>> {
+  const byPath = new Map(drawnFrom(attachments).map((a) => [a.path, a]));
+  const files = await readAttachments(ctx, orgId, [...byPath.values()].filter((a) => /\.md$/i.test(a.path)));
+  let wanted = htmlSlidePaths(yaml, files, only);
+  while (wanted.length) {
+    const fresh = wanted.flatMap((path) => (files[path] === undefined && byPath.has(path) ? [byPath.get(path)!] : []));
+    if (!fresh.length) break;
+    Object.assign(files, await readAttachments(ctx, orgId, fresh));
+    wanted = htmlSlidePaths(yaml, files, only).flatMap((path) => [path, ...slideFiles(path, (p) => files[p])]);
+  }
+  return files;
+}
+
 /** Icons and pictures for a model in the hub: its own icons, the workspace pack, the shipped packs, and the version's files. */
 export async function hubResources(ctx: AppContext, model: Model, scope: { orgId: string; workspaceId: string; attachments: readonly Attachment[] }): Promise<Required<Resources>> {
   const files = await filesToDraw(ctx, scope.orgId, scope.attachments);
@@ -190,11 +209,20 @@ export async function hubResources(ctx: AppContext, model: Model, scope: { orgId
 export async function resourceInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; attachments: readonly Attachment[]; yaml?: string; read?: DeckDataRead; slides?: 'kept' | 'none'; self?: string | undefined; files?: Readonly<Record<string, Uint8Array>>; together?: Readonly<Record<string, AwayData>> | undefined; slide?: OneSlide | undefined; scale?: SlideScale | undefined; signal?: AbortSignal | undefined; waiting?: boolean; laps?: Record<string, number> }): Promise<ResourceData> {
   const started = performance.now();
   const lap = (name: string): void => void (scope.laps && (scope.laps[name] = Math.round(performance.now() - started)));
-  const files = { ...(await filesToDraw(ctx, scope.orgId, scope.attachments)), ...(scope.files ?? {}) };
-  lap('files');
   const isDeck = scope.yaml !== undefined && /kind:\s*deck/.test(scope.yaml);
+  const slidesRead = isDeck && scope.slides !== 'none' ? (scope.slides ?? scope.read ?? 'kept') : undefined;
   // The slides' pictures are asked for first, since a draw is the longest part, and the rest is read while they are drawn.
-  const slidesDrawn = isDeck && scope.slides !== 'none' ? htmlSlidesFor(ctx, scope.yaml!, files, scope.slides ?? scope.read ?? 'kept', { only: scope.slide, scale: scope.scale, signal: scope.signal, waiting: scope.waiting }) : undefined;
+  const ask = slidesRead === undefined ? undefined : (files: Readonly<Record<string, Uint8Array>>) => htmlSlidesFor(ctx, scope.yaml!, files, slidesRead, { only: scope.slide, scale: scope.scale, signal: scope.signal, waiting: scope.waiting });
+  const reading = filesToDraw(ctx, scope.orgId, scope.attachments);
+  reading.catch(() => undefined);
+  // One slide's picture is asked for on its own few files, while the rest are read.
+  const early = ask && scope.slide && !scope.files ? await oneSlideFiles(ctx, scope.orgId, scope.attachments, scope.yaml!, scope.slide) : undefined;
+  if (early) lap('slide');
+  const slidesEarly = early && ask ? ask(early) : undefined;
+  slidesEarly?.catch(() => undefined);
+  const files = { ...(await reading), ...(scope.files ?? {}) };
+  lap('files');
+  const slidesDrawn = ask ? (slidesEarly ?? ask(files)) : undefined;
   // A caller that fails before the pictures come never leaves them unheard.
   slidesDrawn?.then(() => lap('pictures')).catch(() => undefined);
   const pack = await workspaceIconMap(ctx, scope.orgId, scope.workspaceId);
