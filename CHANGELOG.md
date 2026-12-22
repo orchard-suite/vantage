@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.152.4](https://github.com/orchard-suite/vantage/compare/v7.152.3...v7.152.4) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** an automation token is no asker ([2908dc6](https://github.com/orchard-suite/vantage/commit/2908dc6aad3f47bb8b76c4b3d09975779c7a1c13))
+
 ## [7.152.3](https://github.com/orchard-suite/vantage/compare/v7.152.2...v7.152.3) (2026-12-22)
 
 ### Bug Fixes
