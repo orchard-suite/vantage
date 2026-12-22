@@ -255,8 +255,13 @@ export class SlideBrowser {
     const { dir, url } = slideFolder(slide);
     const taken = this.take(b);
     let page: Ready | undefined;
+    // Where a draw's time goes, in milliseconds from its start, so a slow one says which part was slow.
+    const started = performance.now();
+    const laps: Record<string, number> = {};
+    const lap = (name: string): void => void (laps[name] = Math.round(performance.now() - started));
     try {
       page = await within(taken, signal ? AbortSignal.any([signal, starting]) : starting);
+      lap('page');
       timeout = AbortSignal.timeout(DRAW_TIMEOUT_MS);
       const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
       const { sessionId } = page;
@@ -267,12 +272,16 @@ export class SlideBrowser {
         const nav = await within(b.send('Page.navigate', { url }, sessionId), stop);
         if (typeof nav['errorText'] === 'string' && nav['errorText']) throw new Error(`the slide did not load: ${nav['errorText']}`);
         await within(loaded, stop);
+        lap('loaded');
       } finally {
         unlisten();
       }
       // Its faces in, and one frame painted with them. This is the renderer's own call; the slide's policy still stops any script of its own.
       await within(b.send('Runtime.evaluate', { expression: 'document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => r(true))))', awaitPromise: true }, sessionId), stop);
+      lap('painted');
       const { data } = (await within(b.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true }, sessionId), stop)) as { data: string };
+      lap('taken');
+      this.log('renderer.drew', { scale: slide.scale, ...laps });
       return new Uint8Array(Buffer.from(data, 'base64'));
     } catch (e) {
       if (timeout.aborted) {
