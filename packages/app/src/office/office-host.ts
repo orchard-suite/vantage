@@ -1,8 +1,9 @@
 /**
  * The part of Office's own script (office.js, which the pane's page loads
  * from Microsoft) that the pane uses, typed: when Office is ready, which app
- * holds the pane, and a dialog of the app's own.
+ * holds the pane, a dialog of the app's own, and in Outlook the mailbox.
  */
+import type { Mailbox } from './mail.ts';
 
 export interface DialogArg {
   /** What the dialog's page sent with messageParent. */
@@ -24,7 +25,7 @@ interface AsyncResult<T> {
 
 export interface OfficeApi {
   onReady(): Promise<{ readonly host: string | null }>;
-  readonly context: { readonly ui: { displayDialogAsync(url: string, options: { readonly height: number; readonly width: number; readonly promptBeforeOpen?: boolean }, done: (r: AsyncResult<OfficeDialog>) => void): void } };
+  readonly context: { readonly mailbox?: Mailbox; readonly ui: { displayDialogAsync(url: string, options: { readonly height: number; readonly width: number; readonly promptBeforeOpen?: boolean }, done: (r: AsyncResult<OfficeDialog>) => void): void } };
   readonly EventType: { readonly DialogMessageReceived: string; readonly DialogEventReceived: string };
 }
 

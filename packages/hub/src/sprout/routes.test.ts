@@ -5,7 +5,7 @@ import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
 import { createToken } from '../auth/tokens.ts';
 import { createHubApp } from '../web/app.ts';
 import { keepAct } from './acts.ts';
-import { ATTACHMENT_MAX_BYTES, pagePath, parseEvent, SHOW_TOOLS, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary, type SproutModel } from './contract.ts';
+import { ATTACHMENT_MAX_BYTES, PAGE_LIMITS, pagePath, parseEvent, SHOW_TOOLS, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary, type PageRef, type SproutModel } from './contract.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { Control, SproutEngine } from './engine.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
@@ -149,8 +149,10 @@ describe("Sprout's routes", () => {
     const h = await hub();
     const c = await h.open(ADA);
     const path = `${SPROUT_API}/${c.id}/send`;
-    const sent = await h.call(ADA, path, 'POST', { type: 'send', text: 'Draw the shop', page: { href: '/w/shop', title: 'Shop' }, zone: 'Asia/Tokyo' });
+    // A card on the page with a title longer than the page may carry is cut to fit, never a reason to refuse the message.
+    const sent = await h.call(ADA, path, 'POST', { type: 'send', text: 'Draw the shop', page: { href: '/w/shop', title: 'Shop', things: [{ kind: 'card', title: 'p'.repeat(250), address: 'SHOP-1' }] }, zone: 'Asia/Tokyo' });
     expect(sent.status).toBe(202);
+    expect((await h.t.ctx.db.query<{ page: PageRef }>('select page from sprout_queue where id = $1', [sent.body['id']]))[0]?.page.things?.[0]?.title).toBe('p'.repeat(PAGE_LIMITS.words));
     // The device's zone goes with the message; one the hub does not know is left out, and the message is kept all the same.
     const odd = await h.call(ADA, path, 'POST', { type: 'send', text: 'And the dock', zone: 'Mars/Olympus' });
     expect(odd.status).toBe(202);

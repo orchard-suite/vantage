@@ -33,14 +33,14 @@ const send = `
                   </Action>
                 </Control>`;
 
-/** The buttons on a surface Outlook names: the pane's on a message read or one being written, and the send button on one read. */
+/** The buttons on a surface Outlook names, in one group named Vantage, which Outlook shows as one button: the pane's on a message read or one being written, and the send button on one read. */
 function button(surface: 'MessageReadCommandSurface' | 'MessageComposeCommandSurface'): string {
   const id = surface === 'MessageReadCommandSurface' ? 'read' : 'compose';
   return `
           <ExtensionPoint xsi:type="${surface}">
             <OfficeTab id="TabDefault">
               <Group id="sprout.${id}.group">
-                <Label resid="sprout.label"/>
+                <Label resid="vantage.label"/>
                 <Control xsi:type="Button" id="sprout.${id}.open">
                   <Label resid="sprout.label"/>
                   <Supertip>
@@ -73,7 +73,7 @@ export function outlookManifest(publicUrl: string, version: string): string {
   <Version>${four}</Version>
   <ProviderName>Vantage</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
-  <DisplayName DefaultValue="Sprout"/>
+  <DisplayName DefaultValue="Vantage"/>
   <Description DefaultValue="Send a mail to your chief of staff in Vantage, or ask Sprout beside it, with the same conversations and tools as in your hub."/>
   <IconUrl DefaultValue="${at('/icon-192.png')}"/>
   <HighResolutionIconUrl DefaultValue="${at('/icon-512.png')}"/>
@@ -125,6 +125,7 @@ export function outlookManifest(publicUrl: string, version: string): string {
         <bt:Url id="vantage.commands" DefaultValue="${at(COMMANDS_PATH)}"/>
       </bt:Urls>
       <bt:ShortStrings>
+        <bt:String id="vantage.label" DefaultValue="Vantage"/>
         <bt:String id="sprout.label" DefaultValue="Sprout"/>
         <bt:String id="send.label" DefaultValue="Send to Vantage"/>
       </bt:ShortStrings>

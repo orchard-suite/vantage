@@ -72,10 +72,19 @@ describe('decision records', () => {
     expect(Object.keys(paths['/decisions/{ref}']!['patch']!.requestBody.content['application/json'].schema.properties).sort()).toEqual(Object.keys(DecisionPatchSchema.shape).sort());
   });
 
-  test('a pivot supersedes: the new record links back and governs the same boxes, the old one keeps its body', async () => {
+  test('a 180 supersedes: the new record links back and governs the same boxes, the old one keeps its body; anything less is refused toward an edit in place', async () => {
     const { t, me, slug, create } = await seeded();
     await create({ governs: [{ document: slug, box: 'shop-api' }] });
-    const r = await t.json('/api/v1/decisions/SHOP-2001/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...RECORD, category: undefined, title: 'Orders go through a queue' }) });
+    // Less than a 180 changes the record itself (VAN-3087): a successor that names no reversal, quotes words the old Decision lacks, or restates it is refused, and so is a new record that amends it.
+    const supersede = (body: Record<string, unknown>) => t.json('/api/v1/decisions/SHOP-2001/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...RECORD, category: undefined, title: 'Orders go through a queue', ...body }) });
+    expect((await supersede({})).body['error']).toContain('reverses');
+    expect((await supersede({ reverses: 'Two apps write orders.' })).body['error']).toContain('does not hold');
+    const restated = { decision: 'Only the Shop API writes orders.\n\nThe queue feeds the Shop API from the storefront.', reverses: RECORD.decision };
+    await t.json('/api/v1/decisions/SHOP-2001', { method: 'PATCH', headers: me.headers, body: JSON.stringify({ decision: 'Only the Shop API writes orders.\n\nThe queue feeds the Shop API from the storefront.\n\nNothing else touches the store.', minor: true }) });
+    expect((await supersede(restated)).body['error']).toContain('restates 2 of its 2 sentences');
+    await t.json('/api/v1/decisions/SHOP-2001', { method: 'PATCH', headers: me.headers, body: JSON.stringify({ decision: RECORD.decision, minor: true }) });
+    expect((await t.json('/api/v1/registries/SHOP/decisions', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...RECORD, title: 'Refunds too', amends: ['SHOP-2001'] }) })).body['error']).toContain('never amends another');
+    const r = await t.json('/api/v1/decisions/SHOP-2001/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...RECORD, category: undefined, title: 'Orders go through a queue', reverses: RECORD.decision }) });
     expect(r.status).toBe(201);
     const { old, new: next } = r.body as { old: Decision; new: Decision };
     expect(next.ref).toBe('SHOP-2002');
@@ -182,7 +191,7 @@ describe('decision tools', () => {
     const stray = { path: 'docs/decisions/2005-left-alone.md', text: '# ADR-2005: Left alone\n\n## Status\n\nSuperseded\n\n## Context\n\nA.\n\n## Decision\n\nB.\n' };
     await door('vantage_decision_import', { registry: 'OLDER', files: [stray] });
     expect(await a.call('vantage_patch', { edits: [{ address: 'OLDER-2005', old: 'status: superseded', new: 'status: accepted' }], minor: true })).toContain('saved OLDER-2005 (status)');
-    expect((await a.attempt('vantage_patch', { edits: [{ address: 'OLDER-2001', old: 'status: superseded', new: 'status: accepted' }] })).text).toContain('its status stays as it is');
+    expect((await a.attempt('vantage_patch', { edits: [{ address: 'OLDER-2001', old: 'status: superseded', new: 'status: proposed' }] })).text).toContain('its status stays as it is');
     expect((await a.attempt('vantage_patch', { edits: [{ address: 'OLDER-2005', old: 'status: accepted', new: 'status: superseded' }] })).text).toContain('vantage_decision_supersede');
   });
 });

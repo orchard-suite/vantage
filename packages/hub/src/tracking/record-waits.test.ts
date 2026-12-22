@@ -119,17 +119,16 @@ describe('an item that waits on a proposed record', () => {
 });
 
 describe('a decision holds its ground (VAN-0025)', () => {
-  test('a proposed record holds only the work that cites what it amends; work that stands leaves; accepting it sends the rest back', async () => {
+  test('a proposed record holds only the work that cites what it supersedes; work that stands leaves; accepting it sends the rest back', async () => {
     const w = await seeded();
-    const make = async (status: 'accepted' | 'proposed', amends: string[] = []): Promise<Decision> => {
-      const r = await w.t.json('/api/v1/registries/SHOP/decisions', { method: 'POST', headers: w.t.made.ada.headers, body: JSON.stringify({ ...RECORD, status, amends, deciders: ['ada@example.com'] }) });
-      expect(r.status).toBe(201);
-      return r.body['decision'] as Decision;
-    };
-    const ground = await make('accepted');
+    const r = await w.t.json('/api/v1/registries/SHOP/decisions', { method: 'POST', headers: w.t.made.ada.headers, body: JSON.stringify({ ...RECORD, deciders: ['ada@example.com'] }) });
+    expect(r.status).toBe(201);
+    const ground = r.body['decision'] as Decision;
     await put(w.t.ctx, w.p, { kind: 'SW', title: 'Route the refunds through the Shop API', owner: 'me', body: `Built on ${ground.ref}.` }, 'p2');
     await put(w.t.ctx, w.p, { kind: 'SW', title: 'Log every orders write', owner: 'me', body: `Follows ${ground.ref}.` }, 'p3');
-    const pivot = await make('proposed', [ground.ref]);
+    const next = await w.t.json(`/api/v1/decisions/${ground.ref}/supersede`, { method: 'POST', headers: w.t.made.ada.headers, body: JSON.stringify({ ...RECORD, title: 'Orders go through each app', status: 'proposed', deciders: ['ada@example.com'], reverses: RECORD.decision }) });
+    expect(next.status).toBe(201);
+    const pivot = (next.body as { new: Decision }).new;
     const id = async (key: string) => (await findItem(w.t.ctx, w.p, key)).item.id;
     const blocked = async (key: string) => hasFact(w.t.ctx.db, await id(key), 'blocked');
     // Nobody linked a wait: the hub found the work by what it cites, and left the unrelated item alone.

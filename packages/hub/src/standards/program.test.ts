@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
 import { bare, type TestApp } from '../testing.ts';
-import { agent, type Agent } from '../mcp/testing.ts';
+import { person, type Agent } from '../mcp/testing.ts';
 import { scopesFromCatalog } from '../scopes/catalog.ts';
 import { FACET_MAX } from '../decisions/types.ts';
 import type { ObservedModel } from '@vantage/connectors';
@@ -59,8 +59,8 @@ describe('a program is a second axis', () => {
 
   beforeAll(async () => {
     t = await bare();
-    admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
-    pat = await agent(t, (await t.bearer('pat')).headers);
+    admin = await person(t, (await t.bearer('ada', { admin: true })).headers);
+    pat = await person(t, (await t.bearer('pat')).headers);
     for (const [name, prefix] of [['Org', 'ORG'], ['Plat', 'PLAT'], ['Dev', 'DEV'], ['Port', 'PORT'], ['Ledger', 'LEDG'], ['Infra', 'INFRA'], ['App', 'APP']] as const) {
       await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
       await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });
@@ -117,7 +117,7 @@ describe('a program is a second axis', () => {
 describe('one facet limit', () => {
   test("a line names a facet as long as a scope may carry, and a longer one is refused on both sides", async () => {
     const t = await bare();
-    const admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
+    const admin = await person(t, (await t.bearer('ada', { admin: true })).headers);
     await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Org' } });
     await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: 'org', prefix: 'ORG', name: 'Org decisions' } });
     const facet = `software:prg-${'0123456789abcdef'.repeat(2)}-0123-4567`;

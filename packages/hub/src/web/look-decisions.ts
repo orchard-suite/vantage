@@ -171,6 +171,9 @@ export const DECISIONS_CSS = `
 .dec-body .none{color:var(--faint)}
 .dec-body a{color:var(--accent-ink)}
 .dec-alt{border-left:2px solid var(--line2);padding-left:14px;margin:0 0 14px}
+.dec-exact{margin-top:6px}
+.dec-exact summary{cursor:pointer;color:var(--muted);font-size:var(--fs-s)}
+.dec-exact p{color:var(--ink2)}
 .dec-links{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .dec-links a{color:var(--accent-ink);text-decoration:none}
 .dec-history summary{cursor:pointer;color:var(--muted);margin-bottom:8px}

@@ -2,6 +2,126 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.143.0](https://github.com/orchard-suite/vantage/compare/v7.142.1...v7.143.0) (2026-12-21)
+
+### Features
+
+* **vantage:** a record never amends another ([544271e](https://github.com/orchard-suite/vantage/commit/544271e401bac294724cb316015a002d6b0a9047))
+
+## [7.142.1](https://github.com/orchard-suite/vantage/compare/v7.142.0...v7.142.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** a fold keeps what the record governs ([35b37ab](https://github.com/orchard-suite/vantage/commit/35b37abec60bc4a414fc33d41e9fe1e2c4431bde))
+
+## [7.142.0](https://github.com/orchard-suite/vantage/compare/v7.141.3...v7.142.0) (2026-12-21)
+
+### Features
+
+* **vantage:** a change carries accepted decisions ([04463b4](https://github.com/orchard-suite/vantage/commit/04463b4a32187f426a64999398620f8de5cfaf83))
+
+## [7.141.3](https://github.com/orchard-suite/vantage/compare/v7.141.2...v7.141.3) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** tests act as a person, not at /mcp ([15d36f3](https://github.com/orchard-suite/vantage/commit/15d36f32b59db62888255bea9cc696ba2eb7f097))
+
+## [7.141.2](https://github.com/orchard-suite/vantage/compare/v7.141.1...v7.141.2) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** a hand-made token at /mcp is an agent ([9ce90bc](https://github.com/orchard-suite/vantage/commit/9ce90bc99d511306222b4f285f58de0a7ee940c1))
+
+## [7.141.1](https://github.com/orchard-suite/vantage/compare/v7.141.0...v7.141.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** name the outlook button vantage ([e75a31e](https://github.com/orchard-suite/vantage/commit/e75a31e3086b2c6ae66184f0728c6a9b15648722))
+
+## [7.141.0](https://github.com/orchard-suite/vantage/compare/v7.140.1...v7.141.0) (2026-12-21)
+
+### Features
+
+* **vantage:** restore a record superseded by mistake ([8b012b4](https://github.com/orchard-suite/vantage/commit/8b012b43c2bdebf1d099bf18ba040a4f61030209))
+
+## [7.140.1](https://github.com/orchard-suite/vantage/compare/v7.140.0...v7.140.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** seam refusal points at in-place changes ([6677817](https://github.com/orchard-suite/vantage/commit/6677817a5c38e90e27135b34104b7f4e0d11d1f9))
+
+## [7.140.0](https://github.com/orchard-suite/vantage/compare/v7.139.0...v7.140.0) (2026-12-21)
+
+### Features
+
+* **vantage:** a fold keeps both records' words ([d887aca](https://github.com/orchard-suite/vantage/commit/d887aca580c0539f15f19074abb290725d807bf9))
+
+## [7.139.0](https://github.com/orchard-suite/vantage/compare/v7.138.0...v7.139.0) (2026-12-21)
+
+### Features
+
+* **vantage:** fold a successor back; deprecate a misfit ([1d28423](https://github.com/orchard-suite/vantage/commit/1d28423d453f85f18e941f182a23614c767d0099))
+
+## [7.138.0](https://github.com/orchard-suite/vantage/compare/v7.137.5...v7.138.0) (2026-12-21)
+
+### Features
+
+* **vantage:** change records in place; fold the rest ([25ab0db](https://github.com/orchard-suite/vantage/commit/25ab0db694f2d13bce5cab0c6b3a52d7912bb394))
+
+## [7.137.5](https://github.com/orchard-suite/vantage/compare/v7.137.4...v7.137.5) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** keep focus in the quote comment box ([e2d389b](https://github.com/orchard-suite/vantage/commit/e2d389b90150b5eb892e783127762092d0127cbf))
+
+## [7.137.4](https://github.com/orchard-suite/vantage/compare/v7.137.3...v7.137.4) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** drop a person's words from history ([e038ac7](https://github.com/orchard-suite/vantage/commit/e038ac7ee3bc872ef724777286a90f9a348384f4))
+
+## [7.137.3](https://github.com/orchard-suite/vantage/compare/v7.137.2...v7.137.3) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** test page release against the app's own ([a6ca6f6](https://github.com/orchard-suite/vantage/commit/a6ca6f6ce2c792fc03d7810c36c671bdbc2ba2ce))
+
+## [7.137.2](https://github.com/orchard-suite/vantage/compare/v7.137.1...v7.137.2) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** open pages from a newer hub in full ([e249adf](https://github.com/orchard-suite/vantage/commit/e249adf1927e7957cadeee157899b710501a801d))
+
+## [7.137.1](https://github.com/orchard-suite/vantage/compare/v7.137.0...v7.137.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** log why a session key is not kept ([dea5a6f](https://github.com/orchard-suite/vantage/commit/dea5a6f8f91ae20e7b012e7ccd37b6e909ac1aac))
+
+## [7.137.0](https://github.com/orchard-suite/vantage/compare/v7.136.0...v7.137.0) (2026-12-21)
+
+### Features
+
+* **vantage:** show a person's words reworded ([6652288](https://github.com/orchard-suite/vantage/commit/665228856a2c331f7e0fd7ce5efb28f3e4c2d3aa))
+
+## [7.136.0](https://github.com/orchard-suite/vantage/compare/v7.135.2...v7.136.0) (2026-12-21)
+
+### Features
+
+* **vantage:** money room counts gateway, machines, hub ([a1e59b2](https://github.com/orchard-suite/vantage/commit/a1e59b279efb1eceb5aaab084a6647d7b9f1e886))
+
+## [7.135.2](https://github.com/orchard-suite/vantage/compare/v7.135.1...v7.135.2) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** send outlook mail to sprout ([317d349](https://github.com/orchard-suite/vantage/commit/317d3499c235f4012800a2dd27d250f1921224fe))
+
+## [7.135.1](https://github.com/orchard-suite/vantage/compare/v7.135.0...v7.135.1) (2026-12-21)
+
+### Bug Fixes
+
+* **vantage:** let outlook for mac load office.js ([990c28b](https://github.com/orchard-suite/vantage/commit/990c28b0ae63a7cfc242e95af9e11b35f25e1d76))
+
 ## [7.135.0](https://github.com/orchard-suite/vantage/compare/v7.134.5...v7.135.0) (2026-12-21)
 
 ### Features

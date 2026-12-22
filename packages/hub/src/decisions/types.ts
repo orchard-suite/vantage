@@ -173,11 +173,16 @@ const fields = {
   related: z.array(z.string().trim().min(1)).max(50),
   position: PositionSchema.nullable(),
   governs: z.array(GovernsSchema).max(200),
+  /** Write only, always refused: a record never amends another (VAN-3087); the field is read to say so. */
   amends: z.array(z.string().trim().min(1)).max(50),
   inherits: z.array(InheritSchema).max(100),
   retires: z.array(RetireSchema).max(20),
   /** Write only, never kept: the writer read the records on the record's seams of the spine and changes none it does not name (VAN-3072). */
   changes: z.literal('none').optional(),
+  /** Write only, never kept: the words of the old record's Decision a successor abandons, its 180 (VAN-3087). */
+  reverses: z.string().trim().min(1).max(2000).optional(),
+  /** Write only, never kept: the records whose Decision, in force, the write carries into this one; their words back it (VAN-0015). */
+  carries: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
   /** Write only, never kept: for each record it leans on whose Design nobody has run, that it builds on that record's Decision alone (VAN-0015). */
   builds: z.record(z.string().trim().min(1).max(40), z.literal('decision')).optional(),
 };
@@ -198,7 +203,7 @@ export const DecisionCreateSchema = z
     updatedOn: Day.optional(),
     design: fields.design.default(''),
     said: fields.said.default([]),
-    /** Write only, never kept: on a record accepted as it is written, the writer's mark on each open item that rests on a record it amends (VAN-0025). */
+    /** Write only, never kept: on a record accepted as it is written, the writer's mark on each open item it would make stale (VAN-0025). */
     touches: z.record(z.string().trim().min(1).max(40), z.enum(MARKS)).optional(),
     batch: fields.batch.optional(),
     ask: fields.ask.optional(),
@@ -206,7 +211,7 @@ export const DecisionCreateSchema = z
     related: fields.related.default([]),
     position: fields.position.optional(),
     governs: fields.governs.default([]),
-    amends: fields.amends.default([]),
+    amends: fields.amends.optional(),
     inherits: fields.inherits.default([]),
     retires: fields.retires.default([]),
   })
@@ -240,6 +245,8 @@ export const DecisionPatchSchema = z
     inherits: fields.inherits.optional(),
     retires: fields.retires.optional(),
     changes: fields.changes,
+    reverses: fields.reverses,
+    carries: fields.carries,
     builds: fields.builds,
     /** Write only, never kept: the writer's mark on each approved item the write would make stale, by key (VAN-3111). */
     touches: z.record(z.string().trim().min(1).max(40), z.enum(MARKS)).optional(),
@@ -333,8 +340,10 @@ export interface Decision {
   readonly decision: string;
   /** What the writing agent worked out: advice any agent betters, with a reason. */
   readonly design: string;
-  /** The words of its person the Decision rests on, as its writer heard them. */
+  /** The words of its person the Decision rests on, as its writer heard them; empty to every reader but its deciders (VAN-0030). */
   readonly said: readonly string[];
+  /** Each line of `said` as the hub reworded it, for every reader; an empty line waits on the hub's writer (VAN-0030). */
+  readonly words: readonly string[];
   /** The batch it was drafted in with like records; null for a record drafted alone. */
   readonly batch: string | null;
   /** What it asks the person it waits on (VAN-0024); null on a record that asks nothing. */
@@ -349,13 +358,11 @@ export interface Decision {
   readonly position: Position | null;
   readonly supersedes: DecisionStub | null;
   readonly supersededBy: DecisionStub | null;
-  readonly amends: readonly DecisionStub[];
   /** Its map of inherited lines (VAN-3019). */
   readonly inherits: readonly { readonly line: DecisionStub; readonly stance: Stance; readonly edition: string }[];
   /** The names it retires, each with what replaces it (VAN-3072). */
   readonly retires: readonly Retire[];
   /** The other ends of typed relations, kept by the records that name this one. */
-  readonly amendedBy: readonly DecisionStub[];
   readonly refinedBy: readonly DecisionStub[];
   readonly departedBy: readonly DecisionStub[];
   readonly governs: readonly Governs[];

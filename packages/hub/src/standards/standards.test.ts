@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { parse, stringify } from 'yaml';
 import { bare, type TestApp } from '../testing.ts';
-import { agent, type Agent } from '../mcp/testing.ts';
+import { person, type Agent } from '../mcp/testing.ts';
 
 const TREE = `source: hub
 scopes:
@@ -51,9 +51,9 @@ describe('standards built from positions', () => {
 
   beforeAll(async () => {
     t = await bare();
-    admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
-    bob = await agent(t, (await t.bearer('bob')).headers);
-    cy = await agent(t, (await t.bearer('cy')).headers);
+    admin = await person(t, (await t.bearer('ada', { admin: true })).headers);
+    bob = await person(t, (await t.bearer('bob')).headers);
+    cy = await person(t, (await t.bearer('cy')).headers);
     for (const [name, prefix] of [['Org', 'ORG'], ['Pay', 'PAY'], ['Fin', 'FIN'], ['Plat', 'PLAT']] as const) {
       await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
       await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });

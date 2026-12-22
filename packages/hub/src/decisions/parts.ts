@@ -75,12 +75,15 @@ export interface DecisionWrite {
   readonly own?: boolean;
   /** Whether the write is a ruling, whose note carries the person's words. */
   readonly ruled?: boolean;
+  /** The Decisions, once in force, the write carries in; they back it as the record's own did. */
+  readonly carried?: readonly string[] | undefined;
 }
 
 /**
  * Refuses an agent's write that brings a Decision into force with no words of its person behind it, or with a figure those words do not state.
  * A person's own write, a proposed record, and a pending revision pass: a person reads those and accepts them. So does a
- * Decision its person wrote with their own hand, and one that was in force before and returns as it stood.
+ * Decision its person wrote with their own hand, and one that was in force before and returns as it stood. A change to an
+ * accepted record that carries in Decisions once in force is backed by them: every figure it states must be theirs or its own.
  */
 export function checkSaid(p: Pick<Principal, 'agent' | 'surface'>, w: DecisionWrite): void {
   if (!isAgent(p) || w.status !== 'accepted') return;
@@ -89,10 +92,11 @@ export function checkSaid(p: Pick<Principal, 'agent' | 'surface'>, w: DecisionWr
   if (w.was?.decision === w.decision && (!fresh || w.own)) return;
   const add = w.ruled ? 'rule it with note: what your person said, in their own words' : 'add said: to the header, a list of what they said in their own words, or the choice they picked as it was put to them';
   const page = w.url ? `, or have its person accept it on its page, ${w.url}` : ', or write it proposed and its person accepts it';
-  if (!w.said.length && (fresh || !w.minor)) {
+  const carried = !fresh && !!w.carried?.length;
+  if (!w.said.length && !carried && (fresh || !w.minor)) {
     throw badRequest(`${w.ref}'s Decision would bind with no words of its person behind it (VAN-0015). A Decision holds only what its person decided: ${add}. What you worked out goes under ## Design, which binds nobody${page} ${GUIDE}`);
   }
-  const missing = unbacked(w.decision, w.said, fresh ? '' : w.was!.decision);
+  const missing = unbacked(w.decision, w.said, fresh ? '' : [w.was!.decision, ...(w.carried ?? [])].join('\n'));
   if (missing.length) {
     throw badRequest(`${w.ref}'s Decision states ${listed(missing)}, and none of its person's words in said: does (VAN-0015). A figure an agent chose is advice, never a ruling: move it under ## Design, or quote in said: where its person said it${page} ${GUIDE}`);
   }

@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { grant, seeded, workspaceOf } from './test-kit.ts';
+import { grant, RECORD, seeded, workspaceOf } from './test-kit.ts';
 import type { MoveReport } from './move.ts';
+import type { FoldReport } from './fold.ts';
+import { link, put } from '../tracking/write.ts';
 import { agent } from '../mcp/testing.ts';
 import type { Decision } from './types.ts';
 
@@ -138,5 +140,47 @@ describe('moving a record', () => {
     const call = async (args: Record<string, unknown>) => (await agent(t, me.headers)).call('vantage_decision_move', args);
     expect(await call({ ref: 'SHOP-2001', category: 3, dryRun: true })).toContain('Would move SHOP-2001 to SHOP-3001');
     expect(await call({ ref: 'SHOP-2001', category: 3 })).toContain('Moved SHOP-2001 to SHOP-3001');
+  });
+});
+
+describe('folding a record into another (VAN-3087)', () => {
+  test('the folded number resolves to the one that stays and is never used again; every record, document, and item that named it names the one that stays', async () => {
+    const { t, me, ws, create, save } = await seeded();
+    const fold = async (body: Record<string, unknown>) => (await t.json('/api/v1/decisions/SHOP-2002/fold', { method: 'POST', headers: me.headers, body: JSON.stringify(body) })).body as unknown as FoldReport;
+    const stays = await create();
+    const gone = await create({ title: 'Refunds go through the Shop API', decision: 'Refunds go through the Shop API too.', said: ['refunds too'] });
+    await create({ title: 'Refunds are logged', context: 'Builds on SHOP-2002.', related: ['SHOP-2002'] });
+    const slug = ((await save('SHOP-2002')).body['document'] as { slug: string }).slug;
+    expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: agentic-work }\nviews: []\n' }) })).status).toBe(201);
+    await put(t.ctx, me.principal, { kind: 'SW', title: 'Route the refunds', owner: 'me' }, 'p1');
+    const key = (await t.ctx.db.query<{ key: string }>("select key from items where title = 'Route the refunds'"))[0]!.key;
+    await link(t.ctx, me.principal, key, { rel: 'decision', target: 'SHOP-2002' }, 'l1');
+
+    // What the folded record governs joins the one that stays.
+    await t.ctx.db.query("insert into decision_links (decision_id, org_id, document_id, target_kind, target_id) select $1, d.org_id, d.id, 'view', 'context' from documents d where d.slug = $2", [gone.id, slug]);
+    const dry = await fold({ into: 'SHOP-2001', dryRun: true });
+    expect(dry).toMatchObject({ dryRun: true, from: 'SHOP-2002', into: 'SHOP-2001', items: [key], cannot: [] });
+    expect(dry.rewritten.map((x) => `${x.kind} ${x.source}`).sort()).toEqual([`document ${ws.slug}/${slug}`, 'record SHOP-2003']);
+    expect((await t.ctx.db.query('select 1 from decisions where id = $1', [gone.id])).length).toBe(1);
+
+    await fold({ into: 'SHOP-2001' });
+    expect((await t.ctx.db.query('select 1 from decisions where id = $1', [gone.id])).length).toBe(0);
+    expect(dec((await t.json('/api/v1/decisions/SHOP-2002', { headers: me.headers })).body)).toMatchObject({ id: stays.id, ref: 'SHOP-2001', aliases: ['SHOP-2002'], said: [...stays.said, 'refunds too'] });
+    expect(dec((await t.json('/api/v1/decisions/SHOP-2003', { headers: me.headers })).body)).toMatchObject({ context: 'Builds on SHOP-2001.', related: [expect.objectContaining({ ref: 'SHOP-2001' })] });
+    const yaml = (await t.ctx.db.query<{ yaml: string }>('select v.yaml from versions v join documents d on d.head_version_id = v.id where d.slug = $1', [slug]))[0]!.yaml;
+    expect(yaml).toContain('decisions: [SHOP-2001]');
+    expect((await t.ctx.db.query('select 1 from decision_links where decision_id = $1', [stays.id])).length).toBe(1);
+    expect((await t.ctx.db.query<{ target: string }>("select l.target from item_links l join items i on i.id = l.item_id where i.key = $1 and l.rel = 'decision'", [key])).map((x) => x.target)).toEqual([stays.id]);
+    // The folded number is spent: the next record in its category takes a new one.
+    expect((await create({ title: 'Returns too' })).ref).toBe('SHOP-2004');
+  });
+  test('a successor written for less than a 180 folds back into the record it superseded, which takes its body and status under its own number', async () => {
+    const { t, me, create } = await seeded();
+    const first = await create();
+    const r = await t.json('/api/v1/decisions/SHOP-2001/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...RECORD, category: undefined, title: 'Orders go through a queue', decision: 'Orders go through a queue to the Shop API.', reverses: RECORD.decision }) });
+    expect(r.status).toBe(201);
+    const report = (await t.json('/api/v1/decisions/SHOP-2002/fold', { method: 'POST', headers: me.headers, body: JSON.stringify({ into: 'SHOP-2001' }) })).body as unknown as FoldReport;
+    expect(report.takes).toBe(true);
+    expect(dec((await t.json('/api/v1/decisions/SHOP-2002', { headers: me.headers })).body)).toMatchObject({ id: first.id, ref: 'SHOP-2001', status: 'accepted', title: 'Orders go through a queue', decision: 'Orders go through a queue to the Shop API.', decidedOn: first.decidedOn, supersedes: null, supersededBy: null });
   });
 });

@@ -1,7 +1,7 @@
 /** Stale references (VAN-3072): filed on a record write by plain code, each with its fix ready to accept, and ended once the record no longer says it. */
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
-import { agent } from '../mcp/testing.ts';
+import { person } from '../mcp/testing.ts';
 import { runDetectors } from '../insights/run.ts';
 import { findItem } from '../tracking/access.ts';
 import { bodyOf } from '../tracking/read.ts';
@@ -36,10 +36,10 @@ async function seeded() {
 describe('stale references', () => {
   test('a citation of a superseded record and a retired name are fixed by the hub, and each card ends as news', async () => {
     const { t, ada, write } = await seeded();
-    const bot = await agent(t, ada.headers);
+    const bot = await person(t, ada.headers);
     await write('The queue offers roles', 'An agent picks up what a role may hold.', '2026-10-01');
     await write('Members say who', 'A move names its people with `people: true`.', '2026-10-02');
-    const next = await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title: 'The queue offers delegated work', decision: 'An agent picks up delegated work.', decidedOn: '2026-11-01' }) });
+    const next = await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title: 'The queue offers delegated work', decision: 'An agent picks up delegated work.', reverses: 'An agent picks up what a role may hold.', decidedOn: '2026-11-01' }) });
     expect(next.status).toBe(201);
     await write('Who moves', 'A move names who may make it.', '2026-11-02', { retires: [{ name: '`people: true`', use: '`who: [people]`' }] });
     await write('Claims expire', 'A claim follows the queue of ARC-3001.', '2026-11-03');
@@ -59,11 +59,11 @@ describe('stale references', () => {
   test('the record that replaced it, and one that names it on purpose, are never flagged; a card raised wrongly ends on the next run', async () => {
     const { t, ada, write } = await seeded();
     const orgId = ada.principal.orgId;
-    await write('The queue offers roles', 'An agent picks up what a role may hold.', '2026-10-01');
-    await write('Roles are kept short', 'ARC-3001 offers roles; this keeps their list short.', '2026-10-02', { amends: ['ARC-3001'] });
+    const roles = await write('The queue offers roles', 'An agent picks up what a role may hold.', '2026-10-01');
+    await write('Roles are kept short', 'ARC-3001 offers roles; this keeps their list short.', '2026-10-02', { related: ['ARC-3001'] });
     await write('Queues are read whole', 'The queue of ARC-3001 is read whole.', '2026-10-03', { related: ['ARC-3001'] });
     await write('Claims expire', 'A claim follows the queue of ARC-3001.', '2026-10-04');
-    const next = await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title: 'The queue offers delegated work', decision: 'An agent picks up delegated work, where ARC-3001 offered roles.', decidedOn: '2026-11-01' }) });
+    const next = await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...BASE, title: 'The queue offers delegated work', decision: 'An agent picks up delegated work, where ARC-3001 offered roles.', reverses: 'An agent picks up what a role may hold.', decidedOn: '2026-11-01' }) });
     expect(next.status).toBe(201);
 
     const { raised } = await runDetectors(t.ctx, orgId, 'event');
@@ -79,4 +79,23 @@ describe('stale references', () => {
     expect(ended.item.class).toBe('done');
     expect(ended.item.state).toBe('acted');
   }, 30_000);
+  test('a record that cites one changed in place since it took its shape is flagged until it is brought in line (VAN-3087)', async () => {
+    const { t, ada, write } = await seeded();
+    const orgId = ada.principal.orgId;
+    const patch = (ref: string, body: Record<string, unknown>) => t.json(`/api/v1/decisions/${ref}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify(body) });
+    await write('The queue offers roles', 'An agent picks up what a role may hold.', '2026-10-01');
+    await write('Claims expire', 'A claim follows the queue of ARC-3001.', '2026-10-02');
+    const titles = async () => Promise.all((await runDetectors(t.ctx, orgId, 'event')).raised.map(async (key) => (await findItem(t.ctx, ada.principal, key)).item.title));
+    expect(await titles()).toEqual([]);
+    // A wording fix keeps the substance, so it flags nothing; a change to what it decides does.
+    expect((await patch('ARC-3001', { title: 'The queue offers its roles', minor: true })).status).toBe(200);
+    expect(await titles()).toEqual([]);
+    expect((await patch('ARC-3001', { decision: 'An agent picks up what a role may hold, and what is delegated to it.' })).status).toBe(200);
+    expect((await titles()).join('\n')).toContain('changed since');
+    // Brought in line, it is no longer flagged.
+    expect((await patch('ARC-3002', { decision: 'A claim follows the queue of ARC-3001, delegated work included.' })).status).toBe(200);
+    await runDetectors(t.ctx, orgId, 'event');
+    const left = await t.ctx.db.query("select 1 from items i where i.class not in ('done', 'parked') and i.title like '%changed since%'");
+    expect(left).toEqual([]);
+  });
 });

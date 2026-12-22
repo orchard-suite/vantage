@@ -1,6 +1,7 @@
 /**
  * What the Money room reads for a month: what the AI gateway counted for
- * each person and app (from Tally, when the hub reads one), what each
+ * each person and app and what each person's machines sent Tally (both
+ * from Tally, when the hub reads one), what each
  * person's agent runs reported each day and how many runs they started,
  * and every limit the room shows with what it counts now: the house's cap
  * on agents, each person's, the hub model's limits, and builders at once.
@@ -12,6 +13,7 @@ import { addMonths, dayOf, monthKey, timeZone } from '../day.ts';
 import { orgLimits, personLimits, type OrgLimits, type PersonLimits } from '../revise/limits.ts';
 import { RulesSchema } from '../steering/rules.ts';
 import { gatewayRead, type GatewayRead } from '../money/gateway.ts';
+import { machinesRead, type MachinesRead } from '../money/machines.ts';
 import { personDays, type PersonDay } from '../money/days.ts';
 
 export interface Member {
@@ -27,6 +29,8 @@ export interface MoneyFacts {
   /** Today, YYYY-MM-DD, in the estate's zone. */
   readonly today: string;
   readonly gateway: GatewayRead;
+  /** What each person's machines sent Tally (VAN-5091). */
+  readonly machines: MachinesRead;
   readonly days: readonly PersonDay[];
   readonly members: readonly Member[];
   /** What the house cap counts this month: agent runs' own reports (VAN-3200). */
@@ -46,8 +50,9 @@ export async function moneyFacts(ctx: AppContext, p: Principal, month: Date, now
   const db = ctx.dbRead;
   const end = addMonths(month, 1);
   const key = monthKey(month);
-  const [gateway, days, members, reported, house, caps, org, own, ai, root] = await Promise.all([
+  const [gateway, machines, days, members, reported, house, caps, org, own, ai, root] = await Promise.all([
     gatewayRead(ctx, key, now.getTime()),
+    machinesRead(ctx, key, now.getTime()),
     personDays(db, p.orgId, month, end, timeZone()),
     db.query<{ id: string; name: string; email: string | null }>('select id, coalesce(display_name, email, subject) as name, lower(email) as email from users where org_id = $1 and disabled_at is null order by 2', [p.orgId]),
     liveSpent(db, p.orgId, { house: true }, month, end),
@@ -64,6 +69,7 @@ export async function moneyFacts(ctx: AppContext, p: Principal, month: Date, now
     month: key,
     today: dayOf(now),
     gateway,
+    machines,
     days,
     members: members.map((m) => ({ id: m.id, name: m.name, ...(m.email ? { email: m.email } : {}) })),
     reported: reported.usd,

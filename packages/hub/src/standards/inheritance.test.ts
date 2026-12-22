@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
 import { bare, type TestApp } from '../testing.ts';
-import { agent, type Agent } from '../mcp/testing.ts';
+import { person, type Agent } from '../mcp/testing.ts';
 import { ASK } from '../decisions/test-kit.ts';
 
 const TREE = `source: hub
@@ -55,8 +55,8 @@ describe('inherited lines, refinements, departures, and conflicts', () => {
 
   beforeAll(async () => {
     t = await bare();
-    admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
-    bob = await agent(t, (await t.bearer('bob')).headers);
+    admin = await person(t, (await t.bearer('ada', { admin: true })).headers);
+    bob = await person(t, (await t.bearer('bob')).headers);
     for (const [name, prefix] of [['Org', 'ORG'], ['Pay', 'PAY'], ['Fin', 'FIN'], ['Chk', 'CHK']] as const) {
       await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
       await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });
@@ -113,10 +113,8 @@ describe('inherited lines, refinements, departures, and conflicts', () => {
     expect((await admin.attempt('vantage_patch', { edits: [{ address: 'CHK-2001', old: 'stance: builds', new: 'stance: departs' }] })).text).toContain('no exception in force covers it');
   });
 
-  test('amends is a typed relation, shown on both records', async () => {
-    expect(await admin.call('vantage_write', { writes: [{ address: 'ORG', text: record('Vault for build secrets too', { amends: ['ORG-2001'] }) }] })).toContain('created ORG-2002');
-    expect(await read('ORG-2002')).toContain('amends:\n  - ORG-2001');
-    expect(await read('ORG-2001')).toContain('amended_by:\n  - ORG-2002');
+  test('a new record never amends another: the change goes on that record itself (VAN-3087)', async () => {
+    expect((await admin.attempt('vantage_write', { writes: [{ address: 'ORG', text: record('Vault for build secrets too', { amends: ['ORG-2001'] }) }] })).text).toContain('never amends another');
   });
 
   test('a clash becomes a conflict for the nearest shared scope; under hold both lines stand and the work waits', async () => {

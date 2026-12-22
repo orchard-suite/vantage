@@ -39,19 +39,23 @@ const OFFICE_FRAMES = ['https://*.officeapps.live.com', 'https://*.office.com', 
 /** Where Teams frames a tab: its own hosts, and Outlook's and the Microsoft 365 app's, which show a personal tab too. */
 const TEAMS_FRAMES = ['https://teams.microsoft.com', 'https://*.teams.microsoft.com', 'https://*.cloud.microsoft', 'https://*.office.com', 'https://outlook.office.com', 'https://outlook.office365.com', 'https://*.skype.com'];
 
-/** One door: the script its app gives, and who may frame its page. */
+/** Where office.js fetches Microsoft's Ajax library in the apps that need it, Outlook for Mac among them; blocked, Office never reports ready. */
+const MS_AJAX = 'https://ajax.aspnetcdn.com';
+
+/** One door: the script its app gives, the other hosts that script loads more script from, and who may frame its page. */
 interface Door {
   readonly script: string;
+  readonly loads: readonly string[];
   readonly frames: readonly string[];
 }
-const OFFICE: Door = { script: OFFICE_JS, frames: OFFICE_FRAMES };
-const TEAMS: Door = { script: TEAMS_JS, frames: TEAMS_FRAMES };
+const OFFICE: Door = { script: OFFICE_JS, loads: [MS_AJAX], frames: OFFICE_FRAMES };
+const TEAMS: Door = { script: TEAMS_JS, loads: [], frames: TEAMS_FRAMES };
 
-/** The policy a door's page runs under: the hub's own, with its app's script, which may read its own files, and framed only by its app. */
+/** The policy a door's page runs under: the hub's own, with its app's script and what that script loads, which may read its own files, and framed only by its app. */
 export function paneCsp(nonce: string, door: Door = OFFICE): string {
   const from = new URL(door.script).origin;
   return csp(nonce, { embedIn: door.frames })
-    .replace(`script-src 'self' 'nonce-${nonce}'`, `script-src 'self' 'nonce-${nonce}' ${from}`)
+    .replace(`script-src 'self' 'nonce-${nonce}'`, [`script-src 'self' 'nonce-${nonce}'`, from, ...door.loads].join(' '))
     .replace("connect-src 'self'", `connect-src 'self' ${from}`);
 }
 

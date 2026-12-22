@@ -369,7 +369,9 @@ function PromptEditorInner(props: PromptEditorProps & { readonly cursor: number;
       const key = crypto.randomUUID();
       const chip = { type: QUOTE_NODE, attrs: { quote, source: serializeQuote(quote), citeKey: key } };
       const content = [...(spaces.before ? [{ type: 'text', text: ' ' }] : []), chip, ...(spaces.after ? [{ type: 'text', text: ' ' }] : [])];
-      if (!editor.chain().focus().insertContentAt({ from, to }, content).run()) return false;
+      // Focus now, not on the next frame as the focus command does, or it takes focus back from the comment box this opens.
+      editor.view.focus();
+      if (!editor.chain().insertContentAt({ from, to }, content).scrollIntoView().run()) return false;
       setOpenQuote({ key, sourceAnchor, removeOnCancel: spaces });
       return true;
     },

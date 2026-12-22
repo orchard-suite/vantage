@@ -17,14 +17,14 @@ import { accessibleWorkspaces, requireWorkspace } from '../authz.ts';
 import { searchWorkspaceIds, type SearchScope } from '../search.ts';
 import { HttpError, notFound } from '../http.ts';
 import { maybe } from '../db/db.ts';
-import { accountNames, knownAs } from '../auth/people.ts';
+import { accountNames, addressesOf, knownAs } from '../auth/people.ts';
 import { machineRef } from '@vantage/model';
 import { categoryName } from './numbering.ts';
 import { scopeName } from '../standards/model.ts';
 import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByRef, refOf, relatedTo, registriesIn, registryByPrefix, revisionsOf, stubOf, type ListFilter, type PlacedRow, type RegistryRow } from './repo.ts';
 import { resolveRecords } from '../identity/records.ts';
 import type { Decision, DecisionRevision, DecisionStub, Governs, Registry, WaitsOn } from './types.ts';
-import { contentText, diffText } from './revision-text.ts';
+import { contentOf, contentText, diffText } from './revision-text.ts';
 import { suggestionsOf } from './suggest.ts';
 import { unprovenOf } from './parts.ts';
 import { openChallenges } from '../conflicts/challenge.ts';
@@ -95,8 +95,41 @@ async function ownsRecord(ctx: Pick<AppContext, 'db'>, p: Principal, row: Placed
 
 const hidden = (row: PlacedRow): DecisionStub => ({ id: row.id, ref: refOf(row), title: 'Not shared with you', status: row.status });
 
-/** Records as the reader sees them, with their links, related records, and supersede links filled in. */
-export async function present(ctx: AppContext, p: Principal, rows: readonly PlacedRow[], r?: Reach): Promise<Decision[]> {
+/** The addresses a reader goes by, lowercased, as a record's deciders name people. */
+async function readerAddresses(db: Db, p: Principal): Promise<Set<string>> {
+  const own = await maybe<{ email: string | null }>(db, 'select lower(email) as email from users where id = $1', [p.userId]);
+  return new Set([...(own?.email ? [own.email] : []), ...(await addressesOf(db, p.userId)).map((a) => a.toLowerCase())]);
+}
+
+/** The part of a record that tells who may read its person's words as they said them. */
+type Voiced = Pick<Decision, 'deciders' | 'said'> & { readonly accepted?: { readonly userId?: string | null } | null };
+
+/**
+ * Records as this reader may see them (VAN-0030): what its person said,
+ * word for word, only for the people who decided it and the person who
+ * accepted it. Everyone else reads it as the hub reworded it, in `words`.
+ * A revision's snapshot passes through here too.
+ */
+export async function veiled<D extends Voiced>(db: Db, p: Principal, ds: readonly D[]): Promise<D[]> {
+  if (!ds.some((d) => d.said?.length)) return [...ds];
+  const mine = await readerAddresses(db, p);
+  return ds.map((d) => (!d.said?.length || hears(p, mine, d) ? d : { ...d, said: [] }));
+}
+
+const hears = (p: Principal, mine: ReadonlySet<string>, d: Voiced): boolean => d.accepted?.userId === p.userId || (d.deciders ?? []).some((x) => mine.has(x.toLowerCase()));
+
+/** Whether this reader reads what a record's person said word for word (VAN-0030). */
+export async function readsSaid(db: Db, p: Principal, row: Pick<PlacedRow, 'deciders' | 'accepted_by'>): Promise<boolean> {
+  return hears(p, await readerAddresses(db, p), { deciders: row.deciders, said: [], accepted: { userId: row.accepted_by } });
+}
+
+/** Records as the reader sees them, with their links, related records, and supersede links filled in; `whole` keeps what its person said for a revision's snapshot, which every read veils again. */
+export async function present(ctx: AppContext, p: Principal, rows: readonly PlacedRow[], r?: Reach, whole = false): Promise<Decision[]> {
+  const out = await presentWhole(ctx, p, rows, r);
+  return whole ? out : veiled(ctx.db, p, out);
+}
+
+async function presentWhole(ctx: AppContext, p: Principal, rows: readonly PlacedRow[], r?: Reach): Promise<Decision[]> {
   if (!rows.length) return [];
   const seen = r ?? (await reach(ctx, p));
   const registries = new Map(seen.registries.map((g) => [g.id, g]));
@@ -108,7 +141,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
     for (const g of await ctx.db.query<RegistryRow>('select * from decision_registries where id = any($1::text[])', [outside])) own.set(g.id, g);
     for (const w of await ctx.db.query<{ id: string; slug: string }>('select id, slug from workspaces where id = any($1::text[])', [[...own.values()].map((g) => g.workspace_id)])) ownSlugs.set(w.id, w.slug);
   }
-  const otherIds = [...new Set(rows.flatMap((row) => [...row.related, ...row.amends, ...row.inherits.map((i) => i.line), row.supersedes_id, row.superseded_by_id].filter((x): x is string => !!x)))];
+  const otherIds = [...new Set(rows.flatMap((row) => [...row.related, ...row.inherits.map((i) => i.line), row.supersedes_id, row.superseded_by_id].filter((x): x is string => !!x)))];
   const others = new Map((await placedByIds(ctx.db, p.orgId, otherIds)).map((o) => [o.id, o]));
   const pointing = await relatedTo(ctx.db, p.orgId, rows.map((x) => x.id));
   for (const o of pointing) others.set(o.id, o);
@@ -170,6 +203,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       decision: row.decision,
       design: row.design ?? '',
       said: row.said ?? [],
+      words: row.words ?? [],
       batch: row.batch ?? null,
       ask: row.ask ?? null,
       unproven: unproven.get(row.id) ?? null,
@@ -180,13 +214,11 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
       position: row.position,
       supersedes: stub(row.supersedes_id),
       supersededBy: stub(row.superseded_by_id),
-      amends: stubs(row.amends),
       inherits: row.inherits.flatMap((i) => {
         const line = stub(i.line);
         return line ? [{ line, stance: i.stance, edition: `${scopeName(i.scope)}@${i.version}` }] : [];
       }),
       retires: row.retires ?? [],
-      amendedBy: stubs(pointing.filter((o) => o.amends.includes(row.id)).map((o) => o.id)),
       refinedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'refines')).map((o) => o.id)),
       departedBy: stubs(pointing.filter((o) => o.inherits.some((i) => i.line === row.id && i.stance === 'departs')).map((o) => o.id)),
       governs,
@@ -199,7 +231,7 @@ export async function present(ctx: AppContext, p: Principal, rows: readonly Plac
   return out.map((d, i) => {
     const r = rows[i]!.revision;
     if (!r || d.status !== 'accepted') return d;
-    return { ...d, revision: { by: accepters.get(r.by) ?? null, via: r.via, at: r.at, why: r.why, fields: r.fields, diff: diffText(r.base, r.proposed), stale: contentText(d) !== r.base } };
+    return { ...d, revision: { by: accepters.get(r.by) ?? null, via: r.via, at: r.at, why: r.why, fields: r.fields, diff: diffText(contentOf(r.base), contentOf(r.proposed)), stale: contentText(d) !== contentOf(r.base) } };
   });
 }
 
@@ -222,7 +254,10 @@ export async function listDecisions(ctx: AppContext, p: Principal, prefix: strin
 
 export async function decisionHistory(ctx: AppContext, p: Principal, ref: string): Promise<DecisionRevision[]> {
   const { row } = await requireDecision(ctx, p, ref, 'viewer');
-  return (await revisionsOf(ctx.db, row.id)).map((v) => ({ id: v.id, message: v.message, author: v.author_label, surface: v.surface, createdAt: v.created_at.toISOString(), snapshot: v.snapshot }));
+  const revisions = await revisionsOf(ctx.db, row.id);
+  // A snapshot keeps what its person said; only its deciders read it (VAN-0030).
+  const snapshots = await veiled(ctx.db, p, revisions.map((v) => v.snapshot as unknown as Voiced));
+  return revisions.map((v, i) => ({ id: v.id, message: v.message, author: v.author_label, surface: v.surface, createdAt: v.created_at.toISOString(), snapshot: snapshots[i] as unknown as Record<string, unknown> }));
 }
 
 export interface DecisionHit {

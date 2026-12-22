@@ -41,24 +41,27 @@ export interface RecordFields {
   readonly alternatives: readonly Alternative[];
   readonly supersedes: string | undefined;
   readonly supersededBy: string | undefined;
+  /** Write only, always refused: a record never amends another (VAN-3087). */
   readonly amends: readonly string[];
   readonly inherits: readonly InheritInput[];
   readonly retires: readonly Retire[];
   /** Write only: the writer changes none of the records on its seams it does not name (VAN-3072). */
   readonly changes: 'none' | undefined;
+  /** Write only: the words of the old record's Decision a successor abandons, its 180 (VAN-3087). */
+  readonly reverses: string | undefined;
+  /** Write only: the records whose Decision, in force, this change carries in (VAN-0015). */
+  readonly carries: readonly string[];
   /** Write only: the writer's mark on each approved item the write would make stale (VAN-3111). */
   readonly touches: Marks | undefined;
   /** Write only: each record it leans on whose Design nobody has run, built on for its Decision alone (VAN-0015). */
   readonly builds: Readonly<Record<string, 'decision'>> | undefined;
   /** Kept by the records that name this one; a write never changes them. */
-  readonly amendedBy: readonly string[];
   readonly refinedBy: readonly string[];
   readonly departedBy: readonly string[];
 }
 
 /** The other ends of typed relations: header keys a record shows but only the naming record changes. */
 const BACK = [
-  ['amendedBy', 'amended_by', 'amends'],
   ['refinedBy', 'refined_by', 'inherits (stance: refines)'],
   ['departedBy', 'departed_by', 'inherits (stance: departs)'],
 ] as const;
@@ -115,20 +118,20 @@ export function recordText(d: Decision, url?: string): string {
     // Kept by the hub from the write or ruling that made it accepted; a write ignores it.
     ...(d.accepted ? { accepted: { by: d.accepted.by ?? 'a person no longer on the hub', ...(d.accepted.via ? { via: d.accepted.via } : {}), at: d.accepted.at } } : {}),
     ...(d.position ? { position: positionHeader(d.position) } : {}),
-    // What its person said, which its Decision rests on (VAN-0015).
+    // What its person said, which its Decision rests on (VAN-0015), word for word to its deciders alone (VAN-0030).
     ...(d.said.length ? { said: [...d.said] } : {}),
+    // The same lines as the hub reworded them, for every reader (VAN-0030); kept by the hub, and a write ignores it.
+    ...(d.words.some((w) => w) ? { words: d.words.filter((w) => w) } : {}),
     // Worked out by the hub from the work that follows the record; a write ignores it.
     ...(d.unproven ? { unproven: d.unproven } : {}),
     // The better ways agents found, waiting on its rulers (VAN-0015); kept by the hub, and a write ignores it.
     ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ at: `conflicts/${c.number}`, passage: c.passage, ...(c.by ? { replaced_by: c.by.ref } : { better: c.better ?? '' }), ...(c.changes ? { changes: c.changes } : {}) })) } : {}),
     ...(d.related.length ? { related: d.related.map((r) => r.ref) } : {}),
-    ...(d.amends.length ? { amends: d.amends.map((r) => r.ref) } : {}),
     ...(d.inherits.length ? { inherits: d.inherits.map((i) => ({ line: i.line.ref, stance: i.stance, edition: i.edition })) } : {}),
     ...(d.retires.length ? { retires: d.retires.map((r) => ({ name: r.name, use: r.use })) } : {}),
     ...(d.governs.length ? { governs: d.governs.map(governsText) } : {}),
     ...(d.supersedes ? { supersedes: d.supersedes.ref } : {}),
     ...(d.supersededBy ? { superseded_by: d.supersededBy.ref } : {}),
-    ...(d.amendedBy.length ? { amended_by: d.amendedBy.map((r) => r.ref) } : {}),
     ...(d.refinedBy.length ? { refined_by: d.refinedBy.map((r) => r.ref) } : {}),
     ...(d.departedBy.length ? { departed_by: d.departedBy.map((r) => r.ref) } : {}),
   };
@@ -240,7 +243,7 @@ function buildsOf(value: unknown): Record<string, 'decision'> | undefined {
 
 function changesOf(value: unknown): 'none' | undefined {
   if (value === undefined || value === null) return undefined;
-  if (value !== 'none') throw badRequest('changes takes one word: changes: none says the record changes none of the records on its seams it does not name; name those it changes in amends, supersedes, or related');
+  if (value !== 'none') throw badRequest('changes takes one word: changes: none says the record changes none of the records on its seams it does not name; change those it changes in place and name them in related, or supersede one it reverses');
   return 'none';
 }
 
@@ -326,9 +329,10 @@ export function parseRecordText(text: string): RecordFields {
     inherits: inheritsOf(header['inherits']),
     retires: retiresOf(header['retires']),
     changes: changesOf(header['changes']),
+    reverses: typeof header['reverses'] === 'string' && header['reverses'].trim() ? header['reverses'].trim() : undefined,
+    carries: strings(header['carries'], 'carries'),
     touches: touchesOf(header['touches']),
     builds: buildsOf(header['builds']),
-    amendedBy: strings(header['amended_by'], 'amended_by'),
     refinedBy: strings(header['refined_by'], 'refined_by'),
     departedBy: strings(header['departed_by'], 'departed_by'),
   };
@@ -368,6 +372,10 @@ export function changedFields(current: RecordFields, next: RecordFields): Decisi
   if (!same(next.alternatives, current.alternatives)) patch['alternatives'] = next.alternatives;
   // changes: none answers the seam check of this write only; it is never kept, so it alone changes nothing.
   if (next.changes && Object.keys(patch).length) patch['changes'] = next.changes;
+  // reverses answers the reversal check of a supersede link set by this write only (VAN-3087).
+  if (next.reverses && (patch['supersededBy'] !== undefined || patch['supersedes'] !== undefined)) patch['reverses'] = next.reverses;
+  // carries backs a changed Decision with Decisions already in force, for this write only (VAN-0015).
+  if (next.carries.length && patch['decision'] !== undefined) patch['carries'] = next.carries;
   // touches answers the footing check of this write only, the same way (VAN-3111).
   if (next.touches && Object.keys(patch).length) patch['touches'] = next.touches;
   // builds answers the unproven check of this write only, the same way (VAN-0015).
@@ -402,7 +410,7 @@ export function createInput(f: RecordFields): DecisionCreate {
     related: [...f.related],
     ...(f.position ? { position: f.position } : {}),
     governs: [...f.governs],
-    amends: [...f.amends],
+    ...(f.amends.length ? { amends: [...f.amends] } : {}),
     inherits: [...f.inherits],
     retires: [...f.retires],
     ...(f.changes ? { changes: f.changes } : {}),

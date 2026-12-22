@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
 import { pageModel, bare, testUser, type TestApp } from '../testing.ts';
-import { agent, type Agent } from '../mcp/testing.ts';
+import { person, type Agent } from '../mcp/testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { dayOf } from '../day.ts';
 import { readableEdition, readsLine, type StandardReader } from './access.ts';
@@ -53,7 +53,7 @@ describe('one read rule for a standard and its exceptions', () => {
 
   beforeAll(async () => {
     t = await bare();
-    admin = await agent(t, (await t.bearer('ada', { admin: true })).headers);
+    admin = await person(t, (await t.bearer('ada', { admin: true })).headers);
     for (const [name, prefix] of [['Plat', 'PLAT'], ['Pay', 'PAY']] as const) {
       await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
       await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });
@@ -73,7 +73,7 @@ describe('one read rule for a standard and its exceptions', () => {
     await testUser(t.ctx, 'rita', { reader: true });
     for (const [who, opts] of [['olive', {}], ['cy', { groups: ['payments-people'] }], ['rita', {}]] as [string, { groups?: string[] }][]) {
       const { headers } = await t.bearer(who, opts);
-      doors.set(who, { headers, agent: await agent(t, headers) });
+      doors.set(who, { headers, agent: await person(t, headers) });
     }
   }, 30_000);
   afterAll(async () => {

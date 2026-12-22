@@ -56,11 +56,11 @@ export const ITEM_GROUND = `(select g.item_id, g.record_id from (select l.item_i
 
 /**
  * SQL rows (org_id, target, record_id): each decision that waits on a person, and the records its ruling would
- * change (VAN-0025). A proposed record changes what it amends and what it supersedes; a revision waiting on an
+ * change (VAN-0025). A proposed record changes what it supersedes; a revision waiting on an
  * accepted record changes that record; an open clash changes the record its pick amends, or every record it names.
  */
-export const WAITING_GROUND = `(select d.org_id, 'record:' || d.id as target, x.id as record_id from decisions d
-    cross join lateral (select jsonb_array_elements_text(d.amends) as id union select d.supersedes_id where d.supersedes_id is not null) x where d.status = 'proposed'
+export const WAITING_GROUND = `(select d.org_id, 'record:' || d.id as target, d.supersedes_id as record_id from decisions d
+    where d.status = 'proposed' and d.supersedes_id is not null
   union all select d.org_id, 'record:' || d.id, d.id from decisions d where d.status = 'accepted' and d.revision is not null
   union all select c.org_id, 'conflict:' || c.number, x.id from standard_conflicts c
     cross join lateral jsonb_array_elements_text(case when c.pick ->> 'way' = 'amend' and c.pick ? 'amend' then jsonb_build_array(c.pick ->> 'amend') else c.lines end) x(id)
@@ -97,8 +97,8 @@ export const TICKET_UNREADABLE = `exists (select 1 from observed_items o where o
 
 /** A pinned item whose body changed. */
 const ITEM_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'items') f(id text, v text) join item_rows u on u.id = f.id where u.body_id is distinct from f.v";
-/** A pinned record whose substance changed: a write not marked minor. */
-const RECORD_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'records') f(id text, v text) join decisions d on d.id = f.id where d.substance is distinct from f.v";
+/** A pinned record whose substance changed (a write not marked minor), or that is gone, folded into another (VAN-3087). */
+const RECORD_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'records') f(id text, v text) left join decisions d on d.id = f.id where d.id is null or d.substance is distinct from f.v";
 /** A pinned box whose words changed, or that is gone. */
 const BOX_MOVED = "select 1 from jsonb_to_recordset(i.footing -> 'boxes') f(id text, v text) join things t on t.id = f.id where t.deleted_at is not null or t.hash is distinct from f.v";
 /** A later edition of the pinned standard that changed a line. */

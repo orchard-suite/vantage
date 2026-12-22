@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { agent } from '../mcp/testing.ts';
+import { person } from '../mcp/testing.ts';
 import { bare, pageModel, workPage, world, type TestApp } from '../testing.ts';
 import type { WorkView } from '../web/work-page.ts';
 import { allOf, parseQuery, queryText, readsAsQuery } from './query.ts';
@@ -20,7 +20,7 @@ const item = (title: string, labels: string, more = ''): string => `---\ntitle: 
 
 const shop = world(async (t) => {
   const me = await t.bearer('author');
-  const hub = await agent(t, me.headers);
+  const hub = await person(t, me.headers);
   expect(await hub.call('vantage_write', { writes: [{ address: '~/shop-work', text: KIND }] })).toContain('saved');
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Cache the price list', '  area: api\n  size: M') }] });
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: item('Draw the basket', '  area: web', 'parent: AUTH-1\n') }] });
@@ -32,7 +32,7 @@ const shop = world(async (t) => {
 async function seeded() {
   const t = await shop();
   const { me } = t.made;
-  const hub = await agent(t, me.headers);
+  const hub = await person(t, me.headers);
   const ask = async (q: string, headers = me.headers) => t.json(`/api/v1/items?query=${encodeURIComponent(q)}`, { headers });
   const keys = async (q: string, headers = me.headers): Promise<string[]> => ((await ask(q, headers)).body['rows'] as { key: string }[]).map((r) => r.key).sort();
   return { t, me, hub, ask, keys };
@@ -219,7 +219,7 @@ describe('the command form', () => {
   test('never reports done on a kind its proof moves', async () => {
     const t = await bare();
     const me = await t.bearer('author');
-    const hub = await agent(t, me.headers);
+    const hub = await person(t, me.headers);
     await hub.call('vantage_write', { writes: [{ address: '~/plan', text: 'title: Plan\nkind:\n  prefix: PL\n  name: Plan\n  base: roadmap-item\nviews: []\n' }] });
     await hub.call('vantage_write', { writes: [{ address: 'PL', text: '---\ntitle: The shop opens for the spring sale\n---\n\nBody.\n' }] });
     const card = await hub.call('vantage_read', { addresses: ['AUTH-1'] });

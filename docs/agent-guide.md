@@ -3067,29 +3067,38 @@ how many comments are open on it. Its page shows the same: who accepted
 it in its header, then its roadmap items, its history, and its comments
 with their replies.
 
-Relations have types. `related:` and `amends:` are lists of citations;
+Relations have types. `related:` is a list of citations;
 `inherits:` says how the record stands against the lines that reach its
 scope (guide#standards); `supersedes:` and `superseded_by:` link a
-replacement. The other record shows each one back as `amended_by:`,
-`refined_by:`, `departed_by:`, or `superseded_by:`; only the record that
-names the link changes it.
+replacement. The other record shows each one back as `refined_by:`,
+`departed_by:`, or `superseded_by:`; only the record that names the link
+changes it. A record never amends another (VAN-3087): the hub refuses
+`amends:`, and a change to what another record says is a patch to that
+record.
 
 - Search first: `vantage_find` with `in: SHOP`, or `vantage_outline SHOP`
   for every record in a line each (`SHOP#3` for one category,
   `SHOP#accepted` for one status). One decision per record.
 - Read one section: `vantage_read SHOP-2001#decision`. The record's
   outline lists its sections, what it governs, and what cites it.
-- A refinement while the decision stands is a `vantage_patch`: one
-  sentence swapped in place. Last updated moves to today in the hub's
+- **A decision changes in place unless its direction is abandoned
+  outright, a 180 (VAN-3087).** Sharper, narrower, wider, a new tool, a
+  new host, a part reversed while the rest stands: each is a
+  `vantage_patch` to the record itself, under its own number, with its
+  person's new words added to `said:`. Never a new record that amends or
+  supersedes it for less. A patch swaps one sentence in place. Last updated moves to today in the hub's
   time zone; `minor: true`
   keeps it for a date or wording fix. The header is text too: swap
   `status: proposed` for `status: accepted`. Every revision is kept.
 - A new record is a `vantage_write` to the registry (`SHOP`) with the text
   above. It takes the next number in its category, and the answer names
   it. `vantage_decision_next` says the number it would take.
-- A reversal is `vantage_decision_supersede`: a new record that takes the
-  next number and marks the old one Superseded by it. The old record keeps
-  its body. A proposed successor marks nothing until it is accepted: the
+- A reversal, a 180, is `vantage_decision_supersede`: a new record that
+  takes the next number and marks the old one Superseded by it. Its
+  `reverses:` quotes the words of the old Decision it abandons, as they
+  stand; the hub refuses a successor with none, one whose quote the old
+  Decision does not hold, and one whose Decision restates half or more
+  of its sentences from the old one. The old record keeps its body. A proposed successor marks nothing until it is accepted: the
   old record stands until then, and stays as it was if it is declined.
 - A record belongs to the scope of its registry's space, and its
   `owner` is that scope's authority: a new record that names no owner
@@ -3147,9 +3156,8 @@ names the link changes it.
   writing again, and another writer's is refused until it is ruled.
 - A revision changes content: the title, the sections, the links, the
   decision makers, and a position's `reach`, `topic`, `enforced_by`, and
-  `checked_by`. A change to a position's `line`, `binding`, `binds`, or
-  `locked`, or adding or taking away a position, is the rule itself and
-  is refused: write a successor with `vantage_decision_supersede`. A
+  `checked_by`, and its `line`, `binding`, `binds`, and `locked`: a
+  change to the rule itself waits as a revision too (VAN-3087). A
   status, an owner, or a supersede link in the same write is refused as
   any ruling is.
 - Its rulers hear that it waits, and see the diff on its page and under
@@ -3170,8 +3178,13 @@ names the link changes it.
   `supersedes: SHOP-2001` on its successor. The successor is in the same
   registry. The old record is Superseded with no successor named, or the
   same patch marks it: `status: superseded` with `superseded_by:`. The
+  patch carries `reverses:` as a supersede does. The
   hub sets both ends and keeps a revision of each. A link once set never
-  changes or comes off, and the refusal names the record it keeps.
+  changes, and the refusal names the record it keeps. It comes off when
+  the successor never took the record's place: set `status: deprecated`
+  when what it governed is gone, or `status: accepted` when it still
+  holds and was superseded by mistake, and the hub takes the link off
+  both ends (VAN-3087).
 - `vantage_decision_discard` takes back a record you wrote by mistake.
   It removes the record and frees its number, so the next record in its
   category takes it when it was the highest there. It works only while
@@ -3181,11 +3194,26 @@ names the link changes it.
   What it governs, its revisions, and its own citations go with it, and
   the audit log keeps its whole text. Anything that points to it makes it
   real: the discard is refused with the list of what points to it, and
-  you retire the record instead, with `status: deprecated` or
-  `vantage_decision_supersede`. Run `dryRun: true` first: it answers the
-  same list, or that the record can be discarded.
+  you retire the record instead: `status: deprecated` when what it
+  governs is gone, `vantage_decision_fold` when another record holds the
+  same decision, or `vantage_decision_supersede` when its direction is
+  abandoned outright. Run `dryRun: true` first: it answers the same
+  list, or that the record can be discarded.
+- `vantage_decision_fold` joins a record that amends or restates another
+  into it, `into:` the one that stays (VAN-3087). The folded record goes;
+  its number becomes an alias of the one that stays, resolves to it, and
+  no record ever takes it again. Every record and document that cites it
+  is rewritten to the one that stays, every item linked to it is linked
+  to the one that stays, and its comments, revisions, and citations move
+  across, and the one that stays keeps both records' `said:`. A
+  successor written for less than a 180 folds back into the record it
+  superseded, which takes its body and status as the decision in force,
+  under its own number. Otherwise it moves no prose. Either way, patch
+  the one that stays after, so its Decision says what both decided as
+  one decision. You rule both records. Run `dryRun: true` first: it answers
+  what it would rewrite, what it cannot, and the items it would relink.
 - The record tools that are not text (`vantage_decision_supersede`,
-  `vantage_decision_move`, `vantage_decision_discard`, `vantage_decision_import`,
+  `vantage_decision_move`, `vantage_decision_fold`, `vantage_decision_discard`, `vantage_decision_import`,
   `vantage_decision_next`, `vantage_registries`) are called through
   `vantage_tool`.
 - Link each record to what it governs with `governs`, one line each:
@@ -3303,8 +3331,15 @@ way changes it.
   it work goes under `## Design`.
 - `said:` lists the words of its person the Decision rests on: what they
   said, as they said it, or the choice they picked as it was put to them.
-  Its page shows them under the Decision. Never write words they did not
-  say.
+  Never write words they did not say.
+- Only the people who decided a record, and the person who accepted it,
+  read `said:`. The hub rewords each line for everyone else and keeps it
+  in `words:`: the same meaning, cleaned up as its person would have
+  written it by hand. Its page shows `words:` under the Decision. Never
+  write `words:`; the hub keeps it, and rewords a line again when its
+  `said:` line changes. A record you read with `words:` and no `said:`
+  quotes its person: it binds like one with `said:`. A `said:` you send
+  to such a record adds to the words you cannot see and never drops them.
 - The hub holds an agent to this. A write by an agent that leaves a
   record accepted, and that made it, accepted it, or changed its
   Decision, is refused when `said:` is empty, and when the Decision
@@ -3318,6 +3353,15 @@ way changes it.
   it, the agent owes the words. A Decision that was in force before
   (a deprecated or superseded record made accepted again, as it stood)
   owes none.
+- A change that carries in another record's Decision, one that was in
+  force (accepted, or superseded after it was), owes no new words either:
+  a record's old amendment written into the record it changed, or the
+  standing part of a successor written back. Name each record it carries
+  from in `carries: [VAN-2030]`, read for that write only. Their
+  Decisions back the change as the record's own does: every figure it
+  states must be in one of them, its own Decision, or `said:`. What you
+  take from a record's Design or Context is not a Decision, and goes
+  under `## Design`. The history names the records carried (VAN-0015).
 - An agent that rules a record (a policy with `agents: true`) sends what
   its person said as the ruling's `note`, and the hub keeps it in
   `said:`. A record an agent wrote and no person spoke for is never
@@ -3380,16 +3424,17 @@ each bullet that starts with a bold name (`- **Agents first.** ...`) and
 each table row is a seam, and the records it cites sit on it. A new
 record, or a change to what a record decides, touches the seams that cite
 it or any record it cites. Each accepted record on those seams that the
-write does not name in `amends`, `supersedes`, or `related` is handed
-back, and the write is refused until it names those it changes. Add
+write does not name in `supersedes` or `related` is handed back, and the
+write is refused until it names those it changes, or changes them in
+place. Add
 `changes: none` to the header to say it changes none of the rest; it is
 read for that write and never kept. A wording fix (`minor: true`) is not
 checked. A clash you cannot settle by naming is a conflict.
 
 **Say what it shakes.** A change to what a record decides, or its
 acceptance, can move approved work that rests on it. A new record
-accepted with `amends` or `supersedes` moves the open work that rests on
-those records too, planned or approved. The write is refused until its
+accepted with `supersedes` moves the open work that rests on the old
+record too, planned or approved. The write is refused until its
 header marks each such item you write, `touches: { SW-12: holds }` or
 `reshape`, and it is read for that write and never kept
 (guide#working-with-items). While a record is proposed, it holds that
@@ -3398,10 +3443,13 @@ work instead (guide#a-decision-holds-its-ground).
 **Stale references come on their own.** On every record write the hub's
 `stale-reference` detector files an insight for each accepted record
 that cites a superseded record in its prose, names a declined or
-deprecated record in `related`, or still uses a name a later record
-retired. It never flags the record that did the replacing, or a record
-that names the old one on purpose in `supersedes`, `amends`, or
-`related`; a card it no longer finds ends by itself on the next run. Its
+deprecated record in `related`, still uses a name a later record
+retired, or cites a record whose Decision changed in place after the
+citing record took its shape (VAN-3087). The last has no edit to make:
+read the cited record as it stands and bring the citing one in line, or
+set the insight aside when it still holds; it comes back if the cited
+record changes again. It never flags the record that did the replacing, or a record
+that names the old one on purpose in `supersedes` or `related`; a card it no longer finds ends by itself on the next run. Its
 body ends with `## Acts`, the two ways to end it: update the link (the
 one `vantage_patch` edit, sent with `minor: true` so Last updated stays;
 the insight ends by itself once the record no longer says it), or keep
@@ -3415,8 +3463,8 @@ them one by one.
 many pages the order holds, the open conflicts, and the pairs ruled not
 a conflict, which are never raised again. `vantage_read <PREFIX>#sweep`
 hands every accepted record, oldest first, each with its Decision (up to
-what it means for the code) and the records it amends, is amended by,
-supersedes, and names as related. Each page fits one read and ends with
+what it means for the code) and the records it supersedes and names as
+related. Each page fits one read and ends with
 the read that goes on (`<PREFIX>#sweep.2`). No grouping by seam, category,
 or shared words keeps the two sides of every clash together, so read every
 page before you compare, and keep it all in view. Then fold it one page
@@ -4618,7 +4666,7 @@ the item that replaced it.
 - `vantage_outline @me` is your person's own work across every
   space: what waits on them (a review, a question, a move a role of
   theirs makes, each with what it waits for, and each proposed record they
-  accept or decline, with what it amends or supersedes and its link), what their agents work now
+  accept or decline, with what it supersedes and its link), what their agents work now
   under a live claim, what they own and is not done, what of theirs is
   overdue or due soon, and what they watch. Each list gives its total.
   Its second line is their load (see Load), a fact to read, never an
@@ -5704,8 +5752,9 @@ note you may change has Edit or retract under it.
   An agent asks one of three things and names which with `asks`
   (VAN-3186): `"ruling"`, where the work clashes with a decision record
   or an item, named by its key in the question, beside every accepted
-  record on the same ground: the records it amends, relates to, or
-  supersedes, and theirs. The hub refuses a ruling that leaves one out,
+  record on the same ground: the records it relates to or supersedes,
+  the records that name it as related, refine it, or depart from it, and
+  theirs. The hub refuses a ruling that leaves one out,
   and names it, so read them all before you pick; `"choice"`, between two
   answers that are each the best, sent as choices; `"yours"`, a fact
   only the person holds, answered in words. A step only the person can
@@ -10107,8 +10156,8 @@ asks them, and the work goes on by itself.
 A decision that waits on a person holds the work on its own ground, and
 only that work (VAN-0025). Nobody links it: the hub finds it.
 
-- Its ground is what its ruling would change: the records a proposed
-  record amends or supersedes, an accepted record with a revision
+- Its ground is what its ruling would change: the record a proposed
+  record supersedes, an accepted record with a revision
   waiting, and the record an open clash's pick would amend, or every
   record the clash names.
 - The work on that ground is each open item that rests on one of those
@@ -10132,8 +10181,9 @@ only that work (VAN-0025). Nobody links it: the hub finds it.
 **A pivot is ruled where it is made.** When your person changes their
 mind in the conversation, the ruling happens there. Put the change to
 them in plain words, with your pick. Then write the record accepted,
-with their words in `said:` (guide#a-records-two-parts), `amends` or
-`supersedes` naming the record it changes, and `touches` marking each
+with their words in `said:` (guide#a-records-two-parts): a patch to the
+record it changes, or for a 180 only a supersede with `reverses:`, and
+`touches` marking each
 open item that rests on the old way, planned or approved: `reshape` for
 work that would now be built the old way, `holds` for work that stands.
 Never write it proposed and send them to the hub to rule it again.

@@ -194,6 +194,15 @@ describe('a session reports its own run', () => {
     expect((await t.json('/api/v1/session/beat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-vantage-run': 'session-3', authorization: `Bearer vrk_${'n'.repeat(43)}` }, body: '{}' })).status).toBe(401);
   });
 
+  test("a person's own token with no agent, given to a plugin, still keeps its session's key, so the session's reports land", async () => {
+    const { t, connect, hook, row } = await seeded();
+    const { principal } = t.made;
+    const own = (await createToken(t.ctx.db, { orgId: principal.orgId, userId: principal.userId, kind: 'personal', name: 'Laptop' })).plaintext;
+    expect((await connect('session-9', KEY, { authorization: `Bearer ${own}` })).status).toBe(200);
+    expect((await row('session-9'))?.key_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect((await hook('beat', 'session-9', KEY)).status).toBe(200);
+  });
+
   test('an agent token with the run header speaks on the same routes, as the bridged edition does', async () => {
     const { t, signed, row } = await seeded();
     const headers = { ...signed, 'content-type': 'application/json', 'x-vantage-run': 'session-9' };

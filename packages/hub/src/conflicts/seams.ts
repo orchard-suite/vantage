@@ -124,7 +124,7 @@ export interface SeamWrite {
   readonly id?: string;
   /** How the answer names it. */
   readonly ref: string;
-  /** What it names as changed or related: amends, supersedes, related. */
+  /** What it names as replaced or related: supersedes, related. */
   readonly names: readonly string[];
   /** Its prose, whose citations find its seams too. */
   readonly prose: string;
@@ -147,8 +147,8 @@ export async function seamNeighbours(ctx: AppContext, db: Db, orgId: string, wor
 
 /**
  * The write-time check (VAN-3072): a record that touches seams of its
- * spine names each accepted record on them it changes, in amends,
- * supersedes, or related, or says `changes: none` for the rest. Refused
+ * spine names each accepted record on them it changes, in related or
+ * supersedes, or says `changes: none` for the rest. Refused
  * otherwise, with the records to read.
  */
 export async function checkSeams(ctx: AppContext, orgId: string, workspaceId: string, w: SeamWrite, changes: 'none' | undefined): Promise<void> {
@@ -158,7 +158,7 @@ export async function checkSeams(ctx: AppContext, orgId: string, workspaceId: st
   const list = records.map((r) => `${refOf(r)} ${r.title}`).join('; ');
   const on = seams.map((s) => `"${s.name}"`).join(', ');
   throw badRequest(
-    `${w.ref} touches the seam${seams.length === 1 ? '' : 's'} ${on} of the spine, where these accepted records sit and ${w.ref} names none of them: ${list}. Read each (vantage_read <ref>#decision). Name each one ${w.ref} changes in amends, supersedes, or related, and add changes: none to its header to say it changes none of the rest. A clash you cannot settle by naming is a conflict: vantage_write to conflicts (guide#conflicts-between-records).`,
+    `${w.ref} touches the seam${seams.length === 1 ? '' : 's'} ${on} of the spine, where these accepted records sit and ${w.ref} names none of them: ${list}. Read each (vantage_read <ref>#decision). Change each one ${w.ref} changes in place with vantage_patch and name it in related (a reversal supersedes it), and add changes: none to its header to say it changes none of the rest. A clash you cannot settle by naming is a conflict: vantage_write to conflicts (guide#conflicts-between-records).`,
     { seams: seams.map((s) => s.name), records: records.map(refOf) },
   );
 }

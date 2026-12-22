@@ -84,7 +84,7 @@ describe('discarding a record', () => {
     await create({ title: 'Cites it', consequences: 'Follows SHOP-2001.' });
     await create({ title: 'Relates to it', related: ['SHOP-2001'] });
     expect(await refused('SHOP-2001')).toEqual([`document ${ws.slug}/${slug}: box shop-api, page guide`, 'record SHOP-2002: consequences', 'record SHOP-2003: related']);
-    expect((await t.json('/api/v1/decisions/SHOP-2003/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...RECORD, title: 'Orders go through two APIs' }) })).status).toBe(201);
+    expect((await t.json('/api/v1/decisions/SHOP-2003/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...RECORD, title: 'Orders go through two APIs', reverses: RECORD.decision }) })).status).toBe(201);
     expect(await refused('SHOP-2004')).toEqual(['record SHOP-2003: is superseded by it']);
     expect(await refused('SHOP-2003')).toEqual(['record SHOP-2004: supersedes it']);
   });

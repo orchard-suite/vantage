@@ -7,6 +7,8 @@ import { createBridge, type BridgeOptions, type CallMeasure, type HubLink } from
 import type { TestApp } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { sha256 } from '../crypto.ts';
+import { authenticate } from '../auth/authenticate.ts';
+import { createHubMcpServer } from './index.ts';
 
 export interface Agent {
   readonly client: Client;
@@ -23,6 +25,28 @@ export async function agent(t: TestApp, headers: Record<string, string>, query =
   const fetchViaApp = (input: string | URL, init?: RequestInit): Promise<Response> => Promise.resolve(t.app.request(String(input), init));
   const client = new Client({ name: 'test', version: '0' });
   await client.connect(new StreamableHTTPClientTransport(new URL(`http://hub.test/mcp${query}`), { fetch: fetchViaApp, requestInit: { headers } }));
+  return measured(client);
+}
+
+/**
+ * The same tools, as the person a token names acting for themself. Whoever
+ * calls /mcp is an agent (VAN-2009), so a test of a person's own act (an
+ * admin writing for the people who rule, an owner accepting a record) calls
+ * the hub's tools in process, behind the same front, with the principal the
+ * hub's sign-in gives that token.
+ */
+export async function person(t: TestApp, headers: Record<string, string>): Promise<Agent> {
+  const { principal } = await authenticate(t.ctx.db, t.ctx.config, t.ctx.log, new Request('http://hub.test/mcp', { headers }), 'mcp', t.ctx.issuerTokens, t.ctx.connectorTokens);
+  if (!principal || principal.agent) throw new Error('person() takes the headers of a person, never of an agent');
+  const door = createHubMcpServer(t.ctx, principal);
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await door.server.connect(a);
+  const client = new Client({ name: 'person', version: '0' });
+  await client.connect(b);
+  return measured(client);
+}
+
+function measured(client: Client): Agent {
   const cost = { in: 0, out: 0, calls: 0 };
   const attempt = async (name: string, args: Record<string, unknown> = {}): Promise<{ text: string; isError: boolean }> => {
     const r = await client.callTool({ name, arguments: args });

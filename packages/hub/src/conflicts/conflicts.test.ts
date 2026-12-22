@@ -67,7 +67,7 @@ describe('conflicts between records', () => {
   beforeEach(async () => {
     t = await spine();
     me = await t.bearer('ada');
-    bot = await agent(t, me.headers);
+    bot = await agent(t, (await t.bearer('ada')).headers);
   });
 
   test('a seam is a bullet that starts with a bold name, with its indented lines, or a table row under its header', () => {
@@ -106,7 +106,7 @@ describe('conflicts between records', () => {
   });
 
   test("the sweep's order names its pages and hands every accepted record oldest first, with what it decides and the records it names", async () => {
-    await record('Size is a field', 'Size is a field the forecast reads.\n\n### What this means for the code\n\n- The forecast reads the size field.', { decidedOn: '2026-11-20', amends: ['ARC-3003'], changes: 'none' });
+    await record('Size is a field', 'Size is a field the forecast reads.\n\n### What this means for the code\n\n- The forecast reads the size field.', { decidedOn: '2026-11-20', changes: 'none', related: ['ARC-3003'] });
     const head = await bot.call('vantage_outline', { address: 'ARC#sweep' });
     expect(head).toMatch(/^ARC sweep: \d+ accepted records, oldest first, .* in 1 page: vantage_read ARC#sweep\./);
     expect(head).toContain('Open conflicts: none');
@@ -114,8 +114,7 @@ describe('conflicts between records', () => {
     expect(page.indexOf('### ARC-3001 Only the feed leaves the hub')).toBeLessThan(page.indexOf('### ARC-3002 Item events go to the broker'));
     expect(page.indexOf('### ARC-3004')).toBeLessThan(page.indexOf('Size is a field'));
     expect(page).toContain('Every item event goes onto the broker through an outbox.');
-    expect(page).toMatch(/### ARC-3003 No rule reads a label\ndecided 2026-11-01; amended by: ARC-\d{4}/);
-    expect(page).toMatch(/decided 2026-11-20; amends: ARC-3003\n\nSize is a field the forecast reads\./);
+    expect(page).toMatch(/decided 2026-11-20; related: ARC-3003\n\nSize is a field the forecast reads\./);
     // What a record means for the code, and its Context, stay out: the code is checked afterwards.
     expect(page).not.toContain('The forecast reads the size field.');
     expect(page).not.toContain('Why it was needed.');
@@ -197,7 +196,7 @@ describe('conflicts between records', () => {
   test('a blended record, accepted, supersedes every side', async () => {
     const a = await record('Retries are three', 'Every call retries three times.', { changes: 'none' });
     const b = await record('Retries back off', 'Every call backs off and retries five times.', { changes: 'none' });
-    const blended = await t.json(`/api/v1/decisions/${a.ref}/supersede`, { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, ask: ASK, status: 'proposed', title: 'Retries back off three times', decision: 'Every call backs off and retries three times.', changes: 'none' }) });
+    const blended = await t.json(`/api/v1/decisions/${a.ref}/supersede`, { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, ask: ASK, status: 'proposed', title: 'Retries back off three times', decision: 'Every call backs off and retries three times.', reverses: 'Every call retries three times.', changes: 'none' }) });
     expect(blended.status).toBe(201);
     const by = (blended.body['new'] as Decision).ref;
     await bot.call('vantage_write', { writes: [{ address: 'conflicts', text: conflictText([a.ref, b.ref], ['retries three times', 'retries five times'], { way: 'blend', by, confidence: 'sure' }, 'One record says both.') }] });
@@ -253,7 +252,7 @@ describe('a challenge to a record', () => {
   beforeEach(async () => {
     t = await copied();
     me = await t.bearer('ada');
-    bot = await agent(t, me.headers);
+    bot = await agent(t, (await t.bearer('ada')).headers);
   });
 
   test('is held to the Decision, shows on its record, reaches its ruler as one ask, and the ruler changes the record', async () => {
@@ -321,7 +320,7 @@ describe('a challenge to a record', () => {
   test('a record replaced while it is challenged closes its challenges by itself, and is not challenged again', async () => {
     expect((await file(challengeText('ARC-3001', KEEP.old, KEEP))).isError).toBe(false);
     expect((await file(challengeText('ARC-3001', SLOW.old, SLOW))).isError).toBe(false);
-    const next = await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, ask: ASK, title: 'Reports read the Shop API', decision: 'Reports read orders from the Shop API.', changes: 'none' }) });
+    const next = await t.json('/api/v1/decisions/ARC-3001/supersede', { method: 'POST', headers: me.headers, body: JSON.stringify({ ...BASE, ask: ASK, title: 'Reports read the Shop API', decision: 'Reports read orders from the Shop API.', reverses: 'Orders are copied to the reports store each night.', changes: 'none' }) });
     expect(next.status).toBe(201);
     const by = (next.body['new'] as Decision).ref;
     for (const n of [1, 2]) {

@@ -1,7 +1,8 @@
 /**
- * Writing decision records. A refinement is an edit in place that moves
- * Last updated; a pivot is a new record that supersedes the old one, which
- * keeps its body under the Superseded status. Every write keeps a revision
+ * Writing decision records. A change is an edit in place that moves Last
+ * updated; only a decision whose direction is abandoned outright, a 180,
+ * gets a new record that supersedes the old one, which keeps its body under
+ * the Superseded status (VAN-3087). Every write keeps a revision
  * and an audit entry. Numbers come from numbering.ts under a per-registry
  * lock.
  */
@@ -28,8 +29,10 @@ import { documentBySlug, headVersion } from '../documents/repo.ts';
 import { loadStored } from '../documents/model.ts';
 import { categoryName, categoryOf, nextNumber, schemeText } from './numbering.ts';
 import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, setPromotion, setRevision, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
-import { present, recordUrl, requireDecision, requireRegistry, toRegistry } from './read.ts';
+import { present, readsSaid, recordUrl, requireDecision, requireRegistry, toRegistry } from './read.ts';
+import { wordsFor } from './said-words.ts';
 import { checkBuilds, checkDesignReason, checkLine, checkSaid, ownWords } from './parts.ts';
+import { carriedBy } from './carries.ts';
 import { ulid } from './ulid.ts';
 import { recordPeople, scopeOwner, workspaceScope, writerName } from './owner.ts';
 import { indexRecord, resolvePending } from './citations.ts';
@@ -40,10 +43,11 @@ import { dayOf } from '../day.ts';
 import { mustRule, type RulingAct } from './authority.ts';
 import { proposeRevision } from './revision.ts';
 import { checkSeams } from '../conflicts/seams.ts';
+import { checkReversal, refuseAmends } from './reversal.ts';
 import { applyMarks, requireMarks } from '../tracking/shaken.ts';
 import { heldBy, settleHeld } from '../tracking/held.ts';
 import type { Marks } from '../tracking/footing.ts';
-import { amendedGrounds, changeText, recordGrounds } from './shakes.ts';
+import { changeText, recordGrounds } from './shakes.ts';
 import { queueDetectors } from '../insights/queue.ts';
 import { queueLift } from '../steering/lift-queue.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
@@ -153,7 +157,7 @@ export async function remember(ctx: AppContext, tx: Db, p: Principal, rowId: str
   await stampAcceptance(tx, rowId, { userId: p.userId, via: p.agent?.label ?? null });
   const row = (await placedById(tx, p.orgId, rowId))!;
   await resolvePending(tx, p.orgId, refOf(row), rowId);
-  const snapshot = (await present({ ...ctx, db: tx }, p, [row]))[0]!;
+  const snapshot = (await present({ ...ctx, db: tx }, p, [row], undefined, true))[0]!;
   await addRevision(tx, { orgId: p.orgId, decisionId: rowId, snapshot, message, authorUserId: p.userId, surface: p.surface, agent: p.agent?.label ?? null });
   await audit(tx, ctx.log, { orgId: p.orgId, who: whoOf(p), what, surface: p.surface, target: `decision:${rowId}`, details: { ref: refOf(row), message, ...details } });
   // An acceptance and the edition it changes land together (VAN-3018).
@@ -201,9 +205,9 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   const owner = people.owner?.[0] ?? (await scopeOwner(ctx.db, p.orgId, await workspaceScope(ctx.db, registry.workspace_id)));
   const note = await gateNew(ctx.db, p, registry, { status: v.status, owner, deciders, position: v.position ?? null, named: v.owner !== undefined });
   const related = await relatedIds(ctx.db, p.orgId, registry, v.related);
-  const amends = await relatedIds(ctx.db, p.orgId, registry, v.amends, 'amends');
+  refuseAmends(v.amends ?? []);
   // A new record names each record on its seams of the spine that it changes, or says it changes none (VAN-3072).
-  await checkSeams(ctx, p.orgId, registry.workspace_id, { ref: `the new ${registry.prefix} record`, names: [...related, ...amends, ...(supersedes ? [supersedes] : [])], prose: proseOf(v) }, v.changes);
+  await checkSeams(ctx, p.orgId, registry.workspace_id, { ref: `the new ${registry.prefix} record`, names: [...related, ...(supersedes ? [supersedes] : [])], prose: proseOf(v) }, v.changes);
   // Its Decision holds only what its person decided, and its line only what its Decision says (VAN-0015).
   const ref = `the new ${registry.prefix} record`;
   checkSaid(p, { ref, was: null, status: v.status, decision: v.decision, said: v.said, minor: false });
@@ -229,6 +233,8 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       decision: v.decision,
       design: v.design,
       said: v.said,
+      // Every other reader reads what its person said as the hub reworded it (VAN-0030).
+      words: await wordsFor(ctx, { said: [], words: [] }, v.said, v),
       batch: v.batch ?? null,
       ask: v.ask ?? null,
       consequences: v.consequences,
@@ -236,7 +242,6 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       related,
       position: v.position ?? null,
       supersedes_id: supersedes,
-      amends,
       inherits,
       retires: v.retires,
       created_by: p.userId,
@@ -257,9 +262,7 @@ async function insertNext(tx: Db, registry: RegistryRow, prepared: Prepared): Pr
 export async function createDecision(ctx: AppContext, p: Principal, prefix: string, input: DecisionCreate, placed: Placer = {}): Promise<Decision> {
   const { row: registry, workspace } = await requireRegistry(ctx, p, prefix, 'author');
   const prepared = await prepare(ctx, p, registry, workspace, input, null);
-  // A record accepted as it is written changes what it amends at once, so the work that rests on those records is marked now (VAN-0025).
-  const pivot = prepared.row.status === 'accepted' ? await amendedGrounds(ctx.db, p.orgId, prepared.row.amends) : [];
-  const shaken = pivot.length || input.touches ? await requireMarks(ctx, p, `the new ${registry.prefix} record`, pivot, input.touches) : [];
+  const shaken = input.touches ? await requireMarks(ctx, p, `the new ${registry.prefix} record`, [], input.touches) : [];
   const id = await ctx.db.transaction(async (tx) => {
     // A record written into a registry in an area of a space names what it is, as one moved in does (VAN-2040).
     const entered = await mayPlace(tx, p.orgId, placed, `a new record in ${registry.prefix}`, registry.workspace_id);
@@ -268,7 +271,7 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
     await auditCrossing(tx, ctx.log, { orgId: p.orgId, who: whoOf(p), surface: p.surface }, entered, workspace);
     return id;
   });
-  if (shaken.length) await applyMarks(ctx, p, shaken, input.touches, pivot, `${prepared.row.title} was decided, and it changes what this rests on`);
+  if (shaken.length) await applyMarks(ctx, p, shaken, input.touches, [], `${prepared.row.title} was decided, and it changes what this rests on`);
   ctx.log.info('decision.created', { registry: registry.prefix, id });
   // A record write can leave or end a stale reference (VAN-3072).
   await queueDetectors(ctx, p.orgId);
@@ -287,10 +290,14 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const titled = parsed.title !== undefined && parsed.title !== row.title ? await keepTitles(ctx, p, [parsed.title], 'record', parsed.context ?? row.context, RECORD_TITLE_MAX) : undefined;
   const v = titled ? { ...parsed, title: titled.titles[0] ?? parsed.title } : parsed;
   await checkPosition(ctx, p, v.position, row.workspace_id);
-  // A record marked superseded with no successor was marked so by mistake, and may be set right.
-  if (v.status && v.status !== row.status && row.status === 'superseded' && row.superseded_by_id) throw badRequest(`${refOf(row)} is superseded; its status stays as it is`);
+  // A record whose successor never replaced it comes off that link: deprecated when nothing took its place, accepted again when it still holds (VAN-3087).
+  if (v.status && v.status !== row.status && row.status === 'superseded' && row.superseded_by_id && v.status !== 'deprecated' && v.status !== 'accepted') throw badRequest(`${refOf(row)} is superseded; its status stays as it is, deprecated when nothing took its place, or accepted when it still holds`);
+  const unlinks = row.status === 'superseded' && (v.status === 'deprecated' || v.status === 'accepted') ? row.superseded_by_id : null;
   const link = await successionOf(ctx.db, p.orgId, row, v);
   const old = link?.old.id === row.id;
+  // A successor reverses the record it replaces; anything less changes that record in place (VAN-3087). A conflict its person settled was ruled already.
+  if (link && !opts.ruled) checkReversal(link.old, old ? link.next.decision : (v.decision ?? row.decision), v.reverses);
+  refuseAmends(v.amends ?? []);
   const position = v.position === undefined ? row.position : v.position;
   const scope = await bindingOf(ctx.db, p.orgId, row.workspace_id);
   // A changed position is checked again against the lines it refines.
@@ -314,6 +321,8 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     }
   }
   const replaces = link ? undefined : await pendingSuperseded(ctx.db, p.orgId, row, status);
+  // A writer who does not read its person's words adds to them, and never drops what it cannot see (VAN-0030).
+  const said = v.said === undefined ? row.said : row.said.length && !(await readsSaid(ctx.db, p, row)) ? [...row.said, ...v.said.filter((s) => !row.said.includes(s))] : v.said;
   const fields: DecisionFields = {
     title: v.title ?? row.title,
     status,
@@ -325,7 +334,8 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     context: v.context ?? row.context,
     decision: v.decision ?? row.decision,
     design: v.design ?? row.design,
-    said: v.said ?? row.said,
+    said,
+    words: said === row.said ? row.words : await wordsFor(ctx, row, said, { title: v.title ?? row.title, decision: v.decision ?? row.decision }),
     batch: v.batch === undefined ? row.batch : v.batch,
     ask: v.ask === undefined ? row.ask : v.ask,
     consequences: v.consequences ?? row.consequences,
@@ -333,8 +343,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     related: v.related ? await relatedIds(ctx.db, p.orgId, registry, v.related) : row.related,
     position,
     supersedes_id: link && !old ? link.old.id : row.supersedes_id,
-    superseded_by_id: link && old ? link.next.id : row.superseded_by_id,
-    amends: v.amends ? await relatedIds(ctx.db, p.orgId, registry, v.amends, 'amends') : row.amends,
+    superseded_by_id: link && old ? link.next.id : unlinks ? null : row.superseded_by_id,
     inherits,
     retires: v.retires ?? row.retires,
   };
@@ -342,7 +351,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const links = v.governs ? await resolveGoverns(ctx, p, workspace, v.governs) : undefined;
   // A change to what a record decides names the records on its seams it changes, or says it changes none (VAN-3072).
   if (!v.minor && (fields.decision !== row.decision || fields.context !== row.context)) {
-    await checkSeams(ctx, p.orgId, row.workspace_id, { id: row.id, ref: refOf(row), names: [...fields.related, ...fields.amends, ...(fields.supersedes_id ? [fields.supersedes_id] : [])], prose: proseOf(fields) }, v.changes);
+    await checkSeams(ctx, p.orgId, row.workspace_id, { id: row.id, ref: refOf(row), names: [...fields.related, ...(fields.supersedes_id ? [fields.supersedes_id] : [])], prose: proseOf(fields) }, v.changes);
   }
   // A proposal asks its person a question; a write that makes one, or changes what it decides, brings its ask (VAN-0024).
   if (!opts.ruled && status === 'proposed' && (row.status !== 'proposed' || v.ask === null || fields.decision !== row.decision)) checkAsk(p, refOf(row), status, fields.ask);
@@ -351,7 +360,8 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   if (refusal) return proposeRevision(ctx, p, row, { patch: v, fields, links, refusal }, (tx, message, what, details) => remember(ctx, tx, p, row.id, message, what, details));
   // What an agent brings into force is its person's own, and what it changes of a Design says why (VAN-0015).
   const own = isAgent(p) && status === 'accepted' && row.status !== 'accepted' && fields.decision === row.decision && (await ownWords(ctx.db, row));
-  checkSaid(p, { ref: refOf(row), url: `${ctx.config.PUBLIC_URL}${recordUrl(workspace, refOf(row))}`, was: row, status, decision: fields.decision, said: fields.said, minor: !!v.minor, own, ruled: !!opts.ruled });
+  const carried = fields.decision !== row.decision ? await carriedBy(ctx.db, p.orgId, row, v.carries) : undefined;
+  checkSaid(p, { ref: refOf(row), url: `${ctx.config.PUBLIC_URL}${recordUrl(workspace, refOf(row))}`, was: row, status, decision: fields.decision, said: fields.said, minor: !!v.minor, own, ruled: !!opts.ruled, carried: carried?.decisions });
   checkDesignReason(p, row, fields.design, v.message);
   const stood = row.status === 'accepted';
   const built = await checkBuilds(ctx.db, p, { ref: refOf(row), registry, accepted: status === 'accepted', related: stood ? fields.related.filter((id) => !row.related.includes(id)) : fields.related, prose: stood ? '' : `${proseOf(fields)}\n${fields.design}`, self: row.id }, v.builds);
@@ -381,9 +391,14 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
       await remember(ctx, tx, p, other.id, old ? `supersedes ${refOf(row)}` : `superseded by ${refOf(row)}`, 'decision.supersede');
     }
     if (replaces) await supersedeOld(ctx, tx, p, replaces, row.id, fields.updated_on);
+    const was = unlinks ? await placedById(tx, p.orgId, unlinks) : undefined;
+    if (was?.supersedes_id === row.id) {
+      await updateDecisionRow(tx, was.id, { ...fieldsOf(was), supersedes_id: null }, true);
+      await remember(ctx, tx, p, was.id, `no longer supersedes ${refOf(row)}, which ${fields.status === 'accepted' ? 'holds again: it never replaced it' : 'was deprecated: nothing took its place'}`, 'decision.update');
+    }
     // An admin who sets the owner says so in the history (VAN-3073).
     const byAdmin = overrides(p) && fields.owner !== row.owner ? ` (owner set to ${fields.owner ?? 'none'} by an admin)` : '';
-    await remember(ctx, tx, p, row.id, `${why ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}${built}${titled?.said ?? ''}`, 'decision.update');
+    await remember(ctx, tx, p, row.id, `${why ?? (link ? (old ? `superseded by ${refOf(link.next)}` : `supersedes ${refOf(link.old)}`) : v.minor ? 'fixed wording' : 'refined')}${byAdmin}${ruledNote}${built}${titled?.said ?? ''}${carried ? `; carries the Decision of ${carried.refs.join(', ')}` : ''}`, 'decision.update');
     // A clash over a record that no longer stands closes by itself: its person ruled by replacing it (VAN-0015).
     closed = await closeReplaced(tx, p.orgId, [row.id, ...(replaces ? [replaces.id] : []), ...(link ? [link.old.id] : [])]);
   });
@@ -482,11 +497,12 @@ async function successionOf(db: Db, orgId: string, row: PlacedRow, v: z.output<t
   return { old, next };
 }
 
-/** A pivot: a new record in the same registry supersedes the old one, which keeps its body. The category and the links default to the old record's. */
+/** A reversal, a 180: a new record in the same registry supersedes the old one, which keeps its body (VAN-3087). The category and the links default to the old record's. */
 export async function supersedeDecision(ctx: AppContext, p: Principal, ref: string, given: Omit<DecisionCreate, 'category'> & { category?: number | undefined; touches?: Marks | undefined }): Promise<{ old: Decision; new: Decision }> {
   const { touches, ...input } = given;
   const { row: old, registry, workspace } = await requireDecision(ctx, p, ref, 'author');
   if (old.status === 'superseded') throw badRequest(`${refOf(old)} is already superseded${old.superseded_by_id ? `; supersede its successor instead` : ''}`);
+  checkReversal(old, input.decision, input.reverses);
   const prepared = await prepare(ctx, p, registry, workspace, { ...input, category: input.category ?? old.category }, old.id);
   // An accepted successor moves what approved work on the old record rests on; its writer marks each item (VAN-3111).
   const grounds = prepared.row.status === 'accepted' ? [{ kind: 'record' as const, id: old.id, ref: refOf(old), changes: true, accepts: false }] : [];
@@ -545,6 +561,7 @@ export function fieldsOf(row: PlacedRow): DecisionFields {
     decision: row.decision,
     design: row.design,
     said: row.said,
+    words: row.words,
     batch: row.batch,
     ask: row.ask,
     consequences: row.consequences,
@@ -553,7 +570,6 @@ export function fieldsOf(row: PlacedRow): DecisionFields {
     position: row.position,
     supersedes_id: row.supersedes_id,
     superseded_by_id: row.superseded_by_id,
-    amends: row.amends,
     inherits: row.inherits,
     retires: row.retires,
   };

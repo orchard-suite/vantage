@@ -61,13 +61,12 @@ describe('proposing a revision', () => {
     expect(recordText(out)).toContain('why: The judge now checks the line');
   });
 
-  test('it says why, or it is refused with how to propose; a change to the rule itself is refused toward a successor', async () => {
+  test('it says why, or it is refused with how to propose; a change to the rule itself waits as a revision too', async () => {
     const s = await hub();
     const d = await s.accepted();
     await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { decision: 'Something else.' })).rejects.toThrow(/send the same write again with a message that says why/);
-    // A change to the rule itself is refused toward a successor.
-    await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { position: { ...POSITION, binding: 'should' }, message: 'Soften it' })).rejects.toThrow(/position.binding: that changes the rule itself.*vantage_decision_supersede/);
-    await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { position: null, message: 'Drop it' })).rejects.toThrow(/takes the position away/);
+    // A change to the rule itself is a change in place, short of a 180 (VAN-3087): it waits as a revision.
+    expect((await updateDecision(s.t.ctx, s.bob.principal, d.ref, { position: { ...POSITION, binding: 'should' }, message: 'Soften it' })).revision?.fields).toEqual(['position']);
     // A ruling is never part of a revision: it is refused as before.
     await expect(updateDecision(s.t.ctx, s.bob.principal, d.ref, { status: 'deprecated', message: 'Old' })).rejects.toThrow(/and only they rule on it/);
   });

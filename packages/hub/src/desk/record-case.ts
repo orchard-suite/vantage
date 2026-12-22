@@ -2,7 +2,7 @@
  * A record's whole case on the Inbox's card (VAN-5013): its sections, and
  * what it rests on, so the person who rules reads why it was proposed and
  * what was rejected without leaving the queue. The records it supersedes,
- * amends, inherits, and names; the documents it governs; the notes left on
+ * inherits, and names; the documents it governs; the notes left on
  * it; and every link its text holds, files among them. Read with the
  * decision the card already reads, plus one read of its notes.
  */
@@ -71,7 +71,7 @@ export async function recordCase(ctx: AppContext, p: Principal, d: Decision): Pr
   const stub = (s: DecisionStub, rel: string): Rest => ({ rel, key: s.ref, title: s.title, href: recordUrl(d.workspace, s.ref) });
   const named = [...links].filter(([k, l]) => l.kind === 'record' && k !== d.ref).map(([k, l]): Rest => ({ rel: 'named in its text', key: k, title: l.title, href: l.url }));
   const records = once(
-    [...(d.supersedes ? [stub(d.supersedes, 'it supersedes')] : []), ...d.amends.map((s) => stub(s, 'it amends')), ...d.inherits.map((x) => stub(x.line, STANCE[x.stance])), ...d.related.map((s) => stub(s, 'related')), ...named],
+    [...(d.supersedes ? [stub(d.supersedes, 'it supersedes')] : []), ...d.inherits.map((x) => stub(x.line, STANCE[x.stance])), ...d.related.map((s) => stub(s, 'related')), ...named],
     new Set([recordUrl(d.workspace, d.ref)]),
   );
   const documents = once(d.governs.map((g) => ({ rel: g.box ? `box ${g.box}` : g.view ? `view ${g.view}` : 'the document', key: g.document, title: g.documentName, href: `/w/${encodeURIComponent(g.workspace)}/${encodeURIComponent(g.document)}${g.view ? `#${encodeURIComponent(g.view)}` : ''}` })));

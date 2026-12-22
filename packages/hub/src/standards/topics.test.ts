@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { stringify } from 'yaml';
 import { bare, type TestApp } from '../testing.ts';
-import { agent, type Agent } from '../mcp/testing.ts';
+import { person, type Agent } from '../mcp/testing.ts';
 import { lineHomes } from '../scopes/topics.ts';
 import type { Scope } from '../scopes/repo.ts';
 
@@ -51,7 +51,7 @@ describe('topics a scope hands out', () => {
   beforeAll(async () => {
     t = await bare();
     headers = (await t.bearer('ada', { admin: true })).headers;
-    admin = await agent(t, headers);
+    admin = await person(t, headers);
     for (const [name, prefix] of [['Plat', 'PLAT'], ['Pay', 'PAY'], ['Chk', 'CHK'], ['Sec', 'SEC']] as const) {
       await admin.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name } });
       await admin.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: name.toLowerCase(), prefix, name: `${name} decisions` } });

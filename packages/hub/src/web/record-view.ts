@@ -101,8 +101,8 @@ export interface RecordView {
   readonly connects: { readonly leans: readonly RailRow[]; readonly used: readonly RailRow[] };
   readonly context: Prose;
   readonly decision?: Prose;
-  /** The words of its person the Decision rests on (VAN-0015). */
-  readonly said?: readonly string[];
+  /** What its person said, which the Decision rests on (VAN-0015): as the hub reworded it for every reader, and word for word only for those who decided it (VAN-0030). */
+  readonly said?: { readonly words: readonly string[]; readonly exact?: readonly string[] };
   /** The open challenges to its Decision (VAN-0015): each a better way an agent found, waiting on its rulers. */
   readonly challenges?: readonly { readonly href: string; readonly name: string; readonly passage: string; readonly better: string; readonly reason: string; readonly note: string }[];
   /** What the writing agent worked out, which binds nobody, and why nobody has run it yet. */
@@ -123,16 +123,16 @@ const stubRow = (ws: string, s: DecisionStub, note?: string): RailRow => ({ href
 /** How a record stands toward a rule it inherits, in words. */
 const STANCE_WORDS: Record<Decision['inherits'][number]['stance'], string> = { builds: 'builds on this rule', refines: 'makes this rule stricter', departs: 'an exception to this rule' };
 
-/** What the record stands on: what it supersedes and amends, the lines it inherits, and the records it names as related. */
+/** What the record stands on: what it supersedes, the lines it inherits, and the records it names as related. */
 function buildsOn(d: Decision): RailRow[] {
-  const rows = [...(d.supersedes ? [stubRow(d.workspace, d.supersedes, 'supersedes')] : []), ...d.amends.map((s) => stubRow(d.workspace, s, 'amends')), ...d.inherits.map((x) => stubRow(d.workspace, x.line, STANCE_WORDS[x.stance])), ...d.related.map((s) => stubRow(d.workspace, s))];
+  const rows = [...(d.supersedes ? [stubRow(d.workspace, d.supersedes, 'supersedes')] : []), ...d.inherits.map((x) => stubRow(d.workspace, x.line, STANCE_WORDS[x.stance])), ...d.related.map((s) => stubRow(d.workspace, s))];
   const seen = new Set<string>([d.ref]);
   return rows.filter((r) => !seen.has(r.key) && seen.add(r.key));
 }
 
-/** Who cites it: records that amend, refine, depart from, or name it, then the documents whose boxes and pages cite it. */
+/** Who cites it: records that refine, depart from, or name it, then the documents whose boxes and pages cite it. */
 function citedBy(d: Decision, b: Backlinks): RailRow[] {
-  const typed = [...d.amendedBy.map((s) => stubRow(d.workspace, s, 'amends it')), ...d.refinedBy.map((s) => stubRow(d.workspace, s, 'refines it')), ...d.departedBy.map((s) => stubRow(d.workspace, s, 'an exception to it'))];
+  const typed = [...d.refinedBy.map((s) => stubRow(d.workspace, s, 'refines it')), ...d.departedBy.map((s) => stubRow(d.workspace, s, 'an exception to it'))];
   const records = b.records.map((r): RailRow => ({ href: r.url, mark: { seal: r.status }, key: r.ref, title: r.title }));
   const docs = b.documents.map((x): RailRow => ({ href: x.url, mark: { icon: 'diagram' }, key: x.workspace, title: x.documentName, note: `${x.places.length} ${x.places.length === 1 ? 'place' : 'places'}` }));
   const seen = new Set<string>();
@@ -187,7 +187,7 @@ function bareRuling(d: Decision, ruling: RulingAs): RecordRuling | undefined {
   if (d.status === 'accepted' && d.revision) return { bold: 'You decide this revision.', what: `${revisionSaid(d)} Accept to apply it. Decline to keep the record as it is.${ruling === 'admin' ? ' As an admin, you decide for them. The history will show an admin did.' : ''}`, forOwner: ruling === 'admin', diff: diffOf(d) };
   if (ruling === 'admin') return { what: `Waiting for ${d.promotion?.owner ?? (d.waitsOn?.rulers.length ? d.waitsOn.rulers.join(', ') : (d.owner ?? 'its decision makers'))}. As an admin, you can ${d.promotion ? `accept or decline its move to ${d.promotion.to}` : 'accept or decline it'} for them. The history will show an admin did.`, forOwner: true };
   if (d.status === 'accepted' && d.promotion) return { what: `This record asks to move to ${d.promotion.to}. Accept to make it apply to your whole area.`, forOwner: false };
-  const changes = [...d.amends.map((a) => `amends ${a.ref}`), ...(d.supersedes ? [`supersedes ${d.supersedes.ref}`] : [])].join(', ');
+  const changes = [...(d.supersedes ? [`supersedes ${d.supersedes.ref}`] : [])].join(', ');
   const many = d.waitsOn && d.waitsOn.needs > 1 ? ` It needs ${d.waitsOn.needs} approvals and has ${d.waitsOn.approvals.length}.` : '';
   return { bold: 'You decide this record.', what: `${changes ? `It ${changes}.` : ''}${many}`.trim(), forOwner: false };
 }
@@ -260,7 +260,7 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
     connects: { leans: buildsOn(d), used: governs },
     context: prose(bodyHtml(`${d.id}-c`, d.context, links)),
     ...(lead && rest.trim() ? { decision: prose(bodyHtml(`${d.id}-d`, rest, links)) } : {}),
-    ...(d.said.length ? { said: d.said } : {}),
+    ...(d.words.some((w) => w) || d.said.length ? { said: { words: d.words.filter((w) => w), ...(d.said.length ? { exact: d.said } : {}) } } : {}),
     ...(d.challenges.length ? { challenges: d.challenges.map((c) => ({ href: `/conflicts/${c.number}`, name: `Challenge ${c.number}`, passage: c.passage, better: c.by ? `Replace this record with ${c.by.ref}, ${c.by.title}.` : (c.better ?? ''), reason: c.reason, note: `Filed ${calendarDay(c.filed)}. ${c.changes ? `It changes ${c.changes} passages of this record, this one first. ` : ''}${c.declined ? 'Its rulers declined this change; a better one is owed.' : 'Waits on its rulers. The record stands until they rule.'}` })) } : {}),
     ...(d.design.trim() ? { design: { body: prose(bodyHtml(`${d.id}-g`, d.design, links)), ...(d.unproven ? { unproven: `Unproven: ${d.unproven}. No record builds on it until then.` } : {}) } } : {}),
     consequences: prose(bodyHtml(`${d.id}-q`, d.consequences, links)),
