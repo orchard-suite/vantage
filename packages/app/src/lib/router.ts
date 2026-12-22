@@ -3,9 +3,11 @@
  * in the bar is the page shown: a click on a link inside the hub, or the
  * browser's Back, changes it, and the app asks the hub for that page's
  * model. A link the app cannot draw (a file, the API, sign-in) the browser
- * opens itself.
+ * opens itself. Once the hub runs a newer release, the reader's next move
+ * opens the page in full, on the newer release's code.
  */
 import { useSyncExternalStore } from 'react';
+import { releaseReady } from './release.ts';
 
 const listeners = new Set<() => void>();
 const tell = (): void => listeners.forEach((l) => l());
@@ -84,6 +86,10 @@ export function navigate(href: string, { replace = false, asked = false }: { rep
   }
   const to = `${url.pathname}${url.search}${url.hash}`;
   if (to === `${location.pathname}${location.search}${location.hash}`) return tell();
+  if (releaseReady()) {
+    location.assign(url.href);
+    return;
+  }
   if (replace) history.replaceState(null, '', to);
   else history.pushState(null, '', to);
   tell();
@@ -114,6 +120,14 @@ export function takeLinks(root: Document = document): () => void {
     e.preventDefault();
     navigate(url.href);
   };
+  // Back and Forward are moves too: once a newer release is ready, the page they land on opens in full.
+  const back = (): void => {
+    if (releaseReady()) location.reload();
+  };
   root.addEventListener('click', click);
-  return () => root.removeEventListener('click', click);
+  addEventListener('popstate', back);
+  return () => {
+    root.removeEventListener('click', click);
+    removeEventListener('popstate', back);
+  };
 }

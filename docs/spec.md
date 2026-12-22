@@ -6548,6 +6548,15 @@ same anchors the page draws).
   through CloudNativePG or an external one, nightly dumps, and blob storage
   on a shared volume or in Azure Blob.
 - Health: `/healthz` (liveness), `/readyz` (ready unless the pod is stopping; reports the database and blob checks).
+- A release never interrupts a reader. Before a web copy takes a request it
+  publishes its browser files to the blob store (`release_files` names each
+  release's), and every copy answers any kept release's files, so a page
+  keeps loading its own code while a release rolls out and after it. A
+  release retired 30 days is cleared, with the files no kept release names.
+  Every answer carries `x-vantage-release`. An open page never reloads on
+  its own: it keeps the page drawn, says in one line that a newer release
+  is out with a Reload, and loads it on the reader's next move to another
+  page.
 - Configuration by environment variables, validated at start with a schema;
   the process refuses to start on a missing or malformed value.
 

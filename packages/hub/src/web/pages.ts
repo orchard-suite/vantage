@@ -10,7 +10,7 @@ import { headKind, orchestrateOf, workCrumbs, workHeadModel, workTabList, viewsO
 import { dayText } from '../day.ts';
 import { workspaceScope } from '../scopes/outline.ts';
 import { Hono, type Context } from 'hono';
-import { brandAsset, editorScript, engineScript, fontAsset, roadmapScript, viewerScript } from '@vantage/render';
+import { brandAsset, fontAsset } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import { memberWorkspaces, requireWorkspace, workspaceBySlug, type AccessibleWorkspace } from '../authz.ts';
@@ -354,10 +354,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     return sendPage(ctx, c, { title: 'Interface kit', place: { kind: 'other' }, crumbs: [{ label: 'Interface kit' }], view: { kind: 'kit' } });
   });
 
-  app.get('/viewer.js', (c) => c.body(viewerScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
-  app.get('/engine.js', (c) => c.body(engineScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
-  app.get('/editor.js', (c) => c.body(editorScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
-  app.get('/roadmap.js', (c) => c.body(roadmapScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
 
   app.route('/', docRoutes(ctx, viewing, guestLimiter));
 

@@ -53,6 +53,7 @@ import { defaultRegistry } from '@vantage/connectors';
 import { defaultIndexTargets, defaultTargets } from '@vantage/publish';
 import { providerFromConfig } from './revise/provider.ts';
 import { lanesHandler, lanesOf } from './worker/lanes.ts';
+import { publishReleaseFiles } from './web/release-files.ts';
 
 const HELP = `vantage-hub <command>
 
@@ -275,6 +276,14 @@ export async function main(argv: string[]): Promise<number> {
       await sprout.engine.start();
       const checks = config.SPROUT_EMBEDDED ? sproutUpkeep(ctx) : undefined;
       await checks?.start();
+      // This release's browser files go where every copy reads them before this copy takes a request,
+      // so no release takes an open page's code away, and no copy lacks a newer page's.
+      try {
+        const r = await publishReleaseFiles(ctx.db, ctx.blob);
+        log.info('hub.release-files', { put: r.put, cleared: r.cleared });
+      } catch (err) {
+        log.warn('hub.release-files.failed', { error: err as Error });
+      }
       const app = createHubApp(ctx, { oidc, live, lifecycle, sprout });
       if (config.WORKER_EMBEDDED) {
         const worker = createWorker(ctx);

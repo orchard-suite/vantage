@@ -16,7 +16,8 @@ import { apiRoutes } from '../api/index.ts';
 import { mcpRoutes } from '../mcp/index.ts';
 import { browserTelemetryRoutes } from './browser-telemetry.ts';
 import { installRoutes } from './install.ts';
-import { appAssetRoutes } from './app-shell.ts';
+import { releaseFileRoutes } from './release-files.ts';
+import { RELEASE_HEADER } from './app-paths.ts';
 import { officeRoutes } from './office-routes.ts';
 import { frameRoutes } from './frame-model.ts';
 import type { Live } from '../live.ts';
@@ -71,8 +72,10 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.onError(errorHandler(ctx));
   // A stopping pod tells each client to close its connection after this answer, so the next
   // request opens one to a pod that stays, not to a socket that vanishes with this pod.
+  // Every answer names the release that gave it, so an open page learns of a newer one.
   app.use('*', async (c, next) => {
     await next();
+    c.header(RELEASE_HEADER, HUB_VERSION);
     if (opts.lifecycle?.draining) c.header('connection', 'close');
   });
   app.use('*', requestLog(ctx));
@@ -100,7 +103,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   });
 
   app.route('/', installRoutes());
-  app.route('/', appAssetRoutes());
+  app.route('/', releaseFileRoutes(ctx));
 
   app.use('*', authMiddleware(ctx));
   app.use('*', viewAsMiddleware(ctx));

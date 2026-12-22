@@ -80,7 +80,7 @@ export interface FrameModel {
   readonly accounts: Readonly<Record<string, string>>;
   /** The estate's time zone, which every day and clock a page shows reads in. */
   readonly zone: string;
-  /** The release the hub runs: the app reloads when it moves on. */
+  /** The release the hub runs: the app it came with keeps its own until the reader moves or reloads. */
   readonly version: string;
   /** Sprout's dock on every page (VAN-5042): whether the hub holds a model credential, so a message can be sent. */
   readonly sprout: { readonly configured: boolean };

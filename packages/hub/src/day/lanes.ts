@@ -8,51 +8,32 @@
  * where it was said, so the person can tell a quiet hour from a filtered
  * one.
  */
-import { z } from 'zod';
 import type { Activity } from './activity.ts';
 
-const on = (v: boolean) => z.boolean().default(v);
-const both = z.object({ in: on(true), out: on(true) }).strict().default({ in: true, out: true });
+/** Mail, chats, or channels: what came in, and what went out. */
+interface Both {
+  in: boolean;
+  out: boolean;
+}
 
-/** Each lane's picks. Every field has its default, so a pick a later release adds reads as its default in a saved value. */
-export const DayLanesSchema = z
-  .object({
-    comms: z
-      .object({
-        mail: both,
-        chats: both,
-        channels: both,
-        /** No bots, apps, workflows, alert mailboxes, or card-only posts. */
-        people: on(true),
-        /** People outside the organization. */
-        outside: on(true),
-        /** Channel posts: every person's post, or only those that name the person or sit in a thread they posted in. */
-        posts: z.enum(['all', 'mine']).default('all'),
-        /** Mail in Focused alone, leaving out Other. */
-        focused: on(false),
-        /** Mail that names the person in To or Cc alone, leaving out lists. */
-        direct: on(false),
-      })
-      .strict()
-      .default({ mail: { in: true, out: true }, chats: { in: true, out: true }, channels: { in: true, out: true }, people: true, outside: true, posts: 'all', focused: false, direct: false }),
-    calendar: z
-      .object({ meetings: on(true), calls: on(true), busy: on(true), free: on(false), accepted: on(true), tentative: on(true), declined: on(false), crowd: on(false) })
-      .strict()
-      .default({ meetings: true, calls: true, busy: true, free: false, accepted: true, tentative: true, declined: false, crowd: false }),
-    work: z
-      .object({ waiting: on(true), settled: on(true), closed: on(true), approve: on(true), answer: on(true), decide: on(true), do: on(true), byAgent: on(true) })
-      .strict()
-      .default({ waiting: true, settled: true, closed: true, approve: true, answer: true, decide: true, do: true, byAgent: true }),
-    made: z.object({ journal: on(true), delivery: on(true), showcase: on(true) }).strict().default({ journal: true, delivery: true, showcase: true }),
-    agents: z.object({ pulse: on(true), runs: z.enum(['all', 'needs']).default('all') }).strict().default({ pulse: true, runs: 'all' }),
-  })
-  .strict();
-
-export type DayLanes = z.output<typeof DayLanesSchema>;
+/** Each lane's picks. `lanes-schema.ts` checks a saved value against it. */
+export interface DayLanes {
+  comms: { mail: Both; chats: Both; channels: Both; people: boolean; outside: boolean; posts: 'all' | 'mine'; focused: boolean; direct: boolean };
+  calendar: { meetings: boolean; calls: boolean; busy: boolean; free: boolean; accepted: boolean; tentative: boolean; declined: boolean; crowd: boolean };
+  work: { waiting: boolean; settled: boolean; closed: boolean; approve: boolean; answer: boolean; decide: boolean; do: boolean; byAgent: boolean };
+  made: { journal: boolean; delivery: boolean; showcase: boolean };
+  agents: { pulse: boolean; runs: 'all' | 'needs' };
+}
 export type LaneName = keyof DayLanes;
 
-/** Every lane at its default. */
-export const DAY_LANES: DayLanes = DayLanesSchema.parse({});
+/** Every lane at its default. The pages read it too, so it is plain data; the saved value's check is `lanes-schema.ts`. */
+export const DAY_LANES: DayLanes = {
+  comms: { mail: { in: true, out: true }, chats: { in: true, out: true }, channels: { in: true, out: true }, people: true, outside: true, posts: 'all', focused: false, direct: false },
+  calendar: { meetings: true, calls: true, busy: true, free: false, accepted: true, tentative: true, declined: false, crowd: false },
+  work: { waiting: true, settled: true, closed: true, approve: true, answer: true, decide: true, do: true, byAgent: true },
+  made: { journal: true, delivery: true, showcase: true },
+  agents: { pulse: true, runs: 'all' },
+};
 
 /** A meeting this big is a broadcast more than a conversation: the calendar's crowd pick hides it. */
 export const CROWD = 20;

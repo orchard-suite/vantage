@@ -12,6 +12,8 @@ import { FetchStream, type EventStream } from './event-stream.ts';
 export type { EventStream } from './event-stream.ts';
 
 import { setCsrf } from './api.ts';
+import { heard } from './release.ts';
+import { RELEASE_HEADER } from '../../../hub/src/web/app-paths.ts';
 
 /** The Authorization header's scheme for a carried session; the hub reads the same (auth/session.ts). */
 const SESSION_SCHEME = 'Session';
@@ -24,12 +26,17 @@ export function carrySession(session: { readonly session: string; readonly csrf:
   setCsrf(session?.csrf);
 }
 
-/** A call to the hub, with this page's way in. */
-export function hubFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  if (!carried) return fetch(url, { credentials: 'same-origin', ...init });
-  const headers = new Headers(init.headers);
-  headers.set('authorization', `${SESSION_SCHEME} ${carried}`);
-  return fetch(url, { ...init, headers, credentials: 'omit' });
+/** A call to the hub, with this page's way in. Every answer names the hub's release, so the page hears of a newer one. */
+export async function hubFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  let r: Response;
+  if (!carried) r = await fetch(url, { credentials: 'same-origin', ...init });
+  else {
+    const headers = new Headers(init.headers);
+    headers.set('authorization', `${SESSION_SCHEME} ${carried}`);
+    r = await fetch(url, { ...init, headers, credentials: 'omit' });
+  }
+  heard(r.headers.get(RELEASE_HEADER));
+  return r;
 }
 
 /** A stream of the hub's events, with this page's way in; null where the page can open none. */

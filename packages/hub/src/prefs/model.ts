@@ -9,7 +9,8 @@ import { PERSONA_NAME } from '../sprout/personas.ts';
 import { CHAT_FOLDS, CHAT_TOOLS } from '../sprout/chat-view.ts';
 import { TODAY_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
 import { MINE_LENSES } from './mine.ts';
-import { DAY_LANES, DayLanesSchema } from '../day/lanes.ts';
+import { DAY_LANES } from '../day/lanes.ts';
+import { DayLanesSchema } from '../day/lanes-schema.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
 
 /** Today's widgets a person hid, the size they picked for each, and those they show before they apply (prefs/today.ts). */
