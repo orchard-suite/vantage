@@ -12,6 +12,7 @@ import { Refused, send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
 import { writerColor } from './journal-pulse.tsx';
+import { deliveryAnchor, deliveryGist } from './journal-delivered.tsx';
 
 const MOVED = 'This day changed since you opened it, and nothing was saved. Copy your text, then reload to see the day as it stands.';
 
@@ -46,7 +47,7 @@ export function Rollback({ v, id, label, className = 'btn sm' }: { readonly v: J
   );
 }
 
-const anchorOf = (id: string): HTMLElement | null => document.querySelector(`.jr-text [data-anchor="${CSS.escape(id)}"]`);
+const anchorOf = (id: string): HTMLElement | null => document.querySelector(`.jr-day [data-anchor="${CSS.escape(id)}"]`);
 
 /** The subject whose heading the reader last scrolled past. */
 function useInView(ids: readonly string[]): string | undefined {
@@ -68,24 +69,37 @@ function useInView(ids: readonly string[]): string | undefined {
   return seen;
 }
 
-function Subjects({ v }: { readonly v: JournalModel }) {
-  const ids = v.subjects.map((s) => s.id);
-  const seen = useInView(ids);
-  if (!v.subjects.length) return <p className="jr-none">{v.body.kind === 'compare' ? 'A comparison has no subjects.' : 'No subjects on this day.'}</p>;
+/** The day in reading order: each subject, and each delivery before the subject it arrived ahead of. */
+type Row = { readonly id: string; readonly text: string; readonly n?: number; readonly gist?: string };
+
+function rowsOf(v: JournalModel, h24: boolean): Row[] {
+  const known = new Set(v.subjects.map((s) => s.id));
+  const delivered = (keep: (before: string | undefined) => boolean): Row[] => v.delivered.filter((d) => keep(d.before)).map((d) => ({ id: deliveryAnchor(d), text: d.title, gist: `${clockText(d.minute, h24)} · ${deliveryGist(d)}` }));
+  const rows = v.subjects.flatMap((s, i): Row[] => [...delivered((b) => b === s.id), { id: s.id, text: s.text, n: i + 1 }]);
+  return [...rows, ...delivered((b) => !b || !known.has(b))];
+}
+
+function Subjects({ v, h24 }: { readonly v: JournalModel; readonly h24: boolean }) {
+  const rows = rowsOf(v, h24);
+  const seen = useInView(rows.map((r) => r.id));
+  if (!rows.length) return <p className="jr-none">{v.body.kind === 'compare' ? 'A comparison has no subjects.' : 'No subjects on this day.'}</p>;
   return (
     <ol className="jr-ol">
-      {v.subjects.map((s, i) => (
-        <li key={s.id}>
+      {rows.map((r) => (
+        <li key={r.id}>
           <a
-            href={`#${s.id}`}
-            className={s.id === seen ? 'on' : undefined}
+            href={`#${r.id}`}
+            className={[r.gist ? 'dl' : '', r.id === seen ? 'on' : ''].filter(Boolean).join(' ') || undefined}
             onClick={(e) => {
               e.preventDefault();
-              anchorOf(s.id)?.scrollIntoView({ block: 'start' });
+              anchorOf(r.id)?.scrollIntoView({ block: 'start' });
             }}
           >
-            <small>{i + 1}</small>
-            <span>{s.text}</span>
+            <small>{r.n ?? <i aria-hidden="true" />}</small>
+            <span>
+              {r.text}
+              {r.gist ? <small>{r.gist}</small> : null}
+            </span>
           </a>
         </li>
       ))}
@@ -187,7 +201,7 @@ export function JournalSide({ v, writers, h24 }: { readonly v: JournalModel; rea
         </button>
       </div>
       <div className="jr-pane" role="tabpanel">
-        {tab === 'subjects' ? <Subjects v={v} /> : <History v={v} writers={writers} h24={h24} />}
+        {tab === 'subjects' ? <Subjects v={v} h24={h24} /> : <History v={v} writers={writers} h24={h24} />}
       </div>
       {v.words ? (
         <p className="jr-foot">

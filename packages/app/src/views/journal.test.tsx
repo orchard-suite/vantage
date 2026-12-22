@@ -18,7 +18,7 @@ const one = { id: 'v1', when: '2026-11-30 09:00 UTC', who: 'A User by hand', wri
 const two = { id: 'v2', when: '2026-11-30 10:00 UTC', who: 'A User via vantage', writer: 'vantage', on: '2026-11-30', minute: 600, size: 20, rollback: false };
 
 function journal(o: Partial<ViewOf<'journal'>> = {}): ViewOf<'journal'> {
-  return { kind: 'journal', head, slug: 'me', writable: true, asks: false, day: '2026-11-30', today: '2026-12-02', month: '2026-11', days: [{ day: '2026-11-30', size: 20 }], subjects: [], words: 2, text: '# Monday\n', revision: 'r2', last: two, versions: [two, one], body: { kind: 'day', parts: [{ restricted: false, html: '<p>Second.</p>' }] }, ...o };
+  return { kind: 'journal', head, slug: 'me', writable: true, asks: false, day: '2026-11-30', today: '2026-12-02', month: '2026-11', days: [{ day: '2026-11-30', size: 20 }], subjects: [], words: 2, text: '# Monday\n', revision: 'r2', last: two, versions: [two, one], delivered: [], body: { kind: 'day', parts: [{ restricted: false, html: '<p>Second.</p>' }] }, ...o };
 }
 
 describe('the Journal', () => {
@@ -54,4 +54,15 @@ describe('the Journal', () => {
     expect(`${location.pathname}${location.search}`).toBe('/w/me?tab=journal&day=2026-11-30');
   });
 
+  test('a delivery sits folded before the subject written after it arrived, and one after every subject closes the day', () => {
+    const brief = { run: 'r1', title: 'Morning brief', job: 'day-brief', on: '2026-11-30', minute: 420, words: 'a page', review: 0, restricted: false, href: '/w/me/briefing', html: '<p>The till is short.</p>', things: [] };
+    const html = '<h2 data-anchor="alpha">Alpha</h2><p>A.</p><h2 data-anchor="beta">Beta</h2><p>B.</p>';
+    const { container } = drawIn(<JournalView view={journal({ subjects: [{ id: 'alpha', text: 'Alpha' }, { id: 'beta', text: 'Beta' }], delivered: [{ ...brief, before: 'beta' }, { ...brief, run: 'r2', title: 'Evening brief' }], body: { kind: 'day', parts: [{ restricted: false, html }] } })} />);
+    const order = [...container.querySelectorAll('.jr-day h2, .jr-day .jr-dl')].map((x) => (x.classList.contains('jr-dl') ? x.querySelector('b')!.textContent : x.textContent));
+    expect(order).toEqual(['Alpha', 'Morning brief', 'Beta', 'Evening brief']);
+    expect(container.querySelector('.jr-dl-text')).toBeNull();
+    fireEvent.click(container.querySelector('.jr-dl-head')!);
+    expect(container.querySelector('.jr-dl-text')!.textContent).toBe('The till is short.');
+  });
 });
+
