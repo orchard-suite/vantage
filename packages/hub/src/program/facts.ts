@@ -170,6 +170,8 @@ const line = (r: Record<string, unknown>, note?: string): ItemLine => ({ key: St
 const days = (from: unknown, today: string): number => Math.max(0, Math.floor((Date.parse(`${today}T23:59:59Z`) - new Date(from as string | Date).getTime()) / 86_400_000));
 const ITEMS = 'items i join item_kinds k on k.id = i.kind_id';
 const BASIC = 'i.key, i.title, i.state, (select w.slug from workspaces w where w.id = i.workspace_id) as ws';
+/** An item's state as its kind names it to people, for a note. */
+const STATE_TEXT = "coalesce((select st ->> 'text' from item_kinds sk cross join jsonb_array_elements(sk.definition -> 'states') st where sk.id = i.kind_id and st ->> 'id' = i.state), i.state) as stext";
 
 async function roadmap(ctx: AppContext, w: Where): Promise<RoadmapHorizon[]> {
   const counts = await ctx.dbRead.query<{ horizon: string | null; state: string; n: number }>(`select i.labels ->> 'horizon' as horizon, i.state, count(*)::int as n from ${ITEMS} where ${w.sql} and ${ROOT} = 'roadmap-item' group by 1, 2`, w.params);
@@ -225,10 +227,10 @@ async function late(ctx: AppContext, w: Where, today: string): Promise<{ overdue
   const due = "coalesce(i.labels ->> 'due', i.labels ->> 'end')";
   const n = w.next;
   const overdue = await page(ctx, w, ITEMS, `${OPEN} and ${WORK} and ${due} ~ '^\\d{4}-\\d{2}-\\d{2}$' and ${due} < $${n}`, `${due}, i.key`, `${BASIC}, ${due} as due`, [today]);
-  const aging = await page(ctx, w, ITEMS, `i.class = 'in-progress' and ${WORK} and ${MOVED} < $${n}::date - ${AGING_DAYS}`, `${MOVED}, i.key`, `${BASIC}, ${MOVED} as moved`, [today]);
+  const aging = await page(ctx, w, ITEMS, `i.class = 'in-progress' and ${WORK} and ${MOVED} < $${n}::date - ${AGING_DAYS}`, `${MOVED}, i.key`, `${BASIC}, ${STATE_TEXT}, ${MOVED} as moved`, [today]);
   return {
     overdue: { rows: overdue.rows.map((r) => line(r, `due ${String(r['due'])}, ${days(r['due'], today)} days late`)), total: overdue.total },
-    aging: { rows: aging.rows.map((r) => line(r, `${days(r['moved'], today)} days in ${String(r['state'])}`)), total: aging.total },
+    aging: { rows: aging.rows.map((r) => line(r, `${days(r['moved'], today)} days in ${String(r['stext'])}`)), total: aging.total },
   };
 }
 
@@ -256,8 +258,8 @@ async function overBudget(ctx: AppContext, p: Principal, w: Where): Promise<Page
 }
 
 async function orphan(ctx: AppContext, w: Where, today: string): Promise<Page<ItemLine>> {
-  const r = await page(ctx, w, ITEMS, factWhere('orphan'), 'i.state_since, i.key', `${BASIC}, i.state_since`);
-  return { rows: r.rows.map((x) => line(x, `released, nobody has a turn, ${days(x['state_since'], today)} days in ${String(x['state'])}`)), total: r.total };
+  const r = await page(ctx, w, ITEMS, factWhere('orphan'), 'i.state_since, i.key', `${BASIC}, ${STATE_TEXT}, i.state_since`);
+  return { rows: r.rows.map((x) => line(x, `released, nobody has a turn, ${days(x['state_since'], today)} days in ${String(x['stext'])}`)), total: r.total };
 }
 
 /** The days a closing lag is measured over. */
