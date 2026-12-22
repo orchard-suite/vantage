@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.2](https://github.com/orchard-suite/vantage/compare/v7.161.1...v7.161.2) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** read a scope's spaces once, not per item ([c948c2b](https://github.com/orchard-suite/vantage/commit/c948c2bdd5db647b8c0647c7d5bb4298379b13f9))
+
 ## [7.161.1](https://github.com/orchard-suite/vantage/compare/v7.161.0...v7.161.1) (2026-12-22)
 
 ### Bug Fixes
