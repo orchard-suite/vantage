@@ -2225,7 +2225,11 @@ export interface IndexTarget {
   and the workspace's Journal tab reads it by day, with the day's subjects
   beside its text, the month as a ribbon of how much each day holds, the
   day's writes on a clock by writer, and its versions in sittings, and
-  edits it by hand. No document takes the slug `journal`. Follow-ups and a
+  edits it by hand. On a person's own journal, what their jobs delivered
+  that day (VAN-5071) shows in the day where it arrived, folded to one
+  line and opened in place, before the first subject written after it,
+  in the subjects list, and on the clock; it is shown, never written into
+  the day, and only its owner sees it. No document takes the slug `journal`. Follow-ups and a
   person's own decisions are items and records, not pages (VAN-3116).
   The journal's companion pages are each a document of its own (VAN-3110): a page's contract
   path names a top folder of the workspace by its first folder, and the

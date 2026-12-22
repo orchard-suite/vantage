@@ -16,6 +16,8 @@ import { dayText, dayVersion, dayVersions, isDay, journalDays, type DayState, ty
 import { MONTH, type JournalWrite } from './journal-days.ts';
 import { areaOf, ownSpace } from '../areas/area.ts';
 import { placedPassages, type PlacedPassage } from '../journal/passage.ts';
+import { realUserId, type Principal } from '../auth/principal.ts';
+import { journalDelivered, type JournalDelivery } from './journal-delivered.ts';
 
 export interface JournalView {
   readonly slug: string;
@@ -137,6 +139,8 @@ export interface JournalModel {
   /** Its last write, when it has one. */
   readonly last?: JournalLine;
   readonly versions: readonly JournalLine[];
+  /** What the reader's jobs delivered on the day, oldest first, each placed among its subjects (VAN-5071); shown, never written into the day. */
+  readonly delivered: readonly JournalDelivery[];
   readonly body:
     | { readonly kind: 'compare'; readonly at: JournalLine; readonly diff: string }
     | { readonly kind: 'read'; readonly at: JournalLine; readonly html: string }
@@ -194,8 +198,16 @@ export function journalModel(v: JournalView): JournalModel {
     revision: v.state.revision,
     ...(v.state.head ? { last: line(v.state.head) } : {}),
     versions: v.versions.map(line),
+    delivered: [],
     body,
   };
+}
+
+/** The Journal tab as its reader sees it: the day, and on the day as it stands what their jobs delivered on it. */
+export async function journalPage(ctx: AppContext, ws: AccessibleWorkspace, q: Readonly<Record<string, string | undefined>>, p: Principal): Promise<JournalModel> {
+  const v = await journalView(ctx, ws, q, realUserId(p));
+  const m = journalModel(v);
+  return m.body.kind === 'day' ? { ...m, delivered: await journalDelivered(ctx, p, ws, v.day, v.state, v.versions, m.subjects) } : m;
 }
 
 /** The Journal tab's own look; every color names a token. */
@@ -236,6 +248,11 @@ export const JOURNAL_CSS = `
 .jr-legend{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));gap:4px 14px;margin:8px 0 0;padding:0;list-style:none;color:var(--muted);font-size:var(--fs-xs)}
 .jr-legend li{display:inline-flex;align-items:center;gap:5px}
 .jr-legend i{flex:none;width:8px;height:8px;border-radius:var(--r-2xs)}
+.jr-legend i.dl{width:7px;height:7px;margin:0 1px;background:var(--path-violet);transform:rotate(45deg)}
+.jr-dp-dl{position:absolute;top:0;bottom:-5px;width:9px;margin-left:-4px;outline:none}
+.jr-dp-dl::before{content:'';position:absolute;top:0;bottom:5px;left:4px;width:1px;background:color-mix(in srgb,var(--path-violet) 35%,transparent)}
+.jr-dp-dl::after{content:'';position:absolute;bottom:0;left:0;width:9px;height:9px;border-radius:var(--r-2xs);background:var(--path-violet);transform:rotate(45deg)}
+.jr-dp-dl:focus-visible::after{box-shadow:var(--ring)}
 .jr-body{display:grid;grid-template-columns:256px minmax(0,1fr);gap:48px;align-items:start;padding-top:8px;border-top:1px solid var(--line)}
 .jr-side{position:sticky;top:calc(var(--topbar) + 16px);max-height:calc(100vh - 32px - var(--topbar));display:flex;flex-direction:column;min-height:0}
 .jr-tabs{display:flex;gap:2px;margin:10px 0;padding:4px;border-radius:var(--r-m);background:var(--sunken)}
@@ -250,6 +267,33 @@ export const JOURNAL_CSS = `
 .jr-ol a:hover{background:var(--hover)}
 .jr-ol a.on{border-left-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
 .jr-ol small{color:var(--faint);font:500 var(--fs-xs)/1.6 var(--font);font-variant-numeric:tabular-nums}
+.jr-ol a.dl{color:var(--path-violet);font-weight:500}
+.jr-ol a.dl>small{display:flex;justify-content:flex-end;align-items:flex-start;padding:5px 5px 0 0}
+.jr-ol a.dl>small i{display:block;width:7px;height:7px;border-radius:var(--r-2xs);background:var(--path-violet);transform:rotate(45deg)}
+.jr-ol a.dl span small{display:block;color:var(--muted);font-weight:400}
+.jr-ol a.dl.on{border-left-color:var(--path-violet);background:color-mix(in srgb,var(--path-violet) 9%,transparent)}
+.jr-dl-end{max-width:68ch;font-size:15.5px}
+.jr-dl-end:empty{display:none}
+.jr-dl{--dl:var(--path-violet);margin:14px 0;border:1px solid color-mix(in srgb,var(--dl) 28%,var(--line));border-left:3px solid var(--dl);border-radius:var(--r-m);background:color-mix(in srgb,var(--dl) 7%,var(--panel));font-size:var(--fs-m);line-height:1.5;scroll-margin-top:calc(var(--topbar) + 16px)}
+.jr-dl-head{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;border-radius:var(--r-m);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.jr-dl-head:focus-visible{outline:none;box-shadow:var(--ring)}
+.jr-dl-ic{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:var(--r-s);background:var(--dl);color:var(--on-accent)}
+.jr-dl-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.jr-dl-t b{font-weight:var(--w-strong)}
+.jr-dl-t span{overflow:hidden;color:var(--muted);font-size:var(--fs-s);white-space:nowrap;text-overflow:ellipsis}
+.jr-dl-need,.jr-dl-only{flex:none;padding:0 7px;border:1px solid var(--warn-line);border-radius:var(--r-pill);background:var(--warn-bg);color:var(--warn-ink);font:600 var(--fs-xs)/18px var(--font);white-space:nowrap}
+.jr-dl-only{border-color:var(--line);background:var(--sunken);color:var(--ink2)}
+.jr-dl-chev{flex:none;display:inline-flex;align-items:center;gap:3px;color:var(--dl);font:600 var(--fs-s) var(--font)}
+.jr-dl.open .jr-dl-chev svg{transform:rotate(180deg)}
+.jr-dl-body{padding:12px 16px 12px 46px;border-top:1px solid color-mix(in srgb,var(--dl) 28%,var(--line));border-radius:0 0 var(--r-m) 0;background:var(--panel)}
+.jr-text .jr-dl-text,.jr-dl-text{max-width:none;font-size:var(--fs-m);line-height:1.6}
+.jr-dl-text h1:first-child{display:none}
+.jr-text .jr-dl-text h2,.jr-dl-text h2,.jr-dl-text h3{margin:14px 0 4px;color:var(--muted);font:600 var(--fs-xs)/1.4 var(--font);letter-spacing:.06em;text-transform:uppercase}
+.jr-dl-text>:first-child,.jr-dl-text>h1:first-child+*{margin-top:0}
+.jr-dl-things{margin:8px 0 0;padding-left:18px;font-size:var(--fs-s)}
+.jr-dl-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0 0;padding-top:8px;border-top:1px dashed var(--line);color:var(--muted);font-size:var(--fs-xs)}
+.jr-dl-foot a{display:inline-flex;align-items:center;gap:4px;color:var(--dl);font-weight:600;text-decoration:none;white-space:nowrap}
+.jr-dl-foot a:hover{text-decoration:underline}
 .jr-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .jr-hday{padding:12px 10px 4px;color:var(--faint);font:600 var(--fs-xs) var(--font);letter-spacing:.06em;text-transform:uppercase}
 .jr-sit{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:2px 9px;align-items:baseline;padding:8px 8px 8px 10px;border-radius:var(--r-m)}
@@ -301,6 +345,7 @@ ${RESTRICTED_CSS}
 .jr-side.open .jr-pane{display:block;max-height:60vh;padding-bottom:10px}
 .jr-text{font-size:16px}
 .jr-legend,.jr-ol small,.jr-who,.jr-d,.jr-vers li,.jr-area-tag{font-size:var(--fs-s)}
+.jr-dl-head{min-height:52px;flex-wrap:wrap;row-gap:6px}.jr-dl-t{flex-basis:calc(100% - 110px)}.jr-dl-t span{white-space:normal}.jr-dl-chev{order:1}.jr-dl-need,.jr-dl-only{order:2}.jr-dl-t+.jr-dl-need,.jr-dl-t+.jr-dl-only{margin-left:34px}.jr-dl-body{padding-left:16px}.jr-dl-foot a{min-height:44px}
 .jr-acts a,.jr-link{display:inline-flex;align-items:center;min-height:44px}.jr-area .link{display:inline-flex;align-items:center;min-height:44px}
 }
 `;

@@ -19,6 +19,7 @@ import { useActs } from '../lib/acts.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { SpaceAbove } from './space-head.tsx';
 import { DayPulse, MonthRibbon } from './journal-pulse.tsx';
+import { DeliveredInDay } from './journal-delivered.tsx';
 import { JournalSide, Rollback, journalApi, useWrite } from './journal-side.tsx';
 
 type Journal = ViewOf<'journal'>;
@@ -121,6 +122,7 @@ function DayBody({ v, h24 }: { readonly v: JournalModel; readonly h24: boolean }
     <>
       {b.parts.length ? b.parts.map((x, i) => (x.restricted && b.area ? <Restricted key={i} html={x.html} area={b.area} day={v.day} /> : <Text key={i} html={x.html} />)) : <p className="none-here">Nothing written on this day{v.writable && v.day >= v.today ? ' yet' : ''}.</p>}
       {b.rest && b.area ? <Restricted html={b.rest} area={b.area} day={v.day} /> : null}
+      <DeliveredInDay v={v} h24={h24} />
       <div className="jr-end">
         {v.last ? (
           <p className="jr-meta">
@@ -143,6 +145,13 @@ function facts(v: JournalModel, h24: boolean): ReactNode[] {
     <span>
       <b>{v.subjects.length}</b> subject{v.subjects.length === 1 ? '' : 's'}
     </span>,
+    ...(v.delivered.length
+      ? [
+          <span>
+            <b>{v.delivered.length}</b> delivered
+          </span>,
+        ]
+      : []),
     <span>
       <b>{v.words.toLocaleString('en-US')}</b> words, about {Math.max(1, Math.round(v.words / READ_PACE))} min to read
     </span>,

@@ -52,7 +52,7 @@ export const shortWeekday = (day: string): string => new Date(`${day}T12:00:00Z`
 export const shortDay = (day: string): string => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /** Hours from the page's midnight to a write, so a write the next morning reads past 24. */
-export const hourOf = (w: JournalWrite, day: string): number => (Date.parse(w.on) - Date.parse(day)) / 3_600_000 + w.minute / 60;
+export const hourOf = (w: Pick<JournalWrite, 'on' | 'minute'>, day: string): number => (Date.parse(w.on) - Date.parse(day)) / 3_600_000 + w.minute / 60;
 
 /** A minute of the day on the reader's clock: 6:47 AM, or 06:47. */
 export function clockText(minute: number, h24: boolean): string {

@@ -198,7 +198,8 @@ Ada's restricted area, with a classifier job that ran by hand and moved a
 journal passage and two pages into it, waiting on her Desk with Undo; her
 journal for each day of the month so far, written in sittings by three
 writers, one after midnight (`scripts/preview-seed-journal.ts`); a day
-brief with times she picked; Bob's brief, on but waiting for his next visit
+brief with times she picked, which wrote its page at seven and at five, each
+shown in today's journal where it arrived; Bob's brief, on but waiting for his next visit
 (`scripts/preview-seed-jobs.ts`); three finished outcomes in Comet, each with
 its showcase (`scripts/preview-seed-showcases.ts`); one Sprout conversation of Ada's with two finished turns,
 played by a scripted session with no model (`scripts/preview-seed-sprout.ts`); documents of every form in every space

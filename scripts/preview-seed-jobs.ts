@@ -11,7 +11,7 @@
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { putSecret } from '../packages/hub/src/secrets.ts';
-import { dayOf } from '../packages/hub/src/day.ts';
+import { dayOf, instantOf } from '../packages/hub/src/day.ts';
 import { GATE, MAIL_TEMPLATE } from './preview-seed-day.ts';
 import { RUN_INSTALLS, agentRunAnswer } from './preview-seed-job-runs.ts';
 
@@ -67,6 +67,8 @@ export async function seedJobs(t: TestApp, call: Call, ada: Person, bob: Person)
 
   // Ada's journal for today, and two pages of hers, one with a restricted block.
   const day = dayOf();
+  // The morning is written first; the rest of the day after lunch.
+  await call(ada.headers, 'POST', '/text/write', { writes: [{ address: `~/journal/${day}`, text: DAY_TEXT(PAY).slice(0, DAY_TEXT(PAY).indexOf('\n## Pay')) }] });
   await call(ada.headers, 'POST', '/text/write', { writes: [{ address: `~/journal/${day}`, text: DAY_TEXT(PAY) }] });
   const page = async (name: string, text: string) =>
     ((await call(ada.headers, 'POST', `/workspaces/${home}/documents`, { name, yaml: `title: ${name}\nviews:\n  - { id: page, kind: doc, title: ${name}, file: pages/page.md }\n`, pages: { 'pages/page.md': text } })) as { document: { id: string } }).document.id;
@@ -108,4 +110,28 @@ export async function seedJobs(t: TestApp, call: Call, ada: Person, bob: Person)
   for (const id of [salary, review]) await call(job, 'POST', `/documents/${id}/move`, { workspace: area });
   // Its runtime hands in the run's report, which the hub keeps in the area.
   await call(job, 'POST', `/jobs/runs/${run}/report`, { summary: 'Moved one journal passage and two pages into your restricted area.', review: ['Pay review, in your journal for today', 'Salary bands'] });
+
+  // Her day brief wrote its page at seven and again at five, and each shows in her journal where it arrived (VAN-5071).
+  const brief = mine('day-brief');
+  let version = '';
+  for (const [hm, text] of [['07:00', BRIEF_AM], ['17:00', BRIEF_PM]] as const) {
+    const ran = String((await call(ada.headers, 'POST', `/installs/${brief}/run`, {}))['run']);
+    const as = { ...ada.headers, 'x-vantage-run': ran, 'x-vantage-run-kind': `routine:${brief}` };
+    const body = { yaml: 'title: Briefing\nviews:\n  - { id: page, kind: doc, title: Briefing, file: pages/page.md }\n', pages: { 'pages/page.md': text } };
+    if (version) await call(as, 'PUT', `/workspaces/${home}/documents/briefing`, { ...body, expectedVersion: version });
+    else await call(as, 'POST', `/workspaces/${home}/documents`, { name: 'Briefing', ...body });
+    version = (await t.ctx.db.query<{ id: string }>("select d.head_version_id as id from documents d join workspaces w on w.id = d.workspace_id where w.slug = $1 and d.slug = 'briefing'", [home]))[0]!.id;
+    await t.ctx.db.query('update job_fires set at = $2 where run = $1', [ran, wallAt(day, hm)]);
+    await t.ctx.db.query('update versions set created_at = $2 where id = $1', [version, wallAt(day, hm, 4)]);
+  }
+  // The day as it went: the morning written at a quarter past eight, the classifier's run at half past noon, the rest of the day at one.
+  await t.ctx.db.query('update job_fires set at = $2 where run = $1', [run, wallAt(day, '12:30')]);
+  const versions = await t.ctx.db.query<{ id: string }>("select v.id from journal_versions v join workspaces w on w.id = v.workspace_id where w.slug = $1 and v.day = $2 order by v.created_at, v.id", [home, day]);
+  for (const [i, hm] of ['08:15', '13:00', '13:05'].entries()) if (versions[i]) await t.ctx.db.query('update journal_versions set created_at = $2 where id = $1', [versions[i]!.id, wallAt(day, hm)]);
 }
+
+/** An instant on the preview's wall clock: a day, its hour and minute, and minutes after. */
+const wallAt = (day: string, hm: string, plus = 0): Date => instantOf(Date.parse(`${day}T${hm}:00Z`) + plus * 60_000);
+
+const BRIEF_AM = `# Morning brief\n\n## Needs you\n\n- Sam waits on your review of the Beacon roadmap since yesterday.\n\n## Due today\n\n- The refund flow review with Payments, at 2 PM.\n- Cy's hover card notes, by end of day.\n\n## Drafts waiting to send\n\n- Reply to the scanner vendor on the renewal, drafted yesterday at 4:40 PM.\n`;
+const BRIEF_PM = `# End of day brief\n\n## Closed today\n\n- The hover card shipped with Cy.\n\n## Tomorrow\n\n- The Beacon roadmap review, still open.\n\nNothing else waits on you.\n`;

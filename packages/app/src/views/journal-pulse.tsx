@@ -16,7 +16,9 @@ const BYTES_A_WORD = 6.3;
 export const aboutWords = (bytes: number): number => Math.round(bytes / BYTES_A_WORD);
 
 /** The color each writer takes, in the order they first wrote. */
-export const writerColor = (i: number): string => `var(--path-${CHART_SERIES[i % CHART_SERIES.length]})`;
+/** The writers' colors: every chart color but the one deliveries wear. */
+const WRITERS = CHART_SERIES.filter((c) => c !== 'violet');
+export const writerColor = (i: number): string => `var(--path-${WRITERS[i % WRITERS.length]})`;
 
 const count = (n: number): string => n.toLocaleString('en-US');
 
@@ -111,7 +113,8 @@ const hourLabel = (h: number): string => {
 
 export function DayPulse({ v, writers, h24 }: { readonly v: JournalModel; readonly writers: readonly string[]; readonly h24: boolean }) {
   const { tip, on } = useTip();
-  if (!v.versions.length)
+  const delivered = v.delivered.map((d) => ({ d, hour: hourOf(d, v.day) }));
+  if (!v.versions.length && !delivered.length)
     return (
       <section className="jr-daypulse" aria-label="When this day was written">
         <div className="jr-pl-head">
@@ -120,13 +123,13 @@ export function DayPulse({ v, writers, h24 }: { readonly v: JournalModel; readon
         <p className="jr-dp-none">No writes on this day.</p>
       </section>
     );
-  const hours = v.versions.map((w) => hourOf(w, v.day));
+  const hours = [...v.versions.map((w) => hourOf(w, v.day)), ...delivered.map((x) => x.hour)];
   const start = Math.min(6, Math.floor(Math.min(...hours)));
   const end = Math.max(24, Math.ceil(Math.max(...hours)));
   const at = (h: number): string => `${((h - start) / (end - start)) * 100}%`;
   const all = bins(v);
-  const most = Math.max(...all.map((b) => b.n));
-  const last = v.versions[0]!;
+  const most = Math.max(1, ...all.map((b) => b.n));
+  const last = v.versions[0] ?? { on: v.day };
   const marks = [0, 6, 12, 18, 24, 30, 36, 42].filter((h) => h >= start && h <= end && (end - start <= 30 || h % 12 === 0));
   return (
     <section className="jr-daypulse" aria-label="When this day was written">
@@ -135,6 +138,7 @@ export function DayPulse({ v, writers, h24 }: { readonly v: JournalModel; readon
         <span className="sp" />
         <span>
           {v.versions.length} write{v.versions.length === 1 ? '' : 's'}
+          {delivered.length ? ` · ${delivered.length} delivered` : ''}
         </span>
       </div>
       <div className="jr-chart">
@@ -149,6 +153,10 @@ export function DayPulse({ v, writers, h24 }: { readonly v: JournalModel; readon
             // Writers in the same half hour stand side by side, never on top of each other.
             const beside = all.filter((x) => x.hour === b.hour).findIndex((x) => x.writer === b.writer);
             return <i key={`${b.hour}|${b.writer}`} tabIndex={0} aria-label={said} {...on(said)} style={{ left: `calc(${at(b.hour + 0.25)} + ${beside * 4}px)`, height: `${20 + (b.n / most) * 72}%`, background: writerColor(writers.indexOf(b.writer)) }} />;
+          })}
+          {delivered.map(({ d, hour }) => {
+            const said = `${clockText(d.minute, h24)}, ${d.title} delivered`;
+            return <em key={d.run} className="jr-dp-dl" tabIndex={0} aria-label={said} {...on(said)} style={{ left: at(hour) }} />;
           })}
         </div>
         <div className="jr-dp-hours" aria-hidden="true">
@@ -167,6 +175,12 @@ export function DayPulse({ v, writers, h24 }: { readonly v: JournalModel; readon
             {w}
           </li>
         ))}
+        {delivered.length ? (
+          <li>
+            <i className="dl" />
+            delivered by your jobs
+          </li>
+        ) : null}
       </ul>
     </section>
   );

@@ -28,7 +28,7 @@ import { itemsOfRecord } from '../decisions/items.ts';
 import { listComments, mentionTokens, onRecord } from '../comments.ts';
 import { shakenByRuling } from '../tracking/shaken.ts';
 import { mayRule, waits } from '../decisions/rule.ts';
-import { isAgent, realUserId } from '../auth/principal.ts';
+import { isAgent } from '../auth/principal.ts';
 import { keysOf, recordMarkdown } from './decisions-page.ts';
 import { recordView } from './record-view.ts';
 import { linksFor } from '../text/links.ts';
@@ -86,7 +86,7 @@ import { checkPasscode, resolveGuestLink } from '../guest.ts';
 import { cookieHeader, readCookie } from '../auth/session.ts';
 import { open, seal } from '../crypto.ts';
 import { cardPicture } from './card-picture.ts';
-import { journalModel, journalView } from './journal-page.ts';
+import { journalPage } from './journal-page.ts';
 import { spaceHead } from './space-head.ts';
 import { keepsJournal } from '../journal/text.ts';
 import { ADMIN_CRUMB } from './settings-send.ts';
@@ -213,7 +213,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     const partCrumbs = (label: string) => [...spaceCrumbs, { label }];
     const partBase = { title: head.name, place: visiting ? ({ kind: 'admin' } as const) : ({ kind: 'workspace', slug: workspace.slug } as const) };
     if (tab === 'journal') {
-      const journal = journalModel(await journalView(ctx, workspace, c.req.query(), realUserId(p)));
+      const journal = await journalPage(ctx, workspace, c.req.query(), p);
       return sendPage(ctx, c, { ...partBase, node: 'part:journal', crumbs: partCrumbs('Journal'), view: { kind: 'journal', head, ...journal } });
     }
     if (tab === 'analytics') {
