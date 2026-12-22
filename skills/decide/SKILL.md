@@ -519,7 +519,7 @@ commit.
 
 - Words that reached a record by mistake (personal context, a secret,
   a name) leave it and its history: `vantage_patch` them out with a
-  `message` that does not repeat them, then `vantage_decision_strike`
+  `message` that does not repeat them, then `vantage_strike`
   each passage exactly as `vantage_history` shows it, in its lines, its
   earlier revisions, and `said:`. Those who rule the record strike
   anything; you strike words your own revisions alone wrote.

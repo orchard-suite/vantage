@@ -50,6 +50,32 @@ describe('the journal store', () => {
   });
 });
 
+describe('striking a journal day', () => {
+  test('a strike leaves the words in no saved version and no stored text, and refuses words the day still holds or never held', async () => {
+    const t = await ada();
+    const me = await t.bearer('ada');
+    const a = await agent(t, me.headers);
+    const { principal: p } = await testUser(t.ctx, 'ada');
+    const ws = await workspaceAt(t.ctx, p, '~', 'author');
+    const aside = 'I hold no admin role there.';
+    const one = await writeDay(t.ctx, p, ws, DAY, `# Monday\n\nShipped the API. ${aside}\n`, { revision: undefined, surface: 'browser' });
+    const oldHash = (await t.ctx.db.query<{ hash: string }>('select hash from journal_versions where id = $1', [one.state.head!.id]))[0]!.hash;
+    const strike = (text: string[]) => a.attempt('vantage_strike', { address: `~/journal/${DAY}`, text });
+    expect((await strike([aside])).text).toContain('still holds text[0]');
+    await writeDay(t.ctx, p, ws, DAY, '# Monday\n\nShipped the API.\n', { revision: one.state.revision, surface: 'browser' });
+    expect((await strike([aside, 'never written'])).text).toContain('holds text[1]');
+
+    expect(await strike([aside])).toEqual({ text: expect.stringContaining('Struck 1 passage from 1 saved version'), isError: false });
+    const kept = await t.ctx.db.query<{ hash: string }>('select hash from journal_versions where workspace_id = $1 and day = $2', [ws.id, DAY]);
+    const texts = await Promise.all(kept.map(async (v) => new TextDecoder().decode((await t.ctx.blob.get(`assets/${p.orgId}/${v.hash}`)) ?? new Uint8Array())));
+    expect(texts.some((x) => x.includes(aside))).toBe(false);
+    expect(texts.some((x) => x.includes('[struck]'))).toBe(true);
+    // The old text leaves the page store.
+    expect(await t.ctx.blob.get(`assets/${p.orgId}/${oldHash}`)).toBeFalsy();
+    await a.client.close();
+  });
+});
+
 describe('the journal through the five verbs', () => {
   test('reads, writes, outlines, patches, and refuses a write against a moved day', async () => {
     const t = await ada();
