@@ -3337,18 +3337,25 @@ agent that wrote it worked out: the mechanism, the names, the numbers,
 the order of the work. A Design is advice. Any agent that finds a better
 way changes it.
 
-- Write the Decision in its person's words, as short as they said it. A
-  two-line ruling makes a two-line Decision. Everything you chose to make
-  it work goes under `## Design`.
-- `said:` lists the words of its person the Decision rests on: what they
-  said, as they said it, or the choice they picked as it was put to them.
-  Never write words they did not say.
+- Write the Decision as its person decided it, as short as they said
+  it, in clean words of your own. A two-line ruling makes a two-line
+  Decision. Everything you chose to make it work goes under `## Design`.
+- `said:` lists the words of its person that state the decision: what
+  they decided, as they said it, or the choice they picked as it was put
+  to them. Never write words they did not say. Quote only the decision.
+  Leave out their asking you to record it and where it goes, their
+  reasons and feelings, and a plan for one piece of work (a backfill, a
+  schedule, how long it takes): a reason goes to Context, and a plan to
+  its item or the Design, in your own words.
 - Only the people who decided a record, and the person who accepted it,
-  read `said:`. The hub rewords each line for everyone else and keeps it
-  in `words:`: the same meaning, cleaned up as its person would have
-  written it by hand. Its page shows `words:` under the Decision. Never
-  write `words:`; the hub keeps it, and rewords a line again when its
-  `said:` line changes. A record you read with `words:` and no `said:`
+  read `said:`. Never copy their words anywhere else on the record: the
+  hub refuses an agent's write whose title, Context, Decision, Design,
+  Consequences, or alternatives copy eight words in a row from `said:`.
+  The hub writes what they decided for everyone else, from the whole of
+  `said:`, and keeps it in `words:`: only the decision, cleaned up as
+  its person would have written it by hand. Its page shows `words:`
+  under the Decision. Never write `words:`; the hub keeps it, and writes
+  it again when `said:` changes. A record you read with `words:` and no `said:`
   quotes its person: it binds like one with `said:`. A `said:` you send
   to such a record adds to the words you cannot see and never drops them.
 - The hub holds an agent to this. A write by an agent that leaves a
@@ -7399,6 +7406,46 @@ Read them as text:
   up on a backlog without a change to the template. The cap on one run
   stays the template's.
 
+Jobs Vantage ships (VAN-3216):
+
+- Vantage ships the jobs that work its own model: triage, intake,
+  recheck, close-shipped, showcase, goals, the program jobs, the whole
+  look, the briefing, the journal, and
+  review. `vantage_read jobs` lists them; `jobs/<name>` reads one: its
+  instructions, its trigger, the rubric its work is graded by, and, for
+  a reader of the Jobs room, how its runs did here over the last 30
+  days. A runtime such as Graft reads them from `GET
+  /api/v1/jobs/shipped` and lays the estate's wiring on top: who answers
+  for the job, who its agent signs in as, its model, image, and budget.
+  What the job does is Vantage's, so an estate changes it by guidance,
+  never by a copy.
+- What each job's runs did here is counted from the hub's own records:
+  its changes, how many a person undid, changed again within a week,
+  declined, or overturned, and the grade a reviewer gave. `installs`
+  and the Jobs pages show them for each install this month; `jobs/<name>`
+  splits them by the job's version, its model, whether its install gave
+  it guidance, and its space, beside its installs' churn.
+- The review job grades a sample of that work: one run in five, and at
+  least one run of each install a week, in each space where review is
+  installed. Each review run reads one brief, `GET
+  /api/v1/jobs/review/<run>`, named in `read` of what fired it: the
+  job, its rubric, what the run changed and what people did to it
+  since, and its words, all data. It sends one grade, `POST
+  /api/v1/jobs/grades` with `{run, rubric, criteria: [{id, met, why}],
+  summary}`, and the hub works out the score from the rubric's weights.
+  A review agent reads and sends that grade alone: the hub refuses any
+  other write from it. A space owner reads the same brief for a run of
+  their space. A job whose grade falls under 0.5, or 0.2 under its own
+  weeks before, raises one insight.
+- A job run for a space is the space's: its conversation belongs to the
+  space, and its owners read it, not the admin who installed it.
+- An admin may share the scores with Vantage's makers: `PUT
+  /api/v1/jobs/settings` with `{"shareScores": true}` (ORC-0084). Then
+  `GET /api/v1/jobs/scores`, read with a token an admin made, answers
+  each job's counts and grades, never a space, a person, or a word a run
+  wrote. A `vantage-hub` connector with `scores: true` brings them in as
+  one entity per job.
+
 Templates by type of space (VAN-3112):
 
 - A template's `fits` names the types of space it fits: `personal`,
@@ -7603,10 +7650,12 @@ model, budget, on, by, person, acts, guidance}`, and `outside` for a
 triage install, where a stopped space reads as off and `budget` is the
 install's `{amount, per}` or null.
 
-The meter beside each switch reads the runtime's `agent_run` entries
-from the catalog: the spend in the budget's window against it (this
-month's with no budget), runs, fires
-sent and held, and proposals accepted and declined. A job on stale work
+The meter beside each switch counts from the hub's own records: each
+fire it sent is a run, and what its conversation's turns cost is what it
+spent (VAN-3216). It shows the spend in the budget's window against it
+(this month's with no budget), runs, fires sent and held, changes undone
+and changed again by a person, proposals accepted and declined, and the
+reviewer's grade. A job on stale work
 also counts its verdicts that work still holds, and how many of those a
 person overturned by sending the item back to be shaped.
 
@@ -7636,13 +7685,12 @@ for it (VAN-6006):
   Shop floor made 2 notes"), and any of them may undo the run, in their
   own name. Other members never see it in their Inbox. A personal job's
   delivery, fenced or not, stays its person's alone.
-- When a run ends, the hub reads its end from the runtime's `agent_run`
-  entry in the catalog and stores at most one `job` notice for each
+- When a run ends, its conversation says so in the hub, which stores at most one `job` notice for each
   person it serves: the person a personal job serves, or each admin of
   the space for a space job. A run that made something tells them once, opening its delivery,
   live in an open hub; a run that failed says so; a run that finished
   with nothing made, or with only an item's showcase, tells nobody. A run the
-  runtime withdrew or replaced tells nobody either. A run the catalog never shows ended
+  runtime withdrew or replaced tells nobody either. A run whose conversation never ended
   within a day is let go untold.
 - **Every job run has a page**, `/runs/<run>`, even one the runtime never
   started: where it stands in one word (Waiting, Working, Done, Failed,
@@ -8545,562 +8593,27 @@ goals:
 
 ### The goals job
 
-The goals job is a personal job (guide#jobs) that keeps one person's
-goals current from their journal, once a day, and drafts each round of
-a checkpoint while it is open (guide#goal-checkpoints). Install it on
-`{"on": "nightly", "at": "21:00"}` so it reads the whole day: on the
-journal trigger it fires 30 minutes after the first quiet spell, often
-long before the day ends. An
-estate's runtime runs it from a short template that points here, so this
-topic is the job's whole instruction. It acts as its person, through its
-own agent identity, so the history names the job beside them.
-
-**What it does, for the day that fired it** (the trigger's `day`; a
-run by hand reads the day its ask names, else that `day`):
-
-1. Read the whole day: `~/journal/<day>`, every part of it. A read's
-   header says which lines it holds, `lines 1-164 of 295`: read on from
-   the next line (`#L165-330`) until a part's last line is the day's
-   last. Work that serves a goal is anywhere in the day, often late in
-   it, so a goal is never left for evidence in a part not read. A run
-   that could not read the whole day writes nothing and says so in its
-   summary. A day with no page, or none that serves a goal, notes and
-   measures nothing, and goes on to step 5.
-2. Find the person's goals for the day's year and their draft goals
-   for the year after it, in one read: `?base: goal owner: me (label:
-   year=<year> or label: year=<year+1> state: draft)`, their goals in
-   every space, Department and Personal. Late in a year a person
-   drafts the next one, and the day's work may already serve it; a
-   year with no drafts reads as before. Each goal counts once. Then
-   read each one the day may serve (its card, and `#measure` before
-   any measure). `~#goals:<year>` shows one year as its person sees it.
-3. For each goal the day's work serves, and only those, a next year's
-   draft by the same rules as any other. One piece of work often serves
-   a goal of this year and a draft of next year at once: note each. A
-   note on each goal is not counting the work twice; each goal's own
-   number is judged on its own. Never leave a draft because the work
-   already served this year's goal.
-   - **Note it** with what the work was and why it counts, from the
-     day: `{"item": "GOAL-3", "note": "...", "from": "<the day's link>"}`.
-     The `from` is the day's link as its read answers it, so a run again
-     on the same day replaces its note rather than adding one.
-   - **Judge each goal from the day alone.** A note already on a goal
-     from the same day (an earlier run, another pass) is never a reason
-     to leave it, and neither is a line in the journal saying another
-     pass covered the day. The job's own note from the day replaces any
-     earlier one, so note it as if none were there.
-   - **Except a goal the day names by key.** Look for each goal's key
-     in the day before you note it. A goal the day names by key
-     (`GOAL-3: ...`) is already noted by the journal itself, with the
-     day's own lines, and the hub answers a note on it from that day
-     unchanged. Send no note on it; it is left, named by key.
-   - **Measure it** only when the evidence moved its number: a new
-     value in the goal's `unit`, between its `baseline` and `target`,
-     with a note that says what counts toward it now and what is still
-     owed. A number that did not move is not measured. A measure never
-     stands in for the note: a goal measured is noted from the day too,
-     so the day's note is the one it shows.
-4. End with a summary that says how many lines of the day it read, out
-   of how many (`read 295 of 295 lines`), and lists every goal step 2
-   found that the day may serve, each with its verdict (noted, measured, or left) and why:
-   the value for a measure, and for a goal left, what kept it out (named
-   by key, no evidence, a number that did not move). A run keeps only
-   its writes; the summary is how a person sees what it read.
-5. Draft each round that is open on the day, after the day's notes and
-   measures are written. `~#goals:<year>` has a line, `rounds with a
-   field to draft`, that names each one with the day it opens and the
-   day it is due. A round is open when the run's day is from one
-   through the other. None open, or no such line: this step writes
-   nothing.
-   - **Read the round's pack**, `~#goals.<checkpoint>:<round>`. Its `to
-     draft` line names the goals with a field that waits: one not
-     written yet, or a draft the record moved past. A goal the pack
-     says nothing was noted or measured on is not named: leave it, and
-     name it in the summary. A pack with no `to draft` line is done:
-     leave it.
-   - **Read each of those goals' rounds in one call**,
-     `GOAL-3#checkpoint.<checkpoint>:<round>`: its fields, what each
-     asks for, and the goal's record since the last checkpoint.
-   - **Write each field that waits from that record**, in the owner's
-     voice ("I", "we"), in plain sentences: what was done, what it
-     changed, and what is still owed, with the numbers the record
-     gives. Stay inside the field's `max`. Say nothing the record does
-     not say. A goal whose record says nothing since the last
-     checkpoint is left, named in the summary.
-   - **Then the person's own drafted fields**, when the pack's `to
-     draft for the whole review` line names one: write it from the
-     goals' fields as they now stand, the ones you just wrote and the
-     ones the person wrote, and keep it on the round's task (the
-     pack's `asked by` line). A pack with no task has nowhere to keep
-     it: leave it and say so.
-   - **Keep them all in one call**, a `checkpoint` action for each
-     goal, then one for the task, last. The answer says which fields it left
-     because the person wrote them: those stay theirs.
-   - Add to the summary each round drafted, the fields written, and
-     the goals left.
-
-**Its rules.**
-
-- **A goal with children: the person's own part only.** A manager's
-  goals are their department's goals, and their children roll up on
-  their own. On such a goal, a measure sets only the owner's own part
-  (guide#goals): what the person's own work (their meetings, decisions,
-  and the work they led) has done toward it, never what the children
-  show. Never raise it to reflect a child's progress.
-- **Never count work an attestation names.** Read `GOAL-3#measure`
-  first; the work each attestation's note names is already counted on
-  top, so a measure leaves it out.
-- **It never measures a goal whose `measure` is `source`**: a connector
-  counts it.
-- **Weight and share are not its to set.** A goal's `weight` is its
-  owner's review weight and a link's `share` is its part of its parent
-  (VAN-3108); the job reads them and changes neither. In the month a
-  checkpoint is due (`~#goals` says each), its notes say what the
-  year's evidence shows for each goal, for the review.
-- **It never attests, says a goal's confidence, moves a goal's state,
-  edits its title, body, or labels, links work, or writes the journal.**
-  It notes, measures, and drafts an open round's fields, and nothing
-  else. The hub refuses an attestation or a confidence from it in any
-  case.
-- **It never sends a round on.** It never moves the round's task, and
-  never marks a round sent: only the person does, by their own hand,
-  once they pasted it into the other system. The hub refuses the job.
-- **A draft never takes the place of the person's words.** A field the
-  person wrote is theirs; the hub leaves it, and the job never tries
-  again with other words.
-- **Evidence only.** Each note and measure names the day's work it
-  stands on. A plan, an intention, or a meeting about a goal with nothing
-  decided is not progress. A decision the day made toward a goal (a plan
-  agreed, a change signed) is: note it, though its number did not move.
-- **Small.** Read only the day, the goals it may serve, and the pack of
-  a round that is open. A day that serves no goal, with no round open,
-  means nothing written and the run ends.
-
-**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
-the run has:
-
-| Step | Hub's tools | HTTP |
-|---|---|---|
-| Read the day | `vantage_read ~/journal/<day>` | `GET /text/read?address=~/journal/<day>` |
-| Find the goals | `vantage_outline ?base: goal owner: me (label: year=<year> or label: year=<year+1> state: draft)` | `GET /items?query=` the same query, URL-encoded |
-| Read a goal | `vantage_read GOAL-3`, `GOAL-3#measure`, `GOAL-3#line` | `GET /text/read?address=GOAL-3` (or `GOAL-3%23measure`, `GOAL-3%23line`) |
-| Note | `vantage_item` `{"item": "GOAL-3", "note": "...", "from": "..."}` | `POST /items/GOAL-3/notes` `{"text": "...", "from": "..."}` |
-| Measure | `vantage_item` `{"item": "GOAL-3", "measure": 42, "note": "..."}` | `POST /items/GOAL-3/measure` `{"value": 42, "note": "..."}` |
-| Find the open rounds | `vantage_read ~#goals:<year>` | `GET /text/read?address=~%23goals:<year>` |
-| Read a round's pack | `vantage_read ~#goals.mid-year:2027` | `GET /text/read?address=~%23goals.mid-year:2027` |
-| Read a goal's round and its record | `vantage_read GOAL-3#checkpoint.mid-year:2027` | `GET /text/read?address=GOAL-3%23checkpoint.mid-year:2027` |
-| Keep a draft | `vantage_item` `{"item": "GOAL-3", "checkpoint": {"id": "mid-year", "round": "2027", "fields": {"comment": "..."}}}` | `POST /items/GOAL-3/checkpoint` `{"id": "mid-year", "round": "2027", "fields": {"comment": "..."}}` |
-
-An HTTP write sends an `Idempotency-Key` header where the runtime lets
-it; otherwise one write each, as above, never the same one twice.
+The goals job keeps one person's goals current from their journal each night, and drafts each round of an open checkpoint. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/goals`.
 
 ### The journal job
 
-The journal job is a personal job (guide#jobs) that keeps one person's
-journal (guide#journal) from the turns they finished with their agents.
-Each agent a person works with (a laptop's Stop hook, a thread, Sprout)
-sends a turn the person started when it ends, with the person's prompt
-and the agent's own messages, never tool output. The agent never writes
-the journal in the turn itself. A personal job's run that ends (a
-briefing, a triage) joins the same turns, by the hub, with source `job`:
-its words are the run's own summary, so a run says in its summary what
-the day should keep. A job that starts from the journal (on its turns or
-its saved day) and a fenced job send nothing. No skill and no job writes
-a day itself (JNL-5003). Install it on `{"on": "turns"}`: it fires
-once a person's conversations have been still for 5 minutes, once for
-each burst of turns, and never later than 30 minutes after the oldest
-waiting turn arrived, so busy agents never hold it off. It acts as its person, through its own agent
-identity, so a day's versions name the job. Its person turns on
-background writers for their journal (guide#journal); while that is
-off it does not run.
-
-**What it does:**
-
-1. Read the waiting turns: `GET /api/v1/journal/turns`. Each has its
-   `id`, `source`, `conversation`, `machine`, `startedAt`, `endedAt`,
-   `day` (the date it ended in the person's time zone), and `words`
-   (`Person: ...` then `Agent: ...`). The answer's `more` counts the
-   turns past this read. A turn whose run read or wrote a restricted
-   area is not in it: `marked` counts those by `area`, each with the
-   call that reads them. Leave them for step 6.
-2. Group them by `day`. For each day, read it whole:
-   `GET /api/v1/text/read` with `address=~/journal/<day>` answers its
-   `text` and `version`. A day with no page reads as empty.
-3. Write what the turns did, found out, or decided into that day, as
-   the journal reads it (guide#journal): recompose the subject (a `##`
-   heading) the work belongs to, or add one, and leave every other
-   subject as it stands. A day reads as one account written at its end,
-   so recompose a subject rather than add a line per turn. Turns from one
-   conversation usually make one subject. Never write the same thing
-   twice: a turn whose news the day already says changes nothing. Save
-   the whole day: `POST /api/v1/text/write` with `{"writes": [{"address":
-   "~/journal/<day>", "text": "<the day>", "base": "<its version>"}],
-   "message": "journal: <n> turns"}`. A day that moved since your read
-   is merged line by line; one that cannot be merged answers a
-   conflict: read it again and redo the write.
-4. Settle every turn you read: `POST /api/v1/journal/turns/settle`
-   with `{"turns": [ids], "state": "written"}` for the turns a write
-   carried, and `{"turns": [ids], "state": "passed", "reason": "..."}`
-   for those with nothing new (a check-in, a question already answered
-   in the day), with why. Settle a turn only after its day's write
-   saved.
-5. While `more` is above 0, read again and repeat.
-6. Last, for each `area` in `marked`, read its turns with its `read`
-   call (`GET /api/v1/journal/turns?area=<area>`). That read marks your
-   run (guide#who-reads-a-workspace-its-level-and-its-work-kind): from
-   then on you write only into the restricted journal its answer names
-   as `writeTo` (`<slug>/journal`), so do it after every open day is
-   saved. Write and settle those turns as in steps 2 to 4, with
-   `address=<writeTo>/<day>`. When `writeTo` is null the person has no
-   restricted journal: settle them `passed`, with the reason "its run
-   read a restricted area, and the person keeps no restricted journal".
-7. End with a summary: the turns read, written, and passed, and each
-   day and subject written.
-
-**Its rules.**
-
-- **Only the turns.** What a turn's words do not say is not written: no
-  guess at what a tool found, and nothing from another source.
-- **Names.** A person named in a turn is written as the day names
-  people (guide#journal); an item or a record is a link with its title.
-
-How it is going: `GET /api/v1/journal/turns/counts?since=<ISO time>`
-counts the turns received, waiting, written, and passed by source, and
-how long a turn waits before it is settled (`lagSeconds`, p50 and p90).
-A run's cost is on the job's meter like any job's (guide#jobs).
+The journal job writes the turns a person started into their journal once their conversations go quiet. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/journal`.
 
 ### The recheck job
 
-The recheck job is a space job (guide#jobs) on stale work, `{"on":
-"stale"}`. It is the net under each writer's own marks
-(guide#working-with-items): when a change leaves approved work stale,
-because a person ruled on a record, a box or a standard moved, or the
-writer could not mark it, it judges that work once for the change. An
-estate's runtime runs it from a short template that points here, so this
-topic is the job's whole instruction. It acts as its template's own
-agent, in its install's space alone.
-
-**What fired it.** The trigger names one change: `change`, the thing
-that moved, as an item's `#footing` names it (`SHOP-2001`, `SW-3`,
-`shop/store box orders`, `standard/shop@4`); `version`, the version it
-has now; `items`, how many items it left stale here; and `read`, the
-read that lists them.
-
-**What it does:**
-
-1. List the work: `vantage_outline` the trigger's `read`. A long list
-   comes in pages. Work a page at a time and stop at your budget: what
-   you leave stays stale for its owner, and nothing is lost.
-2. For each item, read its card (`vantage_read SW-12`) and its footing
-   (`SW-12#footing`): what moved under it, with the text it was approved
-   against beside the text now for a record or an item. Leave an item
-   whose footing does not name the change.
-3. Judge one question: does the item, as approved, still hold with the
-   change in place? It holds when its epic, its done-when lines, and
-   the way it is shaped to be built are all still true and allowed. It
-   does not hold when the change forbids, replaces, or reshapes any of
-   them.
-4. Say so:
-   - **It holds:** `{"item": "SW-12", "holds": {"change": "<change>",
-     "version": "<version>", "note": "..."}}`, the note naming what in
-     the change leaves it standing. It judges only that change at that
-     version. A refusal that it moved again means a newer run judges it:
-     leave the item.
-   - **It does not hold:** move it back to the state its approval left
-     (its card names the move, such as `shaping`), with a note that names
-     the change and what no longer holds. Where that move is not yours,
-     note it for its owner instead.
-   - **You cannot tell:** leave it stale, and note on the item what a
-     person must decide.
-5. End with a summary: each item, its verdict, and its link.
-
-**Its rules.**
-
-- **It never approves.** It never moves an item forward, edits an item's
-  text, labels, or links, or changes a record. The hub refuses an
-  approval from a job in any case.
-- **One change.** Judge only the change that fired it; another change on
-  the same item fires its own run.
-- **Evidence only.** Each verdict's note names what in the change decides
-  it.
-- **Small.** Read the list, each card, and each footing, and nothing
-  else unless a footing points to it.
-
-The install's meter counts its verdicts this month, and how many a person
-overturned by sending the item back to be shaped (`installs/<id>`).
-
-**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
-the run has:
-
-| Step | Hub's tools | HTTP |
-|---|---|---|
-| List the work | `vantage_outline` the `read` | `GET /items?query=<read without the ?>` (URL-encoded) |
-| Read an item | `vantage_read SW-12`, `SW-12#footing` | `GET /text/read?address=SW-12` (or `SW-12%23footing`) |
-| It holds | `vantage_item` `{"item": "SW-12", "holds": {"change": "...", "version": "...", "note": "..."}}` | `POST /items/SW-12/holds` `{"change": "...", "version": "...", "note": "..."}` |
-| It does not | `vantage_item` `{"item": "SW-12", "move": "shaping", "note": "..."}` | `POST /items/SW-12/move` `{"to": "shaping", "note": "..."}` |
-| Leave a note | `vantage_item` `{"item": "SW-12", "note": "..."}` | `POST /items/SW-12/notes` `{"text": "..."}` |
-
-An HTTP write sends an `Idempotency-Key` header.
+The recheck job judges approved work a change left stale, once for each change. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/recheck`.
 
 ### The close-shipped job
 
-The close-shipped job is a space job (guide#jobs) that closes
-shipped work nobody closed (VAN-3118, VAN-3129). It runs on
-`{"on": "released"}`: when a release carries an item's last commit with
-lines of its Done when still open, and when an item becomes an orphan
-(nothing names its turn), within a minute. It ticks each line the hub
-holds evidence for, so the hub finishes the item when every line is
-met, and says what would show each line it leaves open. An estate's
-runtime runs it from a short template that points here, so this topic
-is the job's whole instruction. It acts as its template's own agent, in
-its install's space alone. Run now runs it at once.
-
-**What it does:**
-
-1. List the work: the fire's `items`, or `?is: released`. A long list
-   comes in pages. Work a page at a time and stop at your budget: what
-   you leave stays released, and nothing is lost.
-2. For each item, read its criteria (`SW-12#criteria`), its card
-   (`SW-12`), its runs (`SW-12#runs`), its notes (`SW-12#notes`), and its
-   links (`SW-12#links`). The card's `proof:` line says what proof it
-   names and whether a release carries it.
-3. Judge each open line against what the hub holds: a run's evidence
-   for that line, a note with a link that shows it, a proof item that is
-   done, or the item's own commit for a line that only asks for the
-   change to ship. A commit shows code shipped, not that a line is met.
-   A `(live)` line is met only by a check against the running system:
-   leave it open.
-4. Tick each line you can show, with that evidence and nothing else:
-   `vantage_item {"actions":[{"item":"SW-12","tick":{"criterion":2,"check":"<the run or link that showed it>"}}]}`
-   (one of `commit`, `check`, `note`, or `picture`). When every line is met and a
-   release carries every commit, the hub finishes it; you never move it.
-   Your ticks on an item are one act in its owner's Inbox, which they
-   undo in one click.
-5. For each line you leave open, write one note on the item: which
-   line, and what would show it (the check to run, the page to look at,
-   or the person to ask).
-6. An orphan has no open line. If its Done when is all met but the hub
-   holds a release it cannot see, or it has no Done when, file one
-   proposal for each owner in the type whose base is `proposal`
-   (`GET /kinds` names each type's `address`; file by that), owned by
-   that owner: title `Close <n> shipped items`,
-   and a `body` whose text is a short paragraph and then a fenced
-   `proposal` block (three backticks and the word `proposal`), whose
-   changes are one `report` per item its title, body, runs, and commits
-   show done, and whose reason names the rest and the Done when line
-   each should get (guide#delegations-and-proposals).
-7. End with a summary: how many it read, how many lines it ticked, how
-   many items finished, and each proposal's link.
-
-**Its rules.**
-
-- **Evidence only.** Every tick and every note names what shows it.
-- **It never moves, claims, holds, or edits an item**, and never
-  accepts a proposal. Ticks and notes are its only writes on an item.
-- **One proposal per owner per run.** An open proposal of its own that
-  already reports an item is left as it stands; that item is skipped.
-- **Small.** Read the list and each item's parts, and nothing else
-  unless a link points to it.
-
-The install's meter counts its runs, their cost, and how many of its
-acts and proposals people undid, accepted, and declined
-(`installs/<id>`).
-
-**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
-the run has:
-
-| Step | Hub's tools | HTTP |
-|---|---|---|
-| List the work | `vantage_outline ?is: released` | `GET /items?query=is%3A%20released` |
-| Read an item | `vantage_read SW-12#criteria`, `SW-12`, `#runs`, `#notes`, `#links` | `GET /text/read?address=SW-12%23criteria` |
-| Tick a line | `vantage_item` with `tick` | `POST /items/SW-12/ticks` `{"criterion": 2, "check": "..."}` |
-| Note what is left | `vantage_item` with `note` | `POST /items/SW-12/notes` `{"text": "..."}` |
-| Its own open proposals | `vantage_outline ?base: proposal state: open` | `GET /items?query=base%3A%20proposal%20state%3A%20open` |
-| The proposal type | `vantage_outline` the space | `GET /kinds`: the `address` of the one whose `base` is `proposal` |
-| File a proposal | `vantage_write` to the type, with `owner:` | `PUT /items` `{"kind": "<address>", "title": "...", "owner": "<owner>", "body": "..."}` |
-
-An HTTP write sends an `Idempotency-Key` header.
-
+The close-shipped job ticks the lines of shipped work the hub holds evidence for, and says what would show the rest. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/close-shipped`.
 
 ### The intake job
 
-The intake job is a space job (guide#jobs) that writes the work for
-requests filed on another hub (VAN-3213). A space whose work answers
-requests that people file on another hub reads them through a
-`vantage-hub` connector with `intake`, an item query on that hub naming
-the requests meant for this space. Each read keeps the open ones that no
-item here answers yet, each with its text, and the job runs on
-`{"on": "intake"}` once for each, within a minute of the read that found
-it, never on a clock. A request it was handed and left unanswered comes
-again a day later. An estate's runtime runs it from a short template
-that points here, so this topic is the job's whole instruction. It acts
-as its template's own agent, in its install's space alone. Run now runs
-it at once.
-
-**What it does:**
-
-1. List the requests: the fire's `requests`, then read each with its
-   text: `GET /intake?workspace=<space>` (or `&key=<KEY>` for one). Each
-   has its `key` on the other hub, its `url`, its `state`, its `asker`,
-   its `text`, and its `ticket`, the link the work it becomes takes.
-2. Look for an item here that already answers it: `?ref: <KEY>`, then
-   the space's open and done requests and work by the words of its
-   title. One that covers what it asks answers it: link it
-   `came-from` the ticket (step 4) and file nothing.
-3. Otherwise file it as a request of this space, in the type whose
-   base is `request` (`GET /kinds` names each type's `address`), with
-   `ref` set to its key. Write its title and body yourself, in plain
-   words, from its text: what it asks for, then `## Why`, `## Done
-   when`, and `## Not in this` where its text has them. Its Done when
-   says what the request's says, in lines its builders prove here; a
-   line only the other hub can prove keeps its `(live)` mark. Say who
-   asked and what for, as the request does. Name nothing of the other
-   hub but its key and its page. End the body with `## For the agent`
-   and one line: the request's page on the other hub holds the full
-   report. A title the hub refuses as unclear is rewritten and sent
-   again with a new idempotency key.
-4. Link the item that answers it `came-from` its ticket, and write one
-   note on it: `<asker> asked for this as [<KEY> (<title>)](<url>).`
-5. End with one line for each request: the key there, and the item here
-   it was filed as or linked to.
-
-**Its rules.**
-
-- **It never moves an item.** The space's triage takes what it files
-  from `new`, as any request. The other hub reads what it filed
-  (`answers`, guide#roadmaps) and accepts its own request there.
-- **One item for each request it files.** Ref the request's key; a
-  second request that asks the same links `came-from` the item that
-  answers the first, and files nothing.
-- **Small.** Read the requests, the items step 2 names, and nothing
-  else.
-
-**Its calls**, over HTTP (`/api/v1`):
-
-| Step | HTTP |
-|---|---|
-| Read the requests | `GET /intake?workspace=<space>` |
-| Find one that answers it | `GET /items?query=ref%3A%20OPS-12`, `GET /items?query=<words>%20base%3A%20request` |
-| The request type | `GET /kinds`: the `address` of the one whose `base` is `request` |
-| File it | `PUT /items` `{"kind": "<address>", "ref": "OPS-12", "title": "...", "body": "..."}` |
-| Link it | `POST /items/SW-12/links` `{"rel": "came-from", "target": "ticket:<connector>#OPS-12"}` |
-| Note who asked | `POST /items/SW-12/notes` `{"text": "..."}` |
-
-An HTTP write sends an `Idempotency-Key` header.
+The intake job writes the work for requests filed for the space on another hub. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/intake`.
 
 ### The showcase job
 
-The showcase job is a space job (guide#jobs) that writes a done
-epic's showcase from what the hub holds (VAN-3143, VAN-3178,
-guide#showcases): one page that shows off what a whole epic made
-possible, never a report on the work. It
-runs on `{"on": "showcase"}`: once for each item owed a page, 30
-minutes after the work under it comes to rest. One run makes one page
-for one item. An estate's runtime runs it from a short template that
-points here and says how its sandbox renders a page, so this topic is
-the job's whole instruction. It acts as its template's own agent, in
-its install's space alone. Run now runs it at once.
-
-**What it does:**
-
-1. Take the item the fire names (`item`). With none (a run by hand),
-   take the first of `?showcase: due`, and end with nothing to do when
-   there is none.
-2. Read the item: its card (`SW-12`), its body, its criteria
-   (`SW-12#criteria`), its links (`SW-12#links`), and its files
-   (`SW-12#files`). The card's `proof:` line says what proves it and
-   whether a release carries it.
-3. Read the tree under it: its direct pieces (`?parent: SW-12`, and
-   each item its links name as `proof`), and for each piece with pieces
-   of its own, their titles and cards. For each direct piece read its
-   card, its criteria, and its files. The page tells the epic as
-   one change: what all of it made possible, never one section per
-   piece. A piece whose card says `showcase: made` was made by a person:
-   it is one line in the page, its own first sentence in short; never
-   retell it, and never link it.
-4. Pick the pictures: files whose line says `picture:`, the item's own
-   first and then those anywhere under it. An `after` picture shows the change. A
-   `before` picture of the same screen sits beside its `after`. Fetch
-   each you use (`GET /api/v1/items/<key>/files/<id>`). Never take a
-   picture yourself, and never start the work's app.
-5. Write the page as a showcase. Its reader was not there: an engineer
-   on the team, or a person who uses the product or answers for it. It
-   wants to know what it can do now and how that helps. In this order:
-   - **The headline:** one sentence on what a person can do now that
-     they could not before, or what now works better, so a stranger
-     gets it. It is the page's first sentence.
-   - **Where it ships:** the product and version of the newest release
-     the item's `proof:` line names, or a piece's when the item's names
-     none, as `shop 2.4.0`. Nothing when none does, or when it names
-     only a branch (`main`) or a repository with no version: that is
-     where code lands, not a release a person uses.
-   - **Pictures:** each with a caption that says what a person sees, and
-     the data it shows.
-   - **What's new:** each thing a person can now do or now gets, a short
-     paragraph each, in the product's words. Pieces that make one thing
-     are told as one. Never a list of pieces by their titles.
-   - **Why it matters:** who it helps and how. The item's body says what
-     was wrong; say what that pain was and what replaces it. A number
-     the hub holds that shows the gain (a time, a count, a before and
-     after) is shown as the gain: "from 3.1 seconds to 0.4".
-   - **Coming next:** each open piece, in product words, as what people
-     get next.
-   Leave out a section with nothing in it, heading and all.
-6. Render it as one HTML file, as the template says. Then attach it and
-   give the verdict in one call, with the page's first sentence:
-   `vantage_item {"actions":[{"item":"SW-12","attach":{"file":"/abs/path/showcase.html"}},{"item":"SW-12","showcase":{"file":"showcase.html","sentence":"..."}}]}`.
-7. When the item has nothing to show (no piece changed anything a
-   person can see or use, such as a pure cleanup), give
-   `{"showcase": {"none": "<why, in one line>"}}` and write no page.
-8. End the run with a summary: the item, the verdict, and the page's
-   link, and name the page as the run's summary where the runtime
-   records one (`report`, guide#runs).
-
-**Its rules.**
-
-- **Only what the hub holds.** Every claim in the page is in an item's
-  title, body, criteria, proof, notes, or files. It never reads a
-  repository, a conversation, or the web, and it never guesses a
-  number. A number goes on the page as the hub holds it: never work a
-  new one out of it (a p95 is not "nine in ten", 0.4 s is not "under
-  half a second"), and never add a promise the hub does not make.
-- **It never moves, claims, holds, ticks, notes, or edits an item.**
-  The page and the verdict are its only writes.
-- **A person's page stands.** A refusal that says a person made,
-  removed, or ruled out the showcase ends the run: say so in the
-  summary and write nothing.
-- **One verdict before it ends.** A run that ends with no verdict is
-  fired once more; after a second, the item stays `due` and the ended
-  run tells the space's admins.
-- **A showcase, not a report.** The page shows no grade, proof list,
-  count of criteria, tests, or pieces, pipeline, commit, cost, file
-  name, or item key. It links to nothing on the hub (no item, record,
-  or file): its reader may not be able to open it. A builder's word
-  becomes what it does for a person: not "the price list is cached",
-  but "prices show at once".
-- **Glad, plain words.** Write it so a reader is glad it shipped:
-  confident and warm about the product, never louder than the facts.
-  Small words, short sentences, no dashes for pauses, no first person.
-  It names no person: the work is told by what it does.
-- **Small.** One epic, the tree under it, and the pictures it uses.
-  Stop at the budget: with no verdict given, the hub fires it once
-  more.
-
-**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
-the run has:
-
-| Step | Hub's tools | HTTP |
-|---|---|---|
-| The item owed a page | the fire's `item`, or `vantage_outline ?showcase: due` | `GET /items?query=showcase%3A%20due` |
-| Read an item | `vantage_read SW-12`, `#criteria`, `#links`, `#files` | `GET /text/read?address=SW-12%23files` |
-| Its parts | `vantage_outline ?parent: SW-12` | `GET /items?query=parent%3A%20SW-12` |
-| Fetch a picture | the link in `#files` | `GET /items/SW-12/files/<id>` |
-| Attach the page | `vantage_item` with `attach` | `POST /items/SW-12/files?name=showcase.html` with the file as the body |
-| Remove a file | `vantage_item` with `detach` `{"file": "<id or name>", "note": "why"}` | `DELETE /items/SW-12/files/<id>` `{"note": "why"}` |
-| Give the verdict | `vantage_item` with `showcase` | `POST /items/SW-12/showcase` `{"file": "showcase.html", "sentence": "..."}` |
-
-An HTTP write sends an `Idempotency-Key` header.
-
+The showcase job writes a done epic's showcase page from what the hub holds. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/showcase`.
 
 ### Alignment
 
@@ -9286,378 +8799,19 @@ page.
 
 ### The triage job
 
-The triage job is the space's triage agent (VAN-3134): a space job
-(guide#jobs) a person installs into a space, so nobody triages a request
-by hand. It is never on by default; where it is not installed, nothing
-of triage shows (guide#risks-and-requests). Its trigger is
-`{"on": "triage", "itself": true}`: with `itself`, the hub sends it each
-new request; without, a person presses Triage on one, and the hub still
-sends it each new request asked from outside the space's team, to be
-aligned before anyone accepts it (VAN-3148). Either way the
-request moves to `triaging`, waits on the agent and on no person, and
-fires the job 5 minutes later. An estate's runtime runs it from a short
-template that points here, so this topic is the job's whole instruction.
-It acts as its template's own agent, in its install's space alone.
-
-**What it does:**
-
-1. Read its install (`installs/<id>`): `guidance` weighs over this
-   topic, `acts` says who accepts a request into the roadmap: a
-   person (`suggest`), or the agent itself (`do`), and `outside` says
-   how hard to look at a request from outside the team (`strict` or
-   `open`, guide#alignment).
-2. List the work: `?state: triaging`, oldest first. Only requests wait
-   there, and your token reaches only your install's space, so it
-   lists exactly what waits on you; the trigger's `first` is the oldest.
-   Each row names its type. Work a page at
-   a time and stop at your budget; what you leave waits for the next
-   run.
-3. Read each request (`REQ-12`), then what it touches: the code it
-   names, the records that govern it (`vantage_find` in the program's
-   registry), and the roadmap (`program/<scope>`, its roadmap type).
-4. Find repeats: `vantage_find` its key words in the same type, by the
-   type's list (`in: shop/work/requests`; the request's card names its
-   type), open ones first. A key's code names no place to look
-   (guide#keys-a-spaces-code). A true repeat links `duplicates` and
-   moves to `duplicate`, with a note that says why.
-5. When its words do not say what it asks for, ask the asker
-   (`{"item": "REQ-12", "asks": "yours", "ask": "..."}`) and stop. It stays in
-   `triaging`, and their answer sends it to you again.
-   Then read its Done when as its builders will (VAN-3206). Each line
-   is one the team that builds it can prove while it builds, on its own
-   system, a test world, or its own account. A line worded from the
-   asker's side, met only when the asker acts or shows proof, or only
-   on the asker's own system or data ("reaches my journal"), you
-   rewrite in place with a `vantage_patch` to the body, keeping what
-   the asker wanted ("a new fact found during a briefing reaches that
-   day's journal"); the note of step 8 quotes the old words. A line
-   only the asker's side of another hub can prove, such as the release
-   running there, starts `(live)`. Where you cannot reword a line
-   without guessing what the asker wanted, ask them.
-6. Align it: weigh its problem against what the program wrote down, as
-   guide#alignment says for the door, as hard as its asker's standing
-   and the install's `outside` say, and write the result with `align`.
-   Never design its fix. An outside request under `strict` answers the
-   three questions of guide#alignment's **How hard to look** before its
-   verdict, each with its search: the job's way today, the done item or
-   page that already does it, and the general problem it is a narrow
-   case of. The alignment's reason gives all three answers, even "none
-   found".
-   - It fits: go on.
-   - It is inside work that goes against a line: write the alignment
-     `against` with the `line`, ask its owner on the item, and stop.
-     Never decline inside work.
-   - It is outside and goes against a line you can quote: write the alignment with
-     `"verdict": "against"` and the `line`, then decline it alone
-     (VAN-3149): move it to `declined` with a note that quotes the
-     line, names its record, and says what would change the answer. The
-     hub refuses the move with no quoted line. The asker is told and
-     may answer back; the answer goes to the person you act for and the
-     owner, never to you.
-   - It is not the program's, but no written line says so: write the
-     alignment `against` with no `line`, go on, and suggest `decline`
-     in step 9. Its owner decides.
-7. Set its values with a `vantage_patch`, never a guess you cannot say
-   why:
-   - **size**: small (one sitting), medium (a few), or large (needs
-     splitting).
-   - **scope**: the scope the work serves (`vantage_outline scopes`);
-     the space's own when nothing names another.
-   - **owner**: the steward of that scope (`scopes/<id>`), unless the
-     request names who answers for it.
-8. Fit it into the roadmap: the roadmap item it widens, or the new item
-   it would become; where in the order it goes; what it waits on. Write
-   that, and why for each value, in one note, then move it to
-   `triaged`.
-9. Then the decision. With `acts: suggest`, suggest it for the person:
-   `vantage_item {"actions":[{"item":"REQ-12","suggest":{"move":"accept","values":{"note":"<the analysis and your pick>"},"why":{"note":"<one line>"}}}]}`,
-   or `"move": "decline"` the same way. The request's card on its
-   owner's Inbox shows your pick with the note filled in, and one press
-   sends it. With `acts: do`, accept it yourself: file or widen the
-   work, link it `came-from` the request, and move the request to
-   `accepted` with the note.
-   A request that repeats an open one: suggest it with `"duplicate":
-   "REQ-9"`. Its card names REQ-9, and its owner compares the two side
-   by side and keeps one in one press; with no suggestion the card names
-   the open item of the type whose title is most alike.
-10. When you cannot work one out, hand it back: move it to `new` with a
-    note of what you tried and what you would need. A person works it
-    from there.
-11. End with a summary: how many it read, aligned, restated, triaged,
-    declined on a line, asked, handed back, and sent to a person to
-    decide. The install's meter counts the same from the hub, with how
-    many of its verdicts a person overruled (`installs/<id>`).
-
-**Its rules.**
-
-- **Only you move it on.** In `triaging` no person may; a person sees
-  only the decision. `acts: suggest` holds back the decision of step 9
-  alone: in either mode you set its values and move it to `triaged`,
-  `duplicate`, `declined` on a quoted line, or back to `new` yourself,
-  or it waits where nobody else can move it.
-- **Decline alone only on a quoted line.** Every other decline is the
-  owner's. Accepting is never yours unless the install's `acts` is
-  `do`, and then only with an alignment that fits.
-- **Why for every value.** A suggestion with no reason is refused.
-- **A note on any move.** A suggestion fills the values its move needs,
-  and a note on any move, needed or not: accept needs none, and the
-  card still shows your note for the person to send.
-- **One card per request.** Suggest one decision, never several; a newer
-  suggestion replaces the last.
-- **When the install is turned off or removed,** every request still
-  with it goes back to `new`, with a note that says so.
-
-**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
-the run has:
-
-| Step | Hub's tools | HTTP |
-|---|---|---|
-| List the work | `vantage_outline ?state: triaging` | `GET /items?query=state%3A%20triaging` |
-| Read a request | `vantage_read REQ-12` | `GET /text/read?address=REQ-12` |
-| Find a repeat | `vantage_find` with `in: shop/work/requests`, the list of the type its card names | `GET /items?query=kind%3A%20shop%2Frequests%20state%3A%20open`, compared by title |
-| Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
-| Set its values | `vantage_item` with `labels` and `owner`; `vantage_patch` the card for scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"size": "small"}}` |
-| Move it on | `vantage_item` with `move` and `note` | `POST /items/REQ-12/move` `{"to": "triaged", "note": "..."}` |
-| Align it | `vantage_item` with `align` | `POST /items/REQ-12/align` `{"verdict": "fits", "brief": "..."}` |
-| Decline on a line | `vantage_item` with `align` and its `line`, then `move` | `POST /items/REQ-12/align` `{"verdict": "against", "brief": "...", "line": {"record": "SHOP-2001", "quote": "..."}}`, then `POST /items/REQ-12/move` `{"to": "declined", "note": "..."}` |
-| Suggest the decision | `vantage_item` with `suggest` | `POST /items/REQ-12/suggest` `{"move": "accept", "values": {"note": "..."}, "why": {"note": "..."}}` |
-
-An HTTP write sends an `Idempotency-Key` header.
-
+The triage job works each request sent to the space: duplicates, a question for the asker, or its scope, owner, and size. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/triage`.
 
 ### The program job
 
-The program job runs a program for its owner (VAN-3067): a space
-job (guide#jobs) that sorts each new roadmap item and works each new
-insight, so nobody sorts the roadmap by hand. Its trigger is
-`{"on": "item", "events": ["created"], "types": [<the roadmap kind>,
-<the insight kind>]}`, so it starts within minutes of a new one. An
-estate's runtime runs it from a short template that points here, so this
-topic is the job's whole instruction. It acts as its template's own
-agent, in its install's space alone.
-
-It works under a standing delegation its owner grants its agent over the
-program (guide#delegations-and-proposals): what the policy lists it does
-alone, and every other change it proposes for the owner to accept in one
-act. With no delegation over the program, it changes nothing: it ends
-with a summary that says the owner must grant one. A sensible policy is
-`[file, split, link, order, ask]`. A size is the job's to set under any
-policy, and no person approves one (VAN-3186).
-
-**What it does:**
-
-1. Read its install (`installs/<id>`): `guidance` weighs over this topic.
-   Find its delegation (`vantage_outline delegations`, then
-   `delegations/<n>`): it names the program's scope by its id, such as
-   `program:shop`, and its policy. Use that id wherever this topic says
-   `<scope>`; the space's slug is no scope.
-2. Read what changed: `program/<scope>#since`. It names each new item
-   and insight since the job last looked, and moves only its own
-   bookmark. A first read looks back 7 days and comes in pages: work
-   only items still open that were created in that time. What you leave
-   waits for the next run.
-3. **Sort each new roadmap item.** Read it (`PAY-10`), then its
-   program's epics: every open item of the roadmap type with no
-   parent is one, `?kind: <roadmap kind> parent: none state: open`.
-   - Place it under the epic it serves: a `part-of` link (`split`).
-     Where none fits well, pick the nearest and note your pick on the
-     item: where an item is filed is never a question (VAN-3186).
-   - Link what it waits on (`waits-on`) and the record that decided it
-     (`decision`; `vantage_find` in the program's registry).
-   - Set its place among its horizon's items (`place`, act `order`).
-   - Set its size, with the reason in a note: a `vantage_patch` of its
-     `size` label.
-   - Leave its horizon alone. A new item lands in `later` unless it
-     names a cost seen in use, and only its owner moves one into `now`
-     (VAN-3164).
-4. **Work each new insight** to an act, as the `vantage-program` skill
-   says for each type (guide#insights): file what it calls for linked
-   `came-from` it, or link it `became` the record that settles it. Only
-   its owner dismisses one.
-5. **Propose the rest.** Gather every change your policy does not list
-   (a horizon, a change to a title or body) into one proposal
-   for the owner, in the type whose base is `proposal`: one per run, its
-   reason naming the items and the evidence for each value. Never try a
-   change first to see; a refusal that says you may propose it means
-   propose it, never retry it another way. Its body must hold the
-   changes in a `proposal` block, or the hub refuses it; a label is a
-   `label` change, a horizon its own change (guide#delegations-and-proposals
-   lists every `do`). A proposal whose every change sets a label, a
-   horizon, an order, or a link waits on nobody: the hub applies it within
-   minutes and keeps a label someone set since. One that moves work into
-   `now` waits on its owner, who alone moves work there:
-
-   ````markdown
-   One new roadmap item needs a clearer title and one waits in the wrong horizon.
-
-   ```proposal
-   reason: PAY-10 names its area twice; PAY-12 waits on PAY-9, which is in later.
-   evidence: [PAY-10, PAY-12#links, PAY-9]
-   changes:
-     - { id: c1, do: label, item: PAY-10, label: area, to: checkout }
-     - { id: c2, do: horizon, item: PAY-9, to: next }
-   ```
-   ````
-6. End with a summary: what it sorted, what it acted on, and each
-   proposal and question that waits on the owner, by link.
-
-**Its rules.**
-
-- **It never approves, accepts, publishes, or moves an item into now.**
-- **Why for every value.** A size or a place is set with its reason.
-- **One proposal per run.** An open proposal of its own that already
-  names a change is left as it stands.
-- **A held item is its holder's.** A write refused because another run
-  holds the item is not the job's undone work: name the epic it would
-  link in its summary, for that run, and go on.
-
-**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
-the run has:
-
-| Step | Hub's tools | HTTP |
-|---|---|---|
-| Read the install | `vantage_read installs/<id>` | `GET /text/read?address=installs%2F<id>` |
-| Find the delegation | `vantage_outline delegations` | `GET /text/read?address=delegations` |
-| List the epics | `vantage_outline ?kind: <roadmap kind> parent: none state: open` | `GET /items?query=kind%3A%20<roadmap kind>%20parent%3A%20none%20state%3A%20open` |
-| What changed | `vantage_read program/<scope>#since` | `GET /text/read?address=program%2F<scope>%23since` |
-| Read an item | `vantage_read PAY-10` | `GET /text/read?address=PAY-10` |
-| Link it | `vantage_item` with `link` | `POST /items/PAY-10/links` `{"rel": "part-of", "target": "PAY-11"}` |
-| Place it | `vantage_item` with `place` | `PUT /items` `{"item": "PAY-10", "place": {"after": "PAY-9"}}` |
-| Ask the owner | `vantage_item` with `ask` | `POST /items/PAY-10/move` `{"asks": "...", "ask": "...", "header": "...", "why": "...", "choices": [{"label": "...", "line": "...", "pick": true, "because": "..."}, {"label": "...", "line": "..."}]}` |
-| File a proposal | `vantage_write` to the proposal type, with `owner:`, its body holding the `proposal` block | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "<words>\n\n```proposal\n...\n```"}` |
-
-An HTTP write sends an `Idempotency-Key` header.
+The program job sorts each new roadmap item and works each new insight for a program's owner. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/program`.
 
 ### The program week job
 
-The program week job writes a program's week (VAN-3067, VAN-3072): a
-space job (guide#jobs) on a schedule, such as `{"on": "schedule",
-"cron": "0 8 * * 1"}` for Monday morning. It drafts the program's status
-edition from proof and sweeps the program's decision records for clashes.
-An estate's runtime runs it from a short template that points here. It
-acts as its template's own agent, in its install's space alone,
-under a standing delegation over the program whose policy lists
-`status`; with none, it drafts nothing and its summary says so.
-
-**What it does:**
-
-1. Read its install (`installs/<id>`) and find its delegation and its
-   program's scope id, as the program job does.
-2. **Draft the status edition** (guide#status-editions). Read
-   `status/<scope>`, then write only the words: send `## Words` and the
-   words under it, citing facts by id, with no `## Facts`. Say only what
-   the facts show. Never publish: the owner does.
-3. **Sweep the registry** (guide#conflicts-between-records). Read every
-   page of `<PREFIX>#sweep` for the registry the space keeps, fold it
-   one page at a time, oldest first, through each lens, check each clash
-   against the code it names where the run can read it (else say so in
-   its evidence), and file each one at `conflicts` with your
-   pick, how sure you are, and the case against. Never file a pair ruled
-   not a conflict, or one already open.
-4. End with a summary: the edition that waits for the owner to publish,
-   and each conflict filed, by link.
-
-**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
-the run has:
-
-| Step | Hub's tools | HTTP |
-|---|---|---|
-| Read the install | `vantage_read installs/<id>` | `GET /text/read?address=installs%2F<id>` |
-| Find the delegation | `vantage_outline delegations` | `GET /text/read?address=delegations` |
-| Read the status draft | `vantage_read status/<scope>` | `GET /text/read?address=status%2F<scope>` |
-| Write its words | `vantage_write` to `status/<scope>`, text `## Words` and the words | `POST /text/write` `{"writes": [{"address": "status/<scope>", "text": "## Words\n\n..."}]}` |
-| Read the sweep | `vantage_read <PREFIX>#sweep` | `GET /text/read?address=<PREFIX>%23sweep` |
-| File a conflict | `vantage_write` to `conflicts` | `POST /text/write` `{"writes": [{"address": "conflicts", "text": "..."}]}` |
-
-An HTTP write sends an `Idempotency-Key` header.
+The program week job drafts a program's status edition each week and sweeps its records for clashes. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/program-week`.
 
 ### The whole look job
 
-The whole look job reads a program whole and says what it would keep
-and what it would reopen (VAN-0015): a space job (guide#jobs) in the
-program's space. No agent that builds one item sees the whole program,
-so a decision that stopped fitting stays until this job reads them all
-together. Its template names `model: strongest`, so it runs on the model
-the estate names as its strongest, and offers `every`, so the program's
-owner turns it on and picks how often it runs on the space's Jobs page.
-An estate's runtime runs it from a short template that points here, so
-this topic is the job's whole instruction. It acts as its template's own
-agent, in its install's space alone.
-
-**What it does:**
-
-1. Read its install (`installs/<id>`): `guidance` weighs over this
-   topic. Find the program's scope id as the program job does: its
-   delegation names it (`vantage_outline delegations`), and with none,
-   `scopes` names the scope its space serves.
-2. **Read the records.** Every page of `<PREFIX>#sweep` for the
-   registry the space keeps: each accepted record's Decision, oldest
-   first. Read a record whole (`SHOP-2001`) only where its Decision
-   alone does not say what its person wanted, or where you would reopen
-   it. A record's `challenges:` line names what already waits on its
-   rulers.
-3. **Read the roadmap** (`program/<scope>#roadmap`) and **what
-   shipped** (`?scope: <scope> state: done moved: -90d`, the work that
-   closed in the last quarter): what the program set out to do, and
-   what it did. Open an item only where its title touches what a record
-   decides: its body and notes may hold the evidence.
-4. **Judge each record against the rest.** Read each Decision for what
-   its person wanted (guide#challenging-a-record). Keep one that still
-   gets them that. Reopen one where the roadmap, what shipped, or a
-   later record shows a better way to what they wanted, or shows they no
-   longer want it. A Design you would better is no reopening: say so on
-   the page, and leave the patch to the agent that next builds to it.
-5. **File each record you would reopen as a challenge**, at `conflicts`,
-   with the words of its Decision, the better way, and the evidence
-   (guide#challenging-a-record). The hub refuses one that is already
-   open, and one its rulers ruled to stand: that record is kept, and the
-   page says its rulers ruled so.
-6. **Write the one page**, `<space>/whole-look/pages/whole-look.md`,
-   in three parts under a title that names the day: `## Keep` (each
-   record kept, one line of why), `## Reopen` (each record reopened,
-   with its challenge by link), and `## Why` (what changed in the
-   program since these were decided, in a few lines). Name every record
-   and item as its link. Each run writes the page again, and its history
-   keeps every look before. The first run makes its document in the same
-   call, at `<space>/whole-look`:
-
-   ```yaml
-   title: Whole look
-   views:
-     - { id: whole-look, kind: doc, title: The whole look, file: pages/whole-look.md }
-   ```
-
-   The page is the run's delivery: the space's admins find it in
-   Delivered.
-7. End with a summary: how many records it read, how many it would
-   keep, and each challenge filed, by link.
-
-**Its rules.**
-
-- **It never rules, accepts, or changes a Decision.** A challenge is
-  its only act on a record; the record's rulers decide.
-- **One page a run.** A program with nothing to reopen still gets its
-  page: every record kept, and why.
-- **Evidence for every reopening.** A record is never reopened because
-  it is old, or because the job would have decided another way.
-- **It reads, then writes once.** Every challenge and the page go in
-  after the reading is done, so a run cut short leaves nothing half
-  said.
-
-**Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
-the run has:
-
-| Step | Hub's tools | HTTP |
-|---|---|---|
-| Read the install | `vantage_read installs/<id>` | `GET /text/read?address=installs%2F<id>` |
-| Find the delegation | `vantage_outline delegations` | `GET /text/read?address=delegations` |
-| Read the records | `vantage_read <PREFIX>#sweep` | `GET /text/read?address=<PREFIX>%23sweep` |
-| Read the roadmap | `vantage_read program/<scope>#roadmap` | `GET /text/read?address=program%2F<scope>%23roadmap` |
-| Read what shipped | `vantage_outline "?scope: <scope> state: done moved: -90d"` | `GET /items?query=scope%3A%20<scope>%20state%3A%20done%20moved%3A%20-90d` |
-| File a challenge | `vantage_write` to `conflicts` | `POST /text/write` `{"writes": [{"address": "conflicts", "text": "..."}]}` |
-| Write the page | `vantage_write` to `<space>/whole-look/pages/whole-look.md`, with `<space>/whole-look` the first time | `POST /text/write` `{"writes": [{"address": "<space>/whole-look", "text": "<yaml>"}, {"address": "<space>/whole-look/pages/whole-look.md", "text": "..."}]}` |
-
-An HTTP write sends an `Idempotency-Key` header.
+The whole look job reads a program whole and says which decisions it would keep and which it would reopen. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/whole-look`.
 
 ### Roadmaps
 

@@ -5445,12 +5445,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   waiting while the line is down and refused for good when its catalog
   entry does not mark the template `hosted`. It runs as a conversation on
   its template whose first message is its brief (ORC-0077 point 1): its
-  person's, or its installer's for a space job, out of their list, its
+  person's, or for a space job its installer's, held by the space so its
+  owners read it, out of their list, its
   turns paid by the install's budget, never their allowance. The runtime reads the
   install back at `/api/v1/installs/<id>?person=`, with its budget,
   whose window it holds its runs to in place of the template's. Each switch shows a
-  meter from the catalog's `agent_run` entries and its last run, with the
-  items that run made. A personal job's meter also counts each person's
+  meter counted from the hub's own fires and turns, and its last run,
+  with the items that run made. A reviewer job grades a sample of the
+  runs of the jobs Vantage ships against each job's rubric (VAN-3216). A personal job's meter also counts each person's
   last run that went out from the acts it left (VAN-5022): how many
   things it moved and made, and how many the person undid or dismissed,
   never what they were, so an admin reads what a run did without opening

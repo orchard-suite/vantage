@@ -103,7 +103,7 @@ export interface RecordView {
   readonly connects: { readonly leans: readonly RailRow[]; readonly used: readonly RailRow[] };
   readonly context: Prose;
   readonly decision?: Prose;
-  /** What its person said, which the Decision rests on (VAN-0015): as the hub reworded it for every reader, and word for word only for those who decided it (VAN-0030). */
+  /** What its person said, which the Decision rests on (VAN-0015): what they decided, as the hub wrote it for every reader, and word for word only for those who decided it (VAN-0030). */
   readonly said?: { readonly words: readonly string[]; readonly exact?: readonly string[] };
   /** The open challenges to its Decision (VAN-0015): each a better way an agent found, waiting on its rulers. */
   readonly challenges?: readonly { readonly href: string; readonly name: string; readonly passage: string; readonly better: string; readonly reason: string; readonly note: string }[];

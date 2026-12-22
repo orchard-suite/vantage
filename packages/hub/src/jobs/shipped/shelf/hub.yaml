@@ -1,0 +1,20 @@
+# The Vantage hub, as a space job's own agent (GRF-5012). The estate's
+# shelf file for `hub` wires how it is served; Vantage ships its levels,
+# which are its own API. Each level holds the one before it.
+id: hub
+description: The Vantage hub, as this job's own agent, in its install's space.
+undo: true
+levels:
+  - name: work
+    description: Reads the guide and the space's items, and works them.
+    paths: [/items, /text/read]
+    changes: true
+  - name: plan
+    description: Reads the space's kinds of work and its installs too.
+    paths: [/kinds, /installs]
+  - name: write
+    description: Writes pages too.
+    paths: [/text/write]
+  - name: intake
+    description: Takes in the requests another hub filed for the space too.
+    paths: [/intake]

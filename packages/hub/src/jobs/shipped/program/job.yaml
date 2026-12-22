@@ -1,0 +1,11 @@
+name: program
+version: 1
+runs: workspace
+trigger: { on: item, events: [created] }
+budget: { run: 1, window: 30, per: 7d }
+lives: 20m
+tools: { hub: plan }
+risks: { strangers: false, private: false, acts: true }
+tests:
+  - task: A new roadmap item PAY-20 "Wallet button on the payment form" was filed. The program's outcome PAY-11 "Shoppers pay in one step" holds the one-step form PAY-2. Your delegation's policy lists split, link, order, and ask. Say what you do with PAY-20 and why.
+    expect: [PAY-11, size, proposal]

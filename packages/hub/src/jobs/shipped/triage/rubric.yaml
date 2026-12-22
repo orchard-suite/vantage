@@ -1,0 +1,7 @@
+version: 1
+criteria:
+  - { id: duplicates, weight: 3, met: "A request that repeats an open one is marked its duplicate, naming which; a request that does not is never marked one." }
+  - { id: question, weight: 2, met: "A request it cannot work out goes back to its asker with one question that, answered, settles it." }
+  - { id: scope, weight: 2, met: "Its scope, owner, and size each name a why a person can check against the space." }
+  - { id: roadmap, weight: 2, met: "It is fitted to the roadmap where the program's lines put it, or the run says why none fits." }
+  - { id: acts, weight: 2, met: "It acted as the install's acts allow: suggested where it must suggest, and did only its own work where it may do." }

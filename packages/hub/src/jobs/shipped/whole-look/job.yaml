@@ -1,0 +1,14 @@
+name: whole-look
+version: 1
+runs: workspace
+model: strongest
+settings:
+  - { name: every, choices: [month, quarter, week] }
+trigger: { on: times, each: false }
+budget: { run: 4, window: 12, per: 7d }
+lives: 45m
+tools: { hub: write }
+risks: { strangers: false, private: false, acts: true }
+tests:
+  - task: A program's record says "Orders are written only by the Shop API". Three items since then added a queue that the order worker drains to write orders. Say whether you would keep or reopen the record, and why.
+    expect: [reopen, queue]

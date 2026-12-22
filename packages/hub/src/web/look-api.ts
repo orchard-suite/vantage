@@ -19,7 +19,7 @@ export const API_CSS = `
 .api-facts code,.api-fields code{font:510 var(--fs-s) var(--mono);padding:1px 5px;border-radius:var(--r-xs);background:var(--sunken);border:1px solid var(--line)}
 .api-facts a{color:var(--accent-ink);text-underline-offset:2px}
 .api-body{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start}
-.api-toc{position:sticky;top:88px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 112px);overflow:auto}
+.api-toc{position:sticky;top:calc(var(--topbar) + 88px);display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 112px - var(--topbar));overflow:auto}
 .api-toc .well{height:36px}
 .api-groups{display:flex;flex-direction:column;gap:36px;min-width:0}
 .api-group{scroll-margin-top:84px;display:flex;flex-direction:column;gap:12px}

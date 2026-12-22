@@ -43,7 +43,7 @@ export const INBOX_CSS = `
 .ib-adm .ib-batch.bad{box-shadow:inset 3px 0 0 var(--bad-ink)}
 .ib-adm .ib-batch>.btn{grid-row:1/span 3}
 .ib-res{color:var(--ink2)}
-.ib-peek{position:fixed;z-index:30;top:0;right:0;bottom:0;width:min(560px,100%);overflow:auto;border-left:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow3);display:flex;flex-direction:column}
+.ib-peek{position:fixed;z-index:38;top:0;right:0;bottom:0;width:min(560px,100%);overflow:auto;border-left:1px solid var(--line);background:var(--panel);box-shadow:var(--shadow3);display:flex;flex-direction:column}
 .ib-peek .peek-b{flex:1 1 auto;min-height:0}
 .ib-peek .peek-b>.vt-doc{flex:1 1 auto;min-height:70vh}
 .ib-peek-t{font:var(--w-medium) var(--fs-xs)/1 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}

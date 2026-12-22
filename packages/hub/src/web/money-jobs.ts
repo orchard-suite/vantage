@@ -154,6 +154,7 @@ function firesWords(t: JobTrigger): string {
   if (t.on === 'intake') return 'when a request comes in from another hub';
   if (t.on === 'showcase') return 'when an item is owed a showcase';
   if (t.on === 'triage') return 'when a request arrives';
+  if (t.on === 'review') return "when the hub picks a job's work to grade";
   return 'for Sprout';
 }
 

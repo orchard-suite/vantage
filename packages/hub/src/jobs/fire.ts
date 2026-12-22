@@ -53,7 +53,14 @@ export const TURNS_MOST_MINUTES = 30;
 export const PASS_BATCH = 500;
 
 /** What started a fire. */
-export type Cause = { readonly journal: string } | { readonly turns: { readonly waiting: number; readonly newest: string } } | { readonly night: string; readonly minute: string } | { readonly items: number; readonly first: string } | { readonly schedule: string } | { readonly stale: StaleChange } | { readonly released: { readonly items: readonly Shipped[] } } | { readonly intake: { readonly requests: readonly Taken[] } } | { readonly showcase: Owed } | Hand;
+/** A run of a job Vantage ships, sampled for its reviewer to grade (VAN-3216). */
+export interface ReviewCause {
+  readonly run: string;
+  readonly install: string;
+  readonly template: string;
+}
+
+export type Cause = { readonly review: ReviewCause } | { readonly journal: string } | { readonly turns: { readonly waiting: number; readonly newest: string } } | { readonly night: string; readonly minute: string } | { readonly items: number; readonly first: string } | { readonly schedule: string } | { readonly stale: StaleChange } | { readonly released: { readonly items: readonly Shipped[] } } | { readonly intake: { readonly requests: readonly Taken[] } } | { readonly showcase: Owed } | Hand;
 
 /** A run a person asked for by hand: who asked, and what they asked of it, when they said. */
 export interface Hand {
@@ -414,7 +421,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
   const values = person ? i.people.find((x) => x.user === person)?.values : i.values;
   // A personal run by hand carries its person's day today, as a night's run carries its night's.
   const today = person && 'hand' in cause ? clockIn(await zoneOf(ctx.db, person), now).day : undefined;
-  const trigger = 'hand' in cause ? { on: 'hand', ...(today ? { day: today } : {}), ...(cause.item ? { item: cause.item } : {}), ...(cause.ask ? { ask: cause.ask } : {}) } : 'night' in cause ? { on: 'nightly', at: i.trigger.on === 'nightly' ? i.trigger.at : '', day: cause.night, minute: cause.minute } : 'stale' in cause ? { on: 'stale', ...cause.stale, read: staleRead(cause.stale.change) } : 'released' in cause ? { on: 'released', items: cause.released.items, read: RELEASED_READ } : 'intake' in cause ? { on: 'intake', requests: cause.intake.requests, read: `${INTAKE_READ}?workspace=${encodeURIComponent(ws)}` } : 'showcase' in cause ? { on: 'showcase', ...cause.showcase } : 'turns' in cause ? { on: 'turns', waiting: cause.turns.waiting } : 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause && i.trigger.on === 'times' ? { on: 'times', minute: cause.schedule } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
+  const trigger = 'review' in cause ? { on: 'review', run: cause.review.run, job: cause.review.template, read: `/api/v1/jobs/review/${encodeURIComponent(cause.review.run)}` } : 'hand' in cause ? { on: 'hand', ...(today ? { day: today } : {}), ...(cause.item ? { item: cause.item } : {}), ...(cause.ask ? { ask: cause.ask } : {}) } : 'night' in cause ? { on: 'nightly', at: i.trigger.on === 'nightly' ? i.trigger.at : '', day: cause.night, minute: cause.minute } : 'stale' in cause ? { on: 'stale', ...cause.stale, read: staleRead(cause.stale.change) } : 'released' in cause ? { on: 'released', items: cause.released.items, read: RELEASED_READ } : 'intake' in cause ? { on: 'intake', requests: cause.intake.requests, read: `${INTAKE_READ}?workspace=${encodeURIComponent(ws)}` } : 'showcase' in cause ? { on: 'showcase', ...cause.showcase } : 'turns' in cause ? { on: 'turns', waiting: cause.turns.waiting } : 'journal' in cause ? { on: 'journal', day: cause.journal } : 'schedule' in cause && i.trigger.on === 'times' ? { on: 'times', minute: cause.schedule } : 'schedule' in cause ? { on: 'schedule', cron: i.trigger.on === 'schedule' ? i.trigger.cron : '', minute: cause.schedule } : { on: 'item', items: cause.items, first: cause.first };
   const subject = `${INSTALLS}/${i.id}`;
   // An install that names the strongest model runs on the one the estate names now.
   const model = i.model === STRONGEST ? (await jobSettings(ctx.db, i.orgId)).strongest : i.model;
@@ -424,7 +431,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     type: JOB_FIRED,
     subject,
     time: now.toISOString(),
-    suite: { actor: 'system:hub', authority: `install:${i.id}`, cause: 'hand' in cause ? `hand:${cause.hand}` : 'stale' in cause ? `stale:${cause.stale.change}@${cause.stale.version}` : 'released' in cause ? `released:${cause.released.items.map((x) => x.key).join(',')}` : 'intake' in cause ? `intake:${cause.intake.requests.map((x) => `${x.connector}#${x.key}`).join(',')}` : 'showcase' in cause ? `showcase:${cause.showcase.item}@${cause.showcase.version}` : 'turns' in cause ? `turns:${cause.turns.newest}` : 'journal' in cause ? `journal:${cause.journal}` : 'night' in cause ? `night:${cause.night}` : 'schedule' in cause ? `schedule:${cause.schedule}` : `items:${cause.first}`, effects: [subject] },
+    suite: { actor: 'system:hub', authority: `install:${i.id}`, cause: 'review' in cause ? `review:${cause.review.run}` : 'hand' in cause ? `hand:${cause.hand}` : 'stale' in cause ? `stale:${cause.stale.change}@${cause.stale.version}` : 'released' in cause ? `released:${cause.released.items.map((x) => x.key).join(',')}` : 'intake' in cause ? `intake:${cause.intake.requests.map((x) => `${x.connector}#${x.key}`).join(',')}` : 'showcase' in cause ? `showcase:${cause.showcase.item}@${cause.showcase.version}` : 'turns' in cause ? `turns:${cause.turns.newest}` : 'journal' in cause ? `journal:${cause.journal}` : 'night' in cause ? `night:${cause.night}` : 'schedule' in cause ? `schedule:${cause.schedule}` : `items:${cause.first}`, effects: [subject] },
     data: { install: i.id, template: i.template, workspace: ws, mode: i.mode, ...(address ? { person: address } : {}), run, trigger, acts: i.acts, ...(model ? { model } : {}), ...(i.guidance ? { guidance: i.guidance } : {}), ...(i.options.length ? { settings: { ...defaultValues(i.options), ...values } } : {}) },
   });
   const kept = await ctx.db.transaction(async (tx) => {

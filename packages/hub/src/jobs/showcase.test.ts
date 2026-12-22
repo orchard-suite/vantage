@@ -13,11 +13,10 @@ import { undoRun } from '../tracking/undo.ts';
 import { attach, hold, link, move, note, put } from '../tracking/write.ts';
 import { recentRuns } from '../desk/acts.ts';
 import { deliveriesOf } from '../desk/delivery.ts';
-import { jobsWorld } from './fixture.ts';
+import { jobsWorld, ran } from './fixture.ts';
 import { installJob, switchInstall } from './install-write.ts';
 import { SHOWCASE_RETRY_MINUTES, showcasePass } from './showcase.ts';
 import { endsPass } from './ends.ts';
-import { forgetRuns } from './meter.ts';
 
 const KINDS = 'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item, parts: [SW, PLAN] }\nviews: []\n';
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -173,8 +172,7 @@ describe('the showcase trigger', () => {
       const fire = (await s.fires()).at(-1)!;
       await act(s.job(fire.run), fire.cause.showcase.item);
       await db.query('update job_fires set sent_at = now() where run = $1', [fire.run]);
-      s.net.runs = [[s.install.id, null, state, 0.2, new Date().toISOString(), fire.run]];
-      forgetRuns();
+      await ran(db, { install: s.install.id, run: fire.run, state, cost: 0.2 });
       await endsPass(s.t.ctx, s.p.orgId);
     };
     const make = async (run: Principal, item: string): Promise<void> => {
@@ -232,8 +230,7 @@ describe('the showcase trigger', () => {
     // A run that ends with no verdict frees it too, and its item goes once more first.
     await db.query("delete from jobs where kind = 'job-showcase'");
     await db.query("update job_fires set sent_at = now() where key like 'showcase:%'");
-    s.net.runs = [[s.install.id, null, 'failed', 0.2, new Date().toISOString(), (await s.fires())[1]!.run]];
-    forgetRuns();
+    await ran(db, { install: s.install.id, run: (await s.fires())[1]!.run, state: 'failed', cost: 0.2 });
     await endsPass(s.t.ctx, s.p.orgId);
     expect(await waiting()).toBe(1);
     await showcasePass(s.t.ctx, s.p.orgId, minutes(34));

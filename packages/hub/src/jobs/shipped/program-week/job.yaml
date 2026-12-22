@@ -1,0 +1,11 @@
+name: program-week
+version: 1
+runs: workspace
+trigger: { on: schedule, cron: "0 8 * * 1" }
+budget: { run: 3, window: 15, per: 7d }
+lives: 45m
+tools: { hub: write }
+risks: { strangers: false, private: false, acts: true }
+tests:
+  - task: The program's status draft holds the facts [shipped:PAY-6] PAY-6 shipped and [slipped:PAY-1] PAY-1's end moved ten days. Write its words, and say who publishes it.
+    expect: [shipped:PAY-6, slipped:PAY-1, owner]

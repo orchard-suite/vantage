@@ -1,0 +1,5 @@
+version: 1
+criteria:
+  - { id: evidence, weight: 4, met: "Every line it ticked has evidence in the hub that shows it met: a commit, a release, a check." }
+  - { id: open-lines, weight: 2, met: "Every line it left open says what would show it met." }
+  - { id: no-live-guess, weight: 2, met: "A line that needs the live system is never ticked from code alone." }

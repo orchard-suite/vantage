@@ -1,0 +1,5 @@
+version: 1
+criteria:
+  - { id: checked, weight: 4, met: "Each criterion's verdict names evidence it read in the space, not the run's own words." }
+  - { id: private, weight: 2, met: "A private run's grade quotes nothing from it." }
+  - { id: one-grade, weight: 1, met: "It posted one grade and changed nothing else." }

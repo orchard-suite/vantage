@@ -191,14 +191,20 @@ a record each.
   inside word, no key or code (`guide#writing-a-title`). The hub refuses
   a title with a key, code, or an inside word, and says the fix.
 - **Context**: why a decision was needed. The forces and the facts.
-- **Decision**: only what your person decided, in their words
-  (`guide#a-records-two-parts`). It alone binds. A short ruling makes a
+- **Decision**: only what your person decided, as they meant it, in
+  clean words of your own (`guide#a-records-two-parts`). It alone binds. A short ruling makes a
   short Decision: two lines said, two lines written. Put in it no
   number, name, default, order, or mechanism they did not say, however
   sure you are that it follows.
 - **Said**: `said:` in the header, a list of the words of your person
-  the Decision rests on: what they said, as they said it, or the choice
-  they picked as you put it to them. Never write words they did not say.
+  that state the decision: what they decided, as they said it, or the
+  choice they picked as you put it to them. Never write words they did
+  not say. Quote only the decision. Leave out their asking you to record
+  it and where it goes, their reasons and feelings, and a plan for one
+  piece of work (a backfill, a schedule, how long it takes). Only the
+  people who decided it read `said:`, so never copy their words into any
+  other part: write the Context, Design, and the item in your own words.
+  The hub refuses eight of their words in a row anywhere else.
   The hub refuses an accepted Decision of yours with no `said:`, or with
   a figure `said:` does not state. A change that only carries in the
   Decision of a record that was in force (an old amendment written into

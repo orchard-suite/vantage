@@ -31,7 +31,7 @@ import { categoryName, categoryOf, nextNumber, schemeText } from './numbering.ts
 import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, setPromotion, setRevision, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
 import { present, readsSaid, recordUrl, requireDecision, requireRegistry, toRegistry } from './read.ts';
 import { wordsFor } from './said-words.ts';
-import { checkBuilds, checkDesignReason, checkLine, checkSaid, ownWords } from './parts.ts';
+import { checkBuilds, checkCopied, checkDesignReason, checkLine, checkSaid, ownWords, shownOf } from './parts.ts';
 import { carriedBy } from './carries.ts';
 import { ulid } from './ulid.ts';
 import { recordPeople, scopeOwner, workspaceScope, writerName } from './owner.ts';
@@ -212,6 +212,7 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
   // Its Decision holds only what its person decided, and its line only what its Decision says (VAN-0015).
   const ref = `the new ${registry.prefix} record`;
   checkSaid(p, { ref, was: null, status: v.status, decision: v.decision, said: v.said, minor: false });
+  checkCopied(p, ref, v.said, shownOf(v));
   checkAsk(p, ref, v.status, v.ask ?? null);
   await refuseHardAsk(ctx, p, ref, v.ask);
   checkLine(ref, v.position?.line, v.title, v.decision);
@@ -234,8 +235,8 @@ async function prepare(ctx: AppContext, p: Principal, registry: RegistryRow, wor
       decision: v.decision,
       design: v.design,
       said: v.said,
-      // Every other reader reads what its person said as the hub reworded it (VAN-0030).
-      words: await wordsFor(ctx, { said: [], words: [] }, v.said, v),
+      // Every other reader reads only what its person decided, as the hub wrote it from what they said (VAN-0030).
+      ...(await wordsFor(ctx, {}, v.said, v)),
       batch: v.batch ?? null,
       ask: v.ask ?? null,
       consequences: v.consequences,
@@ -337,7 +338,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
     decision: v.decision ?? row.decision,
     design: v.design ?? row.design,
     said,
-    words: said === row.said ? row.words : await wordsFor(ctx, row, said, { title: v.title ?? row.title, decision: v.decision ?? row.decision }),
+    ...(said === row.said ? { words: row.words, words_of: row.words_of } : await wordsFor(ctx, row, said, { title: v.title ?? row.title })),
     batch: v.batch === undefined ? row.batch : v.batch,
     ask: v.ask === undefined ? row.ask : v.ask,
     consequences: v.consequences ?? row.consequences,
@@ -359,6 +360,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   if (!opts.ruled && status === 'proposed' && (row.status !== 'proposed' || v.ask === null || fields.decision !== row.decision)) checkAsk(p, refOf(row), status, fields.ask);
   if (v.ask && JSON.stringify(v.ask) !== JSON.stringify(row.ask)) await refuseHardAsk(ctx, p, refOf(row), v.ask);
   if (v.position !== undefined && position?.line !== row.position?.line) checkLine(refOf(row), position?.line, fields.title, fields.decision);
+  checkCopied(p, refOf(row), fields.said, shownOf(fields), shownOf(row));
   if (refusal) return proposeRevision(ctx, p, row, { patch: v, fields, links, refusal }, (tx, message, what, details) => remember(ctx, tx, p, row.id, message, what, details));
   // What an agent brings into force is its person's own, and what it changes of a Design says why (VAN-0015).
   const own = isAgent(p) && status === 'accepted' && row.status !== 'accepted' && fields.decision === row.decision && (await ownWords(ctx.db, row));
@@ -570,6 +572,7 @@ export function fieldsOf(row: PlacedRow): DecisionFields {
     design: row.design,
     said: row.said,
     words: row.words,
+    words_of: row.words_of,
     batch: row.batch,
     ask: row.ask,
     consequences: row.consequences,

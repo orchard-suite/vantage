@@ -1,0 +1,5 @@
+version: 1
+criteria:
+  - { id: right-call, weight: 4, met: "Each stale item is judged right: held where it still holds against the change, sent back to be shaped where it does not." }
+  - { id: why, weight: 2, met: "Each judgment names the passage of the change it rests on and the part of the item it touches." }
+  - { id: once, weight: 1, met: "It judges the change it was handed, once, and nothing else." }

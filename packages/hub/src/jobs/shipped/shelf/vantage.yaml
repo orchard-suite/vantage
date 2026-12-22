@@ -1,0 +1,20 @@
+# The Vantage hub, as the person. The estate's shelf file for `vantage`
+# wires its product, scopes, and how it is served; Vantage ships its
+# levels, which are its own API. Each level holds the one before it.
+id: vantage
+description: The Vantage hub, as the person.
+undo: true
+levels:
+  - name: items
+    description: Reads pages and the guide, and reads and works items.
+    paths: [/api/v1/text/read, /api/v1/items]
+    changes: true
+  - name: pages
+    description: Writes pages too.
+    paths: [/api/v1/text/write]
+  - name: journal
+    description: Reads and settles the turns that wait for the person's journal too.
+    paths: [/api/v1/journal/turns]
+  - name: all
+    description: The whole hub, as the person. The vantage plugin's server reads and writes items, records, documents, and the journal through it.
+    paths: [/mcp, /api/v1]

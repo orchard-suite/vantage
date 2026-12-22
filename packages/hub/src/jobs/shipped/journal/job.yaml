@@ -1,0 +1,11 @@
+name: journal
+version: 1
+runs: personal
+trigger: { on: turns }
+budget: { run: 1, window: 40, per: 7d }
+lives: 20m
+tools: { vantage: journal }
+risks: { strangers: false, private: true, acts: true }
+tests:
+  - task: One turn waits, from 2026-12-09. The person asked why a backup failed, and the agent found the disk was full and cleared it. The day has no subject about backups. Say what you write and how you settle the turn.
+    expect: [backup, settle]

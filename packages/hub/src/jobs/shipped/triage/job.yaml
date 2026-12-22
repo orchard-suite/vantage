@@ -1,0 +1,11 @@
+name: triage
+version: 1
+runs: workspace
+trigger: { on: triage, itself: true }
+budget: { run: 1, window: 40, per: 7d }
+lives: 20m
+tools: { hub: plan }
+risks: { strangers: true, private: false, acts: true }
+tests:
+  - task: A request sent to you, REQ-14 "Show the sale price beside the list price", asks for the struck list price on the product page. An open request REQ-9 already asks the same. The install acts suggest. Say what you do with REQ-14 and why.
+    expect: [duplicate, REQ-9]

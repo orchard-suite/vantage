@@ -9,12 +9,12 @@ describe('GET /text/read', () => {
     const read = (address: string) => t.json(`/api/v1/text/read?address=${encodeURIComponent(address)}`, { headers: ada.headers });
 
     const whole = await read('guide');
-    const topic = await read('guide#the-close-shipped-job');
+    const topic = await read('guide#the-showcase-job');
     expect(topic.status).toBe(200);
     const text = topic.body['text'] as string;
-    expect(text.startsWith('### The close-shipped job')).toBe(true);
+    expect(text.startsWith('### The showcase job')).toBe(true);
     expect(text.length).toBeLessThan((whole.body['text'] as string).length / 20);
-    expect(topic.body['address']).toBe('guide#the-close-shipped-job');
+    expect(topic.body['address']).toBe('guide#the-showcase-job');
 
     const send = (method: string, path: string, body: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify(body) });
     const made = await send('POST', '/workspaces', { name: 'Shop floor', slug: 'shop-floor' });

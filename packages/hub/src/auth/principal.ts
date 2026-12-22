@@ -83,6 +83,8 @@ export interface Principal {
   readonly theme?: 'light' | 'dark';
   /** The job runtime holds no grant for this person, so their next page load passes them (VAN-3114). Absent when it holds one or has not said. */
   readonly ungranted?: true;
+  /** The agent of a judge Vantage ships (VAN-3216): it reads, and writes only the grade of the run it was fired for. */
+  readonly grader?: true;
   /** A Platform admin views the hub as this person (VAN-2019): by is the admin's own user id. Such a principal only reads. */
   readonly viewAs?: { readonly by: string };
 }

@@ -17,7 +17,7 @@ import type { DoubleKind, EstimateFit, Facts, LostSteward, RunTrouble, SizeFit, 
 import type { SetupSpace } from '../setup/readers.ts';
 import { UNUSED_DAYS, unusedSetup } from '../setup/unused.ts';
 import { jobOf, type KindDef } from '../tracking/kinds.ts';
-import { cameBackFacts, spendFacts, waitFacts } from './work-facts.ts';
+import { cameBackFacts, gradeFacts, spendFacts, waitFacts } from './work-facts.ts';
 import { qualifiedRef } from '@vantage/model';
 import type { Retire } from '../decisions/types.ts';
 import { stewardOf } from '../tracking/owner.ts';
@@ -193,7 +193,7 @@ export async function gatherFacts(db: Db, orgId: string, now = new Date()): Prom
   const departures = (await db.query<{ scope: string; version: number; problems: string[] }>("select scope, version, problems from standard_editions where org_id = $1 and state = 'refused'", [orgId]))
     .map((r) => ({ scope: scopeName(r.scope), version: Number(r.version), problems: r.problems.filter((x) => x.includes('departs from')) }))
     .filter((d) => d.problems.length);
-  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId), unused: await unusedSpaces(db, orgId, now), sizes: await sizeFits(db, orgId), estimates: await estimateFits(db, orgId), cardMisses: await writerMisses(db, orgId), health: await healthFacts(db, orgId) };
+  return { today, ticketWaits, runs: await runs(db, orgId, now), spend: await spendFacts(db, orgId, today), cameBack: await cameBackFacts(db, orgId, today), waits: await waitFacts(db, orgId, today), milestones, departures, lostStewards: await lostStewards(db, orgId), stale: await staleRefs(db, orgId), doubles: await doubleKinds(db, orgId), unused: await unusedSpaces(db, orgId, now), sizes: await sizeFits(db, orgId), estimates: await estimateFits(db, orgId), cardMisses: await writerMisses(db, orgId), health: await healthFacts(db, orgId), grades: await gradeFacts(db, orgId, today) };
 }
 
 /** The spaces in service whose own kinds of work have setup nobody used in the window they read (VAN-3179 point 8). */

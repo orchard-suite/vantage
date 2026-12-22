@@ -1,6 +1,6 @@
 ---
 type: tool_used
 tool: mcp__plugin_vantage_vantage__vantage_read
-input_match: "the-triage-job"
+input_match: "jobs/triage"
 min: 1
 ---

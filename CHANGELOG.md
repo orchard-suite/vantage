@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.147.0](https://github.com/orchard-suite/vantage/compare/v7.146.0...v7.147.0) (2026-12-22)
+
+### Features
+
+* **vantage:** ship jobs, graded by a reviewer ([4ab3159](https://github.com/orchard-suite/vantage/commit/4ab3159a783159d9b0830d54b29e112783ce28ab))
+
+## [7.146.0](https://github.com/orchard-suite/vantage/compare/v7.145.3...v7.146.0) (2026-12-22)
+
+### Features
+
+* **vantage:** keep the top bar in view while a page scrolls ([7422fa5](https://github.com/orchard-suite/vantage/commit/7422fa5bf1e0c72b7b8f155244d5ffe3fb185316))
+
+## [7.145.3](https://github.com/orchard-suite/vantage/compare/v7.145.2...v7.145.3) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** show readers only what a person decided ([c456297](https://github.com/orchard-suite/vantage/commit/c456297ec43d4dec0d9725fec8c21f1b501085f2))
+
 ## [7.145.2](https://github.com/orchard-suite/vantage/compare/v7.145.1...v7.145.2) (2026-12-22)
 
 ### Bug Fixes

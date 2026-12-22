@@ -31,6 +31,7 @@ import { OWN } from './fence.ts';
 import { BudgetSchema } from './budget.ts';
 import { BACKGROUND_WRITERS } from '../journal/writers.ts';
 import { can } from '../roles.ts';
+import { shippedJob } from './shipped.ts';
 
 /** The state a request an install answers moves to. */
 export const REQUEST_DONE = 'resolved';
@@ -48,6 +49,7 @@ export const TriggerSchema = z.discriminatedUnion('on', [
   z.object({ on: z.literal('intake') }).strict(),
   z.object({ on: z.literal('showcase') }).strict(),
   z.object({ on: z.literal('triage'), itself: z.boolean().optional() }).strict(),
+  z.object({ on: z.literal('review') }).strict(),
 ]);
 
 export const SettingsSchema = z
@@ -99,7 +101,14 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
     if (t) throw badRequest(`${template.name} runs at the times each person picks; it takes no trigger`);
     return { on: 'times', each: template.each };
   }
+  // A job Vantage ships fires on its own trigger unless its installer names another (VAN-3216).
+  const shipped = t ? undefined : shippedJob(template.name);
+  if (!t && shipped) t = TriggerSchema.parse(shipped.trigger);
   if (!t) return mode === 'personal' ? { on: 'journal' } : { on: 'item', events: ['created', 'moved'] };
+  if (t.on === 'review') {
+    if (mode !== 'workspace') throw badRequest("a sampled run starts only a space job: a space's reviewer grades its runs, never one for each person");
+    return t;
+  }
   if (t.on === 'journal') {
     if (mode !== 'personal') throw badRequest("a journal day starts only a personal job: it is one person's day");
     return t;
@@ -418,7 +427,7 @@ export async function holdWorkspace(ctx: AppContext, p: Principal, slug: string,
   return { held: (await heldWorkspace(ctx.db, ws.id)) !== undefined };
 }
 
-export const JobSettingsSchema = z.object({ models: z.array(z.string().min(1).max(120)).max(50).optional(), strongest: z.string().trim().min(1).max(120).nullable().optional(), cap: z.number().min(0).max(10_000_000).nullable().optional() }).strict();
+export const JobSettingsSchema = z.object({ models: z.array(z.string().min(1).max(120)).max(50).optional(), strongest: z.string().trim().min(1).max(120).nullable().optional(), cap: z.number().min(0).max(10_000_000).nullable().optional(), shareScores: z.boolean().optional() }).strict();
 
 /** Sets the models a job may pick, the model the estate names as its strongest, and the organization's monthly cap on what jobs spend: an admin's. */
 export async function putJobSettings(ctx: AppContext, p: Principal, input: z.output<typeof JobSettingsSchema>): Promise<JobSettings> {
@@ -432,7 +441,8 @@ export async function putJobSettings(ctx: AppContext, p: Principal, input: z.out
     if (using.length) throw badRequest(`${using.length} ${using.length === 1 ? 'install runs' : 'installs run'} on the strongest model; name another model as strongest, never none`);
   }
   const cap = input.cap === undefined ? now.cap : input.cap;
-  await ctx.db.query('insert into job_settings (org_id, models, strongest, cap, set_by, set_at) values ($1, $2, $3, $4, $5, now()) on conflict (org_id) do update set models = excluded.models, strongest = excluded.strongest, cap = excluded.cap, set_by = excluded.set_by, set_at = now()', [p.orgId, models, strongest, cap, p.userId]);
-  ctx.log.info('jobs.settings', { models: models.length, strongest, cap });
-  return { models, strongest, cap };
+  const shareScores = input.shareScores ?? now.shareScores;
+  await ctx.db.query('insert into job_settings (org_id, models, strongest, cap, share_scores, set_by, set_at) values ($1, $2, $3, $4, $5, $6, now()) on conflict (org_id) do update set models = excluded.models, strongest = excluded.strongest, cap = excluded.cap, share_scores = excluded.share_scores, set_by = excluded.set_by, set_at = now()', [p.orgId, models, strongest, cap, shareScores, p.userId]);
+  ctx.log.info('jobs.settings', { models: models.length, strongest, cap, shareScores });
+  return { models, strongest, cap, shareScores };
 }

@@ -149,6 +149,16 @@ export function readOnlyGuard(): MiddlewareHandler<HubEnv> {
   };
 }
 
+/** A judge's agent (VAN-3216) reads the API and sends one grade: every other call, and every call to /mcp, is refused, so a reviewer never changes what it grades. */
+export function graderGuard(): MiddlewareHandler<HubEnv> {
+  return async (c, next) => {
+    const p = c.get('principal');
+    const reads = SAFE_METHODS.has(c.req.method) && c.req.method !== 'OPTIONS' && c.req.path.startsWith('/api/v1/');
+    if (p?.grader && !reads && !(c.req.method === 'POST' && c.req.path === '/api/v1/jobs/grades')) throw new HttpError(403, 'a reviewer reads, and writes only its grade (POST /api/v1/jobs/grades)');
+    await next();
+  };
+}
+
 /** A query parameter whose value may open something: a token, a seal, a sign-in code, a key. */
 const SECRET_PARAM = /token|secret|password|^seal$|^code$|^key$|^sig(nature)?$/i;
 

@@ -1,0 +1,11 @@
+name: recheck
+version: 1
+runs: workspace
+trigger: { on: stale }
+budget: { run: 2, window: 40, per: 7d }
+lives: 30m
+tools: { hub: work }
+risks: { strangers: false, private: false, acts: true }
+tests:
+  - task: A record changed from "Only the Shop API writes orders" to "Orders go through a queue; the order worker writes them". An approved item makes the Shop API retry a failed order insert. Say whether it still holds.
+    expect: [shaped]

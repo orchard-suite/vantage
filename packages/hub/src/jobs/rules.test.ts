@@ -132,7 +132,7 @@ describe('job templates by kind of space', () => {
 
     // A template that asks for the strongest model waits for the estate to name one.
     expect((await refusal(installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'whole-look' }))).message).toContain('names no strongest model yet');
-    expect(await putJobSettings(t.ctx, ada.principal, { models: ['model-a'], strongest: 'model-big' })).toEqual({ models: ['model-a'], strongest: 'model-big', cap: null });
+    expect(await putJobSettings(t.ctx, ada.principal, { models: ['model-a'], strongest: 'model-big' })).toEqual({ models: ['model-a'], strongest: 'model-big', cap: null, shareScores: false });
     const made = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'whole-look' });
     expect(made).toMatchObject({ model: 'strongest', trigger: { on: 'times' } });
 

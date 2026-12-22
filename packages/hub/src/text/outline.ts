@@ -30,7 +30,7 @@ import { listComments, onRecord } from '../comments.ts';
 import { listLine } from '../decisions/text.ts';
 import { schemeText } from '../decisions/numbering.ts';
 import { STATUSES, type DecisionStatus } from '../decisions/types.ts';
-import { badRequest } from '../http.ts';
+import { HttpError, badRequest } from '../http.ts';
 import { BUDGET, countLines, guideOutline, headingOutline, headings, schemaOutline } from '@vantage/mcp';
 import { DOCUMENTS_PART, HUB_SETTINGS, LOAD_BUDGETS, UNUSED_PART, listAddress, loadAddress, thingAddress, type Address } from './address.ts';
 import { pagePaths, readThing, recordAt, requireDocumentAt } from './things.ts';
@@ -61,6 +61,7 @@ import { readException } from '../standards/exception-write.ts';
 import { readStanding, standingsOutline } from '../tracking/standing-text.ts';
 import { readRoutine, routinesOutline } from '../tracking/routine-text.ts';
 import { installsOutline, readInstall } from '../jobs/install-text.ts';
+import { shippedJob, shippedJobsOutline, shippedJobText } from '../jobs/shipped.ts';
 import { readBudgets } from '../tracking/budget-text.ts';
 import { scopeOutline } from '../scopes/profile.ts';
 import { dayOf } from '../day.ts';
@@ -376,6 +377,12 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit(await standingsOutline(ctx, p), 'vantage_read delegations/<n>');
     case 'delegation':
       return fit((await readStanding(ctx, p, a.number)).text.split('\n'), `vantage_read delegations/${a.number}#acts`);
+    case 'jobs': {
+      if (!a.name) return fit(shippedJobsOutline().split('\n'), 'vantage_read jobs/<name>');
+      const job = shippedJob(a.name);
+      if (!job) throw new HttpError(404, `Vantage ships no job ${a.name}; outline jobs for the list`);
+      return fit(shippedJobText(job).split('\n').filter((l) => l.startsWith('#') || l.startsWith('- **')), `vantage_read jobs/${job.name}`);
+    }
     case 'installs':
       return fit(await installsOutline(ctx, p), 'vantage_read installs/<id>');
     case 'install':

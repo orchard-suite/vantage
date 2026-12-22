@@ -30,7 +30,7 @@ export const LIST_CSS = `
 .ls-list{display:grid;grid-template-columns:[pick] auto [mark] auto [key] max-content [title] minmax(0,1fr) var(--ls-props,);border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow:clip}
 .ls-group,.ls-rows{grid-column:1/-1;display:grid;grid-template-columns:subgrid}
 .ls-group+.ls-group{border-top:1px solid var(--line)}
-.ls-gh{grid-column:1/-1;position:sticky;top:0;z-index:2;display:flex;flex-direction:column;gap:3px;padding:10px 14px 9px;border-bottom:1px solid var(--line);background:var(--sunken);font-size:var(--fs-s)}
+.ls-gh{grid-column:1/-1;position:sticky;top:var(--topbar);z-index:2;display:flex;flex-direction:column;gap:3px;padding:10px 14px 9px;border-bottom:1px solid var(--line);background:var(--sunken);font-size:var(--fs-s)}
 .ls-gt{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
 .ls-gh b{font-weight:var(--w-strong);color:var(--ink)}
 .ls-gh .n,.bd-h .n{font:var(--w-medium) var(--fs-xs) var(--mono);color:var(--muted)}

@@ -1,0 +1,8 @@
+name: showcase
+version: 1
+runs: workspace
+trigger: { on: showcase }
+budget: { run: 2, window: 40, per: 7d }
+lives: 30m
+tools: { hub: plan }
+risks: { strangers: false, private: false, acts: true }
