@@ -208,7 +208,7 @@ button.dy-name{width:100%;border:0;border-right:1px solid var(--line);font:inher
 .dg-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .dg-bar .sp{flex:1}
 .dg-bar .btn.stop:hover{background:var(--bad-bg);color:var(--bad-ink);border-color:var(--bad-line)}
-.dg-side{position:sticky;top:16px;display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
+.dg-side{position:sticky;top:calc(var(--topbar) + 16px);display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel)}
 .dg-plain p{margin:0 0 8px;font-size:var(--fs-s);line-height:1.5}
 .dg-diff{list-style:none;margin:0;padding:8px;border-radius:var(--r-m);background:var(--sunken);font:var(--fs-xs)/1.6 var(--mono)}
 .dg-diff .del{color:var(--bad-ink)}

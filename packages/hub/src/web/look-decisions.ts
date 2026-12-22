@@ -53,7 +53,7 @@ export const DECISIONS_CSS = `
 .rec-body h2,.rec-around h2{margin:28px 0 8px;font:var(--w-strong) var(--fs-l) var(--font);color:var(--ink);letter-spacing:var(--tight)}
 .rec-body>h2:first-child{margin-top:0}
 .rec-around{display:flex;flex-direction:column;border-top:1px solid var(--line);padding-top:6px}
-.rec-rule{position:sticky;top:54px;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;box-shadow:var(--shadow);border:1px solid var(--warn-line);border-radius:var(--r-l);background:var(--warn-bg);color:var(--warn-ink)}
+.rec-rule{position:sticky;top:calc(var(--topbar) + 54px);z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;box-shadow:var(--shadow);border:1px solid var(--warn-line);border-radius:var(--r-l);background:var(--warn-bg);color:var(--warn-ink)}
 .rec-rule>p{flex:1 1 240px;margin:0}
 .rec-rev{flex:1 1 100%;margin:0;padding:10px 12px;border-radius:var(--r-m);background:var(--sunken);color:var(--ink);font:var(--fs-s)/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}
 .rec-rev .add{display:block;background:var(--ok-bg);color:var(--ok-ink)}

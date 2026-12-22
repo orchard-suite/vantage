@@ -237,7 +237,7 @@ export const JOURNAL_CSS = `
 .jr-legend li{display:inline-flex;align-items:center;gap:5px}
 .jr-legend i{flex:none;width:8px;height:8px;border-radius:var(--r-2xs)}
 .jr-body{display:grid;grid-template-columns:256px minmax(0,1fr);gap:48px;align-items:start;padding-top:8px;border-top:1px solid var(--line)}
-.jr-side{position:sticky;top:16px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;min-height:0}
+.jr-side{position:sticky;top:calc(var(--topbar) + 16px);max-height:calc(100vh - 32px - var(--topbar));display:flex;flex-direction:column;min-height:0}
 .jr-tabs{display:flex;gap:2px;margin:10px 0;padding:4px;border-radius:var(--r-m);background:var(--sunken)}
 .jr-tabs button{flex:1;height:26px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);font:500 var(--fs-s) var(--font);cursor:pointer}
 .jr-tabs button[aria-selected=true]{background:var(--raise);color:var(--ink);box-shadow:var(--shadow),0 0 0 1px var(--line)}

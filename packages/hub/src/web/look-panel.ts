@@ -120,7 +120,7 @@ export const PANEL_CSS = `:root{--oui-font:var(--font);--oui-mono:var(--mono);--
 .pb-checks{display:flex;flex-direction:column;max-height:200px;margin:0;padding:0;list-style:none;overflow:auto}
 .pb-checks.pb-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));max-height:180px}
 .pb-checks label{display:flex;align-items:center;gap:6px;min-height:28px;font-size:var(--fs-m);color:var(--ink)}
-.pb-preview{position:sticky;top:12px;min-width:0}
+.pb-preview{position:sticky;top:calc(var(--topbar) + 12px);min-width:0}
 @container main (max-width:899px){
 .pb-body{grid-template-columns:minmax(0,1fr)}
 .pb-preview{position:static}

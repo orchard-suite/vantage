@@ -42,7 +42,7 @@ export const HUB_CSS = `
 .hb-band .hb-cell,.hb-band .hb-node{height:100%}
 .hb-band .hb-node{grid-template-rows:auto 1fr auto}
 .hb-band .hb-st{align-self:end}
-.hb-drawer{position:sticky;top:72px;padding:20px 20px 22px;border-radius:var(--r-l);background:var(--panel);box-shadow:var(--shadow)}
+.hb-drawer{position:sticky;top:calc(var(--topbar) + 72px);padding:20px 20px 22px;border-radius:var(--r-l);background:var(--panel);box-shadow:var(--shadow)}
 .hb-drawer[data-inline]{position:static;box-shadow:inset 0 0 0 1px var(--line)}
 .hb-drawer h2{margin:2px 0 6px;font:400 var(--fs-3xl)/1.05 var(--display);color:var(--ink)}
 .hb-drawer>p{margin:0 0 14px;font-size:var(--fs-m);color:var(--ink2)}

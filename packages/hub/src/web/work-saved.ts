@@ -71,7 +71,7 @@ export function workViews(ws: Pick<AccessibleWorkspace, 'slug' | 'name' | 'role'
 export const WORK_SAVED_CSS = `
 .wk{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0 36px;align-items:start}
 .wk-main{display:flex;flex-direction:column;gap:12px;min-width:0}
-.wk-views{position:sticky;top:12px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.wk-views{position:sticky;top:calc(var(--topbar) + 12px);display:flex;flex-direction:column;gap:18px;min-width:0}
 .wk-views h3{margin:0 0 6px;padding:0 10px;font:var(--w-medium) var(--fs-xs)/1.4 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .wk-views ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .wk-views a{display:flex;align-items:baseline;gap:8px;min-height:32px;padding:6px 10px;border-radius:var(--r-m);color:var(--ink2);text-decoration:none}

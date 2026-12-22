@@ -39,7 +39,7 @@ export const STYLE_BUILDER_CSS = `
 .sb-file code{font-size:var(--fs-s);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sb-file .f-hint{grid-column:1/-1}
 .sb-check{display:flex;gap:8px;align-items:center;font-size:var(--fs-m)}
-.sb-preview{display:flex;flex-direction:column;gap:10px;min-width:0;position:sticky;top:12px}
+.sb-preview{display:flex;flex-direction:column;gap:10px;min-width:0;position:sticky;top:calc(var(--topbar) + 12px)}
 .sb-sheet{border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow:hidden}
 .sb-sheet img{display:block;width:100%;height:auto}
 .sb-deck{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
