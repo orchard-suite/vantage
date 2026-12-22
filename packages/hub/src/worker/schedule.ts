@@ -149,23 +149,35 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   return outcome;
 }
 
+/** The most minutes a worker that starts schedules for the time every worker was down, such as a release that replaced them all. */
+export const RESTART_CATCH_UP = 30;
+
 /**
  * Tracks which minutes this worker has handled and runs the matcher for
  * every minute since the last tick, up to a small cap, so a worker busy
- * with a long job catches up instead of skipping a schedule.
+ * with a long job catches up instead of skipping a schedule. A worker
+ * that starts reads the last minute any worker scheduled, so a minute no
+ * worker was up for (a briefing's time during a release) still runs, a
+ * few minutes late; the schedule keys make a minute another worker
+ * already took a no-op.
  */
-export function createScheduler(ctx: AppContext, maxCatchUp = 5): { tick(now?: Date): Promise<ScheduleOutcome[]> } {
+export function createScheduler(ctx: AppContext, maxCatchUp = 5, restartCatchUp = RESTART_CATCH_UP): { tick(now?: Date): Promise<ScheduleOutcome[]> } {
   let last: string | undefined;
+  let cap = maxCatchUp;
   return {
     async tick(now = new Date()) {
       const out: ScheduleOutcome[] = [];
       const current = minuteKey(now);
       if (last === current) return out;
+      if (!last) {
+        const kept = (await ctx.db.query<{ minute: string }>('select minute from schedule_clock where id = 1'))[0]?.minute;
+        if (kept && kept < current) [last, cap] = [kept, restartCatchUp];
+      }
       const minutes: Date[] = [];
       if (last) {
         const from = new Date(`${last}:00.000Z`).getTime() + 60_000;
-        for (let t = from; t <= now.getTime() && minutes.length < maxCatchUp; t += 60_000) minutes.push(new Date(t));
-        if (minutes.length === maxCatchUp && minutes[minutes.length - 1]!.getTime() < now.getTime() - 60_000) ctx.log.warn('schedule.catchup.capped', { from: last, to: current, cap: maxCatchUp });
+        for (let t = from; t <= now.getTime() && minutes.length < cap; t += 60_000) minutes.push(new Date(t));
+        if (minutes.length === cap && minutes[minutes.length - 1]!.getTime() < now.getTime() - 60_000) ctx.log.warn('schedule.catchup.capped', { from: last, to: current, cap });
       } else minutes.push(now);
       if (minutes.length === 0 || minuteKey(minutes[minutes.length - 1]!) !== current) minutes.push(now);
       for (const m of minutes)
@@ -176,6 +188,8 @@ export function createScheduler(ctx: AppContext, maxCatchUp = 5): { tick(now?: D
           }),
         );
       last = current;
+      cap = maxCatchUp;
+      await ctx.db.query('insert into schedule_clock (id, minute) values (1, $1) on conflict (id) do update set minute = greatest(schedule_clock.minute, excluded.minute)', [current]);
       return out;
     },
   };
