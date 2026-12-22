@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.157.5](https://github.com/orchard-suite/vantage/compare/v7.157.4...v7.157.5) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** say your manager on a teams mark ([a0dab2b](https://github.com/orchard-suite/vantage/commit/a0dab2b0c79fc0e7f309637276157f830e060b9a))
+
 ## [7.157.4](https://github.com/orchard-suite/vantage/compare/v7.157.3...v7.157.4) (2026-12-22)
 
 ### Bug Fixes
