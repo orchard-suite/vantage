@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.150.0](https://github.com/orchard-suite/vantage/compare/v7.149.1...v7.150.0) (2026-12-22)
+
+### Features
+
+* **vantage:** show html slides live, draw later ([b044501](https://github.com/orchard-suite/vantage/commit/b044501509802984309babd8061f3cc5bd1ef9d5))
+
 ## [7.149.1](https://github.com/orchard-suite/vantage/compare/v7.149.0...v7.149.1) (2026-12-22)
 
 ### Bug Fixes
