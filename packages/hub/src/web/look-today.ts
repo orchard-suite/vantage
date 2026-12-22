@@ -10,7 +10,13 @@
  * ribbon has its own look (look-day.ts); its transcript reader is here.
  */
 export const TODAY_CSS = `
-.td-page{display:flex;flex-direction:column;gap:20px;width:100%;padding:6px 0 48px}
+.td-page{display:flex;flex-direction:column;gap:12px;width:100%;padding:2px 0 48px}
+.td-page>.phead{padding:0;border:0;column-gap:14px;min-height:40px}
+.td-page>.phead>.plead{grid-column:1;grid-row:1}
+.td-page>.phead>.pacts{grid-column:3;grid-row:1}
+.td-page>.phead .pmain{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 18px}
+.td-page>.phead h1{white-space:nowrap}
+.td-ds{display:none}
 .td-facts{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin:0;font-size:var(--fs-m);color:var(--muted)}
 .td-facts a,.td-facts span{display:inline-flex;align-items:baseline;gap:6px;min-height:24px;color:var(--muted);text-decoration:none}
 .td-facts a:hover{color:var(--ink)}
@@ -189,6 +195,7 @@ export const TODAY_CSS = `
 .dw-wide .dd-just>.dd-acts{grid-column:3}
 .dw-wide .dd-just b{font-size:var(--fs-xl)}
 .dw-narrow{display:none}
+.dw-head{display:none}
 .dw-small .dd-just,.dw-narrow .dd-just{margin:12px 0 0;padding:10px 12px}
 .dw-small .dd-just b,.dw-narrow .dd-just b{font-size:var(--fs-xl)}
 .dw-strip{margin-top:12px}
@@ -226,6 +233,9 @@ export const TODAY_CSS = `
 .td-side>.wg{break-inside:avoid;margin-bottom:14px}
 }
 @container main (max-width:899px){
+.td-page>.phead .pmain{display:contents}
+.td-page>.phead .ptitle{grid-column:2;grid-row:1}
+.td-page>.phead .psub{grid-column:1/-1;grid-row:2}
 .td-cols{grid-template-columns:minmax(0,1fr)}
 .td-side{flex-direction:row;flex-wrap:wrap;align-items:stretch}
 .td-side>.wg{flex:1 1 250px}
@@ -245,11 +255,16 @@ export const TODAY_CSS = `
 .ak-row>.ak-acts{grid-column:3;grid-row:2}
 .ak-rq{grid-row:3}
 .td-eda{margin-left:0}
-.td-page{gap:16px}
+.td-page{gap:10px}
+.td-page>.phead.lead{grid-template-columns:auto minmax(0,1fr) auto;row-gap:4px}
+.td-page>.phead h1{font-size:var(--fs-2xl)}
+.td-dl,.td-cl{display:none}
+.td-ds{display:inline}
 .td-line>.btn{margin-left:auto}
 .td-facts{order:2;flex-basis:100%}
 .dw-wide{display:none}
 .dw-narrow{display:block}
+.dw-head{display:block}
 .wg-day.wg-l{padding:12px 14px 14px;border-radius:var(--r-l);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line)}
 .ak-next{padding:16px}
 .ak-t{font-size:var(--fs-2xl)}

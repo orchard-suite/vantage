@@ -1,8 +1,8 @@
 /**
- * Each lane's filter on Your day (VAN-5056): a small button under the
- * lane's name says what the lane shows in two words, and turns to the
- * accent once the person changed it from the default, so a hidden kind is
- * never a surprise. A press opens its card at the button, over the ribbon.
+ * Each lane's filter on Your day (VAN-5056): a small funnel at the end of
+ * the lane's name, whose tip says what the lane shows in two words. It
+ * turns to the accent once the person changed it from the default, so a
+ * hidden kind is never a surprise. A press opens its card at the button, over the ribbon.
  * Comms picks mail and Teams, each way, whether only real people count,
  * which channel posts, and which mail; it says what "Real people only" hid
  * today. Every other lane picks its kinds. A pick is saved for the person
@@ -33,12 +33,11 @@ export function laneWord(lanes: DayLanes, lane: LaneName): string {
   return c.people ? 'People only' : 'Everything';
 }
 
-/** The button under a lane's name. */
+/** The funnel at the end of a lane's name. */
 export function LaneButton({ lanes, lane, open, onOpen }: { readonly lanes: DayLanes; readonly lane: LaneName; readonly open: boolean; readonly onOpen: (el: HTMLElement) => void }) {
   return (
-    <button type="button" className={`rb-filt${changed(lanes, lane) ? ' on' : ''}`} aria-expanded={open} aria-label={`What ${NAME[lane]} shows: ${laneWord(lanes, lane)}`} onClick={(e) => onOpen(e.currentTarget)}>
-      <Icon name="filter" size={10} />
-      <span>{laneWord(lanes, lane)}</span>
+    <button type="button" className={`rb-filt${changed(lanes, lane) ? ' on' : ''}`} aria-expanded={open} aria-label={`What ${NAME[lane]} shows: ${laneWord(lanes, lane)}`} title={`Shows: ${laneWord(lanes, lane)}`} onClick={(e) => onOpen(e.currentTarget)}>
+      <Icon name="filter" size={11} />
     </button>
   );
 }

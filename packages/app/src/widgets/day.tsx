@@ -3,7 +3,8 @@
  * screen, it is the stage across the top of Today: what is on now and next,
  * what came since the person last looked, and the ribbon with Calendar,
  * Comms, Work, Made for you, and Agents on an elastic axis, each lane
- * filtered by the person's own picks. At its small
+ * filtered by the person's own picks; its header is the ribbon's strip,
+ * one line with what is on now and what came since. At its small
  * size, and at its large size on a phone, it is an instrument: how many
  * conversations, a strip of the working hours, and the meeting just
  * ended. The full day is a press away at either size. The hub's own rows
@@ -11,7 +12,7 @@
  * it is read again each minute while the page is open, so a transcript
  * shows soon after Teams posts it.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
@@ -185,28 +186,36 @@ export function DayWidget({ size }: { readonly size: WidgetSize }) {
   const hint = c ? [m && !m.today ? m.label : '', c.talks ? plural(c.talks, 'conversation') : '', c.in ? `${c.in} in` : '', c.out ? `${c.out} sent` : '', c.closed ? `${c.closed} closed` : ''].filter(Boolean).join(', ') : '';
   const just = m?.today && m.fold.justEnded ? activityOf(m.fold.chapters).find((a) => a.id === m.fold.justEnded) : undefined;
   const wide = size === 'l';
+  const tools = (
+    <span className="td-arrows">
+      <button type="button" className="dd-open" disabled={!m} onClick={() => setFull(true)}>
+        <Icon name="expand" size={13} />
+        Full day
+      </button>
+      <button type="button" className="td-arrow" aria-label="The day before" disabled={!m} onClick={() => m && setDay(m.prev)}>
+        <Icon name="left" size={14} />
+      </button>
+      <button type="button" className="td-arrow" aria-label="The day after" disabled={!m?.next} onClick={() => m?.next && setDay(m.next)}>
+        <Icon name="right" size={14} />
+      </button>
+    </span>
+  );
+  /** The widget's header; on the stage it is the ribbon's strip, with now, since, and the key between its name and its controls. */
+  const head = (between?: ReactNode, key?: ReactNode) => (
+    <Head kind="day" size={size} icon="clock" hint={wide ? hint : m && !m.today ? m.label : undefined} between={between}>
+      {key}
+      {tools}
+    </Head>
+  );
   return (
     <section className={`wg wg-day wg-${size}${wide ? '' : ' wg-ins'}`} id="day" aria-label="Your day">
-      <Head kind="day" size={size} icon="clock" hint={wide ? hint : m && !m.today ? m.label : undefined}>
-        <span className="td-arrows">
-          <button type="button" className="dd-open" disabled={!m} onClick={() => setFull(true)}>
-            <Icon name="expand" size={13} />
-            Full day
-          </button>
-          <button type="button" className="td-arrow" aria-label="The day before" disabled={!m} onClick={() => m && setDay(m.prev)}>
-            <Icon name="left" size={14} />
-          </button>
-          <button type="button" className="td-arrow" aria-label="The day after" disabled={!m?.next} onClick={() => m?.next && setDay(m.next)}>
-            <Icon name="right" size={14} />
-          </button>
-        </span>
-      </Head>
+      {wide && m ? <div className="dw-head">{head()}</div> : head()}
       {m ? (
         <>
           <Gaps gaps={m.gaps} own={!all.data && !all.isError} sees={m.sees} empty={!m.fold.chapters.length && !m.fold.beside.length} />
           {wide ? (
             <div className="dw-wide">
-              <Ribbon m={m} now={now} since={m.today ? look.data?.since ?? undefined : undefined} read={setReading} pick={pick} />
+              <Ribbon m={m} now={now} since={m.today ? look.data?.since ?? undefined : undefined} read={setReading} pick={pick} strip={head} />
             </div>
           ) : null}
           <div className={wide ? 'dw-narrow' : 'dw-small'}>

@@ -1,6 +1,7 @@
 /**
- * Today (VAN-5057, VAN-5058): one line with the date and the counts that
- * matter, each a link; then the widgets the person keeps, each at its
+ * Today (VAN-5057, VAN-5058): one line with the switcher among the
+ * reader's dashboards, the date, and the counts that matter, each a link;
+ * then the widgets the person keeps, each at its
  * size, placed by the hub. The day at its large size is the stage across
  * the top; the next ask leads the main column with the queue and Ask
  * Sprout under it; the instruments sit beside them, and on a phone they
@@ -29,17 +30,24 @@ import { Icon } from '../kit/icon.tsx';
 import { DisplayPop } from '../kit/controls.tsx';
 import { CustomizeContext, type Customize } from '../widgets/frame.tsx';
 import { Widget } from '../widgets/registry.tsx';
-import { HomeTabsBar } from './home-tabs.tsx';
+import { HomeSwitch } from './home-tabs.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 
-/** The line: the date, then each count that matters as a link to what it counts. */
+/** The line: the switcher, the date, then each count that matters as a link to what it counts. */
 function Line({ m, shows, editing, flip, tools }: { readonly m: ViewOf<'today'>; readonly shows: (k: WidgetKind) => boolean; readonly editing: boolean; readonly flip: () => void; readonly tools?: ReactNode }) {
-  const day = new Date(m.at).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const at = new Date(m.at);
+  const day = at.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const short = at.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   const { asks, shipped, behind, stopped, risk } = m.counts;
   return (
     <PageHeader
-      tile={{ form: 'icon', icon: 'sun' }}
-      title={day}
+      lead={<HomeSwitch tabs={m.tabs} at="today" />}
+      title={
+        <>
+          <span className="td-dl">{day}</span>
+          <span className="td-ds" aria-hidden="true">{short}</span>
+        </>
+      }
       sub={[
         <span key="f" className="td-facts">
         {asks ? (
@@ -82,9 +90,9 @@ function Line({ m, shows, editing, flip, tools }: { readonly m: ViewOf<'today'>;
       actions={
         <>
           {tools}
-          <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={flip}>
+          <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} aria-label={editing ? 'Done' : 'Customize'} onClick={flip}>
             <Icon name="sliders" size={13} />
-            {editing ? 'Done' : 'Customize'}
+            <span className="td-cl">{editing ? 'Done' : 'Customize'}</span>
           </button>
         </>
       }
@@ -228,7 +236,6 @@ export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
   return (
     <CustomizeContext.Provider value={editing ? customize : undefined}>
       <div className={`td-page${editing ? ' editing' : ''}`}>
-        <HomeTabsBar tabs={view.tabs} at="today" />
         <Line m={view} shows={shows} editing={editing} flip={() => setEditing((e) => !e)} tools={editing ? <Tools hidden={view.hidden} notYet={view.notYet} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} early={(k) => save({ ...kept(), shown: [...view.shown, k] })} reset={() => save({ hidden: [], sizes: {}, shown: [] })} undo={before ? () => save(before, true) : undefined} /> : undefined} />
         {editing ? <Help /> : null}
         {at('top').map(draw)}

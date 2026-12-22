@@ -205,10 +205,13 @@ export function MarkTile({ tile: t }: { readonly tile: Tile }) {
  * A page's header (VAN-5067 point 2): its mark tile, its title at the one
  * title size, the facts under it set apart by gaps, and the page's controls
  * and any mode's controls on the title line. Words that explain the page sit
- * behind a help button on the title, never on a line of their own.
+ * behind a help button on the title, never on a line of their own. `lead`
+ * takes the tile's place for a page whose first control says where the
+ * reader is, such as Today's switcher among the reader's dashboards.
  */
 export function PageHeader({
   tile,
+  lead,
   title,
   titleId,
   editor,
@@ -218,7 +221,8 @@ export function PageHeader({
   actions,
   waits,
 }: {
-  readonly tile: Tile;
+  readonly tile?: Tile;
+  readonly lead?: ReactNode;
   readonly title: ReactNode;
   readonly titleId?: string;
   /** In place of the title while it is renamed. */
@@ -234,8 +238,8 @@ export function PageHeader({
 }) {
   const parts = (sub ?? []).filter((s) => s !== null && s !== undefined && s !== false && s !== '');
   return (
-    <header className={`phead${above ? ' above' : ''}`}>
-      <MarkTile tile={tile} />
+    <header className={`phead${above ? ' above' : ''}${lead ? ' lead' : ''}`}>
+      {lead ? <div className="plead">{lead}</div> : tile ? <MarkTile tile={tile} /> : null}
       <div className="pmain">
         {above ? <div className="pabove">{above}</div> : null}
         <div className="ptitle">

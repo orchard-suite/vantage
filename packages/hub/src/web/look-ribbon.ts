@@ -10,14 +10,20 @@
  * from outside, a small dot sorted into Other, an amber halo from the
  * manager, a red corner marked important, struck through when deleted or
  * archived since. A Teams chat is a speech bubble, its tail toward the
- * line, and a channel's post a bubble with #. Under each lane's name a
- * small button opens what the lane shows; it takes the accent once the
- * person changed it.
+ * line, and a channel's post a bubble with #. Each lane's name is one line
+ * that ends in a small funnel, which opens what the lane shows; it takes
+ * the accent and a dot once the person changed it. Over the ribbon, one
+ * strip: the day's name, now, since, the key, and the day's controls.
  */
 export const RIBBON_CSS = `
 .rb-box{position:relative;border-radius:var(--r-l);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
-.rb-head{display:flex;flex-direction:column;gap:8px;padding:12px 16px 12px;border-bottom:1px solid var(--line)}
-.rb-nn{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.rb-box>.wg-h{flex-wrap:nowrap;gap:4px 14px;min-height:40px;padding:5px 8px 5px 14px;border-bottom:1px solid var(--line)}
+.rb-box>.wg-h>.wg-g{flex:0 0 0}
+.rb-box>.wg-h .wg-hint{white-space:nowrap}
+.rb-head{flex:1 1 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0}
+.rb-nn{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.rb-head .rb-slot,.rb-head .rb-since{min-height:28px;padding:0 0 0 14px;border-radius:0;background:none;box-shadow:inset 1px 0 0 var(--line)}
+.rb-head .rb-slot.s-unseen{box-shadow:inset 1px 0 0 var(--line)}
 .rb-slot{display:inline-flex;align-items:center;gap:8px;min-height:34px;max-width:100%;padding:4px 6px 4px 12px;border-radius:var(--r-ml);background:var(--sunken);font-size:var(--fs-m);color:var(--ink)}
 .rb-slot small{font:var(--w-medium) var(--fs-xs)/1 var(--font);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .rb-slot b{font-weight:var(--w-medium)}
@@ -31,21 +37,21 @@ export const RIBBON_CSS = `
 .rb-sb:hover{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line2)}
 .rb-mono{font:400 var(--fs-s)/1.2 var(--mono);color:var(--muted);white-space:nowrap}
 .rb-slot .btn.sm{height:26px}
-.rb-since{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;font-size:var(--fs-m);color:var(--ink2)}
+.rb-since{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:var(--fs-m);color:var(--ink2)}
 .rb-since b{font-weight:var(--w-medium);color:var(--ink)}
 .rb-sl{padding:0;border:0;border-bottom:1px solid var(--line2);background:none;color:var(--ink2);font:inherit;cursor:pointer}
 .rb-sl:hover{color:var(--ink);border-bottom-color:var(--ink2)}
-.rb-scroll{--name:132px;overflow-x:auto;overflow-y:hidden;border-radius:0 0 var(--r-l) var(--r-l);scrollbar-width:thin}
+.rb-scroll{--name:232px;overflow-x:auto;overflow-y:hidden;border-radius:0 0 var(--r-l) var(--r-l);scrollbar-width:thin}
 .rb-box>.rb-scroll:first-child{border-radius:var(--r-l)}
 .rb-grid{position:relative;display:grid;grid-template-columns:var(--name) auto;min-width:100%}
-.rb-name{position:sticky;left:0;z-index:6;display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0;padding:0 12px 0 16px;background:var(--panel);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
-.rb-name b{display:flex;align-items:center;gap:6px;font:var(--w-medium) var(--fs-xs)/1 var(--font);letter-spacing:var(--caps-track);text-transform:uppercase;color:var(--ink2);white-space:nowrap}
+.rb-name{position:sticky;left:0;z-index:6;display:flex;align-items:center;gap:7px;min-width:0;min-height:30px;padding:0 6px 0 14px;background:var(--panel);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.rb-name b{display:flex;align-items:center;gap:6px;font:var(--w-medium) var(--fs-s)/1 var(--font);color:var(--ink2);white-space:nowrap}
 .rb-name b svg{flex:none;color:var(--k)}
-.rb-name>span{font:400 var(--fs-s)/1.3 var(--mono);color:var(--muted);white-space:nowrap}
+.rb-name>.rb-n{min-width:0;overflow:hidden;text-overflow:ellipsis;font:400 var(--fs-xs)/1.3 var(--mono);color:var(--muted);white-space:nowrap}
 .rb-more{color:var(--muted)}
 .rb-more:hover{color:var(--ink)}
-.rb-corner{align-items:flex-start;justify-content:center}
-.rb-back{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 9px;border:0;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:var(--w-medium) var(--fs-s)/1 var(--font);cursor:pointer}
+.rb-corner{align-items:center;justify-content:flex-start;min-height:0}
+.rb-back{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 9px;border:0;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:var(--w-medium) var(--fs-s)/1 var(--font);cursor:pointer}
 .rb-track{position:relative;border-bottom:1px solid var(--line)}
 .rb-grid>.rb-track:last-child,.rb-grid>.rb-name:nth-last-child(2){border-bottom:0}
 .rb-bg{position:absolute;top:0;bottom:0;left:var(--name);pointer-events:none}
@@ -54,14 +60,14 @@ export const RIBBON_CSS = `
 .rb-seg.g-cap{background:color-mix(in srgb,var(--sunken) 60%,transparent)}
 .rb-wash{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 7%,transparent) 40%);border-left:1px dashed color-mix(in srgb,var(--accent) 45%,transparent)}
 .rb-now{position:absolute;top:0;bottom:0;z-index:4;width:2px;margin-left:-1px;background:var(--accent)}
-.rb-axis{height:34px}
-.rb-hl{position:absolute;top:11px;padding-left:6px;font:400 var(--fs-s)/1 var(--mono);color:var(--ink2);white-space:nowrap}
+.rb-axis{height:26px}
+.rb-hl{position:absolute;top:7px;padding-left:6px;font:400 var(--fs-s)/1 var(--mono);color:var(--ink2);white-space:nowrap}
 .rb-hl.dim{color:var(--faint)}
 .rb-cap{position:absolute;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 4px;border:0;background:none;color:var(--muted);font:var(--w-medium) var(--fs-xs)/1.2 var(--font);white-space:nowrap;cursor:pointer}
 .rb-cap em{font-style:normal;font-weight:400;color:var(--faint)}
 .rb-cap:hover{color:var(--ink)}
-.rb-fold{position:absolute;top:7px;z-index:5;display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border:0;border-radius:var(--r-pill);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);font:var(--w-medium) var(--fs-xs)/1 var(--font);cursor:pointer}
-.rb-nowl{position:absolute;top:7px;z-index:5;transform:translateX(-50%);padding:2px 8px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:var(--w-medium) var(--fs-xs)/16px var(--font);white-space:nowrap}
+.rb-fold{position:absolute;top:3px;z-index:5;display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border:0;border-radius:var(--r-pill);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);font:var(--w-medium) var(--fs-xs)/1 var(--font);cursor:pointer}
+.rb-nowl{position:absolute;top:4px;z-index:5;transform:translateX(-50%);padding:2px 8px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:var(--w-medium) var(--fs-xs)/16px var(--font);white-space:nowrap}
 .rb-st{position:absolute;top:5px;height:18px;display:flex;align-items:center;padding:0 8px;border:0;border-radius:var(--r-xs);color:var(--ink);font:var(--w-medium) var(--fs-xs)/16px var(--font);white-space:nowrap;overflow:hidden;cursor:pointer}
 .rb-st span{overflow:hidden;text-overflow:ellipsis}
 .rb-st.s-oof{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--path-violet) 38%,var(--panel)) 0 6px,color-mix(in srgb,var(--path-violet) 20%,var(--panel)) 6px 12px)}
@@ -125,12 +131,12 @@ export const RIBBON_CSS = `
 .rb-pulse rect:hover,.rb-pulse rect[aria-expanded=true]{fill:var(--ink)}
 .rb-pulse rect:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .rb-ev:focus-visible,.rb-st:focus-visible,.rb-dot:focus-visible,.rb-many:focus-visible,.rb-ask:focus-visible,.rb-pin:focus-visible,.rb-cap:focus-visible,.rb-fold:focus-visible,.rb-back:focus-visible,.rb-sb:focus-visible,.rb-sl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.rb-key{position:absolute;right:12px;bottom:8px;z-index:7;max-width:min(560px,calc(100% - 24px));display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--muted);font-size:var(--fs-s)}
-.rb-key summary{padding:3px 10px;border-radius:var(--r-pill);background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);list-style:none;cursor:pointer}
+.rb-key{position:relative;flex:none;color:var(--muted);font-size:var(--fs-s)}
+.rb-key summary{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:var(--r-pill);color:var(--ink2);list-style:none;cursor:pointer}
+.rb-key summary:hover,.rb-key[open] summary{background:var(--hover);color:var(--ink)}
 .rb-key summary::-webkit-details-marker{display:none}
-.rb-key[open]{padding:10px 12px;border-radius:var(--r-ml);background:var(--raise);box-shadow:var(--shadow3)}
-.rb-key[open] summary{display:none}
-.rb-key span{display:inline-flex;align-items:center;gap:8px}
+.rb-keys{position:absolute;right:0;top:calc(100% + 6px);z-index:31;width:min(560px,calc(100vw - 48px));display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 12px;border-radius:var(--r-ml);background:var(--raise);box-shadow:var(--shadow3)}
+.rb-keys span{display:inline-flex;align-items:center;gap:8px}
 .rb-key .rb-dot{position:relative;margin:0;cursor:default;flex:none}
 .rb-key .rb-dot::after{content:none}
 .rb-key .rb-dot.m-gone::after{content:''}
@@ -157,9 +163,10 @@ export const RIBBON_CSS = `
 .rb-dot.m-said.m-face img{border-radius:inherit}
 .rb-dot.m-chan:not(.m-face){width:16px;height:16px;margin:-2px 0 0 -8px;display:grid;place-items:center;color:var(--panel);font:var(--w-strong) 9px/1 var(--font)}
 .rb-hash{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:var(--r-xs);display:grid;place-items:center;background:var(--k);box-shadow:0 0 0 1.5px var(--panel);color:var(--panel);font:var(--w-strong) 7px/1 var(--font);font-style:normal}
-.rb-filt{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;height:20px;margin-top:2px;padding:0 7px;border:0;border-radius:var(--r-s);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);font:var(--w-medium) var(--fs-xs)/1 var(--font);cursor:pointer;white-space:nowrap}
-.rb-filt:hover,.rb-filt[aria-expanded=true]{color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink2)}
-.rb-filt.on{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent-ink)}
+.rb-filt{position:relative;flex:none;display:inline-grid;place-items:center;width:24px;height:24px;margin-left:auto;padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--faint);cursor:pointer}
+.rb-filt:hover,.rb-filt[aria-expanded=true]{background:var(--hover);color:var(--ink)}
+.rb-filt.on{background:var(--accent-soft);color:var(--accent-ink)}
+.rb-filt.on::after{content:'';position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
 .rb-filt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lf-pop{width:360px;max-height:min(560px,80vh);overflow:auto}
 .lf-pop::before{content:none}
@@ -210,12 +217,13 @@ export const RIBBON_CSS = `
 .dd-chip.c-warn{background:var(--warn-bg);box-shadow:none;color:var(--warn-ink)}
 .dd-chip.c-acc{background:var(--accent-soft);box-shadow:none;color:var(--accent-ink)}
 .rb-box.narrow .rb-scroll{--name:52px}
-.rb-box.narrow .rb-name{align-items:center;padding:0 6px}
-.rb-box.narrow .rb-name b span,.rb-box.narrow .rb-name>span,.rb-box.narrow .rb-filt span{display:none}
-.rb-box.narrow .rb-filt{align-self:center;width:28px;height:24px;justify-content:center;padding:0}
+.rb-box.narrow .rb-name{gap:2px;padding:0 2px 0 8px}
+.rb-box.narrow .rb-name b span,.rb-box.narrow .rb-name>.rb-n{display:none}
 .rb-box.narrow .rb-name b svg{width:16px;height:16px}
-.rb-box.narrow .rb-head{padding:10px 12px}
 .rb-box.narrow .rb-slot .btn.sm,.rb-box.narrow .rb-pa .btn{min-height:44px}
-.rb-box.narrow .rb-key{position:static;margin:8px 12px 10px}
+.rb-box.narrow>.wg-h{flex-wrap:wrap;padding:6px 6px 6px 12px}
+.rb-box.narrow>.wg-h>.wg-g{flex:1}
+.rb-box.narrow .rb-head{order:9;flex-basis:100%}
+.rb-box.narrow .rb-head :is(.rb-slot,.rb-since){padding-left:0;box-shadow:none}
 .rb-box.narrow .rb-ev,.rb-box.narrow .rb-st,.rb-box.narrow .rb-ask,.rb-box.narrow .rb-hl,.rb-box.narrow .rb-cap,.rb-box.narrow .rb-nowl{font-size:var(--fs-s)}
 `;

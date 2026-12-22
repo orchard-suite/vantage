@@ -2549,8 +2549,8 @@ signs them in. `/go` with no act lists every act.
 A dashboard is a name and widgets in order, each at a size its kind
 offers. Its address is `<space>/dashboards/<slug>`; `<space>/dashboards`
 lists a space's, its Overview first. A person's own live in their
-personal space (`~`) and are tabs beside Today. A space's are tabs on the
-space's page, and every member gets them beside Today after their own;
+personal space (`~`) and are in the switcher beside Today. A space's are tabs on the
+space's page, and every member gets them in that switcher after their own;
 only the space's owner changes them. A space's page opens on its
 Overview, `<space>/dashboards/overview`: the hub lays it out from what the
 space holds until a write saves it, and a write of empty text gives the
@@ -6972,7 +6972,7 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   is in. A post by a bot, an app, a Workflow, or a card with no words is
   no person's and is left out.
 - The day follows the person's own picks for each lane (`day.lanes`, set
-  from the filter under each lane's name on Today): mail and Teams chats
+  from the filter at the end of each lane's name on Today): mail and Teams chats
   and channels, each in and sent; real people only (on by default, it
   leaves out bots and alert mailboxes); people outside the organization;
   channel posts from anyone in the person's teams or only those that name
@@ -7009,8 +7009,8 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   amber corner badge, an alert as a bell), a Work lane where each ask spans from when it came to when it
   was settled (asks that came together and stand the same are one span
   with a count, whose card lists each), a Made for you lane, and the agents' runs.
-  Under each lane's name a button says what it shows and opens its
-  filter; it takes the accent once the person changed it. A mark opens a
+  Each lane's name ends in a small funnel that opens its filter; it
+  takes the accent once the person changed it. A mark opens a
   card over the ribbon where it was pressed, and the full day is a press
   away. On a phone the day is a small card: its numbers, the working
   hours as one strip, and the meeting just ended. A person downloads a
