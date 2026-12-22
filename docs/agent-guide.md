@@ -2589,9 +2589,9 @@ story, and the reasons as chips), `space-moves` (large only: the move to
 make first, then what to unstick, decide, and tidy, each with the items
 it names and its acts, then the ways to start something new),
 `space-pulse` (its numbers, chosen by what the space is: its last two
-weeks when it keeps work, its tracker's work by step when its work runs
-in another tracker, what the areas under it finished when it keeps
-none), `space-under` (the scopes under the one it serves, worst first), `space-work` (small,
+weeks when it keeps work, its tracker's work by step when live copies
+carry its work and it holds no item of its own, what the areas under
+it finished when it keeps none), `space-under` (the scopes under the one it serves, worst first), `space-work` (small,
 Moving: what is in progress, split by state), `space-orders` (In
 motion), `space-goals` (small, the five furthest behind against their
 pace), `space-incoming` (what was filed this week, and who filed it),
