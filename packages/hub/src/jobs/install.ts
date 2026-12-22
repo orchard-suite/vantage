@@ -114,11 +114,13 @@ export interface Install extends Settings {
   readonly values: Values;
   /** Where its runs may write, as its template said when it was installed (VAN-2024). */
   readonly fence: Fence | null;
+  /** The job of the same person it starts after, as its template says now (VAN-3217). */
+  readonly after: string | null;
 }
 
 export type InstallData =
   /** One installed before VAN-3210 names no `outside`, and folds to strict. */
-  | ({ readonly type: 'installed'; readonly workspaceId: string; readonly template: string; readonly mode: Mode; readonly people: readonly string[]; readonly request: string | null; readonly rule?: string | null; readonly options?: readonly Option[]; readonly fence?: Fence | null } & Omit<Settings, 'outside'> & { readonly outside?: Outside })
+  | ({ readonly type: 'installed'; readonly workspaceId: string; readonly template: string; readonly mode: Mode; readonly people: readonly string[]; readonly request: string | null; readonly rule?: string | null; readonly options?: readonly Option[]; readonly fence?: Fence | null; readonly after?: string | null } & Omit<Settings, 'outside'> & { readonly outside?: Outside })
   /** Values picked for the template's settings: the workspace job's, or one person's. */
   | { readonly type: 'valued'; readonly values: Values; readonly person?: string }
   | ({ readonly type: 'changed' } & Partial<Settings>)
@@ -126,7 +128,9 @@ export type InstallData =
   | { readonly type: 'named'; readonly add: readonly string[]; readonly remove: readonly string[] }
   /** A switch: the workspace job's, or one person's on a personal job. The actor may be an admin acting for them. */
   | { readonly type: 'switched'; readonly on: boolean; readonly person?: string }
-  | { readonly type: 'removed' };
+  | { readonly type: 'removed' }
+  /** What its template says now of its settings and the job it starts after (VAN-3217): the hub follows a new version of it, and no person acts. */
+  | { readonly type: 'templated'; readonly options: readonly Option[]; readonly after: string | null };
 
 export interface InstallEvent {
   readonly position: number;
@@ -143,7 +147,7 @@ export function foldInstall(before: Install | undefined, e: InstallEvent, orgId:
   if (d.type === 'installed') {
     if (before) throw new Error(`install ${e.installId} is made twice`);
     const people = d.mode === 'personal' ? d.people.map((user) => ({ user, on: false, by: null, at: null })) : [];
-    return { id: e.installId, orgId, workspaceId: d.workspaceId, template: d.template, mode: d.mode, acts: d.acts, model: d.model, budget: d.budget, guidance: d.guidance, trigger: d.trigger, outside: d.outside ?? 'strict', onBy: null, onAt: null, people, request: d.request, installedBy: e.actorId ?? '', installedAt: e.at, removedAt: null, removedBy: null, position: e.position, rule: d.rule ?? null, options: d.options ?? [], values: {}, fence: d.fence ?? null };
+    return { id: e.installId, orgId, workspaceId: d.workspaceId, template: d.template, mode: d.mode, acts: d.acts, model: d.model, budget: d.budget, guidance: d.guidance, trigger: d.trigger, outside: d.outside ?? 'strict', onBy: null, onAt: null, people, request: d.request, installedBy: e.actorId ?? '', installedAt: e.at, removedAt: null, removedBy: null, position: e.position, rule: d.rule ?? null, options: d.options ?? [], values: {}, fence: d.fence ?? null, after: d.after ?? null };
   }
   if (!before) throw new Error(`event ${e.id} comes before install ${e.installId} was made`);
   const s = { ...before, position: e.position };
@@ -165,6 +169,8 @@ export function foldInstall(before: Install | undefined, e: InstallEvent, orgId:
       return { ...s, people: before.people.map((x) => (x.user === d.person ? { ...x, values: d.values } : x)) };
     case 'removed':
       return { ...s, removedAt: before.removedAt ?? e.at, removedBy: before.removedBy ?? e.actorId };
+    case 'templated':
+      return { ...s, options: d.options, after: d.after };
   }
 }
 
@@ -200,6 +206,7 @@ interface Row {
   readonly options: Option[];
   readonly values: Values;
   readonly fence: Fence | null;
+  readonly after: string | null;
 }
 
 const iso = (d: Date | null): string | null => (d ? new Date(d).toISOString() : null);
@@ -229,6 +236,7 @@ const fromRow = (r: Row): Install => ({
   options: r.options,
   values: r.values,
   fence: r.fence,
+  after: r.after,
 });
 
 export async function installById(db: Db, orgId: string, id: string, lock = false): Promise<Install | undefined> {
@@ -276,13 +284,13 @@ export async function heldWorkspace(db: Db, workspaceId: string): Promise<{ by: 
 export const newInstallId = (): string => `ins_${ulid().toLowerCase()}`;
 
 /** Appends one event and writes the row it folds to; the broker hears of it once the transaction commits (VAN-6002). Call inside a transaction. */
-export async function appendInstall(tx: Db, orgId: string, installId: string, before: Install | undefined, data: InstallData, actor: { readonly userId: string }): Promise<Install> {
+export async function appendInstall(tx: Db, orgId: string, installId: string, before: Install | undefined, data: InstallData, actor: { readonly userId: string } | null): Promise<Install> {
   const id = ulid();
-  const row = (await tx.query<{ position: string | number; at: Date }>('insert into job_install_events (id, org_id, install_id, type, actor_id, data) values ($1, $2, $3, $4, $5, $6) returning position, at', [id, orgId, installId, data.type, actor.userId, JSON.stringify(data)]))[0]!;
-  const a = foldInstall(before, { position: Number(row.position), id, installId, actorId: actor.userId, at: new Date(row.at).toISOString(), data }, orgId);
-  const values = [a.id, a.acts, a.model, a.budget === null ? null : JSON.stringify(a.budget), a.guidance, JSON.stringify(a.trigger), a.onBy, a.onAt, JSON.stringify(a.people), a.removedAt, a.removedBy, a.position, JSON.stringify(a.values), a.outside];
-  if (before) await tx.query('update job_installs set acts = $2, model = $3, budget = $4, guidance = $5, trigger = $6, on_by = $7, on_at = $8, people = $9, removed_at = $10, removed_by = $11, position = $12, "values" = $13, outside = $14 where id = $1', values);
-  else await tx.query('insert into job_installs (id, acts, model, budget, guidance, trigger, on_by, on_at, people, removed_at, removed_by, position, "values", outside, org_id, workspace_id, template, mode, request, installed_by, installed_at, rule, options, fence) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)', [...values, a.orgId, a.workspaceId, a.template, a.mode, a.request, a.installedBy, a.installedAt, a.rule, JSON.stringify(a.options), a.fence]);
+  const row = (await tx.query<{ position: string | number; at: Date }>('insert into job_install_events (id, org_id, install_id, type, actor_id, data) values ($1, $2, $3, $4, $5, $6) returning position, at', [id, orgId, installId, data.type, actor?.userId ?? null, JSON.stringify(data)]))[0]!;
+  const a = foldInstall(before, { position: Number(row.position), id, installId, actorId: actor?.userId ?? null, at: new Date(row.at).toISOString(), data }, orgId);
+  const values = [a.id, a.acts, a.model, a.budget === null ? null : JSON.stringify(a.budget), a.guidance, JSON.stringify(a.trigger), a.onBy, a.onAt, JSON.stringify(a.people), a.removedAt, a.removedBy, a.position, JSON.stringify(a.values), a.outside, JSON.stringify(a.options), a.after];
+  if (before) await tx.query('update job_installs set acts = $2, model = $3, budget = $4, guidance = $5, trigger = $6, on_by = $7, on_at = $8, people = $9, removed_at = $10, removed_by = $11, position = $12, "values" = $13, outside = $14, options = $15, after = $16 where id = $1', values);
+  else await tx.query('insert into job_installs (id, acts, model, budget, guidance, trigger, on_by, on_at, people, removed_at, removed_by, position, "values", outside, options, after, org_id, workspace_id, template, mode, request, installed_by, installed_at, rule, fence) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)', [...values, a.orgId, a.workspaceId, a.template, a.mode, a.request, a.installedBy, a.installedAt, a.rule, a.fence]);
   // The pass reads from here on: an install fires on what happens after it, even before the first pass runs.
   if (EVENT_TRIGGERS.includes(a.trigger.on)) await tx.query('insert into job_cursors (org_id, position) select $1, coalesce(max(position), 0) from item_events where org_id = $1 on conflict do nothing', [orgId]);
   const subject = `${INSTALLS}/${a.id}`;
@@ -291,7 +299,7 @@ export async function appendInstall(tx: Db, orgId: string, installId: string, be
     type: `vantage.install.${data.type}`,
     subject,
     time: new Date(row.at).toISOString(),
-    suite: { actor: `person:${actor.userId}`, authority: `person:${actor.userId}`, cause: 'request', effects: [subject] },
+    suite: { actor: actor ? `person:${actor.userId}` : 'system:hub', authority: actor ? `person:${actor.userId}` : 'system:hub', cause: actor ? 'request' : 'template', effects: [subject] },
     data: { install: a.id, template: a.template, mode: a.mode, ...(data.type === 'switched' && data.person ? { person: `user:${data.person}` } : {}), ...(data.type === 'switched' ? { on: data.on } : {}) },
   });
   return a;

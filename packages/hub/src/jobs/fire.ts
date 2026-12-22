@@ -26,6 +26,7 @@ import { envelope } from '../events/envelope.ts';
 import { EVENT_TRIGGERS, INSTALLS, STRONGEST, heldWorkspace, installById, installsNaming, isOn, jobSettings, liveInstalls, type Install, type JobTrigger } from './install.ts';
 import { jobRunner, sendKey } from './runner.ts';
 import { askGrant, WAITS_ON_VISIT } from './grant.ts';
+import { startsAfter, waitsFor } from './after.ts';
 import { defaultValues, periodsOf, timesOf, type Option, type Values } from './fit.ts';
 import { installRoom } from './room.ts';
 import { expectedOn, timeSetting } from '../time/settings.ts';
@@ -289,7 +290,7 @@ export async function scheduleDue(ctx: AppContext, orgId: string, installId: str
     const out: Fired[] = [];
     // A template that runs at each time picked fires there and then; any other checks for work first (VAN-3112).
     const at = new Date(`${minute}:00.000Z`);
-    for (const person of dueFor(i, at, await workdayAt(ctx.db, orgId, at))) out.push(i.trigger.each ? await fireInstall(ctx, i, person, { schedule: minute }, `times:${i.id}:${person ?? 'workspace'}:${minute}`) : await check(ctx, { install: i.id, person, schedule: minute }, orgId));
+    for (const person of dueFor(i, at, await workdayAt(ctx.db, orgId, at))) out.push(i.trigger.each ? await fireInstall(ctx, i, person, { schedule: minute }, `times:${i.id}:${person ?? 'workspace'}:${minute}`, new Date(), await waitsFor(ctx.db, i, person, at)) : await check(ctx, { install: i.id, person, schedule: minute }, orgId));
     return out;
   }
   // A night is each person's own: it checks for them at their clock time, for their day.
@@ -403,7 +404,7 @@ async function notEligible(ctx: AppContext, i: Install, person: string | null): 
  * budget holds it back, and queues its sending. A fire under a key that
  * fired before is that fire.
  */
-export async function fireInstall(ctx: AppContext, i: Install, person: string | null, cause: Cause, key?: string, now = new Date()): Promise<Fired> {
+export async function fireInstall(ctx: AppContext, i: Install, person: string | null, cause: Cause, key?: string, now = new Date(), waits?: { readonly key: string; readonly job: string }): Promise<Fired> {
   const log = ctx.log.child({ task: 'jobs.fire', install: i.id });
   if (!jobRunner(ctx.config)) return { install: i.id, person, skipped: 'JOB_RUNNER is not set' };
   const why = await notEligible(ctx, i, person);
@@ -413,6 +414,9 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
   }
   // A personal job acts as its person, so it waits while the runtime holds no grant for them (VAN-3114); a runtime that cannot say holds nothing back.
   const held = (await installRoom(ctx, i, now)).held ?? (person && (await askGrant(ctx, i.orgId, person)) === 'none' ? WAITS_ON_VISIT : undefined);
+  // A job that starts after its person's other job waits for that run to end (VAN-3217); a hold of its own comes first.
+  const waitsOn = !held && waits ? waits.key : null;
+  const holds = held ?? (waitsOn ? startsAfter(waits!.job) : undefined);
   const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [i.workspaceId]))[0]!.slug;
   const address = person ? ((await maybe<{ email: string | null }>(ctx.db, 'select lower(email) as email from users where id = $1', [person]))?.email ?? null) : null;
   if (person && !address) return { install: i.id, person, skipped: 'its person has no sign-in address' };
@@ -435,9 +439,9 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     data: { install: i.id, template: i.template, workspace: ws, mode: i.mode, ...(address ? { person: address } : {}), run, trigger, acts: i.acts, ...(model ? { model } : {}), ...(i.guidance ? { guidance: i.guidance } : {}), ...(i.options.length ? { settings: { ...defaultValues(i.options), ...values } } : {}) },
   });
   const kept = await ctx.db.transaction(async (tx) => {
-    const rows = await tx.query<{ id: string }>('insert into job_fires (id, org_id, install_id, person, run, key, at, cause, held, event, next_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $7) on conflict (key) do nothing returning id', [fireId, i.orgId, i.id, person, run, key ?? null, now, JSON.stringify(cause), held ?? null, JSON.stringify(event)]);
+    const rows = await tx.query<{ id: string }>('insert into job_fires (id, org_id, install_id, person, run, key, at, cause, held, event, next_at, waits_on) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $7, $11) on conflict (key) do nothing returning id', [fireId, i.orgId, i.id, person, run, key ?? null, now, JSON.stringify(cause), holds ?? null, JSON.stringify(event), waitsOn]);
     if (!rows.length) return false;
-    if (!held) {
+    if (!holds) {
       const job = await tx.query<{ id: string }>("insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key) values ($1, $2, 'job-send', '{}'::jsonb, now(), 3, $3) on conflict do nothing returning id", [randomId(), i.orgId, sendKey(i.orgId)]);
       if (job.length) await wakeWorkers(tx);
     }
@@ -447,6 +451,6 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
     const was = await maybe<{ run: string; held: string | null }>(ctx.db, 'select run, held from job_fires where key = $1', [key]);
     return { install: i.id, person, ...(was ? { run: was.run } : {}), ...(was?.held ? { held: was.held } : {}) };
   }
-  log.info('jobs.fired', { run, person, held: held ?? null, cause });
-  return { install: i.id, person, run, ...(held ? { held } : {}) };
+  log.info('jobs.fired', { run, person, held: holds ?? null, cause });
+  return { install: i.id, person, run, ...(holds ? { held: holds } : {}) };
 }

@@ -50,6 +50,8 @@ export interface InstallView {
   /** The settings its template offers, and a workspace job's values (VAN-3112). */
   readonly options: readonly Option[];
   readonly values: Values;
+  /** The job of the same person it starts after, at a time both picked by the same name (VAN-3217). */
+  readonly after: string | null;
   /** The rule that installed it into every workspace of a kind, if one did. */
   readonly rule: string | null;
   /** The settings its space holds apart from that rule (VAN-3210): chosen there, and shown so a difference is never drifted into. */
@@ -86,6 +88,7 @@ export async function viewsOf(ctx: AppContext, installs: readonly Install[]): Pr
     people: i.people.map((x) => ({ address: name(x.user)!, on: x.on, waits: x.on && ungranted.has(x.user), by: name(x.by), at: x.at, values: { ...defaultValues(i.options), ...x.values } })),
     options: i.options,
     values: { ...defaultValues(i.options), ...i.values },
+    after: i.after,
     rule: i.rule,
     differs: i.rule && rules.has(i.rule) ? differsFromRule(i, rules.get(i.rule)!) : [],
     outside: i.outside,

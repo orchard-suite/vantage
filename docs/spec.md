@@ -5570,7 +5570,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the rule away removes the installs it made. A template that offers
   `times` fires at the times each person picked, in the estate's time
   zone, on the organization's workdays only: the days its time settings
-  expect hours (Monday to Friday unless set). A personal job installed on `{on: nightly, at: HH:MM}` fires each
+  expect hours (Monday to Friday unless set). A template may name the
+  job of the same person it starts after (`after`, VAN-3217): at a time
+  its person picked, its run pairs with that job's time of the same name
+  (morning with morning), waits until that run ends however it ended, and
+  runs on the clock when the person did not pick that time for the other
+  job, has it off, or its run is held, refused, or never came. An install
+  keeps its template's settings and `after` as the template says them now,
+  so a template's new version moves the times of every install made
+  before it, and a person's own picks stay. A personal job installed on `{on: nightly, at: HH:MM}` fires each
   night at that clock time in each person's own time zone (their
   `time.zone`, else the estate's), once a day, only when their journal
   changed since its last run; its trigger names the person's `day` there.

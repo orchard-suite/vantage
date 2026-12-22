@@ -26,6 +26,7 @@ import { dueRoutines } from '../tracking/routine-fire.ts';
 import { dueInstalls } from '../jobs/fire.ts';
 import { waitingFires } from '../jobs/runner.ts';
 import { untoldOrgs } from '../jobs/ends.ts';
+import { waitingOrgs as afterOrgs } from '../jobs/after.ts';
 import { queueReconcile } from '../indexing/reconcile.ts';
 import { keptOrgs } from '../catalog/waits.ts';
 import { waitingOrgs } from '../catalog/runs.ts';
@@ -123,6 +124,9 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.config.JOB_RUNNER && cronMatches(NET_CRON, at)) for (const orgId of await waitingFires(ctx, at)) await enqueue(ctx.db, { orgId, kind: 'job-send', payload: {}, dedupeKey: `job-send:${orgId}` });
   // A job's run tells its person as it ends (VAN-6006): while a sent run is untold, the catalog is read for its end.
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await untoldOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'job-ends', payload: {}, dedupeKey: `job-ends:${orgId}` });
+  // A job waiting on another's run starts once that run ends, or never came (VAN-3217); each install follows what its template says now.
+  if (cronMatches(NET_CRON, at)) for (const orgId of await afterOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'job-after', payload: {}, dedupeKey: `job-after:${orgId}` });
+  if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const o of await ctx.db.query<{ org_id: string }>('select distinct org_id from job_installs where removed_at is null')) await enqueue(ctx.db, { orgId: o.org_id, kind: 'job-templates', payload: {}, dedupeKey: `job-templates:${o.org_id}` });
   for (const s of await scheduledConnectors(ctx.db)) {
     if (!dueAt(s, at)) continue;
     const refused = await runRefusal(s, ctx);
