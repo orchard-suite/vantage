@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.12](https://github.com/orchard-suite/vantage/compare/v7.161.11...v7.161.12) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** hold a document's last files in memory ([6b4c55a](https://github.com/orchard-suite/vantage/commit/6b4c55a8c63a2c93099e8515654438c5cca459b2))
+* **vantage:** run background draws at lowest priority ([d728663](https://github.com/orchard-suite/vantage/commit/d728663addf3019de86eb20a61ee4d12f8811058))
+
 ## [7.161.11](https://github.com/orchard-suite/vantage/compare/v7.161.10...v7.161.11) (2026-12-22)
 
 ### Bug Fixes
