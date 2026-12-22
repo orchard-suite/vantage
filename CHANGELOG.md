@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.152.3](https://github.com/orchard-suite/vantage/compare/v7.152.2...v7.152.3) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** goals alone are not work on an overview ([7bda512](https://github.com/orchard-suite/vantage/commit/7bda51227f8804c3d25c85f27716c840633ff176))
+
 ## [7.152.2](https://github.com/orchard-suite/vantage/compare/v7.152.1...v7.152.2) (2026-12-22)
 
 ### Bug Fixes
