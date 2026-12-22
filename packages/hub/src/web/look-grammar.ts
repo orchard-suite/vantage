@@ -36,15 +36,18 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .help-b:hover,.help-b[aria-expanded=true]{color:var(--ink2)}
 .help-at>.help-pop{left:0;right:auto;width:360px;padding:12px 14px;color:var(--ink2);line-height:1.5;text-wrap:pretty}
 .help-pop p{margin:0}.help-pop p+p{margin-top:8px}
-/* A phone keeps the facts, the line above the title, and the controls to one line each, which scroll sideways; a menu opened from the controls rises from the foot (VAN-5067). */
-@media (max-width:640px){.psub,.pabove,.pacts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.psub>*,.pabove>*,.pacts>*{flex:none}.pacts :is(.menu,.pop){position:fixed;left:8px;right:8px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-height:60vh;transform:none}.phead{grid-template-columns:28px minmax(0,1fr)}.pacts{grid-column:1/-1;grid-row:auto;justify-content:flex-start}.phead.above>.pacts{grid-row:auto}.ptitle{position:relative}.ptitle>.help-at{position:static}.help-at>.help-pop{left:-40px;top:calc(100% + 6px);width:calc(100vw - 32px)}}
+/* A line of controls that scrolls sideways fades at its right edge while more of it is off screen. The fade takes no room: it lies over the line's end and shows only while the line can still scroll, which the scroll itself tells it. A mask would hide the menus the line opens, so the fade is a part of its own. A line turns it on by giving it content. */
+.ctl::after,.pacts::after{position:sticky;right:0;flex:none;align-self:stretch;width:24px;margin-left:-32px;background:linear-gradient(to right,transparent,var(--panel));pointer-events:none;opacity:0}
+@keyframes more-off-screen{from,99%{opacity:1}to{opacity:0}}
+@supports (animation-timeline:scroll()){.ctl::after,.pacts::after{animation:more-off-screen linear both;animation-timeline:scroll(inline nearest)}}
+/* On a phone the facts wrap, so no word of them hides. The line above the title and the controls keep to one line each, which scroll sideways; a menu opened from the controls rises from the foot (VAN-5067). */
+@media (max-width:640px){.pabove,.pacts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.pabove>*,.pacts>*{flex:none}.pacts::after{content:""}.pacts :is(.menu,.pop){position:fixed;left:8px;right:8px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-height:60vh;transform:none}.phead{grid-template-columns:28px minmax(0,1fr)}.pacts{grid-column:1/-1;grid-row:auto;justify-content:flex-start}.phead.above>.pacts{grid-row:auto}.ptitle{position:relative}.ptitle>.help-at{position:static}.help-at>.help-pop{left:-40px;top:calc(100% + 6px);width:calc(100vw - 32px)}}
 /* A page's controls (ControlLine): their own rows on a wide screen, one line that scrolls sideways on a phone (VAN-5067). */
 .ctl{display:contents}
 @container main (max-width:640px){
 .ctl{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;min-width:0}
 .ctl>*,.ctl .work-bar>*,.ctl .wk-tools>*,.ctl .wv-at>*{flex:none}
-/* The line fades at its right edge while more of it is off screen. A mask would hide the menus it opens, so the fade is a part of its own. */
-.ctl::after{content:"";position:sticky;right:0;flex:none;align-self:stretch;width:24px;background:linear-gradient(to right,transparent,var(--bg));pointer-events:none}
+.ctl::after{content:""}
 .ctl :is(.wv-at,.work-bar,.wk-tools){display:flex;flex:none;flex-wrap:nowrap;gap:8px;margin:0;padding:0;border:0}
 .ctl .wv-ph{padding:0}
 .ctl .wv-ph :is(.select,.selbtn){width:auto}
