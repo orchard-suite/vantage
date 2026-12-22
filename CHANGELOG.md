@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.7](https://github.com/orchard-suite/vantage/compare/v7.161.6...v7.161.7) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** keep the warm slide in its own page ([8e143ea](https://github.com/orchard-suite/vantage/commit/8e143ea1211f6e69eb2fb94b0989ee025054fc00))
+
 ## [7.161.6](https://github.com/orchard-suite/vantage/compare/v7.161.5...v7.161.6) (2026-12-22)
 
 ### Bug Fixes
