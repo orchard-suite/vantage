@@ -59,6 +59,8 @@ export interface Subject {
   readonly day: string;
   /** A space that keeps a journal: the person's own. */
   readonly journal: string;
+  /** A position a little behind the head of the hub's changes, where a service that polls them reads from. */
+  readonly changesAfter: number;
 }
 
 export interface Surface {
@@ -141,8 +143,8 @@ export const SURFACES: readonly Surface[] = [
   { id: 'mcp-validate', name: 'MCP: validate a document', who: 'agent', routes: ['tool vantage_validate'], steps: (s) => [[tool('vantage_validate', { address: `${s.documentSpace}/${s.document}` })]] },
   // A bulk redraw: a new space icon re-renders every document in the space, so it is timed at its own rate (`--redraws`).
   { id: 'redraw', name: 'A bulk redraw of a space', who: 'person', routes: [], writes: true, paced: true, steps: (s) => [[{ method: 'PUT', path: `/api/v1/workspaces/${s.workspace}/icons/bench/mark`, raw: { type: 'image/svg+xml', text: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="${1 + (Date.now() % 7)}"/></svg>` } }]] },
-  // Polled by a few of the organization's own services, not by each person's agents, so it carries no weight in a person's mix.
-  { id: 'api-changes', name: 'API: changes since a mark', who: 'agent', routes: [], steps: () => [[get('/api/v1/changes?limit=50')]] },
+  // Polled by a few of the organization's own services, not by each person's agents, so it carries no weight in a person's mix. A poller reads on from where it stopped, near the head.
+  { id: 'api-changes', name: 'API: changes since a mark', who: 'agent', routes: [], steps: (s) => [[get(`/api/v1/changes?after=${s.changesAfter}&limit=50`)]] },
 ];
 
 export const surface = (id: string): Surface => {
