@@ -188,6 +188,8 @@ describe('steward items as approvals', () => {
   test('a proposal waiting is an approval for its owner, with the actions that decide it as the person who acted', async () => {
     const { t, ada, bot, org, sent, entities } = await seeded();
     await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: PROPOSAL }, 'p1');
+    // The catalog keys people by their address in lower case, whatever case the sign-in gave.
+    await t.ctx.db.query("update users set email = 'Ada@Example.com' where email = 'ada@example.com'");
     await pushCatalog(t.ctx, ada.principal.orgId);
     const record = entities().find((e) => e.blueprint === 'it_approval');
     expect(record).toMatchObject({ key: `vantage/${org}/proposal/PLAN-2`, fields: { source: 'vantage', kind: 'vantage proposal', decision: 'pending' }, relations: { approvers: ['person:ada@example.com'] } });
