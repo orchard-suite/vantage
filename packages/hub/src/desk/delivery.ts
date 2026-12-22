@@ -16,6 +16,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { realUserId } from '../auth/principal.ts';
+import { protects } from '../authz.ts';
 import { forbidden } from '../http.ts';
 import { eventOf, keyed, runKeys, runOfEvent } from '../models/event-keys.ts';
 import type { EventData } from '../tracking/state.ts';
@@ -49,6 +50,8 @@ export interface Delivery {
   readonly fresh: boolean;
   /** The workspace a workspace job ran for, by name; null for the reader's own job. */
   readonly space: string | null;
+  /** Shown to an admin viewing as its person, it made something in an area that protects (VAN-2023): what it was stays its person's, and only that it ran, when, and how much it made shows. */
+  readonly kept: boolean;
 }
 
 /** The item event types a delivery shows, and the thing each is. */
@@ -114,19 +117,44 @@ async function opened(db: Db, userId: string, runs: readonly string[]): Promise<
 /** The deliveries of these runs, newest first; a run that made nothing is left out. */
 export async function deliveriesOf(ctx: Pick<AppContext, 'db'>, p: Principal, runs: readonly DeskRun[]): Promise<Delivery[]> {
   const ids = runs.map((r) => r.run);
-  const [items, looked] = await Promise.all([itemThings(ctx.db, p.orgId, ids), opened(ctx.db, realUserId(p), ids)]);
-  const out: Delivery[] = [];
-  for (const r of runs) {
-    const things: Thing[] = [
+  // Read as its person reads it: an admin viewing as them sees what is new to them (VAN-2023).
+  const [items, looked] = await Promise.all([itemThings(ctx.db, p.orgId, ids), opened(ctx.db, p.userId, ids)]);
+  const all = runs.map((r) => ({
+    r,
+    things: [
       ...(items.get(r.run) ?? []),
       ...r.made.map((m): Thing => ({ kind: 'page', title: m.title, href: m.href })),
       ...(r.report ? [{ kind: 'report' as const, title: 'Report', href: r.report }] : []),
-    ];
+    ],
+  }));
+  const fenced = p.viewAs ? await protectedSlugs(ctx.db, p.orgId, all.flatMap(({ r, things }) => [...things.map((t) => t.href), ...r.moves.map((a) => a.href)])) : new Set<string>();
+  const hides = (href: string): boolean => fenced.has(slugOf(href) ?? '');
+  const out: Delivery[] = [];
+  for (const { r, things } of all) {
     if (!things.length && !r.moves.length) continue;
-    const acts = r.moves.filter((a) => a.open);
-    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space });
+    const kept = Boolean(p.viewAs) && (Boolean(r.report) || things.some((t) => hides(t.href)) || r.moves.some((a) => hides(a.href)));
+    const shown = kept ? things.map((t): Thing => (t.kind === 'report' || hides(t.href) ? { kind: t.kind, title: KEPT, href: '' } : t)) : things;
+    const acts = r.moves.filter((a) => a.open).map((a) => (kept && hides(a.href) ? { ...a, title: KEPT, href: '' } : a));
+    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things: shown, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space, kept });
   }
   return out.sort((a, b) => b.at.getTime() - a.at.getTime());
+}
+
+/** What an admin viewing as a person reads in place of a thing kept in their area. */
+const KEPT = 'kept for its person';
+
+/** The workspace a hub link opens in. */
+const slugOf = (href: string): string | undefined => {
+  const m = /^\/w\/([^/?#]+)/.exec(href);
+  return m ? decodeURIComponent(m[1]!) : undefined;
+};
+
+/** Of the workspaces these links open in, the areas that protect what they hold. */
+async function protectedSlugs(db: Db, orgId: string, hrefs: readonly string[]): Promise<Set<string>> {
+  const slugs = [...new Set(hrefs.flatMap((h) => slugOf(h) ?? []))];
+  if (!slugs.length) return new Set();
+  const rows = await db.query<{ slug: string; area_of: string | null; level: string }>('select slug, area_of, level from workspaces where org_id = $1 and slug = any($2::text[])', [orgId, slugs]);
+  return new Set(rows.filter((w) => protects(w)).map((w) => w.slug));
 }
 
 /** The reader's deliveries of runs between two instants, newest first: what the day's Made for you lane and Today's Delivered read (VAN-5071). */

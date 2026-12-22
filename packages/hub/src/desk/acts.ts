@@ -244,10 +244,10 @@ export async function recentRuns(ctx: AppContext, p: Principal, days: number, li
 
 /** The reader's job runs between two instants, oldest first, read from the hub's own rows alone, so a page draws them before the catalog answers. */
 export async function runsBetween(ctx: AppContext, p: Principal, start: Date, end: Date, limit: number): Promise<DeskRun[]> {
-  if (p.viewAs) return [];
+  // An admin viewing as the person reads their runs as they do; what a run kept in their area stays theirs (deliveriesOf).
   const fires = await ctx.db.query<FireRow>(
     `select x.*, x.at > coalesce((select at from desk_looks where user_id = $7), '-infinity') as fresh from (${FIRES} and f.at >= $4 and f.at < $5 order by f.at limit $6) x`,
-    [...firesFor(p), start, end, limit, realUserId(p)],
+    [...firesFor(p), start, end, limit, p.userId],
   );
   return asRuns(ctx, p, fires, false);
 }

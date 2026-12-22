@@ -4,6 +4,8 @@ import { seeded } from '../jobs/fixture.ts';
 import { makeRule } from '../jobs/rules.ts';
 import { liveInstalls } from '../jobs/install.ts';
 import { dayOf, dayStart } from '../day.ts';
+import { requireWorkspace } from '../authz.ts';
+import { journalPage } from './journal-page.ts';
 
 const DAY = '2026-11-30';
 
@@ -44,7 +46,7 @@ describe('the Journal tab', () => {
     expect((await t.json(`/api/v1/workspaces/team/journal/${DAY}`, { method: 'PUT', headers: me, body: JSON.stringify({ text: 'x' }) })).status).toBe(403);
   });
 
-  test("a job's delivery shows to the journal's owner alone, before the first subject written after it, as its run left the page", async () => {
+  test("a job's delivery shows on its person's journal, before the first subject written after it, as its run left the page; an admin viewing as them sees it ran but nothing kept in their area", async () => {
     const { t, ada, bob } = await seeded();
     await makeRule(t.ctx, ada.principal, { template: 'day-brief', fit: 'personal' });
     const install = (await liveInstalls(t.ctx.db, ada.principal.orgId)).find((i) => i.template === 'day-brief' && i.people.some((x) => x.user === bob.principal.userId))!;
@@ -73,12 +75,30 @@ describe('the Journal tab', () => {
     // The admin's own job delivered that day too, which is theirs, never part of another person's journal.
     await t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, cause, at) values ('run-ada', $1, $2, $3, 'run-ada', '{}', $4)", [ada.principal.orgId, install.id, ada.principal.userId, at('10:30')]);
     await t.ctx.db.query("insert into job_acts (id, org_id, run, install_id, template, person, kind, title, thing, workspace_id) values ('a-run-ada', $1, 'run-ada', $2, 'day-brief', $3, 'made', 'Ada brief', $4, $5)", [ada.principal.orgId, install.id, ada.principal.userId, `document:${docId}`, wsId]);
+    // A fenced job wrote into Bob's restricted area at noon.
+    const on = await t.json(`/api/v1/admin/users/${bob.principal.userId}`, { method: 'PATCH', headers: ada.headers, body: JSON.stringify({ area: true }) });
+    const area = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [String(on.body['area'])]))[0]!.id;
+    expect((await t.json(`/api/v1/workspaces/${String(on.body['area'])}/documents`, { method: 'POST', headers: bob.headers, body: JSON.stringify({ name: 'Pay letter', yaml: yaml.replace('Briefing', 'Pay letter'), pages: { 'pages/brief.md': '# Pay\n\nA raise in January.\n' } }) })).status).toBe(201);
+    const letter = (await t.ctx.db.query<{ id: string }>('select id from documents where workspace_id = $1', [area]))[0]!.id;
+    await t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, cause, at) values ('run-ss', $1, $2, $3, 'run-ss', '{}', $4)", [ada.principal.orgId, install.id, bob.principal.userId, at('12:00')]);
+    await t.ctx.db.query("insert into job_acts (id, org_id, run, install_id, template, person, kind, title, thing, workspace_id) values ('a-run-ss', $1, 'run-ss', $2, 'day-brief', $3, 'made', 'Pay letter', $4, $5)", [ada.principal.orgId, install.id, bob.principal.userId, `document:${letter}`, area]);
     const page = `/w/${ws.slug}?tab=journal&day=${day}`;
     const mine = (await pageModel(t, page, bob.headers, 'journal')).view;
-    expect(mine.delivered.map((d) => [d.title, d.before ?? null, d.html.includes('till is short'), d.html.includes('till balances')])).toEqual([
-      ['Morning brief', mine.subjects.find((s) => s.text === 'Beta')!.id, true, false],
-      ['Evening brief', null, false, true],
+    const second = mine.subjects.find((s) => s.text === 'Beta')!.id;
+    const seen = (v: Pick<typeof mine, 'delivered'>) => v.delivered.map((d) => [d.title, d.before ?? null, d.html.includes('till is short'), d.html.includes('till balances') || d.html.includes('raise'), d.restricted, d.kept]);
+    expect(seen(mine)).toEqual([
+      ['Morning brief', second, true, false, false, false],
+      ['Pay letter', null, false, true, true, false],
+      ['Evening brief', null, false, true, false, false],
     ]);
+    const viewing = { ...bob.principal, viewAs: { by: ada.principal.userId } };
+    const asBob = await journalPage(t.ctx, await requireWorkspace(t.ctx.db, viewing, ws.slug, 'viewer'), { day }, viewing);
+    expect(seen(asBob)).toEqual([
+      ['Morning brief', second, true, false, false, false],
+      ['day-brief', null, false, false, true, true],
+      ['Evening brief', null, false, true, false, false],
+    ]);
+    expect(JSON.stringify(asBob.delivered[1])).not.toContain('Pay letter');
     const visiting = await t.app.request(page, { headers: { ...ada.headers, 'x-vantage-page': '1' } });
     expect(visiting.status).toBe(200);
     expect((await pageModel(t, page, ada.headers, 'journal')).view.delivered).toEqual([]);

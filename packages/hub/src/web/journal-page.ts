@@ -276,6 +276,7 @@ export const JOURNAL_CSS = `
 .jr-dl-end:empty{display:none}
 .jr-dl{--dl:var(--path-violet);margin:14px 0;border:1px solid color-mix(in srgb,var(--dl) 28%,var(--line));border-left:3px solid var(--dl);border-radius:var(--r-m);background:color-mix(in srgb,var(--dl) 7%,var(--panel));font-size:var(--fs-m);line-height:1.5;scroll-margin-top:calc(var(--topbar) + 16px)}
 .jr-dl-head{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;border-radius:var(--r-m);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.jr-dl.kept .jr-dl-head{cursor:default}
 .jr-dl-head:focus-visible{outline:none;box-shadow:var(--ring)}
 .jr-dl-ic{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:var(--r-s);background:var(--dl);color:var(--on-accent)}
 .jr-dl-t{flex:1;min-width:0;display:flex;flex-direction:column}
