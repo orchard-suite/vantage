@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.160.2](https://github.com/orchard-suite/vantage/compare/v7.160.1...v7.160.2) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** keep delivered job runs out of the journal ([e5c9910](https://github.com/orchard-suite/vantage/commit/e5c99109d5dd012ba823c0c1063354e0ac6d4eea))
+
 ## [7.160.1](https://github.com/orchard-suite/vantage/compare/v7.160.0...v7.160.1) (2026-12-22)
 
 ### Bug Fixes
