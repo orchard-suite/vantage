@@ -38,9 +38,13 @@ export const DAY_LANES: DayLanes = {
 /** A meeting this big is a broadcast more than a conversation: the calendar's crowd pick hides it. */
 export const CROWD = 20;
 
-/** What "Real people only" hid: the bots' posts by where they were said, most first, and the alert mails. */
+/**
+ * What "Real people only" hid, most first: a channel's bot posts by the
+ * channel, a chat's by the app that sent them (a chat's own name is often
+ * only the person's), and the alert mails.
+ */
 export interface DayHidden {
-  readonly bots: readonly { readonly where: string; readonly n: number }[];
+  readonly bots: readonly { readonly where: string; readonly n: number; readonly chat?: true }[];
   readonly alerts: number;
 }
 
@@ -88,13 +92,17 @@ function shows(a: Activity, l: DayLanes): boolean | 'bot' | 'alert' {
 /** The day as the person's picks show it, and what "Real people only" hid. */
 export function laneFilter(activity: readonly Activity[], lanes: DayLanes): { readonly activity: Activity[]; readonly hidden: DayHidden } {
   const kept: Activity[] = [];
-  const bots = new Map<string, number>();
+  const bots = new Map<string, { where: string; n: number; chat?: true }>();
   let alerts = 0;
   for (const a of activity) {
     const s = shows(a, lanes);
     if (s === true) kept.push(a);
     else if (s === 'alert') alerts++;
-    else if (s === 'bot') bots.set(a.channel ?? a.title, (bots.get(a.channel ?? a.title) ?? 0) + 1);
+    else if (s === 'bot') {
+      const by = a.channel ? { where: a.channel } : { where: a.who[0] ?? a.title, chat: true as const };
+      const key = `${by.chat ? 'from' : 'in'}:${by.where}`;
+      bots.set(key, { ...by, n: (bots.get(key)?.n ?? 0) + 1 });
+    }
   }
-  return { activity: kept, hidden: { bots: [...bots].map(([where, n]) => ({ where, n })).sort((a, b) => b.n - a.n || a.where.localeCompare(b.where)), alerts } };
+  return { activity: kept, hidden: { bots: [...bots.values()].sort((a, b) => b.n - a.n || a.where.localeCompare(b.where)), alerts } };
 }
