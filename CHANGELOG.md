@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.14](https://github.com/orchard-suite/vantage/compare/v7.161.13...v7.161.14) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** read chromium's answers in one pass ([6e2d2d4](https://github.com/orchard-suite/vantage/commit/6e2d2d489f86f64db1537acc64e287c18d2a96f9))
+
 ## [7.161.13](https://github.com/orchard-suite/vantage/compare/v7.161.12...v7.161.13) (2026-12-22)
 
 ### Bug Fixes
