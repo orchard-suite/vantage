@@ -379,6 +379,12 @@ async function stray(ctx: AppContext, w: Where): Promise<Page<ItemLine>> {
   return { rows: r.rows.map((x) => line(x, x['under'] ? `under ${String(x['under'])}` : 'under no epic')), total: r.total };
 }
 
+/** Whether the scope's tree holds a roadmap item the caller may see: something there lines up what comes next. */
+export async function linesUpIn(ctx: AppContext, p: Principal, scope: string): Promise<boolean> {
+  const w = await inScope(ctx, p, scope);
+  return (await ctx.dbRead.query(`select 1 from ${ITEMS} where ${w.sql} and ${ROOT} = 'roadmap-item' limit 1`, w.params)).length > 0;
+}
+
 /** What a program holds past an order's own items: the next item to hand out, and the open work no initiative reaches. An order that closes says both (VAN-5049 point 15). */
 export async function programAhead(ctx: AppContext, p: Principal, scope: string): Promise<Pick<ProgramFacts, 'goal' | 'stray'>> {
   const w = await inScope(ctx, p, scope);

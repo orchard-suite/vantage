@@ -169,7 +169,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const shipped = facts?.pulse.shipped ?? room.shipped;
   const mb: MovesBasics = { kinds, registries, ...(serves ? { serves } : {}), mirrored: copies.length > 0 };
   const own = ownFacts ?? facts;
-  const m = movesIn({ ws, b: mb, today, ...(own ? { facts: own } : {}), asks: room, orders, ...(pace ? { pace } : {}), keepsGoals, nextYear, shipped });
+  const m = movesIn({ ws, b: mb, today, ...(own ? { facts: own } : {}), asks: room, orders, ...(pace ? { pace } : {}), keepsGoals, nextYear, shipped, lined: (facts?.roadmap.length ?? 0) > 0 });
   const areas = ownFacts && under ? areasOf(under.rows) : undefined;
   const moves: SpaceMoves = { ...spaceMoves(m), ...(areas ? { own: `These are ${ws.name}'s own moves. Each ${areas.each} keeps its own on its Overview, listed in Under it.` } : {}) };
   // The owner's word and story win; else the program read grades it, and the story is the lead move's.

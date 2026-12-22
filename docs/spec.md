@@ -1598,8 +1598,10 @@ export interface IndexTarget {
   hand out the next item, write a doc with Sprout). A space with spaces
   under it lists only its own work's moves: an item belongs to the scope
   it names, else to what its space serves, and the work of a scope under
-  it that a space keeps is that space's (`scopeSql` with `own`). A line
-  under the lanes says each one's moves are on its own Overview. Its
+  it that a space keeps is that space's (`scopeSql` with `own`). It is
+  asked for a roadmap only when nothing in its whole tree lines up what
+  comes next. A line under the lanes says each one's moves are on its
+  own Overview. Its
   health still grades the whole tree, and when it reads more than its
   own work its drafted line names what it read ("Drafted from Shop and the 3
   programs under it"). An act opens a page,
