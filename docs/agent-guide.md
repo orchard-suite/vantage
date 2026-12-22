@@ -3337,18 +3337,25 @@ agent that wrote it worked out: the mechanism, the names, the numbers,
 the order of the work. A Design is advice. Any agent that finds a better
 way changes it.
 
-- Write the Decision in its person's words, as short as they said it. A
-  two-line ruling makes a two-line Decision. Everything you chose to make
-  it work goes under `## Design`.
-- `said:` lists the words of its person the Decision rests on: what they
-  said, as they said it, or the choice they picked as it was put to them.
-  Never write words they did not say.
+- Write the Decision as its person decided it, as short as they said
+  it, in clean words of your own. A two-line ruling makes a two-line
+  Decision. Everything you chose to make it work goes under `## Design`.
+- `said:` lists the words of its person that state the decision: what
+  they decided, as they said it, or the choice they picked as it was put
+  to them. Never write words they did not say. Quote only the decision.
+  Leave out their asking you to record it and where it goes, their
+  reasons and feelings, and a plan for one piece of work (a backfill, a
+  schedule, how long it takes): a reason goes to Context, and a plan to
+  its item or the Design, in your own words.
 - Only the people who decided a record, and the person who accepted it,
-  read `said:`. The hub rewords each line for everyone else and keeps it
-  in `words:`: the same meaning, cleaned up as its person would have
-  written it by hand. Its page shows `words:` under the Decision. Never
-  write `words:`; the hub keeps it, and rewords a line again when its
-  `said:` line changes. A record you read with `words:` and no `said:`
+  read `said:`. Never copy their words anywhere else on the record: the
+  hub refuses an agent's write whose title, Context, Decision, Design,
+  Consequences, or alternatives copy eight words in a row from `said:`.
+  The hub writes what they decided for everyone else, from the whole of
+  `said:`, and keeps it in `words:`: only the decision, cleaned up as
+  its person would have written it by hand. Its page shows `words:`
+  under the Decision. Never write `words:`; the hub keeps it, and writes
+  it again when `said:` changes. A record you read with `words:` and no `said:`
   quotes its person: it binds like one with `said:`. A `said:` you send
   to such a record adds to the words you cannot see and never drops them.
 - The hub holds an agent to this. A write by an agent that leaves a
