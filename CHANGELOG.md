@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.154.3](https://github.com/orchard-suite/vantage/compare/v7.154.2...v7.154.3) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** a proof sent again is never late ([4372a9b](https://github.com/orchard-suite/vantage/commit/4372a9ba86e23ec53f1a533994862bb2a3c49faa))
+
 ## [7.154.2](https://github.com/orchard-suite/vantage/compare/v7.154.1...v7.154.2) (2026-12-22)
 
 ### Bug Fixes
