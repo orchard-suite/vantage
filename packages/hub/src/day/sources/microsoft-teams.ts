@@ -164,7 +164,8 @@ export function saidOf(m: TeamsMessage, where: Where, me: TeamsSelf, w: DayWindo
   if (Date.parse(at) < w.start.getTime() || Date.parse(at) >= w.end.getTime()) return undefined;
   const person = byPerson(m);
   const out = person && !!me.id && m.from?.user?.id === me.id;
-  const writer = m.from?.user ?? m.from?.application;
+  // A bot is named by its app; one that posts as the person (a flow of theirs) is named as that.
+  const writer = person ? m.from?.user : (m.from?.application ?? (me.id && m.from?.user?.id === me.id ? { displayName: 'automations posting as you' } : m.from?.user));
   const outsider = (t: string | undefined): boolean => !!me.tenant && !!t && t !== me.tenant;
   const others = where.others ?? [];
   const first = others[0];
