@@ -18,10 +18,10 @@ import { usableTemplates, type Usable } from '../catalog/templates.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { isOrder } from '../tracking/order.ts';
-import { onItem } from './on-item.ts';
+import { onItem, type OnItem } from './on-item.ts';
 import { hostsOf, SHARED_HOST, sharedHost } from './hosts.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import { startConversation } from './start.ts';
+import { carryOn, startConversation } from './start.ts';
 import { sproutSettings } from './settings.ts';
 import { ownConversation, type ConversationRow, type Owner } from './store.ts';
 import { put, type WriteAnswer } from '../tracking/write.ts';
@@ -114,29 +114,37 @@ export async function startOffer(ctx: AppContext, p: Principal, f: Found): Promi
   return { ...offer, ...(runs.length ? { runs } : {}) };
 }
 
-/** The run of this item its person started that still works, if one does (VAN-5085): a second press answers it rather than start another. */
-async function working(ctx: AppContext, o: Owner, itemId: string): Promise<ConversationRow | undefined> {
-  const r = (await onItem(ctx.db, o.orgId, itemId)).find((c) => c.userId === o.userId && c.works === 'start');
-  return r ? ownConversation(ctx.db, o, r.id) : undefined;
+/** The run of this item its person started, while it is the item's run (VAN-5085): a second press answers it, or wakes it where it rests, and never starts another. */
+async function working(ctx: AppContext, o: Owner, itemId: string): Promise<OnItem | undefined> {
+  return (await onItem(ctx.db, o.orgId, itemId)).find((c) => c.userId === o.userId && c.works === 'start');
 }
 
-/** The reader's run of the item that still works, if one does: Explain asks its agent (ORC-0077 point 12). */
+/** The reader's run of the item, if it has one: Explain asks its agent (ORC-0077 point 12). */
 export async function runOnItem(ctx: AppContext, p: Principal, f: Found): Promise<ConversationRow | undefined> {
-  return working(ctx, { orgId: p.orgId, userId: p.userId }, f.item.id);
+  const o: Owner = { orgId: p.orgId, userId: p.userId };
+  const r = await working(ctx, o, f.item.id);
+  return r ? ownConversation(ctx.db, o, r.id) : undefined;
 }
 
 /**
  * Starts a run on the item for its owner: a conversation about it, on the
- * place picked, else the default, whose first message the hub sends. A run
- * of it that still works is answered as it stands.
+ * place picked, else the default, whose first message the hub sends. The
+ * item has one run: one whose turn runs, or that waits on its person's
+ * reply, is answered as it stands, and one that rests between turns is
+ * woken where it is, so a start is never a second run and never nothing.
  */
-export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pick: { readonly host?: string | undefined; readonly template?: string | undefined }): Promise<{ readonly row: ConversationRow; readonly started: boolean; readonly line: string }> {
+export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pick: { readonly host?: string | undefined; readonly template?: string | undefined }): Promise<{ readonly row: ConversationRow; readonly started: boolean; readonly resumed?: true; readonly line: string }> {
   const f = await findItem(ctx, p, ref);
   const why = barred(p, f);
   if (why) throw why.startsWith('only') ? forbidden(why) : badRequest(why);
   const o: Owner = { orgId: p.orgId, userId: p.userId };
   const running = await working(ctx, o, f.item.id);
-  if (running) return { row: running, started: false, line: `${f.item.key} runs already in ${running.title || running.id}` };
+  if (running) {
+    const rests = running.state === 'done' || running.state === 'failed';
+    const row = rests ? await carryOn(ctx, o, running.id) : await ownConversation(ctx.db, o, running.id);
+    if (rests) ctx.log.info('sprout.item.resumed', { item: f.item.key, conversationId: row.id });
+    return { row, started: false, ...(rests ? { resumed: true as const } : {}), line: `${f.item.key} ${rests ? 'carries on' : 'runs already'} in ${row.title || row.id}` };
+  }
   const offer = await picksFor(ctx, p, f);
   const asked = pick.host !== undefined || pick.template !== undefined;
   const at = asked ? offer.picks.find((x) => (pick.template !== undefined ? x.template === pick.template : x.host === pick.host && x.template === undefined) && (pick.host === undefined || x.host === pick.host)) : offer.default;
@@ -173,7 +181,7 @@ export async function delegateTo(ctx: AppContext, p: Principal, ref: string, to:
     const f = await findItem(ctx, p, ref);
     if (!barred(p, f) && (await picksFor(ctx, p, f)).picks.some((x) => x.template === to)) {
       const r = await startOnItem(ctx, p, f.item.key, { template: to });
-      return { status: r.started ? 'done' : 'unchanged', line: r.line, key: f.item.key };
+      return { status: r.started || r.resumed ? 'done' : 'unchanged', line: r.line, key: f.item.key };
     }
   }
   return put(ctx, p, { item: ref, delegate: to }, key);

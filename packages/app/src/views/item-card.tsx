@@ -39,6 +39,8 @@ export type Panel = { readonly kind: 'note'; readonly to: string } | { readonly 
 /** Start, from an item's own page: the one press, and a run on a place the reader picks. */
 export interface Starts {
   readonly press: () => void;
+  /** Resume: the reader's own run of it carries on from where it rests. The page says so as the run takes its next turn. */
+  readonly again: () => void;
   readonly on: (pick: StartPick) => void;
   /** The reader's other places to run it. */
   readonly others: readonly StartPick[];
@@ -63,9 +65,10 @@ function useItemStart(m: ItemModel): Starts & { readonly error: string | null; r
       .finally(() => setBusy(false));
   };
   const go = useStart(m.key, () => on());
+  const w = useWrite();
   const first = m.start?.default;
   const others = (m.start?.picks ?? []).filter((x) => !(first && x.host === first.host && x.template === first.template));
-  return { press: () => void go.press(), on, others, busy: busy || go.busy, error: error ?? go.error, ask: go.ask };
+  return { press: () => void go.press(), again: () => void w.run('POST', `${m.api}/start`, {}), on, others, busy: busy || go.busy || w.busy, error: error ?? go.error ?? w.error, ask: go.ask };
 }
 
 /** The work type's road to done: what it passed, where it stands, what is ahead. */
@@ -192,7 +195,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
         );
       case 'start':
         return (
-          <button key="start" type="button" className={TONES[b.tone]} disabled={starts.busy} title={b.waits ? 'Start it: it says what to know first, and you decide' : 'Start it now'} onClick={starts.press}>
+          <button key="start" type="button" className={TONES[b.tone]} disabled={starts.busy} title={b.own ? 'Its conversation carries on from where it stopped' : b.waits ? 'Start it: it says what to know first, and you decide' : 'Start it now'} onClick={b.own ? starts.again : starts.press}>
             <Icon name="play" size={14} />
             {b.label}
           </button>

@@ -22,10 +22,10 @@ export function templateRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     const p = principal(c);
     return c.json((await startOffer(ctx, p, await findItem(ctx, p, c.req.param('item')))) ?? { picks: [] });
   });
-  reg.add({ method: 'post', path: '/items/:item/start', summary: "Start the item, as its owner (ORC-0077 points 10 and 11): a conversation on it, whose first message the hub sends, so it acts from go. It runs on the template named, on the shared host, or on the machine of the reader's own named as host; with neither, on the template the item's kind names, else the reader's first machine. A run of the item that still works is answered as it stands, with started false", tag: 'templates', params: ['item'], body: { template: 'an agent template the reader may use, by name', host: 'sandbox, or a machine the reader named as a host' }, auth: 'author', responses: { '200': '{ conversation, started, line }' } });
+  reg.add({ method: 'post', path: '/items/:item/start', summary: "Start the item, as its owner (ORC-0077 points 10 and 11): a conversation on it, whose first message the hub sends, so it acts from go. It runs on the template named, on the shared host, or on the machine of the reader's own named as host; with neither, on the template the item's kind names, else the reader's first machine. The item has one run: one at work, or waiting on its person's reply, is answered as it stands, with started false; one that rests between turns is woken with the hub's next message, with started false and resumed true", tag: 'templates', params: ['item'], body: { template: 'an agent template the reader may use, by name', host: 'sandbox, or a machine the reader named as a host' }, auth: 'author', responses: { '200': '{ conversation, started, resumed?, line }' } });
   app.post('/items/:item/start', async (c) => {
     const r = await startOnItem(ctx, principal(c), c.req.param('item'), await body(c, StartBody));
-    return c.json({ conversation: summaryOf(r.row), started: r.started, line: r.line });
+    return c.json({ conversation: summaryOf(r.row), started: r.started, ...(r.resumed ? { resumed: true } : {}), line: r.line });
   });
   return app;
 }

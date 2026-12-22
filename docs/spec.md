@@ -4774,7 +4774,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   move it is, one sentence, and one main button. The sentence is what
   the step asks, or, once the step's own ask is behind it, whether the
   work can start; what stops the start sits in the card, in order
-  (VAN-0024), with Start last, off until the steps above clear. The
+  (VAN-0024), with Start last, off until the steps above clear. The card
+  never says work is under way while nothing works it (VAN-5085): a run
+  the reader started with Sprout counts only while its turn runs. Between
+  turns it rests: the card says Paused, with when its last turn ended and
+  how many parts are done, and Resume is its main button, which is the
+  same Start and wakes that run, never a second. When the run waits on
+  the reader's reply, the card says so and its conversation is the main
+  button. The
   move is the reader's when it is theirs, when it is their own agents'
   and none has started, or when a step before the start is theirs. Work
   it waits on that was set aside is said in the card, with no finish

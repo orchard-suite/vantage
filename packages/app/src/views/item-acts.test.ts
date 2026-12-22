@@ -21,9 +21,11 @@ const question = { id: 'q1', header: 'Cache life', text: 'How long should a pric
 const runs = (o: Partial<NonNullable<ItemFacts['agents']>['runs']> = {}): Part => ({ agents: { runs: { api, rounds: [], total: 0, live: null, author: true, ...o } } });
 const blockers = (o: Partial<NonNullable<ItemFacts['blockers']>> = {}): Part => ({ blockers: { head: 'Nothing stops it', ready: true, go: false, untouched: true, span: 'an hour', steps: [], ...o } });
 const pick = { host: 'sandbox', template: 'builder', title: 'builder' };
-const sheet: NonNullable<ItemFacts['run']> = { word: 'Not started', tone: 'quiet', done: 0, total: 3, left: '2h', shipped: [], earlier: 0, next: [{ key: 'SW-5', title: 'Show the prices' }], more: 2, waits: [], waitedBy: [], order: { orders: 'shop/orders', title: 'Cache the price list', goals: ['SW-5'] } };
+const sheet: NonNullable<ItemFacts['run']> = { word: 'Not started', tone: 'quiet', done: 0, total: 3, left: '2h', shipped: [], earlier: 0, next: [{ key: 'SW-5', title: 'Show the prices' }], more: 2, free: 1, waits: [], waitedBy: [], order: { orders: 'shop/orders', title: 'Cache the price list', goals: ['SW-5'] } };
 const planned: Part = { state: { text: 'Planned', yours: true, says: 'Filed by you today. Nobody has started it.', moves: MOVES[0]! }, track: [{ text: 'Planned', at: 'now' }, { text: 'Building', at: 'next' }] };
 const tone = (t: string) => (b: CardBtn): boolean => 'tone' in b && b.tone === t;
+/** The reader's own Start run of the item with Sprout, where its conversation stands. */
+const started = (state: 'working' | 'waiting' | 'done'): Part => ({ sprout: { button: 'Continue in Sprout', lead: false, open: { id: 'cnv_1', state, works: 'start', ended: '2026-12-20T22:10:00Z' } } });
 const proposal: NonNullable<ItemFacts['proposal']> = { view: { reason: 'Prices moved.', evidence: [], changes: [], cards: [], stale: [], lenses: [] }, open: true, ask: 'Where do these changes go?', cards: [] };
 
 /** Every part that has a say in what the card offers, each with the ways it can stand. */
@@ -34,7 +36,7 @@ const PARTS: readonly (readonly Part[])[] = [
   [none, blockers(), blockers({ head: 'Waits on 1 thing first', ready: false, steps: [{ id: 'd:x', html: 'SW-6 starts on Friday.', dot: 'wait', wait: true }] }), { ...blockers({ go: true }), run: sheet }],
   [none, runs({ question }), runs({ decides: ['reported'] }), runs({ live: { run: 'r1', runtime: 'claude', agent: 'vantage on laptop-1', stage: null, lane: null, round: 1, trigger: 'claim', startedAt: '2026-12-15T20:00:00Z', step: 'Reading the item', status: 'started', steps: 1, outcome: null, retry: null, endedAt: null, acted: null } })],
   [none, { proposal }],
-  [none, { sprout: { button: 'Shape it with Sprout', lead: true } }],
+  [none, { sprout: { button: 'Shape it with Sprout', lead: true } }, started('working'), started('waiting'), started('done')],
   [none, { track: [{ text: 'Planned', at: 'now' }, { text: 'Building', at: 'next' }] }],
 ];
 
@@ -68,6 +70,20 @@ describe('what a person can do with an item', () => {
     expect(c.rows.map((r) => [r.key, r.start?.tone])).toEqual([['SW-6', 'primary']]);
     expect(c.bar.filter(tone('primary'))).toEqual([]);
     expect(c.bar.find((b) => b.kind === 'start')).toEqual({ kind: 'start', label: 'Start this one anyway', tone: 'plain', waits: true });
+  });
+
+  test('a Start run that rests between turns is never said to be building: the card says Paused, and Resume is its one main button (VAN-5085)', () => {
+    const ours = { cls: 'not-started', builds: true, ...planned, ...blockers() } as const;
+    // With open parts a builder takes, Resume is the Start that orders them; with none, it wakes the run where it rests.
+    const parts = item({ ...ours, run: { ...sheet, done: 1 }, ...started('done') }).card;
+    expect([parts.at, parts.pill.word, parts.say]).toEqual(['rests', 'Paused', 'Paused. 1 of its 3 parts is done, and nobody is on it now.']);
+    expect(parts.bar).toEqual([{ kind: 'start', label: 'Resume', tone: 'primary', waits: false }, { kind: 'talk', id: 'cnv_1', label: 'Open the conversation', tone: 'plain' }]);
+    const alone = item({ ...ours, ...started('done') }).card;
+    expect([alone.at, alone.bar[0]]).toEqual(['rests', { kind: 'start', label: 'Resume', tone: 'primary', waits: false, own: true }]);
+    // While its turn runs it is building, in its word too, whatever step the item stands in; while it waits on a reply, the reply is the one main button, and no Start is offered beside either.
+    const [works, asks] = [item({ ...ours, ...started('working') }).card, item({ ...ours, ...started('waiting') }).card];
+    expect([works.at, works.pill.word, works.say, asks.at, asks.pill.word]).toEqual(['building', 'Building', 'Sprout is building it for you.', 'sprout-asks', 'Needs your answer']);
+    expect([works, asks].map((c) => [c.bar.filter(tone('primary')).map((b) => b.kind), c.bar.some((b) => b.kind === 'start'), c.menuStart])).toEqual([[['talk'], false, false], [['talk'], false, false]]);
   });
 
   test('only a request from outside the team is asked whether to do it; work the team filed is offered its Start (VAN-3214)', () => {

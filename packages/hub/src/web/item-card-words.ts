@@ -3,7 +3,6 @@
  * (VAN-5084): a count as a word, a place in a row as a word, and the names
  * of the acts a person says another way than the work type does.
  */
-import type { ConversationState } from '../sprout/contract.ts';
 import type { RunOutcome } from '../tracking/run-shape.ts';
 
 const COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'] as const;
@@ -26,6 +25,4 @@ export const WORDS = {
   conversation: 'Open the conversation',
   /** How a run's try ended, after "The agent's second try". */
   ended: { done: 'finished', failed: 'stopped before it finished', waiting: 'stopped to ask', aborted: 'was stopped', budget: 'stopped. It ran out of budget' } satisfies Record<RunOutcome, string>,
-  /** Where Sprout's work on the item stands, said to its person. */
-  talk: { working: 'Sprout is at work now.', waiting: 'Sprout waits on your reply.', done: 'Its work is open, between turns.', failed: 'Its last turn failed.' } satisfies Record<ConversationState, string>,
 } as const;

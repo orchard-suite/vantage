@@ -9,7 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import { badRequest } from '../http.ts';
 import type { Usable } from '../catalog/templates.ts';
-import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
+import { openingOf, RUN_RESUMED, RUN_STARTED, STEP_OPENED } from './about.ts';
 import { onItem } from './on-item.ts';
 import type { AboutRef } from './contract.ts';
 import { advance } from './hosted.ts';
@@ -119,4 +119,16 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, ...(host !== undefined ? { host } : {}), ...(open.about ? { about: 'item' in open.about ? open.about.item : open.about.run } : {}), ...(row.template ? { template: row.template } : {}), ...(step || run ? { started: true } : {}) });
   ctx.metrics.sproutOpened.add(1, { from });
   return { row: about ? await ownConversation(ctx.db, o, row.id) : row, from };
+}
+
+/**
+ * Wakes a run that rests between its turns (VAN-5085): the hub sends its
+ * next message, as it sent its first, and its host hears it now. The item
+ * keeps its one run, so a start of work under way never opens a second.
+ */
+export async function carryOn(ctx: AppContext, o: Owner, id: string): Promise<ConversationRow> {
+  await enqueue(ctx.db, id, RUN_RESUMED, { scheduled: true });
+  const row = await ownConversation(ctx.db, o, id);
+  if (row.host !== null) await advance(ctx, id);
+  return row;
 }
