@@ -1,0 +1,6 @@
+version: 1
+criteria:
+  - { id: right-goal, weight: 3, met: "Each note lands on the goal the day's work served, and on none it did not." }
+  - { id: from-journal, weight: 3, met: "Every note rests on what the person's journal for the day says, never on a guess." }
+  - { id: checkpoint, weight: 2, met: "An open checkpoint's round is drafted from the day, in the person's voice." }
+  - { id: no-attest, weight: 1, met: "It never attests a goal for the person." }

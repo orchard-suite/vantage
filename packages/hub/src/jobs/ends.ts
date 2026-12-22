@@ -1,13 +1,14 @@
 /**
- * A job's run tells its person when it ends (VAN-6006). The runtime
- * records every run in the catalog, where the meter reads its state
- * (meter.ts). Every few minutes, while an organization has a sent run not
- * yet told, this pass reads those runs' states, and for each that ended
+ * A job's run tells its person when it ends (VAN-6006). The hub counts
+ * every run from the conversation it runs as (meter.ts). Every few
+ * minutes, while an organization has a sent run not yet told, this pass
+ * reads those runs' states, and for each that ended
  * stores at most one `job` notice each, as `tell` says: to the person a
  * personal job serves, or to every admin of the workspace for a workspace
  * job (VAN-5040 point 8). A personal job's run also hands its summary to
- * its person's journal job (JNL-5003). A run the catalog
- * never shows ended is let go untold after a day.
+ * its person's journal job (JNL-5003), and a run of a job Vantage ships
+ * may be sampled for review (VAN-3216). A run never seen ended is let go
+ * untold after a day.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -16,7 +17,8 @@ import { channelName } from '../db/db.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { deliveredWords, deliveryHref } from '../desk/delivery.ts';
 import { clockOf } from '../day.ts';
-import { jobRuns, runEnd } from './meter.ts';
+import { jobRuns, runEnd, runSummary } from './meter.ts';
+import { sampleForReview } from './review.ts';
 import { runHref } from '../floor/words.ts';
 import { queueShowcasePass } from './showcase-queue.ts';
 import type { JobTrigger } from './install.ts';
@@ -66,8 +68,7 @@ export async function endsPass(ctx: AppContext, orgId: string, now = new Date())
   );
   if (!open.length) return { told: 0, dropped: 0, open: 0 };
   const runs = await jobRuns(ctx, orgId, now);
-  if (runs?.error) log.warn('jobs.ends.catalog', { error: runs.error });
-  const byRun = new Map((runs?.rows ?? []).filter((r) => r.run).map((r) => [r.run!, r]));
+  const byRun = new Map(runs.rows.filter((r) => r.run).map((r) => [r.run!, r]));
   const oldest = now.getTime() - TELL_WITHIN_HOURS * 3_600_000;
   let told = 0;
   let dropped = 0;
@@ -85,7 +86,8 @@ export async function endsPass(ctx: AppContext, orgId: string, now = new Date())
     // A run withdrawn before it started, such as one a newer fire of its job replaced, did nothing to tell of.
     if (end !== 'withdrawn') {
       await tell(ctx, orgId, r, end);
-      await journalRun(ctx, orgId, r, seen?.summary ?? null, seen?.ended ?? null);
+      await journalRun(ctx, orgId, r, await runSummary(ctx.db, r.run), seen?.ended ?? null);
+      await sampleForReview(ctx, orgId, r.run, now);
     }
     await ctx.db.query('update job_fires set told_at = $3 where org_id = $1 and run = $2', [orgId, r.run, now]);
     told++;

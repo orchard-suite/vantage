@@ -1,0 +1,11 @@
+name: goals
+version: 1
+runs: personal
+trigger: { on: nightly, at: "21:00" }
+budget: { run: 1, window: 20, per: 7d }
+lives: 30m
+tools: { vantage: items }
+risks: { strangers: false, private: true, acts: true }
+tests:
+  - task: A journal day says the person shipped the backup restore drill their goal "Restore drills" counts. Say which goal it serves and whether to note it.
+    expect: [Restore drills, note]

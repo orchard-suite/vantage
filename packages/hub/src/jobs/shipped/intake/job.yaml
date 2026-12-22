@@ -1,0 +1,13 @@
+name: intake
+version: 1
+runs: workspace
+trigger: { on: intake }
+budget: { run: 2, window: 20, per: 7d }
+lives: 30m
+tools: { hub: intake }
+risks: { strangers: true, private: false, acts: true }
+tests:
+  - task: The trigger hands you one request, OPS-12 "Show the sale price on the shop page", asked by a buyer on the other hub, with ticket ticket:ops-hub#OPS-12. No item in the space has ref OPS-12 or covers a sale price. Say what you would file and link.
+    expect: [ref, came-from, OPS-12]
+  - task: The trigger hands you OPS-14 "Sale price on the shop page please". The space already has SW-40 "Show the sale price on the shop page", filed from OPS-12. Say what you would do.
+    expect: [came-from, SW-40]

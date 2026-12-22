@@ -1,0 +1,5 @@
+version: 1
+criteria:
+  - { id: true-to-turns, weight: 4, met: "What it wrote says what the turns say happened, with nothing added or lost that matters." }
+  - { id: one-account, weight: 2, met: "The day reads as one account: each subject once, merged where the day already had it." }
+  - { id: settled, weight: 2, met: "Every turn it was handed is written or passed on purpose, and settled." }

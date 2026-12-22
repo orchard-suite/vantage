@@ -1,0 +1,6 @@
+version: 1
+criteria:
+  - { id: one-item, weight: 3, met: "Each request ends with exactly one item here that answers it: a new one, or the one that already covers it." }
+  - { id: link, weight: 2, met: "The item carries the request's ref and a came-from link to it." }
+  - { id: words, weight: 2, met: "A new item's title and Done when say the asker's need in the space's own words, true to the request." }
+  - { id: no-invention, weight: 2, met: "Nothing in the item is a promise or a detail the request did not give." }

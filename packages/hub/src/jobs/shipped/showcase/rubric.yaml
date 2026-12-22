@@ -1,0 +1,6 @@
+version: 1
+criteria:
+  - { id: possible, weight: 3, met: "The page shows what the epic made possible for the people it serves, not a report on the work." }
+  - { id: backed, weight: 3, met: "Every claim and picture on the page is backed by what the hub holds for the epic and its pieces." }
+  - { id: pictures, weight: 2, met: "It uses the before and after pictures the hub holds, each where it shows the change." }
+  - { id: kept, weight: 1, met: "The page is kept on the item as the showcase, one page for the one item." }

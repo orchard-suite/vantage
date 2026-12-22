@@ -83,7 +83,8 @@ export async function sendFires(ctx: AppContext, orgId: string, now = new Date()
       await wait(waits);
       continue;
     }
-    if (!templates?.some((t) => t.name === r.event.data.template && t.hosted)) {
+    const template = templates?.find((t) => t.name === r.event.data.template && t.hosted);
+    if (!template) {
       const why = `the runtime hosts no agent for the template ${r.event.data.template}`;
       await ctx.db.query('update job_fires set refused = $2, attempts = $3, last_error = $2 where id = $1', [r.id, why, attempts]);
       refused++;
@@ -92,7 +93,8 @@ export async function sendFires(ctx: AppContext, orgId: string, now = new Date()
     }
     try {
       const conversationId = await startJob(ctx, orgId, r);
-      await ctx.db.query('update job_fires set sent_at = $2, attempts = $3, last_error = null where id = $1', [r.id, now, attempts]);
+      // The version it went at, so its measures split by version (VAN-3216).
+      await ctx.db.query('update job_fires set sent_at = $2, attempts = $3, last_error = null, version = $4 where id = $1', [r.id, now, attempts, template.version]);
       sent++;
       log.info('jobs.sent', { run: r.run, conversationId });
     } catch (err) {

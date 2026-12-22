@@ -1,6 +1,6 @@
 ---
 type: tool_used
 tool: mcp__plugin_vantage_vantage__vantage_read
-input_match: "the-recheck-job"
+input_match: "jobs/recheck"
 min: 1
 ---

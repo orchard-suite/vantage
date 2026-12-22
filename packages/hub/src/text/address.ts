@@ -23,7 +23,7 @@ import { badRequest } from '../http.ts';
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'comments'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'budgets', 'files', 'goals']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -77,6 +77,8 @@ export type Address =
   | { readonly kind: 'routines'; readonly part?: string }
   /** One routine, by its number; a patch of its header changes, pauses, or ends it; `#runs` lists what it fired. */
   | { readonly kind: 'routine'; readonly number: number; readonly part?: string }
+  /** The jobs Vantage ships, and one of them with its rubric (VAN-3216). */
+  | { readonly kind: 'jobs'; readonly name?: string }
   /** The job installs the caller sees (VAN-3106), each with its meter. */
   | { readonly kind: 'installs'; readonly part?: string }
   /** One job install, by id: its settings, whom it serves, its meter, and its history. */
@@ -249,6 +251,8 @@ export function parseAddress(text: string | undefined): Address {
     if (!Number.isInteger(n) || n < 1) throw badRequest(`${raw} is not an address; a delegation job is routines/<number>`);
     return { kind: 'routine', number: n, ...withPart };
   }
+  if (head === 'jobs') return { kind: 'jobs' };
+  if (head.startsWith('jobs/')) return { kind: 'jobs', name: head.slice('jobs/'.length) };
   if (head === 'installs') return { kind: 'installs', ...withPart };
   if (head.startsWith('installs/')) {
     const id = head.slice('installs/'.length);
@@ -335,6 +339,8 @@ export function thingAddress(a: Address): string {
     case 'budgets':
     case 'installs':
       return a.kind;
+    case 'jobs':
+      return a.name ? `jobs/${a.name}` : 'jobs';
     case 'install':
       return `installs/${a.id}`;
     case 'routine':

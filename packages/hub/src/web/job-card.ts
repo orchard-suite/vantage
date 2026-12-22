@@ -18,6 +18,7 @@ export const usd = (amount: number): string => money({ currency: 'USD', amount }
 /** What fires a job, in words. */
 export function triggerWords(t: JobTrigger, you = true, every = false): string {
   if (t.on === 'live') return 'gives Sprout its tools for each person who belongs to its space';
+  if (t.on === 'review') return 'grades a sample of the work the jobs Vantage ships do here, against each job\'s rubric';
   if (t.on === 'stale') return 'runs once for each change that puts approved work here out of date';
   if (t.on === 'released') return 'runs when work here ships and nobody closed it';
   if (t.on === 'intake') return 'runs when a request for this space comes in from another hub';
@@ -61,7 +62,8 @@ export function meterOf(i: MeteredInstall, catalog: boolean, scale: number): Job
     catalog ? `${plural(m?.runs ?? 0, 'run')}${m?.failed ? `, ${m.failed} failed` : ''}${m?.unpriced ? `, ${m.unpriced} not priced` : ''}` : 'No catalog to meter it',
     i.counts.held ? `${plural(i.counts.held, 'fire')} held back: ${i.counts.holds[0]?.why ?? ''}` : '',
     i.counts.refused ? `${plural(i.counts.refused, 'fire')} the runtime refused${i.counts.refusals[0] ? `: ${i.counts.refusals[0].why}` : ''}` : '',
-    i.counts.changes ? `${plural(i.counts.changes, 'change')} here, ${i.counts.undone} undone; ${i.counts.accepted} accepted, ${i.counts.declined} declined` : '',
+    i.counts.changes ? `${plural(i.counts.changes, 'change')} here, ${i.counts.undone} undone, ${i.counts.reworked} changed again by a person; ${i.counts.accepted} accepted, ${i.counts.declined} declined` : '',
+    i.counts.grade !== null ? `Graded ${Math.round(i.counts.grade * 100)} of 100 over ${plural(i.counts.graded, 'reviewed run')}` : '',
     ...(i.triage ? triageLines(i.triage) : []),
     i.counts.verdicts ? `${plural(i.counts.verdicts, 'verdict')} that out of date work still holds, ${i.counts.overturned} overturned by a person` : '',
     ...i.counts.people.map((r) => `Last run for ${r.address}, ${whenText(r.at)}: ${r.moved} moved, ${r.made} made; ${r.undone} undone, ${r.dismissed} dismissed`),

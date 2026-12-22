@@ -7,7 +7,7 @@ import type { HubEnv } from './env.ts';
 import { viewAsMiddleware } from '../auth/view-as.ts';
 import { viewAsRoutes } from './view-as-routes.ts';
 import { visitPass } from './visit-pass.ts';
-import { authMiddleware, csrfGuard, errorHandler, readOnlyGuard, requestLog, securityHeaders } from './middleware.ts';
+import { authMiddleware, csrfGuard, errorHandler, graderGuard, readOnlyGuard, requestLog, securityHeaders } from './middleware.ts';
 import { peopleNames } from './people.ts';
 import { pageRoutes } from './pages.ts';
 import { isPageRequest, pageError } from './page-errors.ts';
@@ -106,6 +106,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.use('*', viewAsMiddleware(ctx));
   app.use('*', csrfGuard(ctx.config.PUBLIC_URL));
   app.use('*', readOnlyGuard());
+  app.use('*', graderGuard());
   app.use('*', peopleNames(ctx));
   app.use('*', visitPass(ctx));
   app.route('/', authRoutes(ctx, opts.oidc));

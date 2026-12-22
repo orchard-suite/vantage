@@ -19,7 +19,7 @@ const dollars = (n: number): string => `$${n.toFixed(2)}`;
 
 function trigger(i: MeteredInstall): string {
   const t = i.trigger;
-  return t.on === 'live' ? "nothing fires it: Sprout calls its tools" : t.on === 'stale' ? 'stale work, once for each change' : t.on === 'released' ? 'released work nobody closed, once for each release' : t.on === 'intake' ? "requests from another hub that no item here answers, once for each" : t.on === 'showcase' ? 'a done item owed its showcase, once the work under it rests' : t.on === 'triage' ? `triage: ${t.itself ? 'each new request, by itself' : 'each request a person sends it'}` : t.on === 'turns' ? 'finished turns, once quiet' : t.on === 'journal' ? 'journal day' : t.on === 'schedule' ? `schedule ${t.cron}` : t.on === 'nightly' ? `nightly at ${t.at}, its person's time` : t.on === 'times' ? `times picked${t.each ? '' : ', when something changed'}` : `items ${t.events.join(', ')}${t.kinds?.length ? ` of ${t.kinds.join(', ')}` : ''}`;
+  return t.on === 'review' ? "a sampled run of a job Vantage ships, to grade" : t.on === 'live' ? "nothing fires it: Sprout calls its tools" : t.on === 'stale' ? 'stale work, once for each change' : t.on === 'released' ? 'released work nobody closed, once for each release' : t.on === 'intake' ? "requests from another hub that no item here answers, once for each" : t.on === 'showcase' ? 'a done item owed its showcase, once the work under it rests' : t.on === 'triage' ? `triage: ${t.itself ? 'each new request, by itself' : 'each request a person sends it'}` : t.on === 'turns' ? 'finished turns, once quiet' : t.on === 'journal' ? 'journal day' : t.on === 'schedule' ? `schedule ${t.cron}` : t.on === 'nightly' ? `nightly at ${t.at}, its person's time` : t.on === 'times' ? `times picked${t.each ? '' : ', when something changed'}` : `items ${t.events.join(', ')}${t.kinds?.length ? ` of ${t.kinds.join(', ')}` : ''}`;
 }
 
 function state(i: MeteredInstall): string {
@@ -56,7 +56,8 @@ export async function readInstall(ctx: AppContext, p: Principal, id: string): Pr
     m ? `- this month: ${dollars(m.month)}, ${m.runs} runs (${m.done} done, ${m.failed} failed, ${m.open} open${m.unpriced ? `, ${m.unpriced} not priced` : ''})` : read.catalog ? '- no runs yet' : '- this hub reads no catalog to meter it',
     ...(m ? [`- by month: ${m.months.map((x) => `${x.month} ${dollars(x.spent)}`).join(', ')}`] : []),
     `- fires: ${i.counts.fired} sent, ${i.counts.held} held${i.counts.holds.length ? ` (${i.counts.holds.map((h) => `${h.n} ${h.why}`).join('; ')})` : ''}, ${i.counts.refused} refused${i.counts.refusals.length ? ` (${i.counts.refusals.map((r) => `${r.n} ${r.why}`).join('; ')})` : ''}`,
-    `- changes here: ${i.counts.changes}, ${i.counts.undone} undone; proposals ${i.counts.accepted} accepted, ${i.counts.declined} declined`,
+    `- changes here: ${i.counts.changes}, ${i.counts.undone} undone, ${i.counts.reworked} changed again by a person within a week; proposals ${i.counts.accepted} accepted, ${i.counts.declined} declined`,
+    `- grade: ${i.counts.grade === null ? 'no run reviewed yet' : `${i.counts.grade.toFixed(2)} over ${i.counts.graded} reviewed runs`}`,
     ...i.counts.people.map((r) => `- last run for ${r.address}: ${r.at.slice(0, 16).replace('T', ' ')} UTC, ${r.moved} moved, ${r.made} made, ${r.undone} undone, ${r.dismissed} dismissed`),
     ...(i.triage ? triageLines(i.triage).map((l) => `- ${l.toLowerCase()}`) : []),
     ...(i.trigger.on === 'stale' ? [`- verdicts: ${i.counts.verdicts} stale items it said still hold, ${i.counts.overturned} of them sent back to be shaped by a person`] : []),

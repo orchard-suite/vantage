@@ -21,6 +21,7 @@ import type { Principal, SystemRole } from './principal.ts';
 import { openedIn, opensAreas } from '../areas/open.ts';
 import { DOOR_HEADER, IMPORT_HEADER, INSTALL_HEADER, LISTENER_KEY_BEARER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentById, agentForClient, agentLabel } from './agents.ts';
+import { shippedJob } from '../jobs/shipped.ts';
 import { appOf } from '../tracking/apps.ts';
 import { keyedRun } from '../tracking/run-key.ts';
 import { installById, installedWorkspaces } from '../jobs/install.ts';
@@ -283,6 +284,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
       via: 'token',
       token: { id: token.id, kind: token.kind, scope },
       ...(agent ? { agent: { id: agent.id, label: agentLabel(agent) } } : {}),
+      ...(installs && agent && shippedJob(agent.name)?.judge ? { grader: true as const } : {}),
       ...(run ? { run } : {}),
       ...(session ? { session } : {}),
       ...(background ? { background } : {}),

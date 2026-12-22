@@ -815,8 +815,8 @@ The runtime needs, in the same estate:
 - For each template, its agent's automation token, made by an org admin
   with `workspace: installs`.
 - `CATALOG_ASK` on the hub, so the admin's install form lists the
-  catalog's `agent_template` entries and each switch shows a meter from
-  its `agent_run` entries.
+  catalog's `agent_template` entries. The meter counts from the hub's
+  own turns, so it needs no catalog.
 
 ## Checks on a public site
 

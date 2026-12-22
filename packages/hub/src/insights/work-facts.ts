@@ -9,7 +9,7 @@ import type { Db } from '../db/db.ts';
 import { addDays } from '../tracking/due.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { inService } from '../in-service.ts';
-import type { CameBack, ScopeSpend, ScopeWaits } from './detector.ts';
+import type { CameBack, JobGrades, ScopeSpend, ScopeWaits } from './detector.ts';
 
 /** How many weeks a detector compares, the week under way last. */
 export const FACT_WEEKS = 5;
@@ -69,4 +69,21 @@ export async function waitFacts(db: Db, orgId: string, today: string): Promise<S
     s[r.recent ? 'now' : 'before'] = { n: Number(r.n), median: Number(r.median ?? 0) };
   }
   return [...out].flatMap(([scope, s]) => (s.now && s.before ? [{ scope, week: weeks[weeks.length - 1]!, now: s.now.median, waits: s.now.n, before: s.before.median, waitsBefore: s.before.n }] : []));
+}
+
+/** How many days of grades a detector reads as now, and how many weeks before them it compares with. */
+export const GRADE_DAYS = 7;
+export const GRADE_WEEKS_BEFORE = 8;
+
+/** Each job Vantage ships that a reviewer graded in the last GRADE_DAYS, with its mean then and over the weeks before. */
+export async function gradeFacts(db: Db, orgId: string, today: string): Promise<JobGrades[]> {
+  const since = addDays(today, -(GRADE_DAYS - 1));
+  const from = addDays(since, -7 * GRADE_WEEKS_BEFORE);
+  const rows = await db.query<{ template: string; graded: number; grade: number; before_graded: number; before: number | null }>(
+    `select template, count(*) filter (where at >= $2::date)::int as graded, avg(score) filter (where at >= $2::date)::float8 as grade,
+            count(*) filter (where at < $2::date)::int as before_graded, avg(score) filter (where at < $2::date)::float8 as before
+       from job_grades where org_id = $1 and at >= $3::date group by template having count(*) filter (where at >= $2::date) > 0 order by template`,
+    [orgId, since, from],
+  );
+  return rows.map((r) => ({ template: r.template, since, graded: r.graded, grade: r.grade, before: r.before, beforeGraded: r.before_graded }));
 }

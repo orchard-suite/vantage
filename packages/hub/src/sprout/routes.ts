@@ -251,7 +251,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
 
   // The history after a place, as one page of JSON: for a reader that is not a browser.
   app.get(`${SPROUT_API}/:id/history`, async (c) => {
-    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
+    const { row } = await joinedConversation(ctx, person(c), c.req.param('id'));
     const after = placeOf(c.req.query('after'));
     const events = await eventsAfter(ctx.db, row.id, after, PAGE);
     const last = events.at(-1)?.seq ?? after;
@@ -260,7 +260,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
 
   // The whole conversation as Markdown, for another conversation to take in as a text file.
   app.get(`${SPROUT_API}/:id/transcript`, async (c) => {
-    const summary = summaryOf(await ownConversation(ctx.db, owner(c), c.req.param('id')));
+    const summary = summaryOf((await joinedConversation(ctx, person(c), c.req.param('id'))).row);
     const text = await conversationTranscript(ctx.db, summary, ATTACHMENT_MAX_BYTES.text);
     if (text === undefined) throw new HttpError(413, `this conversation is longer than a text file may be (${ATTACHMENT_MAX_BYTES.text / 1024 / 1024} MB)`);
     return c.body(text, 200, { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'no-store' });

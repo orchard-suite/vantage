@@ -28,11 +28,11 @@ answers.
 
 A run starts on the event that needs it, or on a person's ask, never on
 a clock (`guide#events-on-the-broker`). The one weekly run is the program
-week job's: the status draft and the clash sweep (`guide#the-program-week-job`).
+week job's: the status draft and the clash sweep (`jobs/program-week`).
 The whole look job reads the program whole as often as its owner picks,
 on the estate's strongest model: one page of what it would keep and what
 it would reopen, each reopening a challenge on its record
-(`guide#the-whole-look-job`).
+(`jobs/whole-look`).
 
 1. **Read the event's subject again.** An event is a hint: it may come
    late, twice, or out of order.
