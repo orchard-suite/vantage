@@ -7,6 +7,7 @@ import { SPROUT_API, SPROUT_HOSTS_API, type ConversationSummary, type SproutHost
 import { ANA, BEN, CODER, HELD, hostBench, ITEM, JOB, MACHINE, SHARED, UNHOSTED } from './hosted-bench.ts';
 import { sendFires } from '../jobs/runner.ts';
 import { sharedLineLive } from '../jobs/conversation.ts';
+import { RUN_RESUMED, RUN_STARTED } from './about.ts';
 import { tellAway } from './hosted.ts';
 import { claimTurn } from './slots.ts';
 import { until } from './testing.ts';
@@ -266,8 +267,10 @@ describe('whose machine it is', () => {
     // A run of Ana's item: Ben may not join it until he is an admin of its space. Then he reads it and steers it in words, signed, and the rest of it stays hers.
     const run = (await h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: MACHINE })).body['conversation'] as ConversationSummary;
     await h.when(run.id, (e) => h.ended(e).length === 1);
-    // Its turn ended, and it is still the item's run: a second press answers it, and never starts another beside it.
-    expect((await h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: MACHINE })).body).toMatchObject({ started: false, conversation: { id: run.id } });
+    // Its turn ended, and it is still the item's run: a second press wakes it where it rests with the hub's own message, and never starts another beside it.
+    expect((await h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: MACHINE })).body).toMatchObject({ started: false, resumed: true, conversation: { id: run.id } });
+    const woken = await h.when(run.id, (e) => h.ended(e).length === 2);
+    expect(woken.flatMap((x) => (x.kind === 'queued' ? [x.text] : []))).toEqual([RUN_STARTED, RUN_RESUMED]);
     expect((await h.call(BEN, `${SPROUT_API}/${run.id}`)).status).toBe(404);
     expect((await h.say(BEN, run.id, 'Ship it.')).status).toBe(404);
     const ben = (await h.call(BEN, '/api/v1/me')).body['userId'] as string;
@@ -276,7 +279,7 @@ describe('whose machine it is', () => {
     const admin = { ...BEN, 'x-forwarded-preferred-username': 'ben@example.com' };
     expect((await h.call(admin, `${SPROUT_API}/${run.id}`)).status).toBe(200);
     expect((await h.say(admin, run.id, 'Ship it.')).status).toBe(202);
-    const joined = await h.when(run.id, (e) => h.ended(e).length === 2);
+    const joined = await h.when(run.id, (e) => h.ended(e).length === 3);
     expect(joined.filter((x) => x.kind === 'queued').at(-1)).toMatchObject({ text: '[ben@example.com, an admin of this space, writes:] Ship it.' });
     expect((await h.say(admin, run.id, 'Begin again.', { fresh: true })).status).toBe(403);
     // A chat of Ana's that runs no item stays hers alone, admin or not.

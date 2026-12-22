@@ -33,6 +33,9 @@ export const STEP_OPENED = "The person pressed the step's button.";
 /** The hub's own message that starts a run on an item: the person pressed Start, and wrote nothing (ORC-0077 point 11). */
 export const RUN_STARTED = 'Work this item to done.';
 
+/** The hub's own message that wakes a run that rests between turns: the person pressed Resume, or the order that carries the item started it again, and wrote nothing. */
+export const RUN_RESUMED = 'Carry on with this item. Read where it and its parts stand now, then work it to done.';
+
 /** What starting an item did: this conversation is its run. */
 const STARTED = 'The person pressed Start on this item: this conversation is its run. It was planned before it was handed, so work it to done without waiting on the person. Claim it and move it as the hub allows.';
 

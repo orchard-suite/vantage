@@ -51,6 +51,8 @@ export interface RunSheet {
   readonly earlier: number;
   readonly next: readonly RunPart[];
   readonly more: number;
+  /** How many of the parts still to run wait on nothing open: they can start now. */
+  readonly free: number;
   readonly waits: readonly RunCrossing[];
   readonly waitedBy: readonly RunCrossing[];
   /** The order whose item is the initiative, when one can be opened. */
@@ -92,6 +94,7 @@ export function runSheet(d: ScheduleData, key: string, holder?: string): RunShee
     earlier: Math.max(0, s.shipped - s.recent.length),
     next,
     more: Math.max(0, Math.max(s.open, run.length) - next.length),
+    free: run.filter((c) => !c.live && !c.waitsOn.length).length,
     waits: waitsOutside(d, p, key).map((w) => ({ key: w.key, title: w.title ?? w.key, ...(w.url ? { url: w.url } : {}), says: `${name(w.part)} waits on it` })),
     waitedBy: waitedBy(d, key).map((w) => ({ key: w.key, title: w.title ?? w.key, ...(w.url ? { url: w.url } : {}), says: `waits on ${name(w.part)}` })),
     ...(plan?.ask ? { order: plan.ask } : {}),

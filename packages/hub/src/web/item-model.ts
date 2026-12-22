@@ -164,7 +164,7 @@ export interface ItemModel {
   /** Its work type is a task: one act, started and done. */
   readonly task?: true;
   /** The step's Sprout button (VAN-5043), and whether it leads: it does while the plan lacks what its approval needs. */
-  readonly sprout?: { readonly button: string; readonly lead: boolean; /** The reader's own conversation on the item now (VAN-5085), on this step or working it: the button opens it. */ readonly open?: { readonly id: string; readonly state: ConversationState; readonly works: 'step' | 'start' } };
+  readonly sprout?: { readonly button: string; readonly lead: boolean; /** The reader's own conversation on the item now (VAN-5085), on this step or working it: the button opens it. */ readonly open?: { readonly id: string; readonly state: ConversationState; readonly works: 'step' | 'start'; /** When its last turn ended. */ readonly ended?: string } };
   /** A ready plan's writer, by address, for Send back: a note that tells them what to change. */
   readonly sendBack?: string;
   /** The road it is on: its work type's states that lead to done, in order, with none marked now when it stands aside of them (parked); absent when the type has one state. */
@@ -291,8 +291,8 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string)
   const people = c.holders.map((h) => (h === me ? 'you' : h));
   // An agent working for the reader says no "for": the page names the reader as you.
   const by = c.working && me ? c.working.by.replace(` for ${me}`, '') : c.working?.by;
-  // Sprout working it says so: its claim alone would name only its person.
-  const who = c.talking?.[0]?.works === 'start'
+  // Sprout working it says so: its claim alone would name only its person. A Start run that rests says so only when no one else works it.
+  const who = c.talking?.[0]?.works === 'start' && (!c.working || c.talking[0].state === 'working' || c.talking[0].state === 'waiting')
     ? talkingSays(c.talking, me)
     : c.working
     ? named(`${by} works on it now.`)
@@ -316,8 +316,8 @@ export function standsOf(c: Card, me?: string, starts = false, filedBy?: string)
 function talkingSays(talking: NonNullable<Card['talking']>, me?: string): string {
   const t = talking[0]!;
   const who = t.by === me ? 'you' : t.by;
-  // Work between turns is still the item's work under way: it says so, and never that nobody started it.
-  if (t.works === 'start') return t.state === 'working' ? `Sprout works it for ${who} now.` : t.state === 'waiting' ? `Sprout works it for ${who}, and waits on ${who === 'you' ? 'your' : 'their'} reply.` : `${cap(who)} started it. Sprout's work on it is open, between turns.`;
+  // A Start run between turns is still the item's one run, and it rests: it says who started it and that nobody is on it, never that nobody started it and never that it works.
+  if (t.works === 'start') return t.state === 'working' ? `Sprout works it for ${who} now.` : t.state === 'waiting' ? `Sprout works it for ${who}, and waits on ${who === 'you' ? 'your' : 'their'} reply.` : `${cap(who)} started it with Sprout. It is paused: nobody is on it now.`;
   const others = talking.length > 1 ? ` with ${talking.length - 1} more` : '';
   // Where the conversation stands is said only to its person: its words are theirs (VAN-5029).
   const stands = t.by === me ? ` ${TALK_STANDS[t.state]}` : '';
@@ -328,10 +328,10 @@ function talkingSays(talking: NonNullable<Card['talking']>, me?: string): string
 const TALK_STANDS: Readonly<Record<ConversationState, string>> = { working: 'Sprout is at work now.', waiting: 'Sprout waits on your reply.', done: 'Sprout answered: your turn.', failed: 'Its last turn failed.' };
 
 /** The reader's own conversation on the item now (VAN-5085): the one on its step, else the one working it. One button opens it, whatever opened it. */
-function openOf(c: Card, reader: string | undefined): { open?: { id: string; state: ConversationState; works: 'step' | 'start' } } {
+function openOf(c: Card, reader: string | undefined): { open?: { id: string; state: ConversationState; works: 'step' | 'start'; ended?: string } } {
   const mine = c.talking?.filter((x) => x.userId === reader) ?? [];
   const t = mine.find((x) => x.works === 'step') ?? mine[0];
-  return t ? { open: { id: t.id, state: t.state, works: t.works } } : {};
+  return t ? { open: { id: t.id, state: t.state, works: t.works, ...(t.ended ? { ended: t.ended } : {}) } } : {};
 }
 
 /** The button that continues the reader's conversation on an item with no step of Sprout's. */

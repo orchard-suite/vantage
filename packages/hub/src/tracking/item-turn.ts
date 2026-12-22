@@ -90,6 +90,8 @@ export interface Talking {
   readonly by: string;
   readonly works: Works;
   readonly since: string;
+  /** When its last turn ended, once one has. */
+  readonly ended?: string;
 }
 
 /** An item's next turn, with the parts the card shows beside it. */
@@ -114,7 +116,7 @@ async function talkingOf(item: ItemState, r: TurnReads): Promise<{ talking?: Tal
   const on = await r.talking(item);
   if (!on.length) return {};
   const who = await r.people(on.map((c) => c.userId));
-  return { talking: on.map((c) => ({ id: c.id, state: c.state, userId: c.userId, by: who.get(c.userId) ?? 'a person', works: c.works, since: c.since })) };
+  return { talking: on.map((c) => ({ id: c.id, state: c.state, userId: c.userId, by: who.get(c.userId) ?? 'a person', works: c.works, since: c.since, ...(c.ended ? { ended: c.ended } : {}) })) };
 }
 
 /** The conversations that work the item, in one line: each person, how, and since when. */

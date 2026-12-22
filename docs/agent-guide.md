@@ -7495,8 +7495,12 @@ kind: { prefix: CR, name: Customer request, base: work-item, template: brief-wri
 ```
 
 else the owner's first machine. The hub sends the run its first message,
-so it starts work at once. A second press while the run still works
-answers that run, with `started: false`.
+so it starts work at once. An item has one run. A second press while its
+turn runs, or while it waits on its person's reply, answers that run, with
+`started: false`. A press while it rests between turns wakes it with the
+hub's own message, with `started: false` and `resumed: true`, and never
+opens a second run. A run that rests is not at work: the item's page says
+Paused, with when its last turn ended, and Resume is that press.
 
 - On the item's page its owner picks one under Start.
 - `vantage_read SW-12#templates` lists, for its owner, every template and

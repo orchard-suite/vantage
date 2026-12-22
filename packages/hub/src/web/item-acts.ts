@@ -14,7 +14,10 @@
  * way, and stands quiet beside the row that clears what is. A move that
  * ends the work is never hidden: it sits at the bar's end, or in the menu
  * while an answer or a step is owed. "Should we do this?" is asked only
- * of a request from outside the team (VAN-3214).
+ * of a request from outside the team (VAN-3214). Nothing is said to work
+ * while nothing does (VAN-5085): the reader's Start run with Sprout counts
+ * only while its turn runs or it waits on their reply. Between turns it
+ * rests, the card says Paused, and Resume is the same Start.
  */
 import { whenText } from '../day.ts';
 import { runHref } from '../floor/words.ts';
@@ -53,7 +56,7 @@ export interface CardRow {
 export type CardBtn =
   | { readonly kind: 'move'; readonly to: string; readonly label: string; readonly tone: Tone }
   /** Start: a builder takes it, or it runs on the reader's own place. `waits` says a press names what to know first. */
-  | { readonly kind: 'start'; readonly label: string; readonly tone: Tone; readonly waits: boolean }
+  | { readonly kind: 'start'; readonly label: string; readonly tone: Tone; readonly waits: boolean; /** The press wakes the reader's own run of it, which rests, and asks nothing first. */ readonly own?: true }
   /** Start on another place of the reader's. */
   | { readonly kind: 'elsewhere' }
   /** The step's Sprout conversation. */
@@ -117,10 +120,14 @@ export interface OneCard {
 /** What the fold reads: the item's page, less the answer itself. */
 export type ItemFacts = Omit<ItemModel, 'card'>;
 
-/** Whether a run works the item now: an agent on the floor, a live run, or Sprout working it for the reader. */
+/** The reader's own Start run of the item with Sprout, while it is the item's run. */
+const startRun = (m: ItemFacts): NonNullable<NonNullable<ItemFacts['sprout']>['open']> | undefined => (m.sprout?.open?.works === 'start' ? m.sprout.open : undefined);
+
+/** Whether something has the item now: an agent on the floor, a live run, or the reader's Start run while its turn runs or it waits on their reply. A Start run between turns rests, and has it no longer. */
 export function worksNow(m: ItemFacts): boolean {
   const live = m.agents?.runs.live;
-  return (!!m.agents?.floor && m.agents.floor.state !== 'stopped') || (!!live && live.outcome === null) || m.sprout?.open?.works === 'start';
+  const run = startRun(m);
+  return (!!m.agents?.floor && m.agents.floor.state !== 'stopped') || (!!live && live.outcome === null) || run?.state === 'working' || run?.state === 'waiting';
 }
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -128,6 +135,11 @@ const link = (href: string | undefined, text: string): string => (href ? `<a hre
 /** A moment as a sentence says it: today's by its clock alone. */
 const since = (at: string): string => whenText(at).replace(/^today, /, '');
 const on = (day: string): string => (/^(today|yesterday|tomorrow)$/.test(day) ? day : `on ${day}`);
+/** When something ended, as a sentence says it: a near day with its clock, any other by its day alone. */
+const ended = (at: string): string => {
+  const [, day = '', clock = ''] = /^(.*), (\d+:\d+ [AP]M)/.exec(whenText(at)) ?? [];
+  return on(day) === day ? `${day} at ${clock}` : on(day);
+};
 
 /** What a card says before its acts are placed. */
 interface Draft {
@@ -171,7 +183,10 @@ export function oneCard(m: ItemFacts): OneCard {
   const offers = open && !working && (press || !!m.start?.picks.length);
   const start = (words: string, tone: Tone, waits = false): CardBtn | undefined => (offers && press ? { kind: 'start', label: words, tone, waits } : undefined);
   const elsewhere: CardBtn | undefined = offers && (m.start?.picks.length ?? 0) > (m.start?.default ? 1 : 0) ? { kind: 'elsewhere' } : undefined;
-  const talk = (tone: Tone): CardBtn | undefined => (m.sprout?.open ? { kind: 'talk', id: m.sprout.open.id, label: WORDS.conversation, tone } : floor ? { kind: 'link', href: runHref(floor.id), label: WORDS.conversation, tone } : undefined);
+  // The reader's Start run with Sprout, and whether it rests between turns: then the conversation of whoever works the item now comes first.
+  const mine = startRun(m);
+  const rests = !!mine && mine.state !== 'working' && mine.state !== 'waiting';
+  const talk = (tone: Tone): CardBtn | undefined => (m.sprout?.open && !(rests && floor) ? { kind: 'talk', id: m.sprout.open.id, label: WORDS.conversation, tone } : floor ? { kind: 'link', href: runHref(floor.id), label: WORDS.conversation, tone } : undefined);
   const stop: CardBtn | undefined = floor?.claimed ? { kind: 'stop', run: floor.id } : m.stops ? { kind: 'stop' } : undefined;
   const sprout = (tone: Tone, words?: string): CardBtn | undefined => (m.sprout ? { kind: 'sprout', label: words ?? (m.sprout.open ? 'Continue in Sprout' : m.sprout.button), tone } : undefined);
   // What is in its way, as rows, the root first. The first act that clears something leads, unless the card has a main button of its own.
@@ -236,24 +251,27 @@ export function oneCard(m: ItemFacts): OneCard {
     }
     // 8. Nothing can start the order that holds it.
     if (m.order?.stuck && !working) return { at: 'order-stuck', pill: ['Stopped', 'stop'], say: m.order.self ? 'Nothing can start this order.' : 'Nothing can start its order.', say2: m.order.stuck.why, fixes: m.order.stuck.fixes, bar: [m.order.self ? undefined : { kind: 'link', href: m.order.url, label: 'Open the order', tone: 'primary' }, elsewhere], ends: byClass };
-    // 9. A run works it now, or a part of it.
+    // 9. Sprout, working it for the reader, stopped to ask them in its conversation.
+    if (mine?.state === 'waiting') return { at: 'sprout-asks', pill: ['Needs your answer', 'ask'], say: 'Sprout stopped to ask you something.', say2: 'It goes on when you answer in the conversation.', bar: [talk('primary')], ends: m.author ? 'done' : 'none' };
+    // 9b. A run works it now, or a part of it.
     const part = m.run?.live && m.run.live.key !== m.key ? m.run.live : undefined;
     if (working || part) {
-      const sproutOn = m.sprout?.open?.works === 'start' ? m.sprout.open : undefined;
+      const sproutOn = mine?.state === 'working' ? mine : undefined;
       const who = floor ? `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}` : live && live.outcome === null ? (live.agent ?? live.runtime) : undefined;
       const at = floor?.started ?? (live && live.outcome === null ? live.startedAt : undefined);
       const step = live && live.outcome === null && live.step ? ` Step ${live.steps}: ${live.step.replace(/[.\s]+$/, '')}.` : '';
-      const mine = !floor?.person.id || floor.person.id === m.reader;
-      const building = m.cls === 'in-progress' || !!part;
+      const own = !floor?.person.id || floor.person.id === m.reader;
+      // Sprout at work on it is building it, whatever step the item still stands in: the word and the sentence never disagree.
+      const building = m.cls === 'in-progress' || !!part || !!sproutOn;
       const done = m.run?.done ?? 0;
       const say = part && m.run ? `${done ? `${num(done)} of its ${m.run.total} parts ${done === 1 ? 'is' : 'are'} done. ` : ''}An agent is building ${done ? `the ${nth(done + 1)}` : `the first of its ${m.run.total} parts`}.` : sproutOn ? 'Sprout is building it for you.' : building ? 'An agent is building it.' : 'An agent is working on it.';
       const left = m.run ? /^Likely (.+?) of agent time/.exec(m.run.left)?.[1] : undefined;
       const say2 = part
         ? `${part.builder ? `${part.builder} is` : 'An agent is'} on ${part.key}${at ? `, since ${since(at)}` : ''}.${left ? ` About ${left} of agent time is left.` : ''}`
         : sproutOn
-          ? WORDS.talk[sproutOn.state]
-          : `${mine ? (who ?? 'Its agent') : `For ${floor!.person.name}`}${at ? `, since ${since(at)}` : ''}.${m.author ? step : ' You can read this item, not change it.'}`;
-      return { at: part ? 'parts-building' : m.author ? 'building' : 'reading', pill: [building ? 'Building' : m.state.text, 'work'], say, say2, ...(part ? {} : under), bar: m.author ? [talk('primary') ?? (part?.url ? { kind: 'link', href: part.url, label: `Open ${part.key}`, tone: 'primary' } : undefined), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
+          ? 'Sprout is at work now.'
+          : `${own ? (who ?? 'Its agent') : `For ${floor!.person.name}`}${at ? `, since ${since(at)}` : ''}.${m.author ? step : ' You can read this item, not change it.'}`;
+      return { at: part ? 'parts-building' : m.author ? 'building' : 'reading', pill: [building ? 'Building' : m.state.text, 'work'], say, say2, ...(part ? {} : under), bar: m.author ? [(part && rests ? undefined : talk('primary')) ?? (part?.url ? { kind: 'link', href: part.url, label: `Open ${part.key}`, tone: 'primary' } : undefined), stop] : [{ kind: 'watch' }], ends: m.author ? 'done' : 'none' };
     }
     // 10. Delivery failed on a stage's evidence and sent it back (VAN-3064).
     if (m.failed && open) return { at: 'release-failed', pill: ['Stopped', 'stop'], say: `It failed at ${m.failed.stage}, so it went back to ${m.state.text}.`, say2: `Failed at ${m.failed.stage}: ${m.failed.what.replace(/[.\s]+$/, '')}. It clears when a newer try at ${m.failed.stage} succeeds.`, bar: [m.failed.link ? { kind: 'link', href: m.failed.link, label: 'See what failed', tone: 'primary' } : undefined, talk('plain'), start('Start again', m.failed.link ? 'plain' : 'primary')], ends: byClass === 'both' ? 'done' : byClass };
@@ -291,7 +309,15 @@ export function oneCard(m: ItemFacts): OneCard {
       const there: CardBtn | undefined = led?.open?.href === theirs.url ? undefined : { kind: 'link', href: theirs.url, label: `Open ${theirs.key}`, tone: led ? 'plain' : 'primary' };
       return { at: 'parts-theirs', pill: ['Building', 'work'], say: `${done ? `${num(done)} of its ${total} parts ${done === 1 ? 'is' : 'are'} done. ` : ''}${cap(who)} ${is} working on ${done ? 'another' : `one of its ${total} parts`}.`, say2: `${cap(who)} ${is} on ${theirs.key}.`, ...(rows.length ? { rows, note: under.note } : {}), bar: [there], ends: m.author ? 'done' : 'none' };
     }
-    // 15. Started, and nobody is on it now.
+    // 15. The reader's own Start run with Sprout rests between turns: nobody is on it, and Resume is its Start. Work with something in its way, a request, and a design keep their own cards.
+    if (mine && rests && offers && !m.incoming && !m.shape && !(m.cls === 'not-started' && m.blockers?.steps.length)) {
+      const last = mine.ended ? `Sprout’s last turn ended ${ended(mine.ended)}. ` : '';
+      const left = m.builds && m.run ? m.run.next.length + m.run.more : 0;
+      // With open parts a builder takes, Resume orders them as Start does; else it wakes the run where it rests.
+      if (left && m.run) return { at: 'rests', pill: ['Paused', 'plain'], say: `Paused. ${m.run.done ? `${m.run.done} of its ${m.run.total} parts ${m.run.done === 1 ? 'is' : 'are'} done` : `None of its ${m.run.total} parts is done`}, and nobody is on it now.`, say2: `${last}Resume runs its ${plural(left, 'open part')} in the order below.${m.run.free ? ` ${m.run.free} can start now.` : ''}`, bar: [start('Resume', 'primary'), talk('plain')], ends: m.author ? 'done' : 'none' };
+      return { at: 'rests', pill: ['Paused', 'plain'], say: 'Paused. Nobody is on it now.', say2: `${last}Resume tells that conversation to carry on.`, bar: [{ kind: 'start', label: 'Resume', tone: 'primary', waits: false, own: true }, talk('plain')], ends: m.author ? 'done' : 'none' };
+    }
+    // 15b. Started, and nobody is on it now.
     if (h?.look === 'paused') {
       const again = floor?.state === 'stopped' && floor.stop?.resumable ? ({ kind: 'resume', run: floor.id, label: 'Start again', tone: 'primary' } as const) : start('Start again', 'primary');
       return { at: 'paused', pill: ['Paused', 'plain'], say: 'Started, then paused. Nobody is on it now.', say2: `${h.line}${m.resume ? ` ${m.resume} can pick it up again.` : ''}`, ...under, bar: [again, elsewhere, again ? undefined : mv(onMv, 'primary')], ends: byClass };
