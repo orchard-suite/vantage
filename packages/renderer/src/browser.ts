@@ -12,7 +12,7 @@
  * another.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
@@ -127,13 +127,7 @@ export interface BrowserOptions {
  * kind of thing is this one and not a caller's. A blank page warms only
  * the browser, and the first real slide after it still costs twice the next.
  */
-const WARM_SLIDE = `<!doctype html><html><head><style>
-@font-face{font-family:"Warm";src:url(/assets/fonts/DejaVuSans.woff2) format("woff2")}
-body{margin:0;width:1920px;height:1080px;font-family:"Warm",sans-serif;background:linear-gradient(135deg,#0f2a3d,#1f5f74);color:#f3f6f8;overflow:hidden}
-h1{position:absolute;left:120px;top:96px;font-size:84px;margin:0}
-p{position:absolute;left:120px;top:300px;width:520px;padding:36px;border-radius:24px;background:rgba(255,255,255,.08);box-shadow:0 12px 40px rgba(0,0,0,.35);font:30px/1.35 serif}
-img{position:absolute;right:100px;bottom:80px;width:360px;opacity:.9}
-</style></head><body><h1>Warm</h1><p>A slide <b>warms</b> the browser.</p><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='40' fill='%23e8794d'/%3E%3C/svg%3E"></body></html>`;
+const warmSlide = (): string => readFileSync(new URL('./warm.html', import.meta.url), 'utf8');
 
 export class SlideBrowser {
   private live: Live | undefined;
@@ -156,7 +150,7 @@ export class SlideBrowser {
    */
   warm(): void {
     const started = Date.now();
-    void this.draw({ html: WARM_SLIDE, path: 'warm.html', files: {}, width: 1920, height: 1080, scale: this.opts.scale ?? 2 }).then(
+    void Promise.try(() => this.draw({ html: warmSlide(), path: 'warm.html', files: {}, width: 1920, height: 1080, scale: this.opts.scale ?? 2 })).then(
       () => this.log('renderer.warm', { ms: Date.now() - started }),
       (e: Error) => this.log('renderer.warm.failed', { ms: Date.now() - started, error: e.message }),
     );
