@@ -233,7 +233,7 @@ describe('the Microsoft 365 source', () => {
     expect((await chatDay(call, W, 'user@example.com')).filter((a) => a.kind === 'call')).toEqual([{ id: 'call:x1', kind: 'call', at: '2026-12-11T17:00:00.000Z', end: '2026-12-11T17:12:00.000Z', title: 'Hal', who: ['Hal'], people: 2, dir: 'out', href: 'https://teams.example.com/c1' }]);
   });
 
-  test("a chat's messages: a colleague's came to the person, theirs answers it, and an app's post, a card alone, and a system line are no person's", async () => {
+  test("a chat's messages: a colleague's came to the person, theirs answers it, and an app's post, a card alone, a flow's card as the person, and a system line are no person's", async () => {
     const T = 'tenant-home';
     const user = (id: string, displayName: string, tenantId = T) => ({ user: { id, displayName, tenantId } });
     const { call } = recorded({
@@ -247,6 +247,7 @@ describe('the Microsoft 365 source', () => {
           { id: 'm5', messageType: 'systemEventMessage', createdDateTime: '2026-12-11T14:08:00Z' },
           { id: 'm6', messageType: 'message', createdDateTime: '2026-12-11T14:09:00Z', from: user('u-hal', 'Hal', 'tenant-globex'), body: { content: 'hello from Globex' } },
           { id: 'm7', messageType: 'message', createdDateTime: '2026-12-11T14:10:00Z', deletedDateTime: '2026-12-11T14:11:00Z', from: user('u-ada', 'Ada') },
+          { id: 'm8', messageType: 'message', createdDateTime: '2026-12-11T14:12:00Z', from: user('u-me', 'Sam Sample'), body: { content: '<attachment id="k2"></attachment>' }, attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive' }] },
         ],
       },
     });
@@ -257,6 +258,7 @@ describe('the Microsoft 365 source', () => {
       ['said:chat:c1/m3', 'said-in', ['Workflows'], 'Ada', undefined, true, undefined, undefined],
       ['said:chat:c1/m4', 'said-in', ['Ada'], 'Ada', undefined, true, undefined, undefined],
       ['said:chat:c1/m6', 'said-in', ['Hal'], 'Ada', undefined, undefined, true, undefined],
+      ['said:chat:c1/m8', 'said-in', ['automations posting as you'], 'Ada', undefined, true, undefined, undefined],
     ]);
     // The day keeps who, when, and where, never the words.
     expect(JSON.stringify(got)).not.toContain('pinned');
