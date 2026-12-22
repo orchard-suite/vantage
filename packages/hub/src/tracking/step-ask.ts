@@ -134,17 +134,22 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
   if (isLate && !late) throw badRequest(`your run already asked its person for steps on ${f.item.key}, and they did them. A job brings every step it needs at the start, so say why this one could not be known then: late, in a line. It shows on the card`);
   for (const l of lines) if (l.check) await refuseCheck(ctx, p, f.item, l.title, l.check);
   const named = input.to ? [await ownerOf(ctx.db, p, input.to)] : undefined;
+  // Words already on the card are not judged again: sent again, they only give the open step its proof.
+  const onCard = new Set((f.item.questions ?? []).filter((q) => q.step).map((q) => q.text));
   const asked = await Promise.all(
     lines.map(async (l) => {
       const words = stepText(l.title, l.body);
-      plainQuestion(words);
-      refuseRunQuestion(words);
-      return { line: l, ...(await titled(ctx, p, words, stepShape(f.item.key, { needs: l.needs, ...(l.act ? { act: l.act } : {}), ...(isLate && late ? { late } : {}), ...(l.check ? { check: l.check } : {}), ...(l.unseen ? { unseen: l.unseen } : {}), ...(l.watch ? { watch: l.watch } : {}) }))) };
+      if (!onCard.has(words)) {
+        plainQuestion(words);
+        refuseRunQuestion(words);
+      }
+      return { line: l, words, ...(await titled(ctx, p, words, stepShape(f.item.key, { needs: l.needs, ...(l.act ? { act: l.act } : {}), ...(isLate && late ? { late } : {}), ...(l.check ? { check: l.check } : {}), ...(l.unseen ? { unseen: l.unseen } : {}), ...(l.watch ? { watch: l.watch } : {}) }))) };
     }),
   );
   const written = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
-    const open = (a: (typeof asked)[number]): Question | undefined => s.questions.find((q) => q.step && q.text === a.text);
+    // An open step is the same step by the words it was sent in, or by those words as the hub links them now.
+    const open = (a: (typeof asked)[number]): Question | undefined => s.questions.find((q) => q.step && (q.text === a.text || q.text === a.words));
     const fresh = asked.filter((a) => !open(a));
     // The same step sent again by the side that asked gives the open step its proof: a check, or why none can see it.
     const proved = asked.flatMap((a) => {
@@ -154,7 +159,7 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
     if (!fresh.length && !proved.length) return { events: [], line: `unchanged: ${s.key} already asks its person for ${asked.length === 1 ? 'the same step' : 'the same steps'}`, key: s.key, named: (x) => namedBy(def, x, members) };
     const to = fresh.length ? (named ?? askedOf(def, s, p.userId, 'yours')) : [];
     if (fresh.length && !to.length) throw badRequest(`${s.key} names nobody to do the steps; name them with to (an email, or team:<slug>)`);
-    const events: EventData[] = [...proved.map(({ q, a }): EventData => ({ type: 'reworded', asked: q.id, text: a.text, ...a.shape, ...(q.late ? { late: q.late } : {}) })), ...fresh.map((a) => askedEvent(p, a.text, to, a.shape))];
+    const events: EventData[] = [...proved.map(({ q, a }): EventData => ({ type: 'reworded', asked: q.id, text: q.text, ...a.shape, ...(q.late ? { late: q.late } : {}) })), ...fresh.map((a) => askedEvent(p, a.text, to, a.shape))];
     const said = [
       ...(fresh.length ? [`asks its person to do ${fresh.length === 1 ? 'a step' : `${fresh.length} steps`}: ${fresh.map((a) => a.line.title).join('; ')}; they are one card on ${s.key}, a row for each, with no item of their own`] : []),
       ...(proved.length ? [`${proved.length === 1 ? 'its open step' : `${proved.length} of its open steps`} now ${proved.length === 1 ? 'says' : 'say'} how the hub can tell: ${proved.map(({ a }) => a.line.title).join('; ')}`] : []),
