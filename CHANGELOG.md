@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.150.2](https://github.com/orchard-suite/vantage/compare/v7.150.1...v7.150.2) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** answer an agent's slide look at once ([0c08adb](https://github.com/orchard-suite/vantage/commit/0c08adb264538ada0cace482c25efb70eea4b653))
+
 ## [7.150.1](https://github.com/orchard-suite/vantage/compare/v7.150.0...v7.150.1) (2026-12-22)
 
 ### Bug Fixes
