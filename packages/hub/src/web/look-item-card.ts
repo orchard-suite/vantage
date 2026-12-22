@@ -185,8 +185,6 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .oi-pm{grid-column:6}
 }
 @container main (max-width:640px){
-.item-case .psub{flex-wrap:wrap;overflow:visible;white-space:normal}
-.item-case .psub>*{flex:0 1 auto}
 /* The line under the title wraps like a sentence; each link's tap area reaches past its words. */
 .item-case .psub a{position:relative}
 .item-case .psub a::after{content:"";position:absolute;inset:-12px -6px}
