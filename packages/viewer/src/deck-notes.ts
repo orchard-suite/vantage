@@ -52,13 +52,17 @@ export class SpeakerPanel {
     this.notes.textContent = notes?.trim() || 'No notes on this slide.';
     this.notes.classList.toggle('none', !notes?.trim());
     if (next) {
-      const b = h('button', 'v-speaker-thumb');
-      b.type = 'button';
+      // The same frame comes back turned to the next slide; it stays where it is, so it never blanks.
+      let b = this.next.querySelector<HTMLButtonElement>('.v-speaker-thumb');
+      if (!b) {
+        b = h('button', 'v-speaker-thumb');
+        b.type = 'button';
+        b.addEventListener('click', this.goNext);
+        this.next.replaceChildren(b);
+      }
+      if (next.parentNode !== b) b.replaceChildren(next);
       b.title = `Next: ${nextTitle ?? 'the next slide'}`;
       b.setAttribute('aria-label', b.title);
-      b.append(next);
-      b.addEventListener('click', this.goNext);
-      this.next.replaceChildren(b);
     } else this.next.replaceChildren(h('span', 'v-speaker-end', 'This is the last slide.'));
     if (!this.timer) this.start();
   }
