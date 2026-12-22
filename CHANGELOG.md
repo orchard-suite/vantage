@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.15](https://github.com/orchard-suite/vantage/compare/v7.161.14...v7.161.15) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** poll the bench's changes near the head ([f87c51b](https://github.com/orchard-suite/vantage/commit/f87c51b786593085357d6f81ecef74b15a014632))
+
 ## [7.161.14](https://github.com/orchard-suite/vantage/compare/v7.161.13...v7.161.14) (2026-12-22)
 
 ### Bug Fixes
