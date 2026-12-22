@@ -172,17 +172,17 @@ describe('approvals from other systems', () => {
     expect((await pageModel(s.t, '/approval?key=nope', s.browser, 'approval')).view.approval).toEqual({ found: false });
   });
 
-  test('are decided by running the record\'s own action for the reader, read live, and kept again after', async () => {
+  test('are decided by running the record\'s own action for the reader, read live, and leave the Inbox though the catalog still lists them', async () => {
     const s = await seeded();
-    s.net.waiting.rows = [RUN];
     const res = await s.t.json('/api/v1/approvals/act', { method: 'POST', headers: s.browser, body: JSON.stringify({ key: 'orrery/run/r1', action: 'decline_in_inbox', inputs: { why: 'Not this week' } }) });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ state: 'succeeded', message: 'approved run r1' });
     const ran = s.net.calls.find((c) => c.method === 'POST')!;
     expect(ran.url).toBe('https://catalog.example.com/v1/actions/decline_in_inbox/run');
     expect(JSON.parse(ran.body!)).toEqual({ entity: { blueprint: 'it_approval', key: 'orrery/run/r1' }, inputs: { why: 'Not this week' }, for: 'ada@example.com' });
-    // One read to check the act is open, one after it to keep what waits now.
-    expect(s.asks()).toBe(3);
+    // One read to check the act is open; none after it, where the catalog still lists the record until it judged the write.
+    expect(s.asks()).toBe(2);
+    expect((await s.desk()).desk.rows).toEqual([]);
   });
 
   test('say why an act did not go through, in the owning system\'s words, with its page', async () => {

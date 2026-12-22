@@ -5,8 +5,9 @@
  * record of the run (desk/delivery.ts), and each page it made is drawn as
  * it stood when the run left it, so a briefing that rewrites one page
  * every run still reads as it was delivered. A delivery sits before the
- * first open subject the day did not hold yet when it arrived. Only the
- * journal's owner sees them, on their own personal journal.
+ * first open subject the day did not hold yet when it arrived. They show
+ * on their person's own journal, and to an admin viewing as them, who sees
+ * that each ran and where, but never what one kept in their area.
  */
 import { renderDoc } from '@vantage/render';
 import type { AppContext } from '../context.ts';
@@ -37,6 +38,8 @@ export interface JournalDelivery {
   readonly review: number;
   /** It made something in the reader's restricted area, which only they read. */
   readonly restricted: boolean;
+  /** Shown to an admin viewing as its person: what it made in their area is not shown, only that it ran. */
+  readonly kept: boolean;
   /** The subject it sits before; none when it came after every subject. */
   readonly before?: string;
   /** Where it opens whole. */
@@ -111,7 +114,7 @@ export async function journalDelivered(
   versions: readonly DayVersion[],
   subjects: readonly { readonly id: string; readonly text: string }[],
 ): Promise<JournalDelivery[]> {
-  if (ws.kind !== 'personal' || ws.owner_user_id !== p.userId || p.viewAs) return [];
+  if (ws.kind !== 'personal' || ws.owner_user_id !== p.userId) return [];
   const start = instantOf(Date.parse(`${day}T00:00:00Z`));
   const end = instantOf(Date.parse(`${day}T00:00:00Z`) + DAY_MS);
   const all = (await deliveredBetween(ctx, p, start, end, SHOWN)).filter(shown).sort((a, b) => a.at.getTime() - b.at.getTime());
@@ -132,17 +135,18 @@ export async function journalDelivered(
       const [only] = pageThings.length === 1 ? pageThings : [];
       return {
         run: d.run,
-        title: only && only.kind === 'page' ? only.title : d.template,
+        title: only && only.kind === 'page' && !d.kept ? only.title : d.template,
         job: d.space ? `${d.template} for ${d.space}` : d.template,
         on: wall.toISOString().slice(0, 10),
         minute: wall.getUTCHours() * 60 + wall.getUTCMinutes(),
         words: d.words,
         review: d.acts.length,
-        restricted: pages.some((x) => x?.restricted) || d.things.some((t) => t.kind === 'report'),
+        restricted: d.kept || pages.some((x) => x?.restricted) || d.things.some((t) => t.kind === 'report'),
+        kept: d.kept,
         ...(before ? { before } : {}),
-        href: mark.href,
-        html: pages.map((x) => x?.html ?? '').join(''),
-        things: [...d.things.filter((t) => !pageThings.includes(t) && !isJournal(t.href)), ...d.acts.map((a) => ({ kind: 'move' as const, title: a.title, href: a.href }))],
+        href: d.kept ? '' : mark.href,
+        html: d.kept ? '' : pages.map((x) => x?.html ?? '').join(''),
+        things: d.kept ? [] : [...d.things.filter((t) => !pageThings.includes(t) && !isJournal(t.href)), ...d.acts.map((a) => ({ kind: 'move' as const, title: a.title, href: a.href }))],
       };
     }),
   );

@@ -333,6 +333,15 @@ export function todayRows(rows: readonly DeskRow[], n: number): DeskRow[] {
   })];
 }
 
+/** Today's asks without the ones the reader just acted on, their counts lowered to match, as the Desk's withoutRows does. */
+export function withoutAsks(asks: WidgetData['asks'], done: ReadonlySet<string>): WidgetData['asks'] {
+  const gone = asks.rows.filter((a) => done.has(a.row.id));
+  if (!gone.length) return asks;
+  const lanes = { ...asks.lanes };
+  for (const a of gone) lanes[askLane(a.row)]--;
+  return { ...asks, rows: asks.rows.filter((a) => !done.has(a.row.id)), total: asks.total - gone.length, lanes };
+}
+
 /** Questions for Sprout from the page's own numbers, the most pressing first; one plain question when nothing stands out. */
 export function questionsOf(m: { readonly counts: Pick<TodayModel['counts'], 'asks' | 'behind'>; readonly programs: readonly TodayProgram[]; readonly agents: TodayAgents; readonly upkeep: readonly UpkeepBatch[] }): string[] {
   const out: string[] = [];

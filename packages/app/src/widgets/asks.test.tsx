@@ -32,3 +32,25 @@ test('after an approve, the next ask in the lead keeps its Approve enabled', asy
   expect(container.querySelector('.ak-next h3')!.textContent).toContain('on b');
   expect(lead().disabled).toBe(false);
 });
+
+test('a pressed ask leaves before the hub answers, stays gone while a read still lists it, and comes back when the act fails', async () => {
+  let answer: (r: Response) => void = () => undefined;
+  globalThis.fetch = (() => new Promise<Response>((r) => (answer = r))) as unknown as typeof fetch;
+  let refreshed = 0;
+  const acts: Acts = { act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => void refreshed++ };
+  const { container } = drawIn(<ActsContext.Provider value={acts}><AsksWidget data={data(['a', 'b', 'c'])} size="l" /></ActsContext.Provider>);
+  const title = () => container.querySelector('.ak-next h3')!.textContent;
+  fireEvent.click(container.querySelector('.ak-next button')!);
+  await act(() => new Promise((r) => setTimeout(r, 0)));
+  expect(title()).toContain('on b');
+  answer(new Response(JSON.stringify({ state: 'succeeded' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  await act(() => new Promise((r) => setTimeout(r, 10)));
+  expect(refreshed).toBe(1);
+  expect(title()).toContain('on b');
+  fireEvent.click(container.querySelector('.ak-next button')!);
+  await act(() => new Promise((r) => setTimeout(r, 0)));
+  expect(title()).toContain('on c');
+  answer(new Response(JSON.stringify({ state: 'failed', message: 'Not yours to approve' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  await act(() => new Promise((r) => setTimeout(r, 10)));
+  expect(title()).toContain('on b');
+});

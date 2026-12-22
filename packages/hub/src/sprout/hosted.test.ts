@@ -527,7 +527,7 @@ describe('the shared host', () => {
     await h.when(job!.id, (e) => h.ended(e).length === 1);
     const [start, brief] = line.down.filter((d) => d.conversation === job!.id);
     expect(start).toMatchObject({ do: 'start', person: 'ana@example.com', template: JOB });
-    expect(brief?.do === 'send' && brief.words.startsWith('## The job') && brief.words.includes('- You work for: ana@example.com')).toBe(true);
+    expect(brief?.do === 'send' && brief.words.startsWith('## The job') && /- You work for: (.+ \()?ana@example\.com\b/.test(brief.words)).toBe(true);
     // Sent again, the fire is the same run: no second conversation.
     await h.t.ctx.db.query('update job_fires set sent_at = null where run = $1', [run]);
     await sendFires(h.t.ctx, h.orgId);
@@ -537,7 +537,8 @@ describe('the shared host', () => {
     await h.t.ctx.db.query("update users set email = 'Ana@Example.com' where id = $1", [h.key(ANA).userId]);
     const back = await h.t.app.request(`/api/v1/sprout/shared/${job!.id}`, { headers: { ...h.runtime!, origin: new URL(h.t.ctx.config.PUBLIC_URL).origin } });
     expect(await back.json()).toMatchObject({ person: 'ana@example.com', open: true, job: { install, run, workspace: ws.slug, mode: 'personal', by: 'ana@example.com' } });
-    // Its turn spent nothing of its person's allowance, and their list shows only their own conversations.
+    // Its turn is kept under its run, for the Jobs room's meter, and spent nothing of its person's allowance; their list shows only their own conversations.
+    expect(await h.t.ctx.db.query('select run from sprout_turn_rows where conversation_id = $1', [job!.id])).toEqual([{ run }]);
     expect(await h.t.ctx.db.query('select 1 from sprout_turns where conversation_id = $1', [job!.id])).toEqual([]);
     expect(((await h.call(ANA, SPROUT_API)).body['conversations'] as { id: string }[]).map((c) => c.id)).not.toContain(job!.id);
   });

@@ -11,7 +11,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { actOn, type Approval } from '../catalog/ask.ts';
-import { readWaits, waitingElsewhere } from '../catalog/waits.ts';
+import { actedOn, waitingElsewhere } from '../catalog/waits.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { asksNote, membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
@@ -181,7 +181,7 @@ export async function decide(ctx: AppContext, p: Principal, ref: string, input: 
   // Only a person decides an approval in another system (VAN-5013).
   if (p.via !== 'session' && p.via !== 'proxy') throw new HttpError(403, 'only your person decides an approval, on its card');
   const acted = await actOn(ctx, p, does.approval, does.action, does.input && note ? { [does.input]: note } : {});
-  await readWaits(ctx, p.orgId, p.userId, 'act');
   if (acted.state === 'failed') throw new HttpError(502, `${acted.message}${acted.link ? ` ${acted.link}` : ''}`);
+  await actedOn(ctx, p.orgId, p.userId, does.approval);
   return { line: acted.message };
 }

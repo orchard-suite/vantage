@@ -2,8 +2,8 @@
  * What waits on each person in other systems, kept (VAN-5013). A page draws
  * the copy and never asks the catalog (Orchard decision 1013, point 4). The
  * copy is read again when the catalog's event says what waits on a person
- * changed, after a person acts on one, the first time a person's page
- * finds none, and by a timed net. A row the net finds that no event named
+ * changed, the first time a person's page finds none, and by a timed net;
+ * an approval a person decides leaves their copy at once. A row the net finds that no event named
  * is a missed event, and is reported as one (Orchard decision 1008, point 6).
  * The catalog stays the source: a kept row can be thrown away and read again.
  */
@@ -28,10 +28,10 @@ const FRESH_SECONDS = 240;
 const NET_AT_ONCE = 4;
 
 /** Why a read is made: it is reported with the read, and only the net's finds a missed event. */
-export type ReadCause = 'event' | 'net' | 'first' | 'act';
+export type ReadCause = 'event' | 'net' | 'first';
 
 /** A queued read's cause, as its job carries it. */
-export const readCause = (v: unknown): ReadCause => (v === 'net' || v === 'first' || v === 'act' ? v : 'event');
+export const readCause = (v: unknown): ReadCause => (v === 'net' || v === 'first' ? v : 'event');
 
 interface Kept {
   readonly blueprint: string | null;
@@ -111,6 +111,22 @@ export async function readWaits(ctx: AppContext, orgId: string, userId: string, 
   return { moved, missed };
 }
 
+/**
+ * The reader decided one approval, so it no longer waits on them: it leaves
+ * their copy now, and their pages are told. The catalog is not read here:
+ * straight after an act it can still list the record, without the act the
+ * reader just ran, until it has judged the write. Its event reads the copy
+ * again once it has, and the net catches an event it never sends.
+ */
+export async function actedOn(ctx: AppContext, orgId: string, userId: string, key: string): Promise<void> {
+  const left = await ctx.db.query(
+    `update catalog_waits set rows = coalesce((select jsonb_agg(r) from jsonb_array_elements(rows) r where r->>'key' <> $3), '[]'::jsonb), total = greatest(total - 1, 0)
+       where org_id = $1 and user_id = $2 and rows @> jsonb_build_array(jsonb_build_object('key', $3::text)) returning user_id`,
+    [orgId, userId, key],
+  );
+  if (left.length) await ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, userId), '{"approvals":true}');
+}
+
 /** The catalog's event: a read for each person it names who is a person of the hub. Answers how many reads it queued. */
 export async function hearWaits(ctx: AppContext, orgId: string, addresses: readonly string[]): Promise<number> {
   if (!catalogAsk(ctx.config)) return 0;
@@ -119,7 +135,7 @@ export async function hearWaits(ctx: AppContext, orgId: string, addresses: reado
   return people.length;
 }
 
-/** The net: reads again each person whose copy no event or act read lately; answers how many it read and the rows no event named. */
+/** The net: reads again each person whose copy no event read lately; answers how many it read and the rows no event named. */
 export async function waitsNet(ctx: AppContext, orgId: string): Promise<{ readonly read: number; readonly missed: number }> {
   const due = await ctx.db.query<{ user_id: string }>(`select user_id from catalog_waits where org_id = $1 and read_at < now() - make_interval(secs => $2) order by read_at`, [orgId, FRESH_SECONDS]);
   let missed = 0;

@@ -825,7 +825,11 @@ The viewer and present mode show the slide's own HTML live, in a locked
 frame, the moment the deck is saved. The hub also draws it to a picture
 in headless Chromium, in the background, for your own look at a slide
 and for every export. Both show it edge to edge
-exactly as written, with no title, frame, logo, or style added. Change
+exactly as written, with no title, frame, logo, or style added. A look
+at one drawn slide (`vantage_render` with `view: deck#slide`) answers
+that picture as it is, at twice the slide's size, whatever `scale` asks;
+when it is not drawn yet, your look draws it first, ahead of the
+background. Change
 it by patching its HTML like any page
 (`workspace/document/slides/garden.html`), and send its files with the
 write as assets.
@@ -2876,6 +2880,11 @@ Settings, and nobody writes a team journal yet; it only reads.
   bridge's environment, and is refused unless the owner turned on
   background writers in the space's settings. An automation
   token never writes a journal.
+- A day is its person's own diary, in their voice: first person. "I
+  accepted Ana's invite", never "the person accepted" or "the user
+  accepted". Everyone else is named, and an agent by what it is ("my
+  journal job", "Sprout"). A line the person wrote themselves stays as
+  they wrote it.
 - Who may write is not who does. The person's journal job
   (guide#the-journal-job) is the one writer of a personal journal's days
   (JNL-5003). An agent in a conversation, a skill, and a job never write a

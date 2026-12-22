@@ -5,7 +5,8 @@
  * secret, reaches no network, and answers only the hub. It keeps a few
  * browsers open, each drawing one slide at a time, since one browser paints
  * one frame at a time however many pages it holds. A draw a caller waits on
- * (`?first=1`) goes before any drawn in the background. Callers that ask
+ * (`?first=1`) goes before any drawn in the background, and those leave one
+ * browser free for it. Callers that ask
  * for the same slide at once share one draw, and a draw whose callers all
  * left is never started, or is stopped.
  */
@@ -27,24 +28,45 @@ interface RenderBody {
 /** Where a draw stands in the queue: one a caller waits on goes first, and a shared draw is moved up when such a caller joins it. */
 export interface Ticket {
   first: boolean;
+  /** Set by the pool while the draw waits: called once the draw is moved up, so it may take the browser kept for a waiting caller. */
+  wake?: () => void;
 }
 
-/** Runs each draw on a free browser of `browsers`, a waiting caller's first, then oldest first. */
+/**
+ * Runs each draw on a free browser of `browsers`: a waiting caller's
+ * first, then oldest first. Draws in the background leave one browser
+ * free whenever there are two or more, so a caller who waits never waits
+ * behind them for a browser.
+ */
 export function pool<B>(browsers: readonly B[]): <T>(ticket: Ticket, fn: (browser: B) => Promise<T>) => Promise<T> {
   const free = [...browsers];
+  const kept = browsers.length > 1 ? 1 : 0;
   const waiting: { ticket: Ticket; go: (b: B) => void }[] = [];
-  const release = (b: B): void => {
-    const i = waiting.findIndex((w) => w.ticket.first);
-    const next = waiting.splice(i >= 0 ? i : 0, 1)[0];
-    if (next) next.go(b);
-    else free.push(b);
+  const hand = (): void => {
+    for (;;) {
+      const i = waiting.findIndex((w) => w.ticket.first);
+      const at = i >= 0 ? i : free.length > kept ? 0 : -1;
+      if (at < 0 || !free.length || !waiting.length) return;
+      const [next] = waiting.splice(at, 1);
+      delete next!.ticket.wake;
+      next!.go(free.pop()!);
+    }
   };
   return async <T>(ticket: Ticket, fn: (browser: B) => Promise<T>): Promise<T> => {
-    const b = free.pop() ?? (await new Promise<B>((go) => waiting.push({ ticket, go })));
+    // A browser it may take now is taken at once; otherwise the draw waits its turn.
+    const now = free.length > (ticket.first ? 0 : kept) && (ticket.first || !waiting.length) ? free.pop() : undefined;
+    const b =
+      now ??
+      (await new Promise<B>((go) => {
+        waiting.push({ ticket, go });
+        ticket.wake = hand;
+        hand();
+      }));
     try {
       return await fn(b);
     } finally {
-      release(b);
+      free.push(b);
+      hand();
     }
   };
 }
@@ -86,7 +108,10 @@ export function sharedDraws(draw: (slide: HtmlSlide, signal: AbortSignal, ticket
       drawing.set(key, s);
     }
     const mine = s;
-    if (first) mine.ticket.first = true;
+    if (first && !mine.ticket.first) {
+      mine.ticket.first = true;
+      mine.ticket.wake?.();
+    }
     mine.callers++;
     let left = false;
     const go = (): void => {
@@ -149,7 +174,7 @@ export function serve(opts: { port: number; chrome: string; browsers: number }):
 if (import.meta.main) {
   const chrome = findChrome();
   if (!chrome) throw new Error('no Chromium: set CHROME_PATH');
-  const browsers = Number(process.env['BROWSERS'] ?? 3);
+  const browsers = Number(process.env['BROWSERS'] ?? 4);
   const s = serve({ port: Number(process.env['PORT'] ?? 8080), chrome, browsers });
   console.log(JSON.stringify({ level: 'info', time: new Date().toISOString(), message: 'renderer.listening', port: s.port, chrome, browsers }));
 }

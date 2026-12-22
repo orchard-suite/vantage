@@ -15,7 +15,7 @@ import { body, principal } from './common.ts';
 import { decideApproval } from '../catalog/approvals.ts';
 import { decide } from '../desk/approval-card.ts';
 import { actOn } from '../catalog/ask.ts';
-import { readWaits } from '../catalog/waits.ts';
+import { actedOn } from '../catalog/waits.ts';
 import { HttpError } from '../http.ts';
 
 const DecideBody = z
@@ -44,8 +44,8 @@ export function approvalRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
     if (p.via !== 'session' && p.via !== 'proxy') throw new HttpError(403, 'only your person decides an approval, in the Inbox');
     const b = await body(c, ActBody);
     const acted = await actOn(ctx, p, b.key, b.action, b.inputs);
-    // What waits on them moved; the copy their pages draw is read again before the answer.
-    await readWaits(ctx, p.orgId, p.userId, 'act');
+    // It no longer waits on them: it leaves the copy their pages draw before the answer.
+    if (acted.state !== 'failed') await actedOn(ctx, p.orgId, p.userId, b.key);
     return c.json(acted);
   });
   const CardBody = z.object({ question: z.string().min(1).max(600), option: z.string().min(1).max(200), text: z.string().max(4_000).optional() }).strict();

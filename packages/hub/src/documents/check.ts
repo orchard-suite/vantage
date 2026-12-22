@@ -49,7 +49,8 @@ export interface CheckText {
 export type Lap = (phase: string) => void;
 
 export async function checkDocument(ctx: AppContext, scope: CheckScope, text: CheckText, lap: Lap = () => undefined): Promise<CheckOutput> {
-  const resources = await resourceInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, attachments: scope.attachments ?? [], yaml: text.yaml, self: scope.self, together: scope.together, ...(text.files ? { files: text.files } : {}) });
+  // A check reads no slide picture: a deck of large pictures would fill the process for nothing.
+  const resources = await resourceInputs(ctx, { orgId: scope.orgId, workspaceId: scope.workspaceId, attachments: scope.attachments ?? [], yaml: text.yaml, self: scope.self, together: scope.together, slides: 'none', ...(text.files ? { files: text.files } : {}) });
   lap('check.resources');
   const out = await ctx.render.run('check', { yaml: text.yaml, imports: text.imports, resources, scores: text.scores, save: text.save });
   lap('check.document');

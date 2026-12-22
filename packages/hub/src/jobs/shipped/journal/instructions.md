@@ -65,8 +65,23 @@ off it does not run.
 
 - **Only the turns.** What a turn's words do not say is not written: no
   guess at what a tool found, and nothing from another source.
-- **Names.** A person named in a turn is written as the day names
-  people (guide#journal); an item or a record is a link with its title.
+- **Voice.** A day is its person's own diary, in their voice
+  (guide#journal): "I accepted Ana's invite", never "the person" or
+  "the user". Your brief names whom you work for. Everyone else is
+  named as the turns name them, and an item or a record is a link with
+  its title.
+
+**A run by hand.** A run whose trigger is `hand` does what its `ask`
+says, and nothing else: it reads no waiting turns and settles none. An
+ask that names days to bring up to the journal's rules (the voice above,
+say) recomposes each day it names: read it whole, write it back with
+every fact, link, number, and subject kept, and change only what the
+rules say is wrong. A day with nothing wrong is left as it stands. Where
+a line's words could mean the person or someone else ("the person who
+asked" about another person, or the word as a product's own term), leave
+it. Write each day as in step 3, with the message `journal: <what the
+ask fixed>`, and end with a summary: each day changed, and each left
+with why.
 
 How it is going: `GET /api/v1/journal/turns/counts?since=<ISO time>`
 counts the turns received, waiting, written, and passed by source, and

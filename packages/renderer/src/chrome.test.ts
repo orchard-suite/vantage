@@ -47,7 +47,7 @@ test('callers that ask for one slide at once share one draw, and a draw every ca
   expect(stopped).toBe(true);
 });
 
-test('a draw a caller waits on goes before the draws queued in the background, and a shared draw moves up when one joins it', async () => {
+test('a draw a caller waits on goes before the draws queued in the background, never waits behind them for a browser, and a shared draw moves up when one joins it', async () => {
   const run = pool(['one']);
   const order: string[] = [];
   let open = (): void => undefined;
@@ -60,6 +60,18 @@ test('a draw a caller waits on goes before the draws queued in the background, a
   open();
   await Promise.all([busy, later, joined, waiting]);
   expect(order).toEqual(['joined', 'waiting', 'later']);
+
+  // With two browsers, the background leaves one free: a waiting caller takes it at once, never behind a second background draw.
+  const two = pool(['a', 'b']);
+  const held: string[] = [];
+  let free = (): void => undefined;
+  const back = two({ first: false }, (b) => new Promise<void>((r) => (held.push(`back:${b}`), (free = r))));
+  const queued = two({ first: false }, async (b) => void held.push(`queued:${b}`));
+  await two({ first: true }, async (b) => void held.push(`waiting:${b}`));
+  expect(held).toEqual(['back:b', 'waiting:a']);
+  free();
+  await Promise.all([back, queued]);
+  expect(held).toEqual(['back:b', 'waiting:a', 'queued:b']);
 });
 
 const chrome = findChrome();

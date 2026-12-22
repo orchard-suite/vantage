@@ -639,8 +639,8 @@ lets it read only its own files and run no script.
 | Value | Default | What it does |
 |---|---|---|
 | `renderer.enabled` | `false` | Off, an HTML slide shows live in the viewer, and as an empty frame in exports |
-| `renderer.browsers` | `3` | Browsers one pod keeps open, each drawing one slide at a time; each takes about half a gigabyte while it draws |
-| `renderer.resources` | 768 MiB request; 6 CPU and 3 GiB limit | |
+| `renderer.browsers` | `4` | Browsers one pod keeps open, each drawing one slide at a time; draws in the background leave one free for a caller who waits, and each takes about half a gigabyte while it draws |
+| `renderer.resources` | 768 MiB request; 8 CPU and 3 GiB limit | |
 
 The hub keeps each picture by the hash of the slide's page, so a slide is
 drawn once however often its deck is. A render never waits on a draw: a
@@ -1006,12 +1006,15 @@ a worker reads it again:
   of type `orrery.approvals.changed` with data `{ "people": [<address>, ...] }`,
   sent to `POST /api/v1/events` by an app an admin registered (`POST
   /api/v1/apps`; it needs no kinds), its source `app:<client id>`;
-- after the person acts on one;
 - the first time a page of theirs finds nothing kept (the list says the
   approvals show in a moment);
 - every five minutes, as the net. A row the net finds that no event
   named is logged as `catalog.waits.missed`: with no event wired, every
   change is one, and the net is the only way the list moves.
+
+One the person decides leaves their list at once, with no read: straight
+after an act the catalog can still list the record, without the act just
+run, until it has judged the write. Its event reads the list again then.
 
 A read waits two seconds for the catalog; on a failure the person keeps
 the rows of the read before, and with none the list says why.

@@ -2,6 +2,49 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.150.7](https://github.com/orchard-suite/vantage/compare/v7.150.6...v7.150.7) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** show deliveries to an admin viewing as ([01d695f](https://github.com/orchard-suite/vantage/commit/01d695f53392facb10d4df29ef717b77eecb642a))
+
+## [7.150.6](https://github.com/orchard-suite/vantage/compare/v7.150.5...v7.150.6) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** write each journal day in its person's voice ([4c284ca](https://github.com/orchard-suite/vantage/commit/4c284ca737896fb7d33d68974047f3d8f27634d8))
+
+## [7.150.5](https://github.com/orchard-suite/vantage/compare/v7.150.4...v7.150.5) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** an approved ask leaves at once ([a0bbd77](https://github.com/orchard-suite/vantage/commit/a0bbd77c0d7ce7ba5414987e6127abcdcc358ee2))
+* **vantage:** warm each slide browser with a draw ([ba6f946](https://github.com/orchard-suite/vantage/commit/ba6f9460e7b0eb879a72649a01cd245c9c35eca4))
+
+## [7.150.4](https://github.com/orchard-suite/vantage/compare/v7.150.3...v7.150.4) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** check a deck without its pictures ([866943d](https://github.com/orchard-suite/vantage/commit/866943d16b38b058230661498b38a0898062ff8b))
+
+## [7.150.3](https://github.com/orchard-suite/vantage/compare/v7.150.2...v7.150.3) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** replay old limits on a turns table ([1a8b9a1](https://github.com/orchard-suite/vantage/commit/1a8b9a128b0d58e4481fd7e8aa5bae2e9ae14dac))
+
+## [7.150.2](https://github.com/orchard-suite/vantage/compare/v7.150.1...v7.150.2) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** answer an agent's slide look at once ([0c08adb](https://github.com/orchard-suite/vantage/commit/0c08adb264538ada0cace482c25efb70eea4b653))
+
+## [7.150.1](https://github.com/orchard-suite/vantage/compare/v7.150.0...v7.150.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** meter a job's turns on the shared host ([1dc6062](https://github.com/orchard-suite/vantage/commit/1dc6062929c447d7a736c90dfa3b0f414e0b4ea0))
+
 ## [7.150.0](https://github.com/orchard-suite/vantage/compare/v7.149.1...v7.150.0) (2026-12-22)
 
 ### Features

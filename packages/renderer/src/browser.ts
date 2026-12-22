@@ -105,9 +105,14 @@ export class SlideBrowser {
 
   constructor(private readonly chrome: string) {}
 
-  /** Starts the browser now, so the first draw does not wait for it. */
+  /**
+   * Starts the browser now and draws one blank slide in it, so the first
+   * slide a caller waits on finds a browser that has drawn before: a
+   * browser's first draw costs several times what the next ones do.
+   */
   warm(): void {
     this.browser();
+    void this.draw({ html: '<!doctype html><html><body></body></html>', path: 'warm.html', files: {}, width: 1920, height: 1080, scale: 2 }).catch(() => undefined);
   }
 
   /** The open browser, started when there is none or the last one ended. */

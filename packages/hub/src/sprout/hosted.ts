@@ -441,8 +441,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
           done.push(e.turn);
           ended.push({ userId: at.user_id, conversationId: at.id, turn: e.turn });
           await untime(tx, at);
-          // A turn on the shared host spends the hub's model allowance, as a turn in the hub does; one on a person's machine spends their own sign-in, and a job's its install's budget, which the runtime meters in the catalog.
-          if (key.userId === undefined && at.job_run === null) {
+          // A turn on the shared host is kept: a person's spends the hub's model allowance, as a turn in the hub does, and a job's is its run's, which the Jobs room meters against its install's budget. One on a person's machine spends their own sign-in.
+          if (key.userId === undefined) {
             const message = (await maybe<{ id: string }>(tx, 'select id from sprout_queue where conversation_id = $1 and turn = $2 and steered is null', [at.id, e.turn]))?.id;
             await recordTurn(tx, { orgId: at.org_id, userId: at.user_id, conversationId: at.id, model: e.model, outcome: e.outcome, tokens: e.tokens, costUsd: e.costUsd, ...(message ? { message } : {}) });
           }
