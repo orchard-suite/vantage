@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.3](https://github.com/orchard-suite/vantage/compare/v7.161.2...v7.161.3) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** keep a page ready, one draw a browser ([d7796d6](https://github.com/orchard-suite/vantage/commit/d7796d69668fd599a6b36cc5af5e42185e14ddc8))
+* **vantage:** draw only the slide a look names ([7ec49c0](https://github.com/orchard-suite/vantage/commit/7ec49c01717e3271d4949274f9918e9eee638348))
+* **vantage:** look at a new slide in under a second ([96703f8](https://github.com/orchard-suite/vantage/commit/96703f8bb0d065bde17182ebd71c0a8286a3d27c))
+
 ## [7.161.2](https://github.com/orchard-suite/vantage/compare/v7.161.1...v7.161.2) (2026-12-22)
 
 ### Bug Fixes
