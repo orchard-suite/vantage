@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.153.0](https://github.com/orchard-suite/vantage/compare/v7.152.4...v7.153.0) (2026-12-22)
+
+### Features
+
+* **vantage:** teams on your day, a filter per lane ([1653773](https://github.com/orchard-suite/vantage/commit/16537730c5daeda73b07de103fbc30fe6759c116))
+
 ## [7.152.4](https://github.com/orchard-suite/vantage/compare/v7.152.3...v7.152.4) (2026-12-22)
 
 ### Bug Fixes
