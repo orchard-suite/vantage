@@ -43,12 +43,18 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
       const [view, slide] = 'view' in what ? (what.view.view ?? '').split('#') : [];
       const one = view && slide ? { view, slide } : undefined;
       const scale = one && 'view' in what && (what.view.scale ?? 0) < 2 ? 1 : 2;
+      // What the sources hold and what this reader may see are read while the pictures are drawn.
+      const reading = (async () => {
+        const observed = await observedForDocument(ctx, doc, head);
+        const thresholdDays = await freshnessDays(ctx, doc.workspace_id);
+        // A roadmap or a goals view draws what this reader may see, as an export does (VAN-3036, VAN-5054).
+        const live = 'view' in what ? await liveFor(ctx, head.yaml, p, () => undefined, doc.id) : {};
+        return { observed, thresholdDays, live };
+      })();
+      reading.catch(() => undefined);
       const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml, read: 'live', slide: one, scale, signal, waiting: true });
       lap('resources');
-      const observed = await observedForDocument(ctx, doc, head);
-      const thresholdDays = await freshnessDays(ctx, doc.workspace_id);
-      // A roadmap or a goals view draws what this reader may see, as an export does (VAN-3036, VAN-5054).
-      const live = 'view' in what ? await liveFor(ctx, head.yaml, p, () => undefined, doc.id) : {};
+      const { observed, thresholdDays, live } = await reading;
       lap('observed');
       const out = await ctx.render.run('savedDraw', { yaml: head.yaml, imports: head.imports, resources, observed: observed.model, thresholdDays, live, draw: what });
       lap('draw');

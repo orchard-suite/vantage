@@ -188,6 +188,11 @@ export async function hubResources(ctx: AppContext, model: Model, scope: { orgId
  */
 export async function resourceInputs(ctx: AppContext, scope: { orgId: string; workspaceId: string; attachments: readonly Attachment[]; yaml?: string; read?: DeckDataRead; slides?: 'kept' | 'none'; self?: string | undefined; files?: Readonly<Record<string, Uint8Array>>; together?: Readonly<Record<string, AwayData>> | undefined; slide?: OneSlide | undefined; scale?: SlideScale | undefined; signal?: AbortSignal | undefined; waiting?: boolean }): Promise<ResourceData> {
   const files = { ...(await filesToDraw(ctx, scope.orgId, scope.attachments)), ...(scope.files ?? {}) };
+  const isDeck = scope.yaml !== undefined && /kind:\s*deck/.test(scope.yaml);
+  // The slides' pictures are asked for first, since a draw is the longest part, and the rest is read while they are drawn.
+  const slidesDrawn = isDeck && scope.slides !== 'none' ? htmlSlidesFor(ctx, scope.yaml!, files, scope.slides ?? scope.read ?? 'kept', { only: scope.slide, scale: scope.scale, signal: scope.signal, waiting: scope.waiting }) : undefined;
+  // A caller that fails before the pictures come never leaves them unheard.
+  slidesDrawn?.catch(() => undefined);
   const pack = await workspaceIconMap(ctx, scope.orgId, scope.workspaceId);
   // A page belongs to its own doc view, so it stays out of the key every picture shares: a page edit redraws no picture.
   const drawn = drawnFrom(scope.attachments).filter((a) => !/\.md$/i.test(a.path));
@@ -198,11 +203,11 @@ export async function resourceInputs(ctx: AppContext, scope: { orgId: string; wo
   // A document written in the same pass stands in until the workspace holds it.
   const others = { ...Object.fromEntries(Object.entries(scope.together ?? {}).filter(([slug]) => slug !== scope.self)), ...held };
   const away = { ...(Object.keys(others).length ? { others } : {}), ...(scope.self !== undefined ? { self: scope.self } : {}), ...(readers.length ? { readers } : {}) };
-  const slug = scope.yaml !== undefined && /kind:\s*deck/.test(scope.yaml) ? (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [scope.workspaceId]))[0]?.slug : undefined;
+  const slug = isDeck ? (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [scope.workspaceId]))[0]?.slug : undefined;
   if (slug === undefined) return { files, icons: pack.icons, key, ...away };
   const styles = await stylesFor(ctx, scope.orgId, slug, scope.yaml!);
   // A deck's rows change its own slides only; the view's digest reads them, not the key every picture shares.
   const data = await deckDataFor(ctx, scope, scope.yaml!, scope.read ?? 'kept');
-  const slides = scope.slides === 'none' ? {} : await htmlSlidesFor(ctx, scope.yaml!, files, scope.slides ?? scope.read ?? 'kept', { only: scope.slide, scale: scope.scale, signal: scope.signal, waiting: scope.waiting });
+  const slides = (await slidesDrawn) ?? {};
   return { files, icons: pack.icons, key: `${key}|${styles.key}`, ...away, styles: styles.styles, ...(styles.defaultStyle !== undefined ? { defaultStyle: styles.defaultStyle } : {}), ...(Object.keys(data).length ? { data } : {}), ...(Object.keys(slides).length ? { slides } : {}) };
 }

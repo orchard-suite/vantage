@@ -5,13 +5,17 @@
  * secret, reaches no network, and answers only the hub. It keeps a few
  * browsers open, each drawing one slide at a time, since one browser paints
  * one frame at a time however many pages it holds. A draw a caller waits on
- * (`?first=1`) goes before any drawn in the background, and those leave one
- * browser free for it. Callers that ask
+ * (`?first=1`) goes before any drawn in the background, and those leave the
+ * first browser free for it, which runs above the others, so the draws in
+ * the background slow it as little as they can. Callers that ask
  * for the same slide at once share one draw, and a draw whose callers all
  * left is never started, or is stopped.
  */
 import { SlideBrowser } from './browser.ts';
 import { findChrome, type HtmlSlide } from './chrome.ts';
+
+/** How far below the kept browser the others run: CPU goes to a caller who waits about ten to one over the background. */
+const BACKGROUND_NICE = 10;
 
 /** The most bytes one request may carry: the slide and every file it names. */
 export const BODY_LIMIT = 24_000_000;
@@ -34,27 +38,35 @@ export interface Ticket {
 
 /**
  * Runs each draw on a free browser of `browsers`: a waiting caller's
- * first, then oldest first. Draws in the background leave one browser
- * free whenever there are two or more, so a caller who waits never waits
- * behind them for a browser.
+ * first, then oldest first. The first browser is kept for callers who
+ * wait whenever there are two or more: draws in the background take only
+ * the others, so a caller who waits never waits behind them for a browser,
+ * and takes the kept one when it is free.
  */
 export function pool<B>(browsers: readonly B[]): <T>(ticket: Ticket, fn: (browser: B) => Promise<T>) => Promise<T> {
+  const kept = browsers.length > 1 ? browsers[0] : undefined;
   const free = [...browsers];
-  const kept = browsers.length > 1 ? 1 : 0;
   const waiting: { ticket: Ticket; go: (b: B) => void }[] = [];
+  /** The browser a draw may take now: the kept one first for a caller who waits, then any; any but the kept one for a draw in the background. */
+  const take = (first: boolean): B | undefined => {
+    const i = first && kept !== undefined && free.includes(kept) ? free.indexOf(kept) : free.findLastIndex((b) => first || b !== kept);
+    return i < 0 ? undefined : free.splice(i, 1)[0];
+  };
   const hand = (): void => {
     for (;;) {
       const i = waiting.findIndex((w) => w.ticket.first);
-      const at = i >= 0 ? i : free.length > kept ? 0 : -1;
-      if (at < 0 || !free.length || !waiting.length) return;
-      const [next] = waiting.splice(at, 1);
-      delete next!.ticket.wake;
-      next!.go(free.pop()!);
+      const at = i >= 0 ? i : 0;
+      const next = waiting[at];
+      const b = next && take(next.ticket.first);
+      if (!next || b === undefined) return;
+      waiting.splice(at, 1);
+      delete next.ticket.wake;
+      next.go(b);
     }
   };
   return async <T>(ticket: Ticket, fn: (browser: B) => Promise<T>): Promise<T> => {
     // A browser it may take now is taken at once; otherwise the draw waits its turn.
-    const now = free.length > (ticket.first ? 0 : kept) && (ticket.first || !waiting.length) ? free.pop() : undefined;
+    const now = ticket.first || !waiting.length ? take(ticket.first) : undefined;
     const b =
       now ??
       (await new Promise<B>((go) => {
@@ -135,7 +147,9 @@ function say(level: 'info' | 'warn', message: string, fields: Record<string, unk
 }
 
 export function serve(opts: { port: number; chrome: string; browsers: number }): ReturnType<typeof Bun.serve> {
-  const browsers = Array.from({ length: Math.max(1, opts.browsers) }, (_, i) => new SlideBrowser(opts.chrome, (message, fields) => say(message.endsWith('.failed') || message.endsWith('.ended') ? 'warn' : 'info', message, { browser: i, ...fields })));
+  const n = Math.max(1, opts.browsers);
+  // The first browser is the pool's kept one: it draws the slides callers wait on, at the size a look takes them. The others draw in the background, below it.
+  const browsers = Array.from({ length: n }, (_, i) => new SlideBrowser(opts.chrome, (message, fields) => say(message.endsWith('.failed') || message.endsWith('.ended') ? 'warn' : 'info', message, { browser: i, ...fields }), n > 1 && i > 0 ? { nice: BACKGROUND_NICE, scale: 2 } : { scale: n > 1 ? 1 : 2 }));
   for (const b of browsers) b.warm();
   const run = pool(browsers);
   const draw = sharedDraws((slide, signal, ticket) =>
