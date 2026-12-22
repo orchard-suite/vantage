@@ -639,8 +639,8 @@ lets it read only its own files and run no script.
 | Value | Default | What it does |
 |---|---|---|
 | `renderer.enabled` | `false` | Off, an HTML slide shows live in the viewer, and as an empty frame in exports |
-| `renderer.browsers` | `3` | Browsers one pod keeps open, each drawing one slide at a time; each takes about half a gigabyte while it draws |
-| `renderer.resources` | 768 MiB request; 6 CPU and 3 GiB limit | |
+| `renderer.browsers` | `4` | Browsers one pod keeps open, each drawing one slide at a time; draws in the background leave one free for a caller who waits, and each takes about half a gigabyte while it draws |
+| `renderer.resources` | 768 MiB request; 8 CPU and 3 GiB limit | |
 
 The hub keeps each picture by the hash of the slide's page, so a slide is
 drawn once however often its deck is. A render never waits on a draw: a

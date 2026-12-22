@@ -252,10 +252,13 @@ function renderDeckView(model: Model, view: ResolvedDeckView, res: DeckResources
   // The brand face travels with the picture once; the house face only when asked.
   const fonts = (req.embedFonts ? fontCss() : '') + (deck.style?.fontCss ?? '');
   let svg: string;
+  let picture: Uint8Array | undefined;
   if (req.slide !== undefined) {
     const one = deck.slides.find((s) => s.id === req.slide || String(deck.slides.indexOf(s) + 1) === req.slide);
     if (!one) return { diagnostics: [...diagnostics, { severity: 'error', code: 'unknown-slide', message: `deck ${view.id} has no slide ${req.slide}; slides: ${deck.slides.map((s) => s.id).join(', ')}` }] };
     svg = fonts ? one.svg.replace('<style>', `<style>${fonts}`) : one.svg;
+    // A drawn slide's picture is the slide already, at twice its size: answered as it is, never drawn a second time.
+    picture = one.picture;
   } else {
     // A sheet that becomes a PNG is made of small pictures, so the pass that draws it never holds every slide's full picture.
     const cell = (slide: string): string => (req.format === 'png' ? smallSlide(fonts ? slide.replace('<style>', `<style>${fonts}`) : slide, req.scale ?? 1, deck.style?.fontBytes ?? []) : slide);
@@ -266,7 +269,7 @@ function renderDeckView(model: Model, view: ResolvedDeckView, res: DeckResources
   const notes = deck.slides.flatMap((s) => s.frame.problems.map((p) => `slide ${s.id} (${s.layout}): ${p.message}`));
   const size = /width="([\d.]+)" height="([\d.]+)"/.exec(svg);
   const layout = { ...empty, width: Number(size?.[1] ?? 1), height: Number(size?.[2] ?? 1), metrics: { ...empty.metrics, notes } };
-  const png = req.format === 'png' ? renderPng(svg, { scale: req.scale ?? 1, fonts: deck.style?.fontBytes ?? [] }).bytes : undefined;
+  const png = req.format !== 'png' ? undefined : picture && !req.transparent ? new Uint8Array(picture) : renderPng(svg, { scale: req.scale ?? 1, fonts: deck.style?.fontBytes ?? [] }).bytes;
   return { result: { viewId: view.id, layout, svg, ...(png ? { png } : {}) }, diagnostics };
 }
 
