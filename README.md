@@ -132,6 +132,11 @@ Then set it in any of these ways; the first one set wins:
    in the system's secure store, never in a settings file.
 3. The token `vantage login` saved in `~/.config/vantage/hub.json`, when that
    file names the same hub.
+4. On a managed machine, the person's own token from the machine's sign-in
+   broker, through Tender's `tender token <hub origin>`, when the estate's
+   Tender settings name this hub's origin as a service. The person does
+   nothing. The hub takes it as an issuer token when its `OIDC_API_SCOPE`
+   is the scope the estate named.
 
 A token from the first two that the hub refuses falls back to signing in. A
 saved login the hub refuses stops with an error: run `vantage login` again.

@@ -49,6 +49,16 @@ describe('the remote plugin headers', () => {
     expect(signIn({ XDG_CONFIG_HOME: home('https://other.example.org'), CLAUDE_CODE_MCP_SERVER_URL: SERVER })).toEqual({});
   });
 
+  test("Tender's token is sent to the hub the estate named, and the login file comes first", () => {
+    const bin = join(scratch, `bin-${n++}`);
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'tender'), '#!/bin/sh\n[ "$1 $2" = "token https://hub.example.com" ] || exit 1\necho eyJ.broker.sig\n', { mode: 0o755 });
+    const PATH = `${bin}:${process.env['PATH'] ?? ''}`;
+    expect(signIn({ PATH, XDG_CONFIG_HOME: home(), CLAUDE_CODE_MCP_SERVER_URL: SERVER })).toEqual({ Authorization: 'Bearer eyJ.broker.sig' });
+    expect(signIn({ PATH, XDG_CONFIG_HOME: home(), CLAUDE_CODE_MCP_SERVER_URL: 'https://other.example.org/mcp' })).toEqual({});
+    expect(signIn({ PATH, XDG_CONFIG_HOME: home('https://hub.example.com'), CLAUDE_CODE_MCP_SERVER_URL: SERVER })).toEqual({ Authorization: 'Bearer vt_saved' });
+  });
+
   test('every connection to a hub sends that hub its one listener key, readable by the person alone', () => {
     const config = home();
     const env = { XDG_CONFIG_HOME: config, CLAUDE_CODE_MCP_SERVER_URL: SERVER };
