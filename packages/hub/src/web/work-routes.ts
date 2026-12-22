@@ -6,7 +6,7 @@
  */
 import { itemHref } from './item-href.ts';
 import { startOffer } from '../sprout/item-start.ts';
-import { buildsFor } from '../tracking/start.ts';
+import { buildsFor, startsWork } from '../tracking/start.ts';
 import { stepJob } from '../tracking/plan-ready.ts';
 import { alignmentOn } from '../tracking/align.ts';
 import { isWorked } from '../tracking/worked.ts';
@@ -302,7 +302,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       files,
       showcaseFile: f.item.showcase?.verdict === 'made' ? f.item.showcase.fileId : undefined,
       author: f.caller.role === 'author',
-      ...(f.caller.role === 'author' || (f.item.askerId === p.userId && !f.locked && !f.managed && !f.bundled) ? { notes: true as const } : {}),
+      ...(f.caller.role === 'author' || (f.item.askerId === p.userId && !f.caller.job && !f.locked && !f.managed && !f.bundled) ? { notes: true as const } : {}),
       held: f.item.holders.includes(p.userId),
       watching: f.item.watchers.includes(p.userId),
       snoozed: (await snoozedFor(ctx.dbRead, p, [f.item.key])).get(f.item.key),
@@ -335,6 +335,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       agents: working,
       start: await startOffer(ctx, p, f),
       builds: buildsFor(p, f) || undefined,
+      ...(startsWork(f) ? { code: true as const } : {}),
       step: f.caller.role === 'author' && !f.locked ? stepJob(f.kind.definition, f.item.state) : undefined,
       alignment,
       reader: p.userId,

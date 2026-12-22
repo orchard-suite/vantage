@@ -193,7 +193,6 @@ export interface ItemModel {
   /** Its one card: where it stands, what is in its way, and every act the reader has (item-acts.ts). The page draws this at its top and nothing else. */
   readonly card: OneCard;
   readonly author: boolean;
-  /** Whether the reader adds notes: an author, or the asker of their own request (VAN-3155 point 12). */
   readonly notes?: true;
   /** Whether an agent will read a note sent now (VAN-5039). */
   readonly noteReach?: string;
@@ -215,7 +214,7 @@ export interface ItemModel {
   readonly proposal?: ProposalModel;
   readonly body?: { readonly kind: 'insight'; readonly lead?: Prose; readonly rest?: Prose; readonly acts?: InsightActs } | WorkBody;
   readonly goal?: GoalModel;
-  readonly criteria?: { readonly words: string; readonly rows: readonly { readonly n: number; readonly text: string; readonly met?: string; readonly picture?: { readonly src: string; readonly name: string } }[] };
+  readonly criteria?: { readonly words: string; /** A builder takes its kind: a line is met by a commit first, any other item's by a note. */ readonly code?: true; readonly rows: readonly { readonly n: number; readonly text: string; readonly met?: string; readonly picture?: { readonly src: string; readonly name: string } }[] };
   readonly parts?: { readonly total: number; readonly done: number; readonly rows: readonly { readonly key: string; readonly url: string; readonly title: string; readonly cls: Card['class']; readonly look: Look; readonly state: string; readonly owner: string | null; readonly holder?: string; readonly when?: string; readonly setsDate: boolean; readonly away?: string }[]; readonly sealed: readonly { readonly cls: Card['class']; readonly state: string }[]; readonly more?: More; readonly hidden: number; readonly add?: string };
   /** Shape this: the batch that hands it to the owner's agents to chart. */
   readonly chart?: Readonly<Record<string, unknown>>;
@@ -540,7 +539,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
       ? { body: { kind: 'insight' as const, ...(m.insight.lead ? { lead: { html: keyedHtml(m.insight.lead, m.keys) } } : {}), ...(m.insight.rest ? { rest: { html: bodyHtml(`${c.key}-b`, m.insight.rest, m.keys) } } : {}), ...(m.insight.acts ? { acts: m.insight.acts } : {}) } }
       : c.hasBody ? { body: workBody(c.key, m.body, m.keys) } : {}),
     ...(goal ? { goal } : {}),
-    ...(c.criteria?.length ? { criteria: { words: c.criteria.every((x) => x.tick) ? `all ${c.criteria.length} met` : `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met`, rows: c.criteria.map((x) => ({ n: x.n, text: x.text, ...(x.tick ? { met: `${evidenceText(x.tick.evidence)}, ${dayOf(x.tick.at)}`, ...pictureOf(c.key, x.tick.evidence) } : {}) })) } } : {}),
+    ...(c.criteria?.length ? { criteria: { ...(m.code ? { code: true as const } : {}), words: c.criteria.every((x) => x.tick) ? `all ${c.criteria.length} met` : `${c.criteria.filter((x) => x.tick).length} of ${c.criteria.length} met`, rows: c.criteria.map((x) => ({ n: x.n, text: x.text, ...(x.tick ? { met: `${evidenceText(x.tick.evidence)}, ${dayOf(x.tick.at)}`, ...pictureOf(c.key, x.tick.evidence) } : {}) })) } } : {}),
     ...(partsTotal || partsHidden || sealed.length || add
       ? {
           parts: {
