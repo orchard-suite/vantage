@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.151.2](https://github.com/orchard-suite/vantage/compare/v7.151.1...v7.151.2) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** count a tracker's work on its space's overview ([b04d06d](https://github.com/orchard-suite/vantage/commit/b04d06d81cda3389c20022920097cfc7d2bb1913))
+
 ## [7.151.1](https://github.com/orchard-suite/vantage/compare/v7.151.0...v7.151.1) (2026-12-22)
 
 ### Bug Fixes
