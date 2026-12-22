@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.150.1](https://github.com/orchard-suite/vantage/compare/v7.150.0...v7.150.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** meter a job's turns on the shared host ([1dc6062](https://github.com/orchard-suite/vantage/commit/1dc6062929c447d7a736c90dfa3b0f414e0b4ea0))
+
 ## [7.150.0](https://github.com/orchard-suite/vantage/compare/v7.149.1...v7.150.0) (2026-12-22)
 
 ### Features
