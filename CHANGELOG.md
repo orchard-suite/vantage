@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.157.4](https://github.com/orchard-suite/vantage/compare/v7.157.3...v7.157.4) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** tell your own teams messages apart ([749d567](https://github.com/orchard-suite/vantage/commit/749d56768fc02cdb491ea745115866bf5837c610))
+
 ## [7.157.3](https://github.com/orchard-suite/vantage/compare/v7.157.2...v7.157.3) (2026-12-22)
 
 ### Bug Fixes
