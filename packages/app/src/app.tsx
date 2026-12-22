@@ -3,8 +3,10 @@
  * page under it is drawn from the model its address answers. Moving to
  * another page asks the hub for that model; the page shown stays until it
  * comes. An address the app cannot draw opens in full, and so does a page
- * a newer hub release answered, since this app's code may not know its
- * model. The reader's own stream reads the page and the frame again when
+ * another hub release answered that is not drawn yet, since this app's code
+ * may not know its model. A page already drawn is never reloaded under the
+ * reader: a newer release waits for their next move, or their own reload.
+ * The reader's own stream reads the page and the frame again when
  * something of theirs moves.
  */
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -12,7 +14,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import type { Crumb, PageModel } from '../../hub/src/web/app-page.ts';
 import { createSpaces } from '../../hub/src/web/create-model.ts';
 import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
-import { fetchPage, pageKey, send, type Fetched } from './lib/api.ts';
+import { pageKey, readPage, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
 import { settle, useHere } from './lib/router.ts';
 import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
@@ -21,6 +23,7 @@ import { SproutButton, SproutDock, type PageAt } from './frame/dock.tsx';
 import { useDock } from './frame/dock-store.ts';
 import { SpacesPanel } from './frame/spaces.tsx';
 import { TopBar, ViewingBanner, crumbsOf, overOf } from './frame/topbar.tsx';
+import { ReleaseNotice } from './frame/release-notice.tsx';
 import { Palette, type PaletteAct } from './frame/palette.tsx';
 import { useRecent } from './frame/recent.tsx';
 import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
@@ -116,7 +119,8 @@ class PageBoundary extends Component<{ readonly kind: string; readonly children:
  * for a page not yet drawn: a live refresh of the page shown is no load.
  */
 function usePage(href: string): { readonly fetched: Fetched | undefined; readonly settled: Fetched | undefined; readonly loading: boolean } {
-  const q = useQuery({ queryKey: pageKey(href), queryFn: ({ signal }) => fetchPage(href, signal), placeholderData: keepPreviousData, staleTime: 30_000, retry: false });
+  const client = useQueryClient();
+  const q = useQuery({ queryKey: pageKey(href), queryFn: ({ signal }) => readPage(href, client.getQueryData<Fetched>(pageKey(href)), signal), placeholderData: keepPreviousData, staleTime: 30_000, retry: false });
   return { fetched: q.data, settled: q.isPlaceholderData ? undefined : q.data, loading: q.isPlaceholderData || q.isPending };
 }
 
@@ -166,7 +170,7 @@ export function App() {
   // What the address came to: another address the hub sent it on to, one the app cannot draw, a sign-in, or a refusal.
   useEffect(() => {
     if (!settled) return;
-    if (settled.kind === 'elsewhere') location.assign(settled.href);
+    if (settled.kind === 'elsewhere' || settled.kind === 'release') location.assign(settled.href);
     else if (settled.kind === 'error' && settled.status === 401) location.assign(signInUrl(href));
     else if (settled.kind === 'error') pageRefused(settled.status);
     else if (settled.kind === 'page' && settled.href !== href) {
@@ -315,6 +319,7 @@ export function App() {
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
         <div className="main">
           {frame.user.viewing ? <ViewingBanner v={frame.user.viewing} /> : null}
+          <ReleaseNotice />
           <TopBar list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <CommentsButton page={commentPage} placed={placed} /> : null} creates={creates} settings={settings} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
           <main className="wrap" id="main" data-sprout-cite="">
             {fetched?.kind === 'error' ? (

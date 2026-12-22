@@ -7,7 +7,6 @@
  * the batch is accepted and dropped, and every batch is counted by outcome.
  */
 import { Hono } from 'hono';
-import { telemetryScript } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import { realUserId } from '../auth/principal.ts';
@@ -59,8 +58,6 @@ export function browserTelemetryRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
   const { FARO_URL: url, FARO_API_KEY: key } = ctx.config;
   const target = url && key ? { url, key } : undefined;
-
-  app.get('/telemetry.js', (c) => c.body(telemetryScript(), 200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=3600' }));
 
   app.post('/api/telemetry', async (c) => {
     const body = await readCapped(c.req.raw, MAX_BATCH_BYTES);

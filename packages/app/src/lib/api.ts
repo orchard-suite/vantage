@@ -9,6 +9,7 @@ import type { PageModel } from '../../../hub/src/web/app-page.ts';
 import { PAGE_HEADER, RELEASE_HEADER } from '../../../hub/src/web/app-paths.ts';
 import { hubFetch } from './door.ts';
 import { writeStarted } from './telemetry.ts';
+import { builtRelease } from './release.ts';
 
 let csrf: string | undefined;
 
@@ -93,32 +94,36 @@ export async function getText(url: string, signal?: AbortSignal): Promise<string
   return r.text();
 }
 
-/** What asking for a page came to: its model at the address it settled on, an error to draw in the frame, or an address the app cannot draw. */
+/**
+ * What asking for a page came to: its model at the address it settled on, an error to draw in the frame, an address
+ * the app cannot draw, or a page another release of the hub answered, which this app's code may not know.
+ */
 export type Fetched =
   | { readonly kind: 'page'; readonly href: string; readonly model: PageModel }
   | { readonly kind: 'error'; readonly href: string; readonly status: number; readonly message?: string }
-  | { readonly kind: 'elsewhere'; readonly href: string };
+  | { readonly kind: 'elsewhere'; readonly href: string }
+  | { readonly kind: 'release'; readonly href: string };
 
-/** The hub release this app came with: the first frame's. */
-let built: string | undefined;
-
-/** Takes in the release of a frame and answers the app's own: only the first one counts, since the app's code is the code that came with it. */
-export function builtFor(release: string): string {
-  return (built ??= release);
-}
-
-/**
- * A page's model. A page that sends the reader on is followed, and the address it settled on comes back with it.
- * A model from a hub release newer than this app's is never drawn: the page opens in full, on the hub's own code.
- */
+/** A page's model. A page that sends the reader on is followed, and the address it settled on comes back with it. */
 export async function fetchPage(href: string, signal?: AbortSignal): Promise<Fetched> {
   const r = await hubFetch(href, { headers: { [PAGE_HEADER]: '1', accept: 'application/json' }, ...(signal ? { signal } : {}) });
   const at = new URL(r.url || href, location.origin);
   const settled = at.origin === location.origin ? `${at.pathname}${at.search}` : at.href;
   const release = r.headers.get(RELEASE_HEADER);
-  if (r.ok && built && release && release !== built) return { kind: 'elsewhere', href: settled };
+  const built = builtRelease();
+  if (r.ok && built && release && release !== built) return { kind: 'release', href: settled };
   if (r.ok && r.headers.get(PAGE_HEADER) === '1') return { kind: 'page', href: settled, model: (await r.json()) as PageModel };
   if (r.ok || at.origin !== location.origin) return { kind: 'elsewhere', href: settled };
   const body = (await r.json().catch(() => ({}))) as { error?: string; details?: { exists?: boolean } };
   return { kind: 'error', href: settled, status: r.status, ...(body.details?.exists && body.error ? { message: body.error } : {}) };
+}
+
+/**
+ * Reads the page at an address, beside what is drawn there now. A page another release answered is never drawn with
+ * this app's code: one already drawn stays as it is, so a release never takes the reader's place or their words, and
+ * one not drawn yet comes back as the release's, to open in full.
+ */
+export async function readPage(href: string, drawn: Fetched | undefined, signal?: AbortSignal): Promise<Fetched> {
+  const f = await fetchPage(href, signal);
+  return f.kind === 'release' && drawn?.kind === 'page' ? drawn : f;
 }

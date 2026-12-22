@@ -10,6 +10,7 @@ import type { PageModel } from '../../hub/src/web/app-page.ts';
 import { FRAME_KEY, adopt, type FrameModel } from './lib/frame.ts';
 import { here, takeLinks } from './lib/router.ts';
 import { App } from './app.tsx';
+import { AppBoundary, hearMissingCode } from './frame/release-notice.tsx';
 import { pageKey } from './lib/api.ts';
 import './app.css';
 
@@ -25,11 +26,14 @@ const client = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFoc
 client.setQueryData(FRAME_KEY, adopt(boot.frame));
 client.setQueryData(pageKey(here()), { kind: 'page', href: here(), model: boot.page });
 takeLinks();
+hearMissingCode();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
-      <App />
+      <AppBoundary>
+        <App />
+      </AppBoundary>
     </QueryClientProvider>
   </StrictMode>,
 );

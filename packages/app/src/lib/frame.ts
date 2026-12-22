@@ -3,9 +3,10 @@
  * and again when something of the reader's moves. Every part of the frame
  * and every page that needs the reader reads it here.
  */
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { FrameModel } from '../../../hub/src/web/frame-model.ts';
-import { builtFor, get, setCsrf } from './api.ts';
+import { get, setCsrf } from './api.ts';
+import { builtFor } from './release.ts';
 import { setPeople } from './people.ts';
 import { setTimeZone } from '../../../hub/src/day.ts';
 import { FRAME_PATH } from '../../../hub/src/web/app-paths.ts';
@@ -31,13 +32,19 @@ export function adopt(f: FrameModel): FrameModel {
   return f;
 }
 
-export async function fetchFrame(): Promise<FrameModel> {
-  return adopt(await get<FrameModel>(FRAME_PATH));
+/**
+ * Reads the frame. One another release of the hub answered is not taken in: this app's code may not know it, so the
+ * frame shown stays, and the reader hears of the newer release from the answer itself.
+ */
+export async function fetchFrame(shown?: FrameModel): Promise<FrameModel> {
+  const f = await get<FrameModel>(FRAME_PATH);
+  return shown && f.version !== shown.version ? shown : adopt(f);
 }
 
 /** The frame; it is always there, seeded from the shell before the app draws. */
 export function useFrame(): FrameModel {
-  const q = useQuery({ queryKey: FRAME_KEY, queryFn: fetchFrame, staleTime: Infinity });
+  const client = useQueryClient();
+  const q = useQuery({ queryKey: FRAME_KEY, queryFn: () => fetchFrame(client.getQueryData<FrameModel>(FRAME_KEY)), staleTime: Infinity });
   if (!q.data) throw new Error('the frame was not seeded before the app drew');
   return q.data;
 }
