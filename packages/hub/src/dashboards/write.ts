@@ -47,8 +47,11 @@ export const spaceHolds = (ws: Pick<AccessibleWorkspace, 'kind'>, kinds: readonl
   return { goals: work < kinds.length || ws.kind === 'personal', work: work > 0 };
 };
 
-/** Whether a space holds items of its own: a kind it keeps with nothing in it is laid out as a space that keeps no work. */
-export const holdsItems = async (ctx: AppContext, ws: Pick<AccessibleWorkspace, 'id'>): Promise<boolean> => (await ctx.dbRead.query('select 1 from items where workspace_id = $1 limit 1', [ws.id])).length > 0;
+/** Whether a space holds work of its own: a work kind with nothing in it, or goals alone, lay it out as a space that keeps no work. */
+export const holdsItems = async (ctx: AppContext, ws: Pick<AccessibleWorkspace, 'id'>, kinds: readonly Pick<KindRow, 'id' | 'definition'>[]): Promise<boolean> => {
+  const work = kinds.filter((k) => !isGoal(k.definition)).map((k) => k.id);
+  return work.length > 0 && (await ctx.dbRead.query('select 1 from items where workspace_id = $1 and kind_id = any($2::text[]) limit 1', [ws.id, work])).length > 0;
+};
 
 /** A space's Overview as the hub lays it out, from the kinds it keeps and whether it holds items; it is saved, and so its owner's, at their first change. */
 export const hubOverviewRow = (ws: AccessibleWorkspace, kinds: readonly KindRow[], items: boolean): DashboardRow => {
@@ -58,8 +61,8 @@ export const hubOverviewRow = (ws: AccessibleWorkspace, kinds: readonly KindRow[
 
 /** A space's Overview as the hub lays it out, read from the space. */
 export const hubOverview = async (ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<DashboardRow> => {
-  const [kinds, items] = await Promise.all([kindsIn(ctx.db, p.orgId, [ws.id]), holdsItems(ctx, ws)]);
-  return hubOverviewRow(ws, kinds, items);
+  const kinds = await kindsIn(ctx.db, p.orgId, [ws.id]);
+  return hubOverviewRow(ws, kinds, await holdsItems(ctx, ws, kinds));
 };
 
 /** One dashboard as a member of its workspace reads it, or a reader of a bundle that holds it (VAN-5079). */

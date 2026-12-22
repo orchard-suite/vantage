@@ -2592,7 +2592,7 @@ it names and its acts, then the ways to start something new),
 weeks when it holds items of its own or has no areas under it, its
 tracker's work by step when live copies carry its work and it holds no
 item of its own, what the areas under it finished otherwise; a work kind
-with no item in it counts as no work, for the layout too), `space-under` (the scopes under the one it serves, worst first), `space-work` (small,
+with no item in it, or goals alone, count as no work, for the layout too), `space-under` (the scopes under the one it serves, worst first), `space-work` (small,
 Moving: what is in progress, split by state), `space-orders` (In
 motion), `space-goals` (small, the five furthest behind against their
 pace), `space-incoming` (what was filed this week, and who filed it),

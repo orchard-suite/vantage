@@ -1596,7 +1596,7 @@ export interface IndexTarget {
   that holds a widget that leads (the moves) draws as these two columns,
   the side one column on a phone.
   The hub lays the Overview out from what the
-  space holds (a work kind with no item in it lays out as no work) until its owner customizes it, as any dashboard; from then
+  space holds (a work kind with no item in it, or goals alone, lay out as no work) until its owner customizes it, as any dashboard; from then
   every member reads the owner's layout, and the owner may give it the
   hub's layout back. Each other dashboard the space owns is a tab beside
   the Overview (`/w/<slug>/dashboards/<dashboard>`), made, changed, and

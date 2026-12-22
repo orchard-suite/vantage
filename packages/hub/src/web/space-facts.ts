@@ -117,7 +117,7 @@ export interface SpaceBasics {
   readonly program?: WorkspaceScope;
   readonly source: MirrorView;
   readonly documents: readonly HomeDocument[];
-  /** It holds items of its own, not only a kind for them. */
+  /** It holds work of its own, not only a kind for it, or goals. */
   readonly holdsItems: boolean;
 }
 
@@ -125,7 +125,7 @@ export interface SpaceBasics {
 export const DOCS_SHOWN = 6;
 
 export async function spaceBasics(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<SpaceBasics> {
-  const [kinds, registries, scope, program, source, documents, items] = await Promise.all([kindsIn(ctx.db, p.orgId, [ws.id]), listRegistries(ctx, p, ws.slug), workspaceScope(ctx, p.orgId, ws.scope), workspaceScope(ctx, p.orgId, ws.program), mirrorView(ctx, ws), homeDocuments(ctx.dbRead, [ws], p), holdsItems(ctx, ws)]);
+  const [[kinds, items], registries, scope, program, source, documents] = await Promise.all([kindsIn(ctx.db, p.orgId, [ws.id]).then(async (k) => [k, await holdsItems(ctx, ws, k)] as const), listRegistries(ctx, p, ws.slug), workspaceScope(ctx, p.orgId, ws.scope), workspaceScope(ctx, p.orgId, ws.program), mirrorView(ctx, ws), homeDocuments(ctx.dbRead, [ws], p)]);
   return { kinds, registries, ...(scope ? { scope } : {}), ...(program ? { program } : {}), source, documents, holdsItems: items };
 }
 
