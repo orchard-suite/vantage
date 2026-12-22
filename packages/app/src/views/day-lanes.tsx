@@ -123,7 +123,7 @@ function CommsPicks({ m, set }: { readonly m: DayModel; readonly set: (next: Day
   const top = m.hidden.bots.slice(0, 2);
   const rest = m.hidden.bots.slice(2).reduce((n, b) => n + b.n, 0);
   const hid = [
-    ...top.map((b, i) => `${i ? b.n : plural(b.n, 'bot post')} in ${b.where}`),
+    ...top.map((b, i) => `${i ? b.n : plural(b.n, 'bot post')} ${b.chat ? 'from' : 'in'} ${b.where}`),
     rest ? `${rest} more elsewhere` : '',
     m.hidden.alerts ? plural(m.hidden.alerts, 'alert mail') : '',
   ].filter(Boolean);
