@@ -3414,8 +3414,9 @@ the systems they decide about (VAN-3001).
   them. Each passage reads `[struck]` in every revision's line and
   snapshot, a waiting revision, the `said:` its words were written from,
   and the record's audit entries. A passage the history lacks refuses the
-  whole strike. The audit log keeps that a strike happened and how much
-  it changed, never the words.
+  whole strike. A writer who does not rule the record strikes only a
+  passage found nowhere but in what they wrote. The audit log keeps that
+  a strike happened and how much it changed, never the words.
 - **Citations.** `SHOP-2001` everywhere; `ADR-2001` only inside a record
   of the same registry; `adr:<ULID>` as the machine form. A box cites
   records with `decisions:` in the YAML, and a page with

@@ -214,7 +214,7 @@ export function registerDecisionTools(server: McpServer, ctx: AppContext, p: Pri
     'vantage_decision_strike',
     {
       description:
-        "Strike words from a record's history that should never have been written there: a person's own circumstances, a secret, a name. First take them out of the record with vantage_patch, then strike each passage, copied exactly as vantage_history shows it. Every earlier revision's line and snapshot, the waiting revision, and the record's audit entries read [struck] in its place. Only those who rule the record strike. The audit log keeps that you struck, never the words.",
+        "Strike words from a record's history that should never have been written there: a person's own circumstances, a secret, a name. First take them out of the record with vantage_patch, then strike each passage, copied exactly as vantage_history shows it. Every earlier revision's line and snapshot, the waiting revision, and the record's audit entries read [struck] in its place. Those who rule the record strike any passage; anyone else strikes only words found nowhere but in revisions they wrote. The audit log keeps that you struck, never the words.",
       inputSchema: {
         ref: z.string().describe('The record: SHOP-2001 or adr:<ULID>'),
         text: z.array(z.string()).min(1).max(20).describe('Each passage to strike, exactly as the history holds it'),

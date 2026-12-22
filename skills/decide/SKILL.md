@@ -521,7 +521,8 @@ commit.
   a name) leave it and its history: `vantage_patch` them out with a
   `message` that does not repeat them, then `vantage_decision_strike`
   each passage exactly as `vantage_history` shows it, in its lines, its
-  earlier revisions, and `said:`. Only those who rule the record strike.
+  earlier revisions, and `said:`. Those who rule the record strike
+  anything; you strike words your own revisions alone wrote.
 - Discard a record only when you wrote it by mistake and nothing points
   to it yet: `vantage_decision_discard` with `dryRun: true`, then without.
   It removes the record and frees its number. It is refused once a

@@ -3252,8 +3252,10 @@ record.
   `vantage_history` shows it: in a line, in an earlier revision, or in
   `said:`. Every earlier revision's line and snapshot, a waiting
   revision, and the record's audit entries read `[struck]` in its place.
-  A passage the history does not hold refuses the whole strike. Only
-  those who rule the record strike, and the audit log keeps that a
+  A passage the history does not hold refuses the whole strike. Those
+  who rule the record strike any passage. Anyone else takes back only
+  their own words: a passage found nowhere but in revisions, a waiting
+  revision, and audit entries they wrote. The audit log keeps that a
   strike happened, never the words.
 - `vantage_decision_fold` joins a record that amends or restates another
   into it, `into:` the one that stays (VAN-3087). The folded record goes;
