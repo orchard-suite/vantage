@@ -130,12 +130,13 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
   requireWorker(f, members);
   if (f.item.class === 'done') throw new HttpError(409, `${f.item.key} is done; hand the steps out on the work that goes on, or reopen it first`);
   const late = input.late?.trim() || undefined;
-  const isLate = !!p.run && (await askedBefore(ctx, f.item.id, p.run));
+  // Words already on the card are not judged again: sent again, they only give the open step its proof, and bring nothing late.
+  const onCard = new Set((f.item.questions ?? []).filter((q) => q.step).map((q) => q.text));
+  const brings = lines.some((l) => !onCard.has(stepText(l.title, l.body)));
+  const isLate = brings && !!p.run && (await askedBefore(ctx, f.item.id, p.run));
   if (isLate && !late) throw badRequest(`your run already asked its person for steps on ${f.item.key}, and they did them. A job brings every step it needs at the start, so say why this one could not be known then: late, in a line. It shows on the card`);
   for (const l of lines) if (l.check) await refuseCheck(ctx, p, f.item, l.title, l.check);
   const named = input.to ? [await ownerOf(ctx.db, p, input.to)] : undefined;
-  // Words already on the card are not judged again: sent again, they only give the open step its proof.
-  const onCard = new Set((f.item.questions ?? []).filter((q) => q.step).map((q) => q.text));
   const asked = await Promise.all(
     lines.map(async (l) => {
       const words = stepText(l.title, l.body);

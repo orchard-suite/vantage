@@ -200,12 +200,11 @@ describe('a step a person must do', () => {
     expect((await item('ADA-1')).questions).toEqual([]);
     const last = await t.ctx.db.query<{ data: Record<string, unknown>; by: string }>("select data, actor_kind as by from item_events where type = 'answered' order by position desc limit 1");
     expect(last[0]).toMatchObject({ data: { answer: 'The hub found it done', text: 'The spare disk arrived.' }, by: 'system' });
-    // A step written before today's rules for words takes its proof when it is sent again as it stands: it is never asked a second time.
-    const late = 'The host was swapped after the first steps.';
-    await fileStep(t.ctx, session, 'ADA-1', { late, steps: [{ title: 'Read the host log', needs: 'hands', unseen: UNSEEN }] }, 's2');
+    // A step written before today's rules for words takes its proof when it is sent again as it stands: it is never asked a second time, and its run is not asked why it is late.
+    await fileStep(t.ctx, session, 'ADA-1', { late: 'The host was swapped after the first steps.', steps: [{ title: 'Read the host log', needs: 'hands', unseen: UNSEEN }] }, 's2');
     const old = '**Read ADA-2 at https://host.example/logs**';
     await t.ctx.db.query("update item_rows set questions = jsonb_set(questions #- '{0,unseen}', '{0,text}', to_jsonb($1::text)) where key = 'ADA-1'", [old]);
-    const again = await fileStep(t.ctx, session, 'ADA-1', { late, steps: [{ title: 'Read ADA-2 at https://host.example/logs', needs: 'hands', unseen: UNSEEN }] }, 's3');
+    const again = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Read ADA-2 at https://host.example/logs', needs: 'hands', unseen: UNSEEN }] }, 's3');
     expect(again.line).toContain('now says how the hub can tell');
     expect((await item('ADA-1')).questions.map((q) => [q.text, q.unseen])).toEqual([[old, UNSEEN]]);
   });
