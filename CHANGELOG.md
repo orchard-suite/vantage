@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.9](https://github.com/orchard-suite/vantage/compare/v7.161.8...v7.161.9) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** keep browsers warm after a start ([135e9c1](https://github.com/orchard-suite/vantage/commit/135e9c112792ec016990232d9f912270fb4cd447))
+
 ## [7.161.8](https://github.com/orchard-suite/vantage/compare/v7.161.7...v7.161.8) (2026-12-22)
 
 ### Bug Fixes
