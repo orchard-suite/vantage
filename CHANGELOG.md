@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.158.0](https://github.com/orchard-suite/vantage/compare/v7.157.5...v7.158.0) (2026-12-22)
+
+### Features
+
+* **vantage:** strike words from a journal day ([c4177bf](https://github.com/orchard-suite/vantage/commit/c4177bf4bf895e4c0693aa1f3725fdd5bb29e106))
+
 ## [7.157.5](https://github.com/orchard-suite/vantage/compare/v7.157.4...v7.157.5) (2026-12-22)
 
 ### Bug Fixes
