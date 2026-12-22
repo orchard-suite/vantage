@@ -6162,6 +6162,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   in `CATALOG_PUSH`, it also relates to the features and the domain its
   labels name, so the catalog counts each feature's open work from the
   hub's items, and a feature not yet declared waits for its repository.
+  A goal of a team space goes as a `vantage_goal`, never a
+  `vantage_item` (VAN-3160): its period, measure, progress in its
+  attributed and attested parts, confidence, share, parents, and the
+  catalog things its `about` links name; work toward it relates to it.
   Everything the hub holds that a person can open has a row, or a reason
   it has none (ORC-1001): every run it tracks, wherever it ran, its teams,
   listening machines, tokens by name and owner, saved queries, guest

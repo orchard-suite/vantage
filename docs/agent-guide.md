@@ -4958,7 +4958,10 @@ the item that replaced it.
   `threatens` (an item or a milestone) or `became` (an item, or
   `incident:<id>` on the event desk), from a goal `follows` (the goal of
   an earlier year it carries on), `box` or `view`
-  (`workspace/document#id`), or `decision` (`SHOP-2001`). <!-- bridge -->`attach` takes the file's path.<!-- /bridge --> `detach` removes a file, with why (guide#removing-a-file).
+  (`workspace/document#id`), `decision` (`SHOP-2001`), or `about` (a
+  thing in the catalog, as a bound box names it:
+  `catalog:sw_service:github/acme/shop`, through a connector of the
+  item's own space that reads the catalog). <!-- bridge -->`attach` takes the file's path.<!-- /bridge --> `detach` removes a file, with why (guide#removing-a-file).
 - `place` puts an item in order among the items of its type in its
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
   "SW-9"}`, or `{"after": "SW-9"}`. It is an event on the item, and it
@@ -8390,6 +8393,14 @@ the goal's own page, under Line of sight.
 - Work links `toward` a goal, as it does a milestone:
   `{"item": "PLAN-12", "link": {"rel": "toward", "target": "GOAL-3"}}`.
   `vantage_read GOAL-3#toward` lists what works toward it.
+- A goal names what it is about with `about` links, each a thing in
+  the catalog as a bound box names it:
+  `{"item": "GOAL-3", "link": {"rel": "about", "target": "catalog:sw_service:github/acme/shop"}}`.
+  With `CATALOG_PUSH` set, each goal of a team space goes to the catalog
+  as a `vantage_goal`, never a `vantage_item` (VAN-3160): its period,
+  measure, progress in its two parts, its owner's confidence, its share
+  of its first parent, its parents, and the things it is about. Work
+  toward it links to it there. No pace, note, rating, or review travels.
 - **A goal's pace is its own period's** (VAN-3159): the share of the
   days from its `start` to its `end` (or of its `year`) that have
   passed, nothing before the period and all of it after. A goal reads

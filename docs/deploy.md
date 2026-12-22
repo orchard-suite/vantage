@@ -879,7 +879,9 @@ catalog and pushes what it holds as inventory under them (VAN-3021):
 `vantage_decision`, `vantage_standard` (an edition),
 `vantage_standard_line`, `vantage_exception`, `vantage_conflict`,
 `vantage_kind`, `vantage_item` (risks, requests, insights, and proposals
-among them), `vantage_delegation`, and what runs on its own:
+among them), `vantage_goal` (a team space's goal, with its period,
+progress, parents, and the catalog things it is about),
+`vantage_delegation`, and what runs on its own:
 `vantage_agent`, `vantage_routine`, `vantage_install` (a job installed in
 a workspace, with its mode, settings, the people it serves, and who
 turned it on), `vantage_connector`, and `vantage_publication`, and what
