@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.151.3](https://github.com/orchard-suite/vantage/compare/v7.151.2...v7.151.3) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** lay out an overview by the work it holds ([be4bbf3](https://github.com/orchard-suite/vantage/commit/be4bbf3b70688d26b853782ef45ca6fd590fb83a))
+
+## [7.151.2](https://github.com/orchard-suite/vantage/compare/v7.151.1...v7.151.2) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** count a tracker's work on its space's overview ([b04d06d](https://github.com/orchard-suite/vantage/commit/b04d06d81cda3389c20022920097cfc7d2bb1913))
+
+## [7.151.1](https://github.com/orchard-suite/vantage/compare/v7.151.0...v7.151.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** leave the journal job's runs out of the journal ([147b851](https://github.com/orchard-suite/vantage/commit/147b8519946ef822fcc141c2f992b6a2820bcf45))
+
+## [7.151.0](https://github.com/orchard-suite/vantage/compare/v7.150.7...v7.151.0) (2026-12-22)
+
+### Features
+
+* **vantage:** a space's overview leads with its moves ([97b2642](https://github.com/orchard-suite/vantage/commit/97b2642a6f1271df8b8ec6e2c988a1a9fd189830))
+
+### Bug Fixes
+
+* **vantage:** turn slides without a blank flash ([e32ed86](https://github.com/orchard-suite/vantage/commit/e32ed869f64806c8eb2d625d620b27cd509ae08e))
+
 ## [7.150.7](https://github.com/orchard-suite/vantage/compare/v7.150.6...v7.150.7) (2026-12-22)
 
 ### Bug Fixes

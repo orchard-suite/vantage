@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { testUser } from '../testing.ts';
 import { sourceById } from './repo.ts';
 import { connectorFileKey } from '../api/push.ts';
-import { f, MAPPING, SHA, seeded, ticket, who } from './mirror-kit.ts';
+import { f, MAPPING, SHA, SHOP, seeded, ticket, who } from './mirror-kit.ts';
 
 let n = 0;
 const keyed = (h: Record<string, string>): Record<string, string> => ({ ...h, 'idempotency-key': `k${++n}` });
@@ -103,6 +103,19 @@ describe('a Jira project mirrors into a space of its own (VAN-3076)', () => {
     const native = (await s.t.json(`/api/v1/workspaces/${s.native}`, { headers: s.ada.headers })).body;
     expect(native['mirrors']).toEqual([{ slug: s.mirror, name: 'Shop Jira', tracker: 'jira', project: 'SHOP', live: true }]);
     expect((await s.t.json(`/api/v1/workspaces/${s.native}/sister`, { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ sister: s.mirror }) })).status).toBe(400);
+  });
+
+  test("a space whose work runs in a live mirror counts it there on its overview, and is laid out as keeping no work, though it keeps an empty work kind of its own", async () => {
+    const s = await seeded();
+    expect((await s.t.json(`/api/v1/workspaces/${s.native}/documents`, { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml: SHOP.replace('name: Shop\n', 'name: Errand\n') }) })).status).toBe(201);
+    await s.push([ticket('SHOP-1'), ticket('SHOP-2', { fields: { 'Issue Type': f('Task'), Status: f('In Progress'), Assignee: who('acct-bob'), Priority: f('High') } })]);
+    const page = await (await s.t.app.request(`/w/${s.native}`, { headers: { ...s.ada.headers, 'x-vantage-page': '1' } })).json();
+    const pulse = page.view.board.widgets.find((w: { kind: string }) => w.kind === 'space-pulse').data.pulse;
+    expect(pulse.title).toBe('Work in Jira');
+    expect(pulse.figures.map((x: { n: string; word: string }) => `${x.n} ${x.word}`)).toEqual(['1 started', '1 no move in 14 days', '1 waiting to start', '0 with no owner']);
+    expect(pulse.steps.title).toBe('Shop Jira, by step');
+    // Its empty kind lays it out as a space that keeps no work: the work built for it elsewhere, then the scopes under it.
+    expect(page.view.board.widgets.map((w: { kind: string }) => w.kind)).toEqual(['space-health', 'space-moves', 'space-pulse', 'space-next', 'space-under', 'space-decided', 'space-docs']);
   });
 
   test('an agent sets members in bulk, also while the space is locked', async () => {

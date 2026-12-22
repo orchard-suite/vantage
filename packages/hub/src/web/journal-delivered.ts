@@ -96,9 +96,9 @@ async function subjectsAt(ctx: AppContext, ws: AccessibleWorkspace, day: string,
   return read;
 }
 
-/** A delivery that only wrote the journal is already the journal's own writing. */
+/** The journal job's run, and a run that only wrote the journal, are already the journal's own writing. */
 function shown(d: Delivery): boolean {
-  return d.things.some((t) => !isJournal(t.href)) || d.acts.length > 0;
+  return !d.writesJournal && (d.things.some((t) => !isJournal(t.href)) || d.acts.length > 0);
 }
 
 /**

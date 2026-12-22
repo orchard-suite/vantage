@@ -1553,26 +1553,49 @@ export interface IndexTarget {
   is picked by searching titles, never by typing a key. A
   workspace opens on its Overview (`/w/<slug>`, VAN-5044), a dashboard
   (VAN-5059 point 12) whose parts are widgets of the space: a health word
-  and a short story first. Its owner sets them (`status` in the space's
-  settings, on `PATCH /workspaces/:workspace`); until they do, the word is
-  the health of the program the space serves, and the story is drafted
-  from the space's facts, its numbers as links. Then a row of small
-  cards, each read from the page it links to: Moving, what is in progress
-  split by state, never counting goals (Work); In motion, the orders that
-  move on its work, each with where it stands (Orchestrate); its goals for
-  the year (next year's while this year holds none), each against its own
-  period's pace (VAN-3085, VAN-3159); Incoming, what was filed this week
-  and who filed it (Work); Decided lately, what waits on the reader's
-  ruling and then what it accepted this week (Records); and How long work
-  takes, the middle days from filed to shipped over the last 30 days
-  against the 30 before (Analytics). A space that keeps no work shows its
-  goals, its records, and its newest documents. Its work by class as four
-  counts; what is next in order (work not started that nobody holds),
-  saying when none of it is ordered, with Sprout to propose an order, and
-  the work in review as one cluster with one act; the agents on its work
-  since last night; and its documents stay widgets any dashboard may add.
+  and a short story first, with the reasons for the word as chips. Its
+  owner sets the word and story (`status` in the space's settings, on
+  `PATCH /workspaces/:workspace`); until they do, the word is the health of
+  the program read of the program the space serves, else its owner scope,
+  and the story says the word, the move to make first, and the week's
+  count of what shipped. Then its next moves, in two columns: the moves
+  wide, the rest in a column beside them. The moves come from the program
+  read and the space's room, ranked by the hub (`web/space-moves.ts`): the
+  one to make first as a card with the items it names and its acts, then
+  the rest in lanes by color (Unstick, Decide, Tidy in batches), each a
+  sentence, the items it names, and its acts, then the ways to start
+  something new (file work, shape an epic with Sprout, write a decision,
+  hand out the next item, write a doc with Sprout). An act opens a page,
+  hands Sprout's open conversation the words to send, files a thing, or
+  starts items, each through its own start ask (VAN-3211); a start whose
+  items sit in another space asks that space's lead through Sprout
+  instead. The column beside them starts with its numbers, chosen by
+  what the space is, by the items it holds, never only the kinds it
+  keeps: one that holds work, or has no areas under it, counts its last two weeks
+  (shipped, filed to shipped, epics building, agents at work, filed and
+  decided this week; Analytics); one whose work runs in another tracker
+  (live copies under it, and no item of its own, whatever kinds it
+  keeps) counts that work as it stands across every copy (started, no
+  move in 14 days, waiting to start, with no owner), draws the copy with
+  the most work started by step with the share that has not moved, and
+  lists the work on its lineup that other spaces hold; one
+  that holds no work and has areas under it counts what they finished, the
+  roadmap items they closed, the insights they acted on, the decisions
+  waiting on the reader, and its goals behind. Then its lineup by
+  horizon (Orchestrate); its goals furthest behind, each against its
+  own period's pace (VAN-3085, VAN-3159); Decided this week, or lately
+  when it decided nothing this week (Records); the scopes under the one
+  it serves, worst first, each with its word and why (the program
+  read's `#programs`), one with nothing tracked not graded and one no
+  space works for saying so; and its library in one line: docs, the
+  edition of the standard that binds it, and its records. A space with no program and no scope reads its moves from its
+  room alone. Its work by class as four counts, In motion, Incoming, How
+  long work takes, the agents on its work since last night, and its
+  documents stay widgets any dashboard may add. On a dashboard, a group
+  that holds a widget that leads (the moves) draws as these two columns,
+  the side one column on a phone.
   The hub lays the Overview out from what the
-  space holds until its owner customizes it, as any dashboard; from then
+  space holds (a work kind with no item in it lays out as no work) until its owner customizes it, as any dashboard; from then
   every member reads the owner's layout, and the owner may give it the
   hub's layout back. Each other dashboard the space owns is a tab beside
   the Overview (`/w/<slug>/dashboards/<dashboard>`), made, changed, and
@@ -2236,7 +2259,8 @@ export interface IndexTarget {
   that day (VAN-5071) shows in the day where it arrived, folded to one
   line and opened in place, before the first subject written after it,
   in the subjects list, and on the clock; it is shown, never written into
-  the day. An admin viewing as the person sees each delivery where the
+  the day, and the journal job's own runs show none, since they are the
+  journal. An admin viewing as the person sees each delivery where the
   person would, but never what one kept in their restricted area. No document takes the slug `journal`. Follow-ups and a
   person's own decisions are items and records, not pages (VAN-3116).
   The journal's companion pages are each a document of its own (VAN-3110): a page's contract
@@ -5879,7 +5903,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the scope's standard, and agent load and spend, inside
   `BUDGET.programChars`. Each part reads whole at `#<part>` and is named
   on the card with that call. Every part covers the scope and the scopes
-  under it; a scope with scopes under it adds `#programs`, those directly
+  under it, and the items of every space that serves the scope as its
+  program, never the program's ancestors (VAN-3017); an item with no
+  scope takes its space's, and a mirror's space with none takes its
+  sister's (VAN-3076). A scope with scopes under it adds `#programs`, those directly
   under it graded at risk, watch, or on track and listed worst first. A
   bookmark per person, agent, and scope keeps the feed position read
   last: the card counts what changed after it, and `#since` answers it

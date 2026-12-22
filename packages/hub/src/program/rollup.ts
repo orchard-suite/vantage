@@ -6,8 +6,11 @@
  * highly exposed; it is one to watch when anything else waits on people
  * or on another chain; otherwise it is on track.
  */
-import { HIGH_EXPOSURE, type ProgramFacts } from './facts.ts';
+import type { ProgramFacts } from './facts.ts';
 import type { ProgramSteer } from '../steering/card.ts';
+
+/** A risk this exposed or more (of 25) counts against a program's health. */
+export const HIGH_EXPOSURE = 15;
 
 export const GRADES = ['at risk', 'watch', 'on track'] as const;
 export type Grade = (typeof GRADES)[number];
@@ -46,7 +49,11 @@ export function healthOf(f: ProgramFacts): Health {
 export interface ProgramRow {
   readonly scope: string;
   readonly name: string;
+  /** The estate's word for its level: department, team, program. */
+  readonly kind?: string;
   readonly health: Health;
+  /** Nothing is tracked in it: no lineup, nothing filed or shipped in two weeks, and nothing that weighs on its grade. */
+  readonly quiet?: boolean;
   /** Its load, last touch, and share under the scope's steering (VAN-3086), when the scope steers. */
   readonly steer?: ProgramSteer;
 }
@@ -55,3 +62,6 @@ export interface ProgramRow {
 export function worstFirst<T extends ProgramRow>(rows: readonly T[]): T[] {
   return [...rows].sort((a, b) => GRADES.indexOf(a.health.grade) - GRADES.indexOf(b.health.grade) || b.health.weight - a.health.weight || a.name.localeCompare(b.name) || a.scope.localeCompare(b.scope));
 }
+
+/** A scope with nothing tracked in it, so its grade says nothing. */
+export const quietOf = (f: ProgramFacts, h: Health): boolean => h.weight === 0 && f.pulse.shipped === 0 && f.pulse.filed === 0 && f.roadmap.length === 0 && f.next.length === 0;

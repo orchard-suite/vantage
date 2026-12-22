@@ -59,7 +59,7 @@ export async function spacePage(ctx: AppContext, p: Principal, ws: AccessibleWor
     const members = ws.role === 'author' && ws.kind !== 'area' ? await workspaceMembers(ctx.db, ws) : [];
     return { empty: true, view: { head, members: members.map((m) => ({ kind: m.kind, name: m.name, role: m.role, ...(m.who ? { who: m.who } : {}) })) } };
   }
-  const row = rows.find((r) => r.slug === slug) ?? (slug === OVERVIEW ? hubOverviewRow(ws, b.kinds) : undefined);
+  const row = rows.find((r) => r.slug === slug) ?? (slug === OVERVIEW ? hubOverviewRow(ws, b.kinds, b.holdsItems) : undefined);
   if (!row) throw new HttpError(404, `no dashboard ${ws.slug}/${DASHBOARDS}/${slug}; ${ws.slug}/${DASHBOARDS} lists them`);
   const env = widgetEnv(ctx, p, workspaces, ws.slug);
   seedSpace(env, ws, b, workspaces);

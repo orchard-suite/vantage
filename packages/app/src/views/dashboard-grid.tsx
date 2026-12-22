@@ -1,12 +1,15 @@
 /**
  * A dashboard's widgets laid out (VAN-5058, VAN-5072): a board of twelve
  * columns, each widget as wide as its size or its width spans, packed
- * tight (`board-pack.ts`). A section is a heading across the page that
+ * tight (`board-pack.ts`). A board that holds a widget that leads, as a
+ * space's next moves do, sets it and each widget as wide as the board in a
+ * main column, and the rest in a column beside it, as Today sets the asks
+ * beside its instruments. A section is a heading across the page that
  * starts a board of its own under it, and folds it away; the fold is the
  * reader's, kept on this device. While the dashboard is customized, each
  * widget wears its controls, and its corner sizes it by dragging.
  */
-import { Fragment, useRef, useState, type DragEvent, type PointerEvent } from 'react';
+import { Fragment, useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from 'react';
 import type { WidgetSlot } from '../../../hub/src/web/today-model.ts';
 import { WIDGETS, spanOf, type WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { WIDTHS, WIDTH_SPAN, type Width } from '../../../hub/src/widgets/panel/names.ts';
@@ -78,6 +81,21 @@ function useFolds(board: string): [ReadonlySet<string>, (title: string) => void]
   return [folded, fold];
 }
 
+/** A group's widgets: in two columns when one leads, else on the twelve. */
+function Cells({ cells, slots, cell }: { readonly cells: readonly number[]; readonly slots: readonly WidgetSlot[]; readonly cell: (i: number, sized?: boolean) => ReactNode }) {
+  const main = (i: number): boolean => {
+    const w = slots[i]!;
+    return (w.kind !== 'panel' && WIDGETS[w.kind].lead === true) || slotSpan(w) === 12;
+  };
+  if (!cells.some((i) => slots[i]!.kind !== 'panel' && WIDGETS[slots[i]!.kind].lead)) return <div className="db-grid">{cells.map((i) => cell(i))}</div>;
+  return (
+    <div className="db-cols">
+      <div className="db-main">{cells.filter(main).map((i) => cell(i, false))}</div>
+      <div className="db-side">{cells.filter((i) => !main(i)).map((i) => cell(i, false))}</div>
+    </div>
+  );
+}
+
 export interface BoardActs {
   /** Each widget's controls while customized. */
   readonly cell: (i: number) => CellEdit;
@@ -87,7 +105,7 @@ export interface BoardActs {
 
 export function Board({ board, slots, editing, acts }: { readonly board: string; readonly slots: readonly WidgetSlot[]; readonly editing: boolean; readonly acts: BoardActs }) {
   const [folded, fold] = useFolds(board);
-  const cell = (i: number) => {
+  const cell = (i: number, sized = true) => {
     const w = slots[i]!;
     return (
       <div key={w.kind === 'panel' ? `panel:${i}` : `${w.kind}:${w.ref ?? ''}`} className={`db-cell s${slotSpan(w)}`} {...acts.drag(i)}>
@@ -95,7 +113,7 @@ export function Board({ board, slots, editing, acts }: { readonly board: string;
           {editing ? (
             <CellEditContext.Provider value={acts.cell(i)}>
               <Widget slot={w} />
-              <Corner w={w} set={acts.size(i)} />
+              {sized ? <Corner w={w} set={acts.size(i)} /> : null}
             </CellEditContext.Provider>
           ) : (
             <Widget slot={w} />
@@ -134,7 +152,7 @@ export function Board({ board, slots, editing, acts }: { readonly board: string;
                 ) : null}
               </div>
             ) : null}
-            {g.cells.length && !closed ? <div className="db-grid">{g.cells.map(cell)}</div> : null}
+            {g.cells.length && !closed ? <Cells cells={g.cells} slots={slots} cell={cell} /> : null}
           </Fragment>
         );
       })}

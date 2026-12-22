@@ -1,9 +1,11 @@
 /**
  * What a space's widgets show (VAN-5017, VAN-5059 point 12): its health
- * and story, its work by class, its goals against their pace, what is
- * next, its orders, what was decided this week, the agents on it since
- * last night, and its newest docs. One read for a page, however many of
- * its widgets the page holds; room.ts and overview.ts make the parts.
+ * and story, its next moves, its two weeks in numbers, its work by class,
+ * its goals against their pace, its lineup, its orders, what was decided,
+ * the scopes under it, the agents on it since last night, and its library.
+ * One read for a page, however many of its widgets the page holds: the
+ * program read of the scope it serves (VAN-0003), and room.ts and
+ * overview.ts for the space's own parts.
  */
 import { ordersView, type OrdersView } from './orders-model.ts';
 import type { AppContext } from '../context.ts';
@@ -21,14 +23,23 @@ import { mirrorView, type MirrorView } from '../workspace-mirror.ts';
 import { isGoal } from '../tracking/goal.ts';
 import { homeDocuments, type HomeDocument } from './home-data.ts';
 import { isWorkspaceOwner } from '../authz.ts';
-import { programFacts } from '../program/facts.ts';
-import { healthOf } from '../program/rollup.ts';
+import type { ProgramFacts, RoadmapHorizon } from '../program/facts.ts';
+import type { Grade } from '../program/rollup.ts';
+import { programView } from '../program/thing.ts';
+import type { ProgramView } from '../program/card.ts';
+import { bindingKey } from '../standards/model.ts';
+import { goalsView } from '../tracking/goals-view.ts';
+import { linesUp } from '../tracking/kinds.ts';
+import { headline, spaceMoves, whyChips, type SpaceMoves } from './space-moves.ts';
 import { dayOf } from '../day.ts';
 import { maybe } from '../db/db.ts';
-import { draftStory, paceGoals, statusOf, type OverviewHealth } from './overview.ts';
+import { paceGoals, statusOf, type OverviewHealth } from './overview.ts';
 import type { TodayGoals } from './today-model.ts';
 import { roomGoals, roomModel, type RoomModel } from './room.ts';
-import { spaceHolds } from '../dashboards/write.ts';
+import { holdsItems, spaceHolds } from '../dashboards/write.ts';
+import { mirrorCounts, spacePulse, type SpacePulse } from './space-pulse.ts';
+import { trackerName } from '../tracking/mirrored.ts';
+import { itemHref } from './item-href.ts';
 
 /** A record the space lists as decided this week. */
 export interface RoomRecord {
@@ -53,8 +64,36 @@ export interface SpaceRef {
   readonly href: string;
 }
 
+/** A scope under the one it serves, graded as its program read grades it; one with nothing tracked is not graded, and one with no space says so. */
+export interface UnderRow {
+  readonly name: string;
+  readonly kind?: string;
+  readonly grade: Grade;
+  readonly quiet?: 'not graded' | 'no space';
+  readonly why?: string;
+  readonly href: string;
+}
+
+/** Work on its lineup that other spaces hold, for a space whose own work runs in another tracker. */
+export interface BuiltElsewhere {
+  readonly rows: readonly { readonly key: string; readonly title: string; readonly state: string; readonly href: string }[];
+  /** The spaces that hold them, by name. */
+  readonly spaces: readonly string[];
+}
+
 export interface SpaceFacts {
-  readonly room: Omit<RoomModel, 'decided' | 'ruling'> & { readonly decided: readonly RoomRecord[]; readonly ruling: readonly RoomRecord[] };
+  readonly room: Omit<RoomModel, 'decided' | 'ruling' | 'latest'> & { readonly decided: readonly RoomRecord[]; readonly ruling: readonly RoomRecord[]; readonly latest: readonly RoomRecord[] };
+  /** What to do first, then each lane of moves, and the ways to start something new. */
+  readonly moves: SpaceMoves;
+  readonly pulse: SpacePulse;
+  /** Its lineup by horizon, from the program read; absent when it serves no scope. */
+  readonly lineup?: readonly RoadmapHorizon[];
+  /** Its lineup's work in other spaces, when its own runs in another tracker. */
+  readonly elsewhere?: BuiltElsewhere;
+  /** The scopes directly under it, worst first, and where the program read lists them all. */
+  readonly under?: { readonly rows: readonly UnderRow[]; readonly href: string };
+  /** How many records it keeps, and the edition of the standard that binds it. */
+  readonly library: { readonly records: number; readonly standard?: number };
   /** The year's goals, when the space keeps a goal kind or is a personal space (VAN-3085, VAN-3108). */
   readonly goals?: GoalsView;
   /** Those goals against the year's pace, the furthest behind first. */
@@ -78,14 +117,16 @@ export interface SpaceBasics {
   readonly program?: WorkspaceScope;
   readonly source: MirrorView;
   readonly documents: readonly HomeDocument[];
+  /** It holds items of its own, not only a kind for them. */
+  readonly holdsItems: boolean;
 }
 
 /** How many documents the space lists. */
 export const DOCS_SHOWN = 6;
 
 export async function spaceBasics(ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<SpaceBasics> {
-  const [kinds, registries, scope, program, source, documents] = await Promise.all([kindsIn(ctx.db, p.orgId, [ws.id]), listRegistries(ctx, p, ws.slug), workspaceScope(ctx, p.orgId, ws.scope), workspaceScope(ctx, p.orgId, ws.program), mirrorView(ctx, ws), homeDocuments(ctx.dbRead, [ws], p)]);
-  return { kinds, registries, ...(scope ? { scope } : {}), ...(program ? { program } : {}), source, documents };
+  const [kinds, registries, scope, program, source, documents, items] = await Promise.all([kindsIn(ctx.db, p.orgId, [ws.id]), listRegistries(ctx, p, ws.slug), workspaceScope(ctx, p.orgId, ws.scope), workspaceScope(ctx, p.orgId, ws.program), mirrorView(ctx, ws), homeDocuments(ctx.dbRead, [ws], p), holdsItems(ctx, ws)]);
+  return { kinds, registries, ...(scope ? { scope } : {}), ...(program ? { program } : {}), source, documents, holdsItems: items };
 }
 
 export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, visiting: boolean, b: SpaceBasics): Promise<SpaceFacts> {
@@ -93,38 +134,117 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const docs = b.documents.filter((d) => d.form !== 'kind');
   // Goals are not work (VAN-3085): the space counts only work, and shows the year's goals on their own; a personal one shows its owner's goals from every workspace (VAN-3108).
   const work = kinds.filter((k) => !isGoal(k.definition));
-  const goals = spaceHolds(ws, kinds).goals ? await roomGoals(ctx, p, ws.slug) : undefined;
-  const [room, orders] = await Promise.all([roomModel(ctx, p, ws, work, registries), ordersView(ctx, p, { workspace: ws.id })]);
-  const pace = goals ? paceGoals(goals, dayOf()) : undefined;
+  const keepsGoals = spaceHolds(ws, kinds).goals;
+  const today = dayOf();
+  const year = Number(today.slice(0, 4));
+  // The program it serves reads it, else the scope it sits in: one read of the whole tree, the scopes under it graded (VAN-0003).
+  const serves = program?.id ?? scope?.id;
+  // Live copies under it carry its work when it keeps none of its own; it then counts that work where they hold it.
+  const live = b.source.mirrors.filter((c) => c.live);
+  const [goals, room, orders, view, edition, counts] = await Promise.all([
+    keepsGoals ? roomGoals(ctx, p, ws.slug) : Promise.resolve(undefined),
+    roomModel(ctx, p, ws, work, registries),
+    ordersView(ctx, p, { workspace: ws.id }),
+    serves ? programView(ctx, p, serves) : Promise.resolve(undefined),
+    maybe<{ v: number }>(ctx.dbRead, "select max(version)::int as v from standard_editions where org_id = $1 and scope = $2 and state = 'published'", [p.orgId, bindingKey(scope?.id ?? '', program?.id ?? null)]),
+    live.length ? mirrorCounts(ctx, p, live.map((c) => c.slug)) : Promise.resolve(undefined),
+  ]);
+  const copies = b.holdsItems ? [] : live;
+  const pace = goals ? paceGoals(goals, today) : undefined;
+  // Late in the year, a space that keeps goals is asked for next year's once it holds none.
+  const nextYear = !keepsGoals || goals?.year === year + 1 || (pace?.daysLeft ?? 0) > 31 || (await goalsView(ctx, p, ws.slug, year + 1)).total > 0;
   const record = (d: RoomModel['decided'][number]): RoomRecord => ({ ref: d.ref, title: d.title, status: d.status, on: d.decidedOn ?? d.updatedOn, href: recordUrl(d.workspace, d.ref) });
   const decided = room.decided.map(record);
+  const ruling = room.ruling.map(record);
   const base = `/w/${encodeURIComponent(ws.slug)}`;
-  // The owner's word wins; else the program the space serves grades it.
+  const facts = view?.facts;
+  const shipped = facts?.pulse.shipped ?? room.shipped;
+  const m = {
+    name: ws.name,
+    slug: ws.slug,
+    href: base,
+    today,
+    ...(facts ? { facts } : {}),
+    ...(serves ? { program: serves } : {}),
+    ruling,
+    proposed: room.proposed,
+    ...(room.review ? { review: room.review } : {}),
+    orders,
+    ...(pace ? { pace } : {}),
+    goals: { keeps: keepsGoals, nextYear },
+    holds: { work: work.length > 0, roadmap: work.some((k) => linesUp(k.definition)), records: registries.length > 0 },
+    mirrored: copies.length > 0,
+    shipped,
+  };
+  const moves = spaceMoves(m);
+  // The owner's word and story win; else the program read grades it, and the story is the lead move's.
   const set = statusOf(ws.settings);
-  const serves = program?.kind === 'program' ? program.id : scope?.kind === 'program' ? scope.id : undefined;
-  const word = set?.word ?? (serves ? healthOf(await programFacts(ctx, p, serves)).grade : undefined);
-  const newest = decided[0];
-  const story = set?.story
-    ? [{ text: set.story }]
-    : draftStory({
-        shipped: room.shipped,
-        decided: room.decidedTotal,
-        ...(newest ? { newest: { ref: newest.ref, title: newest.title, href: newest.href } } : {}),
-        review: { n: room.review?.n ?? 0, href: `${base}?tab=work` },
-        next: room.nextTotal,
-        ordered: room.ordered,
-        ...(pace?.rows.length ? { goals: { behind: pace.rows.filter((g) => g.behind).length, total: pace.rows.length, daysLeft: pace.daysLeft, href: `${base}/goals?year=${pace.year}` } } : {}),
-      });
+  const word = set?.word ?? view?.health.grade;
+  const story = set?.story ? [{ text: set.story }] : [{ text: headline(m, moves.lead, word) }];
   const by = set ? await maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [set.by]) : undefined;
-  const health: OverviewHealth = { ...(word ? { word } : {}), story, ...(set ? { set: { by: by?.email ?? 'its owner', on: set.on, story: !!set.story } } : {}), edit: !visiting && isWorkspaceOwner(p, ws) };
+  const health: OverviewHealth = { ...(word ? { word } : {}), story, why: whyChips(m, moves), ...(set ? { set: { by: by?.email ?? 'its owner', on: set.on, story: !!set.story } } : {}), edit: !visiting && isWorkspaceOwner(p, ws) };
+  const pulse: SpacePulse = spacePulse({
+    href: base,
+    year,
+    // Its own two weeks when it holds work, or has no areas under it to count instead.
+    holdsWork: b.holdsItems || !view?.programs.length,
+    ...(copies[0] && counts ? { tracker: { name: trackerName(copies[0].tracker ?? 'tracker'), copies, counts } } : {}),
+    shipped,
+    ...(facts ? (facts.pulse.lead !== undefined ? { lead: facts.pulse.lead } : {}) : room.lead ? { lead: room.lead.days } : {}),
+    building: facts?.next.filter((x) => x.running).length ?? 0,
+    epics: facts?.next.length ?? 0,
+    agents: facts?.agents.load.length ?? room.agents.filter((r) => r.live).length,
+    filed: facts?.pulse.filed ?? room.incomingTotal,
+    decided: room.decidedTotal,
+    closed: facts?.pulse.closed ?? 0,
+    acted: facts?.pulse.acted ?? 0,
+    ruling: ruling.length,
+    ...(pace?.rows.length ? { goals: { behind: pace.rows.filter((r) => r.behind).length, total: pace.rows.length, daysLeft: pace.daysLeft } } : {}),
+  });
+  const under = view?.programs.length ? await underRows(ctx, p, view) : undefined;
+  const elsewhere = copies.length && facts ? await builtElsewhere(ctx, p, facts, new Set([ws.slug, ...copies.map((c) => c.slug)])) : undefined;
   return {
-    room: { ...room, decided, ruling: room.ruling.map(record) },
+    room: { ...room, decided, ruling, latest: room.latest.map(record) },
+    moves,
+    pulse,
+    ...(facts ? { lineup: facts.roadmap } : {}),
+    ...(elsewhere?.rows.length ? { elsewhere } : {}),
+    ...(under ? { under } : {}),
+    library: { records: room.records, ...(edition?.v ? { standard: Number(edition.v) } : {}) },
     ...(goals ? { goals } : {}),
     ...(pace ? { pace } : {}),
     health,
     docs: docs.slice(0, DOCS_SHOWN).map((d) => ({ slug: d.slug, name: d.name, form: d.form })),
     docsTotal: docs.length,
-    hasWork: work.length > 0,
+    hasWork: work.length > 0 && b.holdsItems,
     orders,
   };
 }
+
+/** The scopes under it, worst first, each with its word; one with nothing tracked in it is not graded, and one no space works for says so. */
+async function underRows(ctx: AppContext, p: Principal, view: ProgramView): Promise<{ readonly rows: readonly UnderRow[]; readonly href: string }> {
+  const ids = view.programs.map((r) => r.scope);
+  const lone = new Set((await ctx.dbRead.query<{ id: string }>('select u.sid as id from unnest($2::text[]) as u(sid) where not exists (select 1 from workspaces w where w.org_id = $1 and (w.scope = u.sid or w.program = u.sid))', [p.orgId, ids])).map((r) => r.id));
+  const quiet = (r: ProgramView['programs'][number]): UnderRow['quiet'] => (lone.has(r.scope) ? 'no space' : r.quiet ? 'not graded' : undefined);
+  const rows = view.programs.map((r): UnderRow => {
+    const q = quiet(r);
+    const why = q === 'no space' ? 'Nothing here yet.' : q ? 'No work tracked here.' : r.health.why[0];
+    return { name: r.name, ...(r.kind ? { kind: r.kind } : {}), grade: r.health.grade, ...(q ? { quiet: q } : {}), ...(why ? { why } : {}), href: `/program/${encodeURIComponent(r.scope)}` };
+  });
+  // Graded scopes first, worst first as the program read orders them; then the quiet ones.
+  return { rows: [...rows.filter((r) => !r.quiet), ...rows.filter((r) => r.quiet === 'not graded'), ...rows.filter((r) => r.quiet === 'no space')], href: `/program/${encodeURIComponent(view.scope.id)}?part=programs` };
+}
+
+/** Its lineup's open epics and next items that other spaces hold, each once, with those spaces' names. */
+async function builtElsewhere(ctx: AppContext, p: Principal, f: ProgramFacts, own: ReadonlySet<string>): Promise<BuiltElsewhere> {
+  const seen = new Set<string>();
+  const lines = [...f.next.filter((x) => x.running).flatMap((x) => (x.next ? [{ ...x.next, state: 'building' }] : [])), ...f.roadmap.flatMap((h) => h.open.map((x) => ({ ...x, state: h.horizon === 'none' ? x.state : h.horizon.toLowerCase() })))].filter((x) => x.workspace !== undefined && !own.has(x.workspace) && !seen.has(x.key) && seen.add(x.key));
+  const rows = lines.slice(0, ELSEWHERE_SHOWN);
+  const slugs = [...new Set(rows.map((r) => r.workspace!))];
+  const names = slugs.length ? await ctx.dbRead.query<{ name: string }>('select name from workspaces where org_id = $1 and slug = any($2::text[]) order by name', [p.orgId, slugs]) : [];
+  return { rows: rows.map((r) => ({ key: r.key, title: r.title, state: r.state, href: itemHref(r.workspace!, r.key) })), spaces: names.map((n) => n.name) };
+}
+
+/** How many items of its lineup in other spaces it lists. */
+const ELSEWHERE_SHOWN = 5;
+

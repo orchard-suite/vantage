@@ -3,15 +3,13 @@
  * one slide at a time, fitted whole, with a strip of every slide beside it
  * (under it on a phone), the slide's number, and buttons, arrow keys, and a
  * swipe to move; under the slide, the presenter's panel (deck-notes.ts). A deck never sits on the diagram canvas. The hub sends the
- * slides as one stacked picture; each frame here shows one slide of it by
- * reference, so the deck's pictures load once however many frames show it.
- * An HTML slide shows its own page live over its picture.
+ * slides as one stacked picture, shown in the frames of deck-frame.ts.
  */
-import type { BundleView, LiveSlide } from './bundle.ts';
+import type { BundleView } from './bundle.ts';
 import { h, iconButton } from './dom.ts';
 import { SpeakerPanel } from './deck-notes.ts';
+import { frame, SlideFrame } from './deck-frame.ts';
 
-const SVG = 'http://www.w3.org/2000/svg';
 /** How far a finger moves sideways before a swipe turns the slide. */
 const SWIPE = 40;
 /** The keys slide software turns slides with, a presenter's clicker among them (it sends Page Up and Page Down). */
@@ -26,62 +24,11 @@ export interface SlideHost {
 
 let decks = 0;
 
-/** The part of the stacked picture one slide takes, as a viewBox. */
-export function slideBox(view: BundleView, i: number): string {
-  return `0 ${view.deck!.slides[i]!.top} ${view.width} ${view.deck!.slideHeight}`;
-}
-
 /** A slide a route names, by its id or its number from 1; undefined when the deck has none such. */
 export function slideAt(view: BundleView, slide: string): number | undefined {
   const slides = view.deck?.slides ?? [];
   const i = /^\d+$/.test(slide) ? Number(slide) - 1 : slides.findIndex((s) => s.id === slide);
   return i >= 0 && i < slides.length ? i : undefined;
-}
-
-/** A frame showing one slide of the stacked picture, drawn by reference to it; its inner viewport is the slide, so nothing of the next one shows. */
-function frame(source: string, view: BundleView, i: number): SVGSVGElement {
-  const s = view.deck!.slides[i]!;
-  const w = String(view.width), hgt = String(view.deck!.slideHeight);
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${w} ${hgt}`);
-  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', s.title);
-  const slide = document.createElementNS(SVG, 'svg');
-  slide.setAttribute('width', w);
-  slide.setAttribute('height', hgt);
-  slide.setAttribute('viewBox', slideBox(view, i));
-  const use = document.createElementNS(SVG, 'use');
-  use.setAttribute('href', `#${source}`);
-  slide.appendChild(use);
-  svg.appendChild(slide);
-  if (s.live && /^(\/|https?:)/.test(s.live.src)) svg.appendChild(liveSlide(s.live, s.title, view.width, view.deck!.slideHeight));
-  return svg;
-}
-
-/**
- * An HTML slide's own page over its picture (VAN-3033): in a frame that
- * runs nothing, holds no access of the reader's, and takes no pointer, at
- * the slide's own size and scaled with the frame, so what is drawn over
- * it (a comment's region) still shows. The picture under it shows until
- * the page loads, and wherever the page cannot.
- */
-function liveSlide(live: LiveSlide, title: string, width: number, height: number): SVGForeignObjectElement {
-  const fo = document.createElementNS(SVG, 'foreignObject');
-  for (const [k, v] of [['x', live.x], ['y', live.y], ['width', live.w], ['height', live.h]] as const) fo.setAttribute(k, String(v));
-  const frame = document.createElement('iframe');
-  frame.className = 'v-slide-live';
-  frame.setAttribute('sandbox', '');
-  frame.setAttribute('referrerpolicy', 'no-referrer');
-  frame.setAttribute('tabindex', '-1');
-  frame.title = title;
-  // An HTML slide is written at the slide's own size, in CSS pixels.
-  frame.style.width = `${width}px`;
-  frame.style.height = `${height}px`;
-  frame.style.transform = `scale(${live.w / width})`;
-  frame.src = live.src;
-  fo.appendChild(frame);
-  return fo;
 }
 
 export class SlideShow {
@@ -94,6 +41,9 @@ export class SlideShow {
   private readonly next: HTMLButtonElement;
   private readonly speaker = new SpeakerPanel(() => this.step(1));
   private view: BundleView | undefined;
+  /** The slide on the stage and the speaker's next slide: each one frame, turned from slide to slide, so a turn never blanks. */
+  private shown: SlideFrame | undefined;
+  private upNext: SlideFrame | undefined;
   private drawn = '';
   private at = 0;
   private id = '';
@@ -179,7 +129,9 @@ export class SlideShow {
     this.id = `v-deck-${++decks}`;
     this.source.innerHTML = view.svg;
     this.source.querySelector('svg')?.setAttribute('id', this.id);
-    this.stage.replaceChildren();
+    this.shown = new SlideFrame(this.id, view);
+    this.upNext = new SlideFrame(this.id, view);
+    this.stage.replaceChildren(this.shown.el);
     this.strip.replaceChildren();
     // A thumbnail draws only once it scrolls into sight, so a long deck opens at once.
     const seen = new IntersectionObserver((entries) => {
@@ -207,16 +159,16 @@ export class SlideShow {
   private go(i: number): void {
     const view = this.view;
     const slides = view?.deck?.slides;
-    if (!view || !slides?.length || !this.drawn) return;
+    if (!view || !slides?.length || !this.shown || !this.upNext) return;
     this.at = i;
-    this.stage.replaceChildren(frame(this.id, view, i));
+    this.shown.turn(i, true);
     this.count.textContent = `${i + 1} / ${slides.length}`;
     this.prev.disabled = i === 0;
     this.next.disabled = i === slides.length - 1;
     this.strip.querySelectorAll('.v-slides-pick').forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
     this.strip.children[i]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const after = slides[i + 1];
-    this.speaker.show(slides[i]!.notes, after ? frame(this.id, view, i + 1) : undefined, after?.title);
+    this.speaker.show(slides[i]!.notes, after ? this.upNext.turn(i + 1, false) : undefined, after?.title);
     this.host.changed(slides[i]!.id);
   }
 }

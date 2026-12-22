@@ -52,6 +52,8 @@ export interface Delivery {
   readonly space: string | null;
   /** Shown to an admin viewing as its person, it made something in an area that protects (VAN-2023): what it was stays its person's, and only that it ran, when, and how much it made shows. */
   readonly kept: boolean;
+  /** It is the journal job's run, which writes its person's journal. */
+  readonly writesJournal: boolean;
 }
 
 /** The item event types a delivery shows, and the thing each is. */
@@ -135,7 +137,7 @@ export async function deliveriesOf(ctx: Pick<AppContext, 'db'>, p: Principal, ru
     const kept = Boolean(p.viewAs) && (Boolean(r.report) || things.some((t) => hides(t.href)) || r.moves.some((a) => hides(a.href)));
     const shown = kept ? things.map((t): Thing => (t.kind === 'report' || hides(t.href) ? { kind: t.kind, title: KEPT, href: '' } : t)) : things;
     const acts = r.moves.filter((a) => a.open).map((a) => (kept && hides(a.href) ? { ...a, title: KEPT, href: '' } : a));
-    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things: shown, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space, kept });
+    out.push({ run: r.run, template: r.template, at: r.at, state: r.state, things: shown, acts, moved: r.moves.length, words: deliveryWords(things, r.moves.length), fresh: Boolean(r.fresh) && !looked.has(r.run), space: r.space, kept, writesJournal: r.writesJournal });
   }
   return out.sort((a, b) => b.at.getTime() - a.at.getTime());
 }

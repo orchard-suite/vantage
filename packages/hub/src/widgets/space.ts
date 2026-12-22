@@ -60,13 +60,16 @@ function part<K extends SpaceKind>(slice: (r: SpaceRead) => Exclude<WidgetData[K
 
 export const SPACE_READS: { readonly [K in SpaceKind]: Read<K> } = {
   'space-health': part(({ space, facts }) => ({ space, health: facts.health })),
+  'space-moves': part(({ space, facts }) => ({ space, moves: facts.moves })),
+  'space-pulse': part(({ space, facts }) => ({ space, pulse: facts.pulse })),
+  'space-under': part(({ space, facts }) => ({ space, ...(facts.under ? { under: facts.under } : {}) })),
   'space-work': part(({ space, facts: { room } }) => ({ space, room: { counts: room.counts, total: room.total, moving: room.moving, ...(room.review ? { review: room.review } : {}) } })),
   'space-goals': part(({ space, facts }) => ({ space, ...(facts.pace ? { pace: facts.pace } : {}) })),
-  'space-decided': part(({ space, facts: { room } }) => ({ space, room: { decided: room.decided, decidedTotal: room.decidedTotal, accepted: room.accepted, proposed: room.proposed, ruling: room.ruling } })),
+  'space-decided': part(({ space, facts: { room } }) => ({ space, room: { decided: room.decided, decidedTotal: room.decidedTotal, accepted: room.accepted, proposed: room.proposed, ruling: room.ruling, latest: room.latest } })),
   'space-incoming': part(({ space, facts: { room } }) => ({ space, room: { incoming: room.incoming, incomingTotal: room.incomingTotal } })),
   'space-lead': part(({ space, facts: { room } }) => ({ space, room: room.lead ? { lead: room.lead } : {} })),
-  'space-next': part(({ space, facts: { room, hasWork } }) => ({ space, hasWork, room: { next: room.next, nextTotal: room.nextTotal, ordered: room.ordered, ...(room.review ? { review: room.review } : {}) } })),
+  'space-next': part(({ space, facts: { room, hasWork, lineup, elsewhere } }) => ({ space, hasWork, ...(lineup ? { lineup } : {}), ...(elsewhere ? { elsewhere } : {}), room: { next: room.next, nextTotal: room.nextTotal, ordered: room.ordered, ...(room.review ? { review: room.review } : {}) } })),
   'space-agents': part(({ space, facts: { room, hasWork } }) => ({ space, hasWork, room: { agents: room.agents } })),
   'space-orders': part(({ space, facts }) => ({ space, orders: facts.orders })),
-  'space-docs': part(({ space, facts }) => ({ space, docs: facts.docs, docsTotal: facts.docsTotal })),
+  'space-docs': part(({ space, facts }) => ({ space, docs: facts.docs, docsTotal: facts.docsTotal, library: facts.library })),
 };

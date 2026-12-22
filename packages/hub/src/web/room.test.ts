@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { lastNight, reviewCluster, roomRun } from './room.ts';
-import { draftStory, paceGoals, statusOf } from './overview.ts';
+import { paceGoals, statusOf } from './overview.ts';
+import { spaceMoves, type MovesIn } from './space-moves.ts';
+import type { ProgramFacts } from '../program/facts.ts';
 import { dayStart } from '../day.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { GoalsView } from '../tracking/goals-view.ts';
@@ -27,14 +29,24 @@ describe("the Overview's model (VAN-5044)", () => {
   });
 });
 
-describe('the story (VAN-5044)', () => {
-  test('drafts a sentence for each fact with something to say, its numbers as links', () => {
-    const parts = draftStory({ shipped: 12, decided: 6, newest: { ref: 'SHOP-6047', title: 'Builds its own collector', href: '/r' }, review: { n: 23, href: '/w' }, next: 21, ordered: false, goals: { behind: 7, total: 13, daysLeft: 22, href: '/g' } });
-    expect(parts.map((p) => p.text).join('')).toBe('12 items shipped in two weeks, and 6 decisions this week, the newest SHOP-6047 (Builds its own collector). 23 items wait in review. 21 are next, with no order. 7 of 13 goals are behind pace, with 22 days left in the year.');
-    expect(parts.filter((p) => p.href).map((p) => p.href)).toEqual(['/r', '/w', '/g']);
-    expect(draftStory({ shipped: 0, decided: 0, review: { n: 0, href: '/w' }, next: 0, ordered: false, goals: { behind: 0, total: 1, daysLeft: 1, href: '/g' } }).map((p) => p.text).join('')).toBe('Nothing shipped in two weeks. The one goal is on pace, with 1 day left in the year.');
-  });
+const page = { rows: [], total: 0 };
+const facts = (over: Partial<ProgramFacts>): ProgramFacts => ({ today: '2026-12-10', next: [], stray: page, roadmap: [], milestones: page, waits: page, overdue: page, aging: page, overruns: page, budgets: page, orphan: page, closing: [], unproven: page, asks: page, risks: page, requests: page, proposals: page, insights: page, departures: page, agents: { load: [], delegated: 0, spend: [] }, pulse: { shipped: 0, filed: 0, closed: 0, acted: 0 }, ...over });
+const space = (over: Partial<MovesIn>): MovesIn => ({ name: 'Shop', slug: 'shop', href: '/w/shop', today: '2026-12-10', ruling: [], proposed: 0, orders: { rows: [], moves: { run: 0, machine: 0, person: 0, proof: 0, held: 0 } }, goals: { keeps: false, nextYear: true }, holds: { work: true, roadmap: true, records: true }, mirrored: false, shipped: 0, ...over });
 
+describe('the next moves (VAN-5059)', () => {
+  test('leads with the move that moves the most, and starts only the work this space holds', () => {
+    const item = (key: string, workspace: string) => ({ key, title: key, state: 'ready', workspace });
+    const late = { rows: [item('SHOP-9', 'shop')], total: 1 };
+    const here = spaceMoves(space({ facts: facts({ next: [{ stream: 'SHOP-1 Checkout', running: false, next: item('SHOP-2', 'shop'), skipped: [] }], overdue: late }) }));
+    expect([here.lead?.id, here.lead?.acts[0]]).toEqual(['paused', { kind: 'start', label: 'Start SHOP-2', keys: ['SHOP-2'], primary: true }]);
+    expect(here.lanes.do.map((m) => m.id)).toEqual(['overdue']);
+    // A department's page names work its programs hold: it asks their lead, and never starts it for them.
+    const above = spaceMoves(space({ facts: facts({ next: [{ stream: 'PAY-1 Refunds', running: false, next: item('PAY-2', 'payments'), skipped: [] }] }) }));
+    expect(above.lead?.acts.map((a) => a.kind)).toEqual(['sprout']);
+  });
+});
+
+describe('the story (VAN-5044)', () => {
   test("reads the owner's word and story from the settings, and nothing when neither is set", () => {
     expect(statusOf({ status: { word: 'watch', story: 'Busy.', by: 'u1', on: '2026-12-01T00:00:00Z' } })).toEqual({ word: 'watch', story: 'Busy.', by: 'u1', on: '2026-12-01T00:00:00Z' });
     expect(statusOf({ status: { word: 'fine', by: 'u1' } })).toBeUndefined();
