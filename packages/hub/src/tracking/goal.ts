@@ -223,46 +223,103 @@ export async function partsTree(db: Db, goals: readonly { id: string; labels: Re
 export const shareUnder = (k: { share: number | null }): number | undefined => (k.share !== null ? Number(k.share) : undefined);
 const weightOf = (w: number | undefined): { weight?: number } => (w === undefined ? {} : { weight: w });
 
-/** The shares beside a goal under each of its parents, itself among them, its parent's owner's `own` share among them once it is set (VAN-3105). */
-async function siblingShares(db: Db, item: Pick<ItemState, 'links'>): Promise<{ weights: (number | undefined)[]; among: string }[]> {
-  const parents = item.links.filter((l) => l.rel === 'part-of').map((l) => l.target);
-  if (!parents.length) return [];
-  const rows = await childrenOf(db, parents);
-  const up = new Map((await db.query<{ id: string; key: string; labels: Record<string, LabelValue> }>('select id, key, labels from items where id = any($1::text[])', [parents])).map((r) => [r.id, r]));
-  return parents.map((id) => {
-    const own = num(up.get(id)?.labels['own']);
-    return { weights: [...(own !== undefined ? [own] : []), ...rows.filter((r) => r.parent === id).map(shareUnder)], among: `the shares under ${up.get(id)?.key ?? 'its parent'}${own !== undefined ? ', its owner\'s own share among them' : ''}` };
-  });
+/** An owner's review weights for a year: whose, and which year. */
+interface OwnerYear {
+  readonly kind: string;
+  readonly id: string;
+  readonly year: number;
 }
+const ownerYearKey = (o: OwnerYear): string => `${o.kind}\n${o.id}\n${o.year}`;
 
-/** One owner's review weights for one year, across every workspace, dropped goals left out (VAN-3108). */
-export async function ownerWeights(db: Db, orgId: string, owner: { kind: string; id: string }, year: number): Promise<(number | undefined)[]> {
-  const rows = await db.query<{ labels: Record<string, LabelValue> }>(
-    `select i.labels from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and i.owner_kind = $2 and i.owner_id = $3 and ${GOAL_ROOT} and i.state <> '${DROPPED}'
-        and (i.labels ->> 'year' = $4 or (i.labels ->> 'start' <= $6 and i.labels ->> 'end' >= $5))`,
-    [orgId, owner.kind, owner.id, String(year), `${year}-01-01`, `${year}-12-31`],
+/** Each owner's review weights for its year, across every workspace, dropped goals left out (VAN-3108), in one read for them all. */
+async function ownerWeights(db: Db, orgId: string, owners: readonly OwnerYear[]): Promise<Map<string, (number | undefined)[]>> {
+  const asks = [...new Map(owners.map((o) => [ownerYearKey(o), o])).values()];
+  const out = new Map(asks.map((o) => [ownerYearKey(o), [] as (number | undefined)[]]));
+  if (!asks.length) return out;
+  const rows = await db.query<OwnerYear & { labels: Record<string, LabelValue> }>(
+    `select o.kind, o.id, o.year, i.labels from unnest($2::text[], $3::text[], $4::int[]) as o(kind, id, year)
+       join items i on i.org_id = $1 and i.owner_kind = o.kind and i.owner_id = o.id join item_kinds k on k.id = i.kind_id
+      where ${GOAL_ROOT} and i.state <> '${DROPPED}'
+        and (i.labels ->> 'year' = o.year::text or (i.labels ->> 'start' <= (o.year || '-12-31') and i.labels ->> 'end' >= (o.year || '-01-01')))`,
+    [orgId, asks.map((o) => o.kind), asks.map((o) => o.id), asks.map((o) => o.year)],
   );
-  return rows.map((r) => num(r.labels['weight']));
+  for (const r of rows) out.get(ownerYearKey({ ...r, year: Number(r.year) }))?.push(num(r.labels['weight']));
+  return out;
 }
 
-/** The weights a goal's card checks: the shares under each parent, and its owner's review weights for its year. */
-async function weightChecks(db: Db, item: Pick<ItemState, 'orgId' | 'labels' | 'links' | 'owner' | 'state'>): Promise<{ weights: (number | undefined)[]; among: string }[]> {
+/** What goals' cards read, each read once for all of them (VAN-3123), however many goals a page shows. */
+interface GoalReads {
+  readonly kids: readonly (Omit<ChildRow, 'visible'> & { parent: string; workspace_id: string; owned: boolean; area: boolean })[];
+  /** The children the reader may see. */
+  readonly seen: ReadonlySet<string>;
+  readonly below: ReadonlyMap<string, GoalParts>;
+  readonly toward: ReadonlyMap<string, TowardView>;
+  readonly events: readonly { item_id: string; type: string; n: number; last: Date | null; note: string | null }[];
+  readonly kinds: ReadonlyMap<string, { definition: KindDef } | undefined>;
+  /** Each goal's parents: their keys and `own` shares, every child under them, and whether the reader may name them. */
+  readonly ups: ReadonlyMap<string, { key: string; title: string; workspace: string; shut: boolean; labels: Record<string, LabelValue> }>;
+  readonly siblings: readonly { parent: string; share: number | null }[];
+  readonly weights: ReadonlyMap<string, (number | undefined)[]>;
+}
+
+async function goalReads(ctx: AppContext, p: Principal, items: readonly ItemState[]): Promise<GoalReads> {
+  const db = ctx.dbRead;
+  const ids = [...new Set(items.map((i) => i.id))];
+  const parents = [...new Set(items.flatMap((i) => i.links.filter((l) => l.rel === 'part-of').map((l) => l.target)))];
+  const vis = visibleWhere(await reachOf(ctx, p), 2);
+  const owners = items.flatMap((i): OwnerYear[] => {
+    const year = yearOf(i.labels);
+    return i.owner && year !== undefined && i.state !== DROPPED ? [{ kind: i.owner.kind, id: i.owner.id, year }] : [];
+  });
+  const [kids, toward, events, siblings, ups, weights, kinds] = await Promise.all([
+    childrenOf(db, ids),
+    towardOf(db, ids),
+    db.query<GoalReads['events'][number]>("select item_id, type, count(*)::int as n, max(at) as last, (array_agg(data ->> 'note' order by position desc))[1] as note from item_events where item_id = any($1::text[]) and type in ('measured', 'attested', 'confidence') group by item_id, type", [ids]),
+    childrenOf(db, parents),
+    parents.length
+      ? db.query<{ id: string; key: string; title: string; workspace: string; shut: boolean; labels: Record<string, LabelValue> }>(`select i.id, i.key, i.title, i.labels, w.slug as workspace, (w.kind = 'area' and not ${vis.sql}) as shut from items i join workspaces w on w.id = i.workspace_id where i.id = any($1::text[])`, [parents, ...vis.params])
+      : Promise.resolve([]),
+    ownerWeights(db, items[0]!.orgId, owners),
+    Promise.all([...new Set(items.map((i) => i.kindId))].map(async (k) => [k, await kindById(db, k)] as const)),
+  ]);
+  const kidIds = [...new Set(kids.map((k) => k.id))];
+  const [seen, below] = await Promise.all([kidIds.length ? db.query<{ id: string }>(`select i.id from items i where i.id = any($1::text[]) and ${vis.sql}`, [kidIds, ...vis.params]) : Promise.resolve([]), partsTree(db, kids, 1)]);
+  return { kids, seen: new Set(seen.map((r) => r.id)), below, toward, events, kinds: new Map(kinds), ups: new Map(ups.map((r) => [r.id, r])), siblings, weights };
+}
+
+/** The weights a goal's card checks: the shares beside it under each parent, itself among them, its parent's owner's `own` share among them once it is set (VAN-3105); and its owner's review weights for its year. */
+function weightChecks(item: Pick<ItemState, 'labels' | 'links' | 'owner' | 'state'>, r: GoalReads): { weights: (number | undefined)[]; among: string }[] {
+  const shares = item.links
+    .filter((l) => l.rel === 'part-of')
+    .map((l) => {
+      const up = r.ups.get(l.target);
+      const own = num(up?.labels['own']);
+      return { weights: [...(own !== undefined ? [own] : []), ...r.siblings.filter((s) => s.parent === l.target).map(shareUnder)], among: `the shares under ${up?.key ?? 'its parent'}${own !== undefined ? ", its owner's own share among them" : ''}` };
+    });
   const year = yearOf(item.labels);
-  const mine = item.owner && year !== undefined && item.state !== DROPPED ? [{ weights: await ownerWeights(db, item.orgId, item.owner, year), among: `its owner's review weights for ${year}, across every space,` }] : [];
-  return [...(await siblingShares(db, item)), ...mine];
+  const mine = item.owner && year !== undefined && item.state !== DROPPED ? [{ weights: r.weights.get(ownerYearKey({ kind: item.owner.kind, id: item.owner.id, year })) ?? [], among: `its owner's review weights for ${year}, across every space,` }] : [];
+  return [...shares, ...mine];
 }
 
 /** One goal as its card shows it. */
 export async function goalOf(ctx: AppContext, p: Principal, item: ItemState, day: string = dayOf()): Promise<GoalView> {
-  const db = ctx.dbRead;
+  return (await goalsOf(ctx, p, [item], day)).get(item.id)!;
+}
+
+/** Goals as their cards show them, by id, read together: a page of goals costs the statements of one. */
+export async function goalsOf(ctx: AppContext, p: Principal, items: readonly ItemState[], day: string = dayOf()): Promise<Map<string, GoalView>> {
+  if (!items.length) return new Map();
+  const r = await goalReads(ctx, p, items);
+  return new Map(items.map((item) => [item.id, cardOf(item, r, day)]));
+}
+
+function cardOf(item: ItemState, r: GoalReads, day: string): GoalView {
   const labels = item.labels;
-  const kids = await childrenOf(db, [item.id]);
-  const vis = visibleWhere(await reachOf(ctx, p), 2);
-  const seen = new Set(kids.length ? (await db.query<{ id: string }>(`select i.id from items i where i.id = any($1::text[]) and ${vis.sql}`, [kids.map((k) => k.id), ...vis.params])).map((r) => r.id) : []);
-  const kind = await kindById(db, item.kindId);
-  const below = await partsTree(db, kids, 1);
-  const toward = (await towardOf(db, [item.id])).get(item.id)!;
+  const kids = r.kids.filter((k) => k.parent === item.id);
+  const seen = r.seen;
+  const kind = r.kinds.get(item.kindId);
+  const below = r.below;
+  const toward = r.toward.get(item.id)!;
   const children = kids.map((k) => {
     const parts = below.get(k.id) ?? { attested: 0 };
     const total = totalOf(parts);
@@ -278,7 +335,7 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState, day
   const basis = kids.length ? 'children' : share !== undefined ? 'measure' : own.attributed !== undefined ? 'toward' : 'none';
   const progress = totalOf(parts);
   const rolled = parts.rolled ? totalOf(parts.rolled) : undefined;
-  const counts = await db.query<{ type: string; n: number; last: Date | null; note: string | null }>("select type, count(*)::int as n, max(at) as last, (array_agg(data ->> 'note' order by position desc))[1] as note from item_events where item_id = $1 and type in ('measured', 'attested', 'confidence') group by type", [item.id]);
+  const counts = r.events.filter((e) => e.item_id === item.id);
   const count = (type: string): { n: number; last?: string } => {
     const r = counts.find((x) => x.type === type);
     return { n: Number(r?.n ?? 0), ...(r?.last ? { last: new Date(r.last).toISOString() } : {}) };
@@ -289,11 +346,11 @@ export async function goalOf(ctx: AppContext, p: Principal, item: ItemState, day
   const why = counts.find((x) => x.type === 'confidence')?.note;
   const under = kids.length ? [{ weights: [...(hasOwnSlot(own) && own.weight !== undefined ? [own.weight] : []), ...children.map((c) => c.share)], among: `the shares under ${item.key}${hasOwnSlot(own) && own.weight !== undefined ? ", its owner's own work among them" : ''}`, under: ` under ${item.key}` }] : [];
   const shares = under.map((s) => weightsText(s.weights, s.among, s.under)).find((x) => !!x);
-  const weights = [...(await weightChecks(db, item)).map((s) => ({ ...s, under: '' })), ...under]
+  const weights = [...weightChecks(item, r).map((s) => ({ ...s, under: '' })), ...under]
     .map((s) => weightsText(s.weights, s.among, s.under))
     .filter((x): x is string => !!x)
     .join('; ') || undefined;
-  const parents = await parentsOf(db, item, vis);
+  const parents = parentsOf(item, r);
   const category = kind ? categoryText(labels, goalSettings(kind.definition)) : undefined;
   const period = periodOf(labels);
   const pace = paceIn(period, day);
@@ -363,18 +420,10 @@ const HISTORY_EVENTS = 5000;
  * The goals an item is part of, in the order it was linked to them, each
  * with its share. One in a protected area the reader is not cleared for is
  * left out: its line of sight counts it and never names it (VAN-2035).
- * `vis` is the reader's visibility condition, its parameters from $2.
  */
-async function parentsOf(db: Db, item: Pick<ItemState, 'links'>, vis: { sql: string; params: unknown[] }): Promise<ParentView[]> {
-  const up = item.links.filter((l) => l.rel === 'part-of');
-  if (!up.length) return [];
-  const found = await db.query<{ id: string; key: string; title: string; workspace: string; shut: boolean }>(
-    `select i.id, i.key, i.title, w.slug as workspace, (w.kind = 'area' and not ${vis.sql}) as shut from items i join workspaces w on w.id = i.workspace_id where i.id = any($1::text[])`,
-    [up.map((l) => l.target), ...vis.params],
-  );
-  const rows = new Map(found.map((r) => [r.id, r]));
-  return up.flatMap((l) => {
-    const r = rows.get(l.target);
+function parentsOf(item: Pick<ItemState, 'links'>, reads: GoalReads): ParentView[] {
+  return item.links.filter((l) => l.rel === 'part-of').flatMap((l) => {
+    const r = reads.ups.get(l.target);
     return r && !r.shut ? [{ key: r.key, title: r.title, workspace: r.workspace, ...(l.share !== undefined ? { share: l.share } : {}) }] : [];
   });
 }

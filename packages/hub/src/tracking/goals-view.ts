@@ -12,8 +12,9 @@ import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { dayOf } from '../day.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
-import { findItem } from './access.ts';
-import { goalOf, isGoal, type GoalView } from './goal.ts';
+import { itemsByKey } from './keys.ts';
+import { statesByIds } from './store.ts';
+import { goalsOf, isGoal, type GoalView } from './goal.ts';
 import { managedWorkspace, personGoals, type PersonGoals } from './my-goals.ts';
 import { kindsIn } from './kinds.ts';
 import { find, type Row } from './read.ts';
@@ -75,24 +76,26 @@ export async function goalsView(ctx: AppContext, p: Principal, slug: string, yea
   const kinds = (await kindsIn(ctx.db, p.orgId, [ws.id])).filter((k) => isGoal(k.definition));
   if (!kinds.length) return { workspace: ws.slug, year, kinds: [], goals: [], total: 0, years: otherYears([], year), ...(person ? { person } : {}) };
   const page = await find(ctx, p, { kinds: kinds.map((k) => k.address), workspaces: [ws.id], year, limit: VIEW_MAX });
-  const flat = await Promise.all(
-    page.rows.map(async (r) => {
-      const f = await findItem(ctx, p, r.key);
-      const parent = f.item.links.find((l) => l.rel === 'part-of')?.target;
-      const w = r.labels['weight'];
-      return { id: f.item.id, parent, row: { key: r.key, title: r.title, state: r.state, class: r.class, ...(r.owner ? { owner: r.owner } : {}), ...(typeof w === 'number' ? { weight: w } : {}), goal: await goalOf(ctx, p, f.item) } };
-    }),
-  );
+  // The page found what the reader may see; its goals' states and cards are read together, never one goal at a time.
+  const found = await itemsByKey(ctx.dbRead, p.orgId, page.rows.map((r) => r.key));
+  const states = new Map((await statesByIds(ctx.dbRead, [...new Set(found.values())])).map((s) => [s.id, s]));
+  const cards = await goalsOf(ctx, p, [...states.values()]);
+  const flat = page.rows.flatMap((r) => {
+    const item = states.get(found.get(r.key) ?? '');
+    if (!item) return [];
+    const parent = item.links.find((l) => l.rel === 'part-of')?.target;
+    const w = r.labels['weight'];
+    return [{ id: item.id, parent, row: { key: r.key, title: r.title, state: r.state, class: r.class, ...(r.owner ? { owner: r.owner } : {}), ...(typeof w === 'number' ? { weight: w } : {}), goal: cards.get(item.id)! } }];
+  });
   const ids = new Set(flat.map((x) => x.id));
-  const keyOf = async (id: string): Promise<string> => (await ctx.db.query<{ key: string }>('select key from items where id = $1', [id]))[0]?.key ?? 'another goal';
-  const build = async (parent: string | undefined): Promise<GoalRow[]> =>
-    Promise.all(
-      flat
-        .filter((x) => (parent === undefined ? !x.parent || !ids.has(x.parent) : x.parent === parent))
-        .sort(heaviest)
-        .map(async (x) => ({ ...x.row, ...(parent === undefined && x.parent ? { above: await keyOf(x.parent) } : {}), children: await build(x.id) })),
-    );
-  const goals = await build(undefined);
+  const outside = [...new Set(flat.flatMap((x) => (x.parent && !ids.has(x.parent) ? [x.parent] : [])))];
+  const keys = new Map(outside.length ? (await ctx.dbRead.query<{ id: string; key: string }>('select id, key from items where id = any($1::text[])', [outside])).map((r) => [r.id, r.key]) : []);
+  const build = (parent: string | undefined): GoalRow[] =>
+    flat
+      .filter((x) => (parent === undefined ? !x.parent || !ids.has(x.parent) : x.parent === parent))
+      .sort(heaviest)
+      .map((x) => ({ ...x.row, ...(parent === undefined && x.parent ? { above: keys.get(x.parent) ?? 'another goal' } : {}), children: build(x.id) }));
+  const goals = build(undefined);
   const years = otherYears(await goalYears(ctx, ws.id, kinds.map((k) => k.id)), year);
   return { workspace: ws.slug, year, kinds: kinds.map((k) => ({ address: k.address, name: k.name })), goals, total: page.total, years, ...(person ? { person } : {}) };
 }
