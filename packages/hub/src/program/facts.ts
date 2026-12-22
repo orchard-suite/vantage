@@ -381,10 +381,12 @@ async function agents(ctx: AppContext, w: Where): Promise<Each<ProgramFacts['age
 
 async function pulse(ctx: AppContext, w: Where): Promise<Each<ProgramFacts['pulse']>> {
   const done = `i.class = 'done' and i.state_since > now() - make_interval(days => ${PULSE_DAYS})`;
+  // Every count is of items that moved or were filed within its days, so only those are read, by the indexes on when.
+  const recent = `(i.state_since > now() - make_interval(days => ${Math.max(PULSE_DAYS, LEAD_DAYS)}) or i.created_at > now() - make_interval(days => ${FILED_DAYS}))`;
   const rows = await eachOf<{ top: string; shipped: number; filed: number; closed: number; acted: number; lead: number | null }>(
     ctx,
     w,
-    `select tops.top, (percentile_cont(0.5) within group (order by extract(epoch from i.state_since - i.created_at)) filter (where i.class = 'done' and i.state_since > now() - make_interval(days => ${LEAD_DAYS}) and ${WORK}))::float as lead, count(*) filter (where ${done} and ${WORK})::int as shipped, count(*) filter (where i.created_at > now() - make_interval(days => ${FILED_DAYS}) and ${WORK})::int as filed, count(*) filter (where ${done} and ${LINES_UP})::int as closed, count(*) filter (where ${done} and ${ROOT} = 'insight')::int as acted from ${SET_ITEMS} where ${w.sql} group by 1`,
+    `select tops.top, (percentile_cont(0.5) within group (order by extract(epoch from i.state_since - i.created_at)) filter (where i.class = 'done' and i.state_since > now() - make_interval(days => ${LEAD_DAYS}) and ${WORK}))::float as lead, count(*) filter (where ${done} and ${WORK})::int as shipped, count(*) filter (where i.created_at > now() - make_interval(days => ${FILED_DAYS}) and ${WORK})::int as filed, count(*) filter (where ${done} and ${LINES_UP})::int as closed, count(*) filter (where ${done} and ${ROOT} = 'insight')::int as acted from ${SET_ITEMS} where ${w.sql} and ${recent} group by 1`,
   );
   return new Map(
     [...rows].map(([s, [r]]) => {
