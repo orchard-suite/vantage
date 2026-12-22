@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.157.3](https://github.com/orchard-suite/vantage/compare/v7.157.2...v7.157.3) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** a rested run reads as paused ([8b6872e](https://github.com/orchard-suite/vantage/commit/8b6872e76ff3c3c722f14066f09c0ad653925264))
+
 ## [7.157.2](https://github.com/orchard-suite/vantage/compare/v7.157.1...v7.157.2) (2026-12-22)
 
 ### Bug Fixes
