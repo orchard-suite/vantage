@@ -8,15 +8,15 @@
  * Starting Chromium is most of what a draw cost when each draw started one,
  * and making a draw's context and tab is most of what is left beside the
  * picture, so the next draw's is made while the browser is idle. A browser
- * that dies fails the draws it held, says why, and the next draw starts
- * another.
+ * that dies fails the draws it held, says why, and starts and warms again
+ * on its own, waiting longer each time it dies again before a warm.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
-import { BROWSER_ARGS, DRAW_TIMEOUT_MS, ERR_LINES, slideFolder, type HtmlSlide } from './chrome.ts';
+import { BROWSER_ARGS, DRAW_TIMEOUT_MS, ERR_LINES, START_TIMEOUT_MS, slideFolder, type HtmlSlide } from './chrome.ts';
 
 type Message = { id?: number; method?: string; sessionId?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { message: string } };
 
@@ -64,7 +64,8 @@ function open(chrome: string, nice: number, ended: (why: Error) => void): Live {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    kill: () => child.kill('SIGKILL'),
+    // A process that has ended is never signalled: its number may be another's by now.
+    kill: () => void (live.ended || child.kill('SIGKILL')),
   };
   let held: Buffer = Buffer.alloc(0);
   fromChrome.on('data', (d: Buffer) => {
@@ -115,11 +116,19 @@ interface Ready {
 /** What a browser says about itself: when it starts, ends, or could not warm. */
 export type BrowserLog = (message: string, fields: Record<string, unknown>) => void;
 
-/** How a browser runs: how far below the others it runs (a nice value, 0 for none), and the scale it mostly draws at, which its warm draw uses. */
+/**
+ * How a browser runs: how far below the others it runs (a nice value, 0 for
+ * none), the scale it mostly draws at, which its warm draw uses, and how
+ * long it waits before it starts again after it dies, doubled each time
+ * it dies again before a warm, up to a minute.
+ */
 export interface BrowserOptions {
   readonly nice?: number;
   readonly scale?: number;
+  readonly restartMs?: number;
 }
+
+const RESTART_MAX_MS = 60_000;
 
 /**
  * The slide a browser warms on: text in a slide face and the system's,
@@ -135,12 +144,17 @@ export class SlideBrowser {
   private ready: Promise<Ready> | undefined;
   /** The draw before the next one: each waits for the last to end. */
   private turn: Promise<void> = Promise.resolve();
+  private closed = false;
+  /** How long it waits to start again after it dies. */
+  private restartIn: number;
 
   constructor(
     private readonly chrome: string,
     private readonly log: BrowserLog = () => undefined,
     private readonly opts: BrowserOptions = {},
-  ) {}
+  ) {
+    this.restartIn = opts.restartMs ?? 1000;
+  }
 
   /**
    * Starts the browser now and draws one slide in it at the scale it
@@ -148,10 +162,13 @@ export class SlideBrowser {
    * has drawn one like it, with its next page ready: a browser's first
    * draw costs several times what the next ones do.
    */
-  warm(): void {
+  warm(): Promise<void> {
     const started = Date.now();
-    void Promise.try(() => this.draw({ html: warmSlide(), path: 'warm.html', files: {}, width: 1920, height: 1080, scale: this.opts.scale ?? 2 })).then(
-      () => this.log('renderer.warm', { ms: Date.now() - started }),
+    return Promise.try(() => this.draw({ html: warmSlide(), path: 'warm.html', files: {}, width: 1920, height: 1080, scale: this.opts.scale ?? 2 })).then(
+      () => {
+        this.restartIn = this.opts.restartMs ?? 1000;
+        this.log('renderer.warm', { ms: Date.now() - started });
+      },
       (e: Error) => this.log('renderer.warm.failed', { ms: Date.now() - started, error: e.message }),
     );
   }
@@ -160,11 +177,24 @@ export class SlideBrowser {
   private browser(): Live {
     if (!this.live || this.live.ended) {
       const started = Date.now();
-      const live = open(this.chrome, this.opts.nice ?? 0, (why) => this.log('renderer.browser.ended', { after: Date.now() - started, why: why.message }));
+      const live: Live = open(this.chrome, this.opts.nice ?? 0, (why) => {
+        this.log('renderer.browser.ended', { after: Date.now() - started, why: why.message });
+        this.restart(live);
+      });
       this.live = live;
       this.ready = undefined;
     }
     return this.live;
+  }
+
+  /** Starts and warms a browser again after `dead` ended, unless a draw started one first or the browser was closed. */
+  private restart(dead: Live): void {
+    if (this.closed) return;
+    const wait = this.restartIn;
+    this.restartIn = Math.min(wait * 2, RESTART_MAX_MS);
+    setTimeout(() => {
+      if (!this.closed && this.live === dead) void this.warm();
+    }, wait).unref();
   }
 
   /** A fresh context with one blank tab, attached: what every draw starts from, and throws away after. */
@@ -217,14 +247,18 @@ export class SlideBrowser {
 
   private async drawNow(slide: HtmlSlide, signal: AbortSignal | undefined, clearing: (done: Promise<void>) => void): Promise<Uint8Array<ArrayBuffer>> {
     if (signal?.aborted) throw signal.reason as Error;
-    const timeout = AbortSignal.timeout(DRAW_TIMEOUT_MS);
-    const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    if (this.closed) throw new Error('the browser was closed');
+    // A page that needs Chromium started gets the time a start takes; the draw's own time starts when its page is ready.
+    const starting = AbortSignal.timeout(START_TIMEOUT_MS);
+    let timeout = starting;
     const b = this.browser();
     const { dir, url } = slideFolder(slide);
     const taken = this.take(b);
     let page: Ready | undefined;
     try {
-      page = await within(taken, stop);
+      page = await within(taken, signal ? AbortSignal.any([signal, starting]) : starting);
+      timeout = AbortSignal.timeout(DRAW_TIMEOUT_MS);
+      const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
       const { sessionId } = page;
       await within(b.send('Emulation.setDeviceMetricsOverride', { width: slide.width, height: slide.height, deviceScaleFactor: slide.scale, mobile: false }, sessionId), stop);
       let unlisten = (): void => undefined;
@@ -242,9 +276,9 @@ export class SlideBrowser {
       return new Uint8Array(Buffer.from(data, 'base64'));
     } catch (e) {
       if (timeout.aborted) {
-        // A browser that cannot finish one slide in time is not trusted with the next.
+        // A browser that cannot start, or finish one slide, in time is not trusted with the next.
         b.kill();
-        throw new Error(`the slide took longer than ${DRAW_TIMEOUT_MS / 1000}s to draw`);
+        throw new Error(page ? `the slide took longer than ${DRAW_TIMEOUT_MS / 1000}s to draw` : `chromium took longer than ${START_TIMEOUT_MS / 1000}s to start`);
       }
       throw b.ended ?? e;
     } finally {
@@ -263,6 +297,7 @@ export class SlideBrowser {
   }
 
   close(): void {
+    this.closed = true;
     this.live?.kill();
   }
 }

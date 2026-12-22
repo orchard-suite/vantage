@@ -25,8 +25,11 @@ export interface HtmlSlide {
   readonly scale: number;
 }
 
-/** How long one draw may take before its Chromium is killed. */
+/** How long one draw may take before its Chromium is killed, from when its page is ready. */
 export const DRAW_TIMEOUT_MS = 20_000;
+
+/** How long a draw waits for its page when that means starting Chromium, which on a busy node takes many seconds before any slide. */
+export const START_TIMEOUT_MS = 60_000;
 
 /** Where Chromium is: CHROME_PATH, else the usual places on Linux and macOS. */
 export function findChrome(env: Record<string, string | undefined> = process.env): string | undefined {

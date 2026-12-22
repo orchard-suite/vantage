@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
@@ -22,6 +22,26 @@ test('a browser that dies with a helper still holding its pipe fails the draw at
   chmodSync(fake, 0o755);
   const b = new SlideBrowser(fake);
   await expect(b.draw(slide('<p>x</p>'))).rejects.toThrow(/^chromium exited 3: .*no display/);
+  b.close();
+});
+
+test('a browser that dies starts again on its own, waiting longer each time, and stops once closed', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fake-chrome-'));
+  const fake = join(dir, 'chrome');
+  const starts = join(dir, 'starts');
+  writeFileSync(fake, `#!/bin/sh\necho x >> ${starts}\nexit 3\n`);
+  chmodSync(fake, 0o755);
+  const b = new SlideBrowser(fake, () => undefined, { restartMs: 20 });
+  await b.warm();
+  const count = (): number => (existsSync(starts) ? readFileSync(starts, 'utf8').split('\n').length - 1 : 0);
+  // Started at 0, again near 20 ms, 60 ms, and 140 ms: three or four starts by 200 ms, never one each 20 ms.
+  await Bun.sleep(200);
+  const seen = count();
+  expect(seen).toBeGreaterThanOrEqual(3);
+  expect(seen).toBeLessThanOrEqual(5);
+  b.close();
+  await Bun.sleep(400);
+  expect(count()).toBeLessThanOrEqual(seen + 1);
 });
 
 test('callers that ask for one slide at once share one draw, and a draw every caller left is stopped', async () => {
