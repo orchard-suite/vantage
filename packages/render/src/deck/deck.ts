@@ -31,6 +31,8 @@ export interface DrawnSlide {
   readonly svg: string;
   /** Where its HTML slide shows live over the picture, on the slide, and the page it opens; a reader in the hub has one. */
   readonly live?: LiveSlide;
+  /** The whole slide as its picture, when it is one drawn HTML slide whose picture is drawn: a look at it answers this as it is. */
+  readonly picture?: Uint8Array;
 }
 
 /** An HTML slide's own page and the part of the slide it fills. */
@@ -124,6 +126,9 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
       ...(chrome ? { chrome } : {}),
     });
     const live = liveOf(frame, (ref) => res.slides?.page?.(docFileRef(view, ref)));
+    // A drawn slide is its picture edge to edge with nothing added, so that picture is the slide.
+    const whole = content.layout === 'drawn' && frame.items.length === 1 ? frame.items[0] : undefined;
+    const picture = whole?.kind === 'figure' && whole.figure.kind === 'picture' && isHtmlSlide(whole.figure.ref) ? res.slides?.get(docFileRef(view, whole.figure.ref)) : undefined;
     return {
       id: content.id,
       title: content.title,
@@ -131,6 +136,7 @@ export function drawDeck(model: Model, view: ResolvedDeckView, res: DeckResource
       layout: content.layout,
       ...(content.notes !== undefined ? { notes: content.notes } : {}),
       ...(live ? { live } : {}),
+      ...(picture ? { picture } : {}),
       frame,
       svg: linkSvgText(drawSlide(frame, content.layout === 'cover' ? coverTheme(theme, style) : theme, figure, `s${i}`, { ...(style?.logo ? { logo: style.logo.href } : {}), ...(style?.cover ? { cover: style.cover.href } : {}) }), res.keys),
     };

@@ -825,7 +825,11 @@ The viewer and present mode show the slide's own HTML live, in a locked
 frame, the moment the deck is saved. The hub also draws it to a picture
 in headless Chromium, in the background, for your own look at a slide
 and for every export. Both show it edge to edge
-exactly as written, with no title, frame, logo, or style added. Change
+exactly as written, with no title, frame, logo, or style added. A look
+at one drawn slide (`vantage_render` with `view: deck#slide`) answers
+that picture as it is, at twice the slide's size, whatever `scale` asks;
+when it is not drawn yet, your look draws it first, ahead of the
+background. Change
 it by patching its HTML like any page
 (`workspace/document/slides/garden.html`), and send its files with the
 write as assets.

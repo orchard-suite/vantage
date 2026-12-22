@@ -401,14 +401,15 @@ renderer:
   # Defaults to renderer-v<appVersion>, from the same repository as the hub.
   tag: ""
   # Browsers the pod keeps open, each drawing one slide at a time: one
-  # browser paints one frame at a time, however many pages it holds. A draw
-  # at 2x keeps about two cores busy, so the CPU limit is what lets three
-  # run at once; each browser holds about half a gigabyte while it draws.
-  browsers: 3
+  # browser paints one frame at a time, however many pages it holds. Draws
+  # in the background leave one free for a caller who waits. A draw at 2x
+  # keeps about two cores busy, so the CPU limit is what lets all four run
+  # at once; each browser holds about half a gigabyte while it draws.
+  browsers: 4
   scratch: 768Mi
   resources:
     requests: { cpu: 250m, memory: 768Mi }
-    limits: { cpu: "6", memory: 3Gi }
+    limits: { cpu: "8", memory: 3Gi }
   nodeSelector: {}
   tolerations: []
 
