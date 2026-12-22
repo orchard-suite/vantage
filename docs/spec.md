@@ -1577,7 +1577,8 @@ export interface IndexTarget {
   (live copies under it, and no item of its own, whatever kinds it
   keeps) counts that work as it stands across every copy (started, no
   move in 14 days, waiting to start, with no owner), draws the copy with
-  the most work started by step with the share that has not moved, and
+  the most work started by step, each step by its kind's name and in its
+  kind's order, with the share that has not moved, and
   lists the work on its lineup that other spaces hold; one
   that holds no work and has areas under it counts what they finished, the
   roadmap items they closed, the insights they acted on, the decisions
