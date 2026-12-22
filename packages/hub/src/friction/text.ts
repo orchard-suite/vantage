@@ -21,6 +21,10 @@ export const FRICTION_ADDRESS = 'friction';
 
 const NEED_WORDS = { ruling: 'a ruling', choice: 'a choice', step: 'a step only you can do', person: "a person's ask", unsorted: 'unsorted', gate: 'waits for your own move', upkeep: 'not yours to do' } as const;
 
+/** What saw a step done, and what woke the look, in the text's words. */
+const STEP_SIGHTS = { hub: "this hub's own pages", catalog: 'the catalog', connector: 'a connector', agent: 'the agent that asked, by trying it' } as const;
+const STEP_WOKE = { event: 'a report that a thing changed', saved: 'a save on this hub', net: 'the clock, with no report', run: "a connector's own run", opened: 'its card being opened', asked: 'a press or a try', made: 'the card being made' } as const;
+
 const rate = (n: number | null): string => (n === null ? 'not counted' : n.toFixed(1));
 const share = (a: number, b: number): string => (b ? `${Math.round((100 * a) / b)}%` : 'none');
 
@@ -55,7 +59,16 @@ export function frictionText(s: Score, f: Finders | null): string {
   for (const d of s.days) for (const [k, n] of Object.entries(d.steps)) kinds.set(k, (kinds.get(k) ?? 0) + n);
   L.push(...(kinds.size ? [...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `- ${k === 'unnamed' ? 'not named' : k}: ${n}`) : ['None.']));
   const ended = (how: string): number => s.days.reduce((n, d) => n + (d.stepsEnded[how] ?? 0), 0);
-  L.push('', `How they ended: the hub found ${ended('found')} done, you said you did ${ended('did')}, you said why you cannot for ${ended('cannot')}, and ${ended('withdrawn')} were taken back by who asked.`);
+  L.push('', `How they ended: the hub found ${ended('found')} done, the agent that asked tried ${ended('tried')} and saw them done, you said you did ${ended('did')}, you said why you cannot for ${ended('cannot')}, and ${ended('withdrawn')} were taken back by who asked.`);
+  const seen = new Map<string, number>();
+  for (const d of s.days) for (const [k, n] of Object.entries(d.stepsSeen)) seen.set(k, (seen.get(k) ?? 0) + n);
+  const by = (at: 0 | 1, words: Readonly<Record<string, string>>): string =>
+    Object.entries(words)
+      .map(([k, w]) => [w, [...seen].filter(([part]) => part.split('/')[at] === k).reduce((n, [, x]) => n + x, 0)] as const)
+      .filter(([, n]) => n)
+      .map(([w, n]) => `${w} ${n}`)
+      .join(', ');
+  if (seen.size) L.push('', `Seen done with nobody's word, by what saw it: ${by(0, STEP_SIGHTS)}. By what woke the look: ${by(1, STEP_WOKE)}.`);
   L.push('', '## Filed', '', '| Day | Filed | Closed the same day | Share |', '|---|---|---|---|');
   for (const d of s.days) if (d.filed) L.push(`| ${d.day} | ${d.filed} | ${d.sameDay} | ${share(d.sameDay, d.filed)} |`);
   L.push('', '## Finders', '');

@@ -90,8 +90,8 @@ interface Action {
   readonly words?: boolean | undefined;
   readonly asks?: 'ruling' | 'choice' | 'yours' | undefined;
   readonly reword?: string | true | undefined;
-  readonly explain?: boolean | undefined;
-  readonly withdraw?: { readonly note: string; readonly question?: string | undefined } | undefined;
+  readonly explain?: boolean | string | undefined;
+  readonly withdraw?: { readonly note: string; readonly question?: string | undefined; readonly done?: boolean | undefined } | undefined;
   readonly task?: StepInput | undefined;
   readonly delegate?: boolean | string | undefined;
   readonly start?: true | 'anyway' | undefined;

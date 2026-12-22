@@ -9,12 +9,15 @@
  * is a line or two of history. A place the hub cannot read keeps the step
  * its person's to end, with why.
  *
- * Three places a check looks. A call an http connector makes, as a named
- * check does (VAN-3063): the connector's next run is handed it, and one is
- * queued when the card opens. An address on this hub, read as text as the
- * person who asked for the step. An address in another system, read as the
- * step's own person: nothing on the hub reads as a person yet, so that one
- * says it cannot see until a runtime that holds a person's pass reads it.
+ * A check looks in the member that already keeps that sight, and the hub
+ * keeps no address and no credential of another system. An address on
+ * this hub, read as text as the person who asked for the step. One fact
+ * on a thing in the estate's catalog, read there as that person, through
+ * the hub's own channel to the catalog (VAN-5013). A call an http
+ * connector makes, as a named check does (VAN-3063): the connector's next
+ * run is handed it, and one is queued when the card opens. A tool on the
+ * gate's shelf, called as the step's own person (ORC-1023): nothing calls
+ * one for a step yet, so that one says it cannot see until the gate does.
  *
  * The hub looks again when something says the thing changed, and on a
  * clock as the net (step-wake.ts). Every look is counted, by when it was
@@ -24,11 +27,13 @@
  * asker could read when they sent it, and is read as them from then on. A
  * connector is one whose space the asker authors, as running it asks.
  */
-import type { CheckAnswer, CheckCall } from '@vantage/connectors';
+import { getPath, type CheckAnswer, type CheckCall } from '@vantage/connectors';
 import type { StepCheck } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { requireWorkspaceById } from '../authz.ts';
+import { catalogCall } from '../catalog/ask.ts';
+import { catalogAsk } from '../catalog/setting.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, badRequest } from '../http.ts';
@@ -40,7 +45,7 @@ import { itemTransaction, lockItems } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
 import type { Appended } from './notify-items.ts';
-import { STEP_FOUND, stepCheckName, stepOfCheck } from './question-shape.ts';
+import { STEP_FOUND, stepCheckName, stepOfCheck, type StepVia } from './question-shape.ts';
 import type { Found } from './access.ts';
 import type { EventData, ItemState, Question } from './state.ts';
 import { append, HUB, stateById } from './store.ts';
@@ -55,11 +60,18 @@ const TIMEOUT = 10;
 /** The most step calls one run is handed. */
 const CALLS_MAX = 200;
 
-/** Who made a look that no connector made: the hub, reading its own text. */
+/** Who made a look that no connector made: the hub, reading its own text, or the catalog, asked by the hub. */
 const BY_HUB = 'hub';
+const BY_CATALOG = 'catalog';
 
-/** Why a check that names another system cannot be read: no reader holds a person's pass here. */
+/** Why a check that names a tool on the gate's shelf cannot be read: nothing calls one as a person for a step yet. */
 export const NO_PERSON_READER = 'Nothing on this hub can read another system as you yet.';
+
+/** Why a check that names a thing in the catalog cannot be read on a hub joined to none. */
+export const NO_CATALOG = 'This hub is joined to no catalog.';
+
+/** A thing in the catalog a card opened a moment ago is not read again because the card opened twice (ORC-1013 point 4): by step, when it was last read here. */
+const catalogRead = new Map<string, number>();
 
 /** When a look is taken: the card was made, opened, or asked to check again; an event named the thing; the hub saved something; the clock's net; or a connector's own run. */
 export type LookWhen = 'made' | 'opened' | 'asked' | 'event' | 'saved' | 'net' | 'run';
@@ -91,9 +103,11 @@ async function connectorOf(db: Db, s: Pick<ItemState, 'orgId' | 'workspaceId'>, 
 }
 
 /** Why the hub cannot look where a check names, or nothing when it can. */
-async function blind(ctx: AppContext, s: Pick<ItemState, 'orgId' | 'workspaceId'>, check: StepCheck): Promise<string | undefined> {
-  if (check.url !== undefined) return NO_PERSON_READER;
-  if (check.connector === undefined) return undefined;
+export async function blind(ctx: AppContext, s: Pick<ItemState, 'orgId' | 'workspaceId'>, check: StepCheck): Promise<string | undefined> {
+  if (check.hub !== undefined) return undefined;
+  if (check.catalog !== undefined) return catalogAsk(ctx.config) ? undefined : NO_CATALOG;
+  // A tool on the gate's shelf, or a place an older hub took: no reader holds a person's pass here.
+  if (check.connector === undefined) return NO_PERSON_READER;
   const source = await connectorOf(ctx.dbRead, s, check.connector);
   if (!source) return `No connector named ${check.connector} is here.`;
   if (!ctx.connectors.get(source.connector)?.withChecks) return `The connector ${check.connector} makes no calls for a check.`;
@@ -194,12 +208,13 @@ const sameLook = (last: LookRow | undefined, look: Looked): boolean => !!last &&
  * the newest look said. A look that passed answers the step, as the hub,
  * with the words its check gave for a pass. Answers the state after.
  */
-async function keepLook(tx: Db, orgId: string, before: ItemState, q: Checked, look: Looked, last: LookRow | undefined, by: string, named: (x: ItemState) => ReturnType<typeof namedBy>, told: Appended[]): Promise<ItemState> {
+async function keepLook(tx: Db, orgId: string, before: ItemState, q: Checked, look: Looked, last: LookRow | undefined, by: string, when: LookWhen, named: (x: ItemState) => ReturnType<typeof namedBy>, told: Appended[]): Promise<ItemState> {
   if (sameLook(last, look)) return before;
   const seen: EventData = { type: 'checked', check: stepCheckName(q.id), pass: look.pass, connector: by, ...(look.read !== undefined ? { read: look.read } : {}), ...(look.error ? { error: look.error } : {}), ...(look.missing ? { missing: true as const } : {}) };
   const looked = await append(tx, { orgId, itemId: before.id, before, data: seen, actor: HUB, key: undefined, answer: `${before.key}: looked at a step`, named });
   if (!look.pass) return looked;
-  const data: EventData = { type: 'answered', asked: q.id, answer: STEP_FOUND, text: q.check.found };
+  const via: StepVia = by === BY_HUB ? 'hub' : by === BY_CATALOG ? 'catalog' : 'connector';
+  const data: EventData = { type: 'answered', asked: q.id, answer: STEP_FOUND, text: q.check.found, via, when };
   const after = await append(tx, { orgId, itemId: looked.id, before: looked, data, actor: HUB, key: undefined, answer: `${looked.key}: found a step done`, named });
   told.push({ before: looked, after, data, actor: HUB });
   return after;
@@ -214,7 +229,7 @@ export async function keepStepAnswer(ctx: AppContext, tx: Db, orgId: string, s: 
   count(ctx, 'run', outcomeOf(a));
   const members = await membersOf(tx, orgId, kind.definition);
   const last = (await looksOf(tx, s.id)).get(a.check);
-  return keepLook(tx, orgId, s, q, { pass: a.pass, read: a.read, error: a.error, missing: a.missing }, last, connector, (x) => namedBy(kind.definition, x, members), told);
+  return keepLook(tx, orgId, s, q, { pass: a.pass, read: a.read, error: a.error, missing: a.missing }, last, connector, 'run', (x) => namedBy(kind.definition, x, members), told);
 }
 
 /** The text a read answered, without the line that names the address and the lines the hub adds after it. */
@@ -226,6 +241,13 @@ export async function refuseCheck(ctx: AppContext, p: Principal, s: Pick<ItemSta
     const answer = await read(ctx, p, [check.hub]);
     if (answer.isError) throw badRequest(`the check on the step "${title}" names ${check.hub}, which the hub cannot read as you. Name an address vantage_read answers, such as an item, a record, or a page (guide#a-step-proves-itself)`);
   }
+  if (check.catalog !== undefined) {
+    const setting = catalogAsk(ctx.config);
+    if (!setting) throw badRequest(`the check on the step "${title}" names ${check.catalog} in the catalog, and this hub is joined to none. Name an address on this hub or a connector, or say why no machine can see the step with unseen (guide#a-step-proves-itself)`);
+    const seen = await readCatalog(ctx, s.orgId, p.userId, check);
+    if (seen.error && !seen.missing) throw badRequest(`the check on the step "${title}" names ${check.catalog}, which the catalog does not show your person: ${seen.error}. Name a thing as kind/key that they can read there (guide#a-step-proves-itself)`);
+  }
+  if (check.tool !== undefined && !check.watch?.length) throw badRequest(`the check on the step "${title}" names the tool ${check.tool}, which nothing calls for a step yet, so its person is asked. Name what they will change in watch, so a report of the change shows on the row and wakes your run (guide#a-step-proves-itself)`);
   if (check.connector !== undefined) {
     const source = await connectorOf(ctx.db, s, check.connector);
     if (!source) throw badRequest(`the check on the step "${title}" names the connector ${check.connector}, and none is here by that name. Name an http connector in the item's own space, or one elsewhere as space/connector (guide#a-step-proves-itself)`);
@@ -254,6 +276,29 @@ async function readHub(ctx: AppContext, q: Checked): Promise<Looked> {
   }
 }
 
+/** The value read, as the event keeps it: a string as it is, anything else as JSON. */
+const shown = (v: unknown): string => (typeof v === 'string' ? v : (JSON.stringify(v) ?? 'nothing')).slice(0, 200);
+
+/** A look at one thing in the estate's catalog, read there as a person of this hub: only what they may see is read. */
+async function readCatalog(ctx: AppContext, orgId: string, userId: string | null, check: StepCheck): Promise<Looked> {
+  const setting = catalogAsk(ctx.config);
+  if (!setting) return { pass: false, error: NO_CATALOG };
+  try {
+    const person = userId ? await personPrincipal(ctx.db, userId) : undefined;
+    const address = person ? (await maybe<{ email: string }>(ctx.db, 'select email from users where id = $1', [person.userId]))?.email : undefined;
+    if (!address) return { pass: false, error: 'The person who asked for this step is no longer on this hub.' };
+    const [kind, ...key] = check.catalog!.split('/');
+    const thing = await catalogCall(ctx, orgId, setting, 'GET', `/v1/entities/${encodeURIComponent(kind!)}/${encodeURIComponent(key.join('/'))}?for=${encodeURIComponent(address.toLowerCase())}`);
+    const value = getPath(thing, check.read!);
+    if (value === undefined || value === null) return { pass: false, error: `the catalog has nothing at ${check.read} on ${check.catalog}`, missing: true };
+    return { pass: check.pass!.some((x) => x === value || String(x) === String(value)), read: shown(value) };
+  } catch (err) {
+    const status = err instanceof HttpError ? err.status : 0;
+    const why = err instanceof Error && err.name === 'TimeoutError' ? 'the catalog did not answer in time' : err instanceof Error ? err.message : String(err);
+    return { pass: false, error: (status === 404 ? `the catalog shows no ${check.catalog}` : status === 403 ? `the catalog does not let this hub read for a person: ${why}` : why).slice(0, 300), ...(status === 404 ? { missing: true as const } : {}) };
+  }
+}
+
 /** What a look at an item's steps answers: what each step it ended was found as, and the connector runs it queued. */
 export interface StepsLooked {
   readonly found: readonly string[];
@@ -270,8 +315,8 @@ export interface LookAt {
   readonly now?: boolean;
   /** Only these steps, by id. */
   readonly only?: ReadonlySet<string>;
-  /** Only the steps that look at this hub: a connector's own runs are its net. */
-  readonly hubOnly?: boolean;
+  /** Which places it looks in: only this hub (a save here changed nothing elsewhere), this hub and the catalog (the clock's net; a connector's own runs are its net), or every place. Default every place. */
+  readonly places?: 'hub' | 'read';
 }
 
 /**
@@ -284,15 +329,23 @@ export async function lookAtSteps(ctx: AppContext, f: Pick<Found, 'item' | 'kind
   const open = f.item.questions.filter(checked).filter((q) => !o.only || o.only.has(q.id));
   if (!open.length || f.item.class === 'done') return { found: [], queued: 0 };
   const sources = new Map<string, SourceRow>();
-  const seen: { readonly id: string; readonly look: Looked }[] = [];
+  const seen: { readonly id: string; readonly look: Looked; readonly by: string }[] = [];
   for (const q of open) {
-    if (q.check.hub !== undefined) seen.push({ id: q.id, look: await readHub(ctx, q) });
-    else if (!o.hubOnly && q.check.connector !== undefined && !(await blind(ctx, f.item, q.check))) {
+    if (q.check.hub !== undefined) seen.push({ id: q.id, look: await readHub(ctx, q), by: BY_HUB });
+    else if (o.places === 'hub') continue;
+    else if (q.check.catalog !== undefined && catalogAsk(ctx.config)) {
+      // A card that opens twice reads the catalog once; a report, the person's own ask, and the net read it all the same.
+      if (o.when === 'opened' && Date.now() - (catalogRead.get(q.id) ?? 0) < RUN_FRESH_MS) continue;
+      catalogRead.set(q.id, Date.now());
+      seen.push({ id: q.id, look: await readCatalog(ctx, f.item.orgId, q.by, q.check), by: BY_CATALOG });
+    } else if (o.places === 'read') continue;
+    else if (q.check.connector !== undefined && !(await blind(ctx, f.item, q.check))) {
       const source = await connectorOf(ctx.db, f.item, q.check.connector);
       const ran = source?.last_run ? Date.parse(source.last_run.at) : 0;
       if (source && source.every_minutes !== null && (o.now || Date.now() - ran >= RUN_FRESH_MS)) sources.set(source.id, source);
-    } else if (!o.hubOnly) count(ctx, o.when, 'cannot-see');
+    } else count(ctx, o.when, 'cannot-see');
   }
+  if (catalogRead.size > 5_000) catalogRead.clear();
   let queued = 0;
   for (const source of sources.values()) {
     if (!(await queueConnectorRun(ctx, source, { trigger: 'event', who: o.who }))?.queued) continue;
@@ -310,10 +363,10 @@ export async function lookAtSteps(ctx: AppContext, f: Pick<Found, 'item' | 'kind
     const members = await membersOf(tx, s.orgId, def);
     const looks = await looksOf(tx, s.id);
     const done: string[] = [];
-    for (const { id, look } of seen) {
+    for (const { id, look, by } of seen) {
       const q = s.questions.filter(checked).find((x) => x.id === id);
       if (!q) continue;
-      s = await keepLook(tx, s.orgId, s, q, look, looks.get(stepCheckName(id)), BY_HUB, (x) => namedBy(def, x, members), told);
+      s = await keepLook(tx, s.orgId, s, q, look, looks.get(stepCheckName(id)), by, o.when, (x) => namedBy(def, x, members), told);
       if (look.pass) done.push(q.check.found);
     }
     if (done.length) await rework(tx, s.orgId, [s.id], told);
