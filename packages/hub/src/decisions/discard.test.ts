@@ -1,4 +1,4 @@
-/** Discarding a record written by mistake (VAN-3045): only when nothing points to it, its whole text kept in the audit log. */
+/** Discarding a record written by mistake (VAN-3045): only when nothing points to it, its whole text kept in the audit log. Striking words from a record's history. */
 import { describe, expect, test } from 'bun:test';
 import { grant, RECORD, seeded } from './test-kit.ts';
 import type { DiscardReport, Pointer } from './discard.ts';
@@ -125,5 +125,38 @@ describe('discarding a record', () => {
     expect(refusal.text).toContain('409: SHOP-2001 cannot be discarded');
     expect(await a.call('vantage_decision_discard', { ref: 'SHOP-2002', message: 'Written by mistake' })).toContain('Discarded SHOP-2002 (Cites it). Its number is free');
     await a.client.close();
+  });
+
+  test('a strike leaves no trace of the words in any revision or audit entry, and only a ruler strikes words the record no longer holds', async () => {
+    const { t, me, create } = await discarding();
+    const email = (await t.ctx.db.query<{ email: string }>('select email from users where id = $1', [me.principal.userId]))[0]!.email;
+    const aside = 'Only one of us holds an admin role.';
+    const said = 'only one of us holds an admin role';
+    await create({ deciders: [email], context: `Two apps wrote to the orders store. ${aside}` });
+    const strike = async (text: string[], headers = me.headers) => t.json('/api/v1/decisions/SHOP-2001/strike', { method: 'POST', headers, body: JSON.stringify({ text }) });
+    const traces = async (): Promise<number> =>
+      Number((await t.ctx.db.query<{ n: number }>("select ((select count(*) from decision_revisions where snapshot::text ilike $1 or message ilike $1) + (select count(*) from audit where details::text ilike $1))::int as n", [`%${said}%`]))[0]!.n);
+
+    // Words the record still holds are refused: the history keeps what the record says.
+    expect((await strike([aside])).status).toBe(400);
+    expect((await t.json('/api/v1/decisions/SHOP-2001', { method: 'PATCH', headers: me.headers, body: JSON.stringify({ context: 'Two apps wrote to the orders store.', message: `Remove the line that ${said}` }) })).status).toBe(200);
+    expect(await traces()).toBeGreaterThan(1);
+
+    // Someone who does not rule it is refused, and a passage the history lacks refuses the whole strike.
+    const other = await t.bearer('other-writer');
+    const home = (await t.ctx.db.query<{ workspace_id: string }>("select workspace_id from decision_registries where prefix = 'SHOP'"))[0]!.workspace_id;
+    await grant(t, home, other.principal.userId, 'author');
+    expect((await strike([aside, said], other.headers)).status).toBe(403);
+    expect((await strike([aside, 'never written anywhere'])).status).toBe(400);
+    expect(await traces()).toBeGreaterThan(1);
+
+    const r = await strike([aside, said]);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ref: 'SHOP-2001', revisions: 2 });
+    expect(await traces()).toBe(0);
+    const history = await t.ctx.db.query<{ message: string }>('select message from decision_revisions order by created_at');
+    expect(history.at(-1)!.message).toBe('Remove the line that [struck]');
+    const entry = (await t.ctx.db.query<{ details: Record<string, unknown> }>("select details from audit where what = 'decision.strike'"))[0]!;
+    expect(entry.details).toEqual({ ref: 'SHOP-2001', passages: 2, revisions: 2, audit: (r.body as { audit: number }).audit });
   });
 });

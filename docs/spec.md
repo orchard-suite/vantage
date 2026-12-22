@@ -3409,6 +3409,13 @@ the systems they decide about (VAN-3001).
   text, who discarded it, and when. Anything that points to it refuses the
   discard (409) with the list, and the record is deprecated or superseded
   instead. A dry run answers the same list and writes nothing.
+- **Strike.** Those who rule a record take words out of its history that
+  should never have been written there, once the record no longer holds
+  them. Each passage reads `[struck]` in every revision's line and
+  snapshot, a waiting revision, the `said:` its words were written from,
+  and the record's audit entries. A passage the history lacks refuses the
+  whole strike. The audit log keeps that a strike happened and how much
+  it changed, never the words.
 - **Citations.** `SHOP-2001` everywhere; `ADR-2001` only inside a record
   of the same registry; `adr:<ULID>` as the machine form. A box cites
   records with `decisions:` in the YAML, and a page with
@@ -3473,12 +3480,13 @@ the systems they decide about (VAN-3001).
   The viewer badges each governed box with its count and lists the records
   in the box's panel. Search covers records. REST under
   `/api/v1/registries` and `/api/v1/decisions/:ref` (read, refine,
-  supersede, history, `citations`, `move`, `discard`),
+  supersede, history, `citations`, `move`, `discard`, `strike`),
   `/api/v1/registries/:prefix/next` and `/import`, and
   `/api/v1/documents/:id/decisions`. MCP: `vantage_registries`,
   `vantage_decisions`, `vantage_decision`, `vantage_decision_create`,
   `vantage_decision_update`, `vantage_decision_supersede`,
   `vantage_decision_move`, `vantage_decision_discard`,
+  `vantage_decision_strike`,
   `vantage_decision_next`, `vantage_decision_import`.
 - **Import.** Markdown records (Nygard, MADR, a metadata table, front
   matter) come in with their number, dates, status, decision makers, and

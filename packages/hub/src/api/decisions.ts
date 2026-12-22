@@ -17,6 +17,7 @@ import { importDecisions } from '../decisions/import-apply.ts';
 import { decisionCitations } from '../decisions/backlinks.ts';
 import { moveDecision } from '../decisions/move.ts';
 import { discardDecision } from '../decisions/discard.ts';
+import { strikeFromHistory } from '../decisions/strike.ts';
 import { foldDecision } from '../decisions/fold.ts';
 import { StatusSchema } from '../decisions/types.ts';
 import { ruleBatch } from '../decisions/batch.ts';
@@ -151,6 +152,8 @@ export function decisionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   app.post('/decisions/:ref/fold', async (c) => c.json(await foldDecision(ctx, principal(c), c.req.param('ref'), await c.req.json())));
   reg.add({ method: 'post', path: '/decisions/:ref/discard', summary: 'Take back a record its writer made by mistake: it is removed and its number is free for the next record in its category. Only while nothing points to it (no citation, related or supersede link, item link, or old citation, and no revision by anyone else); the audit log keeps its whole text', tag: 'decisions', params: ['ref'], body: { dryRun: 'true answers what points to it and writes nothing', message: 'optional: why, for the audit log' }, auth: 'author', responses: { '409': 'something points to it; details.pointers lists what' } });
   app.post('/decisions/:ref/discard', async (c) => c.json(await discardDecision(ctx, principal(c), c.req.param('ref'), await c.req.json())));
+  reg.add({ method: 'post', path: '/decisions/:ref/strike', summary: "Strike passages from a record's history once the record no longer holds them: every earlier revision, the waiting revision, and the record's audit entries read [struck] in their place. Only those who rule the record; the audit log keeps the strike, never the words", tag: 'decisions', params: ['ref'], body: { text: 'the passages, each exactly as the history holds it' }, auth: 'author' });
+  app.post('/decisions/:ref/strike', async (c) => c.json(await strikeFromHistory(ctx, principal(c), c.req.param('ref'), await c.req.json())));
 
   reg.add({ method: 'get', path: '/decisions/:ref/history', summary: 'Every revision of a record, newest first', tag: 'decisions', params: ['ref'], auth: 'viewer' });
   app.get('/decisions/:ref/history', async (c) => c.json({ revisions: await decisionHistory(ctx, principal(c), c.req.param('ref')) }));

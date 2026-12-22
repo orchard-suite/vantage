@@ -17,6 +17,7 @@ import { importDecisions } from '../decisions/import-apply.ts';
 import { moveDecision } from '../decisions/move.ts';
 import { foldDecision, foldText } from '../decisions/fold.ts';
 import { discardDecision } from '../decisions/discard.ts';
+import { strikeFromHistory, strikeText } from '../decisions/strike.ts';
 import { discardText, importText, moveText, registryLine } from '../decisions/text.ts';
 import { publishEdition } from '../standards/publish.ts';
 import { whoOf } from '../decisions/write.ts';
@@ -207,6 +208,19 @@ export function registerDecisionTools(server: McpServer, ctx: AppContext, p: Pri
       const r = await discardDecision(ctx, p, ref, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)));
       return text(discardText(r), r.dryRun && (r.pointers.length > 0 || r.hidden > 0));
     }),
+  );
+
+  server.registerTool(
+    'vantage_decision_strike',
+    {
+      description:
+        "Strike words from a record's history that should never have been written there: a person's own circumstances, a secret, a name. First take them out of the record with vantage_patch, then strike each passage, copied exactly as vantage_history shows it. Every earlier revision's line and snapshot, the waiting revision, and the record's audit entries read [struck] in its place. Only those who rule the record strike. The audit log keeps that you struck, never the words.",
+      inputSchema: {
+        ref: z.string().describe('The record: SHOP-2001 or adr:<ULID>'),
+        text: z.array(z.string()).min(1).max(20).describe('Each passage to strike, exactly as the history holds it'),
+      },
+    },
+    guarded<{ ref: string; text: string[] }>('vantage_decision_strike', async ({ ref, text: passages }) => text(strikeText(await strikeFromHistory(ctx, p, ref, { text: passages })))),
   );
 
   server.registerTool(
