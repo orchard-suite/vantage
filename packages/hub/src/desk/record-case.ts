@@ -97,11 +97,13 @@ const PLAIN = new Set(['a', 'an', 'the', 'every', 'each', 'no', 'only', 'all', '
  * The ask a record's card heads with, written from its title. A title that
  * opens with a plain word reads on as a sentence (Accept that the Inbox
  * shows the approvals that wait on you?); any other opening word may be a
- * name, so the title is quoted as it stands.
+ * name, so the title is quoted as it stands. A revision asks about the
+ * change, and one that came back to its proposer says so.
  */
-export function recordAsk(title: string, revision: boolean): string {
+export function recordAsk(title: string, what: string): string {
   const t = title.trim().replace(/[.!?]+$/, '');
-  if (revision) return `Accept this change to "${t}"?`;
+  if (what === 'clash') return `Your change to "${t}" needs writing again.`;
+  if (what === 'revision') return `Accept this change to "${t}"?`;
   const first = t.split(/\s/, 1)[0] ?? '';
   return PLAIN.has(first.toLowerCase()) ? `Accept that ${first.toLowerCase()}${t.slice(first.length)}?` : `Accept "${t}"?`;
 }

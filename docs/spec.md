@@ -3299,12 +3299,20 @@ the systems they decide about (VAN-3001).
   position's `line`, `binding`, `binds`, or `locked`, adds or takes away
   no position, and no other writer's revision or a promotion waits. The
   record in force is unchanged; reads show the revision with a line diff
-  and whether it is stale, it waits on the record's rulers in their
+  against the record as it reads now, it waits on the record's rulers in their
   `@me`, the Work tab, the record page, and a `waiting` notice, and the
   rule act or `vantage_item` on the record accepts it (applied through the
   same write in place, a new revision, `accepted_by` and `accepted_at`
-  the ruler's) or declines it with a note. An accept is refused when the
-  record's content moved since the revision was proposed. Rulings count
+  the ruler's) or declines it with a note. A record that changed since
+  the revision was proposed takes it as it reads now
+  (`packages/hub/src/decisions/carry.ts`): the content text before, the
+  text with the change, and the record's text now are merged by line,
+  and the write that lands is the difference between the record now and
+  the merge. Where both changed the same lines nothing is merged: the
+  hub marks the revision (`clash`) when the write that causes it lands
+  or an accept finds it, tells its proposer, and the record waits on the
+  proposer alone, who writes it again or drops it; an accept is refused.
+  A proposer may drop their own revision at any time. Rulings count
   as `revision-proposed`, `revision-accepted`, and `revision-declined`.
 - **Ruling policies as text (VAN-2016).** `policies` holds every layer
   and the deputies in force, read and changed with the five verbs, at

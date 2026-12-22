@@ -51,12 +51,12 @@ describe('proposing a revision', () => {
     expect(out.revision?.fields).toEqual(['decision', 'position']);
     expect(out.revision?.diff).toContain('+   checked_by:');
     expect(out.revision?.diff).toContain('- Only the Shop API writes orders.');
-    expect(out.revision?.stale).toBe(false);
+    expect(out.revision?.clash).toBeNull();
     // It waits on the record's rulers, in their list and as a notice, and its text says so.
     expect(out.waitsOn?.rulers).toEqual(['cara@example.com']);
     const rows = (await mine(s.t.ctx, s.cara.principal)).waiting.records.rows;
     expect(rows.map((r) => r.ref)).toEqual([d.ref]);
-    expect(rows[0]!.revision).toEqual({ why: 'The judge now checks the line', fields: ['decision', 'position'] });
+    expect(rows[0]!.revision).toEqual({ why: 'The judge now checks the line', fields: ['decision', 'position'], clash: false });
     expect((await s.notices(s.cara.principal.userId)).map((n) => n.title)).toEqual([`A revision of ${d.ref} waits on you`]);
     expect(recordText(out)).toContain('why: The judge now checks the line');
   });
@@ -105,19 +105,42 @@ describe('ruling on a revision', () => {
     expect((await mine(s.t.ctx, s.cara.principal)).waiting.records.rows).toEqual([]);
   });
 
-  test('a revision made against an older record is stale and cannot be accepted, and a decline changes nothing and keeps the note', async () => {
+  test('a record that changed since takes the revision as it reads now; a revision that changed the same lines goes back to its proposer', async () => {
     const s = await hub();
     const d = await s.accepted();
-    await updateDecision(s.t.ctx, s.bob.principal, d.ref, { decision: 'Something else.', message: 'Change it' });
+    const last = async () => (await s.t.ctx.db.query<{ message: string }>('select message from decision_revisions where decision_id = $1 order by created_at desc, id desc limit 1', [d.id]))[0]!.message;
+    // The ruler changes another part of the record while the revision waits: accepting it keeps both changes.
+    await updateDecision(s.t.ctx, s.bob.principal, d.ref, { decision: 'Only the Shop API writes orders, and the judge checks it.', message: 'The judge checks it' });
+    await updateDecision(s.t.ctx, s.cara.principal, d.ref, { context: 'Two services wrote orders last year.' });
+    const carried = await readDecision(s.t.ctx, s.cara.principal, d.ref);
+    expect(carried.revision?.moved).toBe(true);
+    expect(carried.revision?.clash).toBeNull();
+    expect(carried.revision?.diff).not.toContain('- Two services wrote orders last year.');
+    const out = await ruleDecision(s.t.ctx, s.cara.principal, d.ref, { accept: true });
+    expect(out.context).toBe('Two services wrote orders last year.');
+    expect(out.decision).toBe('Only the Shop API writes orders, and the judge checks it.');
+    expect(await last()).toBe('revision by bob@example.com accepted, carried onto the record as it reads now (it said: The judge checks it)');
+    // The ruler changes the lines a second revision changes: it waits on its proposer alone, and no ruler accepts it.
+    await updateDecision(s.t.ctx, s.bob.principal, d.ref, { decision: 'Only the Shop API writes orders, and two judges check it.', message: 'Two judges' });
     await updateDecision(s.t.ctx, s.cara.principal, d.ref, { decision: 'The ruler changed it first.' });
-    expect((await readDecision(s.t.ctx, s.cara.principal, d.ref)).revision?.stale).toBe(true);
-    await expect(ruleDecision(s.t.ctx, s.cara.principal, d.ref, { accept: true })).rejects.toThrow(/changed since bob@example.com proposed this revision/);
-    // A decline changes nothing and keeps the note.
-    const out = await ruleDecision(s.t.ctx, s.cara.principal, d.ref, { decline: 'That reverses it; write a successor' });
-    expect(out.revision).toBeNull();
-    expect(out.decision).toBe('The ruler changed it first.');
-    const history = await s.t.ctx.db.query<{ message: string }>('select message from decision_revisions where decision_id = $1 order by created_at desc, id desc limit 1', [d.id]);
-    expect(history[0]!.message).toBe('revision by bob@example.com declined: That reverses it; write a successor');
+    const clash = await readDecision(s.t.ctx, s.bob.principal, d.ref);
+    expect(clash.revision?.clash).toContain('+ The ruler changed it first.');
+    expect(clash.waitsOn?.rulers).toEqual(['bob@example.com']);
+    expect((await mine(s.t.ctx, s.cara.principal)).waiting.records.rows).toEqual([]);
+    expect((await mine(s.t.ctx, s.bob.principal)).waiting.records.rows.map((r) => r.revision?.clash)).toEqual([true]);
+    expect((await s.notices(s.bob.principal.userId)).map((n) => n.title)).toEqual([`Your revision of ${d.ref} needs writing again`]);
+    await expect(ruleDecision(s.t.ctx, s.cara.principal, d.ref, { accept: true })).rejects.toThrow(/changed the same lines/);
+    // Its proposer, who rules nothing, drops it; the record stays as the ruler left it.
+    const dropped = await ruleDecision(s.t.ctx, s.bob.principal, d.ref, { decline: 'The ruler said it better' });
+    expect(dropped.revision).toBeNull();
+    expect(dropped.decision).toBe('The ruler changed it first.');
+    expect(await last()).toBe('revision dropped by its proposer: The ruler said it better');
+    // A ruler's decline changes nothing and keeps the note.
+    await updateDecision(s.t.ctx, s.bob.principal, d.ref, { decision: 'Something else.', message: 'Change it' });
+    const declined = await ruleDecision(s.t.ctx, s.cara.principal, d.ref, { decline: 'That reverses it; write a successor' });
+    expect(declined.revision).toBeNull();
+    expect(declined.decision).toBe('The ruler changed it first.');
+    expect(await last()).toBe('revision by bob@example.com declined: That reverses it; write a successor');
   });
 
   test('through the text verbs: a patch the writer may not make alone answers that it waits, and vantage_item rules on it', async () => {

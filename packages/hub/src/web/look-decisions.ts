@@ -94,7 +94,7 @@ export const DECISIONS_CSS = `
 @media (max-width:760px){.rec-head h1{font-size:25px}.rec-body{font-size:15px}.rec-rule .btn{height:36px}}
 .rc-ask{margin-top:6px}
 .rc-asked,.rc-decide{display:flex;flex-direction:column;gap:10px;padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise)}
-.rc-asked>.caps{color:var(--muted)}
+.rc-asked>.caps,.rc-decide>.caps{color:var(--muted)}
 .rc-q{margin:0;font-size:var(--fs-l);line-height:1.5;color:var(--ink);text-wrap:pretty}
 .rc-asked ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .rc-asked li{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-m)}

@@ -8,12 +8,13 @@ import { useState, type ReactNode } from 'react';
 import type { RecordCaseView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import type { Rest } from '../../../hub/src/desk/record-case.ts';
 import { Icon } from '../kit/icon.tsx';
+import { Diff } from '../kit/record.tsx';
 import { Ago, ProseBlock } from './desk-marks.tsx';
 
-type Fold = 'context' | 'decision' | 'consequences' | 'alternatives';
+type Fold = 'change' | 'since' | 'context' | 'decision' | 'consequences' | 'alternatives';
 
 /** Which folds stand open, kept while the Inbox is open so the next record opens the same way. */
-const OPEN: Record<Fold, boolean> = { context: true, decision: true, consequences: false, alternatives: false };
+const OPEN: Record<Fold, boolean> = { change: true, since: true, context: true, decision: true, consequences: false, alternatives: false };
 
 function Section({ fold, title, sum, children }: { readonly fold: Fold; readonly title: string; readonly sum?: string | undefined; readonly children: ReactNode }) {
   const [open, setOpen] = useState(OPEN[fold]);
@@ -98,6 +99,17 @@ export function RecordCase({ s }: { readonly s: Extract<StageView, { readonly fo
   const alts = c.alternatives.length;
   return (
     <>
+      {s.revision ? (
+        <Section fold="change" title="What changes" sum={s.revision.why}>
+          {s.revision.says ? <p className="sg-meta">{s.revision.says}</p> : null}
+          <Diff lines={s.revision.diff} />
+        </Section>
+      ) : null}
+      {s.revision?.since ? (
+        <Section fold="since" title="What changed in the record since">
+          <Diff lines={s.revision.since} label="What changed in the record since" />
+        </Section>
+      ) : null}
       {c.context ? (
         <Section fold="context" title="Context">
           <ProseBlock p={c.context} />

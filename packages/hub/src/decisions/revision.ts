@@ -6,7 +6,9 @@
  * of its rulers accepts the revision, which lands in place as a new
  * revision of the same record, or declines it. A change to the rule a
  * position states is a revision too: a decision changes in place unless its
- * direction is abandoned outright.
+ * direction is abandoned outright. A record that changes while its
+ * revision waits takes the revision as it reads now (carry.ts); one that
+ * cannot goes back to its proposer.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -16,7 +18,7 @@ import { notifyHearers } from '../notify/notify.ts';
 import { authorityOf } from './authority.ts';
 import { placedById, refOf, setRevision, type DecisionFields, type LinkRow, type PendingRevisionRow, type PlacedRow } from './repo.ts';
 import { present, recordUrl } from './read.ts';
-import { contentOf, contentText } from './revision-text.ts';
+import { contentText } from './revision-text.ts';
 import type { Decision, DecisionPatch, Governs, Position } from './types.ts';
 
 /** A patch's fields in the text form's words, for the answer and the record's header. */
@@ -70,7 +72,7 @@ export async function proposeRevision(ctx: AppContext, p: Principal, row: Placed
   const after = contentText(proposed);
   if (base === after) throw badRequest(`${ref} reads the same with this write; nothing to propose`);
   const patch = keptPatch(w.patch);
-  const revision: PendingRevisionRow = { patch, why, by: p.userId, via: p.agent?.label ?? null, at: new Date().toISOString(), fields: Object.keys(patch).filter((k) => k !== 'changes' && k !== 'builds' && k !== 'reverses' && k !== 'carries').map((k) => WORDS[k] ?? k), base, proposed: after };
+  const revision: PendingRevisionRow = { patch, why, by: p.userId, via: p.agent?.label ?? null, at: new Date().toISOString(), fields: Object.keys(patch).filter((k) => k !== 'changes' && k !== 'builds' && k !== 'reverses' && k !== 'carries').map((k) => WORDS[k] ?? k), base, proposed: after, said: [...row.said] };
   await ctx.db.transaction(async (tx) => {
     await setRevision(tx, row.id, revision);
     await remember(tx, `revision proposed${p.agent ? ` (through ${p.agent.label})` : ''}: ${why}`, 'decision.revision', { fields: revision.fields });
@@ -98,5 +100,33 @@ async function tellRulers(ctx: AppContext, p: Principal, row: PlacedRow, r: Pend
   }
 }
 
-/** Whether a field the revision changes moved since it was proposed: the record's content is no longer what it was made against. */
-export const isStale = (r: PendingRevisionRow, inForce: Decision): boolean => contentText(inForce) !== contentOf(r.base);
+/**
+ * Keeps whether a waiting revision clashes with the record as it reads now: after a write to the record, and when an accept finds one.
+ * A revision that newly clashes goes back to its proposer, who hears it; one that carries again waits on its rulers as before.
+ * Answers whether who it waits on changed.
+ */
+export async function markClash(ctx: AppContext, p: Principal, row: PlacedRow, clashes: boolean): Promise<boolean> {
+  const r = row.revision;
+  if (!r || !!r.clash === clashes) return false;
+  const { clash: _was, ...carries } = r;
+  await setRevision(ctx.db, row.id, clashes ? { ...r, clash: new Date().toISOString() } : carries);
+  ctx.log.info('decision.revision.clash', { id: row.id, ref: refOf(row), clashes });
+  if (clashes) await tellProposer(ctx, p, row, r);
+  return true;
+}
+
+/** The proposer hears that their revision came back; a failure to tell is logged and never undoes the mark. */
+async function tellProposer(ctx: AppContext, p: Principal, row: PlacedRow, r: PendingRevisionRow): Promise<void> {
+  if (r.by === p.userId) return;
+  try {
+    const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [row.workspace_id]))[0]?.slug ?? '';
+    const ref = refOf(row);
+    await notifyHearers(
+      ctx,
+      { orgId: p.orgId, workspaceId: row.workspace_id, kind: 'waiting', title: `Your revision of ${ref} needs writing again`, body: `${ref} ${row.title} changed in the same lines as your revision of ${r.fields.join(', ')}: ${r.why}. The hub could not carry it over. Write it again against the record as it reads now, or drop it.`, link: `${ctx.config.PUBLIC_URL}${recordUrl(ws, ref)}` },
+      [r.by],
+    );
+  } catch (err) {
+    ctx.log.warn('decision.revision.notify_failed', { id: row.id, error: (err as Error).message });
+  }
+}

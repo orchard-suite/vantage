@@ -76,6 +76,8 @@ export interface RecordRuling {
   /** An admin rules for the record's owner (VAN-3073). */
   readonly forOwner: boolean;
   readonly diff?: readonly DiffLine[];
+  /** The reader's own revision came back, because the record changed in the same lines (VAN-3087): what changed since, under what they proposed. The card then offers only Drop it. */
+  readonly since?: readonly DiffLine[];
   /** The ruling someone suggested, which the bar leads with and fills in (VAN-3158). */
   readonly suggested?: RulingSuggestion;
 }
@@ -158,19 +160,28 @@ function props(d: Decision): [string, PropValue][] {
   ];
 }
 
-const diffOf = (d: Decision): DiffLine[] => d.revision!.diff.map((l) => (l.startsWith('+ ') ? { add: l } : l.startsWith('- ') ? { del: l } : { same: l }));
+/** A diff's lines as a page draws them. */
+export const diffLines = (lines: readonly string[]): DiffLine[] => lines.map((l) => (l.startsWith('+ ') ? { add: l } : l.startsWith('- ') ? { del: l } : { same: l }));
+const diffOf = (d: Decision): DiffLine[] => diffLines(d.revision!.diff);
 
 /** Who proposes the pending revision and why (VAN-3087). */
 function revisionSaid(d: Decision): string {
   const r = d.revision!;
-  return `${r.by ?? 'Someone no longer here'}${r.via ? ` through ${r.via}` : ''} proposes a revision of ${r.fields.join(', ')}: ${r.why}.${r.stale ? ' The record changed since, so this cannot be accepted.' : ''}`;
+  return `${r.by ?? 'Someone no longer here'}${r.via ? ` through ${r.via}` : ''} proposes a revision of ${r.fields.join(', ')}: ${r.why}.`;
 }
+
+/**
+ * Who rules the record as the page draws it. A revision that clashes with the record as it reads now waits on its
+ * proposer alone (VAN-3087): they see their own card, and nobody else, an admin among them, is offered a ruling.
+ */
+const rulingAs = (d: Decision, ruling: RulingAs): RulingAs => (d.status === 'accepted' && d.revision?.clash ? d.revision.mine : ruling);
 
 function banner(d: Decision, ruling: RulingAs): RecordBanner | undefined {
   if (d.status === 'superseded' && d.supersededBy) return { superseded: { ref: d.supersededBy.ref, href: recordUrl(d.workspace, d.supersededBy.ref), title: d.supersededBy.title } };
   if (d.status === 'deprecated') return { text: 'Deprecated: this decision no longer applies.' };
   if (d.status === 'declined') return { text: 'Declined. See the history for why.' };
   if (ruling) return undefined;
+  if (d.status === 'accepted' && d.revision?.clash) return { text: `${revisionSaid(d)} The record changed in the same lines since, so it is back with ${d.revision.by ?? 'its proposer'} to write again. Until then, the record below still applies.`, diff: diffOf(d) };
   if (d.status === 'accepted' && d.revision) return { text: `${revisionSaid(d)} Waiting for ${d.waitsOn?.rulers.join(', ') || 'its approvers'}. Until then, the record below still applies.`, diff: diffOf(d) };
   if (d.promotion) return { text: `Moving to ${d.promotion.to}. Waiting for ${d.promotion.owner} to accept.` };
   if (d.status !== 'proposed') return undefined;
@@ -184,7 +195,8 @@ function rulingOf(d: Decision, ruling: RulingAs): RecordRuling | undefined {
 
 function bareRuling(d: Decision, ruling: RulingAs): RecordRuling | undefined {
   if (!ruling) return undefined;
-  if (d.status === 'accepted' && d.revision) return { bold: 'You decide this revision.', what: `${revisionSaid(d)} Accept to apply it. Decline to keep the record as it is.${ruling === 'admin' ? ' As an admin, you decide for them. The history will show an admin did.' : ''}`, forOwner: ruling === 'admin', diff: diffOf(d) };
+  if (d.status === 'accepted' && d.revision?.clash) return { bold: 'Your revision needs writing again.', what: `The record changed in the same lines since you proposed it, so the hub could not carry it over. Ask your agent to write it again, or drop it.`, forOwner: false, diff: diffOf(d), since: diffLines(d.revision.clash) };
+  if (d.status === 'accepted' && d.revision) return { bold: 'You decide this revision.', what: `${revisionSaid(d)}${d.revision.moved ? ' The record changed since. The lines below are the revision on the record as it reads now.' : ''} Accept to apply it. Decline to keep the record as it is.${ruling === 'admin' ? ' As an admin, you decide for them. The history will show an admin did.' : ''}`, forOwner: ruling === 'admin', diff: diffOf(d) };
   if (ruling === 'admin') return { what: `Waiting for ${d.promotion?.owner ?? (d.waitsOn?.rulers.length ? d.waitsOn.rulers.join(', ') : (d.owner ?? 'its decision makers'))}. As an admin, you can ${d.promotion ? `accept or decline its move to ${d.promotion.to}` : 'accept or decline it'} for them. The history will show an admin did.`, forOwner: true };
   if (d.status === 'accepted' && d.promotion) return { what: `This record asks to move to ${d.promotion.to}. Accept to make it apply to your whole area.`, forOwner: false };
   const changes = [...(d.supersedes ? [`supersedes ${d.supersedes.ref}`] : [])].join(', ');
@@ -226,7 +238,8 @@ function askOfView(d: Decision, ruling: RulingAs): RecordAskView | undefined {
 }
 
 /** One record's page; `ruling` says the reader is a person it waits on, and `around` is what the hub keeps beside it. */
-export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks, cited: Backlinks, ruling: RulingAs, around: RecordAround, steps?: RecordSteps): RecordView {
+export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks, cited: Backlinks, rules: RulingAs, around: RecordAround, steps?: RecordSteps): RecordView {
+  const ruling = rulingAs(d, rules);
   const { lead, rest } = splitDecision(d.decision);
   const work = around.items.map((i): RailRow => ({ href: itemUrl(i.workspace, i.key), mark: { ring: i.class }, key: i.key, title: i.title, note: i.stateText }));
   const governs = d.governs.map((g): RailRow => ({ href: `/w/${encodeURIComponent(g.workspace)}/${encodeURIComponent(g.document)}${g.view ? `#${encodeURIComponent(g.view)}` : ''}`, mark: { icon: 'diagram' }, key: g.box ? `box ${g.box}` : `view ${g.view ?? ''}`, title: g.documentName }));

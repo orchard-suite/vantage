@@ -8,6 +8,7 @@ import { excerptOf } from '../desk/stage.ts';
 import type { RunHistory } from '../desk/history.ts';
 import { eventWhat } from '../tracking/event-text.ts';
 import { bodyHtml } from './decisions-page.ts';
+import { diffLines } from './record-view.ts';
 import { fixAlso, fixCards, fixHeadline } from './conflict-fix.ts';
 import { whyOf } from './approval-why.ts';
 import type { HistoryView, ItemView, Prose, RecordCaseView, StageCore, StageView } from './desk-stage-model.ts';
@@ -45,7 +46,7 @@ export function stageView(s: Stage): StageView {
 function bareView(s: Stage): StageCore {
   switch (s.form) {
     case 'record':
-      return { form: 'record', row: s.row, lead: s.lead, rest: s.rest ? prose(bodyHtml(`desk-${s.row.key}`, s.rest, s.case.links)) : null, case: caseView(s.row.key, s.case), position: s.position ? { binding: s.position.binding, line: s.position.line, binds: s.position.binds } : null, changes: s.changes, acts: s.acts, ...(s.card ? { card: s.card } : {}) };
+      return { form: 'record', row: s.row, lead: s.lead, rest: s.rest ? prose(bodyHtml(`desk-${s.row.key}`, s.rest, s.case.links)) : null, case: caseView(s.row.key, s.case), position: s.position ? { binding: s.position.binding, line: s.position.line, binds: s.position.binds } : null, changes: s.changes, acts: s.acts, ...(s.revision ? { revision: { why: s.revision.why, says: s.revision.says, diff: diffLines(s.revision.diff), since: s.revision.since ? diffLines(s.revision.since) : null } } : {}), ...(s.card ? { card: s.card } : {}) };
     case 'batch':
       return { form: 'batch', row: s.row, batch: s.batch, rows: s.rows, acts: s.acts };
     case 'conflict': {

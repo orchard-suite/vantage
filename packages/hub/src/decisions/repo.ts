@@ -81,7 +81,7 @@ export interface PromotionRow {
 
 /**
  * A pending revision of an accepted record (VAN-3087): the write as its writer sent it, who sent it and why,
- * and the record's content text it was made against, so a ruler sees the diff and an accept knows when it is stale.
+ * and the record's content text it was made against, so the hub can carry it onto the record as it reads now.
  */
 export interface PendingRevisionRow {
   readonly patch: Record<string, unknown>;
@@ -95,6 +95,10 @@ export interface PendingRevisionRow {
   /** The record's content text when it was proposed, and with it applied. */
   readonly base: string;
   readonly proposed: string;
+  /** The words its person said when it was proposed, so a carry knows which the revision adds and drops; a revision kept before the hub held them has none. */
+  readonly said?: string[];
+  /** When the hub found it changes lines the record changed since (ISO time): from then it waits on its proposer, never its rulers. */
+  readonly clash?: string;
 }
 
 /** A decision row with its registry's prefix and workspace, as most reads want it. */
