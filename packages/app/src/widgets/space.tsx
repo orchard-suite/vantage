@@ -41,19 +41,19 @@ import { buildersHref } from '../../../hub/src/floor/words.ts';
 import { MOVE_CHIP } from '../../../hub/src/web/order-words.ts';
 import { LEAD_DAYS } from '../../../hub/src/web/room-words.ts';
 import { orderAt } from '../views/orders.tsx';
-import { Mini, goalRow, type MiniRow } from './mini.tsx';
+import { Mini } from './mini.tsx';
 
 /** The space whose page the dashboard is on: its own widgets need not name it. */
 export const SpaceHere = createContext<string | undefined>(undefined);
 
 /** How many of a list each size shows before the rest is a press away. */
-const KEEP: Readonly<Record<SpaceKind, number>> = { 'space-health': 0, 'space-work': 0, 'space-goals': 4, 'space-incoming': 6, 'space-decided': 4, 'space-lead': 0, 'space-next': 5, 'space-agents': 4, 'space-orders': 3, 'space-docs': 4 };
+const KEEP: Readonly<Record<SpaceKind, number>> = { 'space-health': 0, 'space-moves': 0, 'space-pulse': 0, 'space-under': 0, 'space-work': 0, 'space-goals': 4, 'space-incoming': 6, 'space-decided': 4, 'space-lead': 0, 'space-next': 5, 'space-agents': 4, 'space-orders': 3, 'space-docs': 4 };
 /** How many rows a small card shows. */
 const SMALL = 3;
 const keep = (kind: SpaceKind, size: WidgetSize, all: number): number => (size === 'l' ? all : size === 's' ? SMALL : KEEP[kind]);
 
 /** One part's frame: its header, naming its space when it is not the page's own. */
-function Part({ kind, size, space, title, count, hint, more, children }: { readonly kind: SpaceKind; readonly size: WidgetSize; readonly space: SpaceRef; readonly title?: string; readonly count?: number; readonly hint?: string | undefined; readonly more?: More; readonly children: ReactNode }) {
+export function Part({ kind, size, space, title, count, hint, more, children }: { readonly kind: SpaceKind; readonly size: WidgetSize; readonly space: SpaceRef; readonly title?: string; readonly count?: number; readonly hint?: string | undefined; readonly more?: More; readonly children: ReactNode }) {
   const here = useContext(SpaceHere);
   const named = here !== space.slug;
   const name = title ?? WIDGETS[kind].name;
@@ -65,7 +65,7 @@ function Part({ kind, size, space, title, count, hint, more, children }: { reado
   );
 }
 
-const None = ({ children }: { readonly children: string }) => <p className="ov-none">{children}</p>;
+export const None = ({ children }: { readonly children: string }) => <p className="ov-none">{children}</p>;
 
 const TONE = { 'on track': 'ok', watch: 'warn', 'at risk': 'bad' } as const;
 
@@ -117,6 +117,15 @@ export function HealthWidget({ data, size }: { readonly data: WidgetData['space-
           <span />
         )}
         <p className="ov-story">{h.story.map((p, i) => (p.href ? <a key={i} href={p.href}>{p.text}</a> : <span key={i}>{p.text}</span>))}</p>
+        {h.why.length ? (
+          <ul className="ov-why" aria-label="What sets it">
+            {h.why.map((c) => (
+              <li key={c.text} {...(c.tone ? { 'data-tone': c.tone } : {})}>
+                {c.text}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {size === 'l' ? (
           <p className="ov-by">
             {h.set ? `Set by ${nameOf(h.set.by)}, ${whenText(h.set.on)}${h.set.story ? '' : '; the story is drafted from the facts'}.` : 'Drafted from the facts.'}
@@ -124,7 +133,7 @@ export function HealthWidget({ data, size }: { readonly data: WidgetData['space-
               <>
                 {' '}
                 <button type="button" className="ov-link" onClick={() => setEditing(true)}>
-                  {h.set ? 'Change it' : 'Set the word and story yourself'}
+                  {h.set ? 'Change it' : 'Set the word yourself'}
                 </button>
               </>
             ) : null}
@@ -207,12 +216,6 @@ export function GoalsPart({ data, size }: { readonly data: WidgetData['space-goa
   if (isUnread(data)) return <Missing kind="space-goals" size={size} icon="target" why={data.missing} />;
   const g = data.pace;
   if (!g) return <Part kind="space-goals" size={size} space={data.space}><EmptyState spot="space-goals" size={size} /></Part>;
-  if (size === 's')
-    return (
-      <Part kind="space-goals" size={size} space={data.space} more={{ href: `${data.space.href}/goals`, text: 'Goals' }}>
-        {g.rows.length ? <Mini rows={g.rows.slice(0, SMALL).map(goalRow)} /> : <EmptyState spot="space-goals" size={size} />}
-      </Part>
-    );
   return (
     <Part kind="space-goals" size={size} space={data.space} hint={`${plural(g.daysLeft, 'day')} left in ${g.year}`} more={{ href: `${data.space.href}/goals?year=${g.year}`, text: 'Goals' }}>
       {g.rows.length ? <Few items={g.rows} keep={keep('space-goals', size, g.rows.length)} word="goals">{(rows) => <GoalBars g={{ ...g, rows }} />}</Few> : <EmptyState spot="space-goals" size={size} />}
@@ -223,14 +226,6 @@ export function GoalsPart({ data, size }: { readonly data: WidgetData['space-goa
 export function DecidedWidget({ data, size }: { readonly data: WidgetData['space-decided']; readonly size: WidgetSize }) {
   if (isUnread(data)) return <Missing kind="space-decided" size={size} icon="record" why={data.missing} />;
   const r = data.room;
-  if (size === 's') {
-    const rows: MiniRow[] = [...r.ruling.map((d) => ({ key: d.ref, href: d.href, title: d.title, word: 'Your ruling', tone: 'ask' as const })), ...r.decided.map((d) => ({ key: d.ref, href: d.href, title: d.title, word: calendarDay(d.on) }))];
-    return (
-      <Part kind="space-decided" size={size} space={data.space} more={{ href: `${data.space.href}/records`, text: 'Records' }}>
-        {rows.length ? <Mini rows={rows.slice(0, SMALL)} /> : <None>Nothing accepted this week, and no record waits on your ruling.</None>}
-      </Part>
-    );
-  }
   return (
     <Part kind="space-decided" size={size} space={data.space} count={r.decidedTotal} hint={`this week, ${r.accepted} in all${r.proposed ? `, ${r.proposed} proposed` : ''}`} more={{ href: `${data.space.href}/records`, text: 'Records' }}>
       {r.decided.length ? (

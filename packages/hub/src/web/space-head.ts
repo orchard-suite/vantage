@@ -75,8 +75,10 @@ export function spacePills(ws: AccessibleWorkspace): SpacePill[] {
   return [{ word: level.charAt(0).toUpperCase() + level.slice(1), ...(level === 'restricted' ? { warn: true as const } : {}), title: `Who can see it: ${LEVEL_WHO[level]}${work}` }, ...(access ? [{ word: access }] : [])];
 }
 
-function scopeCard(s: WorkspaceScope, axis: ScopeCard['axis'], shown?: string): ScopeCard {
-  return { axis, name: s.name, above: s.above.map((a) => a.name), fields: s.profile.filter((f) => !(f.field === 'description' && f.value === shown)).map((f) => ({ title: fieldTitle(f.field), value: f.value, ...(f.from ? { from: f.from } : {}) })) };
+/** Where a scope sits; a space named for its own scope reads from the one above it, so it never says it is part of itself. */
+function scopeCard(s: WorkspaceScope, axis: ScopeCard['axis'], space: string, shown?: string): ScopeCard {
+  const lift = axis === 'owner' && s.name === space && s.above.length > 0;
+  return { axis, name: lift ? s.above[0]!.name : s.name, above: (lift ? s.above.slice(1) : s.above).map((a) => a.name), fields: s.profile.filter((f) => !(f.field === 'description' && f.value === shown)).map((f) => ({ title: fieldTitle(f.field), value: f.value, ...(f.from ? { from: f.from } : {}) })) };
 }
 
 /** The line under a space's title: where it sits, or who reads an area. */
@@ -93,9 +95,10 @@ export function spaceHead(o: { readonly ws: AccessibleWorkspace; readonly userId
   const lock = workspaceLock(ws);
   const where = whereOf(ws, o.scope, o.program);
   const home = ws.kind === 'area' ? o.workspaces.find((w) => w.id === ws.area_of) : undefined;
+  const name = spaceArea(ws) && ws.area_name ? ws.area_name : spaceName(ws, o.userId);
   return {
     slug: ws.slug,
-    name: spaceArea(ws) && ws.area_name ? ws.area_name : spaceName(ws, o.userId),
+    name,
     kind: ws.kind,
     author: ws.role === 'author',
     visiting: o.visiting,
@@ -105,7 +108,7 @@ export function spaceHead(o: { readonly ws: AccessibleWorkspace; readonly userId
     ...(v.mirror ? { mirror: { tracker: trackerName(v.mirror.tracker), project: v.mirror.project, live: v.mirror.live } } : {}),
     ...(v.sister ? { under: v.sister } : {}),
     copies: v.mirrors.map((x) => ({ slug: x.slug, name: x.name, ...(x.tracker && x.project ? { from: { tracker: trackerName(x.tracker), project: x.project, live: x.live } } : {}) })),
-    scopes: [...(o.scope ? [scopeCard(o.scope, 'owner')] : []), ...(o.program ? [scopeCard(o.program, 'program')] : [])],
+    scopes: [...(o.scope ? [scopeCard(o.scope, 'owner', name)] : []), ...(o.program ? [scopeCard(o.program, 'program', name)] : [])],
     ...(home ? { home: { slug: home.slug, name: spaceName(home, o.userId) } } : {}),
   };
 }

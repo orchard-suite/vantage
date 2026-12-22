@@ -4,6 +4,7 @@
  * total, so the card and each part answer inside their size. Every query
  * reads the hub's own facts; nothing here is typed by a person.
  */
+import { LEAD_DAYS } from '../web/room-words.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -34,8 +35,15 @@ export const PART_ROWS = 20;
 export const AGING_DAYS = 14;
 /** How far back a program reads what its agents' runs cost. */
 export const SPEND_DAYS = 30;
-/** A risk this exposed or more (of 25) counts against a program's health. */
-export const HIGH_EXPOSURE = 15;
+/** The days the pulse counts what shipped, and the days it counts what was filed. */
+export const PULSE_DAYS = 14;
+export const FILED_DAYS = 7;
+/**
+ * When an item last moved: its state's start, or its last activity when that
+ * came first, as on a mirrored item, whose state starts when the hub copied
+ * it and whose activity is its tracker's own last change (VAN-3076).
+ */
+const MOVED = 'least(i.state_since, i.active_at)';
 
 export interface Page<T> {
   readonly rows: readonly T[];
@@ -48,6 +56,8 @@ export interface ItemLine {
   readonly state: string;
   /** What the part says of it: a date, a wait, how long. */
   readonly note?: string;
+  /** The slug of the space that holds it, for its link. */
+  readonly workspace?: string;
 }
 
 export interface RoadmapHorizon {
@@ -123,6 +133,8 @@ export interface ProgramFacts {
   readonly insights: Page<InsightRow>;
   readonly departures: Page<Departure>;
   readonly agents: { readonly load: readonly AgentLoad[]; readonly delegated: number; readonly spend: readonly Spend[] };
+  /** Work done in the last PULSE_DAYS, and filed in the last FILED_DAYS; roadmap items closed and insights acted on in the last PULSE_DAYS; the middle days from filed to shipped over the last LEAD_DAYS, when any shipped. */
+  readonly pulse: { readonly shipped: number; readonly filed: number; readonly closed: number; readonly acted: number; readonly lead?: number };
 }
 
 const ROOT = "coalesce(k.root, '')";
@@ -153,11 +165,11 @@ async function page(ctx: AppContext, w: Where, from: string, cond: string, order
   return { rows, total };
 }
 
-const line = (r: Record<string, unknown>, note?: string): ItemLine => ({ key: String(r['key']), title: String(r['title']), state: String(r['state']), ...(note ? { note } : {}) });
+const line = (r: Record<string, unknown>, note?: string): ItemLine => ({ key: String(r['key']), title: String(r['title']), state: String(r['state']), ...(note ? { note } : {}), ...(typeof r['ws'] === 'string' ? { workspace: r['ws'] } : {}) });
 /** Whole days from a time or a day to today. */
 const days = (from: unknown, today: string): number => Math.max(0, Math.floor((Date.parse(`${today}T23:59:59Z`) - new Date(from as string | Date).getTime()) / 86_400_000));
 const ITEMS = 'items i join item_kinds k on k.id = i.kind_id';
-const BASIC = 'i.key, i.title, i.state';
+const BASIC = 'i.key, i.title, i.state, (select w.slug from workspaces w where w.id = i.workspace_id) as ws';
 
 async function roadmap(ctx: AppContext, w: Where): Promise<RoadmapHorizon[]> {
   const counts = await ctx.dbRead.query<{ horizon: string | null; state: string; n: number }>(`select i.labels ->> 'horizon' as horizon, i.state, count(*)::int as n from ${ITEMS} where ${w.sql} and ${ROOT} = 'roadmap-item' group by 1, 2`, w.params);
@@ -213,10 +225,10 @@ async function late(ctx: AppContext, w: Where, today: string): Promise<{ overdue
   const due = "coalesce(i.labels ->> 'due', i.labels ->> 'end')";
   const n = w.next;
   const overdue = await page(ctx, w, ITEMS, `${OPEN} and ${WORK} and ${due} ~ '^\\d{4}-\\d{2}-\\d{2}$' and ${due} < $${n}`, `${due}, i.key`, `${BASIC}, ${due} as due`, [today]);
-  const aging = await page(ctx, w, ITEMS, `i.class = 'in-progress' and ${WORK} and i.state_since < $${n}::date - ${AGING_DAYS}`, 'i.state_since, i.key', `${BASIC}, i.state_since`, [today]);
+  const aging = await page(ctx, w, ITEMS, `i.class = 'in-progress' and ${WORK} and ${MOVED} < $${n}::date - ${AGING_DAYS}`, `${MOVED}, i.key`, `${BASIC}, ${MOVED} as moved`, [today]);
   return {
     overdue: { rows: overdue.rows.map((r) => line(r, `due ${String(r['due'])}, ${days(r['due'], today)} days late`)), total: overdue.total },
-    aging: { rows: aging.rows.map((r) => line(r, `${days(r['state_since'], today)} days in ${String(r['state'])}`)), total: aging.total },
+    aging: { rows: aging.rows.map((r) => line(r, `${days(r['moved'], today)} days in ${String(r['state'])}`)), total: aging.total },
   };
 }
 
@@ -322,6 +334,16 @@ async function agents(ctx: AppContext, w: Where): Promise<ProgramFacts['agents']
   return { load: live.map((l) => ({ agent: names.get(l.agent) ?? 'an agent', items: l.keys })), delegated, spend: spend.map((s) => ({ currency: s.currency, amount: Number(s.amount), runs: Number(s.runs) })) };
 }
 
+async function pulse(ctx: AppContext, w: Where): Promise<ProgramFacts['pulse']> {
+  const done = `i.class = 'done' and i.state_since > now() - make_interval(days => ${PULSE_DAYS})`;
+  const r = await ctx.dbRead.query<{ shipped: number; filed: number; closed: number; acted: number; lead: number | null }>(
+    `select (percentile_cont(0.5) within group (order by extract(epoch from i.state_since - i.created_at)) filter (where i.class = 'done' and i.state_since > now() - make_interval(days => ${LEAD_DAYS}) and ${WORK}))::float as lead, count(*) filter (where ${done} and ${WORK})::int as shipped, count(*) filter (where i.created_at > now() - make_interval(days => ${FILED_DAYS}) and ${WORK})::int as filed, count(*) filter (where ${done} and ${LINES_UP})::int as closed, count(*) filter (where ${done} and ${ROOT} = 'insight')::int as acted from ${ITEMS} where ${w.sql}`,
+    w.params,
+  );
+  const lead = r[0]?.lead;
+  return { shipped: Number(r[0]?.shipped ?? 0), filed: Number(r[0]?.filed ?? 0), closed: Number(r[0]?.closed ?? 0), acted: Number(r[0]?.acted ?? 0), ...(lead != null ? { lead: Math.round((lead / 86_400) * 10) / 10 } : {}) };
+}
+
 /** The lineup's answer for the scope's roadmaps: each running initiative's next item. Items the reader may not see are left out. */
 async function nextUp(ctx: AppContext, w: Where): Promise<Pick<ProgramFacts, 'next' | 'goal'>> {
   const kinds = (await ctx.dbRead.query<{ id: string }>(`select distinct i.kind_id as id from ${ITEMS} where ${w.sql} and ${LINES_UP}`, w.params)).map((r) => r.id);
@@ -330,14 +352,14 @@ async function nextUp(ctx: AppContext, w: Where): Promise<Pick<ProgramFacts, 'ne
   const goal = goalOf(all);
   const keys = [...streams.flatMap((s) => [...(s.top ? [s.top.key] : []), ...(s.next ? [s.next.key] : []), ...s.skipped.map((x) => x.key)]), ...(goal ? [goal.goal.key, goal.first.key] : [])];
   const seen = new Set(keys.length ? (await ctx.dbRead.query<{ key: string }>(`select i.key from ${ITEMS} where ${w.sql} and i.key = any($${w.next}::text[])`, [...w.params, keys])).map((r) => r.key) : []);
-  const shown = goal && seen.has(goal.goal.key) && seen.has(goal.first.key) ? { goal: { key: goal.goal.key, title: goal.goal.title, first: { key: goal.first.key, title: goal.first.title, state: goal.first.state } } } : {};
+  const shown = goal && seen.has(goal.goal.key) && seen.has(goal.first.key) ? { goal: { key: goal.goal.key, title: goal.goal.title, first: { key: goal.first.key, title: goal.first.title, state: goal.first.state, workspace: goal.first.workspace } } } : {};
   const next = streams
     .filter((s) => !s.top || seen.has(s.top.key))
     .map((s) => ({
       stream: s.top ? `${s.top.key} ${s.top.title}` : 'work under no epic',
       running: s.running,
-      ...(s.next && seen.has(s.next.key) ? { next: { key: s.next.key, title: s.next.title, state: s.next.state } } : {}),
-      skipped: s.skipped.filter((x) => seen.has(x.key)).map((x) => ({ key: x.key, title: x.title, state: x.state, note: x.why })),
+      ...(s.next && seen.has(s.next.key) ? { next: { key: s.next.key, title: s.next.title, state: s.next.state, workspace: s.next.workspace } } : {}),
+      skipped: s.skipped.filter((x) => seen.has(x.key)).map((x) => ({ key: x.key, title: x.title, state: x.state, note: x.why, workspace: x.workspace })),
     }));
   return { next, ...shown };
 }
@@ -366,7 +388,7 @@ export async function programAhead(ctx: AppContext, p: Principal, scope: string)
 export async function programFacts(ctx: AppContext, p: Principal, scope: string, now = new Date()): Promise<ProgramFacts> {
   const today = dayOf(now);
   const w = await inScope(ctx, p, scope);
-  const [up, loose, road, ms, wait, lateWork, over, money, shipped, closed, uncertified, ask, props, risks, requests, insights, dep, load] = await Promise.all([
+  const [up, loose, road, ms, wait, lateWork, over, money, shipped, closed, uncertified, ask, props, risks, requests, insights, dep, load, beat] = await Promise.all([
     nextUp(ctx, w),
     stray(ctx, w),
     roadmap(ctx, w),
@@ -385,6 +407,7 @@ export async function programFacts(ctx: AppContext, p: Principal, scope: string,
     openInsights(ctx, p, scope, PART_ROWS),
     departures(ctx, p.orgId, scope, today),
     agents(ctx, w),
+    pulse(ctx, w),
   ]);
-  return { today, ...up, stray: loose, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, overruns: over, budgets: money, orphan: shipped, closing: closed, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load };
+  return { today, ...up, stray: loose, roadmap: road, milestones: ms, waits: wait, overdue: lateWork.overdue, aging: lateWork.aging, overruns: over, budgets: money, orphan: shipped, closing: closed, unproven: uncertified, asks: ask, proposals: props, risks, requests, insights, departures: dep, agents: load, pulse: beat };
 }

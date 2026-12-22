@@ -25,7 +25,7 @@ export const SIZE_WORD: Readonly<Record<WidgetSize, string>> = { s: 'Small', m: 
 /** The kinds Today shows, in the order it reads them within a column. */
 export const TODAY_KINDS = ['day', 'asks', 'sprout', 'journal', 'agents', 'delivered', 'goals', 'upkeep', 'shipped', 'programs'] as const;
 /** The parts of a space's Overview, in the order the hub lays them out. */
-export const SPACE_KINDS = ['space-health', 'space-work', 'space-orders', 'space-goals', 'space-incoming', 'space-decided', 'space-lead', 'space-next', 'space-agents', 'space-docs'] as const;
+export const SPACE_KINDS = ['space-health', 'space-moves', 'space-pulse', 'space-work', 'space-orders', 'space-goals', 'space-incoming', 'space-decided', 'space-lead', 'space-next', 'space-under', 'space-agents', 'space-docs'] as const;
 /** Every kind: Today's, then those only a dashboard holds. */
 export const WIDGET_KINDS = [...TODAY_KINDS, 'runs', 'panel', 'section', 'item', 'program', 'orrery', 'report', 'action', 'actions', 'analytics', ...SPACE_KINDS] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
@@ -87,6 +87,8 @@ export interface WidgetInfo {
   readonly here?: true;
   /** The gallery's shelf it is listed on. */
   readonly shelf: Shelf;
+  /** It leads its board, as the asks lead Today: a board that holds it sets it in a column of its own and the rest in a column beside it. */
+  readonly lead?: true;
 }
 
 export const WIDGETS: Readonly<Record<WidgetKind, WidgetInfo>> = {
@@ -111,15 +113,18 @@ export const WIDGETS: Readonly<Record<WidgetKind, WidgetInfo>> = {
   action: { name: 'Orrery action', need: 'always', icon: 'play', sizes: ['s', 'm'], shows: { s: 'Its name, its last run, and Run', m: 'What it does, its last run, and Run' }, spans: { s: 3, m: 6 }, ref: 'action', shelf: 'orrery' },
   actions: { name: 'Orrery actions', need: 'always', icon: 'grid', sizes: ['m', 'l'], shows: { m: 'The first 6 actions you may run, each with Run', l: 'Every action you may run, by group, each with Run' }, spans: { m: 6, l: 12 }, shelf: 'orrery' },
   'space-health': { name: 'How it is going', need: 'always', icon: 'chart', sizes: ['m', 'l'], shows: { m: 'Its health word and story', l: 'Its health word and story, who said so, and the owner\'s change' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-moves': { name: 'Next moves', need: 'always', icon: 'flag', sizes: ['l'], shows: { l: 'Every move that gets it going, ranked: the first, then what to unstick, decide, and tidy, each with its act' }, spans: { l: 8 }, ref: 'space', here: true, shelf: 'space', lead: true },
+  'space-pulse': { name: 'Two weeks', need: 'always', icon: 'chart', sizes: ['s'], shows: { s: 'What shipped, how long it took, what builds, and what came in and was decided' }, spans: { s: 4 }, ref: 'space', here: true, shelf: 'space' },
+  'space-under': { name: 'Under it', need: 'always', icon: 'program', sizes: ['s'], shows: { s: 'Each program or department under it, worst first, with its health and why' }, spans: { s: 4 }, ref: 'space', here: true, shelf: 'space' },
   'space-work': { name: 'Its work', need: 'always', icon: 'board', sizes: ['s', 'l'], shows: { s: 'How much moves, split by where it stands', l: 'Its work by where it is, each with its share' }, spans: { s: 4, l: 12 }, ref: 'space', here: true, shelf: 'space' },
-  'space-goals': { name: 'Its goals', need: 'always', icon: 'target', sizes: ['s', 'm', 'l'], shows: { s: 'The 3 goals furthest behind, each with how far along it is', m: 'The 4 goals furthest behind their own pace', l: 'Every goal for the year against its own pace' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
-  'space-decided': { name: 'Decided lately', need: 'always', icon: 'record', sizes: ['s', 'm', 'l'], shows: { s: 'What waits on your ruling, then the newest accepted this week, 3 in all', m: 'The 4 newest records accepted this week', l: 'Every record accepted this week' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-goals': { name: 'Its goals', need: 'always', icon: 'target', sizes: ['s', 'm', 'l'], shows: { s: 'The 5 goals furthest behind, each against its own pace', m: 'The 4 goals furthest behind their own pace', l: 'Every goal for the year against its own pace' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-decided': { name: 'Decided lately', need: 'always', icon: 'record', sizes: ['s', 'm', 'l'], shows: { s: 'The 3 newest accepted this week, or lately when none was', m: 'The 4 newest records accepted this week', l: 'Every record accepted this week' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
   'space-incoming': { name: 'Incoming', need: 'always', icon: 'inbox', sizes: ['s', 'm'], shows: { s: 'The 3 newest items filed this week, with who filed each', m: 'The 6 newest items filed this week, with who filed each' }, spans: { s: 4, m: 6 }, ref: 'space', here: true, shelf: 'space' },
   'space-lead': { name: 'How long work takes', need: 'always', icon: 'clock', sizes: ['s'], shows: { s: 'How many days work takes from filed to shipped, over the last 30 days and the 30 before' }, spans: { s: 4 }, ref: 'space', here: true, shelf: 'space' },
-  'space-next': { name: 'Next', need: 'always', icon: 'list', sizes: ['m', 'l'], shows: { m: 'The first 5 waiting to be picked up, in order, and the work stuck in review', l: 'Every item waiting to be picked up, in order, and the work stuck in review' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-next': { name: 'Next', need: 'always', icon: 'list', sizes: ['s', 'm', 'l'], shows: { s: 'The lineup: each epic Now and Next, and how many have no horizon', m: 'The first 5 waiting to be picked up, in order, and the work stuck in review', l: 'Every item waiting to be picked up, in order, and the work stuck in review' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
   'space-agents': { name: 'Agents on it', need: 'always', icon: 'bot', sizes: ['m', 'l'], shows: { m: 'The 4 newest agent runs on its work since last night', l: 'Every agent run on its work since last night' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
   'space-orders': { name: 'In motion', need: 'always', icon: 'send', sizes: ['s', 'm', 'l'], shows: { s: 'The 3 newest orders on its work, each with where it stands', m: 'The 3 newest orders on its work, with whose move it is', l: 'Every open order on its work, with whose move it is' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
-  'space-docs': { name: 'Docs', need: 'always', icon: 'page', sizes: ['m', 'l'], shows: { m: 'Its 4 newest documents', l: 'Its 6 newest documents, side by side' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-docs': { name: 'Docs', need: 'always', icon: 'page', sizes: ['s', 'm', 'l'], shows: { s: 'How many docs and records it keeps, and its standard', m: 'Its 4 newest documents', l: 'Its 6 newest documents, side by side' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
 };
 
 /** Where a widget sits on Today: the stage across the top, the asks' column, or the column of instruments beside it. */

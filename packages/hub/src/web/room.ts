@@ -29,6 +29,8 @@ import { DECIDED_DAYS, LANE, LEAD_DAYS, SHIPPED_DAYS, type RoomClass } from './r
 
 /** The most keys the review cluster names. */
 const CLUSTER_KEYS = 8;
+/** How many of the newest accepted records a space that decided nothing this week shows. */
+const LATEST = 3;
 
 /** Work that sits in review, as one cluster with one act. */
 export interface RoomReview {
@@ -90,6 +92,10 @@ export interface RoomModel {
   /** Records accepted this week, newest first, how many, and how many the space keeps accepted. */
   readonly decided: readonly Decision[];
   readonly decidedTotal: number;
+  /** The newest accepted records, whenever they were decided, for a space that decided nothing this week. */
+  readonly latest: readonly Decision[];
+  /** Every record in its registries. */
+  readonly records: number;
   readonly accepted: number;
   /** Proposed records in the space's registries. */
   readonly proposed: number;
@@ -148,7 +154,8 @@ export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id
   const since = dayOf(Date.now() - DECIDED_DAYS * 86_400_000);
   const all = records.flat();
   const accepted = all.filter((d) => d.status === 'accepted');
-  const recent = accepted.filter((d) => (d.decidedOn ?? d.updatedOn) >= since).sort((a, b) => (b.decidedOn ?? b.updatedOn).localeCompare(a.decidedOn ?? a.updatedOn));
+  const newest = [...accepted].sort((a, b) => (b.decidedOn ?? b.updatedOn).localeCompare(a.decidedOn ?? a.updatedOn));
+  const recent = newest.filter((d) => (d.decidedOn ?? d.updatedOn) >= since);
   const review = reviewCluster(flight.rows);
   const proposed = all.filter((d) => d.status === 'proposed');
   const mine = await ruleableIds(ctx.dbRead, p, proposed.map((d) => d.id));
@@ -172,6 +179,8 @@ export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id
     ordered: f?.ordered ?? false,
     decided: recent.slice(0, LANE),
     decidedTotal: recent.length,
+    latest: newest.slice(0, LATEST),
+    records: all.length,
     accepted: accepted.length,
     proposed: proposed.length,
     agents: runs.slice(0, LANE).map(roomRun),
