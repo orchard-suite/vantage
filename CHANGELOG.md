@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.157.1](https://github.com/orchard-suite/vantage/compare/v7.157.0...v7.157.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** a space's copies fit one line a tracker ([921a8b0](https://github.com/orchard-suite/vantage/commit/921a8b0575797ebf74a693e6dc45a98881a45f21))
+* **vantage:** name a stalled item's state as people do ([4aeac0a](https://github.com/orchard-suite/vantage/commit/4aeac0a75c5279aa21e869bc214900bd4540e6cf))
+
 ## [7.157.0](https://github.com/orchard-suite/vantage/compare/v7.156.0...v7.157.0) (2026-12-22)
 
 ### Features
