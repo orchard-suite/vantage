@@ -12,13 +12,15 @@
  * becomes of it. One the token cannot read is unreadable,
  * never closed. With `intake`, it also reads the open requests there meant
  * for this space that no item here names yet; with `answers`, the items
- * there that came from requests here (requests.ts). The connector reads
- * nothing else and writes nothing.
+ * there that came from requests here (requests.ts); with `scores`, how the
+ * jobs Vantage ships did there (scores.ts). The connector reads nothing
+ * else and writes nothing.
  */
 import { z } from 'zod';
 import type { Batch, BatchItem } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { readAnswers, readIntake } from './requests.ts';
+import { readScores } from './scores.ts';
 import { closedTicketItem, droppedTicketItem, ticketItem, unreadableTicketItem, type ClosedProof } from '../../tickets.ts';
 
 export const VantageHubConfigSchema = z
@@ -29,6 +31,7 @@ export const VantageHubConfigSchema = z
     repository: z.string().min(1).optional().describe('The repository whose releases running answers for, such as github.com/example/hub; an item a release of another repository carries is closed when it is done'),
     intake: z.string().min(1).max(1000).optional().describe("An item query on the other hub naming the requests this space builds, such as kind: ops/requests label: offering=shop: each open one no item here names yet comes in with its text, for a job here on intake to write its work"),
     answers: z.string().min(1).max(1000).optional().describe("An item query on the other hub naming the items that answer requests here, such as space: shop ref: OPS-*: each request one came from, by its ref or a came-from link, is accepted with that item as its proof"),
+    scores: z.boolean().optional().describe("Read how the jobs Vantage ships did there (VAN-3216): one entity for each, with its runs, its grade, and what people undid, while that organization shares its scores, read with a token one of its admins made"),
     tickets: z.array(z.string().min(1)).default([]).describe('Filled by the hub: the tickets items name'),
   })
   .strict();
@@ -118,6 +121,8 @@ export const vantageHubConnector: Connector<VantageHubConfig> = {
     log.info('vantage-hub tickets read', { tickets: tickets.length, open: items.length - count.closed - count.unreadable - count.waiting - count.dropped, ...count });
     const intake = config.intake ? await readIntake(ctx, hub, config.intake, new Set(config.tickets)) : undefined;
     if (intake || answers) log.info('vantage-hub requests read', { intake: intake?.length ?? null, answers: answers?.length ?? null });
-    yield { source: 'vantage-hub', observed: ctx.now().toISOString(), entities: [], relations: [], items, ...(intake ? { intake } : {}), ...(answers ? { answers } : {}) };
+    const scores = config.scores ? await readScores(ctx, hub) : [];
+    if (config.scores) log.info('vantage-hub scores read', { jobs: scores.length });
+    yield { source: 'vantage-hub', observed: ctx.now().toISOString(), entities: scores, relations: [], items, ...(intake ? { intake } : {}), ...(answers ? { answers } : {}) };
   },
 };

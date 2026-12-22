@@ -1,0 +1,5 @@
+version: 1
+criteria:
+  - { id: evidence, weight: 4, met: "Every record it would reopen names the work or the record that no longer fits it." }
+  - { id: kept, weight: 2, met: "Every record it keeps is named with why it still fits." }
+  - { id: whole, weight: 2, met: "It read every accepted record of the program, not a sample." }

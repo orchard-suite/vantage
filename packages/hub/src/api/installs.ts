@@ -20,6 +20,8 @@ import { changeRule, liveRules, makeRule, removeRule, RuleChangeSchema, RuleSche
 import { runNow } from '../jobs/run-now.ts';
 import { keepReport, ReportSchema } from '../jobs/report.ts';
 import { jobTemplates } from '../jobs/templates.ts';
+import { shippedJob, shippedJobs, shippedShelf } from '../jobs/shipped.ts';
+import { HUB_VERSION } from '../version.ts';
 import { addressesOf, metered, meterJson, readBack, visibleInstall, visibleInstalls, viewsOf } from '../jobs/view.ts';
 
 const ChangeBody = SettingsSchema.extend({ people: z.array(z.string().min(3)).max(500).optional() }).strict();
@@ -39,13 +41,27 @@ export function installRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ templates: read.templates, ...(read.error ? { error: read.error } : {}) });
   });
 
+  reg.add({ method: 'get', path: '/jobs/shipped', summary: "The jobs Vantage ships, at this hub's release (ORC-0060 point 5, VAN-3216): each job's template as the runtime takes it, and the shelf tools they name at the levels Vantage's API has. The runtime lays the estate's wiring on top", tag: 'jobs' });
+  app.get('/jobs/shipped', (c) => {
+    principal(c);
+    return c.json({ product: 'vantage', release: HUB_VERSION, templates: [...shippedJobs().values()].map((j) => ({ name: j.name, version: j.version, text: j.template })), shelf: shippedShelf() });
+  });
+
+  reg.add({ method: 'get', path: '/jobs/shipped/{name}', summary: 'One job Vantage ships: its template as the runtime takes it, its trigger, and its rubric', tag: 'jobs' });
+  app.get('/jobs/shipped/:name', (c) => {
+    principal(c);
+    const job = shippedJob(c.req.param('name'));
+    if (!job) throw new HttpError(404, `Vantage ships no job ${c.req.param('name')}; GET /jobs/shipped lists them`);
+    return c.json({ name: job.name, version: job.version, runs: job.runs, trigger: job.trigger, private: job.private, rubric: job.rubric, text: job.template });
+  });
+
   reg.add({ method: 'get', path: '/jobs/settings', summary: "The models a job may pick, the model the estate names as its strongest, and the organization's monthly cap on what jobs spend", tag: 'jobs' });
   app.get('/jobs/settings', async (c) => c.json(await jobSettings(ctx.db, principal(c).orgId)));
 
   reg.add({ method: 'put', path: '/jobs/settings', summary: "Set the models a job may pick, the model the estate names as its strongest (an install whose model is the word strongest runs on it), and the organization's monthly cap on what jobs spend, in US dollars (admin)", tag: 'jobs', body: { models: 'model names', strongest: 'a model name, or null for none', cap: 'dollars a month, or null for none' } });
   app.put('/jobs/settings', async (c) => c.json(await putJobSettings(ctx, principal(c), await body(c, JobSettingsSchema))));
 
-  reg.add({ method: 'get', path: '/installs', summary: "The job installs the caller sees, each with its meter: what its runs cost this month and by month, from the runtime's agent_run entries in the catalog, and what they changed here (every install for an admin)", tag: 'jobs', query: ['workspace'] });
+  reg.add({ method: 'get', path: '/installs', summary: "The job installs the caller sees, each with its meter: what its runs cost this month and by month, from the hub's own turns, what they changed here, and how a reviewer graded them (every install for an admin)", tag: 'jobs', query: ['workspace'] });
   app.get('/installs', async (c) => {
     const p = principal(c);
     const slug = c.req.query('workspace');

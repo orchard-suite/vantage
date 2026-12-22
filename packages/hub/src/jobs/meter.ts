@@ -1,51 +1,50 @@
 /**
- * Each job's meter (VAN-3082, ORC-0062 point 9). The runtime records every
- * run in the catalog as an `agent_run` entry naming its workspace, its
- * install, its person, and its cost; the hub reads those entries through
- * its catalog setting (CATALOG_ASK) and keeps none of its own. Beside them
- * it counts what only it knows: the fires it held back and why, and what
- * each install's runs changed here (the changes, the ones a person undid,
+ * Each job's meter (VAN-3082, ORC-0062 point 9). Every fired job runs as a
+ * conversation on the shared host, and the hub counts each run from its
+ * own rows: the fire, the conversation it runs as, and the turns it spent,
+ * which name the run and outlive the conversation. The catalog lists each
+ * run for the estate; the hub reads none of it back. Beside the runs it
+ * counts the fires it held back and why, and what each install's runs
+ * changed here (the changes, the ones a person undid or changed again,
  * and the proposals accepted and declined), read by the runs' ids.
  */
-import { z } from 'zod';
 import type { AppContext } from '../context.ts';
-import { secretResolver } from '../secrets.ts';
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
 import { addMonths, monthKey, monthStart } from '../day.ts';
-import { catalogAsk } from '../catalog/setting.ts';
-import { ASK_TIMEOUT_MS } from '../catalog/ask.ts';
 import { eventOf, keyed, runKeys } from '../models/event-keys.ts';
 import { runStand } from './run-state.ts';
 
-/** The catalog blueprint the runtime records each run in. */
-export const RUN_BLUEPRINT = 'agent_run';
-/** How long one organization's runs, once read, answer again before the catalog is asked anew. */
+/** How long one organization's runs, once read, answer again before they are read anew. */
 export const METER_TTL_MS = 60_000;
 /** How many months a meter reads back. */
 export const METER_MONTHS = 6;
+/** How long after a run a person's change to what it made counts as reworking it (VAN-3216). */
+export const REWORK_DAYS = 7;
+/** The most of a run's last words its summary keeps. */
+const SUMMARY_MAX = 2_000;
 
-const COLUMNS = ['install', 'person', 'state', 'cost_usd', 'requested_at', 'run_id', 'started_at', 'ended_at', 'summary', 'url', 'log_url', 'held', 'version', 'model'] as const;
-
-/** One run of an installed job, as the catalog has it. */
+/** One run of an installed job, as the hub counts it. */
 export interface JobRun {
   readonly install: string;
   /** A personal job's person, by address. */
   readonly person: string | null;
   readonly state: string;
-  /** Its cost in US dollars, or null while the runtime could not price it. */
+  /** Its cost in US dollars: what its turns spent. */
   readonly cost: number | null;
   readonly at: string;
   readonly run: string | null;
-  /** When its first sandbox started and when it ended, while the runtime said. */
+  /** When its conversation started and when it last moved, once it has one. */
   readonly started: string | null;
   readonly ended: string | null;
-  /** How it ended, in its agent's words. */
+  /** How it ended, in its agent's words: read only where it is told (runSummary). */
   readonly summary: string | null;
-  /** Its page and its log at the runtime. */
+  /** Its page and its log at the runtime, which the hub no longer reads. */
   readonly url: string | null;
   readonly log: string | null;
-  /** Why the runtime holds it back from starting, while it waits its turn. */
+  /** Why the runtime holds it back from starting; the hub holds its own fires back before they go. */
   readonly held: string | null;
-  /** The job version it ran and its model, when the runtime said. */
+  /** The template version it went at and the model its last turn ran on. */
   readonly version?: number;
   readonly model?: string;
 }
@@ -66,68 +65,95 @@ export interface InstallMeter {
   readonly people: ReadonlyMap<string, { readonly spent: number; readonly runs: number }>;
 }
 
-/** The runs of an organization, read once a minute at most, or why the catalog did not answer. */
+/** The runs of an organization, read once a minute at most. */
 export interface Runs {
   readonly rows: readonly JobRun[];
   readonly error?: string;
 }
 
-const QueryAnswer = z.object({ columns: z.array(z.unknown()).default([]), rows: z.array(z.object({ values: z.array(z.unknown()) }).loose()).default([]), truncated: z.boolean().optional() }).loose();
-
 const cache = new Map<string, { at: number; runs: Runs }>();
 
-/** Forgets what was read, so the next read asks the catalog: a test's fresh start. */
+/** Forgets what was read, so the next read counts again: a test's fresh start. */
 export const forgetRuns = (): void => cache.clear();
 
-const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : Array.isArray(v) && typeof v[0] === 'string' ? v[0] : null);
-/** A run's version and model, each only when the runtime said. */
-const withOf = (version: number | null, model: string | null): Pick<JobRun, 'version' | 'model'> => ({ ...(version !== null ? { version } : {}), ...(model ? { model } : {}) });
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(Number(v)) ? Number(v) : null);
+interface RunRow {
+  readonly install_id: string;
+  readonly person: string | null;
+  readonly run: string;
+  readonly at: Date;
+  readonly version: number | null;
+  readonly state: string | null;
+  readonly queued: boolean;
+  readonly started: Date | null;
+  readonly moved: Date | null;
+  readonly cost: number | null;
+  readonly turns: number;
+  readonly model: string | null;
+}
 
-/**
- * The runs of installed jobs in the months the meter reads, from the
- * catalog. Undefined when the hub reads no catalog. A catalog that fails
- * answers no rows and says why; it is asked again on the next read.
- */
-export async function jobRuns(ctx: AppContext, orgId: string, now = new Date()): Promise<Runs | undefined> {
-  const setting = catalogAsk(ctx.config);
-  if (!setting) return undefined;
+/** How a run stands from its conversation: queued while its brief waits, else the conversation's state; a run whose conversation is gone ran when it spent a turn. */
+function stateOf(r: RunRow): string {
+  if (r.state === null) return r.turns > 0 ? 'done' : 'sent';
+  return r.queued ? 'queued' : r.state;
+}
+
+/** The sent runs of installed jobs in the months the meter reads, counted from the hub's own rows. */
+export async function jobRuns(ctx: AppContext, orgId: string, now = new Date()): Promise<Runs> {
   const hit = cache.get(orgId);
   if (hit && now.getTime() - hit.at < METER_TTL_MS) return hit.runs;
-  const log = ctx.log.child({ task: 'jobs.meter', orgId });
   const started = Date.now();
   const since = addMonths(monthStart(now), -(METER_MONTHS - 1));
-  try {
-    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log)(setting.token);
-    const res = await ctx.fetch(`${setting.url}/v1/query`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
-      body: JSON.stringify({ sources: [{ blueprint: RUN_BLUEPRINT, clauses: [{ field: 'install', op: 'exists', value: '' }, { field: 'requested_at', op: 'gte', value: since.toISOString() }] }], columns: COLUMNS }),
-    });
-    const said = await res.text();
-    if (!res.ok) throw new Error(`the catalog answered ${res.status}: ${said.slice(0, 200)}`);
-    const answer = QueryAnswer.parse(said ? JSON.parse(said) : {});
-    // One catalog serves every organization of the hub: each keeps only the runs of its own installs.
-    const ours = new Set((await ctx.db.query<{ id: string }>('select id from job_installs where org_id = $1', [orgId])).map((r) => r.id));
-    const rows: JobRun[] = [];
-    for (const r of answer.rows) {
-      const [install, person, state, cost, at, run, started, ended, summary, url, log, held, version, model] = COLUMNS.map((_, n) => r.values[n]);
-      const id = text(install);
-      const when = text(at);
-      if (!id || !when || !ours.has(id)) continue;
-      rows.push({ install: id, person: text(person)?.toLowerCase() ?? null, state: text(state) ?? 'unknown', cost: num(cost), at: new Date(when).toISOString(), run: text(run), started: text(started), ended: text(ended), summary: text(summary), url: text(url), log: text(log), held: text(held), ...withOf(num(version), text(model)) });
-    }
-    if (answer.truncated) log.warn('jobs.meter.truncated', { rows: rows.length });
-    log.info('jobs.meter.read', { rows: rows.length, ms: Date.now() - started });
-    const runs = { rows };
-    cache.set(orgId, { at: now.getTime(), runs });
-    return runs;
-  } catch (err) {
-    const error = (err as Error).name === 'TimeoutError' ? 'the catalog did not answer in time' : (err as Error).message;
-    log.warn('jobs.meter.failed', { error, ms: Date.now() - started });
-    return { rows: [], error };
-  }
+  const rows = await ctx.db.query<RunRow>(
+    `select f.install_id, lower(u.email) as person, f.run, f.at, f.version, c.state,
+            exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state = 'queued') as queued,
+            c.created_at as started, c.updated_at as moved, t.cost, coalesce(t.turns, 0) as turns, t.model
+       from job_fires f
+       left join users u on u.id = f.person
+       left join sprout_conversation_rows c on c.job_run = f.run
+       left join lateral (select sum(cost_usd)::float8 as cost, count(*)::int as turns, (array_agg(model order by created_at desc))[1] as model
+                            from sprout_turns t where t.org_id = f.org_id and t.run = f.run) t on true
+      where f.org_id = $1 and f.at >= $2 and f.sent_at is not null`,
+    [orgId, since],
+  );
+  const out: JobRun[] = rows.map((r) => {
+    const state = stateOf(r);
+    const end = runEnd(state);
+    return {
+      install: r.install_id,
+      person: r.person,
+      state,
+      cost: r.cost ?? 0,
+      at: new Date(r.at).toISOString(),
+      run: r.run,
+      started: r.started ? new Date(r.started).toISOString() : null,
+      ended: end && r.moved ? new Date(r.moved).toISOString() : null,
+      summary: null,
+      url: null,
+      log: null,
+      held: null,
+      ...(r.version !== null ? { version: r.version } : {}),
+      ...(r.model ? { model: r.model } : {}),
+    };
+  });
+  ctx.log.info('jobs.meter.read', { orgId, rows: out.length, ms: Date.now() - started });
+  const runs = { rows: out };
+  cache.set(orgId, { at: now.getTime(), runs });
+  return runs;
+}
+
+/** A run's last words: the last block of text its last turn wrote, which is how it says it ended. Null when it wrote none, or its conversation is gone. */
+export async function runSummary(db: Db, run: string): Promise<string | null> {
+  const r = await maybe<{ text: string | null }>(
+    db,
+    `with c as (select id from sprout_conversation_rows where job_run = $1),
+          last as (select e.body->>'turn' as turn, e.body->>'block' as block from sprout_events e, c
+                    where e.conversation_id = c.id and e.body->>'kind' = 'text' order by e.seq desc limit 1)
+     select string_agg(e.body->>'delta', '' order by e.seq) as text from sprout_events e, c, last
+      where e.conversation_id = c.id and e.body->>'kind' = 'text' and e.body->>'turn' = last.turn and e.body->>'block' = last.block`,
+    [run],
+  );
+  const text = r?.text?.trim();
+  return text ? text.slice(-SUMMARY_MAX) : null;
 }
 
 /** What one install's runs spent since a moment: the part of its budget's window it used. */
@@ -188,6 +214,11 @@ export interface HubCounts {
   /** Stale items its runs said still hold (VAN-3111), and how many of those a person sent back to be shaped before anyone approved them again. */
   readonly verdicts: number;
   readonly overturned: number;
+  /** Its changes a person changed again within REWORK_DAYS. */
+  readonly reworked: number;
+  /** Its runs a reviewer graded (VAN-3216), and their mean grade, 0 to 1; null while none is. */
+  readonly graded: number;
+  readonly grade: number | null;
   /** Each person's last run that went out, newest first, with what it did for them on their Desk (VAN-5022): counts only, never what it moved. */
   readonly people: readonly PersonRun[];
 }
@@ -219,9 +250,11 @@ export async function hubCounts(ctx: AppContext, orgId: string, installs: readon
   );
   const holds = await ctx.db.query<{ install_id: string; held: string; n: number }>('select install_id, held, count(*)::int as n from job_fires where org_id = $1 and install_id = any($2::text[]) and at >= $3 and held is not null group by install_id, held order by n desc', [orgId, installs, since]);
   const refusals = await ctx.db.query<{ install_id: string; refused: string; n: number }>('select install_id, refused, count(*)::int as n from job_fires where org_id = $1 and install_id = any($2::text[]) and at >= $3 and refused is not null group by install_id, refused order by n desc, max(at) desc', [orgId, installs, since]);
-  const work = await ctx.db.query<{ install_id: string; changes: number; undone: number; accepted: number; declined: number; verdicts: number; overturned: number }>(
+  const work = await ctx.db.query<{ install_id: string; changes: number; undone: number; accepted: number; declined: number; verdicts: number; overturned: number; reworked: number }>(
     `select f.install_id,
             (select count(*)::int from ${OF_RUNS} rk) as changes,
+            (select count(*)::int from ${OF_RUNS} rk ${eventOf('rk', 'e')}
+              where exists (select 1 from item_events m where m.item_id = e.item_id and m.position > e.position and m.actor_kind in ('person', 'token') and m.type in ('changed', 'moved') and m.at <= e.at + make_interval(days => ${REWORK_DAYS}) offset 0)) as reworked,
             (select count(*)::int from undone_events u where u.org_id = $1 and u.run = any(array_agg(f.run))) as undone,
             (select count(distinct e.item_id)::int from ${OF_RUNS} rk ${eventOf('rk', 'e')} join items i on i.id = e.item_id where e.type = 'created' and i.state = 'accepted') as accepted,
             (select count(distinct e.item_id)::int from ${OF_RUNS} rk ${eventOf('rk', 'e')} join items i on i.id = e.item_id where e.type = 'created' and i.state = 'declined') as declined,
@@ -244,10 +277,12 @@ export async function hubCounts(ctx: AppContext, orgId: string, installs: readon
       group by l.install_id, u.email, l.person, l.at order by l.at desc`,
     [orgId, installs],
   );
+  const grades = await ctx.db.query<{ install_id: string; graded: number; grade: number | null }>('select install_id, count(*)::int as graded, avg(score)::float8 as grade from job_grades where org_id = $1 and install_id = any($2::text[]) and at >= $3 group by install_id', [orgId, installs, since]);
   for (const id of installs) {
     const f = fires.find((x) => x.install_id === id);
     const w = work.find((x) => x.install_id === id);
-    out.set(id, { fired: f?.fired ?? 0, held: f?.held ?? 0, refused: f?.refused ?? 0, refusals: refusals.filter((r) => r.install_id === id).map((r) => ({ why: r.refused, n: r.n })), holds: holds.filter((h) => h.install_id === id).map((h) => ({ why: h.held, n: h.n })), changes: w?.changes ?? 0, undone: w?.undone ?? 0, accepted: w?.accepted ?? 0, declined: w?.declined ?? 0, verdicts: w?.verdicts ?? 0, overturned: w?.overturned ?? 0, people: people.filter((x) => x.install_id === id).map((x) => ({ address: x.address, at: new Date(x.at).toISOString(), moved: x.moved, made: x.made, undone: x.undone, dismissed: x.dismissed })) });
+    const g = grades.find((x) => x.install_id === id);
+    out.set(id, { fired: f?.fired ?? 0, held: f?.held ?? 0, refused: f?.refused ?? 0, refusals: refusals.filter((r) => r.install_id === id).map((r) => ({ why: r.refused, n: r.n })), holds: holds.filter((h) => h.install_id === id).map((h) => ({ why: h.held, n: h.n })), changes: w?.changes ?? 0, undone: w?.undone ?? 0, accepted: w?.accepted ?? 0, declined: w?.declined ?? 0, verdicts: w?.verdicts ?? 0, overturned: w?.overturned ?? 0, reworked: w?.reworked ?? 0, graded: g?.graded ?? 0, grade: g?.grade ?? null, people: people.filter((x) => x.install_id === id).map((x) => ({ address: x.address, at: new Date(x.at).toISOString(), moved: x.moved, made: x.made, undone: x.undone, dismissed: x.dismissed })) });
   }
   return out;
 }

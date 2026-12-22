@@ -1,6 +1,6 @@
 /** A workspace job's delivery is its workspace's admins' (VAN-5040 point 8): each reads it on their Desk, each is told once, any may undo it, and no other member sees it. */
 import { describe, expect, test } from 'bun:test';
-import { seeded } from '../jobs/fixture.ts';
+import { ran, seeded } from '../jobs/fixture.ts';
 import { installJob } from '../jobs/install-write.ts';
 import { makeRule } from '../jobs/rules.ts';
 import { liveInstalls } from '../jobs/install.ts';
@@ -50,11 +50,11 @@ describe("a space job's delivery", () => {
   });
 
   test('tells each admin once, in the app, naming the space; no other member', async () => {
-    const { t, net, ada, bob, cy, tidy, fire, job } = await world();
+    const { t, ada, bob, cy, tidy, fire, job } = await world();
     const now = new Date();
     await fire('run-1', now);
     await note(t.ctx, job('run-1'), 'FW-1', 'Swept half of it.', 'n1');
-    net.runs = [[tidy.id, null, 'done', 0.1, now.toISOString(), 'run-1']];
+    await ran(t.ctx.db, { install: tidy.id, run: 'run-1', state: 'done', cost: 0.1, at: now.toISOString() });
     await endsPass(t.ctx, ada.principal.orgId, now);
     const told = async (p: Principal) => (await personNotifications(t.ctx, p.userId)).filter((n) => n.kind === 'job');
     for (const admin of [cy, ada]) {

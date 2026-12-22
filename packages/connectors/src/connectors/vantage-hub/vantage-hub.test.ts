@@ -46,3 +46,13 @@ test('work done on another hub closes a ticket only once the release running her
   const { batch: bare } = await runConnector(vantageHubConnector, fixtureContext(config(), hub('0.0.1').fetch, { HUB_TOKEN: 'hub-token' }), 'vantage-hub');
   expect((bare.items ?? []).filter((i) => i.status?.startsWith('Done')).map((i) => i.id)).toEqual(['HOME-2', 'HOME-3', 'HOME-4']);
 });
+
+test("a hub whose organization shares no scores brings no job in and fails nothing; one that shares brings each job's grade", async () => {
+  const job = { template: 'triage', version: 3, runs: 10, changes: 20, undone: 2, reworked: 4, declined: 1, overturned: 0, graded: 2, grade: 0.75, by: { version: {}, model: {}, guidance: {} }, installs: { live: 2, installed: 0, removed: 0, changed: 0, switched: 0 } };
+  const at = (shares: boolean): FetchLike => async () => (shares ? Response.json({ product: 'vantage', release: '7.150.0', days: 30, jobs: [job] }) : Response.json({ error: 'shares no scores' }, { status: 404 }));
+  const cfg = VantageHubConfigSchema.parse({ url: 'https://home.example.com', token: 'HUB_TOKEN', scores: true });
+  const { batch: none } = await runConnector(vantageHubConnector, fixtureContext(cfg, at(false), { HUB_TOKEN: 'hub-token' }), 'vantage-hub');
+  expect(none.entities).toEqual([]);
+  const { batch } = await runConnector(vantageHubConnector, fixtureContext(cfg, at(true), { HUB_TOKEN: 'hub-token' }), 'vantage-hub');
+  expect(batch.entities.map((e) => [e.id, e.facts?.grade, e.facts?.undone])).toEqual([['job:triage', 0.75, 0.1]]);
+});

@@ -16,15 +16,16 @@ import { sizeOverrun } from './size-overrun.ts';
 import { estimateHigh } from './estimate-high.ts';
 import { unusedSetup } from './unused-setup.ts';
 import { cardMisses } from './card-misses.ts';
+import { gradeLow } from './grade-low.ts';
 
-const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] } };
+const NONE: Facts = { today: '2026-12-01', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { roadmaps: [], seamless: [] }, grades: [] };
 const facts = (x: Partial<Facts>): Facts => ({ ...NONE, ...x });
 
 describe('detectors', () => {
   test('every detector finds nothing in an estate with nothing wrong, and each has its own id', () => {
     for (const d of DETECTORS) expect(d.detect(NONE)).toEqual([]);
     expect(new Set(DETECTORS.map((d) => d.id)).size).toBe(DETECTORS.length);
-    expect(DETECTORS.length).toBe(19);
+    expect(DETECTORS.length).toBe(20);
     // A person's load is a fact shown to them, never an insight (VAN-3088).
     expect(DETECTORS.map((d) => d.id)).not.toContain('owner-load');
   });
@@ -79,6 +80,12 @@ describe('detectors', () => {
     expect(found.length).toBe(1);
     expect(found[0]).toMatchObject({ subject: 'payments:USD', severity: 'high', facts: { week: '2026-11-30', rise: '3x', currency: 'USD' } });
     expect(found[0]!.evidence[1]).toEqual({ line: 'SW-4: 30.00 USD this week', address: 'SW-4#history' });
+  });
+
+  test('grade-low: a grade under half, or a fifth under its own weeks before, once three runs are graded; never one bad run', () => {
+    const g = (template: string, graded: number, grade: number, before: number | null) => ({ template, since: '2026-11-25', graded, grade, before, beforeGraded: before === null ? 0 : 12 });
+    const found = gradeLow.detect(facts({ grades: [g('triage', 4, 0.4, null), g('intake', 5, 0.6, 0.9), g('recheck', 5, 0.75, 0.9), g('goals', 1, 0.1, 0.9)] }));
+    expect(found.map((f) => [f.subject, f.severity, f.facts.grade])).toEqual([['job:triage', 'high', 0.4], ['job:intake', 'medium', 0.6]]);
   });
 
   test('came-back: an item that left done for an open state in the last two weeks; again only when it comes back again', () => {

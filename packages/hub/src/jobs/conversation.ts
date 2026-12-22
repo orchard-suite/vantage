@@ -2,8 +2,8 @@
  * A fired job runs as a conversation on the shared host (ORC-0077 point 1):
  * a job is a conversation like any other, on its template, whose first
  * message is the fire's brief. A personal job's conversation is its
- * person's; a space job's is its installer's, acting with the authority its
- * template grants. The runtime reads the job back with the conversation,
+ * person's; a space job's is its space's, which the space's owners read,
+ * and it runs with the authority its template grants. The runtime reads the job back with the conversation,
  * lends its tools the install's authority, and writes each turn as the
  * run's entry in the catalog, where the hub meters the install. So its
  * turns spend the install's budget, never its person's allowance, and it
@@ -82,6 +82,8 @@ export async function startJob(ctx: AppContext, orgId: string, fire: { readonly 
     if (!i) throw new Error(`install ${fire.install_id} is gone`);
     const row = await createConversation(ctx.db, { orgId, userId: fire.person ?? i.installedBy }, job.model ?? '', SHARED_HOST, job.template, job.run);
     id = row.id;
+    // A space job's conversation is its space's: the space's owners read it (ORC-0077 point 1).
+    if (i.mode === 'workspace') await ctx.db.query('update sprout_conversation_rows set space_id = $2 where id = $1', [id, i.workspaceId]);
   }
   if (!was?.sent) {
     await append(ctx.db, id, [{ kind: 'titled', title: `${job.template}: ${String(job.trigger['on'] ?? 'run')}`.slice(0, 200) }]);

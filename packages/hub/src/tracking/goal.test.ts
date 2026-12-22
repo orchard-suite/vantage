@@ -252,7 +252,7 @@ describe('goals', () => {
     expect((await readText(t.ctx, a, ['ADA-1#measure'])).text).toContain('read from catalog:svc-orders#open_incidents');
   });
 
-  test("the goals job's one read finds the day's year and next year's drafts, each once (guide#the-goals-job)", async () => {
+  test("the goals job's one read finds the day's year and next year's drafts, each once (jobs/goals)", async () => {
     const { t, ada } = await seeded();
     const a = ada.principal;
     await t.bearer('ben');

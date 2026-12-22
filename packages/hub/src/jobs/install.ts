@@ -61,6 +61,8 @@ export type JobTrigger =
   | { readonly on: 'triage'; readonly itself: boolean }
   /** Requests filed on another hub for the space that no item here answers yet (VAN-3213), as its `vantage-hub` connectors' intake reads them: once for each, and again a day later while none answers it. Workspace jobs only. */
   | { readonly on: 'intake' }
+  /** A sampled run of a job Vantage ships in the install's space (VAN-3216): the install is the space's reviewer, and grades it. Workspace jobs only. */
+  | { readonly on: 'review' }
   /** Nothing fires it: a live template's tools are called in Sprout, by a person who is there (ORC-0063). */
   | { readonly on: 'live' };
 
@@ -314,6 +316,8 @@ export interface JobSettings {
   /** The model the estate names as its strongest, which an install whose model is `strongest` runs on; null when it names none. */
   readonly strongest: string | null;
   readonly cap: number | null;
+  /** Whether another hub may read its jobs' scores, with a token an admin made (ORC-0084); off until an admin turns it on. */
+  readonly shareScores: boolean;
 }
 
 /** The model an install names to run on whichever model its estate calls strongest at each run. */
@@ -326,8 +330,8 @@ export const pickable = (s: Pick<JobSettings, 'models' | 'strongest'>): string[]
 export const modelFor = (i: Pick<Install, 'model'>, s: Pick<JobSettings, 'strongest'>): string | null => (i.model === STRONGEST ? s.strongest : i.model);
 
 export async function jobSettings(db: Db, orgId: string): Promise<JobSettings> {
-  const r = await maybe<{ models: string[]; strongest: string | null; cap: string | number | null }>(db, 'select models, strongest, cap from job_settings where org_id = $1', [orgId]);
-  return { models: r?.models ?? [], strongest: r?.strongest ?? null, cap: r?.cap === null || r?.cap === undefined ? null : Number(r.cap) };
+  const r = await maybe<{ models: string[]; strongest: string | null; cap: string | number | null; share_scores: boolean }>(db, 'select models, strongest, cap, share_scores from job_settings where org_id = $1', [orgId]);
+  return { models: r?.models ?? [], strongest: r?.strongest ?? null, cap: r?.cap === null || r?.cap === undefined ? null : Number(r.cap), shareScores: r?.share_scores ?? false };
 }
 
 /** For each of `workspaceIds`, what a reader sees on its Jobs page (every workspace job and live template, and the personal jobs that name them) and how many of those are on. */

@@ -1,10 +1,9 @@
 /** A job's run tells its person in the hub, and email for jobs is opt in (VAN-6006). */
 import { describe, expect, test } from 'bun:test';
-import { seeded } from './fixture.ts';
+import { ran, seeded } from './fixture.ts';
 import { makeRule } from './rules.ts';
 import { liveInstalls } from './install.ts';
 import { endsPass } from './ends.ts';
-import { forgetRuns } from './meter.ts';
 import { calledBy } from '../audit.ts';
 import { notify, notifyPerson, personNotifications, setChannels } from '../notify/notify.ts';
 
@@ -66,7 +65,7 @@ describe("a job's run and email", () => {
 
 describe("a job's run that ends", () => {
   test('tells its person once, in the inbox, and lets go of a run that never ends', async () => {
-    const { t, net, bob, install, fire, mailed } = await withJob();
+    const { t, bob, install, fire, mailed } = await withJob();
     const now = new Date();
     await fire('run-1', now);
     await fire('run-2', now);
@@ -74,10 +73,7 @@ describe("a job's run that ends", () => {
     // The first run made a page; a run that made nothing would tell nobody (VAN-5040).
     const home = (await t.ctx.db.query<{ id: string }>("select id from workspaces where kind = 'personal' and owner_user_id = $1", [bob.principal.userId]))[0]!.id;
     await t.ctx.db.query("insert into job_acts (id, org_id, run, install_id, template, person, kind, title, thing, workspace_id) values ('a1', $1, 'run-1', $2, 'day-brief', $3, 'made', 'Morning brief', 'document:d1', $4)", [bob.principal.orgId, install.id, bob.principal.userId, home]);
-    net.runs = [
-      [install.id, 'bob@example.com', 'done', 0.1, now.toISOString(), 'run-1'],
-      [install.id, 'bob@example.com', 'running', 0.1, now.toISOString(), 'run-2'],
-    ];
+    await ran(t.ctx.db, { install: install.id, run: 'run-1', state: 'done', cost: 0.1, at: now.toISOString() }, { install: install.id, run: 'run-2', state: 'running', cost: 0.1, at: now.toISOString() });
     expect(await endsPass(t.ctx, bob.principal.orgId, now)).toEqual({ told: 1, dropped: 1, open: 1 });
     const jobs = (await personNotifications(t.ctx, bob.principal.userId)).filter((n) => n.kind === 'job');
     expect(jobs.map((n) => n.title)).toEqual(['day-brief finished its run']);
@@ -85,8 +81,7 @@ describe("a job's run that ends", () => {
     expect(mailed()).toBe(0);
 
     // The next pass tells the second when it ends, and never the first again.
-    net.runs[1]![2] = 'failed';
-    forgetRuns();
+    await ran(t.ctx.db, { install: install.id, run: 'run-2', state: 'failed', cost: 0.1, at: now.toISOString() });
     expect(await endsPass(t.ctx, bob.principal.orgId, now)).toEqual({ told: 1, dropped: 0, open: 0 });
     const titles = (await personNotifications(t.ctx, bob.principal.userId)).filter((n) => n.kind === 'job').map((n) => n.title);
     expect(titles.sort()).toEqual(['day-brief ended its run with work left', 'day-brief finished its run']);
@@ -94,7 +89,7 @@ describe("a job's run that ends", () => {
   });
 
   test("hands a scheduled run's summary to its person's journal job, and never a run the journal started (JNL-5003)", async () => {
-    const { t, net, bob, install, fire } = await withJob();
+    const { t, bob, install, fire } = await withJob();
     const now = new Date();
     const setTrigger = (on: object) => t.ctx.db.query('update job_installs set trigger = $2 where id = $1', [install.id, JSON.stringify(on)]);
     const waiting = () => t.ctx.db.query<{ source: string; conversation: string; words: string }>("select source, conversation, words from journal_turns where user_id = $1 and state = 'waiting' order by conversation", [bob.principal.userId]);
@@ -103,7 +98,7 @@ describe("a job's run that ends", () => {
     // A run's words are what its agent said in the run's conversation; the runtime keeps no summary of it.
     await t.ctx.db.query("insert into sprout_conversation_rows (id, org_id, user_id, job_run) values ('cnv-brief', $1, $2, 'run-brief')", [bob.principal.orgId, bob.principal.userId]);
     await t.ctx.db.query(`insert into sprout_events (conversation_id, seq, body) values ('cnv-brief', 1, '{"kind":"text","turn":"t1","block":0,"delta":"The 10:00 review "}'), ('cnv-brief', 2, '{"kind":"text","turn":"t1","block":0,"delta":"moved to 2:00."}')`);
-    net.runs = [[install.id, 'bob@example.com', 'done', 0.1, now.toISOString(), 'run-brief']];
+    await ran(t.ctx.db, { install: install.id, run: 'run-brief', state: 'done', cost: 0.1, at: now.toISOString() });
     await endsPass(t.ctx, bob.principal.orgId, now);
     const sent = await waiting();
     expect(sent.map((w) => [w.source, w.conversation])).toEqual([['job', 'run-brief']]);
@@ -112,8 +107,7 @@ describe("a job's run that ends", () => {
     // A job its person's turns start is the journal job itself: its run would feed the journal its own words.
     await setTrigger({ on: 'turns' });
     await fire('run-journal', now);
-    net.runs.push([install.id, 'bob@example.com', 'done', 0.1, now.toISOString(), 'run-journal', now.toISOString(), now.toISOString(), 'Wrote the day.']);
-    forgetRuns();
+    await ran(t.ctx.db, { install: install.id, run: 'run-journal', state: 'done', cost: 0.1, at: now.toISOString(), summary: 'Wrote the day.' });
     await endsPass(t.ctx, bob.principal.orgId, now);
     expect((await waiting()).map((w) => w.conversation)).toEqual(['run-brief']);
   });

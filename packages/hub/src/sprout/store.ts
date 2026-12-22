@@ -43,6 +43,8 @@ export interface ConversationRow {
   readonly template: string | null;
   /** The fired job's run it is, null for a person's own (ORC-0077 point 1): its install's budget pays for it, and its person's list leaves it out. */
   readonly job_run: string | null;
+  /** A space job's conversation: the space it belongs to, whose owners read it (ORC-0077 point 1). */
+  readonly space_id: string | null;
   /** The item it was opened from, and how it works it: a step's button or Start (VAN-5085); none for a card's Ask. */
   readonly item_id: string | null;
   readonly works: Works | null;
@@ -146,9 +148,9 @@ export async function listConversations(db: Db, owner: Owner, limit: number): Pr
   return db.query<ConversationRow>('select * from sprout_conversations where org_id = $1 and user_id = $2 and job_run is null order by (settled_at is null) desc, updated_at desc limit $3', [owner.orgId, owner.userId, limit]);
 }
 
-/** The owner's conversation; one that is missing and one that is someone else's answer alike, so neither is told from the other. */
+/** The owner's conversation; one that is missing and one that is someone else's answer alike, so neither is told from the other. A space job's is its space's, never its installer's own. */
 export async function ownConversation(db: Db, owner: Owner, id: string): Promise<ConversationRow> {
-  const row = await maybe<ConversationRow>(db, 'select * from sprout_conversations where id = $1 and org_id = $2 and user_id = $3', [id, owner.orgId, owner.userId]);
+  const row = await maybe<ConversationRow>(db, 'select * from sprout_conversations where id = $1 and org_id = $2 and user_id = $3 and space_id is null', [id, owner.orgId, owner.userId]);
   if (!row) throw new HttpError(404, 'no such conversation');
   return row;
 }

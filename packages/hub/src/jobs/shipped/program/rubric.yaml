@@ -1,0 +1,6 @@
+version: 1
+criteria:
+  - { id: placed, weight: 3, met: "Each new roadmap item is placed under the outcome its work serves, sized, and ordered by the program's lines." }
+  - { id: policy, weight: 3, met: "It did only what its delegation's policy lists, and proposed the rest." }
+  - { id: insight, weight: 2, met: "Each new insight is worked to a change, a proposal, or a reason it needs none." }
+  - { id: why, weight: 1, met: "Each act carries a why a person can check." }

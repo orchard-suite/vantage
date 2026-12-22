@@ -58,6 +58,7 @@ import { deskActRoutes } from './desk.ts';
 import { feedRoutes } from './feed.ts';
 import { intakeRoutes } from './intake.ts';
 import { installRoutes } from './installs.ts';
+import { jobGradeRoutes } from './job-grades.ts';
 import { liveRoutes } from './live.ts';
 import { fileRoutes } from './files.ts';
 import { templateRoutes } from './templates.ts';
@@ -144,6 +145,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', delegationRoutes(ctx, reg));
   app.route('/', grantRoutes(ctx, reg));
   app.route('/', installRoutes(ctx, reg));
+  app.route('/', jobGradeRoutes(ctx, reg));
   app.route('/', liveRoutes(ctx, reg));
   app.route('/', fileRoutes(ctx, reg));
   app.route('/', routineRoutes(ctx, reg));

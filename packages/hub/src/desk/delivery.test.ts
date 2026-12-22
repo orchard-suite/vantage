@@ -1,6 +1,6 @@
 /** What a job's run made is its delivery (VAN-5040): read from the run's own events, opened and undone only by its person, and told once. */
 import { describe, expect, test } from 'bun:test';
-import { RUNNER, TEMPLATES } from '../jobs/fixture.ts';
+import { ran, RUNNER, TEMPLATES } from '../jobs/fixture.ts';
 import { makeRule } from '../jobs/rules.ts';
 import { liveInstalls } from '../jobs/install.ts';
 import { endsPass } from '../jobs/ends.ts';
@@ -17,13 +17,11 @@ import { deliveriesOf, deliveryHref } from './delivery.ts';
 
 const WORK = 'title: Home work\nkind: { prefix: HW, name: Home work, base: work-item }\nviews: []\n';
 
-/** The catalog and the job runtime, as the hub reaches them: the day brief template, and the runs each test names. */
-let runs: unknown[][] = [];
+/** The catalog and the job runtime, as the hub reaches them: the day brief template. */
 const network = Object.assign(
   async (input: string | URL | Request): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     if (url.includes('/v1/entities')) return Response.json({ entities: TEMPLATES });
-    if (url.includes('/v1/query')) return Response.json({ columns: ['install', 'person', 'state', 'cost_usd', 'requested_at', 'run_id'], rows: runs.map((values) => ({ blueprint: 'agent_run', key: String(values[5]), values })) });
     if (url === RUNNER.events || url.includes('/v1/ingest/')) return Response.json({}, { status: 202 });
     return new Response('{"error":"no route"}', { status: 404 });
   },
@@ -50,7 +48,6 @@ const shop = world(
 
 async function seeded() {
   forgetRuns();
-  runs = [];
   const t = await shop();
   const { grace, install } = t.made;
   const fire = (run: string, at = new Date()) => t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, cause, at, sent_at) values ($1, $2, $3, $4, $5, '{}', $6, $6)", [`f-${run}`, grace.principal.orgId, install, grace.principal.userId, run, at]);
@@ -111,10 +108,7 @@ describe("a job's delivery", () => {
     await fire('run-1', now);
     await fire('run-2', now);
     await note(t.ctx, job('run-1'), gate, 'The hinge came today.', 'n1');
-    runs = [
-      [install, 'grace@example.com', 'done', 0.1, now.toISOString(), 'run-1'],
-      [install, 'grace@example.com', 'done', 0.1, now.toISOString(), 'run-2'],
-    ];
+    await ran(t.ctx.db, { install, run: 'run-1', state: 'done', cost: 0.1, at: now.toISOString() }, { install, run: 'run-2', state: 'done', cost: 0.1, at: now.toISOString() });
     await endsPass(t.ctx, grace.principal.orgId, now);
     await endsPass(t.ctx, grace.principal.orgId, now);
     const told = (await personNotifications(t.ctx, grace.principal.userId)).filter((n) => n.kind === 'job');

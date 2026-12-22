@@ -1,0 +1,5 @@
+version: 1
+criteria:
+  - { id: facts, weight: 4, met: "Every sentence of the status rests on a fact the draft holds, cited as it." }
+  - { id: clashes, weight: 2, met: "The sweep files each real clash between the program's records, and no false one." }
+  - { id: owner-publishes, weight: 1, met: "The status waits for its owner to publish; the job never publishes it." }

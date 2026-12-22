@@ -102,6 +102,18 @@ export interface ScopeSpend {
   readonly top: readonly { readonly key: string; readonly amount: number }[];
 }
 
+/** How a reviewer graded one job Vantage ships here (VAN-3216): the last GRADE_DAYS, and the weeks before them. */
+export interface JobGrades {
+  readonly template: string;
+  /** The day the last GRADE_DAYS start. */
+  readonly since: string;
+  readonly graded: number;
+  readonly grade: number;
+  /** The mean grade of the weeks before, and how many runs it covers; null when none was graded. */
+  readonly before: number | null;
+  readonly beforeGraded: number;
+}
+
 /** A milestone whose forecast says when it lands. */
 export interface MilestoneLate {
   readonly key: string;
@@ -230,6 +242,8 @@ export interface Facts {
   readonly cardMisses: readonly WriterMisses[];
   /** The roadmaps' health (VAN-3067). */
   readonly health: Health;
+  /** Each job Vantage ships that a reviewer graded here lately. */
+  readonly grades: readonly JobGrades[];
 }
 
 export interface Detector {

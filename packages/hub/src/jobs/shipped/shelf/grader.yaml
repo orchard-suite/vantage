@@ -1,0 +1,10 @@
+# The Vantage hub, as the review job's own agent (VAN-3216): it reads the
+# space to check a run's claims and posts one grade. The hub refuses
+# every other change a review install's agent asks for.
+id: grader
+description: The Vantage hub, as the review job's own agent, in its install's space. Reads the space and posts a grade.
+levels:
+  - name: grade
+    description: Reads the run it grades, the guide, the jobs, and the space's items and pages, and posts one grade of that run.
+    paths: [/text/read, /items, /kinds, /jobs/review, /jobs/grades]
+    changes: true

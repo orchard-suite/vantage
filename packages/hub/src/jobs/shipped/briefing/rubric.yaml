@@ -1,0 +1,6 @@
+version: 1
+criteria:
+  - { id: waits, weight: 3, met: "Everything waiting on the person to decide or answer is on the page, and nothing that does not." }
+  - { id: due, weight: 2, met: "What is due or late is on the page, each as a link." }
+  - { id: changed, weight: 2, met: "What changed since the last briefing is there, or one line says nothing did." }
+  - { id: short, weight: 1, met: "The page is short and leaves out every empty part." }

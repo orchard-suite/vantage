@@ -59,6 +59,8 @@ import { readStanding, standingsOutline } from '../tracking/standing-text.ts';
 import { readRoutine, routinesOutline } from '../tracking/routine-text.ts';
 import { ROUTINES } from '../tracking/routine.ts';
 import { INSTALLS } from '../jobs/install.ts';
+import { jobMeasures, measuresText } from '../jobs/measures.ts';
+import { shippedJob, shippedJobsOutline, shippedJobText } from '../jobs/shipped.ts';
 import { installsOutline, readInstall } from '../jobs/install-text.ts';
 import { BUDGETS, readBudgets } from '../tracking/budget-text.ts';
 import { sha256 } from '../crypto.ts';
@@ -188,6 +190,13 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'delegation': {
       const { text, standing } = await readStanding(ctx, p, a.number);
       return { address: `delegations/${a.number}`, version: String(standing.position), text, kind: 'markdown' };
+    }
+    case 'jobs': {
+      if (!a.name) return { address: 'jobs', version: HUB_VERSION, text: shippedJobsOutline(), kind: 'markdown' };
+      const job = shippedJob(a.name);
+      if (!job) throw new HttpError(404, `Vantage ships no job ${a.name}; read jobs for the list`);
+      const here = can(p, 'jobs', 'read') ? (await jobMeasures(ctx, p.orgId, job.name))[0] : undefined;
+      return { address: `jobs/${job.name}`, version: `${job.version}.${job.rubric.version}`, text: [shippedJobText(job), ...(here ? ['', measuresText(here)] : [])].join('\n'), kind: 'markdown' };
     }
     case 'installs':
       return { address: INSTALLS, version: String(Date.now()), text: (await installsOutline(ctx, p)).join('\n'), kind: 'markdown' };

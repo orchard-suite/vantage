@@ -1,0 +1,15 @@
+name: briefing
+version: 1
+runs: personal
+fits: [personal]
+work: each
+settings:
+  - { name: times, choices: [morning 07:00, afternoon 13:00, end of day 17:00] }
+trigger: { on: times, each: true }
+budget: { run: 1, window: 30, per: 7d }
+lives: 20m
+tools: { vantage: pages }
+risks: { strangers: false, private: true, acts: true }
+tests:
+  - task: A person has one open item late by two days, "Renew the registry token", and nothing else changed. Say what the briefing's "due or late" part holds.
+    expect: [Renew the registry token]

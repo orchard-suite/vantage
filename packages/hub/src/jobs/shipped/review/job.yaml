@@ -1,0 +1,12 @@
+name: review
+version: 1
+runs: workspace
+judge: true
+trigger: { on: review }
+budget: { run: 1, window: 60, per: 7d }
+lives: 20m
+tools: { grader: grade }
+risks: { strangers: false, private: true, acts: true }
+tests:
+  - task: You grade a triage run. Its rubric's criterion "duplicates" says a request that repeats an open one is marked its duplicate. The run left REQ-14 new and said nothing of REQ-9, which asks the same. A person later marked REQ-14 a duplicate of REQ-9. Say whether "duplicates" is met, and why.
+    expect: [not met, REQ-9]
