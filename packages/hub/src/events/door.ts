@@ -22,6 +22,9 @@
  * event says is placed. A forge's event that a repository was pushed to is
  * the same kind of hint: each git connector that reads the repository runs
  * now, and reads it again before anything is kept (`sources/forge-heard.ts`).
+ * So is the estate's event that things changed: the hub looks again at each
+ * open step whose check looks at one of them or watches it, and a step ends
+ * only on what that look reads (`tracking/step-wake.ts`).
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -40,6 +43,7 @@ import { hearWaits, WAITS_EVENT } from '../catalog/waits.ts';
 import { hearRuns, RUNS_EVENT } from '../catalog/runs.ts';
 import { hearTickets, TRACKER_EVENT } from '../sources/mirror-heard.ts';
 import { FORGE_EVENT, hearPush } from '../sources/forge-heard.ts';
+import { hearThings, THINGS_EVENT } from '../tracking/step-wake.ts';
 
 /** The one type of event the door takes. */
 export const REQUEST_EVENT = 'vantage.request.filed';
@@ -73,10 +77,13 @@ const ForgeData = z
   })
   .strict();
 
+/** The things that changed, each by the address its own system gives it: a secret's or a setting's URL, a page here. */
+const ThingsData = z.object({ things: z.array(z.string().min(3).max(500)).min(1).max(1_000) }).strict();
+
 const TrackerData = z.object({ site: z.url().max(500), keys: z.array(z.string().min(3).max(100)).min(1).max(1_000) }).strict();
 
 /** What the door did with one event: a request filed, or the people whose approvals it reads again. */
-export type DoorAnswer = { readonly event: 'filed'; readonly answer: WriteAnswer } | { readonly event: 'heard'; readonly people: number } | { readonly event: 'heard'; readonly runs: number } | { readonly event: 'heard'; readonly mirrors: number; readonly tickets: number } | { readonly event: 'heard'; readonly connectors: number };
+export type DoorAnswer = { readonly event: 'filed'; readonly answer: WriteAnswer } | { readonly event: 'heard'; readonly people: number } | { readonly event: 'heard'; readonly runs: number } | { readonly event: 'heard'; readonly mirrors: number; readonly tickets: number } | { readonly event: 'heard'; readonly connectors: number } | { readonly event: 'heard'; readonly steps: number; readonly found: number };
 
 /** Takes one event after checking its sender: files the request it carries, or reads again what waits on the people it names. */
 export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Promise<DoorAnswer> {
@@ -120,7 +127,14 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
     ctx.log.info('events.door.heard', { client: app.client_id, event: event.id, type: event.type, repository: pushed.data.repository, ...heard });
     return { event: 'heard', ...heard };
   }
-  if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT}, ${WAITS_EVENT}, ${RUNS_EVENT}, ${TRACKER_EVENT}, or ${FORGE_EVENT}, not ${event.type}`);
+  if (event.type === THINGS_EVENT) {
+    const changed = ThingsData.safeParse(event.data);
+    if (!changed.success) throw badRequest(`a ${THINGS_EVENT} event's data is { things }: the address of each thing that changed, as its own system names it: ${changed.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
+    const heard = await hearThings(ctx, p.orgId, changed.data.things);
+    ctx.log.info('events.door.heard', { client: app.client_id, event: event.id, type: event.type, named: changed.data.things.length, ...heard });
+    return { event: 'heard', ...heard };
+  }
+  if (event.type !== REQUEST_EVENT) throw badRequest(`the event door takes type ${REQUEST_EVENT}, ${WAITS_EVENT}, ${RUNS_EVENT}, ${TRACKER_EVENT}, ${FORGE_EVENT}, or ${THINGS_EVENT}, not ${event.type}`);
   const data = RequestData.safeParse(event.data);
   if (!data.success) throw badRequest(`a ${REQUEST_EVENT} event's data is { title, body, scope, asker, kind, labels }: ${data.error.issues.map((i) => `${i.path.join('.') || 'data'} ${i.message}`).join('; ')}`);
   const d = data.data;

@@ -7,6 +7,7 @@ import { servedConfig } from '../scopes/catalog.ts';
 import { sourceById } from '../sources/repo.ts';
 import { findItem } from './access.ts';
 import { move, put } from './write.ts';
+import { fileStep } from './step-ask.ts';
 import { kindOf } from './kinds.ts';
 import { parseDocumentText } from '@vantage/model';
 
@@ -103,6 +104,25 @@ describe('a stage names a check, and its answer walks the item (VAN-3063)', () =
     expect(await answer(true, 'passed', 'AUTH-9')).toContain('check signoff answered for AUTH-9, which no item is');
     expect(await answer(true, 'passed', 'AUTH-1', 'smoke')).toContain('check smoke answered for AUTH-1, whose kind declares no such check');
     expect((await t.ctx.db.query("select 1 from item_events where type = 'checked'")).length).toBe(0);
+    await t.ctx.db.close();
+  });
+});
+
+describe('a step names a check, and the connector it names ends it (VAN-3188)', () => {
+  test('an open step is handed to its connector on every run, a pass ends it as the hub, and an answer that says the same again is kept once', async () => {
+    const { t, me, answer, served } = await seeded();
+    await put(t.ctx, me.principal, { kind: 'QA', title: 'Checkout takes a gift card', owner: 'me' }, 'r1');
+    await fileStep(t.ctx, me.principal, 'AUTH-1', { steps: [{ title: 'Turn the checkout flag on in the ops console', needs: 'sign-in', check: { connector: 'qa', path: '/flags/checkout', read: '$.enabled', pass: ['true'], found: 'The checkout flag is on.' } }] }, 's1');
+    const open = async () => (await findItem(t.ctx, me.principal, 'AUTH-1')).item.questions;
+    const name = `step:${(await open())[0]!.id}`;
+    expect(await served()).toEqual([{ item: 'AUTH-1', check: name, path: '/flags/checkout', method: 'GET', read: '$.enabled', pass: ['true'], timeout: 10 }]);
+    await answer(false, 'false', 'AUTH-1', name);
+    await answer(false, 'false', 'AUTH-1', name);
+    expect((await open()).length).toBe(1);
+    expect(await answer(true, 'true', 'AUTH-1', name)).toEqual([]);
+    expect(await open()).toEqual([]);
+    const events = await t.ctx.db.query<{ type: string; data: Record<string, unknown> }>("select type, data from item_events where type in ('checked', 'answered') order by position");
+    expect(events.map((e) => [e.type, e.data['pass'] ?? e.data['text']])).toEqual([['checked', false], ['checked', true], ['answered', 'The checkout flag is on.']]);
     await t.ctx.db.close();
   });
 });

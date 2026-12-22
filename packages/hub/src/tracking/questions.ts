@@ -24,6 +24,7 @@ import { requirePerson } from './apps.ts';
 import { append, HUB } from './store.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { askingSide } from './still-asked.ts';
+import type { StepLook } from './step-checks.ts';
 import { recordMiss, writerOf } from './card-misses.ts';
 import { keysIn } from '@vantage/model';
 import { asksHard } from '../writing/on-write.ts';
@@ -105,6 +106,8 @@ export interface QuestionCard {
   readonly step?: true | undefined;
   /** On a step: every open step on the item that asks the reader, oldest first, each with its own button; the card is one for all of them. */
   readonly steps?: readonly StepCard[] | undefined;
+  /** What the hub found done by itself among the steps asked beside these, as each check's own words: its person is not asked for them. */
+  readonly found?: readonly string[] | undefined;
   /** What happened on the item that led here, in the hub's words (VAN-0014 point 2). */
   readonly before?: string | undefined;
   /** What an answer in the reader's own words starts. */
@@ -126,11 +129,15 @@ export interface StepCard {
   readonly act?: { readonly act: GrantAct; readonly words: string } | undefined;
   /** Why it came after the person did this run's earlier steps. */
   readonly late?: string | undefined;
+  /** Why no machine can see whether it is done, so its person's word ends it. */
+  readonly unseen?: string | undefined;
+  /** What the hub last saw of it, when it says how the hub can tell it is done: its person's word ends it only where the hub cannot see. */
+  readonly look?: StepLook | undefined;
 }
 
 /** The open steps on an item that ask this person, oldest first, as a step card lists them. */
 export function stepsFor(s: Pick<ItemState, 'questions'>, who: { readonly userId: string; readonly teamIds: readonly string[] }): StepCard[] {
-  return s.questions.filter((q) => q.step && asks(q, who)).map((q) => ({ id: q.id, text: q.text, ...(q.needs ? { needs: q.needs } : {}), ...(q.act ? { act: { act: q.act, words: GRANT_WORDS[q.act] } } : {}), ...(q.late ? { late: q.late } : {}) }));
+  return s.questions.filter((q) => q.step && asks(q, who)).map((q) => ({ id: q.id, text: q.text, ...(q.needs ? { needs: q.needs } : {}), ...(q.act ? { act: { act: q.act, words: GRANT_WORDS[q.act] } } : {}), ...(q.late ? { late: q.late } : {}), ...(q.unseen ? { unseen: q.unseen } : {}) }));
 }
 
 /** What a card shows of its Explain: the words and who wrote them, who is writing them now (the agent working the item, or Sprout), or that Sprout could not. */

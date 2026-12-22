@@ -1,6 +1,6 @@
 /** A step only a person can do is a card on the work it blocks, never an item of its own (VAN-3188): one press ends it, and the work goes on. */
 import { describe, expect, test } from 'bun:test';
-import { world } from '../testing.ts';
+import { TEST_MODULE_ROLE, world } from '../testing.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { PageModel } from '../web/app-page.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -15,6 +15,9 @@ import { retireStepTasks } from './step-cards.ts';
 import { claim } from './work.ts';
 import { withdrawQuestion } from './questions.ts';
 import { fileStep } from './step-ask.ts';
+import { stepPass, stepWake, THINGS_EVENT } from './step-wake.ts';
+import { historyCounts, MEASURE } from '../friction/days.ts';
+import { read } from '../text/read.ts';
 import { fileRecordConflict } from '../conflicts/records.ts';
 import { memoryDrop } from '../drop/index.ts';
 import { storeSecret, sweepDrops } from './step-secret.ts';
@@ -24,6 +27,9 @@ const KINDS = [
   'title: Shop roadmap\nkind: { prefix: SR, name: Shop roadmap, base: roadmap-item, parts: [SW] }\nviews: []\n',
   'title: Tasks\nkind: { prefix: ST, name: Tasks, base: task }\nviews: []\n',
 ];
+
+/** Why no machine can see a step, on the steps here that are not about a check. */
+const UNSEEN = 'Only the build host shows it.';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 
@@ -63,8 +69,8 @@ describe('a step a person must do', () => {
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
     const count = async () => Number((await t.ctx.db.query<{ n: string }>('select count(*) as n from item_rows'))[0]!.n);
     const before = await count();
-    const filed = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.', needs: 'hands' }] }, 's1');
-    expect(filed.line).toContain('they are one card on ADA-1, a button for each, with no item of their own');
+    const filed = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.', needs: 'hands', unseen: UNSEEN }] }, 's1');
+    expect(filed.line).toContain('they are one card on ADA-1, a row for each, with no item of their own');
     expect(await count()).toBe(before);
     const work = await item('ADA-1');
     expect(work.questions.map((q) => [q.step, q.asks, q.to, q.choices?.map((c) => c.label)])).toEqual([[true, 'yours', [{ kind: 'user', id: ada.principal.userId }], ['I did it']]]);
@@ -72,8 +78,8 @@ describe('a step a person must do', () => {
     expect(work.links.some((l) => l.rel === 'waits-on')).toBe(false);
     expect((await cardOf(t.ctx, ada.principal, await findItem(t.ctx, ada.principal, 'ADA-1'))).turn).toContain('to do its step');
     // The same step again changes nothing; a step needs words.
-    expect((await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.', needs: 'hands' }] }, 's2')).status).toBe('unchanged');
-    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: '  ', needs: 'hands' }] }, 's3'))).status).toBe(400);
+    expect((await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.', needs: 'hands', unseen: UNSEEN }] }, 's2')).status).toBe('unchanged');
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: '  ', needs: 'hands', unseen: UNSEEN }] }, 's3'))).status).toBe(400);
   });
 
   test('a step that names what its rulers are already asked in their Inbox is refused with the link, so a ruling is never a chore beside its own page', async () => {
@@ -87,12 +93,12 @@ describe('a step a person must do', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
     // By its address, whatever the step says it needs; by its record, when the step says the act is the hub's own.
-    const byAddress = await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Close the challenge at conflicts/1', needs: 'hands' }] }, 's1'));
+    const byAddress = await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Close the challenge at conflicts/1', needs: 'hands', unseen: UNSEEN }] }, 's1'));
     expect(byAddress.status).toBe(409);
     expect(byAddress.message).toContain('http://hub.test/conflicts/1');
-    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Rule on the open challenge to ARC-3001', needs: 'act' }] }, 's2'))).message).toContain('http://hub.test/conflicts/1');
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Rule on the open challenge to ARC-3001', needs: 'act', unseen: UNSEEN }] }, 's2'))).message).toContain('http://hub.test/conflicts/1');
     // A step of their own hands that only mentions the record is theirs to do.
-    expect((await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the reports store ARC-3001 names, for ADA-1', needs: 'sign-in' }] }, 's3')).status).not.toBe('unchanged');
+    expect((await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the reports store ARC-3001 names, for ADA-1', needs: 'sign-in', unseen: UNSEEN }] }, 's3')).status).not.toBe('unchanged');
   });
 
   test('a secret typed for a step goes to the store for the asker alone, and nothing the hub keeps holds its value', async () => {
@@ -127,7 +133,7 @@ describe('a step a person must do', () => {
     const { t, ada, session, runHeaders, item, desk, stage } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1', { words: 'build ADA-1', items: ['ADA-1'] });
-    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Delete the old snapshot by hand', needs: 'hands' }] }, 's1');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Delete the old snapshot by hand', needs: 'hands', unseen: UNSEEN }] }, 's1');
     await t.json('/api/v1/runs/beat', { method: 'POST', headers: { ...runHeaders, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({}) });
     const d = await desk('/inbox?tab=do');
     const row = d.desk.rows.find((r) => r.id === 'item:ADA-1')!;
@@ -147,7 +153,7 @@ describe('a step a person must do', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1', { words: 'build ADA-1', items: ['ADA-1'] });
     expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the registry' }] }, 's0'))).message).toContain('says why only the person can do it');
-    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the registry', needs: 'sign-in' }, { title: 'Publish the status edition', needs: 'act', act: 'status' }] }, 's1');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the registry', needs: 'sign-in', unseen: UNSEEN }, { title: 'Publish the status edition', needs: 'act', act: 'status' }] }, 's1');
     await t.json('/api/v1/runs/beat', { method: 'POST', headers: { ...runHeaders, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({}) });
     const s = (await stage('item:ADA-1'))!;
     if (s.form !== 'question') throw new Error(`the steps drew as ${s.form}`);
@@ -160,13 +166,86 @@ describe('a step a person must do', () => {
     expect((await t.json(s.card.api, { method: 'POST', headers: { ...t.made.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ question: first.id, option: 'I did it' }) })).status).toBe(200);
     expect((await item('ADA-1')).questions.map((q) => q.text)).toEqual(['**Publish the status edition**']);
     // The same run comes back for one more: it says why it could not be known at the start, and the card shows it.
-    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'hands' }] }, 's2'))).message).toContain('say why this one could not be known then');
-    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'hands' }], late: 'The registry asked for it after the sign-in.' }, 's3');
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'hands', unseen: UNSEEN }] }, 's2'))).message).toContain('say why this one could not be known then');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'hands', unseen: UNSEEN }], late: 'The registry asked for it after the sign-in.' }, 's3');
     expect((await item('ADA-1')).questions.find((q) => q.text.includes('firewall'))?.late).toBe('The registry asked for it after the sign-in.');
     // The side that asked takes one step back by its title, the only name it ever saw; a wrong title is refused with the titles to pick from.
     expect((await refusal(withdrawQuestion(t.ctx, session, 'ADA-1', { note: 'Replaced.', question: 'Sign in' }, 'w0'))).message).toContain('"Publish the status edition"');
     expect((await withdrawQuestion(t.ctx, session, 'ADA-1', { note: 'Replaced by a new step.', question: 'publish the status edition' }, 'w1')).line).toBe('ADA-1 withdrew its step "Publish the status edition"; it stays in open');
     expect((await item('ADA-1')).questions.map((q) => q.text)).toEqual(['**Approve the firewall rule**']);
+  });
+
+  test('a step the hub can see is never asked: one done already never reaches its person, a look ends one done later, and a look that says the same is kept once', async () => {
+    const { t, ada, session, item, stage } = await seeded();
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Order the spare disk', owner: 'me' }, 'p2');
+    await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
+    // A step says how the hub can tell, or why no machine can: one with neither would ask a person what nobody checked.
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'File the order for the spare disk', needs: 'hands' }] }, 's0'))).message).toContain('says how the hub can tell it is done');
+    const filed = await fileStep(t.ctx, session, 'ADA-1', { steps: [
+      { title: 'File the order for the spare disk', needs: 'hands', check: { hub: 'ADA-2', has: 'Order the spare disk', found: 'The order for the spare disk is filed.' } },
+      { title: 'Say when the spare disk arrives', needs: 'hands', check: { hub: 'ADA-2', has: 'The spare disk arrived', found: 'The spare disk arrived.' } },
+    ] }, 's1');
+    expect(filed.line).toContain('found one already done, so it never asks: The order for the spare disk is filed.');
+    expect((await item('ADA-1')).questions.map((q) => q.text)).toEqual(['**Say when the spare disk arrives**']);
+    const s = (await stage('item:ADA-1'))!;
+    if (s.form !== 'question') throw new Error(`the steps drew as ${s.form}`);
+    expect(s.card.steps?.map((x) => x.look)).toEqual([{ state: 'not-yet' }]);
+    expect(s.card.found).toEqual(['The order for the spare disk is filed.']);
+    const look = async () => (await t.json('/api/v1/items/ADA-1/steps/look', { method: 'POST', headers: t.made.browser, body: JSON.stringify({ now: true }) })).body['found'];
+    expect(await look()).toEqual([]);
+    expect(await look()).toEqual([]);
+    expect((await t.ctx.db.query("select 1 from item_events where type = 'checked' and not (data ->> 'pass')::boolean")).length).toBe(1);
+    await put(t.ctx, ada.principal, { item: 'ADA-2', title: 'The spare disk arrived' }, 'p3');
+    expect(await look()).toEqual(['The spare disk arrived.']);
+    expect((await item('ADA-1')).questions).toEqual([]);
+    const last = await t.ctx.db.query<{ data: Record<string, unknown>; by: string }>("select data, actor_kind as by from item_events where type = 'answered' order by position desc limit 1");
+    expect(last[0]).toMatchObject({ data: { answer: 'The hub found it done', text: 'The spare disk arrived.' }, by: 'system' });
+  });
+
+  test('a step ends with nobody at its card: an event that names what its check watches looks now, the pass after a save looks at the rest, and each end is counted', async () => {
+    const { t, ada, session, item } = await seeded();
+    const org = ada.principal.orgId;
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Order the spare disk', owner: 'me' }, 'p2');
+    await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [
+      { title: 'Put the disk key in the vault', needs: 'hands', check: { hub: 'ADA-2', has: 'The disk key is in', found: 'The disk key is in the vault.', watch: ['https://vault.example/secrets/disk-key'] } },
+      { title: 'Bolt the rack', needs: 'hands', check: { hub: 'ADA-2', has: 'The rack is bolted', found: 'The rack is bolted.' } },
+    ] }, 's1');
+    const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    expect((await t.json('/api/v1/apps', { method: 'POST', headers: ada.headers, body: JSON.stringify({ clientId: 'estate-forwarder', name: 'Forwarder', workspace: ws.slug, kinds: ['SW'] }) })).status).toBe(200);
+    const forwarder = await t.connector('estate-forwarder', { roles: [TEST_MODULE_ROLE] });
+    const changed = async (id: string, thing: string) => (await t.json('/api/v1/events', { method: 'POST', headers: { ...forwarder, 'content-type': 'application/cloudevents+json' }, body: JSON.stringify({ specversion: '1.0', id, source: 'app:estate-forwarder', type: THINGS_EVENT, time: '2026-12-01T10:00:00Z', datacontenttype: 'application/json', data: { things: [thing] } }) })).body;
+    // An event is only a hint: the thing changed, the check does not pass yet, and the step stays.
+    await put(t.ctx, ada.principal, { item: 'ADA-2', title: 'Order the spare disk today' }, 'p3');
+    expect(await changed('e1', 'https://vault.example/secrets/disk-key/v1')).toMatchObject({ event: 'heard', steps: 1, found: 0 });
+    expect(await changed('e2', 'https://vault.example/secrets/another')).toMatchObject({ steps: 0, found: 0 });
+    await put(t.ctx, ada.principal, { item: 'ADA-2', title: 'The disk key is in' }, 'p4');
+    expect(await changed('e3', 'https://vault.example/secrets/disk-key/v2')).toMatchObject({ steps: 1, found: 1 });
+    expect((await item('ADA-1')).questions.map((q) => q.text)).toEqual(['**Bolt the rack**']);
+    // A save on the hub wakes the pass for its organization, and the pass ends the step nobody opened.
+    await put(t.ctx, ada.principal, { item: 'ADA-2', title: 'The rack is bolted' }, 'p5');
+    await t.ctx.db.query("delete from jobs where kind = 'step-look'");
+    await stepWake.fold(t.ctx.db, 0, Number((await t.ctx.db.query<{ p: string }>('select max(position)::text as p from item_events'))[0]!.p));
+    expect((await t.ctx.db.query("select 1 from jobs where kind = 'step-look' and org_id = $1", [org])).length).toBe(1);
+    await stepPass(t.ctx, org, 'saved');
+    expect((await item('ADA-1')).questions).toEqual([]);
+    const ended = (await historyCounts(t.ctx.db, org, ada.principal.userId, 'UTC', new Date(0))).filter((c) => c.measure === MEASURE.stepEnded);
+    expect(ended.map((c) => [c.part, c.n])).toEqual([['found', 2]]);
+  });
+
+  test('a check reads nothing its asker cannot: an address they cannot read is refused when the step is sent', async () => {
+    const { t, ada } = await seeded();
+    // Ada reads the shop's own space; Bo, who is no member of it, does not.
+    const bo = await t.bearer('bo');
+    const own = ((await t.json('/api/v1/workspaces', { headers: bo.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    expect((await t.json(`/api/v1/workspaces/${own.slug}/documents`, { method: 'POST', headers: bo.headers, body: JSON.stringify({ yaml: 'title: Stock work\nkind: { prefix: SK, name: Stock work, base: work-item }\nviews: []\n' }) })).status).toBe(201);
+    const made = await put(t.ctx, bo.principal, { kind: 'SK', title: 'Count the stock room', owner: 'me' }, 'p1');
+    const address = `${ada.principal.subject}/shop-work`;
+    expect((await read(t.ctx, ada.principal, [address])).isError).toBeFalsy();
+    const e = await refusal(fileStep(t.ctx, bo.principal, made.key, { steps: [{ title: 'Agree the shop work type', needs: 'hands', check: { hub: address, has: 'Shop work', found: 'The shop work type is agreed.' } }] }, 's1'));
+    expect(e.message).toContain('which the hub cannot read as you');
   });
 
   test('a Done when line for a person is refused, and the refusal names the step beside the question, the run wait, and the check level', async () => {

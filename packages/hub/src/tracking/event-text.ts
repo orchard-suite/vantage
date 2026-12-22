@@ -5,6 +5,7 @@
  */
 import type { EventData, LinkRel, ReleaseHow, RunAct, RunOutcome } from './state.ts';
 import { NEXT_ROUND } from './state.ts';
+import { STEP_FOUND, stepOfCheck } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
 import type { Grade } from './grade.ts';
 import { clockOf } from '../day.ts';
@@ -152,6 +153,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'answered':
       {
       const picked = d.answer ?? d.picks?.join(', ');
+      if (picked === STEP_FOUND) return `found a step done${d.text ? `: ${line(d.text)}` : ''}`;
       return `answered${picked !== undefined ? `: ${line(picked)}` : ''}${d.text ? `${picked !== undefined ? '.' : ':'} ${line(d.text)}` : ''}`;
     }
     case 'withdrawn':
@@ -163,6 +165,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'explained':
       return `explained its card: ${plainText(line(d.text))}`;
     case 'checked':
+      if (stepOfCheck(d.check) !== undefined) return d.pass ? 'looked at a step' : `looked at a step, and it is not done yet${d.error && !d.missing ? `: ${line(d.error)}` : ''}`;
       return `${d.pass ? 'passed' : 'failed'} check ${d.check}${d.error ? `: ${line(d.error)}` : d.read !== undefined ? `, reading ${line(d.read)}` : ''}`;
     case 'switched':
       return `heard that switch ${d.name} is ${d.on ? 'on' : 'off'} for ${d.tier}`;

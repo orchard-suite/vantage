@@ -8,7 +8,7 @@
  */
 import { RUN_TEXT_MAX, RUN_TEXT_RULE, tooLongError, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 import { z } from 'zod';
-import { GRANT_ACTS, STEP_NEEDS, STEPS_MAX } from './steps.ts';
+import { GRANT_ACTS, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema } from './steps.ts';
 
 const link = z.object({
   rel: z.enum(['came-from', 'part-of', 'waits-on', 'toward', 'relates', 'duplicates', 'threatens', 'became', 'follows', 'box', 'view', 'decision', 'proof', 'adds', 'changes', 'retires']),
@@ -17,7 +17,7 @@ const link = z.object({
 });
 
 /** The one shape a task takes, as every refusal of one names it. */
-export const TASK_SHAPE = `{"task": {"steps": [{"title": "what the person does", "needs": "${STEP_NEEDS.join('" | "')}", "body"?: "how", "act"?: "an act to grant"}], "to"?: "who", "late"?: "why"}}`;
+export const TASK_SHAPE = `{"task": {"steps": [{"title": "what the person does", "needs": "${STEP_NEEDS.join('" | "')}", "check": {"hub": "an address here", "has" | "lacks": "words", "found": "what a pass means"} | {"connector": "name", "path"?: "/x", "read": "$.path", "pass": [values], "found": "..."} | {"url": "https://...", "read": "$.path", "pass": [values], "found": "..."}, "unseen"?: "why no machine can see it, in place of check", "body"?: "how", "act"?: "an act to grant"}], "to"?: "who", "late"?: "why"}}`;
 
 const TASK_FIELDS = z
   .object({
@@ -29,6 +29,8 @@ const TASK_FIELDS = z
                 body: z.string().optional().describe('How to do it, when the title is not enough'),
                 needs: z.enum(STEP_NEEDS).describe('Why only the person can do it: sign-in (their own sign-in, passkey, or account in another system), act (an act the hub keeps for people, such as a fold or publishing a status edition), secret (a password, token, or key only they hold: they type it on the card, the hub keeps it outside the item for a short time, and the answer names where you read it as them; never put a value or a command that carries one in the step), or hands (anything else only they can do)'),
                 act: z.enum(GRANT_ACTS).optional().describe('With needs act, when the hub refused you an act a person may grant their agents (the refusal names it): its card then offers "Let my agents do this", and once granted you take it yourself'),
+                check: StepCheckSchema.optional().describe('How the hub tells the step is done by itself, so the person is never asked whether they did it (VAN-3188): one place to look, and what done reads as there. The hub looks when the card is made and each time its person opens it; a pass ends the step and tells you. Every step carries one, or unseen. A secret step and a step with act need neither: the hub sees those end. Send the same step again with a check to give an open step one'),
+                unseen: z.string().min(1).max(STEP_LINE_MAX).optional().describe('In place of check, only when no machine can see whether the step is done: why, in a line the person reads. Then their word ends it'),
               })
             .strict(),
         )
@@ -54,7 +56,7 @@ const TASK = z
     return input;
   }, TASK_FIELDS)
   .optional()
-  .describe("Steps only a person can do with their own hands or sign-in (VAN-3188): puts them on the item as one card, a button for each, I did it, and room for a note. It files no item: the steps are on the work they block, and the item waits on them until they press each. A question asks for words; a step asks for an act. Never both for one wish");
+  .describe("Steps only a person can do with their own hands or sign-in (VAN-3188): puts them on the item as one card, a row for each. It files no item: the steps are on the work they block, and the item waits on them. Each step says how the hub can tell it is done (check), and the hub looks by itself and ends it; a person is asked to say they did it only where no machine can see (unseen). A question asks for words; a step asks for an act. Never both for one wish");
 
 const action = {
   item: z.string().optional().describe('The item: its key (VAN-12), or its kind and your own key (VAN:forms/1842). Every action names one, except a command, an undo, or a stand'),

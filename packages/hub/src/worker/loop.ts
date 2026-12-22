@@ -67,6 +67,7 @@ import { FOLD_MS, foldPass } from '../models/model.ts';
 import { MODELS } from '../models/models.ts';
 import { COPY_MS, refreshCopies } from '../day/refresh.ts';
 import { SCORE_MS, scorePass } from '../friction/days.ts';
+import { stepPass } from '../tracking/step-wake.ts';
 import { keepRelease } from '../friction/releases.ts';
 import { buildDesks, markMoved, MARKS_MS } from '../models/desk.ts';
 import { makeMonths } from '../tracking/store.ts';
@@ -223,6 +224,8 @@ export function createWorker(ctx: AppContext): Worker {
     // The version the catalog offers of each switch that is on; an admin hears once of one that serves nobody (ORC-0067).
     if (job.kind === 'tool-switches') return switchNet(ctx, job.org_id).then(() => undefined);
     if (job.kind === 'secret-sweep') return sweepDrops(ctx, job.org_id).then(() => undefined);
+    // The steps that look at this hub, looked at again (VAN-3188): after a save, or as the clock's net.
+    if (job.kind === 'step-look') return stepPass(ctx, job.org_id, job.payload['when'] === 'net' ? 'net' : 'saved');
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
     // The scheduled pass checks the day's round; one a person asked for checks everything.
     if (job.kind === 'index-reconcile') return reconcileIndex(ctx, job.org_id, typeof job.payload['who'] === 'string' ? 'whole' : 'round');

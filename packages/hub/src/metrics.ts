@@ -101,6 +101,8 @@ export interface HubMetrics {
   /** Things the search index took or refused, by outcome (VAN-3084). */
   readonly indexPushes: Counter;
   readonly agentChars: Counter;
+  /** Looks the hub took at a step's check (VAN-3188). */
+  readonly stepLooks: Counter;
 }
 
 const SECONDS = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60];
@@ -208,6 +210,7 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     jobActs: meter.createCounter('vantage.job.acts', { description: 'What jobs did for people and what became of it, by template and `outcome`: made, moved, undone, dismissed (VAN-5022).' }),
     indexPushes: meter.createCounter('vantage.index.pushes', { description: 'Things the search index took or refused, by `outcome`: put, removed, failed (VAN-3084).' }),
     agentChars: meter.createCounter('vantage.agent.chars', { unit: '{character}', description: 'Characters agent tool calls took and answered, by tool and direction.' }),
+    stepLooks: meter.createCounter('vantage.step.looks', { description: "Looks the hub took at a step's check, by `when` (made: the card was made; opened: its person opened it; asked: they pressed Check again; event: an event named the thing; saved: the hub saved something; net: the clock; run: a connector's own run) and `outcome`: found (the step ended), not-yet, cannot-see, or queued (a connector's run was queued)." }),
   };
 }
 

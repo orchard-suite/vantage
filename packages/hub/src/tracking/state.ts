@@ -276,7 +276,7 @@ export type EventData =
   /** A round of a checkpoint as its person keeps it on the item (VAN-3161): each field's words, `draft` when a job wrote them, `sent` once the person sent it on. Only that person and their manager read it. */
   | { readonly type: 'checkpoint'; readonly userId: string; readonly checkpoint: string; readonly occurrence: string; readonly fields: Readonly<Record<string, string>>; readonly draft?: true; readonly sent?: true }
   /** A named check's answer (VAN-3063): whether it passed, the value it read, why the call gave none, and the connector that called it. It changes nothing itself; the walk reads it as evidence. */
-  | { readonly type: 'checked'; readonly check: string; readonly pass: boolean; readonly read?: string; readonly error?: string; readonly connector: string }
+  | { readonly type: 'checked'; readonly check: string; readonly pass: boolean; readonly read?: string; readonly error?: string; readonly missing?: true; readonly connector: string }
   /** A feature switch that names the item changed (VAN-3171): the switch, by the store's id and its name, the tier it is set for, whether it is on, and the connector that read it. It changes nothing itself; the walk reads it as evidence. */
   | { readonly type: 'switched'; readonly switch: string; readonly name: string; readonly tier: string; readonly on: boolean; readonly connector: string }
   /** The plan a proposal was made against (VAN-3028): each item it changes, by id, at the position of its last event then. */

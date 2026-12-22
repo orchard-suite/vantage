@@ -27,6 +27,7 @@ import { putOrStart, startAnswer, startsWork } from '../tracking/start.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
 import { answerQuestion, ask, ASK_SHAPE, withdrawQuestion } from '../tracking/questions.ts';
 import { SECRET_MAX, storeSecret } from '../tracking/step-secret.ts';
+import { lookAtSteps } from '../tracking/step-checks.ts';
 import { actOnRun, reportRun, RunReportSchema } from '../tracking/live-run.ts';
 import { RUN_ACTS } from '../tracking/state.ts';
 import { queue } from '../tracking/queue.ts';
@@ -296,6 +297,12 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   app.post('/items/:item/answer', async (c) => answer(c, await answerQuestion(ctx, principal(c), item(c), await body(c, AnswerBody), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/secret', summary: "secret: the value a step of needs secret asks its person for (VAN-2044). The hub hands it once to the store it names, which keeps it for a short time and lets only the person whose agent asked read it, as themselves; the step ends with where it is, and nothing the hub keeps carries the value. A person types it; an agent never sends one", tag: 'items', params: ['item'], body: { question: 'the open step, by id', value: 'the secret' }, auth: 'viewer', responses: { '409': 'the hub names no store, the step is not open, or the hub does not hold the reader\'s id at the sign-in provider' } });
   app.post('/items/:item/secret', async (c) => answer(c, await storeSecret(ctx, principal(c), item(c), await body(c, SecretBody), idempotencyKey(c))));
+  reg.add({ method: 'post', path: '/items/:item/steps/look', summary: "look: the hub looks at the item's open steps now (VAN-3188), for anyone who reads the item. A step whose check reads an address on this hub is read at once, as the person who asked for the step; a connector the steps name is queued to run. A look that passes answers the step, as the hub, with what it found. A step looked at in the last minute is left as it is, unless now is sent. A step's card calls it as it opens and when its person comes back to it", tag: 'items', params: ['item'], body: { now: 'optional: true looks again at a step looked at in the last minute, when its person asks' }, auth: 'viewer', responses: { '200': '{ found: what each step a look ended was found as, queued: connector runs it queued }' } });
+  app.post('/items/:item/steps/look', async (c) => {
+    const p = principal(c);
+    const sent = await body(c, z.object({ now: z.boolean().optional() }));
+    return c.json(await lookAtSteps(ctx, await findItem(ctx, p, item(c)), { when: sent.now === true ? 'asked' : 'opened', who: p.userId, now: sent.now === true }));
+  });
   reg.add({ method: 'post', path: '/items/:item/withdraw', summary: "withdraw: the side that asked takes back an open question it no longer needs (VAN-3137), with a note that says why: the fact that settled it, or that it was asked in error. It answers nothing; it clears the question and tells the people it asked and the item's holder. The one who asked, an agent acting for the same person, or for a question the hub asked, the item's owner and their agents", tag: 'items', params: ['item'], body: { note: 'why it is withdrawn', question: 'optional: which open question, by id; else the newest your side asked' }, auth: 'viewer' });
   app.post('/items/:item/withdraw', async (c) => answer(c, await withdrawQuestion(ctx, principal(c), item(c), await body(c, WithdrawBody), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/runs/act', summary: "act on a run that ended asking for a person: retry it, refine it (text: what the next round should do differently, a note to it, then retry), or withdraw it. Each is an event on the broker for the runtime", tag: 'items', params: ['item'], body: { act: 'retry|refine|withdraw', text: 'with refine: what to do differently' }, auth: 'author' });

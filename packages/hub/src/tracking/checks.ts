@@ -19,6 +19,8 @@ import { membersOf, namedBy } from './gate.ts';
 import type { KindDef, KindRow } from './kinds.ts';
 import type { Appended } from './notify-items.ts';
 import type { ItemState } from './state.ts';
+import { dueStepChecks, keepStepAnswer } from './step-checks.ts';
+import { stepOfCheck } from './question-shape.ts';
 import { append, HUB, stateById } from './store.ts';
 import { rework, tellReworked } from './worked.ts';
 
@@ -63,12 +65,11 @@ export function callOf(name: string, check: KindCheck, item: Pick<ItemState, 'ke
   };
 }
 
-/** The calls due on this connector's next run: every check that names it, for each open item standing where the check is read. */
+/** The calls due on this connector's next run: every check that names it, for each open item standing where the check is read, and every open step whose check names it (VAN-3188). */
 export async function dueChecks(db: Db, source: SourceRow): Promise<CheckCall[]> {
   const kinds = await db.query<KindRow>("select * from item_kinds where org_id = $1 and definition ? 'checks'", [source.org_id]);
-  if (!kinds.length) return [];
   const space = (await maybe<{ slug: string }>(db, 'select slug from workspaces where id = $1', [source.workspace_id]))?.slug ?? '';
-  const calls: CheckCall[] = [];
+  const calls: CheckCall[] = await dueStepChecks(db, source, space);
   for (const k of kinds) {
     for (const [name, check] of Object.entries(k.definition.checks ?? {})) {
       if (!namesConnector(check.connector, k.workspace_id, source, space)) continue;
@@ -100,6 +101,15 @@ export async function keepChecks(ctx: AppContext, source: SourceRow, answers: re
       let s = id ? await stateById(tx, id, true) : undefined;
       if (!s) {
         warnings.push(`check ${a.check} answered for ${a.item}, which no item is`);
+        continue;
+      }
+      // A step's check is the step's own, not its kind's: a pass answers the step (VAN-3188).
+      if (stepOfCheck(a.check) !== undefined) {
+        const after = await keepStepAnswer(ctx, tx, source.org_id, s, a, source.slug, told);
+        if (after !== s) {
+          touched.add(after.id);
+          kept++;
+        }
         continue;
       }
       const kind = await maybe<KindRow>(tx, 'select * from item_kinds where id = $1', [s.kindId]);

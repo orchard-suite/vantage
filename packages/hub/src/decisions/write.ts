@@ -49,6 +49,7 @@ import { heldBy, settleHeld } from '../tracking/held.ts';
 import type { Marks } from '../tracking/footing.ts';
 import { changeText, recordGrounds } from './shakes.ts';
 import { queueDetectors } from '../insights/queue.ts';
+import { wakeSteps } from '../tracking/step-wake.ts';
 import { queueLift } from '../steering/lift-queue.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 import { closeReplaced } from '../conflicts/replaced.ts';
@@ -275,6 +276,7 @@ export async function createDecision(ctx: AppContext, p: Principal, prefix: stri
   ctx.log.info('decision.created', { registry: registry.prefix, id });
   // A record write can leave or end a stale reference (VAN-3072).
   await queueDetectors(ctx, p.orgId);
+  await wakeSteps(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);
   await queueLift(ctx.db, p.orgId);
   return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, id))!]))[0]!;
@@ -409,6 +411,7 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   // Work that waited on a proposed record hears the ruling that took it out of proposed (VAN-3156).
   for (const r of [row, replaces, link?.old]) if (r?.status === 'proposed') await recordRuled(ctx, p.orgId, r.id, r === row ? v.message : undefined);
   await queueDetectors(ctx, p.orgId);
+  await wakeSteps(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);
   await queueLift(ctx.db, p.orgId);
   const after = (await placedById(ctx.db, p.orgId, row.id))!;
@@ -526,6 +529,7 @@ export async function supersedeDecision(ctx: AppContext, p: Principal, ref: stri
   if (shaken.length) await applyMarks(ctx, p, shaken, touches, grounds, `${refOf(old)} is superseded`);
   if (old.status === 'proposed') await recordRuled(ctx, p.orgId, old.id);
   await queueDetectors(ctx, p.orgId);
+  await wakeSteps(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);
   await queueLift(ctx.db, p.orgId);
   const [a, b] = await present(ctx, p, [(await placedById(ctx.db, p.orgId, old.id))!, (await placedById(ctx.db, p.orgId, id))!]);

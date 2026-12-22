@@ -3,7 +3,7 @@ import { needOf } from './cards.ts';
 import { fateOf } from './lives.ts';
 import { metricOf, turnsOf, type Day } from './read.ts';
 
-const day = (d: string, filed: number, sameDay = 0): Day => ({ day: d, cards: null, typed: 0, chat: null, items: {}, steps: {}, filed, sameDay, runs: { finished: 0, stopped: 0, restarted: 0, sentBack: 0 } });
+const day = (d: string, filed: number, sameDay = 0): Day => ({ day: d, cards: null, typed: 0, chat: null, items: {}, steps: {}, stepsEnded: {}, filed, sameDay, runs: { finished: 0, stopped: 0, restarted: 0, sentBack: 0 } });
 const days = [day('2026-12-10', 30), day('2026-12-11', 30), day('2026-12-12', 30), day('2026-12-13', 30), day('2026-12-14', 60), day('2026-12-15', 60), day('2026-12-16', 1)];
 
 describe('a number that turns the wrong way after a release', () => {

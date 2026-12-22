@@ -24,7 +24,7 @@ test('each check the hub hands a run is called under the connector URL with its 
   expect(batches[0]?.checks).toEqual([
     { item: 'SHOP-1', check: 'qa-signoff', pass: true, read: 'passed' },
     { item: 'SHOP-2', check: 'qa-signoff', pass: false, read: 'failed' },
-    { item: 'SHOP-3', check: 'qa-signoff', pass: false, error: 'the answer has nothing at $.status' },
+    { item: 'SHOP-3', check: 'qa-signoff', pass: false, error: 'the answer has nothing at $.status', missing: true },
     { item: 'SHOP-4', check: 'qa-signoff', pass: false, error: 'the service answered 503' },
   ]);
 });

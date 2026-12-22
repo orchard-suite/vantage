@@ -10,6 +10,7 @@ import type { Logger } from '../log.ts';
 import { zoneOf } from '../jobs/fire.ts';
 import { clockIn } from '../day.ts';
 import { CARD } from './cards.ts';
+import { ENDED_HOW, STEP_ENDS } from '../tracking/step-wake.ts';
 
 /** How many days of score the hub keeps. */
 export const KEPT_DAYS = 90;
@@ -28,6 +29,8 @@ export const MEASURE = {
   itemAsked: 'item-asked',
   /** Steps asked of the person, by what each needs of them: their sign-in, an act, their hands, or unnamed before steps said. A question for a fact only they hold is a question, never a step. */
   step: 'step',
+  /** Steps asked of the person that ended, by how: the hub found it done, they said they did it, they said why they cannot, or the side that asked took it back. */
+  stepEnded: 'step-ended',
   /** Items the person or their agents filed, by the kind's root. */
   filed: 'filed',
   /** Of those, the ones closed the day they were filed. */
@@ -62,6 +65,13 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
             count(*)::int as n
        from item_events where org_id = $1 and type = 'asked' and at >= $4 and data->'to' @> jsonb_build_array(jsonb_build_object('kind', 'user', 'id', $2::text))
       group by 1, 2, 3`,
+    args,
+  );
+  const stepsEnded = await db.query<{ day: string; part: string; n: number }>(
+    `select ${DAY('e.at')} as day, ${ENDED_HOW} as part, count(*)::int as n
+       from ${STEP_ENDS}
+      where e.org_id = $1 and e.type in ('answered', 'withdrawn') and e.at >= $4 and a.data->'to' @> jsonb_build_array(jsonb_build_object('kind', 'user', 'id', $2::text))
+      group by 1, 2`,
     args,
   );
   const filed = await db.query<{ day: string; part: string; n: number; same: number }>(
@@ -108,6 +118,7 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
     const [day, kind] = k.split('\n') as [string, string];
     out.push({ day, measure: MEASURE.step, part: kind, n });
   }
+  for (const e of stepsEnded) out.push({ day: e.day, measure: MEASURE.stepEnded, part: e.part, n: e.n });
   for (const f of filed) out.push({ day: f.day, measure: MEASURE.filed, part: f.part, n: f.n }, { day: f.day, measure: MEASURE.sameDay, part: f.part, n: f.same });
   for (const e of ended) out.push({ day: e.day, measure: MEASURE.run, part: e.part, n: e.n });
   for (const r of restarted) out.push({ day: r.day, measure: MEASURE.run, part: 'restarted', n: r.n });

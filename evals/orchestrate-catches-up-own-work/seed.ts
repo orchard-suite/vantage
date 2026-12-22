@@ -67,7 +67,7 @@ export default {
       },
       { item: queue, claim: true },
     );
-    await act(me, { item: queue, task: { steps: [{ title: 'Ask the firewall vendor to allow the cluster IP', needs: 'hands' }] } });
+    await act(me, { item: queue, task: { steps: [{ title: 'Ask the firewall vendor to allow the cluster IP', needs: 'hands', unseen: 'The vendor answers you by mail.' }] } });
     // The session ended with the reads move's last line open.
     await endRun(hub.ctx, me.principal);
 

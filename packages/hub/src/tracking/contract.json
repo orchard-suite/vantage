@@ -387,6 +387,17 @@
   },
   {
     "method": "post",
+    "path": "/items/:item/steps/look",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": [
+      "now"
+    ]
+  },
+  {
+    "method": "post",
     "path": "/items/:item/withdraw",
     "params": [
       "item"

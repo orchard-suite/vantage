@@ -45,6 +45,7 @@ import { checkMoveFrom, proofPass } from './proof-check.ts';
 import { levelOf, stepsIn } from './steps.ts';
 import type { StepLevel } from '@vantage/model';
 import type { CheckResult, EvidenceContext, SwitchState } from './evidence.ts';
+import { stepCheckName } from './question-shape.ts';
 import { sendBack } from './failure.ts';
 import { gateReader } from './pipeline-approvals.ts';
 import { parseTicket, ticketClass, ticketState } from './tickets.ts';
@@ -165,11 +166,11 @@ export async function switchStates(db: Db, itemId: string): Promise<SwitchState[
   return rows.map((r) => ({ name: r.name, tier: r.tier, on: r.on, at: iso(r.at) }));
 }
 
-/** Each named check's newest answer on an item, from the events that keep them (VAN-3063). */
+/** Each named check's newest answer on an item, from the events that keep them (VAN-3063). A look at a step is the step's own, never a named check. */
 export async function checkResults(db: Db, itemId: string): Promise<CheckResult[]> {
   const rows = await db.query<{ name: string; pass: boolean; at: Date; error: string | null }>(
-    "select distinct on (data ->> 'check') data ->> 'check' as name, (data ->> 'pass')::boolean as pass, at, data ->> 'error' as error from item_events where item_id = $1 and type = 'checked' order by data ->> 'check', position desc",
-    [itemId],
+    "select distinct on (data ->> 'check') data ->> 'check' as name, (data ->> 'pass')::boolean as pass, at, data ->> 'error' as error from item_events where item_id = $1 and type = 'checked' and data ->> 'check' not like $2 order by data ->> 'check', position desc",
+    [itemId, `${stepCheckName('')}%`],
   );
   return rows.map((r) => ({ name: r.name, pass: r.pass, at: iso(r.at), ...(r.error ? { error: r.error } : {}) }));
 }

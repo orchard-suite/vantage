@@ -1441,8 +1441,12 @@ export interface IndexTarget {
   Markdown its agent wrote: at most 600 characters, the ask in bold with
   its link by name first, never a bare address (VAN-0010); Do: the steps
   only they can do, each a card on the work it blocks and never an item
-  of its own (VAN-3188), with one act, I did it, and a note if they
-  like, beside their own tasks, each ended with Done; Decide: proposed
+  of its own (VAN-3188). A step says how the hub can tell it is done,
+  and the hub looks by itself when the card is made, opened, and come
+  back to, and ends a step it finds done, so nobody is asked whether
+  they did what a machine can see; only a step the hub cannot see has
+  one act, I did it, and a note if they like. They sit
+  beside their own tasks, each ended with Done; Decide: proposed
   records and conflicts they rule on; Upkeep: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
   about, and two choices: follow up in that item, or nothing to do with a
