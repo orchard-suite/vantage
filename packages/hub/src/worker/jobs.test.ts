@@ -123,6 +123,17 @@ describe('job queue', () => {
     expect((await jobById(ctx.db, newer))?.state).toBe('queued');
   });
 
+  test('a run that fails while a newer copy waits ends failed, and the copy carries the retry', async () => {
+    const { ctx } = await bare();
+    const job = { orgId: ORG, kind: 'overlay' as const, payload: {}, dedupeKey: 'overlay:d3' };
+    const old = (await enqueue(ctx.db, job))!;
+    const running = (await claim(ctx.db, 'w1'))!;
+    const newer = (await enqueue(ctx.db, job))!;
+    expect(await fail(ctx.db, running, 'the catalog refused it', [])).toBe('failed');
+    expect((await jobById(ctx.db, old))?.state).toBe('failed');
+    expect((await jobById(ctx.db, newer))?.state).toBe('queued');
+  });
+
   test('a worker runs up to its concurrency at once', async () => {
     const { ctx } = await bare({ env: { WORKER_CONCURRENCY: '3', WORKER_POLL_SECONDS: '1' } });
     const gate = gateBlob(ctx);

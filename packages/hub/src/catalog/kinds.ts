@@ -110,7 +110,7 @@ export const BLUEPRINTS: readonly Blueprint[] = [
     title: 'Standard line',
     group: GROUP,
     description: inventory("one line of a scope's newest standard edition: a record's position and where it came from."),
-    fields: { scope, area: { type: 'string', title: 'Area' }, from: { type: 'string', title: 'From scope' }, url },
+    fields: { scope, area: { type: 'string', title: 'Area' }, from: { type: 'string', title: 'From scope' }, topic: { type: 'string', title: 'Topic' }, url },
     relations: { edition: rel('standard', 'Edition', 'Lines'), decision: rel('decision', 'Decision', 'Lines') },
   },
   {
