@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.16](https://github.com/orchard-suite/vantage/compare/v7.161.15...v7.161.16) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** read goal cards and deputies at once ([703f219](https://github.com/orchard-suite/vantage/commit/703f2194ff2808791b896630299492526dc84113))
+
 ## [7.161.15](https://github.com/orchard-suite/vantage/compare/v7.161.14...v7.161.15) (2026-12-22)
 
 ### Bug Fixes
