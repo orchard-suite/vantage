@@ -10,7 +10,9 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY packages/renderer ./packages/renderer
-ENV CHROME_PATH=/usr/bin/chromium PORT=8080 CONCURRENCY=3
+# The slide font set, at the path from the root an HTML slide's page names it by, as the hub serves it.
+COPY packages/render/assets/fonts /assets/fonts
+ENV CHROME_PATH=/usr/bin/chromium PORT=8080 BROWSERS=3
 USER bun
 EXPOSE 8080
 # tini reaps what Chromium leaves when it ends, which bun as the first process would not.

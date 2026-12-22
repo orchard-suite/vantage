@@ -151,9 +151,18 @@ export interface ViewerContext {
 /** A deck drawn as its slides stacked top to bottom; each slide is `width` wide and `slideHeight` tall at `top`. */
 export interface BundleDeck {
   readonly slideHeight: number;
-  readonly slides: readonly { readonly id: string; readonly title: string; readonly top: number; readonly notes?: string }[];
+  readonly slides: readonly { readonly id: string; readonly title: string; readonly top: number; readonly notes?: string; readonly live?: LiveSlide }[];
   /** The style the deck names, as written; absent, it takes its scope's default. */
   readonly style?: string;
+}
+
+/** An HTML slide's own page, shown live over its picture where a reader reads the deck in the hub: the part of the slide it fills, and its address. */
+export interface LiveSlide {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly src: string;
 }
 
 /** A doc view's page: its HTML, its headings, and the boxes and views it names by id. */

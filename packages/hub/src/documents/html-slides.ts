@@ -1,22 +1,25 @@
 /**
- * A deck's HTML slides drawn to pictures (VAN-3033). An author writes a
- * finished slide as HTML, as for any slide software, and names it as a
- * drawn slide's picture. The hub sends it, with the files it names, to the
- * slide renderer beside it, and keeps the picture by the hash of what it
- * drew from, so a slide is drawn once however often the deck is. A save's
- * check and a render with no renderer use only what was kept. A few slides
+ * A deck's HTML slides (VAN-3033). An author writes a finished slide as
+ * HTML, as for any slide software, and names it as a drawn slide's
+ * picture. The hub makes each one a page that carries all it draws, which
+ * a reader's browser shows live, and the renderer beside the hub draws the
+ * same page to a picture, kept by the hash of the page, so a slide is drawn
+ * once however often the deck is. A render reads only kept pictures and
+ * never waits on a draw: the pictures it lacks are drawn after it, in the
+ * background (`worker/pictures.ts`). A caller that waits on a picture (an
+ * agent's look at a slide) asks the renderer to draw it first. A few slides
  * are asked for at once, so the renderer is never idle while a deck waits;
  * an ask for one slide draws only that slide; and a caller that gives up
  * asks for no more.
  */
 import { loadStored } from './model.ts';
-import { docFileRef, isHtmlSlide, parseDeck, slideFiles } from '@vantage/render';
+import { docFileRef, isHtmlSlide, parseDeck, slidePage } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import { sha256Bytes } from '../crypto.ts';
 import type { DeckDataRead } from './deck-data.ts';
 
 /** Changes when what the renderer draws changes, so every slide is drawn again. */
-const RENDERER_GENERATION = 1;
+const RENDERER_GENERATION = 2;
 /** A slide's size in CSS pixels, and how many device pixels each takes. */
 const SLIDE = { width: 1920, height: 1080, scale: 2 } as const;
 /** How long the hub waits on the renderer for one slide. */
@@ -46,24 +49,47 @@ export function htmlSlidePaths(yaml: string, files: Readonly<Record<string, Uint
   return [...out];
 }
 
-function slideDeps(path: string, files: Readonly<Record<string, Uint8Array>>): string[] {
-  return slideFiles(path, (p) => files[p]).filter((p) => files[p] !== undefined).sort();
+/** Whether any HTML slide the document carries has no picture among `slides`. */
+export function missingPictures(yaml: string, files: Readonly<Record<string, Uint8Array>>, slides: Readonly<Record<string, Uint8Array>> | undefined): boolean {
+  return htmlSlidePaths(yaml, files).some((path) => files[path] !== undefined && slides?.[path] === undefined);
 }
 
-/** Where an HTML slide's picture is kept: the hash of the slide and every file it names, so it changes when what it draws from does. Undefined when the slide is not attached. */
+/** An HTML slide's page and the hash of its bytes. */
+export interface SlidePage {
+  readonly bytes: Uint8Array;
+  readonly hash: string;
+}
+
+/** Each version's pages, made once however many parts of a render ask: by the files they are made from. */
+const madePages = new WeakMap<Readonly<Record<string, Uint8Array>>, Map<string, Promise<SlidePage | undefined>>>();
+
+/** The page an HTML slide is shown and drawn as; undefined when the slide is not attached. */
+export function slidePageOf(path: string, files: Readonly<Record<string, Uint8Array>>): Promise<SlidePage | undefined> {
+  let made = madePages.get(files);
+  if (!made) madePages.set(files, (made = new Map()));
+  let page = made.get(path);
+  if (!page) {
+    const text = slidePage(path, (p) => files[p]);
+    const bytes = text === undefined ? undefined : new TextEncoder().encode(text);
+    page = bytes ? sha256Bytes(bytes).then((hash) => ({ bytes, hash })) : Promise.resolve(undefined);
+    made.set(path, page);
+  }
+  return page;
+}
+
+/** Where an HTML slide's picture is kept: the hash of the page it is drawn from, so it changes when anything the slide draws does. Undefined when the slide is not attached. */
 export async function htmlSlideKey(path: string, files: Readonly<Record<string, Uint8Array>>): Promise<string | undefined> {
-  const html = files[path];
-  if (!html) return undefined;
-  const deps = slideDeps(path, files);
-  const parts = [new TextEncoder().encode(`${RENDERER_GENERATION}\n${path}\n`), html, ...deps.flatMap((p) => [new TextEncoder().encode(`\n${p}\n`), files[p]!])];
-  const joined = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0));
-  let at = 0;
-  for (const p of parts) (joined.set(p, at), (at += p.byteLength));
-  return `slides/${await sha256Bytes(joined)}`;
+  const page = await slidePageOf(path, files);
+  return page ? `slides/${await sha256Bytes(new TextEncoder().encode(`${RENDERER_GENERATION}\n${page.hash}`))}` : undefined;
 }
 
-/** Each HTML slide's picture as PNG bytes: kept, or drawn now when the render reads live and a renderer is configured. `only` narrows it to one slide; `signal` stops asking once its caller gave up. */
-export async function htmlSlidesFor(ctx: AppContext, yaml: string, files: Readonly<Record<string, Uint8Array>>, read: DeckDataRead, opts: { only?: OneSlide | undefined; signal?: AbortSignal | undefined } = {}): Promise<Record<string, Uint8Array>> {
+/**
+ * Each HTML slide's picture as PNG bytes: kept, or drawn now when the read
+ * is live and a renderer is configured. `only` narrows it to one slide;
+ * `waiting` says a caller waits on it, so the renderer draws it first;
+ * `signal` stops asking once its caller gave up.
+ */
+export async function htmlSlidesFor(ctx: AppContext, yaml: string, files: Readonly<Record<string, Uint8Array>>, read: DeckDataRead, opts: { only?: OneSlide | undefined; signal?: AbortSignal | undefined; waiting?: boolean | undefined } = {}): Promise<Record<string, Uint8Array>> {
   const out: Record<string, Uint8Array> = {};
   const todo: { path: string; key: string }[] = [];
   for (const path of htmlSlidePaths(yaml, files, opts.only)) {
@@ -80,7 +106,7 @@ export async function htmlSlidesFor(ctx: AppContext, yaml: string, files: Readon
     for (let s = next(); s; s = next()) {
       // Another caller, such as an agent's ask for this slide, may have kept it since the list was made.
       const kept = await ctx.blob.get(s.key);
-      const png = kept ?? (await drawOne(ctx, renderer, s.path, files, opts.signal));
+      const png = kept ?? (await drawOne(ctx, renderer, s.path, files, { signal: opts.signal, waiting: opts.waiting === true }));
       if (!png) continue;
       if (!kept) await ctx.blob.put(s.key, png, 'image/png');
       out[s.path] = png;
@@ -91,20 +117,23 @@ export async function htmlSlidesFor(ctx: AppContext, yaml: string, files: Readon
 }
 
 /** One slide drawn by the renderer, or undefined with why in the log. */
-async function drawOne(ctx: AppContext, renderer: string, path: string, files: Readonly<Record<string, Uint8Array>>, signal: AbortSignal | undefined): Promise<Uint8Array | undefined> {
+async function drawOne(ctx: AppContext, renderer: string, path: string, files: Readonly<Record<string, Uint8Array>>, opts: { signal: AbortSignal | undefined; waiting: boolean }): Promise<Uint8Array | undefined> {
   const started = Date.now();
-  const deps = slideDeps(path, files);
+  const { signal } = opts;
   try {
+    const page = await slidePageOf(path, files);
+    if (!page) return undefined;
     const wait = AbortSignal.timeout(DRAW_WAIT_MS);
-    const res = await ctx.fetch(`${renderer}/render`, {
+    const res = await ctx.fetch(`${renderer}/render${opts.waiting ? '?first=1' : ''}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ html: new TextDecoder().decode(files[path]!), path, files: Object.fromEntries(deps.map((p) => [p, Buffer.from(files[p]!).toString('base64')])), ...SLIDE }),
+      // The page carries every file it draws; the renderer keeps the slide font set itself.
+      body: JSON.stringify({ html: new TextDecoder().decode(page.bytes), path: 'slide.html', files: {}, ...SLIDE }),
       signal: signal ? AbortSignal.any([wait, signal]) : wait,
     });
     if (!res.ok) throw new Error(`${res.status}: ${(await res.text()).slice(0, 200)}`);
     const png = new Uint8Array(await res.arrayBuffer());
-    ctx.log.info('slide.drawn', { path, ms: Date.now() - started, bytes: png.byteLength });
+    ctx.log.info('slide.drawn', { path, ms: Date.now() - started, bytes: png.byteLength, waiting: opts.waiting });
     return png;
   } catch (e) {
     ctx.log.warn('slide.unread', { path, ms: Date.now() - started, error: (e as Error).message, ...(signal?.aborted ? { gaveUp: true } : {}) });

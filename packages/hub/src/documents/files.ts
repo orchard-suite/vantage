@@ -10,18 +10,24 @@ import { mimeOf } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { assetKey, type Attachment } from './assets.ts';
-import { htmlSlideKey, htmlSlidePaths } from './html-slides.ts';
+import { htmlSlideKey, htmlSlidePaths, slidePageOf } from './html-slides.ts';
 
 /** How a stored entry names a file it does not carry. The viewer and every standalone copy read this one form. */
 export const FILE_SCHEME = 'vantage-file:';
+/** How a stored entry names an HTML slide's own page: read through the same route, but never written into a copy that stands alone, which shows the slide's picture. */
+export const PAGE_SCHEME = 'vantage-page:';
+
+/** The type an HTML slide's page is kept and served as; the file route serves it under the slide's own policy. */
+export const PAGE_TYPE = 'text/html; charset=utf-8';
 
 const ADDRESS = /vantage-file:([0-9a-f]{64})/g;
 const HASH = /^[0-9a-f]{64}$/;
 
-/** What a render names in place of bytes: each picture and each HTML slide's drawn picture, by its path. */
+/** What a render names in place of bytes: each picture, each HTML slide's drawn picture, and each HTML slide's own page, by its path. */
 export interface FileAddresses {
   readonly files: Readonly<Record<string, string>>;
   readonly slides: Readonly<Record<string, string>>;
+  readonly pages: Readonly<Record<string, string>>;
 }
 
 interface FileRow {
@@ -33,7 +39,8 @@ interface FileRow {
 /**
  * The addresses a render of one version names, recorded under its document
  * so the file route answers them. An attachment is kept by its content
- * hash; an HTML slide's picture by the hash of what it was drawn from.
+ * hash; an HTML slide's picture by the hash of the page it is drawn
+ * from, and the page itself, kept here, by its own hash.
  */
 export async function fileAddresses(ctx: AppContext, scope: { orgId: string; documentId: string; attachments: readonly Attachment[]; yaml: string; files: Readonly<Record<string, Uint8Array>> }): Promise<FileAddresses> {
   const rows: FileRow[] = [];
@@ -44,15 +51,21 @@ export async function fileAddresses(ctx: AppContext, scope: { orgId: string; doc
     rows.push({ hash: a.hash, blob_key: assetKey(scope.orgId, a.hash), content_type: a.contentType });
   }
   const slides: Record<string, string> = {};
+  const pages: Record<string, string> = {};
   for (const path of htmlSlidePaths(scope.yaml, scope.files)) {
     const key = await htmlSlideKey(path, scope.files);
-    if (key === undefined) continue;
+    const page = await slidePageOf(path, scope.files);
+    if (key === undefined || !page) continue;
     const hash = key.slice(key.indexOf('/') + 1);
     slides[path] = `${FILE_SCHEME}${hash}`;
     rows.push({ hash, blob_key: key, content_type: 'image/png' });
+    const pageKey = `pages/${page.hash}`;
+    if ((await ctx.blob.size(pageKey)) === undefined) await ctx.blob.put(pageKey, page.bytes, PAGE_TYPE);
+    pages[path] = `${PAGE_SCHEME}${page.hash}`;
+    rows.push({ hash: page.hash, blob_key: pageKey, content_type: PAGE_TYPE });
   }
   await recordFiles(ctx.db, scope.documentId, rows);
-  return { files, slides };
+  return { files, slides, pages };
 }
 
 async function recordFiles(db: Db, documentId: string, rows: readonly FileRow[]): Promise<void> {

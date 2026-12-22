@@ -335,7 +335,8 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get('/assets/fonts/:file', (c) => {
     const bytes = fontAsset(c.req.param('file'));
     if (!bytes) throw notFound('font');
-    return c.body(new Uint8Array(bytes), 200, { 'content-type': 'font/woff2', 'cache-control': ASSET_CACHE });
+    // Any origin may read them: an HTML slide's page, shown in a sandbox with no origin of its own, loads the slide font set from here (VAN-3033).
+    return c.body(new Uint8Array(bytes), 200, { 'content-type': 'font/woff2', 'cache-control': ASSET_CACHE, 'access-control-allow-origin': '*' });
   });
   app.get('/assets/brand/:file', (c) => {
     const bytes = brandAsset(c.req.param('file'));

@@ -31,7 +31,7 @@ import type { ResolvedDocument } from './resolve.ts';
 import { mayDeleteDocument } from '../authz.ts';
 import { artifact, headVersion, versionById, type ArtifactRow, type VersionRow } from '../documents/repo.ts';
 import { isGzipKey, plainBytes, storedBundle, storedEntry, type StoredFile } from '../documents/derived.ts';
-import { BUNDLE_POLICY, HttpError, notFound } from '../http.ts';
+import { BUNDLE_POLICY, HttpError, notFound, SLIDE_PAGE_POLICY } from '../http.ts';
 import { renderInput, renderState } from '../worker/artifacts.ts';
 import { kitForView, type LayoutKit } from '@vantage/render';
 import { enqueueDraw } from '../worker/jobs.ts';
@@ -39,7 +39,7 @@ import { RENDERER } from '../render/renderer.ts';
 import { readerTheme } from '../theme.ts';
 import { spaceName } from './library.ts';
 import { kindOfDocument } from '../tracking/kinds.ts';
-import { documentFile } from '../documents/files.ts';
+import { documentFile, PAGE_TYPE } from '../documents/files.ts';
 
 function pending(resolved: ResolvedDocument, message: string, extra: Record<string, unknown>): Record<string, unknown> {
   return { title: resolved.document.name, theme: 'light', views: [], diagnostics: [{ severity: 'info', message }], live: true, presence: true, ...extra };
@@ -124,7 +124,9 @@ export async function fileResponse(ctx: AppContext, c: Context<HubEnv>, resolved
   const row = (await documentFile(ctx.dbRead, resolved.document.id, hash)) ?? (await documentFile(ctx.db, resolved.document.id, hash));
   const bytes = row ? await ctx.blob.get(row.blob_key) : undefined;
   if (!row || !bytes) throw notFound('file');
-  return c.body(new Uint8Array(bytes), 200, { 'content-type': row.content_type, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': BUNDLE_POLICY });
+  // An HTML slide's page is the one page served here, under the slide's own policy; anything else is a file under the bundle's.
+  const policy = row.content_type === PAGE_TYPE ? SLIDE_PAGE_POLICY : BUNDLE_POLICY;
+  return c.body(new Uint8Array(bytes), 200, { 'content-type': row.content_type, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': policy });
 }
 
 /**

@@ -279,9 +279,11 @@ Required additions:
   named on its first line (`layout: columns`), or is `drawn`: one finished
   slide its author made, as HTML with its own styles, faces, and pictures,
   or as a picture, shown edge to edge exactly as made, with nothing added.
-  A slide renderer beside the hub (headless Chromium, no network, no
-  script) draws HTML slides; the hub keeps each picture by its content's
-  hash. A slide embeds a view of its
+  The viewer shows an HTML slide's own page live, in a locked frame, at
+  once; a slide renderer beside the hub (headless Chromium, no network, no
+  script) draws the same page to a picture in the background, and the hub
+  keeps each picture by its page's hash. A slide names only faces it
+  carries or the slide font set, which both draw with. A slide embeds a view of its
   own document, drawn live without the prose under it, a picture, a list
   (numbered or not), a table, a quote, or a `stats`, `chart`, or `table`
   block; `Notes:` starts its speaker notes. Every save measures every

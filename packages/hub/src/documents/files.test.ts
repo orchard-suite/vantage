@@ -3,6 +3,8 @@ import { withReader, world } from '../testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { headVersion, documentBySlug } from './repo.ts';
 import { storedBundle } from './derived.ts';
+import { PAGE_TYPE } from './files.ts';
+import { SLIDE_PAGE_POLICY } from '../http.ts';
 
 // A 1 by 1 PNG.
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -80,5 +82,41 @@ describe('pictures by address (VAN-3039)', () => {
     const stored = await storedBundle(t.ctx, (await headVersion(t.ctx.db, doc))!);
     expect(stored!.bundle).not.toContain('vantage-file:');
     expect(stored!.bundle).toContain(`data:image/png;base64,${PNG}`);
+  });
+});
+
+const TALK = 'title: Talk\nviews:\n  - id: talk\n    kind: deck\n    title: Talk\n    file: talk.md\n';
+const SLIDE = '<!doctype html><html><head><link rel="stylesheet" href="deck.css"></head><body><h1>Spring prices</h1></body></html>';
+
+/** A deck whose one slide is HTML, drawn with no slide renderer. */
+const talk = world(async (t) => {
+  const me = await t.bearer('reader', { admin: true });
+  const ws = await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Talks' }) });
+  const slug = String(ws.body['slug']);
+  const b64 = (s: string): string => Buffer.from(s).toString('base64');
+  const doc = await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: TALK, pages: { 'talk.md': '## Prices {#prices}\n\nlayout: drawn\n\n![Prices](slides/prices.html)\n' }, assets: { 'slides/prices.html': b64(SLIDE), 'slides/deck.css': b64('body{font-family:Inter}') } }) });
+  expect(doc.status).toBe(201);
+  await createWorker(t.ctx).drain();
+  return { slug };
+});
+
+describe("an HTML slide's own page (VAN-3033)", () => {
+  test('a reader opens it under the slide policy with its files carried, before any picture is drawn, and a copy that stands alone never carries it', async () => {
+    const t = await talk();
+    const me = await t.bearer('reader', { admin: true });
+    const path = `/w/${t.made.slug}/talk/api`;
+    const res = await t.app.request(`${path}/bundle`, { headers: me.headers });
+    const listed = withReader(res, (await res.json()) as Record<string, unknown>) as unknown as Listed;
+    const entry = await (await t.app.request(`${path}/bundle/view?view=talk&d=${listed.views[0]!.digest}`, { headers: me.headers })).text();
+    const hash = /vantage-page:([0-9a-f]{64})/.exec(entry)?.[1];
+    expect(hash).toBeDefined();
+    const page = await t.app.request(`${path}/bundle/file/${hash}`, { headers: me.headers });
+    expect([page.status, page.headers.get('content-type'), page.headers.get('content-security-policy')]).toEqual([200, PAGE_TYPE, SLIDE_PAGE_POLICY]);
+    expect(await page.text()).toContain(`href="data:text/css;base64,${Buffer.from('body{font-family:Inter}').toString('base64')}"`);
+    const stranger = await t.bearer('stranger');
+    expect((await t.app.request(`${path}/bundle/file/${hash}`, { headers: stranger.headers })).status).not.toBe(200);
+    const ws = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [t.made.slug]))[0]!;
+    const stored = await storedBundle(t.ctx, (await headVersion(t.ctx.db, (await documentBySlug(t.ctx.db, ws.id, 'talk'))!))!);
+    expect(stored!.bundle).not.toContain('data:text/html');
   });
 });

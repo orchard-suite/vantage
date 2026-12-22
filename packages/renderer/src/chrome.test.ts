@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { SlideBrowser } from './browser.ts';
 import { findChrome } from './chrome.ts';
-import { sharedDraws, slideOf } from './server.ts';
+import { pool, sharedDraws, slideOf } from './server.ts';
 
 const slide = (html: string, files: Record<string, Uint8Array> = {}) => ({ html, path: 'a.html', files, width: 40, height: 20, scale: 1 });
 
@@ -45,6 +45,21 @@ test('callers that ask for one slide at once share one draw, and a draw every ca
   two.abort();
   expect(await Promise.all(left)).toEqual(['every caller left', 'every caller left']);
   expect(stopped).toBe(true);
+});
+
+test('a draw a caller waits on goes before the draws queued in the background, and a shared draw moves up when one joins it', async () => {
+  const run = pool(['one']);
+  const order: string[] = [];
+  let open = (): void => undefined;
+  const busy = run({ first: false }, () => new Promise<void>((r) => (open = r)));
+  const later = run({ first: false }, async () => void order.push('later'));
+  const moved = { first: false };
+  const joined = run(moved, async () => void order.push('joined'));
+  const waiting = run({ first: true }, async () => void order.push('waiting'));
+  moved.first = true;
+  open();
+  await Promise.all([busy, later, joined, waiting]);
+  expect(order).toEqual(['joined', 'waiting', 'later']);
 });
 
 const chrome = findChrome();

@@ -619,9 +619,12 @@ Connectors tab with its error.
 
 ## The slide renderer
 
-A deck's slide may be HTML its author wrote, drawn exactly as written
-(VAN-3033). The hub sends each such slide, with the files it names, to the
-slide renderer: headless Chromium in a pod of its own, from the same image
+A deck's slide may be HTML its author wrote, shown exactly as written
+(VAN-3033). The hub makes each such slide one page that carries all it
+draws. A reader's browser shows that page live, in a locked frame, the
+moment the deck is saved. The slide renderer draws the same page to a
+picture in the background, for an agent's look at a slide and for every
+export: headless Chromium in a pod of its own, from the same image
 package as the hub (`ghcr.io/orchard-suite/vantage:renderer-v<version>`),
 signed the same way. Turn it on with `renderer.enabled: true`; the chart
 then points the hub at it (`SLIDE_RENDERER_URL`).
@@ -635,14 +638,17 @@ lets it read only its own files and run no script.
 
 | Value | Default | What it does |
 |---|---|---|
-| `renderer.enabled` | `false` | Off, an HTML slide shows as an empty frame; every other slide draws |
-| `renderer.concurrency` | `2` | Slides one pod draws at once; each Chromium takes about 300 MiB while it draws |
-| `renderer.resources` | 512 MiB request; 2 CPU and 1.5 GiB limit | |
+| `renderer.enabled` | `false` | Off, an HTML slide shows live in the viewer, and as an empty frame in exports |
+| `renderer.browsers` | `3` | Browsers one pod keeps open, each drawing one slide at a time; each takes about half a gigabyte while it draws |
+| `renderer.resources` | 768 MiB request; 6 CPU and 3 GiB limit | |
 
-The hub keeps each picture by the hash of the slide and its files, so a
-slide is drawn once however often its deck is. A slide takes about one to
-four seconds to draw. The image carries Liberation, DejaVu, and Noto
-faces; a slide that wants its own face ships it beside it.
+The hub keeps each picture by the hash of the slide's page, so a slide is
+drawn once however often its deck is. A render never waits on a draw: a
+job after it draws what is missing, and a draw an agent waits on goes
+first. A slide takes about one to two seconds to draw. Every face a slide
+names first is one it carries or one of the slide font set, which the hub
+serves at `/assets/fonts/` and the image keeps at the same path, so the
+viewer and the picture draw with the same files.
 
 ## Notifications
 

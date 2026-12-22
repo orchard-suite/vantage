@@ -34,10 +34,10 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
   const draw = async (address: string, what: SavedDrawInput['draw'], signal: AbortSignal | undefined): Promise<SavedDrawing> => {
     try {
       const { doc, head } = await at(address);
-      // `deck#slide` draws one slide, so only that slide's picture is drawn now.
+      // `deck#slide` draws one slide, so only that slide's picture is drawn now, ahead of any drawn in the background.
       const [view, slide] = 'view' in what ? (what.view.view ?? '').split('#') : [];
       const one = view && slide ? { view, slide } : undefined;
-      const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml, read: 'live', slide: one, signal });
+      const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml, read: 'live', slide: one, signal, waiting: true });
       const observed = await observedForDocument(ctx, doc, head);
       const thresholdDays = await freshnessDays(ctx, doc.workspace_id);
       // A roadmap or a goals view draws what this reader may see, as an export does (VAN-3036, VAN-5054).

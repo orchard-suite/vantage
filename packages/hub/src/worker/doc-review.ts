@@ -98,7 +98,7 @@ export async function keepReview(ctx: AppContext, doc: DocumentRow, version: Pic
     workspaceId: doc.workspace_id,
     kind: 'review',
     title: n ? `${doc.name} has ${n} problem${n === 1 ? '' : 's'}` : `${doc.name} has no problems now`,
-    body: `It had ${before.errors} problem${before.errors === 1 ? '' : 's'} before this ${o.by === 'save' ? 'save' : o.by === 'overlay' ? 'refresh from its sources' : 'redraw for a new release'}.`,
+    body: `It had ${before.errors} problem${before.errors === 1 ? '' : 's'} before this ${o.by === 'save' ? 'save' : o.by === 'overlay' ? 'refresh from its sources' : o.by === 'pictures' ? 'drawing of its slides' : 'redraw for a new release'}.`,
     ...(ws ? { link: `${ctx.config.PUBLIC_URL}${documentUrl(ws.slug, doc.slug)}` } : {}),
   });
   ctx.log.info('review.problems.changed', { documentId: doc.id, by: o.by, before: before.errors, now: n });

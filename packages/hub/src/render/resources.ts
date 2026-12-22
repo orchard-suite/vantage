@@ -65,7 +65,7 @@ export function resourcesFrom(model: Model, data: ResourceData): Required<Resour
   const at = data.addresses;
   const pack = new LayeredIconSource([new MapIconSource({ ...data.icons }), defaultIcons()]);
   const own = modelResources(model, pack, new MapAssetSource({ ...data.files }, at?.files));
-  return { ...own, styles: styleSource(data), data: { get: (view, set) => rows[`${view}/${set}`] }, slides: { get: (path) => slides[path], href: (path) => (slides[path] ? at?.slides[path] : undefined) }, away: awaySource(model, own, data, pack), ...(data.keys ? { keys: keyLinks(data.keys) } : {}) };
+  return { ...own, styles: styleSource(data), data: { get: (view, set) => rows[`${view}/${set}`] }, slides: { get: (path) => slides[path], href: (path) => (slides[path] ? at?.slides[path] : undefined), page: (path) => at?.pages[path] }, away: awaySource(model, own, data, pack), ...(data.keys ? { keys: keyLinks(data.keys) } : {}) };
 }
 
 const keyLinks = (keys: Readonly<Record<string, KeyLink>>): KeyLinks => ({ get: (key) => keys[key] });

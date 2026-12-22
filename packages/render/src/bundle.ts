@@ -104,7 +104,7 @@ export function deckEntry(model: Model, view: ResolvedDeckView, opts: BundleOpti
     ...(first ? { cover: coverSlide(first.svg, deck.theme, deck.style?.fontCss ?? '') } : {}),
     width: stack.width,
     height: stack.height,
-    deck: { slideHeight: RULES.slide.height, slides: deck.slides.map((s, i) => ({ id: s.id, title: s.title, top: stack.tops[i]!, ...(s.notes !== undefined ? { notes: s.notes } : {}) })), ...(view.style !== undefined ? { style: view.style } : {}) },
+    deck: { slideHeight: RULES.slide.height, slides: deck.slides.map((s, i) => ({ id: s.id, title: s.title, top: stack.tops[i]!, ...(s.notes !== undefined ? { notes: s.notes } : {}), ...(s.live ? { live: s.live } : {}) })), ...(view.style !== undefined ? { style: view.style } : {}) },
   };
 }
 

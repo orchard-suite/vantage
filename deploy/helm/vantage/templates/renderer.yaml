@@ -43,7 +43,7 @@ spec:
           image: {{ printf "%s:%s" .Values.image.repository (default (printf "renderer-v%s" .Chart.AppVersion) .Values.renderer.tag) }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
-            - { name: CONCURRENCY, value: {{ .Values.renderer.concurrency | quote }} }
+            - { name: BROWSERS, value: {{ .Values.renderer.browsers | quote }} }
           ports:
             - { name: http, containerPort: 8080, protocol: TCP }
           readinessProbe:

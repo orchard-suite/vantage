@@ -34,7 +34,8 @@ import { shellBundle, type CachedView, type RangeView } from '../render/document
 import { drawDocument, poolRunner, type DrawResult } from './draw.ts';
 import type { Lane } from '../render/pool.ts';
 import { RENDERER } from '../render/renderer.ts';
-import { enqueue, type JobLog } from './jobs.ts';
+import { enqueue, enqueueDraw, type JobLog } from './jobs.ts';
+import { missingPictures } from '../documents/html-slides.ts';
 import { lockItems } from '../tracking/feed.ts';
 import { keepReview } from './doc-review.ts';
 
@@ -129,7 +130,8 @@ export async function observedForDocument(ctx: AppContext, doc: DocumentRow, ver
  */
 export async function renderInput(ctx: AppContext, doc: DocumentRow, version: VersionRow, opts: { forReaders?: boolean } = {}) {
   const observed = await observedForDocument(ctx, doc, version);
-  const read = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: doc.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live', self: doc.slug });
+  // A render never waits on the slide renderer: what it lacks is drawn after it (pictures.ts), and a reader sees each HTML slide live meanwhile.
+  const read = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: doc.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live', slides: 'kept', self: doc.slug });
   const resources = opts.forReaders ? await addressed(ctx, doc.id, version, read) : read;
   const thresholdDays = await freshnessDays(ctx, doc.workspace_id);
   return { observed, input: { yaml: version.yaml, imports: version.imports, hash: version.hash, observed: observed.model, resources, thresholdDays, now: new Date().toISOString() } };
@@ -226,9 +228,9 @@ async function cacheSource(ctx: AppContext, documentId: string): Promise<CacheSo
   return { cached, files };
 }
 
-/** Why a version is drawn: a save, a source refresh, or a new release redrawing what an older one drew. */
-export type RenderTrigger = 'save' | 'overlay' | 'release';
-const LANE_OF: Readonly<Record<RenderTrigger, Lane>> = { save: 'person', overlay: 'refresh', release: 'release' };
+/** Why a version is drawn: a save, a source refresh, a new release redrawing what an older one drew, or its slides' pictures drawn after it. */
+export type RenderTrigger = 'save' | 'overlay' | 'release' | 'pictures';
+const LANE_OF: Readonly<Record<RenderTrigger, Lane>> = { save: 'person', overlay: 'refresh', release: 'release', pictures: 'refresh' };
 
 export async function renderVersion(ctx: AppContext, version: VersionRow, opts: { replace: boolean; jlog: JobLog; trigger: RenderTrigger }): Promise<RenderOutcome> {
   const log = ctx.log.child({ versionId: version.id, documentId: version.document_id });
@@ -243,6 +245,8 @@ export async function renderVersion(ctx: AppContext, version: VersionRow, opts: 
   const inputMs = Date.now() - started;
   const out = await drawDocument(poolRunner(ctx, { lane: LANE_OF[opts.trigger] }), { ...input, cached: source?.cached }, { previousDigest: opts.replace ? previous?.digest : undefined });
   const drawMs = Date.now() - started - inputMs;
+  // The pictures its HTML slides lack are drawn after it; the draw they start does not start another.
+  if (opts.trigger !== 'pictures' && ctx.config.SLIDE_RENDERER_URL && missingPictures(version.yaml, input.resources.files, input.resources.slides)) await enqueueDraw(ctx.db, { orgId: version.org_id, kind: 'pictures', documentId: doc.id });
 
   await indexSearch(ctx, doc, version, input.resources.files);
   if (out.kind === 'skipped') {
