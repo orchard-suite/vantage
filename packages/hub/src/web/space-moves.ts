@@ -88,6 +88,8 @@ export interface MovesIn {
   readonly pace?: TodayGoals;
   /** It keeps goals, and whether next year holds any yet. */
   readonly goals: { readonly keeps: boolean; readonly nextYear: boolean };
+  /** The roadmap of its whole tree holds an epic, so something lines up what comes next, though its own work holds none. */
+  readonly lined: boolean;
   /** It keeps work, a roadmap kind, and a registry. */
   readonly holds: { readonly work: boolean; readonly roadmap: boolean; readonly records: boolean };
   /** Its work runs in another tracker: live copies under it carry it, and it keeps none of its own. */
@@ -305,7 +307,7 @@ function startActs(m: MovesIn): MoveAct[] {
 export function spaceMoves(m: MovesIn): SpaceMoves {
   const f = m.facts;
   const all = [...(f ? unstick(f, m) : []), ...decide(m), ...(f ? tidy(f, m) : [])];
-  if (f && !f.roadmap.length && (m.holds.work || m.mirrored) && !m.holds.roadmap) all.push(roadmapMove(m));
+  if (f && !m.lined && (m.holds.work || m.mirrored) && !m.holds.roadmap) all.push(roadmapMove(m));
   const ranked = all.sort((a, b) => b.weight - a.weight);
   const lead = ranked[0];
   const rest = ranked.slice(1);

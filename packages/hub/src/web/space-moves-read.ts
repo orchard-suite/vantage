@@ -15,7 +15,7 @@ import type { Registry, Decision } from '../decisions/types.ts';
 import type { TodayGoals } from './today-model.ts';
 import type { OrdersView } from './orders-model.ts';
 import type { RoomAsks } from './room.ts';
-import { programFacts } from '../program/facts.ts';
+import { linesUpIn, programFacts } from '../program/facts.ts';
 import { goalsView } from '../tracking/goals-view.ts';
 import { linesUp } from '../tracking/kinds.ts';
 import { isGoal } from '../tracking/goal.ts';
@@ -43,7 +43,7 @@ export async function nextYearHeld(ctx: AppContext, p: Principal, slug: string, 
 }
 
 /** The moves' input, from what the page read. `name` is how the moves name the space: its name on its own page, "it" in the row of the space above. */
-export function movesIn(x: { readonly ws: Pick<AccessibleWorkspace, 'slug' | 'name'>; readonly name?: string; readonly b: MovesBasics; readonly today: string; readonly facts?: ProgramFacts; readonly asks: RoomAsks; readonly orders: OrdersView; readonly pace?: TodayGoals; readonly keepsGoals: boolean; readonly nextYear: boolean; readonly shipped: number }): MovesIn {
+export function movesIn(x: { readonly ws: Pick<AccessibleWorkspace, 'slug' | 'name'>; readonly name?: string; readonly b: MovesBasics; readonly today: string; readonly facts?: ProgramFacts; readonly asks: RoomAsks; readonly orders: OrdersView; readonly pace?: TodayGoals; readonly keepsGoals: boolean; readonly nextYear: boolean; readonly shipped: number; readonly lined: boolean }): MovesIn {
   const work = x.b.kinds.filter((k) => !isGoal(k.definition));
   const record = (d: Decision): MovesIn['ruling'][number] => ({ ref: d.ref, title: d.title, on: d.decidedOn ?? d.updatedOn, href: recordUrl(d.workspace, d.ref) });
   return {
@@ -63,6 +63,7 @@ export function movesIn(x: { readonly ws: Pick<AccessibleWorkspace, 'slug' | 'na
     holds: { work: work.length > 0, roadmap: work.some((k) => linesUp(k.definition)), records: x.b.registries.length > 0 },
     mirrored: x.b.mirrored,
     shipped: x.shipped,
+    lined: x.lined,
   };
 }
 
@@ -85,8 +86,8 @@ export async function firstMove(ctx: AppContext, p: Principal, ws: AccessibleWor
     keepsGoals ? roomGoals(ctx, p, ws.slug) : Promise.resolve(undefined),
   ]);
   const pace = goals ? paceGoals(goals, today) : undefined;
-  const nextYear = await nextYearHeld(ctx, p, ws.slug, keepsGoals, goals, pace, year);
-  const moves = spaceMoves(movesIn({ ws, name: 'it', b, today, ...(facts ? { facts } : {}), asks, orders, ...(pace ? { pace } : {}), keepsGoals, nextYear, shipped: facts?.pulse.shipped ?? 0 }));
+  const [nextYear, lined] = await Promise.all([nextYearHeld(ctx, p, ws.slug, keepsGoals, goals, pace, year), facts?.roadmap.length ? true : b.serves ? linesUpIn(ctx, p, b.serves) : false]);
+  const moves = spaceMoves(movesIn({ ws, name: 'it', b, today, ...(facts ? { facts } : {}), asks, orders, ...(pace ? { pace } : {}), keepsGoals, nextYear, shipped: facts?.pulse.shipped ?? 0, lined }));
   return moves.lead ? { title: `${moves.lead.title.charAt(0).toUpperCase()}${moves.lead.title.slice(1)}`, more: countOf(moves) - 1 } : undefined;
 }
 
