@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.156.0](https://github.com/orchard-suite/vantage/compare/v7.155.0...v7.156.0) (2026-12-22)
+
+### Features
+
+* **vantage:** strike words from a record's history ([7834325](https://github.com/orchard-suite/vantage/commit/7834325b088431e4ad5454912b4682094b6eab98))
+
 ## [7.155.0](https://github.com/orchard-suite/vantage/compare/v7.154.5...v7.155.0) (2026-12-22)
 
 ### Features
