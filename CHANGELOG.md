@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.11](https://github.com/orchard-suite/vantage/compare/v7.161.10...v7.161.11) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** say where a slide draw's time goes ([57a18a5](https://github.com/orchard-suite/vantage/commit/57a18a50ac91e8ab4b9c59306d84d2c201a00647))
+* **vantage:** draw a looked-at slide from its files ([8d9fb11](https://github.com/orchard-suite/vantage/commit/8d9fb111588f5025cde0cce44b41a1f9ec0372b0))
+
 ## [7.161.10](https://github.com/orchard-suite/vantage/compare/v7.161.9...v7.161.10) (2026-12-22)
 
 ### Bug Fixes
