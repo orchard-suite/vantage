@@ -2256,7 +2256,8 @@ export interface IndexTarget {
   that day (VAN-5071) shows in the day where it arrived, folded to one
   line and opened in place, before the first subject written after it,
   in the subjects list, and on the clock; it is shown, never written into
-  the day. An admin viewing as the person sees each delivery where the
+  the day, and the journal job's own runs show none, since they are the
+  journal. An admin viewing as the person sees each delivery where the
   person would, but never what one kept in their restricted area. No document takes the slug `journal`. Follow-ups and a
   person's own decisions are items and records, not pages (VAN-3116).
   The journal's companion pages are each a document of its own (VAN-3110): a page's contract
