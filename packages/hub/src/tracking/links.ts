@@ -53,6 +53,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     if (other.item.id === f.item.id) throw badRequest(`${f.item.key} cannot become itself`);
     return other.item.id;
   }
+  if (rel === 'about') return aboutTarget(ctx, f, t);
   // A message in the person's own mail or Teams is read as them before it is proof (VAN-3207).
   if (isMessageTarget(t)) return messageTarget(ctx, p, f, rel, t);
   if (isTicketTarget(t)) return ticketTarget(ctx, p, f.item.workspaceId, rel, t);
@@ -90,6 +91,23 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   if (rel !== 'view' && !model?.nodes.has(id)) throw badRequest(`${m[1]}/${m[2]} has no box ${id}; vantage_outline ${m[1]}/${m[2]} lists its boxes`);
   if (rel === 'view' && !model?.views.some((v) => v.id === id)) throw badRequest(`${m[1]}/${m[2]} has no view ${id}; vantage_outline ${m[1]}/${m[2]} lists its views`);
   return `${at.doc.id}#${id}`;
+}
+
+/** `<connector>:<entity>`, as a bound box names a thing a connector reads. */
+const ABOUT = /^([a-z0-9][a-z0-9-]*):(.+)$/;
+
+/**
+ * An `about` link names a thing in the estate's catalog (VAN-3160), as a
+ * bound box names it: a catalog connector of the item's own space, then its
+ * entity, `catalog:sw_service:github/acme/shop`. Kept as written.
+ */
+async function aboutTarget(ctx: AppContext, f: Found, t: string): Promise<string> {
+  const m = ABOUT.exec(t);
+  if (!m) throw badRequest(`about names a thing in the catalog as a bound box names it, <connector>:<entity>, such as catalog:sw_service:github/acme/shop; got ${t}`);
+  const source = await maybe<{ connector: string }>(ctx.db, 'select connector from sources where workspace_id = $1 and slug = $2', [f.item.workspaceId, m[1]]);
+  if (!source) throw badRequest(`this space has no connector ${m[1]}; about names a thing through a catalog connector of the item's own space`);
+  if (source.connector !== 'orrery') throw badRequest(`${m[1]} reads ${source.connector}, not the catalog; about names a thing through a catalog connector`);
+  return t;
 }
 
 /** Refuses a goal that carries on something that is no goal, a goal of its own year or a later one, or the goal that carries it on. */
@@ -144,7 +162,7 @@ export async function linkText(ctx: AppContext, rel: LinkRel, target: string): P
   if (isReleaseTarget(target)) return releaseText(target);
   if (isCarrierTarget(target)) return carrierText(target);
   if (isVerifiedTarget(target)) return verifiedText(target);
-  if (INCIDENT.test(target) || isRunTarget(target)) return target;
+  if (INCIDENT.test(target) || isRunTarget(target) || rel === 'about') return target;
   if (isMessageTarget(target)) {
     const m = await maybe<{ target: string; dir: 'out' | 'in'; title: string; who: string[] }>(ctx.db, 'select target, dir, title, who from message_proofs where target = $1', [target]);
     return m ? messageText(m) : target.startsWith('mail:') ? 'a mail' : 'a Teams message';

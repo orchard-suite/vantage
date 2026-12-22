@@ -127,6 +127,27 @@ describe('the catalog push', () => {
     expect(hashes.some((h) => JSON.stringify(tokens).includes(h))).toBe(false);
   });
 
+  test('a goal goes as a goal with its progress, never as an item, and names the catalog things it is about (VAN-3160)', async () => {
+    const { t, ada, wsId, org, entities } = await seeded();
+    const a = ada.principal;
+    expect((await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Shop goals\nkind: { prefix: GOAL, name: Shop goals, base: goal }\nviews: []\n' }) })).status).toBe(201);
+    await t.ctx.db.query("insert into sources (id, org_id, name, connector, slug, workspace_id, client_id, approval) values ('src-cat', $1, 'Catalog', 'orrery', 'catalog', $2, 'c1', 'approved')", [a.orgId, wsId]);
+    const goal = await put(t.ctx, a, { kind: 'GOAL', title: 'Faster checkout', labels: { year: 2027, baseline: 10, target: 2, unit: 's' } }, 'g1');
+    const under = await put(t.ctx, a, { kind: 'GOAL', title: 'Cache the cart', labels: { year: 2027 } }, 'g2');
+    await link(t.ctx, a, under.key, { rel: 'part-of', target: goal.key }, 'g3');
+    await link(t.ctx, a, goal.key, { rel: 'about', target: 'catalog:sw_service:github/acme/shop' }, 'g4');
+    // Only a connector of the item's own space that reads the catalog names a thing.
+    expect(await link(t.ctx, a, goal.key, { rel: 'about', target: 'nowhere:sw_service:x' }, 'g5').then(() => 'linked', (e: unknown) => (e as HttpError).message)).toContain('nowhere');
+    await link(t.ctx, a, 'PLAN-1', { rel: 'toward', target: goal.key }, 'g6');
+    await pushCatalog(t.ctx, a.orgId);
+    const all = entities();
+    expect(all.some((e) => e.blueprint === `${PREFIX}item` && e.key === `${org}/${goal.key}`)).toBe(false);
+    const pushed = all.find((e) => e.blueprint === `${PREFIX}goal` && e.key === `${org}/${goal.key}`)!;
+    expect(pushed).toMatchObject({ fields: { start: '2027-01-01', end: '2027-12-31', baseline: 10, target: 2, unit: 's', measure: 'manual', about: ['sw_service:github/acme/shop'] } });
+    expect(all.find((e) => e.key === `${org}/${under.key}`)).toMatchObject({ blueprint: `${PREFIX}goal`, relations: { parents: [`${PREFIX}goal:${org}/${goal.key}`] } });
+    expect(all.find((e) => e.key === `${org}/PLAN-1`)!.relations['goals']).toEqual([`${PREFIX}goal:${org}/${goal.key}`]);
+  });
+
   test('the conflict kind offers every state a conflict can hold, so the catalog takes a settled or dismissed one', async () => {
     const { t } = await seeded();
     const check = (await t.ctx.db.query<{ def: string }>("select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'standard_conflicts_state_check'"))[0]!.def;

@@ -22,6 +22,7 @@ type ItemClass = ItemState['class'];
 import type { TermRow } from '../glossary/store.ts';
 import { termScope } from '../glossary/reach.ts';
 import { levelOf } from '../scopes/level.ts';
+import { goalIds, goalsOf } from './goals.ts';
 
 /** One entity as the catalog's ingest takes it. */
 export interface Entity {
@@ -170,17 +171,19 @@ export async function inventoryOf(db: Db, orgId: string, hub: string, opts: Inve
   const kindKey = new Map(kinds.map((x) => [x.id, k('kind', x.id)]));
   for (const x of kinds) out.push({ blueprint: `${PREFIX}kind`, key: k('kind', x.id), title: x.name, fields: kept({ address: x.address, base: x.root, ...kindFlow(x.states ?? [], x.moves ?? []), url: at(`/w/${encodeURIComponent(x.wslug)}?tab=work&kind=${encodeURIComponent(x.address.slice(x.address.indexOf('/') + 1))}`) }), relations: { workspace: wsKey.get(x.ws) ?? null } });
 
-  const items = await db.query<{ id: string; key: string; title: string; state: string; class: ItemClass; scope: string | null; kind_id: string; wslug: string; parent: string | null; planned: boolean; labels: Record<string, unknown>; holders: string[]; owner: string | null; boxes: string[]; records: string[]; since: Date; evidence: string[] }>(
+  const goals = await goalIds(db, orgId);
+  const items = (await db.query<{ id: string; key: string; title: string; state: string; class: ItemClass; scope: string | null; kind_id: string; wslug: string; parent: string | null; planned: boolean; labels: Record<string, unknown>; holders: string[]; owner: string | null; boxes: string[]; records: string[]; since: Date; evidence: string[]; toward: { key: string; goal: boolean; team: boolean }[] }>(
     `select i.id, i.key, i.title, i.state, i.class, i.scope, i.kind_id, w.slug as wslug, p.key as parent, i.plan_id is not null as planned, i.labels, i.state_since as since,
             coalesce((select array_agg(l.target order by l.target) from item_links l where l.item_id = i.id and l.rel = 'proof' and (l.target like 'release:%' or l.target like 'branch:%' or l.target like 'deployed:%')), '{}') as evidence,
             coalesce((select array_agg(coalesce(u.email, u.id) order by coalesce(u.email, u.id)) from jsonb_array_elements_text(i.holders) h join users u on u.id = h), '{}') as holders,
             case i.owner_kind when 'user' then (select coalesce(u.email, u.id) from users u where u.id = i.owner_id) when 'team' then (select 'team:' || t.slug from teams t where t.id = i.owner_id) end as owner,
             coalesce((select array_agg(distinct split_part(l.target, '#', 1)) from item_links l where l.item_id = i.id and l.rel in ('box', 'view', 'adds', 'changes', 'retires')), '{}') as boxes,
-            coalesce((select array_agg(l.target order by l.target) from item_links l where l.item_id = i.id and l.rel = 'decision'), '{}') as records
+            coalesce((select array_agg(l.target order by l.target) from item_links l where l.item_id = i.id and l.rel = 'decision'), '{}') as records,
+            coalesce((select jsonb_agg(jsonb_build_object('key', t.key, 'goal', tk.root = 'goal', 'team', tw.kind = 'team' and tw.disabled_at is null) order by t.key) from item_links l join items t on t.id = l.target join item_kinds tk on tk.id = t.kind_id join workspaces tw on tw.id = t.workspace_id where l.item_id = i.id and l.rel = 'toward'), '[]') as toward
        from items i join workspaces w on w.id = i.workspace_id left join items p on p.id = i.parent_id
       where i.org_id = $1 and ${TEAM} order by i.key`,
     [orgId],
-  );
+  )).filter((i) => !goals.has(i.id));
   const moves = new Map((opts.movers ?? []).map((m) => [m.item.id, m.mover]));
   const sayer = await moverWords(db, orgId);
   // The epic each item sits in (VAN-3211): the top of what it is part of, among the items pushed; none for a top item itself.
@@ -201,9 +204,17 @@ export async function inventoryOf(db: Db, orgId: string, hub: string, opts: Inve
       key: k(i.key),
       title: `${i.key} ${i.title}`,
       fields: kept({ state: i.state, class: i.class, scope: i.scope, owner: i.owner, holders: i.holders, labels: Object.entries(i.labels).sort(([a], [b]) => a.localeCompare(b)).map(([n, v]) => `${n}=${String(v)}`), since_at: new Date(i.since).toISOString(), evidence: i.evidence.flatMap((t) => evidenceText(t) ?? []), ...(m ? { mover: m.kind, mover_id: sayer(m), mover_since_at: m.since } : {}), type, stage: stageOf(i.class, i.planned), url: at(`/w/${encodeURIComponent(i.wslug)}/work/${encodeURIComponent(i.key)}`) }),
-      relations: { kind: kindKey.get(i.kind_id) ?? null, parent: i.parent ? k(i.parent) : null, epic: epic ? k(epic) : null, ...sited, boxes: i.boxes.flatMap((d) => (docKey.has(d) ? [docKey.get(d)!] : [])), decisions: i.records.flatMap((r) => (recKey.has(r) ? [recKey.get(r)!] : [])) },
+      relations: { kind: kindKey.get(i.kind_id) ?? null, parent: i.parent ? k(i.parent) : null, epic: epic ? k(epic) : null, ...sited, toward: i.toward.filter((x) => !x.goal).map((x) => k(x.key)), goals: i.toward.filter((x) => x.goal && x.team).map((x) => k(x.key)), boxes: i.boxes.flatMap((d) => (docKey.has(d) ? [docKey.get(d)!] : [])), decisions: i.records.flatMap((r) => (recKey.has(r) ? [recKey.get(r)!] : [])) },
     });
   }
+
+  // Each goal as a goal (VAN-3160); a thing a space's catalog connector names is the catalog's own id.
+  const readers = new Map((await db.query<{ ws: string; slug: string }>("select workspace_id as ws, slug from sources where org_id = $1 and connector = 'orrery'", [orgId])).map((s) => [`${s.ws}/${s.slug}`, true]));
+  const catalogId = (ws: string, named: string): string | undefined => {
+    const at = named.indexOf(':');
+    return at > 0 && readers.has(`${ws}/${named.slice(0, at)}`) ? named.slice(at + 1) : undefined;
+  };
+  out.push(...(await goalsOf(db, orgId, k, at, catalogId)));
 
   const delegations = await db.query<{ number: number; scope: string | null; kind_id: string | null; agent: string; granted_by: string; policy: string[]; ends: string; revoked: boolean; ended: boolean }>(
     `select d.number, d.scope, d.kind_id, coalesce(a.name, 'an agent') as agent, coalesce((select u.email from users u where u.id = d.granted_by), d.granted_by) as granted_by, d.policy, d.ends::text as ends, d.revoked_at is not null as revoked, d.ends < current_date as ended
