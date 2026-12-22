@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.150.6](https://github.com/orchard-suite/vantage/compare/v7.150.5...v7.150.6) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** write each journal day in its person's voice ([4c284ca](https://github.com/orchard-suite/vantage/commit/4c284ca737896fb7d33d68974047f3d8f27634d8))
+
 ## [7.150.5](https://github.com/orchard-suite/vantage/compare/v7.150.4...v7.150.5) (2026-12-22)
 
 ### Bug Fixes
