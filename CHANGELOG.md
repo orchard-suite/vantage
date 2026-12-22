@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.150.4](https://github.com/orchard-suite/vantage/compare/v7.150.3...v7.150.4) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** check a deck without its pictures ([866943d](https://github.com/orchard-suite/vantage/commit/866943d16b38b058230661498b38a0898062ff8b))
+
 ## [7.150.3](https://github.com/orchard-suite/vantage/compare/v7.150.2...v7.150.3) (2026-12-22)
 
 ### Bug Fixes
