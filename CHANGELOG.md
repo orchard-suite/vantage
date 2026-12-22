@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.153.1](https://github.com/orchard-suite/vantage/compare/v7.153.0...v7.153.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** never reload a page when a release lands ([0d330cf](https://github.com/orchard-suite/vantage/commit/0d330cf2771d035376c764fcae71012856573970))
+* **vantage:** keep zod out of the day's lanes ([52a5692](https://github.com/orchard-suite/vantage/commit/52a569215f519dbf0269b2700069594d388cfdb4))
+
 ## [7.153.0](https://github.com/orchard-suite/vantage/compare/v7.152.4...v7.153.0) (2026-12-22)
 
 ### Features
