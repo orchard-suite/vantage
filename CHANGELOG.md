@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.160.1](https://github.com/orchard-suite/vantage/compare/v7.160.0...v7.160.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** send approvers in lower case ([b3f5db2](https://github.com/orchard-suite/vantage/commit/b3f5db25dc68891c3260c68f106b95aeb692cc87))
+* **vantage:** record a failed job with a copy queued ([293b91f](https://github.com/orchard-suite/vantage/commit/293b91f922f6e7a3cc5eb744c7a5427bf5466b7e))
+
 ## [7.160.0](https://github.com/orchard-suite/vantage/compare/v7.159.0...v7.160.0) (2026-12-22)
 
 ### Features
