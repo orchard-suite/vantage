@@ -3,10 +3,10 @@
  * path (the Spaces panel opens from the rail, VAN-5075), up to three page acts, the search field
  * that opens the palette, and "+ New" that opens create. On a narrow screen
  * the breadcrumb keeps only the page's name, with a way back to its parent,
- * and the search field is its icon (VAN-5044 point 6). While an admin views as someone, the banner above it
- * says so (VAN-2019). The bar stays at the top of the window while the page
- * scrolls, and keeps `--topbar` at its height, so a part of the page that
- * sticks as it scrolls, or a link to a heading, lands below it.
+ * and the search field is its icon (VAN-5044 point 6). The frame's notices sit above it: while an admin views as
+ * someone, the banner says so (VAN-2019), and a newer release says it is out. The notices and the bar stay at
+ * the top of the window together while the page scrolls, and keep `--topbar` at their height, so a part of the
+ * page that sticks as it scrolls, or a link to a heading, lands below them.
  */
 import { Alert } from '../kit/alert.tsx';
 import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
@@ -121,9 +121,9 @@ function Act({ a, onAct }: { readonly a: PageAction; readonly onAct: (act: strin
   );
 }
 
-/** Keeps `--topbar` on the page at the bar's height while the bar is drawn. */
+/** Keeps `--topbar` on the page at the pinned block's height while it is drawn. */
 function useTopbarHeight() {
-  const bar = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -140,7 +140,7 @@ function useTopbarHeight() {
   return bar;
 }
 
-export function TopBar({ list, close, actions, comments, creates, settings, onPalette, onCreate, onAct }: { readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
+export function TopBar({ notices, list, close, actions, comments, creates, settings, onPalette, onCreate, onAct }: { readonly notices?: ReactNode; readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
   // A page's own primary act takes New's place: what this page makes.
   const own = actions.find((a) => a.primary);
   const rest = actions.filter((a) => a !== own);
@@ -148,52 +148,55 @@ export function TopBar({ list, close, actions, comments, creates, settings, onPa
   const last = list[list.length - 1];
   const bar = useTopbarHeight();
   return (
-    <header className="topbar" ref={bar}>
-      <nav className="crumb" aria-label="Breadcrumb">
-        {list.map((c, i) => (
-          <Fragment key={i}>
-            {i ? <Icon name="right" size={12} /> : null}
-            <Step c={c} last={i === list.length - 1} />
-          </Fragment>
-        ))}
-      </nav>
-      <div className="crumb-ph">
-        {parent?.href ? (
-          <a href={parent.href} aria-label={`Back to ${parent.label}`} title={`Back to ${parent.label}`}>
-            <Icon name="left" size={16} />
+    <div className="top-pin" ref={bar}>
+      {notices}
+      <header className="topbar">
+        <nav className="crumb" aria-label="Breadcrumb">
+          {list.map((c, i) => (
+            <Fragment key={i}>
+              {i ? <Icon name="right" size={12} /> : null}
+              <Step c={c} last={i === list.length - 1} />
+            </Fragment>
+          ))}
+        </nav>
+        <div className="crumb-ph">
+          {parent?.href ? (
+            <a href={parent.href} aria-label={`Back to ${parent.label}`} title={`Back to ${parent.label}`}>
+              <Icon name="left" size={16} />
+            </a>
+          ) : null}
+          {last ? <Step c={last} last /> : null}
+        </div>
+        <span className="sp" />
+        {comments}
+        {rest.length ? (
+          <div className="acts">
+            {rest.slice(0, 3).map((a, i) => (
+              <Act key={i} a={a} onAct={onAct} />
+            ))}
+          </div>
+        ) : null}
+        <button type="button" className="kbtn" aria-haspopup="dialog" aria-label="Search, filter, or ask" onClick={onPalette}>
+          <Icon name="search" size={14} />
+          <span className="sp">Search, filter, or ask</span>
+          <kbd>⌘K</kbd>
+        </button>
+        {own ? (
+          <Act a={own} onAct={onAct} />
+        ) : creates && !settings ? (
+          <button type="button" className="btn newbtn" aria-label="New, C" onClick={onCreate}>
+            <Icon name="plus" size={14} />
+            <span>New</span>
+            <kbd>C</kbd>
+          </button>
+        ) : null}
+        {close?.href ? (
+          <a className="ib close" href={close.href} aria-label={`Close ${last?.label ?? 'this page'}, back to ${close.label}`} title={`Back to ${close.label}`}>
+            <Icon name="close" size={16} />
           </a>
         ) : null}
-        {last ? <Step c={last} last /> : null}
-      </div>
-      <span className="sp" />
-      {comments}
-      {rest.length ? (
-        <div className="acts">
-          {rest.slice(0, 3).map((a, i) => (
-            <Act key={i} a={a} onAct={onAct} />
-          ))}
-        </div>
-      ) : null}
-      <button type="button" className="kbtn" aria-haspopup="dialog" aria-label="Search, filter, or ask" onClick={onPalette}>
-        <Icon name="search" size={14} />
-        <span className="sp">Search, filter, or ask</span>
-        <kbd>⌘K</kbd>
-      </button>
-      {own ? (
-        <Act a={own} onAct={onAct} />
-      ) : creates && !settings ? (
-        <button type="button" className="btn newbtn" aria-label="New, C" onClick={onCreate}>
-          <Icon name="plus" size={14} />
-          <span>New</span>
-          <kbd>C</kbd>
-        </button>
-      ) : null}
-      {close?.href ? (
-        <a className="ib close" href={close.href} aria-label={`Close ${last?.label ?? 'this page'}, back to ${close.label}`} title={`Back to ${close.label}`}>
-          <Icon name="close" size={16} />
-        </a>
-      ) : null}
-    </header>
+      </header>
+    </div>
   );
 }
 

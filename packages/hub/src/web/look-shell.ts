@@ -114,7 +114,8 @@ export const FRAME_CSS = `
 .spx-foot details[open]>.nv>svg:last-child{transform:none}
 .new-ws form{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:8px 8px 4px}
 .new-ws .f-hint{margin:0}
-.topbar{position:sticky;top:0;z-index:37;display:flex;align-items:center;gap:8px;min-height:48px;padding:7px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.top-pin{position:sticky;top:0;z-index:37;background:var(--panel)}
+.topbar{display:flex;align-items:center;gap:8px;min-height:48px;padding:7px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
 .topbar .crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;color:var(--muted);font-size:var(--fs-m)}
 .topbar .crumb a{color:var(--muted);text-decoration:none}.topbar .crumb a:hover{color:var(--ink)}
 .topbar .crumb b{color:var(--ink);font-weight:var(--w-medium)}

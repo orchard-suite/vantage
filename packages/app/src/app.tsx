@@ -318,9 +318,14 @@ export function App() {
         <Rail frame={frame} on={here} sprout={<SproutButton form="rail" at={!docks} />} spaces={{ open: shown, within: open !== undefined, toggle: togglePanel }} recent={recent} path={path} />
         <SpacesPanel frame={frame} open={here ? undefined : open} node={here ? undefined : model?.node} onClose={togglePanel} onCreate={(o) => setCreate(o)} />
         <div className="main">
-          {frame.user.viewing ? <ViewingBanner v={frame.user.viewing} /> : null}
-          <ReleaseNotice />
-          <TopBar list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <CommentsButton page={commentPage} placed={placed} /> : null} creates={creates} settings={settings} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
+          <TopBar
+            notices={
+              <>
+                {frame.user.viewing ? <ViewingBanner v={frame.user.viewing} /> : null}
+                <ReleaseNotice />
+              </>
+            }
+            list={top.list} close={top.close} actions={model?.actions ?? []} comments={docks && commentPage ? <CommentsButton page={commentPage} placed={placed} /> : null} creates={creates} settings={settings} onPalette={() => setPalette(model?.query ?? '')} onCreate={() => setCreate({})} onAct={act} />
           <main className="wrap" id="main" data-sprout-cite="">
             {fetched?.kind === 'error' ? (
               <Refusal status={fetched.status} message={fetched.message} />
