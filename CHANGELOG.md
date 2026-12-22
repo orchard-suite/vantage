@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.152.1](https://github.com/orchard-suite/vantage/compare/v7.152.0...v7.152.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** draw a tracker's steps by name, in order ([c08fbb4](https://github.com/orchard-suite/vantage/commit/c08fbb4b8a5474536bba2c25920e831146d405ff))
+
 ## [7.152.0](https://github.com/orchard-suite/vantage/compare/v7.151.3...v7.152.0) (2026-12-22)
 
 ### Features
