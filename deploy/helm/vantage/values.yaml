@@ -92,8 +92,9 @@ web:
   # Seconds the pod fails readiness before it closes, so the load balancer stops sending it requests first.
   drainSeconds: 5
   terminationGracePeriodSeconds: 30
+  # Half a core, so an agent's look, which reads, gathers, and lays out on this pod, keeps its share on a busy node.
   resources:
-    requests: { cpu: 200m, memory: 384Mi }
+    requests: { cpu: 500m, memory: 384Mi }
     limits: { cpu: "2", memory: 1Gi }
   autoscaling:
     enabled: false
@@ -402,13 +403,17 @@ renderer:
   tag: ""
   # Browsers the pod keeps open, each drawing one slide at a time: one
   # browser paints one frame at a time, however many pages it holds. Draws
-  # in the background leave one free for a caller who waits. A draw at 2x
+  # in the background leave the first free for a caller who waits, and run
+  # below it. A draw at 2x
   # keeps about two cores busy, so the CPU limit is what lets all four run
   # at once; each browser holds about half a gigabyte while it draws.
   browsers: 4
   scratch: 768Mi
+  # A busy node shares its CPU by what each pod requests: on a full node,
+  # two cores drew a slide an agent waits on in about a second beside the
+  # background's draws, where a quarter core took one to three.
   resources:
-    requests: { cpu: 250m, memory: 768Mi }
+    requests: { cpu: "2", memory: 768Mi }
     limits: { cpu: "8", memory: 3Gi }
   nodeSelector: {}
   tolerations: []

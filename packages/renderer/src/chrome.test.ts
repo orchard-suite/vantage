@@ -61,9 +61,11 @@ test('a draw a caller waits on goes before the draws queued in the background, n
   await Promise.all([busy, later, joined, waiting]);
   expect(order).toEqual(['joined', 'waiting', 'later']);
 
-  // With two browsers, the background leaves one free: a waiting caller takes it at once, never behind a second background draw.
+  // With two browsers, the background leaves the first free: a waiting caller takes it at once, never behind a second background draw, and takes it even when the other is free, since it runs above the background.
   const two = pool(['a', 'b']);
   const held: string[] = [];
+  await two({ first: true }, async (b) => void held.push(`alone:${b}`));
+  expect(held.splice(0)).toEqual(['alone:a']);
   let free = (): void => undefined;
   const back = two({ first: false }, (b) => new Promise<void>((r) => (held.push(`back:${b}`), (free = r))));
   const queued = two({ first: false }, async (b) => void held.push(`queued:${b}`));
