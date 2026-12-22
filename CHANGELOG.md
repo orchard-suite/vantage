@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.154.0](https://github.com/orchard-suite/vantage/compare/v7.153.1...v7.154.0) (2026-12-22)
+
+### Features
+
+* **vantage:** send goals to the catalog as goals ([4afde2e](https://github.com/orchard-suite/vantage/commit/4afde2ebc41ef50cd0594849c7d4c96f16499014))
+
 ## [7.153.1](https://github.com/orchard-suite/vantage/compare/v7.153.0...v7.153.1) (2026-12-22)
 
 ### Bug Fixes
