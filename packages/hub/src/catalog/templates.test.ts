@@ -31,6 +31,8 @@ const entity = (key: string, extra: Record<string, unknown> = {}) => ({ blueprin
 const TEMPLATES = [entity('brief-writer'), entity('new-writer', { version: 1, tested: 'not yet passed' }), entity('code-fixer', { discipline: 'change' }), entity('mail', { runs: 'live' }), { ...entity('briefing', { runs: 'personal' }), title: 'A briefing' }, { ...entity('digest', { runs: 'workspace' }), title: 'A digest' }];
 /** Who the catalog keeps the held template from. */
 const HELD = new Set(['agent_template:new-writer']);
+/** A template whose new version waits again: everyone keeps the version released before it (ORY-2005 point 5). */
+const HELD_AGAIN = new Set(['agent_template:code-fixer']);
 const VETTING = 'vera@example.com';
 
 function catalog(opts: { down?: boolean } = {}) {
@@ -43,6 +45,7 @@ function catalog(opts: { down?: boolean } = {}) {
       if (opts.down) return new Response('{"error":"down for upkeep"}', { status: 503 });
       if (url.includes('/v1/access/lets-in')) {
         const asked = JSON.parse(body ?? '{}') as { address: string; entity: string };
+        if (HELD_AGAIN.has(asked.entity) && asked.address !== VETTING) return Response.json({ letsIn: false, released: { values: { version: 2 } } });
         return Response.json({ letsIn: !HELD.has(asked.entity) || asked.address === VETTING });
       }
       return Response.json({ entities: TEMPLATES, total: TEMPLATES.length });
@@ -100,7 +103,7 @@ describe('agent templates on an item', () => {
     await shared(s);
     const brief = await keyOf(s, 'A brief for Example Ltd');
     const part = await itemPart(s.t.ctx, s.bob.principal, brief, 'templates');
-    // Any template, on any kind: the held one and the live one are not the reader's.
+    // Any template, on any kind: the held one and the live one are not the reader's; one whose new version waits keeps the version released before it.
     expect(part).toContain(`${brief} agent templates and machines: 2 may run it for you`);
     expect(part).toContain('brief-writer  brief-writer  (the default)');
     expect(part).toContain('code-fixer  code-fixer');

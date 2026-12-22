@@ -7413,7 +7413,9 @@ the runtime writes, and a named agent here that signs in with an
 automation token of its own. With the hub's catalog setting
 (`CATALOG_ASK`), any item may run on any template the catalog lets its
 reader see (ORC-0077 point 10). A template held for vetting is seen by
-its vetting audience alone, so only they may use it.
+its vetting audience alone, so only they may use it. When a new version
+of a template waits to be vetted, everyone else keeps the version
+released to them before it, and the runtime runs that one.
 
 Start runs an item as a conversation on a template (ORC-0077). Its owner
 presses Start on its page, or calls `POST /api/v1/items/<key>/start` with

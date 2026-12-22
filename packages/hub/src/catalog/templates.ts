@@ -4,8 +4,9 @@
  * writes, and a named agent here that signs in with a token of its own
  * (GRF-5009). The hub reads them through its catalog setting (CATALOG_ASK)
  * and offers a person only those the catalog lets them see: a template held
- * for vetting is seen by its vetting audience alone (ORY-2005), so the hub
- * keeps no list of its own. Any item may run on any template its person
+ * for vetting is seen by its vetting audience alone (ORY-2005), and while a
+ * new version waits, the version released to a person before it is still
+ * theirs (point 5), so the hub keeps no list of its own. Any item may run on any template its person
  * may use (ORC-0077 point 10): Start runs it as a conversation there.
  */
 import { z } from 'zod';
@@ -33,7 +34,7 @@ const EntitySchema = z
   })
   .loose();
 const ListSchema = z.object({ entities: z.array(EntitySchema).default([]) }).loose();
-const LetsInSchema = z.object({ letsIn: z.boolean() }).loose();
+const LetsInSchema = z.object({ letsIn: z.boolean(), released: z.object({ values: z.object({ version: z.number().nullish() }).loose().nullable() }).loose().optional() }).loose();
 
 type Entity = z.infer<typeof EntitySchema>;
 
@@ -43,11 +44,21 @@ async function listed_(ctx: AppContext, p: Principal, setting: NonNullable<Retur
   return ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,owner,discipline,model,tested,runs&limit=${ROWS}`)).entities;
 }
 
-/** The templates of these the catalog lets the person see: one held for vetting is seen by its vetting audience alone (ORY-2005). */
+/**
+ * The templates of these the catalog lets the person see: one held for
+ * vetting is seen by its vetting audience alone (ORY-2005). While a new
+ * version waits, the person keeps the version released to them before it
+ * (point 5), at its own version; the runtime runs that one.
+ */
 async function seenBy(ctx: AppContext, p: Principal, setting: NonNullable<ReturnType<typeof catalogAsk>>, entities: readonly Entity[]): Promise<Entity[]> {
   const person = await personOf(ctx.db, p);
-  const seen = await Promise.all(entities.map(async (e) => LetsInSchema.parse(await catalogCall(ctx, p.orgId, setting, 'POST', '/v1/access/lets-in', { address: person, entity: `${TEMPLATE_BLUEPRINT}:${e.key}` })).letsIn));
-  return entities.filter((_, n) => seen[n]);
+  const seen = await Promise.all(entities.map(async (e): Promise<Entity | null> => {
+    const a = LetsInSchema.parse(await catalogCall(ctx, p.orgId, setting, 'POST', '/v1/access/lets-in', { address: person, entity: `${TEMPLATE_BLUEPRINT}:${e.key}` }));
+    if (a.letsIn) return e;
+    if (!a.released) return null;
+    return { ...e, fields: { ...e.fields, version: a.released.values?.version ?? null } };
+  }));
+  return seen.filter((e) => e !== null);
 }
 
 /** A template as a person picks it. */
