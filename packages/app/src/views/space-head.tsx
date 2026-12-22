@@ -52,6 +52,49 @@ export function SpaceAbove({ h }: { readonly h: SpaceHead }) {
   );
 }
 
+type Copy = SpaceHead['copies'][number];
+
+/** The copies under it in one line for each tracker, each project its copy's link, then any other space under it by name. */
+function Copies({ copies }: { readonly copies: readonly Copy[] }) {
+  const groups = new Map<string, { readonly tracker: string; readonly live: boolean; readonly rows: { readonly slug: string; readonly name: string; readonly project: string }[] }>();
+  for (const c of copies) {
+    if (!c.from) continue;
+    const key = `${c.from.tracker}\n${c.from.live}`;
+    const g = groups.get(key) ?? { tracker: c.from.tracker, live: c.from.live, rows: [] };
+    g.rows.push({ slug: c.slug, name: c.name, project: c.from.project });
+    groups.set(key, g);
+  }
+  const plain = copies.filter((c) => !c.from);
+  return (
+    <ul className="ws-mirrors" aria-label="Copies">
+      {[...groups.values()].map(({ tracker, live, rows }) => {
+        return (
+          <li key={`${tracker}${live}`}>
+            <TrackerMark tracker={tracker} />
+            <span>
+              {`${live ? 'Work from' : 'Moved from'} ${rows.length === 1 ? `${tracker} project` : `${rows.length} ${tracker} projects`} `}
+              {rows.map((c, i) => (
+                <span key={c.slug}>
+                  {i ? ', ' : ''}
+                  <a className="link" href={`/w/${encodeURIComponent(c.slug)}`} title={c.name}>
+                    {c.project}
+                  </a>
+                </span>
+              ))}
+            </span>
+          </li>
+        );
+      })}
+      {plain.map((x) => (
+        <li key={x.slug}>
+          <SpaceA s={x} />
+          <span>a space under this one</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The pills, then a copy's source and the space it sits under, then the copies under it. */
 export function SpaceBadges({ h }: { readonly h: SpaceHead }) {
   return (
@@ -75,17 +118,7 @@ export function SpaceBadges({ h }: { readonly h: SpaceHead }) {
           ) : null}
         </div>
       ) : null}
-      {h.copies.length ? (
-        <ul className="ws-mirrors" aria-label="Copies">
-          {h.copies.map((x) => (
-            <li key={x.slug}>
-              {x.from ? <TrackerMark tracker={x.from.tracker} /> : null}
-              <SpaceA s={x} />
-              <span>{x.from ? `${x.from.live ? 'copied from' : 'moved from'} ${x.from.tracker} project ${x.from.project}` : 'a space under this one'}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {h.copies.length ? <Copies copies={h.copies} /> : null}
     </>
   );
 }
