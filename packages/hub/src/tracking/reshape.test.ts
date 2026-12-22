@@ -75,7 +75,7 @@ describe('a split', () => {
     expect(r.line).toBe('ADA-2 split into ADA-4, ADA-5; it is closed, and each piece starts as new work');
     const [one, other, parent, src] = [await item('ADA-4'), await item('ADA-5'), await item('ADA-1'), await item('ADA-2')];
     // A piece of approved work starts as new work, so it is approved again.
-    expect([one.state, one.footing, other.labels['size']]).toEqual(['triage', null, 'small']);
+    expect([one.state, one.footing, other.labels['size']]).toEqual(['shaping', null, 'small']);
     expect(one.links.map((l) => l.rel).sort()).toEqual(['came-from', 'part-of', 'waits-on']);
     expect(other.links).toEqual([{ rel: 'came-from', target: src.id }, { rel: 'part-of', target: parent.id }]);
     expect(src.class).toBe('parked');

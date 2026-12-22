@@ -19,7 +19,8 @@ import { randomId } from '../crypto.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
-import { classOf, kindNamed, startState, stateOf, type KindDef, type KindRow } from './kinds.ts';
+import { classOf, kindNamed, stateOf, type KindDef, type KindRow } from './kinds.ts';
+import { filedByTeam, startOf } from './took-on.ts';
 import { checkMove, membersOf, namedBy, openMoves, type Members } from './gate.ts';
 import { checkLabels } from './labels.ts';
 import { defaultsFor } from './owner.ts';
@@ -168,10 +169,10 @@ async function made(tx: Db, p: Principal, kind: NonNullable<Plan['kind']>, title
   const def = kind.row.definition;
   const { series, number: n, key } = await mint(tx, kind.row);
   const id = randomId();
-  const start = startState(def);
+  const { state: start, tookOn } = startOf(def, await filedByTeam(tx, kind.row.workspace_id, p.userId));
   const bodyId = body?.trim() ? await saveBody(tx, p.orgId, id, body) : null;
   const named = (x: ItemState): Named[] => namedBy(def, x, kind.members);
-  const created: EventData = { type: 'created', key, number: n, series, kindId: kind.row.id, workspaceId: kind.row.workspace_id, ref: null, title, state: start.id, class: start.class, askerId: p.userId, labels, revision: null, bodyId, owner: kind.at.steward, scope: kind.at.scope };
+  const created: EventData = { type: 'created', key, number: n, series, kindId: kind.row.id, workspaceId: kind.row.workspace_id, ref: null, title, state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId: p.userId, labels, revision: null, bodyId, owner: kind.at.steward, scope: kind.at.scope };
   return { key, events: [created, ...then(id)].map((data) => ({ id, data, named, ...(proposal ? { proposal } : {}) })) };
 }
 

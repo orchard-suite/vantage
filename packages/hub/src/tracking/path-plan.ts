@@ -42,6 +42,8 @@ export interface PathItem {
   /** Its open parts with no open part of their own, by id; empty for an item that is itself the work. */
   readonly leaves: readonly string[];
   readonly visible: boolean;
+  /** A builder takes it, and the reader may hand it out. */
+  readonly takes?: true;
 }
 
 /** One line of work in the lineup: an initiative and its parts, or the work of a kind under none. */

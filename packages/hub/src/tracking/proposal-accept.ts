@@ -16,7 +16,8 @@ import { accessibleWorkspaces } from '../authz.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { randomId } from '../crypto.ts';
 import { requireAuthor, type Found } from './access.ts';
-import { classOf, startState, stateOf, type KindDef } from './kinds.ts';
+import { classOf, stateOf, type KindDef } from './kinds.ts';
+import { filedByTeam, startOf } from './took-on.ts';
 import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
 import { gradeOfMove } from './grade.ts';
 import { checkDates } from './dates.ts';
@@ -119,14 +120,14 @@ async function created(tx: Db, p: Principal, r: Resolved, members: Members, prop
   const labels = { ...(c.labels ?? {}) };
   landsIn(def, labels, c.body, !!c.parent);
   checkDates(def, labels);
-  const start = startState(def);
+  const { state: start, tookOn } = startOf(def, await filedByTeam(tx, kind.workspace_id, p.userId));
   const bodyId = c.body !== undefined && !def.owner ? await saveBody(tx, p.orgId, id, c.body) : null;
   const named = (x: ItemState): Named[] => namedBy(def, x, members);
   return {
     key,
     id,
     events: [
-      { id, proposal, named, data: { type: 'created', key, number: n, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title: c.title.trim(), state: start.id, class: start.class, askerId: p.userId, labels, revision: null, bodyId, owner: at.owner, scope: at.scope } },
+      { id, proposal, named, data: { type: 'created', key, number: n, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: null, title: c.title.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId: p.userId, labels, revision: null, bodyId, owner: at.owner, scope: at.scope } },
       ...(parent ? [{ id, proposal, named, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
     ],
   };

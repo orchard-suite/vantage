@@ -1,8 +1,7 @@
 /**
  * What an item's page leads with (VAN-5044), as item-model.ts lays it out:
  * the line that names what it is part of, its parent first, with the
- * parent's state and its parts done;
- * one fact of the rail; and when it should be done, and what that rests on.
+ * parent's state and its parts done; and one fact of its side column.
  */
 import { useState, type ReactNode } from 'react';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
@@ -11,7 +10,7 @@ import { Ring } from '../kit/marks.tsx';
 
 type Of<K extends keyof ItemModel> = NonNullable<ItemModel[K]>;
 
-/** One fact of the rail: its name, and what it says. */
+/** One fact of the side column: its name, and what it says. */
 export function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
   return (
     <div className="ic-fact">
@@ -60,19 +59,5 @@ export function ParentLine({ p }: { readonly p: Of<'partOf'> }) {
         {up.asks ? <span className="ic-up-ask">Waits on you</span> : null}
       </a>
     </nav>
-  );
-}
-
-/** When it should be done, in the rail: the day in words, and what it rests on. */
-export function Forecast({ f }: { readonly f: Of<'forecast'> }) {
-  return (
-    <section className="ic-fc" id="forecast" aria-labelledby="w-fc" data-review={f.review || undefined}>
-      <h2 className="ic-label" id="w-fc">
-        When
-      </h2>
-      <p className="ic-fc-h">{f.head}</p>
-      {f.sub ? <p className="ic-fc-sub">{f.sub}</p> : null}
-      <p className="ic-fc-basis" dangerouslySetInnerHTML={{ __html: f.basis.html }} />
-    </section>
   );
 }

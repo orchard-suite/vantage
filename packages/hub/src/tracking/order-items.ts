@@ -10,6 +10,17 @@
 /** The roots whose items no builder takes: a person works them, or nobody builds them. */
 export const NOT_BUILDERS = ['task', 'people-work', 'follow-up', 'request', 'unknown', 'order', 'plan', 'goal', 'milestone', 'insight', 'proposal', 'risk'] as const;
 
+/** Whether a builder takes work built on this shipped kind: never a person's own work, an order, a plan, or a request. */
+export const builderTakes = (root: string | null | undefined): boolean => !(NOT_BUILDERS as readonly string[]).includes(root ?? '');
+
+/**
+ * Whether the reader may hand an item to a builder from a row that names
+ * it (VAN-5084): they write its space, and a builder takes its kind. A
+ * list of work and an item's blocker row ask this one rule, and the press
+ * itself is judged by the hub again.
+ */
+export const handsOut = (p: { readonly module?: unknown }, role: string | undefined, root: string | null | undefined): boolean => !p.module && role === 'author' && builderTakes(root);
+
 /**
  * `(order_id, item_id, ord, rank)` for every order: `ord` is the place of
  * the link the order holds, and `rank` the item's place in the plan it
@@ -23,3 +34,16 @@ export const ORDER_ITEMS = `(select l.item_id as order_id, l.target as item_id, 
    select l.item_id, x.id, l.ord, x.plan_rank
      from item_links l join items x on x.plan_id = l.target join item_kinds xk on xk.id = x.kind_id
     where l.rel = 'waits-on' and coalesce(xk.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]::text[]))`;
+
+/** How far up an item's parents an order that holds it is looked for. */
+const ORDER_DEPTH = 6;
+
+/**
+ * SQL for the ids of the open orders that hold the item whose id is the SQL
+ * `id`: as an item the order carries, or as a part under one. A page and a
+ * list read this one rule, so both say the same of an item in line.
+ */
+export const ordersHolding = (id: string): string =>
+  `(with recursive up (id, depth) as (select ${id}::text, 0 union select pl.target, up.depth + 1 from item_links pl join up on pl.item_id = up.id where pl.rel = 'part-of' and up.depth < ${ORDER_DEPTH})
+    select ho.id from items ho join item_kinds hk on hk.id = ho.kind_id
+     where ho.class = 'in-progress' and hk.root = 'order' and exists (select 1 from ${ORDER_ITEMS} oi where oi.order_id = ho.id and oi.item_id in (select id from up)))`;

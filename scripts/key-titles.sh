@@ -11,6 +11,10 @@
 # network, no model, no jq. A session whose words the hub's chat draws
 # (its host says so in VANTAGE_CHAT_DRAWN) is never sent back: that chat
 # titles every key itself, so the line would only repeat the answer.
+#
+# The same line mends the hub's own words (VAN-0010): a reply about a hub
+# thing that names a link between items, a "wait link" or `waits-on`
+# outside code, is asked to say it as a person would, blocked by.
 set -u
 [ -z "${VANTAGE_CHAT_DRAWN:-}" ] || exit 0
 input="$(tr -d '\n\r')"
@@ -31,6 +35,17 @@ if [ -n "$prefixes" ]; then
   done
 fi
 keys="$(printf '%s\n' $untitled $bare | grep . | sort -u | tr '\n' ' ' | sed 's/ $//')"
-[ -n "$keys" ] || exit 0
-reason="Your reply names $keys without a titled link. It is already on screen, so never send it again. Send one short line that titles each one as [KEY (Title)](url), with the title and URL the hub's answer gave (vantage_read the key if you do not have them), and title every mention of a key from now on."
+# The hub's names for a link between items, in a reply that links a hub thing: code spans and links out, then whole words.
+inside=""
+if [ -n "$links" ]; then
+  said="$(printf '%s' "$input" | sed -E 's/\\n/ /g; s/\[[^]]*\]\([^)]*\)//g; s/`[^`]*`//g')"
+  inside="$(printf '%s' "$said" | grep -oiE "(^|[^A-Za-z0-9_-])(wait[- ]links?|waits-on|part-of|came-from)($|[^A-Za-z0-9_-])" | grep -oiE "wait[- ]links?|waits-on|part-of|came-from" | tr 'A-Z' 'a-z' | sort -u | tr '\n' ',' | sed 's/,$//; s/,/, /g')"
+fi
+[ -n "$keys" ] || [ -n "$inside" ] || exit 0
+reason=""
+[ -z "$keys" ] || reason="Your reply names $keys without a titled link. It is already on screen, so never send it again. Send one short line that titles each one as [KEY (Title)](url), with the title and URL the hub's answer gave (vantage_read the key if you do not have them), and title every mention of a key from now on."
+if [ -n "$inside" ]; then
+  [ -z "$reason" ] || reason="$reason "
+  reason="${reason}Your reply says $inside, the hub's own words for a link between items, and a person does not know them. It is already on screen, so never send it again. Send one short line that says it as a person would: one item is blocked by another, is part of another, or came from a request. Never name a link to a person from now on."
+fi
 printf '{"decision":"block","reason":"%s"}\n' "$reason"

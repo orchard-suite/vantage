@@ -13,6 +13,7 @@ import { claim } from './work.ts';
 import { tick } from './tick.ts';
 import { runQuery } from './query-read.ts';
 import { hold, link, move, put, release } from './write.ts';
+import { takeOnFiled } from './took-on.ts';
 import { SHAPED } from './footing-kit.ts';
 import { startView } from '../web/item-start.ts';
 
@@ -173,7 +174,6 @@ describe('an item on the base, end to end', () => {
     const { t, ws, owner } = await seeded();
     for (const [i, title] of ['Approved, no horizon', 'Approved, for now', 'Waits on the first', 'Quiet for weeks'].entries()) await put(t.ctx, owner.principal, { kind: 'TW', title, owner: 'me', labels: { size: 'small' }, body: SHAPED }, `p${i}`);
     for (const key of ['AUTH-1', 'AUTH-2']) {
-      await move(t.ctx, owner.principal, key, { to: 'shaping' }, `s${key}`);
       await move(t.ctx, owner.principal, key, { to: 'ready' }, `r${key}`);
     }
     await put(t.ctx, owner.principal, { item: 'AUTH-2', labels: { horizon: 'now' } }, 'h2');
@@ -194,7 +194,29 @@ describe('an item on the base, end to end', () => {
     expect((await t.json('/api/v1/items?fact=late', { headers: owner.headers })).status).toBe(400);
     // Its page never says nothing stops it: the work it waits on is a step before its start, its owner's to take (VAN-0024).
     const start = await startView(t.ctx, owner.principal, await findItem(t.ctx, owner.principal, 'AUTH-3'));
-    expect(start).toMatchObject({ head: 'Waits on 1 thing first', ready: false, steps: [{ yours: true, open: { label: 'Open it to start' } }] });
+    expect(start).toMatchObject({ head: 'Waits on 1 thing first', ready: false, steps: [{ yours: true, key: 'AUTH-1', start: { key: 'AUTH-1' }, open: { label: 'Open AUTH-1' } }] });
+  });
+
+  test('work its team files starts past the inbox, the sweep moves on only team work that sat in one and never moved, once, and one rule says where each row stands (VAN-3214, VAN-5084)', async () => {
+    const { t, owner } = await seeded();
+    const file = async (title: string, o: object = {}) => (await put(t.ctx, owner.principal, { kind: 'TW', title, owner: 'me', ...o }, title)).key;
+    const shaped = { labels: { size: 'small' }, body: SHAPED };
+    const [bare, go, waits, old, asked] = [await file('Not shaped yet'), await file('Approved', shaped), await file('Waits on the approved one', shaped), await file('Filed before the rule'), await file('Asked from outside')];
+    const stateOf = async (key: string) => (await findItem(t.ctx, owner.principal, key)).item.state;
+    expect(await stateOf(bare)).toBe('shaping');
+    for (const key of [go, waits]) await move(t.ctx, owner.principal, key, { to: 'ready' }, `r${key}`);
+    await link(t.ctx, owner.principal, waits, { rel: 'waits-on', target: go }, 'w1');
+    // Two rows as a hub from before the rule holds them: in the inbox, one filed by the team and one asked by someone outside it.
+    const outsider = await t.bearer('visitor');
+    await t.ctx.db.query("update item_rows set state = 'triage' where key = any($1::text[])", [[old, asked]]);
+    await t.ctx.db.query('update item_rows set asker_id = $2 where key = $1', [asked, outsider.principal.userId]);
+    const stands = async (start: string) => (await runQuery(t.ctx, owner.principal, `kind: TW start: ${start}`)).rows.map((r) => r.key).sort();
+    expect(await stands('incoming')).toEqual([asked]);
+    expect([await takeOnFiled(t.ctx.db), await takeOnFiled(t.ctx.db)]).toEqual([1, 0]);
+    expect([await stateOf(old), await stateOf(asked)]).toEqual(['shaping', 'triage']);
+    expect((await history(t.ctx, await findItem(t.ctx, owner.principal, old))).lines.join('\n')).toContain('Its own team filed it');
+    // Ready is only what can start now: an unapproved design and a wait are both in the way.
+    expect([await stands('ready'), await stands('blocked'), await stands('incoming')]).toEqual([[go], [bare, old, waits].sort(), [asked]]);
   });
 });
 

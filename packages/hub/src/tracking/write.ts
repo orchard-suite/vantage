@@ -21,7 +21,8 @@ import { randomId } from '../crypto.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { accessibleWorkspaces, lockText, workspaceLock, type LockedWorkspace } from '../authz.ts';
 import { lockedItemText } from './mirrored.ts';
-import { classOf, kindNamed, rootOf, startState, type KindDef, type KindRow } from './kinds.ts';
+import { classOf, kindNamed, rootOf, type KindDef, type KindRow } from './kinds.ts';
+import { filedByTeam, startOf } from './took-on.ts';
 import { dayNames } from '../journal/goal-notes.ts';
 import { attests, checkMove, membersOf, namedBy, passes, type Members } from './gate.ts';
 import { groundOf } from './ground.ts';
@@ -313,10 +314,11 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const made = await commit({ ctx, p, key, ...(input.copied ? { brought: true as const } : {}) }, undefined, async (tx) => {
     const { series, number, key: itemKey } = await mint(tx, kind);
     const bodyId = input.body !== undefined ? await saveBody(tx, p.orgId, id, input.body) : null;
-    const start = startState(def);
+    // Work its own team files is taken on by its filing (VAN-3214); what a tracker's mirror brings keeps the state its tracker gives it.
+    const { state: start, tookOn } = startOf(def, !p.mirror && (await filedByTeam(tx, kind.workspace_id, askerId)));
     const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, labels, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, askerId, ...(!p.module && p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
       ...waits.map((target) => ({ id, data: { type: 'linked' as const, rel: 'waits-on' as const, target } })),
@@ -324,7 +326,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
       ...(plan ? [{ id, data: await against(tx, plan) }] : []),
     ];
     const inPlan = await planned(tx, ctx, p, def, { id, key: itemKey, plan: null, workspaceId: kind.workspace_id, links: [] }, input, events);
-    return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text})${placed ? `, placed ${placed.words}` : ''}${inPlan.map((w) => `, ${w}`).join('')}${lands}`, key: itemKey, named: (s) => namedBy(def, s, members) };
+    return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text}${tookOn ? ', taken on by its filing' : ''})${placed ? `, placed ${placed.words}` : ''}${inPlan.map((w) => `, ${w}`).join('')}${lands}`, key: itemKey, named: (s) => namedBy(def, s, members) };
   });
   return afterWrite(ctx, p, made, input.labels, true);
 }

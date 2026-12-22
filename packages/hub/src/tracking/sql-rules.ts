@@ -80,6 +80,18 @@ export const HELD = `(select distinct g.item_id, w.target from ${WAITING_GROUND}
  */
 export const WAIT_LINKS = `(select item_id, rel, target from item_links where rel = 'waits-on' union all select item_id, 'held', target from ${HELD} h)`;
 
+/** SQL for whether a person (`user`) is on a space's team (`ws`): its owner, or under a grant on it of their own, of a team of theirs, or of the whole organization. */
+export const memberSql = (ws: string, user: string): string =>
+  `(exists (select 1 from workspaces mw where mw.id = ${ws} and mw.owner_user_id = ${user}) or exists (select 1 from grants mg join workspaces mw on mw.id = mg.workspace_id where mg.workspace_id = ${ws}
+    and ((mg.subject_kind = 'org' and mg.subject_id = mw.org_id) or (mg.subject_kind = 'user' and mg.subject_id = ${user}) or (mg.subject_kind = 'team' and mg.subject_id in (select tm.team_id from team_members tm where tm.user_id = ${user})))))`;
+
+/**
+ * SQL for an item (aliased `i`) asked from outside its team (VAN-3214): its asker is no member of its space, or it
+ * came from an item whose asker is no member of that item's. Read now, so a person who joins the team stops being outside it.
+ */
+export const ASKED_OUTSIDE = `((i.asker_id is not null and not ${memberSql('i.workspace_id', 'i.asker_id')})
+  or exists (select 1 from item_links cf join items src on src.id = cf.target where cf.item_id = i.id and cf.rel = 'came-from' and src.asker_id is not null and not ${memberSql('src.workspace_id', 'src.asker_id')}))`;
+
 /** SQL for whether the ticket an `item_links` row (aliased `l`) names is one its connector last reported it cannot read. */
 export const TICKET_UNREADABLE = `exists (select 1 from observed_items o where o.source_id = split_part(l.target, ':', 2) and strpos(o.key, ':' || substr(l.target, length(split_part(l.target, ':', 2)) + 9) || '@${UNREADABLE_TICKET_FACT}=') > 0)`;
 

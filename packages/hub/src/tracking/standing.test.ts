@@ -146,6 +146,9 @@ describe('standing delegations', () => {
     await t.bearer('cy');
     await put(t.ctx, ada.principal, { kind: 'SF', title: 'Settle the payouts', owner: 'ada@example.com' }, 'p1');
     await put(t.ctx, ada.principal, { kind: 'SF', title: 'Read the ledger', owner: 'cy@example.com' }, 'p2');
+    // Work the team files never waits in the inbox (VAN-3214); one its owner declined and restored does.
+    await move(t.ctx, ada.principal, 'ADA-1', { to: 'declined', note: 'Not this quarter.' }, 'd1');
+    await move(t.ctx, ada.principal, 'ADA-1', { to: 'triage', note: 'The quarter opened up.' }, 'd2');
     expect((await refusal(move(t.ctx, job, 'ADA-1', { to: 'shaping' }, 'm0'))).message).toContain('accept is for owner');
     await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['link'], ends: nextYear });
     expect((await refusal(move(t.ctx, job, 'ADA-1', { to: 'shaping' }, 'm1'))).message).toContain('does not let you triage');
@@ -155,7 +158,7 @@ describe('standing delegations', () => {
     await put(t.ctx, ada.principal, { item: 'ADA-1', labels: { size: 'small' }, body: '## Done when\n\n- The payouts settle.\n' }, 'p3');
     expect((await move(t.ctx, job, 'ADA-1', { to: 'ready' }, 'm3')).line).toContain('ADA-1 moved shaping → ready');
     // Ada's delegation gives the agent nothing of an item another person owns.
-    expect((await refusal(move(t.ctx, job, 'ADA-2', { to: 'shaping' }, 'm4'))).message).toContain('accept is for owner');
+    expect((await refusal(move(t.ctx, job, 'ADA-2', { to: 'ready' }, 'm4'))).message).toContain('approve is for owner');
   });
 
   test('close only an item with no proof and no change for the stated time', () => {

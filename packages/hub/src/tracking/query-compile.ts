@@ -15,7 +15,7 @@ import { forecastOf } from '../forecast/plan.ts';
 import { findItem, type Reach } from './access.ts';
 import { AROUND_MAX, aroundIds } from './around.ts';
 import { DUE_FILTERS, type DueFilter } from './due.ts';
-import { FACTS, factNamed } from './facts.ts';
+import { FACTS, READINESS, factNamed, isReadiness, type Readiness } from './facts.ts';
 import { SHOWCASE_STATES, type ShowcaseState } from './showcase-rules.ts';
 import { LINK_RELS, type LinkRel } from './state.ts';
 import { ITEM_RELS } from './links.ts';
@@ -157,6 +157,14 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       const fact = factNamed(v);
       if (!fact) throw badRequest(`is: is ${FACTS.join(', ')}, or discarded`);
       return { fact };
+    case 'start': {
+      // Where it stands for a person who wants to start work (VAN-5084), never a stored field.
+      const words = list(v);
+      // Open is every place but done, as state: open is: work set aside is still there to bring back.
+      if (words.length === 1 && words[0] === 'open') return { readiness: READINESS.filter((x) => x !== 'done') };
+      for (const x of words) if (!isReadiness(x)) throw badRequest(`start: is ${READINESS.join(', ')}, or open for all but done`);
+      return { readiness: words as Readiness[] };
+    }
     case 'created':
     case 'updated':
     case 'moved':

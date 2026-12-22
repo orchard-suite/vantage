@@ -16,6 +16,7 @@ import { ASKED, AT_A_GATE, DATE_WAIT } from './facts.ts';
 import { kindById } from './kinds.ts';
 import { buildersLimit } from './fuse.ts';
 import { laidOut, streamKinds } from './next.ts';
+import { handsOut } from './order-items.ts';
 import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type PersonStep } from './path-plan.ts';
 import { timeOf } from './schedule.ts';
 import { sizesOf, type SizeRow } from './sizes.ts';
@@ -38,6 +39,8 @@ interface Row {
   readonly class: string;
   readonly parent_id: string | null;
   readonly kind_id: string;
+  readonly root: string | null;
+  readonly space: string;
   readonly workspace: string;
   readonly size: string | null;
   readonly day: string | null;
@@ -54,7 +57,7 @@ interface Row {
 async function rowsOf(ctx: AppContext, orgId: string, ids: readonly string[], vis: { readonly sql: string; readonly params: readonly unknown[] }): Promise<Row[]> {
   return ctx.dbRead.query<Row>(
     `with recursive t(id) as (select unnest($2::text[]) union select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))
-     select i.id, i.key, i.title, i.state, i.class, i.parent_id, i.kind_id, w.slug as workspace, i.labels ->> 'size' as size,
+     select i.id, i.key, i.title, i.state, i.class, i.parent_id, i.kind_id, k.root, i.workspace_id as space, w.slug as workspace, i.labels ->> 'size' as size,
             case when ${DATE_WAIT} then i.labels ->> 'start' end as day, i.holders, i.owner_kind, i.owner_id, ${ASKED} as asked, ${AT_A_GATE} as gate, (${vis.sql}) as visible,
             (select coalesce(json_agg(json_build_object('target', l.target, 'name', ${WAIT_NAME}, 'item', exists (select 1 from items x where x.id = l.target), 'held', l.rel = 'held') order by l.target), '[]'::json)
                from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT}) as waits
@@ -76,7 +79,8 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
   const lineOf = new Map<string, (typeof streams)[number]>();
   for (const s of streams) for (const n of s.leaves) lineOf.set(n.id, s);
 
-  const vis = visibleWhere(await reachOf(ctx, p), 3);
+  const reach = await reachOf(ctx, p);
+  const vis = visibleWhere(reach, 3);
   // Read outward from the item: each round reads what the last one reached, its line's other items and its waits.
   // The item's own line is known already, so the first round reads it too.
   const rows = new Map<string, Row>();
@@ -133,6 +137,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
       waits: r.waits.map(waitOf),
       leaves: leavesOf(r.id),
       visible: r.visible,
+      ...(handsOut(p, reach.roles.get(r.space), r.root) ? { takes: true as const } : {}),
     });
   }
   const lines: PathLine[] = streams

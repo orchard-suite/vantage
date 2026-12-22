@@ -224,7 +224,7 @@ describe('a listener on a person machine', () => {
     const p = w.ada.principal;
     await w.approved();
     const outcome = async () => (await w.t.ctx.db.query<{ id: string; outcome: string | null; reason: string | null }>('select id, outcome, reason from wake_outcomes'))[0]!;
-    expect(await outcome()).toMatchObject({ outcome: 'no-listener', reason: 'laptop-1 has no listener' });
+    expect(await outcome()).toMatchObject({ outcome: 'no-listener', reason: 'nothing on laptop-1 is listening for the hub' });
     expect((await wakesThing(w.t.ctx, p)).text).toContain('- ADA-1 on laptop-1, t3, ');
     const key = 'k'.repeat(64);
     await registerListenerKey(w.t.ctx.db, p, key);

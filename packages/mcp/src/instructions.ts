@@ -12,7 +12,7 @@ const REST = [
   'Advice is a fix (guide#alignment): before you give a plan, a design, or a recommendation for a program, read its spine, its standard, and the records on what it changes. For each thing it removes, merges, or moves, say where its job goes and the record it follows or changes.',
   'Make slides here as decks, in place of PowerPoint (guide#deck-slides).',
   'Save what a person asked for before you answer (vantage_write to ~ is their own space).',
-  'To a person, name a thing only as [KEY (Title)](url) or [Name](url), copied whole from its answer each time; never a key without its title, or its contents.',
+  'To a person, name a thing only as [KEY (Title)](url) or [Name](url), copied whole from its answer each time; never a key without its title, its contents, or a rel like waits-on.',
   'Comments, history, connectors, publishing, and record moves: vantage_tool.',
   'A rewrite of a thing that exists merges from the version you last read whole: read it first, or patch. Lease a thing before a long edit (vantage_lease); a lease never blocks.',
   'Edit code only in your own session\'s worktree and land from it, never in a shared checkout.',

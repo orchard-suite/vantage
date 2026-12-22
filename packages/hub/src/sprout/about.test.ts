@@ -76,21 +76,15 @@ describe('a conversation opened from a card', () => {
     expect((await call(SPROUT_API, 'POST', { about: { item: 'SW-9' } })).status).toBe(404);
   });
 
-  test("a step's button starts Sprout's first turn on the step's facts: what it asks, its plan, its rules, and who may make the move that ends it, and Triage names no move Sprout may make; the item shows it, and a second press opens it until it is settled", async () => {
+  test("a step's button starts Sprout's first turn on the step's facts: what it asks, its plan, its rules, and who may make the move that ends it; the item shows it, and a second press opens it until it is settled", async () => {
     const { t, call } = await hub();
     expect((await call('/api/v1/items', 'PUT', { kind: 'TW', title: 'Queue the orders', owner: 'me' })).status).toBeLessThan(300);
-    // In Triage the step only talks: taking the work on, or dropping it, is the person's own press.
-    const talk = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } });
-    const talked = (await untoldAbout(t.ctx.db, (talk.body as unknown as ConversationSummary).id))!.text;
-    expect(talked).toContain("The move that ends it is the person's own press");
-    expect(talked).not.toContain('an agent may make it');
-    expect(ordersIn(talked)).toEqual([]);
-    expect((await call('/api/v1/items/ANA-1/move', 'POST', { to: 'shaping' })).status).toBeLessThan(300);
+    // Work the team files starts at Shaping (VAN-3214), so the step's button is there from the start.
     const before = (await call('/api/v1/items/ANA-1')).body['card'];
     const opened = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1', step: true } });
     expect(opened.status).toBe(201);
     const id = (opened.body as unknown as ConversationSummary).id;
-    // It moved nothing, and the item shows the conversation on its step, not the one from Triage it left (VAN-5085).
+    // It moved nothing, and the item shows the conversation on its step (VAN-5085).
     const { talking, ...after } = (await call('/api/v1/items/ANA-1')).body['card'] as Record<string, unknown>;
     expect(after).toEqual(before as Record<string, unknown>);
     expect((talking as { id: string; works: string }[]).map((x) => [x.id, x.works])).toEqual([[id, 'step']]);

@@ -40,6 +40,15 @@ describe('key titles', () => {
     expect(stop('[SW-6 (Clone the template)](https://hub.example.com/w/shop/work/SW-6), then [SW-7 (Retire (old) feed)](https://hub.example.com/w/shop/work/SW-7). See ISO-8601.')).toBe('');
   });
 
+  test('sends back a reply that names a link between items in the hub\'s own words, and leaves code and replies about no hub thing', () => {
+    const titled = '[SW-6 (Clone the template)](https://hub.example.com/w/shop/work/SW-6)';
+    const { reason } = JSON.parse(stop(`The wait link on ${titled} still blocks the build.\nwaits-on is set.`)) as { reason: string };
+    expect(reason).toStartWith('Your reply says wait link, waits-on, the hub\'s own words');
+    expect(reason).toContain('blocked by');
+    expect(stop(`I set \`waits-on\` on ${titled}, a part-of-speech tagger.`)).toBe('');
+    expect(stop('A wait link, with no hub thing named.')).toBe('');
+  });
+
   test('passes the second stop, so a reply is sent back at most once', () => {
     expect(stop('[SW-6](https://hub.example.com/w/shop/work/SW-6)', true)).toBe('');
   });

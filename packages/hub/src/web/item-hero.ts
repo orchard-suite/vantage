@@ -20,6 +20,8 @@ export interface Hero {
   readonly line: string;
   /** Each fact as its number and what it counts. */
   readonly facts: readonly { readonly big: string; readonly small: string }[];
+  /** Its commits landed and no release carries every one yet: it ships when its release lands. */
+  readonly ships?: true;
 }
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -53,7 +55,9 @@ export function heroOf(c: Card, evidence: readonly EvidenceRow[], parts: { reado
   // Named proof that has not landed stays amber; an item that named none is done on a word, said calmly (VAN-3207).
   if (look === 'unproven' && !c.awaitsProof) return { look: 'word', eyebrow: own ? 'Done on your word' : "Done on someone's word", head: `${state}.`, line: own ? 'It names no proof. Find it in your mail and Teams to certify it.' : 'It names no proof.', facts };
   if (look === 'unproven') {
-    return { look, eyebrow: "Done on someone's word", head: `${state}, not proven yet.`, line: 'The proof it names has not certified it yet.', facts };
+    const shas = new Set(evidence.map((x) => x.sha));
+    const unreleased = shas.size > 0 && new Set(evidence.filter((x) => x.kind === 'release').map((x) => x.sha)).size < shas.size;
+    return { look, eyebrow: "Done on someone's word", head: `${state}, not proven yet.`, line: 'The proof it names has not certified it yet.', facts, ...(unreleased ? { ships: true as const } : {}) };
   }
   if (look === 'dropped') return { look, eyebrow: state, head: 'Not doing this.', line: `${state} ${on(day)}.`, facts: [] };
   const since = `${state} since ${day}.`;

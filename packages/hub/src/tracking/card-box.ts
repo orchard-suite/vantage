@@ -11,3 +11,33 @@ export function cardBox(card: Pick<AskCard, 'kind' | 'step' | 'choices'>, picked
   if (card.step) return 'A note to go with it, or why you cannot do it';
   return card.choices.length ? 'Or answer in your own words' : 'Your answer';
 }
+
+/** The longest question a page says as its one large sentence. */
+const SENTENCE_MAX = 160;
+
+/**
+ * A card's words cut in two: the question as the one sentence a page says
+ * large (VAN-3142 point 4), and what follows it. The sentence is the bold words a
+ * question opens with, else its first paragraph when that is one line,
+ * else a first line that asks. A question that opens with a list, a link,
+ * or a long paragraph has no sentence, and is read whole.
+ */
+function cut(text: string): readonly [string | undefined, string] {
+  const all = text.trim();
+  const bold = /^\*\*([^*\n]+)\*\*\s*/.exec(all);
+  const line = all.split('\n')[0]!.trim();
+  const para = all.split(/\n\s*\n/)[0]!.trim();
+  const first = bold ? bold[1]!.trim() : line === para || line.endsWith('?') ? line : '';
+  if (!first || first.length > SENTENCE_MAX || /[*`[\]#|<>]/.test(first)) return [undefined, all];
+  return [first, all.slice(bold ? bold[0].length : line.length).trim()];
+}
+
+/** A card's question as one sentence, when its words open with one. */
+export function sentenceOf(text: string): string | undefined {
+  return cut(text)[0];
+}
+
+/** What a card's words say after its sentence, or all of them when it has none. */
+export function afterSentence(text: string): string {
+  return cut(text)[1];
+}

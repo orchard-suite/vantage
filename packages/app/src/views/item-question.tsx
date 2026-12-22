@@ -24,11 +24,20 @@
  * question stays open. Something
  * else: hands the item to Sprout's conversation, where the reader says what
  * they want in their own words; the question stays open there too.
+ *
+ * On an item's own page the card is short (VAN-3142 point 4): the page's one card
+ * says the question as its sentence, each choice is a button, and one press
+ * answers. "Other, in your words" opens the box. What led here, why now,
+ * what each choice starts, what no answer does, Explain, and Something else
+ * open with one press of "More about this", on the same card. The Inbox
+ * and Today draw the card whole.
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { AskCard, Explained, StepCard } from '../../../hub/src/tracking/questions.ts';
+import { createPortal } from 'react-dom';
+import type { AskCard, CardChoice, Explained, StepCard } from '../../../hub/src/tracking/questions.ts';
+import type { Asked } from '../../../hub/src/web/item-acts.ts';
 import { ChatMarkdown } from '../chat/markdown/chat-markdown.tsx';
-import { cardBox } from '../../../hub/src/tracking/card-box.ts';
+import { afterSentence, cardBox } from '../../../hub/src/tracking/card-box.ts';
 import { mentionSource } from '../chat/composer/menu-items.ts';
 import { dock as shared, type DockStore } from '../frame/dock-store.ts';
 import { Icon } from '../kit/icon.tsx';
@@ -150,13 +159,29 @@ function StepList({ card, onDone }: { readonly card: AskCard & { readonly steps:
   );
 }
 
-export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: AskCard; readonly onDone?: (said: string) => void; readonly dock?: DockStore }) {
+/** How an item's own page draws the card: short, under the page's one card (VAN-3142 point 4). */
+export interface Short {
+  /** The rest of the card is open: what led here, why now, what each choice starts, and the other two ways out. */
+  readonly more: boolean;
+  /** What the page's card says of the question in its own words, so the card does not say it again. */
+  readonly said?: Asked | undefined;
+  /** Where an approval's choices are drawn: the foot of the page's card. Without one they sit in the card. */
+  readonly slot?: Element | null | undefined;
+}
+
+/** Whether a card holds anything a short card keeps behind "More about this". */
+export function hasMore(card: AskCard): boolean {
+  return !!(card.before || card.why || card.silent || card.ways || card.then || card.outcome || card.choices.some((c) => c.because || c.then || (card.kind === 'approval' && (c.line || c.note))));
+}
+
+export function ItemQuestion({ card, onDone, dock = shared, short }: { readonly card: AskCard; readonly onDone?: (said: string) => void; readonly dock?: DockStore; readonly short?: Short | undefined }) {
   const w = useWrite();
+  const bare = !!short;
   // What picking a choice starts is on the choice only when the choices differ in it.
   const differ = new Set(card.choices.map((c) => c.then ?? '')).size > 1;
   const question = useMemo<PendingQuestion>(
-    () => ({ id: card.id ?? 'question', header: card.step ? 'Step' : card.why ? 'Question' : card.header, question: card.text, multiSelect: card.multi, options: (card.step ? [] : card.choices).map((c) => ({ label: c.pick ? `${c.label}${PICK}` : c.label, description: differ && c.then ? `${c.line} ${c.then}`.trim() : c.line })) }),
-    [card, differ],
+    () => ({ id: card.id ?? 'question', header: card.step ? 'Step' : card.why || bare ? 'Question' : card.header, question: card.text, multiSelect: card.multi, options: (card.step ? [] : card.choices).map((c) => ({ label: c.pick ? `${c.label}${PICK}` : c.label, description: differ && c.then ? `${c.line} ${c.then}`.trim() : c.line })) }),
+    [card, differ, bare],
   );
   const goes = card.outcome?.before ?? card.then;
   const labelOf = useMemo(() => new Map(card.choices.map((c) => [c.pick ? `${c.label}${PICK}` : c.label, c.label])), [card]);
@@ -218,21 +243,202 @@ export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: A
   };
   const box = cardBox(card, picked);
   const pick = card.choices.find((c) => c.pick && c.because);
+  const valueOf = (c: CardChoice): string => (c.pick ? `${c.label}${PICK}` : c.label);
+  const toggle = (c: CardChoice): void => setDraft((d) => togglePendingUserInputOptionSelection(question, d, valueOf(c)));
+  // A short card's box opens when the reader asks for it, when a choice needs words, or when words are the only answer.
+  const [other, setOther] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const boxOpen = !short || (approval ? picked?.note === 'needed' || (short.more && card.choices.some((c) => c.note)) : other || card.multi || !card.choices.length);
+  const asked = approval ? picked?.label : other;
+  useEffect(() => {
+    if (short && asked) field.current?.focus();
+  }, [short, asked]);
+  // One press answers (VAN-3142 point 4): a choice that needs words opens the box for them first, and several picks wait for Send.
+  const choose = (c: CardChoice): void => {
+    if (approval && c.note === 'needed' && !c.href && !words) return picked === c ? undefined : toggle(c);
+    if (!approval && card.multi) return toggle(c);
+    send([c.label], approval ? words : '');
+  };
+  const said = short?.said ?? {};
+  const led = (
+    <>
+      {card.before ? (
+        <p className="iq-why iq-led">
+          <b>What led here:</b> {card.before}
+        </p>
+      ) : null}
+      {card.why && !said.why ? (
+        <p className="iq-why">
+          <b>Why now:</b> {card.why}
+        </p>
+      ) : null}
+    </>
+  );
+  const answerBox = (
+    <form className="iq-box" onSubmit={submit}>
+      <textarea
+        ref={field}
+        className="field"
+        rows={1}
+        maxLength={4000}
+        aria-label={box}
+        placeholder={box}
+        value={approval ? note : (draft?.customAnswer ?? '')}
+        onChange={(e) => {
+          // The updater may run after the event, when React has cleared currentTarget.
+          const value = e.currentTarget.value;
+          if (approval) return setNote(value);
+          setDraft((d) => setPendingUserInputCustomAnswer(question, d, value));
+        }}
+      />
+      <div className="iq-foot">
+        {short ? null : (
+          <span className="iq-said">
+            {approval ? (card.choices.some((c) => c.note === 'needed') ? 'This box is a note that goes with your choice.' : 'A choice sends as soon as you pick it. To send a note with it, write the note here first.') : step ? 'This box is a note that goes with it. If you cannot do it, say why here.' : 'This box is your answer.'}
+            {goes ? ` ${goes}` : ''}
+          </span>
+        )}
+        {step ? (
+          <span className="iq-acts">
+            <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => stepDone(false)}>
+              I cannot
+            </button>
+            <button className="btn primary sm" disabled={w.busy}>
+              {did}
+            </button>
+          </span>
+        ) : short && approval && !picked ? (
+          <span className="iq-said">It goes with the choice you press.</span>
+        ) : (
+          <button className="btn primary sm" disabled={w.busy || (approval ? !picked || (picked.note === 'needed' && !words) : !words && !(card.multi && picks.length))}>
+            Send
+          </button>
+        )}
+      </div>
+      {card.silent && !short ? <p className="iq-silent">{card.silent}</p> : null}
+      <WriteError text={w.error} />
+    </form>
+  );
+  const told2 = explained?.text ? (
+    <div className="iq-explained" role="status">
+      <b>{explained.by === 'agent' ? 'Explained by the agent that asked' : 'Explained by Sprout'}</b>
+      <p>{explained.text}</p>
+      <span>The question is still open. Answer {short ? 'when' : 'above when'} you are ready.</span>
+    </div>
+  ) : explained?.writing && ways ? (
+    <p className="iq-explained" role="status">
+      {explained.writing === 'agent' ? `The agent working on ${ways.item} is writing the explanation.` : 'Sprout is writing the explanation.'} It shows here when it is done, and the question stays open.
+    </p>
+  ) : explained?.failed ? (
+    <p className="iq-explained" role="status">
+      Sprout could not write the explanation. Press Explain to try again, or Something else to ask in your own words.
+    </p>
+  ) : null;
+  const out = ways ? (
+    <>
+      <div className="iq-out">
+        <span>Not ready to answer? Explain writes here what this means. Something else opens a chat about it. The question stays open.</span>
+        <button type="button" className="btn sm" disabled={ex.busy || !!explained?.writing} title="Writes here what this is, what happened since you last acted, and what each answer does. The question stays open." onClick={() => void ex.run<Explained>('POST', ways.explain, { card: card.id }, (a) => setTold(a))}>
+          {ex.busy || explained?.writing ? 'Explaining' : explained?.text ? 'Explain again' : 'Explain'}
+        </button>
+        <button
+          type="button"
+          className="btn sm"
+          title="Opens Sprout on this, to say what you want in your own words. The question stays open."
+          onClick={() => {
+            // Leaving the card for a conversation counts against whoever wrote it; the conversation opens whether or not the count lands.
+            void post('POST', ways.back, { card: card.id }).catch(() => undefined);
+            dock.handOver(mentionSource(ways.item));
+          }}
+        >
+          <Icon name="chat" size={14} />
+          <span className="lbl">Something else</span>
+        </button>
+      </div>
+      <WriteError text={ex.error} />
+    </>
+  ) : null;
+  if (short) {
+    const rest = said.ask ? afterSentence(card.text) : '';
+    // What each choice does is on its button for a question; an approval's buttons say only their names, so the rest is here.
+    const does = card.choices.map((c) => ({ label: c.label, says: [approval ? c.line : '', differ || approval ? (c.then ?? '') : ''].filter(Boolean).join(' ') })).filter((c) => c.says);
+    const buttons = card.choices.map((c, i) => (
+      <button key={c.label} type="button" className={(card.choices.some((x) => x.pick) ? c.pick : i === 0) ? 'btn primary' : 'btn sm'} disabled={w.busy} aria-pressed={picked === c ? true : undefined} title={[c.line, c.then].filter(Boolean).join(' ')} onClick={() => choose(c)}>
+        {c.label}
+      </button>
+    ));
+    return (
+      <div className="iq iq-short">
+        {short.more ? (
+          <div className="iq-more">
+            {rest ? (
+              <div className="iq-text">
+                <ChatMarkdown text={rest} lineBreaks />
+              </div>
+            ) : null}
+            {led}
+            {does.length ? (
+              <ul className="iq-does">
+                {does.map((c) => (
+                  <li key={c.label}>
+                    <b>{c.label}:</b> {c.says}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {pick && !said.because ? (
+              <p className="iq-why">
+                <b>Why {pick.label}:</b> {pick.because}
+              </p>
+            ) : null}
+            {goes && !differ && !approval ? <p className="iq-why">{goes}</p> : null}
+            {card.silent ? <p className="iq-why">{card.silent}</p> : null}
+            {out}
+          </div>
+        ) : null}
+        {told2}
+        {said.ask || card.steps?.length ? null : (
+          <div className="iq-text">
+            <ChatMarkdown text={card.text} lineBreaks />
+          </div>
+        )}
+        {card.steps?.length ? (
+          <StepList card={{ ...card, steps: card.steps }} onDone={onDone} />
+        ) : approval ? (
+          <>
+            {short.slot ? createPortal(buttons, short.slot) : short.slot === undefined ? <div className="iq-go">{buttons}</div> : null}
+            {boxOpen ? answerBox : <WriteError text={w.error} />}
+          </>
+        ) : (
+          <>
+            {step || !card.choices.length ? null : (
+              <div className="iq-opts" role="group" aria-label="Choices">
+                {card.choices.map((c) => (
+                  <button key={c.label} type="button" className="iq-opt" disabled={w.busy} aria-pressed={card.multi ? picks.includes(c.label) : undefined} onClick={() => choose(c)}>
+                    <b>{c.label}</b>
+                    {c.pick ? <span className="iq-rec">Recommended</span> : null}
+                    {c.line ? <span className="iq-line">{c.line}</span> : null}
+                  </button>
+                ))}
+                {boxOpen ? null : (
+                  <button type="button" className="iq-other" onClick={() => setOther(true)}>
+                    Other, in your words
+                  </button>
+                )}
+              </div>
+            )}
+            {boxOpen || step ? answerBox : <WriteError text={w.error} />}
+          </>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="iq">
       {card.why || card.before ? (
         <div className="iq-head">
           {card.why ? <h2 className="iq-h">{card.header}</h2> : null}
-          {card.before ? (
-            <p className="iq-why iq-led">
-              <b>What led here:</b> {card.before}
-            </p>
-          ) : null}
-          {card.why ? (
-            <p className="iq-why">
-              <b>Why now:</b> {card.why}
-            </p>
-          ) : null}
+          {led}
         </div>
       ) : null}
       {card.steps?.length ? <StepList card={{ ...card, steps: card.steps }} onDone={onDone} /> : null}
@@ -254,83 +460,13 @@ export function ItemQuestion({ card, onDone, dock = shared }: { readonly card: A
               <b>Why {pick.label}:</b> {pick.because}
             </p>
           ) : null}
-          <form className="iq-box" onSubmit={submit}>
-            <textarea
-              className="field"
-              rows={1}
-              maxLength={4000}
-              aria-label={box}
-              placeholder={box}
-              value={approval ? note : (draft?.customAnswer ?? '')}
-              onChange={(e) => {
-                // The updater may run after the event, when React has cleared currentTarget.
-                const value = e.currentTarget.value;
-                if (approval) return setNote(value);
-                setDraft((d) => setPendingUserInputCustomAnswer(question, d, value));
-              }}
-            />
-            <div className="iq-foot">
-              <span className="iq-said">
-                {approval ? (card.choices.some((c) => c.note === 'needed') ? 'This box is a note that goes with your choice.' : 'A choice sends as soon as you pick it. To send a note with it, write the note here first.') : step ? 'This box is a note that goes with it. If you cannot do it, say why here.' : 'This box is your answer.'}
-                {goes ? ` ${goes}` : ''}
-              </span>
-              {step ? (
-                <span className="iq-acts">
-                  <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => stepDone(false)}>
-                    I cannot
-                  </button>
-                  <button className="btn primary sm" disabled={w.busy}>
-                    {did}
-                  </button>
-                </span>
-              ) : (
-                <button className="btn primary sm" disabled={w.busy || (approval ? !picked || (picked.note === 'needed' && !words) : !words && !(card.multi && picks.length))}>
-                  Send
-                </button>
-              )}
-            </div>
-            {card.silent ? <p className="iq-silent">{card.silent}</p> : null}
-            <WriteError text={w.error} />
-          </form>
+          {answerBox}
         </>
       )}
       {ways ? (
         <div className="iq-ways">
-          {explained?.text ? (
-            <div className="iq-explained" role="status">
-              <b>{explained.by === 'agent' ? 'Explained by the agent that asked' : 'Explained by Sprout'}</b>
-              <p>{explained.text}</p>
-              <span>The question is still open. Answer above when you are ready.</span>
-            </div>
-          ) : explained?.writing ? (
-            <p className="iq-explained" role="status">
-              {explained.writing === 'agent' ? `The agent working on ${ways.item} is writing the explanation.` : 'Sprout is writing the explanation.'} It shows here when it is done, and the question stays open.
-            </p>
-          ) : explained?.failed ? (
-            <p className="iq-explained" role="status">
-              Sprout could not write the explanation. Press Explain to try again, or Something else to ask in your own words.
-            </p>
-          ) : null}
-          <div className="iq-out">
-            <span>Not ready to answer? Explain writes here what this means. Something else opens a chat about it. The question stays open.</span>
-            <button type="button" className="btn sm" disabled={ex.busy || !!explained?.writing} title="Writes here what this is, what happened since you last acted, and what each answer does. The question stays open." onClick={() => void ex.run<Explained>('POST', ways.explain, { card: card.id }, (a) => setTold(a))}>
-              {ex.busy || explained?.writing ? 'Explaining' : explained?.text ? 'Explain again' : 'Explain'}
-            </button>
-            <button
-              type="button"
-              className="btn sm"
-              title="Opens Sprout on this, to say what you want in your own words. The question stays open."
-              onClick={() => {
-                // Leaving the card for a conversation counts against whoever wrote it; the conversation opens whether or not the count lands.
-                void post('POST', ways.back, { card: card.id }).catch(() => undefined);
-                dock.handOver(mentionSource(ways.item));
-              }}
-            >
-              <Icon name="chat" size={14} />
-              <span className="lbl">Something else</span>
-            </button>
-          </div>
-          <WriteError text={ex.error} />
+          {told2}
+          {out}
         </div>
       ) : null}
     </div>

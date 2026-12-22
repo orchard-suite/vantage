@@ -98,7 +98,6 @@ export const CASE_CSS = `
 .tl-text p{margin:0 0 6px}.tl-text p:last-child{margin:0}
 .tl-pf{display:flex;flex-wrap:wrap;gap:6px;margin:0}
 .tl-pf code{font:var(--fs-s) var(--mono);padding:1px 6px;border-radius:var(--r-xs);background:var(--sunken)}
-.cs-files h2{margin:0 0 6px;font:var(--w-strong) var(--fs-l) var(--font)}
 @container main (max-width:960px){.cs-body{grid-template-columns:minmax(0,1fr)}.cs-side{position:static;order:-1}.rec-case .cs-side{order:0}}
 @media (max-width:640px){.cs-paper{padding:16px}.cs-lead{font-size:19px}.cs-btns{width:100%}.cs-btns>*{flex:1 1 auto}}
 `;

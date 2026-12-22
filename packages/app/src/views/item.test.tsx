@@ -43,14 +43,14 @@ describe('an item', () => {
   test('a move that needs no note goes at once; one that needs a note opens its form and sends it', async () => {
     const sent = wire();
     const { container, refreshed } = drawWith(item());
-    const press = (label: string) => fireEvent.click([...container.querySelectorAll('.it-moves > button')].find((b) => b.textContent === label)!);
+    const press = (label: string) => fireEvent.click([...container.querySelectorAll('.nw-acts > button')].find((b) => b.textContent === label)!);
     press('Submit');
     await settle();
     expect(sent).toMatchObject([{ url: `${api}/move`, method: 'POST', body: { to: 'review' } }]);
     expect(sent[0]!.key).toBeTruthy();
     expect(refreshed()).toBe(1);
     // A move aside sits in the card's menu, not among its buttons.
-    fireEvent.click([...container.querySelectorAll('.ic-menu [role=menuitem]')].find((b) => b.textContent === 'Drop')!);
+    fireEvent.click([...container.querySelectorAll('.nw-menu [role=menuitem]')].find((b) => b.textContent === 'Drop')!);
     const form = container.querySelector('form.it-note')!;
     expect((form.querySelector('input[name=note]') as HTMLInputElement).required).toBe(true);
     fireEvent.change(form.querySelector('input[name=note]')!, { target: { value: 'Not needed after all' } });
@@ -66,13 +66,10 @@ describe("an item's sections", () => {
   test('a writer ticks a criterion with its evidence, or opens a met one again', async () => {
     const sent = wire();
     const { container } = drawWith(item({ criteria: { words: '1 of 2 met', rows: [{ n: 1, text: 'It warms.', met: 'commit abc1234, 2026-12-01' }, { n: 2, text: 'It expires.' }] } }));
-    expect(container.querySelector('.crit-h .ct')?.textContent).toBe('1 of 2 met');
-    // One checklist: a meter of lines met, and each met line's proof under its text.
-    expect([...container.querySelectorAll('.crit-meter i')].map((i) => i.hasAttribute('data-met'))).toEqual([true, false]);
-    expect([...container.querySelectorAll('.crit-ev')].map((e) => e.textContent)).toEqual(['commit abc1234, 2026-12-01']);
-    fireEvent.click([...container.querySelectorAll('.crit button')].find((b) => b.textContent === 'Open again')!);
+    fireEvent.click([...container.querySelectorAll('#done-when button')].find((b) => b.textContent === 'Open again')!);
     await settle();
     expect(sent[0]).toMatchObject({ url: `${api}/ticks`, body: { criterion: 1, open: true } });
+    fireEvent.click([...container.querySelectorAll('#done-when button')].find((b) => b.textContent === 'Mark a line met')!);
     const tick = container.querySelector('form.work-tick')!;
     expect([...tick.querySelectorAll('select[name=line] option')].map((o) => o.textContent)).toEqual(['2. It expires.']);
     fireEvent.change(tick.querySelector('select[name=kind]')!, { target: { value: 'check' } });
@@ -99,6 +96,12 @@ describe("an item's sections", () => {
   test('a person sets the day it starts and the day it is due in one act, and clears one by leaving it empty (VAN-3140)', async () => {
     const sent = wire();
     const { container } = drawWith(item({ days: { start: '2026-12-10', due: '2026-12-18', edit: true } }));
+    // Its days are detail on demand (VAN-5084): they sit in the side column's fold.
+    const unfold = (c: Element) => {
+      const shut = c.querySelector('#more .fo-b[aria-expanded="false"]');
+      if (shut) fireEvent.click(shut);
+    };
+    unfold(container);
     const chip = [...container.querySelectorAll('button.it-fact-btn')].find((b) => b.textContent === 'Starts 2026-12-10, Due 2026-12-18')!;
     fireEvent.click(chip);
     const form = container.querySelector('form.it-days')!;
@@ -106,9 +109,11 @@ describe("an item's sections", () => {
     fireEvent.change(form.querySelector('input[name=due]')!, { target: { value: '' } });
     fireEvent.submit(form);
     await settle();
-    expect(sent.map((s) => [s.method, s.url, s.body])).toEqual([['PUT', '/api/v1/items', { item: 'SW-4', labels: { start: '2026-12-11', due: null } }]]);
+    // Opening the fold is remembered, which is a write of its own.
+    expect(sent.filter((s) => s.url === '/api/v1/items').map((s) => [s.method, s.body])).toEqual([['PUT', { item: 'SW-4', labels: { start: '2026-12-11', due: null } }]]);
     // A reader who may not set them sees the days, and no form.
     const read = drawIn(<ItemView view={{ kind: 'item', item: item({ days: { due: '2026-12-18', edit: false } }) }} />).container;
+    unfold(read);
     expect([...read.querySelectorAll('.ic-fact > dd')].map((c) => c.textContent)).toContain('Due 2026-12-18');
     expect(read.querySelector('button.it-fact-btn')).toBeNull();
   });

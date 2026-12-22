@@ -8,20 +8,41 @@ import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 
-export function SnoozeMenu({ item, choices, onDone }: { readonly item: string; readonly choices: readonly string[]; readonly onDone?: (until: string) => void }) {
+/** The choices themselves: the space's own, and a picked day. A menu holds them, here or on an item's card. */
+export function SnoozeChoices({ item, choices, onDone }: { readonly item: string; readonly choices: readonly string[]; readonly onDone?: (until: string) => void }) {
   const w = useWrite();
-  const [open, setOpen] = useState(false);
   const api = `/api/v1/items/${encodeURIComponent(item)}/hold`;
-  const take = (snooze: string): void =>
-    void w.run('POST', api, { snooze }).then((ok) => {
-      if (!ok) return;
-      setOpen(false);
-      onDone?.(snooze);
-    });
+  const take = (snooze: string): void => void w.run('POST', api, { snooze }).then((ok) => ok && onDone?.(snooze));
   const pick = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const day = String(new FormData(e.currentTarget).get('day') ?? '');
     if (day) take(day);
+  };
+  return (
+    <>
+      {choices.map((c) => (
+        <button key={c} role="menuitem" type="button" disabled={w.busy} onClick={() => take(c)}>
+          {c}
+        </button>
+      ))}
+      <form className="snooze-day" onSubmit={pick}>
+        <label>
+          Pick a day <input className="field" type="date" name="day" required />
+        </label>
+        <button className="btn sm" disabled={w.busy}>
+          Snooze
+        </button>
+      </form>
+      <WriteError text={w.error} />
+    </>
+  );
+}
+
+export function SnoozeMenu({ item, choices, onDone }: { readonly item: string; readonly choices: readonly string[]; readonly onDone?: (until: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const done = (until: string): void => {
+    setOpen(false);
+    onDone?.(until);
   };
   return (
     <details className="item-more item-hand snooze" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -30,20 +51,7 @@ export function SnoozeMenu({ item, choices, onDone }: { readonly item: string; r
         <span className="lbl">Snooze</span>
       </summary>
       <div className="menu" role="menu">
-        {choices.map((c) => (
-          <button key={c} role="menuitem" type="button" disabled={w.busy} onClick={() => take(c)}>
-            {c}
-          </button>
-        ))}
-        <form className="snooze-day" onSubmit={pick}>
-          <label>
-            Pick a day <input className="field" type="date" name="day" required />
-          </label>
-          <button className="btn sm" disabled={w.busy}>
-            Snooze
-          </button>
-        </form>
-        <WriteError text={w.error} />
+        <SnoozeChoices item={item} choices={choices} onDone={done} />
       </div>
     </details>
   );

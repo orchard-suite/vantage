@@ -61,7 +61,7 @@ const relWords = (rel: LinkRel): string => (rel === 'came-from' ? 'where it came
 export function eventWhat(d: EventData, renewals?: Renewals | null): string {
   switch (d.type) {
     case 'created':
-      return `created it, ${stateWords(d.state)}`;
+      return `created it, ${stateWords(d.state)}${d.tookOn ? ', taken on by its filing' : ''}`;
     case 'changed':
       return `changed its ${[d.title !== undefined ? 'title' : '', d.labels ? Object.keys(d.labels).join(', ') : '', d.revision !== undefined ? `version to ${d.revision}` : '', d.bodyId ? 'description' : ''].filter(Boolean).join(', ')}`;
     case 'moved': {
