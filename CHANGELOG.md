@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.145.1](https://github.com/orchard-suite/vantage/compare/v7.145.0...v7.145.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** keep headings whole on a phone ([1de635b](https://github.com/orchard-suite/vantage/commit/1de635b754a88f02306ac7b75d24ef55ecbd6ffb))
+
 ## [7.145.0](https://github.com/orchard-suite/vantage/compare/v7.144.0...v7.145.0) (2026-12-22)
 
 ### Features
