@@ -2,7 +2,8 @@
  * A personal job's run that ended joins its person's waiting turns
  * (JNL-5003): no job writes a journal day, so what a run said it found
  * reaches the journal through the journal job, like a turn a person
- * started. Its words are what its agent said in the run's conversation,
+ * started. A run that delivered something sends nothing: its delivery is
+ * shown in the day, never written into it (VAN-5071). Its words are what its agent said in the run's conversation,
  * or the runtime's summary where the run kept no conversation. A job that
  * starts from the journal (its turns or its saved day) sends nothing, so
  * the journal never feeds itself, and a fenced job's words stay in its

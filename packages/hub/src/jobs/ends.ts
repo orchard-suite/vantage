@@ -86,8 +86,10 @@ export async function endsPass(ctx: AppContext, orgId: string, now = new Date())
     }
     // A run withdrawn before it started, such as one a newer fire of its job replaced, did nothing to tell of.
     if (end !== 'withdrawn') {
-      await tell(ctx, orgId, r, end);
-      await journalRun(ctx, orgId, r, await runSummary(ctx.db, r.run), seen?.ended ?? null);
+      const made = await deliveredWords(ctx.db, orgId, r.mode === 'personal' ? r.person : null, r.run, r.report !== null);
+      await tell(ctx, orgId, r, end, made);
+      // What a run delivered is shown in its person's journal, never written into it (VAN-5071).
+      if (!made) await journalRun(ctx, orgId, r, await runSummary(ctx.db, r.run), seen?.ended ?? null);
       await sampleForReview(ctx, orgId, r.run, now);
     }
     await ctx.db.query('update job_fires set told_at = $3 where org_id = $1 and run = $2', [orgId, r.run, now]);
@@ -117,13 +119,12 @@ async function toldOf(db: Db, orgId: string, r: OpenRun): Promise<string[]> {
  * a run that made only that tells nobody. A job with nobody to tell tells nobody.
  * An open hub hears it at once.
  */
-async function tell(ctx: AppContext, orgId: string, r: OpenRun, end: 'done' | 'failed'): Promise<void> {
+async function tell(ctx: AppContext, orgId: string, r: OpenRun, end: 'done' | 'failed', made: string | undefined): Promise<void> {
   const people = await toldOf(ctx.db, orgId, r);
   if (!people.length) {
     ctx.log.info('jobs.ends.nobody', { run: r.run, mode: r.mode });
     return;
   }
-  const made = await deliveredWords(ctx.db, orgId, r.mode === 'personal' ? r.person : null, r.run, r.report !== null);
   if (!made && end === 'done') {
     ctx.log.info('jobs.ends.nothing', { run: r.run, template: r.template });
     return;
