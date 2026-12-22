@@ -150,7 +150,8 @@ export function serve(opts: { port: number; chrome: string; browsers: number }):
   const n = Math.max(1, opts.browsers);
   // The first browser is the pool's kept one: it draws the slides callers wait on, at the size a look takes them. The others draw in the background, below it.
   const browsers = Array.from({ length: n }, (_, i) => new SlideBrowser(opts.chrome, (message, fields) => say(message.endsWith('.failed') || message.endsWith('.ended') ? 'warn' : 'info', message, { browser: i, ...fields }), n > 1 && i > 0 ? { nice: BACKGROUND_NICE, scale: 2 } : { scale: n > 1 ? 1 : 2 }));
-  for (const b of browsers) b.warm();
+  // The kept browser starts alone, so a look right after a start finds it warm; the others start once it is, one after another.
+  void browsers.reduce((before, b) => before.then(() => b.warm()), Promise.resolve());
   const run = pool(browsers);
   const draw = sharedDraws((slide, signal, ticket) =>
     run(ticket, (browser) => {
