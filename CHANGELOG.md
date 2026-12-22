@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.145.0](https://github.com/orchard-suite/vantage/compare/v7.144.0...v7.145.0) (2026-12-22)
+
+### Features
+
+* **vantage:** carry a waiting revision ([ec6c0d8](https://github.com/orchard-suite/vantage/commit/ec6c0d895bb68449effcfcc0df3c1586adc26a9e))
+
 ## [7.144.0](https://github.com/orchard-suite/vantage/compare/v7.143.0...v7.144.0) (2026-12-22)
 
 ### Features
