@@ -3150,10 +3150,21 @@ record.
   record keeps its number, and the record in force, its line, and its
   editions stay as accepted until a ruler accepts it. Its text carries a
   read-only `revision:` block (who proposed it, through which agent,
-  when, why, the fields it changes, `stale: true` once the record moved
-  since, and a `diff` of `- ` and `+ ` lines), and its outline says the
-  same. A record holds one revision at a time; you replace your own by
-  writing again, and another writer's is refused until it is ruled.
+  when, why, the fields it changes, and a `diff` of `- ` and `+ `
+  lines), and its outline says the same. A record holds one revision at
+  a time; you replace your own by writing again, and another writer's is
+  refused until it is ruled.
+- A record may change while its revision waits. The hub carries the
+  revision onto the record as it reads now, by itself: the block says
+  `moved: true`, and its `diff` is what Accept changes today. Only a
+  clash stops it, where the record and the revision changed the same
+  lines. A clashing revision goes back to you, its proposer, and waits
+  on its rulers no longer: the block says `clash: true`, `diff` is what
+  you proposed, and `since` is what changed in the record after. Read
+  the record as it reads now and send the write again, which replaces
+  the waiting one, or drop it: `{"item": "SHOP-2001", "move":
+  "declined", "note": "why"}`. You may drop your own revision at any
+  time.
 - A revision changes content: the title, the sections, the links, the
   decision makers, and a position's `reach`, `topic`, `enforced_by`, and
   `checked_by`, and its `line`, `binding`, `binds`, and `locked`: a
@@ -3170,8 +3181,8 @@ record.
   A note alone on the record lands as a comment on its page;
   `vantage_item` refuses any other item act on a record. Accepting applies it
   in place as a new revision of the same record: Last updated moves and
-  `accepted:` names the ruler who accepted it. A stale revision is
-  refused; its proposer writes it again. A decline leaves the record as
+  `accepted:` names the ruler who accepted it. A clashing revision is
+  refused; it waits on its proposer. A decline leaves the record as
   it was, and its history keeps the note.
 - When the record that replaced it already exists, link the two with a
   patch of either header: `superseded_by: SHOP-2002` on the old record, or

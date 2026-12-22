@@ -41,7 +41,7 @@ import { standardSetting } from '../standards/setting.ts';
 import { checkStanding, inheritInputs, resolveInherits, bindingOf } from '../standards/inherit.ts';
 import { dayOf } from '../day.ts';
 import { mustRule, type RulingAct } from './authority.ts';
-import { proposeRevision } from './revision.ts';
+import { markClash, proposeRevision } from './revision.ts';
 import { checkSeams } from '../conflicts/seams.ts';
 import { checkReversal, refuseAmends } from './reversal.ts';
 import { applyMarks, requireMarks } from '../tracking/shaken.ts';
@@ -411,7 +411,11 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   await queueDetectors(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);
   await queueLift(ctx.db, p.orgId);
-  return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
+  const after = (await placedById(ctx.db, p.orgId, row.id))!;
+  const [d] = await present(ctx, p, [after]);
+  // A revision that still waits is carried onto the record as it reads now; one this write clashes with goes back to its proposer (VAN-3087).
+  if (d!.revision && (await markClash(ctx, p, after, d!.revision.clash !== null))) return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
+  return d!;
 }
 
 export interface UpdateOptions {

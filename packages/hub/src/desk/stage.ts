@@ -45,6 +45,15 @@ import { needsOf, type ActNeeds } from './needs.ts';
 import { repeatOf, type Repeat } from './repeats.ts';
 import { closedMoves, otherEndOf, outcomeOf, type ActEffect, type Closed, type OtherEnd, type Outcome } from './other-end.ts';
 
+/** A waiting revision on its record's card (VAN-3087): why, what it changes on the record as it reads now, and, when it came back to its proposer, what changed in the record since. */
+export interface RevisionChange {
+  readonly why: string;
+  /** What the hub did with it since it was proposed, as a sentence; null when the record has not moved. */
+  readonly says: string | null;
+  readonly diff: readonly string[];
+  readonly since: readonly string[] | null;
+}
+
 /** One act on the stage: the call it makes, and what the reader adds to it. */
 export interface Act {
   readonly label: string;
@@ -102,7 +111,7 @@ export type Stage = BareStage & {
 };
 
 type BareStage =
-  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly case: RecordCase; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[]; /** What it asks its person (VAN-0024): the card is the ruling, so it has no acts of its own. */ readonly card?: AskCard }
+  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: string; readonly case: RecordCase; readonly position: Position | null; readonly changes: readonly string[]; readonly acts: readonly Act[]; readonly revision?: RevisionChange; /** What it asks its person (VAN-0024): the card is the ruling, so it has no acts of its own. */ readonly card?: AskCard }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
   | { readonly form: 'batch'; readonly row: DeskRow; readonly batch: string; readonly rows: readonly BatchRow[]; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly note: LastNote | null; readonly acts: readonly Act[] } & Ends)
@@ -398,7 +407,11 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const api = `/api/v1/decisions/${encodeURIComponent(row.key)}/rule`;
       const changes = [...(d.supersedes ? [`It supersedes ${d.supersedes.ref}.`] : [])];
       const asks = d.ask && d.status === 'proposed' ? askCard({ ref: d.ref, ask: d.ask }) : undefined;
-      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, case: await recordCase(ctx, p, d), position: d.position ?? null, changes, acts: asks ? [] : rulingActs(api, d.waitsOn?.suggested), ...(asks ? { card: asks } : {}) };
+      // A revision that came back to its proposer is written again or dropped, never accepted (VAN-3087).
+      const rev = d.status === 'accepted' ? d.revision : null;
+      const says = rev?.clash ? 'The record changed in the same lines since you proposed this, so the hub could not carry it over. Ask your agent to write it again, or drop it.' : rev?.moved ? 'The record changed since this was proposed. These lines are the change on the record as it reads now.' : null;
+      const acts: Act[] = asks ? [] : rev?.clash ? [{ label: 'Drop it', key: 'd', icon: 'close', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: 'the record stays as it is' }] : rulingActs(api, d.waitsOn?.suggested);
+      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, case: await recordCase(ctx, p, d), position: d.position ?? null, changes, acts, ...(rev ? { revision: { why: rev.why, says, diff: rev.diff, since: rev.clash } } : {}), ...(asks ? { card: asks } : {}) };
     }
     case 'conflict': {
       const view = await conflictView(ctx, p, Number(row.id.slice('conflict:'.length)));
@@ -468,7 +481,7 @@ const CHECK_SAYS: Partial<Record<DeskRow['form'], string>> = {
 export function askOf(s: BareStage): string {
   switch (s.form) {
     case 'record':
-      return recordAsk(s.case.title, s.row.what === 'revision');
+      return recordAsk(s.case.title, s.row.what);
     case 'batch':
       return `${s.rows.length} records drafted together wait on you. Accept them?`;
     case 'conflict':

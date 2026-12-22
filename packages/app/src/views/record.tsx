@@ -13,12 +13,12 @@ import { Alert } from '../kit/alert.tsx';
 import { Fragment, useEffect } from 'react';
 import type { AskCard } from '../../../hub/src/tracking/questions.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
-import type { DiffLine, PropValue, RailList, RailRow } from '../../../hub/src/web/record-view.ts';
+import type { PropValue, RailList, RailRow } from '../../../hub/src/web/record-view.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PageHeader, PersonLine, Ring, Seal } from '../kit/marks.tsx';
 import { CopyButton } from '../kit/controls.tsx';
 import { Time } from '../kit/time.tsx';
-import { Comments, Ruling } from '../kit/record.tsx';
+import { Comments, Diff, Ruling } from '../kit/record.tsx';
 import { navigate } from '../lib/router.ts';
 import { typing } from '../lib/keys.ts';
 import { ProseBlock } from './desk-marks.tsx';
@@ -129,24 +129,6 @@ function Prop({ v }: { readonly v: PropValue }) {
   );
 }
 
-const Diff = ({ lines }: { readonly lines: readonly DiffLine[] }) => (
-  <pre className="rec-rev" aria-label="What the revision changes">
-    {lines.map((l, i) =>
-      'add' in l ? (
-        <span key={i} className="add">
-          {l.add}
-        </span>
-      ) : 'del' in l ? (
-        <span key={i} className="del">
-          {l.del}
-        </span>
-      ) : (
-        `${l.same}\n`
-      ),
-    )}
-  </pre>
-);
-
 /** What the record asks, as a reader who does not rule it sees it: the question, each choice with what it costs, and the pick. */
 function AskRead({ card }: { readonly card: AskCard }) {
   const pick = card.choices.find((c) => c.pick);
@@ -193,9 +175,12 @@ function Decide({ m }: { readonly m: Rec }) {
         {r.bold && r.what ? ' ' : ''}
         {r.what}
       </p>
+      {r.since ? <span className="caps">What you proposed</span> : null}
       {r.diff ? <Diff lines={r.diff} /> : null}
+      {r.since ? <span className="caps">What changed in the record since</span> : null}
+      {r.since ? <Diff lines={r.since} label="What changed in the record since" /> : null}
       <div className="cs-btns">
-        <Ruling refKey={m.ref} forOwner={r.forOwner} suggested={r.suggested} />
+        <Ruling refKey={m.ref} forOwner={r.forOwner} suggested={r.suggested} drop={!!r.since} />
       </div>
     </section>
   );

@@ -9,7 +9,7 @@ import { keySearch } from '../tracking/keys.ts';
 import { closedAnswer, goneAnswer } from '../identity/reach.ts';
 import { resolve } from '../identity/resolve.ts';
 import { reachesOf } from '../standards/reach.ts';
-import { authorityOf, waits } from './authority.ts';
+import { authorityOf, backWith, waits } from './authority.ts';
 import { approvalsFor } from './approvals.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal, Role } from '../auth/principal.ts';
@@ -25,6 +25,7 @@ import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByR
 import { resolveRecords } from '../identity/records.ts';
 import type { Decision, DecisionRevision, DecisionStub, Governs, Registry, WaitsOn } from './types.ts';
 import { contentOf, contentText, diffText } from './revision-text.ts';
+import { carry } from './carry.ts';
 import { suggestionsOf } from './suggest.ts';
 import { unprovenOf } from './parts.ts';
 import { openChallenges } from '../conflicts/challenge.ts';
@@ -227,11 +228,14 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
       ...(reaches.has(row.id) ? { reach: reaches.get(row.id)! } : {}),
     };
   });
-  // A pending revision shows against the record in force, and is stale once that record moved from what it was made against (VAN-3087).
+  // A pending revision shows as Accept would apply it: carried onto the record as it reads now. One that cannot be carried shows as it was proposed, with what changed since (VAN-3087).
   return out.map((d, i) => {
     const r = rows[i]!.revision;
     if (!r || d.status !== 'accepted') return d;
-    return { ...d, revision: { by: accepters.get(r.by) ?? null, via: r.via, at: r.at, why: r.why, fields: r.fields, diff: diffText(contentOf(r.base), contentOf(r.proposed)), stale: contentText(d) !== contentOf(r.base) } };
+    const now = contentText(d);
+    const c = carry(r, now, rows[i]!.said);
+    const diff = c.ok ? diffText(now, c.text) : diffText(contentOf(r.base), contentOf(r.proposed));
+    return { ...d, revision: { by: accepters.get(r.by) ?? null, via: r.via, at: r.at, why: r.why, fields: r.fields, diff, moved: c.ok && c.moved, clash: c.ok ? null : diffText(contentOf(r.base), now), mine: r.by === p.userId } };
   });
 }
 
@@ -343,13 +347,16 @@ async function waitsOnOf(db: Db, orgId: string, rows: readonly PlacedRow[]): Pro
   if (!rows.length) return out;
   const authority = await authorityOf(db, orgId, rows);
   const approvals = await approvalsFor(db, rows.map((r) => r.id));
-  const ids = [...new Set([...authority.values()].flatMap((a) => a.rulers))];
+  const ids = [...new Set([...[...authority.values()].flatMap((a) => a.rulers), ...rows.flatMap((r) => backWith(r) ?? [])])];
   const labels = new Map(ids.length ? (await db.query<{ id: string; label: string }>('select id, coalesce(lower(email), display_name, subject) as label from users where id = any($1::text[])', [ids])).map((u) => [u.id, u.label]) : []);
   const suggested = await suggestionsOf(db, rows);
   for (const r of rows) {
     const a = authority.get(r.id)!;
     const g = suggested.get(r.id);
-    out.set(r.id, { rulers: a.rulers.map((id) => labels.get(id) ?? id).sort(), needs: a.needs, approvals: approvals.get(r.id) ?? [], escalated: a.escalated, policy: a.policy?.from.rulers ?? null, ...(g ? { suggested: g } : {}) });
+    // A clashing revision waits on its proposer alone (VAN-3087).
+    const back = backWith(r);
+    if (back) out.set(r.id, { rulers: [labels.get(back) ?? back], needs: 1, approvals: [], escalated: false, policy: null });
+    else out.set(r.id, { rulers: a.rulers.map((id) => labels.get(id) ?? id).sort(), needs: a.needs, approvals: approvals.get(r.id) ?? [], escalated: a.escalated, policy: a.policy?.from.rulers ?? null, ...(g ? { suggested: g } : {}) });
   }
   return out;
 }

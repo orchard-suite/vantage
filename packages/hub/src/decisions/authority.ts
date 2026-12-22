@@ -39,6 +39,9 @@ export const WAITING_SQL = "(d.status = 'proposed' or (d.status = 'accepted' and
 /** Whether the record waits on someone now: it is proposed, or accepted with a promotion or a revision pending (VAN-3087). */
 export const waits = (r: Pick<Ruled, 'status' | 'promotion' | 'revision'>): boolean => r.status === 'proposed' || (r.status === 'accepted' && (r.promotion !== null || (r.revision ?? null) !== null));
 
+/** The person a clashing revision went back to: it waits on its proposer, never its rulers (VAN-3087). null for any other record. */
+export const backWith = (r: Pick<Ruled, 'status' | 'revision'>): string | null => (r.status === 'accepted' && r.revision?.clash ? r.revision.by : null);
+
 /** The one person a record waits on before anyone else: a pending promotion's owner, else its own owner. */
 export const ownerOf = (r: Pick<Ruled, 'status' | 'promotion' | 'owner'>): string | null => (r.status === 'accepted' && r.promotion ? r.promotion.owner : r.owner);
 

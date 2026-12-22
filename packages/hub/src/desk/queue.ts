@@ -170,8 +170,8 @@ function itemAsker(r: Row): Asker {
 export const asksSomething = (text: string): boolean => text.includes('?');
 
 function recordRow(r: WaitingRecord, names: DeskInput['names']): Bare {
-  const what = r.revision ? 'revision' : r.promotion ? 'move' : 'proposed record';
-  return { id: `record:${r.ref}`, lane: 'decide', form: 'record', key: r.ref, keyHref: r.url, title: r.lead || r.title, what, who: r.by ? { kind: 'person', name: r.by } : { kind: 'hub' }, where: names(r.workspace), space: names(r.workspace), at: r.updated, href: r.url };
+  const what = r.revision?.clash ? 'clash' : r.revision ? 'revision' : r.promotion ? 'move' : 'proposed record';
+  return { id: `record:${r.ref}`, lane: 'decide', form: 'record', key: r.ref, keyHref: r.url, title: r.lead || r.title, what, who: r.by && what !== 'clash' ? { kind: 'person', name: r.by } : { kind: 'hub' }, where: names(r.workspace), space: names(r.workspace), at: r.updated, href: r.url };
 }
 
 /** A batch's address on the Desk: its registry and its name. */

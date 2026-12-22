@@ -21,21 +21,23 @@ import { present, recordUrl, requireDecision } from './read.ts';
 import { remember, updateDecision, whoOf } from './write.ts';
 import { heldBy, settleHeld } from '../tracking/held.ts';
 import { rulePromotion } from './move.ts';
-import type { Decision, DecisionPatch } from './types.ts';
+import type { Decision } from './types.ts';
 import { addressesOf } from '../auth/people.ts';
 import { openToNamed } from '../in-service.ts';
 import { approvalCount, approvedBy, headRevision } from './approvals.ts';
-import { authorityOf, layerWords, mustRule, ownerOf, RULED, WAITING_SQL, waits, type Authority, type Ruled } from './authority.ts';
-import { isStale } from './revision.ts';
+import { authorityOf, backWith, layerWords, mustRule, ownerOf, RULED, WAITING_SQL, waits, type Authority, type Ruled } from './authority.ts';
+import { markClash } from './revision.ts';
+import { carry } from './carry.ts';
+import { contentText } from './revision-text.ts';
 import { overrides } from '../roles.ts';
 import { AskAnswerSchema, AskError, rulingFromAsk, type AskAnswer, type RecordAsk } from './ask.ts';
 
 export { waits } from './authority.ts';
 
-/** The people each record waits on now, by record id: its rulers, less anyone who already approved its current revision. */
+/** The people each record waits on now, by record id: its rulers, less anyone who already approved its current revision; a clashing revision waits on its proposer alone (VAN-3087). */
 async function waitingOn(db: Db, p: Principal, rows: readonly Ruled[]): Promise<Set<string>> {
   const authority = await authorityOf(db, p.orgId, rows);
-  const mine = rows.filter((r) => authority.get(r.id)?.rulers.includes(p.userId)).map((r) => r.id);
+  const mine = rows.filter((r) => (backWith(r) ? backWith(r) === p.userId : authority.get(r.id)?.rulers.includes(p.userId))).map((r) => r.id);
   const done = await approvedBy(db, p.userId, mine);
   return new Set(mine.filter((id) => !done.has(id)));
 }
@@ -54,11 +56,11 @@ export interface WaitingRecord {
   readonly supersedes: string | null;
   /** The registry a pending promotion moves it to; null when it waits as a proposal. */
   readonly promotion: string | null;
-  /** Why a pending revision of the accepted record was proposed, and what it changes; null when none waits (VAN-3087). */
-  readonly revision: { readonly why: string; readonly fields: readonly string[] } | null;
+  /** Why a pending revision of the accepted record was proposed, what it changes, and whether it clashes and is back with the reader to write again; null when none waits (VAN-3087). */
+  readonly revision: { readonly why: string; readonly fields: readonly string[]; readonly clash: boolean } | null;
   /** The first sentence of its decision, so a row says what accepting it means. */
   readonly lead: string;
-  /** Who wrote it, by the first author it names, so a row says who wants the ruling; null when it names none. */
+  /** Who wants the ruling: who proposed its waiting revision, else the first author it names; null when it names none. */
   readonly by: string | null;
   /** The registry it sits in, and the batch it was drafted in: records of one batch in one registry are one card. */
   readonly registry: string;
@@ -95,9 +97,9 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
     updated: touched.get(d.id) ?? d.updatedOn,
     supersedes: d.supersedes?.ref ?? null,
     promotion: d.status === 'accepted' ? (d.promotion?.to ?? null) : null,
-    revision: d.status === 'accepted' && d.revision ? { why: d.revision.why, fields: d.revision.fields } : null,
+    revision: d.status === 'accepted' && d.revision ? { why: d.revision.why, fields: d.revision.fields, clash: d.revision.clash !== null } : null,
     lead: leadOf(d.decision),
-    by: d.authors[0] ?? null,
+    by: (d.status === 'accepted' && d.revision ? d.revision.by : d.authors[0]) ?? null,
     registry: d.registry,
     batch: d.batch,
     deciders: d.deciders,
@@ -107,7 +109,7 @@ export async function recordsWaitingOn(ctx: AppContext, p: Principal, limit: num
 
 /** What a record changes, in a few words: `supersedes ORC-0012`. */
 export function changesOf(r: Pick<WaitingRecord, 'supersedes' | 'promotion' | 'revision'>): string {
-  return [...(r.revision ? [`revision of ${r.revision.fields.join(', ')}: ${r.revision.why}`] : []), ...(r.promotion ? [`moves to ${r.promotion}`] : []), ...(r.supersedes ? [`supersedes ${r.supersedes}`] : [])].join(', ');
+  return [...(r.revision ? [`${r.revision.clash ? 'your revision' : 'revision'} of ${r.revision.fields.join(', ')}: ${r.revision.why}`] : []), ...(r.promotion ? [`moves to ${r.promotion}`] : []), ...(r.supersedes ? [`supersedes ${r.supersedes}`] : [])].join(', ');
 }
 
 /** `forOwner`: an admin rules for the person the record waits on, who cannot or needs help; the history says so (VAN-3073). */
@@ -193,7 +195,9 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
   // An admin may act for the person it waits on at any layer, on purpose and on the record (VAN-3073); never through an agent.
   const forOwner = !authority.rulers.includes(p.userId) && overrides(p) && !isAgent(p) && ruling.forOwner === true;
   const owner = ownerOf(row);
-  if (!forOwner) {
+  // Its proposer drops their own waiting revision, as a ruler declines it (VAN-3087).
+  const own = !accept && row.status === 'accepted' && row.revision?.by === p.userId;
+  if (!forOwner && !own) {
     try {
       await mustRule(ctx.db, p, row, at, accept ? 'accept' : 'decline', 'rule');
     } catch (err) {
@@ -240,27 +244,33 @@ export async function ruleDecision(ctx: AppContext, p: Principal, ref: string, i
 
 /**
  * Applies a pending revision as a new revision of the same record, by a ruler who accepted it, or drops it with the decline's note (VAN-3087).
- * An accept is refused as stale when the record changed since the revision was proposed.
+ * A record that changed since takes the revision as it reads now; only a revision that changed the same lines is refused, and goes back to its proposer.
  */
 async function ruleRevision(ctx: AppContext, p: Principal, row: PlacedRow, ruling: Ruling, helped: string): Promise<Decision> {
   const r = row.revision!;
   const at = refOf(row);
-  const by = (await maybe<{ label: string }>(ctx.db, 'select coalesce(lower(email), display_name, subject) as label from users where id = $1', [r.by]))?.label ?? 'someone no longer on the hub';
+  const who = await maybe<{ label: string; name: string }>(ctx.db, 'select coalesce(lower(email), display_name, subject) as label, coalesce(display_name, email, subject) as name from users where id = $1', [r.by]);
+  const by = who?.label ?? 'someone no longer on the hub';
   if ('decline' in ruling) {
+    const own = r.by === p.userId;
     const held = await heldBy(ctx, ctx.db, p.orgId, `record:${row.id}`);
     await ctx.db.transaction(async (tx) => {
       await setRevision(tx, row.id, null);
-      await remember(ctx, tx, p, row.id, `revision by ${by} declined: ${ruling.decline}${helped}`, 'decision.revision.decline');
+      await remember(ctx, tx, p, row.id, `${own ? 'revision dropped by its proposer' : `revision by ${by} declined`}: ${ruling.decline}${helped}`, 'decision.revision.decline');
     });
     // The record stands as it was, so the work its revision held goes on as planned (VAN-0025).
-    await settleHeld(ctx, p, held, false, `the revision of ${at} was declined`);
+    await settleHeld(ctx, p, held, false, `the revision of ${at} was ${own ? 'dropped' : 'declined'}`);
     return (await present(ctx, p, [(await placedById(ctx.db, p.orgId, row.id))!]))[0]!;
   }
   const [inForce] = await present(ctx, p, [row]);
-  if (isStale(r, inForce!)) throw new HttpError(409, `${at} changed since ${by} proposed this revision at ${r.at}, so it cannot be accepted as it stands; decline it, and its proposer writes it again against the record as it is`);
-  const said = isAgent(p) && ruling.note ? { said: [...((r.patch as DecisionPatch).said ?? row.said), ruling.note] } : {};
-  const message = `revision by ${by} accepted${said.said ? ", on its person's word" : ruling.note ? `: ${ruling.note}` : ''} (it said: ${r.why})${helped}`;
-  return updateDecision(ctx, p, at, { ...r.patch, ...said, message: message.slice(0, 500) } as DecisionPatch, 'viewer', { ruled: true, accepting: true });
+  const c = carry(r, contentText(inForce!), row.said);
+  if (!c.ok) {
+    await markClash(ctx, p, row, true);
+    throw new HttpError(409, `${at} and this revision changed the same lines, so the hub cannot carry it onto the record as it reads now. It is back with ${who?.name ?? 'its proposer'} to write again, and it waits on you no longer`);
+  }
+  const said = isAgent(p) && ruling.note ? { said: [...(c.patch.said ?? row.said), ruling.note] } : {};
+  const message = `revision by ${by} accepted${c.moved ? ', carried onto the record as it reads now' : ''}${said.said ? ", on its person's word" : ruling.note ? `: ${ruling.note}` : ''} (it said: ${r.why})${helped}`;
+  return updateDecision(ctx, p, at, { ...c.patch, ...said, message: message.slice(0, 500) }, 'viewer', { ruled: true, accepting: true });
 }
 
 async function rulerLabel(db: Db, id: string | undefined): Promise<string | null> {

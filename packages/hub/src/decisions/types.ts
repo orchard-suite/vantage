@@ -406,7 +406,7 @@ export interface Promotion {
   readonly at: string;
 }
 
-/** A pending revision as a reader sees it: who proposed it and why, what it changes, and the diff against the record in force. */
+/** A pending revision as a reader sees it: who proposed it and why, what it changes, and the diff against the record as it reads now. */
 export interface PendingRevision {
   /** The person who proposed it, as the hub shows them; null when they are gone. */
   readonly by: string | null;
@@ -417,10 +417,14 @@ export interface PendingRevision {
   readonly why: string;
   /** The fields it changes, in the text form's words. */
   readonly fields: readonly string[];
-  /** The record's content, line by line: `- ` the record in force, `+ ` with the revision, `  ` both. */
+  /** The record's content, line by line: `- ` the record as it reads now, `+ ` with the revision, `  ` both. On a clash, `- ` is the record as it read when the revision was proposed. */
   readonly diff: readonly string[];
-  /** A field it changes moved since it was proposed, so it cannot be accepted as it stands. */
-  readonly stale: boolean;
+  /** The record changed since it was proposed, and the hub carried the revision onto the record as it reads now. */
+  readonly moved: boolean;
+  /** The record and the revision changed the same lines, so it is back with its proposer: what changed in the record since, in the diff's form. null when it carries. */
+  readonly clash: readonly string[] | null;
+  /** The reader proposed it. */
+  readonly mine: boolean;
 }
 
 /** The write or ruling that made a record accepted: the person, the agent that wrote it for them, and when. */

@@ -18,6 +18,7 @@ import type { Repeat } from '../desk/repeats.ts';
 import type { SproutPick } from '../sprout/desk-read.ts';
 import type { CaseNote, Rests } from '../desk/record-case.ts';
 import type { BatchRow } from '../decisions/batch.ts';
+import type { DiffLine } from './record-view.ts';
 
 export type { BatchRow };
 
@@ -76,7 +77,7 @@ export type StageView = StageCore & {
 
 /** A stage without its question: what each kind of row draws. */
 export type StageCore =
-  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly case: RecordCaseView; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[]; readonly card?: AskCard }
+  | { readonly form: 'record'; readonly row: DeskRow; readonly lead: string; readonly rest: Prose | null; readonly case: RecordCaseView; readonly position: PositionView | null; readonly changes: readonly string[]; readonly acts: readonly Act[]; readonly revision?: { readonly why: string; readonly says: string | null; readonly diff: readonly DiffLine[]; readonly since: readonly DiffLine[] | null }; readonly card?: AskCard }
   | { readonly form: 'batch'; readonly row: DeskRow; readonly batch: string; readonly rows: readonly BatchRow[]; readonly acts: readonly Act[] }
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly headline: readonly FixPart[]; readonly sure: 'sure' | 'leaning' | 'split' | null; readonly cards: readonly FixCard[]; /** The other challenges to the record that one ruling takes with this one. */ readonly also?: readonly FixAlso[]; /** It names one record: a better way than it, not a clash of two. */ readonly challenge?: true; readonly reason: Prose | null; readonly against: Prose | null; readonly waits: string | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemView; readonly note: { readonly at: string; readonly prose: Prose; readonly lead: string } | null; readonly acts: readonly Act[] } & Ends)
@@ -98,7 +99,8 @@ export interface DeskCard {
 }
 
 /** What the asker did, after their name. */
-export const verbOf = (s: StageView): string => (s.form === 'conflict' && s.challenge ? 'found a better way than this record' : VERB[s.row.form]);
+export const verbOf = (s: StageView): string =>
+  s.form === 'conflict' && s.challenge ? 'found a better way than this record' : s.form === 'record' && s.row.what === 'clash' ? 'could not carry your change onto the record' : s.form === 'record' && s.row.what === 'revision' ? 'proposes a change to a record you rule on' : VERB[s.row.form];
 
 const VERB: Record<RowForm, string> = {
   record: 'proposes a record you rule on',
