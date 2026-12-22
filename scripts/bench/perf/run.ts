@@ -21,6 +21,7 @@ import { silentLogger } from '../../../packages/hub/src/log.ts';
 import type { Manifest } from './manifest.ts';
 import { MODEL_FILE, type Model } from './model.ts';
 import { SURFACES, type Ask, type Subject, type Surface } from './surfaces.ts';
+import { RUN_HEADER } from '../../../packages/mcp/src/run-header.ts';
 import { budgetOf, BAR, type Budget } from './budgets.ts';
 import { readFileSync } from 'node:fs';
 
@@ -118,12 +119,15 @@ class Client {
     private readonly url: string,
     private readonly origin: string,
     private readonly token: string,
+    private readonly sessionToken: string,
   ) {}
 
   /** Sends one request and reads its whole answer; answers why it failed, or nothing. */
   async send(a: Ask): Promise<string | undefined> {
     const e = a.admin ? this.subject.admin : this.subject.email;
-    const headers: Record<string, string> = a.tool
+    const headers: Record<string, string> = a.session
+      ? { authorization: `Bearer ${this.sessionToken}`, [RUN_HEADER]: `bench-${this.subject.email.replace(/[^a-z0-9]+/gi, '-')}`, 'content-type': 'application/json', accept: 'application/json' }
+      : a.tool
       ? { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }
       : { 'x-forwarded-user': e, 'x-forwarded-email': e, origin: this.origin, ...(a.page ? { 'x-vantage-page': '1', accept: 'application/json' } : a.html ? { accept: 'text/html' } : { accept: 'application/json' }), ...(a.body !== undefined ? { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() } : a.raw ? { 'content-type': a.raw.type } : {}) };
     const body = a.tool ? JSON.stringify({ jsonrpc: '2.0', id: ++this.id, method: 'tools/call', params: { name: a.tool.name, arguments: a.tool.args } }) : a.body !== undefined ? JSON.stringify(a.body) : a.raw?.text;
@@ -159,7 +163,7 @@ async function as<T>(hub: string, email: string, method: string, path: string, b
 }
 
 /** Finds what each person's loads act on: their own item and its space, a roadmap item, a document, and a record. */
-async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): Promise<{ subject: Subject; token: string }[]> {
+async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): Promise<{ subject: Subject; token: string; sessionToken: string }[]> {
   const day = new Date().toLocaleDateString('en-CA');
   const lead = m.lead;
   const roadmaps = new Map<string, string>();
@@ -198,7 +202,7 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
     }
     return fallback.get(part) ?? { workspace: ws, ref: '' };
   };
-  const out: { subject: Subject; token: string }[] = [];
+  const out: { subject: Subject; token: string; sessionToken: string }[] = [];
   for (const email of people) {
     const own = await as<{ rows: { key: string; workspace: string; title: string }[] }>(hub.url, email, 'GET', '/items?owner=me&open=true&limit=5&fields=key,workspace,title');
     const held = own.rows.length ? own : await as<{ rows: { key: string; workspace: string; title: string }[] }>(hub.url, email, 'GET', `/items?kind=${m.kinds.find((k) => !k.roadmap)!.prefix}&limit=5&fields=key,workspace,title`);
@@ -210,7 +214,9 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
     // A space that keeps no journal opens on its Overview, so the journal is read in the person's own space, which always keeps one.
     const journal = (await as<{ slug: string }>(hub.url, email, 'GET', '/workspaces/~').catch(() => ({ slug: it.workspace }))).slug;
     const { token } = await as<{ token: string }>(hub.url, email, 'POST', '/tokens', { name: 'perf bench agent', kind: 'personal' });
-    out.push({ subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: doc.ref, documentSpace: doc.workspace, record: rec.ref, recordSpace: rec.workspace, registry: s.registry, program, word, day, journal }, token });
+    // A session's hooks speak as its agent, which a personal token is not.
+    const session = await as<{ token: string }>(hub.url, email, 'POST', '/tokens', { name: 'perf bench session', kind: 'automation', workspace: '*', role: 'author', agent: 'perf bench session' });
+    out.push({ sessionToken: session.token, subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: doc.ref, documentSpace: doc.workspace, record: rec.ref, recordSpace: rec.workspace, registry: s.registry, program, word, day, journal }, token });
   }
   return out;
 }
@@ -246,7 +252,7 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   // A hub with fewer made-up people than a level (a twin's crew at its smallest size) has each of them work in several sessions at once.
   const pool = Array.from({ length: Math.max(most, 20) }, (_, i) => m.people[i % m.people.length]!);
   const people = await subjects(hub, m, pool);
-  const clients = people.map((p, i) => new Client(p.subject, hub.urls[i % hub.urls.length]!, hub.url, p.token));
+  const clients = people.map((p, i) => new Client(p.subject, hub.urls[i % hub.urls.length]!, hub.url, p.token, p.sessionToken));
   const samples = new Map<string, { ms: number[]; errors: string[] }>();
   const note = (level: number, s: Surface, r: { ms: number; error?: string }): void => {
     const k = `${level}\t${s.id}`;
