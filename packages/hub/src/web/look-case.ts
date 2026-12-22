@@ -9,7 +9,7 @@ export const CASE_CSS = `
 .cs-body{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start}
 .cs-main{display:flex;flex-direction:column;gap:22px;min-width:0}
 .cs-main>*{margin:0}
-.cs-side{display:flex;flex-direction:column;gap:14px;min-width:0;position:sticky;top:64px}
+.cs-side{display:flex;flex-direction:column;gap:14px;min-width:0;position:sticky;top:calc(var(--topbar) + 64px)}
 .cs-card{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);min-width:0}
 .cs-card>h2{display:flex;align-items:center;gap:6px;margin:0;font:var(--w-medium) var(--fs-s)/1.4 var(--font);color:var(--muted)}
 .cs-card>h2>span{color:var(--faint);font-weight:400}

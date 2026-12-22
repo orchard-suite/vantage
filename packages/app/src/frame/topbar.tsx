@@ -4,10 +4,12 @@
  * that opens the palette, and "+ New" that opens create. On a narrow screen
  * the breadcrumb keeps only the page's name, with a way back to its parent,
  * and the search field is its icon (VAN-5044 point 6). While an admin views as someone, the banner above it
- * says so (VAN-2019).
+ * says so (VAN-2019). The bar stays at the top of the window while the page
+ * scrolls, and keeps `--topbar` at its height, so a part of the page that
+ * sticks as it scrolls, or a link to a heading, lands below it.
  */
 import { Alert } from '../kit/alert.tsx';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Crumb, PageAction, PageModel } from '../../../hub/src/web/app-page.ts';
 import type { Viewing } from '../../../hub/src/web/view-as-banner.ts';
 import { VIEW_AS_EXIT_PATH, VIEW_AS_PATH } from '../../../hub/src/auth/view-as-paths.ts';
@@ -119,14 +121,34 @@ function Act({ a, onAct }: { readonly a: PageAction; readonly onAct: (act: strin
   );
 }
 
+/** Keeps `--topbar` on the page at the bar's height while the bar is drawn. */
+function useTopbarHeight() {
+  const bar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement.style;
+    const mark = () => root.setProperty('--topbar', `${el.offsetHeight}px`);
+    mark();
+    const seen = new ResizeObserver(mark);
+    seen.observe(el);
+    return () => {
+      seen.disconnect();
+      root.removeProperty('--topbar');
+    };
+  }, []);
+  return bar;
+}
+
 export function TopBar({ list, close, actions, comments, creates, settings, onPalette, onCreate, onAct }: { readonly list: readonly Crumb[]; readonly close?: Crumb | undefined; readonly actions: readonly PageAction[]; readonly comments?: ReactNode; readonly creates: boolean; readonly settings: boolean; readonly onPalette: () => void; readonly onCreate: () => void; readonly onAct: (act: string) => void }) {
   // A page's own primary act takes New's place: what this page makes.
   const own = actions.find((a) => a.primary);
   const rest = actions.filter((a) => a !== own);
   const parent = list.length > 1 ? list[list.length - 2] : undefined;
   const last = list[list.length - 1];
+  const bar = useTopbarHeight();
   return (
-    <header className="topbar">
+    <header className="topbar" ref={bar}>
       <nav className="crumb" aria-label="Breadcrumb">
         {list.map((c, i) => (
           <Fragment key={i}>
