@@ -111,7 +111,7 @@ export async function jobRuns(ctx: AppContext, orgId: string, now = new Date()):
        left join users u on u.id = f.person
        left join sprout_conversation_rows c on c.job_run = f.run
        left join lateral (select sum(cost_usd)::float8 as cost, count(*)::int as turns, (array_agg(model order by created_at desc))[1] as model
-                            from sprout_turns t where t.org_id = f.org_id and t.run = f.run) t on true
+                            from sprout_turn_rows t where t.org_id = f.org_id and t.run = f.run) t on true
       where f.org_id = $1 and f.at >= $2 and f.sent_at is not null`,
     [orgId, since],
   );

@@ -121,8 +121,8 @@ export async function ran(db: Db, ...runs: readonly Ran[]): Promise<void> {
        on conflict (job_run) where job_run is not null do update set state = excluded.state returning id`,
       [`cnv-${r.run}`, i.org_id, user, r.run, state],
     ))[0]!.id;
-    await db.query('delete from sprout_turns where run = $1', [r.run]);
-    await db.query("insert into sprout_turns (id, org_id, user_id, conversation_id, model, outcome, cost_usd, run, created_at) values ($1, $2, $3, $4, 'claude-model', $5, $6, $7, $8)", [`trn-${r.run}`, i.org_id, user, conversation, r.state === 'failed' ? 'failed' : 'done', r.cost, r.run, at]);
+    await db.query('delete from sprout_turn_rows where run = $1', [r.run]);
+    await db.query("insert into sprout_turn_rows (id, org_id, user_id, conversation_id, model, outcome, cost_usd, run, created_at) values ($1, $2, $3, $4, 'claude-model', $5, $6, $7, $8)", [`trn-${r.run}`, i.org_id, user, conversation, r.state === 'failed' ? 'failed' : 'done', r.cost, r.run, at]);
     if (r.summary) await db.query("insert into sprout_events (conversation_id, seq, body) values ($1, 1000, $2) on conflict do nothing", [conversation, JSON.stringify({ kind: 'text', turn: 'last', block: 0, delta: r.summary })]);
   }
   forgetRuns();

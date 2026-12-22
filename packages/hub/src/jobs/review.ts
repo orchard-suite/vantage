@@ -71,6 +71,8 @@ export async function sampleForReview(ctx: AppContext, orgId: string, run: strin
   const reviewers = (await installsOfTemplates(ctx.db, orgId, judgeNames())).filter((i) => i.workspaceId === r.workspace_id && !i.removedAt && isOn(i) && i.trigger.on === 'review');
   const reviewer = reviewers.sort((a, b) => a.id.localeCompare(b.id))[0];
   if (!reviewer) return;
+  // A run that never reached its agent, such as one its host would not open, did nothing to grade.
+  if (!(await maybe(ctx.db, 'select 1 as x from sprout_turn_rows where org_id = $1 and run = $2 limit 1', [orgId, run]))) return;
   const lately = await maybe(ctx.db, "select 1 as x from job_fires where org_id = $1 and install_id = $2 and cause -> 'review' ->> 'install' = $3 and at >= $4", [orgId, reviewer.id, r.install_id, new Date(now.getTime() - SAMPLE_DAYS * 86_400_000)]);
   if (lately && !(await inSample(run))) return;
   await fireInstall(ctx, reviewer, null, { review: { run, install: r.install_id, template: r.template } }, `review:${run}`, now);
@@ -125,7 +127,7 @@ export async function reviewBrief(ctx: AppContext, p: Principal, run: string): P
   const reads = p.agent === undefined && (conversation?.space_id ? isWorkspaceOwner(p, r) : conversation?.user_id === p.userId);
   if ((await gradedBy(ctx, p)) !== run && !reads) throw new HttpError(404, `no run ${run} of a job Vantage ships`);
   const fired = r.event.data;
-  const model = (await maybe<{ model: string }>(ctx.db, 'select model from sprout_turns where org_id = $1 and run = $2 order by created_at desc limit 1', [p.orgId, run]))?.model ?? fired.model ?? 'unknown';
+  const model = (await maybe<{ model: string }>(ctx.db, 'select model from sprout_turn_rows where org_id = $1 and run = $2 order by created_at desc limit 1', [p.orgId, run]))?.model ?? fired.model ?? 'unknown';
   const changes = await changesOf(ctx, p.orgId, run);
   const transcript = conversation ? await conversationTranscript(ctx.db, summaryOf(conversation), TRANSCRIPT_MAX) : undefined;
   const lines = [
@@ -187,7 +189,7 @@ export async function postGrade(ctx: AppContext, p: Principal, input: z.output<t
   if (!r || !job) throw new HttpError(404, `no run ${input.run} of a job Vantage ships`);
   if (input.rubric !== job.rubric.version) throw badRequest(`rubric: ${job.name} is graded by rubric version ${job.rubric.version}; read jobs/${job.name} again`);
   const score = scoreOf(job, input.criteria);
-  const model = (await maybe<{ model: string }>(ctx.db, 'select model from sprout_turns where org_id = $1 and run = $2 order by created_at desc limit 1', [p.orgId, input.run]))?.model ?? r.event.data.model ?? null;
+  const model = (await maybe<{ model: string }>(ctx.db, 'select model from sprout_turn_rows where org_id = $1 and run = $2 order by created_at desc limit 1', [p.orgId, input.run]))?.model ?? r.event.data.model ?? null;
   const criteria = input.criteria.map((c) => (job.private ? { id: c.id, met: c.met } : c));
   const kept = await ctx.db.query(
     `insert into job_grades (id, org_id, run, install_id, workspace_id, template, version, model, guided, rubric, criteria, summary, score, review_run)

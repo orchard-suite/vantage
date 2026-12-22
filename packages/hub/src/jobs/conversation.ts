@@ -4,8 +4,8 @@
  * message is the fire's brief. A personal job's conversation is its
  * person's; a space job's is its space's, which the space's owners read,
  * and it runs with the authority its template grants. The runtime reads the job back with the conversation,
- * lends its tools the install's authority, and writes each turn as the
- * run's entry in the catalog, where the hub meters the install. So its
+ * lends its tools the install's authority, and the hub keeps each turn
+ * under the run, where the Jobs room meters the install. So its
  * turns spend the install's budget, never its person's allowance, and it
  * stays out of its person's list.
  */
