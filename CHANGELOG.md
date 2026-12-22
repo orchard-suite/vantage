@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.17](https://github.com/orchard-suite/vantage/compare/v7.161.16...v7.161.17) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** read a busy tree's facts once ([56c7292](https://github.com/orchard-suite/vantage/commit/56c7292964f69875dda3c39e58f32130a8a9e3c2))
+
 ## [7.161.16](https://github.com/orchard-suite/vantage/compare/v7.161.15...v7.161.16) (2026-12-22)
 
 ### Bug Fixes
