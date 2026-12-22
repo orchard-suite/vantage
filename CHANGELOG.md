@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.13](https://github.com/orchard-suite/vantage/compare/v7.161.12...v7.161.13) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** read a busy space's programs at once ([270a0df](https://github.com/orchard-suite/vantage/commit/270a0df3c6576ea8e36842f86e09cca3267deb8e))
+
 ## [7.161.12](https://github.com/orchard-suite/vantage/compare/v7.161.11...v7.161.12) (2026-12-22)
 
 ### Bug Fixes
