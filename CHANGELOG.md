@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.159.0](https://github.com/orchard-suite/vantage/compare/v7.158.0...v7.159.0) (2026-12-22)
+
+### Features
+
+* **vantage:** slim the top of today ([28fc4c4](https://github.com/orchard-suite/vantage/commit/28fc4c48f1cfb9ab50f67a53ec157544979cb993))
+
 ## [7.158.0](https://github.com/orchard-suite/vantage/compare/v7.157.5...v7.158.0) (2026-12-22)
 
 ### Features
