@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.154.4](https://github.com/orchard-suite/vantage/compare/v7.154.3...v7.154.4) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** name a flow's posts as the person's flows ([3edcd20](https://github.com/orchard-suite/vantage/commit/3edcd203a732d49854f7e2aafa83e8029b90a092))
+
 ## [7.154.3](https://github.com/orchard-suite/vantage/compare/v7.154.2...v7.154.3) (2026-12-22)
 
 ### Bug Fixes
