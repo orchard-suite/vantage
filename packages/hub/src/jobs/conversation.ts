@@ -80,10 +80,13 @@ export async function startJob(ctx: AppContext, orgId: string, fire: { readonly 
   if (!id) {
     const i = await installById(ctx.db, orgId, fire.install_id);
     if (!i) throw new Error(`install ${fire.install_id} is gone`);
-    const row = await createConversation(ctx.db, { orgId, userId: fire.person ?? i.installedBy }, job.model ?? '', SHARED_HOST, job.template, job.run);
+    // A review's conversation holds the words of the run it grades, so it belongs to whoever that run's does: its person, or its space (VAN-3216).
+    const graded = job.trigger['on'] === 'review' ? await maybe<{ user_id: string; space_id: string | null }>(ctx.db, 'select user_id, space_id from sprout_conversation_rows where job_run = $1', [String(job.trigger['run'])]) : undefined;
+    const row = await createConversation(ctx.db, { orgId, userId: graded?.user_id ?? fire.person ?? i.installedBy }, job.model ?? '', SHARED_HOST, job.template, job.run);
     id = row.id;
     // A space job's conversation is its space's: the space's owners read it (ORC-0077 point 1).
-    if (i.mode === 'workspace') await ctx.db.query('update sprout_conversation_rows set space_id = $2 where id = $1', [id, i.workspaceId]);
+    const space = graded ? graded.space_id : i.mode === 'workspace' ? i.workspaceId : null;
+    if (space) await ctx.db.query('update sprout_conversation_rows set space_id = $2 where id = $1', [id, space]);
   }
   if (!was?.sent) {
     await append(ctx.db, id, [{ kind: 'titled', title: `${job.template}: ${String(job.trigger['on'] ?? 'run')}`.slice(0, 200) }]);

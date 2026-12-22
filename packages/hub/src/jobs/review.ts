@@ -120,9 +120,11 @@ export async function reviewBrief(ctx: AppContext, p: Principal, run: string): P
   const r = await runOf(ctx, p.orgId, run);
   const job = r ? shippedJob(r.template) : undefined;
   if (!r || !job) throw new HttpError(404, `no run ${run} of a job Vantage ships`);
-  if ((await gradedBy(ctx, p)) !== run && !(p.agent === undefined && isWorkspaceOwner(p, r))) throw new HttpError(404, `no run ${run} of a job Vantage ships`);
-  const fired = r.event.data;
   const conversation = await maybe<ConversationRow>(ctx.db, 'select * from sprout_conversation_rows where job_run = $1', [run]);
+  // A person reads the brief only where they read the run itself: a space's run is its owners', and a person's run is theirs alone.
+  const reads = p.agent === undefined && (conversation?.space_id ? isWorkspaceOwner(p, r) : conversation?.user_id === p.userId);
+  if ((await gradedBy(ctx, p)) !== run && !reads) throw new HttpError(404, `no run ${run} of a job Vantage ships`);
+  const fired = r.event.data;
   const model = (await maybe<{ model: string }>(ctx.db, 'select model from sprout_turns where org_id = $1 and run = $2 order by created_at desc limit 1', [p.orgId, run]))?.model ?? fired.model ?? 'unknown';
   const changes = await changesOf(ctx, p.orgId, run);
   const transcript = conversation ? await conversationTranscript(ctx.db, summaryOf(conversation), TRANSCRIPT_MAX) : undefined;
