@@ -8,7 +8,7 @@
 import type { WidgetData } from '../../../hub/src/web/today-model.ts';
 import type { BuiltElsewhere, UnderRow } from '../../../hub/src/web/space-facts.ts';
 import { isUnread } from '../../../hub/src/web/today-model.ts';
-import { HEALTH_WORD } from '../../../hub/src/web/overview.ts';
+import { HEALTH_WORD, UNDER_SHOWN } from '../../../hub/src/web/overview.ts';
 import { plural } from '../../../hub/src/web/library-model.ts';
 import { calendarDay } from '../../../hub/src/day.ts';
 import { KeyChip } from '../kit/marks.tsx';
@@ -154,12 +154,19 @@ export function UnderWidget({ data }: { readonly data: WidgetData['space-under']
   return (
     <Part kind="space-under" size="s" space={data.space} title={underWord(u.rows)} more={{ href: u.href, text: `All ${u.rows.length}` }}>
       <ul className="sd-under">
-        {u.rows.slice(0, 6).map((r) => (
+        {u.rows.slice(0, UNDER_SHOWN).map((r) => (
           <li key={r.href} {...(r.quiet ? {} : { 'data-tone': TONE[r.grade] })}>
             <i />
             <a href={r.href}>{r.name}</a>
             <span className="sd-w">{r.quiet ? QUIET_WORD[r.quiet] : HEALTH_WORD[r.grade]}</span>
-            {r.why ? <span className="sd-l">{r.why}</span> : null}
+            {r.next ? (
+              <span className="sd-l">
+                {`Next: ${r.next.title}${r.next.more ? '. ' : ''}`}
+                {r.next.more ? <span className="sd-more">{plural(r.next.more, 'more move')}</span> : null}
+              </span>
+            ) : r.why ? (
+              <span className="sd-l">{r.why}</span>
+            ) : null}
           </li>
         ))}
       </ul>

@@ -110,6 +110,7 @@ export const ROOM_CSS = `
 .mv-e a.key{display:inline;min-height:0;padding:5px 0}
 .mv-meta{margin-left:auto;font-size:var(--fs-s);color:var(--faint)}
 .mv-sec{margin-top:28px}
+.mv-own{margin:4px 0 0;font-size:12.5px;line-height:1.45;color:var(--muted)}
 .mv-sec>h3{display:flex;align-items:center;gap:8px;margin:0 0 4px;font:500 11px/1.2 var(--font);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .mv-sec>h3 span{font-weight:400;color:var(--faint)}
 .mv-sec>.mv-acts{padding-top:12px;border-top:1px solid var(--line)}
@@ -143,6 +144,7 @@ export const ROOM_CSS = `
 .sd-under a:hover{text-decoration:underline;text-underline-offset:3px}
 .sd-w{font-size:var(--fs-s);white-space:nowrap;color:var(--faint)}
 .sd-l{grid-column:2/4;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.sd-more{color:var(--faint)}
 .sd-under [data-tone=risk] i{background:var(--health-risk)}.sd-under [data-tone=risk] .sd-w{color:var(--health-risk)}
 .sd-under [data-tone=off] i{background:var(--health-off)}.sd-under [data-tone=off] .sd-w{color:var(--health-off)}
 .sd-under [data-tone=ok] i{background:var(--health-ok)}.sd-under [data-tone=ok] .sd-w{color:var(--health-ok)}

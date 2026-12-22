@@ -13,6 +13,8 @@ import { write } from '../text/change.ts';
 import { PROGRAM_PARTS } from './card.ts';
 import { linkCommits } from '../tracking/commits.ts';
 import { worstFirst, type Health, type ProgramRow } from './rollup.ts';
+import { programFacts } from './facts.ts';
+import { keepsBelow } from '../tracking/owner.ts';
 
 const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
@@ -181,5 +183,36 @@ describe('the program read', () => {
     expect(await text(t, a, 'program/checkout#since')).toContain('Nothing changed.');
     // A program whose spaces hold no such registry hears nothing of it.
     expect(await text(t, a, 'program/search#since')).toContain('Nothing changed.');
+  });
+
+  test("a department's own read leaves out the work a space under it keeps, which its tree still counts", async () => {
+    const { t, a } = await seeded();
+    const ada = await t.bearer('ada');
+    const home = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
+    await setWorkspaceScope(t.ctx.db, a.orgId, (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [home.slug]))[0]!.id, 'shop');
+    expect((await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Payments', slug: 'pay' }) })).status).toBe(201);
+    await t.ctx.db.query("update workspaces set scope = 'shop', program = 'payments' where slug = 'pay'");
+    expect((await t.json('/api/v1/workspaces/pay/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Pay work\nkind: { prefix: PAYW, name: Pay work, base: work-item }\nviews: []\n' }) })).status).toBe(201);
+    const due = { due: '2026-01-05' };
+    await put(t.ctx, a, { kind: 'SW', title: 'The department keeps this', labels: due }, 'o1');
+    await put(t.ctx, a, { kind: 'SW', title: 'Search keeps no space, so the department answers for it', labels: due, scope: 'search' }, 'o2');
+    await put(t.ctx, a, { kind: 'SW', title: 'Filed here for the payments program', labels: due, scope: 'payments' }, 'o3');
+    await put(t.ctx, a, { kind: 'PAYW', title: 'Kept in the payments space', labels: due, scope: 'payments' }, 'o4');
+    // An item names whom it serves: kept in a program's space, one that names the department is the department's too.
+    await put(t.ctx, a, { kind: 'PAYW', title: 'Kept in the payments space for the whole department', labels: due, scope: 'shop' }, 'o5');
+    const titles = (f: Awaited<ReturnType<typeof programFacts>>) => f.overdue.rows.map((r) => r.title).sort();
+    expect((await programFacts(t.ctx, a, 'shop')).overdue.total).toBe(5);
+    expect(titles(await programFacts(t.ctx, a, 'shop', new Date(), true))).toEqual(['Kept in the payments space for the whole department', 'Search keeps no space, so the department answers for it', 'The department keeps this']);
+    expect(titles(await programFacts(t.ctx, a, 'payments', new Date(), true))).toEqual(['Filed here for the payments program', 'Kept in the payments space', 'Kept in the payments space for the whole department']);
+    expect([await keepsBelow(t.ctx.db, a.orgId, 'shop'), await keepsBelow(t.ctx.db, a.orgId, 'payments')]).toEqual([true, false]);
+    // Its Overview's moves list its own work; its health still counts the tree, and the program's row names the first move on the program's own Overview.
+    const page = await (await t.app.request(`/w/${home.slug}`, { headers: { ...ada.headers, 'x-vantage-page': '1' } })).json();
+    const data = (kind: string) => page.view.board.widgets.find((w: { kind: string }) => w.kind === kind).data;
+    const moves = data('space-moves').moves;
+    const overdue = [moves.lead, ...moves.lanes.do].find((m: { id: string } | undefined) => m?.id === 'overdue');
+    expect([overdue.title, moves.own.endsWith('Each program keeps its own on its Overview, listed in Under it.')]).toEqual(['3 items are past due', true]);
+    const health = data('space-health').health;
+    expect([health.why.find((c: { text: string }) => c.text.endsWith('past due')).text, health.from.endsWith('and the 1 program under it')]).toEqual(['5 items past due', true]);
+    expect(data('space-under').under.rows.find((r: { name: string }) => r.name === 'Payments')).toMatchObject({ href: '/w/pay', next: { title: 'Give it a roadmap', more: 2 } });
   });
 });

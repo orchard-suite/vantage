@@ -21,6 +21,9 @@ export interface StoryPart {
 }
 
 /** How the space is going: its word, its story, who set them, and whether the reader may. */
+/** How many scopes under it the Overview lists. */
+export const UNDER_SHOWN = 6;
+
 export interface OverviewHealth {
   readonly word?: Grade;
   readonly story: readonly StoryPart[];
@@ -28,6 +31,8 @@ export interface OverviewHealth {
   readonly why: readonly WhyChip[];
   /** Absent while the hub drafts it. */
   readonly set?: { readonly by: string; readonly on: string; readonly story: boolean };
+  /** What the hub drafts it from, when that is more than the space's own work: "Shop and the 3 programs under it". */
+  readonly from?: string;
   /** The reader owns the space, so they may set it. */
   readonly edit: boolean;
 }

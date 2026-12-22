@@ -87,8 +87,9 @@ export interface RoomModel {
   readonly incomingTotal: number;
   /** How long its work took from filed to shipped; absent when nothing shipped lately. */
   readonly lead?: RoomLead;
-  /** Proposed records that wait on the reader's ruling, newest first. */
+  /** Proposed records that wait on the reader's ruling, newest first, and how many in all. */
   readonly ruling: readonly Decision[];
+  readonly rulingTotal: number;
   /** Records accepted this week, newest first, how many, and how many the space keeps accepted. */
   readonly decided: readonly Decision[];
   readonly decidedTotal: number;
@@ -156,10 +157,7 @@ export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id
   const accepted = all.filter((d) => d.status === 'accepted');
   const newest = [...accepted].sort((a, b) => (b.decidedOn ?? b.updatedOn).localeCompare(a.decidedOn ?? a.updatedOn));
   const recent = newest.filter((d) => (d.decidedOn ?? d.updatedOn) >= since);
-  const review = reviewCluster(flight.rows);
-  const proposed = all.filter((d) => d.status === 'proposed');
-  const mine = await ruleableIds(ctx.dbRead, p, proposed.map((d) => d.id));
-  const ruling = proposed.filter((d) => mine.has(d.id)).sort((a, b) => b.updatedOn.localeCompare(a.updatedOn));
+  const { review, ruling, rulingTotal, proposed } = await asksOf(ctx, p, all, flight.rows);
   const f = facts[0];
   const days = (s: number | null | undefined): number | undefined => (s == null ? undefined : Math.round((s / 86_400) * 10) / 10);
   const lead = days(f?.lead);
@@ -173,7 +171,8 @@ export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id
     incoming: incoming.rows,
     incomingTotal: incoming.total,
     ...(lead !== undefined ? { lead: { days: lead, ...(before !== undefined ? { before } : {}) } } : {}),
-    ruling: ruling.slice(0, LANE),
+    ruling,
+    rulingTotal,
     next: next.rows,
     nextTotal: next.total,
     ordered: f?.ordered ?? false,
@@ -182,9 +181,27 @@ export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id
     latest: newest.slice(0, LATEST),
     records: all.length,
     accepted: accepted.length,
-    proposed: proposed.length,
+    proposed,
     agents: runs.slice(0, LANE).map(roomRun),
   };
+}
+
+/** What a space's moves ask of its own records and work: the records that wait on the reader's ruling, newest first; how many are proposed; and its work in review. */
+export type RoomAsks = Pick<RoomModel, 'ruling' | 'rulingTotal' | 'proposed' | 'review'>;
+
+async function asksOf(ctx: AppContext, p: Principal, all: readonly Decision[], flight: readonly Row[]): Promise<RoomAsks> {
+  const review = reviewCluster(flight);
+  const proposed = all.filter((d) => d.status === 'proposed');
+  const mine = await ruleableIds(ctx.dbRead, p, proposed.map((d) => d.id));
+  const ruling = proposed.filter((d) => mine.has(d.id)).sort((a, b) => b.updatedOn.localeCompare(a.updatedOn));
+  return { ruling: ruling.slice(0, LANE), rulingTotal: ruling.length, proposed: proposed.length, ...(review ? { review } : {}) };
+}
+
+/** A space's asks alone, for a page that shows its moves but not its room. */
+export async function roomAsks(ctx: AppContext, p: Principal, kinds: readonly KindRow[], registries: readonly Registry[]): Promise<RoomAsks> {
+  const prefixes = kinds.map((k) => k.address);
+  const [records, flight] = await Promise.all([Promise.all(registries.map((r) => listDecisions(ctx, p, r.prefix))), prefixes.length ? find(ctx, p, { kinds: prefixes, class: 'in-progress', limit: FIND_LIMIT }) : Promise.resolve({ rows: [] as Row[] })]);
+  return asksOf(ctx, p, records.flat(), flight.rows);
 }
 
 /**

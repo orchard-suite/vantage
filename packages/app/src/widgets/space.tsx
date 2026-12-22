@@ -128,7 +128,7 @@ export function HealthWidget({ data, size }: { readonly data: WidgetData['space-
         ) : null}
         {size === 'l' ? (
           <p className="ov-by">
-            {h.set ? `Set by ${nameOf(h.set.by)}, ${whenText(h.set.on)}${h.set.story ? '' : '; the story is drafted from the facts'}.` : 'Drafted from the facts.'}
+            {h.set ? `Set by ${nameOf(h.set.by)}, ${whenText(h.set.on)}${h.set.story ? '' : '; the story is drafted from the facts'}.` : h.from ? `Drafted from ${h.from}.` : 'Drafted from the facts.'}
             {h.edit && !editing ? (
               <>
                 {' '}
