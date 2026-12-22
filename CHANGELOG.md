@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.5](https://github.com/orchard-suite/vantage/compare/v7.161.4...v7.161.5) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** name the card the own moves point to ([70350cb](https://github.com/orchard-suite/vantage/commit/70350cb4e69632cfe11e8a4f5fc4fb9834176c57))
+
 ## [7.161.4](https://github.com/orchard-suite/vantage/compare/v7.161.3...v7.161.4) (2026-12-22)
 
 ### Bug Fixes
