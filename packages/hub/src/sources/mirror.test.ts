@@ -113,7 +113,7 @@ describe('a Jira project mirrors into a space of its own (VAN-3076)', () => {
     const pulse = page.view.board.widgets.find((w: { kind: string }) => w.kind === 'space-pulse').data.pulse;
     expect(pulse.title).toBe('Work in Jira');
     expect(pulse.figures.map((x: { n: string; word: string }) => `${x.n} ${x.word}`)).toEqual(['1 started', '1 no move in 14 days', '1 waiting to start', '0 with no owner']);
-    expect(pulse.steps.title).toBe('Shop Jira, by step');
+    expect([pulse.steps.title, pulse.steps.rows.map((r: { state: string }) => r.state)]).toEqual(['Shop Jira, by step', ['Open', 'Doing']]);
     // Its empty kind lays it out as a space that keeps no work: the work built for it elsewhere, then the scopes under it.
     expect(page.view.board.widgets.map((w: { kind: string }) => w.kind)).toEqual(['space-health', 'space-moves', 'space-pulse', 'space-next', 'space-under', 'space-decided', 'space-docs']);
   });
