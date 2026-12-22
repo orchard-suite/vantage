@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.4](https://github.com/orchard-suite/vantage/compare/v7.161.3...v7.161.4) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** ask for a roadmap only when its tree has none ([1c749d9](https://github.com/orchard-suite/vantage/commit/1c749d93e65a8b2980bc0aa99ecadb89e88a9971))
+
 ## [7.161.3](https://github.com/orchard-suite/vantage/compare/v7.161.2...v7.161.3) (2026-12-22)
 
 ### Bug Fixes
