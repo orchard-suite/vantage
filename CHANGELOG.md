@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.145.2](https://github.com/orchard-suite/vantage/compare/v7.145.1...v7.145.2) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** redraw a deck once its slides draw ([d069e11](https://github.com/orchard-suite/vantage/commit/d069e11f2c6ba8f9d3d5dbdbdb002fd0d6fbfac2))
+
 ## [7.145.1](https://github.com/orchard-suite/vantage/compare/v7.145.0...v7.145.1) (2026-12-22)
 
 ### Bug Fixes
