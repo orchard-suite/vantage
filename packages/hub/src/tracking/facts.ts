@@ -82,8 +82,8 @@ const UNRELEASED = `exists (select 1 from item_links c cross join lateral (selec
 /** The item names proof: a part that is not a step (VAN-3139), an item toward it, or a proof link of any kind. */
 const NAMES_PROOF = `(exists (select 1 from item_links p where p.item_id = i.id and p.rel = 'proof') or exists (select 1 from items c where c.parent_id = i.id and c.class <> 'parked' and not ${stepPartSql('i.id')}) or exists (select 1 from item_links t where t.rel = 'toward' and t.target = i.id))`;
 
-/** Whether proof moves the item on from its state to another done state: it is done on a person's word, and proof certifies it. */
-const PROOF_MOVES_ON = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mo where mo ->> 'from' = i.state and coalesce(mo -> 'who' ? 'proof', false) and exists (select 1 from jsonb_array_elements(k.definition -> 'states') st where st ->> 'id' = mo ->> 'to' and st ->> 'class' = 'done'))";
+/** Whether proof moves the item on from its state to another done state: it is done on a person's word, and proof certifies it. The states proof moves on from are read once for every kind, never once an item. */
+const PROOF_MOVES_ON = "(i.kind_id, i.state) in (select pk.id, mo ->> 'from' from item_kinds pk cross join jsonb_array_elements(pk.definition -> 'moves') mo where coalesce(mo -> 'who' ? 'proof', false) and exists (select 1 from jsonb_array_elements(pk.definition -> 'states') st where st ->> 'id' = mo ->> 'to' and st ->> 'class' = 'done'))";
 
 /** Done on a person's word where proof moves it on, and it names proof that has not certified it (VAN-3079). */
 const UNPROVEN = `(i.class = 'done' and i.grade in ('attested', 'approved') and ${PROOF_MOVES_ON} and ${NAMES_PROOF})`;

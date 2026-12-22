@@ -374,7 +374,6 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   const filtered = [...params];
   const count = async (): Promise<number> => Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n ${from}`, filtered))[0]?.n ?? 0);
   if (q.countBy) {
-    const total = await count();
     // Each value as the query names it, so a count's value is the clause that narrows to it; an epic itself sits in none and is left out (VAN-3211).
     const col = {
       state: 'i.state',
@@ -388,8 +387,10 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       epic: `case when i.parent_id is not null then (select x.key from items x where x.id = ${TOP_OF}) when not exists (select 1 from items c where c.parent_id = i.id) then 'none' end`,
       readiness: READINESS_SQL,
     }[q.countBy];
-    // A count answers its largest groups, never more than a page of them; the rest are counted as one.
-    const grouped = (await ctx.dbRead.query<{ v: string | null; n: number }>(`select ${col} as v, count(*)::int as n ${from} group by 1 order by 2 desc, 1 limit ${FIND_LIMIT + 1}`, params)).filter((x): x is { v: string; n: number } => x.v !== null);
+    // A count answers its largest groups, never more than a page of them; the rest are counted as one. The total is of every group, read in the same pass.
+    const all = await ctx.dbRead.query<{ v: string | null; n: number; total_: number }>(`select ${col} as v, count(*)::int as n, (sum(count(*)) over ())::int as total_ ${from} group by 1 order by 2 desc, 1 limit ${FIND_LIMIT + 1}`, params);
+    const total = Number(all[0]?.total_ ?? 0);
+    const grouped = all.filter((x): x is { v: string; n: number; total_: number } => x.v !== null);
     const rows = grouped.slice(0, FIND_LIMIT);
     const holders = q.countBy === 'holder' || q.countBy === 'asker' ? await people(ctx, rows.map((x) => x.v)) : q.countBy === 'owner' ? await ownerLabels(ctx.dbRead, rows.map((x) => ownerOfKey(x.v))) : new Map<string, string>();
     const counts = Object.fromEntries(rows.map((x) => [holders.get(x.v) ?? x.v, Number(x.n)]));
