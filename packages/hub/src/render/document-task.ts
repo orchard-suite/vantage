@@ -107,7 +107,7 @@ const NO_DRIFT: Drift = { items: [], counts: { declaredNotObserved: 0, observedN
 /**
  * What the picture depends on: the text, the documents after the observed
  * layer (with each observation reduced to its freshness, the only part a
- * picture shows; an open item keeps its stale mark, not its time), the files and icons, the threshold, and the renderer.
+ * picture shows; an open item keeps its stale mark, not its time), the files and icons, which HTML slides had a picture, the threshold, and the renderer.
  */
 function digestOf(input: DocumentInput, drawn: readonly unknown[]): string {
   const now = new Date(input.now);
@@ -119,7 +119,9 @@ function digestOf(input: DocumentInput, drawn: readonly unknown[]): string {
   });
     // The heads of the other documents its pages and decks read (VAN-3040): a save there draws this again, and each view's digest keeps what did not change.
   const others = Object.entries(input.resources.others ?? {}).map(([slug, d]) => [slug, d.version]);
-  return createHash('sha256').update(JSON.stringify([RENDERER, input.hash, input.resources.key, input.thresholdDays, others])).update(normalized).digest('hex');
+  // Which HTML slides had a picture: one that failed to draw leaves an empty frame, and the redraw once it is drawn must not be skipped.
+  const slides = Object.keys(input.resources.slides ?? {}).sort();
+  return createHash('sha256').update(JSON.stringify([RENDERER, input.hash, input.resources.key, input.thresholdDays, others, ...(slides.length ? [slides] : [])])).update(normalized).digest('hex');
 }
 
 /** How open items are judged stale in this render. */
