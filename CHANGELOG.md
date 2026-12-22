@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.10](https://github.com/orchard-suite/vantage/compare/v7.161.9...v7.161.10) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** write a picture's base64 in one pass ([68cf3c0](https://github.com/orchard-suite/vantage/commit/68cf3c0026f289070e522e1963238b73cba10b67))
+* **vantage:** make a slide's page once a process ([483824c](https://github.com/orchard-suite/vantage/commit/483824c800ab8f38b86a0da80c1b4c2e5e888da6))
+
 ## [7.161.9](https://github.com/orchard-suite/vantage/compare/v7.161.8...v7.161.9) (2026-12-22)
 
 ### Bug Fixes
