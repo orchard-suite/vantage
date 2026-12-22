@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.148.0](https://github.com/orchard-suite/vantage/compare/v7.147.1...v7.148.0) (2026-12-22)
+
+### Features
+
+* **vantage:** show job deliveries in the journal ([25f29e6](https://github.com/orchard-suite/vantage/commit/25f29e6df278ed3c945f4507ee6db6955129aff5))
+
 ## [7.147.1](https://github.com/orchard-suite/vantage/compare/v7.147.0...v7.147.1) (2026-12-22)
 
 ### Bug Fixes
