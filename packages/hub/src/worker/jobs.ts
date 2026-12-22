@@ -38,6 +38,7 @@ export interface JobRow {
   readonly run_at: Date;
   readonly log: readonly JobLogLine[];
   readonly last_error: string | null;
+  readonly dedupe_key: string | null;
   readonly created_at: Date;
 }
 
@@ -249,7 +250,9 @@ export async function finish(db: Db, job: JobRow, lines: readonly JobLogLine[]):
 
 /** Fails the attempt; requeues with backoff until max_attempts, then marks failed. Returns 'running' when this worker no longer holds the job. */
 export async function fail(db: Db, job: JobRow, error: string, lines: readonly JobLogLine[]): Promise<JobState> {
-  const exhausted = job.attempts >= job.max_attempts;
+  // A newer copy queued while it ran takes its place, as a lapsed lease's does: it carries the retry, and this run ends failed.
+  const twin = job.dedupe_key !== null && (await db.query("select 1 from jobs where dedupe_key = $1 and state = 'queued' limit 1", [job.dedupe_key])).length > 0;
+  const exhausted = twin || job.attempts >= job.max_attempts;
   const state: JobState = exhausted ? 'failed' : 'queued';
   const delay = Math.min(300, 5 * 2 ** job.attempts);
   const rows = exhausted
