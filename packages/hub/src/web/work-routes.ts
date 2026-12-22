@@ -31,7 +31,7 @@ import { MINE_CUT, SPACE_CUT } from '../tracking/goals-place.ts';
 import { maybe } from '../db/db.ts';
 import { HttpError, unauthorized } from '../http.ts';
 import { spaceName } from './library.ts';
-import { findItem, type Found } from '../tracking/access.ts';
+import { findItem, notesAsAsker, type Found } from '../tracking/access.ts';
 import { claimHolds } from '../tracking/liveness.ts';
 import { scoreOf } from '../friction/read.ts';
 import { findersOf } from '../friction/finders.ts';
@@ -302,7 +302,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       files,
       showcaseFile: f.item.showcase?.verdict === 'made' ? f.item.showcase.fileId : undefined,
       author: f.caller.role === 'author',
-      ...(f.caller.role === 'author' || (f.item.askerId === p.userId && !f.caller.job && !f.locked && !f.managed && !f.bundled) ? { notes: true as const } : {}),
+      ...(f.caller.role === 'author' || notesAsAsker(f) ? { notes: true as const } : {}),
       held: f.item.holders.includes(p.userId),
       watching: f.item.watchers.includes(p.userId),
       snoozed: (await snoozedFor(ctx.dbRead, p, [f.item.key])).get(f.item.key),
