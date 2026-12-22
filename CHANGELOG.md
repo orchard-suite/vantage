@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.149.1](https://github.com/orchard-suite/vantage/compare/v7.149.0...v7.149.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** keep a review's words with its run ([fd624cd](https://github.com/orchard-suite/vantage/commit/fd624cd58ee311c765049dd663e7358973b69a0f))
+
 ## [7.149.0](https://github.com/orchard-suite/vantage/compare/v7.148.0...v7.149.0) (2026-12-22)
 
 ### Features
