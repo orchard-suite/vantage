@@ -1,5 +1,5 @@
 /**
- * An item's one card (VAN-5090), at the top of its page: a word for where
+ * An item's one card (VAN-5084), at the top of its page: a word for where
  * it stands, the road it is on, one sentence, what is in its way as rows
  * with the root first, and its acts on one bar, at most one of them the
  * main button. The hub answers all of it (item-acts.ts); this draws that
@@ -332,7 +332,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
         {slotted ? <span className="nw-slot" ref={setSlot} /> : null}
         {bar}
         {c.note ? <span className="nw-note">{c.note}</span> : null}
-        <span className={c.ends.length ? 'nw-ends' : 'nw-ends solo'}>
+        <span className="nw-ends">
           {c.ends.map((e) => (
             <button key={e.to} type="button" className="btn ghost sm" disabled={w.busy} title={moveTo(e.to)?.label} onClick={() => press(e.to)}>
               {e.label}

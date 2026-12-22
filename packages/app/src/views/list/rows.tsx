@@ -54,7 +54,7 @@ export function PickBox({ r }: { readonly r: ListRow }) {
 const shownProps = (props: readonly string[], fixed: readonly string[] | undefined): readonly string[] => (fixed?.length ? props.filter((p) => !fixed.includes(p)) : props);
 
 /** One row of a list. */
-/** The prop a list row keeps at its end at every width: what a person does next about it (VAN-5090). */
+/** The prop a list row keeps at its end at every width: what a person does next about it (VAN-5084). */
 const END = 'next';
 
 export function Row({ r, group }: { readonly r: ListRow; readonly group?: Group }) {

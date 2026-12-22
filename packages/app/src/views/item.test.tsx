@@ -96,7 +96,7 @@ describe("an item's sections", () => {
   test('a person sets the day it starts and the day it is due in one act, and clears one by leaving it empty (VAN-3140)', async () => {
     const sent = wire();
     const { container } = drawWith(item({ days: { start: '2026-12-10', due: '2026-12-18', edit: true } }));
-    // Its days are detail on demand (VAN-5090): they sit in the side column's fold.
+    // Its days are detail on demand (VAN-5084): they sit in the side column's fold.
     const unfold = (c: Element) => {
       const shut = c.querySelector('#more .fo-b[aria-expanded="false"]');
       if (shut) fireEvent.click(shut);

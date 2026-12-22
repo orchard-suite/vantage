@@ -105,7 +105,7 @@ export const LIST_CSS = `
 .ls-p{padding:0}
 .ls-p:empty{display:none}
 }
-/* A list with a next step keeps it at the row's end at every width (VAN-5090). The key keeps its column down to a phone, where it sits on a line above the title. */
+/* A list with a next step keeps it at the row's end at every width (VAN-5084). The key keeps its column down to a phone, where it sits on a line above the title. */
 .ls-end{grid-column:end;grid-row:1;align-self:center;justify-content:flex-end}
 .ls-list.has-end .ls-row{align-items:center}
 .ls-list.has-end:is(.comfortable,.roomy){grid-template-columns:[pick] auto [mark] auto [title] minmax(0,1fr) [end] auto}

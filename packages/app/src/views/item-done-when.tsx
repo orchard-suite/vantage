@@ -1,5 +1,5 @@
 /**
- * An item's Done when (VAN-5090): how many lines are met, and the lines.
+ * An item's Done when (VAN-5084): how many lines are met, and the lines.
  * Before work starts it shows the first few, and the rest on a press that
  * stays pressed. A met line names its proof under it. Once every line is
  * met on work that shipped, the list folds to one line.

@@ -154,7 +154,7 @@ export const UNAPPROVED = `(i.class = 'not-started' and ${AT_A_GATE})`;
 const IN_LINE = `exists ${ordersHolding('i.id')}`;
 
 /**
- * Where an item stands for a person who wants to start work (VAN-5090),
+ * Where an item stands for a person who wants to start work (VAN-5084),
  * each item in exactly one:
  * - ready: nothing is in its way, and nobody is on it.
  * - blocked: it waits on something open, by the one waits rule, on an answer to a question open on it, or on the approval that lets it be built.

@@ -154,7 +154,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const prefs = await readPrefs(ctx.db, p.userId);
   const whole = placeFor(current?.address);
   const opens = resolveDisplay(options, { view: asked, mine: mineAt(prefs, whole), shared: ws ? sharedAt(ws.settings, whole) : undefined });
-  // A space's list opens on what can start (VAN-5090): what a person can do is the first question, and Everything is one click away.
+  // A space's list opens on what can start (VAN-5084): what a person can do is the first question, and Everything is one click away.
   const defaulted = Boolean(ws) && q['query'] === undefined && !given.query && opens.view === 'list' && !lineupLook;
   const filters: WorkFilters = defaulted ? { query: OPENS_ON } : sq && q['query'] === undefined ? { query: sq.text } : given;
   // A list read by what can start is a view with a shape of its own: grouped so, each row with its next step, and its reader's choices kept at a place of its own.

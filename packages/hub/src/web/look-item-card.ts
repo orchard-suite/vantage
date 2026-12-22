@@ -1,5 +1,5 @@
 /**
- * An item's page (VAN-5090): its one card, the work under it, the folds
+ * An item's page (VAN-5084): its one card, the work under it, the folds
  * that hold the rest, and the column of facts and links beside them.
  */
 export const ITEM_CARD_CSS = `
@@ -195,18 +195,17 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .nw-say{font-size:19px}
 .nw-way>li{grid-template-columns:auto minmax(0,1fr)}
 .nw-go{grid-column:2;grid-row:auto;justify-content:flex-start;margin-top:6px}
+/* A row's link is as wide as its words, like its Start. */
+.nw-way a.nw-go{justify-self:start}
 .nw-nums{gap:16px}
 .item-case .nw .btn,.item-case .oi-parts .btn,.item-case .oi-side .btn{min-height:44px;min-width:44px}
 .item-case .oi-link,.item-case a.oi-key{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
-.item-case .it-choice{min-height:44px}
+.item-case .it-choice{min-height:44px;min-width:44px}
 .item-case .oi-add{display:flex;align-items:center;min-height:44px;min-width:44px}.iq-other{display:inline-flex;align-items:center;min-height:44px;padding:0 2px}.iq-opt{min-height:44px}
 .oi-links li{align-items:center}
 .oi-links li>.ring{margin-top:0}
 .item-case .oi-checks small>.oi-link{display:flex;margin-left:0}
 .item-case .ic-fact{min-height:48px}
-/* On a phone the menu keeps the footer's top corner, so it never drops to a row of its own. */
-.nw-acts:not(.bare):has(>.solo){position:relative;min-height:66px;padding-right:68px}
-.nw-acts:not(.bare)>.solo{position:absolute;top:11px;right:12px}
 .item-case .psub{row-gap:0}
 .item-case .phead>.pacts{display:none}
 .oi-head{flex-wrap:nowrap}

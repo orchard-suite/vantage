@@ -1,5 +1,5 @@
 /**
- * The side column of an item's page (VAN-5090): the few facts a reader
+ * The side column of an item's page (VAN-5084): the few facts a reader
  * asks of any work (who owns it, who works on it, when it is planned for,
  * its size, and when it should be done), the rest of its facts in one
  * fold, then every link it has by relation, each target with its state.

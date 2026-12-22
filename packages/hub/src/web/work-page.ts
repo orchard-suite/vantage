@@ -69,7 +69,7 @@ export interface WorkTabModel {
   readonly matched: number;
   /** What matches, by state for one kind or by state class, when the query narrows the list. */
   readonly tally?: Readonly<Record<string, number>>;
-  /** For a list read by what can start (VAN-5090): how many stand in each place, and whether every blocked one comes after the same one item. */
+  /** For a list read by what can start (VAN-5084): how many stand in each place, and whether every blocked one comes after the same one item. */
   readonly stands?: { readonly counts: Readonly<Record<string, number>>; readonly oneRoot: boolean };
   /** The kind's items by state, or the space's by state class. */
   readonly counts: Readonly<Record<string, number>>;
@@ -142,7 +142,7 @@ const CLASS_TEXT: Readonly<Record<ItemState['class'], string>> = { 'not-started'
 const STANDS_TEXT: Readonly<Record<string, string>> = { open: 'not done', ready: 'can start now', blocked: 'blocked', moving: 'in progress', incoming: 'new requests', aside: 'set aside', done: 'done' };
 const CLASS_ORDER: readonly ItemState['class'][] = ['not-started', 'in-progress', 'done', 'parked'];
 
-/** What a list read by what can start opens with (VAN-5090): what can start, what is blocked, and what is in progress, each said even when it is none. */
+/** What a list read by what can start opens with (VAN-5084): what can start, what is blocked, and what is in progress, each said even when it is none. */
 export function startSentence(counts: Readonly<Record<string, number>>, oneRoot: boolean): string {
   const [ready, blocked, moving, incoming] = (['ready', 'blocked', 'moving', 'incoming'] as const).map((k) => counts[k] ?? 0) as [number, number, number, number];
   const n = (x: number): string => x.toLocaleString('en-US');

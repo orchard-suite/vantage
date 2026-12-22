@@ -105,7 +105,7 @@ export interface FindQuery {
   readonly due?: DueFilter;
   /** Only the items with a fact the hub works out (VAN-3071): backlog, stale, quiet, blocked, orphan, unproven, or freed. */
   readonly fact?: Fact;
-  /** Only the items that stand in one of these places for a person who wants to start work (VAN-5090). */
+  /** Only the items that stand in one of these places for a person who wants to start work (VAN-5084). */
   readonly readiness?: readonly Readiness[];
   /** Only items after this key, as key order runs: by prefix, then number. */
   readonly after?: string;

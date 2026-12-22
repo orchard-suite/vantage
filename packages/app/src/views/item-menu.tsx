@@ -1,5 +1,5 @@
 /**
- * The menu at the end of an item's card (VAN-5090): every act the card does
+ * The menu at the end of an item's card (VAN-5084): every act the card does
  * not put on its bar. The moves the hub placed here, taking the work or
  * letting it go, watching it, snoozing it, pinning it, the reader's other
  * Sprout conversations on it, the lesser tools, what is wrong

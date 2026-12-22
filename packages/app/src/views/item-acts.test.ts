@@ -61,7 +61,7 @@ describe('what a person can do with an item', () => {
     expect(walked).toBeGreaterThan(5000);
   });
 
-  test('blocked work puts its one main button on what blocks it, and keeps Start on the card without pushing it (VAN-5090)', () => {
+  test('blocked work puts its one main button on what blocks it, and keeps Start on the card without pushing it (VAN-5084)', () => {
     const root = { id: 'i:SW-6', html: '<a href="/w/shop/work/SW-6">Read the price feed</a>', dot: 'go', key: 'SW-6', start: { key: 'SW-6', api: '/api/v1/items/SW-6' }, open: { href: '/w/shop/work/SW-6', label: 'Open SW-6' } } as const;
     const c = item({ cls: 'not-started', builds: true, ...planned, ...blockers({ head: 'Waits on 1 thing first', ready: false, steps: [root] }) }).card;
     expect([c.at, c.pill.word]).toEqual(['blocked', 'Blocked']);

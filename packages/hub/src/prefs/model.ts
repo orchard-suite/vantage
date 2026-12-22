@@ -56,7 +56,7 @@ export const PREFS = {
   'display.path': { schema: PlacedDisplaysSchema, fallback: {} },
   'display.table': { schema: PlacedDisplaysSchema, fallback: {} },
   'display.tree': { schema: PlacedDisplaysSchema, fallback: {} },
-  /** The folds of an item's page the person opened (VAN-5090): each stays open on every item, on every device, until they shut it. */
+  /** The folds of an item's page the person opened (VAN-5084): each stays open on every item, on every device, until they shut it. */
   'item.folds': { schema: z.array(z.string().max(60)).max(40), fallback: [] as readonly string[] },
   /** How tall rows are: comfortable, or compact for more on a screen. */
   'look.density': { schema: z.enum(['comfortable', 'compact']), fallback: 'comfortable' },

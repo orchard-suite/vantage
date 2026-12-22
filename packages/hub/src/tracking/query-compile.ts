@@ -158,7 +158,7 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       if (!fact) throw badRequest(`is: is ${FACTS.join(', ')}, or discarded`);
       return { fact };
     case 'start': {
-      // Where it stands for a person who wants to start work (VAN-5090), never a stored field.
+      // Where it stands for a person who wants to start work (VAN-5084), never a stored field.
       const words = list(v);
       // Open is every place but done, as state: open is: work set aside is still there to bring back.
       if (words.length === 1 && words[0] === 'open') return { readiness: READINESS.filter((x) => x !== 'done') };

@@ -34,7 +34,7 @@ export interface ItemRow extends Row {
   readonly forecast?: { readonly p50: string; readonly p85: string };
   /** The agent run that works it now, as the Floor reads it: its last step, how long it has run, and what it has cost. */
   readonly working?: { readonly step?: string; readonly ms: number; readonly spend?: string; /** Its conversation's page. */ readonly href?: string };
-  /** What it says about starting it, where the page read that (VAN-5090). */
+  /** What it says about starting it, where the page read that (VAN-5084). */
   readonly start?: StartRow;
   /** The work behind it, where the page read it. */
   readonly work?: WorkBehind;
@@ -107,7 +107,7 @@ export function itemOrders(k: KindDef | undefined): Choice[] {
   return [...(k ? [{ id: 'rank', text: 'By hand' }] : []), { id: 'updated', text: 'Updated' }, { id: 'created', text: 'Created' }, { id: 'age', text: 'Longest in its state' }, { id: 'forecast', text: 'Forecast' }, { id: 'key', text: 'Key' }];
 }
 
-/** The groups of a list read by what can start (VAN-5090), in the order a person works them: start, unblock, watch, answer, and what is set aside. */
+/** The groups of a list read by what can start (VAN-5084), in the order a person works them: start, unblock, watch, answer, and what is set aside. */
 const STANDS: readonly (Pick<Group, 'text' | 'pill' | 'note' | 'folded' | 'kept'> & { readonly id: Readiness; /** What its head says while it holds nothing. */ readonly none?: string })[] = [
   { id: 'ready', text: 'Can start now', pill: 'ready', kept: true },
   { id: 'blocked', text: 'Blocked', pill: 'blocked', note: 'Start what is in the way first.', kept: true, none: '' },
@@ -277,7 +277,7 @@ export const PLACE_GROUPS: readonly string[] = ['feature', 'epic', 'plan', 'owne
 /** What a row of work shows where the list is grouped by a place and nobody chose its fields: where the work stands (VAN-3211). */
 const PLACE_PROPS: readonly string[] = ['l-type', 'plan', 'epic', 'owner', 'state'];
 
-/** Whether a grouping reads the work itself, each piece a row, and never the epic above it (VAN-3211, VAN-5090). */
+/** Whether a grouping reads the work itself, each piece a row, and never the epic above it (VAN-3211, VAN-5084). */
 export const readsWork = (group: string): boolean => group === 'start' || PLACE_GROUPS.includes(group);
 
 /** A list grouped by a place, with no fields chosen by its reader or its space, shows where each piece of work stands. */

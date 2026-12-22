@@ -234,7 +234,7 @@ export interface ItemModel {
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
   readonly question?: QuestionKind;
   readonly links?: { readonly groups: readonly LinkGroup[]; readonly hidden: number };
-  /** What a fold says while it is shut (VAN-5090): the newest thing that happened, where its commits went, and what its files are. */
+  /** What a fold says while it is shut (VAN-5084): the newest thing that happened, where its commits went, and what its files are. */
   readonly folds: { readonly activity?: string; readonly commits?: string; readonly files?: string };
   /** When it should be done, in a few words, or when it ended: the side column's fact. */
   readonly when: { readonly label: string; readonly text: string };
@@ -395,7 +395,7 @@ function shapeOf(m: ItemPageModel, all: readonly MoveModel[]): { readonly shape?
 }
 
 /**
- * The road an item is on (VAN-5090): its work type's states that lead to
+ * The road an item is on (VAN-5084): its work type's states that lead to
  * done. A state off the road (at rest, set aside) is left out, and an item
  * standing in one is marked at the state it left the road from. The inbox
  * is on the road only while the item stands in it. A parked item marks none.
@@ -411,7 +411,7 @@ function trackOf(l: ItemPageModel['lifecycle']): TrackStep[] | undefined {
   return path.map((s, i) => ({ text: s.inbox ? 'Incoming' : cap(s.text), at: now < 0 ? 'next' : i < now ? 'past' : i === now ? 'now' : 'next' }));
 }
 
-/** What a link group is called on the page: a person says an item is blocked by another (VAN-5090). */
+/** What a link group is called on the page: a person says an item is blocked by another (VAN-5084). */
 const GROUP_TEXT: Readonly<Record<string, string>> = { 'Waits on': 'Blocked by' };
 
 /** Where its commits went, in a few words, for the fold that holds them. */

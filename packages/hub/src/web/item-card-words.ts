@@ -1,6 +1,6 @@
 /**
  * The words an item's one card says the same way in every state
- * (VAN-5090): a count as a word, a place in a row as a word, and the names
+ * (VAN-5084): a count as a word, a place in a row as a word, and the names
  * of the acts a person says another way than the work type does.
  */
 import type { ConversationState } from '../sprout/contract.ts';

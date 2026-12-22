@@ -4630,7 +4630,7 @@ the item that replaced it.
   in the last seven days), Mine, and Everything, then the reader's
   own saved views and the ones shared in the space; Save view keeps
   what is typed as either. A link to the tab that names no query opens
-  on What can start (VAN-5090); an empty `query=` asks for everything.
+  on What can start (VAN-5084); an empty `query=` asks for everything.
   What can start is the query `start: open`, and any list whose query
   names `start:` reads the same way: one sentence counts what can start
   now, what is blocked, and what is in progress, and the rows stand in
@@ -5055,7 +5055,7 @@ them makes alternatives, and parentheses group them:
 | `due` | `soon` or `overdue` |
 | `showcase` | `due` (a done item owed its page), `made`, or `none` (VAN-3143, guide#showcases) |
 | `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, `freed`, `waiting` (an open question on it, VAN-3137), or `unclear` (a newcomer could not read its title and no rewrite passed the title judge, VAN-0023; a person retitles it); or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
-| `start` | where an item stands for someone who wants to start work (VAN-5090), each item in exactly one: `ready` (nothing is in its way and nobody is on it), `blocked` (it waits on something open, on an answer, or on its approval), `moving` (under way, held, or in line in an open order), `incoming` (a request from outside the team, not answered yet, VAN-3214), `aside` (dropped or set aside), `done`; `open` is all but done. `start: ready` is what can start now |
+| `start` | where an item stands for someone who wants to start work (VAN-5084), each item in exactly one: `ready` (nothing is in its way and nobody is on it), `blocked` (it waits on something open, on an answer, or on its approval), `moving` (under way, held, or in line in an open order), `incoming` (a request from outside the team, not answered yet, VAN-3214), `aside` (dropped or set aside), `done`; `open` is all but done. `start: ready` is what can start now |
 | `created`, `updated`, `moved` | a day, `today`, `yesterday`, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |

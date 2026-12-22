@@ -15,7 +15,7 @@ export const builderTakes = (root: string | null | undefined): boolean => !(NOT_
 
 /**
  * Whether the reader may hand an item to a builder from a row that names
- * it (VAN-5090): they write its space, and a builder takes its kind. A
+ * it (VAN-5084): they write its space, and a builder takes its kind. A
  * list of work and an item's blocker row ask this one rule, and the press
  * itself is judged by the hub again.
  */

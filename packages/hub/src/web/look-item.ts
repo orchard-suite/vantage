@@ -1,7 +1,7 @@
 /** One item's page (item-page.ts): the line that names what it is part of, the controls of its facts, its question card, its proposal's cards, and its forms. Its card, folds, and columns are look-item-card.ts. */
 export const ITEM_CSS = `
 .item-case{max-width:1180px;gap:20px}
-/* The one card under the title says where the item stands (VAN-5090), so the title carries no rule of its own. */
+/* The one card under the title says where the item stands (VAN-5084), so the title carries no rule of its own. */
 .item-case .phead{padding-bottom:0;border-bottom:0}
 .ic-up{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:var(--fs-s);color:var(--muted)}
 .ic-up-l{font:var(--w-strong) var(--fs-s)/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}

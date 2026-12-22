@@ -5967,7 +5967,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Everything, then saved ones), each with its count; facets beside the
   bar (Type, Plan, Epic, Owner, Kind, Filed by, State, Working on it,
   Created) each write one clause.
-  The tab opens on What can start (VAN-5090): the query `start: open`,
+  The tab opens on What can start (VAN-5084): the query `start: open`,
   one sentence that counts what can start, what is blocked, and what is
   in progress, and the rows in groups (Can start now, Blocked, In
   progress, New requests, Set aside), each row ending in its next step:

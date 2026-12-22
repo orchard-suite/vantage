@@ -197,7 +197,7 @@ describe('an item on the base, end to end', () => {
     expect(start).toMatchObject({ head: 'Waits on 1 thing first', ready: false, steps: [{ yours: true, key: 'AUTH-1', start: { key: 'AUTH-1' }, open: { label: 'Open AUTH-1' } }] });
   });
 
-  test('work its team files starts past the inbox, the sweep moves on only team work that sat in one and never moved, once, and one rule says where each row stands (VAN-3214, VAN-5090)', async () => {
+  test('work its team files starts past the inbox, the sweep moves on only team work that sat in one and never moved, once, and one rule says where each row stands (VAN-3214, VAN-5084)', async () => {
     const { t, owner } = await seeded();
     const file = async (title: string, o: object = {}) => (await put(t.ctx, owner.principal, { kind: 'TW', title, owner: 'me', ...o }, title)).key;
     const shaped = { labels: { size: 'small' }, body: SHAPED };

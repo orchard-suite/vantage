@@ -43,6 +43,8 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 @container main (max-width:640px){
 .ctl{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;min-width:0}
 .ctl>*,.ctl .work-bar>*,.ctl .wk-tools>*,.ctl .wv-at>*{flex:none}
+/* The line fades at its right edge while more of it is off screen. A mask would hide the menus it opens, so the fade is a part of its own. */
+.ctl::after{content:"";position:sticky;right:0;flex:none;align-self:stretch;width:24px;background:linear-gradient(to right,transparent,var(--bg));pointer-events:none}
 .ctl :is(.wv-at,.work-bar,.wk-tools){display:flex;flex:none;flex-wrap:nowrap;gap:8px;margin:0;padding:0;border:0}
 .ctl .wv-ph{padding:0}
 .ctl .wv-ph :is(.select,.selbtn){width:auto}
