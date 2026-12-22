@@ -1006,12 +1006,15 @@ a worker reads it again:
   of type `orrery.approvals.changed` with data `{ "people": [<address>, ...] }`,
   sent to `POST /api/v1/events` by an app an admin registered (`POST
   /api/v1/apps`; it needs no kinds), its source `app:<client id>`;
-- after the person acts on one;
 - the first time a page of theirs finds nothing kept (the list says the
   approvals show in a moment);
 - every five minutes, as the net. A row the net finds that no event
   named is logged as `catalog.waits.missed`: with no event wired, every
   change is one, and the net is the only way the list moves.
+
+One the person decides leaves their list at once, with no read: straight
+after an act the catalog can still list the record, without the act just
+run, until it has judged the write. Its event reads the list again then.
 
 A read waits two seconds for the catalog; on a failure the person keeps
 the rows of the read before, and with none the list says why.

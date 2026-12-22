@@ -12,7 +12,6 @@
  */
 import { EmptyState } from '../kit/empty-state.tsx';
 import { Fragment, useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
 import type { UpkeepBatch } from '../../../hub/src/desk/upkeep.ts';
@@ -23,6 +22,7 @@ import { MINE } from '../../../hub/src/web/inbox-ahead.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { useFrame } from '../lib/frame.ts';
+import { useGone } from '../lib/gone.ts';
 import { navigate } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PageHeader } from '../kit/marks.tsx';
@@ -393,32 +393,12 @@ function Head({ m, here, open }: { readonly m: DeskModel; readonly here: Here; r
   );
 }
 
-const GONE_KEY = ['desk', 'gone'] as const;
-
-/**
- * The rows the reader acted on, which leave at once though a read straight
- * after may still hold them (withoutRows). They live in the query cache, not
- * the view, because the next row opens at a new address and the page is
- * drawn again; a row drops out of the set once the queue no longer lists it.
- */
-function useGone(desk: ViewOf<'desk'>['desk']): readonly [ReadonlySet<string>, (next: ReadonlySet<string>) => void] {
-  const client = useQueryClient();
-  const gone = useQuery({ queryKey: GONE_KEY, queryFn: () => new Set<string>(), initialData: () => new Set<string>(), staleTime: Infinity, gcTime: Infinity }).data;
-  const set = (next: ReadonlySet<string>): void => void client.setQueryData(GONE_KEY, next);
-  useEffect(() => {
-    const listed = new Set([...desk.rows, ...desk.mentioned].map((r) => r.id));
-    const kept = [...gone].filter((id) => listed.has(id));
-    if (kept.length < gone.size) client.setQueryData(GONE_KEY, new Set(kept));
-  }, [desk]); // eslint-disable-line react-hooks/exhaustive-deps
-  return [gone, set];
-}
-
 export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   const { refresh } = useActs();
   const kept = useFrame().shell.prefs['inbox.view'];
-  const [gone, setGone] = useGone(view.desk);
+  const gone = useGone([...view.desk.rows, ...view.desk.mentioned].map((r) => r.id));
   const held = 'stage' in view.stage && gone.has(view.stage.stage.row.id);
-  const m: DeskModel = { ...view, desk: withoutRows(view.desk, gone), ...(held ? { stage: { empty: true, gone: false } } : {}) };
+  const m: DeskModel = { ...view, desk: withoutRows(view.desk, gone.ids), ...(held ? { stage: { empty: true, gone: false } } : {}) };
   const plain = 'stage' in m.stage && m.stage.stage.row.plain;
   const list = rowsOf(m.desk, plain ? 'updates' : m.tab, m.lane);
   // A row opened from the list alone opens as Focus for this visit; the reader's kept view stays as it is.
@@ -452,7 +432,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
     setSaid(what);
     const i = list.findIndex((r) => r.id === m.open);
     const next = list[i + 1] ?? list[i - 1];
-    if (m.open) setGone(new Set([...gone, m.open]));
+    if (m.open) gone.hide(m.open);
     // An act changed the queue, so the next card comes with the whole page read again.
     navigate(hrefOf(here, next?.id), { replace: true });
     void refresh();
