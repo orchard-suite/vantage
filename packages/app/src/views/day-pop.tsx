@@ -182,8 +182,9 @@ function Said({ items, all, m }: { readonly items: readonly Activity[]; readonly
         {sent ? (a.channel ? 'You' : `With ${a.who.join(', ') || 'the chat'}`) : `From ${a.who[0] ?? 'someone'}`}
         <span>{plural(items.length, 'message')}</span>
       </p>
-      {a.mention || a.joined || replied || a.bot || a.outside ? (
+      {a.manager || a.mention || a.joined || replied || a.bot || a.outside ? (
         <p className="rb-pm">
+          {a.manager ? <Chip cls="c-mgr" icon="user">{sent ? 'To your manager' : 'Your manager'}</Chip> : null}
           {a.mention ? <Chip cls="c-acc" icon="user">Mentions you</Chip> : null}
           {a.joined && !a.mention ? <Chip>A thread you posted in</Chip> : null}
           {replied ? <Chip cls="c-ok" icon="undo">You replied</Chip> : null}

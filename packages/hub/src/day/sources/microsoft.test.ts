@@ -264,6 +264,32 @@ describe('the Microsoft 365 source', () => {
     expect(JSON.stringify(got)).not.toContain('pinned');
   });
 
+  test("with no directory id and an address no chat names, the person is the one member of every chat: what they write to their manager goes out, to the manager's face", async () => {
+    const T = 'tenant-home';
+    const member = (userId: string, displayName: string) => ({ userId, displayName, email: `${displayName.toLowerCase()}@corp.example.com`, tenantId: T });
+    const from = (id: string, displayName: string) => ({ user: { id, displayName, tenantId: T } });
+    const { call } = recorded({
+      '/v1.0/me/manager': { id: 'u-cy' },
+      '/v1.0/me/chats': {
+        value: [
+          { id: 'c1', chatType: 'oneOnOne', topic: null, lastMessagePreview: { createdDateTime: '2026-12-11T15:00:00Z' }, members: [member('u-cy', 'Cy'), member('u-me', 'Sam')] },
+          { id: 'c2', chatType: 'oneOnOne', topic: null, lastMessagePreview: { createdDateTime: '2026-12-10T15:00:00Z' }, members: [member('u-me', 'Sam'), member('u-ada', 'Ada')] },
+        ],
+      },
+      '/v1.0/me/chats/c1/messages': {
+        value: [
+          { id: 'm1', messageType: 'message', createdDateTime: '2026-12-11T14:00:00Z', from: from('u-cy', 'Cy'), body: { content: 'ship it?' } },
+          { id: 'm2', messageType: 'message', createdDateTime: '2026-12-11T14:05:00Z', from: from('u-me', 'Sam'), body: { content: 'shipped' } },
+        ],
+      },
+    });
+    const got = await chatDay(call, W, 'user@example.com');
+    expect(got.map((a) => [a.id, a.kind, a.who, a.title, a.photo, a.manager])).toEqual([
+      ['said:chat:c1/m1', 'said-in', ['Cy'], 'Cy', 'u-cy', true],
+      ['said:chat:c1/m2', 'said-out', ['Cy'], 'Cy', 'u-cy', true],
+    ]);
+  });
+
   test("a channel's posts say when they name the person or sit in a thread they posted in, and the default picks hide what no person wrote", () => {
     const me = { id: 'u-me', tenant: 'tenant-home' };
     const room = { team: 't1', channel: 'ch1', name: 'Platform › General' };

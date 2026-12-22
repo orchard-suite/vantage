@@ -107,6 +107,8 @@ export function byPerson(m: TeamsMessage): boolean {
 export interface TeamsSelf {
   readonly id?: string;
   readonly tenant?: string;
+  /** Their manager's directory id, so what the manager says, and what the person says to them, wears the manager's mark as mail does. */
+  readonly boss?: string;
 }
 
 const selves = new Map<string, TeamsSelf>();
@@ -114,12 +116,24 @@ const selves = new Map<string, TeamsSelf>();
 /** Forgets who each person is on Teams; a test starts clean with it. */
 export const forgetTeams = (): void => selves.clear();
 
-/** The person's own place in their chats: the member their addresses name, or their directory id when Graph gave it. */
-export function selfIn(chats: readonly Chat[], self: Self): TeamsSelf {
+/**
+ * The person's own place in their chats: their directory id when Graph gave
+ * it, else the member their addresses name, else the one member in every
+ * chat they hold, which can only be them.
+ */
+export function selfIn(chats: readonly Chat[], self: Self, boss?: string): TeamsSelf {
   const members = chats.flatMap((c) => c.members ?? []);
-  const me = members.find((m) => (self.id && m.userId === self.id) || (m.email && self.addresses.has(m.email.toLowerCase())));
-  const id = self.id ?? me?.userId;
-  return { ...(id ? { id } : {}), ...(me?.tenantId ? { tenant: me.tenantId } : {}) };
+  const named = members.find((m) => (self.id && m.userId === self.id) || (m.email && self.addresses.has(m.email.toLowerCase())));
+  const everywhere = chats.length > 1 ? [...new Set(chats[0]!.members?.map((m) => m.userId) ?? [])].filter((id) => id && chats.every((c) => c.members?.some((m) => m.userId === id))) : [];
+  const id = self.id ?? named?.userId ?? (everywhere.length === 1 ? everywhere[0] : undefined);
+  const me = named ?? members.find((m) => id && m.userId === id);
+  return { ...(id ? { id } : {}), ...(me?.tenantId ? { tenant: me.tenantId } : {}), ...(boss ? { boss } : {}) };
+}
+
+/** The person's manager's directory id; none when they have none or it cannot be read. */
+async function bossOf(call: ProductCall): Promise<string | undefined> {
+  const got = await call('/v1.0/me/manager', { $select: 'id' }).catch(() => undefined);
+  return got && got.status < 300 ? ((got.body as { id?: string }).id ?? undefined) : undefined;
 }
 
 /** The person's chats, the ones that moved last first. */
@@ -142,8 +156,8 @@ function keepSelf(person: string | undefined, me: TeamsSelf): TeamsSelf {
 export async function teamsSelf(call: ProductCall, person: string | undefined, chats?: readonly Chat[]): Promise<TeamsSelf> {
   const known = person ? selves.get(person) : undefined;
   if (known) return known;
-  const [self, mine] = await Promise.all([selfOf(call, person), chats ?? chatsOf(call).catch(() => [])]);
-  return keepSelf(person, selfIn(mine, self));
+  const [self, mine, boss] = await Promise.all([selfOf(call, person), chats ?? chatsOf(call).catch(() => []), bossOf(call)]);
+  return keepSelf(person, selfIn(mine, self, boss));
 }
 
 /** Where a message was said: its conversation, what a person calls it, and the people it is between. */
@@ -171,6 +185,7 @@ export function saidOf(m: TeamsMessage, where: Where, me: TeamsSelf, w: DayWindo
   const first = others[0];
   const outside = out ? others.some((o) => outsider(o.tenantId)) : person && outsider(m.from?.user?.tenantId);
   // A colleague's face: who wrote to the person, or the one other person in a chat they wrote in.
+  const manager = !!me.boss && (out ? others.some((o) => o.userId === me.boss) : person && m.from?.user?.id === me.boss);
   const photo = out ? (others.length === 1 && first?.userId && !outsider(first.tenantId) ? first.userId : undefined) : person && !outside ? m.from?.user?.id : undefined;
   const href = m.webUrl || where.href;
   return {
@@ -185,6 +200,7 @@ export function saidOf(m: TeamsMessage, where: Where, me: TeamsSelf, w: DayWindo
     ...(href ? { href } : {}),
     ...(person ? {} : { bot: true }),
     ...(outside ? { outside: true } : {}),
+    ...(manager ? { manager: true } : {}),
     ...(photo ? { photo } : {}),
     ...(marks.mention ? { mention: true } : {}),
     ...(marks.joined ? { joined: true } : {}),

@@ -78,7 +78,7 @@ export interface Activity {
   /** A meeting: the app it is joined on, and its join link. `href` is the entry in the calendar. */
   readonly joins?: JoinsOn;
   readonly join?: string;
-  /** A mail in: sent from outside the person's organization, by their manager, marked important, or sorted out of Focused. A mail out: sent to anyone outside, or to the manager. */
+  /** A mail in: sent from outside the person's organization, by their manager, marked important, or sorted out of Focused. A mail out: sent to anyone outside, or to the manager. A Teams message: written by the manager, or by the person in a chat the manager is in. */
   readonly outside?: boolean;
   readonly manager?: boolean;
   readonly important?: boolean;
