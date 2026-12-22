@@ -54,10 +54,10 @@ export interface RequestRow {
 const PAGE = 50;
 const ROOT = "k.root";
 
-/** The items in a scope (and the scopes under it) of kinds whose chain ends at `root`, that the caller may see, in classes `classes`. */
-async function inScope<T extends object>(ctx: AppContext, p: Principal, root: string, scope: string, classes: readonly string[], order: string, select: string, limit: number, extra = 'true'): Promise<{ rows: T[]; total: number }> {
+/** The items in a scope (and the scopes under it, or with `own` only those it keeps itself) of kinds whose chain ends at `root`, that the caller may see, in classes `classes`. */
+async function inScope<T extends object>(ctx: AppContext, p: Principal, root: string, scope: string, classes: readonly string[], order: string, select: string, limit: number, own: boolean, extra = 'true'): Promise<{ rows: T[]; total: number }> {
   const vis = visibleWhere(await reachOf(ctx, p), 5);
-  const where = `i.org_id = $1 and ${ROOT} = $2 and i.class = any($3::text[]) and ${scopeSql(1, 4)} and ${vis.sql} and ${extra}`;
+  const where = `i.org_id = $1 and ${ROOT} = $2 and i.class = any($3::text[]) and ${scopeSql(1, 4, own)} and ${vis.sql} and ${extra}`;
   const params = [p.orgId, root, [...classes], scope, ...vis.params];
   const total = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
   const rows = await ctx.dbRead.query<T>(`select ${select} from items i join item_kinds k on k.id = i.kind_id where ${where} order by ${order} limit ${Math.min(Math.max(1, limit), PAGE)}`, params);
@@ -65,7 +65,7 @@ async function inScope<T extends object>(ctx: AppContext, p: Principal, root: st
 }
 
 /** A scope's open risks (open, mitigating, or accepted), the most exposed first. */
-export async function openRisks(ctx: AppContext, p: Principal, scope: string, limit = 20): Promise<{ rows: RiskRow[]; total: number }> {
+export async function openRisks(ctx: AppContext, p: Principal, scope: string, limit = 20, own = false): Promise<{ rows: RiskRow[]; total: number }> {
   const exposure = "((i.labels ->> 'likelihood')::numeric * (i.labels ->> 'impact')::numeric)";
   const r = await inScope<{ key: string; title: string; state: string; labels: Record<string, LabelValue>; threatens: string[] | null }>(
     ctx,
@@ -76,6 +76,7 @@ export async function openRisks(ctx: AppContext, p: Principal, scope: string, li
     `${exposure} desc nulls last, i.labels ->> 'trigger' nulls last, i.key`,
     "i.key, i.title, i.state, i.labels, (select array_agg(t.key order by t.key) from item_links l join items t on t.id = l.target where l.item_id = i.id and l.rel = 'threatens') as threatens",
     limit,
+    own,
   );
   return {
     total: r.total,
@@ -87,7 +88,7 @@ export async function openRisks(ctx: AppContext, p: Principal, scope: string, li
 }
 
 /** A scope's requests nobody triaged yet, the oldest first; one with a question open on its asker stays where it was (VAN-3137). */
-export async function untriagedRequests(ctx: AppContext, p: Principal, scope: string, limit = 20): Promise<{ rows: RequestRow[]; total: number }> {
-  const r = await inScope<{ key: string; title: string; state: string; created_at: Date }>(ctx, p, 'request', scope, ['not-started'], 'i.created_at, i.key', 'i.key, i.title, i.state, i.created_at', limit);
+export async function untriagedRequests(ctx: AppContext, p: Principal, scope: string, limit = 20, own = false): Promise<{ rows: RequestRow[]; total: number }> {
+  const r = await inScope<{ key: string; title: string; state: string; created_at: Date }>(ctx, p, 'request', scope, ['not-started'], 'i.created_at, i.key', 'i.key, i.title, i.state, i.created_at', limit, own);
   return { total: r.total, rows: r.rows.map((x) => ({ key: x.key, title: x.title, state: x.state, asked: new Date(x.created_at).toISOString().slice(0, 10) })) };
 }

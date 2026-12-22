@@ -28,12 +28,16 @@ import type { Grade } from '../program/rollup.ts';
 import { programView } from '../program/thing.ts';
 import type { ProgramView } from '../program/card.ts';
 import { bindingKey } from '../standards/model.ts';
-import { goalsView } from '../tracking/goals-view.ts';
-import { linesUp } from '../tracking/kinds.ts';
 import { headline, spaceMoves, whyChips, type SpaceMoves } from './space-moves.ts';
+import { firstMove, movesIn, nextYearHeld, type FirstMove, type MovesBasics } from './space-moves-read.ts';
+import { programFacts } from '../program/facts.ts';
+import { keepsBelow } from '../tracking/owner.ts';
+import { requireWorkspace } from '../authz.ts';
+import { HttpError } from '../http.ts';
+import { plural } from './library-model.ts';
 import { dayOf } from '../day.ts';
 import { maybe } from '../db/db.ts';
-import { paceGoals, statusOf, type OverviewHealth } from './overview.ts';
+import { paceGoals, statusOf, UNDER_SHOWN, type OverviewHealth } from './overview.ts';
 import type { TodayGoals } from './today-model.ts';
 import { roomGoals, roomModel, type RoomModel } from './room.ts';
 import { holdsItems, spaceHolds } from '../dashboards/write.ts';
@@ -64,15 +68,17 @@ export interface SpaceRef {
   readonly href: string;
 }
 
-/** A scope under the one it serves, graded as its program read grades it; one with nothing tracked is not graded, and one with no space says so. */
+/** A scope under the one it serves, graded as its program read grades it; one with nothing tracked is not graded, and one with no space says so. One shown with a space of its own names that space's first move, and opens its Overview. */
 export interface UnderRow {
   readonly name: string;
   readonly kind?: string;
   readonly grade: Grade;
   readonly quiet?: 'not graded' | 'no space';
   readonly why?: string;
+  readonly next?: FirstMove;
   readonly href: string;
 }
+
 
 /** Work on its lineup that other spaces hold, for a space whose own work runs in another tracker. */
 export interface BuiltElsewhere {
@@ -141,48 +147,37 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const serves = program?.id ?? scope?.id;
   // Live copies under it carry its work when it keeps none of its own; it then counts that work where they hold it.
   const live = b.source.mirrors.filter((c) => c.live);
-  const [goals, room, orders, view, edition, counts] = await Promise.all([
+  // With spaces under it, its moves read its own work alone; its health still grades the whole tree.
+  const [goals, room, orders, [view, under], ownFacts, edition, counts] = await Promise.all([
     keepsGoals ? roomGoals(ctx, p, ws.slug) : Promise.resolve(undefined),
     roomModel(ctx, p, ws, work, registries),
     ordersView(ctx, p, { workspace: ws.id }),
-    serves ? programView(ctx, p, serves) : Promise.resolve(undefined),
+    serves ? programView(ctx, p, serves).then(async (v) => [v, v.programs.length ? await underRows(ctx, p, v) : undefined] as const) : Promise.resolve([undefined, undefined] as const),
+    serves ? keepsBelow(ctx.dbRead, p.orgId, serves).then((below) => (below ? programFacts(ctx, p, serves, new Date(), true) : undefined)) : Promise.resolve(undefined),
     maybe<{ v: number }>(ctx.dbRead, "select max(version)::int as v from standard_editions where org_id = $1 and scope = $2 and state = 'published'", [p.orgId, bindingKey(scope?.id ?? '', program?.id ?? null)]),
     live.length ? mirrorCounts(ctx, p, live.map((c) => c.slug)) : Promise.resolve(undefined),
   ]);
   const copies = b.holdsItems ? [] : live;
   const pace = goals ? paceGoals(goals, today) : undefined;
   // Late in the year, a space that keeps goals is asked for next year's once it holds none.
-  const nextYear = !keepsGoals || goals?.year === year + 1 || (pace?.daysLeft ?? 0) > 31 || (await goalsView(ctx, p, ws.slug, year + 1)).total > 0;
+  const nextYear = await nextYearHeld(ctx, p, ws.slug, keepsGoals, goals, pace, year);
   const record = (d: RoomModel['decided'][number]): RoomRecord => ({ ref: d.ref, title: d.title, status: d.status, on: d.decidedOn ?? d.updatedOn, href: recordUrl(d.workspace, d.ref) });
   const decided = room.decided.map(record);
   const ruling = room.ruling.map(record);
   const base = `/w/${encodeURIComponent(ws.slug)}`;
   const facts = view?.facts;
   const shipped = facts?.pulse.shipped ?? room.shipped;
-  const m = {
-    name: ws.name,
-    slug: ws.slug,
-    href: base,
-    today,
-    ...(facts ? { facts } : {}),
-    ...(serves ? { program: serves } : {}),
-    ruling,
-    proposed: room.proposed,
-    ...(room.review ? { review: room.review } : {}),
-    orders,
-    ...(pace ? { pace } : {}),
-    goals: { keeps: keepsGoals, nextYear },
-    holds: { work: work.length > 0, roadmap: work.some((k) => linesUp(k.definition)), records: registries.length > 0 },
-    mirrored: copies.length > 0,
-    shipped,
-  };
-  const moves = spaceMoves(m);
+  const mb: MovesBasics = { kinds, registries, ...(serves ? { serves } : {}), mirrored: copies.length > 0 };
+  const own = ownFacts ?? facts;
+  const m = movesIn({ ws, b: mb, today, ...(own ? { facts: own } : {}), asks: room, orders, ...(pace ? { pace } : {}), keepsGoals, nextYear, shipped });
+  const areas = ownFacts && under ? areasOf(under.rows) : undefined;
+  const moves: SpaceMoves = { ...spaceMoves(m), ...(areas ? { own: `These are ${ws.name}'s own moves. Each ${areas.each} keeps its own on its Overview, listed in Under it.` } : {}) };
   // The owner's word and story win; else the program read grades it, and the story is the lead move's.
   const set = statusOf(ws.settings);
   const word = set?.word ?? view?.health.grade;
   const story = set?.story ? [{ text: set.story }] : [{ text: headline(m, moves.lead, word) }];
   const by = set ? await maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [set.by]) : undefined;
-  const health: OverviewHealth = { ...(word ? { word } : {}), story, why: whyChips(m, moves), ...(set ? { set: { by: by?.email ?? 'its owner', on: set.on, story: !!set.story } } : {}), edit: !visiting && isWorkspaceOwner(p, ws) };
+  const health: OverviewHealth = { ...(word ? { word } : {}), story, why: whyChips(m, moves, facts), ...(set ? { set: { by: by?.email ?? 'its owner', on: set.on, story: !!set.story } } : {}), ...(areas ? { from: `${ws.name} and the ${areas.all} under it` } : {}), edit: !visiting && isWorkspaceOwner(p, ws) };
   const pulse: SpacePulse = spacePulse({
     href: base,
     year,
@@ -198,10 +193,9 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
     decided: room.decidedTotal,
     closed: facts?.pulse.closed ?? 0,
     acted: facts?.pulse.acted ?? 0,
-    ruling: ruling.length,
+    ruling: room.rulingTotal,
     ...(pace?.rows.length ? { goals: { behind: pace.rows.filter((r) => r.behind).length, total: pace.rows.length, daysLeft: pace.daysLeft } } : {}),
   });
-  const under = view?.programs.length ? await underRows(ctx, p, view) : undefined;
   const elsewhere = copies.length && facts ? await builtElsewhere(ctx, p, facts, new Set([ws.slug, ...copies.map((c) => c.slug)])) : undefined;
   return {
     room: { ...room, decided, ruling, latest: room.latest.map(record) },
@@ -221,18 +215,47 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   };
 }
 
-/** The scopes under it, worst first, each with its word; one with nothing tracked in it is not graded, and one no space works for says so. */
+/** The scopes under it, worst first, each with its word; one with nothing tracked in it is not graded, and one no space works for says so. Each shown that a space serves names that space's first move and opens its Overview. */
 async function underRows(ctx: AppContext, p: Principal, view: ProgramView): Promise<{ readonly rows: readonly UnderRow[]; readonly href: string }> {
   const ids = view.programs.map((r) => r.scope);
   const lone = new Set((await ctx.dbRead.query<{ id: string }>('select u.sid as id from unnest($2::text[]) as u(sid) where not exists (select 1 from workspaces w where w.org_id = $1 and (w.scope = u.sid or w.program = u.sid))', [p.orgId, ids])).map((r) => r.id));
   const quiet = (r: ProgramView['programs'][number]): UnderRow['quiet'] => (lone.has(r.scope) ? 'no space' : r.quiet ? 'not graded' : undefined);
-  const rows = view.programs.map((r): UnderRow => {
+  const rows = view.programs.map((r): UnderRow & { readonly scope: string } => {
     const q = quiet(r);
     const why = q === 'no space' ? 'Nothing here yet.' : q ? 'No work tracked here.' : r.health.why[0];
-    return { name: r.name, ...(r.kind ? { kind: r.kind } : {}), grade: r.health.grade, ...(q ? { quiet: q } : {}), ...(why ? { why } : {}), href: `/program/${encodeURIComponent(r.scope)}` };
+    return { scope: r.scope, name: r.name, ...(r.kind ? { kind: r.kind } : {}), grade: r.health.grade, ...(q ? { quiet: q } : {}), ...(why ? { why } : {}), href: `/program/${encodeURIComponent(r.scope)}` };
   });
   // Graded scopes first, worst first as the program read orders them; then the quiet ones.
-  return { rows: [...rows.filter((r) => !r.quiet), ...rows.filter((r) => r.quiet === 'not graded'), ...rows.filter((r) => r.quiet === 'no space')], href: `/program/${encodeURIComponent(view.scope.id)}?part=programs` };
+  const ordered = [...rows.filter((r) => !r.quiet), ...rows.filter((r) => r.quiet === 'not graded'), ...rows.filter((r) => r.quiet === 'no space')];
+  const shown = await Promise.all(ordered.slice(0, UNDER_SHOWN).map((r) => (r.quiet === 'no space' ? r : withFirstMove(ctx, p, r))));
+  return { rows: [...shown, ...ordered.slice(UNDER_SHOWN)].map(({ scope: _, ...r }) => r), href: `/program/${encodeURIComponent(view.scope.id)}?part=programs` };
+}
+
+/** A row with the first move of the space that serves its scope, and that space's Overview as its link; as it was when no live space the reader may open serves it. */
+async function withFirstMove<R extends UnderRow & { readonly scope: string }>(ctx: AppContext, p: Principal, r: R): Promise<R> {
+  const at = await maybe<{ slug: string }>(ctx.dbRead, 'select slug from workspaces where org_id = $1 and disabled_at is null and coalesce(program, scope) = $2 order by (sister_id is null) desc, created_at limit 1', [p.orgId, r.scope]);
+  if (!at) return r;
+  let ws: AccessibleWorkspace;
+  try {
+    ws = await requireWorkspace(ctx.db, p, at.slug, 'viewer');
+  } catch (err) {
+    if (err instanceof HttpError && (err.status === 403 || err.status === 404)) return r;
+    throw err;
+  }
+  const b = await spaceBasics(ctx, p, ws);
+  const serves = b.program?.id ?? b.scope?.id;
+  const next = await firstMove(ctx, p, ws, { kinds: b.kinds, registries: b.registries, ...(serves ? { serves } : {}), mirrored: !b.holdsItems && b.source.mirrors.some((c) => c.live) });
+  return { ...r, ...(next ? { next } : {}), href: `/w/${encodeURIComponent(ws.slug)}` };
+}
+
+/** The scopes under it that keep a space, by kind: "4 departments", and "department" when they share one, else "area". */
+function areasOf(rows: readonly UnderRow[]): { readonly all: string; readonly each: string } | undefined {
+  const kept = rows.filter((r) => r.quiet !== 'no space');
+  if (!kept.length) return undefined;
+  const kinds = new Map<string, number>();
+  for (const r of kept) kinds.set(r.kind ?? 'area', (kinds.get(r.kind ?? 'area') ?? 0) + 1);
+  const parts = [...kinds].map(([k, n]) => plural(n, k));
+  return { all: parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}` : parts[0]!, each: kinds.size === 1 ? [...kinds.keys()][0]! : 'area' };
 }
 
 /** Its lineup's open epics and next items that other spaces hold, each once, with those spaces' names. */

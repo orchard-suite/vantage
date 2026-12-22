@@ -213,9 +213,28 @@ export async function delegationText(db: Db, item: Pick<ItemState, 'owner' | 'de
  * neither serves those of the native space it sits under (VAN-3076), so a
  * program counts the work it keeps in another tracker. `n` is the
  * parameter that holds the scope's id, `org` the one that holds the
- * organization.
+ * organization. With `own`, it holds only the work the scope keeps itself:
+ * an item belongs where it names, else to what its space serves, and the
+ * work of a scope under it that a space of its own keeps is left to that
+ * space.
  */
-export function scopeSql(org: number, n: number): string {
+export function scopeSql(org: number, n: number, own = false): string {
   const place = (col: string): string => `(select coalesce(w.${col}, s.${col}) from workspaces w left join workspaces s on s.id = w.sister_id where w.id = i.workspace_id)`;
-  return `(coalesce(i.scope, ${place('scope')}) in (with recursive under(id) as (select id from scopes where org_id = $${org} and id = $${n} union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $${org}) select id from under) or ${place('program')} = $${n})`;
+  const tree = `(coalesce(i.scope, ${place('scope')}) in (with recursive under(id) as (select id from scopes where org_id = $${org} and id = $${n} union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $${org}) select id from under) or ${place('program')} = $${n})`;
+  return own ? `(${tree} and coalesce(i.scope, ${place('program')}, ${place('scope')}) not in (${KEPT_BELOW(org, n)}))` : tree;
+}
+
+/**
+ * The scopes under scope `$n` whose work a space of their own keeps: each
+ * scope a live space serves (its program, else its scope), and every scope
+ * under one. A read of `$n` alone leaves their work to those spaces.
+ */
+const KEPT_BELOW = (org: number, n: number): string =>
+  `with recursive tree(id) as (select id from scopes where org_id = $${org} and parent = $${n} union select s.id from scopes s join tree t on s.parent = t.id where s.org_id = $${org}),
+     kept(id) as (select t.id from tree t where exists (select 1 from workspaces w where w.org_id = $${org} and w.disabled_at is null and coalesce(w.program, w.scope) = t.id) union select s.id from scopes s join kept k on s.parent = k.id where s.org_id = $${org})
+   select id from kept`;
+
+/** Whether a space under scope `n` keeps work of its own, so the scope's own work is less than its tree's. */
+export async function keepsBelow(db: Db, orgId: string, scope: string): Promise<boolean> {
+  return (await db.query<{ x: number }>(`select 1 as x from (${KEPT_BELOW(1, 2)}) b limit 1`, [orgId, scope])).length > 0;
 }

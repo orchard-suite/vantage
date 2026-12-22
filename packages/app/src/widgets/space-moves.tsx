@@ -189,6 +189,7 @@ export function MovesWidget({ data }: { readonly data: WidgetData['space-moves']
           </section>
         ) : null,
       )}
+      {v.own ? <p className="mv-own">{v.own}</p> : null}
       {v.start.length ? (
         <section className="mv-sec" aria-label="Start something new">
           <h3>Start something new</h3>

@@ -58,6 +58,8 @@ export interface SpaceMoves {
   readonly lead?: Move;
   readonly lanes: Readonly<Record<Lane, readonly Move[]>>;
   readonly start: readonly MoveAct[];
+  /** For a space with spaces under it, whose moves are its own work alone: where theirs are. */
+  readonly own?: string;
 }
 
 /** A count that sets the health, with its tone when it counts against it. */
@@ -76,8 +78,9 @@ export interface MovesIn {
   readonly facts?: ProgramFacts;
   /** Where the program read's parts open whole. */
   readonly program?: string;
-  /** Records that wait on the reader's ruling, newest first, and how many proposed in all. */
+  /** Records that wait on the reader's ruling, newest first, how many wait on it in all, and how many are proposed. */
   readonly ruling: readonly { readonly ref: string; readonly title: string; readonly on: string; readonly href: string }[];
+  readonly rulingTotal: number;
   readonly proposed: number;
   /** In-progress work in review, as one cluster. */
   readonly review?: { readonly n: number; readonly keys: readonly string[]; readonly ask: string };
@@ -96,7 +99,7 @@ export interface MovesIn {
 /** How many lines a move names before it counts the rest. */
 export const MOVE_LINES = 5;
 /** How many days before the year ends a space with no goals for the next one is asked to set them. */
-const GOALS_AHEAD = 31;
+export const GOALS_AHEAD = 31;
 
 const are = (n: number, one = 'is', many = 'are'): string => (n === 1 ? one : many);
 
@@ -218,19 +221,20 @@ function unstick(f: ProgramFacts, m: MovesIn): Move[] {
 function decide(m: MovesIn): Move[] {
   const out: Move[] = [];
   const f = m.facts;
-  if (m.ruling.length) {
+  if (m.rulingTotal) {
+    const n = m.rulingTotal;
     const oldest = [...m.ruling].sort((a, b) => a.on.localeCompare(b.on))[0]!;
     out.push(
       make({
         id: 'ruling',
         lane: 'decide',
-        weight: 80 + m.ruling.length,
-        title: `${plural(m.ruling.length, 'decision')} ${are(m.ruling.length, 'waits', 'wait')} on your ruling`,
+        weight: 80 + n,
+        title: `${plural(n, 'decision')} ${are(n, 'waits', 'wait')} on your ruling`,
         why: `The oldest waits since ${shortDay(oldest.on, m.today)}.`,
         kick: 'they wait on you alone',
-        story: `${plural(m.ruling.length, 'decision')} ${are(m.ruling.length, 'waits', 'wait')} on you`,
+        story: `${plural(n, 'decision')} ${are(n, 'waits', 'wait')} on you`,
         lines: m.ruling.slice(0, MOVE_LINES).map((r) => ({ key: r.ref, title: r.title, href: r.href, note: `since ${shortDay(r.on, m.today)}` })),
-        total: m.ruling.length,
+        total: n,
         acts: [{ kind: 'link', label: 'Rule the oldest first', href: oldest.href, primary: true }, { kind: 'link', label: 'Records', href: `${m.href}/records` }],
       }),
     );
@@ -317,9 +321,8 @@ export function headline(m: Pick<MovesIn, 'shipped' | 'mirrored' | 'holds'>, lea
   return good ? `${good}, but ${bad}.` : `${bad.charAt(0).toUpperCase()}${bad.slice(1)}.`;
 }
 
-/** The few counts under the story, the worst last, at most four. */
-export function whyChips(m: MovesIn, moves: SpaceMoves): WhyChip[] {
-  const f = m.facts;
+/** The few counts under the story, the worst last, at most four; `f` is the program read of the whole tree under the space, which its health grades. */
+export function whyChips(m: MovesIn, moves: SpaceMoves, f = m.facts): WhyChip[] {
   const out: WhyChip[] = [{ text: `${m.shipped} shipped in two weeks` }];
   if (f) {
     const building = f.next.filter((s) => s.running).length;
@@ -327,7 +330,7 @@ export function whyChips(m: MovesIn, moves: SpaceMoves): WhyChip[] {
     if (f.overdue.total) out.push({ text: `${plural(f.overdue.total, 'item')} past due`, tone: 'off' });
     if (f.aging.total) out.push({ text: `${f.aging.total} with no move in two weeks`, tone: 'risk' });
   }
-  if (m.ruling.length) out.push({ text: `${plural(m.ruling.length, 'decision')} ${are(m.ruling.length, 'waits', 'wait')} on you`, tone: 'risk' });
+  if (m.rulingTotal) out.push({ text: `${plural(m.rulingTotal, 'decision')} ${are(m.rulingTotal, 'waits', 'wait')} on you`, tone: 'risk' });
   const behind = m.pace?.rows.filter((g) => g.behind).length ?? 0;
   if (m.pace && behind) out.push({ text: `${behind} of ${plural(m.pace.rows.length, 'goal')} behind`, tone: 'risk' });
   if (f && !f.roadmap.length && moves.lead?.id === 'roadmap') out.push({ text: 'No roadmap', tone: 'risk' });

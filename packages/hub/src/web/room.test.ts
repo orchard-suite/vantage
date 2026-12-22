@@ -31,7 +31,7 @@ describe("the Overview's model (VAN-5044)", () => {
 
 const page = { rows: [], total: 0 };
 const facts = (over: Partial<ProgramFacts>): ProgramFacts => ({ today: '2026-12-10', next: [], stray: page, roadmap: [], milestones: page, waits: page, overdue: page, aging: page, overruns: page, budgets: page, orphan: page, closing: [], unproven: page, asks: page, risks: page, requests: page, proposals: page, insights: page, departures: page, agents: { load: [], delegated: 0, spend: [] }, pulse: { shipped: 0, filed: 0, closed: 0, acted: 0 }, ...over });
-const space = (over: Partial<MovesIn>): MovesIn => ({ name: 'Shop', slug: 'shop', href: '/w/shop', today: '2026-12-10', ruling: [], proposed: 0, orders: { rows: [], moves: { run: 0, machine: 0, person: 0, proof: 0, held: 0 } }, goals: { keeps: false, nextYear: true }, holds: { work: true, roadmap: true, records: true }, mirrored: false, shipped: 0, ...over });
+const space = (over: Partial<MovesIn>): MovesIn => ({ name: 'Shop', slug: 'shop', href: '/w/shop', today: '2026-12-10', ruling: [], rulingTotal: 0, proposed: 0, orders: { rows: [], moves: { run: 0, machine: 0, person: 0, proof: 0, held: 0 } }, goals: { keeps: false, nextYear: true }, holds: { work: true, roadmap: true, records: true }, mirrored: false, shipped: 0, ...over });
 
 describe('the next moves (VAN-5059)', () => {
   test('leads with the move that moves the most, and starts only the work this space holds', () => {

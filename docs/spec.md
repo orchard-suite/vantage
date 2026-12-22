@@ -1595,7 +1595,14 @@ export interface IndexTarget {
   the rest in lanes by color (Unstick, Decide, Tidy in batches), each a
   sentence, the items it names, and its acts, then the ways to start
   something new (file work, shape an epic with Sprout, write a decision,
-  hand out the next item, write a doc with Sprout). An act opens a page,
+  hand out the next item, write a doc with Sprout). A space with spaces
+  under it lists only its own work's moves: an item belongs to the scope
+  it names, else to what its space serves, and the work of a scope under
+  it that a space keeps is that space's (`scopeSql` with `own`). A line
+  under the lanes says each one's moves are on its own Overview. Its
+  health still grades the whole tree, and when it reads more than its
+  own work its drafted line names what it read ("Drafted from Shop and the 3
+  programs under it"). An act opens a page,
   hands Sprout's open conversation the words to send, files a thing, or
   starts items, each through its own start ask (VAN-3211); a start whose
   items sit in another space asks that space's lead through Sprout
@@ -1618,7 +1625,9 @@ export interface IndexTarget {
   when it decided nothing this week (Records); the scopes under the one
   it serves, worst first, each with its word and why (the program
   read's `#programs`), one with nothing tracked not graded and one no
-  space works for saying so; and its library in one line: docs, the
+  space works for saying so; each of the six it shows that a space
+  serves names that space's first move and how many more, as that
+  space's own Overview ranks them, and opens that Overview; and its library in one line: docs, the
   edition of the standard that binds it, and its records. A space with no program and no scope reads its moves from its
   room alone. Its work by class as four counts, In motion, Incoming, How
   long work takes, the agents on its work since last night, and its

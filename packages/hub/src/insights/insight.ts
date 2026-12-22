@@ -85,10 +85,10 @@ export interface InsightRow {
 const PAGE = 50;
 const SEVERITY = "case i.labels ->> 'severity' when 'high' then 0 when 'medium' then 1 when 'low' then 2 else 3 end";
 
-/** A scope's open insights (and the scopes under it) that the caller may see, the most severe first, then the oldest. */
-export async function openInsights(ctx: AppContext, p: Principal, scope: string, limit = 20): Promise<{ rows: InsightRow[]; total: number }> {
+/** A scope's open insights (and the scopes under it, or with `own` only those it keeps itself) that the caller may see, the most severe first, then the oldest. */
+export async function openInsights(ctx: AppContext, p: Principal, scope: string, limit = 20, own = false): Promise<{ rows: InsightRow[]; total: number }> {
   const vis = visibleWhere(await reachOf(ctx, p), 3);
-  const where = `i.org_id = $1 and k.root = 'insight' and i.class = 'not-started' and ${scopeSql(1, 2)} and ${vis.sql}`;
+  const where = `i.org_id = $1 and k.root = 'insight' and i.class = 'not-started' and ${scopeSql(1, 2, own)} and ${vis.sql}`;
   const params = [p.orgId, scope, ...vis.params];
   const total = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
   const rows = await ctx.dbRead.query<{ key: string; title: string; severity: string | null; detector: string | null; created_at: Date }>(

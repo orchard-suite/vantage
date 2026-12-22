@@ -150,11 +150,11 @@ interface Where {
   readonly next: number;
 }
 
-/** The items in the scope's tree the caller may see, as SQL over `i`. */
-async function inScope(ctx: AppContext, p: Principal, scope: string): Promise<Where> {
+/** The items in the scope's tree the caller may see, or with `own` only those the scope keeps itself, as SQL over `i`. */
+async function inScope(ctx: AppContext, p: Principal, scope: string, own = false): Promise<Where> {
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 3);
-  return { reach, sql: `i.org_id = $1 and ${scopeSql(1, 2)} and ${vis.sql}`, params: [p.orgId, scope, ...vis.params], next: 3 + vis.params.length };
+  return { reach, sql: `i.org_id = $1 and ${scopeSql(1, 2, own)} and ${vis.sql}`, params: [p.orgId, scope, ...vis.params], next: 3 + vis.params.length };
 }
 
 async function page(ctx: AppContext, w: Where, from: string, cond: string, order: string, select: string, extra: readonly unknown[] = []): Promise<{ rows: Record<string, unknown>[]; total: number }> {
@@ -386,10 +386,15 @@ export async function programAhead(ctx: AppContext, p: Principal, scope: string)
   return { ...(up.goal ? { goal: up.goal } : {}), stray: loose };
 }
 
-/** Everything the program read says of one scope and the scopes under it. */
-export async function programFacts(ctx: AppContext, p: Principal, scope: string, now = new Date()): Promise<ProgramFacts> {
+/**
+ * Everything the program read says of one scope and the scopes under it.
+ * With `own`, only of the work the scope keeps itself: a scope under it
+ * that a space keeps answers for its own, though its standard's
+ * departures are still read for the whole tree.
+ */
+export async function programFacts(ctx: AppContext, p: Principal, scope: string, now = new Date(), own = false): Promise<ProgramFacts> {
   const today = dayOf(now);
-  const w = await inScope(ctx, p, scope);
+  const w = await inScope(ctx, p, scope, own);
   const [up, loose, road, ms, wait, lateWork, over, money, shipped, closed, uncertified, ask, props, risks, requests, insights, dep, load, beat] = await Promise.all([
     nextUp(ctx, w),
     stray(ctx, w),
@@ -404,9 +409,9 @@ export async function programFacts(ctx: AppContext, p: Principal, scope: string,
     unproven(ctx, w, today),
     asks(ctx, w, today),
     proposals(ctx, w, today),
-    openRisks(ctx, p, scope, PART_ROWS),
-    untriagedRequests(ctx, p, scope, PART_ROWS),
-    openInsights(ctx, p, scope, PART_ROWS),
+    openRisks(ctx, p, scope, PART_ROWS, own),
+    untriagedRequests(ctx, p, scope, PART_ROWS, own),
+    openInsights(ctx, p, scope, PART_ROWS, own),
     departures(ctx, p.orgId, scope, today),
     agents(ctx, w),
     pulse(ctx, w),
