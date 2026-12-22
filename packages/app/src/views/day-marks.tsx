@@ -174,7 +174,7 @@ function commsWord(a: Activity, items: readonly Activity[], up: boolean): string
   if (a.kind === 'said-in' || a.kind === 'said-out') {
     const n = items.length > 1 ? `, ${items.length} messages` : '';
     const where = a.channel ? `in ${a.channel}` : a.title;
-    return up ? `${a.who[0] ?? 'Someone'} ${a.channel ? 'posted' : 'wrote'} ${a.channel ? where : `in a chat${a.who[0] === a.title ? '' : `, ${where}`}`}${n}${a.mention ? ', names you' : ''}${a.outside ? ', from outside' : ''}${a.bot ? ', not a person' : ''}` : `You wrote ${a.channel ? where : `to ${a.who.join(', ') || where}`}${n}${a.outside ? ', went outside' : ''}`;
+    return up ? `${a.who[0] ?? 'Someone'} ${a.channel ? 'posted' : 'wrote'} ${a.channel ? where : `in a chat${a.who[0] === a.title ? '' : `, ${where}`}`}${n}${a.manager ? ', your manager' : ''}${a.mention ? ', names you' : ''}${a.outside ? ', from outside' : ''}${a.bot ? ', not a person' : ''}` : `You wrote ${a.channel ? where : `to ${a.who.join(', ') || where}`}${n}${a.manager ? ', to your manager' : ''}${a.outside ? ', went outside' : ''}`;
   }
   return up
     ? `${a.who[0] ?? 'Someone'}: ${a.title}${a.manager ? ', your manager' : ''}${a.alert ? ', an alert' : ''}${a.important ? ', important' : ''}${a.outside ? ', from outside' : ''}${a.moved ? `, ${a.moved}` : ''}`
