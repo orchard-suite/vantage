@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.149.0](https://github.com/orchard-suite/vantage/compare/v7.148.0...v7.149.0) (2026-12-22)
+
+### Features
+
+* **vantage:** a step proves itself ([c97291c](https://github.com/orchard-suite/vantage/commit/c97291cb98ae6ce6ac644eb45a33063819a3c6f3))
+* **vantage:** a change wakes a step's check ([137e406](https://github.com/orchard-suite/vantage/commit/137e4061a029d7711181f9b8eec76e80fab0406b))
+
 ## [7.148.0](https://github.com/orchard-suite/vantage/compare/v7.147.1...v7.148.0) (2026-12-22)
 
 ### Features
