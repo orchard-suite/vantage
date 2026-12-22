@@ -45,8 +45,10 @@ export interface DecisionRow {
   readonly design: string;
   /** The words of its person the Decision rests on, as they said them: only its deciders read them (VAN-0030). */
   readonly said: string[];
-  /** Each line of `said` as the hub's writer reworded it, shown to every reader; an empty line waits on the writer. */
+  /** What its person decided, as the hub's writer wrote it from `said` for every reader (VAN-0030). */
   readonly words: string[];
+  /** The `said` its words were written from; null until the writer has written them. */
+  readonly words_of: string[] | null;
   /** The batch it was drafted in with like records, ruled together; null for a record drafted alone. */
   readonly batch: string | null;
   /** What it asks the person it waits on (VAN-0024). */
@@ -250,6 +252,7 @@ export interface NewDecisionRow {
   readonly design?: string;
   readonly said?: readonly string[];
   readonly words?: readonly string[];
+  readonly words_of?: readonly string[] | null;
   readonly batch?: string | null;
   readonly ask?: RecordAsk | null;
   readonly consequences: string;
@@ -265,13 +268,13 @@ export interface NewDecisionRow {
 
 export async function insertDecision(db: Db, r: NewDecisionRow): Promise<void> {
   await db.query(
-    `insert into decisions (id, org_id, registry_id, number, category, title, status, decided_on, updated_on, deciders, context, decision, consequences, alternatives, related, position, supersedes_id, inherits, created_by, authors, owner, retires, design, said, batch, ask, words, substance)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, decision_substance($6, $7, $12, $13, $16::jsonb, null))`,
-    [r.id, r.org_id, r.registry_id, r.number, r.category, r.title, r.status, r.decided_on, r.updated_on, JSON.stringify(r.deciders), r.context, r.decision, r.consequences, JSON.stringify(r.alternatives), JSON.stringify(r.related), r.position ? JSON.stringify(r.position) : null, r.supersedes_id, JSON.stringify(r.inherits), r.created_by, JSON.stringify(r.authors), r.owner, JSON.stringify(r.retires ?? []), r.design ?? '', JSON.stringify(r.said ?? []), r.batch ?? null, r.ask ? JSON.stringify(r.ask) : null, JSON.stringify(r.words ?? [])],
+    `insert into decisions (id, org_id, registry_id, number, category, title, status, decided_on, updated_on, deciders, context, decision, consequences, alternatives, related, position, supersedes_id, inherits, created_by, authors, owner, retires, design, said, batch, ask, words, words_of, substance)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, decision_substance($6, $7, $12, $13, $16::jsonb, null))`,
+    [r.id, r.org_id, r.registry_id, r.number, r.category, r.title, r.status, r.decided_on, r.updated_on, JSON.stringify(r.deciders), r.context, r.decision, r.consequences, JSON.stringify(r.alternatives), JSON.stringify(r.related), r.position ? JSON.stringify(r.position) : null, r.supersedes_id, JSON.stringify(r.inherits), r.created_by, JSON.stringify(r.authors), r.owner, JSON.stringify(r.retires ?? []), r.design ?? '', JSON.stringify(r.said ?? []), r.batch ?? null, r.ask ? JSON.stringify(r.ask) : null, JSON.stringify(r.words ?? []), r.words_of ? JSON.stringify(r.words_of) : null],
   );
 }
 
-export type DecisionFields = Pick<DecisionRow, 'title' | 'status' | 'decided_on' | 'updated_on' | 'deciders' | 'authors' | 'owner' | 'context' | 'decision' | 'design' | 'said' | 'words' | 'batch' | 'ask' | 'consequences' | 'alternatives' | 'related' | 'position' | 'superseded_by_id' | 'supersedes_id' | 'inherits' | 'retires'>;
+export type DecisionFields = Pick<DecisionRow, 'title' | 'status' | 'decided_on' | 'updated_on' | 'deciders' | 'authors' | 'owner' | 'context' | 'decision' | 'design' | 'said' | 'words' | 'words_of' | 'batch' | 'ask' | 'consequences' | 'alternatives' | 'related' | 'position' | 'superseded_by_id' | 'supersedes_id' | 'inherits' | 'retires'>;
 
 /**
  * Writes a record's fields. Its substance, what an approved item pins
@@ -280,9 +283,9 @@ export type DecisionFields = Pick<DecisionRow, 'title' | 'status' | 'decided_on'
  */
 export async function updateDecisionRow(db: Db, id: string, f: DecisionFields, minor = false): Promise<void> {
   await db.query(
-    `update decisions set title = $2, status = $3, decided_on = $4, updated_on = $5, deciders = $6, context = $7, decision = $8, consequences = $9, alternatives = $10, related = $11, position = $12, superseded_by_id = $13, supersedes_id = $14, inherits = $15, authors = $16, owner = $17, retires = $18, design = $20, said = $21, batch = $22, ask = $23, words = $24,
+    `update decisions set title = $2, status = $3, decided_on = $4, updated_on = $5, deciders = $6, context = $7, decision = $8, consequences = $9, alternatives = $10, related = $11, position = $12, superseded_by_id = $13, supersedes_id = $14, inherits = $15, authors = $16, owner = $17, retires = $18, design = $20, said = $21, batch = $22, ask = $23, words = $24, words_of = $25,
        substance = case when $19::boolean then substance else decision_substance($2, $3, $8, $9, $12::jsonb, $13) end, updated_at = now() where id = $1`,
-    [id, f.title, f.status, f.decided_on, f.updated_on, JSON.stringify(f.deciders), f.context, f.decision, f.consequences, JSON.stringify(f.alternatives), JSON.stringify(f.related), f.position ? JSON.stringify(f.position) : null, f.superseded_by_id, f.supersedes_id, JSON.stringify(f.inherits), JSON.stringify(f.authors), f.owner, JSON.stringify(f.retires), minor, f.design, JSON.stringify(f.said), f.batch, f.ask ? JSON.stringify(f.ask) : null, JSON.stringify(f.words)],
+    [id, f.title, f.status, f.decided_on, f.updated_on, JSON.stringify(f.deciders), f.context, f.decision, f.consequences, JSON.stringify(f.alternatives), JSON.stringify(f.related), f.position ? JSON.stringify(f.position) : null, f.superseded_by_id, f.supersedes_id, JSON.stringify(f.inherits), JSON.stringify(f.authors), f.owner, JSON.stringify(f.retires), minor, f.design, JSON.stringify(f.said), f.batch, f.ask ? JSON.stringify(f.ask) : null, JSON.stringify(f.words), f.words_of ? JSON.stringify(f.words_of) : null],
   );
 }
 

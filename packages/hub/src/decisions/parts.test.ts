@@ -92,6 +92,13 @@ describe('the text form', () => {
     expect((await patch(s.t.ctx, s.bob.principal, [{ address: d.ref, old: 'Two apps wrote to the orders store.', new: 'Two apps wrote to the orders store, and drifted.' }], { surface: 'mcp' }))[0]).toMatchObject({ status: 'saved' });
     expect((await readDecision(s.t.ctx, s.me.principal, d.ref)).said).toEqual(['meh, just cache the prices lol']);
     expect((await readDecision(s.t.ctx, s.bob.principal, d.ref)).said).toEqual([]);
+    // An agent may not copy them into what every reader sees; what a person wrote themselves, and text it held before, stand.
+    const said = ['honestly the store is slow at lunch so just cache the prices'];
+    const copied = await refusal(createDecision(s.t.ctx, s.agent, 'SHOP', { ...RECORD, status: 'accepted', decision: 'Cache the prices: the store is slow at lunch so just cache them.', said }));
+    expect(copied.message).toContain("copies its person's words into what every reader sees");
+    const own = await s.create({ decision: 'The store is slow at lunch so just cache the prices.', said });
+    expect((await updateDecision(s.t.ctx, s.agent, own.ref, { context: 'Lunch traffic doubles the reads.' })).context).toBe('Lunch traffic doubles the reads.');
+    expect((await refusal(updateDecision(s.t.ctx, s.agent, own.ref, { design: 'Honestly the store is slow at lunch so a cache helps.' }))).status).toBe(400);
   });
 });
 
