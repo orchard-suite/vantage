@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.157.0](https://github.com/orchard-suite/vantage/compare/v7.156.0...v7.157.0) (2026-12-22)
+
+### Features
+
+* **vantage:** a writer strikes their own words ([ea720a2](https://github.com/orchard-suite/vantage/commit/ea720a2fb7148dd82895e7ff118624bc615c7730))
+
 ## [7.156.0](https://github.com/orchard-suite/vantage/compare/v7.155.0...v7.156.0) (2026-12-22)
 
 ### Features
