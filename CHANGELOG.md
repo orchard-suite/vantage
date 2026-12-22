@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.151.1](https://github.com/orchard-suite/vantage/compare/v7.151.0...v7.151.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** leave the journal job's runs out of the journal ([147b851](https://github.com/orchard-suite/vantage/commit/147b8519946ef822fcc141c2f992b6a2820bcf45))
+
 ## [7.151.0](https://github.com/orchard-suite/vantage/compare/v7.150.7...v7.151.0) (2026-12-22)
 
 ### Features
