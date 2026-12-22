@@ -217,11 +217,18 @@ export async function delegationText(db: Db, item: Pick<ItemState, 'owner' | 'de
  * an item belongs where it names, else to what its space serves, and the
  * work of a scope under it that a space of its own keeps is left to that
  * space.
+ *
+ * The spaces that serve a scope are read once, as a set, and each item is
+ * matched against it: a space's place is the same for every item in it, so
+ * it is never worked out item by item.
  */
 export function scopeSql(org: number, n: number, own = false): string {
-  const place = (col: string): string => `(select coalesce(w.${col}, s.${col}) from workspaces w left join workspaces s on s.id = w.sister_id where w.id = i.workspace_id)`;
-  const tree = `(coalesce(i.scope, ${place('scope')}) in (with recursive under(id) as (select id from scopes where org_id = $${org} and id = $${n} union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $${org}) select id from under) or ${place('program')} = $${n})`;
-  return own ? `(${tree} and coalesce(i.scope, ${place('program')}, ${place('scope')}) not in (${KEPT_BELOW(org, n)}))` : tree;
+  const spaces = (cond: string): string => `(select w.id from workspaces w left join workspaces s on s.id = w.sister_id where w.org_id = $${org} and ${cond})`;
+  const under = `(with recursive under(id) as (select id from scopes where org_id = $${org} and id = $${n} union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $${org}) select id from under)`;
+  const tree = `(coalesce(i.scope in ${under}, i.workspace_id in ${spaces(`coalesce(w.scope, s.scope) in ${under}`)}) or i.workspace_id in ${spaces(`coalesce(w.program, s.program) = $${n}`)})`;
+  if (!own) return tree;
+  const kept = `(${KEPT_BELOW(org, n)})`;
+  return `(${tree} and not coalesce(i.scope in ${kept}, i.workspace_id in ${spaces(`coalesce(w.program, s.program, w.scope, s.scope) in ${kept}`)}))`;
 }
 
 /**
