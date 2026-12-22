@@ -47,15 +47,27 @@ export const spaceHolds = (ws: Pick<AccessibleWorkspace, 'kind'>, kinds: readonl
   return { goals: work < kinds.length || ws.kind === 'personal', work: work > 0 };
 };
 
-/** A space's Overview as the hub lays it out, from the kinds it keeps; it is saved, and so its owner's, at their first change. */
-export const hubOverviewRow = (ws: AccessibleWorkspace, kinds: readonly KindRow[]): DashboardRow => ({ id: '', workspace_id: ws.id, slug: OVERVIEW, name: OVERVIEW_NAME, widgets: overviewLayout(spaceHolds(ws, kinds)), filters: {}, updated_at: new Date(0) });
+/** Whether a space holds items of its own: a kind it keeps with nothing in it is laid out as a space that keeps no work. */
+export const holdsItems = async (ctx: AppContext, ws: Pick<AccessibleWorkspace, 'id'>): Promise<boolean> => (await ctx.dbRead.query('select 1 from items where workspace_id = $1 limit 1', [ws.id])).length > 0;
+
+/** A space's Overview as the hub lays it out, from the kinds it keeps and whether it holds items; it is saved, and so its owner's, at their first change. */
+export const hubOverviewRow = (ws: AccessibleWorkspace, kinds: readonly KindRow[], items: boolean): DashboardRow => {
+  const h = spaceHolds(ws, kinds);
+  return { id: '', workspace_id: ws.id, slug: OVERVIEW, name: OVERVIEW_NAME, widgets: overviewLayout({ goals: h.goals, work: h.work && items }), filters: {}, updated_at: new Date(0) };
+};
+
+/** A space's Overview as the hub lays it out, read from the space. */
+export const hubOverview = async (ctx: AppContext, p: Principal, ws: AccessibleWorkspace): Promise<DashboardRow> => {
+  const [kinds, items] = await Promise.all([kindsIn(ctx.db, p.orgId, [ws.id]), holdsItems(ctx, ws)]);
+  return hubOverviewRow(ws, kinds, items);
+};
 
 /** One dashboard as a member of its workspace reads it, or a reader of a bundle that holds it (VAN-5079). */
 export async function openDashboard(ctx: AppContext, p: Principal, workspace: string, slug: string): Promise<OpenDashboard> {
   const ws = await spaceOfDashboard(ctx.db, p, workspace, slug);
   const row = DASHBOARD_SLUG.test(slug) ? await dashboardAt(ctx.db, ws.id, slug) : undefined;
   if (row) return { ws, row, hub: false };
-  if (slug === OVERVIEW) return { ws, row: hubOverviewRow(ws, await kindsIn(ctx.db, p.orgId, [ws.id])), hub: true };
+  if (slug === OVERVIEW) return { ws, row: await hubOverview(ctx, p, ws), hub: true };
   throw new HttpError(404, `no dashboard ${dashboardAddress(workspace, slug)}; ${workspace}/${DASHBOARDS} lists them`);
 }
 

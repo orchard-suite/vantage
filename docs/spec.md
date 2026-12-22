@@ -1570,7 +1570,8 @@ export interface IndexTarget {
   starts items, each through its own start ask (VAN-3211); a start whose
   items sit in another space asks that space's lead through Sprout
   instead. The column beside them starts with its numbers, chosen by
-  what the space is: one that keeps work counts its last two weeks
+  what the space is, by the items it holds, never only the kinds it
+  keeps: one that holds work, or has no areas under it, counts its last two weeks
   (shipped, filed to shipped, epics building, agents at work, filed and
   decided this week; Analytics); one whose work runs in another tracker
   (live copies under it, and no item of its own, whatever kinds it
@@ -1578,7 +1579,7 @@ export interface IndexTarget {
   move in 14 days, waiting to start, with no owner), draws the copy with
   the most work started by step with the share that has not moved, and
   lists the work on its lineup that other spaces hold; one
-  that keeps no work counts what the areas under it finished, the
+  that holds no work and has areas under it counts what they finished, the
   roadmap items they closed, the insights they acted on, the decisions
   waiting on the reader, and its goals behind. Then its lineup by
   horizon (Orchestrate); its goals furthest behind, each against its
@@ -1594,7 +1595,7 @@ export interface IndexTarget {
   that holds a widget that leads (the moves) draws as these two columns,
   the side one column on a phone.
   The hub lays the Overview out from what the
-  space holds until its owner customizes it, as any dashboard; from then
+  space holds (a work kind with no item in it lays out as no work) until its owner customizes it, as any dashboard; from then
   every member reads the owner's layout, and the owner may give it the
   hub's layout back. Each other dashboard the space owns is a tab beside
   the Overview (`/w/<slug>/dashboards/<dashboard>`), made, changed, and

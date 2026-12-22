@@ -60,8 +60,8 @@ export const OVERVIEW_NAME = 'Overview';
  * (VAN-5059 point 12): how it is going and its next moves in the main
  * column, which the moves lead, and beside them its two weeks, its
  * lineup, its goals, what it decided, the scopes under it, and its
- * library, each read from the page it links to. A space that keeps no
- * work shows, where its lineup would be, the work on its lineup that
+ * library, each read from the page it links to. A space that holds no
+ * work of its own shows, where its lineup would be, the work on its lineup that
  * other spaces hold when its own runs in another tracker, then the
  * scopes under it.
  */

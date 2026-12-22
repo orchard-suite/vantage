@@ -14,8 +14,7 @@ import { WIDGETS } from '../widgets/kinds.ts';
 import { panelWords } from '../widgets/panel/words.ts';
 import { DASHBOARDS, OVERVIEW, dashboardText, parseDashboardText } from './model.ts';
 import { dashboardsIn } from './repo.ts';
-import { dashboardAddress, dashboardHref, dashboardVersion, hubOverviewRow, openDashboard, saveDashboard } from './write.ts';
-import { kindsIn } from '../tracking/kinds.ts';
+import { dashboardAddress, dashboardHref, dashboardVersion, hubOverview, openDashboard, saveDashboard } from './write.ts';
 
 const link = (ctx: AppContext, ws: Pick<AccessibleWorkspace, 'slug' | 'kind' | 'through'>, slug: string): string => `${ctx.config.PUBLIC_URL}${dashboardHref(ws, slug)}`;
 
@@ -28,7 +27,7 @@ export async function dashboardThing(ctx: AppContext, p: Principal, workspace: s
 export async function dashboardsText(ctx: AppContext, p: Principal, workspace: string): Promise<string> {
   const ws = await requireWorkspace(ctx.db, p, workspace, 'viewer');
   const saved = await dashboardsIn(ctx.dbRead, [ws.id]);
-  const overview = saved.find((r) => r.slug === OVERVIEW) ?? hubOverviewRow(ws, await kindsIn(ctx.db, p.orgId, [ws.id]));
+  const overview = saved.find((r) => r.slug === OVERVIEW) ?? (await hubOverview(ctx, p, ws));
   const rows = [overview, ...saved.filter((r) => r.slug !== OVERVIEW)];
   const who = mayChangeDashboards(p, ws) ? 'you change them' : `only its owner changes them; a member hides one or copies it (POST /api/v1/dashboards/${ws.slug}/<slug>/copy)`;
   const head = `${ws.slug}/${DASHBOARDS}: ${rows.length} dashboard${rows.length === 1 ? '' : 's'} in ${ws.name}, its Overview first; ${who}`;
