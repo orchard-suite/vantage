@@ -12,6 +12,7 @@ import type { Db } from '../db/db.ts';
 import type { ResourceData } from '../render/resources.ts';
 import { assetKey, resourceInputs, type Attachment } from './assets.ts';
 import { htmlSlideKey, htmlSlidePaths, slidePageOf } from './html-slides.ts';
+import { sha256Bytes } from '../crypto.ts';
 
 /** How a stored entry names a file it does not carry. The viewer and every standalone copy read this one form. */
 export const FILE_SCHEME = 'vantage-file:';
@@ -54,22 +55,56 @@ export async function fileAddresses(ctx: AppContext, scope: { orgId: string; doc
   }
   const slides: Record<string, string> = {};
   const pages: Record<string, string> = {};
+  const set = await sha256Bytes(new TextEncoder().encode(scope.attachments.map((a) => `${a.path}=${a.hash}`).join('\n')));
   for (const path of htmlSlidePaths(scope.yaml, scope.files)) {
-    const key = await htmlSlideKey(path, scope.files);
-    const page = await slidePageOf(path, scope.files);
-    if (key === undefined || !page) continue;
-    const hash = key.slice(key.indexOf('/') + 1);
-    if ((await ctx.blob.size(key)) !== undefined) {
+    const mark = await pageMark(ctx, `${set}\n${path}`, path, scope.files);
+    if (!mark) continue;
+    const hash = mark.key.slice(mark.key.indexOf('/') + 1);
+    if ((await ctx.blob.size(mark.key)) !== undefined) {
       slides[path] = `${FILE_SCHEME}${hash}`;
-      rows.push({ hash, blob_key: key, content_type: 'image/png' });
+      rows.push({ hash, blob_key: mark.key, content_type: 'image/png' });
     }
-    const pageKey = `pages/${page.hash}`;
-    if ((await ctx.blob.size(pageKey)) === undefined) await ctx.blob.put(pageKey, page.bytes, PAGE_TYPE);
-    pages[path] = `${PAGE_SCHEME}${page.hash}`;
-    rows.push({ hash: page.hash, blob_key: pageKey, content_type: PAGE_TYPE });
+    pages[path] = `${PAGE_SCHEME}${mark.page}`;
+    rows.push({ hash: mark.page, blob_key: `pages/${mark.page}`, content_type: PAGE_TYPE });
   }
   await recordFiles(ctx.db, scope.documentId, rows);
   return { files, slides, pages };
+}
+
+/** An HTML slide's page, by the hash of its bytes, kept; and where its picture is kept. */
+interface PageMark {
+  readonly page: string;
+  readonly key: string;
+}
+
+/**
+ * Each slide's mark, by the slide and the version's files, made once in a
+ * process however many renders ask, at once or one after another: a page
+ * carries every picture its slide names, so making one is the most a
+ * preview of a deck of large pictures costs.
+ */
+const marks = new Map<string, Promise<PageMark | undefined>>();
+const MARKS_KEPT = 4000;
+
+function pageMark(ctx: AppContext, id: string, path: string, files: Readonly<Record<string, Uint8Array>>): Promise<PageMark | undefined> {
+  const held = marks.get(id);
+  if (held) {
+    marks.delete(id);
+    marks.set(id, held);
+    return held;
+  }
+  const made = (async (): Promise<PageMark | undefined> => {
+    const page = await slidePageOf(path, files);
+    const key = await htmlSlideKey(path, files);
+    if (!page || key === undefined) return undefined;
+    const pageKey = `pages/${page.hash}`;
+    if ((await ctx.blob.size(pageKey)) === undefined) await ctx.blob.put(pageKey, page.bytes, PAGE_TYPE);
+    return { page: page.hash, key };
+  })();
+  marks.set(id, made);
+  made.catch(() => marks.delete(id));
+  if (marks.size > MARKS_KEPT) marks.delete(marks.keys().next().value!);
+  return made;
 }
 
 /** The version a render reads: whose files, and the text that names them. */
