@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.150.3](https://github.com/orchard-suite/vantage/compare/v7.150.2...v7.150.3) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** replay old limits on a turns table ([1a8b9a1](https://github.com/orchard-suite/vantage/commit/1a8b9a128b0d58e4481fd7e8aa5bae2e9ae14dac))
+
 ## [7.150.2](https://github.com/orchard-suite/vantage/compare/v7.150.1...v7.150.2) (2026-12-22)
 
 ### Bug Fixes
