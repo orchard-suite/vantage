@@ -190,6 +190,15 @@ a record each.
   program understands at once: real names, an example in place of an
   inside word, no key or code (`guide#writing-a-title`). The hub refuses
   a title with a key, code, or an inside word, and says the fix.
+- **Formal, not the chat.** A record is a formal document about the
+  decision. Every part gives the decision's own reasons in the terms of
+  the systems and the organization: what it protects, records, costs,
+  or stays consistent with. What your person told you to help you word
+  it (who holds which role or access, who has or chose not to use their
+  own account or credential, who said what, how they feel) is personal
+  context and often security detail: it goes in no part of the record,
+  not `said:`, and not a history `message`. Write the reason it stands
+  for in the record's terms, or leave it out.
 - **Context**: why a decision was needed. The forces and the facts.
 - **Decision**: only what your person decided, as they meant it, in
   clean words of your own (`guide#a-records-two-parts`). It alone binds. A short ruling makes a
@@ -508,6 +517,11 @@ commit.
 
 ## Rules
 
+- Words that reached a record by mistake (personal context, a secret,
+  a name) leave it and its history: `vantage_patch` them out with a
+  `message` that does not repeat them, then `vantage_decision_strike`
+  each passage exactly as `vantage_history` shows it, in its lines, its
+  earlier revisions, and `said:`. Only those who rule the record strike.
 - Discard a record only when you wrote it by mistake and nothing points
   to it yet: `vantage_decision_discard` with `dryRun: true`, then without.
   It removes the record and frees its number. It is refused once a

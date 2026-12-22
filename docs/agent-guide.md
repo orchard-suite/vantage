@@ -3244,6 +3244,17 @@ record.
   same decision, or `vantage_decision_supersede` when its direction is
   abandoned outright. Run `dryRun: true` first: it answers the same
   list, or that the record can be discarded.
+- `vantage_decision_strike` takes words out of a record's history that
+  should never have been written there: a person's own circumstances, a
+  secret, a name. Take them out of the record first with `vantage_patch`,
+  with a `message` that does not repeat them; the strike refuses words
+  the record still holds. Then send each passage in `text`, exactly as
+  `vantage_history` shows it: in a line, in an earlier revision, or in
+  `said:`. Every earlier revision's line and snapshot, a waiting
+  revision, and the record's audit entries read `[struck]` in its place.
+  A passage the history does not hold refuses the whole strike. Only
+  those who rule the record strike, and the audit log keeps that a
+  strike happened, never the words.
 - `vantage_decision_fold` joins a record that amends or restates another
   into it, `into:` the one that stays (VAN-3087). The folded record goes;
   its number becomes an alias of the one that stays, resolves to it, and
@@ -3258,7 +3269,7 @@ record.
   one decision. You rule both records. Run `dryRun: true` first: it answers
   what it would rewrite, what it cannot, and the items it would relink.
 - The record tools that are not text (`vantage_decision_supersede`,
-  `vantage_decision_move`, `vantage_decision_fold`, `vantage_decision_discard`, `vantage_decision_import`,
+  `vantage_decision_move`, `vantage_decision_fold`, `vantage_decision_discard`, `vantage_decision_strike`, `vantage_decision_import`,
   `vantage_decision_next`, `vantage_registries`) are called through
   `vantage_tool`.
 - Link each record to what it governs with `governs`, one line each:
@@ -3399,6 +3410,22 @@ way changes it.
   default. Move the figure under `## Design`, or quote where its person
   said it. A proposed record needs no `said:`; its person reads it and
   accepts it on its page. A person's own write is never checked.
+- A record is a formal document about the decision, not a note of the
+  conversation. Its Context, Design, Consequences, and alternatives give
+  the decision's own reasons, in the terms of the systems and the
+  organization it governs: what it protects, what it records, what it
+  costs, what it stays consistent with. Your person tells you more than
+  that so you can word it well: who holds which role or access, who has
+  or chose not to use their own account or credential, who said what,
+  how they feel about it. That is personal context, and some of it is
+  security detail. It never goes on a record, in any part, nor in
+  `said:`: write the reason it stands for in the record's terms, or
+  leave it out. An alternative is rejected for what it would do to the
+  system, never for a person's circumstances.
+- A `message` says what changed and why in the record's terms. It never
+  repeats words you took out, or a person's circumstances. Words that
+  reached a record by mistake leave its history too: patch them out,
+  then `vantage_decision_strike` them.
 - The hub tells a person's words from an agent's by who wrote them. A
   Decision its person typed with their own hand is their words: their
   agent accepts it as it stands with no `said:`. Once an agent rewrites
