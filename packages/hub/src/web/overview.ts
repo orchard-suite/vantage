@@ -20,10 +20,13 @@ export interface StoryPart {
   readonly href?: string;
 }
 
-/** How the space is going: its word, its story, who set them, and whether the reader may. */
 /** How many scopes under it the Overview lists. */
 export const UNDER_SHOWN = 6;
 
+/** The Under it card's title, by the kinds of the scopes it lists: the space's own moves name the card by it. */
+export const underTitle = (kinds: readonly (string | undefined)[]): string => (kinds.every((k) => k === 'department') ? 'Departments' : kinds.every((k) => k === 'program') ? 'Programs under it' : 'Under it');
+
+/** How the space is going: its word, its story, who set them, and whether the reader may. */
 export interface OverviewHealth {
   readonly word?: Grade;
   readonly story: readonly StoryPart[];

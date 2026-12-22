@@ -210,7 +210,7 @@ describe('the program read', () => {
     const data = (kind: string) => page.view.board.widgets.find((w: { kind: string }) => w.kind === kind).data;
     const moves = data('space-moves').moves;
     const overdue = [moves.lead, ...moves.lanes.do].find((m: { id: string } | undefined) => m?.id === 'overdue');
-    expect([overdue.title, moves.own.endsWith('Each program keeps its own on its Overview, listed in Under it.')]).toEqual(['3 items are past due', true]);
+    expect([overdue.title, moves.own.endsWith('Each program keeps its own on its Overview, listed in Programs under it.')]).toEqual(['3 items are past due', true]);
     const health = data('space-health').health;
     expect([health.why.find((c: { text: string }) => c.text.endsWith('past due')).text, health.from.endsWith('and the 1 program under it')]).toEqual(['5 items past due', true]);
     expect(data('space-under').under.rows.find((r: { name: string }) => r.name === 'Payments')).toMatchObject({ href: '/w/pay', next: { title: 'Give it a roadmap', more: 2 } });
