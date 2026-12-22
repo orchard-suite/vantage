@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.147.0](https://github.com/orchard-suite/vantage/compare/v7.146.0...v7.147.0) (2026-12-22)
+
+### Features
+
+* **vantage:** ship jobs, graded by a reviewer ([4ab3159](https://github.com/orchard-suite/vantage/commit/4ab3159a783159d9b0830d54b29e112783ce28ab))
+
 ## [7.146.0](https://github.com/orchard-suite/vantage/compare/v7.145.3...v7.146.0) (2026-12-22)
 
 ### Features
