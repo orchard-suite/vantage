@@ -115,7 +115,12 @@ export async function htmlSlidesFor(ctx: AppContext, yaml: string, files: Readon
       const kept = await ctx.blob.get(s.key);
       const png = kept ?? (await drawOne(ctx, renderer, s.path, files, { signal: opts.signal, waiting: opts.waiting === true, scale }));
       if (!png) continue;
-      if (!kept) await ctx.blob.put(s.key, png, 'image/png');
+      if (!kept) {
+        const put = ctx.blob.put(s.key, png, 'image/png');
+        // A caller who waits has its picture before it is kept; the background's are kept before it moves on.
+        if (opts.waiting) put.catch((e: Error) => ctx.log.warn('slide.unkept', { path: s.path, error: e.message }));
+        else await put;
+      }
       out[s.path] = png;
     }
   };

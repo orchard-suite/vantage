@@ -52,14 +52,15 @@ export function savedDocuments(ctx: AppContext, p: Principal): SavedDocuments {
         return { observed, thresholdDays, live };
       })();
       reading.catch(() => undefined);
-      const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml, read: 'live', slide: one, scale, signal, waiting: true });
+      const gathered: Record<string, number> = {};
+      const resources = await resourceInputs(ctx, { orgId: doc.org_id, workspaceId: doc.workspace_id, attachments: head.attachments, yaml: head.yaml, read: 'live', slide: one, scale, signal, waiting: true, laps: gathered });
       lap('resources');
       const { observed, thresholdDays, live } = await reading;
       lap('observed');
       const out = await ctx.render.run('savedDraw', { yaml: head.yaml, imports: head.imports, resources, observed: observed.model, thresholdDays, live, draw: what });
       lap('draw');
       // Where a look's time goes, so a slow one says which part was slow.
-      ctx.log.info('render.saved', { documentId: doc.id, view: 'view' in what ? what.view.view : undefined, ms: Math.round(performance.now() - started), parts: ms, bytes: out.drawn?.bytes.byteLength });
+      ctx.log.info('render.saved', { documentId: doc.id, view: 'view' in what ? what.view.view : undefined, ms: Math.round(performance.now() - started), parts: ms, gathered, bytes: out.drawn?.bytes.byteLength });
       return out.drawn ? { drawn: out.drawn } : { refused: text(out.diagnostics.map(formatDiagnostic).join('\n') || `${address} drew nothing`, true) };
     } catch (err) {
       return { refused: text(refusalText(err), true) };
