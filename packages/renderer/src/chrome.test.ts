@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
-import { SlideBrowser } from './browser.ts';
+import { messages, SlideBrowser, type Message } from './browser.ts';
 import { findChrome } from './chrome.ts';
 import { pool, sharedDraws, slideOf } from './server.ts';
 
@@ -14,6 +14,17 @@ test('a request is held to the largest slide, whatever size it asks for', () => 
   const s = slideOf({ html: '<p>x</p>', files: { 'a.css': Buffer.from('p{}').toString('base64') }, width: 99999 });
   if (typeof s !== 'object') throw new Error(s);
   expect([s.width, s.height, s.scale, new TextDecoder().decode(s.files['a.css'])]).toEqual([1920, 1080, 2, 'p{}']);
+});
+
+test("Chromium's pipe gives each message whole and in order, wherever its pieces break", () => {
+  const sent: Message[] = [{ id: 1, result: { data: 'x'.repeat(300) } }, { method: 'Page.loadEventFired', sessionId: 's' }, { id: 2, result: {} }];
+  const bytes = Buffer.from(sent.map((m) => `${JSON.stringify(m)}\0`).join(''));
+  for (const size of [1, 7, 64, 333, bytes.length]) {
+    const heard: Message[] = [];
+    const read = messages((m) => heard.push(m));
+    for (let i = 0; i < bytes.length; i += size) read(bytes.subarray(i, i + size));
+    expect(heard).toEqual(sent);
+  }
 });
 
 test('a browser that dies with a helper still holding its pipe fails the draw at once, never hangs it', async () => {
