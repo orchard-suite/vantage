@@ -6116,7 +6116,10 @@ place the check reads is not what the person will change, name what
 they will change in `watch`, at most five, each by the address its own
 system gives it:
 `"watch": ["https://vault.example/secrets/api-token"]`. The estate
-tells the hub when one changes, and the hub looks at once. The event
+tells the hub when one changes, and the hub looks at once. A report
+names a watched thing when it gives that address or one under it: a
+secret's new version, a setting under one label
+(`https://config.example/kv/report-to?label=prod`). The event
 is only a hint: the step still ends on what the check reads. A change
 on this hub wakes a `hub` check by itself, and the catalog tells the
 hub when a thing a `catalog` check reads changed.
@@ -6153,7 +6156,8 @@ whoever asked.
 
 An open step with no check takes one when the side that asked sends the
 same step again, with the same title and body and a `check` or an
-`unseen`. A place the hub cannot read when it looks, such as a
+`unseen`. Send its words as the card holds them: words already on a
+card are not judged again, and keep as they are. A place the hub cannot read when it looks, such as a
 connector that cannot run, shows why on the row and keeps I did it
 there, so a check that breaks never traps a person.
 

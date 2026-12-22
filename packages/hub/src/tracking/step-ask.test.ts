@@ -200,6 +200,14 @@ describe('a step a person must do', () => {
     expect((await item('ADA-1')).questions).toEqual([]);
     const last = await t.ctx.db.query<{ data: Record<string, unknown>; by: string }>("select data, actor_kind as by from item_events where type = 'answered' order by position desc limit 1");
     expect(last[0]).toMatchObject({ data: { answer: 'The hub found it done', text: 'The spare disk arrived.' }, by: 'system' });
+    // A step written before today's rules for words takes its proof when it is sent again as it stands: it is never asked a second time.
+    const late = 'The host was swapped after the first steps.';
+    await fileStep(t.ctx, session, 'ADA-1', { late, steps: [{ title: 'Read the host log', needs: 'hands', unseen: UNSEEN }] }, 's2');
+    const old = '**Read ADA-2 at https://host.example/logs**';
+    await t.ctx.db.query("update item_rows set questions = jsonb_set(questions #- '{0,unseen}', '{0,text}', to_jsonb($1::text)) where key = 'ADA-1'", [old]);
+    const again = await fileStep(t.ctx, session, 'ADA-1', { late, steps: [{ title: 'Read ADA-2 at https://host.example/logs', needs: 'hands', unseen: UNSEEN }] }, 's3');
+    expect(again.line).toContain('now says how the hub can tell');
+    expect((await item('ADA-1')).questions.map((q) => [q.text, q.unseen])).toEqual([[old, UNSEEN]]);
   });
 
   test('a step ends with nobody at its card: an event that names what its check watches looks now, the pass after a save looks at the rest, and each end is counted', async () => {
@@ -244,7 +252,8 @@ describe('a step a person must do', () => {
     expect((await t.ctx.db.query("select 1 from item_events where type = 'noted' and data ->> 'to' = 'run-aaaa1111' and data ->> 'text' like '%\"done\": true%'")).length).toBe(1);
     // With its run gone, the session that waits is woken to try, and its wait holds: a try that fails is still woken by the answer.
     await release(t.ctx, session, 'ADA-1', undefined, 'r1');
-    expect(await changed('e5', 'https://vault.example/secrets/disk-key/v4')).toMatchObject({ kept: 1 });
+    // A report that names the thing under a label, or with an escape in it, still names the thing.
+    expect(await changed('e5', 'https://vault.example/secrets%2Fdisk-key?label=prod')).toMatchObject({ kept: 1 });
     expect(await item('ADA-1')).toMatchObject({ waiter: { run: 'run-aaaa1111' }, resume: { run: 'run-aaaa1111', woke: true } });
     // Only the side that asked ends it on its own try, and it is counted as its own sight after a report.
     const bea = await t.bearer('bea');

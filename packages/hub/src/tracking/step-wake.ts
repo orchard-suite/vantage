@@ -62,12 +62,25 @@ const ASKING = "questions <> '[]'::jsonb and class <> 'done' and jsonb_path_exis
 /** Steps a pass reads with no report: one that looks at this hub, and for the clock's net one that looks at the catalog too. */
 const READS = { saved: "jsonb_path_exists(questions, '$[*].check.hub')", net: "jsonb_path_exists(questions, '$[*].check ? (exists(@.hub) || exists(@.catalog))')" } as const;
 
-const plain = (address: string): string => address.trim().toLowerCase().replace(/[/#]+$/, '');
+/** An address as two systems would both write it: no escapes, one case, no trailing edge. */
+function plain(address: string): string {
+  const trimmed = address.trim();
+  let read = trimmed;
+  try {
+    read = decodeURIComponent(trimmed);
+  } catch {
+    // Not an escaped address: it is read as written.
+  }
+  return read.toLowerCase().replace(/[/#?]+$/, '');
+}
 
-/** Whether one address is the other, or sits inside it: a secret's new version names its secret, and a part of a page names its page. */
+const EDGES = ['/', '#', '?'] as const;
+const inside = (x: string, y: string): boolean => EDGES.some((edge) => x.startsWith(`${y}${edge}`));
+
+/** Whether one address is the other, or sits inside it: a secret's new version names its secret, a part of a page names its page, and a setting under one label names its setting. */
 function within(a: string, b: string): boolean {
   const [x, y] = [plain(a), plain(b)];
-  return x === y || x.startsWith(`${y}/`) || x.startsWith(`${y}#`) || y.startsWith(`${x}/`) || y.startsWith(`${x}#`);
+  return x === y || inside(x, y) || inside(y, x);
 }
 
 /** Whether a thing a report names is one a step looks at or watches. */
