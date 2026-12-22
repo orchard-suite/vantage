@@ -54,6 +54,8 @@ export function frictionText(s: Score, f: Finders | null): string {
   const kinds = new Map<string, number>();
   for (const d of s.days) for (const [k, n] of Object.entries(d.steps)) kinds.set(k, (kinds.get(k) ?? 0) + n);
   L.push(...(kinds.size ? [...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `- ${k === 'unnamed' ? 'not named' : k}: ${n}`) : ['None.']));
+  const ended = (how: string): number => s.days.reduce((n, d) => n + (d.stepsEnded[how] ?? 0), 0);
+  L.push('', `How they ended: the hub found ${ended('found')} done, you said you did ${ended('did')}, you said why you cannot for ${ended('cannot')}, and ${ended('withdrawn')} were taken back by who asked.`);
   L.push('', '## Filed', '', '| Day | Filed | Closed the same day | Share |', '|---|---|---|---|');
   for (const d of s.days) if (d.filed) L.push(`| ${d.day} | ${d.filed} | ${d.sameDay} | ${share(d.sameDay, d.filed)} |`);
   L.push('', '## Finders', '');

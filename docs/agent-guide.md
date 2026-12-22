@@ -5777,8 +5777,9 @@ note you may change has Edit or retract under it.
   answers that are each the best, sent as choices; `"yours"`, a fact
   only the person holds, answered in words. A step only the person can
   do with their own hands or sign-in is never a question: send it with
-  `task`, as steps, each with its `needs`, so its card says why it is
-  theirs and ends with one press. The hub refuses any other question
+  `task`, as steps, each with its `needs` and how the hub can tell it is
+  done, so its card says why it is theirs and ends by itself where the
+  hub can see. The hub refuses any other question
   from an agent, and the refusal says what to do in its place. Leave to start, to go on,
   or to take the next part is never asked: go on. Where an item is
   filed, which epic it serves, who owns it, and whether agents
@@ -5914,7 +5915,7 @@ note you may change has Edit or retract under it.
   answer. With no run working the item, Sprout writes it from the card.
   Each press counts against whoever wrote the card: a card that needs
   explaining was written badly.
-- `{"item": "SW-12", "task": {"steps": [{"title": "Sign in to the build host's console", "needs": "sign-in"}, {"title": "Publish the status edition", "needs": "act", "act": "status"}]}}`
+- `{"item": "SW-12", "task": {"steps": [{"title": "Turn the checkout flag on in the ops console", "needs": "sign-in", "check": {"connector": "ops", "path": "/flags/checkout", "read": "$.enabled", "pass": ["true"], "found": "The checkout flag is on."}}, {"title": "Call the carrier about the late pallet", "needs": "hands", "unseen": "The call happens on your own phone."}, {"title": "Publish the status edition", "needs": "act", "act": "status"}]}}`
   hands a person every step only they can do, at once (VAN-3188). An
   ask is never an item: the steps are one card on the item they block,
   with a row and a button for each, and no item is filed for them. A
@@ -5926,12 +5927,17 @@ note you may change has Edit or retract under it.
   or `act`, an act the hub keeps from agents, named in `act` (`fold`,
   `status`, `undo-run`, `run`, `job`). An `act` step's row offers
   Let my agents do this: one press grants the act once (see Acts
-  granted once), and you take it from then. The card goes to the person
+  granted once), and you take it from then. Each step also says how the
+  hub can tell it is done, with `check`, or why no machine can, with
+  `unseen` (guide#a-step-proves-itself): the hub looks by itself and ends
+  a step it finds done, so nobody is asked whether they did what a
+  machine can see. The card goes to the person
   a question would ask (or `to`: an email, or `team:<slug>`), shows each
-  title in bold and its `body` under it, and has I did it and I cannot
-  on each row, with room for a note. The item stays in its state and
+  title in bold and its `body` under it, and has I cannot on each row,
+  with room for a note. A row the hub checks has Check again; a row it
+  cannot see has I did it. The item stays in its state and
   waits on them, under Do in their Inbox and on its own page. Each
-  press clears its row, and you hear it as you hear any answer. When
+  step that ends clears its row, and you hear it as you hear any answer. When
   they cannot do it, they say why in words, and you hear that. The same
   step sent again changes nothing. A step found after the person already
   answered a step of the same run is refused unless you say in `late`
@@ -5948,8 +5954,9 @@ note you may change has Edit or retract under it.
   `needs: act` step with no `act` that names a record with an open one,
   or a record that waits for its ruling. The refusal hands you the
   links: name each in your reply, as its link, with the press it takes. Send one card for one wish, never a question and a step for the
-  same thing. When you tell the person, say where they act and what
-  they press: do the steps and press I did it on the item. Never tell
+  same thing. When you tell the person, say where they act: do the
+  steps on the item, where the hub ends each one it can see and they
+  press I did it on the rest. Never tell
   them to answer in the conversation what the item asks.
 - `{"item": "SW-12", "task": {"steps": [{"title": "Give the build host's deploy token", "needs": "secret", "body": "Make one on the build host's Tokens page, with deploy rights alone."}]}}`
   asks a person for a secret (VAN-2044). Never ask for one in a
@@ -6016,6 +6023,65 @@ note you may change has Edit or retract under it.
   under it), `delegated=true|false`, `due=soon|overdue`, `watcher=me`,
   `working=me` (your agents' live runs), and `open=true`. A row and a
   card carry `due: {date, overdue, soon}` for a type that reads it.
+
+### A step proves itself
+
+A person is never asked whether they did what a machine can see
+(VAN-3188). Each step you send says how the hub can tell it is done,
+with `check`, and the hub looks by itself: when the card is made, each
+time its person opens it, when they come back to it, when they press
+Check again, when something says the thing changed, and on its own
+clock every few minutes. So a step ends with nobody at its card. A look
+that passes ends the step, as an answer from
+the hub with the check's `found` words, and you hear it as you hear any
+answer. A step already done when you send it never reaches the person:
+the answer to your call says which ones the hub found done. A row the
+hub checks has no I did it.
+
+A check names one place to look and what done reads as there:
+
+- `{"hub": "SHOP-2001#status", "has": "accepted", "found": "The record is accepted."}`
+  reads an address on this hub, as `vantage_read` takes one. It passes
+  when the text there `has` the words, or with `lacks`, when it no
+  longer has them. Name an address you can read now; the hub reads it
+  as your person from then on.
+- `{"connector": "ops", "path": "/flags/checkout", "read": "$.enabled", "pass": ["true"], "found": "The checkout flag is on."}`
+  has an `http` connector make a GET with its own headers and secrets,
+  as a named check does (guide#checks), on each of its runs and when
+  the card opens. `read` is a JSONPath into the answer, and `pass` the
+  values that mean done, each as text. Only an author of the connector's space may
+  name it.
+- `{"url": "https://ops.example.com/flags/checkout", "read": "$.enabled", "pass": ["true"], "found": "The checkout flag is on."}`
+  is read with a GET as the step's own person, with their rights and
+  never a key of the hub's. A hub with nothing that reads as a person
+  says so on the row and keeps I did it there.
+
+`found` is one sentence a person reads, 200 characters at most: what
+the hub saw, never "check passed". Write the narrowest check that is
+true only when the step is done.
+
+Check what the step is for, not the act. A step that asks for a token
+is done when the thing that needed the token works, so look there: a
+check that only sees the token arrive passes on a wrong one. When the
+place the check reads is not what the person will change, name what
+they will change in `watch`, at most five, each by the address its own
+system gives it:
+`"watch": ["https://vault.example/secrets/api-token"]`. The estate
+tells the hub when one changes, and the hub looks at once. The event
+is only a hint: the step still ends on what the check reads. A change
+on this hub wakes a `hub` check by itself.
+
+Only when no machine can see the step, send `unseen` in place of
+`check`: why, in one line the person reads. Its row keeps I did it, as
+their word. A step with neither is refused. A `secret` step, and an
+`act` step that names its `act`, take neither: the hub sees them end on
+the card.
+
+An open step with no check takes one when the side that asked sends the
+same step again, with the same title and body and a `check` or an
+`unseen`. A place the hub cannot read when it looks, such as a
+connector that cannot run, shows why on the row and keeps I did it
+there, so a check that breaks never traps a person.
 
 ### Runs
 

@@ -104,7 +104,14 @@ and then stop.
 Steps come all at once. Before you build, list every act only your
 person can do for this job (a sign-in, an act in the world, an act the
 hub keeps from agents) and send them in one `vantage_item` `task` call:
-one card, a button for each. An act the hub refuses you names itself; its
+one card, a row for each. Each step says how the hub can tell it is
+done (`check`), and the hub ends it by itself; send `unseen`, with why,
+only where no machine can see (`guide#a-step-proves-itself`). Check what
+the step is for, never the act: that the sign-in works, not that a
+secret was typed. Name what changes outside the check's own place in
+`watch`, so a change there wakes the look. Never ask
+your person whether they did what you or the hub can look up. An act
+the hub refuses you names itself; its
 row lets your person grant it once, and from then you take it. Never end
 a reply with "Keep this conversation open": the hub sends it back while
 an ask has no card. A ruling names every accepted record on its ground,

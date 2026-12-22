@@ -21,6 +21,7 @@ import { classOf, stateOf, takesBack } from '../tracking/kinds.ts';
 import { cardFactsOf, waysOf } from './card-facts.ts';
 import { askCard } from '../decisions/ask.ts';
 import { askedOf, cardOf, questionFor, stepsFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
+import { foundSteps, stepLooks } from '../tracking/step-checks.ts';
 import { asksNote, isTriageMove, membersOf, movesOnFirst, openMoves, type MoveOption } from '../tracking/gate.ts';
 import { parseProposal, resolveProposal, staleKeys, againstOf } from '../tracking/proposal.ts';
 import { changeCard, type ChangeCard } from '../tracking/proposal-card.ts';
@@ -207,8 +208,10 @@ export async function questionOf(ctx: AppContext, who: { readonly userId: string
   const by: Asker = agent ? { kind: 'agent', name: agent, live: !!f.item.claim } : person ? { kind: 'person', name: person } : { kind: 'hub' };
   // The hub writes what led here, what each answer starts, and what stays stuck (VAN-0014 point 2).
   // Every open step on the item that asks the reader is one card, a button for each (VAN-3188).
-  const steps = q.step ? stepsFor(f.item, who) : [];
-  return { card: { ...cardOf(q), ...(steps.length ? { steps } : {}), ...(await cardFactsOf(ctx, f, q, who.userId)), ...(await waysOf(ctx, f.item, q.id)) }, by, at: q.at };
+  const looks = q.step ? await stepLooks(ctx, f.item) : undefined;
+  const steps = q.step ? stepsFor(f.item, who).map((s) => (looks?.has(s.id) ? { ...s, look: looks.get(s.id) } : s)) : [];
+  const found = steps.length ? await foundSteps(ctx.dbRead, f.item.id) : [];
+  return { card: { ...cardOf(q), ...(steps.length ? { steps } : {}), ...(found.length ? { found } : {}), ...(await cardFactsOf(ctx, f, q, who.userId)), ...(await waysOf(ctx, f.item, q.id)) }, by, at: q.at };
 }
 
 /** The newest note on an item: what an agent that let go says is left (VAN-5024). */

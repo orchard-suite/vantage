@@ -164,6 +164,7 @@ export const CheckAnswerSchema = z
     pass: z.boolean(),
     read: z.string().max(200).optional(),
     error: z.string().max(500).optional(),
+    missing: z.literal(true).optional().describe('The call worked and what it asked for is not there: the service answered 404, or its answer holds nothing at the path. A failed call that says nothing of the kind leaves it out'),
   })
   .strict();
 export type CheckAnswer = z.output<typeof CheckAnswerSchema>;

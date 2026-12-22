@@ -12,6 +12,7 @@ import { TIME_SEEN, timeSeenBy } from '../tracking/time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
 import { mayChangeNote, type NoteChanger } from '../tracking/note-fix.ts';
+import { STEP_FOUND } from '../tracking/question-shape.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
 import { DONE, RELEASED, RUN_ACTED, RUN_ENDED, maskedWords } from '../tracking/event-text.ts';
 import { people } from '../tracking/read.ts';
@@ -193,7 +194,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(d.choices ? `asked, offering ${d.choices.map((c) => c.label).join(', ')}` : d.options ? `asked, offering ${d.options.join(', ')}` : 'asked', [], { text: d.text });
         break;
       case 'answered':
-        push(d.answer !== undefined ? `answered ${d.answer}` : d.picks ? `answered ${d.picks.join(', ')}` : 'answered', [], d.text ? { text: d.text } : {});
+        push(d.answer === STEP_FOUND ? 'found a step done' : d.answer !== undefined ? `answered ${d.answer}` : d.picks ? `answered ${d.picks.join(', ')}` : 'answered', [], d.text ? { text: d.text } : {});
         break;
       case 'withdrawn':
         push('withdrew its question', [], { text: d.note });

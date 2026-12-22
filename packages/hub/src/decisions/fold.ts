@@ -21,6 +21,7 @@ import type { Db } from '../db/db.ts';
 import { audit } from '../audit.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { queueDetectors } from '../insights/queue.ts';
+import { wakeSteps } from '../tracking/step-wake.ts';
 import { queueStalePass } from '../jobs/stale-queue.ts';
 import { link } from '../tracking/link-write.ts';
 import { mustRule } from './authority.ts';
@@ -136,6 +137,7 @@ export async function foldDecision(ctx: AppContext, p: Principal, ref: string, i
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: whoOf(p), what: 'decision.fold', surface: p.surface, target: `decision:${stays.id}`, details: { from, into, aliases, rewritten: rewrote.map((x) => x.source), cannot: cannot.map((x) => x.source), items: moved } });
   ctx.log.info('decision.fold', { from, into, rewritten: rewrote.length, cannot: cannot.length, items: moved.length });
   await queueDetectors(ctx, p.orgId);
+  await wakeSteps(ctx, p.orgId);
   await queueStalePass(ctx.db, p.orgId);
   return { ...base, rewritten: rewrote, cannot, items: moved, itemsCannot };
 }

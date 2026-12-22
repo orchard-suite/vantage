@@ -759,6 +759,16 @@ events from the broker to the hub is such an app, registered like any
 module. Route `/api/v1/events` around the front door with the rest of
 `/api/v1/` (bearer tokens only).
 
+A step ends by itself when the estate says the thing it waits on
+changed. Have the forwarder, or the catalog's action for the event, send
+`vantage.things.changed` with data `{ "things": [...] }`: the address
+of each thing that changed, as its own system names it. For a new
+version of a Key Vault secret that is the secret's URL, the `Id` in
+the event Azure sends. The hub looks again at each open step whose
+check reads or watches one of them, and ends a step only on what the
+look reads; the event carries no authority. With no event wired, a
+step still ends when its card is opened and on the hub's own clock.
+
 A tracker mirror reads a ticket when its tracker says it changed. Point
 the tracker's webhook (Jira: issue created, updated, and deleted) at the
 estate's broker, and have the forwarder send each as one event of type

@@ -72,8 +72,10 @@ describe("the hub's task", () => {
   };
 
   test('takes each shape the guide documents', () => {
-    expect(refusals({ steps: [{ title: 'Sign in to the build host console', needs: 'sign-in' }, { title: 'Publish the status edition', needs: 'act', act: 'status' }] })).toEqual([]);
-    expect(refusals({ steps: [{ title: 'Plug in the key', body: 'The one in the top drawer', needs: 'hands' }], to: 'team:ops', late: 'The key was found only after the first step' })).toEqual([]);
+    const check = { connector: 'ops', path: '/flags/checkout', read: '$.enabled', pass: ['true'], found: 'The checkout flag is on.' };
+    expect(refusals({ steps: [{ title: 'Turn the checkout flag on in the ops console', needs: 'sign-in', check }, { title: 'Publish the status edition', needs: 'act', act: 'status' }] })).toEqual([]);
+    expect(refusals({ steps: [{ title: 'Accept the record', needs: 'act', check: { hub: 'SHOP-2001#status', has: 'accepted', found: 'The record is accepted.' } }] })).toEqual([]);
+    expect(refusals({ steps: [{ title: 'Plug in the key', body: 'The one in the top drawer', needs: 'hands', unseen: 'The key is in a drawer.' }], to: 'team:ops', late: 'The key was found only after the first step' })).toEqual([]);
   });
 
   test('refuses a wrong shape once, naming every fault and the shape that passes', () => {

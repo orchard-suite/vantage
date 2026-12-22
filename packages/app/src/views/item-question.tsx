@@ -32,7 +32,7 @@
  * open with one press of "More about this", on the same card. The Inbox
  * and Today draw the card whole.
  */
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { AskCard, CardChoice, Explained, StepCard } from '../../../hub/src/tracking/questions.ts';
 import type { Asked } from '../../../hub/src/web/item-acts.ts';
@@ -45,6 +45,7 @@ import { send as post } from '../lib/api.ts';
 import { QuestionPanel } from '../chat/composer/question-panel.tsx';
 import type { PendingQuestion } from '../chat/composer/pending-questions.ts';
 import { normalizeSelectedOptionValues, setPendingUserInputCustomAnswer, togglePendingUserInputOptionSelection, type PendingUserInputDraftAnswer } from '../chat/composer/pending-user-input.ts';
+import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 
@@ -60,6 +61,62 @@ const NEEDS: Readonly<Record<NonNullable<StepCard['needs']>, string>> = { 'sign-
 
 /** Where a step's typed secret is sent: beside where its answer goes. */
 const secretApi = (api: string): string => api.replace(/\/answer$/, '/secret');
+
+/** Where the card asks the hub to check its steps: beside where an answer goes. */
+const lookApi = (api: string): string => api.replace(/\/answer$/, '/steps/look');
+
+/** Why the hub cannot check a step, so its person's word ends it; nothing when the hub checks it, or the step says no way to tell. */
+const blindTo = (s: StepCard): string | undefined => s.unseen ?? (s.look?.state === 'cannot-see' ? s.look.why : undefined);
+
+/** Whether the hub checks the step by itself, so nobody is asked if it is done. */
+const checked = (s: StepCard): boolean => !!s.look && s.look.state !== 'cannot-see';
+
+/**
+ * Has the hub check the card's steps (VAN-3188): as the card opens, when
+ * its person comes back to the page, and when they ask. A check that fails
+ * leaves the card as it is. `again` is the person's own ask, which checks
+ * even what was checked a moment ago.
+ */
+function useStepChecks(api: string, watched: boolean): { readonly checking: boolean; readonly again: () => void } {
+  const acts = useActs();
+  const live = useRef(acts);
+  live.current = acts;
+  const flying = useRef(false);
+  const [checking, setChecking] = useState(false);
+  const check = useCallback(
+    async (now: boolean): Promise<void> => {
+      if (flying.current) return;
+      flying.current = true;
+      if (now) setChecking(true);
+      try {
+        const a = await post<{ readonly found: readonly string[]; readonly queued: number }>('POST', lookApi(api), now ? { now: true } : {});
+        if (a.found.length) live.current.say(`The hub found it done. ${a.found.join(' ')}`);
+        else if (now) live.current.say(a.queued ? 'The hub is checking. This card changes when it has an answer.' : 'Not done yet.');
+        if (a.found.length || now) await live.current.refresh();
+      } catch {
+        if (now) live.current.say('The hub could not check just now.');
+      } finally {
+        flying.current = false;
+        setChecking(false);
+      }
+    },
+    [api],
+  );
+  useEffect(() => {
+    if (!watched) return;
+    void check(false);
+    const back = (): void => {
+      if (document.visibilityState === 'visible') void check(false);
+    };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('focus', back);
+    return () => {
+      document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('focus', back);
+    };
+  }, [watched, check]);
+  return { checking, again: () => void check(true) };
+}
 
 /**
  * The box a step that asks for a secret takes it in (VAN-2044). The value
@@ -92,10 +149,13 @@ function SecretEntry({ busy, onStore }: { readonly busy: boolean; readonly onSto
 /**
  * Every step a job needs from its person, as one card (VAN-3188): a row
  * for each, with its words, why only the person can do it, and its own
- * buttons. I did it ends that step, with the box below as its note; I
- * cannot sends the box as why. A step that is an act a person may grant
- * their agents offers that too: the grant, and the step answered so its
- * agent takes the act itself from then on.
+ * buttons. A step the hub checks by itself says what the hub last saw and
+ * offers Check again, never I did it: the hub ends it when it finds it
+ * done. I did it ends a step the hub cannot check, with the box below as
+ * its note; I cannot sends the box as why. A step that is an act a person
+ * may grant their agents offers that too: the grant, and the step answered
+ * so its agent takes the act itself from then on. What the hub found done
+ * among the steps asked beside these folds under the list.
  */
 function StepList({ card, onDone }: { readonly card: AskCard & { readonly steps: readonly StepCard[] }; readonly onDone?: ((said: string) => void) | undefined }) {
   const w = useWrite();
@@ -104,6 +164,8 @@ function StepList({ card, onDone }: { readonly card: AskCard & { readonly steps:
   const words = note.trim();
   const did = card.choices[0]?.label ?? 'I did it';
   const open = card.steps.filter((s) => !gone.includes(s.id));
+  const hub = useStepChecks(card.api, card.steps.some((s) => s.look));
+  const found = card.found ?? [];
   // A step that is not the last goes from the card; the last ends the card as any answer does.
   const answer = (s: StepCard, body: Record<string, unknown>, said: string, api: string = card.api): Promise<boolean> => {
     const last = open.every((x) => x.id === s.id);
@@ -130,6 +192,8 @@ function StepList({ card, onDone }: { readonly card: AskCard & { readonly steps:
                 {s.late ? `${s.needs ? '. ' : ''}New since your last steps: ${s.late}` : null}
               </p>
             ) : null}
+            {checked(s) ? <p className="iq-look">{s.look?.state === 'looking' ? 'The hub is checking this.' : 'Not done yet. The hub checks each time you open this card.'}</p> : null}
+            {blindTo(s) ? <p className="iq-look">The hub cannot check this. {blindTo(s)}</p> : null}
             {s.needs === 'secret' ? <SecretEntry busy={w.busy} onStore={(value) => answer(s, { value }, 'Stored where only the asker can read it.', secretApi(card.api))} /> : null}
             <span className="iq-acts">
               {s.act ? (
@@ -140,7 +204,12 @@ function StepList({ card, onDone }: { readonly card: AskCard & { readonly steps:
               <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => void answer(s, { text: words }, 'Sent why you cannot.')}>
                 I cannot
               </button>
-              {s.needs === 'secret' ? null : (
+              {checked(s) ? (
+                <button type="button" className="btn sm" disabled={w.busy || hub.checking} onClick={hub.again}>
+                  <Icon name="refresh" size={14} />
+                  {hub.checking ? 'Checking' : 'Check again'}
+                </button>
+              ) : s.needs === 'secret' ? null : (
                 <button type="button" className="btn primary sm" disabled={w.busy} onClick={() => void answer(s, { option: did, ...(words ? { text: words } : {}) }, 'Marked as done.')}>
                   {did}
                 </button>
@@ -149,6 +218,19 @@ function StepList({ card, onDone }: { readonly card: AskCard & { readonly steps:
           </li>
         ))}
       </ol>
+      {found.length ? (
+        <details className="iq-found">
+          <summary>
+            <Icon name="check" size={14} />
+            The hub found {found.length === 1 ? 'one other step' : `${found.length} other steps`} already done
+          </summary>
+          <ul>
+            {found.map((f, i) => (
+              <li key={i}>{f}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
       <div className="iq-box">
         <textarea className="field" rows={1} maxLength={4000} aria-label={cardBox(card)} placeholder={cardBox(card)} value={note} onChange={(e) => setNote(e.currentTarget.value)} />
         <span className="iq-said">This box is a note that goes with the next step you press. If you cannot do one, say why here and press I cannot.</span>

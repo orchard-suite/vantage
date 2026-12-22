@@ -14,6 +14,7 @@ import { jobHere, movesOnFirst, namesWork, personBarred, shapedMoves, type Membe
 import type { SomeLevels } from './steps.ts';
 import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
+import { STEP_FOUND } from './question-shape.ts';
 import type { ItemNoticeKind } from './notice-kinds.ts';
 import { asks } from './questions.ts';
 import type { CitedLine } from './align-shape.ts';
@@ -271,7 +272,7 @@ function eventNotices(input: NoticeInput): Notice[] {
       // An answer tells whoever asked, the item's holders, and its watchers, so the work goes on.
       const q = before?.questions.find((x) => x.id === data.asked);
       const said = [data.answer ?? data.picks?.join(', '), data.text].filter(Boolean).join(': ');
-      out.push({ kind: 'answered', to: [...(q?.by ? [q.by] : []), ...after.holders, ...(after.claim ? [after.claim.userId] : []), ...after.watchers], title: `${by} answered on ${k}: ${title}`, text: clip(said || 'The question on it is answered.') });
+      out.push({ kind: 'answered', to: [...(q?.by ? [q.by] : []), ...after.holders, ...(after.claim ? [after.claim.userId] : []), ...after.watchers], title: data.answer === STEP_FOUND ? `The hub found a step done on ${k}: ${title}` : `${by} answered on ${k}: ${title}`, text: clip(data.answer === STEP_FOUND ? (data.text ?? STEP_FOUND) : said || 'The question on it is answered.') });
       if (data.text) mention(data.text);
       break;
     }

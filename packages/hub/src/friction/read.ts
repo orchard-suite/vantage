@@ -29,6 +29,8 @@ export interface Day {
   /** Questions asked on items, by what they ask: ruling, choice, yours, unsorted, person, hub. */
   readonly items: Readonly<Record<string, number>>;
   readonly steps: Readonly<Record<string, number>>;
+  /** Steps that ended, by how: found (the hub saw it done), did, cannot, withdrawn. */
+  readonly stepsEnded: Readonly<Record<string, number>>;
   readonly filed: number;
   readonly sameDay: number;
   readonly runs: { readonly finished: number; readonly stopped: number; readonly restarted: number; readonly sentBack: number };
@@ -183,6 +185,7 @@ export function daysOf(rows: readonly KeptRow[], first: string, today: string): 
       chat: told ? { asked: sum(MEASURE.asked), told } : null,
       items: parts(MEASURE.itemAsked),
       steps: parts(MEASURE.step),
+      stepsEnded: parts(MEASURE.stepEnded),
       filed: sum(MEASURE.filed),
       sameDay: sum(MEASURE.sameDay),
       runs: { finished: sum(MEASURE.run, 'finished'), stopped: sum(MEASURE.run, 'stopped'), restarted: sum(MEASURE.run, 'restarted'), sentBack: sum(MEASURE.run, 'sent-back') },

@@ -30,9 +30,9 @@ export async function callCheck(ctx: Pick<ConnectorContext, 'fetch' | 'signal' |
       ...(body !== undefined ? { body } : {}),
       signal: AbortSignal.any([ctx.signal, AbortSignal.timeout(c.timeout * 1000)]),
     });
-    if (!res.ok) return { ...at, pass: false, error: `the service answered ${res.status}` };
+    if (!res.ok) return { ...at, pass: false, error: `the service answered ${res.status}`, ...(res.status === 404 ? { missing: true as const } : {}) };
     const value = select((await res.json()) as unknown, c.read)[0];
-    if (value === undefined || value === null) return { ...at, pass: false, error: `the answer has nothing at ${c.read}` };
+    if (value === undefined || value === null) return { ...at, pass: false, error: `the answer has nothing at ${c.read}`, missing: true };
     const pass = c.pass.some((p) => p === value || String(p) === String(value));
     return { ...at, pass, read: shown(value) };
   } catch (e) {

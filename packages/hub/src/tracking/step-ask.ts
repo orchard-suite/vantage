@@ -1,10 +1,13 @@
 /**
  * Steps a person must do (VAN-3188). An ask is never an item: each step is
  * a question marked as a step on the work it blocks, with the step's words,
- * why only the person can do it, and one choice, that the person did it.
- * Every open step on the item meets the person as one card. The work reads as
- * waiting on them until they press it, or say in words why they cannot;
- * either clears the card, and what waits on it goes on as on any answer.
+ * why only the person can do it, and how the hub can tell it is done: a
+ * check the hub looks at by itself (step-checks.ts), or why no machine can
+ * see it. Every open step on the item meets the person as one card. The
+ * work reads as waiting on them until the hub finds each step done, they
+ * press the one choice of a step no machine can see, or they say in words
+ * why they cannot; each clears the step, and what waits on it goes on as
+ * on any answer.
  */
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
@@ -14,10 +17,13 @@ import { findItem, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { ownerOf } from './owner.ts';
-import { STEP_DONE, stepShape } from './question-shape.ts';
+import { STEP_DONE, stepShape, type QuestionShape } from './question-shape.ts';
+import type { EventData, Question } from './state.ts';
+import { askingSide } from './still-asked.ts';
+import { lookAtSteps, refuseCheck, type StepsLooked } from './step-checks.ts';
 import { refuseAsked } from './step-asked.ts';
 import { NO_DROP } from './step-secret.ts';
-import { GRANT_ACTS, STEP_NEEDS, STEPS_MAX, type GrantAct, type StepNeeds } from '@vantage/mcp';
+import { GRANT_ACTS, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, seenByHub, type GrantAct, type StepCheck, type StepNeeds } from '@vantage/mcp';
 import { maybe } from '../db/db.ts';
 import { askedEvent, askedOf, plainQuestion, refuseRunQuestion, titled } from './questions.ts';
 import { WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from './state.ts';
@@ -29,6 +35,10 @@ export interface StepLine {
   readonly body?: string | undefined;
   readonly needs?: StepNeeds | undefined;
   readonly act?: GrantAct | undefined;
+  /** How the hub tells it is done by itself. */
+  readonly check?: StepCheck | undefined;
+  /** Why no machine can see whether it is done, in place of a check. */
+  readonly unseen?: string | undefined;
 }
 
 /** One step the hub took: it always says why only the person can do it. */
@@ -60,8 +70,29 @@ export function stepsOf(input: StepInput): CheckedStep[] {
     if (!STEP_NEEDS.includes(l.needs)) throw badRequest(`needs is one of ${STEP_NEEDS.join(', ')}`);
     if (l.act && l.needs !== 'act') throw badRequest(`the step "${title}" names act ${l.act}, so its needs is act`);
     if (l.act && !GRANT_ACTS.includes(l.act)) throw badRequest(`act is one a person may grant their agents: ${GRANT_ACTS.join(', ')}`);
-    return { title, ...(l.body?.trim() ? { body: l.body.trim() } : {}), needs: l.needs, ...(l.act ? { act: l.act } : {}) };
+    return { title, ...(l.body?.trim() ? { body: l.body.trim() } : {}), needs: l.needs, ...(l.act ? { act: l.act } : {}), ...provenBy(title, l) };
   });
+}
+
+/** How to say a step's proof, as a refusal names it. */
+const PROOF_RULE = `A person is never asked whether they did what a machine can see (VAN-3188). Send check: one place to look and what done reads as there, {"hub": "an address on this hub", "has" or "lacks": "words", "found": "what a pass means"}, or {"connector": "an http connector", "path": "/x", "read": "$.path", "pass": ["text"], "found": "..."}, or {"url": "https://...", "read": "$.path", "pass": ["text"], "found": "..."} read as the person. Only when no machine can see it, send unseen: why, in a line they read (guide#a-step-proves-itself)`;
+
+/** A step's check or its reason for none, checked: one of them, unless the hub sees the step end by itself. */
+function provenBy(title: string, l: StepLine): Pick<CheckedStep, 'check' | 'unseen'> {
+  const unseen = l.unseen?.trim() || undefined;
+  if (seenByHub(l)) {
+    if (l.check || unseen) throw badRequest(`the step "${title}" ends on its card, where the hub sees it: a secret is typed there and an act is granted there. Send neither check nor unseen with it`);
+    return {};
+  }
+  if (l.check && unseen) throw badRequest(`the step "${title}" sends check or unseen, never both. ${PROOF_RULE}`);
+  if (!l.check && !unseen) throw badRequest(`the step "${title}" says how the hub can tell it is done. ${PROOF_RULE}`);
+  if (unseen) {
+    if (unseen.length > STEP_LINE_MAX || unseen.includes('\n')) throw badRequest(`unseen is one line of at most ${STEP_LINE_MAX} characters, on the step "${title}"`);
+    return { unseen };
+  }
+  const parsed = StepCheckSchema.safeParse(l.check);
+  if (!parsed.success) throw badRequest(`the check on the step "${title}" is refused (${parsed.error.issues.map((i) => i.message).join('; ')}). ${PROOF_RULE}`);
+  return { check: parsed.data };
 }
 
 /** Whether this run already asked steps on the item that its person has done: a new one is late, and says why. */
@@ -96,22 +127,43 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
   const late = input.late?.trim() || undefined;
   const isLate = !!p.run && (await askedBefore(ctx, f.item.id, p.run));
   if (isLate && !late) throw badRequest(`your run already asked its person for steps on ${f.item.key}, and they did them. A job brings every step it needs at the start, so say why this one could not be known then: late, in a line. It shows on the card`);
+  for (const l of lines) if (l.check) await refuseCheck(ctx, p, f.item, l.title, l.check);
   const named = input.to ? [await ownerOf(ctx.db, p, input.to)] : undefined;
   const asked = await Promise.all(
     lines.map(async (l) => {
       const words = stepText(l.title, l.body);
       plainQuestion(words);
       refuseRunQuestion(words);
-      return { line: l, ...(await titled(ctx, p, words, stepShape(f.item.key, { needs: l.needs, ...(l.act ? { act: l.act } : {}), ...(isLate && late ? { late } : {}) }))) };
+      return { line: l, ...(await titled(ctx, p, words, stepShape(f.item.key, { needs: l.needs, ...(l.act ? { act: l.act } : {}), ...(isLate && late ? { late } : {}), ...(l.check ? { check: l.check } : {}), ...(l.unseen ? { unseen: l.unseen } : {}) }))) };
     }),
   );
-  return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+  const written = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
-    const fresh = asked.filter((a) => !s.questions.some((q) => q.step && q.text === a.text));
-    if (!fresh.length) return { events: [], line: `unchanged: ${s.key} already asks its person for ${asked.length === 1 ? 'the same step' : 'the same steps'}`, key: s.key, named: (x) => namedBy(def, x, members) };
-    const to = named ?? askedOf(def, s, p.userId, 'yours');
-    if (!to.length) throw badRequest(`${s.key} names nobody to do the steps; name them with to (an email, or team:<slug>)`);
-    const titles = fresh.map((a) => a.line.title).join('; ');
-    return { events: fresh.map((a) => ({ id: s.id, data: askedEvent(p, a.text, to, a.shape) })), line: `${s.key} asks its person to do ${fresh.length === 1 ? 'a step' : `${fresh.length} steps`}: ${titles}; they are one card on ${s.key}, a button for each, with no item of their own. It stays in ${s.state} and waits until they press "${STEP_DONE}" on each; withdraw takes one back by its title`, key: s.key, named: (x) => namedBy(def, x, members) };
+    const open = (a: (typeof asked)[number]): Question | undefined => s.questions.find((q) => q.step && q.text === a.text);
+    const fresh = asked.filter((a) => !open(a));
+    // The same step sent again by the side that asked gives the open step its proof: a check, or why none can see it.
+    const proved = asked.flatMap((a) => {
+      const q = open(a);
+      return q && askingSide(q, s, p) && !sameProof(q, a.shape) ? [{ q, a }] : [];
+    });
+    if (!fresh.length && !proved.length) return { events: [], line: `unchanged: ${s.key} already asks its person for ${asked.length === 1 ? 'the same step' : 'the same steps'}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    const to = fresh.length ? (named ?? askedOf(def, s, p.userId, 'yours')) : [];
+    if (fresh.length && !to.length) throw badRequest(`${s.key} names nobody to do the steps; name them with to (an email, or team:<slug>)`);
+    const events: EventData[] = [...proved.map(({ q, a }): EventData => ({ type: 'reworded', asked: q.id, text: a.text, ...a.shape, ...(q.late ? { late: q.late } : {}) })), ...fresh.map((a) => askedEvent(p, a.text, to, a.shape))];
+    const said = [
+      ...(fresh.length ? [`asks its person to do ${fresh.length === 1 ? 'a step' : `${fresh.length} steps`}: ${fresh.map((a) => a.line.title).join('; ')}; they are one card on ${s.key}, a row for each, with no item of their own`] : []),
+      ...(proved.length ? [`${proved.length === 1 ? 'its open step' : `${proved.length} of its open steps`} now ${proved.length === 1 ? 'says' : 'say'} how the hub can tell: ${proved.map(({ a }) => a.line.title).join('; ')}`] : []),
+    ];
+    return { events: events.map((data) => ({ id: s.id, data })), line: `${s.key} ${said.join('; and ')}. It stays in ${s.state}. The hub looks at each step that has a check by itself and ends it when it passes; a step no machine can see waits until its person presses "${STEP_DONE}". Withdraw takes one back by its title`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
+  if (written.status !== 'done') return written;
+  // The first look comes with the card: a step already done never reaches its person.
+  const looked = await lookAtSteps(ctx, await findItem(ctx, p, ref), { when: 'made', who: p.userId }).catch((err: unknown): StepsLooked => {
+    ctx.log.warn('step.look.failed', { item: f.item.key, error: err instanceof Error ? err.message : String(err) });
+    return { found: [], queued: 0 };
+  });
+  return looked.found.length ? { ...written, line: `${written.line}. The hub looked at once and found ${looked.found.length === 1 ? 'one' : looked.found.length} already done, so it never asks: ${looked.found.join(' ')}` } : written;
 }
+
+/** Whether an open step already carries the proof a step sent again names. */
+const sameProof = (q: Question, shape: QuestionShape): boolean => JSON.stringify(q.check ?? null) === JSON.stringify(shape.check ?? null) && (q.unseen ?? '') === (shape.unseen ?? '');
