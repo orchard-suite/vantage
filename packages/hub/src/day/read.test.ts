@@ -77,7 +77,8 @@ describe("a person's day", () => {
     const day = await readDay(t.ctx, ada.principal);
     expect(day.day).toBe(dayOf());
     expect(day.activity.map((a) => [a.kind, a.title]).sort()).toEqual([['mail-in', SUBJECT], ['meeting', 'Comet standup']]);
-    expect(day.gaps).toEqual([]);
+    // Mail reads; tools that read no Teams chat or channel say so for Teams alone.
+    expect(day.gaps).toEqual([{ source: 'teams', gap: 'unreached' }, { source: 'channels', gap: 'unreached' }]);
     expect(called.some((c) => c.tool === 'mail.draft' || c.tool === 'ledger.balance')).toBe(false);
     // A path is tried on each read once, then goes straight to the one that reached it.
     const sent = called.filter((c) => c.path === '/v1.0/me/mailFolders/sentitems/messages');
@@ -116,12 +117,12 @@ describe("a person's day", () => {
     expect(await refreshCopies(t.ctx)).toBe(1);
     const day = await readDay(t.ctx, ada.principal);
     expect(day.activity.map((a) => a.title)).toContain(SUBJECT);
-    expect(day.gaps).toEqual([]);
+    expect(day.gaps.filter((g) => g.source === 'microsoft')).toEqual([]);
   });
 
   test('the day says why it holds nothing from Microsoft 365: no sign-in, the switch off, or no tool there; and the hub calls nothing as them', async () => {
     const unsigned = await world(false);
-    expect((await readDay(unsigned.t.ctx, unsigned.ada.principal)).gaps).toMatchObject([{ source: 'microsoft', gap: 'sign-in' }]);
+    expect((await readDay(unsigned.t.ctx, unsigned.ada.principal)).gaps.filter((g) => g.source === 'microsoft')).toMatchObject([{ source: 'microsoft', gap: 'sign-in' }]);
     expect(unsigned.called).toEqual([]);
 
     // Switched off, the copy forgets every word it held, and the day says why it holds none.
@@ -130,11 +131,11 @@ describe("a person's day", () => {
     await off.t.json('/api/v1/switches/mail', { method: 'PUT', headers: off.ada.headers, body: JSON.stringify({ on: false }) });
     expect(await holding(off.t.ctx.db)).toEqual([]);
     const day = await readDay(off.t.ctx, off.ada.principal);
-    expect(day.gaps).toEqual([{ source: 'microsoft', gap: 'off' }]);
+    expect(day.gaps.filter((g) => g.source === 'microsoft')).toEqual([{ source: 'microsoft', gap: 'off' }]);
     expect(day.activity).toEqual([]);
 
     const elsewhere = await world(true, [{ id: 'mail.read', tier: 'person' }, { id: 'ledger.balance', tier: 'machine' }]);
-    expect((await readDay(elsewhere.t.ctx, elsewhere.ada.principal)).gaps).toEqual([{ source: 'microsoft', gap: 'unreached' }]);
+    expect((await readDay(elsewhere.t.ctx, elsewhere.ada.principal)).gaps.filter((g) => g.source === 'microsoft')).toEqual([{ source: 'microsoft', gap: 'unreached' }]);
     expect(elsewhere.called).toEqual([]);
   });
 
@@ -157,13 +158,13 @@ describe("a person's day", () => {
     expect((await personNotifications(t.ctx, bob.principal.userId)).filter((n) => n.kind === 'tools')).toEqual([]);
     await t.ctx.db.query("update day_copies set read_at = now() - interval '2 minutes'");
     await refreshCopies(t.ctx);
-    expect((await readDay(t.ctx, bob.principal)).gaps).toEqual([{ source: 'microsoft', gap: 'waiting' }]);
+    expect((await readDay(t.ctx, bob.principal)).gaps.filter((g) => g.source === 'microsoft')).toEqual([{ source: 'microsoft', gap: 'waiting' }]);
 
     // The admin turns version 4 on: the next read of Today has the day again, with no other step.
     net.also = (c) => answer?.(c);
     expect((await t.json('/api/v1/switches/mail', { method: 'PUT', headers: ada.headers, body: JSON.stringify({ on: true, version: 4 }) })).status).toBe(200);
     const back = await readDay(t.ctx, bob.principal);
-    expect(back.gaps).toEqual([]);
+    expect(back.gaps.filter((g) => g.source === 'microsoft')).toEqual([]);
     expect(back.activity.map((a) => a.title)).toContain(SUBJECT);
     expect(await switchNet(t.ctx, ada.principal.orgId)).toEqual({ read: 1, behind: 0, told: 0 });
   });

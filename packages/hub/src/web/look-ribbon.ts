@@ -9,7 +9,10 @@
  * solid, tentative an outline. A mail's dot says where it came from: a ring
  * from outside, a small dot sorted into Other, an amber halo from the
  * manager, a red corner marked important, struck through when deleted or
- * archived since.
+ * archived since. A Teams chat is a speech bubble, its tail toward the
+ * line, and a channel's post a bubble with #. Under each lane's name a
+ * small button opens what the lane shows; it takes the accent once the
+ * person changed it.
  */
 export const RIBBON_CSS = `
 .rb-box{position:relative;border-radius:var(--r-l);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
@@ -147,6 +150,54 @@ export const RIBBON_CSS = `
 .rb-pop .dd-ppl{margin:4px 0 10px;padding-top:10px}
 .rb-pop .dd-list{max-height:260px;margin:6px 0 0}
 .rb-while{margin:10px 0 0;font-size:var(--fs-s);color:var(--muted)}
+.rb-dot.m-said{border-radius:50% 50% 50% 0}
+.rb-dot.m-said.m-out{border-radius:0 50% 50% 50%}
+.rb-dot.m-said.m-face{border-radius:var(--r-s) var(--r-s) var(--r-s) 0}
+.rb-dot.m-said.m-out.m-face{border-radius:0 var(--r-s) var(--r-s) var(--r-s)}
+.rb-dot.m-said.m-face img{border-radius:inherit}
+.rb-dot.m-chan:not(.m-face){width:16px;height:16px;margin:-2px 0 0 -8px;display:grid;place-items:center;color:var(--panel);font:var(--w-strong) 9px/1 var(--font)}
+.rb-hash{position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:var(--r-xs);display:grid;place-items:center;background:var(--k);box-shadow:0 0 0 1.5px var(--panel);color:var(--panel);font:var(--w-strong) 7px/1 var(--font);font-style:normal}
+.rb-filt{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;height:20px;margin-top:2px;padding:0 7px;border:0;border-radius:var(--r-s);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);font:var(--w-medium) var(--fs-xs)/1 var(--font);cursor:pointer;white-space:nowrap}
+.rb-filt:hover,.rb-filt[aria-expanded=true]{color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink2)}
+.rb-filt.on{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent-ink)}
+.rb-filt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lf-pop{width:360px;max-height:min(560px,80vh);overflow:auto}
+.lf-pop::before{content:none}
+.lf-g{padding:10px 0;border-top:1px solid var(--line)}
+.lf-g:first-of-type{border-top:0;padding-top:4px}
+.lf-gt{display:flex;justify-content:space-between;margin:0 0 6px;color:var(--muted);font:var(--w-medium) var(--fs-xs)/1.3 var(--font);letter-spacing:var(--caps-track);text-transform:uppercase}
+.lf-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0}
+.lf-l{display:flex;flex-direction:column;gap:2px;min-width:0;color:var(--ink);font-size:var(--fs-s)}
+.lf-l small{color:var(--muted);font-size:var(--fs-xs);line-height:1.35}
+.lf-src{display:inline-flex;align-items:center;gap:7px}
+.lf-src svg{color:var(--muted)}
+.lf-hash{width:13px;text-align:center;color:var(--muted);font-weight:var(--w-strong)}
+.lf-off .lf-src{color:var(--faint)}
+.lf-seg{flex:none;flex-wrap:nowrap}
+.lf-seg>button{height:22px;padding:0 9px;font-size:var(--fs-xs)}
+.lf-seg>button:disabled{cursor:default;opacity:.5}
+.lf-chips{display:flex;flex-wrap:wrap;gap:5px;padding:3px 0}
+.lf-chip{height:24px;padding:0 10px;border:0;border-radius:var(--r-pill);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line2);color:var(--muted);font:var(--w-medium) var(--fs-xs)/1 var(--font);cursor:pointer}
+.lf-chip[aria-pressed=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent-ink)}
+.lf-chip:disabled{cursor:default}
+.lf-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:3px 0;color:var(--ink);font-size:var(--fs-s)}
+.lf-radios{display:flex;flex-direction:column;gap:2px}
+.lf-radio{display:flex;align-items:flex-start;gap:9px;padding:5px 0;border:0;background:none;color:var(--ink);font:inherit;font-size:var(--fs-s);text-align:left;cursor:pointer}
+.lf-radio i{flex:none;width:14px;height:14px;margin-top:2px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line2)}
+.lf-radio[aria-checked=true] i{box-shadow:inset 0 0 0 4px var(--accent)}
+.lf-radio span{display:flex;flex-direction:column;gap:2px}
+.lf-radio small{color:var(--muted);font-size:var(--fs-xs)}
+.lf-hid{margin:2px 0 0;padding:9px 10px;border-radius:var(--r-m);background:var(--sunken);color:var(--ink2);font-size:var(--fs-xs);line-height:1.45}
+.lf-show{padding:0;border:0;background:none;color:var(--accent-ink);font:inherit;font-weight:var(--w-medium);text-decoration:underline;cursor:pointer}
+.lf-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.lf-pop button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rb-said{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto;margin:8px 0 0;padding:10px 0 0;border-top:1px solid var(--line);list-style:none}
+.rb-said li{display:grid;grid-template-columns:auto 1fr;gap:1px 8px;font-size:var(--fs-s);line-height:1.4}
+.rb-said li .rb-mono{grid-row:span 2;color:var(--muted);font-size:var(--fs-xs)}
+.rb-said li b{color:var(--ink);font-weight:var(--w-medium)}
+.rb-said li>span:last-child{color:var(--ink2);overflow-wrap:anywhere;white-space:pre-line}
+.rb-said li.me b{color:var(--k)}
+.rb-said .rb-said-none{display:block;color:var(--muted)}
 .dd-chip.c-mgr{background:color-mix(in srgb,var(--path-amber) 18%,var(--panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--path-amber) 50%,transparent);color:var(--ink)}
 .dd-chip.c-imp{background:var(--bad-bg);box-shadow:none;color:var(--bad-ink)}
 .dd-chip.c-ext{background:none}
@@ -160,7 +211,8 @@ export const RIBBON_CSS = `
 .dd-chip.c-acc{background:var(--accent-soft);box-shadow:none;color:var(--accent-ink)}
 .rb-box.narrow .rb-scroll{--name:52px}
 .rb-box.narrow .rb-name{align-items:center;padding:0 6px}
-.rb-box.narrow .rb-name b span,.rb-box.narrow .rb-name>span{display:none}
+.rb-box.narrow .rb-name b span,.rb-box.narrow .rb-name>span,.rb-box.narrow .rb-filt span{display:none}
+.rb-box.narrow .rb-filt{align-self:center;width:28px;height:24px;justify-content:center;padding:0}
 .rb-box.narrow .rb-name b svg{width:16px;height:16px}
 .rb-box.narrow .rb-head{padding:10px 12px}
 .rb-box.narrow .rb-slot .btn.sm,.rb-box.narrow .rb-pa .btn{min-height:44px}

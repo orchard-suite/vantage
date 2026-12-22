@@ -23,6 +23,8 @@ export const KIND: Readonly<Record<Kind, { readonly word: string; readonly many:
   made: { word: 'Made for you', many: 'made', icon: 'bulb' },
   'mail-in': { word: 'Mail in', many: 'came in', icon: 'inbox' },
   'mail-out': { word: 'Sent', many: 'sent', icon: 'send' },
+  'said-in': { word: 'Teams message', many: 'chats', icon: 'chat' },
+  'said-out': { word: 'You wrote', many: 'written', icon: 'send' },
   closed: { word: 'Closed', many: 'closed', icon: 'check' },
   asked: { word: 'Asked of you', many: 'asks', icon: 'inbox' },
   run: { word: 'Agent run', many: 'runs', icon: 'bot' },
@@ -86,6 +88,8 @@ export function sayOne(a: Activity): string {
   if (a.kind === 'mail-in') return `${a.who[0] ?? 'Someone'}: ${a.title}`;
   if (a.kind === 'mail-out') return `To ${a.who.join(', ') || 'nobody named'}: ${a.title}`;
   if (a.kind === 'closed') return `${a.key ? `${a.key} ` : ''}${a.title}`;
+  if (a.kind === 'said-in') return `${a.who[0] ?? 'Someone'} ${a.channel ? `in # ${a.title}` : 'in Teams'}`;
+  if (a.kind === 'said-out') return a.channel ? `You in # ${a.title}` : `You to ${a.who.join(', ') || a.title}`;
   return talkName(a);
 }
 
@@ -228,6 +232,8 @@ export function ItemRow({ a, clock }: { readonly a: Activity; readonly clock: (a
         )}
         {a.kind === 'mail-in' ? <small>From {a.who[0] ?? 'someone'}</small> : null}
         {a.kind === 'mail-out' ? <small>To {a.who.join(', ') || 'nobody named'}</small> : null}
+        {a.kind === 'said-in' ? <small>{a.channel ? `${a.who[0] ?? 'Someone'} in # ${a.channel}` : `From ${a.who[0] ?? 'someone'}`}</small> : null}
+        {a.kind === 'said-out' ? <small>{a.channel ? `You in # ${a.channel}` : `To ${a.who.join(', ') || 'the chat'}`}</small> : null}
         {a.kind === 'closed' && a.byAgent ? <small>By your agent</small> : null}
       </span>
     </li>

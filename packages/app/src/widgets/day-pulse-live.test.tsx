@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, setSystemTime, test } from 'bun:
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { DayModel } from '../../../hub/src/day/model.ts';
+import { DAY_LANES } from '../../../hub/src/day/lanes.ts';
 import { minuteOf } from '../../../hub/src/day/pulse-model.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { hearPerson } from '../lib/person-stream.ts';
@@ -49,9 +50,11 @@ const model: DayModel = {
   zone: 'UTC',
   at: new Date(now).toISOString(),
   own: false,
-  fold: { chapters: [], beside: [], counts: { in: 0, out: 0, talks: 0, talkMinutes: 0, closed: 0, asked: 0, settled: 0, runs: 0, made: 0 } },
+  fold: { chapters: [], beside: [], counts: { in: 0, out: 0, saidIn: 0, saidOut: 0, talks: 0, talkMinutes: 0, closed: 0, asked: 0, settled: 0, runs: 0, made: 0 } },
   gaps: [],
   sees: ['run'],
+  lanes: DAY_LANES,
+  hidden: { bots: [], alerts: 0 },
   pulse: { bins: [[NOW - 2, 3, [0]]], sources: [SOURCE] },
 };
 

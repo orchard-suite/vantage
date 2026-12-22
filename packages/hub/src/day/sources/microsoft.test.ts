@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { DayWindow, ProductAnswer, ProductCall } from '../activity.ts';
-import { calendar, calls, durationMs, forgetMeetings, joinOf, transcriptOf } from './microsoft.ts';
+import { calendar, forgetMeetings, joinOf, transcriptOf } from './microsoft.ts';
+import { chatDay, durationMs, forgetTeams } from './microsoft-teams.ts';
+import { forgetChannels, roomDay } from './microsoft-channels.ts';
+import { DAY_LANES, laneFilter } from '../lanes.ts';
 import { domainsOf, forgetFolders, mailIn, mailOut, outsideOf, pairReplies, selfOf } from './microsoft-mail.ts';
 
 const W: DayWindow = { day: '2026-12-11', start: new Date('2026-12-11T06:00:00Z'), end: new Date('2026-12-12T06:00:00Z') };
@@ -23,6 +26,8 @@ function recorded(answers: Record<string, unknown>): { call: ProductCall; asked:
 beforeEach(() => {
   forgetMeetings();
   forgetFolders();
+  forgetTeams();
+  forgetChannels();
 });
 
 const NO_MARKS = { folders: new Map(), domains: new Set<string>() };
@@ -158,15 +163,19 @@ describe('the Microsoft 365 source', () => {
         { id: 'e4', subject: 'Sick time', start: { dateTime: '2026-12-11T13:00:00' }, end: { dateTime: '2026-12-11T21:00:00' }, showAs: 'oof', organizer: { emailAddress: { name: 'Payroll', address: 'payroll@example.com' } }, attendees: [{ emailAddress: { name: 'Sam', address: 'user@example.com' } }] },
         { id: 'e5', subject: 'Vendor review', start: { dateTime: '2026-12-11T17:00:00' }, end: { dateTime: '2026-12-11T18:00:00' }, showAs: 'tentative', location: { displayName: 'https://globex.zoom.us/j/812' }, attendees: [{ emailAddress: { name: 'Hal', address: 'hal@globex.example' } }] },
         { id: 'e6', subject: 'FYI invite', start: { dateTime: '2026-12-11T18:00:00' }, end: { dateTime: '2026-12-11T18:30:00' }, showAs: 'free', attendees: [{ emailAddress: { name: 'Hal', address: 'hal@globex.example' } }] },
+        { id: 'e8', subject: 'Skipped standup', start: { dateTime: '2026-12-11T15:00:00' }, end: { dateTime: '2026-12-11T15:15:00' }, showAs: 'busy', responseStatus: { response: 'declined' }, attendees: [{ emailAddress: { name: 'Hal', address: 'hal@globex.example' } }] },
       ],
     };
     const { call, asked } = recorded({ '/v1.0/me/calendarView': events, '/v1.0/me/onlineMeetings': { value: [{ id: 'om1' }] }, '/v1.0/me/onlineMeetings/om1/transcripts': { value: [{ id: 't1', createdDateTime: '2026-12-11T20:03:00Z' }] } });
     const got = await calendar(call, W, NOW, ME);
-    expect(got.map((m) => [m.kind, m.title, m.at, m.end, m.show, m.joins, m.transcript, m.who, m.href, m.allDay])).toEqual([
-      ['meeting', 'Ember design review', '2026-12-11T19:00:00.000Z', '2026-12-11T20:00:00.000Z', 'busy', 'teams', 'ready', ['Dee', 'Eve'], 'https://outlook.example.com/e1', undefined],
-      ['entry', 'Holiday', '2026-12-11T06:00:00.000Z', '2026-12-12T06:00:00.000Z', 'free', undefined, undefined, [], undefined, true],
-      ['entry', 'Sick time', '2026-12-11T13:00:00.000Z', '2026-12-11T21:00:00.000Z', 'oof', undefined, undefined, ['Payroll'], undefined, undefined],
-      ['meeting', 'Vendor review', '2026-12-11T17:00:00.000Z', '2026-12-11T18:00:00.000Z', 'tentative', 'zoom', undefined, ['Hal'], undefined, undefined],
+    // A meeting left free or declined stands, marked so, for the person's picks to show or hide; an entry they declined holds none of their time.
+    expect(got.map((m) => [m.kind, m.title, m.at, m.end, m.show, m.joins, m.transcript, m.who, m.href, m.allDay, m.declined])).toEqual([
+      ['meeting', 'Ember design review', '2026-12-11T19:00:00.000Z', '2026-12-11T20:00:00.000Z', 'busy', 'teams', 'ready', ['Dee', 'Eve'], 'https://outlook.example.com/e1', undefined, undefined],
+      ['entry', 'Holiday', '2026-12-11T06:00:00.000Z', '2026-12-12T06:00:00.000Z', 'free', undefined, undefined, [], undefined, true, undefined],
+      ['entry', 'Sick time', '2026-12-11T13:00:00.000Z', '2026-12-11T21:00:00.000Z', 'oof', undefined, undefined, ['Payroll'], undefined, undefined, undefined],
+      ['meeting', 'Vendor review', '2026-12-11T17:00:00.000Z', '2026-12-11T18:00:00.000Z', 'tentative', 'zoom', undefined, ['Hal'], undefined, undefined, undefined],
+      ['meeting', 'FYI invite', '2026-12-11T18:00:00.000Z', '2026-12-11T18:30:00.000Z', 'free', undefined, undefined, ['Hal'], undefined, undefined, undefined],
+      ['meeting', 'Skipped standup', '2026-12-11T15:00:00.000Z', '2026-12-11T15:15:00.000Z', 'busy', undefined, undefined, ['Hal'], undefined, undefined, true],
     ]);
     expect(got[0]!.join).toBe(JOIN);
     const before = asked.length;
@@ -221,7 +230,64 @@ describe('the Microsoft 365 source', () => {
         ],
       },
     });
-    expect(await calls(call, W, ME)).toEqual([{ id: 'call:x1', kind: 'call', at: '2026-12-11T17:00:00.000Z', end: '2026-12-11T17:12:00.000Z', title: 'Hal', who: ['Hal'], people: 2, dir: 'out', href: 'https://teams.example.com/c1' }]);
+    expect((await chatDay(call, W, 'user@example.com')).filter((a) => a.kind === 'call')).toEqual([{ id: 'call:x1', kind: 'call', at: '2026-12-11T17:00:00.000Z', end: '2026-12-11T17:12:00.000Z', title: 'Hal', who: ['Hal'], people: 2, dir: 'out', href: 'https://teams.example.com/c1' }]);
+  });
+
+  test("a chat's messages: a colleague's came to the person, theirs answers it, and an app's post, a card alone, and a system line are no person's", async () => {
+    const T = 'tenant-home';
+    const user = (id: string, displayName: string, tenantId = T) => ({ user: { id, displayName, tenantId } });
+    const { call } = recorded({
+      '/v1.0/me/chats': { value: [{ id: 'c1', chatType: 'oneOnOne', topic: null, webUrl: 'https://teams.example.com/c1', lastMessagePreview: { createdDateTime: '2026-12-11T15:00:00Z' }, members: [{ displayName: 'Sam Sample', email: 'user@example.com', userId: 'u-me', tenantId: T }, { displayName: 'Ada', email: 'ada@example.com', userId: 'u-ada', tenantId: T }] }] },
+      '/v1.0/me/chats/c1/messages': {
+        value: [
+          { id: 'm1', messageType: 'message', createdDateTime: '2026-12-11T14:00:00Z', from: user('u-ada', 'Ada'), body: { content: '<p>Is the preview pinned?</p>' } },
+          { id: 'm2', messageType: 'message', createdDateTime: '2026-12-11T14:05:00Z', from: user('u-me', 'Sam Sample'), body: { content: 'yes' } },
+          { id: 'm3', messageType: 'message', createdDateTime: '2026-12-11T14:06:00Z', from: { application: { id: 'a1', displayName: 'Workflows' } }, attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive' }] },
+          { id: 'm4', messageType: 'message', createdDateTime: '2026-12-11T14:07:00Z', from: user('u-ada', 'Ada'), body: { content: '<attachment id="k1"></attachment>' }, attachments: [{ contentType: 'application/vnd.microsoft.card.adaptive' }] },
+          { id: 'm5', messageType: 'systemEventMessage', createdDateTime: '2026-12-11T14:08:00Z' },
+          { id: 'm6', messageType: 'message', createdDateTime: '2026-12-11T14:09:00Z', from: user('u-hal', 'Hal', 'tenant-globex'), body: { content: 'hello from Globex' } },
+          { id: 'm7', messageType: 'message', createdDateTime: '2026-12-11T14:10:00Z', deletedDateTime: '2026-12-11T14:11:00Z', from: user('u-ada', 'Ada') },
+        ],
+      },
+    });
+    const got = await chatDay(call, W, 'user@example.com');
+    expect(got.map((a) => [a.id, a.kind, a.who, a.title, a.photo, a.bot, a.outside, a.replyTo])).toEqual([
+      ['said:chat:c1/m1', 'said-in', ['Ada'], 'Ada', 'u-ada', undefined, undefined, undefined],
+      ['said:chat:c1/m2', 'said-out', ['Ada'], 'Ada', 'u-ada', undefined, undefined, 'said:chat:c1/m1'],
+      ['said:chat:c1/m3', 'said-in', ['Workflows'], 'Ada', undefined, true, undefined, undefined],
+      ['said:chat:c1/m4', 'said-in', ['Ada'], 'Ada', undefined, true, undefined, undefined],
+      ['said:chat:c1/m6', 'said-in', ['Hal'], 'Ada', undefined, undefined, true, undefined],
+    ]);
+    // The day keeps who, when, and where, never the words.
+    expect(JSON.stringify(got)).not.toContain('pinned');
+  });
+
+  test("a channel's posts say when they name the person or sit in a thread they posted in, and the default picks hide what no person wrote", () => {
+    const me = { id: 'u-me', tenant: 'tenant-home' };
+    const room = { team: 't1', channel: 'ch1', name: 'Platform › General' };
+    const by = (id: string, name: string) => ({ user: { id, displayName: name, tenantId: 'tenant-home' } });
+    const said = roomDay(
+      [
+        { id: 'p1', messageType: 'message', createdDateTime: '2026-12-11T15:00:00Z', from: by('u-bob', 'Bob'), mentions: [{ mentioned: { user: { id: 'u-me' } } }], replies: [{ id: 'r1', messageType: 'message', createdDateTime: '2026-12-11T15:05:00Z', from: by('u-me', 'Sam') }] },
+        { id: 'p2', messageType: 'message', createdDateTime: '2026-12-11T15:10:00Z', from: by('u-cy', 'Cy'), replies: [{ id: 'r2', messageType: 'message', createdDateTime: '2026-12-11T15:12:00Z', from: by('u-dee', 'Dee') }] },
+        { id: 'p3', messageType: 'message', createdDateTime: '2026-12-11T15:20:00Z', from: { application: { id: 'a2', displayName: 'Alerts' } } },
+        { id: 'p4', messageType: 'message', createdDateTime: '2026-12-10T15:20:00Z', from: by('u-cy', 'Cy') },
+      ],
+      room,
+      me,
+      W,
+    );
+    expect(said.map((a) => [a.id, a.kind, a.channel, a.title, a.mention, a.joined, a.bot])).toEqual([
+      ['said:post:t1/ch1/p1/p1', 'said-in', 'Platform › General', 'General', true, true, undefined],
+      ['said:post:t1/ch1/p1/r1', 'said-out', 'Platform › General', 'General', undefined, true, undefined],
+      ['said:post:t1/ch1/p2/p2', 'said-in', 'Platform › General', 'General', undefined, undefined, undefined],
+      ['said:post:t1/ch1/p2/r2', 'said-in', 'Platform › General', 'General', undefined, undefined, undefined],
+      ['said:post:t1/ch1/p3/p3', 'said-in', 'Platform › General', 'General', undefined, undefined, true],
+    ]);
+    const shown = laneFilter(said, DAY_LANES);
+    expect([shown.activity.map((a) => a.id), shown.hidden]).toEqual([['said:post:t1/ch1/p1/p1', 'said:post:t1/ch1/p1/r1', 'said:post:t1/ch1/p2/p2', 'said:post:t1/ch1/p2/r2'], { bots: [{ where: 'Platform › General', n: 1 }], alerts: 0 }]);
+    const mine = laneFilter(said, { ...DAY_LANES, comms: { ...DAY_LANES.comms, posts: 'mine' } });
+    expect(mine.activity.map((a) => a.id)).toEqual(['said:post:t1/ch1/p1/p1', 'said:post:t1/ch1/p1/r1']);
   });
 
   test('a call length reads as Teams writes it', () => {

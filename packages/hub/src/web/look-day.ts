@@ -10,7 +10,7 @@
  * own look is `look-ribbon.ts`.
  */
 export const DAY_CSS = `
-.dk-meeting{--k:var(--path-violet)}.dk-call{--k:var(--path-amber)}.dk-mail-in{--k:var(--path-blue)}.dk-mail-out{--k:var(--path-teal)}.dk-closed{--k:var(--path-emerald)}
+.dk-meeting{--k:var(--path-violet)}.dk-call{--k:var(--path-amber)}.dk-mail-in{--k:var(--path-blue)}.dk-mail-out{--k:var(--path-teal)}.dk-said-in{--k:var(--path-blue)}.dk-said-out{--k:var(--path-teal)}.dk-closed{--k:var(--path-emerald)}
 .dk-entry{--k:var(--path-slate)}.dk-made{--k:var(--path-pink)}.dk-run{--k:var(--path-slate)}.dk-asked{--k:var(--accent)}
 .td-day .td-arrows{align-items:center}
 .dd-open{display:inline-flex;align-items:center;gap:6px;height:28px;margin-right:6px;padding:0 11px;border:0;border-radius:var(--r-pill);background:none;box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink2);font:var(--w-medium) var(--fs-s)/1 var(--font);cursor:pointer;white-space:nowrap}

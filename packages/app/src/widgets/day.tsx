@@ -2,7 +2,8 @@
  * The day widget (VAN-5056, VAN-5057 point 2). At its large size, on a wide
  * screen, it is the stage across the top of Today: what is on now and next,
  * what came since the person last looked, and the ribbon with Calendar,
- * Mail, Work, Made for you, and Agents on an elastic axis. At its small
+ * Comms, Work, Made for you, and Agents on an elastic axis, each lane
+ * filtered by the person's own picks. At its small
  * size, and at its large size on a phone, it is an instrument: how many
  * conversations, a strip of the working hours, and the meeting just
  * ended. The full day is a press away at either size. The hub's own rows
@@ -11,9 +12,10 @@
  * shows soon after Teams posts it.
  */
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
+import type { DayLanes } from '../../../hub/src/day/lanes.ts';
 import type { DayGap } from '../../../hub/src/day/read.ts';
 import type { WidgetSize } from '../../../hub/src/widgets/kinds.ts';
 import { get, send } from '../lib/api.ts';
@@ -41,7 +43,10 @@ const GAP_SAYS: Readonly<Record<DayGap['gap'], string>> = {
 };
 
 /** The kinds a live source fills: while the tools are read, the page says so only when the day draws one of them. */
-const LIVE: readonly Activity['kind'][] = ['mail-in', 'mail-out', 'meeting', 'call', 'entry'];
+const LIVE: readonly Activity['kind'][] = ['mail-in', 'mail-out', 'said-in', 'said-out', 'meeting', 'call', 'entry'];
+
+/** Teams' own sources: what they cannot read is told in the Comms filter, beside the pick it greys, never at the top of the day. */
+const QUIET: readonly string[] = ['teams', 'channels'];
 
 /** How each gap is told: a sign-in is the person's own act, so it stands out and stays until done. */
 const GAP_TONE: Readonly<Record<DayGap['gap'], AlertTone>> = { 'sign-in': 'warn', off: 'info', unreached: 'info', waiting: 'info', failed: 'warn' };
@@ -51,7 +56,7 @@ function Gaps({ gaps, own, sees, empty }: { readonly gaps: readonly DayGap[]; re
   if (own) return sees.some((k) => LIVE.includes(k)) ? <p className="td-note">Reading your mail, meetings, and calls…</p> : null;
   return (
     <>
-      {gaps.map((g) =>
+      {gaps.filter((g) => !QUIET.includes(g.source)).map((g) =>
         g.gap === 'sign-in' && g.signIn ? (
           <Alert
             key={g.source}
@@ -137,7 +142,7 @@ function Strip({ m, now }: { readonly m: DayModel; readonly now: string | undefi
 /** What the day says in the small: its numbers, the strip, and the meeting just ended. */
 function Summary({ m, now, just, read }: { readonly m: DayModel; readonly now: string | undefined; readonly just: Activity | undefined; readonly read: (a: Activity) => void }) {
   const c = m.fold.counts;
-  const line = [c.in ? `${c.in} mail in` : '', c.closed ? `${c.closed} closed` : '', c.asked ? `${plural(c.asked, 'ask', 'asks')} came` : ''].filter(Boolean).join(', ');
+  const line = [c.in ? `${c.in} mail in` : '', c.saidIn ? plural(c.saidIn, 'chat') : '', c.closed ? `${c.closed} closed` : '', c.asked ? `${plural(c.asked, 'ask', 'asks')} came` : ''].filter(Boolean).join(', ');
   return (
     <>
       <div className="wg-v">
@@ -155,6 +160,12 @@ export function DayWidget({ size }: { readonly size: WidgetSize }) {
   const [day, setDay] = useState<string | undefined>();
   const [reading, setReading] = useState<Activity | undefined>();
   const [full, setFull] = useState(false);
+  const qc = useQueryClient();
+  // A lane's pick shows on its button at once, is kept for the person, and the day is read again through it.
+  const pick = (lanes: DayLanes): void => {
+    qc.setQueriesData<DayModel>({ queryKey: ['day'] }, (d) => (d ? { ...d, lanes } : d));
+    send('PUT', '/api/v1/me/prefs', { 'day.lanes': lanes }).finally(() => void qc.invalidateQueries({ queryKey: ['day'] }));
+  };
   const own = useQuery({ queryKey: ['day', day ?? 'today', 'own'], queryFn: ({ signal }) => get<DayModel>(dayUrl(day, true), signal), staleTime: 30_000, retry: false });
   const all = useQuery({ queryKey: ['day', day ?? 'today', 'all'], queryFn: ({ signal }) => get<DayModel>(dayUrl(day, false), signal), staleTime: 30_000, retry: false, refetchInterval: (q) => (q.state.data?.today ? AGAIN_MS : false), refetchOnWindowFocus: true });
   // Where the person was last away: told once per minute the page is open, so a reload never counts as a look.
@@ -195,7 +206,7 @@ export function DayWidget({ size }: { readonly size: WidgetSize }) {
           <Gaps gaps={m.gaps} own={!all.data && !all.isError} sees={m.sees} empty={!m.fold.chapters.length && !m.fold.beside.length} />
           {wide ? (
             <div className="dw-wide">
-              <Ribbon m={m} now={now} since={m.today ? look.data?.since ?? undefined : undefined} read={setReading} />
+              <Ribbon m={m} now={now} since={m.today ? look.data?.since ?? undefined : undefined} read={setReading} pick={pick} />
             </div>
           ) : null}
           <div className={wide ? 'dw-narrow' : 'dw-small'}>

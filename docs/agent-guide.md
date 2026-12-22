@@ -2139,7 +2139,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `goals`, `goals/<cut>` | the Goals place: your goals, a scope's on your own chain, or every goal you may see, nested, for a year (`#2027`) (guide#goals) |
 | `program/payments` | how a program is doing and what waits, in one card (guide#running-a-program) |
 | `favorites` | the spaces in Starred, at the top of the person's Spaces panel: `organization` (the `pinned` spaces, each `at` its position, 0 first, and whether a person may hide one, `hideable`), the person's own in order (`mine`), and the pins they hid (`hidden`). Its outline is the list as the panel draws it. `mine` and `hidden` are the caller's; `organization` is an admin's |
-| `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, from the hub's copy of what their own tools read (VAN-3192). `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
+| `day`, `day/<YYYY-MM-DD>` | the person's day so far, told in chapters: mail in and sent, meetings and calls with their transcripts, and items closed, with their Teams chats beside them, from the hub's copy of what their own tools read (VAN-3192). `day#<HH:MM>` reads one chapter or folded run in full; `day#transcript:<ref>` reads a meeting's transcript (guide#your-day) |
 | `time`, `timesheet` | the organization's expected hours, categories, and charge lines; your week of time by charge line, `timesheet/<day>` another week, `timesheet/<YYYY-MM>` a month (guide#time-and-timesheets) |
 | `hub` | the Control room for every system role (guide#system-roles): the hub as a map of what comes in, what it does, what goes out, and who runs it, each box with one number and a health; the traffic between them; what needs an admin, worst first; and the week's changes by people, with the restore call where one undoes it. `hub#needs-an-admin` reads one section |
 | `load`, `load/budgets` | what the hub spends its time on and holds, and what needs a look, for admins; `load/7d` and `load/30d` widen the day; the budgets that warn and refuse (guide#load-and-budgets) |
@@ -6837,8 +6837,8 @@ from the time system is the plan the timesheet shows beside it.
 ### Your day
 
 `day` is the person's day as Today's "Your day" draws it (VAN-5052), as
-the person who asks (VAN-3157). Mail, meetings, and calls come from their
-own Microsoft 365 through their tools at the gate, once an admin switches
+the person who asks (VAN-3157). Mail, meetings, calls, and Teams messages
+come from their own Microsoft 365 through their tools at the gate, once an admin switches
 on a personal template whose tools read Microsoft 365 and the person
 signs in for it; the items they closed come from the hub. The hub keeps a
 copy of what their tools read (VAN-3192) and answers from it: a day asked
@@ -6878,6 +6878,26 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   outside`, and when they cannot read the directory, none says `an
   alert`. A mail the person sent says the mail it answers (`replying to
   "<subject>"`).
+- Under `Teams`, each chat and channel thread the person had with real
+  people: who wrote and where (a chat's name, or `in <Team> › <Channel>`),
+  or `you wrote`, and how many messages, a run of one conversation's
+  messages each within 20 minutes of the last as one line, with its link
+  to Teams. Its marks: `names you`, `in a thread you posted in`, `from
+  outside`. The words are never kept and never in the day: the person
+  reads them in Teams, or on Today, where the card reads them live. A
+  channel post counts when it is in a team or a shared channel the person
+  is in. A post by a bot, an app, a Workflow, or a card with no words is
+  no person's and is left out.
+- The day follows the person's own picks for each lane (`day.lanes`, set
+  from the filter under each lane's name on Today): mail and Teams chats
+  and channels, each in and sent; real people only (on by default, it
+  leaves out bots and alert mailboxes); people outside the organization;
+  channel posts from anyone in the person's teams or only those that name
+  them or sit in a thread they posted in; Focused mail only; mail to them
+  rather than lists; and each other lane's kinds (meetings, calls, busy
+  and free time, declined meetings, meetings over 20 people; asks by what
+  they ask; what was made; runs that need them). A line `Real people only
+  hid ...` says how many bot posts and alert mails it left out.
 - Under `Asks you settled`, each ask the person answered, approved, or
   declined that day: when it came, how it was settled, and how long it
   sat. Under `Made for you`, what was written for the person that day:
@@ -6886,7 +6906,8 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   each with its link.
 - A day that cannot see the person's mail says why in a `Note:` line:
   the template is off, they have not signed in for their tools, or the
-  tools did not answer.
+  tools did not answer. Teams says so in its own `Note:` when the person's
+  tools read their mail but not their chats or channels.
 - `vantage_outline day` counts each type and lists the chapters.
 - The asks that came to the person and still wait, and the runs of
   agents that worked for them, are counted on the day's first line and
@@ -6897,12 +6918,16 @@ minute behind. A transcript is read live and kept nowhere. Another day is
   line over it with Join while a meeting is on or about to start, and
   what came since the person last looked; past hours that held nothing
   fold to a sliver and the hours outside work to a cap a press opens; a
-  calendar lane of each meeting and entry, a mail lane with each mail's
+  calendar lane of each meeting and entry, a Comms lane with each mail
+  and Teams chat (a chat is a speech bubble, a channel post a bubble with
+  #, one mark for a run of messages) and each mail's
   marks (a colleague's mail, in or sent, as their photo ringed in blue
   for in and teal for sent with an arrow for its way, the manager as an
   amber corner badge, an alert as a bell), a Work lane where each ask spans from when it came to when it
   was settled (asks that came together and stand the same are one span
-  with a count, whose card lists each), a Made for you lane, and the agents' runs. A mark opens a
+  with a count, whose card lists each), a Made for you lane, and the agents' runs.
+  Under each lane's name a button says what it shows and opens its
+  filter; it takes the accent once the person changed it. A mark opens a
   card over the ribbon where it was pressed, and the full day is a press
   away. On a phone the day is a small card: its numbers, the working
   hours as one strip, and the meeting just ended. A person downloads a

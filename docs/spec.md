@@ -1265,8 +1265,16 @@ export interface IndexTarget {
   up to three as room allows with a count of the rest. A block with
   room says its title beside them; a shorter one shows only the faces,
   with the full title on hover; an hour still to come that holds a meeting is as wide as a
-  lived hour, so a short meeting keeps room for its faces. A Mail lane: each mail
-  that came as a mark above a line and each one sent below it: a
+  lived hour, so a short meeting keeps room for its faces. A Comms lane
+  (VAN-5056): each mail and each Teams message from a real person that
+  came as a mark above a line and each one sent below it. A Teams chat is
+  a speech bubble and a post in a channel of a team the person is in, a
+  shared one among them, a bubble with #; a run of one conversation's
+  messages, each within 20 minutes of the last, is one mark that opens a
+  card with its messages, read live from Teams as the person and never
+  kept, and Open in Teams. A post by a bot, an app, a Workflow, or a card
+  with no words is no person's, kept in the copy but hidden by default. A
+  mail's mark: a
   colleague's photo (their initials when they have none) when the
   directory names the sender a person, a bell when it names an inside
   mailbox that is no person, a ring when it came from a domain the
@@ -1285,7 +1293,23 @@ export interface IndexTarget {
   at most with the live ones first: the one lane of runs (VAN-5059 point 8, VANW-1517) that
   Builders' open shipped column, an item's runs, and the `runs` widget kind draw too, from one
   layout (`runLane`), one drawer, and one reading of a run's span (`laneRunOf`). Each kind keeps its color, and a
-  lane shows only while a source fills it; a lane of a source read
+  lane shows only while a source fills it. Under each lane's name a
+  button says what the lane shows in two words and opens its filter; it
+  takes the accent once the person changed it from the default. Comms
+  picks mail, Teams chats, and Teams channels, each in and sent; real
+  people only (on by default), with a line that counts what it hid today
+  by channel and Show them; people outside the organization; channel
+  posts from anyone in the person's teams or only those that name them or
+  sit in a thread they posted in; Focused mail only; and mail to them
+  rather than lists. A Teams source the person's tools cannot read is
+  greyed there with why, never an alert over the day. Calendar picks
+  meetings, calls, busy blocks, and free time; accepted, tentative, and
+  declined; and hiding meetings over 20 people. Work picks asks waiting,
+  asks settled, and closes; asks by what they ask; and closes by the
+  person's agents. Made for you picks the journal, job reports, and
+  showcases. Agents picks the busy line, and every run or only those that
+  need the person. The picks are one preference that follows the person
+  (`day.lanes`), and the day an agent reads follows them too. A lane of a source read
   through the person's tools shows only once a read found that source
   reaches them, which the hub keeps for each person. A mark names itself
   on hover and opens a card over the ribbon at the mark: a meeting's

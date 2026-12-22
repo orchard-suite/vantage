@@ -12,11 +12,15 @@ import type { Principal } from '../auth/principal.ts';
 import type { GateSaid } from '../live/gate.ts';
 
 /**
- * The kinds a day holds: two of mail, two of talk, the work closed, the asks that came to the person, their agents' runs
- * (VAN-5057), the calendar entries that are no meeting (time off, a block of focus), and what was made for them: a journal
- * day, a job's delivery, a showcase.
+ * The kinds a day holds: two of mail, two of Teams messages (a chat's or a channel's), two of talk, the work closed, the asks
+ * that came to the person, their agents' runs (VAN-5057), the calendar entries that are no meeting (time off, a block of
+ * focus), and what was made for them: a journal day, a job's delivery, a showcase.
  */
-export type ActivityKind = 'mail-in' | 'mail-out' | 'meeting' | 'call' | 'closed' | 'asked' | 'run' | 'entry' | 'made';
+export type ActivityKind = 'mail-in' | 'mail-out' | 'said-in' | 'said-out' | 'meeting' | 'call' | 'closed' | 'asked' | 'run' | 'entry' | 'made';
+
+/** The kinds of the Comms lane: what came and went by mail and on Teams. */
+export const COMMS: readonly ActivityKind[] = ['mail-in', 'mail-out', 'said-in', 'said-out'];
+export const isSaid = (a: Pick<Activity, 'kind'>): boolean => a.kind === 'said-in' || a.kind === 'said-out';
 
 /** The kinds the fold tells as chapters; an ask and a run sit beside them, on lanes of their own. */
 export const CHAPTERED: readonly ActivityKind[] = ['mail-in', 'mail-out', 'meeting', 'call', 'closed'];
@@ -82,13 +86,26 @@ export interface Activity {
   /** A mail in from inside: from a mailbox that is no person (an alert), or from a colleague, by their directory id, which reads their photo. A mail out: its first recipient's id, when a colleague. */
   readonly alert?: boolean;
   readonly photo?: string;
+  /** A mail in that names the person in neither To nor Cc: it came through a list or a group. */
+  readonly listed?: boolean;
+  /** A meeting the person declined. */
+  readonly declined?: boolean;
+  /** A Teams message: the conversation it is in, which its card reads the words of, live: `chat:<chat>` or `post:<team>/<channel>/<first post>`. Its words are never kept. */
+  readonly conv?: string;
+  /** A Teams message in a channel: the team and channel, as "Team › Channel". None for a chat. */
+  readonly channel?: string;
+  /** A Teams message no person wrote: an app's or a bot's, a workflow's, or a card alone. */
+  readonly bot?: boolean;
+  /** A Teams message in a channel: it names the person, or it is in a thread they posted in. */
+  readonly mention?: boolean;
+  readonly joined?: boolean;
   /** A mail in: what the person last did with it, and the id of the sent mail of the day that answers it. */
   readonly answered?: 'replied' | 'forwarded';
   readonly answer?: string;
   /** A mail in: where it went since it came, and the folder's name when it was filed. */
   readonly moved?: MovedTo;
   readonly folder?: string;
-  /** A mail out: the id of the mail of the day it answers. */
+  /** A mail or a Teams message out: the id of the one of the day it answers. */
   readonly replyTo?: string;
   /** An ask: how it came off the person's plate; `end` is when. */
   readonly settled?: Settled;

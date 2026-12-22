@@ -16,6 +16,8 @@ import { foldDay, type DayFold } from './fold.ts';
 import { readDay, SOURCES, windowOf, type DayGap } from './read.ts';
 import { readPulse } from './pulse.ts';
 import type { DayPulse } from './pulse-model.ts';
+import { laneFilter, type DayHidden, type DayLanes } from './lanes.ts';
+import { readPrefs } from '../prefs/repo.ts';
 
 export interface DayModel {
   readonly day: string;
@@ -35,9 +37,16 @@ export interface DayModel {
   readonly gaps: readonly DayGap[];
   /** The kinds the day can see: Today draws a lane only for these. */
   readonly sees: readonly ActivityKind[];
-  /** How busy the person's agents were, minute by minute (VANW-1378); none when they made nothing that day. */
+  /** How busy the person's agents were, minute by minute (VANW-1378); none when they made nothing that day, or hid it. */
   readonly pulse?: DayPulse;
+  /** What each lane shows, as the person picked (`lanes.ts`); the fold holds only what they show. */
+  readonly lanes: DayLanes;
+  /** What "Real people only" hid. */
+  readonly hidden: DayHidden;
 }
+
+/** What the person picked for each lane of their day. */
+export const lanesOf = async (ctx: AppContext, p: Principal): Promise<DayLanes> => (await readPrefs(ctx.db, p.userId))['day.lanes'];
 
 /**
  * The kinds of every source that reaches the person. The hub's own always
@@ -99,7 +108,8 @@ export async function dayModel(ctx: AppContext, p: Principal, day: string = dayO
   const w = windowOf(day);
   const today = dayOf();
   const asked = own ? SOURCES.filter((s) => !s.live) : SOURCES;
-  const [read, pulse] = await Promise.all([readDay(ctx, p, w.day, asked), readPulse(ctx.db, p.userId, w)]);
+  const [read, pulse, lanes] = await Promise.all([readDay(ctx, p, w.day, asked), readPulse(ctx.db, p.userId, w), lanesOf(ctx, p)]);
+  const shown = laneFilter(read.activity, lanes);
   const next = shift(w.day, 1);
   const was = await lastReached(ctx, p);
   const reached = own ? was : await keepReached(ctx, p, read.gaps, was);
@@ -112,9 +122,11 @@ export async function dayModel(ctx: AppContext, p: Principal, day: string = dayO
     zone: timeZone(),
     at: read.at,
     own,
-    fold: foldDay(read.activity, Date.now()),
+    fold: foldDay(shown.activity, Date.now()),
     gaps: read.gaps,
     sees: seenBy(read.gaps, asked.map((s) => s.name), reached),
-    ...(pulse ? { pulse } : {}),
+    ...(pulse && lanes.agents.pulse ? { pulse } : {}),
+    lanes,
+    hidden: shown.hidden,
   };
 }

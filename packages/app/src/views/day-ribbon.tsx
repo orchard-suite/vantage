@@ -3,8 +3,10 @@
  * hours that held something or hold now are wide, quiet past hours fold to
  * a sliver, and the hours before and after work fold into a cap the person
  * opens with a press. Its lanes (`day-marks.tsx`), each drawn only while a
- * connected source fills it: Calendar, Mail, Work, Made for you, and
- * Agents, with how busy they were each minute (`day-pulse.tsx`). Over it, on today, what is on now and next and what came since
+ * connected source fills it: Calendar, Comms (mail and Teams), Work, Made
+ * for you, and Agents, with how busy they were each minute
+ * (`day-pulse.tsx`). Under each lane's name a button says what the lane
+ * shows and opens its filter (`day-lanes.tsx`). Over it, on today, what is on now and next and what came since
  * the person last looked (`day-now.tsx`). A press on a mark opens its card
  * over the ribbon at the mark (`day-pop.tsx`). The strip opens on now, or
  * on the working day of a past day; when now scrolls out of view, a button
@@ -13,14 +15,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
+import { COMMS } from '../../../hub/src/day/activity.ts';
+import type { DayLanes, LaneName } from '../../../hub/src/day/lanes.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
 import { axisOf, type Widths } from './day-axis.ts';
 import { activityOf, hourWord, isTalk, minutesIn } from './day-plot.ts';
-import { agentsLane, calendarLane, madeLane, mailLane, workLane, runsOf, type LaneIn, type MarkOf } from './day-marks.tsx';
+import { agentsLane, calendarLane, madeLane, commsLane, workLane, runsOf, type LaneIn, type MarkOf } from './day-marks.tsx';
 import { Pop, type Picked } from './day-pop.tsx';
 import { pulseBars } from './day-pulse.tsx';
 import { NowNext, Since } from './day-now.tsx';
 import { clockOf, plural } from './day-bits.tsx';
+import { LaneButton, LanePop } from './day-lanes.tsx';
 import { usePhotos } from './day-photos.ts';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 
@@ -36,7 +41,7 @@ const NOW_AT = 0.6;
 
 type Tip = { readonly el: HTMLElement; readonly text: string };
 
-function Name({ icon, k, name, sub }: { readonly icon: IconName; readonly k: string; readonly name: string; readonly sub: ReactNode }) {
+function Name({ icon, k, name, sub, filter }: { readonly icon: IconName; readonly k: string; readonly name: string; readonly sub: ReactNode; readonly filter?: ReactNode }) {
   return (
     <div className={`rb-name dk-${k}`}>
       <b>
@@ -44,11 +49,12 @@ function Name({ icon, k, name, sub }: { readonly icon: IconName; readonly k: str
         <span>{name}</span>
       </b>
       <span>{sub}</span>
+      {filter}
     </div>
   );
 }
 
-export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly now: string | undefined; readonly since: string | undefined; readonly read: (a: Activity) => void }) {
+export function Ribbon({ m, now, since, read, pick }: { readonly m: DayModel; readonly now: string | undefined; readonly since: string | undefined; readonly read: (a: Activity) => void; readonly pick?: (lanes: DayLanes) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<Omit<Picked, 'items'> | null>(null);
@@ -57,12 +63,13 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
   const [narrow, setNarrow] = useState(false);
   const [tick, setTick] = useState(0);
   const [away, setAway] = useState<'before' | 'after' | undefined>();
+  const [filter, setFilter] = useState<{ readonly lane: LaneName; readonly el: HTMLElement } | null>(null);
   const clock = clockOf(m.zone, true);
   const min = minutesIn(m.day, m.zone);
   const acts = [...activityOf(m.fold.chapters), ...m.fold.beside];
   const of = (...kinds: readonly Activity['kind'][]) => acts.filter((a) => kinds.includes(a.kind));
   const cal = of('meeting', 'call', 'entry');
-  const photos = usePhotos([...of('meeting'), ...of('mail-in'), ...of('mail-out')]);
+  const photos = usePhotos([...of('meeting'), ...of(...COMMS)]);
   const nowAt = now ? min(now) : undefined;
   const own = acts.filter((a) => isTalk(a) || a.kind === 'mail-out' || a.kind === 'closed').flatMap((a) => [min(a.at), min(a.end ?? a.at)]);
   const axis = axisOf({
@@ -190,6 +197,38 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
     };
   }, [picked]);
 
+  // A lane's filter closes on Escape, which hands focus back to its button, and on a press outside it.
+  useEffect(() => {
+    if (!filter) return;
+    const key = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      filter.el.focus();
+      setFilter(null);
+    };
+    const down = (e: PointerEvent): void => {
+      const t = e.target as Element | null;
+      if (!t?.closest?.('.lf-pop') && !filter.el.contains(t)) setFilter(null);
+    };
+    document.addEventListener('keydown', key);
+    document.addEventListener('pointerdown', down);
+    return () => {
+      document.removeEventListener('keydown', key);
+      document.removeEventListener('pointerdown', down);
+    };
+  }, [filter]);
+  const filterOf = (lane: LaneName): ReactNode =>
+    pick ? (
+      <LaneButton
+        lanes={m.lanes}
+        lane={lane}
+        open={filter?.lane === lane}
+        onOpen={(el) => {
+          setPicked(null);
+          setFilter((f) => (f?.lane === lane ? null : { lane, el }));
+        }}
+      />
+    ) : null;
+
   /** Opens the mark that holds a thing, scrolled into view first. */
   const openThing = (id: string): void => {
     const s = scroller.current;
@@ -210,7 +249,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
   // Each lane is drawn here, before the card, so every mark has said what it opens.
   const lanes = {
     cal: sees('meeting', 'call', 'entry') ? calendarLane({ cal, l }) : null,
-    mail: sees('mail-in', 'mail-out') ? mailLane({ ins: of('mail-in'), outs: of('mail-out'), l }) : null,
+    comms: sees(...COMMS) ? commsLane({ ins: of('mail-in', 'said-in'), outs: of('mail-out', 'said-out'), l }) : null,
     work: workLane({ asks: sees('asked') ? of('asked') : [], closes: of('closed'), l }),
     made: sees('made') ? madeLane({ made: of('made'), l }) : null,
     runs: sees('run') || pulse.length ? agentsLane({ runs, of: of('run'), pulse, l }) : null,
@@ -284,21 +323,21 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
           </div>
           {lanes.cal ? (
             <>
-              <Name icon="calendar" k="meeting" name="Calendar" sub={plural(counted('meeting') + counted('call'), 'meeting')} />
+              <Name icon="calendar" k="meeting" name="Calendar" sub={plural(counted('meeting') + counted('call'), 'meeting')} filter={filterOf('calendar')} />
               {lanes.cal}
             </>
           ) : null}
-          {lanes.mail ? (
+          {lanes.comms ? (
             <>
-              <Name icon="inbox" k="mail-in" name="Mail" sub={`${counted('mail-in')} in · ${counted('mail-out')} sent`} />
-              {lanes.mail}
+              <Name icon="inbox" k="mail-in" name="Comms" sub={`${counted('mail-in') + m.fold.counts.saidIn} in · ${counted('mail-out') + m.fold.counts.saidOut} sent`} filter={filterOf('comms')} />
+              {lanes.comms}
             </>
           ) : null}
-          <Name icon="check" k="closed" name="Work" sub={`${waits ? `${waits} wait · ` : ''}${counted('closed')} closed`} />
+          <Name icon="check" k="closed" name="Work" sub={`${waits ? `${waits} wait · ` : ''}${counted('closed')} closed`} filter={filterOf('work')} />
           {lanes.work}
           {lanes.made ? (
             <>
-              <Name icon="bulb" k="made" name="Made for you" sub={`${counted('made')} today`} />
+              <Name icon="bulb" k="made" name="Made for you" sub={`${counted('made')} today`} filter={filterOf('made')} />
               {lanes.made}
             </>
           ) : null}
@@ -317,6 +356,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
                     plural(counted('run'), 'run')
                   )
                 }
+                filter={filterOf('agents')}
               />
               {lanes.runs}
             </>
@@ -329,6 +369,9 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
         <span><i className="rb-dot dk-mail-out m-face"><span>AE</span><i className="rb-way">{'\u2191'}</i></i>You wrote to a colleague</span>
         <span><i className="rb-dot dk-mail-in m-bell"><Icon name="bell" size={9} /></i>An alert from inside</span>
         <span><i className="rb-dot dk-mail-in" />Mail</span>
+        <span><i className="rb-dot dk-said-in m-said" />A Teams chat</span>
+        <span><i className="rb-dot dk-said-out m-said m-out" />You wrote in Teams</span>
+        <span><i className="rb-dot dk-said-in m-said m-chan"><span>#</span></i>A post in a channel you are in</span>
         <span><i className="rb-dot dk-mail-in m-ext" />From or to outside your organization</span>
         <span><i className="rb-dot dk-mail-in m-small" />Sorted into Other</span>
         <span><i className="rb-dot dk-mail-in m-face m-mgr"><span>AE</span><i className="rb-boss" /></i>From or to your manager</span>
@@ -337,6 +380,7 @@ export function Ribbon({ m, now, since, read }: { readonly m: DayModel; readonly
         <span><i className="rb-dot dk-mail-out" />Sent, with a line to what it answers</span>
       </details>
       {tip && box.current ? <TipAt box={box.current} tip={tip} /> : null}
+      {filter && pick && box.current ? <LanePop box={box.current} el={filter.el} lane={filter.lane} m={m} set={pick} close={() => setFilter(null)} /> : null}
       {picked && items && box.current ? <Pop box={box.current} p={{ ...picked, items }} m={m} now={now} read={read} all={all} close={() => setPicked(null)} tick={tick} /> : null}
     </div>
   );

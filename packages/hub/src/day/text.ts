@@ -12,8 +12,10 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { clockIn, dayOf, timeZone } from '../day.ts';
 import type { Activity, SourceGap } from './activity.ts';
-import { foldDay, topSenders, type Chapter, type DayFold, type Group } from './fold.ts';
-import { readDay } from './read.ts';
+import { foldDay, saidRuns, topSenders, type Chapter, type DayFold, type Group } from './fold.ts';
+import { readDay, type DayGap } from './read.ts';
+import { laneFilter } from './lanes.ts';
+import { lanesOf } from './model.ts';
 import { readTranscript, transcriptText } from './transcript.ts';
 
 export const DAY = 'day';
@@ -33,6 +35,19 @@ const GAP_WORDS: Readonly<Record<SourceGap, string>> = {
   waiting: 'mail, meetings, and calls are paused: a new version of your tools waits for an admin to turn it on, and they come back once they do',
   failed: 'mail, meetings, and calls could not be read just now',
 };
+
+/** What a Teams source's gap means: Teams has a tool of its own, so its chats or channels can be missing while mail is there. */
+const TEAMS_WORDS = (what: string): Readonly<Record<SourceGap, string>> => ({
+  'sign-in': `${what} start once you sign in for your tools`,
+  off: `${what} are off: an admin switches on a personal template with Microsoft 365 tools in Sprout's tools`,
+  unreached: `${what} are off: none of the tools switched on for you reads them`,
+  waiting: `${what} are paused: a new version of your tools waits for an admin to turn it on`,
+  failed: `${what} could not be read just now`,
+});
+const SOURCE_WORDS: Readonly<Record<string, Readonly<Record<SourceGap, string>>>> = { teams: TEAMS_WORDS('Teams chats and calls'), channels: TEAMS_WORDS('Teams channels') };
+
+/** A gap in the words a person reads; a Teams gap the whole of Microsoft 365 shares is told once, by mail's. */
+const gapNotes = (gaps: readonly DayGap[]): string[] => gaps.filter((g) => !SOURCE_WORDS[g.source] || !gaps.some((o) => o.source === 'microsoft' && o.gap === g.gap)).map((g) => (SOURCE_WORDS[g.source] ?? GAP_WORDS)[g.gap]);
 
 const SHOW_WORDS: Readonly<Record<NonNullable<Activity['show']>, string>> = { free: 'free', tentative: 'tentative', busy: 'busy', oof: 'out of office', elsewhere: 'working elsewhere' };
 const APP_WORDS: Readonly<Record<NonNullable<Activity['joins']>, string>> = { teams: 'Teams', zoom: 'Zoom', meet: 'Google Meet', webex: 'Webex', link: 'a meeting link' };
@@ -85,35 +100,55 @@ function chapterText(c: Chapter, ref: string, base: string, justEnded: string | 
   return [`## ${hm(c.at)} to ${hm(c.end)}, mail and work`, '', ...[...c.in, ...c.out, ...c.closed].sort((x, y) => Date.parse(x.at) - Date.parse(y.at)).map((g) => groupLine(g, ref, base, subjects)), ''];
 }
 
-const countLine = (f: DayFold): string => `${plural(f.counts.in, 'mail')} in, ${f.counts.out} sent, ${plural(f.counts.talks, 'conversation')} (${lengthText(f.counts.talkMinutes)}), ${plural(f.counts.closed, 'item')} closed, ${plural(f.counts.asked, 'ask')} came to you and still wait, ${f.counts.settled} settled, ${plural(f.counts.runs, 'agent run')}, ${f.counts.made} made for you`;
+const countLine = (f: DayFold): string => `${plural(f.counts.in, 'mail')} in, ${f.counts.out} sent, ${f.counts.saidIn || f.counts.saidOut ? `${plural(f.counts.saidIn, 'Teams chat')} came, ${f.counts.saidOut} written, ` : ''}${plural(f.counts.talks, 'conversation')} (${lengthText(f.counts.talkMinutes)}), ${plural(f.counts.closed, 'item')} closed, ${plural(f.counts.asked, 'ask')} came to you and still wait, ${f.counts.settled} settled, ${plural(f.counts.runs, 'agent run')}, ${f.counts.made} made for you`;
 
 /** The subject of each mail of the day, by id, so a reply names what it answers. */
 const subjectsOf = (activity: readonly Activity[]): Map<string, string> => new Map(activity.filter((a) => a.kind === 'mail-in').map((a) => [a.id, a.title]));
 
-/** The lanes beside the chapters: the calendar's entries, the asks settled, and what was made, each a short list. */
+/** One Teams chat: who wrote, where, how many messages, and where it opens; its words are read in Teams. */
+function saidLine(g: Group, base: string): string {
+  const a = g.items[0]!;
+  const n = g.items.length;
+  const where = a.channel ? `in ${a.channel}` : a.title;
+  const marks = [a.mention ? 'names you' : '', a.joined ? 'in a thread you posted in' : '', a.outside ? 'from outside' : '', a.bot ? 'not a person' : ''].filter(Boolean);
+  const who = a.kind === 'said-in' ? `${a.who[0] ?? 'someone'} wrote ${where}` : `you wrote ${a.channel ? where : `to ${a.who.join(', ') || where}`}`;
+  return `- ${hm(g.at)}${n > 1 ? ` to ${hm(g.end)}` : ''} ${who}${n > 1 ? `, ${n} messages` : ''}${marks.length ? ` (${marks.join(', ')})` : ''}${link(a, base)}`;
+}
+
+/** The lanes beside the chapters: Teams, the calendar's entries, the asks settled, and what was made, each a short list. */
 function besideText(f: DayFold, base: string): string[] {
+  const said = saidRuns(f.beside.filter((a) => a.kind === 'said-in' || a.kind === 'said-out'));
   const entries = f.beside.filter((a) => a.kind === 'entry');
   const settled = f.beside.filter((a) => a.kind === 'asked' && a.settled);
   const made = f.beside.filter((a) => a.kind === 'made');
   const when = (a: Activity): string => (a.allDay ? 'all day' : `${hm(a.at)} to ${hm(a.end ?? a.at)}`);
   return [
+    ...(said.length ? ['## Teams', '', ...said.map((g) => saidLine(g, base)), ''] : []),
     ...(entries.length ? ['## On your calendar, not meetings', '', ...entries.map((a) => `- ${when(a)} ${a.title}${a.show ? `, ${SHOW_WORDS[a.show]}` : ''}${link(a, base)}`), ''] : []),
     ...(settled.length ? ['## Asks you settled', '', ...settled.map((a) => `- ${a.key} ${a.title}: came ${hm(a.at)}, ${a.settled} ${hm(a.end ?? a.at)} after ${span(a.at, a.end ?? a.at)}${link(a, base)}`), ''] : []),
     ...(made.length ? ['## Made for you', '', ...made.map((a) => `- ${hm(a.at)} ${a.made}: ${a.title}${a.by ? `, by ${a.by}` : ''}${link(a, base)}`), ''] : []),
   ];
 }
 
+/** The day as the person's lane picks show it, as Today does. */
 async function folded(ctx: AppContext, p: Principal, day: string | undefined) {
-  const read = await readDay(ctx, p, day ?? dayOf());
-  return { read, fold: foldDay(read.activity, Date.now()) };
+  const [read, lanes] = await Promise.all([readDay(ctx, p, day ?? dayOf()), lanesOf(ctx, p)]);
+  const shown = laneFilter(read.activity, lanes);
+  return { read: { ...read, activity: shown.activity }, fold: foldDay(shown.activity, Date.now()), hidden: shown.hidden };
 }
+
+/** What the person's picks hid, as one line, or none. */
+const hiddenLine = (h: { readonly bots: readonly { readonly n: number }[]; readonly alerts: number }): string[] => {
+  const bots = h.bots.reduce((n, b) => n + b.n, 0);
+  return bots || h.alerts ? [`Real people only hid ${[bots ? plural(bots, 'bot post') : '', h.alerts ? plural(h.alerts, 'alert mail') : ''].filter(Boolean).join(' and ')}.`] : [];
+};
 
 /** The day read whole, as Markdown. */
 export async function yourDayThing(ctx: AppContext, p: Principal, day: string | undefined): Promise<{ address: string; version: string; text: string }> {
-  const { read, fold } = await folded(ctx, p, day);
+  const { read, fold, hidden } = await folded(ctx, p, day);
   const ref = dayAddress(day);
   const base = ctx.config.PUBLIC_URL;
-  const gaps = read.gaps.map((g) => `Note: ${GAP_WORDS[g.gap]}.`);
+  const gaps = [...gapNotes(read.gaps).map((g) => `Note: ${g}.`), ...hiddenLine(hidden)];
   const subjects = subjectsOf(read.activity);
   const body = fold.chapters.length ? fold.chapters.flatMap((c) => chapterText(c, ref, base, fold.justEnded, subjects)) : ['Nothing yet.'];
   const text = [`# Your day, ${read.day}`, '', `${countLine(fold)}. Read at ${hm(read.at)}; it reads again each time you ask.`, ...gaps, '', ...body, ...besideText(fold, base)].join('\n');
@@ -124,7 +159,7 @@ export async function yourDayThing(ctx: AppContext, p: Principal, day: string | 
 export async function yourDayOutline(ctx: AppContext, p: Principal, day: string | undefined): Promise<string[]> {
   const { read, fold } = await folded(ctx, p, day);
   const ref = dayAddress(day);
-  return [`${ref}: your day ${read.day}, ${countLine(fold)}; vantage_read ${ref} for every chapter, ${ref}#<HH:MM> for one in full`, ...read.gaps.map((g) => `  ${GAP_WORDS[g.gap]}`), ...fold.chapters.map((c) => `  ${hm(c.at)} to ${hm(c.end)}  ${c.kind === 'talk' ? `${plural(c.talks.length, 'conversation')}${c.during.length ? `, ${c.during.length} while you talked` : ''}` : `${[...c.in, ...c.out, ...c.closed].reduce((n, g) => n + g.items.length, 0)} mails and closes`}`)];
+  return [`${ref}: your day ${read.day}, ${countLine(fold)}; vantage_read ${ref} for every chapter, ${ref}#<HH:MM> for one in full`, ...gapNotes(read.gaps).map((g) => `  ${g}`), ...fold.chapters.map((c) => `  ${hm(c.at)} to ${hm(c.end)}  ${c.kind === 'talk' ? `${plural(c.talks.length, 'conversation')}${c.during.length ? `, ${c.during.length} while you talked` : ''}` : `${[...c.in, ...c.out, ...c.closed].reduce((n, g) => n + g.items.length, 0)} mails and closes`}`)];
 }
 
 /** One part: a chapter in full by its first time (`08:00`), or a ready transcript (`transcript:<ref>`). */

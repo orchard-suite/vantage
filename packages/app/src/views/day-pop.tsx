@@ -4,10 +4,15 @@
  * below, and stays inside the day's box. It closes on Escape, on a press
  * anywhere but a mark or itself, or on its own close button; Escape gives
  * focus back to the mark. Each kind says what a person needs to act on it:
- * a meeting its app and Join, a mail its marks and what became of it, an
+ * a meeting its app and Join, a mail its marks and what became of it, a
+ * Teams chat its messages, read live as the person and never kept, an
  * ask how long it waited and how it was settled.
  */
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { isSaid } from '../../../hub/src/day/activity.ts';
+import type { SaidLine } from '../../../hub/src/day/said.ts';
+import { get } from '../lib/api.ts';
 import type { Activity } from '../../../hub/src/day/activity.ts';
 import type { DayModel } from '../../../hub/src/day/model.ts';
 import { Icon, type IconName } from '../kit/icon.tsx';
@@ -146,6 +151,73 @@ function MailOut({ a, all, clock }: { readonly a: Activity; readonly all: Readon
   );
 }
 
+/** A Teams chat or a channel's thread: a run of messages, their words read live when the card opens. */
+function Said({ items, all, m }: { readonly items: readonly Activity[]; readonly all: ReadonlyMap<string, Activity>; readonly m: DayModel }) {
+  const a = items[0]!;
+  const clock = clockOf(m.zone, true);
+  const span = spanOf(m.zone);
+  const sent = a.kind === 'said-out';
+  const end = items.at(-1)!.at;
+  const reply = sent ? undefined : [...all.values()].filter((o) => o.kind === 'said-out' && o.conv === a.conv && Date.parse(o.at) >= Date.parse(a.at)).sort((x, y) => Date.parse(x.at) - Date.parse(y.at))[0];
+  const replied = !!reply;
+  // The card reads the exchange around the run: what it answers, and the person's reply to it.
+  const answers = a.replyTo ? all.get(a.replyTo) : undefined;
+  const from = answers && Date.parse(answers.at) < Date.parse(a.at) ? answers.at : a.at;
+  const to = reply && Date.parse(reply.at) > Date.parse(end) ? reply.at : end;
+  const bots = items.some((i) => i.bot);
+  const q = useQuery({
+    queryKey: ['day-said', a.conv, from, to, bots],
+    queryFn: ({ signal }) => get<{ lines: readonly SaidLine[] }>(`/api/v1/day/said?${new URLSearchParams({ conv: a.conv ?? '', from, to, ...(bots ? { bots: '1' } : {}) })}`, signal),
+    enabled: !!a.conv,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const word = a.channel ? (sent ? 'You posted' : 'Channel post') : sent ? 'You wrote in Teams' : 'Teams chat';
+  return (
+    <>
+      <Head k={a.kind} icon={KIND[a.kind].icon} word={word} at={items.length > 1 ? span(a.at, end) : clock(a.at)} />
+      <h3 className="rb-pt">{a.channel ? `# ${a.channel}` : sent ? `To ${a.who.join(', ') || a.title}` : a.title}</h3>
+      <p className="rb-pm rb-from">
+        {a.photo ? <Face name={a.who[0] ?? '?'} photo={photoOf(a.photo)} /> : null}
+        {sent ? (a.channel ? 'You' : `With ${a.who.join(', ') || 'the chat'}`) : `From ${a.who[0] ?? 'someone'}`}
+        <span>{plural(items.length, 'message')}</span>
+      </p>
+      {a.mention || a.joined || replied || a.bot || a.outside ? (
+        <p className="rb-pm">
+          {a.mention ? <Chip cls="c-acc" icon="user">Mentions you</Chip> : null}
+          {a.joined && !a.mention ? <Chip>A thread you posted in</Chip> : null}
+          {replied ? <Chip cls="c-ok" icon="undo">You replied</Chip> : null}
+          {a.bot ? <Chip cls="c-bell" icon="bell">A bot or an app, not a person</Chip> : null}
+          {a.outside ? <Chip cls="c-ext" icon="globe">Outside your organization</Chip> : null}
+        </p>
+      ) : null}
+      <ol className="rb-said" aria-busy={q.isPending}>
+        {q.data
+          ? q.data.lines.map((l) => (
+              <li key={`${l.at}${l.who}`} className={l.me ? 'me' : ''}>
+                <span className="rb-mono">{clockOf(m.zone)(l.at)}</span>
+                <b>{l.me ? 'You' : l.who}</b>
+                <span>{l.text}</span>
+              </li>
+            ))
+          : null}
+        {q.data && !q.data.lines.length ? <li className="rb-said-none">Nothing left to show: it was deleted or edited away in Teams.</li> : null}
+        {q.isPending && a.conv ? <li className="rb-said-none">Reading it from Teams…</li> : null}
+        {q.error ? <li className="rb-said-none">{(q.error as Error).message}</li> : null}
+      </ol>
+      <p className="rb-while">The words are read from Teams as you open this, and never kept.</p>
+      {a.href ? (
+        <div className="rb-pa">
+          <a className="btn" href={a.href} {...out}>
+            <Icon name="open" size={13} />
+            Open in Teams
+          </a>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function Ask({ a, now, clock }: { readonly a: Activity; readonly now: string | undefined; readonly clock: (at: string) => string }) {
   const waited = (Date.parse(a.end ?? now ?? a.at) - Date.parse(a.at)) / 60_000;
   return (
@@ -234,6 +306,7 @@ function Body({ p, m, now, read, all }: { readonly p: Picked; readonly m: DayMod
       </>
     );
   }
+  if (p.items.every(isSaid) && p.items.every((i) => i.conv === p.items[0]!.conv && i.kind === p.items[0]!.kind)) return <Said items={p.items} all={all} m={m} />;
   if (p.items.length > 1) {
     const k = p.items[0]!.kind;
     return (

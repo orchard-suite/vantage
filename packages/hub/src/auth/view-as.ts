@@ -130,7 +130,7 @@ export async function viewablePeople(db: Db, orgId: string, adminId: string): Pr
  * row holds the day and never what it showed. A day is kept once a view: a
  * read of the same day since the view began adds no row.
  */
-export async function auditViewRead(db: Db, p: Principal, what: 'day.read_as' | 'transcript.read_as', day?: string): Promise<void> {
+export async function auditViewRead(db: Db, p: Principal, what: 'day.read_as' | 'transcript.read_as' | 'said.read_as', day?: string): Promise<void> {
   if (!p.viewAs) return;
   const who = p.viewAs.by;
   if (day) {
