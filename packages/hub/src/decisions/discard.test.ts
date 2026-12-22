@@ -127,7 +127,7 @@ describe('discarding a record', () => {
     await a.client.close();
   });
 
-  test('a strike leaves no trace of the words in any revision or audit entry, and only a ruler strikes words the record no longer holds', async () => {
+  test('a strike leaves no trace of the words in any revision or audit entry, and only a ruler strikes words the record no longer holds that others wrote', async () => {
     const { t, me, create } = await discarding();
     const email = (await t.ctx.db.query<{ email: string }>('select email from users where id = $1', [me.principal.userId]))[0]!.email;
     const aside = 'Only one of us holds an admin role.';
@@ -158,5 +158,10 @@ describe('discarding a record', () => {
     expect(history.at(-1)!.message).toBe('Remove the line that [struck]');
     const entry = (await t.ctx.db.query<{ details: Record<string, unknown> }>("select details from audit where what = 'decision.strike'"))[0]!;
     expect(entry.details).toEqual({ ref: 'SHOP-2001', passages: 2, revisions: 2, audit: (r.body as { audit: number }).audit });
+
+    // Someone who does not rule it takes back words only they wrote.
+    expect((await t.json('/api/v1/decisions/SHOP-2001', { method: 'PATCH', headers: other.headers, body: JSON.stringify({ title: 'Orders go through the one API', message: 'Renamed because my manager asked' }) })).status).toBe(200);
+    expect((await strike(['because my manager asked'], other.headers)).status).toBe(200);
+    expect((await t.ctx.db.query<{ message: string }>('select message from decision_revisions order by created_at desc limit 1'))[0]!.message).toBe('Renamed [struck]');
   });
 });
