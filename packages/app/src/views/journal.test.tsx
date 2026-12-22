@@ -55,7 +55,7 @@ describe('the Journal', () => {
   });
 
   test('a delivery sits folded before the subject written after it arrived, and one after every subject closes the day', () => {
-    const brief = { run: 'r1', title: 'Morning brief', job: 'day-brief', on: '2026-11-30', minute: 420, words: 'a page', review: 0, restricted: false, href: '/w/me/briefing', html: '<p>The till is short.</p>', things: [] };
+    const brief = { run: 'r1', title: 'Morning brief', job: 'day-brief', on: '2026-11-30', minute: 420, words: 'a page', review: 0, restricted: false, kept: false, href: '/w/me/briefing', html: '<p>The till is short.</p>', things: [] };
     const html = '<h2 data-anchor="alpha">Alpha</h2><p>A.</p><h2 data-anchor="beta">Beta</h2><p>B.</p>';
     const { container } = drawIn(<JournalView view={journal({ subjects: [{ id: 'alpha', text: 'Alpha' }, { id: 'beta', text: 'Beta' }], delivered: [{ ...brief, before: 'beta' }, { ...brief, run: 'r2', title: 'Evening brief' }], body: { kind: 'day', parts: [{ restricted: false, html }] } })} />);
     const order = [...container.querySelectorAll('.jr-day h2, .jr-day .jr-dl')].map((x) => (x.classList.contains('jr-dl') ? x.querySelector('b')!.textContent : x.textContent));
