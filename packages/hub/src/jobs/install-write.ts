@@ -259,7 +259,7 @@ export async function installInto(ctx: AppContext, p: Principal, ws: WorkspaceRo
   const installed = await ctx.db.transaction(async (tx) => {
     const there = await tx.query('select id from job_installs where workspace_id = $1 and template = $2 and removed_at is null for update', [ws.id, template.name]);
     if (there.length) throw conflict(`${template.name} is already installed in ${ws.slug}; change that install's settings instead`);
-    return appendInstall(tx, p.orgId, id, undefined, { type: 'installed', workspaceId: ws.id, template: template.name, mode, people, request, rule: made.rule ?? null, options: template.options, fence: template.fence, ...settings }, p);
+    return appendInstall(tx, p.orgId, id, undefined, { type: 'installed', workspaceId: ws.id, template: template.name, mode, people, request, rule: made.rule ?? null, options: template.options, fence: template.fence, after: template.after, ...settings }, p);
   });
   ctx.log.info('jobs.installed', { install: id, template: template.name, workspace: ws.slug, mode, people: people.length, rule: made.rule ?? null });
   return installed;
@@ -403,10 +403,11 @@ export async function setValues(ctx: AppContext, p: Principal, id: string, value
     const { install, ws } = await forChange(tx, p.orgId, id);
     if (userId === undefined) {
       if (!isWorkspaceOwner(p, ws) && !can(p, 'jobs', 'act')) throw forbidden(`only ${ws.slug}'s owner or whoever acts in the Jobs room picks its space jobs' values`);
-      return appendInstall(tx, p.orgId, id, install, { type: 'valued', values }, p);
+      return appendInstall(tx, p.orgId, id, install, { type: 'valued', values: { ...install.values, ...values } }, p);
     }
     if (!install.people.some((x) => x.user === userId)) throw forbidden(`${install.template} does not name ${person ?? 'you'}; a Platform admin names whom it serves`);
-    return appendInstall(tx, p.orgId, id, install, { type: 'valued', values, person: userId }, p);
+    // A pick of one setting keeps the others the person picked.
+    return appendInstall(tx, p.orgId, id, install, { type: 'valued', values: { ...install.people.find((x) => x.user === userId)?.values, ...values }, person: userId }, p);
   });
 }
 

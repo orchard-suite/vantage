@@ -160,7 +160,7 @@ export function personalRow(i: MeteredInstall, person: string, reader: string, c
     id: i.id,
     template: i.template,
     ...(you ? {} : { person }),
-    lines: [`Works for ${whom} in ${i.workspace}; ${triggerWords(i.trigger, you, often(i))}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; the space stopped its jobs' : ''}${theirs.waits ? `; it starts after ${you ? 'your' : 'their'} next visit to the hub` : ''}.`],
+    lines: [`Works for ${whom} in ${i.workspace}; ${triggerWords(i.trigger, you, often(i))}, and ${actsWords(i.acts)}.`, `${who}${i.stopped ? '; the space stopped its jobs' : ''}${theirs.waits ? `; it starts after ${you ? 'your' : 'their'} next visit to the hub` : ''}.`, i.after ? `At a time ${you ? 'you' : 'they'} also picked for ${i.after}, it starts after that run ends.` : ''].filter(Boolean),
     last: lastRunOf(last),
     pills: pillsOf(i, theirs.values),
     ...(models ? { settings: settingsOf(i, models) } : {}),

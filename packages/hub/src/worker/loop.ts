@@ -24,6 +24,7 @@ import { showcasePass } from '../jobs/showcase.ts';
 import { sendFires } from '../jobs/runner.ts';
 import { askGrant } from '../jobs/grant.ts';
 import { endsPass } from '../jobs/ends.ts';
+import { followTemplates, releaseWaiting } from '../jobs/after.ts';
 import { runDetectors } from '../insights/run.ts';
 import { keepForecast } from '../forecast/plan.ts';
 import type { AppContext } from '../context.ts';
@@ -253,6 +254,8 @@ export function createWorker(ctx: AppContext): Worker {
     if (job.kind === 'job-rules') return applyRules(ctx, job.org_id, String(job.payload['workspace']));
     // What the runtime says of one person's grant, kept on the person (VAN-3114).
     if (job.kind === 'job-ends') return endsPass(ctx, job.org_id);
+    if (job.kind === 'job-after') return releaseWaiting(ctx, job.org_id);
+    if (job.kind === 'job-templates') return followTemplates(ctx, job.org_id);
     if (job.kind === 'job-grant') return askGrant(ctx, job.org_id, String(job.payload['user']));
     if (job.kind === 'load-census') return runCensus(ctx);
     if (job.kind === 'bundle-notices') return runBundleNotices(ctx, job);

@@ -10,6 +10,7 @@
  * may be sampled for review (VAN-3216). A run never seen ended is let go
  * untold after a day.
  */
+import { releaseWaiting } from './after.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { notifyPerson } from '../notify/notify.ts';
@@ -95,6 +96,8 @@ export async function endsPass(ctx: AppContext, orgId: string, now = new Date())
   }
   // An ended run on finished work frees its install: the next item owed a page fires now, verdict or not.
   if (freed) await queueShowcasePass(ctx.db, orgId, now);
+  // A job waiting on one of these runs starts now (VAN-3217).
+  if (told || dropped) await releaseWaiting(ctx, orgId, now);
   log.info('jobs.ends', { open: open.length, told, dropped });
   return { told, dropped, open: open.length - told - dropped };
 }

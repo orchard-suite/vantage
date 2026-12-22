@@ -8,6 +8,7 @@ import { liveInstalls } from './install.ts';
 import { applyRules, makeRule, removeRule } from './rules.ts';
 import { dueFor, fireInstall, scheduleDue } from './fire.ts';
 import { cronMatches, minuteKey } from '../worker/cron.ts';
+import { followTemplates, releaseWaiting } from './after.ts';
 
 const refusal = (run: Promise<unknown>): Promise<HttpError> => run.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
 const TIMES = 'times: morning 07:00, afternoon 13:00, end of day 17:00';
@@ -119,6 +120,50 @@ describe('job templates by kind of space', () => {
     expect(event.data).toMatchObject({ template: 'day-brief', trigger: { on: 'times' }, settings: { times: ['afternoon', 'end of day'] } });
     expect(await scheduleDue(t.ctx, ada.principal.orgId, mine.id, minuteKey(afternoon))).toMatchObject([{ run: fired[0]!.run }]);
     expect(net.calls.length).toBeGreaterThan(0);
+  });
+
+  test("a briefing waits for its person's triage run at the time of the same name, goes when that run ends, and goes on the clock when there is none", async () => {
+    const { t, ada, bob, net } = await seeded();
+    const sorter = { blueprint: 'agent_template', key: 'sorter', title: 'Sorter', fields: { version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 16:30; cleanup: sort, archive', work: 'each' } };
+    net.templates = [...net.templates.map((x) => ((x as { key: string }).key === 'day-brief' ? { ...(x as object), fields: { ...(x as { fields: object }).fields, after: 'sorter' } } : x)), sorter];
+    await makeRule(t.ctx, ada.principal, { template: 'day-brief', fit: 'personal' });
+    await makeRule(t.ctx, ada.principal, { template: 'sorter', fit: 'personal' });
+    const mine = async (name: string) => (await liveInstalls(t.ctx.db, ada.principal.orgId)).find((i) => i.template === name && i.people.some((x) => x.user === bob.principal.userId))!;
+    const brief = await mine('day-brief');
+    const sort = await mine('sorter');
+    expect(brief.after).toBe('sorter');
+    for (const i of [brief, sort]) await switchInstall(t.ctx, bob.principal, i.id, true);
+    await setValues(t.ctx, bob.principal, brief.id, { times: ['afternoon', 'end of day'] });
+    // One pick leaves the others as they were.
+    await setValues(t.ctx, bob.principal, sort.id, { cleanup: ['archive'] });
+    await setValues(t.ctx, bob.principal, sort.id, { times: ['afternoon'] });
+    expect((await mine('sorter')).people[0]!.values).toEqual({ cleanup: ['archive'], times: ['afternoon'] });
+
+    const afternoon = when('0 13 * * *');
+    const fire = async (install: string) => (await t.ctx.db.query<{ held: string | null; waits_on: string | null; told_at: Date | null; sent_at: Date | null }>('select held, waits_on, told_at, sent_at from job_fires where install_id = $1 order by at desc', [install]))[0]!;
+    // The briefing's minute came first: it waits, and the sorter run not yet come is no reason to go while it may still come.
+    await scheduleDue(t.ctx, ada.principal.orgId, brief.id, minuteKey(afternoon));
+    expect(await fire(brief.id)).toMatchObject({ held: expect.stringContaining('after its sorter run ends'), waits_on: expect.stringContaining(`times:${sort.id}:`), sent_at: null });
+    expect(await releaseWaiting(t.ctx, ada.principal.orgId, new Date(afternoon.getTime() + 60_000))).toBe(0);
+    await scheduleDue(t.ctx, ada.principal.orgId, sort.id, minuteKey(afternoon));
+    expect((await fire(brief.id)).waits_on).toBe((await t.ctx.db.query<{ key: string }>('select key from job_fires where install_id = $1', [sort.id]))[0]!.key);
+    expect(await releaseWaiting(t.ctx, ada.principal.orgId, new Date(afternoon.getTime() + 60_000))).toBe(0);
+    await t.ctx.db.query('update job_fires set told_at = now() where install_id = $1', [sort.id]);
+    expect(await releaseWaiting(t.ctx, ada.principal.orgId, new Date(afternoon.getTime() + 600_000))).toBe(1);
+    expect(await fire(brief.id)).toMatchObject({ held: null, waits_on: null });
+    expect(await t.ctx.db.query("select 1 from jobs where kind = 'job-send'")).not.toHaveLength(0);
+
+    // At end of day Bob runs no sorter, so the briefing goes on the clock.
+    await scheduleDue(t.ctx, ada.principal.orgId, brief.id, minuteKey(when('0 17 * * *')));
+    expect(await fire(brief.id)).toMatchObject({ held: null, waits_on: null });
+
+    // A new version of a template moves every install made before it.
+    net.templates = net.templates.map((x) => ((x as { key: string }).key === 'day-brief' ? { ...(x as object), fields: { ...(x as { fields: object }).fields, after: '', settings: 'times: morning 07:00, afternoon 13:00, end of day 16:30' } } : x));
+    expect(await followTemplates(t.ctx, ada.principal.orgId)).toBeGreaterThan(0);
+    const moved = await mine('day-brief');
+    expect(moved).toMatchObject({ after: null, people: [{ values: { times: ['afternoon', 'end of day'] } }] });
+    expect(moved.options[0]!.choices.at(-1)).toEqual({ name: 'end of day', at: '16:30' });
+    expect(await followTemplates(t.ctx, ada.principal.orgId)).toBe(0);
   });
 
   test("a template that offers how often runs as often as its space's owner picks, and one that names the strongest model runs on the one the estate names", async () => {
