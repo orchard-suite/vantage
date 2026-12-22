@@ -1,5 +1,6 @@
-version: 1
+version: 2
 criteria:
   - { id: true-to-turns, weight: 4, met: "What it wrote says what the turns say happened, with nothing added or lost that matters." }
   - { id: one-account, weight: 2, met: "The day reads as one account: each subject once, merged where the day already had it." }
   - { id: settled, weight: 2, met: "Every turn it was handed is written or passed on purpose, and settled." }
+  - { id: own-voice, weight: 2, met: "The day speaks in its person's voice, as I, and never calls them the person or the user." }
