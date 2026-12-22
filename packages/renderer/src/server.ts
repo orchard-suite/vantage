@@ -14,8 +14,8 @@
 import { SlideBrowser } from './browser.ts';
 import { findChrome, type HtmlSlide } from './chrome.ts';
 
-/** How far below the kept browser the others run: CPU goes to a caller who waits about ten to one over the background. */
-const BACKGROUND_NICE = 10;
+/** How far below the kept browser the others run: as far as it goes, so the three of them together take about one part in twenty of the CPU a caller who waits needs. */
+const BACKGROUND_NICE = 19;
 
 /** The most bytes one request may carry: the slide and every file it names. */
 export const BODY_LIMIT = 24_000_000;
