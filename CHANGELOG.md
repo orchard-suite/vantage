@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.154.1](https://github.com/orchard-suite/vantage/compare/v7.154.0...v7.154.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** name a chat's hidden bot posts by sender ([92e568b](https://github.com/orchard-suite/vantage/commit/92e568b51631897b83c187e655ee0c9e1cd8f442))
+
 ## [7.154.0](https://github.com/orchard-suite/vantage/compare/v7.153.1...v7.154.0) (2026-12-22)
 
 ### Features
