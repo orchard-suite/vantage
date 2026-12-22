@@ -198,6 +198,7 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .nw-nums{gap:16px}
 .item-case .nw .btn,.item-case .oi-parts .btn,.item-case .oi-side .btn{min-height:44px;min-width:44px}
 .item-case .oi-link,.item-case a.oi-key{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+.item-case .it-choice{min-height:44px}
 .item-case .oi-add{display:flex;align-items:center;min-height:44px;min-width:44px}.iq-other{display:inline-flex;align-items:center;min-height:44px;padding:0 2px}.iq-opt{min-height:44px}
 .oi-links li{align-items:center}
 .oi-links li>.ring{margin-top:0}

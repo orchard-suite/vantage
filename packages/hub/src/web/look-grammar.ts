@@ -1,6 +1,6 @@
 /**
  * The grammar's look (grammar.ts): the key chip, the mark tile and page
- * header with its rose rule (VAN-5083), the faces, the menu button, the segmented control, the hover
+ * header with its hairline (VAN-5045), the faces, the menu button, the segmented control, the hover
  * card, the peek, and the Display popover. Families tint a face through the
  * kit's `.fam-*` slots, so a name keeps its color everywhere.
  */
@@ -9,8 +9,11 @@ export const GRAMMAR_CSS = `
 a.key{cursor:pointer}
 a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2)}
 .v-key,.ref{white-space:nowrap}
-.phead{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding-bottom:12px;border-bottom:2px solid var(--mark)}
-.phead.above>.ptile{margin-top:26px}
+.phead{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding-bottom:12px;border-bottom:1px solid var(--line)}
+/* The line above the title takes a row of its own, so the tile and the controls sit on the title's row however tall that line is. */
+.phead.above>.pmain{display:contents}
+.phead.above>.pmain>*{grid-column:2;min-width:0}
+.phead.above>:is(.ptile,.pacts){grid-row:2}
 .pmain{display:flex;flex-direction:column;gap:4px;min-width:0}
 .pabove{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:22px;color:var(--muted);font-size:var(--fs-s)}
 .ptitle{display:flex;align-items:center;gap:6px;min-width:0}
@@ -28,14 +31,13 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .pwait.ask{color:var(--ink)}
 .pwait-act{margin-left:8px;white-space:nowrap;color:var(--accent-ink);font-weight:var(--w-medium);text-decoration:underline 1px;text-underline-offset:3px}
 .pacts{grid-column:3;grid-row:1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.phead.above>.pacts{margin-top:26px}
 .help-at{flex:none}
 .help-b{color:var(--faint)}
 .help-b:hover,.help-b[aria-expanded=true]{color:var(--ink2)}
 .help-at>.help-pop{left:0;right:auto;width:360px;padding:12px 14px;color:var(--ink2);line-height:1.5;text-wrap:pretty}
 .help-pop p{margin:0}.help-pop p+p{margin-top:8px}
 /* A phone keeps the facts, the line above the title, and the controls to one line each, which scroll sideways; a menu opened from the controls rises from the foot (VAN-5067). */
-@media (max-width:640px){.psub,.pabove,.pacts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.psub>*,.pabove>*,.pacts>*{flex:none}.pacts :is(.menu,.pop){position:fixed;left:8px;right:8px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-height:60vh;transform:none}.phead{grid-template-columns:28px minmax(0,1fr)}.pacts{grid-column:1/-1;grid-row:auto;justify-content:flex-start}.phead.above>.pacts{margin-top:0}.ptitle{position:relative}.ptitle>.help-at{position:static}.help-at>.help-pop{left:-40px;top:calc(100% + 6px);width:calc(100vw - 32px)}}
+@media (max-width:640px){.psub,.pabove,.pacts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;white-space:nowrap}.psub>*,.pabove>*,.pacts>*{flex:none}.pacts :is(.menu,.pop){position:fixed;left:8px;right:8px;top:auto;bottom:calc(72px + env(safe-area-inset-bottom));width:auto;max-height:60vh;transform:none}.phead{grid-template-columns:28px minmax(0,1fr)}.pacts{grid-column:1/-1;grid-row:auto;justify-content:flex-start}.phead.above>.pacts{grid-row:auto}.ptitle{position:relative}.ptitle>.help-at{position:static}.help-at>.help-pop{left:-40px;top:calc(100% + 6px);width:calc(100vw - 32px)}}
 /* A page's controls (ControlLine): their own rows on a wide screen, one line that scrolls sideways on a phone (VAN-5067). */
 .ctl{display:contents}
 @container main (max-width:640px){

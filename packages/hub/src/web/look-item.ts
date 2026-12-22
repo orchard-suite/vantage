@@ -15,7 +15,8 @@ export const ITEM_CSS = `
 .ic-parent .key{flex:none;font:var(--fs-s) var(--mono);color:var(--muted);white-space:nowrap}
 .ic-parent .t{min-width:0;overflow-wrap:anywhere}
 .ic-up-st{flex:none;padding-left:8px;border-left:1px solid var(--line2);color:var(--ink2);font-size:var(--fs-s);white-space:nowrap}
-.it-choice{min-width:9em}
+/* A fact a person may set reads as the fact, with a chevron: no box until it is opened. */
+.it-choice{width:auto;max-width:100%;field-sizing:content;height:auto;min-height:24px;padding:0 20px 0 0;border:0;border-radius:var(--r-xs);background-color:transparent;background-position:right 2px center}
 .case .psub{margin:0;color:var(--muted);font-size:var(--fs-s)}
 .case .psub a{display:inline-flex;align-items:center;min-height:24px;color:var(--ink2);text-decoration:underline 1px;text-decoration-color:var(--line2);text-underline-offset:3px}
 .case .psub a:hover{color:var(--ink);text-decoration-color:currentColor}

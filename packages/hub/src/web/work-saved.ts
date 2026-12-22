@@ -113,6 +113,8 @@ export const WORK_SAVED_CSS = `
 .wk-tally{display:flex;flex:none;align-items:center;gap:10px;margin:0 0 2px;color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
 .wk-bar{display:inline-flex;width:120px;height:6px;border-radius:var(--r-pill);overflow:hidden;background:var(--line);gap:1px}
 .wk-bar i{display:block;height:100%}
+/* The line under the views is the heading's line. */
+.work-page>.phead{border-bottom:0}
 @media (max-width:640px){
 .work-page>.phead{grid-template-columns:28px minmax(0,1fr) auto}
 .work-page>.phead>.pacts{grid-column:3;grid-row:1}
