@@ -39,7 +39,7 @@ export async function seedConflicts(call: Call, ada: { headers: Headers; email: 
   // 3: a merge into a new record that replaces both.
   const three = await record({ title: 'Retries are three', decision: 'Every call retries three times.' });
   const backoff = await record({ title: 'Retries back off', decision: 'Every call backs off and retries five times.' });
-  const merged = ((await call(ada.headers, 'POST', `/decisions/${three}/supersede`, { ...BASE, status: 'proposed', deciders: [ada.email], title: 'Retries back off three times', decision: 'Every call backs off and retries three times. The wait doubles each time, from one second.', changes: 'none' })) as { new: { ref: string } }).new.ref;
+  const merged = ((await call(ada.headers, 'POST', `/decisions/${three}/supersede`, { ...BASE, status: 'proposed', deciders: [ada.email], title: 'Retries back off three times', decision: 'Every call backs off and retries three times. The wait doubles each time, from one second.', changes: 'none', reverses: 'Every call retries three times.' })) as { new: { ref: string } }).new.ref;
   await file({ records: [three, backoff], passages: [{ record: three, quote: 'retries three times' }, { record: backoff, quote: 'retries five times' }], pick: { way: 'blend', by: merged, confidence: 'sure' } }, 'One says three tries, the other five.', 'The client retries three times and backs off.', `${merged} says both: back off, three times.`, 'Five tries ride out a longer outage.');
 
   // 4: a fix Ada declined, waiting for a better one; 5: one its agent was sure of, which settles at once (VAN-3190).
