@@ -202,6 +202,7 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
     }
     return fallback.get(part) ?? { workspace: ws, ref: '' };
   };
+  const changesAfter = Math.max(0, (await headOf(hub.url, lead)) - CHANGES_BEHIND);
   const out: { subject: Subject; token: string; sessionToken: string }[] = [];
   for (const email of people) {
     const own = await as<{ rows: { key: string; workspace: string; title: string }[] }>(hub.url, email, 'GET', '/items?owner=me&open=true&limit=5&fields=key,workspace,title');
@@ -216,9 +217,26 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
     const { token } = await as<{ token: string }>(hub.url, email, 'POST', '/tokens', { name: 'perf bench agent', kind: 'personal' });
     // A session's hooks speak as its agent, which a personal token is not.
     const session = await as<{ token: string }>(hub.url, email, 'POST', '/tokens', { name: 'perf bench session', kind: 'automation', workspace: '*', role: 'author', agent: 'perf bench session' });
-    out.push({ sessionToken: session.token, subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: doc.ref, documentSpace: doc.workspace, record: rec.ref, recordSpace: rec.workspace, registry: s.registry, program, word, day, journal }, token });
+    out.push({ sessionToken: session.token, subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: doc.ref, documentSpace: doc.workspace, record: rec.ref, recordSpace: rec.workspace, registry: s.registry, program, word, day, journal, changesAfter }, token });
   }
   return out;
+}
+
+/** How far behind the head of the changes a poller reads from: a few minutes of a busy hub's events. */
+const CHANGES_BEHIND = 500;
+
+/** The newest position of the hub's changes, found by halving as the lead, who sees every item. */
+async function headOf(hub: string, lead: string): Promise<number> {
+  const has = async (after: number): Promise<boolean> => (await as<{ changes: unknown[] }>(hub, lead, 'GET', `/changes?after=${after}&limit=1`)).changes.length > 0;
+  let hi = 1;
+  while (await has(hi)) hi *= 2;
+  let lo = Math.floor(hi / 2);
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (await has(mid)) lo = mid;
+    else hi = mid;
+  }
+  return hi;
 }
 
 interface LedgerView {
