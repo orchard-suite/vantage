@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.1](https://github.com/orchard-suite/vantage/compare/v7.161.0...v7.161.1) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** run the minutes a release skipped ([4d08ec7](https://github.com/orchard-suite/vantage/commit/4d08ec71cc253c56142268c4a9a804d186564fe2))
+
 ## [7.161.0](https://github.com/orchard-suite/vantage/compare/v7.160.2...v7.161.0) (2026-12-22)
 
 ### Features
