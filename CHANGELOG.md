@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.155.0](https://github.com/orchard-suite/vantage/compare/v7.154.5...v7.155.0) (2026-12-22)
+
+### Features
+
+* **vantage:** plugin signs in with tender's broker token ([d512993](https://github.com/orchard-suite/vantage/commit/d512993d7e4ab8c813a444cff84d1f21a84e23e1))
+
 ## [7.154.5](https://github.com/orchard-suite/vantage/compare/v7.154.4...v7.154.5) (2026-12-22)
 
 ### Bug Fixes
