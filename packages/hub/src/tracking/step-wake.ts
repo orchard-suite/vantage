@@ -21,7 +21,8 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { hubMeter } from '../metrics.ts';
 import type { Model } from '../models/model.ts';
-import { enqueue } from '../worker/jobs.ts';
+import { randomId } from '../crypto.ts';
+import { DEFAULT_ATTEMPTS, wakeWorkers } from '../worker/jobs.ts';
 import { kindById } from './kinds.ts';
 import { STEP_DONE, STEP_FOUND } from './question-shape.ts';
 import type { Question } from './state.ts';
@@ -96,10 +97,15 @@ export async function stepPass(ctx: AppContext, orgId: string, when: 'saved' | '
   if (rows.length) ctx.log.info('step.pass', { orgId, when, items: rows.length, found });
 }
 
-/** Queues the organization's pass, unless one already waits; nothing when no step of it looks at this hub. Inside a save's transaction it is part of the save. */
+/** Queues the organization's pass in one statement, unless one already waits; nothing when no step of it looks at this hub. Inside a save's transaction it is part of the save. */
 export async function wantPass(db: Db, orgId: string, when: 'saved' | 'net'): Promise<void> {
-  const any = await db.query(`select 1 from items where org_id = $1 and ${ASKING} and jsonb_path_exists(questions, '$[*].check.hub') limit 1`, [orgId]);
-  if (any.length) await enqueue(db, { orgId, kind: 'step-look', payload: { when }, dedupeKey: `step-look:${orgId}`, ...(when === 'saved' ? { runAt: new Date(Date.now() + SAVED_WAIT_MS) } : {}) });
+  const rows = await db.query<{ id: string }>(
+    `insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key)
+     select $1, $2, 'step-look', $3::jsonb, now() + make_interval(secs => $4), $5, $6 where exists (select 1 from items where org_id = $2 and ${ASKING} and jsonb_path_exists(questions, '$[*].check.hub'))
+     on conflict do nothing returning id`,
+    [randomId(), orgId, JSON.stringify({ when }), when === 'saved' ? SAVED_WAIT_MS / 1000 : 0, DEFAULT_ATTEMPTS['step-look'], `step-look:${orgId}`],
+  );
+  if (rows.length) await wakeWorkers(db);
 }
 
 /** A save off the item feed (a record, a page) asks for the pass itself. Asking never fails the save that asked. */
@@ -116,27 +122,35 @@ export async function stepNet(db: Db): Promise<void> {
   for (const o of await db.query<{ org_id: string }>(`select distinct org_id from items where ${ASKING} and jsonb_path_exists(questions, '$[*].check.hub')`)) await wantPass(db, o.org_id, 'net');
 }
 
-/** How a step ended, from the event that ended it, as SQL over STEP_ENDS. */
-export const ENDED_HOW = `case when e.type = 'withdrawn' then 'withdrawn' when e.data ->> 'answer' = '${STEP_FOUND}' then 'found' when e.data ->> 'answer' = '${STEP_DONE}' then 'did' else 'cannot' end`;
+/** How a step ended, from the event that ended it. */
+const HOW = `case when e.type = 'withdrawn' then 'withdrawn' when e.data ->> 'answer' = '${STEP_FOUND}' then 'found' when e.data ->> 'answer' = '${STEP_DONE}' then 'did' else 'cannot' end`;
 
-/** The events that end a step, joined to the ask they end. */
-export const STEP_ENDS = `item_events e join item_events a on a.item_id = e.item_id and a.type = 'asked' and a.data ->> 'id' = e.data ->> 'asked' and a.data ->> 'step' = 'true'`;
+/** Each event that ended a step, as a row for each person the step asked: the event is read by position, and its ask by item. */
+const KEEP = `insert into step_ends (position, user_id, org_id, item_id, at, how)
+  select e.position, t ->> 'id', e.org_id, e.item_id, e.at, ${HOW}
+    from item_events e
+    join item_events a on a.item_id = e.item_id and a.type = 'asked' and a.data ->> 'id' = e.data ->> 'asked' and a.data ->> 'step' = 'true'
+    cross join lateral jsonb_array_elements(a.data -> 'to') t
+   where e.type in ('answered', 'withdrawn') and t ->> 'kind' = 'user'`;
 
 /**
- * The step model: it keeps no rows. Its fold wakes the pass for each
- * organization a stretch of the feed touched, and counts how each step in
- * the stretch ended. A look's own event wakes nothing.
+ * The step model (VAN-3123). Its rows say how each step ended, for the
+ * friction score. Its fold also wakes the pass for each organization a
+ * stretch of the feed touched, and counts the ends for the hub's
+ * telemetry. A look's own event wakes nothing.
  */
-export const stepWake: Model = {
+export const steps: Model = {
   name: 'steps',
-  version: 0,
+  version: 1,
   async fold(tx, from, to) {
     for (const o of await tx.query<{ org_id: string }>("select distinct org_id from item_events where position > $1 and position <= $2 and type <> 'checked'", [from, to])) await wantPass(tx, o.org_id, 'saved');
-    const ends = await tx.query<{ how: string; n: number }>(`select ${ENDED_HOW} as how, count(*)::int as n from ${STEP_ENDS} where e.position > $1 and e.position <= $2 and e.type in ('answered', 'withdrawn') group by 1`, [from, to]);
+    const ends = await tx.query<{ position: string; how: string }>(`${KEEP} and e.position > $1 and e.position <= $2 on conflict do nothing returning position, how`, [from, to]);
     if (!ends.length) return;
     const counter = hubMeter().createCounter('vantage.step.ends', { description: 'Steps that ended, by `how`: found (the hub saw it done), did (its person said so), cannot (its person said why not), or withdrawn (the side that asked took it back).' });
-    for (const e of ends) counter.add(e.n, { how: e.how });
+    for (const [, how] of new Map(ends.map((e) => [e.position, e.how]))) counter.add(1, { how });
   },
-  // Nothing is kept: the clock's net looks at every open step, and a count is of what ends from now on.
-  async rebuild() {},
+  async rebuild(tx, at) {
+    await tx.query('delete from step_ends');
+    await tx.query(`${KEEP} and e.position <= $1`, [at]);
+  },
 };

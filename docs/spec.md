@@ -1443,7 +1443,8 @@ export interface IndexTarget {
   only they can do, each a card on the work it blocks and never an item
   of its own (VAN-3188). A step says how the hub can tell it is done,
   and the hub looks by itself when the card is made, opened, and come
-  back to, and ends a step it finds done, so nobody is asked whether
+  back to, when an event or a save says the thing changed, and on a
+  clock as the net, and ends a step it finds done, so nobody is asked whether
   they did what a machine can see; only a step the hub cannot see has
   one act, I did it, and a note if they like. They sit
   beside their own tasks, each ended with Done; Decide: proposed
@@ -6336,6 +6337,19 @@ same anchors the page draws).
   A run that finds a repository's head moved with no push heard since the
   read before reports a missed event (`forge.events.missed`, on the run's
   warnings). A repository that never heard a push reports nothing.
+- A change in the estate reaches the event door as
+  `vantage.things.changed`, data `{ things }`: the address of each thing
+  that changed, as its own system names it, such as a secret's URL. It
+  is a hint: the hub looks at once at each open step whose check reads
+  one of them or names it in `watch`, a connector such a step names runs
+  now, and a step ends only on what that look reads. A save on the hub
+  (an item's event, a record, a page) wakes one pass over the steps that
+  read this hub, held back five seconds so a burst is one pass. The net
+  runs that pass every five minutes. A step that reads through a
+  connector has the connector's own runs as its net. Each look is
+  counted in `vantage.step.looks`, by when it was taken and what it
+  found, and each step's end in `vantage.step.ends`, by how; the
+  friction page charts how each person's steps ended, from `step_ends`.
 - A connector has a slug, unique in its workspace; every observed key is
   `slug:id`, and a document binds to a connector of its own workspace by
   that prefix. A run queues an overlay only for the documents of the

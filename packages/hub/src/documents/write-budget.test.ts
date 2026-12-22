@@ -12,8 +12,8 @@ import { agent, type Agent } from '../mcp/testing.ts';
 import type { Db } from '../db/db.ts';
 import { rebuildNow } from '../standards/publish.ts';
 
-// One of each is the read of the words records retired, which the answer names when the text sent holds one, and one the read of the agent its token names, since whoever calls /mcp is an agent (VAN-2009).
-const BUDGETS = { write: 53, patch: 56 };
+// One of each is the read of the words records retired, which the answer names when the text sent holds one, one the read of the agent its token names, since whoever calls /mcp is an agent (VAN-2009), and one the ask for a look at the steps whose check reads this hub (VAN-3188).
+const BUDGETS = { write: 54, patch: 57 };
 const SCOPES = 40;
 
 let t: TestApp;

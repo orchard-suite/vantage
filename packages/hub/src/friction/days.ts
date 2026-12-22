@@ -10,7 +10,6 @@ import type { Logger } from '../log.ts';
 import { zoneOf } from '../jobs/fire.ts';
 import { clockIn } from '../day.ts';
 import { CARD } from './cards.ts';
-import { ENDED_HOW, STEP_ENDS } from '../tracking/step-wake.ts';
 
 /** How many days of score the hub keeps. */
 export const KEPT_DAYS = 90;
@@ -67,13 +66,8 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
       group by 1, 2, 3`,
     args,
   );
-  const stepsEnded = await db.query<{ day: string; part: string; n: number }>(
-    `select ${DAY('e.at')} as day, ${ENDED_HOW} as part, count(*)::int as n
-       from ${STEP_ENDS}
-      where e.org_id = $1 and e.type in ('answered', 'withdrawn') and e.at >= $4 and a.data->'to' @> jsonb_build_array(jsonb_build_object('kind', 'user', 'id', $2::text))
-      group by 1, 2`,
-    args,
-  );
+  // How the person's steps ended, from the rows the step model keeps (VAN-3122).
+  const stepsEnded = await db.query<{ day: string; part: string; n: number }>(`select ${DAY('at')} as day, how as part, count(*)::int as n from step_ends where org_id = $1 and user_id = $2 and at >= $4 group by 1, 2`, args);
   const filed = await db.query<{ day: string; part: string; n: number; same: number }>(
     `select ${DAY('e.at')} as day, coalesce(k.root, 'item') as part, count(*)::int as n,
             count(*) filter (where i.class = 'done' and (i.state_since at time zone $3)::date = (e.at at time zone $3)::date)::int as same

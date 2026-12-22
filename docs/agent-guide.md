@@ -6029,8 +6029,10 @@ note you may change has Edit or retract under it.
 A person is never asked whether they did what a machine can see
 (VAN-3188). Each step you send says how the hub can tell it is done,
 with `check`, and the hub looks by itself: when the card is made, each
-time its person opens it, when they come back to it, and when they
-press Check again. A look that passes ends the step, as an answer from
+time its person opens it, when they come back to it, when they press
+Check again, when something says the thing changed, and on its own
+clock every few minutes. So a step ends with nobody at its card. A look
+that passes ends the step, as an answer from
 the hub with the check's `found` words, and you hear it as you hear any
 answer. A step already done when you send it never reaches the person:
 the answer to your call says which ones the hub found done. A row the
@@ -6057,6 +6059,17 @@ A check names one place to look and what done reads as there:
 `found` is one sentence a person reads, 200 characters at most: what
 the hub saw, never "check passed". Write the narrowest check that is
 true only when the step is done.
+
+Check what the step is for, not the act. A step that asks for a token
+is done when the thing that needed the token works, so look there: a
+check that only sees the token arrive passes on a wrong one. When the
+place the check reads is not what the person will change, name what
+they will change in `watch`, at most five, each by the address its own
+system gives it:
+`"watch": ["https://vault.example/secrets/api-token"]`. The estate
+tells the hub when one changes, and the hub looks at once. The event
+is only a hint: the step still ends on what the check reads. A change
+on this hub wakes a `hub` check by itself.
 
 Only when no machine can see the step, send `unseen` in place of
 `check`: why, in one line the person reads. Its row keeps I did it, as

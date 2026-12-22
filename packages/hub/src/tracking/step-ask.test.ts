@@ -15,8 +15,7 @@ import { retireStepTasks } from './step-cards.ts';
 import { claim } from './work.ts';
 import { withdrawQuestion } from './questions.ts';
 import { fileStep } from './step-ask.ts';
-import { stepPass, stepWake, THINGS_EVENT } from './step-wake.ts';
-import { historyCounts, MEASURE } from '../friction/days.ts';
+import { stepPass, steps, THINGS_EVENT } from './step-wake.ts';
 import { read } from '../text/read.ts';
 import { fileRecordConflict } from '../conflicts/records.ts';
 import { memoryDrop } from '../drop/index.ts';
@@ -227,12 +226,15 @@ describe('a step a person must do', () => {
     // A save on the hub wakes the pass for its organization, and the pass ends the step nobody opened.
     await put(t.ctx, ada.principal, { item: 'ADA-2', title: 'The rack is bolted' }, 'p5');
     await t.ctx.db.query("delete from jobs where kind = 'step-look'");
-    await stepWake.fold(t.ctx.db, 0, Number((await t.ctx.db.query<{ p: string }>('select max(position)::text as p from item_events'))[0]!.p));
+    const bound = async () => Number((await t.ctx.db.query<{ p: string }>('select max(position)::text as p from item_events'))[0]!.p);
+    await steps.fold(t.ctx.db, 0, await bound());
     expect((await t.ctx.db.query("select 1 from jobs where kind = 'step-look' and org_id = $1", [org])).length).toBe(1);
     await stepPass(t.ctx, org, 'saved');
     expect((await item('ADA-1')).questions).toEqual([]);
-    const ended = (await historyCounts(t.ctx.db, org, ada.principal.userId, 'UTC', new Date(0))).filter((c) => c.measure === MEASURE.stepEnded);
-    expect(ended.map((c) => [c.part, c.n])).toEqual([['found', 2]]);
+    // The model keeps how each step ended, once however often a stretch is folded, and built again it holds the same.
+    await steps.fold(t.ctx.db, 0, await bound());
+    await steps.rebuild(t.ctx.db, await bound());
+    expect(await t.ctx.db.query('select how, user_id from step_ends order by position')).toEqual([{ how: 'found', user_id: ada.principal.userId }, { how: 'found', user_id: ada.principal.userId }]);
   });
 
   test('a check reads nothing its asker cannot: an address they cannot read is refused when the step is sent', async () => {
