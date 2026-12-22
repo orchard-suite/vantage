@@ -14,7 +14,7 @@ import { scopesState } from '../scopes/text.ts';
 import { lineage } from '../scopes/repo.ts';
 import { resolveProfile } from '../scopes/profile.ts';
 import { programFacts } from './facts.ts';
-import { healthOf, worstFirst, type ProgramRow } from './rollup.ts';
+import { healthOf, quietOf, worstFirst, type ProgramRow } from './rollup.ts';
 import { programCard, programPart, PROGRAM_PARTS, type ProgramPart, type ProgramView } from './card.ts';
 import { readSince, sinceLine } from './since.ts';
 import { programSteering } from '../steering/card.ts';
@@ -43,7 +43,13 @@ export async function programView(ctx: AppContext, p: Principal, asked: string, 
     programFacts(ctx, p, id, now),
     sinceLine(ctx, p, id),
     lineage(ctx.db, p.orgId, id),
-    Promise.all(under.map(async (s): Promise<ProgramRow> => ({ scope: s.id, name: s.name, health: healthOf(await programFacts(ctx, p, s.id, now)) }))),
+    Promise.all(
+      under.map(async (s): Promise<ProgramRow> => {
+        const f = await programFacts(ctx, p, s.id, now);
+        const health = healthOf(f);
+        return { scope: s.id, name: s.name, kind: s.kind, health, ...(quietOf(f, health) ? { quiet: true } : {}) };
+      }),
+    ),
     steering ? programSteering(ctx, p, steering, under.map((s) => s.id), now) : undefined,
   ]);
   return { scope: { id: scope.id, name: scope.name, kind: scope.kind, steward: scope.steward ?? null }, profile: resolveProfile(up, [...new Set([...state.setting.profile, ...up.flatMap((s) => Object.keys(s.profile))])]), facts, health: healthOf(facts), programs: worstFirst(rows.map((r) => (steer?.has(r.scope) ? { ...r, steer: steer.get(r.scope)! } : r))), ...(steer ? { steered: true } : {}), since, link: programLink(ctx, id) };

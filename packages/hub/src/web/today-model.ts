@@ -248,15 +248,18 @@ export interface WidgetData {
   readonly analytics: AnalyticsTile | Unread;
   readonly actions: OrreryActions | Unread;
   readonly 'space-health': SpacePart<'health'> | Unread;
+  readonly 'space-moves': SpacePart<'moves'> | Unread;
+  readonly 'space-pulse': SpacePart<'pulse'> | Unread;
+  readonly 'space-under': (SpacePart<never> & Partial<Pick<SpaceFacts, 'under'>>) | Unread;
   readonly 'space-work': SpacePart<never, 'counts' | 'total' | 'review' | 'moving'> | Unread;
   readonly 'space-goals': SpacePart<'pace'> | Unread;
-  readonly 'space-decided': SpacePart<never, 'decided' | 'decidedTotal' | 'accepted' | 'proposed' | 'ruling'> | Unread;
+  readonly 'space-decided': SpacePart<never, 'decided' | 'decidedTotal' | 'accepted' | 'proposed' | 'ruling' | 'latest'> | Unread;
   readonly 'space-incoming': SpacePart<never, 'incoming' | 'incomingTotal'> | Unread;
   readonly 'space-lead': SpacePart<never, 'lead'> | Unread;
-  readonly 'space-next': SpacePart<'hasWork', 'next' | 'nextTotal' | 'ordered' | 'review'> | Unread;
+  readonly 'space-next': (SpacePart<'hasWork', 'next' | 'nextTotal' | 'ordered' | 'review'> & Partial<Pick<SpaceFacts, 'lineup' | 'elsewhere'>>) | Unread;
   readonly 'space-agents': SpacePart<'hasWork', 'agents'> | Unread;
   readonly 'space-orders': SpacePart<'orders'> | Unread;
-  readonly 'space-docs': SpacePart<'docs' | 'docsTotal'> | Unread;
+  readonly 'space-docs': SpacePart<'docs' | 'docsTotal' | 'library'> | Unread;
   /** A panel's source read as the person and shaped by its view (VAN-5072). */
   readonly panel: PanelData | Unread;
   /** A section is only its heading, which its slot carries. */

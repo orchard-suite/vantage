@@ -208,9 +208,14 @@ export async function delegationText(db: Db, item: Pick<ItemState, 'owner' | 'de
 /**
  * The condition a list of items (aliased `i`) adds to hold the items in a
  * scope and every scope under it; an item that names none serves its
- * workspace's. `n` is the parameter that holds the scope's id, `org` the
- * one that holds the organization.
+ * workspace's owner. A space's items also serve the program it names, and
+ * that program alone, never its ancestors (VAN-3017). A mirror that names
+ * neither serves those of the native space it sits under (VAN-3076), so a
+ * program counts the work it keeps in another tracker. `n` is the
+ * parameter that holds the scope's id, `org` the one that holds the
+ * organization.
  */
 export function scopeSql(org: number, n: number): string {
-  return `coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) in (with recursive under(id) as (select id from scopes where org_id = $${org} and id = $${n} union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $${org}) select id from under)`;
+  const place = (col: string): string => `(select coalesce(w.${col}, s.${col}) from workspaces w left join workspaces s on s.id = w.sister_id where w.id = i.workspace_id)`;
+  return `(coalesce(i.scope, ${place('scope')}) in (with recursive under(id) as (select id from scopes where org_id = $${org} and id = $${n} union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $${org}) select id from under) or ${place('program')} = $${n})`;
 }

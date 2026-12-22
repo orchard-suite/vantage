@@ -3,7 +3,11 @@
  * row under the page's top, then the board, a grid of twelve columns where
  * each widget is as wide as its size or its width spans (VAN-5072); six
  * columns under 1100 pixels and one on a phone. A section starts a board of
- * its own under its heading, so packing never pulls a widget across it. While its owner edits it, each widget wears a dashed
+ * its own under its heading, so packing never pulls a widget across it. A
+ * board that holds a widget that leads draws in two columns instead: the
+ * lead and each widget as wide as the board in the main one, the rest as
+ * plain sections in a column beside it, as Today's asks sit beside its
+ * instruments; one column on a phone. While its owner edits it, each widget wears a dashed
  * outline and a bar with its grip, its sizes, its arrows, and Remove. The
  * widgets that point at one thing (an item, a program, an Orrery query)
  * look like Today's instruments: a raised card, the thing's name in the
@@ -31,6 +35,18 @@ export const DASHBOARD_CSS = `
 /* Packed (board-pack.ts): thin rows, each cell as tall as its widget, so nothing is stretched and no hole sits under a short one. */
 .db-grid.packed{grid-auto-rows:var(--db-unit);grid-auto-flow:row dense;row-gap:0}
 .db-cell{min-width:0}
+.db-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px 40px;align-items:start}
+.db-main,.db-side{display:flex;flex-direction:column;min-width:0}
+.db-main{gap:20px}
+.db-cols .wg-ins{padding:0;border-radius:0;background:none;box-shadow:none}
+.db-page:not(.editing) .db-main .wg-sp>.wg-h{display:none}
+.db-side .db-in>.wg{padding:14px 0;border-top:1px solid var(--line)}
+.db-side>.db-cell:first-child .db-in>.wg{border-top:0;padding-top:4px}
+.db-side .db-in:empty,.db-side .db-cell:has(>.db-in:empty){display:none}
+.db-side .wg-name>svg{display:none}
+.db-side .wg-more{color:var(--accent-ink)}
+@container main (min-width:1360px){.db-cols{grid-template-columns:minmax(0,1fr) 400px}}
+@container main (max-width:899px){.db-cols{grid-template-columns:minmax(0,1fr) 300px;column-gap:28px}}
 .db-in{position:relative;display:flex;flex-direction:column;min-width:0}
 /* A long name wraps under itself; its link stays on the header line. */
 .db-cell .wg-h{flex-wrap:nowrap}
@@ -157,9 +173,11 @@ export const DASHBOARD_CSS = `
 .db-cell.s6,.db-cell.s8,.db-cell.s9,.db-cell.s12{grid-column:span 6}
 }
 @container main (max-width:639px){
-.db-grid{grid-template-columns:minmax(0,1fr)}
+.db-grid,.db-cols{grid-template-columns:minmax(0,1fr)}
+.db-side{margin-top:24px;padding-top:12px;border-top:1px solid var(--line)}
 .db-cell.s3,.db-cell.s4,.db-cell.s6,.db-cell.s8,.db-cell.s9,.db-cell.s12{grid-column:auto}
 .db-page .pacts .btn{min-height:40px}
+@media (max-width:640px){.db-page .pacts{flex-wrap:wrap;overflow-x:visible;white-space:normal}.db-page .pacts::after{content:none}}
 .wg-mv .btn{min-height:44px;min-width:44px}
 .wgal-h .btn.sm,.pin-sheet>header .btn.sm{min-width:44px}
 .pin-new .btn,.pin-new .field{height:44px}

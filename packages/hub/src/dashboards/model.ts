@@ -56,16 +56,28 @@ export const OVERVIEW = 'overview';
 export const OVERVIEW_NAME = 'Overview';
 
 /**
- * The hub's layout of a space's Overview until its owner changes it: its
- * health across the top, then a row of small cards, each read from the
- * page it links to. A space that keeps no work shows its goals, its
- * records, and its documents.
+ * The hub's layout of a space's Overview until its owner changes it
+ * (VAN-5059 point 12): how it is going and its next moves in the main
+ * column, which the moves lead, and beside them its two weeks, its
+ * lineup, its goals, what it decided, the scopes under it, and its
+ * library, each read from the page it links to. A space that keeps no
+ * work shows, where its lineup would be, the work on its lineup that
+ * other spaces hold when its own runs in another tracker, then the
+ * scopes under it.
  */
 export function overviewLayout(holds: { readonly goals: boolean; readonly work: boolean }): DashboardWidget[] {
-  const w = (kind: SpaceKind, size: WidgetSize): DashboardWidget => ({ kind, size });
-  const goals = (size: WidgetSize): DashboardWidget[] => (holds.goals ? [w('space-goals', size)] : []);
-  if (holds.work) return [w('space-health', 'l'), w('space-work', 's'), w('space-orders', 's'), ...goals('s'), w('space-incoming', 's'), w('space-decided', 's'), w('space-lead', 's')];
-  return [w('space-health', 'l'), ...goals('m'), w('space-decided', 'm'), w('space-docs', 'l')];
+  const w = (kind: SpaceKind, size: WidgetSize, title?: string): DashboardWidget => ({ kind, size, ...(title ? { title } : {}) });
+  const under = w('space-under', 's');
+  return [
+    w('space-health', 'l'),
+    w('space-moves', 'l'),
+    w('space-pulse', 's'),
+    ...(holds.work ? [w('space-next', 's', 'Lineup')] : [w('space-next', 's'), under]),
+    ...(holds.goals ? [w('space-goals', 's', 'Goals')] : []),
+    w('space-decided', 's'),
+    ...(holds.work ? [under] : []),
+    w('space-docs', 's', 'Library'),
+  ];
 }
 
 const REF_ASK = { item: 'an item key, such as SHOP-12', program: "a program's scope id", orrery: "an Orrery saved query's id", report: "an Orrery report's key", action: "an Orrery action's id", space: "a space's slug", analytics: "one of Analytics' numbers at a zoom, such as shipped@~" } as const;

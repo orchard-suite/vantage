@@ -19,6 +19,9 @@ import { ActionWidget, ActionsWidget } from './orrery-actions.tsx';
 import { ReportWidget } from './orrery-report.tsx';
 import { TileWidget } from './analytics-tile.tsx';
 import { AgentsPart, DecidedWidget, DocsWidget, IncomingWidget, LeadWidget, GoalsPart, HealthWidget, NextWidget, OrdersWidget, WorkWidget } from './space.tsx';
+import { MovesWidget } from './space-moves.tsx';
+import { DecidedSide, GoalsSide, LibrarySide, LineupSide, PulseWidget, UnderWidget } from './space-side.tsx';
+import { isUnread } from '../../../hub/src/web/today-model.ts';
 
 type Draw<K extends WidgetKind> = (p: { readonly data: WidgetData[K]; readonly size: WidgetSize }) => ReactNode;
 
@@ -42,15 +45,19 @@ export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   analytics: (p) => <TileWidget {...p} />,
   actions: (p) => <ActionsWidget {...p} />,
   'space-health': (p) => <HealthWidget {...p} />,
+  'space-moves': (p) => <MovesWidget data={p.data} />,
+  'space-pulse': (p) => <PulseWidget data={p.data} />,
+  'space-under': (p) => <UnderWidget data={p.data} />,
   'space-work': (p) => <WorkWidget {...p} />,
-  'space-goals': (p) => <GoalsPart {...p} />,
-  'space-decided': (p) => <DecidedWidget {...p} />,
+  // A space's part at its small size is the column beside its moves (`space-side.tsx`).
+  'space-goals': (p) => (p.size === 's' && !isUnread(p.data) ? <GoalsSide data={p.data} /> : <GoalsPart {...p} />),
+  'space-decided': (p) => (p.size === 's' && !isUnread(p.data) ? <DecidedSide data={p.data} /> : <DecidedWidget {...p} />),
   'space-incoming': (p) => <IncomingWidget {...p} />,
   'space-lead': (p) => <LeadWidget {...p} />,
-  'space-next': (p) => <NextWidget {...p} />,
+  'space-next': (p) => (p.size === 's' && !isUnread(p.data) ? <LineupSide data={p.data} /> : <NextWidget {...p} />),
   'space-agents': (p) => <AgentsPart {...p} />,
   'space-orders': (p) => <OrdersWidget {...p} />,
-  'space-docs': (p) => <DocsWidget {...p} />,
+  'space-docs': (p) => (p.size === 's' && !isUnread(p.data) ? <LibrarySide data={p.data} /> : <DocsWidget {...p} />),
   panel: (p) => <PanelWidget {...p} />,
   // A section draws as a heading across the dashboard (`SectionHead`), never as a widget.
   section: () => null,

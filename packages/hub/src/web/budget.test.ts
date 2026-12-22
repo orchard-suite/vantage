@@ -30,10 +30,12 @@ import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
  * statement, and Today's journal reads the reader's day, one more (VAN-5080).
  * An item's page reads the conversations that work it now, one statement (VAN-5085).
  * A piece of work's page reads who asked for it, one statement (VAN-3211).
+ * A space's Overview reads the edition of the standard that binds it, for
+ * its library line, one statement (VAN-5059 point 12).
  */
 const BUDGETS: Record<string, number> = {
   '/': 36,
-  '/w/beacon': 45,
+  '/w/beacon': 46,
   '/w/beacon/work/BCN-1': 73,
   '/w/beacon/work/BCN-2': 76,
   '/w/beacon/beacon-map': 33,
