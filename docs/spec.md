@@ -289,8 +289,11 @@ Required additions:
   words to cut. A render draws one slide (`deck#slide`) or every slide on
   one sheet. The viewer shows a deck in its own slide view, never on the
   diagram canvas: one slide fitted whole, a strip of every slide beside it
-  (under it on a phone), its number, buttons, arrow keys, and a swipe to
-  move, and each slide's notes in the view card.
+  (under it on a phone), its number, buttons, and a swipe to move, and
+  each slide's notes in the view card. The keys slide software uses turn
+  the slides, in the slide view and while presenting: every arrow, Page
+  Up and Page Down (what a presenter's clicker sends), Space, Home, and
+  End.
 - **Styles (VAN-3034).** A deck holds no look. A style is a document with
   a `style:` block (colors for light and dark, a TrueType face the hub
   measures and draws with, a logo, a frame, the parts it draws around the

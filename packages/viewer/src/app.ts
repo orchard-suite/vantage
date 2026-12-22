@@ -542,9 +542,10 @@ export class App {
 
   private onKey(e: KeyboardEvent): void {
     const t = e.target;
-    if (t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable || t.classList.contains('v-item'))) return;
+    if (t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (this.help.open && e.key !== 'Escape' && e.key !== '?') return;
+    if (this.current?.deck && this.slides.key(e, (d) => (this.presenter.active ? (d > 0 ? this.presenter.next() : this.presenter.prev()) : this.slides.step(d)))) return;
     if ((this.reader.open || this.overview.open) && e.key.startsWith('Arrow')) return; // the arrows scroll the page
     switch (e.key) {
       case 'Escape':
