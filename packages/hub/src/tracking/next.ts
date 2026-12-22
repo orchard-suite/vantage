@@ -23,7 +23,7 @@ import { personLabels } from '../auth/people.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { kindById, LINES_UP, type KindDef } from './kinds.ts';
 import { horizonOf } from './rank.ts';
-import { ASKED, WAITS } from './facts.ts';
+import { ASKED, DATE_WAIT } from './facts.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { itemLink, titledLink } from '../text/links.ts';
 import type { StreamTop } from './streams.ts';
@@ -81,14 +81,19 @@ export interface Node {
   readonly waits: string[];
 }
 
-/** Every open item of these kinds' trees: each top of the kinds, and every open part under one, of any kind. */
+/**
+ * Every open item of these kinds' trees: each top of the kinds, and every
+ * open part under one, of any kind. Their open waits are read once for the
+ * whole tree, by `WAITS`'s rule, never once an item.
+ */
 const TREE = `with recursive t(id) as (
     select i.id from items i where i.org_id = $1 and i.kind_id = any($2::text[]) and i.parent_id is null and i.class in ('not-started', 'in-progress')
-    union all select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))
+    union all select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress')),
+  open_waits as materialized (select l.item_id, ${WAIT_NAME} as name from ${WAIT_LINKS} l where l.item_id in (select id from t) and ${OPEN_WAIT})
   select i.id, i.parent_id, i.key, i.title, i.state, i.class, i.kind_id, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
     i.labels ->> 'horizon' as horizon, i.rank, i.updated_at, exists (select 1 from items c where c.parent_id = i.id) as parts, i.holders,
-    case when i.claim_until > now() then i.claim_agent end as claim_agent, ${WAITS} as blocked, ${ASKED} as asked,
-    (select coalesce(array_agg(${WAIT_NAME} order by ${WAIT_NAME}), '{}') from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT}) as waits
+    case when i.claim_until > now() then i.claim_agent end as claim_agent, (${DATE_WAIT} or exists (select 1 from open_waits o where o.item_id = i.id)) as blocked, ${ASKED} as asked,
+    coalesce((select array_agg(o.name order by o.name) from open_waits o where o.item_id = i.id), '{}') as waits
   from items i where i.id in (select id from t)`;
 
 /** Place: rank byte by byte, an item with none after the ranked; then newest first, then key, as every list shows them (rank.ts). */

@@ -30,9 +30,9 @@ import type { ProgramView } from '../program/card.ts';
 import { bindingKey } from '../standards/model.ts';
 import { headline, spaceMoves, whyChips, type SpaceMoves } from './space-moves.ts';
 import { firstMove, movesIn, nextYearHeld, type FirstMove, type MovesBasics } from './space-moves-read.ts';
-import { programFacts } from '../program/facts.ts';
+import { linesUpOf, programFacts, programFactsOf } from '../program/facts.ts';
 import { keepsBelow } from '../tracking/owner.ts';
-import { requireWorkspace } from '../authz.ts';
+import { requireWorkspaceById } from '../authz.ts';
 import { HttpError } from '../http.ts';
 import { plural } from './library-model.ts';
 import { dayOf } from '../day.ts';
@@ -227,25 +227,59 @@ async function underRows(ctx: AppContext, p: Principal, view: ProgramView): Prom
   });
   // Graded scopes first, worst first as the program read orders them; then the quiet ones.
   const ordered = [...rows.filter((r) => !r.quiet), ...rows.filter((r) => r.quiet === 'not graded'), ...rows.filter((r) => r.quiet === 'no space')];
-  const shown = await Promise.all(ordered.slice(0, UNDER_SHOWN).map((r) => (r.quiet === 'no space' ? r : withFirstMove(ctx, p, r))));
+  const first = ordered.slice(0, UNDER_SHOWN);
+  const spaces = await servingSpaces(ctx, p, first.filter((r) => r.quiet !== 'no space').map((r) => r.scope));
+  // Each space's own work, and whether its tree lines anything up, is one program read for them all.
+  const serves = [...new Set([...spaces.values()].flatMap((s) => (s.b.serves ? [s.b.serves] : [])))];
+  const [own, lined] = await Promise.all([programFactsOf(ctx, p, serves, new Date(), true), linesUpOf(ctx, p, serves)]);
+  const shown = await Promise.all(
+    first.map(async (r) => {
+      const s = spaces.get(r.scope);
+      if (!s) return r;
+      const facts = s.b.serves ? own.get(s.b.serves) : undefined;
+      const next = await firstMove(ctx, p, s.ws, s.b, { ...(facts ? { facts } : {}), lined: !!facts?.roadmap.length || (!!s.b.serves && lined.has(s.b.serves)) });
+      return { ...r, ...(next ? { next } : {}), href: `/w/${encodeURIComponent(s.ws.slug)}` };
+    }),
+  );
   return { rows: [...shown, ...ordered.slice(UNDER_SHOWN)].map(({ scope: _, ...r }) => r), href: `/program/${encodeURIComponent(view.scope.id)}?part=programs` };
 }
 
-/** A row with the first move of the space that serves its scope, and that space's Overview as its link; as it was when no live space the reader may open serves it. */
-async function withFirstMove<R extends UnderRow & { readonly scope: string }>(ctx: AppContext, p: Principal, r: R): Promise<R> {
-  const at = await maybe<{ slug: string }>(ctx.dbRead, 'select slug from workspaces where org_id = $1 and disabled_at is null and coalesce(program, scope) = $2 order by (sister_id is null) desc, created_at limit 1', [p.orgId, r.scope]);
-  if (!at) return r;
-  let ws: AccessibleWorkspace;
-  try {
-    ws = await requireWorkspace(ctx.db, p, at.slug, 'viewer');
-  } catch (err) {
-    if (err instanceof HttpError && (err.status === 403 || err.status === 404)) return r;
-    throw err;
-  }
-  const b = await spaceBasics(ctx, p, ws);
-  const serves = b.program?.id ?? b.scope?.id;
-  const next = await firstMove(ctx, p, ws, { kinds: b.kinds, registries: b.registries, ...(serves ? { serves } : {}), mirrored: !b.holdsItems && b.source.mirrors.some((c) => c.live) });
-  return { ...r, ...(next ? { next } : {}), href: `/w/${encodeURIComponent(ws.slug)}` };
+/**
+ * The live space that serves each scope, a native one first, with what its
+ * moves read, read for them all at once; a scope no space the reader may
+ * open serves is left out, and its row stays as it was.
+ */
+async function servingSpaces(ctx: AppContext, p: Principal, scopes: readonly string[]): Promise<Map<string, { readonly ws: AccessibleWorkspace; readonly b: MovesBasics }>> {
+  if (!scopes.length) return new Map();
+  const at = await ctx.dbRead.query<{ scope: string; id: string }>(
+    'select distinct on (coalesce(program, scope)) coalesce(program, scope) as scope, id from workspaces where org_id = $1 and disabled_at is null and coalesce(program, scope) = any($2::text[]) order by coalesce(program, scope), (sister_id is null) desc, created_at',
+    [p.orgId, scopes],
+  );
+  const opened = await Promise.all(
+    at.map(async ({ scope, id }) => {
+      try {
+        return { scope, ws: await requireWorkspaceById(ctx.db, p, id, 'viewer') };
+      } catch (err) {
+        if (err instanceof HttpError && (err.status === 403 || err.status === 404)) return undefined;
+        throw err;
+      }
+    }),
+  );
+  const spaces = opened.filter((x) => x !== undefined);
+  const ids = spaces.map((s) => s.ws.id);
+  const kinds = ids.length ? await kindsIn(ctx.db, p.orgId, ids) : [];
+  const work = kinds.filter((k) => !isGoal(k.definition));
+  const [registries, held, mirrored] = await Promise.all([
+    listRegistries(ctx, p),
+    // A space holds work when an item of one of its own work kinds sits in it, as holdsItems asks of one.
+    work.length ? ctx.dbRead.query<{ id: string }>('select distinct u.ws as id from unnest($1::text[], $2::text[]) as u(ws, kind) where exists (select 1 from items i where i.workspace_id = u.ws and i.kind_id = u.kind)', [work.map((k) => k.workspace_id), work.map((k) => k.id)]) : Promise.resolve([]),
+    ctx.db.query<{ id: string }>('select distinct w.sister_id as id from workspaces w join workspace_mirrors m on m.workspace_id = w.id where w.sister_id = any($1::text[]) and w.disabled_at is null and m.live', [ids]),
+  ]);
+  const holds = new Set(held.map((r) => r.id));
+  const live = new Set(mirrored.map((r) => r.id));
+  return new Map(
+    spaces.map(({ scope, ws }) => [scope, { ws, b: { kinds: kinds.filter((k) => k.workspace_id === ws.id), registries: registries.filter((r) => r.workspaceId === ws.id), serves: scope, mirrored: !holds.has(ws.id) && live.has(ws.id) } }] as const),
+  );
 }
 
 /** The scopes under it that keep a space, by kind: "4 departments", and "department" when they share one, else "area"; and the title of the card that lists them all. */

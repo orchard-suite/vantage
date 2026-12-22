@@ -23,7 +23,7 @@ import { runHref } from '../floor/words.ts';
 import { listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { knownAs } from '../auth/people.ts';
-import { programFacts } from '../program/facts.ts';
+import { programFacts, programFactsOf, type ProgramFacts } from '../program/facts.ts';
 import { healthOf } from '../program/rollup.ts';
 import { find } from '../tracking/read.ts';
 import { personGoals } from '../tracking/my-goals.ts';
@@ -101,9 +101,9 @@ async function asksOf(env: WidgetEnv, n: number): Promise<TodayAsk[]> {
   );
 }
 
-/** One program as the reader sees it: its health, why, and its work by class, with the weight its grade carries. */
-export async function programRow(ctx: AppContext, p: Principal, s: { readonly id: string; readonly name: string }): Promise<TodayProgram & { readonly weight: number }> {
-  const [health, counts] = await Promise.all([programFacts(ctx, p, s.id).then(healthOf), find(ctx, p, { scope: s.id, countBy: 'class', limit: 1 }).then((r) => r.counts ?? {})]);
+/** One program as the reader sees it: its health, why, and its work by class, with the weight its grade carries. `facts` is its program read, when it was read with others'. */
+export async function programRow(ctx: AppContext, p: Principal, s: { readonly id: string; readonly name: string }, facts?: ProgramFacts): Promise<TodayProgram & { readonly weight: number }> {
+  const [health, counts] = await Promise.all([(facts ? Promise.resolve(facts) : programFacts(ctx, p, s.id)).then(healthOf), find(ctx, p, { scope: s.id, countBy: 'class', limit: 1 }).then((r) => r.counts ?? {})]);
   const n = (k: string): number => counts[k] ?? 0;
   return { scope: s.id, name: s.name, href: `/program/${encodeURIComponent(s.id)}`, grade: health.grade, why: health.grade === 'on track' ? '' : (health.why[0] ?? ''), split: { 'not-started': n('not-started'), 'in-progress': n('in-progress'), done: n('done'), parked: n('parked') }, weight: health.weight };
 }
@@ -121,7 +121,10 @@ async function programsOf(ctx: AppContext, p: Principal): Promise<TodayProgram[]
         break;
       }
   }
-  const rows = await Promise.all(mine.slice(0, PROGRAMS).map((s) => programRow(ctx, p, s)));
+  const shown = mine.slice(0, PROGRAMS);
+  // Every program shown is one program read.
+  const facts = shown.length ? await programFactsOf(ctx, p, shown.map((s) => s.id)) : new Map<string, ProgramFacts>();
+  const rows = await Promise.all(shown.map((s) => programRow(ctx, p, s, facts.get(s.id))));
   return rows.sort((a, b) => b.weight - a.weight).map(({ weight: _w, ...r }) => r);
 }
 

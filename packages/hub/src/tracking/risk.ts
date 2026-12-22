@@ -8,8 +8,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { rootOf, type KindDef } from './kinds.ts';
-import { reachOf, visibleWhere } from './access.ts';
-import { scopeSql } from './owner.ts';
+import { pagesIn, setRead, type SetPage, type SetRead } from './scope-set.ts';
 import type { LabelValue } from './state.ts';
 
 export function isRisk(def: Pick<KindDef, 'base' | 'root'>): boolean {
@@ -54,41 +53,50 @@ export interface RequestRow {
 const PAGE = 50;
 const ROOT = "k.root";
 
-/** The items in a scope (and the scopes under it, or with `own` only those it keeps itself) of kinds whose chain ends at `root`, that the caller may see, in classes `classes`. */
-async function inScope<T extends object>(ctx: AppContext, p: Principal, root: string, scope: string, classes: readonly string[], order: string, select: string, limit: number, own: boolean, extra = 'true'): Promise<{ rows: T[]; total: number }> {
-  const vis = visibleWhere(await reachOf(ctx, p), 5);
-  const where = `i.org_id = $1 and ${ROOT} = $2 and i.class = any($3::text[]) and ${scopeSql(1, 4, own)} and ${vis.sql} and ${extra}`;
-  const params = [p.orgId, root, [...classes], scope, ...vis.params];
-  const total = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
-  const rows = await ctx.dbRead.query<T>(`select ${select} from items i join item_kinds k on k.id = i.kind_id where ${where} order by ${order} limit ${Math.min(Math.max(1, limit), PAGE)}`, params);
-  return { rows, total };
+/** Each scope's items of kinds whose chain ends at `root`, in classes `classes`, that the caller may see: a page of each, and its total. */
+function pagesOf<T extends object>(ctx: AppContext, r: SetRead, root: string, classes: readonly string[], order: string, select: string, limit: number): Promise<Map<string, SetPage<T>>> {
+  return pagesIn<T>(ctx.dbRead, r, { cond: `${ROOT} = $${r.next} and i.class = any($${r.next + 1}::text[])`, extra: [root, [...classes]], order, select, limit: Math.min(Math.max(1, limit), PAGE) });
+}
+
+interface RiskFields {
+  readonly key: string;
+  readonly title: string;
+  readonly state: string;
+  readonly labels: Record<string, LabelValue>;
+  readonly threatens: string[] | null;
 }
 
 /** A scope's open risks (open, mitigating, or accepted), the most exposed first. */
-export async function openRisks(ctx: AppContext, p: Principal, scope: string, limit = 20, own = false): Promise<{ rows: RiskRow[]; total: number }> {
+export async function openRisks(ctx: AppContext, p: Principal, scope: string, limit = 20, own = false): Promise<SetPage<RiskRow>> {
+  return (await openRisksIn(ctx, await setRead(ctx, p, [scope], own), limit)).get(scope)!;
+}
+
+/** Each scope's open risks, as `openRisks` reads one. */
+export async function openRisksIn(ctx: AppContext, r: SetRead, limit = 20): Promise<Map<string, SetPage<RiskRow>>> {
   const exposure = "((i.labels ->> 'likelihood')::numeric * (i.labels ->> 'impact')::numeric)";
-  const r = await inScope<{ key: string; title: string; state: string; labels: Record<string, LabelValue>; threatens: string[] | null }>(
+  const pages = await pagesOf<RiskFields>(
     ctx,
-    p,
+    r,
     'risk',
-    scope,
     ['not-started', 'in-progress'],
     `${exposure} desc nulls last, i.labels ->> 'trigger' nulls last, i.key`,
     "i.key, i.title, i.state, i.labels, (select array_agg(t.key order by t.key) from item_links l join items t on t.id = l.target where l.item_id = i.id and l.rel = 'threatens') as threatens",
     limit,
-    own,
   );
-  return {
-    total: r.total,
-    rows: r.rows.map((x) => {
-      const e = exposureOf(x.labels);
-      return { key: x.key, title: x.title, state: x.state, ...(e !== undefined ? { exposure: e } : {}), ...(typeof x.labels['trigger'] === 'string' ? { trigger: x.labels['trigger'] } : {}), threatens: x.threatens ?? [] };
-    }),
+  const rowOf = (x: RiskFields): RiskRow => {
+    const e = exposureOf(x.labels);
+    return { key: x.key, title: x.title, state: x.state, ...(e !== undefined ? { exposure: e } : {}), ...(typeof x.labels['trigger'] === 'string' ? { trigger: x.labels['trigger'] } : {}), threatens: x.threatens ?? [] };
   };
+  return new Map([...pages].map(([s, pg]) => [s, { total: pg.total, rows: pg.rows.map(rowOf) }]));
 }
 
 /** A scope's requests nobody triaged yet, the oldest first; one with a question open on its asker stays where it was (VAN-3137). */
-export async function untriagedRequests(ctx: AppContext, p: Principal, scope: string, limit = 20, own = false): Promise<{ rows: RequestRow[]; total: number }> {
-  const r = await inScope<{ key: string; title: string; state: string; created_at: Date }>(ctx, p, 'request', scope, ['not-started'], 'i.created_at, i.key', 'i.key, i.title, i.state, i.created_at', limit, own);
-  return { total: r.total, rows: r.rows.map((x) => ({ key: x.key, title: x.title, state: x.state, asked: new Date(x.created_at).toISOString().slice(0, 10) })) };
+export async function untriagedRequests(ctx: AppContext, p: Principal, scope: string, limit = 20, own = false): Promise<SetPage<RequestRow>> {
+  return (await untriagedRequestsIn(ctx, await setRead(ctx, p, [scope], own), limit)).get(scope)!;
+}
+
+/** Each scope's requests nobody triaged yet, as `untriagedRequests` reads one. */
+export async function untriagedRequestsIn(ctx: AppContext, r: SetRead, limit = 20): Promise<Map<string, SetPage<RequestRow>>> {
+  const pages = await pagesOf<{ key: string; title: string; state: string; created_at: Date }>(ctx, r, 'request', ['not-started'], 'i.created_at, i.key', 'i.key, i.title, i.state, i.created_at', limit);
+  return new Map([...pages].map(([s, pg]) => [s, { total: pg.total, rows: pg.rows.map((x) => ({ key: x.key, title: x.title, state: x.state, asked: new Date(x.created_at).toISOString().slice(0, 10) })) }]));
 }

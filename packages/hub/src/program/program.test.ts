@@ -13,7 +13,7 @@ import { write } from '../text/change.ts';
 import { PROGRAM_PARTS } from './card.ts';
 import { linkCommits } from '../tracking/commits.ts';
 import { worstFirst, type Health, type ProgramRow } from './rollup.ts';
-import { programFacts } from './facts.ts';
+import { programFacts, programFactsOf } from './facts.ts';
 import { keepsBelow } from '../tracking/owner.ts';
 
 const KINDS = [
@@ -205,6 +205,12 @@ describe('the program read', () => {
     expect(titles(await programFacts(t.ctx, a, 'shop', new Date(), true))).toEqual(['Kept in the payments space for the whole department', 'Search keeps no space, so the department answers for it', 'The department keeps this']);
     expect(titles(await programFacts(t.ctx, a, 'payments', new Date(), true))).toEqual(['Filed here for the payments program', 'Kept in the payments space', 'Kept in the payments space for the whole department']);
     expect([await keepsBelow(t.ctx.db, a.orgId, 'shop'), await keepsBelow(t.ctx.db, a.orgId, 'payments')]).toEqual([true, false]);
+    // One read of several scopes answers each as its own read would, whole or its own work alone.
+    const now = new Date();
+    for (const own of [false, true]) {
+      const all = await programFactsOf(t.ctx, a, ['shop', ...PROGRAMS], now, own);
+      for (const s of ['shop', ...PROGRAMS]) expect(all.get(s)).toEqual(await programFacts(t.ctx, a, s, now, own));
+    }
     // Its Overview's moves list its own work; its health still counts the tree, and the program's row names the first move on the program's own Overview.
     const page = await (await t.app.request(`/w/${home.slug}`, { headers: { ...ada.headers, 'x-vantage-page': '1' } })).json();
     const data = (kind: string) => page.view.board.widgets.find((w: { kind: string }) => w.kind === kind).data;

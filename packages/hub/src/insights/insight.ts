@@ -9,11 +9,10 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
-import { reachOf, visibleWhere } from '../tracking/access.ts';
+import { pagesIn, setRead, type SetPage, type SetRead } from '../tracking/scope-set.ts';
 import { classOf, kindById, rootOf, type KindDef } from '../tracking/kinds.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { append, HUB, stateById } from '../tracking/store.ts';
-import { scopeSql } from '../tracking/owner.ts';
 import type { EventData, ItemState } from '../tracking/state.ts';
 import { dayOf } from '../day.ts';
 import { placedByRef } from '../decisions/repo.ts';
@@ -86,16 +85,19 @@ const PAGE = 50;
 const SEVERITY = "case i.labels ->> 'severity' when 'high' then 0 when 'medium' then 1 when 'low' then 2 else 3 end";
 
 /** A scope's open insights (and the scopes under it, or with `own` only those it keeps itself) that the caller may see, the most severe first, then the oldest. */
-export async function openInsights(ctx: AppContext, p: Principal, scope: string, limit = 20, own = false): Promise<{ rows: InsightRow[]; total: number }> {
-  const vis = visibleWhere(await reachOf(ctx, p), 3);
-  const where = `i.org_id = $1 and k.root = 'insight' and i.class = 'not-started' and ${scopeSql(1, 2, own)} and ${vis.sql}`;
-  const params = [p.orgId, scope, ...vis.params];
-  const total = Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
-  const rows = await ctx.dbRead.query<{ key: string; title: string; severity: string | null; detector: string | null; created_at: Date }>(
-    `select i.key, i.title, i.labels ->> 'severity' as severity, i.labels ->> 'detector' as detector, i.created_at from items i join item_kinds k on k.id = i.kind_id where ${where} order by ${SEVERITY}, i.created_at, i.key limit ${Math.min(Math.max(1, limit), PAGE)}`,
-    params,
-  );
-  return { total, rows: rows.map((r) => ({ key: r.key, title: r.title, severity: r.severity ?? 'unrated', detector: r.detector ?? 'filed by hand', raised: dayOf(r.created_at) })) };
+export async function openInsights(ctx: AppContext, p: Principal, scope: string, limit = 20, own = false): Promise<SetPage<InsightRow>> {
+  return (await openInsightsIn(ctx, await setRead(ctx, p, [scope], own), limit)).get(scope)!;
+}
+
+/** Each scope's open insights, as `openInsights` reads one. */
+export async function openInsightsIn(ctx: AppContext, r: SetRead, limit = 20): Promise<Map<string, SetPage<InsightRow>>> {
+  const pages = await pagesIn<{ key: string; title: string; severity: string | null; detector: string | null; created_at: Date }>(ctx.dbRead, r, {
+    cond: "k.root = 'insight' and i.class = 'not-started'",
+    order: `${SEVERITY}, i.created_at, i.key`,
+    select: "i.key, i.title, i.labels ->> 'severity' as severity, i.labels ->> 'detector' as detector, i.created_at",
+    limit: Math.min(Math.max(1, limit), PAGE),
+  });
+  return new Map([...pages].map(([s, pg]) => [s, { total: pg.total, rows: pg.rows.map((x) => ({ key: x.key, title: x.title, severity: x.severity ?? 'unrated', detector: x.detector ?? 'filed by hand', raised: dayOf(x.created_at) })) }]));
 }
 
 /**
