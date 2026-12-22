@@ -6530,7 +6530,11 @@ same anchors the page draws).
   schedule key stays used in `job_schedule_keys` while history is kept.
   Every wake of the workers says the same, so a transaction that queues
   many jobs sends one notice after it commits, and a scheduled minute is
-  queued in one transaction. The dead rows in the job table
+  queued in one transaction. The hub keeps the last minute any worker
+  scheduled, so a worker that starts after every worker was down (a
+  release that replaced them all) schedules the minutes nobody did, up to
+  30, and a job's time during a release runs a few minutes late, never
+  not at all. The dead rows in the job table
   (`vantage.jobs.dead_rows`) and how long a claim takes
   (`vantage.jobs.claim.duration`) go to the metrics. Workers take jobs by
   lane: a lane is a named list of job kinds with its own slots, set in
