@@ -137,16 +137,17 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const year = Number(today.slice(0, 4));
   // The program it serves reads it, else the scope it sits in: one read of the whole tree, the scopes under it graded (VAN-0003).
   const serves = program?.id ?? scope?.id;
-  // A space whose work runs in another tracker counts that work where its copies hold it.
-  const copies = work.length ? [] : b.source.mirrors;
+  // Live copies under it carry its work when it keeps none of its own; it then counts that work where they hold it.
+  const live = b.source.mirrors.filter((c) => c.live);
   const [goals, room, orders, view, edition, counts] = await Promise.all([
     keepsGoals ? roomGoals(ctx, p, ws.slug) : Promise.resolve(undefined),
     roomModel(ctx, p, ws, work, registries),
     ordersView(ctx, p, { workspace: ws.id }),
     serves ? programView(ctx, p, serves) : Promise.resolve(undefined),
     maybe<{ v: number }>(ctx.dbRead, "select max(version)::int as v from standard_editions where org_id = $1 and scope = $2 and state = 'published'", [p.orgId, bindingKey(scope?.id ?? '', program?.id ?? null)]),
-    copies.length ? mirrorCounts(ctx, p, copies.map((c) => c.slug)) : Promise.resolve(undefined),
+    live.length ? mirrorCounts(ctx, p, live.map((c) => c.slug)) : Promise.resolve(undefined),
   ]);
+  const copies = room.total === 0 ? live : [];
   const pace = goals ? paceGoals(goals, today) : undefined;
   // Late in the year, a space that keeps goals is asked for next year's once it holds none.
   const nextYear = !keepsGoals || goals?.year === year + 1 || (pace?.daysLeft ?? 0) > 31 || (await goalsView(ctx, p, ws.slug, year + 1)).total > 0;
@@ -170,7 +171,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
     ...(pace ? { pace } : {}),
     goals: { keeps: keepsGoals, nextYear },
     holds: { work: work.length > 0, roadmap: work.some((k) => linesUp(k.definition)), records: registries.length > 0 },
-    mirrored: b.source.mirrors.length > 0,
+    mirrored: copies.length > 0,
     shipped,
   };
   const moves = spaceMoves(m);
@@ -180,12 +181,11 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const story = set?.story ? [{ text: set.story }] : [{ text: headline(m, moves.lead, word) }];
   const by = set ? await maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [set.by]) : undefined;
   const health: OverviewHealth = { ...(word ? { word } : {}), story, why: whyChips(m, moves), ...(set ? { set: { by: by?.email ?? 'its owner', on: set.on, story: !!set.story } } : {}), edit: !visiting && isWorkspaceOwner(p, ws) };
-  const copy = copies[0];
   const pulse: SpacePulse = spacePulse({
     href: base,
     year,
     holdsWork: work.length > 0,
-    ...(copy && counts ? { tracker: { name: trackerName(copy.tracker ?? 'tracker'), project: copy.project ?? copy.name, href: `/w/${encodeURIComponent(copy.slug)}/work`, counts } } : {}),
+    ...(copies[0] && counts ? { tracker: { name: trackerName(copies[0].tracker ?? 'tracker'), copies, counts } } : {}),
     shipped,
     ...(facts ? (facts.pulse.lead !== undefined ? { lead: facts.pulse.lead } : {}) : room.lead ? { lead: room.lead.days } : {}),
     building: facts?.next.filter((x) => x.running).length ?? 0,

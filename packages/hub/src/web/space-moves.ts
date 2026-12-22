@@ -87,7 +87,7 @@ export interface MovesIn {
   readonly goals: { readonly keeps: boolean; readonly nextYear: boolean };
   /** It keeps work, a roadmap kind, and a registry. */
   readonly holds: { readonly work: boolean; readonly roadmap: boolean; readonly records: boolean };
-  /** Its work runs in another tracker, which it mirrors. */
+  /** Its work runs in another tracker: live copies under it carry it, and it keeps none of its own. */
   readonly mirrored: boolean;
   /** Done in the last two weeks. */
   readonly shipped: number;
@@ -190,7 +190,7 @@ function unstick(f: ProgramFacts, m: MovesIn): Move[] {
         weight: 55,
         title: `${plural(stale, 'item')} in progress ${stale === 1 ? 'has' : 'have'} not moved in two weeks`,
         ...(m.mirrored ? { why: 'Their owners change them in the tracker they come from.' } : {}),
-        story: m.mirrored && !m.holds.work ? 'most of its work has stalled' : `${plural(stale, 'item')} ${stale === 1 ? 'has' : 'have'} stalled`,
+        story: m.mirrored ? 'most of its work has stalled' : `${plural(stale, 'item')} ${stale === 1 ? 'has' : 'have'} stalled`,
         lines: linesOf(f.aging.rows),
         total: stale,
         acts: [{ kind: 'sprout', label: 'Ask each owner', ask: `These items have not moved in two weeks: ${keysText(f.aging.rows.map((r) => r.key))}. Ask each owner what keeps it from moving, and whether it should close.` }, ...see('See them', 'late')],
@@ -311,7 +311,7 @@ export function spaceMoves(m: MovesIn): SpaceMoves {
 /** The story the hub drafts: what goes well, then what the lead move would change. */
 export function headline(m: Pick<MovesIn, 'shipped' | 'mirrored' | 'holds'>, lead: Move | undefined, grade: Grade | undefined): string {
   const good = m.shipped >= 20 ? 'Shipping fast' : m.shipped ? `${plural(m.shipped, 'item')} shipped in two weeks` : '';
-  if (!m.holds.work && m.mirrored) return `Quiet here. The work runs in another tracker${lead ? `, and ${lead.story}` : ''}.`;
+  if (m.mirrored) return `Quiet here. The work runs in another tracker${lead ? `, and ${lead.story}` : ''}.`;
   if (!lead || grade === 'on track') return good ? `${good}, and on track.` : 'Quiet here, and nothing waits.';
   const bad = lead.story;
   return good ? `${good}, but ${bad}.` : `${bad.charAt(0).toUpperCase()}${bad.slice(1)}.`;

@@ -34,27 +34,27 @@ export interface SpacePulse {
   readonly steps?: { readonly title: string; readonly rows: readonly StepRow[]; readonly note: string };
 }
 
-/** Open work in other spaces, by state, with how much has not moved and how much nobody is on. */
+/** Open work in other spaces, by space and state, with how much has not moved and how much has no owner. */
 export interface MirrorCounts {
-  readonly rows: readonly (StepRow & { readonly started: boolean; readonly nobody: number })[];
+  readonly rows: readonly (StepRow & { readonly slug: string; readonly started: boolean; readonly nobody: number })[];
 }
 
-/** One read of the open work in the spaces that copy this one's tracker: by state, as the reader may see it. */
+/** One read of the open work in the spaces that copy this one's tracker: by space and state, as the reader may see it. */
 export async function mirrorCounts(ctx: AppContext, p: Principal, slugs: readonly string[]): Promise<MirrorCounts> {
   const vis = visibleWhere(await reachOf(ctx, p), 3);
-  const rows = await ctx.dbRead.query<{ state: string; cls: string; n: number; stalled: number; nobody: number }>(
-    `select i.state, i.class as cls, count(*)::int as n, count(*) filter (where least(i.state_since, i.active_at) < now() - make_interval(days => ${AGING_DAYS}))::int as stalled, count(*) filter (where i.holders = '[]'::jsonb)::int as nobody from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and w.slug = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${vis.sql} group by i.state, i.class order by i.class desc, count(*) desc, i.state`,
+  const rows = await ctx.dbRead.query<{ slug: string; state: string; cls: string; n: number; stalled: number; nobody: number }>(
+    `select w.slug, i.state, i.class as cls, count(*)::int as n, count(*) filter (where least(i.state_since, i.active_at) < now() - make_interval(days => ${AGING_DAYS}))::int as stalled, count(*) filter (where i.owner_id is null)::int as nobody from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and w.slug = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${vis.sql} group by w.slug, i.state, i.class order by i.class desc, count(*) desc, i.state`,
     [p.orgId, slugs, ...vis.params],
   );
-  return { rows: rows.map((r) => ({ state: r.state, n: Number(r.n), stalled: Number(r.stalled), nobody: Number(r.nobody), started: r.cls === 'in-progress' })) };
+  return { rows: rows.map((r) => ({ slug: r.slug, state: r.state, n: Number(r.n), stalled: Number(r.stalled), nobody: Number(r.nobody), started: r.cls === 'in-progress' })) };
 }
 
 export interface PulseIn {
   readonly href: string;
   readonly year: number;
   readonly holdsWork: boolean;
-  /** The space's tracker and project, when its work runs in another tracker. */
-  readonly tracker?: { readonly name: string; readonly project: string; readonly href: string; readonly counts: MirrorCounts };
+  /** The tracker its work runs in, the spaces that copy it, and their open work, when its work runs there. */
+  readonly tracker?: { readonly name: string; readonly copies: readonly { readonly slug: string; readonly name: string }[]; readonly counts: MirrorCounts };
   readonly shipped: number;
   readonly lead?: number;
   readonly building: number;
@@ -76,6 +76,27 @@ const sum = (rows: MirrorCounts['rows'], f: (r: MirrorCounts['rows'][number]) =>
 /** The numbers for the space as it is: keeping work, copying a tracker's, or keeping none. */
 export function spacePulse(m: PulseIn): SpacePulse {
   const analytics = { href: `${m.href}?tab=analytics`, text: 'Analytics' };
+  if (m.tracker) {
+    const t = m.tracker;
+    const r = t.counts.rows;
+    const started = r.filter((x) => x.started);
+    const stalled = sum(started, (x) => x.stalled);
+    // The copy with the most work started is drawn by step: each tracker project moves through steps of its own.
+    const most = t.copies.map((c) => ({ c, n: sum(started.filter((x) => x.slug === c.slug), (x) => x.n), open: sum(r.filter((x) => x.slug === c.slug), (x) => x.n) })).sort((a, b) => b.n - a.n || b.open - a.open)[0];
+    const steps = most ? r.filter((x) => x.slug === most.c.slug) : [];
+    const own = most ? most.c.name.replace(` (${t.name})`, '') : '';
+    return {
+      title: `Work in ${t.name}`,
+      more: most ? { href: `/w/${encodeURIComponent(most.c.slug)}/work`, text: 'Work' } : analytics,
+      figures: [
+        { n: String(sum(started, (x) => x.n)), word: 'started' },
+        { n: String(stalled), word: `no move in ${AGING_DAYS} days`, ...(stalled ? { tone: 'risk' as const } : {}) },
+        { n: String(sum(r.filter((x) => !x.started), (x) => x.n)), word: 'waiting to start' },
+        { n: String(sum(r, (x) => x.nobody)), word: 'with no owner' },
+      ],
+      ...(steps.length ? { steps: { title: `${own}, by step`, rows: steps.map(({ state, n, stalled: s }) => ({ state, n, stalled: s })), note: stepsNote(steps) } } : {}),
+    };
+  }
   if (m.holdsWork) {
     return {
       title: 'Two weeks',
@@ -88,22 +109,6 @@ export function spacePulse(m: PulseIn): SpacePulse {
         { n: String(m.filed), word: 'filed this week' },
         { n: String(m.decided), word: 'decided this week' },
       ],
-    };
-  }
-  if (m.tracker) {
-    const r = m.tracker.counts.rows;
-    const started = r.filter((x) => x.started);
-    const stalled = sum(started, (x) => x.stalled);
-    return {
-      title: `Work in ${m.tracker.name}`,
-      more: { href: m.tracker.href, text: 'Work' },
-      figures: [
-        { n: String(sum(started, (x) => x.n)), word: 'started' },
-        { n: String(stalled), word: `no move in ${AGING_DAYS} days`, ...(stalled ? { tone: 'risk' as const } : {}) },
-        { n: String(sum(r.filter((x) => !x.started), (x) => x.n)), word: 'waiting to start' },
-        { n: String(sum(r, (x) => x.nobody)), word: 'with nobody on it' },
-      ],
-      ...(r.length ? { steps: { title: `${m.tracker.project}, by step`, rows: r.map(({ state, n, stalled: s }) => ({ state, n, stalled: s })), note: stepsNote(r) } } : {}),
     };
   }
   const g = m.goals;
