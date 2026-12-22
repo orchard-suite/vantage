@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.150.7](https://github.com/orchard-suite/vantage/compare/v7.150.6...v7.150.7) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** show deliveries to an admin viewing as ([01d695f](https://github.com/orchard-suite/vantage/commit/01d695f53392facb10d4df29ef717b77eecb642a))
+
 ## [7.150.6](https://github.com/orchard-suite/vantage/compare/v7.150.5...v7.150.6) (2026-12-22)
 
 ### Bug Fixes
