@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.150.5](https://github.com/orchard-suite/vantage/compare/v7.150.4...v7.150.5) (2026-12-22)
+
+### Bug Fixes
+
+* **vantage:** an approved ask leaves at once ([a0bbd77](https://github.com/orchard-suite/vantage/commit/a0bbd77c0d7ce7ba5414987e6127abcdcc358ee2))
+* **vantage:** warm each slide browser with a draw ([ba6f946](https://github.com/orchard-suite/vantage/commit/ba6f9460e7b0eb879a72649a01cd245c9c35eca4))
+
 ## [7.150.4](https://github.com/orchard-suite/vantage/compare/v7.150.3...v7.150.4) (2026-12-22)
 
 ### Bug Fixes
