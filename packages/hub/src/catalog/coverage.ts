@@ -48,6 +48,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   publications: kind('publication'),
   time_labor: kind('labor'),
   sprout_turns: kind('sprout_use'),
+  sprout_turn_rows: kind('sprout_use'),
   users: kind('person'),
   runs: kind('run'),
   run_spend: part('run'),

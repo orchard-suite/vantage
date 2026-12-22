@@ -72,7 +72,7 @@ export async function jobMeasures(ctx: AppContext, orgId: string, template?: str
     `select i.template, f.version, coalesce(t.model, f.event -> 'data' ->> 'model') as model, coalesce(f.event -> 'data' ->> 'guidance', '') <> '' as guided, w.slug as space,
             w2.changes, w2.undone, w2.reworked, w2.declined, w2.overturned, g.score::float8 as score
        from job_fires f join job_installs i on i.id = f.install_id join workspaces w on w.id = i.workspace_id
-       left join lateral (select model from sprout_turns t where t.org_id = f.org_id and t.run = f.run order by created_at desc limit 1) t on true
+       left join lateral (select model from sprout_turn_rows t where t.org_id = f.org_id and t.run = f.run order by created_at desc limit 1) t on true
        left join job_grades g on g.run = f.run
        cross join lateral (
          select count(*)::int as changes,

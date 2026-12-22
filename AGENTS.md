@@ -85,6 +85,10 @@ same pass.
   (`packages/hub/src/sprout/record-reader.ts`) and the clean-up read
   `sprout_conversation_rows`; a new column goes there, and the view is
   made again with it.
+- A job's turns follow the same rule: `sprout_turns` is a view of
+  `sprout_turn_rows` that leaves out a turn with a `run`, so every read of
+  people's use and allowance hides a job's. Only the Jobs room reads
+  `sprout_turn_rows`, and the store writes it.
 - A migration that adds a column a read filters on, to a table that holds
   rows, ends by analyzing that table. Until it is analyzed the column has no
   statistics, and the planner guesses that almost no row passes the filter.
