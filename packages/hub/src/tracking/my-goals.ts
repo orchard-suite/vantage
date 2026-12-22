@@ -13,7 +13,7 @@ import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { liveWorkspace } from '../in-service.ts';
 import { reachOf, visibleWhere } from './access.ts';
-import { goalOf, weightsText, type GoalView } from './goal.ts';
+import { goalsOf, weightsText, type GoalView } from './goal.ts';
 import { goalSettings, type GoalSettings } from './goal-settings.ts';
 import { kindById } from './kinds.ts';
 import type { ItemState, LabelValue } from './state.ts';
@@ -114,15 +114,14 @@ export async function personGoals(ctx: AppContext, p: Principal, personId: strin
   );
   const open = rows.filter((r) => r.seen);
   const states = new Map((await statesByIds(ctx.dbRead, open.map((r) => r.id))).map((s) => [s.id, s]));
-  const made = await Promise.all(
-    open.map(async (r) => {
-      const s = states.get(r.id)!;
-      const weight = num(s.labels['weight']);
-      const category = s.labels['category'];
-      const row: PersonGoalRow = { key: s.key, title: s.title, state: s.state, class: s.class, workspace: r.workspace, ...(weight !== undefined ? { weight } : {}), ...(typeof category === 'string' ? { category } : {}), goal: await goalOf(ctx, p, s) };
-      return { row, own: r.wkind === 'personal' && r.wowner === personId };
-    }),
-  );
+  const cards = await goalsOf(ctx, p, [...states.values()]);
+  const made = open.map((r) => {
+    const s = states.get(r.id)!;
+    const weight = num(s.labels['weight']);
+    const category = s.labels['category'];
+    const row: PersonGoalRow = { key: s.key, title: s.title, state: s.state, class: s.class, workspace: r.workspace, ...(weight !== undefined ? { weight } : {}), ...(typeof category === 'string' ? { category } : {}), goal: cards.get(s.id)! };
+    return { row, own: r.wkind === 'personal' && r.wowner === personId };
+  });
   const live = made.filter((m) => m.row.state !== 'dropped');
   const department = live.filter((m) => !m.own).map((m) => m.row).sort(heaviest);
   const personal = live.filter((m) => m.own).map((m) => m.row).sort(heaviest);

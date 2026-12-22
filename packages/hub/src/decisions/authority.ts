@@ -121,6 +121,15 @@ class Names {
     });
   }
 
+  /** The people a record's owner names: an address on the hub, else a name, also before they sign in. */
+  recordOwner(owner: string): Promise<string[]> {
+    return this.once(`record-owner:${owner}`, async () => {
+      const byOwner = (await peopleByAddress(this.db, this.orgId, [owner])).get(normalAddress(owner) ?? '');
+      if (byOwner) return [byOwner];
+      return (await this.db.query<{ id: string }>('select id from users where org_id = $1 and disabled_at is null and lower(coalesce(display_name, subject)) = $2', [this.orgId, owner])).map((u) => u.id);
+    });
+  }
+
   admins(): Promise<string[]> {
     return this.once('admins', async () => (await this.db.query<{ id: string }>("select id from users where org_id = $1 and system_role = 'platform' and disabled_at is null order by id", [this.orgId])).map((u) => u.id));
   }
@@ -146,7 +155,7 @@ class Names {
  * else its owner alone, also before they sign in; else the workspace's owner; else the admins.
  * A pending promotion waits on its new owner alone, whoever decided the record.
  */
-async function standing(db: Db, orgId: string, names: Names, r: Ruled, may: (id: string) => boolean): Promise<string[]> {
+async function standing(names: Names, r: Ruled, may: (id: string) => boolean): Promise<string[]> {
   const promotion = r.status === 'accepted' && r.promotion !== null;
   if (!promotion) {
     const deciders = (await names.rulers(['deciders'], r)).filter(may);
@@ -154,11 +163,7 @@ async function standing(db: Db, orgId: string, names: Names, r: Ruled, may: (id:
   }
   const owner = ownerOf(r)?.trim().toLowerCase();
   if (owner) {
-    const byAddress = await peopleByAddress(db, orgId, [owner]);
-    const byOwner = byAddress.get(normalAddress(owner) ?? '');
-    const them = byOwner
-      ? [byOwner]
-      : (await db.query<{ id: string }>('select id from users where org_id = $1 and disabled_at is null and lower(coalesce(display_name, subject)) = $2', [orgId, owner])).map((u) => u.id);
+    const them = await names.recordOwner(owner);
     if (!them.length || them.some(may)) return them.filter(may);
   }
   const keeper = (await names.owner(r.workspace_id)).filter(may);
@@ -194,13 +199,15 @@ export async function authorityOf(db: Db, orgId: string, rows: readonly Ruled[],
   const writers = new Map(apart.length ? (await db.query<{ decision_id: string; ids: string[] }>(WRITERS, [apart])).map((w) => [w.decision_id, new Set(w.ids)]) : []);
   const escalating = rows.some((r) => effective.get(r.id)!.escalateDays !== null);
   const since = new Map(escalating && ids.length ? (await db.query<{ decision_id: string; since: Date }>(SINCE, [ids])).map((s) => [s.decision_id, new Date(s.since).getTime()]) : []);
+  // Each record's rulers first, then every ruler's deputies in one read.
+  const ruled: { r: Ruled; policy: Effective | null; kept: Set<string>; rulers: string[]; escalated: boolean }[] = [];
   for (const r of rows) {
     const promotion = r.status === 'accepted' && r.promotion !== null;
     const policy = promotion ? null : effective.get(r.id)!;
     // Under separate, the writer of a pending revision counts for nothing in its ruling, as a proposal's writer does (VAN-3087).
     const kept = new Set([...(writers.get(r.id) ?? []), ...(policy?.separate && r.status === 'accepted' && r.revision ? [r.revision.by] : [])]);
     const may = (id: string): boolean => !kept.has(id);
-    let rulers = policy?.rulers ? (await names.rulers(policy.rulers, r)).filter(may) : await standing(db, orgId, names, r, may);
+    let rulers = policy?.rulers ? (await names.rulers(policy.rulers, r)).filter(may) : await standing(names, r, may);
     let escalated = false;
     const started = since.get(r.id);
     if (policy?.escalateDays && r.status === 'proposed' && started !== undefined && now - started >= policy.escalateDays * DAY) {
@@ -209,9 +216,12 @@ export async function authorityOf(db: Db, orgId: string, rows: readonly Ruled[],
       rulers = [...new Set([...rulers, ...more.filter(may)])];
       escalated = true;
     }
-    const deputies = await deputiesOf(db, orgId, rulers);
+    ruled.push({ r, policy, kept, rulers, escalated });
+  }
+  const deputies = await deputiesOf(db, orgId, [...new Set(ruled.flatMap((x) => x.rulers))]);
+  for (const { r, policy, kept, rulers, escalated } of ruled) {
     const deputyFor = new Map<string, string>();
-    for (const [ruler, ds] of deputies) for (const d of ds) if (may(d) && !rulers.includes(d)) deputyFor.set(d, ruler);
+    for (const ruler of rulers) for (const d of deputies.get(ruler) ?? []) if (!kept.has(d) && !rulers.includes(d)) deputyFor.set(d, ruler);
     out.set(r.id, {
       rulers: [...rulers, ...deputyFor.keys()],
       deputyFor,
