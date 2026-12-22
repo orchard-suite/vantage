@@ -5,9 +5,11 @@
  * opens with a press. Its lanes (`day-marks.tsx`), each drawn only while a
  * connected source fills it: Calendar, Comms (mail and Teams), Work, Made
  * for you, and Agents, with how busy they were each minute
- * (`day-pulse.tsx`). Under each lane's name a button says what the lane
- * shows and opens its filter (`day-lanes.tsx`). Over it, on today, what is on now and next and what came since
- * the person last looked (`day-now.tsx`). A press on a mark opens its card
+ * (`day-pulse.tsx`). Each lane's name is one line: the name, its count,
+ * and a small filter that opens what the lane shows (`day-lanes.tsx`).
+ * Over it one strip, drawn by the widget (`strip`): the day's name and
+ * controls, and between them, on today, what is on now and next and what
+ * came since the person last looked (`day-now.tsx`), then the key. A press on a mark opens its card
  * over the ribbon at the mark (`day-pop.tsx`). The strip opens on now, or
  * on the working day of a past day; when now scrolls out of view, a button
  * brings it back.
@@ -30,7 +32,7 @@ import { usePhotos } from './day-photos.ts';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 /** Each stretch's width on a desk and on a phone, in pixels. */
-const WIDE: Widths = { full: 168, future: 120, fold: 26, cap: 96 };
+const WIDE: Widths = { full: 168, future: 120, fold: 26, cap: 64 };
 const NARROW: Widths = { full: 120, future: 88, fold: 22, cap: 72 };
 /** Below this box width the ribbon draws its narrow widths and an icon for each lane's name. */
 const NARROW_AT = 700;
@@ -48,13 +50,41 @@ function Name({ icon, k, name, sub, filter }: { readonly icon: IconName; readonl
         <Icon name={icon} size={13} />
         <span>{name}</span>
       </b>
-      <span>{sub}</span>
+      <span className="rb-n">{sub}</span>
       {filter}
     </div>
   );
 }
 
-export function Ribbon({ m, now, since, read, pick }: { readonly m: DayModel; readonly now: string | undefined; readonly since: string | undefined; readonly read: (a: Activity) => void; readonly pick?: (lanes: DayLanes) => void }) {
+/** What each mark on the ribbon means, opened from its strip. */
+function Key() {
+  return (
+    <details className="rb-key">
+      <summary>Key</summary>
+      <div className="rb-keys">
+        <span><i className="rb-dot dk-mail-in m-face"><span>AE</span><i className="rb-way">{'\u2193'}</i></i>A colleague wrote to you</span>
+        <span><i className="rb-dot dk-mail-out m-face"><span>AE</span><i className="rb-way">{'\u2191'}</i></i>You wrote to a colleague</span>
+        <span><i className="rb-dot dk-mail-in m-bell"><Icon name="bell" size={9} /></i>An alert from inside</span>
+        <span><i className="rb-dot dk-mail-in" />Mail</span>
+        <span><i className="rb-dot dk-said-in m-said" />A Teams chat</span>
+        <span><i className="rb-dot dk-said-out m-said m-out" />You wrote in Teams</span>
+        <span><i className="rb-dot dk-said-in m-said m-chan"><span>#</span></i>A post in a channel you are in</span>
+        <span><i className="rb-dot dk-mail-in m-ext" />From or to outside your organization</span>
+        <span><i className="rb-dot dk-mail-in m-small" />Sorted into Other</span>
+        <span><i className="rb-dot dk-mail-in m-face m-mgr"><span>AE</span><i className="rb-boss" /></i>From or to your manager</span>
+        <span><i className="rb-dot dk-mail-in m-imp" />Marked important</span>
+        <span><i className="rb-dot dk-mail-in m-gone" />Deleted or archived since</span>
+        <span><i className="rb-dot dk-mail-out" />Sent, with a line to what it answers</span>
+      </div>
+    </details>
+  );
+}
+
+/**
+ * `strip` draws the line over the ribbon from its two parts: on today, what
+ * is on now and what came since the person looked; and the key.
+ */
+export function Ribbon({ m, now, since, read, pick, strip }: { readonly m: DayModel; readonly now: string | undefined; readonly since: string | undefined; readonly read: (a: Activity) => void; readonly pick?: (lanes: DayLanes) => void; readonly strip: (now: ReactNode, key: ReactNode) => ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<Omit<Picked, 'items'> | null>(null);
@@ -262,12 +292,15 @@ export function Ribbon({ m, now, since, read, pick }: { readonly m: DayModel; re
   const hourLabel = (x: number): boolean => nowPx === undefined || x > nowPx + NOW_ROOM || x + NOW_ROOM / 2 < nowPx - NOW_ROOM / 2;
   return (
     <div className={`rb-box${narrow ? ' narrow' : ''}`} ref={box}>
-      {m.today && now ? (
-        <div className="rb-head">
-          <NowNext cal={cal} seen={m.own || sees('meeting', 'call', 'entry')} just={just} now={now} clock={clock} open={openThing} read={read} />
-          {since ? <Since since={since} acts={acts} clock={clock} open={openThing} /> : null}
-        </div>
-      ) : null}
+      {strip(
+        m.today && now ? (
+          <span className="rb-head">
+            <NowNext cal={cal} seen={m.own || sees('meeting', 'call', 'entry')} just={just} now={now} clock={clock} open={openThing} read={read} />
+            {since ? <Since since={since} acts={acts} clock={clock} open={openThing} /> : null}
+          </span>
+        ) : null,
+        <Key />,
+      )}
       <div className="rb-scroll" ref={scroller}>
         <div className="rb-grid" style={{ width: `calc(var(--name) + ${axis.width}px)` }}>
           <div className="rb-bg" aria-hidden="true" style={{ width: axis.width }}>
@@ -291,8 +324,8 @@ export function Ribbon({ m, now, since, read, pick }: { readonly m: DayModel; re
               if (s.kind === 'cap') {
                 const n = acts.filter((a) => min(a.at) >= s.from && min(a.at) < s.to && a.kind !== 'entry').length;
                 return (
-                  <button key={s.from} type="button" className="rb-cap" style={{ left: s.x, width: s.w }} aria-label={`Open ${hourWord(s.from / 60)} to ${hourWord(s.to / 60)}${n ? `, ${plural(n, 'thing')}` : ', quiet'}`} onClick={() => setOpen((o) => ({ ...o, [s.side!]: true }))}>
-                    <span>{narrow ? (s.side === 'before' ? 'Night' : 'Evening') : `${hourWord(s.from / 60)} to ${hourWord(s.to / 60)}`}</span>
+                  <button key={s.from} type="button" className="rb-cap" style={{ left: s.x, width: s.w }} aria-label={`Open ${hourWord(s.from / 60)} to ${hourWord(s.to / 60)}${n ? `, ${plural(n, 'thing')}` : ', quiet'}`} title={`${hourWord(s.from / 60)} to ${hourWord(s.to / 60)}`} onClick={() => setOpen((o) => ({ ...o, [s.side!]: true }))}>
+                    <span>{s.side === 'before' ? 'Night' : 'Evening'}</span>
                     <em>{n ? plural(n, 'thing') : 'quiet'}</em>
                   </button>
                 );
@@ -323,7 +356,7 @@ export function Ribbon({ m, now, since, read, pick }: { readonly m: DayModel; re
           </div>
           {lanes.cal ? (
             <>
-              <Name icon="calendar" k="meeting" name="Calendar" sub={plural(counted('meeting') + counted('call'), 'meeting')} filter={filterOf('calendar')} />
+              <Name icon="calendar" k="meeting" name="Calendar" sub={counted('meeting') + counted('call')} filter={filterOf('calendar')} />
               {lanes.cal}
             </>
           ) : null}
@@ -337,7 +370,7 @@ export function Ribbon({ m, now, since, read, pick }: { readonly m: DayModel; re
           {lanes.work}
           {lanes.made ? (
             <>
-              <Name icon="bulb" k="made" name="Made for you" sub={`${counted('made')} today`} filter={filterOf('made')} />
+              <Name icon="bulb" k="made" name="Made for you" sub={counted('made')} filter={filterOf('made')} />
               {lanes.made}
             </>
           ) : null}
@@ -363,22 +396,6 @@ export function Ribbon({ m, now, since, read, pick }: { readonly m: DayModel; re
           ) : null}
         </div>
       </div>
-      <details className="rb-key">
-        <summary>Key</summary>
-        <span><i className="rb-dot dk-mail-in m-face"><span>AE</span><i className="rb-way">{'\u2193'}</i></i>A colleague wrote to you</span>
-        <span><i className="rb-dot dk-mail-out m-face"><span>AE</span><i className="rb-way">{'\u2191'}</i></i>You wrote to a colleague</span>
-        <span><i className="rb-dot dk-mail-in m-bell"><Icon name="bell" size={9} /></i>An alert from inside</span>
-        <span><i className="rb-dot dk-mail-in" />Mail</span>
-        <span><i className="rb-dot dk-said-in m-said" />A Teams chat</span>
-        <span><i className="rb-dot dk-said-out m-said m-out" />You wrote in Teams</span>
-        <span><i className="rb-dot dk-said-in m-said m-chan"><span>#</span></i>A post in a channel you are in</span>
-        <span><i className="rb-dot dk-mail-in m-ext" />From or to outside your organization</span>
-        <span><i className="rb-dot dk-mail-in m-small" />Sorted into Other</span>
-        <span><i className="rb-dot dk-mail-in m-face m-mgr"><span>AE</span><i className="rb-boss" /></i>From or to your manager</span>
-        <span><i className="rb-dot dk-mail-in m-imp" />Marked important</span>
-        <span><i className="rb-dot dk-mail-in m-gone" />Deleted or archived since</span>
-        <span><i className="rb-dot dk-mail-out" />Sent, with a line to what it answers</span>
-      </details>
       {tip && box.current ? <TipAt box={box.current} tip={tip} /> : null}
       {filter && pick && box.current ? <LanePop box={box.current} el={filter.el} lane={filter.lane} m={m} set={pick} close={() => setFilter(null)} /> : null}
       {picked && items && box.current ? <Pop box={box.current} p={{ ...picked, items }} m={m} now={now} read={read} all={all} close={() => setPicked(null)} tick={tick} /> : null}

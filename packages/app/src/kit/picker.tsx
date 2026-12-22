@@ -6,8 +6,8 @@
  * bounded set the product fixes (a few states, a few views) stays a
  * segmented control.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Icon } from './icon.tsx';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Icon, type IconName } from './icon.tsx';
 import { useDismiss } from './controls.tsx';
 
 export interface PickOption {
@@ -18,6 +18,12 @@ export interface PickOption {
   readonly pressed?: boolean;
   /** How many the option holds, drawn at its end. */
   readonly count?: number;
+  /** Its icon, before its name, on the button too while it is the choice. */
+  readonly icon?: IconName;
+  /** A word drawn small at its end, such as the space a dashboard is from. */
+  readonly note?: string;
+  /** The heading it sits under: a new heading starts where it changes from the option before. */
+  readonly group?: string;
 }
 
 /** The least room an open menu keeps from the window's edge, in pixels. */
@@ -40,7 +46,13 @@ export function useFit(open: boolean, menu: RefObject<HTMLElement | null>): void
 /** The fewest options before the menu offers a box to find one. */
 export const FIND_FROM = 8;
 
-export function Picker({ label, options, onPick, align = 'left' }: { readonly label: string; readonly options: readonly PickOption[]; readonly onPick?: (value: string) => void; readonly align?: 'left' | 'right' }) {
+/**
+ * `bare` keeps the label for a screen reader alone, for a picker whose
+ * choice names itself (a page's own views); `tally` says on the button how
+ * many choices there are; `foot` sits under the list, for what makes a new
+ * choice.
+ */
+export function Picker({ label, options, onPick, align = 'left', bare = false, tally = false, foot }: { readonly label: string; readonly options: readonly PickOption[]; readonly onPick?: (value: string) => void; readonly align?: 'left' | 'right'; readonly bare?: boolean; readonly tally?: boolean; readonly foot?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const at = useRef<HTMLDivElement>(null);
@@ -75,10 +87,12 @@ export function Picker({ label, options, onPick, align = 'left' }: { readonly la
     onPick?.(o.value ?? o.label);
   };
   return (
-    <div className={`select pk${align === 'left' ? ' left' : ''}`} ref={at}>
-      <button type="button" className="selbtn" aria-haspopup="menu" aria-expanded={open} ref={button} onClick={() => (open ? close() : setOpen(true))}>
-        <span className="pk-l">{label}</span>
+    <div className={`select pk${align === 'left' ? ' left' : ''}${bare ? ' bare' : ''}`} ref={at}>
+      <button type="button" className="selbtn" aria-haspopup="menu" aria-expanded={open} {...(bare ? { 'aria-label': `${label}: ${current?.label ?? ''}` } : {})} ref={button} onClick={() => (open ? close() : setOpen(true))}>
+        {bare ? null : <span className="pk-l">{label}</span>}
+        {current?.icon ? <Icon name={current.icon} size={14} /> : null}
         <span className="lbl">{current?.label}</span>
+        {tally ? <span className="pk-tally">{options.length}</span> : null}
         <Icon name="chevron" size={12} />
       </button>
       <div className={`menu pk-menu${open ? ' open' : ''}`} ref={menu} role="menu" aria-label={label} onKeyDown={keys}>
@@ -87,11 +101,13 @@ export function Picker({ label, options, onPick, align = 'left' }: { readonly la
           {shown.map((o, n) => {
             const inner = (
               <>
+                {o.icon ? <Icon name={o.icon} size={14} /> : null}
                 <span className="pk-t">{o.label}</span>
+                {o.note ? <small className="pk-note">{o.note}</small> : null}
                 {o.count !== undefined ? <span className="pk-n">{o.count}</span> : null}
               </>
             );
-            return o.href ? (
+            const item = o.href ? (
               <a key={n} role="menuitemradio" aria-checked={o.pressed === true} href={o.href} onClick={close}>
                 {inner}
               </a>
@@ -100,9 +116,11 @@ export function Picker({ label, options, onPick, align = 'left' }: { readonly la
                 {inner}
               </button>
             );
+            return o.group && o.group !== shown[n - 1]?.group ? [<p key={`g${n}`} className="pk-g" role="presentation">{o.group}</p>, item] : item;
           })}
           {shown.length ? null : <p className="pk-none">Nothing matches.</p>}
         </div>
+        {foot ? <div className="pk-foot">{foot}</div> : null}
       </div>
     </div>
   );

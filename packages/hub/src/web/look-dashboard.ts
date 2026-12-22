@@ -16,6 +16,11 @@
 export const DASHBOARD_CSS = `
 .hb-tabs{display:flex;align-items:center;gap:8px;min-width:0;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .hb-tabs>.vtabs-at{flex:1 1 auto;min-width:0}
+.hb-act{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:6px 10px;border:0;border-radius:var(--r-s);background:none;color:var(--ink2);font:400 var(--fs-s) var(--font);text-align:left;white-space:nowrap;cursor:pointer}
+.hb-act:hover:not(:disabled),.hb-act:focus-visible{background:var(--hover);color:var(--ink)}
+.hb-act>svg{flex:none;color:var(--muted)}
+.hb-make{display:flex;gap:6px;padding:4px}
+.hb-make .field{flex:1;min-width:0}
 .pacts>.hb-tabs{padding:0;border:0}
 .hb-new{position:relative;flex:none}
 .hb-new>summary{list-style:none}

@@ -117,11 +117,14 @@ export function Head({
   count,
   hint,
   more,
+  between,
   children,
 }: {
   readonly kind: WidgetKind;
   readonly size: WidgetSize;
   readonly icon: IconName;
+  /** What sits on the header's line after its name and hint, before its controls: the day's now and since on its strip. */
+  readonly between?: ReactNode;
   /** The name it shows in place of its kind's: what a widget that points at one thing points at. */
   readonly title?: string | undefined;
   readonly count?: number | undefined;
@@ -139,6 +142,7 @@ export function Head({
       </h2>
       {words.subtitle ? <p className="wg-sub">{words.subtitle}</p> : null}
       {hint ? <span className="wg-hint">{hint}</span> : null}
+      {between}
       <span className="wg-g" />
       {children}
       {more ? (

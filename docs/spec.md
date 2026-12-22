@@ -1293,9 +1293,13 @@ export interface IndexTarget {
   at most with the live ones first: the one lane of runs (VAN-5059 point 8, VANW-1517) that
   Builders' open shipped column, an item's runs, and the `runs` widget kind draw too, from one
   layout (`runLane`), one drawer, and one reading of a run's span (`laneRunOf`). Each kind keeps its color, and a
-  lane shows only while a source fills it. Under each lane's name a
-  button says what the lane shows in two words and opens its filter; it
-  takes the accent once the person changed it from the default. Comms
+  lane shows only while a source fills it. Each lane's name is one line:
+  the name, its count, and a small funnel whose tip says what the lane
+  shows in two words and which opens its filter; it takes the accent and
+  a dot once the person changed it from the default. Over the lanes is
+  one strip: the day's name and counts, then on today what is on now and
+  next, the meeting just ended, and what came since the person looked,
+  then the key, Full day, and the day's arrows. Comms
   picks mail, Teams chats, and Teams channels, each in and sent; real
   people only (on by default), with a line that counts what it hid today
   by channel and Show them; people outside the organization; channel
@@ -1373,9 +1377,11 @@ export interface IndexTarget {
   by default; a person may pick the Inbox, My work, or a program's space,
   which opens when they come from outside the hub. A first visit meets
   Today too, with what applies and each empty spot's words.
-- Dashboards are tabs beside Today (VAN-5058 as VAN-5059 points 5, 11,
-  and 12 amend it), above its line: Today first, then the person's own
-  (`/dashboard/<workspace>/<slug>`), then, after a rule, those of the
+- Dashboards sit beside Today (VAN-5058 as VAN-5059 points 5, 11,
+  and 12 amend it) in one switcher at the start of its line, which
+  says how many there are and opens a list with a box to find one:
+  Today first, then the person's own under Mine
+  (`/dashboard/<workspace>/<slug>`), then, under From my programs, those of the
   spaces they belong to, each with its space's name, each opening on its
   space's page (`/w/<space>/dashboards/<slug>`); a space's Overview is
   the space's page itself, never a tab here. There is no place for them
@@ -1424,8 +1430,8 @@ export interface IndexTarget {
   and what the run did shows in place with a link to it in Orrery. Any
   other form opens in Orrery. Only a person runs one; an agent's token
   is refused. A thing the person may not open, or that is gone, says so
-  in its place. The plus beside Today's tabs names a new one of the
-  person's own; the plus on a space's page, for its owner, names one for
+  in its place. New dashboard, under the switcher's list, names a new one of the
+  person's own, and a space's one the person hid shows again from there; the plus on a space's page, for its owner, names one for
   every member. Its owner changes it in
   place (Customize, as on Today): Add a widget (a gallery of every kind,
   built from the catalog), each widget's sizes by its buttons or by

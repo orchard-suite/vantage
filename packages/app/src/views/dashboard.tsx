@@ -30,7 +30,7 @@ import { Icon } from '../kit/icon.tsx';
 import { SpaceHere } from '../widgets/space.tsx';
 import { Gallery, type Pick } from '../widgets/gallery.tsx';
 import { PanelBuilder, type Draft } from '../widgets/panel-builder.tsx';
-import { HomeTabsBar, hideTabs } from './home-tabs.tsx';
+import { HomeSwitch, hideTabs } from './home-tabs.tsx';
 import { ShareDashboard } from './dashboard-share.tsx';
 import { usePacking } from './board-pack.ts';
 import { Board } from './dashboard-grid.tsx';
@@ -56,15 +56,17 @@ const draftOf = (w: WidgetSlot): Draft => ({ kind: w.kind === 'section' ? 'secti
 
 /** A person's own dashboard, beside Today. */
 export function DashboardPage({ view }: { readonly view: ViewOf<'dashboard'> }) {
-  return <DashboardView board={view.board} bar={<HomeTabsBar tabs={view.tabs} at={view.board.ref} />} gone="/" hidden={view.tabs.hidden.map((t) => t.ref)} />;
+  return <DashboardView board={view.board} bar={<HomeSwitch tabs={view.tabs} at={view.board.ref} />} gone="/" hidden={view.tabs.hidden.map((t) => t.ref)} />;
 }
 
 /**
- * A dashboard and its controls, under its tab row (`bar`). `gone` is where
- * the page goes once it is deleted; `hidden` is what the reader keeps off
- * their home. `head` draws the page's header with the tab row and the
- * controls on its title line, where the dashboard is a tab of a space's
- * page, which has its own header; else the dashboard's name is the header.
+ * A dashboard and its controls. `bar` is how the reader moves between
+ * dashboards: the switcher beside Today, at the start of the dashboard's
+ * own header line, or a space's tab row. `gone` is where the page goes
+ * once it is deleted; `hidden` is what the reader keeps off their home.
+ * `head` draws the page's header with the tab row and the controls on its
+ * title line, where the dashboard is a tab of a space's page, which has
+ * its own header; else the dashboard's name is the header.
  */
 export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly board: DashboardBoard; readonly bar: ReactNode; readonly gone: string; readonly hidden: readonly string[]; readonly head?: (actions: ReactNode, help: string | undefined) => ReactNode }) {
   const { refresh, say } = useActs();
@@ -214,8 +216,8 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
             {actions}
           </>,
           from,
-        ) : bar}
-      {head ? null : <PageHeader tile={{ form: 'icon', icon: 'grid' }} title={b.name} {...(name ? { editor: name } : {})} {...(from ? { help: from } : {})} actions={actions} />}
+        ) : null}
+      {head ? null : <PageHeader lead={bar} title={b.name} {...(name ? { editor: name } : {})} {...(from ? { help: from } : {})} actions={actions} />}
       {(head && name) || b.filters ? (
         <div className="db-head">
           {head ? name : null}
