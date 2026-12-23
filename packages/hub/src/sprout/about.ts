@@ -28,6 +28,7 @@ import type { About, AboutRef } from './contract.ts';
 import { runHref } from '../floor/words.ts';
 import { builtOn } from '../tracking/built-on.ts';
 import { climb, climbReach } from '../tracking/climb.ts';
+import { itemRepository } from './run-repository.ts';
 
 /** The hub's own message that starts Sprout's first turn on a step: the person wrote nothing. */
 export const STEP_OPENED = "The person pressed the step's button.";
@@ -40,6 +41,9 @@ export const RUN_RESUMED = 'Carry on with this item. Read where it and its parts
 
 /** What starting an item did: this conversation is its run. */
 const STARTED = 'The person pressed Start on this item: this conversation is its run. It was planned before it was handed, so work it to done without waiting on the person. Claim it and move it as the hub allows.';
+
+/** Where a run builds, as a fact: the hub names the repository to the run's host, and one that can gives the run a worktree of its own (VAN-3211). */
+const builtIn = (repository: string): string => `Its repository is ${repository}. The hub names it to the place this run starts in, and a place that can starts the run in a worktree of it, made for this run alone. When you start inside such a worktree, build in it and land from it, and make no other.`;
 
 /** What opening a conversation from a card did: nothing beyond the conversation itself. */
 const OPENED = 'The person opened this conversation from the card above. Opening it moved nothing and woke nothing.';
@@ -91,6 +95,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
   // A run the hub starts is handed what it begins from: where to read first, and what the work it waited on left (VAN-3211).
   const read = start ? [`${s.key} (its card and body)`, ...(await climb(ctx, p, await climbReach(ctx, p), { id: s.id, parentId: s.links.find((l) => l.rel === 'part-of')?.target ?? null, workspaceId: s.workspaceId, scope: s.scope }))] : [];
   const built = start ? await builtOn(ctx, p, s) : [];
+  const repository = start ? await itemRepository(ctx, ctx.dbRead, { orgId: p.orgId, workspaceId: s.workspaceId, feature: s.labels['feature'] }) : undefined;
   const lines = [
     `# ${s.key}: ${s.title}`,
     `Link: ${href}`,
@@ -102,6 +107,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),
     ...(read.length ? ['', '## Read first', ...read.map((r) => `- ${r}`)] : []),
     ...(built.length ? ['', '## What it is built on', 'Each item below is work this one waited on. Its handoff is what that run left for you.', ...built.map((b) => `- ${b}`)] : []),
+    ...(repository ? ['', '## Where it is built', builtIn(repository)] : []),
     ...(job ? stepFacts(s.key, job, await planOfItem(ctx, def, s), sproutMay(job, def, s, f.caller, members)) : ['', start ? STARTED : OPENED]),
   ];
   return { about: { href, title: `${s.key}: ${s.title}`, text: lines.join('\n'), ...(job || start ? { works: true as const } : {}) }, itemId: s.id };

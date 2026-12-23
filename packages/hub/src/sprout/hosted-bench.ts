@@ -8,6 +8,7 @@
 import { expect } from 'bun:test';
 import type { Meter } from '@opentelemetry/api';
 import { parseCommand, ReferenceHost, type Command, type Fetch, type ReferenceOptions, type Wire } from '@vantage/host';
+import { gitConnector, type Connector } from '@vantage/connectors';
 import { createLive } from '../live.ts';
 import { putSecret } from '../secrets.ts';
 import { world, type TestApp } from '../testing.ts';
@@ -110,7 +111,8 @@ async function naming(t: TestApp): Promise<Made> {
   expect(item.status).toBeLessThan(300);
   return made;
 }
-const named = world(naming);
+/** The hub knows the kind of connector that reads a repository, so a test may give Ana's space one. */
+const named = world(naming, { connectors: [gitConnector as Connector] });
 /** The catalog's agent templates: everyone holds all but `HELD`. `LIVE` has no agent of its own, so no conversation runs on it; `JOB` and `UNHOSTED` are personal jobs, which the hub fires and no person's conversation runs on, and only `JOB` runs on the shared host. */
 export const CODER = 'code-helper';
 export const HELD = 'repo-writer';

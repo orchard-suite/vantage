@@ -53,6 +53,7 @@ A host names what it can do beyond those verbs with `can`, by name:
 | `background` | A send runs its turn with its person away (`away`): it never waits on them. |
 | `secrets` | The agent asks its person for a secret on a card. |
 | `model`, `effort`, `persona` | The picks a conversation takes before its first message. |
+| `worktree` | A start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone. |
 
 `{"hello": 1, "agent": "claude-code", "person": "", "can": ["model", "effort", "persona"]}`.
 A host that names nothing does the verbs alone, and still runs a
@@ -81,8 +82,8 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 
 | `do` | More fields | What the host does |
 |---|---|---|
-| `start` | `person`, `name`, `template` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
-| `resume` | `person`, `name`, `session`, `template`, `from` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
+| `start` | `person`, `name`, `template`, `repository` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
+| `resume` | `person`, `name`, `session`, `template`, `from`, `repository` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
 | `send` | `turn`, `message`, `words`, `files`, `limits`, `away` | Hands the agent one message, with the files it carries, to a host that named `files`, what its turn may take, to one that named `limits`, and `away: true` for a turn in the background, to one that named `background`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
 | `answer` | `call`, `answer` | The person's answer to the question the agent asked in `call` (an `asked` event). The turn goes on with it. |
@@ -95,6 +96,16 @@ runs on (ORC-0077 point 10): the hub held it to one its person may use.
 The host runs that template's model, instructions, and tools, and refuses
 a template it does not know as `failed`. A person's own machine runs its
 own agent and gets no `template`.
+
+`repository`, to a host that named `worktree`, is the repository the
+conversation builds in, as `host/owner/name`. The hub names it for a run
+of an item, so each builder it starts has a folder of its own. The host
+runs the conversation in a worktree of that repository made for it
+alone, cut from the default branch as the forge holds it, and keeps the
+worktree while it keeps the session, so a resume goes on in the same
+folder. A host that holds no copy of the repository runs the conversation
+where it runs any other, and the start is no failure. The shared host
+names no `worktree`: its sandbox is already a copy of its own.
 
 `person` is the sign-in address the conversation runs for. `name` is what
 the conversation is called where its person sees it on the host: a session's

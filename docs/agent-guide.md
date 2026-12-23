@@ -5826,6 +5826,16 @@ note you may change has Edit or retract under it.
   what your work stands on: read it before the code. You know your own
   item and the hub hands you the rest, so never read another item's
   history to find it.
+- A run the hub starts is given a place to build. Its opening names its
+  repository under `Where it is built`: the one its `feature` label
+  names, else the one repository its space reads, and none when neither
+  settles one. The hub names that repository to the run's host, and a
+  host that can (a person's machine, by its runner) starts the run in a
+  worktree of it, cut from the default branch and made for that run
+  alone, so two builders at once never share a folder (VAN-3211). When
+  you start inside such a worktree, build in it and land from it, and
+  make no other. Where the opening names no repository, or you start
+  outside one, make your own worktree as before.
 - When your work makes an open item's text wrong (it names a thing you
   renamed, or a way you did not build), note that item before you finish,
   `to: run` when a run holds it: what changed and what it does

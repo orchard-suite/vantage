@@ -4694,7 +4694,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   open goal that waits on nothing (VAN-3211), each with a builder of its
   own, as the order's person, delegating it to the seat's template or to
   their own agents; a goal that closes frees each goal that waited on
-  it, in the same pass, and no label on an order changes that. Two
+  it, in the same pass, and no label on an order changes that. Each
+  builder has a folder of its own: a run of an item names its
+  repository to its host (the one its `feature` label names, else the
+  one repository its space reads, `sprout/run-repository.ts`), and a
+  host that named `worktree` in its hello starts the run in a worktree
+  of that repository made for it alone (`docs/host-contract.md`). Two
   items that would wait on each other are refused when the link is
   written, with both named. A goal counts as under way only while it or a part
   of it is held, or the order started it after its last move and no run
