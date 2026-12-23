@@ -4,6 +4,7 @@ import { fitTo, type Command } from '@vantage/host/contract';
 import { ANA, hostBench, ITEM, MACHINE } from './hosted-bench.ts';
 import { pickRepository } from './run-repository.ts';
 import { until } from './testing.ts';
+import { keepable } from '../db/db.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
 afterEach(async () => {
@@ -178,5 +179,9 @@ describe("the hub's side of the host contract", () => {
     const turn = await b.begin('first');
     expect((await b.up(b.started(1, turn), b.text(2, turn, 'a\u0000b'))).status).toBe(200);
     expect(b.h.said(await b.h.events(b.c.id))).toEqual(['a\ufffdb']);
+    // So may half of a pair, from a string cut in the middle of a character. A whole pair, and a backslash written before the letters, stay as they are.
+    expect((await b.up(b.text(3, turn, 'c\ud83dd'))).status).toBe(200);
+    expect(b.h.said(await b.h.events(b.c.id))).toEqual(['a\ufffdbc\ufffdd']);
+    expect(keepable('"\\ud83d\\ude00 \\\\u0000 \\ude00 \\ud83d"')).toBe('"\\ud83d\\ude00 \\\\u0000 \\ufffd \\ufffd"');
   });
 });
