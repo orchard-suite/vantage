@@ -145,6 +145,9 @@ export const CASES: readonly Case[] = [
       expect(began !== undefined && began.event.kind === 'turn.started' && began.event.message === `msg_${turn}`, 'no turn.started named the turn and its message');
       const first = heard.find((f) => f.event.kind === 'text');
       expect(first !== undefined && began.n < first.n, 'the turn spoke before it started');
+      // The hub heads a message for the shared host with the day and the page its person is on; the ask is the words after.
+      const headed = await t.turn(c, `[Wednesday, December 23, 2026, 9:00 AM CST (America/Chicago)]\n[On the page: Shop work]\n\n${ASKS.reply('HEADED')}`);
+      expect(headed.said.includes('HEADED'), `a message headed with the day and the page was answered "${headed.said}", and it asked for HEADED`);
     },
   ],
   [
