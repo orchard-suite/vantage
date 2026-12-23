@@ -31,6 +31,7 @@ import type { AppContext } from '../context.ts';
 import { SpanStatusCode } from '@opentelemetry/api';
 import { within } from '../load/work.ts';
 import { runCensus } from '../load/census.ts';
+import { DB_OWN_MS, readDbOwn } from '../load/db-own.ts';
 import { lanesOf, laneOf, takesOf } from './lanes.ts';
 import { claim, enqueue, fail, finish, JobLog, JOBS_CHANNEL, reclaimExpired, releaseJobs, renewLeases, type JobRow } from './jobs.ts';
 import { runRender } from './render.ts';
@@ -164,6 +165,7 @@ export function createWorker(ctx: AppContext): Worker {
   let lastPass = 0;
   let lastMonths = 0;
   let lastAsks = 0;
+  let lastOwn = 0;
   const passRuns = async (): Promise<void> => {
     if (Date.now() - lastPass < PASS_SECONDS * 1000) return;
     lastPass = Date.now();
@@ -175,6 +177,11 @@ export function createWorker(ctx: AppContext): Worker {
       lastAsks = Date.now();
       const asks = await named('asks', () => settleAsks(ctx));
       if (Object.values(asks).some((v) => v.acted || v.told)) log.info('asks.settled', { asks: settledText(asks) });
+    }
+    // What the database itself spent on each statement, read from its own counters (VAN-3107).
+    if (Date.now() - lastOwn >= DB_OWN_MS) {
+      lastOwn = Date.now();
+      await named('db own', () => readDbOwn(ctx.db, ctx.load.ledger)).catch((err: unknown) => log.warn('load.db_own.failed', { error: err as Error }));
     }
     // The log's month pieces are made before they are needed, an hour at a time (VAN-3122).
     if (Date.now() - lastMonths < MONTHS_EVERY_MS) return;

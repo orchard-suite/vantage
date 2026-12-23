@@ -128,6 +128,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   load_hours: part('person'),
   load_slow: part('person'),
   load_statements: part('person'),
+  load_db_seen: none('machinery'),
   sprout_skill_uses: part('sprout_use'),
   ai_use: part('sprout_use'),
   ai_asks: part('sprout_use'),

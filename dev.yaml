@@ -36,6 +36,16 @@ services:
       depends_on: [hub]
       needs:
         - { kind: postgres, name: vantage }
+  # A perf twin's relay in front of its database (scripts/bench/relay.ts):
+  # each trip takes what one takes on the busiest hub. Only the perf
+  # profile runs it.
+  relay:
+    tier: cluster
+    cluster:
+      build: *bench-build
+      manifests: &relay-manifests [deploy/dev/relay]
+      needs:
+        - { kind: postgres, name: vantage }
 
 profiles:
   cluster:
@@ -59,9 +69,16 @@ profiles:
         cluster:
           build: *hub-build
           manifests: [deploy/dev/twin]
+          depends_on: [relay]
           needs:
             - { kind: postgres-copy, name: vantage, database: vantage }
             - { kind: object-store, name: files }
+      relay:
+        cluster:
+          build: *bench-build
+          manifests: *relay-manifests
+          needs:
+            - { kind: postgres-copy, name: vantage, database: vantage }
       bench:
         cluster:
           build: *bench-build

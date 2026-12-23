@@ -23,6 +23,7 @@ import { MODEL_FILE, type Model } from './model.ts';
 import { SURFACES, type Ask, type Subject, type Surface } from './surfaces.ts';
 import { RUN_HEADER } from '../../../packages/mcp/src/run-header.ts';
 import { budgetOf, BAR, type Budget } from './budgets.ts';
+import { BUDGETS, EVEN } from '../../../packages/hub/src/web/surface-budgets.ts';
 import { readFileSync } from 'node:fs';
 
 export interface RunOptions {
@@ -65,6 +66,9 @@ export interface Split {
   readonly own: number;
   readonly statements: number;
   readonly rows: number;
+  readonly trips: number;
+  /** The database's own time, from its own counters; null where it keeps none. */
+  readonly dbOwn: number | null;
 }
 
 export interface Statement {
@@ -101,6 +105,8 @@ export interface RunResult {
   readonly over: readonly string[];
   /** What the busiest person's loads acted on, so a browser can open the same pages (scripts/bench/browser.ts). */
   readonly subject: Subject;
+  /** One trip with next to no work in it, as this hub measured it, beside the busiest hub's from the model; and whether the database's own time was counted. */
+  readonly database: { readonly tripMs: number | null; readonly busiestMs: number | null; readonly counted: boolean };
 }
 
 const pct = (xs: readonly number[], p: number): number => {
@@ -122,23 +128,24 @@ class Client {
     private readonly sessionToken: string,
   ) {}
 
-  /** Sends one request and reads its whole answer; answers why it failed, or nothing. */
-  async send(a: Ask): Promise<string | undefined> {
+  /** Sends one request and reads its whole answer; answers why it failed, or the answer. */
+  async send(a: Ask, prior: Readonly<Record<string, unknown>>): Promise<{ error?: string; answer?: Readonly<Record<string, unknown>> }> {
+    const made = a.after ? a.after(prior) : a.body;
     const e = a.admin ? this.subject.admin : this.subject.email;
     const headers: Record<string, string> = a.session
       ? { authorization: `Bearer ${this.sessionToken}`, [RUN_HEADER]: `bench-${this.subject.email.replace(/[^a-z0-9]+/gi, '-')}`, 'content-type': 'application/json', accept: 'application/json' }
       : a.tool
       ? { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' }
-      : { 'x-forwarded-user': e, 'x-forwarded-email': e, origin: this.origin, ...(a.page ? { 'x-vantage-page': '1', accept: 'application/json' } : a.html ? { accept: 'text/html' } : { accept: 'application/json' }), ...(a.body !== undefined ? { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() } : a.raw ? { 'content-type': a.raw.type } : {}) };
-    const body = a.tool ? JSON.stringify({ jsonrpc: '2.0', id: ++this.id, method: 'tools/call', params: { name: a.tool.name, arguments: a.tool.args } }) : a.body !== undefined ? JSON.stringify(a.body) : a.raw?.text;
+      : { 'x-forwarded-user': e, 'x-forwarded-email': e, origin: this.origin, ...(a.page ? { 'x-vantage-page': '1', accept: 'application/json' } : a.html ? { accept: 'text/html' } : { accept: 'application/json' }), ...(made !== undefined ? { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() } : a.raw ? { 'content-type': a.raw.type } : {}) };
+    const body = a.tool ? JSON.stringify({ jsonrpc: '2.0', id: ++this.id, method: 'tools/call', params: { name: a.tool.name, arguments: a.tool.args } }) : made !== undefined ? JSON.stringify(made) : a.raw?.text;
     try {
       const res = await fetch(`${this.url}${a.path}`, { method: a.method, headers, ...(body ? { body } : {}) });
       const text = await res.text();
-      if (res.status >= 400) return `${res.status} ${a.method} ${a.path.split('?')[0]}: ${text.slice(0, 120)}`;
-      if (a.tool && (/"isError":\s*true/.test(text) || /"error":\s*\{/.test(text))) return `${a.tool.name} failed: ${text.slice(0, 160)}`;
-      return undefined;
+      if (res.status >= 400) return { error: `${res.status} ${a.method} ${a.path.split('?')[0]}: ${text.slice(0, 120)}` };
+      if (a.tool && (/"isError":\s*true/.test(text) || /"error":\s*\{/.test(text))) return { error: `${a.tool.name} failed: ${text.slice(0, 160)}` };
+      return { answer: answerOf(text) };
     } catch (err) {
-      return `${a.method} ${a.path.split('?')[0]}: ${(err as Error).message.slice(0, 120)}`;
+      return { error: `${a.method} ${a.path.split('?')[0]}: ${(err as Error).message.slice(0, 120)}` };
     }
   }
 
@@ -146,11 +153,24 @@ class Client {
   async load(s: Surface): Promise<{ ms: number; error?: string }> {
     const t0 = performance.now();
     let error: string | undefined;
+    let prior: Readonly<Record<string, unknown>> = {};
     for (const step of s.steps(this.subject)) {
-      const errs = await Promise.all(step.map((a) => this.send(a)));
-      error ??= errs.find(Boolean);
+      const sent = await Promise.all(step.map((a) => this.send(a, prior)));
+      error ??= sent.find((x) => x.error)?.error;
+      if (error) break;
+      prior = sent[0]?.answer ?? {};
     }
     return { ms: performance.now() - t0, ...(error ? { error } : {}) };
+  }
+}
+
+/** An answer read as an object, when it is one. */
+function answerOf(text: string): Readonly<Record<string, unknown>> {
+  try {
+    const v: unknown = JSON.parse(text);
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
   }
 }
 
@@ -208,6 +228,8 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
     const own = await as<{ rows: { key: string; workspace: string; title: string }[] }>(hub.url, email, 'GET', '/items?owner=me&open=true&limit=5&fields=key,workspace,title');
     const held = own.rows.length ? own : await as<{ rows: { key: string; workspace: string; title: string }[] }>(hub.url, email, 'GET', `/items?kind=${m.kinds.find((k) => !k.roadmap)!.prefix}&limit=5&fields=key,workspace,title`);
     const it = held.rows[0]!;
+    const other = held.rows[1]?.key ?? (await as<{ rows: { key: string }[] }>(hub.url, email, 'GET', `/items?kind=${it.key.split('-')[0]}&limit=2&fields=key`)).rows.find((r) => r.key !== it.key)?.key ?? it.key;
+    const { card } = await as<{ card: { kind: string } }>(hub.url, email, 'GET', `/items/${it.key}?fields=kind`);
     const s = await space(it.workspace);
     const doc = await content('document', it.workspace);
     const rec = await content('record', it.workspace);
@@ -217,11 +239,30 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
     const { token } = await as<{ token: string }>(hub.url, email, 'POST', '/tokens', { name: 'perf bench agent', kind: 'personal' });
     // A session's hooks speak as its agent, which a personal token is not.
     const session = await as<{ token: string }>(hub.url, email, 'POST', '/tokens', { name: 'perf bench session', kind: 'automation', workspace: '*', role: 'author', agent: 'perf bench session' });
-    out.push({ sessionToken: session.token, subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: doc.ref, documentSpace: doc.workspace, record: rec.ref, recordSpace: rec.workspace, registry: s.registry, program, word, day, journal, changesAfter }, token });
+    out.push({ sessionToken: session.token, subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: doc.ref, documentSpace: doc.workspace, record: rec.ref, recordSpace: rec.workspace, registry: s.registry, program, word, day, journal, changesAfter, other, move: await thereAndBack(hub.url, email, it.key), kind: card.kind }, token });
   }
   // Each person has opened Today before, as one who uses it daily has, so their first look of the day reads the hub's copy of it (VAN-3157).
   await Promise.all([...new Set(people)].map((email) => as(hub.url, email, 'GET', `/day?sources=all&day=${day}`)));
   return out;
+}
+
+/**
+ * A move open on the item with nothing more asked, made once and taken
+ * back, so the bench's move surface can go there and back for the whole
+ * run. None when no such pair is open, and then the item may stay where
+ * the first move took it: the hub is the bench's own copy.
+ */
+async function thereAndBack(hub: string, email: string, item: string): Promise<Subject['move']> {
+  type Moves = { state: string; moves: { to: string; needs: string[]; approval: boolean }[] };
+  const at = await as<Moves>(hub, email, 'GET', `/items/${item}/moves`);
+  for (const m of at.moves.filter((x) => !x.needs.length && !x.approval)) {
+    const moved = await as(hub, email, 'POST', `/items/${item}/move`, { to: m.to }).then(() => true, () => false);
+    if (!moved) continue;
+    const back = (await as<Moves>(hub, email, 'GET', `/items/${item}/moves`)).moves.find((x) => x.to === at.state && !x.needs.length && !x.approval);
+    if (back && (await as(hub, email, 'POST', `/items/${item}/move`, { to: at.state }).then(() => true, () => false))) return { to: m.to, back: at.state };
+    return null;
+  }
+  return null;
 }
 
 /** How far behind the head of the changes a poller reads from: a few minutes of a busy hub's events. */
@@ -242,13 +283,32 @@ async function headOf(hub: string, lead: string): Promise<number> {
 }
 
 interface LedgerView {
-  view: { routes: { name: string; calls: number; p50: number | null; p95: number | null; p99: number | null }[]; tools: { name: string; calls: number; p50: number | null; p95: number | null; p99: number | null }[]; split: { work: string; count: number; ms: number; parts: Record<string, number>; statements: number; rows: number }[] };
+  view: { routes: { name: string; calls: number; p50: number | null; p95: number | null; p99: number | null }[]; tools: { name: string; calls: number; p50: number | null; p95: number | null; p99: number | null }[]; split: { work: string; count: number; ms: number; parts: Record<string, number>; statements: number; rows: number; trips: number; dbOwn: number | null }[]; database?: { counted: boolean; tripMs: number | null } };
 }
 
 /** The hub's ledger, per route, summed: read before and after a level, the difference is that level's. */
-async function ledger(hub: BenchHub, lead: string): Promise<Map<string, { count: number; ms: number; parts: Record<string, number>; statements: number; rows: number }>> {
+async function ledger(hub: BenchHub, lead: string): Promise<Map<string, { count: number; ms: number; parts: Record<string, number>; statements: number; rows: number; trips: number; dbOwn: number | null }>> {
   const v = await as<LedgerView>(hub.url, lead, 'GET', '/admin/load?hours=24');
-  return new Map(v.view.split.map((s) => [s.work, { count: s.count, ms: s.ms, parts: s.parts, statements: s.statements, rows: s.rows }]));
+  return new Map(v.view.split.map((s) => [s.work, { count: s.count, ms: s.ms, parts: s.parts, statements: s.statements, rows: s.rows, trips: s.trips ?? 0, dbOwn: s.dbOwn ?? null }]));
+}
+
+/**
+ * Each surface's trips, database time, and own time against its budgets
+ * (surface-budgets.ts), at the fewest people measured, where nothing waits
+ * on anything else. A route is its surface's when the surface names it.
+ */
+function overBudgets(chosen: readonly Surface[], splits: readonly Split[]): string[] {
+  const least = Math.min(...splits.map((x) => x.level));
+  const out: string[] = [];
+  for (const s of chosen) {
+    const b = BUDGETS[s.id] ? BUDGETS[s.id]! : { trips: Infinity, ...EVEN };
+    for (const x of splits.filter((y) => y.level === least && s.routes.includes(y.route.startsWith('tool:') ? `tool ${y.route.slice(5)}` : y.route))) {
+      if (x.trips > b.trips) out.push(`${s.id} at ${least}: ${x.trips} trips, over ${b.trips}`);
+      if (x.dbOwn !== null && x.dbOwn > b.dbMs) out.push(`${s.id} at ${least}: ${x.dbOwn} ms in the database itself, over ${b.dbMs} ms`);
+      if (x.own > b.ownMs) out.push(`${s.id} at ${least}: ${x.own} ms of Vantage's own, over ${b.ownMs} ms`);
+    }
+  }
+  return out;
 }
 
 function splitsOf(before: Awaited<ReturnType<typeof ledger>>, after: Awaited<ReturnType<typeof ledger>>, level: number): Split[] {
@@ -257,9 +317,9 @@ function splitsOf(before: Awaited<ReturnType<typeof ledger>>, after: Awaited<Ret
     const b = before.get(work);
     const calls = a.count - (b?.count ?? 0);
     if (calls <= 0 || work.startsWith('job:') || work === 'background') continue;
-    const per = (x: number, y = 0): number => Math.round((x - y) / calls);
+    const per = (x: number, y = 0): number => Math.round(((x - y) / calls) * 10) / 10;
     const part = (k: string): number => per(a.parts[k] ?? 0, b?.parts[k] ?? 0);
-    out.push({ route: work, level, calls, ms: per(a.ms, b?.ms), db: part('db'), files: part('files'), outbound: part('outbound'), own: part('own'), statements: per(a.statements, b?.statements), rows: per(a.rows, b?.rows) });
+    out.push({ route: work, level, calls, ms: per(a.ms, b?.ms), db: part('db'), files: part('files'), outbound: part('outbound'), own: part('own'), statements: per(a.statements, b?.statements), rows: per(a.rows, b?.rows), trips: per(a.trips, b?.trips), dbOwn: a.dbOwn === null ? null : per(a.dbOwn, b?.dbOwn ?? 0) });
   }
   return out.sort((x, y) => y.ms - x.ms);
 }
@@ -326,9 +386,10 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
     ...(t.p99 > t.budget.p99 ? [`${t.surface} at ${t.level}: p99 ${t.p99} ms, over ${t.budget.p99} ms`] : []),
     ...(t.errors ? [`${t.surface} at ${t.level}: ${t.errors} of ${t.n} failed: ${t.error}`] : []),
   ]);
+  over.push(...overBudgets(chosen, splits));
   printTable(timings, o.levels);
   printHub(hubTimings);
-  return { at: new Date().toISOString(), manifest: { scale: m.scale, counts: m.counts, built: m.built }, model, timings, splits, statements, hub: hubTimings, over, subject: people[0]!.subject };
+  return { at: new Date().toISOString(), manifest: { scale: m.scale, counts: m.counts, built: m.built }, model, timings, splits, statements, hub: hubTimings, over, subject: people[0]!.subject, database: { tripMs: hubView.database?.tripMs ?? null, busiestMs: model.database?.tripMs ?? null, counted: hubView.database?.counted ?? false } };
 }
 
 /** `level` people at once with their agents, the organization's pollers, and a prober over every surface. */

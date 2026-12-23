@@ -23,6 +23,8 @@ export interface Ask {
   /** A first open: the page as HTML, with the frame. */
   readonly html?: boolean;
   readonly body?: unknown;
+  /** A body made from the answer to the step before, for a write on what that step made, such as starting the item it filed. */
+  readonly after?: (answer: Readonly<Record<string, unknown>>) => unknown;
   /** Sent as the organization's admin, for a page only an admin opens. */
   readonly admin?: boolean;
   /** An MCP tool call, sent as the person's agent with their token. */
@@ -61,13 +63,19 @@ export interface Subject {
   readonly journal: string;
   /** A position a little behind the head of the hub's changes, where a service that polls them reads from. */
   readonly changesAfter: number;
+  /** Another item the person may link `item` to. */
+  readonly other: string;
+  /** A move open on `item` with nothing more asked, and the move that takes it back. */
+  readonly move: { readonly to: string; readonly back: string } | null;
+  /** The address of `item`'s kind, where a new item and its order are made. */
+  readonly kind: string;
 }
 
 export interface Surface {
   readonly id: string;
   readonly name: string;
   readonly who: Who;
-  /** The load ledger's routes (or `tool <name>`) that count this surface's loads. */
+  /** The load ledger's routes (or `tool <name>`) that count this surface's loads; a route two surfaces name is split evenly between them, since the ledger cannot tell their calls apart. */
   readonly routes: readonly string[];
   /** Changes something: run at every level, but never by the prober more than its share. */
   readonly writes?: boolean;
@@ -78,6 +86,7 @@ export interface Surface {
 
 const page = (path: string): Ask => ({ method: 'GET', path, page: true });
 const get = (path: string): Ask => ({ method: 'GET', path });
+const post = (path: string, body: unknown): Ask => ({ method: 'POST', path, body });
 const hook = (path: string, body: unknown): Ask => ({ method: 'POST', path, body, session: true });
 const tool = (name: string, args: unknown): Ask => ({ method: 'POST', path: '/mcp', tool: { name, args } });
 const enc = encodeURIComponent;
@@ -130,6 +139,11 @@ export const SURFACES: readonly Surface[] = [
   { id: 'api-item-notes', name: "API: an item's notes", who: 'agent', routes: ['GET /api/v1/items/:item/notes'], steps: (s) => [[get(`/api/v1/items/${s.item}/notes`)]] },
   { id: 'api-item', name: 'API: an item', who: 'agent', routes: ['GET /api/v1/items/:item'], steps: (s) => [[get(`/api/v1/items/${s.item}`)]] },
   { id: 'api-text-read', name: 'API: read text', who: 'agent', routes: ['GET /api/v1/text/read'], steps: (s) => [[get(`/api/v1/text/read?address=${s.item}`)]] },
+  // The saves that keeping facts makes heavier (VAN-3123): a move there and back, a link made and taken away, a claim, and an order opened on a new item.
+  { id: 'api-move', name: 'API: move an item and back', who: 'agent', routes: ['POST /api/v1/items/:item/move'], writes: true, steps: (s) => (s.move ? [[post(`/api/v1/items/${s.item}/move`, { to: s.move.to })], [post(`/api/v1/items/${s.item}/move`, { to: s.move.back })]] : [[get(`/api/v1/items/${s.item}/moves`)]]) },
+  { id: 'api-link', name: 'API: link two items, and take it away', who: 'agent', routes: ['POST /api/v1/items/:item/links'], writes: true, steps: (s) => [[post(`/api/v1/items/${s.item}/links`, { rel: 'relates', target: s.other })], [post(`/api/v1/items/${s.item}/links`, { rel: 'relates', target: s.other, remove: true })]] },
+  { id: 'mcp-claim', name: 'MCP: take an item', who: 'agent', routes: ['tool vantage_item'], writes: true, steps: (s) => [[tool('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: s.item, claim: true }] } })]] },
+  { id: 'api-order', name: 'API: open an order on a new item', who: 'agent', routes: ['PUT /api/v1/items'], writes: true, steps: (s) => [[{ method: 'PUT', path: '/api/v1/items', body: { kind: s.kind, title: `Bench order ${Date.now() % 100_000}` } }], [{ method: 'PUT', path: '/api/v1/items', after: (a) => ({ item: a['key'], start: 'anyway' }) }]] },
   { id: 'api-text-list', name: 'API: outline a space', who: 'agent', routes: ['GET /api/v1/text/list'], steps: (s) => [[get(`/api/v1/text/list?address=${s.workspace}`)]] },
   // A session's hooks: its beat, its pulse, and its stack of instructions as it starts.
   { id: 'session-beat', name: "A session's beat", who: 'agent', routes: ['POST /api/v1/session/beat'], writes: true, steps: () => [[hook('/api/v1/session/beat', { facts: { repository: 'github.com/example/app', branch: 'main', commit: 'abc1234', uncommitted: 0 }, seat: { machine: 'bench', app: 'claude-code' } })]] },

@@ -11,6 +11,7 @@ import { BACKGROUND } from './load.ts';
 import { loadView } from './view.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { createWorker } from '../worker/loop.ts';
+import { ownKey } from './db-own.ts';
 
 describe('buckets and quantiles', () => {
   test('a timing falls in the first bucket whose bound holds it; past the last it has a bucket of its own', () => {
@@ -58,6 +59,19 @@ describe('work and its parts', () => {
     expect(work.parts.db.calls).toBe(0);
     await timed('db', async () => 1, (_p, ms) => outside.push(ms));
     expect(outside.length).toBe(1);
+  });
+});
+
+describe("the database's own time", () => {
+  test("a statement keys the same as the hub sends it and as the database counts it, or its own time goes uncounted", () => {
+    const pairs = [
+      ['select 1 as x from schema_migrations where name = $1', 'select $2 as x from schema_migrations where name = $1'],
+      ["select pg_advisory_xact_lock(hashtext('vantage.migrate'))", 'select pg_advisory_xact_lock(hashtext($1))'],
+      ['insert into item_links (item_id, rel, target, share) values ($n, ...)', 'insert into item_links (item_id, rel, target, share) values ($1, $2, $3, $4)'],
+      ['select 1 as x from item_rows\n  where active_at is null and done = true limit 1', 'select $1 as x from item_rows where active_at is null and done = $2 limit $3'],
+    ];
+    for (const [hub, database] of pairs) expect(ownKey(hub!)).toBe(ownKey(database!));
+    expect(ownKey('select a from t limit 1')).not.toBe(ownKey('select b from t limit $1'));
   });
 });
 

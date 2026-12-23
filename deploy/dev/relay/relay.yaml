@@ -1,0 +1,46 @@
+# The relay in front of the twin's database (scripts/bench/relay.ts): it
+# holds each trip as long as a trip to the busiest hub's database takes
+# past one to the twin's, measured as it starts, so the twin's pages make
+# their trips at production's cost. Its log says both times.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vantage-relay
+  labels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: relay }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: relay }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: relay }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: relay
+          image: vantage-bench
+          command: ["sh", "-c", 'exec bun scripts/bench/relay.ts --to "$VANTAGE_HOST:$VANTAGE_PORT" --port 6432']
+          ports: [{ name: pg, containerPort: 6432 }]
+          env:
+            - { name: DATABASE_AUTH, value: azure }
+          readinessProbe:
+            tcpSocket: { port: 6432 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 500m, memory: 256Mi }
+            limits: { cpu: "2", memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vantage-relay
+  labels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: relay }
+spec:
+  selector: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: relay }
+  ports: [{ name: pg, port: 6432, targetPort: pg }]

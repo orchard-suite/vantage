@@ -8,6 +8,7 @@
  */
 import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
+import { ownKey } from './db-own.ts';
 
 /**
  * What is counted, and what each number means for it. `ms` is time spent,
@@ -29,9 +30,11 @@ import type { Logger } from '../log.ts';
  * - `loop`, by the loop's work (`loop:<name>` for a timer's or a start-up pass, `listen:<channel>` for a listener's handler): `ms` the time of its passes, `errors` passes that threw.
  * - `stack`, by area, the work's name, its part, and a detail, a tab between each: `calls`, `ms`, and `rows`. The detail is a statement's id under `db` (its text is in `load_statements`), a host under `outbound`, an operation under `files`, a kind under `render`, a named step under `own`, and nothing for the part's time no detail holds. The area is `none` for work with no name.
  * - `pool`, by area: `calls` statements sent, `ms` their wait for a free database connection, `extra` how many waited.
+ * - `trips`, by the work's name: `calls` trips to the database its pieces made (until statements share a trip, a trip is a statement).
+ * - `dbown`, by the id a stack row names a statement by (db-own.ts): `calls` and `ms` the database itself spent on it, from its own counters.
  * - `process`, by role and instance, a tab between: `calls` samples, `ms` CPU time, `rows` the memory of every sample added (so `rows / calls` is the mean), `peak` the most memory, `extra` the container's memory limit.
  */
-export type LoadKind = 'area' | 'route' | 'tool' | 'refusal' | 'caller' | 'caller-route' | 'part' | 'job' | 'wait' | 'lease' | 'outbound' | 'files' | 'write' | 'process' | 'loop' | 'stack' | 'pool';
+export type LoadKind = 'area' | 'route' | 'tool' | 'refusal' | 'caller' | 'caller-route' | 'part' | 'job' | 'wait' | 'lease' | 'outbound' | 'files' | 'write' | 'process' | 'loop' | 'stack' | 'pool' | 'trips' | 'dbown';
 
 export interface LoadNote {
   readonly calls?: number;
@@ -99,7 +102,7 @@ const STATEMENTS_MAX = 5_000;
 /** How much of a statement's text is kept. */
 const SQL_KEPT = 2_000;
 /** Kinds the day table leaves out: a stack is read by the hour, and a caller's routes only in the window. */
-const NOT_BY_DAY: ReadonlySet<string> = new Set(['stack', 'caller-route']);
+const NOT_BY_DAY: ReadonlySet<string> = new Set(['stack', 'caller-route', 'dbown']);
 const DAY_MS = 86_400_000;
 
 /** A statement's text with its spaces folded and each list of parameters as one, so one statement sent with two list lengths is one statement. */
@@ -110,6 +113,13 @@ export function shapeOf(text: string): string {
     .replace(/\$\d+(?:\s*,\s*\$\d+)+/g, '$n, ...')
     .replace(/(\(\$n, \.\.\.\))(?:\s*,\s*\(\$n, \.\.\.\))+/g, '$1, ...')
     .slice(0, SQL_KEPT);
+}
+
+/** A statement the process knows: its id, its text as kept, and its key beside the database's counters (db-own.ts), from its whole text. */
+interface Known {
+  readonly id: string;
+  readonly shape: string;
+  readonly own: string;
 }
 
 interface Stored {
@@ -231,10 +241,10 @@ export class Ledger {
   private pending = new Map<string, Sum>();
   private slowest: SlowCall[] = [];
   /** Each statement this process has seen, by its text as sent: its id and its shape. */
-  private known = new Map<string, { readonly id: string; readonly shape: string }>();
+  private known = new Map<string, Known>();
   /** The day each id's text was last stored, and the texts not stored yet today. */
   private kept = new Map<string, number>();
-  private texts = new Map<string, string>();
+  private texts = new Map<string, Known>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private storing: Promise<void> = Promise.resolve();
   /** How many times this process stored what it noted. */
@@ -259,13 +269,13 @@ export class Ledger {
     let k = this.known.get(text);
     if (!k) {
       const shape = shapeOf(text);
-      k = { id: Bun.hash(shape).toString(36), shape };
+      k = { id: Bun.hash(shape).toString(36), shape, own: ownKey(text) };
       if (this.known.size >= STATEMENTS_MAX) this.known.clear();
       this.known.set(text, k);
     }
     const day = Math.floor(Date.now() / DAY_MS);
     if (this.kept.get(k.id) !== day && !this.texts.has(k.id)) {
-      this.texts.set(k.id, k.shape);
+      this.texts.set(k.id, k);
       this.arm();
     }
     return k.id;
@@ -325,8 +335,8 @@ export class Ledger {
         if (days.length) await tx.query(addSql('load_days', 'day', 'date'), addParams(days, (d) => d.toISOString().slice(0, 10)));
         if (ids.length)
           await tx.query(
-            'insert into load_statements (id, sql, seen) select i, s, current_date from unnest($1::text[], $2::text[]) as t(i, s) on conflict (id) do update set seen = excluded.seen where load_statements.seen < excluded.seen',
-            [ids, ids.map((id) => texts.get(id)!)],
+            'insert into load_statements (id, sql, own, seen) select i, s, o, current_date from unnest($1::text[], $2::text[], $3::text[]) as t(i, s, o) on conflict (id) do update set seen = excluded.seen, own = excluded.own where load_statements.seen < excluded.seen or load_statements.own is null',
+            [ids, ids.map((id) => texts.get(id)!.shape), ids.map((id) => texts.get(id)!.own)],
           );
         if (slow.length)
           await tx.query(

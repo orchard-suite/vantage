@@ -1,14 +1,26 @@
 /**
- * How many trips to the database each surface may make (VAN-3123 point 6):
- * every page and call with over 1% of people's or agents' load in the load
+ * Each surface's three budgets (VAN-3123 point 6): its trips to the
+ * database, the database's own time, and Vantage's own time, for every
+ * page and call with over 1% of people's or agents' load in the load
  * model (`scripts/bench/perf/model.json`), and the request one load of it
- * sends. `budget.test.ts` counts each on a hub of 20 items and again at
+ * sends.
+ *
+ * Trips are counted by `budget.test.ts` on a hub of 20 items and again at
  * 200, with twice the spaces and kinds. Until statements share a trip, a
- * trip is a statement. A budget is the surface's count, and it only goes
- * down: a surface that needs fewer fails until its budget is lowered, and
- * one raised above main's fails. A surface that sends more as data grows
- * is on `GROWS` with the part that fixes it; nothing is added there, and
- * each part takes its own surface off.
+ * trip is a statement. A trip budget is the surface's count, and it only
+ * goes down: a surface that needs fewer fails until its budget is lowered,
+ * and one raised above main's fails. A surface that sends more as data
+ * grows is on `GROWS` with the part that fixes it; nothing is added there,
+ * and each part takes its own surface off.
+ *
+ * The two times are read by the speed pass (`scripts/bench/perf/run.ts`)
+ * from the hub's own ledger, at one person: the database's own time from
+ * its own counters (load/db-own.ts), and Vantage's from the time no part
+ * holds. Each starts at the even share of the bar: the busiest hub's
+ * database has 4 cores and the hub 2 web processes, and the bar is about
+ * 456 requests a second at 200 people, so a request has 4000 / 456 ms of
+ * the database and 2000 / 456 ms of the hub. A surface's own may only be
+ * lower.
  */
 
 /** One request, as a browser, an agent, or a session's hook sends it. */
@@ -71,33 +83,54 @@ export const SURFACES: readonly CountedSurface[] = [
   { id: 'session-pulse', ask: () => ({ path: '/api/v1/session/pulse', method: 'POST', hook: true, body: { seconds: [[Math.floor(Date.now() / 1000), 3]] } }) },
 ];
 
-/** Each surface's most trips to the database in one load. */
-export const BUDGETS: Readonly<Record<string, number>> = {
-  today: 36,
-  day: 22,
-  frame: 27,
-  inbox: 87,
-  space: 35,
-  journal: 15,
-  item: 59,
-  schedule: 41,
-  record: 24,
-  document: 12,
-  thumb: 11,
-  'space-map': 25,
-  comments: 5,
-  'item-history': 14,
-  'mcp-read': 40,
-  'mcp-find': 179,
-  'mcp-patch': 43,
-  'mcp-read-journal': 7,
-  'api-mine': 6,
-  'api-item-notes': 14,
-  'api-item': 31,
-  'api-text-read': 33,
-  'api-text-list': 26,
-  'session-beat': 12,
-  'session-pulse': 5,
+/** The requests a second the bar holds at 200 people, and the cores each side has to answer them. */
+const RATE = 456;
+const DB_CORES = 4;
+const WEBS = 2;
+const share = (cores: number): number => Math.round(((cores * 1000) / RATE) * 10) / 10;
+
+/** A surface's three budgets for one load. */
+export interface Budgets {
+  /** The most trips to the database. */
+  readonly trips: number;
+  /** The most ms the database itself may spend on it. */
+  readonly dbMs: number;
+  /** The most ms of Vantage's own code. */
+  readonly ownMs: number;
+}
+
+/** The even share of the bar, each surface's two times unless it sets its own lower. */
+export const EVEN: Omit<Budgets, 'trips'> = { dbMs: share(DB_CORES), ownMs: share(WEBS) };
+
+const at = (trips: number): Budgets => ({ trips, ...EVEN });
+
+/** Each surface's budgets. */
+export const BUDGETS: Readonly<Record<string, Budgets>> = {
+  today: at(36),
+  day: at(22),
+  frame: at(27),
+  inbox: at(87),
+  space: at(35),
+  journal: at(15),
+  item: at(59),
+  schedule: at(41),
+  record: at(24),
+  document: at(12),
+  thumb: at(11),
+  'space-map': at(25),
+  comments: at(5),
+  'item-history': at(14),
+  'mcp-read': at(40),
+  'mcp-find': at(179),
+  'mcp-patch': at(43),
+  'mcp-read-journal': at(7),
+  'api-mine': at(6),
+  'api-item-notes': at(14),
+  'api-item': at(31),
+  'api-text-read': at(33),
+  'api-text-list': at(26),
+  'session-beat': at(12),
+  'session-pulse': at(5),
 };
 
 /** The surfaces that send more as data grows today, each with the part that fixes it. None does. */
