@@ -15,13 +15,13 @@
  */
 import { keepTurnThings, type EndedTurn } from './turn-things.ts';
 import { pulseNow, sproutEvents } from '../day/pulse.ts';
-import { HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type Command, type EventFrame, type Hello, type Reply } from '@vantage/host/contract';
+import { fitTo, HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type Command, type EventFrame, type Hello, type Reply } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
 import { channelName, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
-import { HOST_AWAY_MS, personOf, SHARED_HOST, sharedLine, type Line } from './hosts.ts';
+import { canAt, HOST_AWAY_MS, personOf, SHARED_HOST, sharedLine, type Line } from './hosts.ts';
 import { recordTurn } from './usage.ts';
 import { aboutText, openedFrom, untoldAbout } from './about.ts';
 import { actsWaiting, untoldActs } from './act-store.ts';
@@ -135,9 +135,10 @@ async function keep(tx: Db, at: Hosted, change: Partial<Pick<Hosted, 'state' | '
   await tx.query(`update sprout_hosted set ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} where conversation_id = $1`, [at.id, ...keys.map((k) => change[k])]);
 }
 
-/** Puts a command on its way to the conversation's host. */
+/** Puts a command on its way to the conversation's host, with only what the host named it can do. */
 async function put(tx: Db, at: Pick<Hosted, 'id' | 'org_id' | 'user_id' | 'host'>, order: Order): Promise<void> {
-  await tx.query('insert into sprout_host_commands (org_id, user_id, machine, conversation_id, command) values ($1, $2, $3, $4, $5)', [at.org_id, at.user_id, at.host, at.id, JSON.stringify(order)]);
+  const fit = fitTo(order, await canAt(tx, { orgId: at.org_id, userId: at.user_id }, at.host));
+  await tx.query('insert into sprout_host_commands (org_id, user_id, machine, conversation_id, command) values ($1, $2, $3, $4, $5)', [at.org_id, at.user_id, at.host, at.id, JSON.stringify(fit)]);
   await tx.notify(hostLine(lineOf(at)), at.id);
 }
 
@@ -479,14 +480,13 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
  * keeps its turn and its commands, which go to it again (GRF-1005).
  */
 async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> {
-  if (hello.hello !== HOST_CONTRACT) throw new HttpError(409, `this hub speaks host contract ${HOST_CONTRACT}, and the host speaks ${hello.hello}`);
   if (key.userId === undefined) {
     if (hello.person !== '') throw new HttpError(403, 'the shared host runs every person\'s conversations, and this one says it runs for one person');
   } else if (hello.person.toLowerCase() !== (await personOf(ctx.db, key.userId)).toLowerCase()) throw new HttpError(403, 'a host runs only for the person who signed it in, and this one says it runs for someone else');
   const { ids, kept } = await ctx.db.transaction(async (tx) => {
-    const cannot = [...(hello.cannot ?? [])];
-    if (key.userId === undefined) await tx.query('insert into sprout_shared_hosts (org_id, agent, cannot) values ($1, $2, $3) on conflict (org_id) do update set agent = excluded.agent, cannot = excluded.cannot', [key.orgId, hello.agent, cannot]);
-    else await tx.query('update sprout_hosts set agent = $4, cannot = $5 where org_id = $1 and user_id = $2 and machine = $3', [key.orgId, key.userId, key.machine, hello.agent, cannot]);
+    const [cannot, can] = [[...(hello.cannot ?? [])], [...(hello.can ?? [])]];
+    if (key.userId === undefined) await tx.query('insert into sprout_shared_hosts (org_id, agent, cannot, can) values ($1, $2, $3, $4) on conflict (org_id) do update set agent = excluded.agent, cannot = excluded.cannot, can = excluded.can', [key.orgId, hello.agent, cannot, can]);
+    else await tx.query('update sprout_hosts set agent = $4, cannot = $5, can = $6 where org_id = $1 and user_id = $2 and machine = $3', [key.orgId, key.userId, key.machine, hello.agent, cannot, can]);
     const holds = [...(hello.holds ?? [])];
     const held = await tx.query<{ id: string }>(
       `select h.conversation_id as id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
@@ -516,7 +516,7 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
     }
     return { ids: rows.map((r) => r.id), kept };
   });
-  ctx.log.info('sprout.host.hello', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, agent: hello.agent, conversations: ids.length, held: kept.length });
+  ctx.log.info('sprout.host.hello', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, agent: hello.agent, contract: hello.hello, ...(hello.hello === HOST_CONTRACT ? {} : { speaks: HOST_CONTRACT }), can: hello.can ?? [], conversations: ids.length, held: kept.length });
   for (const id of ids) await advance(ctx, id);
 }
 

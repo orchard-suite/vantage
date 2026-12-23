@@ -7,7 +7,7 @@
  * hub refuses puts the words and files back.
  */
 import type { ConversationSummary, Effort, Send, SproutAttachment, SproutPlace } from '../../../../hub/src/sprout/contract.ts';
-import type { StartPicks } from '../../../../hub/src/sprout/place-picks.ts';
+import type { StartPicks } from '../../../../hub/src/sprout/abilities.ts';
 import type { DraftFile } from '../composer/attachment-store.ts';
 
 export interface BackgroundStartApi {

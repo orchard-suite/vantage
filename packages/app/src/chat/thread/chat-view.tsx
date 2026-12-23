@@ -15,7 +15,7 @@ import { ImageExpandContext, openExpandedImage } from '../media/expanded-image.t
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { Answer, ConversationSummary, Effort, PageRef, Send, SproutAttachment, SproutPlace } from '../../../../hub/src/sprout/contract.ts';
-import type { StartPicks } from '../../../../hub/src/sprout/place-picks.ts';
+import type { StartPicks } from '../../../../hub/src/sprout/abilities.ts';
 import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDismissed } from '../model/provider-status.tsx';
 import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
 import { readPersonas, useSproutPersonas, type ReadPersonas } from '../composer/persona-picker.tsx';
@@ -554,7 +554,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       roomy={isNewChatState}
                       {...(modelList?.locked ? {} : { modelPicker: { models: modelList, model, effort, locked: began, onModel: acts.changeModel, onEffort: acts.changeEffort } })}
                       personaPicker={{ list: personaList, persona, locked: began, onPersona: acts.changePersona }}
-                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace, standing: hostList.default } : {}) }}
+                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, shared: hostList.shared, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace, standing: hostList.default } : {}) }}
                       onSend={send}
                       onStop={stop}
                       onForceStop={acts.forceStop}

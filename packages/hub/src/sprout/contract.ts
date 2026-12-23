@@ -5,6 +5,7 @@
  * every event after the last one it holds, then the live ones, so nothing is doubled or lost.
  */
 import { isPageRef, type PageRef } from './page-ref.ts';
+import type { Ability } from './abilities.ts';
 import type { SproutAttachment } from './attachment-kinds.ts';
 import { isTurnThings, type Source, type TurnLink } from './turn-things-shape.ts';
 
@@ -386,6 +387,8 @@ export const SPROUT_HOSTS_API = '/api/sprout/hosts';
 export interface SproutHost {
   readonly machine: string;
   readonly agent?: string;
+  /** What a conversation on it can do, as its last hello named it (abilities.ts). */
+  readonly can?: readonly Ability[];
   readonly here: boolean;
 }
 
@@ -409,6 +412,8 @@ export interface SproutHosts {
   readonly templates?: readonly SproutTemplate[];
   /** Why no template is listed, when the catalog did not answer. */
   readonly says?: string;
+  /** What a conversation on the shared host can do, where the hub runs one (abilities.ts). */
+  readonly shared?: { readonly can: readonly Ability[] };
 }
 
 /** The personas a person may pick, as `SproutPersonas` (VAN-5046). */

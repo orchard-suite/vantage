@@ -4,7 +4,7 @@
  * machine, and the suite's tests use it to show the suite passes a host
  * that keeps the contract and fails one that breaks it (`flaw`).
  */
-import { HOST_CONTRACT, OWN_TURN, encode, frameId, parseCommand, type Command, type EventFrame, type FromHost, type HostAnswer, type HostEvent, type Optional, type Refusal } from './contract.ts';
+import { HOST_CONTRACT, OWN_TURN, encode, type Ability, frameId, parseCommand, type Command, type EventFrame, type FromHost, type HostAnswer, type HostEvent, type Optional, type Refusal } from './contract.ts';
 import { LATER_SECONDS, QUESTION_ASKED, scripted } from './test-agent.ts';
 import { Lines, type Wire } from './wire.ts';
 
@@ -17,6 +17,8 @@ export interface ReferenceOptions {
   readonly flaw?: Flaw;
   /** Verbs this host says it cannot do, as an agent app with no way to do them would. */
   readonly cannot?: readonly Optional[];
+  /** What this host names that it can do; the scripted agent takes what each asks for and goes on. */
+  readonly can?: readonly Ability[];
   /** How long the `later` ask's command really runs, in milliseconds; a test makes it short. */
   readonly laterMs?: number;
 }
@@ -219,7 +221,7 @@ export class ReferenceHost {
       out({ re: c.id, ok: true });
     };
 
-    out({ hello: HOST_CONTRACT, agent: 'scripted', person: this.o.person, ...(this.o.cannot?.length ? { cannot: this.o.cannot } : {}) });
+    out({ hello: HOST_CONTRACT, agent: 'scripted', person: this.o.person, ...(this.o.can?.length ? { can: this.o.can } : {}), ...(this.o.cannot?.length ? { cannot: this.o.cannot } : {}) });
     return {
       send: (line) => handle(line),
       lines,

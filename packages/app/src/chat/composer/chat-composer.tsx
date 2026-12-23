@@ -19,7 +19,7 @@ import type { ShortcutContext } from '../keys/shortcut.ts';
 import { composerDrafts, useComposerDraft, type DraftStore } from './draft-store.ts';
 import type { ModelPickerProps } from '../model/model-picker.tsx';
 import type { PersonaPickerProps } from './persona-picker.tsx';
-import type { HostPickerProps } from './host-picker.tsx';
+import { canHere, type HostPickerProps } from './host-picker.tsx';
 import { ComposerControlsBar } from './controls-bar.tsx';
 import { useRestingComposerControlsLayout } from './use-resting-layout.ts';
 import { useComposerRestingTransition } from './use-resting-transition.ts';
@@ -208,7 +208,8 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     return editor.current?.insertMarkdownAtEnd(text) ?? false;
   });
   // A conversation on a machine takes words: its agent reads the machine's own files (ORC-0077).
-  const noFiles = answering || editingQueued || !!hostPicker?.host;
+  // Files go only to a place that named it takes them.
+  const noFiles = answering || editingQueued || !canHere(hostPicker).includes('files');
   const intake = useComposerAttachmentIntake({ draftKey, promptLength: prompt.length, disabled: noFiles, store: fileStore, mention: mentionAtEnd });
   const context = useConversationContext({ draftKey, disabled: noFiles, store: fileStore });
   const collapse = useMobileComposerCollapse({ surface, focusAtEnd: () => editor.current?.focusAtEnd(), prompt, holdOpen: question !== undefined || planChanges });

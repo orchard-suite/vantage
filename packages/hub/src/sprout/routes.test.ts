@@ -9,7 +9,7 @@ import { ATTACHMENT_MAX_BYTES, PAGE_LIMITS, pagePath, parseEvent, SHOW_TOOLS, SP
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { Control, SproutEngine } from './engine.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
-import { PICKED_AT_START } from './place-picks.ts';
+import { PICKED_AT_START } from './abilities.ts';
 import { PAGE_POLICY } from './page.ts';
 
 const ADA = { 'x-forwarded-user': 'ada@example.com' };

@@ -6,7 +6,7 @@
  * case names what the contract says in plain words, so a failure reads
  * as the rule that broke.
  */
-import { HOST_CONTRACT, OWN_TURN, type EventFrame, type Optional, type Outcome, type Reply } from './contract.ts';
+import { HOST_CONTRACT, OWN_TURN, type Ability, type EventFrame, type Optional, type Outcome, type Reply } from './contract.ts';
 import { Bench, expect, Failed } from './bench.ts';
 import { ASKS } from './test-agent.ts';
 import type { Wire } from './wire.ts';
@@ -36,6 +36,7 @@ class Run {
   bench!: Bench;
   private made = 0;
   private lacks: readonly Optional[] = [];
+  private named: readonly Ability[] = [];
   private readonly opened = new Set<string>();
   private readonly stamp = Date.now().toString(36);
 
@@ -50,7 +51,14 @@ class Run {
     await this.bench?.close();
     this.opened.clear();
     this.bench = new Bench(await this.o.open(), this.waitMs);
-    this.lacks = (await this.bench.greeted()).cannot ?? [];
+    const hello = await this.bench.greeted();
+    this.lacks = hello.cannot ?? [];
+    this.named = hello.can ?? [];
+  }
+
+  /** Whether the host named an ability in its hello: the hub asks it only for those. */
+  can(ability: Ability): boolean {
+    return this.named.includes(ability);
   }
 
   /** Whether the host said in its hello that it has no way to do a verb. */
@@ -358,11 +366,39 @@ export const CASES: readonly Case[] = [
     },
   ],
   [
+    'a command with a field the host does not know is taken, as a newer hub sends it',
+    async (t) => {
+      const c = t.fresh();
+      const r = await t.bench.ask({ do: 'start', conversation: c, person: t.o.person, name: 'Host contract suite', ...{ later: { from: 'a newer hub' } } });
+      expect(r.ok, `a start with a field this host does not know was refused: ${r.ok ? '' : `${r.why}: ${r.says}`}`);
+      const turn = `trn_newer_${t.fresh()}`;
+      const sent = await t.bench.ask({ do: 'send', conversation: c, turn, message: `msg_${turn}`, words: ASKS.reply('NEWER'), ...{ later: [1, 2] } });
+      expect(sent.ok, `a send with a field this host does not know was refused: ${sent.ok ? '' : `${sent.why}: ${sent.says}`}`);
+      const { outcome, said } = await t.ended(c, turn);
+      expect(outcome === 'done' && said.includes('NEWER'), `the turn ended ${outcome} and said "${said}"`);
+    },
+  ],
+  [
+    'a host that named files takes a send that names them by their path at the hub',
+    async (t) => {
+      if (!t.can('files')) return;
+      const c = t.fresh();
+      await t.start(c);
+      const turn = `trn_files_${t.fresh()}`;
+      const files = [{ name: 'notes.txt', type: 'text/plain', size: 5, path: `/api/sprout/conversations/${c}/attachments/att_suite` }];
+      const sent = await t.bench.ask({ do: 'send', conversation: c, turn, message: `msg_${turn}`, words: ASKS.reply('FILED'), files });
+      expect(sent.ok, `a send with files was refused: ${sent.ok ? '' : `${sent.why}: ${sent.says}`}`);
+      expect((await t.ended(c, turn)).outcome === 'done', 'the turn with files did not end done');
+    },
+  ],
+  [
     'a frame that is no command is refused',
     async (t) => {
       refused(await t.bench.raw(JSON.stringify({ do: 'dance', id: 'bad_verb', conversation: t.fresh() }), 'bad_verb'), 'bad-frame', 'a verb the contract does not have');
       refused(await t.bench.raw(JSON.stringify({ do: 'send', id: 'bad_send', conversation: t.fresh(), words: 'Hello' }), 'bad_send'), 'bad-frame', 'a send that names no turn');
       refused(await t.bench.raw('this line is not a frame', ''), 'bad-frame', 'a line that is not JSON');
+      const bytes = { do: 'send', id: 'bad_bytes', conversation: t.fresh(), turn: 'trn_bytes', message: 'msg_bytes', words: 'Hello', files: [{ name: 'a.png', type: 'image/png', size: 3, path: '/a.png', data: 'AAAA' }] };
+      refused(await t.bench.raw(JSON.stringify(bytes), 'bad_bytes'), 'bad-frame', "a send that carries a file's bytes");
     },
   ],
   [

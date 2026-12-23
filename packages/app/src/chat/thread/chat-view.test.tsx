@@ -246,7 +246,7 @@ describe('the chat page', () => {
 
   test("a new chat's picks go with its start in one step, and stay locked once its first message went", async () => {
     const models: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: '', efforts: ['low', 'high'] }, { value: 'quay-fast', name: 'Quay Fast', description: '', efforts: ['low', 'high'] }], default: 'harbor-large', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } };
-    const { h } = mount({ models, personas: { personas: ['shopkeeper', 'clerk'], follows: 'shopkeeper' }, hosts: { hosts: [], default: { host: 'sandbox' } } });
+    const { h } = mount({ models, personas: { personas: ['shopkeeper', 'clerk'], follows: 'shopkeeper' }, hosts: { hosts: [], default: { host: 'sandbox' }, shared: { can: ['model', 'effort', 'persona'] } } });
     await settle();
     fireEvent.click(page().getByRole('button', { name: 'Model: Harbor Large' }));
     await settle();
@@ -267,6 +267,26 @@ describe('the chat page', () => {
     expect(page().getByRole('note', { name: 'Model: Quay Fast, High thinking, set when the chat began' })).toBeTruthy();
     expect(page().getByRole('note', { name: 'Persona: clerk, set when the chat began' })).toBeTruthy();
     expect(page().queryByRole('button', { name: /^(Model|Persona):/ })).toBeNull();
+  });
+
+  test('a new chat shows the picks its place named', async () => {
+    const models: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: '', efforts: ['low', 'high'] }], default: 'harbor-large', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } };
+    const personas = { personas: ['shopkeeper', 'clerk'], follows: 'shopkeeper' };
+    mount({ models, personas, hosts: { hosts: [], default: { host: 'sandbox' }, shared: { can: ['persona'] } } });
+    await settle();
+    expect(page().queryByRole('button', { name: /^Model:/ })).toBeNull();
+    expect(page().getByRole('button', { name: 'Persona: shopkeeper' })).toBeTruthy();
+  });
+
+  test('a new chat on a place that named no pick shows none, and still runs', async () => {
+    const models: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: '', efforts: ['low', 'high'] }], default: 'harbor-large', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } };
+    const { h } = mount({ models, personas: { personas: ['shopkeeper', 'clerk'], follows: 'shopkeeper' }, hosts: { hosts: [], default: { host: 'sandbox' } } });
+    await settle();
+    expect(page().queryByRole('button', { name: /^(Model|Persona):/ })).toBeNull();
+    await type('Count the stock');
+    fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
+    await settle();
+    expect(h.calls[1]).toBe('send c1 Count the stock');
   });
 
 });

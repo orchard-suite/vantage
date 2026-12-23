@@ -27,8 +27,8 @@ import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { openedFrom } from './about.ts';
-import { defaultPlace, pickedAtStart, startConversation, type Place } from './start.ts';
-import { PICKED_AT_START, placePicks } from './place-picks.ts';
+import { defaultPlace, keptPicks, startConversation, type Place } from './start.ts';
+import { cannot, PICKED_AT_START, type Ability } from './abilities.ts';
 import { pickModel } from './model-pick.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
 import { ChangeSchema, changePlace } from './list.ts';
@@ -43,7 +43,7 @@ import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
 import { requireRoom } from '../roles.ts';
 import { openPersonas } from './persona-follow.ts';
 import { endHosted } from './hosted.ts';
-import { heldHost, hostsOf, MACHINE_MAX, personOf, SHARED_HOST, sharedHost } from './hosts.ts';
+import { canAt, heldHost, hostsOf, MACHINE_MAX, personOf, SHARED_HOST, sharedCan, sharedHost } from './hosts.ts';
 import { fromAdmin, joinedConversation } from './join.ts';
 import type { Principal } from '../auth/principal.ts';
 import { allowance, refusal } from '../revise/limits.ts';
@@ -109,10 +109,16 @@ const NewSchema = z
   .object({ model: z.string().max(100).optional(), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).optional(), persona: z.string().regex(PERSONA_NAME).optional(), about: About.optional(), today: z.literal(true).optional(), zone: z.string().max(64).optional(), host: z.string().trim().min(1).max(MACHINE_MAX).optional(), template: z.string().trim().min(1).max(200).optional() })
   .refine((n) => !(n.today && n.about), { message: "a thing opened from a card is a conversation of its own, not today's", path: ['today'] })
   .refine((n) => !(n.host && n.today), { message: "a conversation on a machine of your own is a new one, not today's", path: ['host'] });
-/** What a conversation that runs on a host takes from the chat (ORC-0077): words and what a door points at with them (VAN-5076), a stop, a press on a card its runtime held (GRF-2014), and changes to the line of messages that wait. Its agent, with its model and its questions, is the host's own. */
+/** What a conversation that runs on a host takes from the chat whatever its host can do (ORC-0077): words and what a door points at with them (VAN-5076), a stop, a press on a card its runtime held (GRF-2014), and changes to the line of messages that wait. */
 const HOSTED_SENDS: ReadonlySet<Send['type']> = new Set(['send', 'comments', 'stop', 'answer', 'act', 'queue.edit', 'queue.drop', 'queue.now']);
-/** The picks a conversation takes before its first message and keeps from then on (place-picks.ts). */
+/** The picks a conversation takes before its first message and keeps from then on (abilities.ts). */
 const PICKS: ReadonlySet<Send['type']> = new Set(['model', 'effort', 'persona']);
+/** The ability a send asks of its conversation's place, if any (abilities.ts). */
+function needs(s: Send): Ability | undefined {
+  if (s.type === 'send') return s.attachments?.length ? 'files' : s.background ? 'background' : undefined;
+  if (s.type === 'rewind' || s.type === 'resume') return 'rewind';
+  return s.type === 'model' || s.type === 'effort' || s.type === 'persona' ? s.type : undefined;
+}
 const ForkSchema = z.object({ turn: z.string().min(1).max(100), side: z.boolean().optional() });
 const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
 const RetentionSchema = z.object({ days: z.number().int().min(1).max(3650) });
@@ -171,7 +177,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const usable = (await sharedHost(ctx.db, o.orgId)) ? await usableTemplates(ctx, c.get('principal')!) : undefined;
     // Where a chat that names no place goes, so the new chat shows it and offers only what runs there; one the hub cannot settle now is left out, never a reason to withhold the list.
     const place = await defaultPlace(ctx, c.get('principal')!, o).catch((): Place => ({}));
-    return c.json({ hosts: await hostsOf(ctx.db, o), ...(place.host ? { default: { host: place.host, ...(place.template ? { template: place.template.name } : {}) } } : {}), ...(usable ? { templates: usable.templates.map((t) => ({ name: t.name, title: t.title, ...(t.discipline ? { discipline: t.discipline } : {}) })) } : {}), ...(usable?.error ? { says: `The catalog did not answer for the agent templates: ${usable.error}` } : {}) } satisfies SproutHosts);
+    return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { shared: { can: await sharedCan(ctx.db, o.orgId) } } : {}), ...(place.host ? { default: { host: place.host, ...(place.template ? { template: place.template.name } : {}) } } : {}), ...(usable ? { templates: usable.templates.map((t) => ({ name: t.name, title: t.title, ...(t.discipline ? { discipline: t.discipline } : {}) })) } : {}), ...(usable?.error ? { says: `The catalog did not answer for the agent templates: ${usable.error}` } : {}) } satisfies SproutHosts);
   });
 
   app.get(SPROUT_PERSONAS_API, async (c) => {
@@ -195,8 +201,8 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     if (input.today) {
       // Where the estate runs every conversation on its own template, the day's runs there too (ORC-0080).
       const place = await defaultPlace(ctx, c.get('principal')!, o);
-      const { model } = await pickModel(ctx, c.get('principal')!, { pick: input.model, template: place.template?.name });
-      const picked = await pickedAtStart(ctx, c.get('principal')!, place.host, input);
+      const { model: pick, events: picked } = await keptPicks(ctx, c.get('principal')!, o, place.host, input);
+      const { model } = await pickModel(ctx, c.get('principal')!, { pick, template: place.template?.name });
       const { row, made } = await today(ctx, o, model, input.zone, { ...(place.host ? { host: place.host } : {}), ...(place.template ? { template: place.template.name } : {}) });
       // A day found again keeps the picks it began with.
       if (made && picked.length) await append(ctx.db, row.id, picked);
@@ -250,7 +256,7 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     const o = owner(c);
     const source = await ownConversation(ctx.db, o, c.req.param('id'));
     const input = await body(c, ForkSchema);
-    if (source.host !== null) throw new HttpError(409, `this conversation runs on ${source.host}, and its session is the machine's: it cannot be forked here`);
+    if (source.host !== null && !(await canAt(ctx.db, o, source.host)).includes('fork')) throw new HttpError(409, cannot(source.host, 'fork'));
     const fork = await forkConversation(ctx, o, source, input.turn, input.side === true);
     ctx.log.info('sprout.conversation.forked', { conversationId: fork.id, from: source.id, userId: o.userId, side: input.side === true });
     return c.json(summaryOf(await ownConversation(ctx.db, o, fork.id)), 201);
@@ -354,8 +360,11 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
     if (admin && !(s.type === 'stop' || (s.type === 'send' && !s.attachments?.length && !s.points && !s.background && !s.now && !s.fresh))) throw new HttpError(403, "an admin joins a person's run in words and a stop; the rest of it is theirs");
     // A pick is made before the first message and kept: the chat began on it.
     if (PICKS.has(s.type) && row.sent_at !== null) throw new HttpError(409, PICKED_AT_START);
-    if (row.host !== null && !(PICKS.has(s.type) && placePicks(row.host).model)) {
-      if (!HOSTED_SENDS.has(s.type) || (s.type === 'send' && (s.attachments?.length || s.background))) throw new HttpError(409, `this conversation runs on ${row.host}, and a conversation on a machine takes words, what they point at, answers, a card's Send, and a stop`);
+    if (row.host !== null) {
+      // A place does what it named it can do, and the person is told when it cannot.
+      const need = needs(s);
+      if (need !== undefined && !(await canAt(ctx.db, o, row.host)).includes(need)) throw new HttpError(409, cannot(row.host, need));
+      if (need === undefined && !HOSTED_SENDS.has(s.type)) throw new HttpError(409, `this conversation runs on ${row.host}, which takes words, what they point at, answers, a card's Send, and a stop`);
       // Its agent's question is answered while it waits; a secret is only ever asked by Sprout's own.
       if (s.type === 'answer') {
         const waits = (await waitingAsk(ctx.db, row.id, s.ask))?.kind;

@@ -3,6 +3,7 @@ import { writePrefs } from '../prefs/repo.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { AggregationTemporality, InMemoryMetricExporter, MeterProvider, PeriodicExportingMetricReader, type HistogramMetricData } from '@opentelemetry/sdk-metrics';
 import { ASKS, carry, hubLine, QUESTION_ASKED, ReferenceHost } from '@vantage/host';
+import { fitTo, type Command } from '@vantage/host/contract';
 import { SPROUT_API, SPROUT_HOSTS_API, type ConversationSummary, type SproutHost } from './contract.ts';
 import { ANA, BEN, CODER, HELD, hostBench, ITEM, JOB, MACHINE, SHARED, UNHOSTED } from './hosted-bench.ts';
 import { sendFires } from '../jobs/runner.ts';
@@ -26,9 +27,9 @@ describe('a conversation on a machine of its person', () => {
     const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
     const reader = new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 3_600_000 });
     const h = await hub({ meter: new MeterProvider({ readers: [reader] }).getMeter('test') });
-    expect(hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body)).toEqual([{ machine: MACHINE, here: false }]);
+    expect(hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body)).toEqual([{ machine: MACHINE, can: [], here: false }]);
     const line = h.connect(ANA);
-    expect(await until(async () => hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body), (hosts) => hosts[0]?.here === true)).toEqual([{ machine: MACHINE, agent: 'scripted', here: true }]);
+    expect(await until(async () => hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body), (hosts) => hosts[0]?.here === true)).toEqual([{ machine: MACHINE, agent: 'scripted', can: [], here: true }]);
 
     const c = await h.open(ANA);
     expect(c).toMatchObject({ host: MACHINE, title: '', state: 'done' });
@@ -224,23 +225,57 @@ describe('a conversation on a machine of its person', () => {
     expect(line.down.at(-1)).toMatchObject({ do: 'stop', conversation: c.id });
   });
 
-  test('takes words, answers, a card\'s press, and a stop, and refuses what only the hub can do for a conversation it runs itself', async () => {
+  test("takes words, answers, a card's press, and a stop, and tells its person, in plain words, what its machine did not name it can do", async () => {
     const h = await hub();
     const c = await h.open(ANA);
     const send = (body: Record<string, unknown>) => h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', body);
-    for (const body of [{ type: 'answer', ask: 'ask_1', answer: { allow: true } }, { type: 'model', model: 'harbor-large' }, { type: 'rewind', message: 'msg_1' }, { type: 'send', text: 'in the background', background: { usd: 1, steps: 5 } }]) {
-      expect((await send(body)).status).toBe(409);
-    }
+    expect((await send({ type: 'answer', ask: 'ask_1', answer: { allow: true } })).status).toBe(409);
+    const told = (what: string) => ({ error: `This chat runs on ${MACHINE}, which cannot ${what} yet.` });
+    expect((await send({ type: 'model', model: 'harbor-large' })).body).toMatchObject(told('change its model'));
+    expect((await send({ type: 'rewind', message: 'msg_1' })).body).toMatchObject(told('go back to an earlier message, or go on with a turn cut short'));
+    expect((await send({ type: 'send', text: 'in the background', background: { usd: 1, steps: 5 } })).body).toMatchObject(told('run a turn in the background'));
     expect(h.inner.controls).toEqual([]);
     // A press on a card reaches the card: the shared host holds its acts for Send (GRF-2014).
     expect((await send({ type: 'act', act: 'act_1', send: false })).body).toMatchObject({ error: 'that act no longer waits' });
-    expect((await h.call(ANA, `${SPROUT_API}/${c.id}/fork`, 'POST', { turn: 'trn_1' })).status).toBe(409);
+    expect((await h.call(ANA, `${SPROUT_API}/${c.id}/fork`, 'POST', { turn: 'trn_1' })).body).toMatchObject(told('open a side chat'));
     // A conversation of today, or one opened from a card, is the hub's own.
     expect((await h.call(ANA, SPROUT_API, 'POST', { host: MACHINE, today: true })).status).toBe(400);
     // An email a door points at goes with the words, as the line the agent reads it by (VAN-5076): Outlook's Send to Vantage, into a chief of staff that runs on a host.
     const line = h.connect(ANA);
     expect((await send({ type: 'send', text: '', points: { mail: '<plum@example.com>', subject: 'Plums' } })).status).toBe(202);
     expect(await until(async () => line.down.find((d) => d.do === 'send'), Boolean)).toMatchObject({ words: expect.stringContaining("internetMessageId eq '<plum@example.com>'") });
+  });
+});
+
+describe('a host of another release (ORC-0077, "How the contract grows")', () => {
+  test('runs a chat with this hub: its number and the names it says that this hub does not know are passed over, and so is a kind of event; a frame with bytes on it is none', async () => {
+    const h = await hub();
+    const line = h.connect(ANA);
+    const c = await h.open(ANA);
+    await h.say(ANA, c.id, ASKS.reply('PEAR'));
+    await h.when(c.id, (e) => h.ended(e).length === 1);
+    const post = (lines: readonly unknown[]) => h.call(ANA, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: lines.map((l) => JSON.stringify(l)) });
+    const n = async (): Promise<number> => Number((await h.t.ctx.db.query<{ n: number }>('select n from sprout_hosted where conversation_id = $1', [c.id]))[0]?.n);
+    const at = await n();
+    // A newer host's event of a kind this hub does not know keeps its place, so the next one is no gap.
+    expect((await post([{ conversation: c.id, n: at + 1, event: { kind: 'weather', sky: 'clear' } }])).status).toBe(200);
+    expect(await n()).toBe(at + 1);
+    // A picture crosses by its path at the hub, never its bytes: a frame that carries them is no frame, and the hub's place stays.
+    const picture = { name: 'shot.png', type: 'image/png', size: 3, path: `/api/sprout/conversations/${c.id}/attachments/att_1` };
+    await post([{ conversation: c.id, n: at + 2, event: { kind: 'tool.ended', call: 'call_1', output: '', error: false, pictures: [{ ...picture, data: 'AAAA' }] } }]);
+    expect(await n()).toBe(at + 1);
+    await post([{ conversation: c.id, n: at + 2, event: { kind: 'tool.ended', call: 'call_1', output: '', error: false, pictures: [picture] } }]);
+    expect(await n()).toBe(at + 2);
+    // A hello of another number, with names this hub does not know, is taken: the hub keeps what it knows of them.
+    await line.close();
+    const hello = { hello: 2, agent: 'newer', person: 'ana@example.com', can: ['model', 'persona', 'files', 'dreams'], cannot: ['steer', 'fly'] };
+    expect((await post([hello])).status).toBe(200);
+    expect(hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body)).toEqual([{ machine: MACHINE, agent: 'newer', can: ['model', 'persona'], here: true }]);
+    expect(await h.t.ctx.db.query('select can, cannot from sprout_hosts')).toEqual([{ can: ['files', 'model', 'persona'], cannot: ['steer'] }]);
+    // The hub sends a host only what it named: files go to a host that named them, and to no other.
+    const send: Omit<Extract<Command, { do: 'send' }>, 'id'> = { do: 'send', conversation: c.id, turn: 'trn_1', message: 'msg_1', words: 'Hi', files: [picture] };
+    expect(fitTo(send, [])).toEqual({ do: 'send', conversation: c.id, turn: 'trn_1', message: 'msg_1', words: 'Hi' });
+    expect(fitTo(send, ['files'])).toEqual(send);
   });
 });
 
@@ -392,7 +427,9 @@ describe('the shared host', () => {
     expect((await h.call(ANA, '/api/v1/shared-host/frames', 'POST', { lines: [] })).status).toBe(403);
     // No one may name a machine as the shared host.
     expect((await h.name(ANA, 'sandbox')).status).toBe(409);
-    const line = h.connect(SHARED);
+    const line = h.connect(SHARED, { can: ['model', 'effort', 'persona'] });
+    // The picks the shared host named are those a new chat there shows.
+    expect(await until(async () => (await h.call(BEN, SPROUT_HOSTS_API)).body['shared'], (s) => s !== undefined && (s as { can: string[] }).can.length > 0)).toEqual({ can: ['model', 'effort', 'persona'] });
     // The shared host runs Claude Code with a shell and files, so only a template its person holds goes there (ORC-0077 point 13).
     // A chat that names none is the assistant in the hub, one that asks for the sandbox bare is refused, and so is a template the catalog keeps from them.
     expect(((await h.call(BEN, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary).host).toBeUndefined();
