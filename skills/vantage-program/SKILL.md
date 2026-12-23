@@ -108,7 +108,9 @@ it would reopen, each reopening a challenge on its record
   the items it names or builds on, and their parents; an item that
   extends another goes under it. When no item and no epic fits,
   leave it flat and note why on it: where an item is filed is never a
-  question for the owner (VAN-3186).
+  question for the owner (VAN-3186). So a question your side asked of
+  which epic or parent an item serves is settled once it sits under
+  one, whoever put it there: withdraw it, with that fact.
 - **Act on a roadmap health insight**, one of the five below
   (`guide#insights`, VAN-3067). Each
   ends itself once the roadmap no longer shows it, so the act is the fix,
