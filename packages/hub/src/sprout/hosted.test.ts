@@ -226,7 +226,7 @@ describe('a conversation on a machine of its person', () => {
     const h = await hub();
     const c = await h.open(ANA);
     const send = (body: Record<string, unknown>) => h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', body);
-    for (const body of [{ type: 'answer', ask: 'ask_1', answer: { allow: true } }, { type: 'mode', mode: 'plan' }, { type: 'model', model: 'harbor-large' }, { type: 'rewind', message: 'msg_1' }, { type: 'send', text: 'in the background', background: { usd: 1, steps: 5 } }]) {
+    for (const body of [{ type: 'answer', ask: 'ask_1', answer: { allow: true } }, { type: 'model', model: 'harbor-large' }, { type: 'rewind', message: 'msg_1' }, { type: 'send', text: 'in the background', background: { usd: 1, steps: 5 } }]) {
       expect((await send(body)).status).toBe(409);
     }
     expect(h.inner.controls).toEqual([]);

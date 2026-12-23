@@ -16,13 +16,13 @@ import { PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES } from './text-paste.ts';
 withDom();
 withWire();
 
-const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
+const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', entries: [], turns: [], queue: [], todos: [], tasks: [] };
 
 function box() {
   const files = createAttachmentStore();
   render(
     <ToastProvider>
-      <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} files={files} />
+      <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} files={files} />
     </ToastProvider>,
   );
   return { files, names: () => files.files('c1').map((f) => f.file.name) };

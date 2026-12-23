@@ -46,7 +46,7 @@ describe('importing a conversation', () => {
   });
 });
 
-const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
+const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', entries: [], turns: [], queue: [], todos: [], tasks: [] };
 
 function dropped(id: string, title: string): DataTransfer {
   const data = new DataTransfer();
@@ -72,7 +72,7 @@ describe('a conversation dropped on the box', () => {
   });
   const box = (files: AttachmentStore, draftKey: string) => (
     <ToastProvider>
-      <ChatComposer draftKey={draftKey} conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} files={files} />
+      <ChatComposer draftKey={draftKey} conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} files={files} />
     </ToastProvider>
   );
   const drafts = createDraftStore();

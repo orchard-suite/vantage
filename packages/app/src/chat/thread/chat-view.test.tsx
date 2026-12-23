@@ -76,20 +76,21 @@ describe('the chat page', () => {
     expect(h.calls).toEqual(['today', 'send c1 Good morning. Start my day.']);
   });
 
-  test('a new chat set to plan first starts its conversation in plan mode, and a message sent now while Sprout answers says so', async () => {
+  test('a new chat offers no plan switch and starts with its message alone, and a message sent now while Sprout answers says so', async () => {
     const { f, h } = mount();
-    fireEvent.click(page().getByRole('button', { name: /Plan/ }));
+    // Sprout dropped plan mode (VAN-5092).
+    expect(page().queryByRole('button', { name: /Plan/ })).toBeNull();
     await type('Plan the shop');
     fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter' });
     await settle();
-    expect(h.calls).toEqual(['start', 'mode c1', 'send c1 Plan the shop']);
+    expect(h.calls).toEqual(['start', 'send c1 Plan the shop']);
     f.last().opens();
     f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Plan the shop' }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }]));
     await nextFrame();
     await type('No, the dock');
     fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter', ...(isMac() ? { metaKey: true } : { ctrlKey: true }) });
     await settle();
-    expect(h.calls.slice(3)).toEqual(['send c1 No, the dock now']);
+    expect(h.calls.slice(2)).toEqual(['send c1 No, the dock now']);
   });
 
   test.each([false, true])('a refused send leaves the conversation and gives the words back, unless others were typed meanwhile (%p)', async (typedMeanwhile) => {

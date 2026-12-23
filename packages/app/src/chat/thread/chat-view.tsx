@@ -14,7 +14,7 @@ import { ExpandedImageDialogHost } from '../media/expanded-image-dialog.tsx';
 import { ImageExpandContext, openExpandedImage } from '../media/expanded-image.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import type { Answer, ConversationMode, ConversationSummary, Effort, PageRef, Send, SproutAttachment, SproutPlace } from '../../../../hub/src/sprout/contract.ts';
+import type { Answer, ConversationSummary, Effort, PageRef, Send, SproutAttachment, SproutPlace } from '../../../../hub/src/sprout/contract.ts';
 import type { StartPicks } from '../../../../hub/src/sprout/place-picks.ts';
 import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDismissed } from '../model/provider-status.tsx';
 import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
@@ -173,8 +173,6 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
 
   const held = useConversation(shown, known, from);
   const conversation = held?.conversation;
-  // The mode the new chat's first message starts its conversation in.
-  const [newMode, setNewMode] = useState<ConversationMode>('default');
   // The model and level the new chat's first message starts its conversation with.
   const [newModel, setNewModel] = useState('');
   const [newEffort, setNewEffort] = useState<Effort | undefined>();
@@ -236,7 +234,6 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     dockRequested: dockedFor === key,
   });
   const { transitionGroupRef, composerAnchorRef, captureComposerRect } = useDraftHeroLayoutTransition(isNewChatState, motion.active, motion.durationMs);
-  const mode = shown === null ? newMode : (conversation?.mode ?? known?.mode ?? 'default');
   const model = shown === null ? newModel : (conversation?.model ?? known?.model ?? '');
   const effort = shown === null ? newEffort : conversation ? conversation.effort : known?.effort;
   const persona = shown === null ? newPersona : (conversation?.persona ?? known?.persona ?? '');
@@ -374,10 +371,6 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
             setDockedFor((d) => (d === NEW ? made.id : d));
           });
           onOpen(made);
-          // A new chat set to plan first starts its conversation in plan mode, before its first message.
-          // A machine's agent keeps its own mode: where it runs is the hub's answer, never the place the box named.
-          if (!made.host && newMode !== 'default') await api.send(made.id, { type: 'mode', mode: newMode });
-          setNewMode('default');
           setNewEffort(undefined);
           setNewPersona('');
           setNewModel('');
@@ -424,7 +417,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const sendInBackground = (said: string): boolean => {
     const sending = files.take(key);
     drafts.clear(key);
-    startInBackground(api, { text: said, files: sending, model: newModel, mode: newMode, effort: newEffort, persona: newPersona, place: newPlace }).then(
+    startInBackground(api, { text: said, files: sending, model: newModel, effort: newEffort, persona: newPersona, place: newPlace }).then(
       () => sent.current.push(...sending),
       (error: unknown) => {
         if (!drafts.read(NEW).prompt) drafts.setPrompt(NEW, said);
@@ -435,7 +428,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     return true;
   };
 
-  const acts = useConversationActs({ shown, conversation, api, newChat: { setMode: setNewMode, setModel: setNewModel, setEffort: setNewEffort, setPersona: setNewPersona } });
+  const acts = useConversationActs({ shown, conversation, api, newChat: { setModel: setNewModel, setEffort: setNewEffort, setPersona: setNewPersona } });
   const { stop, resumable, resume } = acts;
 
   const keepSession = useStableCallback(() => freshArms.disarm(key));
@@ -559,8 +552,6 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       conversation={conversation}
                       configured={talks}
                       roomy={isNewChatState}
-                      mode={mode}
-                      onMode={acts.changeMode}
                       {...(modelList?.locked ? {} : { modelPicker: { models: modelList, model, effort, locked: began, onModel: acts.changeModel, onEffort: acts.changeEffort } })}
                       personaPicker={{ list: personaList, persona, locked: began, onPersona: acts.changePersona }}
                       hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace, standing: hostList.default } : {}) }}

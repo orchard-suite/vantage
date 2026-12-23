@@ -1,7 +1,6 @@
 import { withDom } from '../../testing/dom.ts';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import type { ConversationMode } from '../../../../hub/src/sprout/contract.ts';
 import { MESSAGE_MAX_CHARS } from '../../../../hub/src/sprout/contract.ts';
 import type { Conversation, Entry } from '../state/conversation.ts';
 import { page } from '../testing/page.ts';
@@ -20,7 +19,7 @@ afterEach(() => {
 const said = (id: string, text: string): Entry => ({ kind: 'message', id, seq: 1, at: '2026-01-05T09:00:00.000Z', text });
 
 function conversation(over: Partial<Conversation> = {}): Conversation {
-  return { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [], ...over };
+  return { seq: 1, title: '', state: 'done', model: 'harbor-large', entries: [], turns: [], queue: [], todos: [], tasks: [], ...over };
 }
 
 const working = (over: Partial<Conversation> = {}): Conversation => conversation({ state: 'working', turns: [{ id: 't1', seq: 1, model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z' }], ...over });
@@ -29,11 +28,10 @@ interface Seen {
   sends: [string, boolean][];
   stops: number;
   forced: number;
-  modes: ConversationMode[];
 }
 
 function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKey?: string; refuse?: boolean; editingQueued?: boolean } = {}) {
-  const seen: Seen = { sends: [], stops: 0, forced: 0, modes: [] };
+  const seen: Seen = { sends: [], stops: 0, forced: 0 };
   const drafts = over.drafts ?? createDraftStore();
   const draw = (c: Conversation | undefined, key = over.draftKey ?? 'c1') => (
     <ChatComposer
@@ -41,8 +39,6 @@ function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKe
       conversation={c}
       configured
       roomy={false}
-      mode={c?.mode ?? 'default'}
-      onMode={(m) => void seen.modes.push(m)}
       onSend={(text, now) => {
         if (over.refuse) return false;
         seen.sends.push([text, now]);

@@ -51,12 +51,13 @@ export interface Rig extends Copy {
 /** A turn's limits far above anything a test's script spends. */
 const ROOMY: TurnBudget = { steps: 40, usd: 2, from: 'cost' };
 
-export async function rig(steps: Step[], opts: CopyOptions & { mode?: 'plan' } = {}): Promise<Rig> {
+export async function rig(steps: Step[], opts: CopyOptions & { planned?: true } = {}): Promise<Rig> {
   const ctx = await testContext();
   const { principal } = await testUser(ctx, 'ana');
   const owner = { orgId: principal.orgId, userId: principal.userId };
   const created = await createConversation(ctx.db, owner, '');
-  if (opts.mode) await ctx.db.query("update sprout_conversations set mode = 'plan' where id = $1", [created.id]);
+  // A conversation from before Sprout dropped plan mode (VAN-5092) still holds the event that turned it on.
+  if (opts.planned) await ctx.db.query(`with s as (update sprout_conversations set seq = seq + 1 where id = $1 returning seq) insert into sprout_events (conversation_id, seq, body) select $1, seq, '{"kind":"mode","mode":"plan"}'::jsonb from s`, [created.id]);
   const lease = (runner: string): Promise<unknown> => ctx.db.query("update sprout_conversations set runner = $2, runner_until = now() + interval '30 seconds' where id = $1", [created.id, runner]);
   /** The conversation on one copy, which holds its lease from now. */
   const copy = async (runner: string, script: Step[], o: CopyOptions): Promise<Copy> => {

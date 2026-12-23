@@ -69,15 +69,15 @@ describe("a person's conversations", () => {
     ]);
     const second = await append(ctx.db, c.id, [
       { kind: 'state', state: 'done' },
-      { kind: 'mode', mode: 'plan' },
+      { kind: 'effort', effort: 'high' },
       { kind: 'model', model: 'claude-other' },
       { kind: 'state', state: 'waiting' },
     ]);
     expect([...first, ...second].map((e) => e.seq)).toEqual([1, 2, 3, 4, 5, 6]);
     const row = await ownConversation(ctx.db, ana, c.id);
-    expect({ ...row, seq: Number(row.seq) }).toMatchObject({ title: 'Orders', state: 'waiting', mode: 'plan', model: 'claude-other', seq: 6 });
+    expect({ ...row, seq: Number(row.seq) }).toMatchObject({ title: 'Orders', state: 'waiting', effort: 'high', model: 'claude-other', seq: 6 });
     expect((await eventsAfter(ctx.db, c.id, 3, 2)).map((e) => [e.seq, e.kind])).toEqual([
-      [4, 'mode'],
+      [4, 'effort'],
       [5, 'model'],
     ]);
     await Bun.sleep(20);
