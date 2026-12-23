@@ -1,6 +1,7 @@
 /** The runtime Db over the `postgres` driver. */
 import postgres, { type Sql, type TransactionSql } from 'postgres';
 import { Notices, type Db, type Row } from './db.ts';
+import { noticesOf, Teller, type Notice } from './tell.ts';
 import type { Logger } from '../log.ts';
 
 /** A password asked for again each time a connection opens, for a credential that expires. */
@@ -31,7 +32,18 @@ export function connectPostgres(url: string, log: Logger, opts: { max: number; p
     },
   });
   log.info('db.connect', { driver: 'postgres', host: safeHost(url), pool: opts.max, auth: opts.password ? 'token' : 'password' });
-  return wrap(sql, sql, log, turns(opts.max, opts.onWait));
+  const turn = turns(opts.max, opts.onWait);
+  const teller = new Teller((channel, payload) => turn(() => sql.notify(channel, payload)), (err) => log.warn('db.tell.failed', { error: err as Error }));
+  return wrap(sql, sql, log, turn, teller);
+}
+
+/** How often a subscription checks that the driver still holds its channel. */
+const LISTEN_CHECK_MS = 10_000;
+
+/** Whether the driver holds a subscription to the channel: it drops one for good when the database is down as it subscribes again. */
+function holds(root: Sql, channel: string): boolean {
+  const channels = (root.listen as unknown as { channels?: Record<string, unknown> }).channels;
+  return !!channels && channel in channels;
 }
 
 /** Runs a statement or a transaction once one of the pool's connections is free. */
@@ -62,13 +74,18 @@ export function turns(max: number, onWait?: OnPoolWait): Turn {
   };
 }
 
-/** Inside a transaction: whether its connection has died, and the notices it sends once it commits. */
+/** Inside a transaction: whether its connection has died, and the notices and tells it sends once it commits. */
 interface TxState {
   dead: boolean;
   readonly notices: Notices;
+  readonly told: Notice[];
 }
 
-function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tx?: TxState): Db {
+function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, teller: Teller, tx?: TxState): Db {
+  const told = (notices: readonly Notice[]): void => {
+    if (tx) tx.told.push(...notices);
+    else for (const [channel, payload] of notices) teller.tell(channel, payload);
+  };
   // Inside a transaction its own connection is held already; waiting for another would wait on itself.
   const take: Turn = sql === root ? turn : (fn) => fn();
   const db: Db = {
@@ -83,6 +100,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tx?
           // Prepared, so each connection keeps a statement's parse and, once the server finds a generic plan as good, its
           // plan too: the hub's composed reads cost more to plan than to run, and planning each call again filled the CPU.
           const rows = await take(() => sql.unsafe(text, params.map(bindable) as never[], { prepare: true }));
+          told(noticesOf(text));
           return rows as unknown as T[];
         } catch (err) {
           if (tx && dropped(err)) tx.dead = true;
@@ -94,6 +112,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tx?
     },
     exec: async (text) => {
       await take(() => sql.unsafe(text));
+      told(noticesOf(text));
     },
     transaction: async (fn) => {
       // A transaction whose connection died before its commit went out was rolled back by the
@@ -101,11 +120,11 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tx?
       for (let attempt = 1; ; attempt++) {
         let committing = false;
         try {
-          const state: TxState = { dead: false, notices: new Notices() };
+          const state: TxState = { dead: false, notices: new Notices(), told: [] };
           const out = await take(() => (sql as Sql).begin(async (t) => {
             let result: Awaited<ReturnType<typeof fn>>;
             try {
-              result = await fn(wrap(root, t, log, turn, state));
+              result = await fn(wrap(root, t, log, turn, teller, state));
             } catch (err) {
               // On a lost connection the driver would write a rollback on the dead socket and crash
               // the process. The server has rolled back already, and the driver's own close handler
@@ -117,6 +136,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tx?
             return result;
           }));
           if (state.notices.size) await take(() => sendAfter(root, state.notices, log));
+          told(state.told);
           return out as Awaited<ReturnType<typeof fn>>;
         } catch (err) {
           if (sql !== root || committing || attempt >= RETRIES || !(neverSent(err) || dropped(err))) throw err;
@@ -125,13 +145,29 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tx?
         }
       }
     },
-    listen: async (channel, handler) => {
+    listen: async (channel, handler, again) => {
       // The driver keeps a failed subscription and fails every later one on that channel, so a
       // start during a failover first waits, through a retried read, for the database to answer.
       await db.query('select 1');
-      const req = await root.listen(channel, (payload) => handler(payload));
+      let first = true;
+      // The driver subscribes again after its connection drops; what was sent meanwhile is lost, so the listener reads it.
+      const back = (): void => {
+        if (first) return void (first = false);
+        log.info('db.listen.again', { channel });
+        again?.();
+      };
+      const hear = (payload: string): void => handler(payload);
+      let req = await root.listen(channel, hear, back);
+      let on = true;
+      // A subscription the driver gave up on is made again, so a long failover never leaves a process deaf.
+      const check = setInterval(() => {
+        if (on && !holds(root, channel)) root.listen(channel, hear, back).then((r) => void (req = r), () => undefined);
+      }, LISTEN_CHECK_MS);
+      check.unref?.();
       log.debug('db.listen', { channel });
       return async () => {
+        on = false;
+        clearInterval(check);
         await req.unlisten();
         log.debug('db.unlisten', { channel });
       };
@@ -141,7 +177,9 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tx?
       if (tx) tx.notices.add(channel, payload);
       else await root.notify(channel, payload);
     },
+    tell: (channel, payload = '') => told([[channel, payload]]),
     close: async () => {
+      teller.stop();
       await root.end({ timeout: 5 });
       log.info('db.close', { driver: 'postgres' });
     },

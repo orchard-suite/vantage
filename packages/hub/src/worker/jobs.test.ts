@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { bare, endJobs } from '../testing.ts';
+import { bare, endJobs, world } from '../testing.ts';
 import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import { WORK_CHANNEL } from '../db/tell.ts';
+import { lags } from '../models/model.ts';
+import { MODELS } from '../models/models.ts';
+import { put } from '../tracking/write.ts';
+import type { Clock } from './rest.ts';
 import { claim, enqueue, enqueueDraw, fail, finish, jobById, JOBS_CHANNEL, listJobs, reclaimExpired } from './jobs.ts';
 import { createWorker } from './loop.ts';
 import { runGc } from './gc.ts';
@@ -135,7 +141,7 @@ describe('job queue', () => {
   });
 
   test('a worker runs up to its concurrency at once', async () => {
-    const { ctx } = await bare({ env: { WORKER_CONCURRENCY: '3', WORKER_POLL_SECONDS: '1' } });
+    const { ctx } = await bare({ env: { WORKER_CONCURRENCY: '3' } });
     const gate = gateBlob(ctx);
     await dropJobs(ctx, 5);
     const worker = createWorker(ctx);
@@ -224,5 +230,111 @@ describe('job queue', () => {
     expect(await enqueue(ctx.db, key)).toBeDefined();
     expect(await createWorker(ctx).drain()).toBe(1);
     expect(await enqueue(ctx.db, key)).toBeUndefined();
+  });
+});
+
+/** A clock a test moves by hand: each timer that comes due runs in order, and what it starts is waited for. */
+class HandClock implements Clock {
+  private timers: { at: number; fn: () => unknown; id: number }[] = [];
+  private ids = 0;
+  private at = Date.now();
+
+  now(): number {
+    return this.at;
+  }
+
+  after(ms: number, fn: () => unknown): () => void {
+    const id = ++this.ids;
+    this.timers.push({ at: this.at + Math.max(0, ms), fn, id });
+    return () => void (this.timers = this.timers.filter((t) => t.id !== id));
+  }
+
+  /** Moves the clock forward a second at a time, running every timer that comes due and waiting for the worker after each. */
+  async advance(ms: number, idle: () => Promise<void>): Promise<void> {
+    const end = this.at + ms;
+    while (this.at < end) {
+      const step = Math.min(end, this.at + 1_000);
+      for (;;) {
+        const due = this.timers.filter((t) => t.at <= step).sort((a, b) => a.at - b.at || a.id - b.id)[0];
+        if (!due) break;
+        this.timers = this.timers.filter((t) => t !== due);
+        this.at = Math.max(this.at, due.at);
+        await due.fn();
+        await idle();
+      }
+      this.at = step;
+    }
+  }
+}
+
+/** A database that counts the statements sent through it and the notices it hears on the work channel, and loses them while `deaf` says so. */
+function counted(db: Db, deaf: () => boolean = () => false): { db: Db; statements: () => number; heard: () => number; reset: () => void } {
+  let n = 0;
+  let heard = 0;
+  const spy = (d: Db): Db =>
+    new Proxy(d, {
+      get: (target, key) => {
+        if (key === 'query') return (text: string, params?: readonly unknown[]) => (n++, target.query(text, params));
+        if (key === 'exec') return (text: string) => (n++, target.exec(text));
+        if (key === 'transaction') return <T>(fn: (tx: Db) => Promise<T>) => target.transaction((tx) => fn(spy(tx)));
+        if (key === 'listen')
+          return (channel: string, handler: (payload: string) => void, again?: () => void) =>
+            target.listen(channel, (payload) => (channel !== WORK_CHANNEL ? handler(payload) : deaf() ? undefined : (heard++, handler(payload))), again);
+        return Reflect.get(target, key);
+      },
+    });
+  return { db: spy(db), statements: () => n, heard: () => heard, reset: () => void (n = 0) };
+}
+
+const shop = world(async (t) => {
+  const ada = await t.bearer('ada', { admin: true });
+  await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) });
+  await t.json('/api/v1/workspaces/shop/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Shop plan\nkind: { prefix: PLAN, name: Shop plan, base: roadmap-item }\nviews: []\n' }) });
+  for (let i = 0; i < 5; i++) await put(t.ctx, ada.principal, { kind: 'PLAN', title: `Shelf ${i}` }, `shelf-${i}`);
+  await t.json('/api/v1/desk', { headers: ada.headers });
+  return {};
+});
+
+describe('a resting worker', () => {
+  test('a worker on a hub nobody uses sends its database under one statement a second', async () => {
+    const t = await shop();
+    const clock = new HandClock();
+    const db = counted(t.ctx.db);
+    const read = counted(t.ctx.dbRead);
+    const worker = createWorker({ ...t.ctx, db: db.db, dbRead: read.db }, { clock });
+    await worker.start();
+    // It starts, folds what the world wrote, builds the Desk, and runs a minute's schedule and what it queued.
+    await clock.advance(120_000, () => worker.idle());
+    db.reset();
+    read.reset();
+    await clock.advance(60_000, () => worker.idle());
+    await worker.stop();
+    // Under one a second across the workers of a hub that runs two.
+    expect(db.statements() + read.statements()).toBeLessThan(30);
+  });
+
+  test('a change is folded within a second of its notice, and one whose notice was lost by the slow pass', async () => {
+    const t = await shop();
+    const clock = new HandClock();
+    let deaf = false;
+    const db = counted(t.ctx.db, () => deaf);
+    const worker = createWorker({ ...t.ctx, db: db.db }, { clock });
+    await worker.start();
+    await clock.advance(5_000, () => worker.idle());
+    const ada = await t.bearer('ada', { admin: true });
+    const behind = async () => (await lags(t.ctx.db, MODELS)).some((l) => l.behind > 0);
+    const heard = db.heard();
+    await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Shelf 8' }, 'shelf-8');
+    await until(() => db.heard() > heard);
+    await clock.advance(1_000, () => worker.idle());
+    expect(await behind()).toBe(false);
+
+    deaf = true;
+    await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Shelf 9' }, 'shelf-9');
+    await clock.advance(1_000, () => worker.idle());
+    expect(await behind()).toBe(true);
+    await clock.advance(60_000, () => worker.idle());
+    expect(await behind()).toBe(false);
+    await worker.stop();
   });
 });

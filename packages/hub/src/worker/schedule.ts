@@ -1,16 +1,16 @@
 /**
- * The cron matcher: once per minute, every worker asks which publications,
+ * The cron matcher: once per minute, one worker asks which publications,
  * workspace reviews, and pool connectors are due and enqueues them, with the
  * daily due pass that tells people about their items (VAN-6001), the
  * nightly net of the detectors (VAN-3032), and
  * the net under the broker's outbox every few minutes (VAN-6002), the net
  * under the organization's tool switches each minute (ORC-0067), and the
  * nightly pass over the search index (VAN-3084); the
- * shared runner pool, outside the hub, runs the connectors. The job
- * table's schedule key makes the second worker's enqueue a no-op, so one
- * due minute is one job however many pods are running. A minute is queued
- * in one transaction, which wakes the workers once when it commits, and
- * the workers that watch the clock take each minute in turn.
+ * shared runner pool, outside the hub, runs the connectors. The worker
+ * that takes a minute schedules it (createScheduler), and the job table's
+ * schedule key makes a second enqueue a no-op, so one due minute is one
+ * job however many pods are running. A minute is queued in one
+ * transaction, which wakes the workers once when it commits.
  */
 import type { AppContext } from '../context.ts';
 import { dueDropOrgs } from '../tracking/step-secret.ts';
@@ -159,8 +159,8 @@ export const RESTART_CATCH_UP = 30;
  * with a long job catches up instead of skipping a schedule. A worker
  * that starts reads the last minute any worker scheduled, so a minute no
  * worker was up for (a briefing's time during a release) still runs, a
- * few minutes late; the schedule keys make a minute another worker
- * already took a no-op.
+ * few minutes late. One worker takes each minute, so a minute costs the
+ * others one statement.
  */
 export function createScheduler(ctx: AppContext, maxCatchUp = 5, restartCatchUp = RESTART_CATCH_UP): { tick(now?: Date): Promise<ScheduleOutcome[]> } {
   let last: string | undefined;
@@ -181,16 +181,16 @@ export function createScheduler(ctx: AppContext, maxCatchUp = 5, restartCatchUp 
         if (minutes.length === cap && minutes[minutes.length - 1]!.getTime() < now.getTime() - 60_000) ctx.log.warn('schedule.catchup.capped', { from: last, to: current, cap });
       } else minutes.push(now);
       if (minutes.length === 0 || minuteKey(minutes[minutes.length - 1]!) !== current) minutes.push(now);
-      for (const m of minutes)
-        out.push(
-          await ctx.db.transaction(async (tx) => {
-            await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`schedule:${minuteKey(m)}`]);
-            return scheduleDue({ ...ctx, db: tx }, m);
-          }),
-        );
+      for (const m of minutes) {
+        const done = await ctx.db.transaction(async (tx) => {
+          // One worker takes each minute: the clock moves to it only from before it, and a worker that waited on the row finds it taken.
+          const mine = await tx.query('insert into schedule_clock (id, minute) values (1, $1) on conflict (id) do update set minute = excluded.minute where schedule_clock.minute < excluded.minute returning minute', [minuteKey(m)]);
+          return mine.length ? scheduleDue({ ...ctx, db: tx }, m) : undefined;
+        });
+        if (done) out.push(done);
+      }
       last = current;
       cap = maxCatchUp;
-      await ctx.db.query('insert into schedule_clock (id, minute) values (1, $1) on conflict (id) do update set minute = greatest(schedule_clock.minute, excluded.minute)', [current]);
       return out;
     },
   };

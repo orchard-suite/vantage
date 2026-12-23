@@ -119,8 +119,6 @@ export const ConfigSchema = z
     RETENTION_VERSIONS: int(1, 50),
     /** Days a disabled workspace waits before the purge job removes it. */
     PURGE_GRACE_DAYS: int(0, 30),
-    /** Seconds between worker polls when no job is queued. */
-    WORKER_POLL_SECONDS: int(1, 2),
     /** The estate's time zone, an IANA name (America/Chicago). Every day, month, and clock time the hub works out for itself is read in it: a record's Last updated when a write leaves it out, an import's dates, a published copy's date, the dates and times on pages and text answers, every schedule's wall clock, and the day and month an AI token limit resets on. */
     TIME_ZONE: z.string().min(1).default('UTC'),
     /** Days ahead a work item's due date counts as due soon: today and the days after it, in TIME_ZONE. */

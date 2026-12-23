@@ -62,6 +62,8 @@ describe('cron', () => {
     // A release replaced every worker for six minutes: the one that starts schedules those minutes, so a briefing at 05:25 still runs.
     const restarted = await createScheduler(ctx, 3).tick(new Date('2026-10-28T05:27:10Z'));
     expect(restarted.map((o) => o.minute)).toEqual(['2026-10-28T05:21', '2026-10-28T05:22', '2026-10-28T05:23', '2026-10-28T05:24', '2026-10-28T05:25', '2026-10-28T05:26', '2026-10-28T05:27']);
+    // A second worker in the same minute finds it taken, and schedules nothing again.
+    expect(await createScheduler(ctx, 3).tick(new Date('2026-10-28T05:27:40Z'))).toEqual([]);
     await ctx.db.close();
   });
 });

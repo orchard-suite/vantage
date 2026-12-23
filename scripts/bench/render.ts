@@ -43,7 +43,7 @@ async function timings(ctx: Awaited<ReturnType<typeof testApp>>['ctx'], since: D
 
 async function bench(entities: number): Promise<void> {
   const shape = shapeFor(entities);
-  const t = await testApp({ env: { RENDER_THREADS: String(threads), WORKER_CONCURRENCY: String(concurrency), WORKER_POLL_SECONDS: '1' } });
+  const t = await testApp({ env: { RENDER_THREADS: String(threads), WORKER_CONCURRENCY: String(concurrency) } });
   const admin = await t.bearer('bench-admin', { admin: true });
   const h = { ...admin.headers };
   const ws = await t.json('/api/v1/workspaces', { method: 'POST', headers: h, body: JSON.stringify({ name: 'Bench' }) });

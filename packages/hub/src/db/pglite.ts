@@ -1,6 +1,7 @@
 /** The test Db over PGlite: in-memory Postgres with LISTEN and NOTIFY. */
 import { PGlite, type PGliteInterface, type Transaction } from '@electric-sql/pglite';
 import { Notices, type Db, type Row } from './db.ts';
+import { noticesOf, Teller, type Notice } from './tell.ts';
 
 /** The in-memory databases this process has started, closed, and seen the collector free. */
 export interface Held {
@@ -31,7 +32,8 @@ export function outOfRoom(e: unknown, now: Held = held): unknown {
 export function connectPglite(pg: PGliteInterface = new PGlite()): Db {
   held.started++;
   collected.register(pg, undefined);
-  return wrap(pg, pg);
+  const teller = new Teller((channel, payload) => (pg.closed ? Promise.resolve() : pg.query('select pg_notify($1, $2)', [channel, payload])), () => undefined);
+  return wrap(pg, pg, teller);
 }
 
 /** Runs one call to the database, naming a failure to start. */
@@ -43,22 +45,36 @@ async function named<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
-function wrap(root: PGliteInterface, exec: PGliteInterface | Transaction, notices?: Notices): Db {
+/** A transaction's notices and tells, sent once it commits. */
+interface Outgoing {
+  readonly notices: Notices;
+  readonly told: Notice[];
+}
+
+function wrap(root: PGliteInterface, exec: PGliteInterface | Transaction, teller: Teller, out?: Outgoing): Db {
+  const told = (notices: readonly Notice[]): void => {
+    if (out) out.told.push(...notices);
+    else for (const [channel, payload] of notices) teller.tell(channel, payload);
+  };
   return {
     query: async <T extends object>(text: string, params: readonly unknown[] = []) => {
       const res = await named(() => exec.query<T>(text, [...params]));
+      told(noticesOf(text));
       return res.rows;
     },
     exec: async (text) => {
       await named(() => exec.exec(text));
+      told(noticesOf(text));
     },
     transaction: async (fn) => {
-      if (exec !== root) return fn(wrap(root, exec, notices));
-      const held = new Notices();
-      const out = await root.transaction(async (tx) => fn(wrap(root, tx, held)));
-      await held.send((text, params) => root.query(text, [...params]));
-      return out;
+      if (exec !== root) return fn(wrap(root, exec, teller, out));
+      const mine: Outgoing = { notices: new Notices(), told: [] };
+      const result = await root.transaction(async (tx) => fn(wrap(root, tx, teller, mine)));
+      await mine.notices.send((text, params) => root.query(text, [...params]));
+      for (const [channel, payload] of mine.told) teller.tell(channel, payload);
+      return result;
     },
+    // One process holds the database, so a subscription never drops.
     listen: async (channel, handler) => {
       const un = await root.listen(channel, (payload) => handler(payload));
       return async () => {
@@ -66,10 +82,12 @@ function wrap(root: PGliteInterface, exec: PGliteInterface | Transaction, notice
       };
     },
     notify: async (channel, payload) => {
-      if (notices) notices.add(channel, payload);
+      if (out) out.notices.add(channel, payload);
       else await root.query('select pg_notify($1, $2)', [channel, payload]);
     },
+    tell: (channel, payload = '') => told([[channel, payload]]),
     close: async () => {
+      teller.stop();
       if (!root.closed) held.closed++;
       await root.close();
     },

@@ -42,6 +42,7 @@ test('a transaction that rolls back forgets what it read after its writes; one t
     transaction: (fn) => fn(fake),
     listen: async () => async () => {},
     notify: async () => {},
+    tell: () => {},
     close: async () => {},
   };
   const db = measuredDb(fake, new Load(fake, createLogger('error', { write: () => {} })));

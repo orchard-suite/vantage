@@ -7,6 +7,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { WORK_CHANNEL } from '../db/tell.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Activity, SourceGap } from './activity.ts';
 
@@ -44,7 +45,9 @@ export async function copyOf(db: Db, p: Principal, day: string): Promise<DayCopy
 /** The person asked for the day: the worker keeps it fresh while they look. A view is not the person, and marks nothing. */
 export async function wantCopy(db: Db, p: Principal, day: string): Promise<void> {
   if (p.viewAs) return;
-  await db.query(`update day_copies set wanted_at = now() where user_id = $1 and day = $2 and (wanted_at is null or wanted_at < now() - interval '30 seconds')`, [p.userId, day]);
+  const marked = await db.query(`update day_copies set wanted_at = now() where user_id = $1 and day = $2 and (wanted_at is null or wanted_at < now() - interval '30 seconds') returning 1`, [p.userId, day]);
+  // The worker's pass rests until a day is wanted or its time comes.
+  if (marked.length) db.tell(WORK_CHANNEL, 'copy');
 }
 
 /** Keeps what the live sources said for the day, as the person; a view keeps nothing. A source that failed keeps what it last read, so a product that did not answer never empties a day. */
@@ -57,6 +60,7 @@ export async function keepCopy(db: Db, p: Principal, day: string, read: readonly
        on conflict (user_id, day) do update set reads = excluded.reads, read_at = now(), taken_until = null, wanted_at = coalesce(excluded.wanted_at, day_copies.wanted_at)`,
     [p.orgId, p.userId, day, JSON.stringify(reads), wanted],
   );
+  if (wanted) db.tell(WORK_CHANNEL, 'copy');
 }
 
 /** The faces the person's reads found, each a data URL or null; an id not read in the last week is left out. */
