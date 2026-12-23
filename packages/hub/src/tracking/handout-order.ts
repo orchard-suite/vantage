@@ -68,7 +68,7 @@ export async function orderHandout(ctx: AppContext, p: Principal, h: Pick<HandOu
   if (bound && bound.owner === p.userId) return bound.key;
   const first = await findItem(ctx, p, keys[0]!);
   const scope = first.item.scope ?? (await workspaceById(ctx.db, first.item.workspaceId))?.scope ?? null;
-  const order = await fileOrder(ctx, p, first.item.workspaceId, { title: titleOf(h), scope, body: h.words, waits: keys.filter((k) => !held.has(k)) }, `${key}:order`);
+  const order = await fileOrder(ctx, p, first.item.workspaceId, { title: titleOf(h), scope, body: h.words, waits: keys.filter((k) => !held.has(k)), whole: true }, `${key}:order`);
   ctx.log.info('order.handed-out', { order, run: p.run ?? null, goals: keys.filter((k) => !held.has(k)).length, elsewhere: keys.filter((k) => held.has(k)) });
   return order;
 }

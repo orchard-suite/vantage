@@ -4806,6 +4806,16 @@ the item that replaced it.
   it is the last open blocker of). Waits: what is blocked, with what it
   waits on. Not shaped yet: parts short of the approval their type
   draws. Its head line counts each, and the work already held or stale.
+  A plan's `SW-40#frontier` is its graph (VAN-3211): its work is the
+  items planned in it, in the plan's order. Now is what starts at once
+  when it runs, each with a builder of its own. Each wait says who set
+  it when no person did (`the hub`, `an agent`) and its one line of
+  why. A wait on open work outside the plan says so, with both fixes:
+  add that work to the plan, or start past it. Two items that can
+  start together say what they share: a box both touch, a feature both
+  name, or an item that waits on both. Sharing is no wait: each
+  builder has its own copy of the code. Read it before you say what a
+  plan will start.
   Nothing is stored: a link or a move changes it. The item's page shows
   the same, under its parts, and its owner answers an open question there
   in one move. An open epic whose type takes parts has Shape this in
@@ -8242,6 +8252,12 @@ holds work or plans already gets none.
   open order carries: what it held would start, and a start is a
   person's (VAN-3200). It proposes that instead, and a proposal that
   takes a wait away waits for the item's person.
+- Work it out again, on your person's word: `{"item": "SW-40",
+  "workout": true}` on a draft or a running plan. The hub runs its
+  pass now, and the space's planner job reads the plan once more.
+  What a person set stays: a wait they took away stays away, and an
+  item they placed keeps its place. An agent working by itself never
+  asks for it (403).
 - The hub orders a draft plan by itself: an item before everything
   that waits on it, then the item more open work waits behind, then
   `priority`, then the place it had. An item joined or moved with a
@@ -8278,7 +8294,8 @@ holds work or plans already gets none.
 - A person starts one item now with `{"item": "SW-12", "start":
   true}` (on `PUT /api/v1/items`, `{"item": "SW-12", "start": true}`).
   In a running plan it goes first among the work no builder holds;
-  outside one it gets an order of its own. Its start answer says what
+  outside one it gets an order of its own. A start on an epic starts
+  its open parts, never the epic (guide#orders). Its start answer says what
   to know first: `GET /api/v1/items/SW-12/moves` carries `start`, with
   `warnings` (it waits on work outside the plan, another builder is on
   the same parent, or the plan no longer fits), each with its `fixes`
@@ -8350,8 +8367,17 @@ it.
 - Write one when a person says to work one item or several: a
   `vantage_write` of a new item to `<space>/work/orders`, then a `waits-on`
   link to each item, in the order the person gave. Name only the items
-  they named, each a roadmap item. A plan that runs has its order
+  they named. A plan that runs has its order
   already: the hub wrote it (guide#plans), so never write a second.
+- An order never carries an epic (VAN-3211). An epic only groups work,
+  and no builder is handed one. Link an order to an epic, an item at the
+  top with open parts, and the hub links each open part no order holds
+  yet in its place; the answer names them and says how many start at
+  once. A person's Start on an epic does the same
+  (`{"item": "SW-1", "start": true}`), and answers how many of its parts
+  start now. Parts filed under the epic later are on no order: they show
+  as free in the lineup until someone hands them out. A part with parts
+  of its own is one item, taken whole by its builder.
 - `seat` says where an item runs: an agent template's name, or `machine`
   (the default) for a worker on the person's own machine.
 - Every item that waits on nothing starts at once, each with a builder
@@ -8415,8 +8441,10 @@ it.
   worker, as for an order it wrote. With no conversation named, the
   order's news goes to the person's conversation of the day in the hub,
   so it is never lost; that conversation opens no worker on a machine.
-  Start on an item's page runs the item itself,
-  as a conversation (see Agent templates), never as an order.
+  Start on the page of work a builder takes writes an order for that
+  item, or for each open part of an epic, and the hub carries it like
+  any order. Work no builder takes starts as a conversation on the
+  reader's own place (see Agent templates), never as an order.
 - A person changes an order in words: you edit its items or links. They
   stop it with the `stop` move and a note.
 - Their open orders across spaces: `vantage_outline {"address": "?base: order owner: me state: open"}`.
@@ -9170,24 +9198,30 @@ A program has one lineup, and every reader that names a next item reads
 it (VAN-3164, VAN-3165): the board, `vantage_queue`, the program read,
 the Inbox's free to start, and an order's check (VAN-5055).
 
-- An epic and its parts are one line of work. Work under no epic
-  is one line of its own, last.
+- An epic groups its parts as one line of the lineup. Work under no
+  epic is one line of its own, last.
 - Epics go horizon first (now, next, later), then place. Parts inside
   one go the same way, at every depth: horizon first, then place, as every
   list shows them. A place is only written against its own horizon.
-- An item with open parts is never next; its first open part is.
+- An item with open parts is never free to start; its open parts are.
 - An item held, blocked, or waiting on its question's answer is
-  skipped, and the answer says why. A part started beside it holds
-  nothing back (VAN-3211). A started item paused is next in its turn:
-  it resumes.
-- Asked for a program, the answer is the next item of each running
-  epic (one with an item started), in the epics' order. With none
-  running, it is the first epic that has a next item.
+  skipped, and the answer says why. Every other item of the epic is free
+  to start, each with a builder of its own: the answer names each one,
+  first to last, never one for an epic (VAN-3211). It names eight and
+  counts the rest, which `<KEY>#frontier` on the epic lists. A started
+  item paused is free in its turn: it resumes.
+- A free item says what carries it. `on an order, so the hub starts it`:
+  an open order names it, and it starts as a builder frees up. `in a
+  run's own order, so that run takes it`: a session took it, or the work
+  it sits under, as its own. With neither, no one was asked for it yet:
+  it waits to be handed out.
+- Asked for a program, the answer is the free items of each running
+  epic (one with an item started, held, or on an order), in the epics'
+  order. With none running, it is the first epic that has a free item.
 - The program read also names the next item to hand out: the first
-  epic, in this lineup, that runs nothing yet and has a next item (its
-  epic, or the item where it is under no epic). A
-  running epic's next item is its own run's to take; the next item is
-  what a chief of staff hands out.
+  epic, in this lineup, that runs nothing yet and has a free item (its
+  epic, or the item where it is under no epic). That is what a chief of
+  staff hands out on their person's word.
 - The program read names, after the epics, each open item in the
   program that no epic reaches: under no open roadmap item and in no
   kind that lines up as epics, such as a person's task left under an epic
@@ -9198,8 +9232,9 @@ the Inbox's free to start, and an order's check (VAN-5055).
 - Read it at `program/<scope>#next`, or `<space>/work/<kind>#next-up`
   for one roadmap. The queue gives a running plan's work first, in the
   plan's order, then a program's items in this lineup, and holds back
-  what is skipped. An order starts its items in this lineup,
-  so a move on the roadmap changes what it starts next.
+  what is skipped. When the builder limit is full, an order starts its
+  free items in this lineup, so a move on the roadmap changes what it
+  starts next.
 
 #### The path to an item {#the-path}
 
@@ -10432,12 +10467,15 @@ When they say "work the next thing", or name an item or several:
 
 1. **Pick from the roadmap, never from memory.** "The next thing" is
    the next item to hand out that `program/<scope>#next` names
-   (guide#the-one-order). Each running epic's next item there is its
-   own run's, which the hub brings it; never hand one out. Where a department steers its programs,
+   (guide#the-one-order). A free item there that is on an order is the
+   hub's to start, and one in a run's own order is that run's; never hand
+   either out. Where a department steers its programs,
    `vantage_queue` gives the order (guide#steering-a-department).
 2. **Only the items they named.** Never a list you picked, a bundle, or
-   the item after it. The hub builds each order: a parent brings its
-   open parts, and an item the open work it waits on (guide#runs).
+   the item after it. An epic they named is named whole: link the epic,
+   and the hub puts each of its open parts on the order in its place
+   (guide#orders). Never pick parts out of it, and never delegate the
+   epic: no builder is handed one.
 3. **Write no brief.** The item is the brief. What a worker must know
    that the item does not say goes on the item first, in its body or as
    a note, so the next run has it too.
@@ -10447,12 +10485,15 @@ When they say "work the next thing", or name an item or several:
    its items run on, or `machine` for a worker on their own machine. Then
    a `waits-on` link from the order to each item, in their order:
    `{"item": "<ORDER>", "link": {"rel": "waits-on", "target": "<KEY>"}}`.
-   Every item that waits on nothing starts at once. When they say one
-   must go before another, link the later `waits-on` the earlier.
-5. **Open a worker on each item that waits on nothing** (below). The
-   hub starts each item they hold when it is free.
-6. **Tell them in two lines:** the order and the item, as links, and
-   where its run can be watched.
+   Every item that waits on nothing starts at once, each with a
+   builder of its own. When they say one must go before another, link
+   the later `waits-on` the earlier.
+5. **Open a worker only where the hub cannot** (below). The hub starts
+   each item on the order's seat, and each held item when what it waits
+   on ships.
+6. **Tell them in two lines:** the order and what they asked for, as
+   links, with how many items start now, and where the runs can be
+   watched.
 
 When they change or stop what they asked for, change the order's links,
 or stop it with the `stop` move and a note, and steer the runs it
@@ -10460,22 +10501,22 @@ touches.
 
 #### Open a worker
 
-Only this step differs by where you run.
+Only this step differs by where the order's items run. One worker
+builds one item: never an epic, and never several items.
 
 - **A template on the shared host.** `vantage_read <KEY>#templates` lists
-  the agent templates the item may run on (guide#agent-templates). Start
-  it on the one that fits: `{"item": "<KEY>", "delegate": "<template>"}`,
-  or on its kind's default with `POST /api/v1/items/<KEY>/start`.
+  the agent templates an item may run on (guide#agent-templates). Name
+  the one that fits as the order's `seat`, and the hub starts each item
+  on it. Open nothing.
 - **The person's own machine, named as a host** (under Your machines, on
   Tokens and connections): the hub starts each item there itself, as a conversation in the agent app
   the machine has, and starts a stopped one again (ORC-0077 point 14).
   Open nothing: write the order, and its news says where each item
   started.
 - **The person's own machine, named as no host** (a desktop client such
-  as Claude Code or T3 Code): delegate the item to their agents
-  (`{"item": "<KEY>", "delegate": true}`), then open one new session with
-  the client's own tool, in the program's folder, with this as its whole
-  prompt:
+  as Claude Code or T3 Code): for each item the hub says starts, open
+  one new session with the client's own tool, in the program's folder,
+  with this as its whole prompt:
 
   ```text
   Work <KEY> (<title>) with the vantage-work skill. It is your whole
@@ -10504,9 +10545,12 @@ Asked what is next, what can run, or what is open, answer with facts
 from `program/<scope>#next` and `program/<scope>#asks`, never from this
 conversation:
 
-- **The epics:** each one running, its run, and its next item.
-- **Side by side:** the items that may start beside them, which share no
-  item with a running epic.
+- **The epics:** each one running, with every item of it that is free
+  to start, in the lineup's order, never one for an epic. Say which the
+  hub starts by an order, which a run holds in an order of its own, and
+  which no order carries.
+- **Side by side:** what two free items share is at `<KEY>#frontier` on
+  their epic or their plan: a part, a wait, or a feature.
 - **Off the roadmap:** each item `#next` lists there. Sort or close it in
   the same turn when the hub shows how: a duplicate of another item, work
   a later release already covers, or a task that belongs under an open

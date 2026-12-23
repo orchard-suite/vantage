@@ -22,12 +22,10 @@ import { kindById, rootOf } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { link } from './write.ts';
 import { claimedBy } from './fence.ts';
-import { ORDER_ITEMS } from './order-items.ts';
+import { ORDER_ITEMS, WALK_IN, WALK_IN_YES as YES } from './order-items.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
-/** The label that marks an order a walk-in, and its value. */
-export const WALK_IN = 'walk_in';
-const YES = 'yes';
+export { WALK_IN };
 /** The order's held state, where a walk-in past its limit waits. */
 export const HELD = 'held';
 

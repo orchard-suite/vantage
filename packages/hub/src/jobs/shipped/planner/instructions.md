@@ -25,7 +25,9 @@ which look this run takes; `items`, how many open items it holds; and
 
 1. List the work: `vantage_outline` the trigger's `read`.
 2. Read every open item in one call (`vantage_read` takes up to 20
-   addresses): its text, its links, and its `parents`.
+   addresses): its text, its links, and its `parents`. Read the plan's
+   graph in the same call (`PLAN-4#frontier`): the waits already
+   there, each with who set it and why. Write none of them again.
 3. Read the design once for each epic the items sit in: the epic's own
    text. Read a record or a page it names only where the order of two
    items turns on it. Read nothing else.
@@ -54,8 +56,10 @@ which look this run takes; `items`, how many open items it holds; and
 
 ## The stalled look
 
-1. List the work (`vantage_outline` the `read`), then read what holds
-   each open item: its `#path` (`SW-12#path`), many in one call.
+1. Read the plan's graph (`vantage_read PLAN-4#frontier`): each open
+   item, what it waits on, who set that wait and why, and which waits
+   are on work outside the plan. Read an item's `#path` (`SW-12#path`)
+   only where the graph does not say what holds it.
 2. Judge each wait that holds an item: is it still true? It is not when
    what the item needed has shipped under other work, when the work it
    waits on was dropped, or when the design changed and the item no
@@ -97,6 +101,7 @@ the run has:
 |---|---|---|
 | List the work | `vantage_outline` the `read` | `GET /items?query=<read without the ?>` (URL-encoded) |
 | Read an item | `vantage_read SW-12`, `SW-12#path` | `GET /text/read?address=SW-12` (or `SW-12%23path`) |
+| Read the graph | `vantage_read PLAN-4#frontier` | `GET /text/read?address=PLAN-4%23frontier` |
 | Write a wait | `vantage_item` `{"item": "SW-12", "link": {"rel": "waits-on", "target": "SW-9", "why": "..."}}` | `POST /items/SW-12/links` `{"rel": "waits-on", "target": "SW-9", "why": "..."}` |
 | Propose | `vantage_write` to the proposal type, with `owner:`, its body holding the `proposal` block | `PUT /items` `{"kind": "PROP", "title": "...", "owner": "<owner>", "body": "<words>\n\n```proposal\n...\n```"}` |
 | Ask | `vantage_item` with `ask` | `POST /items/PLAN-4/move` `{"asks": "choice", "ask": "...", "header": "...", "why": "...", "choices": [{"label": "...", "line": "...", "pick": true, "because": "..."}, {"label": "...", "line": "..."}]}` |

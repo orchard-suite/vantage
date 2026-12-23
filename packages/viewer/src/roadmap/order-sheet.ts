@@ -34,8 +34,8 @@ export function fillOrderSheet(sheet: HTMLElement, d: ScheduleData, p: ScheduleP
   const name = plan.stream.short ?? plan.stream.title;
   const title = top && before > 0 ? `${plan.upTo!.short ?? plan.upTo!.title} needs ${plural(before, 'part')} before it` : top ? (plan.upTo!.short ?? plan.upTo!.title) : name;
   const says = top
-    ? `An order starts at the top of ${name} and stops after ${plan.upTo!.key}. Parts run one at a time, in this order.`
-    : `An order works its ${plural(plan.parts.length, 'open part')} one at a time, in this order. You hear when each ships, and when one needs you.`;
+    ? `An order starts at the top of ${name} and stops after ${plan.upTo!.key}. Each part starts when nothing it waits on is open, with a builder of its own.`
+    : `An order works its ${plural(plan.parts.length, 'open part')}, each with a builder of its own. A part starts when nothing it waits on is open. You hear when each ships, and when one needs you.`;
   const time = plan.parts.length ? ` Likely ${minutesText(plan.likely)} of agent time, ${minutesText(plan.late)} at the latest.` : '';
   sheet.append(head, h('h2', undefined, title), h('p', 'in-says', says + time));
   const list = h('ol', 'in-seq');

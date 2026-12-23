@@ -367,7 +367,7 @@ export function oneCard(m: ItemFacts): OneCard {
     if (offers && m.cls === 'not-started' && !m.task) {
       const frees = (m.links?.groups.find((g) => g.label === 'Frees')?.targets ?? []).filter((t) => t.state?.cls !== 'done' && t.state?.cls !== 'parked').length;
       const span = sb ? `About ${sb.span} of agent time.` : '';
-      const carries = m.run ? (m.run.order ? ` Start runs its ${plural(m.run.next.length + m.run.more, 'open part')} one at a time, in the order below.` : m.run.why ? ` ${m.run.why}` : '') : '';
+      const carries = m.run ? (m.run.order ? ` Start runs its ${plural(m.run.next.length + m.run.more, 'open part')}, each with a builder of its own.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : m.run.why ? ` ${m.run.why}` : '') : '';
       const says = `${span}${carries}${frees ? ` Starting it frees ${plural(frees, 'other item')}.` : ''}`.trim();
       return { at: 'ready', pill: ['Ready', 'ready'], say: 'Ready to start. Nothing is in its way.', ...(sb?.handout ? { html2: sb.handout.html } : says ? { say2: says } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', 'primary'), elsewhere, sprout('ghost')], ends: byClass };
     }

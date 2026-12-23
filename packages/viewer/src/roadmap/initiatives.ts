@@ -212,7 +212,7 @@ function row(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: 
   if (s.order) {
     const by = h(s.order.url ? 'a' : 'span', 'sc-act in-carried', 'Open order');
     if (s.order.url && by instanceof HTMLAnchorElement) by.href = s.order.url;
-    by.title = `${s.order.key} (${s.order.title}) carries this epic`;
+    by.title = `${s.order.key} (${s.order.title}) carries work of this epic`;
     end.appendChild(by);
   } else if (asks) {
     const go = h('a', 'sc-act in-answer', 'Answer');

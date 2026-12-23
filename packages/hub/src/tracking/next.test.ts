@@ -93,21 +93,27 @@ describe('the one order', () => {
     expect(await w.answer()).toEqual([`${now}:${cache}`]);
   });
 
-  test('an item held or blocked is skipped and the answer says why; a part started beside it holds nothing back (VAN-3211)', async () => {
+  test('an item held or blocked is skipped and the answer says why; every other part of the epic is free, never one for the epic (VAN-3211)', async () => {
     const w = await seeded();
     const outcome = await w.plan('Prices answer from a cache', { horizon: 'now' });
     const held = await w.plan('Cache the price list', { parent: outcome });
     const blocked = await w.plan('Read prices through the cache', { parent: outcome });
     const waiting = await w.plan('Show prices on the board', { parent: outcome });
+    const beside = await w.plan('Print the price tags', { parent: outcome });
     const other = await w.plan('Agree the cache size');
     await link(w.t.ctx, w.p, blocked, { rel: 'waits-on', target: other }, 'w1');
     await hold(w.t.ctx, w.p, held, 'me', 'h1');
     const [s] = await programNext(w.t.ctx.db, w.p.orgId, [(await w.item(outcome)).kindId]);
     expect(s?.next?.key).toBe(waiting);
+    expect(s?.free.map((x) => [x.key, x.carried ?? 'no order'])).toEqual([[waiting, 'no order'], [beside, 'no order']]);
     expect(s?.skipped.map((x) => [x.key, x.why])).toEqual([
       [held, expect.stringMatching(/^held by /)],
       [blocked, `waits on ${other}`],
     ]);
+    // An order of the epic carries its parts, so each free one is the hub's to start and nobody hands it out again.
+    await w.order([outcome]);
+    const [after] = await programNext(w.t.ctx.db, w.p.orgId, [(await w.item(outcome)).kindId]);
+    expect(after?.free.map((x) => [x.key, x.carried])).toEqual([[waiting, 'order'], [beside, 'order']]);
   });
 
   test('two running streams: the board, the queue, the program read, the Inbox, and an order all name the same next item of each, and no epic holds a part back', async () => {
@@ -131,7 +137,7 @@ describe('the one order', () => {
     for (const k of [read, pick, labels]) await put(w.t.ctx, w.p, { item: k, delegate: true }, `d-${k}`);
     // The board, as an agent and as a person reads it.
     const board = await kindOutline(w.t.ctx, w.p, 'PLAN', undefined);
-    const nextAt = board.indexOf('next, by running epic');
+    const nextAt = board.indexOf('free to start, by running epic');
     expect(board.indexOf(`[${list} (Cache the price list)]`, nextAt)).toBeGreaterThan(nextAt);
     expect(board.indexOf(`[${pick} (Pick orders by aisle)]`, nextAt)).toBeGreaterThan(nextAt);
     expect((await roadmapOf(w.t.ctx, w.p, 'PLAN')).next?.map((s) => `${s.stream?.key}:${s.item?.key}`)).toEqual(expected);
@@ -140,9 +146,11 @@ describe('the one order', () => {
     expect(q.cards.map((c) => c.key)).toEqual([list, read, pick, labels]);
     // The program read the chief of staff and the roadmap skill read.
     const program = await programPartText(w.t.ctx, w.p, 'shop', 'next');
-    expect(program).toContain(`Prices answer from a cache: [${list}]`);
-    expect(program).toContain(`Orders ship the same day: [${pick}]`);
-    // The epic that runs nothing yet is the next item to hand out; the running epics' next items are their runs'.
+    // Every free part of each running epic, never one for an epic; the order carries each, so the hub starts it.
+    expect(program).toContain('2 epics running, 4 items free to start');
+    expect(program).toContain('Prices answer from a cache: 2 free to start, each with a builder of its own');
+    for (const [k, title] of [[list, 'Cache the price list'], [read, 'Read prices through the cache'], [pick, 'Pick orders by aisle'], [labels, 'Print the labels']] as const) expect(program).toMatch(new RegExp(`- free \\[${k}\\]\\(\\S+\\) ${title} \\(\\w+\\), on an order, so the hub starts it`));
+    // The epic that runs nothing yet is the next item to hand out.
     expect(program).toContain('the next item to hand out is');
     expect(program).toContain('Retire the old API');
     // The Desk's free to start.

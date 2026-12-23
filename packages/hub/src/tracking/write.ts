@@ -31,6 +31,7 @@ import { isProofClose } from './proof-close.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { agentWorker, CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, findItems, requireAuthor, requireAuthorOrAsker, requireNotManaged, type Found } from './access.ts';
+import { orderWork } from './epic-work.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
@@ -220,8 +221,8 @@ export interface PutInput {
   readonly byHub?: boolean | undefined;
   /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
   readonly touches?: Marks | undefined;
-  /** For a new item: the items it waits on, by key, in order, linked in the same act that makes it, so it is never made without them. An order's items come this way. */
-  readonly waits?: readonly string[] | undefined;
+  /** For a new item: the items it waits on, by key, in order, linked in the same act that makes it, so it is never made without them. An order's items come this way; `whole` keeps an epic among them, for a run's own order (epic-work.ts). */
+  readonly waits?: readonly string[] | undefined; readonly whole?: boolean | undefined;
 }
 
 /** A put that only delegates: the owner may send it without writing the workspace. */
@@ -302,7 +303,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const lands = p.mirror || input.copied ? '' : landsIn(def, labels, input.body, !!input.parent);
   checkDates(def, labels);
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
-  const waits = await findItems(ctx, p, input.waits ?? []);
+  const waits = await orderWork(ctx.db, def, await findItems(ctx, p, input.waits ?? []), input.whole);
   const members = await membersOf(ctx.db, p.orgId, def);
   const askerId = p.module ? (input.asker ?? null) : p.userId;
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);

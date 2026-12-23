@@ -33,12 +33,14 @@ import { findItem, type Found } from './access.ts';
 import { standings, type Standing } from './budget.ts';
 import { itemTransaction } from './feed.ts';
 import { inPersonsConversation } from './filing.ts';
+import { epicWork } from './epic-work.ts';
 import { buildersAtWork, buildersStanding } from './fuse.ts';
 import { fileOrder } from './order-file.ts';
 import { builderTakes, ORDER_ITEMS } from './order-items.ts';
 import { setList } from './order-lists.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { fitLine, planFit } from './plan-fit.ts';
+import { workOutAgain } from './plan-graph.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { stateById } from './store.ts';
 import type { ItemState } from './state.ts';
@@ -210,7 +212,19 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
       }
     });
   } else {
+    // An epic is never handed to a builder: its order carries each open part no order holds yet (epic-work.ts).
+    const work = await epicWork(ctx.db, s.id);
+    const fresh = work.filter((w) => !w.carried);
+    const epic = work.length > 0;
+    if (epic && !fresh.length) return { status: 'unchanged', line: `unchanged: an order already carries every open part of ${s.key}`, key: s.key };
     await fileOrder(ctx, p, s.workspaceId, { title: orderTitle(s.title), scope: s.scope, labels: past ? { past: s.key } : {}, waits: [s.key] }, key ?? `start:${s.id}:${Date.now()}`);
+    if (epic) {
+      const free = fresh.filter((w) => !w.waits).length;
+      const rest = fresh.length - free;
+      const held = rest ? `, and ${rest === 1 ? 'one starts' : `${rest} start`} as what ${rest === 1 ? 'it waits' : 'they wait'} on ships` : '';
+      const now = a.queue ? `are first in line: ${a.queue.why.split('. ')[0]}` : `${free === 1 ? 'starts' : 'start'} now, each with a builder of its own`;
+      return { status: 'done', line: `${s.key} is an epic, so its work starts, never the epic: ${free} of its ${fresh.length} open ${fresh.length === 1 ? 'part' : 'parts'} ${now}${held}`, key: s.key };
+    }
   }
   const where = plan ? ` in ${plan.title}` : '';
   const line = a.queue ? `${s.key} is first in line${where}: ${a.queue.why.split('. ')[0]}, and it starts the moment that lets go` : `${s.key} starts now${where}${past ? ', past what it waits on' : ''}`;
@@ -232,9 +246,13 @@ export async function pauseInOrders(ctx: AppContext, p: Principal, s: Pick<ItemS
   return orders.length;
 }
 
-/** A put that may carry a start: the fields it changes first, then the start of the item it names. */
-export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput & { readonly start?: true | 'anyway' | undefined }, key: string | undefined): Promise<WriteAnswer> {
-  const { start, ...rest } = input;
+/** A put that may carry a start, or a plan's Work it out again: the fields it changes first, then the act on the item it names. */
+export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput & { readonly start?: true | 'anyway' | undefined; readonly workout?: true | undefined }, key: string | undefined): Promise<WriteAnswer> {
+  const { start, workout, ...rest } = input;
+  if (workout) {
+    if (!rest.item || start !== undefined || Object.entries(rest).some(([k, v]) => v !== undefined && k !== 'item')) throw badRequest('workout stands alone: it names the plan to work out again, as item');
+    return workOutAgain(ctx, p, rest.item, key);
+  }
   if (start === undefined) return put(ctx, p, rest, key);
   if (!rest.item) throw badRequest('a start names the item it starts, as item');
   if (Object.entries(rest).some(([k, v]) => v !== undefined && k !== 'item')) await put(ctx, p, rest, key ? `${key}:put` : undefined);

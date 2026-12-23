@@ -4,7 +4,7 @@ import { agent } from '../mcp/testing.ts';
 import { SAMPLE_YAML, world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
-import { commitItem, itemThing } from '../text/items.ts';
+import { commitItem, itemPart, itemThing } from '../text/items.ts';
 import { findItem } from './access.ts';
 import { runCommand } from './command.ts';
 import { listsFor } from './projects.ts';
@@ -24,7 +24,7 @@ import { startingPlans } from './space-plans.ts';
 import { runAction } from '../mcp/item-tools.ts';
 
 /** Work builders take, in a list of its own. */
-const BUILT = 'title: Built work\nkind: { prefix: BW, name: Built work, base: agentic-work }\nviews: []\n';
+const BUILT = 'title: Built work\nkind: { prefix: BW, name: Built work, base: agentic-work, parts: [BW] }\nviews: []\n';
 
 /** A person with their space's lists, a list of built work, an agent of theirs in a conversation they opened, four tasks, and a draft plan. */
 const desk = world(async (t) => {
@@ -179,6 +179,11 @@ describe('a plan', () => {
     ]);
     // The blocker goes first, then the most pressing, then the places they had.
     expect(await w.inPlan(w.plan)).toEqual([api, tune, lone, page]);
+    // The plan's graph, as an agent reads it: what starts at once, in the plan's order, and each wait with who set it and why.
+    const graph = (await itemPart(ctx, w.p, w.plan, 'frontier'))!;
+    expect(graph.split('\n')[0]).toBe(`${w.plan} frontier: 2 start at once when it runs, 2 wait`);
+    expect(graph.indexOf(`- ${api} `)).toBeLessThan(graph.indexOf(`- ${lone} `));
+    expect(graph).toContain(`; waits on ${api} (the hub: It names the feature cart, which ${api} adds.)`);
     // A person frees the page and puts the typo first; work that joins later brings neither back.
     await link(ctx, w.p, page, { rel: 'waits-on', target: api, remove: true }, 'g5');
     await put(ctx, w.p, { item: page, plan: w.plan, place: 'first' }, 'g6');
@@ -189,6 +194,13 @@ describe('a plan', () => {
     // A run working by itself, as the planner job is, never writes the wait a person took away.
     const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
     expect(await w.refusal(link(ctx, alone, page, { rel: 'waits-on', target: api, why: 'It shows the cart the API serves.' }, 'g8'))).toContain('it stays away');
+    // A wait on open work outside the plan still holds, and the graph says so with both fixes.
+    await link(ctx, w.p, lone, { rel: 'waits-on', target: w.two }, 'g9');
+    expect((await itemPart(ctx, w.p, w.plan, 'frontier'))!).toContain(`; waits on ${w.two} (outside this plan, so nothing here starts it; add it with {"item": "${w.two}", "plan": "${w.plan}"} or start past it with {"item": "${lone}", "start": "anyway"})`);
+    // Work it out again is a person's, and what a person set stays: the page stays free of the API.
+    expect((await runAction(ctx, w.session, { item: w.plan, workout: true })).line).toContain(`${w.plan} worked out again`);
+    expect(await waits()).not.toContain(`${page} on ${api}`);
+    expect(await w.refusal(runAction(ctx, alone, { item: w.plan, workout: true }))).toContain('never has a plan worked out again');
   });
 
   test('the hub orders only what no person placed and nothing closed, and gives a new rank only to what moves', () => {
@@ -306,5 +318,27 @@ describe('a plan', () => {
     await startItem(ctx, w.p, later, false, 's3');
     await pass();
     expect(await started()).toEqual([later, waits].sort());
+  });
+
+  test('an epic is never handed to a builder: its start, and an order that names it, carry its open parts, and each that waits on nothing starts', async () => {
+    const w = await seeded();
+    const ctx = w.t.ctx;
+    const epic = (await put(ctx, w.p, { kind: 'BW', title: 'Baskets weigh themselves', owner: 'me' }, 'e0')).key;
+    const part = async (title: string): Promise<string> => (await put(ctx, w.p, { kind: 'BW', title, owner: 'me', parent: epic }, `e-${title}`)).key;
+    const [scale, show, price] = [await part('Read the scale'), await part('Show the weight'), await part('Price by weight')];
+    await link(ctx, w.p, price, { rel: 'waits-on', target: scale }, 'e-w');
+    const carried = async (): Promise<string[]> =>
+      (await ctx.db.query<{ key: string }>("select t.key from item_links l join items o on o.id = l.item_id join item_kinds k on k.id = o.kind_id join items t on t.id = l.target where k.root = 'order' and l.rel = 'waits-on' and (t.id = $1 or t.parent_id = $1) order by t.key", [(await ctx.db.query<{ id: string }>('select id from items where key = $1', [epic]))[0]!.id])).map((r) => r.key);
+    // An order an agent writes for the epic carries its parts: the hub links each part, never the epic.
+    const order = (await put(ctx, w.session, { kind: `${w.own.slug}/orders`, title: 'Weigh the baskets' }, 'e-order')).key;
+    const linked = (await link(ctx, w.session, order, { rel: 'waits-on', target: epic }, 'e-link')).line;
+    expect(linked).toContain(`${epic} is an epic, so ${order} carries its open work, never the epic (VAN-3211)`);
+    expect(linked).toContain('2 of 3 wait on nothing and start at once, each with a builder of its own');
+    expect(await carried()).toEqual([scale, show, price].sort());
+    // Its person's Start finds nothing left to hand out, and a part filed later goes out by the same start.
+    expect((await startItem(ctx, w.p, epic, false, 'e-s1')).line).toContain(`an order already carries every open part of ${epic}`);
+    const late = await part('Print the weight');
+    expect((await startItem(ctx, w.p, epic, false, 'e-s2')).line).toBe(`${epic} is an epic, so its work starts, never the epic: 1 of its 1 open part starts now, each with a builder of its own`);
+    expect(await carried()).toEqual([scale, show, price, late].sort());
   });
 });

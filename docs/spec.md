@@ -4633,7 +4633,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its space's backlog; a fit line of its sized work against the
   builders' measured pace and its people's free hours; and the space's
   draft, running, and closed plans side by side. Its owner may ask an
-  agent to suggest an order, which comes back as one proposal. A
+  agent to suggest an order, which comes back as one proposal. Anyone
+  who fills a plan may have it worked out again (`workout` on put):
+  the hub's pass runs now and the planner job reads it once more, and
+  what a person set stays. A
   planner agent drafts a plan's work from its goal as one proposal of
   `plan` changes (`tracking/proposal.ts`), picking only from the
   backlog: by the goal, then priority, then who asked, with what the
@@ -4797,7 +4800,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   that frees the most first; waits, each with what it waits on; and not
   shaped yet, the parts short of the approval their kind draws. Each
   list is a page of 50 and says what it leaves out. The item page shows
-  it under the parts. The `freed` fact finds work just made free to
+  it under the parts. A plan's `#frontier` is its graph (VAN-3211):
+  the items planned in it, in the plan's order, each taken whole. Now
+  is what its run starts at once; each wait says who set it and why; a
+  wait on open work outside the plan says so with both fixes; and two
+  items that start together say what they share (a box, a feature, or
+  an item that waits on both). The `freed` fact finds work just made free to
   start: not started, unclaimed, not stale, with waits-on links that are
   all closed. A move that closes an item names what it freed, and each
   freed item shows on its owner's Desk with no email.
@@ -5065,7 +5073,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   blocked outside), with its agent time left and one act: Open order,
   Answer for a part that asks a question, or Start. A row opens to what
   runs next, what shipped and when, and what it crosses. Start opens one
-  order of the program's orders kind that waits on the epic;
+  order of the program's orders kind for the epic, which carries each
+  of its open parts and never the epic, so each part that waits on
+  nothing starts with a builder of its own (VAN-3211);
   pressing a chip past the first
   starts it from the top, one order that waits on every part up to it,
   in order. One planner answers both for the look, the drag, Timeline's
@@ -5481,7 +5491,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ships, drops, or its owner sets it aside. A stream, a top level
   outcome and its parts, or work under no outcome (VAN-3165), orders
   work and holds none back: `start_limit` is retired, and only builders
-  at once and spend hold a start (VAN-3211). Every board lists
+  at once and spend hold a start (VAN-3211). An epic only groups work,
+  and no builder is handed one (`tracking/epic-work.ts`): an order a
+  person or their agent links to an epic, and a person's Start on one,
+  carry each of its open parts no order holds yet, and the hub starts
+  each that waits on nothing with a builder of its own. Parts filed
+  later are on no order. A session that takes an epic as an order of
+  its own keeps it whole. The lineup (`tracking/next.ts`) names every
+  free item of each running epic, never one for an epic, and what
+  carries each: an order, so the hub starts it, a run's own order, or
+  nothing, so it waits to be handed out. Every board lists
   what is in flight first, by stream, then how fast the type fills and
   empties: items filed in each of the last four weeks, and how long the
   ones closed lately lived (VAN-3186, `tracking/pulse.ts`). `now` has a gate (VAN-3164 point
