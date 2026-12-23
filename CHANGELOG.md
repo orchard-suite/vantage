@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.177.0](https://github.com/orchard-suite/vantage/compare/v7.176.1...v7.177.0) (2026-12-23)
+
+### Features
+
+* **vantage:** a new session reads the chat so far ([9852bfc](https://github.com/orchard-suite/vantage/commit/9852bfc909e6a6fc59e1813839e6e8cb7a1fcce7))
+
 ## [7.176.1](https://github.com/orchard-suite/vantage/compare/v7.176.0...v7.176.1) (2026-12-23)
 
 ### Bug Fixes
