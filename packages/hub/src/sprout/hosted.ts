@@ -16,7 +16,7 @@
 import { pulseNow, sproutEvents } from '../day/pulse.ts';
 import { fitTo, HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type Command, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
-import { channelName, maybe, type Db } from '../db/db.ts';
+import { channelName, keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
@@ -560,7 +560,7 @@ export async function hostHere(ctx: AppContext, key: Line): Promise<void> {
 export async function hostSaid(ctx: AppContext, key: Line, lines: readonly string[]): Promise<void> {
   await hostHere(ctx, key);
   const frames = lines.flatMap((line) => {
-    const f = parseFromHost(line);
+    const f = parseFromHost(keepable(line));
     if (!f) ctx.log.warn('sprout.host.frame.unread', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, bytes: line.length });
     return f ? [f] : [];
   });
