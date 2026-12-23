@@ -16,7 +16,7 @@ import { badRequest, forbidden } from '../http.ts';
 import { sha256 } from '../crypto.ts';
 import { loadView, type LoadView, type Timed, type Window, AREA_WORDS } from './view.ts';
 import { FAMILIES, tally } from './checks.ts';
-import { flameText, loadFlame, type Flame } from './flame.ts';
+import { countedSince, flameText, fullestHour, loadFlame, type Flame } from './flame.ts';
 import { bytes, count, loadSignals, said, took } from './signals.ts';
 import { AREAS, PARTS } from './work.ts';
 import { LOAD_BUDGETS, loadAddress } from '../text/address.ts';
@@ -43,7 +43,7 @@ const timedRows = (list: readonly Timed[], size: (x: Timed) => string): string[]
 const TIMED = ['name', 'calls', 'p50', 'p95', 'p99', 'max', 'total', 'failed', 'size each'];
 
 /** The fullest hour's database time, down to the statement. */
-const fullestFlame = (ctx: AppContext, v: LoadView): Promise<Flame> => loadFlame(ctx, v, 'db', v.peak?.hour ?? new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString());
+const fullestFlame = async (ctx: AppContext, v: LoadView): Promise<Flame> => loadFlame(ctx, v, 'db', fullestHour(v, await countedSince(ctx)) ?? new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString());
 
 export function loadText(v: LoadView, flame?: Flame): string {
   const signals = loadSignals(v);
