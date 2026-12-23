@@ -1,0 +1,46 @@
+#!/bin/sh
+# Runs after a tool call. When the call reached into a git repository the
+# session did not start in, and the estate maps that repository to another
+# space of this machine's hub, it says once what binds the work there, as
+# a session's start says for its own: that space's domains and program
+# (stack-check.sh) and its standard (standard-check.sh). So one
+# conversation carries a job across every repository it touches
+# (VAN-0022), and hears each one's rules as it enters, as a new session
+# there would. The repository's own AGENTS.md the runtime loads itself.
+# Silent for the session's own repository and space, for one already
+# said, outside a repository, and wherever the two checks are silent.
+set -u
+here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/session-lib.sh"
+command -v bun >/dev/null 2>&1 || exit 0
+input="$(tr -d '\n\r')"
+at=""
+for key in file_path notebook_path path cwd; do
+  at="$(printf '%s' "$input" | vantage_field "$key")"
+  [ -n "$at" ] && break
+done
+[ -n "$at" ] || exit 0
+# The nearest folder that is there: a file, or a path a call is about to make.
+while [ ! -d "$at" ] && [ "$at" != "/" ] && [ "$at" != "." ]; do at="$(dirname "$at")"; done
+root="$(git -C "$at" rev-parse --show-toplevel 2>/dev/null)" || exit 0
+own="$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --show-toplevel 2>/dev/null || true)"
+[ "$root" = "$own" ] && exit 0
+pid="$(vantage_pid)" || exit 0
+state="$(vantage_claim "$pid")" || exit 0
+grep -qxF "$root" "$state/entered" 2>/dev/null && exit 0
+printf '%s\n' "$root" >> "$state/entered"
+field() { printf '%s\n' "$1" | sed -n "s/^$2: //p" | head -1; }
+there="$(sh "$here/pointer.sh" "$root")"
+space="$(field "$there" workspace)"
+[ "$(field "$there" pointer)" = "present" ] && [ -n "$space" ] || exit 0
+# The session's own space was said when it started.
+if [ -n "$own" ]; then
+  [ "$(field "$(sh "$here/pointer.sh" "$own")" workspace)" = "$space" ] && exit 0
+fi
+grep -qxF "space:$space" "$state/entered" 2>/dev/null && exit 0
+printf 'space:%s\n' "$space" >> "$state/entered"
+said="$(sh "$here/stack-check.sh" "$root"; sh "$here/standard-check.sh" "$root")"
+[ -n "$said" ] || exit 0
+SAID="You are now working in $root, which the space $space holds. What binds your work there, as a session started there would hear it:
+
+$said" bun -e 'process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: process.env.SAID } }))'

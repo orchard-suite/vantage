@@ -1,5 +1,6 @@
 #!/bin/sh
-# Runs when a session starts. In a repository its estate maps to a hub and
+# Runs when a session starts, and for a repository the session enters
+# later (repo-enter.sh), which names it as its one argument. In a repository its estate maps to a hub and
 # workspace, it refreshes this machine's copy of the standard that binds
 # the workspace, in the user's cache, and says one line: how many lines
 # bind here and where the file is, or, when the hub does not answer, how
@@ -12,7 +13,7 @@
 # is signed in to another hub or to none. An install from the published
 # zip runs the same command bundled beside this script (vantage-hooks.js).
 set -u
-dir="${CLAUDE_PROJECT_DIR:-$PWD}"
+dir="${1:-${CLAUDE_PROJECT_DIR:-$PWD}}"
 root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || exit 0
 here="$(cd "$(dirname "$0")" && pwd)"
 resolved="$(sh "$here/pointer.sh" "$root")"

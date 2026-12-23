@@ -1,5 +1,6 @@
 #!/bin/sh
-# Runs when a session starts, in any folder. It refreshes the person's
+# Runs when a session starts, in any folder, and for a repository the
+# session enters later (repo-enter.sh), which names it as its one argument. It refreshes the person's
 # stack of instructions from the hub this machine is signed in to (ORC-0080
 # point 7), the layers every conversation the hub opens for them reads. The
 # estate's and the person's go into the user memory file, alike for every
@@ -21,7 +22,7 @@ else
   [ -d "$here/../node_modules" ] || (cd "$here/.." && bun install --frozen-lockfile >/dev/null 2>&1) || exit 0
   run() { bun "$here/../packages/cli/src/main.ts" "$@"; }
 fi
-dir="${CLAUDE_PROJECT_DIR:-$PWD}"
+dir="${1:-${CLAUDE_PROJECT_DIR:-$PWD}}"
 space=""
 if root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)"; then
   resolved="$(sh "$here/pointer.sh" "$root")"

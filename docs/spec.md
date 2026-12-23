@@ -3741,7 +3741,11 @@ by hand, and published in editions (VAN-3018). The code is
   the copy in the user's cache, and prints one line: how many lines bind,
   the file, and the `held` read to send before a write. When the hub does
   not answer, that line and any read of the address through the laptop
-  say how long ago the copy was fetched. VAN-5007.
+  say how long ago the copy was fetched. VAN-5007. A tool call that
+  reaches into a repository of another space the session did not start
+  in (`scripts/repo-enter.sh`, after the call) says the same once for
+  that space, with its domains and program from the stack hook, so one
+  conversation carries a job across repositories (VAN-0022).
 
 ### Roadmaps and work
 
