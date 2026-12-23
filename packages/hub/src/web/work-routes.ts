@@ -36,7 +36,7 @@ import { claimHolds } from '../tracking/liveness.ts';
 import { scoreOf } from '../friction/read.ts';
 import { findersOf } from '../friction/finders.ts';
 import { frictionModel } from './friction-page.ts';
-import { lastWord } from '../tracking/queue.ts';
+import { lastWord } from '../tracking/built-on.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
 import { asksNote, isInbox, membersOf, openMoves } from '../tracking/gate.ts';
 import { barredApprovals, evidenceRows } from './work-evidence.ts';

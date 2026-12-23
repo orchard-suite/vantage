@@ -32,6 +32,8 @@ export interface CommitProof {
   readonly closes?: boolean | undefined;
   /** The places of the item's Done when lines it says it meets, from 1: its Meets line (VAN-3128). */
   readonly meets?: readonly number[] | undefined;
+  /** What it leaves for the next builder of the item: its Handoff line (VAN-3211). */
+  readonly handoff?: string | undefined;
   /** The pipeline that passed release-damnit verify for it, when it was named as a pipeline (VAN-3070). */
   readonly verified?: { readonly pipeline: string; readonly at: string } | undefined;
 }

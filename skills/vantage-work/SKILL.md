@@ -31,7 +31,10 @@ Your commits are your whole bookkeeping.
    hands you is the whole job: a parent with parts, a list, a plan. Work
    every piece before you report, and never stop to ask whether to go on.
 3. **Name the item in every commit**: `Work: SW-12`, `#SW-12`, or a bare
-   `SW-12`. The commit that finishes your part says `Fixes SW-12`.
+   `SW-12`. The commit that finishes your part says `Fixes SW-12`, and
+   leaves a `Handoff:` line: what whoever builds next must know, at most
+   400 characters. The hub hands it to the builder of each item that
+   waited on yours.
 
 That is all. From those commits the hub claims the item for your session,
 links each commit as proof, meets every Done when line still open when
@@ -40,6 +43,11 @@ release.
 
 - Never claim, start, note, tick, move, or finish an item your person
   handed you, and never record an order.
+- When your work makes another open item's text wrong (it names a thing
+  you renamed, or a way you did not build), note that item before your
+  closing commit: what changed, and what its builder does differently
+  (`"note"`, with `"to": "run"` when a run holds it). Its builder reads
+  its own item's notes, never yours.
 - One kind of evidence is yours to send, because no commit can be it: a
   line marked `(live)` takes a check you ran against the running system
   (`{"item": "SW-12", "tick": {"criterion": 3, "check": "..."}}`), and a
@@ -161,7 +169,10 @@ say so. The claim is what keeps two runs off one item.
    estimate, send it with the claim in agent minutes (`"estimate": 45`):
    the hub moves the item's size to the band that holds it.
 3. **Read it for what its person wanted**, in one call: `vantage_read`
-   with `SW-12`, `SW-12#notes`, and each record it follows. The item's
+   with `SW-12`, `SW-12#notes`, and each record it follows. The claim's
+   answer, or the hub's opening, names what the item is built on: each
+   finished item it waited on, with the handoff its builder left. Start
+   from those lines; never read another item's history for them. The item's
    text only counts its notes, and the notes hold what was learned since
    the record was written. A note that shows a record no longer gets what
    its person wanted is a challenge to file, as the section above says,
@@ -171,8 +182,8 @@ say so. The claim is what keeps two runs off one item.
    `"choices"`, as `guide#agents-on-items` shows). Do not guess, and do
    not ask in your reply alone: nobody reads it in time.
 5. **Close it.** Where you build in a repository, name the item in every
-   commit and say `Fixes SW-12` in the last: the hub ticks, proves, and
-   moves it from there. A run with no disk and no shell leaves no
+   commit and say `Fixes SW-12` in the last, with a `Handoff:` line for
+   whoever builds next: the hub ticks, proves, and moves it from there. A run with no disk and no shell leaves no
    commits, so it finishes in one call: tick each Done when line with its
    evidence, then `finish` with a `summary`, the `proof`, and a
    `handoff`, each written for a person on a phone.

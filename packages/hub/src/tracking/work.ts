@@ -26,6 +26,7 @@ import { claimedBy } from './fence.ts';
 import { handoutOf, keepHandout, type HandOutInput } from './handout.ts';
 import { claimHolds, freesText, holderText, runBeats } from './liveness.ts';
 import { resumeCard } from './resume.ts';
+import { builtOn } from './built-on.ts';
 import { sameSession } from './wake.ts';
 import { wakeHolds } from './wake-hold.ts';
 import { budgetStop } from './budget.ts';
@@ -73,6 +74,8 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
   // A session's claim outside any order is a walk-in (VAN-3172): past its program's walk-in limit it waits, with its order held.
   const walk = await walkInOf(ctx, p, f, !!given?.items?.length || !!given?.query);
   if (walk.kind === 'held') throw heldRefusal(f.item.key, walk.order ?? (await fileWalkIn(ctx, p, f, walk, `walk-in:${actor.run}:${f.item.key}`).catch(() => undefined)), walk.why);
+  // The run that takes an item reads what the work it waited on left for it (VAN-3211); read before the write's transaction opens.
+  const builtLines = await builtOn(ctx, p, f.item);
   const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
@@ -110,9 +113,11 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     if (resized) events.push({ id: s.id, data: { type: 'changed', labels: { size: banded } } });
     if (given) await keepHandout(tx, p.orgId, actor, given);
     // A run taking a claim it did not hold reads where the run before stopped; renewing its own reads nothing new.
-    const card = s.claim && claimedBy(s.claim, p) ? '' : await resumeCard(tx, s.id, run);
+    const mine = !!s.claim && claimedBy(s.claim, p);
+    const card = mine ? '' : await resumeCard(tx, s.id, run);
+    const built = mine ? '' : builtLines.map((b) => `\nBuilt on ${b}`).join('');
     const term = (await runBeats(tx, p.orgId, run)) ? 'while your session beats' : `for ${mins} minutes; any call you make on it renews the claim`;
-    return { events, line: `${s.key} is claimed by you ${term}${resized ? `; sized ${bandText(banded)}, from your estimate` : ''}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its order (runs/${actor.run})` : ''}${card}`, key: s.key, named };
+    return { events, line: `${s.key} is claimed by you ${term}${resized ? `; sized ${bandText(banded)}, from your estimate` : ''}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its order (runs/${actor.run})` : ''}${card}${built}`, key: s.key, named };
   });
   if (answer.status === 'repeat' || !actor.run) return answer;
   if (walk.kind === 'open') {

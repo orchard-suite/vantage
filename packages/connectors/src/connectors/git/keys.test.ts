@@ -38,6 +38,11 @@ test('a commit names an item by trailer, hash, bare key, title, body, branch, or
     expect(msg('feat: a page\n\nMeets: SW-12#0, SW-12, sw-12#2')).toEqual({ work: ['SW-12'], closes: [], meets: [] });
     expect(msg('feat: it meets: SW-12#2 in prose').meets).toEqual([]);
   }
+  // a Handoff line is the builder's word to whoever builds next, to the end of its paragraph; with no item named it is nobody's (VAN-3211)
+  {
+    expect(msg('feat: a cache\n\nFixes SW-12\nHandoff: The cache key is the price list id.\n  A miss falls through to the API.\nMeets: SW-12#1').handoff).toBe('The cache key is the price list id. A miss falls through to the API.');
+    expect(msg('feat: a cache\n\nHandoff: Nothing names an item here.').handoff).toBeUndefined();
+  }
 });
 
 test('closing words of GitHub, GitLab, and Jira close an item, and Linear’s only mention it', () => {

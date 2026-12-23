@@ -4701,7 +4701,8 @@ the item that replaced it.
   just became free to start, VAN-0007, VAN-3140). Letting go of an
   orphan, or finishing a run on it, answers with the calls that give it
   a turn. A move that closes an item answers with the items it
-  freed (`frees SW-14, free to start now`), and each freed item shows on
+  freed (`frees SW-14, free to start now`) and says the hub hands each
+  one's builder the item's last handoff, and each freed item shows on
   its owner's Inbox, with no email. A move that sets an item aside
   frees nothing: its answer names what waited on it (`SW-14 waited on it
   and cannot be built as written: shape it again, or set it aside`). The outline counts each, with what
@@ -5243,7 +5244,12 @@ Small words, short sentences, one fact per sentence.
   works, and what the reader does next. Small words, short sentences, one
   fact per sentence. Explain a big word right after you use it.
 - **A handoff is at most 400 characters.** What the next run must know,
-  nothing it can read for itself.
+  nothing it can read for itself. The hub hands it to two readers: the
+  next run of the same item, and, once the item is done, the builder of
+  each item that waited on it (`built on:`). Write it for both: a name
+  you chose, a thing you left out, where the next piece plugs in. A
+  builder with a repository writes it as the `Handoff:` line of its
+  closing commit; a run with no disk sends it with `finish`.
 - **A question is at most 600 characters, in Markdown, in four short
   parts.** The ask in bold, with the link to what it is about. What it
   does, in a sentence or two. The risk and how to undo it, when there is
@@ -5665,8 +5671,10 @@ note you may change has Edit or retract under it.
   in its owner's order (VAN-3061): by horizon, then priority, highest
   first, then its place on the board, the oldest first only to break a
   tie. A person's change to any of them is in the next read. Each card
-  comes with what to read first, the last handoff note,
-  and a note its owner left for the next run (`for the next run:`):
+  comes with what to read first, the last handoff note, each finished
+  item it waited on with the handoff that item's run left (`built on:`,
+  VAN-3211), and a note its owner left for the next run (`for the next
+  run:`):
   the items an owner delegated to agents acting for your person or to you
   by name, and the items a role you hold waits on. Work already started
   for your person, with a line of its Done when a commit or a check
@@ -5801,6 +5809,18 @@ note you may change has Edit or retract under it.
   commit, and uncommitted files), its last notes, and the last handoff.
   Start from there. You never log milestones as notes for it; note only
   what a teammate would (guide#notes-on-an-item).
+- A claim that takes an item which waited on finished work answers one
+  `Built on` line for each of those items: its key, its title, and the
+  handoff its run left. A run the hub starts reads the same lines in its
+  opening, under `What it is built on`, with what to read first. That is
+  what your work stands on: read it before the code. You know your own
+  item and the hub hands you the rest, so never read another item's
+  history to find it.
+- When your work makes an open item's text wrong (it names a thing you
+  renamed, or a way you did not build), note that item before you finish,
+  `to: run` when a run holds it: what changed and what it does
+  differently. The builder of that item reads its notes; it does not read
+  yours.
 - While another run's claim holds an item, your changes to it are
   refused and name the holder; a note still lands, since the item is
   where others talk to the run that works it. A person may stop a run on
@@ -6349,6 +6369,11 @@ bookkeeping.
   Done when still open, and moves the item to the state its report done
   move leads to. A `Meets:` trailer still ticks single lines of a part
   finished early (`Meets: SW-12#1`); nobody needs one to finish.
+- The commit that finishes the agent's part carries its handoff, in a
+  `Handoff:` line (VAN-3211): what whoever builds next must know, at most
+  400 characters. The hub keeps it on each item the commit names, and
+  hands it to that item's next run and to the builder of each item that
+  waited on it.
 - A line marked `(live)` or `(picture)` takes evidence no commit can be:
   a check against the running system, or a picture. The agent sends that
   one tick itself. A line marked `(parts)` the hub meets from the parts.
@@ -9259,6 +9284,13 @@ document.
   its evidence when it first links the commit. A place the list lacks,
   or a `(live)`, `(picture)`, or `(parts)` line, is a warning on the run,
   and stays open. A commit that meets no line says `Meets: none`.
+- A commit leaves a handoff in a `Handoff:` line (VAN-3211): `Handoff:
+  The cache key is the price list id. A miss falls through to the API.`
+  Its words run to the end of their paragraph, at most 400 characters.
+  The hub keeps them on each item the commit names, as a note for the
+  next run, when it first links the commit. Write one in the commit that
+  says `Fixes`: the builder of each item that waited on yours starts
+  from it (`built on:`), and reads nothing else of yours.
 - A release ships what was reported done. The `git` connector's
   `releases` says how a repository releases: a glob of the tags that are
   releases, `false` for none, or
