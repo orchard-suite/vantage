@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.179.0](https://github.com/orchard-suite/vantage/compare/v7.178.0...v7.179.0) (2026-12-23)
+
+### Features
+
+* **vantage:** start every free item of an order ([6eb8e2e](https://github.com/orchard-suite/vantage/commit/6eb8e2eaeb4d41960f2171b5f6ac4a89e7e54899))
+
 ## [7.178.0](https://github.com/orchard-suite/vantage/compare/v7.177.0...v7.178.0) (2026-12-23)
 
 ### Features
