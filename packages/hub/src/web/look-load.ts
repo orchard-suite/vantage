@@ -2,7 +2,8 @@
  * The Health room's look (VAN-3107, VAN-5048): the verdict, a box for every
  * check, Needs a look, the hours and the blocks of where the time goes,
  * each family's table of checks in its fold, and the hub's own parts
- * (`hl-`). A check's color is the health colors of the tokens; an area's
+ * (`hl-`). The room has three forms by its own width: wide, a middle form
+ * that drops the columns that do not fit, and a phone's. A check's color is the health colors of the tokens; an area's
  * is a path color.
  */
 export const LOAD_CSS = `
@@ -162,12 +163,22 @@ export const LOAD_CSS = `
 .hl-said{font-family:var(--mono);font-size:var(--fs-xs);color:var(--ink2)}
 .hl-pad{padding:0 16px 14px}
 @container ld-room (max-width:1000px){
+.ld-th,.ld-tr{grid-template-columns:18px minmax(0,2fr) 70px 60px 120px 100px 60px 70px;gap:12px}
+.ld-th>span:nth-child(n+9),.ld-tr>span:nth-child(n+9){display:none}
+}
+@container ld-room (max-width:860px){
+.ld-th,.ld-tr{grid-template-columns:18px minmax(0,2fr) 70px 120px 100px 60px}
+.ld-th>span:nth-child(4),.ld-tr>span:nth-child(4),.ld-th>span:nth-child(8),.ld-tr>span:nth-child(8){display:none}
+}
+@container ld-room (max-width:560px){
 .ld-th{display:none}
 .ld-tr{grid-template-columns:18px minmax(0,1fr) auto;gap:4px 10px}
 .ld-tr>span[data-l]{display:none}
 .ld-tr>span.num{display:block;text-align:right}
 .ld-tr>span.sp7{display:block;grid-column:2/3}
 .ld-tr>span.chg{display:block;text-align:right}
+.ld-fr{display:none}
+.ld-fls{display:block}
 }
 @container ld-room (max-width:700px){
 .ld-big{font-size:32px}
@@ -180,8 +191,6 @@ export const LOAD_CSS = `
 .ld-lv b,.ld-lv small{text-align:right}
 .ld-open{padding-left:14px}
 .ld-open dl,.ld-mem{grid-template-columns:minmax(0,1fr)}
-.ld-fr{display:none}
-.ld-fls{display:block}
 .ld-det{grid-template-columns:minmax(0,1fr);gap:14px}
 .ld-kv{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ld-folds{grid-template-columns:minmax(0,1fr)}
