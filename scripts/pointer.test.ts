@@ -209,10 +209,16 @@ describe('repository entry hook', () => {
     expect(enter({ tool_name: 'Read', tool_input: { file_path: join(sibling, 'vantage.yaml') }, cwd: own })).toBe('');
     const said = JSON.parse(enter({ tool_name: 'Edit', tool_input: { file_path: join(other, 'AGENTS.md') }, cwd: own })) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
     expect(said.hookSpecificOutput.hookEventName).toBe('PostToolUse');
-    expect(said.hookSpecificOutput.additionalContext).toMatch(/^You are now working in \S+repo-\d+, which the space special holds\./);
+    expect(said.hookSpecificOutput.additionalContext).toMatch(/^You are now working in \S+repo-\d+, in the space special\./);
     expect(said.hookSpecificOutput.additionalContext).toContain('stack --hub https://vantage.example.com --space special');
     expect(said.hookSpecificOutput.additionalContext).toContain('standard --hub https://vantage.example.com --workspace special');
     // Once a session: the next call there, by a shell in its folder, says nothing.
     expect(enter({ tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: other })).toBe('');
+    // No map places it, as in a sandbox: the hub answers the space of the registry it names, or it stays silent.
+    const unmapped = repo('git@github.com:acme/app.git', 'decisions: APP\n');
+    const placed = (JSON.parse(enter({ tool_name: 'Read', tool_input: { file_path: join(unmapped, 'vantage.yaml') }, cwd: own })) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext;
+    expect(placed).toContain('in the space that holds the decision registry APP.');
+    expect(placed).toContain('stack --registry APP');
+    expect(placed).toContain('standard --registry APP');
   });
 });

@@ -30,17 +30,20 @@ state="$(vantage_claim "$pid")" || exit 0
 grep -qxF "$root" "$state/entered" 2>/dev/null && exit 0
 printf '%s\n' "$root" >> "$state/entered"
 field() { printf '%s\n' "$1" | sed -n "s/^$2: //p" | head -1; }
-there="$(sh "$here/pointer.sh" "$root")"
-space="$(field "$there" workspace)"
-[ "$(field "$there" pointer)" = "present" ] && [ -n "$space" ] || exit 0
+# A repository's space, as the map names it, else the registry its
+# vantage.yaml names, whose space the hub answers (as in a sandbox).
+place() { p="$(sh "$here/pointer.sh" "$1")"; [ "$(field "$p" pointer)" = "present" ] || return 0; w="$(field "$p" workspace)"; r="$(field "$p" decisions)"; if [ -n "$w" ]; then printf '%s' "$w"; elif [ -n "$r" ]; then printf 'registry %s' "$r"; fi; }
+space="$(place "$root")"
+[ -n "$space" ] || exit 0
 # The session's own space was said when it started.
 if [ -n "$own" ]; then
-  [ "$(field "$(sh "$here/pointer.sh" "$own")" workspace)" = "$space" ] && exit 0
+  [ "$(place "$own")" = "$space" ] && exit 0
 fi
 grep -qxF "space:$space" "$state/entered" 2>/dev/null && exit 0
 printf 'space:%s\n' "$space" >> "$state/entered"
 said="$(sh "$here/stack-check.sh" "$root"; sh "$here/standard-check.sh" "$root")"
 [ -n "$said" ] || exit 0
-SAID="You are now working in $root, which the space $space holds. What binds your work there, as a session started there would hear it:
+case "$space" in registry\ *) inside="the space that holds the decision ${space}" ;; *) inside="the space $space" ;; esac
+SAID="You are now working in $root, in $inside. What binds your work there, as a session started there would hear it:
 
 $said" bun -e 'process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: process.env.SAID } }))'

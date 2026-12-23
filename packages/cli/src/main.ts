@@ -55,10 +55,10 @@ const HELP = `vantage <command> [options]
   mcp             Start the MCP server on stdio; once logged in it serves the hub's tools too
   login <url>     Sign this machine in to a hub (the device code flow) so mcp reaches it
   logout          Forget the hub; mcp serves the local tools only
-  standard --workspace <slug> [--hub <url>]  Refresh this machine's copy of the standard that binds a space, in the
-                  user's cache, and print one line: how many lines bind it and where the file is, or how old the copy is
+  standard --workspace <slug> | --registry <prefix> [--hub <url>]  Refresh this machine's copy of the standard that
+                  binds a space (or the space that holds the registry), in the user's cache, and print one line: how many lines bind it and where the file is, or how old the copy is
                   when the hub does not answer. Silent when this machine is not signed in to that hub. The session hook runs it.
-  stack [--space <slug>] [--hub <url>] [--into <file>]  Refresh this machine's copy of your stack of instructions
+  stack [--space <slug> | --registry <prefix>] [--hub <url>] [--into <file>]  Refresh this machine's copy of your stack of instructions
                   (estate, domains, program, person), the one every conversation the hub opens for you reads, write it
                   between marker lines into your user memory (--into, else VANTAGE_STACK_INTO, else ~/.claude/CLAUDE.md),
                   and print one line: its version and where it is, or how old the copy is. The session hook runs it.
@@ -251,13 +251,13 @@ async function main(argv: string[]): Promise<number> {
       console.log(removeHubLink() ? 'forgot the hub; mcp serves the local tools only' : 'not signed in to a hub');
       return 0;
     case 'standard': {
-      if (!str('workspace')) return fail('standard needs --workspace <slug>, the space the repository maps to');
-      const said = await standardCommand({ workspace: str('workspace'), hub: str('hub'), kinds: str('kinds') });
+      if (!str('workspace') && !str('registry')) return fail('standard needs --workspace <slug>, the space the repository maps to, or --registry <prefix>, the registry its vantage.yaml names');
+      const said = await standardCommand({ workspace: str('workspace'), registry: str('registry'), hub: str('hub'), kinds: str('kinds') });
       if (said) console.log(said);
       return 0;
     }
     case 'stack': {
-      const said = await stackCommand({ space: str('space'), hub: str('hub'), into: str('into') });
+      const said = await stackCommand({ space: str('space'), registry: str('registry'), hub: str('hub'), into: str('into') });
       if (said) console.log(said);
       return 0;
     }

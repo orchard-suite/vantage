@@ -1852,7 +1852,10 @@ or `.git`, in lower case) to them. The most specific match wins, and a
 ```
 
 A `hub` and `workspace` in `vantage.yaml` win; only a repository that is
-an estate's own keeps them there. The plugin's `scripts/pointer.sh`
+an estate's own keeps them there. Where no file names them, as in a
+sandbox, which holds no estate file and reaches only its estate's
+repositories, the repository is in the space that holds the registry
+its `decisions` names, on the hub the session is signed in to. The plugin's `scripts/pointer.sh`
 prints the pointer as both files resolve it.
 
 An agent reads it before changing the code: the records in `decisions`

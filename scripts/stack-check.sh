@@ -6,7 +6,8 @@
 # estate's and the person's go into the user memory file, alike for every
 # session; this session's own, its domains and its program, it says here,
 # so they reach this session alone. In a repository its estate maps to a
-# workspace of that hub, those are the space's; elsewhere, every domain the
+# workspace of that hub, those are the space's (where no map places it,
+# the space that holds the registry its vantage.yaml names); elsewhere, every domain the
 # person holds and each team space's. Then one line: the version, or how
 # old the copy is when the hub does not answer. An install from the
 # published zip runs the same command bundled beside this script
@@ -23,14 +24,17 @@ else
   run() { bun "$here/../packages/cli/src/main.ts" "$@"; }
 fi
 dir="${1:-${CLAUDE_PROJECT_DIR:-$PWD}}"
-space=""
+set --
 if root="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)"; then
   resolved="$(sh "$here/pointer.sh" "$root")"
   field() { printf '%s\n' "$resolved" | sed -n "s/^$1: //p" | head -1; }
-  [ "$(field pointer)" = "present" ] && [ -n "$(field hub)" ] && space="$(field workspace)" && hub="$(field hub)"
+  if [ "$(field pointer)" = "present" ]; then
+    if [ -n "$(field hub)" ] && [ -n "$(field workspace)" ]; then
+      set -- --hub "$(field hub)" --space "$(field workspace)"
+    elif [ -z "$(field hub)" ] && [ -z "$(field workspace)" ] && [ -n "$(field decisions)" ]; then
+      # No map places it, as in a sandbox: its space holds the registry it names.
+      set -- --registry "$(field decisions)"
+    fi
+  fi
 fi
-if [ -n "$space" ]; then
-  run stack --hub "$hub" --space "$space" 2>/dev/null
-  exit 0
-fi
-run stack 2>/dev/null
+run stack "$@" 2>/dev/null

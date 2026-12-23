@@ -3745,7 +3745,10 @@ by hand, and published in editions (VAN-3018). The code is
   reaches into a repository of another space the session did not start
   in (`scripts/repo-enter.sh`, after the call) says the same once for
   that space, with its domains and program from the stack hook, so one
-  conversation carries a job across repositories (VAN-0022).
+  conversation carries a job across repositories (VAN-0022). Where no
+  estate file maps the repository, as in a sandbox, its space is the one
+  that holds the registry its `vantage.yaml` names, as the session's hub
+  answers it (`GET /registries`).
 
 ### Roadmaps and work
 
