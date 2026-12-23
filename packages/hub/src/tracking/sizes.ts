@@ -19,6 +19,8 @@ import { reachOf, visibleWhere } from './access.ts';
 import type { KindDef } from './kinds.ts';
 import { tookText } from './runs-text.ts';
 import { CLAIM_BEGAN } from './began.ts';
+import { onScale } from './kinds.ts';
+import { bandText, SIZE_BANDS, SIZES, type Size } from './size-scale.ts';
 
 /** How far back finished work counts toward what a size means now. */
 export const SIZE_DAYS = 90;
@@ -48,6 +50,8 @@ export interface SizeRow {
   readonly clock: Spread | null;
   /** The finished items whose claims carried an estimate, and the median of estimate over real time (VAN-3124). */
   readonly estimates: { readonly scored: number; readonly ratio: number } | null;
+  /** On the scale of agent time (VAN-3174), how many measured items took less than their band, within it, and more. */
+  readonly band: { readonly below: number; readonly within: number; readonly above: number } | null;
   readonly open: readonly { readonly key: string; readonly title: string; readonly state: string; readonly runs: number }[];
 }
 
@@ -82,16 +86,23 @@ export const ITEM_TIME_SQL = (i: string): string =>
      from item_events e cross join lateral (${RUN_SQL('e')}) t where e.item_id = ${i}.id and e.type = 'ran'`;
 
 /** The sizes of one kind as the caller may see its items, in the order its size label lists them. */
+/** A size's band edge in minutes, in SQL, for item `i`: `from` or `to`. */
+const EDGE_SQL = (edge: 'from' | 'to'): string => `(case i.labels ->> 'size' ${SIZE_BANDS.map((b) => `when '${b.size}' then ${b[edge]}`).join(' ')} end)`;
+
 export async function sizesOf(ctx: AppContext, p: Principal, kind: { readonly id: string; readonly definition: KindDef }): Promise<SizeRow[]> {
   const reach = await reachOf(ctx, p);
-  const sized = "i.kind_id = $1 and i.labels ? 'size'";
+  // A kind on the scale counts only items sized on it; an old word is read into the scale as the hub starts (VAN-3174).
+  const scaled = onScale(kind.definition);
+  const sized = `i.kind_id = $1 and i.labels ? 'size'${scaled ? ` and i.labels ->> 'size' in (${SIZES.map((x) => `'${x}'`).join(', ')})` : ''}`;
+  const minutes = 'r.seconds / 60.0';
   const [vd, vo] = [visibleWhere(reach, 3), visibleWhere(reach, 2)];
   const [done, open] = await Promise.all([
-    ctx.dbRead.query<{ size: string; finished: number; over: number; median: number; timed: number; t50: number | null; t85: number | null; clocked: number; c50: number | null; c85: number | null; scored: number; ratio: number | null }>(
+    ctx.dbRead.query<{ size: string; finished: number; over: number; median: number; timed: number; t50: number | null; t85: number | null; clocked: number; c50: number | null; c85: number | null; scored: number; ratio: number | null; below: number; within: number; above: number }>(
       `select i.labels ->> 'size' as size, count(*)::int as finished, count(*) filter (where i.runs > 1)::int as over, percentile_disc(0.5) within group (order by i.runs) as median,
               count(r.seconds) filter (where r.measured)::int as timed, percentile_cont(0.5) within group (order by r.seconds) filter (where r.measured) as t50, percentile_cont(0.85) within group (order by r.seconds) filter (where r.measured) as t85,
               count(r.seconds) filter (where not r.measured)::int as clocked, percentile_cont(0.5) within group (order by r.seconds) filter (where not r.measured) as c50, percentile_cont(0.85) within group (order by r.seconds) filter (where not r.measured) as c85,
-              count(r.ratio)::int as scored, percentile_cont(0.5) within group (order by r.ratio) as ratio
+              count(r.ratio)::int as scored, percentile_cont(0.5) within group (order by r.ratio) as ratio,
+              count(*) filter (where r.measured and ${minutes} < ${EDGE_SQL('from')})::int as below, count(*) filter (where r.measured and ${minutes} >= ${EDGE_SQL('from')} and ${minutes} < ${EDGE_SQL('to')})::int as within, count(*) filter (where r.measured and ${minutes} >= ${EDGE_SQL('to')})::int as above
          from items i left join lateral (${ITEM_TIME_SQL('i')}) r on true
         where ${sized} and i.runs > 0 and i.class = 'done' and i.state_since > now() - make_interval(days => $2) and ${vd.sql} group by 1`,
       [kind.id, SIZE_DAYS, ...vd.params],
@@ -108,9 +119,12 @@ export async function sizesOf(ctx: AppContext, p: Principal, kind: { readonly id
     const time = d && Number(d.timed) ? { timed: Number(d.timed), median: Number(d.t50), p85: Number(d.t85) } : null;
     const clock = d && Number(d.clocked) ? { timed: Number(d.clocked), median: Number(d.c50), p85: Number(d.c85) } : null;
     const estimates = d && Number(d.scored) ? { scored: Number(d.scored), ratio: Number(d.ratio) } : null;
-    return { size, finished: d?.finished ?? 0, over: d?.over ?? 0, median: Number(d?.median ?? 0), time, clock, estimates, open: open.filter((o) => o.size === size).map(({ size: _, ...o }) => ({ ...o, runs: Number(o.runs) })) };
+    const band = scaled && d && Number(d.timed) ? { below: Number(d.below), within: Number(d.within), above: Number(d.above) } : null;
+    return { size, finished: d?.finished ?? 0, over: d?.over ?? 0, median: Number(d?.median ?? 0), time, clock, estimates, band, open: open.filter((o) => o.size === size).map(({ size: _, ...o }) => ({ ...o, runs: Number(o.runs) })) };
   });
 }
+
+const scaledSize = (def: KindDef, size: string): boolean => onScale(def) && (SIZES as readonly string[]).includes(size);
 
 const rank = (choices: readonly string[], size: string): number => (choices.includes(size) ? choices.indexOf(size) : choices.length);
 
@@ -118,13 +132,15 @@ const rank = (choices: readonly string[], size: string): number => (choices.incl
 export function sizesText(prefix: string, def: KindDef, rows: readonly SizeRow[]): string {
   if (!def.labels.some((l) => l.name === 'size')) return `${prefix} has no size label, so nothing measures its sizes against runs`;
   const head = `${prefix} sizes against runs: finished in the last ${SIZE_DAYS} days with a run record, the agent time they took (the seconds the record gives: the minutes the agent worked), their clock time where no record gave seconds (claim to finish, waits included), how far estimates sent with a claim were off, and open items past one run. Quote a size's agent time as the estimate of one item; a plan of several adds up agent time, never clock time (VAN-3124)`;
-  if (!rows.length) return `${head}\nnone yet: no sized item has a run record`;
+  const scale = onScale(def) ? `\nSizes are bands of agent time (VAN-3174): ${SIZES.map((x) => bandText(x)).join('; ')}. Give an item its estimate in agent minutes as its size, or with its claim, and the hub sets the band; work over 6 hours is split into parts.` : '';
+  if (!rows.length) return `${head}${scale}\nnone yet: no sized item has a run record`;
   return [
-    head,
+    head + scale,
     ...rows.flatMap((r) => [
-      `${r.size}: ${r.finished} finished, ${r.over} took more than one run${r.finished ? `, median ${r.median}` : ''}${overruns(r.finished, r.over) ? '; most take more than one, so split items of this size or change what it means here' : ''}`,
+      `${scaledSize(def, r.size) ? bandText(r.size as Size) : r.size}: ${r.finished} finished, ${r.over} took more than one run${r.finished ? `, median ${r.median}` : ''}${overruns(r.finished, r.over) ? '; most take more than one, so split items of this size or change what it means here' : ''}`,
       ...(r.time ? [`  agent time: median ${spreadText(r.time)} measured)`] : r.finished ? ['  agent time: not measured yet, no record on it gave seconds'] : []),
       ...(r.clock ? [`  clock time: median ${spreadText(r.clock)} timed from claim to finish, waits included${r.time ? '' : '; it only bounds the agent time, so never add it up for a plan'})`] : []),
+      ...(r.band ? [`  against its band: ${r.band.within} within, ${r.band.below} took less, ${r.band.above} took more`] : []),
       ...(r.estimates ? [`  estimates: ${r.estimates.scored} scored, median ${timesText(r.estimates.ratio)} the real time${estimatesHigh(r.estimates.scored, r.estimates.ratio) ? '; they run high, so quote the agent time above' : ''}`] : []),
       ...r.open.map((o) => `  ${o.key}  ${o.state}  ${o.runs} runs  ${o.title}`),
     ]),

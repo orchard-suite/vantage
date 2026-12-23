@@ -46,7 +46,7 @@ describe('Start one like this', () => {
     const r = await batch([{ verb: 'stamp', item: 'ADA-1', key: 'k1', start: '2026-03-02', title: 'Install the tills at the south store' }]);
     const line = (r.body['results'] as { status: string; key: string; line: string }[])[0]!;
     expect(line).toMatchObject({ status: 'done', key: 'ADA-5' });
-    expect(line.line).toBe('ADA-5 is a new plan like ADA-1, with 2 parts: ADA-6, ADA-7; its dates moved 56 days, so it starts 2026-03-02');
+    expect(line.line).toBe('ADA-5 is a new plan like ADA-1, with 2 parts: ADA-6, ADA-7; its dates moved 56 days, so it starts 2026-03-02. Fix now: ADA-5 is in now with no size, and Installs items are sized: set its size (XS, S, M, L, XL) so the forecast counts it.');
     const rows = await t.ctx.db.query<{ key: string; title: string; state: string; labels: Record<string, string>; owner_id: string; notes: number; ticks: unknown[]; body: string | null }>(
       "select i.key, i.title, i.state, i.labels, i.owner_id, i.notes, i.ticks, b.text as body from items i left join item_bodies b on b.id = i.body_id where i.key in ('ADA-5', 'ADA-6', 'ADA-7') order by i.key",
     );

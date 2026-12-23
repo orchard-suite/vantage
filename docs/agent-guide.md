@@ -9797,8 +9797,19 @@ anyone for an estimate.
   that is sooner, per type, per owner, and per agent (an item counts for
   every agent that claimed it), with the 50th and 85th percentiles. Read a
   type's flow, by owner and agent: `vantage_outline PLAN#flow`.
-- **Sizes against runs.** A size promises an item fits one sitting
-  (VAN-0007), and each run record (`finish`) counts on the item.
+- **Sizes are bands of agent time** (VAN-3174). Every type on the agent
+  path sizes on one scale, the same on every hub: `XS` under 5 minutes,
+  `S` 5 to 15, `M` 15 to 45, `L` 45 minutes to 2 hours, `XL` 2 to 6
+  hours. Agent time is the minutes the agent worked, without waits on
+  tests, pipelines, deploys, or people. Give the size as its band, or as
+  your estimate in agent minutes (`size: 40`), and the hub sets the
+  band; an estimate sent with a claim moves it too, and the claim's
+  answer says so. Work over 6 hours is no size: the hub refuses it, so
+  split it into parts, each with its own estimate. The old words read
+  as their bands (`small` is `S`, `medium` `M`, `large` `L`), in a write
+  and in a query alike. Work people do by hand keeps the sizes its type
+  names, set by its owner.
+- **Sizes against runs.** Each run record (`finish`) counts on the item.
   `vantage_outline SW#sizes` reads, for each size of the type, how many
   items finished in the last 90 days with a run record, how many took
   more than one run and the median, the agent time they took (the
@@ -9822,6 +9833,8 @@ anyone for an estimate.
   per size, how many items were scored and the median of estimate over
   real time, and the insight `estimate-high` flags a type whose
   estimates ran more than twice the real time over 5 items or more.
+  On the scale, each size also reads how many of its measured items
+  landed within its band, took less, and took more.
 - **A plan of several items.** Add up the agent time of its items'
   sizes, and give the machine waits and the person's steps apart. Never
   add up clock time: each item's clock counts its own waits and the
@@ -9854,8 +9867,9 @@ anyone for an estimate.
 - **Size weighs the draw.** An item with a `size` (a choice label) draws
   from finished items of its size when five or more finished, and
   otherwise from all the cycle times of its basis, each scaled by its
-  size's weight over the weight of the item that took it: a type's size
-  choices, smallest first, weigh 1, 2, 3, 5, 8, 13. The basis says which
+  size's weight over the weight of the item that took it: on the scale,
+  a size weighs the middle of its band in minutes (VAN-3174); a type that
+  names its own sizes weighs them, smallest first, 1, 2, 3, 5, 8, 13. The basis says which
   (`12 cycle times of size L`, `54 cycle times of all work, scaled to
   size XL`).
 - **A step forecasts from its own past.** A part of a plan started

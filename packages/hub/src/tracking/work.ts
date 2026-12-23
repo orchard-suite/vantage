@@ -12,7 +12,7 @@ import type { AppContext } from '../context.ts';
 import { runOf, type Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { HttpError, badRequest } from '../http.ts';
-import { classOf } from './kinds.ts';
+import { classOf, onScale } from './kinds.ts';
 import { attests, checkMove, membersOf, namedBy, passes } from './gate.ts';
 import { groundOf } from './ground.ts';
 import { gradeOfMove } from './grade.ts';
@@ -32,6 +32,7 @@ import { budgetStop } from './budget.ts';
 import { beganOf } from './began.ts';
 import { beatClaims } from './store.ts';
 import { meterRun, metered, sittingSince } from './meter.ts';
+import { bandOf, bandText } from './size-scale.ts';
 import { keepOrder, orderHandout } from './handout-order.ts';
 import { fileWalkIn, heldRefusal, walkInOf } from './walk-in.ts';
 
@@ -62,6 +63,8 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   requireWorker(f, members);
   const mins = Math.min(Math.max(1, minutes ?? CLAIM_MINUTES), 240);
+  // On the scale of agent time the estimate is the size: the claim sets the band that holds it, and refuses work past six hours (VAN-3174).
+  const banded = estimate !== undefined && onScale(f.kind.definition) ? bandOf(estimate) : undefined;
   // An agent at its budget, or its routine's, takes no new item; the run that holds one keeps it (VAN-3054).
   if (!(f.item.claim && claimedBy(f.item.claim, p))) {
     const stop = await budgetStop(ctx, p);
@@ -103,11 +106,13 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     // After a wake, the history says whether the session that waited resumed the item or a new one took it.
     const after = s.resume?.woke ? { after: { run: s.resume.run, how: same ? ('resumed' as const) : ('taken' as const) } } : {};
     events.push({ id: s.id, data: { type: 'claimed', userId: p.userId, until: until(mins), agentId: p.agent?.id ?? null, run, ...(estimate !== undefined ? { estimate: estimate * 60 } : {}), ...(since ? { began: since } : {}), ...after } });
+    const resized = banded !== undefined && s.labels['size'] !== banded;
+    if (resized) events.push({ id: s.id, data: { type: 'changed', labels: { size: banded } } });
     if (given) await keepHandout(tx, p.orgId, actor, given);
     // A run taking a claim it did not hold reads where the run before stopped; renewing its own reads nothing new.
     const card = s.claim && claimedBy(s.claim, p) ? '' : await resumeCard(tx, s.id, run);
     const term = (await runBeats(tx, p.orgId, run)) ? 'while your session beats' : `for ${mins} minutes; any call you make on it renews the claim`;
-    return { events, line: `${s.key} is claimed by you ${term}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its order (runs/${actor.run})` : ''}${card}`, key: s.key, named };
+    return { events, line: `${s.key} is claimed by you ${term}${resized ? `; sized ${bandText(banded)}, from your estimate` : ''}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its order (runs/${actor.run})` : ''}${card}`, key: s.key, named };
   });
   if (answer.status === 'repeat' || !actor.run) return answer;
   if (walk.kind === 'open') {

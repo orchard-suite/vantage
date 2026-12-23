@@ -107,7 +107,7 @@ describe('work comes in from another tracker once, item by item', () => {
     expect(await s.t.ctx.db.query<{ actor_kind: string }>('select distinct actor_kind from item_events')).toEqual([{ actor_kind: 'import' }]);
     expect(real.items.map((i) => [i.ticket, i.item])).toEqual([['BCN-1', 'ADA-1'], ['BCN-2', 'ADA-2'], ['BCN-3', 'ADA-3']]);
     const card = (await findItem(s.t.ctx, s.p, 'SW:BCN-2')).item;
-    expect(card).toMatchObject({ key: 'ADA-2', ref: 'BCN-2', state: 'done', labels: { priority: 'medium', size: 'medium', opened: '2026-01-01', closed: '2026-02-01' } });
+    expect(card).toMatchObject({ key: 'ADA-2', ref: 'BCN-2', state: 'done', labels: { priority: 'medium', size: 'M', opened: '2026-01-01', closed: '2026-02-01' } });
     const bob = (await s.t.ctx.db.query<{ id: string }>("select id from users where email = 'bob@example.com'"))[0]!.id;
     expect(card.owner).toEqual({ kind: 'user', id: bob });
     const body = (await s.t.ctx.db.query<{ text: string }>('select text from item_bodies where id = $1', [card.bodyId]))[0]!.text;

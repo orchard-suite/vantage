@@ -168,7 +168,12 @@ export async function resolveProposal(ctx: AppContext, p: Principal, block: Bloc
     }
     const target = await findItem(ctx, p, c.item).catch((err: unknown) => (err instanceof HttpError ? fail(err.message) : Promise.reject(err)));
     const def = target.kind.definition;
-    if (c.do === 'label') checkLabels(def, { [c.label]: c.to });
+    // The value as the kind keeps it, such as an old size word on the scale's band (VAN-3174).
+    if (c.do === 'label') {
+      const to = checkLabels(def, { [c.label]: c.to })[c.label] ?? null;
+      out.push({ change: { ...c, to }, target });
+      continue;
+    }
     if (c.do === 'horizon' && !horizonOf(def)) fail(`${target.item.key}'s kind has no horizon`);
     if (c.do === 'horizon') checkLabels(def, { horizon: c.to });
     const act = reshapeOf(c);

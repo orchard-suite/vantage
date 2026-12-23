@@ -24,6 +24,7 @@ import { savedText } from './saved-query.ts';
 import { PERSONAL } from '../text/workspace-at.ts';
 import { memberWorkspaces } from '../authz.ts';
 import type { FindQuery } from './where.ts';
+import { sizeWords } from './size-scale.ts';
 
 /** How deep one saved query may name another. */
 const SAVED_DEPTH = 3;
@@ -109,6 +110,10 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       const value = v.slice(at + 1);
       if (value === '*') return { labelSet: { [name]: true } };
       if (value === '') return { labelSet: { [name]: false } };
+      if (name === 'size') {
+        const any = sizeWords(value).map((w) => ({ labels: { size: w } }));
+        return any.length === 1 ? any[0]! : { not: [{ not: any }] };
+      }
       return { labels: { [name]: value } };
     }
     // Type and priority are places every piece of work stands in (VAN-3211), so a clause names them as it names a state.

@@ -5,7 +5,6 @@
  *
  * - an item made on a roadmap whose other items sit under an initiative,
  *   with none: the initiatives to pick from;
- * - an XL size on an item with no parts: split it;
  * - an item put in the nearest horizon with no size, where the kind is
  *   sized: size it.
  *
@@ -20,8 +19,6 @@ import { kindById, type KindDef } from './kinds.ts';
 import { horizonOf } from './rank.ts';
 import type { EventData, ItemState } from './state.ts';
 
-/** The size that must be split into parts. */
-export const SPLIT_SIZE = 'XL';
 /** The most initiatives the line names. */
 const CHOICES = 8;
 
@@ -35,7 +32,6 @@ export interface Shaped {
 /** What a write did to one item that its shape may refuse. */
 interface Touch {
   made: boolean;
-  sized: boolean;
   intoNear: boolean;
 }
 
@@ -45,16 +41,14 @@ const OPEN = new Set(['not-started', 'in-progress']);
 function touches(events: readonly Shaped[]): Map<string, { t: Touch; s: ItemState }> {
   const out = new Map<string, { t: Touch; s: ItemState }>();
   for (const e of events) {
-    const x = out.get(e.after.id) ?? { t: { made: false, sized: false, intoNear: false }, s: e.after };
+    const x = out.get(e.after.id) ?? { t: { made: false, intoNear: false }, s: e.after };
     x.s = e.after;
     const d = e.data;
     if (d.type === 'created') {
       x.t.made = true;
-      if (d.labels['size'] !== undefined) x.t.sized = true;
       if (d.labels['horizon'] !== undefined) x.t.intoNear = true;
     }
     if (d.type === 'changed' && d.labels) {
-      if ('size' in d.labels) x.t.sized = true;
       if ('horizon' in d.labels) x.t.intoNear = true;
       if ('size' in d.labels && d.labels['size'] === null) x.t.intoNear = true;
     }
@@ -90,12 +84,10 @@ export async function shapeLines(tx: Db, p: Principal, events: readonly Shaped[]
     const def = kind.definition;
     const horizons = horizonOf(def);
     if (!horizons?.length) continue;
-    const parts = async (): Promise<boolean> => (await tx.query<{ x: number }>("select 1 as x from items where parent_id = $1 and class <> 'parked' limit 1", [s.id])).length > 0;
     if (t.made && !s.links.some((l) => l.rel === 'part-of') && !awaitsTriage(def, s.state)) {
       const outcomes = await tx.query<{ x: number }>('select 1 as x from items where kind_id = $1 and parent_id is not null and id <> $2 limit 1', [s.kindId, s.id]);
       if (outcomes.length) lines.push(await noInitiative(tx, def, s));
     }
-    if (t.sized && s.labels['size'] === SPLIT_SIZE && !(await parts())) lines.push(`${s.key} is ${SPLIT_SIZE}, more than one sitting, and has no parts: file its parts under it (parent: ${s.key}), each one sitting or less`);
     const sized = def.labels.find((l) => l.name === 'size');
     if (t.intoNear && sized && s.labels['horizon'] === horizons[0] && s.labels['size'] === undefined) {
       const choices = sized.type === 'choice' && sized.choices?.length ? ` (${sized.choices.join(', ')})` : '';

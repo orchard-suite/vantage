@@ -8,10 +8,12 @@
  * save is refused, the way a state the lifecycle no longer draws is.
  */
 import type { Db } from '../db/db.ts';
-import { DROP, type KindDef, type KindRow } from './kinds.ts';
+import type { Logger } from '../log.ts';
+import { DROP, onScale, type KindDef, type KindRow } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { checkLabels } from './labels.ts';
-import { append, stateById, type Actor } from './store.ts';
+import { append, HUB, stateById, type Actor } from './store.ts';
+import { OLD_SIZES } from './size-scale.ts';
 import type { LabelValue } from './state.ts';
 import { lockItems } from './feed.ts';
 
@@ -77,3 +79,40 @@ export async function relabelItems(tx: Db, orgId: string, kind: Pick<KindRow, 'i
   return ids.length;
 }
 
+
+/**
+ * Reads each old size an item of agent work holds into the scale of agent
+ * time (VAN-3174): small to S, medium to M, large to L, one relabeled event
+ * per item, as the hub starts after its kinds are laid again. A kind goes
+ * in a transaction of its own, so one that fails is logged and the rest
+ * go on. Answers how many items it moved; once none hold an old word it
+ * moves none.
+ */
+export async function rebandSizes(db: Db, log: Logger): Promise<number> {
+  const kinds = await db.query<{ id: string; org_id: string; definition: KindDef; version_id: string | null }>(
+    "select k.id, k.org_id, k.definition, k.version_id from item_kinds k where exists (select 1 from items i where i.kind_id = k.id and i.labels ->> 'size' = any($1::text[]))",
+    [Object.keys(OLD_SIZES)],
+  );
+  let moved = 0;
+  for (const k of kinds.filter((x) => onScale(x.definition))) {
+    try {
+      moved += await db.transaction(async (tx) => {
+        const ids = await tx.query<{ id: string }>("select id from items where kind_id = $1 and labels ->> 'size' = any($2::text[]) order by number", [k.id, Object.keys(OLD_SIZES)]);
+        await lockItems(tx, ids.map((r) => r.id));
+        const members = await membersOf(tx, k.org_id, k.definition);
+        let n = 0;
+        for (const { id } of ids) {
+          const s = await stateById(tx, id, true);
+          const to = s ? OLD_SIZES[String(s.labels['size'])] : undefined;
+          if (!s || !to) continue;
+          await append(tx, { orgId: k.org_id, itemId: s.id, before: s, data: { type: 'relabeled', labels: { size: to }, version: k.version_id ?? 'scale' }, actor: HUB, key: undefined, answer: `${s.key} sized ${to} on the scale of agent time`, named: (x) => namedBy(k.definition, x, members) });
+          n++;
+        }
+        return n;
+      });
+    } catch (err) {
+      log.warn('kinds.reband.failed', { kindId: k.id, error: err as Error });
+    }
+  }
+  return moved;
+}

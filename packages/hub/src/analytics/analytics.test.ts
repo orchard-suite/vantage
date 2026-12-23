@@ -80,7 +80,7 @@ describe('analytics', () => {
     const a = await analyticsOf(t.ctx, ada.principal, await zoomOf(t.ctx, ada.principal, '~'), lensOf(undefined));
     expect(a.totals).toMatchObject({ runs: 1, worked: 3, shipped: 2, cameBack: 1, asks: 1, approvals: 1 });
     expect(a.agents.map((r) => [r.name, r.machine, r.runs, r.shipped])).toEqual([['ada-agent', 'laptop-1', 1, 2]]);
-    expect(a.bySize.map((k) => [k.address, k.sizes.map((s) => [s.size, s.n])])).toEqual([['ada/sw-work', [['small', 2]]]]);
+    expect(a.bySize.map((k) => [k.address, k.sizes.map((s) => [s.size, s.n])])).toEqual([['ada/sw-work', [['S', 2]]]]);
     // The detectors read the same facts: the item that came back, and what its run cost.
     const f = await gatherFacts(t.ctx.db, ada.principal.orgId);
     expect(f.cameBack.map((x) => [x.item, x.times, x.agent])).toEqual([['ADA-1', 1, 'ada-agent on laptop-1']]);
@@ -150,7 +150,7 @@ describe('analytics', () => {
     expect(lines[1]).toContain('earlier: vantage_read analytics/~#week:');
     expect(lines[1]).toContain(`yours: vantage_read analytics/~#mine,week:${week}`);
     expect(text).toContain('- items shipped: 1 (+1 on the week before)');
-    expect(text).toContain('- medium: 1 item, median');
+    expect(text).toContain('- M: 1 item, median');
     expect(text).toContain('- ada-agent on laptop-1: 1 run, 1 shipped');
     expect((await analyticsThing(t.ctx, ada.principal, '~', `mine,week:${week},agents`)).split('\n')).toContain('## By agent (1)');
     expect((await refusal(analyticsThing(t.ctx, ada.principal, '~', 'fortnight'))).status).toBe(400);
@@ -167,11 +167,11 @@ describe('analytics', () => {
     const answer = await analyticsOf(t.ctx, ada.principal, await zoomOf(t.ctx, ada.principal, '~'), lensOf(undefined));
     expect(answer.bySize.map((k) => [k.address, k.sizes.map((s) => [s.size, s.n])])).toEqual([
       ['ada/sr-work', [['S', 1], ['L', 2]]],
-      ['ada/sw-work', [['small', 1], ['large', 1]]],
+      ['ada/sw-work', [['S', 1], ['L', 1]]],
     ]);
     const text = await analyticsThing(t.ctx, ada.principal, '~', undefined);
     expect(text).toContain('- Shop roadmap (ada/sr-work)\n  - S: 1 item, median');
-    expect(text).toContain('- SW work (ada/sw-work)\n  - small: 1 item, median');
+    expect(text).toContain('- SW work (ada/sw-work)\n  - S: 1 item, median');
     expect(text).toContain('1 run, 5 shipped');
     expect(text).toContain('no waits');
     expect(text).not.toContain('0 waits');

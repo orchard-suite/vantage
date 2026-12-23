@@ -8,6 +8,7 @@
  * so a forecast can weigh size (VAN-3058). Pure: the hub reads the events,
  * this counts them.
  */
+import { middleOf, SIZES } from '../tracking/size-scale.ts';
 import type { StateClass } from '@vantage/model';
 
 /** How far back flow is measured, in days, unless a caller names another window. */
@@ -40,12 +41,18 @@ export interface ItemLog {
 /** The weights of a size choice, in order: smallest first. */
 const WEIGHTS = [1, 2, 3, 5, 8, 13, 21, 34];
 
-/** The weight of a size: its place among the kind's `size` choices, on 1, 2, 3, 5, 8, 13; undefined when the kind has no such choice or the item no size. */
+/**
+ * The weight of a size: on the scale of agent time, the middle of its band
+ * in minutes (VAN-3174); on a kind that names its own sizes, its place
+ * among them, on 1, 2, 3, 5, 8, 13. Undefined when the kind has no such
+ * choice or the item no size.
+ */
 export function sizeWeight(labels: unknown, size: string | null | undefined): number | undefined {
   if (!size || !Array.isArray(labels)) return undefined;
   const def = labels.find((l): l is { name: string; type: string; choices?: unknown } => !!l && typeof l === 'object' && (l as { name?: unknown }).name === 'size' && (l as { type?: unknown }).type === 'choice');
   const choices = Array.isArray(def?.choices) ? def.choices : [];
   const i = choices.indexOf(size);
+  if (i >= 0 && choices.length === SIZES.length && SIZES.every((x, j) => choices[j] === x)) return middleOf(size);
   return i < 0 ? undefined : WEIGHTS[Math.min(i, WEIGHTS.length - 1)];
 }
 

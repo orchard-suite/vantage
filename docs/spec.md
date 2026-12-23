@@ -3682,7 +3682,7 @@ by hand, and published in editions (VAN-3018). The code is
   `quiet` fact, a mark on the item and its plan, never a finding. A roadmap
   fault a write leaves is told in that write's answer (`Fix now:`),
   never filed: an item under no epic where its type's items sit
-  under one, an XL with no parts, an unsized item in now.
+  under one, or an unsized item in now.
 - **Exceptions** (`standard_exceptions`, VAN-3020). A numbered hub object
   with a lasting id: the line it bends, the rules of the line's
   `checked_by` it bends (none is every rule; any other is refused), what

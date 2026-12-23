@@ -9,7 +9,8 @@ import { tooLong } from '@vantage/model/too-long';
 import { badRequest } from '../http.ts';
 import { isGoal, parseReads } from './goal.ts';
 import { CONFIDENCE_LABELS } from './goal-owner.ts';
-import type { KindDef } from './kinds.ts';
+import { onScale, type KindDef } from './kinds.ts';
+import { sizeValue } from './size-scale.ts';
 import { LABEL_TEXT_MAX, type LabelValue } from './state.ts';
 
 /** Checks label values against the kind: a declared name, its type, a choice it offers, a size it keeps. `null` removes one. */
@@ -37,6 +38,11 @@ export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknow
         out[name] = value;
         break;
       case 'choice':
+        // On the scale of agent time a size is its band, given as the band or as the estimate in minutes (VAN-3174).
+        if (name === 'size' && onScale(def)) {
+          out[name] = sizeValue(value);
+          break;
+        }
         if (typeof value !== 'string' || !l.choices!.includes(value)) throw badRequest(`label ${name} is one of ${l.choices!.join(', ')}`);
         out[name] = value;
         break;

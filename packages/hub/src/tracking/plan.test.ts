@@ -164,7 +164,7 @@ describe('an item has a start and an end', () => {
     await t.ctx.db.query("update item_kinds set definition = jsonb_set(definition, '{labels}', (select jsonb_agg(l) from jsonb_array_elements(definition -> 'labels') l where l ->> 'name' not in ('start', 'end'))) where address like '%/shop-roadmap'");
     expect(await relayKinds(t.ctx.db, silentLogger)).toBe(1);
     const def = (await t.ctx.db.query<{ definition: { labels: { name: string }[] } }>("select definition from item_kinds where id = (select kind_id from key_codes where code = 'RM')"))[0]!.definition;
-    expect(def.labels.map((l) => l.name)).toEqual(['short', 'type', 'feature', 'domain', 'horizon', 'priority', 'promised', 'start', 'end', 'due']);
+    expect(def.labels.map((l) => l.name)).toEqual(['short', 'type', 'feature', 'domain', 'horizon', 'priority', 'promised', 'start', 'end', 'due', 'size']);
     expect(await relayKinds(t.ctx.db, silentLogger)).toBe(0);
   });
 });

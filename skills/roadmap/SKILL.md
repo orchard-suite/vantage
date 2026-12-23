@@ -117,23 +117,22 @@ Each step is a proposal the person can change, never a silent choice.
    noticed, or a small fix back into the item it belongs to, as a line
    or a note. A roadmap of many small items is a list of chores the
    person must sort.
-4. **Size the leaves.** `size` is `XS` to `XL` on the agent path: `XS` one
-   known edit; `S` a contained change in one surface; `M` several moving
-   parts, or one unknown first; `L` a feature across a service and its
-   pages; `XL` architecture across several surfaces. How long each size
-   takes is measured, never assumed: `vantage_outline <KIND>#sizes` gives
-   the agent time each size took here. Quote that as the estimate, in
-   agent clock time, never human days or weeks (VAN-3124). Work people do by hand is sized by its owner, never on these
-   bands. A parent's size is its parts', so a parent with parts carries
-   none. Read `<WORKKIND>#sizes` first: what each size took in runs
-   there. A size most of whose items took more than one run no longer
-   fits one sitting; size down, or split. With nothing better: an undecomposed epic is `XL`.
-5. **Break up every `XL`.** It is an epic wearing a task's name.
-   Propose its parts, in the type below, as rows of the table you show,
-   each sized. Propose them even while its epic is still a question:
-   a draft the person corrects shows what the size means. Two
-   exceptions: it already has parts in another program's type, or the
-   level is a register of whole commitments by its own rule.
+4. **Size the leaves.** A size is a band of agent time on the agent path
+   (VAN-3174): `XS` under 5 minutes, `S` 5 to 15, `M` 15 to 45, `L` 45
+   minutes to 2 hours, `XL` 2 to 6 hours, without waits. Read
+   `<WORKKIND>#sizes` first: what each size took here, and how many of
+   its items landed in their band. Estimate each leaf in agent minutes
+   and send the number as its size (`size: 40`); the hub sets the band.
+   Quote agent clock time, never human days or weeks (VAN-3124). Work
+   people do by hand is sized by its owner, never on these bands. A
+   parent's size is its parts', so a parent with parts carries none.
+5. **Split work over six hours.** It is no size, and the hub refuses
+   it. Propose its parts, in the type below, as rows of the table you
+   show, each with its estimate. Propose them even while its epic is
+   still a question: a draft the person corrects shows what the size
+   means. Two exceptions: it already has parts in another program's
+   type, or the level is a register of whole commitments by its own
+   rule.
 6. **Order it.** A `waits-on` link says an item cannot start before
    another. `horizon` says when: `now` is being worked or next to start,
    `next` follows it, `later` is everything else. `now` is gated
@@ -262,10 +261,9 @@ the milestones at risk, the critical path, the waits, overdue and aging
 work, and open insights below, and names the read for each part.
 
 - items with no epic, or an epic no one outside could check;
-- `now` items with no size, or with no parts when they are `L` or `XL`;
-- an `XL` with no parts;
-- open items past one run (`program/<scope>#overruns`), and sizes that
-  no longer fit one sitting (`<WORKKIND>#sizes`, a `size-overrun`
+- `now` items with no size;
+- open items past one run (`program/<scope>#overruns`), and sizes whose
+  items run past their band (`<WORKKIND>#sizes`, a `size-overrun`
   insight), each with the split or the resize that would fix it;
 - a `waits-on` that loops, or points at something dropped or shipped late;
 - a `now` item waiting on a `later` one, or placed before an item it

@@ -16,6 +16,7 @@ import { badRequest } from '../http.ts';
 import { LINK_RELS } from './state.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { laySteps, type SomeLevels } from './steps.ts';
+import { scaledRoot, withScale } from './size-scale.ts';
 
 /** A kind as the hub enforces it: the kind block with its base laid under it and its lifecycle read out of the view. */
 export interface KindDef {
@@ -173,7 +174,7 @@ const shippedDefs = new Map<BaseKind, KindDef>();
 export function shippedDef(base: BaseKind): KindDef {
   let def = shippedDefs.get(base);
   if (!def) {
-    def = kindOf(shippedKind(base))!;
+    def = kindOf(shippedKind(base), undefined, base)!;
     shippedDefs.set(base, def);
   }
   return def;
@@ -186,7 +187,7 @@ export function shippedDef(base: BaseKind): KindDef {
  * read here. Throws a 400 naming what is wrong: a move that names a role
  * nobody declared, a need on a label the kind lacks.
  */
-export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
+export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): KindDef | undefined {
   const k = doc.kind;
   if (!k) return undefined;
   const base = k.base === undefined ? undefined : isShipped(k.base) ? shippedDef(k.base) : built;
@@ -210,6 +211,8 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
       : base!.drawnIn.shipped || base!.drawnIn.kind
         ? base!.drawnIn
         : { view: base!.drawnIn.view, kind: k.base! };
+  // Agent work sizes on one scale of agent time, whatever sizes the kind names (VAN-3174); people work keeps its own.
+  const sized = scaledRoot(root, shipped === 'people-work' || k.base === 'people-work' || drawnIn.shipped === 'people-work') ? withScale(labels) : labels;
   const staleDays = k.stale_days ?? base?.staleDays;
   const template = k.template ?? base?.template;
   const checks = { ...(base?.checks ?? {}), ...(k.checks ?? {}) };
@@ -227,7 +230,7 @@ export function kindOf(doc: Document, built?: KindDef): KindDef | undefined {
     ...(k.base ? { base: k.base } : {}),
     ...(root ? { root } : {}),
     ...(k.owner ? { owner: k.owner } : {}),
-    labels,
+    labels: sized,
     roles,
     parts,
     partIds: base?.partIds ?? [],
@@ -482,6 +485,9 @@ export function kindSlug(kind: Pick<KindRow, 'address'>): string {
 /** Whether a kind is on the base for people's work (VAN-3154): it builds on it, or follows its lifecycle through another kind. */
 export const onPeopleWork = (def: Pick<KindDef, 'base' | 'drawnIn'>): boolean => def.base === 'people-work' || def.drawnIn.shipped === 'people-work';
 
+/** Whether a kind sizes its items on the one scale of agent time (VAN-3174). */
+export const onScale = (def: Pick<KindDef, 'base' | 'root' | 'drawnIn'>): boolean => scaledRoot(rootOf(def), onPeopleWork(def));
+
 /** What a kind calls an item's owner and its asker: Assignee and Reporter on the base for people's work, as a tracker says them (VAN-3154). */
 export function roleWords(def: Pick<KindDef, 'base' | 'drawnIn'> | undefined): { readonly owner: string; readonly asker: string } {
   return def && onPeopleWork(def) ? { owner: 'Assignee', asker: 'Reporter' } : { owner: 'Owner', asker: 'Asker' };
@@ -490,7 +496,9 @@ export function roleWords(def: Pick<KindDef, 'base' | 'drawnIn'> | undefined): {
 /** A list the hub ships (VAN-3144), as it enforces it: the shipped kind under the list's own name. */
 export function builtinDef(base: BaseKind, name: string): KindDef {
   const shipped = shippedDef(base);
-  return { ...shipped, name, base, root: shipped.root ?? base, partIds: [], drawnIn: { view: shipped.drawnIn.view, shipped: base } };
+  const def: KindDef = { ...shipped, name, base, root: shipped.root ?? base, partIds: [], drawnIn: { view: shipped.drawnIn.view, shipped: base } };
+  // A built-in kind of agent work sizes on the scale as a kind built on its base does (VAN-3174).
+  return onScale(def) ? { ...def, labels: withScale(def.labels) } : def;
 }
 
 /** The ids of the kinds these names mean, in a space when a name is a bare slug; a name that means no kind is left out. */

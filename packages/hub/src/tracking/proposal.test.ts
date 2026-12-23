@@ -87,7 +87,7 @@ describe('proposals', () => {
     await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: proposal(CHANGES) }, 'p1');
     expect((await refusal(runAction(t.ctx, bot, { item: 'ADA-5', accept: true }))).message).toContain('an agent never accepts a proposal');
     const done = await runAction(t.ctx, ada.principal, { item: 'ADA-5', accept: ['c1', 'c2', 'c3'] });
-    expect(done.line).toBe('ADA-5 accepted 3 of 6 changes (c1, c2, c3); each landed as its own event naming ADA-5, and made ADA-6');
+    expect(done.line).toBe('ADA-5 accepted 3 of 6 changes (c1, c2, c3); each landed as its own event naming ADA-5, and made ADA-6. Fix now: ADA-3 is in now with no size, and Shop plan items are sized: set its size (XS, S, M, L, XL) so the forecast counts it.');
     expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon']).toBe('now');
     expect((await findItem(t.ctx, ada.principal, 'ADA-2')).item.labels['end']).toBe('2026-12-20');
     expect((await findItem(t.ctx, ada.principal, 'ADA-4')).item.state).toBe('planned');
@@ -135,14 +135,14 @@ describe('proposals', () => {
     await put(t.ctx, ada.principal, { kind: 'SHOPW', title: 'Warm the cache' }, 'w1');
     await put(t.ctx, ada.principal, { kind: 'SHOPW', title: 'Cool the cache' }, 'w2');
     await put(t.ctx, bot, { item: 'ADA-5', labels: { size: 'small' } }, 's1');
-    expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.labels['size']).toBe('small');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.labels['size']).toBe('S');
     // One size on an item with none, one on the item sized since; then a size and a move into now, which stays its owner's.
     await put(t.ctx, bot, { kind: 'PROP', title: 'Size the cache work', body: proposal('  - { id: c1, do: label, item: ADA-6, label: size, to: large }\n  - { id: c2, do: label, item: ADA-5, label: size, to: large }') }, 'p1');
     await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: proposal('  - { id: c1, do: label, item: ADA-6, label: size, to: small }\n  - { id: c2, do: horizon, item: ADA-3, to: now }') }, 'p2');
     const horizon = (await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon'];
     expect((await settleAsks(t.ctx))['agent-files-alone']).toEqual({ acted: 1, told: 1 });
-    expect((await findItem(t.ctx, ada.principal, 'ADA-6')).item.labels['size']).toBe('large');
-    expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.labels['size']).toBe('small');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-6')).item.labels['size']).toBe('L');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.labels['size']).toBe('S');
     expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon']).toBe(horizon);
     expect((await findItem(t.ctx, ada.principal, 'ADA-7')).item.class).toBe('done');
     expect((await findItem(t.ctx, ada.principal, 'ADA-8')).item.class).toBe('not-started');
