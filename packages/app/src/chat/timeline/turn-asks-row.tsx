@@ -3,7 +3,8 @@
  * person: a proposed record they rule, an item's question put to them.
  * The same card the item page draws (VAN-3142 point 4), read live from the
  * hub, so the answer never asks in typed words what a card asks, and a
- * card answered anywhere is gone here too. The first few show; a line
+ * card answered anywhere is gone here too. A thing a later answer names
+ * again shows its card there alone. The first few show; a line
  * under them counts the rest and opens them, so an answer that names many
  * waiting things never hides that more wait.
  */
@@ -15,14 +16,14 @@ import { get } from '../../lib/api.ts';
 import { ItemQuestion } from '../../views/item-question.tsx';
 import type { TimelineRowOf } from './rows.ts';
 
-const cardsKey = (conversationId: string, turn: string) => ['sprout-turn-cards', conversationId, turn] as const;
+const cardsKey = (conversationId: string, turn: string, keys: readonly string[]) => ['sprout-turn-cards', conversationId, turn, keys.join(' ')] as const;
 
 /** How many cards show before the rest fold behind their count. */
 const ASKS_SHOWN = 3;
 
 export function TurnAsksRow({ row, conversationId }: { readonly row: TimelineRowOf<'turn-asks'>; readonly conversationId: string | null }) {
   const client = useQueryClient();
-  const key = cardsKey(conversationId ?? '', row.turn);
+  const key = cardsKey(conversationId ?? '', row.turn, row.keys);
   const cards = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => get<{ cards: AskCard[] }>(cardsPath(conversationId ?? '', row.turn), signal).then((r) => r.cards),

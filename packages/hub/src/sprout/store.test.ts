@@ -28,7 +28,7 @@ import {
 } from './store.ts';
 import type { Spent } from './meter.ts';
 import { transcriptStore } from './transcripts.ts';
-import { backfillTurnThings, keepTurnThings } from './turn-things.ts';
+import { askedLater, backfillTurnThings, keepTurnThings } from './turn-things.ts';
 
 async function person(ctx: AppContext, subject: string): Promise<Owner> {
   const { principal } = await testUser(ctx, subject);
@@ -279,6 +279,21 @@ describe('the things of a turn from before the hub kept them', () => {
     expect(Number((await ownConversation(ctx.db, ana, c.id)).seq)).toBe(5);
     // The table refuses a second for any writer.
     await expect(ctx.db.query(`insert into sprout_events (conversation_id, seq, body) values ($1, 99, $2::jsonb)`, [c.id, JSON.stringify({ kind: 'turn.things', turn: 't1', sources: [], links: [], asks: [] })])).rejects.toThrow();
+    await ctx.db.close();
+  });
+
+  test('a thing that waits on the person and is named again shows its card under the newest answer alone, ordered by when turns ended, not by when their things were kept', async () => {
+    const { ctx } = await bare();
+    const ana = await person(ctx, 'ana');
+    const c = await createConversation(ctx.db, ana, 'claude-test');
+    const ended = (turn: string) => ({ kind: 'turn.ended' as const, turn, outcome: 'done' as const, model: 'claude-test', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 5 });
+    const things = (turn: string, asks: string[]) => ({ kind: 'turn.things' as const, turn, sources: [], links: {}, asks });
+    await append(ctx.db, c.id, [ended('t1'), ended('t2'), things('t2', ['SW-6']), ended('t3'), things('t3', ['SW-7'])]);
+    // The first turn's things are kept last, as the backfill keeps them; it is still the oldest.
+    await append(ctx.db, c.id, [things('t1', ['SW-6', 'SW-7', 'SW-8'])]);
+    expect([...(await askedLater(ctx.db, c.id, 't1'))].sort()).toEqual(['SW-6', 'SW-7']);
+    expect([...(await askedLater(ctx.db, c.id, 't2'))]).toEqual(['SW-7']);
+    expect([...(await askedLater(ctx.db, c.id, 't3'))]).toEqual([]);
     await ctx.db.close();
   });
 });
