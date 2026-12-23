@@ -145,6 +145,7 @@ export function keptTemplate(dir: string = KEPT): Promise<Template> {
 export class TestPool {
   private readonly idle: Member[] = [];
   private schemas = 0;
+  private plans: Promise<Db> | undefined;
 
   constructor(private readonly template: () => Promise<Template> = keptTemplate) {}
 
@@ -155,6 +156,15 @@ export class TestPool {
     const ready = (await this.set(member, world)) ? member : await this.start();
     const has = world === undefined ? undefined : ready.worlds.get(world);
     return this.lend(ready, world, has?.kept);
+  }
+
+  /** A database of this pool that is never lent and never written to, with sequential scans priced out: where a statement is planned the same in every run. */
+  planning(): Promise<Db> {
+    this.plans ??= migratedCopy(this.template()).then(async (pg) => {
+      await pg.exec('set enable_seqscan = off');
+      return connectPglite(pg);
+    });
+    return this.plans;
   }
 
   /** How many databases wait to be lent. */

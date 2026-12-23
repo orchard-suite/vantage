@@ -127,7 +127,7 @@ export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
 }
 
 function contextOn(db: Db, opts: TestOptions): Promise<AppContext> {
-  return scratchContext({ ...opts, env: { ...TEST_ENV, ...(opts.env ?? {}) }, db, wrap: (lent) => eventReadsChecked(scoped(lent)) });
+  return scratchContext({ ...opts, env: { ...TEST_ENV, ...(opts.env ?? {}) }, db, wrap: (lent) => eventReadsChecked(scoped(lent), () => testPool.planning()) });
 }
 
 /** One request a fakeFetch saw; header names are lowercase. */
