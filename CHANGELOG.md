@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.175.2](https://github.com/orchard-suite/vantage/compare/v7.175.1...v7.175.2) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** take a migration's locks up front ([e6bc688](https://github.com/orchard-suite/vantage/commit/e6bc688c2cfcc07ff1844aec18cfc38f4658aabf))
+* **vantage:** read looped imports at call time ([ebd54b5](https://github.com/orchard-suite/vantage/commit/ebd54b555ffc9d641e165352b52901d4942f3fbe))
+
 ## [7.175.1](https://github.com/orchard-suite/vantage/compare/v7.175.0...v7.175.1) (2026-12-23)
 
 ### Bug Fixes
