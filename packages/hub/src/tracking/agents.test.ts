@@ -6,8 +6,10 @@ import { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
 import { createAgent } from '../auth/agents.ts';
 import { queue } from './queue.ts';
-import { hold, move, note, put } from './write.ts';
+import { hold, link, move, note, put } from './write.ts';
+import { openingOf } from '../sprout/about.ts';
 import { claim, finish, renew } from './work.ts';
+import { linkCommits } from './commits.ts';
 import { answerQuestion, ask } from './questions.ts';
 
 const WORK = `title: Shop work
@@ -127,7 +129,7 @@ describe('agents on items', () => {
     expect((await t.ctx.db.query("select 1 from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1'")).length).toBe(4);
   });
 
-  test('finishing is one call: a run record, a move, and the release, and the next run reads the handoff in the queue', async () => {
+  test('finishing is one call: a run record, a move, and the release; the next run reads the handoff in the queue, and so does the run of an item that waited on it', async () => {
     const { t, me, other, ws } = await seeded();
     // A person makes the review here, the check step (VAN-3152).
     await personCheck(t.ctx.db, ws.slug);
@@ -141,6 +143,17 @@ describe('agents on items', () => {
     expect((await t.ctx.db.query("select 1 from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1' and e.type = 'ran'")).length).toBe(1);
     const next = (await queue(t.ctx, other.principal)).cards.find((c) => c.key === 'AUTH-1');
     expect(next?.handoff).toBe('The cache warms on deploy; check the miss rate.');
+    // An item that waited on it is built on it: once it is done, the hub hands its handoff to that item's builder, on the queue card, the claim, and a start's opening.
+    await link(t.ctx, other.principal, 'AUTH-2', { rel: 'waits-on', target: 'AUTH-1' }, 'w1');
+    expect((await queue(t.ctx, other.principal)).cards.some((c) => c.key === 'AUTH-2')).toBe(false);
+    await move(t.ctx, other.principal, 'AUTH-1', { to: 'done' }, 'm2');
+    const built = 'AUTH-1 (Cache the prices), done. Its handoff: The cache warms on deploy; check the miss rate.';
+    expect((await queue(t.ctx, other.principal)).cards.find((c) => c.key === 'AUTH-2')?.builtOn).toEqual([built]);
+    expect((await openingOf(t.ctx, other.principal, { item: 'AUTH-2', start: true })).about.text).toContain(`## What it is built on\nEach item below is work this one waited on. Its handoff is what that run left for you.\n- ${built}`);
+    expect((await claim(t.ctx, me.principal, 'AUTH-2', undefined, 'c2')).line).toEndWith(`\nBuilt on ${built}`);
+    // A builder that closes its work by a commit leaves its handoff there: the hub keeps the commit's Handoff line as the item's word for whoever builds next.
+    await linkCommits(t.ctx, me.principal.orgId, [{ repository: 'github.com/acme/shop', branch: 'main', head: 'c'.repeat(40), commits: [{ sha: 'c'.repeat(40), at: '2026-11-02T10:00:00Z', title: 'retire the old reports', files: [], work: ['AUTH-3'], handoff: 'The new reports read the cache, never the API.' }] }], '2026-11-02T10:00:00Z');
+    expect((await queue(t.ctx, other.principal)).cards.find((c) => c.key === 'AUTH-3')?.next).toBe('The new reports read the cache, never the API.');
   });
 
   test('a question keeps the item where it is and waits on a person, out of the queue, until the answer clears it', async () => {

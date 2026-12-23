@@ -218,6 +218,7 @@ export const CommitSchema = z
     work: z.array(z.string().regex(WORK_KEY)).max(50).optional().describe('The item keys it names in any form (VAN-3059): its message, its pull or merge request, and that request\'s branch; the hub links the commit to the item of each known kind as proof'),
     closes: z.array(z.string().regex(WORK_KEY)).max(50).optional().describe('The keys among work it says are done: a closing word, or #done'),
     meets: z.array(z.string().regex(MEETS_LINE)).max(50).optional().describe('The Done when lines it says it meets, each as KEY#n with n the line\'s place from 1: a Meets line (VAN-3128)'),
+    handoff: z.string().min(1).max(400).optional().describe('What it leaves for the next builder of the items it names: its Handoff line (VAN-3211)'),
     release: ReleaseSchema.optional().describe('The first release that carries it, read for a commit that names an item'),
     ...carried,
     files: z.array(z.object({ path: z.string().min(1), patch: z.string().max(PATCH_MAX + 100).optional() }).strict()).max(300),

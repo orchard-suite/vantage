@@ -13,6 +13,10 @@
  * (VAN-3128): each as the key and the line's place, from 1 (`Meets: SW-12#2,
  * SW-12#3`), or `none`. Its keys count as named.
  *
+ * A `Handoff:` line says what the next builder of the items it names must
+ * know (VAN-3211): its words to the end of their paragraph, read from the
+ * commit's own message only.
+ *
  * Closing words, as each forge documents them for closing issues:
  * GitHub's "Linking a pull request to an issue" (close, closes, closed,
  * fix, fixes, fixed, resolve, resolves, resolved) and GitLab's default
@@ -29,6 +33,8 @@ export interface NamedKeys {
   readonly closes: string[];
   /** The Done when lines a `Meets:` line names, each as `KEY#n` (VAN-3128). */
   readonly meets: string[];
+  /** What a `Handoff:` line leaves for the next builder (VAN-3211), on one line, cut to `HANDOFF_MAX`. */
+  readonly handoff?: string;
 }
 
 /** Where a commit's keys may be written. */
@@ -52,6 +58,11 @@ const IN_BRANCH = new RegExp(`(?<![A-Za-z0-9_])${KEY}(?![A-Za-z0-9_]|-\\d)`, 'gi
 // A Meets line: its key at the start of a line, then the lines it names, read up to the end of the line.
 const MEETS_LINE = /^meets:[ \t]*(.*)$/gim;
 const MEETS_ONE = new RegExp(`^#?(${KEY})#(\\d{1,3})$`);
+
+// A Handoff line: its words, and the lines after it up to a blank line or the next trailer.
+const HANDOFF_LINE = /^handoff:[ \t]*(.+(?:\n(?![ \t]*\n)(?![A-Za-z][A-Za-z-]*:[ \t]).+)*)/im;
+/** The longest handoff a commit carries: a run's handoff is as long. */
+export const HANDOFF_MAX = 400;
 
 const MAX = 50;
 
@@ -91,5 +102,6 @@ export function namedKeys(src: KeySources): NamedKeys {
     read(p.body);
     add(work, keysIn(p.branch.replace(/[/_]/g, ' '), IN_BRANCH));
   }
-  return { work, closes: closes.filter((k) => work.includes(k)), meets };
+  const handoff = HANDOFF_LINE.exec(src.message.replace(/\r\n/g, '\n'))?.[1]?.replace(/\s+/g, ' ').trim().slice(0, HANDOFF_MAX);
+  return { work, closes: closes.filter((k) => work.includes(k)), meets, ...(handoff && work.length ? { handoff } : {}) };
 }

@@ -25,5 +25,5 @@ export async function withFreed(ctx: AppContext, p: Principal, itemId: string, a
   if (!closed) return a;
   const freed = await freedBy(ctx, p, itemId);
   if (!freed.length) return a;
-  return { ...a, line: closed.class === 'parked' ? `${a.line}; ${freed.join(', ')} waited on it and cannot be built as written: shape ${freed.length === 1 ? 'it' : 'each'} again, or set it aside` : `${a.line}; frees ${freed.join(', ')}, free to start now` };
+  return { ...a, line: closed.class === 'parked' ? `${a.line}; ${freed.join(', ')} waited on it and cannot be built as written: shape ${freed.length === 1 ? 'it' : 'each'} again, or set it aside` : `${a.line}; frees ${freed.join(', ')}, free to start now, and the hub hands ${freed.length === 1 ? 'its builder' : 'each one\'s builder'} this item's last handoff` };
 }

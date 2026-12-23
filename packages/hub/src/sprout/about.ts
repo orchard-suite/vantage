@@ -26,6 +26,8 @@ import { stateWord } from '../web/desk-model.ts';
 import { listed, planOfItem, stepJob, type PlanReady, type StepJob } from '../tracking/plan-ready.ts';
 import type { About, AboutRef } from './contract.ts';
 import { runHref } from '../floor/words.ts';
+import { builtOn } from '../tracking/built-on.ts';
+import { climb, climbReach } from '../tracking/climb.ts';
 
 /** The hub's own message that starts Sprout's first turn on a step: the person wrote nothing. */
 export const STEP_OPENED = "The person pressed the step's button.";
@@ -86,6 +88,9 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
   const moves = openMoves(def, s, f.caller, members);
   const answer = waits ? await outcomeOf(ctx, f, { type: 'answered' }, 'answer') : null;
   const job = step ? stepJob(def, s.state) : undefined;
+  // A run the hub starts is handed what it begins from: where to read first, and what the work it waited on left (VAN-3211).
+  const read = start ? [`${s.key} (its card and body)`, ...(await climb(ctx, p, await climbReach(ctx, p), { id: s.id, parentId: s.links.find((l) => l.rel === 'part-of')?.target ?? null, workspaceId: s.workspaceId, scope: s.scope }))] : [];
+  const built = start ? await builtOn(ctx, p, s) : [];
   const lines = [
     `# ${s.key}: ${s.title}`,
     `Link: ${href}`,
@@ -95,6 +100,8 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     ...(note ? ['', `## Its last note (${note.at})`, note.text] : []),
     ...(answer ? ['', '## What an answer would cause', answer.before, `The answer clears the question and ${s.key} stays where it is.`] : []),
     ...(moves.length ? ['', '## Moves open to the person', ...moves.map((m) => `- ${m.label} (to ${m.to})`)] : []),
+    ...(read.length ? ['', '## Read first', ...read.map((r) => `- ${r}`)] : []),
+    ...(built.length ? ['', '## What it is built on', 'Each item below is work this one waited on. Its handoff is what that run left for you.', ...built.map((b) => `- ${b}`)] : []),
     ...(job ? stepFacts(s.key, job, await planOfItem(ctx, def, s), sproutMay(job, def, s, f.caller, members)) : ['', start ? STARTED : OPENED]),
   ];
   return { about: { href, title: `${s.key}: ${s.title}`, text: lines.join('\n'), ...(job || start ? { works: true as const } : {}) }, itemId: s.id };

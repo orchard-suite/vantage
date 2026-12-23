@@ -29,7 +29,7 @@ import { inService } from '../in-service.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { criteriaOf, lineHow } from './criteria.ts';
 import { claimHolds, runAtCommit } from './liveness.ts';
-import { CLAIM_MINUTES } from './state.ts';
+import { CLAIM_MINUTES, NEXT_ROUND } from './state.ts';
 import type { Db } from '../db/db.ts';
 
 export interface CommitLinks {
@@ -49,7 +49,7 @@ export async function linkCommits(ctx: AppContext, orgId: string, changes: reado
       for (const key of commit.work ?? []) {
         const list = wanted.get(key) ?? [];
         const meets = (commit.meets ?? []).filter((m) => m.startsWith(`${key}#`)).map((m) => Number(m.slice(key.length + 1)));
-        if (!list.some((x) => x.repository === c.repository && x.sha === commit.sha)) list.push({ repository: c.repository, sha: commit.sha, at: commit.at ?? observed, release: commit.release, branches: commit.branches, deployed: commit.deployed, tested: commit.tested, ...(meets.length ? { meets } : {}) });
+        if (!list.some((x) => x.repository === c.repository && x.sha === commit.sha)) list.push({ repository: c.repository, sha: commit.sha, at: commit.at ?? observed, release: commit.release, branches: commit.branches, deployed: commit.deployed, tested: commit.tested, ...(meets.length ? { meets } : {}), ...(commit.handoff ? { handoff: commit.handoff } : {}) });
         wanted.set(key, list);
       }
       for (const key of commit.closes ?? []) closing.add(`${key}|${c.repository}@${commit.sha}`);
@@ -107,6 +107,8 @@ export async function proveItems(ctx: AppContext, orgId: string, proofs: Readonl
           if (!touched.includes(id)) touched.push(id);
           // A commit from a beating run claims the item for that run when nobody holds it (VAN-5035), so its work happens under a claim.
           s = await claimForRun(tx, orgId, s, c, named);
+          // Its Handoff line is the builder's word to whoever builds next: the item's next run, and the builder of each item that waits on it (VAN-3211).
+          if (c.handoff) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'noted', text: c.handoff, to: NEXT_ROUND }, actor: HUB, key: undefined, answer: `${s.key}: commit ${c.repository}@${c.sha.slice(0, 8)} left a handoff`, named });
           // The Done when lines it says it meets are ticked with it as evidence, once, when it is first linked (VAN-3128); a closing commit meets every code line still open.
           if (c.meets?.length || c.closes) {
             const ticked = await tickLines(tx, s, c, named, orgId);

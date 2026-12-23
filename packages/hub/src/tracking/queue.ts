@@ -10,8 +10,9 @@ import { WAKE_HELD } from './wake-hold.ts';
 import type { AppContext } from '../context.ts';
 import { runOf, type Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
-import { NEXT_ROUND, RUN_TEXT_MAX } from './state.ts';
+import { RUN_TEXT_MAX } from './state.ts';
 import { kindIsNamed, kindNames, type KindDef } from './kinds.ts';
+import { builtOn, lastWord } from './built-on.ts';
 import { climb, climbReach } from './climb.ts';
 import { ASKED, STARTED, WAITS, factWhere } from './facts.ts';
 import { STALE } from './sql-rules.ts';
@@ -92,6 +93,8 @@ export interface QueueCard {
   readonly kind: string;
   readonly read: readonly string[];
   readonly handoff?: string;
+  /** Each finished item it waited on, with the handoff that item's run left (VAN-3211). */
+  readonly builtOn?: readonly string[];
   /** A note a person left for the next run after the last run's handoff, cut to a handoff's length (VAN-3065). */
   readonly next?: string;
   /** Held for this agent to resume after its run before ended unfinished (VAN-3080), until when. */
@@ -122,13 +125,6 @@ export interface QueueCard {
  * at its limit on work in flight waits (VAN-3043). An automation token is
  * offered only what lies in the workspaces its scope covers (VAN-2014).
  */
-/** The newest word for an item's next run: the last run's handoff, or a note a person left for the next run since, whole. */
-export async function lastWord(db: Db, itemId: string): Promise<{ readonly handoff?: string; readonly next?: string }> {
-  const last = await maybe<{ type: string; data: { run?: { handoff?: string }; text?: string } }>(db, `select type, data from item_events where item_id = $1 and (type = 'ran' or (type = 'noted' and data ->> 'to' = '${NEXT_ROUND}')) order by position desc limit 1`, [itemId]);
-  if (last?.type === 'ran') return last.data.run?.handoff ? { handoff: last.data.run.handoff } : {};
-  return last?.type === 'noted' && last.data.text ? { next: last.data.text } : {};
-}
-
 export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: readonly string[]; limit?: number } = {}): Promise<QueueAnswer> {
   // An agent at its budget, or its routine's, is given no work (VAN-3054).
   const stop = await budgetStop(ctx, p);
@@ -198,8 +194,9 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     if (r.files) read.push(`${r.key}#files (${r.files})`);
     const last = await lastWord(ctx.db, r.id);
     const handoff = last.handoff;
+    const built = await builtOn(ctx, p, r);
     const next = last.next ? (last.next.length > RUN_TEXT_MAX ? `${last.next.slice(0, RUN_TEXT_MAX - 1)}… (${r.key}#notes)` : last.next) : undefined;
-    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.address, read, ...(handoff ? { handoff } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}), ...(r.began && r.open_work ? { open: r.open_work } : {}), ...(r.answered ? { answered: true as const } : {}) });
+    cards.push({ key: r.key, title: r.title, state: r.state, kind: r.address, read, ...(handoff ? { handoff } : {}), ...(built.length ? { builtOn: built } : {}), ...(next ? { next } : {}), ...(r.resume_until ? { resume: clockOf(r.resume_until) } : {}), ...(r.began && r.open_work ? { open: r.open_work } : {}), ...(r.answered ? { answered: true as const } : {}) });
   }
   return { cards, total: total - skipped - (steer?.held ?? 0), ...(steer ? { steered: true, held: steer.held } : {}), ...(waiting ? { limited: waiting } : {}), ...(skipped ? { turn: skipped } : {}), ...(shelved ? { backlog: shelved } : {}) };
 }
@@ -217,6 +214,7 @@ export function queueText(q: QueueAnswer): string {
     if (c.answered) lines.push(`  answered: a person answered the question asked on it; read the answer in ${c.key}#history, and go on`);
     if (c.resume) lines.push(`  yours to resume first, until ${c.resume}: a run of yours stopped on it before it finished, and claiming it reads where it stood`);
     if (c.handoff) lines.push(`  last handoff: ${c.handoff}`);
+    for (const b of c.builtOn ?? []) lines.push(`  built on: ${b}`);
     if (c.next) lines.push(`  for the next run: ${c.next}`);
   }
   lines.push('', 'take one: vantage_item {"actions":[{"item":"<key>","claim":true}]}');
