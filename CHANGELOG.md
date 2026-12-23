@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.181.0](https://github.com/orchard-suite/vantage/compare/v7.180.0...v7.181.0) (2026-12-23)
+
+### Features
+
+* **vantage:** work out a plan's waits and order ([df8cea0](https://github.com/orchard-suite/vantage/commit/df8cea06aeb9efd142f6a9a244b0a08c6f70cd53))
+
 ## [7.180.0](https://github.com/orchard-suite/vantage/compare/v7.179.1...v7.180.0) (2026-12-23)
 
 ### Features
