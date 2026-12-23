@@ -117,6 +117,14 @@ export async function veiled<D extends Voiced>(db: Db, p: Principal, ds: readonl
   return ds.map((d) => (!d.said?.length || hears(p, mine, d) ? d : { ...d, said: [] }));
 }
 
+/** Every list a record holds. A snapshot from before a list existed holds none of it. */
+const LISTS = { aliases: [], deciders: [], authors: [], said: [], words: [], challenges: [], alternatives: [], related: [], inherits: [], retires: [], refinedBy: [], departedBy: [], governs: [] } satisfies Partial<Decision>;
+
+/** A record as a revision kept it. A snapshot holds only the fields its release knew, so a list a later release added reads as empty. */
+export function keptRecord(snapshot: Record<string, unknown>): Decision {
+  return { ...LISTS, ...snapshot } as unknown as Decision;
+}
+
 const hears = (p: Principal, mine: ReadonlySet<string>, d: Voiced): boolean => d.accepted?.userId === p.userId || (d.deciders ?? []).some((x) => mine.has(x.toLowerCase()));
 
 /** Whether this reader reads what a record's person said word for word (VAN-0030). */
