@@ -9,6 +9,7 @@
  * shared host's line is the same two routes for every person's
  * conversations, held only by the hub's own runtime, Graft.
  */
+import { HUB_TAKES } from '@vantage/host/contract';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -76,10 +77,10 @@ export function hostRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     if (!(await isRunner(ctx, p))) throw forbidden("only the hub's own runtime holds the shared host's line");
     return sharedLine(p.orgId);
   };
-  reg.add({ method: 'post', path: '/shared-host/frames', summary: "What the shared host said (ORC-0077): Graft, which runs every person's conversation in a sandbox of its own, as the host contract's frames, one to a line. Only the hub's own runtime holds this line", tag: 'floor', body: { lines: 'the frames, one each' }, responses: { '200': '{ ok }' } });
+  reg.add({ method: 'post', path: '/shared-host/frames', summary: "What the shared host said (ORC-0077): Graft, which runs every person's conversation in a sandbox of its own, as the host contract's frames, one to a line. Only the hub's own runtime holds this line. It answers what the hub takes beyond the contract's own frames (takes)", tag: 'floor', body: { lines: 'the frames, one each' }, responses: { '200': '{ ok, takes }' } });
   app.post('/shared-host/frames', async (c) => {
     await hostSaid(ctx, await shared(c), (await body(c, FramesBody)).lines);
-    return c.json({ ok: true });
+    return c.json({ ok: true, takes: HUB_TAKES });
   });
   reg.add({ method: 'get', path: '/shared-host/frames', summary: "The hub's commands to the shared host, for every person's conversations on it, as server-sent events: each event's data is one frame of the host contract. Only the hub's own runtime holds this line", tag: 'floor', responses: { '200': 'text/event-stream' } });
   app.get('/shared-host/frames', async (c) => frames(c, await shared(c)));
@@ -101,12 +102,12 @@ export function hostRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const key = machineOf(c);
     return c.json({ removed: await unnameHost(ctx.db, key) });
   });
-  reg.add({ method: 'post', path: '/hosts/:machine/frames', summary: "What a host on the caller's machine said, as the host contract's frames, one to a line, in the order it wrote them. No lines is a beat: the machine is awake", tag: 'floor', params: ['machine'], body: { lines: 'the frames, one each' }, auth: 'user', responses: { '200': '{ ok }' } });
+  reg.add({ method: 'post', path: '/hosts/:machine/frames', summary: "What a host on the caller's machine said, as the host contract's frames, one to a line, in the order it wrote them. No lines is a beat: the machine is awake. It answers what the hub takes beyond the contract's own frames (takes)", tag: 'floor', params: ['machine'], body: { lines: 'the frames, one each' }, auth: 'user', responses: { '200': '{ ok, takes }' } });
   app.post('/hosts/:machine/frames', async (c) => {
     const key = machineOf(c);
     await heldHost(ctx.db, key);
     await hostSaid(ctx, key, (await body(c, FramesBody)).lines);
-    return c.json({ ok: true });
+    return c.json({ ok: true, takes: HUB_TAKES });
   });
   reg.add({ method: 'get', path: '/hosts/:machine/frames', summary: "The hub's commands to the host on the caller's machine, as server-sent events: each event's data is one frame of the host contract. A command the host has not answered is sent again when the line opens", tag: 'floor', params: ['machine'], auth: 'user', responses: { '200': 'text/event-stream' } });
   app.get('/hosts/:machine/frames', async (c) => {

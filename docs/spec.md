@@ -2542,7 +2542,11 @@ export interface IndexTarget {
   event stream and what the host says up as lines
   (`/api/v1/hosts/<machine>/frames`), acting as the person, so a machine
   carries only its own person's conversations, and a host that says it
-  runs for someone else is refused. A command waits in the hub until the
+  runs for someone else is refused. The hub takes what a host says by
+  conversation, each one's frames in order beside the others', and one
+  write for a conversation's events in a batch; to a host it tells it
+  takes `merged`, an answer's text pieces that waited for the line come as
+  one frame (`sprout/hosted-lanes.ts`, docs/host-contract.md). A command waits in the hub until the
   host answers it and is sent again when the line opens, and every
   command is safe to take twice, so a line that drops or a machine that
   sleeps loses nothing. While the hub has not heard from the machine for

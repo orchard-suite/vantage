@@ -236,8 +236,19 @@ export interface PassedEvent {
 export interface EventFrame {
   readonly conversation: string;
   readonly n: number;
+  /** Where the frame carries several pieces of one answer's text merged, to a hub that takes `merged`: the place of the first, `n` the last's. */
+  readonly from?: number;
   readonly event: HostEvent | PassedEvent;
 }
+
+/**
+ * What a hub takes beyond the contract's own frames, as it answers each
+ * batch a host sends (ORC-0077, "How the contract grows"). `merged`: one
+ * frame may carry the pieces of one answer's text that follow each other,
+ * numbered from `from` to `n`. A host merges nothing for a hub that does
+ * not name it.
+ */
+export const HUB_TAKES: readonly string[] = ['merged'];
 
 /** A verb a host may lack: its agent app gives no way to stop a turn part way, to hand it words mid-turn, to put a question to its person, or to send events again. Every host does the other four. A host that cannot answer never asks. */
 export type Optional = 'interrupt' | 'steer' | 'answer' | 'stream';
@@ -401,6 +412,7 @@ export function parseFromHost(line: string): FromHost | undefined {
   if ('hello' in o) return helloOf(o);
   if ('re' in o) return replyFits(o) ? (o as unknown as Reply) : undefined;
   if (!filled(o, 'conversation') || !count(o, 'n') || o['n'] === 0 || !isObject(o['event'])) return undefined;
+  if (o['from'] !== undefined && !(count(o, 'from') && (o['from'] as number) >= 1 && (o['from'] as number) <= (o['n'] as number))) return undefined;
   const e = o['event'];
   if (eventFits(e)) return o as unknown as EventFrame;
   // A kind this side does not know is a newer host's: its place is kept, and nothing else. A known kind that does not fit is no frame.

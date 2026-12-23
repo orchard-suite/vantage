@@ -31,6 +31,7 @@ import { recordHostedTurn, settleHostedTurn, type HostedEnd } from './hosted-tur
 import { bodyOf, onlyShows } from './hosted-events.ts';
 import { tellAway } from './hosted-away.ts';
 import { sessionStart } from './rewind.ts';
+import { lanesOf } from './hosted-lanes.ts';
 import { recallBefore } from './hosted-recall.ts';
 
 /** Where a machine's line hears that a command waits for it. */
@@ -420,7 +421,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
       // Events count only while the conversation is open: one that comes after the hub stopped it is of a session the hub let go.
       if (at.state !== 'open') break;
       if (place >= 0 && f.n <= place) continue;
-      if (place >= 0 && f.n > place + 1) {
+      // A gap, or pieces merged into one frame that begin among those the hub took, ask the host for what follows.
+      if (place >= 0 && (f.from ?? f.n) !== place + 1) {
         if (!(await maybe(tx, "select 1 as asked from sprout_host_commands where conversation_id = $1 and command ->> 'do' = 'stream'", [at.id]))) await put(tx, at, { do: 'stream', conversation: at.id, after: place });
         break;
       }
@@ -559,25 +561,11 @@ export async function hostSaid(ctx: AppContext, key: Line, lines: readonly strin
     if (!f) ctx.log.warn('sprout.host.frame.unread', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, bytes: line.length });
     return f ? [f] : [];
   });
-  for (let i = 0; i < frames.length; ) {
-    const f = frames[i]!;
-    if (isHello(f)) await greeted(ctx, key, f);
-    else if (isReply(f)) await replied(ctx, key, f);
-    if (!isEvent(f)) {
-      i++;
-      continue;
-    }
-    // The events of one conversation that came together are written together.
-    let j = i;
-    const run: EventFrame[] = [];
-    for (; j < frames.length; j++) {
-      const g = frames[j]!;
-      if (!isEvent(g) || g.conversation !== f.conversation) break;
-      run.push(g);
-    }
-    await happened(ctx, key, f.conversation, run);
-    i = j;
-  }
+  const { hellos, lanes } = await lanesOf(ctx.db, frames);
+  for (const f of hellos) await greeted(ctx, key, f);
+  // Each conversation goes on beside the others, in its own order (hosted-lanes.ts).
+  const went = await Promise.allSettled(lanes.map(async (parts) => { for (const p of parts) await ('reply' in p ? replied(ctx, key, p.reply) : happened(ctx, key, p.events[0]!.conversation, p.events)); }));
+  for (const w of went) if (w.status === 'rejected') throw w.reason;
   if (key.userId === undefined) await letIn(ctx, key.orgId);
 }
 
