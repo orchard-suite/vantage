@@ -2,7 +2,8 @@
  * What a host hands its agent for one message of the person's (ORC-0077
  * point 3): the words as Sprout reads them, in the order a person's own
  * words go to their agent. What the conversation was opened from goes
- * once, before the first words; how each card it left ended since
+ * once, before the first words, and what was said before goes ahead of
+ * it to a session new to the conversation; how each card it left ended since
  * (GRF-2014); the person's words, with what they quoted bound to its
  * comment and what a door handed in after them; then, for a resumed turn,
  * what the turn cut short had done. On the shared host the day where the
@@ -66,12 +67,12 @@ export interface HandedIn {
   readonly job_run: string | null;
 }
 
-/** The words for a message. `shared` is a conversation on the shared host, which runs Sprout: its words read as Sprout's own always have. */
-export async function wordsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean): Promise<string> {
+/** The words for a message. `shared` is a conversation on the shared host, which runs Sprout: its words read as Sprout's own always have. `past` is what was said before, for a session that knows none of it (hosted-recall.ts). */
+export async function wordsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<string> {
   const [about, told] = [await untoldAbout(tx, at.id), await untoldActs(tx, at.id)];
   const words = withPoints(shared ? expandQuotesForModel(m.text) : quotesToPlainText(m.text), m.points);
   const said = m.resumes ? resumeText(words, false, await turnSoFar(tx, at.id, m.resumes)) : words;
-  const text = [about ? aboutText(about) : '', told ?? '', said].filter((x) => x).join('\n\n');
+  const text = [past ?? '', about ? aboutText(about) : '', told ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (!shared || at.job_run !== null) return text;
   const zone = zoneOf((await readPrefs(tx, at.user_id))['time.zone'], ctx.config.TIME_ZONE, m.zone);
@@ -104,8 +105,8 @@ export async function awayTurn(tx: Db, conversationId: string, turn: string): Pr
 }
 
 /** A message as its host is handed it: its words, the files it carries, what its turn may take, and whether it runs with its person away. The command fits each to what its host can do. */
-export async function handed(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits; away?: true }> {
-  const words = await wordsFor(ctx, tx, at, m, shared);
+export async function handed(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits; away?: true }> {
+  const words = await wordsFor(ctx, tx, at, m, shared, past);
   // A file's path is the shared host's to fetch.
   const files = shared ? filesOf(at.id, m) : [];
   const limits = await limitsFor(ctx, tx, at, shared, m.background);

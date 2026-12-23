@@ -31,6 +31,7 @@ import { recordHostedTurn, settleHostedTurn, type HostedEnd } from './hosted-tur
 import { bodyOf, onlyShows } from './hosted-events.ts';
 import { tellAway } from './hosted-away.ts';
 import { sessionStart } from './rewind.ts';
+import { recallBefore } from './hosted-recall.ts';
 
 /** Where a machine's line hears that a command waits for it. */
 export const HOST_CHANNEL_PREFIX = 'vantage_sprout_host';
@@ -73,7 +74,8 @@ interface Hosted {
   readonly cap: number;
   session: string | null; n: number;
   turn: string | null; held: string | null;
-  fresh: boolean;
+  /** Its session is new to it: the next message it is handed carries what was said before (hosted-recall.ts). */
+  recall: boolean;
 }
 
 interface Waiting extends Handed {
@@ -90,7 +92,7 @@ const QUEUED = `select ${HANDED}, q.fresh, q.scheduled, q.steered from sprout_qu
 async function lock(tx: Db, id: string, cap: number): Promise<Hosted | undefined> {
   return maybe<Hosted>(
     tx,
-    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.job_run, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.fresh, $2::int as cap
+    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.job_run, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, $2::int as cap
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
       where h.conversation_id = $1 and c.host is not null for update of h`,
     [id, cap],
@@ -127,7 +129,7 @@ async function tellFull(tx: Db, at: Hosted): Promise<void> {
 }
 
 /** Keeps a change to where the conversation stands, on the row and on the copy in hand. */
-async function keep(tx: Db, at: Hosted, change: Partial<Pick<Hosted, 'state' | 'session' | 'n' | 'turn' | 'held' | 'fresh'>>): Promise<void> {
+async function keep(tx: Db, at: Hosted, change: Partial<Pick<Hosted, 'state' | 'session' | 'n' | 'turn' | 'held' | 'recall'>>): Promise<void> {
   const keys = Object.keys(change) as (keyof typeof change)[];
   if (keys.length === 0) return;
   Object.assign(at, change);
@@ -147,17 +149,21 @@ interface Sending {
   readonly tx: Db;
 }
 
-/** A message as the conversation's host is handed it (hosted-words.ts). */
-const handedTo = (o: Sending, at: Hosted, m: Handed): ReturnType<typeof handed> => handed(o.ctx, o.tx, at, m, at.host === SHARED_HOST);
+/** A message as the conversation's host is handed it (hosted-words.ts): the first of a session new to the conversation carries what was said before. */
+async function handedTo(o: Sending, at: Hosted, m: Handed): ReturnType<typeof handed> {
+  const past = at.recall ? await recallBefore(o.tx, at.id, m.id) : undefined;
+  if (at.recall) await keep(o.tx, at, { recall: false });
+  return handed(o.ctx, o.tx, at, m, at.host === SHARED_HOST, past);
+}
 
-/** Opens the conversation on its host: in the session the host kept, or a new one, and says it opens there until the host says it is open, not that its agent works. One its person has no place for waits, closed, until one of theirs goes quiet. */
-async function open(tx: Db, at: Hosted, text: string): Promise<void> {
+/** Opens the conversation on its host: in the session the host kept, or a new one (always, `anew`), and says it opens there until the host says it is open, not that its agent works. One its person has no place for waits, closed, until one of theirs goes quiet. */
+async function open(tx: Db, at: Hosted, text: string, anew = false): Promise<void> {
   if (await full(tx, at)) return tellFull(tx, at);
   const person = await personOf(tx, at.user_id);
   const name = await hostName(tx, at, text);
   // The shared host runs each conversation on the template it was started on; a machine runs the one agent it has.
   const on = at.host === SHARED_HOST && at.template ? { template: at.template } : {};
-  const from = await resumeFrom(tx, at);
+  const from = anew ? undefined : await resumeFrom(tx, at);
   // Gone back to before the first message: the session that follows knows nothing said.
   if (from && from.at === null && !from.fork) await keep(tx, at, { session: null });
   const session = from?.fork ? from.session : at.session;
@@ -246,7 +252,7 @@ async function step(o: Sending, at: Hosted): Promise<void> {
     // The person began again: the session ends, and this message opens one that knows nothing said before.
     if (at.state === 'open') await put(tx, at, { do: 'stop', conversation: at.id });
     await keep(tx, at, { state: 'closed', session: null });
-  } else if (at.state === 'open' && (await sessionStart(tx, at.id))) {
+  } else if (at.state === 'open' && (await sessionStart(tx, at.id, true))) {
     // The person went back since the last turn: the open session ends, and the next goes on from the point gone back to.
     await put(tx, at, { do: 'stop', conversation: at.id });
     await keep(tx, at, { state: 'closed' });
@@ -255,11 +261,10 @@ async function step(o: Sending, at: Hosted): Promise<void> {
   const turn = `trn_${randomId()}`;
   await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [
-    ...(next.steered !== null ? [] : [{ kind: 'sent' as const, id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}), ...(next.scheduled ? { hub: true as const } : {}), ...(next.fresh || at.fresh ? { fresh: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.resumes ? { resumes: next.resumes } : {}), ...(next.attachments?.length ? { attachments: next.attachments } : {}), ...(next.background ? { background: next.background } : {}) }]),
+    ...(next.steered !== null ? [] : [{ kind: 'sent' as const, id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}), ...(next.scheduled ? { hub: true as const } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.resumes ? { resumes: next.resumes } : {}), ...(next.attachments?.length ? { attachments: next.attachments } : {}), ...(next.background ? { background: next.background } : {}) }]),
     ...(at.title ? [] : [{ kind: 'titled' as const, title: titleFrom(quotesToPlainText(next.text) || next.points?.subject || next.attachments?.map((a) => a.name).join(', ') || '') }]),
     { kind: 'state', state: 'working' },
   ]);
-  if (at.fresh) await keep(tx, at, { fresh: false });
   await put(tx, at, { do: 'send', conversation: at.id, turn, message: next.id, ...(await handedTo(o, at, next)) });
 }
 
@@ -344,7 +349,7 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
     if (c.do === 'start' || c.do === 'resume') {
       if (at.state !== 'opening') return;
       if (r.ok) {
-        await keep(tx, at, { state: 'open', session: r.session ?? at.session, n: 0 });
+        await keep(tx, at, { state: 'open', session: r.session ?? at.session, n: 0, ...(c.do === 'start' ? { recall: true } : {}) });
         await appendIn(tx, at.id, [{ kind: 'opening', on: null }]);
         // The conversation's template is the agent that opened it: a later change of the machine's agent leaves it.
         if (key.userId === undefined) await tx.query('update sprout_conversation_rows c set template = s.agent from sprout_shared_hosts s where c.id = $1 and c.template is null and s.org_id = c.org_id', [at.id]);
@@ -358,10 +363,9 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
         return step({ ctx, tx }, at);
       }
       if (c.do === 'resume' && r.why === 'no-session') {
-        // The host let the session go: the conversation goes on in a new one, and says it knows nothing said before.
-        await keep(tx, at, { state: 'closed', session: null, fresh: true });
-        const text = (await maybe<{ text: string }>(tx, "select q.text from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken') order by q.created_at limit 1", [at.id]))?.text ?? '';
-        return open(tx, at, text);
+        // The host let the session go, its own or the one it was to fork: the conversation goes on in a new one, told what was said before.
+        await keep(tx, at, { state: 'closed', session: null });
+        return open(tx, at, (await maybe<{ text: string }>(tx, "select q.text from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken') order by q.created_at limit 1", [at.id]))?.text ?? '', true);
       }
       await keep(tx, at, { state: 'closed' });
       await untime(tx, at);

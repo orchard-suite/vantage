@@ -2528,7 +2528,12 @@ export interface IndexTarget {
   suggestions, tasks, compaction, usage limits, pictures by path, and the
   journal line); and Sprout's own instructions are the hub's one kernel,
   read back as the conversation's `chat` (`sprout/shared-back.ts`), so no
-  template holds a copy. A web fetch there goes through Graft's gate,
+  template holds a copy. A session new to the conversation, from a
+  sandbox that was lost, a session its host let go, or a chat that began
+  in the hub, reads what was said before from the hub's record with its
+  first message (`sprout/hosted-recall.ts`): what the person still sees,
+  the newest of it where it runs long, so the chat never starts over knowing
+  nothing while the hub keeps its words. A web fetch there goes through Graft's gate,
   under the estate's web settings, which the read-back carries. `@Sprout`
   in a comment, and a chief of staff's wake, open or reach the
   conversation where a chat that names no place runs, and its host hears
