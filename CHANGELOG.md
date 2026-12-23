@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.21](https://github.com/orchard-suite/vantage/compare/v7.161.20...v7.161.21) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** read a tree whole and own at once ([38dd4d2](https://github.com/orchard-suite/vantage/commit/38dd4d22dbc74506c08409bd37d4c5382e39be70))
+
 ## [7.161.20](https://github.com/orchard-suite/vantage/compare/v7.161.19...v7.161.20) (2026-12-23)
 
 ### Bug Fixes
