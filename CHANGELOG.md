@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.20](https://github.com/orchard-suite/vantage/compare/v7.161.19...v7.161.20) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** open each bench person's today first ([813a1d8](https://github.com/orchard-suite/vantage/commit/813a1d864bf0cbafd7b30c5f0cf77b68ed5f91fa))
+
 ## [7.161.19](https://github.com/orchard-suite/vantage/compare/v7.161.18...v7.161.19) (2026-12-23)
 
 ### Bug Fixes
