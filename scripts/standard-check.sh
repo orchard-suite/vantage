@@ -10,7 +10,9 @@
 # when they are not yet, as the MCP server's start does, so the first
 # session after an update says its line too. Silent outside a mapped
 # repository, without bun, when the install fails, and when this machine
-# is signed in to another hub or to none. An install from the published
+# is signed in to another hub or to none. A repository no map places, whose
+# vantage.yaml names a registry, is in the space that holds that registry
+# on the hub the session is signed in to, as in a sandbox. An install from the published
 # zip runs the same command bundled beside this script (vantage-hooks.js).
 set -u
 dir="${1:-${CLAUDE_PROJECT_DIR:-$PWD}}"
@@ -21,12 +23,21 @@ field() { printf '%s\n' "$resolved" | sed -n "s/^$1: //p" | head -1; }
 [ "$(field pointer)" = "present" ] || exit 0
 hub="$(field hub)"
 workspace="$(field workspace)"
-[ -n "$hub" ] && [ -n "$workspace" ] || exit 0
+registry="$(field decisions)"
+# Where no map names the repository's space, as in a sandbox, the space is
+# the one that holds the registry its vantage.yaml names, on the session's hub.
+if [ -n "$hub" ] && [ -n "$workspace" ]; then
+  set -- --hub "$hub" --workspace "$workspace"
+elif [ -z "$hub" ] && [ -z "$workspace" ] && [ -n "$registry" ]; then
+  set -- --registry "$registry"
+else
+  exit 0
+fi
 command -v bun >/dev/null 2>&1 || exit 0
 kinds="$(printf '%s,%s' "$(field roadmap)" "$(field work)")"
 if [ -f "$here/vantage-hooks.js" ]; then
-  exec bun "$here/vantage-hooks.js" standard --hub "$hub" --workspace "$workspace" --kinds "$kinds" 2>/dev/null
+  exec bun "$here/vantage-hooks.js" standard "$@" --kinds "$kinds" 2>/dev/null
 fi
 [ -f "$here/../packages/cli/src/main.ts" ] || exit 0
 [ -d "$here/../node_modules" ] || (cd "$here/.." && bun install --frozen-lockfile >/dev/null 2>&1) || exit 0
-exec bun "$here/../packages/cli/src/main.ts" standard --hub "$hub" --workspace "$workspace" --kinds "$kinds" 2>/dev/null
+exec bun "$here/../packages/cli/src/main.ts" standard "$@" --kinds "$kinds" 2>/dev/null
