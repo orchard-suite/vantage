@@ -5,7 +5,7 @@
  * file store, item events by source, processes, and what the hub holds
  * from the census, with what cleanup would free.
  */
-import { PARTS } from '../load/work.ts';
+import { PARTS, type Part } from '../load/work.ts';
 import type { JobLine, LoadView, SplitLine, Timed } from '../load/view.ts';
 import type { CensusView } from '../load/view-census.ts';
 import { bytes, count, took } from '../load/signals.ts';
@@ -69,18 +69,18 @@ function callers(v: LoadView): LoadBlock[] {
   return [grid('minmax(260px,3fr) repeat(6,minmax(64px,1fr))', ['Caller', 'Calls', 'Share', 'Time', 'Failed', 'Refused', 'Sent'], rows, 'Nobody called in this window.')];
 }
 
-const PART_WORDS: Record<string, string> = { db: 'Database', files: 'File store', render: 'Drawing', search: 'Search', outbound: 'Calls out', own: 'Own code' };
+const PART_WORDS: Record<Part | 'own', string> = { db: 'Database', pool: 'Waiting for a connection', files: 'File store', render: 'Drawing', search: 'Search', outbound: 'Calls out', own: 'Own code' };
 
 /** Where one kind of work's time goes, a piece: each part, then its statements and rows. */
 export function splitWords(s: SplitLine): string {
   const of = s.count || 1;
-  const parts = ([...PARTS, 'own'] as const).filter((k) => s.parts[k]).sort((a, b) => s.parts[b] - s.parts[a]).map((k) => `${PART_WORDS[k]!.toLowerCase()} ${took(s.parts[k] / of)}`);
+  const parts = ([...PARTS, 'own'] as const).filter((k) => s.parts[k]).sort((a, b) => s.parts[b] - s.parts[a]).map((k) => `${PART_WORDS[k].toLowerCase()} ${took(s.parts[k] / of)}`);
   return `${took(s.ms / of)} each${parts.length ? `: ${parts.join(', ')}` : ''}${s.statements ? `; ${count(s.statements / of)} statements, ${count(s.rows / of)} rows` : ''}`;
 }
 
 function slow(v: LoadView, zone: string): LoadBlock[] {
   const rows = v.slow.map((s) => {
-    const parts = Object.entries(s.parts).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${PART_WORDS[k] ?? k} ${took(n)}`).join(', ');
+    const parts = Object.entries(s.parts).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${PART_WORDS[k as Part | 'own'] ?? k} ${took(n)}`).join(', ');
     return [name(s.name, parts), whenSaid(s.at, zone, 'minute'), s.caller, took(s.ms), s.status === null ? s.kind : String(s.status)];
   });
   return [grid('minmax(260px,3fr) minmax(110px,1fr) minmax(140px,1.4fr) 80px 70px', ['What, and where its time went', 'When', 'Caller', 'Took', 'Status'], rows, 'No call took two seconds or more in this window.')];
