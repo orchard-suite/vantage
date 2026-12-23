@@ -20,6 +20,7 @@ import { placedById, refOf, setRevision, type DecisionFields, type LinkRow, type
 import { present, recordUrl } from './read.ts';
 import { contentText } from './revision-text.ts';
 import type { Decision, DecisionPatch, Governs, Position } from './types.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** A patch's fields in the text form's words, for the answer and the record's header. */
 const WORDS: Readonly<Record<string, string>> = { decidedOn: 'decided' };
@@ -88,7 +89,7 @@ export async function proposeRevision(ctx: AppContext, p: Principal, row: Placed
 async function tellRulers(ctx: AppContext, p: Principal, row: PlacedRow, r: PendingRevisionRow, by: string): Promise<void> {
   try {
     const rulers = (await authorityOf(ctx.db, p.orgId, [row])).get(row.id)?.rulers ?? [];
-    const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [row.workspace_id]))[0]?.slug ?? '';
+    const ws = (await workspaceById(ctx.db, row.workspace_id))?.slug ?? '';
     const ref = refOf(row);
     await notifyHearers(
       ctx,
@@ -119,7 +120,7 @@ export async function markClash(ctx: AppContext, p: Principal, row: PlacedRow, c
 async function tellProposer(ctx: AppContext, p: Principal, row: PlacedRow, r: PendingRevisionRow): Promise<void> {
   if (r.by === p.userId) return;
   try {
-    const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [row.workspace_id]))[0]?.slug ?? '';
+    const ws = (await workspaceById(ctx.db, row.workspace_id))?.slug ?? '';
     const ref = refOf(row);
     await notifyHearers(
       ctx,

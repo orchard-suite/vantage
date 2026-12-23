@@ -11,19 +11,35 @@ import { hostname } from 'node:os';
 import type { Db } from '../db/db.ts';
 import type { BlobStore } from '../blob/blob.ts';
 import type { RenderPool } from '../render/pool.ts';
-import { timed } from './work.ts';
-import { forgetAll, seen } from './loader.ts';
+import { timed, trip } from './work.ts';
+import { forgetChange, seen, type Change } from './loader.ts';
 import type { Ledger } from './ledger.ts';
 import type { Load } from './load.ts';
 import { processSampler, type ProcessSample } from '@vantage/connectors';
 
 export function measuredDb(db: Db, load: Load): Db {
   const outside = load.unnamed;
-  const wrap = (d: Db): Db => ({
-    query: <T extends object>(text: string, params?: readonly unknown[]) => (seen(text), timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length, text)),
-    exec: (text) => (seen(text), timed('db', () => d.exec(text), outside, undefined, text)),
-    // What a transaction wrote is in or gone once it ends; the request's loader reads again either way.
-    transaction: (fn) => d.transaction((tx) => fn(wrap(tx))).finally(forgetAll),
+  /** What a transaction wrote, so a rollback forgets only those asks. */
+  interface Wrote {
+    tables: Set<string>;
+    all: boolean;
+  }
+  const note = (wrote: Wrote | undefined, change: Change): void => {
+    if (!wrote || !change) return;
+    if (change === 'all') wrote.all = true;
+    else for (const t of change) wrote.tables.add(t);
+  };
+  const wrap = (d: Db, wrote?: Wrote): Db => ({
+    query: <T extends object>(text: string, params?: readonly unknown[]) => (note(wrote, seen(text)), trip(), timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length, text)),
+    exec: (text) => (note(wrote, seen(text)), trip(), timed('db', () => d.exec(text), outside, undefined, text)),
+    // What a transaction read after its writes is what it kept, once it commits; a rollback takes its writes away, and the request reads those tables again.
+    transaction: (fn) => {
+      const mine: Wrote = wrote ?? { tables: new Set(), all: false };
+      return d.transaction((tx) => fn(wrap(tx, mine))).catch((err: unknown) => {
+        forgetChange(mine.all ? 'all' : mine.tables);
+        throw err;
+      });
+    },
     // A listener's handler is a piece of work of its own, named for its channel.
     listen: (channel, handler) => d.listen(channel, (payload) => load.heard(channel, () => handler(payload))),
     notify: (channel, payload) => d.notify(channel, payload),

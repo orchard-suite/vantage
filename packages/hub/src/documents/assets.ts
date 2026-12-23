@@ -20,6 +20,7 @@ import { workspaceIconMap, workspaceIcons } from '../workspace-icons.ts';
 import type { ResourceData } from '../render/resources.ts';
 import type { Principal } from '../auth/principal.ts';
 import { namedFile } from '../uploads.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export interface Attachment {
   /** The path the document names, relative to it. */
@@ -237,7 +238,7 @@ export async function resourceInputs(ctx: AppContext, scope: { orgId: string; wo
   // A document written in the same pass stands in until the workspace holds it.
   const others = { ...Object.fromEntries(Object.entries(scope.together ?? {}).filter(([slug]) => slug !== scope.self)), ...held };
   const away = { ...(Object.keys(others).length ? { others } : {}), ...(scope.self !== undefined ? { self: scope.self } : {}), ...(readers.length ? { readers } : {}) };
-  const slug = isDeck ? (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [scope.workspaceId]))[0]?.slug : undefined;
+  const slug = isDeck ? (await workspaceById(ctx.db, scope.workspaceId))?.slug : undefined;
   if (slug === undefined) return { files, icons: pack.icons, key, ...away };
   const styles = await stylesFor(ctx, scope.orgId, slug, scope.yaml!);
   lap('styles');

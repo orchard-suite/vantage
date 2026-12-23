@@ -41,6 +41,7 @@ import { RELEASED_READ, type Shipped } from './released-queue.ts';
 import type { Owed } from './showcase-queue.ts';
 import { INTAKE_READ, type Taken } from './intake-queue.ts';
 import { BACKGROUND_WRITERS } from '../journal/writers.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** The type of the event a fire sends. */
 export const JOB_FIRED = 'vantage.job.fired';
@@ -225,7 +226,7 @@ function matchesItem(t: JobTrigger, type: string, kindId: string, kinds: readonl
   return t.on === 'item' && t.events.includes(type as never) && (!kinds || kinds.includes(kindId));
 }
 
-const slugOf = async (db: Db, workspaceId: string): Promise<string | undefined> => (await maybe<{ slug: string }>(db, 'select slug from workspaces where id = $1', [workspaceId]))?.slug;
+const slugOf = async (db: Db, workspaceId: string): Promise<string | undefined> => (await workspaceById(db, workspaceId))?.slug;
 
 /** Whether a clock time (`HH:MM`, the estate's) is the minute containing `at`. */
 const atClock = (clock: string, at: Date): boolean => cronMatches(`${Number(clock.slice(3))} ${Number(clock.slice(0, 2))} * * *`, at);
@@ -417,7 +418,7 @@ export async function fireInstall(ctx: AppContext, i: Install, person: string | 
   // A job that starts after its person's other job waits for that run to end (VAN-3217); a hold of its own comes first.
   const waitsOn = !held && waits ? waits.key : null;
   const holds = held ?? (waitsOn ? startsAfter(waits!.job) : undefined);
-  const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [i.workspaceId]))[0]!.slug;
+  const ws = (await workspaceById(ctx.db, i.workspaceId))!.slug;
   const address = person ? ((await maybe<{ email: string | null }>(ctx.db, 'select lower(email) as email from users where id = $1', [person]))?.email ?? null) : null;
   if (person && !address) return { install: i.id, person, skipped: 'its person has no sign-in address' };
   const fireId = ulid();

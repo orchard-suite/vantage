@@ -44,6 +44,7 @@ import { hearRuns, RUNS_EVENT } from '../catalog/runs.ts';
 import { hearTickets, TRACKER_EVENT } from '../sources/mirror-heard.ts';
 import { FORGE_EVENT, hearPush } from '../sources/forge-heard.ts';
 import { catalogThing, ENTITIES_EVENT, hearThings, THINGS_EVENT } from '../tracking/step-wake.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** The one type of event the door takes. */
 export const REQUEST_EVENT = 'vantage.request.filed';
@@ -150,7 +151,7 @@ export async function takeEvent(ctx: AppContext, p: Principal, raw: unknown): Pr
   const d = data.data;
   const kinds = [];
   const works = await appKindIds(ctx.db, app);
-  const home = (await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [app.workspace_id]))?.slug;
+  const home = (await workspaceById(ctx.db, app.workspace_id))?.slug;
   const asked = d.kind ? await kindNamed(ctx.db, p.orgId, d.kind, home) : undefined;
   for (const id of asked ? [asked.id] : works) {
     const k = await kindById(ctx.db, id);

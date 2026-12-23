@@ -26,6 +26,7 @@ import { undoRun } from '../tracking/undo.ts';
 import type { ItemState } from '../tracking/state.ts';
 import { runHref } from '../floor/words.ts';
 import { overrides } from '../roles.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export type ActKind = 'made' | 'moved' | 'ticked';
 
@@ -121,8 +122,8 @@ async function hrefOf(db: Db, a: ActRow): Promise<string | undefined> {
     return d ? `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}` : undefined;
   }
   // A journal day, or a passage of one: <workspace>/<day>, and for a passage its digest after that.
-  const w = await maybe<{ slug: string }>(db, 'select slug from workspaces where id = $1 and disabled_at is null', [a.workspace_id]);
-  return w ? `/w/${encodeURIComponent(w.slug)}?tab=journal&day=${encodeURIComponent(id.split('/')[1] ?? '')}` : undefined;
+  const w = await workspaceById(db, a.workspace_id);
+  return w && !w.disabled_at ? `/w/${encodeURIComponent(w.slug)}?tab=journal&day=${encodeURIComponent(id.split('/')[1] ?? '')}` : undefined;
 }
 
 /** The most acts and runs the Desk lists. */

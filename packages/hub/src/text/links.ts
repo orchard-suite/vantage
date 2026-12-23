@@ -17,6 +17,7 @@ import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { refOf } from '../decisions/repo.ts';
 import { resolveRecords } from '../identity/records.ts';
 import { termsNamed, termTitle, visibleTerms, type TermWorkspace } from '../glossary/reach.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 const at = (ctx: Pick<AppContext, 'config'>, ...parts: string[]): string => `${ctx.config.PUBLIC_URL}/w/${parts.map(encodeURIComponent).join('/')}`;
 
@@ -46,7 +47,7 @@ export const boardLink = (ctx: Pick<AppContext, 'config'>, workspace: string, ki
 
 /** The slug of a workspace by its id, for a thing that knows only the id. */
 export async function workspaceSlug(ctx: AppContext, id: string): Promise<string> {
-  return (await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [id]))?.slug ?? '';
+  return (await workspaceById(ctx.db, id))?.slug ?? '';
 }
 
 /** A thing a key names, for its reader. */

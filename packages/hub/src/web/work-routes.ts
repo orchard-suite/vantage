@@ -95,6 +95,7 @@ import { statusOutline, statusThing } from '../status/write.ts';
 import { insightView } from './insight-view.ts';
 import { isInsight } from '../insights/insight.ts';
 import { scopeNamed, scopeText } from '../scopes/repo.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** An item's scope as a person says it, from the tree; undefined for none, or one the tree does not hold. */
 /** The space's task list as the item page offers it for a question: its address, and the move from its first state to done. */
@@ -400,7 +401,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = c.get('principal');
     if (!p) throw unauthorized();
     const f = await findItem(ctx, p, c.req.param('key'));
-    const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [f.item.workspaceId]);
+    const ws = await workspaceById(ctx.db, f.item.workspaceId);
     if (ws && ws.slug !== c.req.param('workspace')) return c.redirect(`${itemUrl(ws.slug, f.item.key)}/parts`);
     const workspace = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
     if (!workspace) throw new HttpError(404, `no item ${f.item.key} that you may see`);

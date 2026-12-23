@@ -14,7 +14,7 @@
  * A git identity a person's catalog entry lists is one of their addresses
  * too (VAN-3098), so a commit by it counts for them.
  */
-import { byIds } from '../load/loader.ts';
+import { byIds, once } from '../load/loader.ts';
 import { normalAddress, type PersonAddress } from './address.ts';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
@@ -63,9 +63,11 @@ export async function addressesOf(db: Db, userId: string): Promise<string[]> {
 export async function accountNames(db: Db, orgId: string, names: readonly string[]): Promise<Map<string, string>> {
   const want = addressesIn(names);
   if (!want.length) return new Map();
-  const rows = await db.query<{ address: string; account: string }>(
-    'select a.address, lower(u.email) as account from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and a.address = any($2::text[]) and u.email is not null',
-    [orgId, want],
+  const rows = await once(`account-names\n${orgId}\n${[...want].sort().join(',')}`, ['person_addresses', 'users'], () =>
+    db.query<{ address: string; account: string }>(
+      'select a.address, lower(u.email) as account from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and a.address = any($2::text[]) and u.email is not null',
+      [orgId, want],
+    ),
   );
   const account = new Map(rows.map((r) => [r.address, r.account]));
   return new Map(names.flatMap((n) => {

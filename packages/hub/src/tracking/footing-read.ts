@@ -14,6 +14,7 @@ import type { Footing, Judged, Pin, Pinned } from './footing.ts';
 import { parentOf, type ItemState } from './state.ts';
 import { STALE } from './sql-rules.ts';
 import { releaseName } from './shipped.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** The rels whose boxes an item rests on. */
 const BOX_RELS = ['adds', 'changes', 'retires'];
@@ -122,7 +123,7 @@ export async function movedUnder(ctx: Pick<AppContext, 'db' | 'config'>, item: {
     if (rows.length) {
       const last = (await ctx.db.query<{ version: number }>("select max(version) as version from standard_editions where org_id = $1 and scope = $2 and state = 'published'", [item.orgId, f.standard.scope]))[0]!.version;
       const lines = [...new Set(rows.flatMap((e) => e.changes.filter((c) => c.what === 'line').map((c) => `${c.ref} ${c.change}`)))];
-      const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [item.workspaceId]))[0]?.slug;
+      const ws = (await workspaceById(ctx.db, item.workspaceId))?.slug;
       out.push({ name: `standard/${scopeName(f.standard.scope)}@${last}`, url: ws ? standardLink(ctx, ws) : null, change: `lines moved since edition ${f.standard.v}: ${lines.join(', ')}`, now: { standard: { scope: f.standard.scope, v: last } } });
     }
   }

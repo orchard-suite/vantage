@@ -184,7 +184,11 @@ export async function documentHidden(db: Db, p: Reader, documentId: string): Pro
 export const ACCESS_TABLES = ['documents', 'folders', 'restrictions', 'bundle_members', 'sensitive_marks', 'things'];
 
 /** What one reader may not see in a workspace, read once a call: what restrictions keep from them, and, for a reader who comes in by a bundle, what no bundle of theirs holds or what is sensitive. A workspace with neither hides nothing. */
-export async function hiddenIn(db: Db, p: Reader, workspaceId: string): Promise<Hidden> {
+export function hiddenIn(db: Db, p: Reader, workspaceId: string): Promise<Hidden> {
+  return once(`hidden-in\n${workspaceId}\n${p.userId}\n${[...p.teamIds].sort().join(',')}\n${p.bundle ?? ''}`, [...ACCESS_TABLES, 'grants', 'workspaces'], () => readHidden(db, p, workspaceId));
+}
+
+async function readHidden(db: Db, p: Reader, workspaceId: string): Promise<Hidden> {
   const who = [p.userId, [...p.teamIds], p.bundle ?? null] as const;
   const rows = await db.query<{ kind: RestrictKind; id: string; readers: NamedReader[] }>('select target_kind as kind, target_id as id, readers from restrictions where workspace_id = $1', [workspaceId]);
   const kept = rows.filter((r) => !r.readers.some((x) => (x.kind === 'user' && x.id === p.userId) || (x.kind === 'team' && p.teamIds.includes(x.id))));

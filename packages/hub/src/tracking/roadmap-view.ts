@@ -34,6 +34,7 @@ import { inFlight } from './streams.ts';
 import { programNext } from './next.ts';
 import { restOf } from './worked.ts';
 import { pulseOf, pulseWords } from './pulse.ts';
+import { once } from '../load/loader.ts';
 
 /** The most items one roadmap draws; a kind past it is read as a list. */
 export const ROADMAP_MAX = 400;
@@ -291,11 +292,14 @@ const MILESTONES_MAX = 12;
 /** The milestone named, or else every open one the kind's items work toward, soonest first (VAN-3053), each with its chain kept to the keys drawn. */
 async function milestonesOf(ctx: AppContext, reach: ReachOf, orgId: string, kindIds: readonly string[], keyOf: ReadonlyMap<string, string>, toward: string | undefined): Promise<RoadmapMilestone[]> {
   const vis = visibleWhere(reach, 3);
-  const rows = await ctx.dbRead.query<{ id: string; key: string; title: string }>(
-    toward
-      ? `select i.id, i.key, i.title from items i where i.org_id = $1 and i.key = $2 and ${vis.sql}`
-      : `select distinct m.id, m.key, m.title from item_links l join items s on s.id = l.item_id join items m on m.id = l.target join items i on i.id = m.id where l.rel = 'toward' and s.org_id = $1 and s.kind_id = any($2::text[]) and m.class in ('not-started', 'in-progress') and ${vis.sql}`,
-    [orgId, toward ?? [...kindIds], ...vis.params],
+  const args = [orgId, toward ?? [...kindIds], ...vis.params];
+  const rows = await once(`roadmap-milestones\n${JSON.stringify(args)}`, ['items', 'item_rows', 'item_links'], () =>
+    ctx.dbRead.query<{ id: string; key: string; title: string }>(
+      toward
+        ? `select i.id, i.key, i.title from items i where i.org_id = $1 and i.key = $2 and ${vis.sql}`
+        : `select distinct m.id, m.key, m.title from item_links l join items s on s.id = l.item_id join items m on m.id = l.target join items i on i.id = m.id where l.rel = 'toward' and s.org_id = $1 and s.kind_id = any($2::text[]) and m.class in ('not-started', 'in-progress') and ${vis.sql}`,
+      args,
+    ),
   );
   if (!rows.length) return [];
   const fc = await forecastOf(ctx.db, orgId);

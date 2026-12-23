@@ -28,6 +28,7 @@ import { turnOf, type Turn } from './turn.ts';
 import { runOrder } from './run-order.ts';
 import { inOneOrder, placesIn, streamKinds, type Place } from './next.ts';
 import { ORDER_ITEMS } from './order-items.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** The most items one order's closure reads: its seed with the parts and waits it brings. */
 export const LEFT_MAX = 60;
@@ -122,7 +123,7 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
     const elsewhere = asked ? undefined : live && live.run !== run ? (live.agentId ? 'another run holds it' : 'a person holds it') : item.holders.some((x) => x !== h.by && x !== p.userId) ? 'someone else holds it' : undefined;
     const criteria = criteriaOf(await bodyOf(ctx, item), item.ticks);
     const turn: Turn | undefined = await turnOf(ctx, { item, def: f.kind.definition, owner, asker: null, holders: [], criteria });
-    const ws = await maybe<{ slug: string }>(ctx.dbRead, 'select slug from workspaces where id = $1', [item.workspaceId]);
+    const ws = await workspaceById(ctx.dbRead, item.workspaceId);
     pieces.push({ item, turn, url: `${ctx.config.PUBLIC_URL}/w/${encodeURIComponent(ws?.slug ?? '')}/work/${encodeURIComponent(item.key)}`, ...(elsewhere ? { elsewhere } : {}) });
   }
   const open = new Set(pieces.map((x) => x.item.key));

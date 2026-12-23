@@ -17,6 +17,7 @@ import { FOLDER_SEP, folderPaths, foldersOf } from '../documents/folders.ts';
 import { documentBySlug } from '../documents/repo.ts';
 import { thingAt } from '../identity/things.ts';
 import { DASHBOARDS, DASHBOARD_SLUG, OVERVIEW } from '../dashboards/model.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export const MEMBER_KINDS = ['workspace', 'folder', 'document', 'page', 'bundle', 'query', 'dashboard'] as const;
 export type MemberKind = (typeof MEMBER_KINDS)[number];
@@ -149,7 +150,7 @@ async function checkedQuery(ctx: AppContext, p: Principal, text: string): Promis
   if (!kinds.length) throw badRequest('a query member names its kinds (kind: SW), so the bundle shares only what its stewards could');
   for (const prefix of kinds) {
     const named = await kindNamed(ctx.db, p.orgId, prefix);
-    const row = named ? await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [named.workspace_id]) : undefined;
+    const row = named ? await workspaceById(ctx.db, named.workspace_id) : undefined;
     if (!row) throw notFound(`kind ${prefix}`);
     await requireWorkspace(ctx.db, p, row.slug, 'author');
   }

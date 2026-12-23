@@ -17,6 +17,7 @@ import { codeTaken } from './codes.ts';
 import type { LinkRel } from './state.ts';
 import { tellWaiting, type WaitAsk } from './waited.ts';
 import { wakePass } from './wake.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** A record as a link target. */
 const RECORD_WAIT = /^record:(.+)$/;
@@ -84,7 +85,7 @@ export async function recordRuled(ctx: AppContext, orgId: string, id: string, re
   if (!items.length) return 0;
   const row = await placedById(ctx.db, orgId, id);
   if (!row || row.status === 'proposed') return 0;
-  const ws = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [row.workspace_id]))[0]?.slug ?? '';
+  const ws = (await workspaceById(ctx.db, row.workspace_id))?.slug ?? '';
   const ref = refOf(row);
   const link = `${ctx.config.PUBLIC_URL}${recordUrl(ws, ref)}`;
   for (const w of items) await tellWaiting(ctx, orgId, w.id, { type: 'waited', target: ref, state: row.status, well: row.status === 'accepted', ...(reason && row.status !== 'accepted' ? { reason } : {}), link }, RECORD_ASK, `${ref} (${row.title})`);

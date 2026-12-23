@@ -12,6 +12,7 @@ import { orderReach, type Unreached } from '../tracking/order-reach.ts';
 import { people } from '../tracking/read.ts';
 import { itemUrl } from './work-page.ts';
 import { ordersHolding } from '../tracking/order-items.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export interface OrderLead {
   readonly key: string;
@@ -67,6 +68,6 @@ export async function orderLeadOf(ctx: AppContext, p: Principal, f: Found): Prom
     `select p.key, p.title, w.slug from item_links l join items p on p.id = l.target join item_kinds k on k.id = p.kind_id and k.root = 'plan' join workspaces w on w.id = p.workspace_id
       where l.item_id = $1 and l.rel = 'waits-on' order by l.ord limit 1`, [o.item.id]))[0];
   if (plan) return { key: plan.key, title: plan.title, url: itemUrl(plan.slug, plan.key), self, says, ...(stuck ? { stuck } : {}) };
-  const slug = (await ctx.dbRead.query<{ slug: string }>('select slug from workspaces where id = $1', [o.item.workspaceId]))[0]?.slug ?? '';
+  const slug = (await workspaceById(ctx.dbRead, o.item.workspaceId))?.slug ?? '';
   return { key: o.item.key, title: o.item.title, url: itemUrl(slug, o.item.key), self, says, ...(stuck ? { stuck } : {}) };
 }

@@ -16,6 +16,7 @@ import { requireRoom } from '../roles.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { audit } from '../audit.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export interface AppRow {
   readonly id: string;
@@ -78,6 +79,6 @@ const KIND_NAME = /^(?:[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)?|[A-Z][A-Z0-9]
 
 /** The kinds an app works, by id: each name read in the app's own workspace. */
 export async function appKindIds(db: Db, app: AppRow): Promise<string[]> {
-  const ws = await maybe<{ slug: string }>(db, 'select slug from workspaces where id = $1', [app.workspace_id]);
+  const ws = await workspaceById(db, app.workspace_id);
   return kindIds(db, app.org_id, app.kinds, ws?.slug);
 }

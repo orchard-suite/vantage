@@ -174,11 +174,9 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
       [p.orgId, runs.map((r) => r.id)],
     ),
   ]);
-  const sized = new Map<string, SizeRow[]>();
-  for (const id of new Set(items.map((i) => i.kind_id))) {
-    const k = kindRows.find((x) => x.id === id);
-    if (k) sized.set(id, await sizesOf(ctx, p, k));
-  }
+  // Every kind's sizes at once, so what each reads goes in one statement for all of them.
+  const drawn = [...new Set(items.map((i) => i.kind_id))].flatMap((id) => kindRows.filter((x) => x.id === id));
+  const sized = new Map<string, SizeRow[]>(await Promise.all(drawn.map(async (k) => [k.id, await sizesOf(ctx, p, k)] as const)));
   const handoutOf = new Map(handouts.map((h) => [h.id, h]));
   const planRun = (r: (typeof runs)[number]): PlanRun => {
     const h = handoutOf.get(r.id);

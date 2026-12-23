@@ -21,6 +21,7 @@ import { readException } from '../standards/exception-write.ts';
 import type { Position } from '../decisions/types.ts';
 import { editionWithheld, readableEdition, readableExceptions, standardReader } from '../standards/access.ts';
 import { withoutDetail } from '../standards/exception-text.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export interface StandardModel {
   readonly ws: AccessibleWorkspace;
@@ -138,7 +139,7 @@ export async function exceptionModel(ctx: AppContext, p: Principal, ws: Accessib
   const steward = /^steward: (.+)$/m.exec(read.text)?.[1]?.trim();
   const live = inForce(e);
   const acts = seen.detail && (e.state === 'granted' || e.state === 'ended') && (await actsFor(ctx.dbRead, p, steward)) && !p.agent ? { text: read.text, version: read.version } : undefined;
-  const slugOf = line ? (await ctx.dbRead.query<{ slug: string }>('select slug from workspaces where id = $1', [line.workspace_id]))[0]?.slug : undefined;
+  const slugOf = line ? (await workspaceById(ctx.dbRead, line.workspace_id))?.slug : undefined;
   return {
     ws,
     e,

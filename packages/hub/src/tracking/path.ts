@@ -21,6 +21,7 @@ import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type Pe
 import { timeOf } from './schedule.ts';
 import { sizesOf, type SizeRow } from './sizes.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** The most items one path reads; a path past it says so. */
 export const PATH_ITEMS = 2_000;
@@ -149,7 +150,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
       leaves: s.leaves.map((n) => n.id),
     }));
   // A line runs as many at once as builders over the item's scope allow (VAN-3211); with no line and nothing started, the limit changes nothing, so it is not read.
-  const builders = lines.length || [...items.values()].some((x) => x.started) ? await buildersLimit(ctx.dbRead, p.orgId, f.item.scope ?? (await ctx.dbRead.query<{ scope: string | null }>('select scope from workspaces where id = $1', [f.item.workspaceId]))[0]?.scope ?? null) : undefined;
+  const builders = lines.length || [...items.values()].some((x) => x.started) ? await buildersLimit(ctx.dbRead, p.orgId, f.item.scope ?? (await workspaceById(ctx.dbRead, f.item.workspaceId))?.scope ?? null) : undefined;
   return { path: pathOf({ target: f.item.id, items, lines, ...(builders !== undefined ? { builders } : {}) }), items, capped };
 }
 

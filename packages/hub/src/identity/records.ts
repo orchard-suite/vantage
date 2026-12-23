@@ -6,6 +6,7 @@
 import { parseDecisionRef } from '@vantage/model';
 import type { Db } from '../db/db.ts';
 import { PLACED, type PlacedRow } from '../decisions/repo.ts';
+import { once } from '../load/loader.ts';
 
 /** A record a citation found, and whether the citation is a number the record held before it moved. */
 export interface Resolved {
@@ -19,6 +20,11 @@ export interface Resolved {
  * citations that found a record.
  */
 export async function resolveRecords(db: Db, orgId: string, texts: readonly string[], home?: string): Promise<Map<string, Resolved>> {
+  // Read once a request: a record page resolves the same citations for each part it draws.
+  return new Map(await once(`records:resolved\n${orgId}\n${home ?? ''}\n${[...new Set(texts)].sort().join('\n')}`, ['decisions', 'decision_registries', 'thing_aliases'], () => readRecords(db, orgId, texts, home)));
+}
+
+async function readRecords(db: Db, orgId: string, texts: readonly string[], home?: string): Promise<Map<string, Resolved>> {
   const out = new Map<string, Resolved>();
   const machine = new Map<string, string[]>();
   // The registry each citation looks in, by prefix or (for a local number) by id, and its number.

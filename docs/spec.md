@@ -3990,12 +3990,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ask once a request, and gathers the asks by id made at one time into
   one statement for each kind. Each ask names the tables it reads; a
   write the request makes to one of them forgets it, so a read after the
-  request's own write reads again. A write whose tables cannot be told,
-  and the end of a transaction, forget every ask. Nothing outlives the
-  request. Each page has a statement budget, and a test fails when the
-  Desk, a space's page, an item's page, or a document's page sends more
-  statements than its budget, or one statement twice with the same
-  values.
+  request's own write reads again, and a transaction that rolls back
+  forgets the tables it wrote. A write whose tables cannot be told
+  forgets every ask. Nothing outlives the request. Every page and call
+  with over 1% of people's or agents' load has a budget of trips to the
+  database, in one file, that only goes down. A test counts each on a
+  hub of 20 items and again on one of 200, with twice the spaces and
+  kinds, and fails one that sends more than its budget, more at the
+  larger size, or one statement twice with the same values and no write
+  between.
 - **A write costs what changed.** A document save reads the other
   documents its pages name, and their files, in a few statements and
   together, however many it names; a version's files and a workspace's

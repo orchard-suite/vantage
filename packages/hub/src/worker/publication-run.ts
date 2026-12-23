@@ -28,6 +28,7 @@ import type { Producer, Stamp } from '@vantage/publish';
 import { secretResolver } from '../secrets.ts';
 import type { JobLog, JobRow } from './jobs.ts';
 import { hubPolicy } from '../hub-settings.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export interface PublicationOutcome {
   readonly publicationId: string;
@@ -132,7 +133,7 @@ async function documentSource(ctx: AppContext, pub: PublicationRow, started: Dat
   if (!doc) throw new Error(`document ${pub.document_id} not found`);
   const version = await headVersion(ctx.db, doc);
   if (!version) throw new Error(`document ${doc.slug} has no versions to publish`);
-  const slug = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [doc.workspace_id]))[0]?.slug ?? doc.workspace_id;
+  const slug = (await workspaceById(ctx.db, doc.workspace_id))?.slug ?? doc.workspace_id;
   const stamp = { title: doc.name, version: version.id, publishedAt: started.toISOString(), liveUrl: `${ctx.config.PUBLIC_URL}/w/${slug}/${doc.slug}` };
   return { producer: hubProducer(ctx, { document: doc, version, stamp, onWarning }), stamp, versionId: version.id, what: doc.name };
 }

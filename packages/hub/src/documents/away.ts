@@ -15,6 +15,7 @@ import { loadStored, type ImportMap } from './model.ts';
 import { documentsBySlug, versionsById, type DocumentRow } from './repo.ts';
 import type { Db } from '../db/db.ts';
 import { documentMovedTo } from '../identity/resolve.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** One other document as a render thread reads it. */
 export interface AwayData {
@@ -85,7 +86,7 @@ export async function namedDocuments(db: Db, orgId: string, workspaceId: string,
     // A document renamed in its workspace is followed; one that moved to another is named there now.
     const [ws, moved] = (await documentMovedTo(db, orgId, workspaceId, slug))?.split('/') ?? [];
     if (!moved) continue;
-    here ??= (await db.query<{ slug: string }>('select slug from workspaces where id = $1', [workspaceId]))[0]?.slug;
+    here ??= (await workspaceById(db, workspaceId))?.slug;
     if (ws === here) now.set(slug, moved);
   }
   const renamed = [...new Set(now.values())].filter((s) => !held.has(s));

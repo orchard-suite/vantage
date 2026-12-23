@@ -9,6 +9,7 @@ import { newestEvent } from './newest-event.ts';
 import { ASKED_OUTSIDE } from './sql-rules.ts';
 import type { Aligned, CitedLine, Verdict } from './align-shape.ts';
 import type { ItemState } from './state.ts';
+import { byId } from '../load/loader.ts';
 
 export interface Weighed {
   /** The alignment that stands: its verdict, and whether one against quotes its line. */
@@ -19,7 +20,10 @@ export interface Weighed {
 
 /** Whether an item was asked from outside its team: by its own asker, or by the asker of an item it links came-from. The one rule a list reads too. */
 export async function askedOutside(db: Db, itemId: string): Promise<boolean> {
-  return (await db.query<{ outside: boolean }>(`select ${ASKED_OUTSIDE} as outside from item_rows i where i.id = $1`, [itemId]))[0]?.outside === true;
+  const outside = await byId('asked-outside', itemId, ['item_rows', 'item_links', 'workspaces', 'grants', 'team_members'], async (ids) =>
+    new Map((await db.query<{ id: string; outside: boolean }>(`select i.id, ${ASKED_OUTSIDE} as outside from item_rows i where i.id = any($1::text[])`, [[...ids]])).map((r) => [r.id, r.outside])),
+  );
+  return outside === true;
 }
 
 /** The types of ask that are never weighed (VAN-3155): a question wants an answer and a problem a fix, so only a change is held to the program's lines. */
