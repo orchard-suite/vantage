@@ -219,6 +219,8 @@ async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): 
     const session = await as<{ token: string }>(hub.url, email, 'POST', '/tokens', { name: 'perf bench session', kind: 'automation', workspace: '*', role: 'author', agent: 'perf bench session' });
     out.push({ sessionToken: session.token, subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: doc.ref, documentSpace: doc.workspace, record: rec.ref, recordSpace: rec.workspace, registry: s.registry, program, word, day, journal, changesAfter }, token });
   }
+  // Each person has opened Today before, as one who uses it daily has, so their first look of the day reads the hub's copy of it (VAN-3157).
+  await Promise.all([...new Set(people)].map((email) => as(hub.url, email, 'GET', `/day?sources=all&day=${day}`)));
   return out;
 }
 
