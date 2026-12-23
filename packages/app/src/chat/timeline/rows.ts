@@ -358,7 +358,14 @@ const endsTurn = (row: TimelineRow): boolean => row.kind === 'message' ? row.rol
  */
 function thingsUnderAnswers(rows: readonly TimelineRow[], conversation: Conversation | undefined): TimelineRow[] {
   const things = new Map<string, TimelineRow[]>();
-  for (const turn of conversation?.turns ?? []) if (turn.ended && turn.things) things.set(turn.id, thingsRowsOf(turn.id, turn.ended.at, turn.things));
+  // A thing that waits on the person shows its card under the newest answer that names it, never again under each older one.
+  const askedLater = new Set<string>();
+  for (const turn of (conversation?.turns ?? []).toReversed()) {
+    if (!turn.ended || !turn.things) continue;
+    const asks = turn.things.asks.filter((key) => !askedLater.has(key));
+    for (const key of turn.things.asks) askedLater.add(key);
+    things.set(turn.id, thingsRowsOf(turn.id, turn.ended.at, { ...turn.things, asks }));
+  }
   if (!things.size) return [...rows];
   const replyTurn = new Map<string, string>();
   for (const e of conversation?.entries ?? []) if (e.kind === 'text') replyTurn.set(e.id, e.turn);
