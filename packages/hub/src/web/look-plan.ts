@@ -29,7 +29,7 @@ export const PLAN_CSS = `
 .pl-lh>.pl-lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .pl-num{text-align:right}
 .pl-list{border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise);overflow:hidden}
-.pl-lh,.pl-r{display:grid;grid-template-columns:20px 22px 56px 64px minmax(0,1.7fr) minmax(0,1fr) 104px 24px 34px;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line)}
+.pl-lh,.pl-r{display:grid;grid-template-columns:20px 22px 56px 76px minmax(0,1.7fr) minmax(0,1fr) 136px 24px 34px;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line)}
 .pl-lh{background:var(--bg)}
 .pl-r{padding:9px 14px;font-size:13.5px;position:relative}
 .pl-r[draggable=true]{cursor:grab}
