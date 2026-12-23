@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.170.0](https://github.com/orchard-suite/vantage/compare/v7.169.1...v7.170.0) (2026-12-23)
+
+### Features
+
+* **vantage:** sprout drops plan mode ([22b7026](https://github.com/orchard-suite/vantage/commit/22b702606c23db428fec5d3abb1452011a1b408d))
+
 ## [7.169.1](https://github.com/orchard-suite/vantage/compare/v7.169.0...v7.169.1) (2026-12-23)
 
 ### Bug Fixes
