@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.179.1](https://github.com/orchard-suite/vantage/compare/v7.179.0...v7.179.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** keep the Health room's numbers ([a7c2abb](https://github.com/orchard-suite/vantage/commit/a7c2abb9564f36eb78d4481872c13375090ff615))
+* **vantage:** give the budget test room to run ([43cd333](https://github.com/orchard-suite/vantage/commit/43cd333170665069fc5851b8b32cd6f9cc63164e))
+
 ## [7.179.0](https://github.com/orchard-suite/vantage/compare/v7.178.0...v7.179.0) (2026-12-23)
 
 ### Features
