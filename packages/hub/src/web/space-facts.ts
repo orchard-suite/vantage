@@ -25,12 +25,12 @@ import { homeDocuments, type HomeDocument } from './home-data.ts';
 import { isWorkspaceOwner } from '../authz.ts';
 import type { ProgramFacts, RoadmapHorizon } from '../program/facts.ts';
 import type { Grade } from '../program/rollup.ts';
-import { programView } from '../program/thing.ts';
+import { programRead } from '../program/thing.ts';
 import type { ProgramView } from '../program/card.ts';
 import { bindingKey } from '../standards/model.ts';
 import { headline, spaceMoves, whyChips, type SpaceMoves } from './space-moves.ts';
 import { firstMove, movesIn, nextYearHeld, type FirstMove, type MovesBasics } from './space-moves-read.ts';
-import { linesUpOf, programFacts, programFactsOf } from '../program/facts.ts';
+import { linesUpOf, programFactsOf } from '../program/facts.ts';
 import { keepsBelow } from '../tracking/owner.ts';
 import { requireWorkspaceById } from '../authz.ts';
 import { HttpError } from '../http.ts';
@@ -148,19 +148,15 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   // Live copies under it carry its work when it keeps none of its own; it then counts that work where they hold it.
   const live = b.source.mirrors.filter((c) => c.live);
   // With spaces under it, its moves read its own work alone; its health still grades the whole tree.
-  // Its own work is read with the areas under it, in one program read, never a read of its own.
+  // Its own work, and the areas under it, whole and their own, are one program read.
   const [goals, room, orders, [view, under, ownFacts], edition, counts] = await Promise.all([
     keepsGoals ? roomGoals(ctx, p, ws.slug) : Promise.resolve(undefined),
     roomModel(ctx, p, ws, work, registries),
     ordersView(ctx, p, { workspace: ws.id }),
     serves
-      ? Promise.all([programView(ctx, p, serves), keepsBelow(ctx.dbRead, p.orgId, serves)]).then(async ([v, below]) => {
-          const also = below ? serves : undefined;
-          if (v.programs.length) {
-            const u = await underRows(ctx, p, v, also);
-            return [v, u.under, u.also] as const;
-          }
-          return [v, undefined, also ? await programFacts(ctx, p, also, new Date(), true) : undefined] as const;
+      ? Promise.all([programRead(ctx, p, serves, new Date(), true), keepsBelow(ctx.dbRead, p.orgId, serves)]).then(async ([r, below]) => {
+          const mine = below ? r.own.get(r.view.scope.id) : undefined;
+          return [r.view, r.view.programs.length ? await underRows(ctx, p, r) : undefined, mine] as const;
         })
       : Promise.resolve([undefined, undefined, undefined] as const),
     maybe<{ v: number }>(ctx.dbRead, "select max(version)::int as v from standard_editions where org_id = $1 and scope = $2 and state = 'published'", [p.orgId, bindingKey(scope?.id ?? '', program?.id ?? null)]),
@@ -225,7 +221,8 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
 }
 
 /** The scopes under it, worst first, each with its word; one with nothing tracked in it is not graded, and one no space works for says so. Each shown that a space serves names that space's first move and opens its Overview. */
-async function underRows(ctx: AppContext, p: Principal, view: ProgramView, also?: string): Promise<{ readonly under: { readonly rows: readonly UnderRow[]; readonly href: string }; readonly also?: ProgramFacts }> {
+async function underRows(ctx: AppContext, p: Principal, read: { readonly view: ProgramView; readonly whole: ReadonlyMap<string, ProgramFacts>; readonly own: ReadonlyMap<string, ProgramFacts> }): Promise<{ readonly rows: readonly UnderRow[]; readonly href: string }> {
+  const { view } = read;
   const ids = view.programs.map((r) => r.scope);
   const lone = new Set((await ctx.dbRead.query<{ id: string }>('select u.sid as id from unnest($2::text[]) as u(sid) where not exists (select 1 from workspaces w where w.org_id = $1 and (w.scope = u.sid or w.program = u.sid))', [p.orgId, ids])).map((r) => r.id));
   const quiet = (r: ProgramView['programs'][number]): UnderRow['quiet'] => (lone.has(r.scope) ? 'no space' : r.quiet ? 'not graded' : undefined);
@@ -238,9 +235,12 @@ async function underRows(ctx: AppContext, p: Principal, view: ProgramView, also?
   const ordered = [...rows.filter((r) => !r.quiet), ...rows.filter((r) => r.quiet === 'not graded'), ...rows.filter((r) => r.quiet === 'no space')];
   const first = ordered.slice(0, UNDER_SHOWN);
   const spaces = await servingSpaces(ctx, p, first.filter((r) => r.quiet !== 'no space').map((r) => r.scope));
-  // Each space's own work, and whether its tree lines anything up, is one program read for them all.
+  // Each space's own work, and whether its tree lines anything up, came with the program read; a space that serves a scope it did not list is read for them all at once.
   const serves = [...new Set([...spaces.values()].flatMap((s) => (s.b.serves ? [s.b.serves] : [])))];
-  const [own, lined, orders] = await Promise.all([programFactsOf(ctx, p, [...new Set([...serves, ...(also ? [also] : [])])], new Date(), true), linesUpOf(ctx, p, serves), ordersOf(ctx, p, [...spaces.values()].map((s) => s.ws.id))]);
+  const missing = serves.filter((s) => !read.own.has(s) || !read.whole.has(s));
+  const [more, linesUp, orders] = await Promise.all([programFactsOf(ctx, p, missing, new Date(), true), linesUpOf(ctx, p, missing), ordersOf(ctx, p, [...spaces.values()].map((s) => s.ws.id))]);
+  const own = new Map([...read.own, ...more]);
+  const lined = new Set([...serves.filter((s) => (read.whole.get(s)?.roadmap.length ?? 0) > 0), ...linesUp]);
   const shown = await Promise.all(
     first.map(async (r) => {
       const s = spaces.get(r.scope);
@@ -250,9 +250,7 @@ async function underRows(ctx: AppContext, p: Principal, view: ProgramView, also?
       return { ...r, ...(next ? { next } : {}), href: `/w/${encodeURIComponent(s.ws.slug)}` };
     }),
   );
-  const under = { rows: [...shown, ...ordered.slice(UNDER_SHOWN)].map(({ scope: _, ...r }) => r), href: `/program/${encodeURIComponent(view.scope.id)}?part=programs` };
-  const mine = also ? own.get(also) : undefined;
-  return { under, ...(mine ? { also: mine } : {}) };
+  return { rows: [...shown, ...ordered.slice(UNDER_SHOWN)].map(({ scope: _, ...r }) => r), href: `/program/${encodeURIComponent(view.scope.id)}?part=programs` };
 }
 
 /**

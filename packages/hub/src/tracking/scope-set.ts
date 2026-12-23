@@ -7,7 +7,8 @@
  * that names its scope, `w:<space>` for one that names none, and
  * `p:<space>` for one that names a scope in a space that serves a program
  * read, which counts under that program too unless the program's tree holds
- * its scope.
+ * its scope. Each read counts under its label: a scope's own, or with
+ * `ownLabel`, its own work beside its whole tree in the same pass.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -37,12 +38,27 @@ interface SpacePlace {
   readonly serves: string | null;
 }
 
+/** One scope read: whole, or with `own` only the work it keeps itself; `label` is the top its items count under. */
+export interface ScopeRead {
+  readonly label: string;
+  readonly scope: string;
+  readonly own: boolean;
+}
+
+/** The label of a scope's own work in a read that holds both its whole tree and its own work. */
+export const ownLabel = (scope: string): string => `own:${scope}`;
+
 /**
  * The keys for these scopes. With `own`, each holds only the work it keeps
  * itself: the work of a scope under it that a space in service keeps, and of
  * every scope under that one, is left to that space.
  */
-export async function scopeSet(db: Db, orgId: string, scopes: readonly string[], own = false): Promise<ScopeSet> {
+export function scopeSet(db: Db, orgId: string, scopes: readonly string[], own = false): Promise<ScopeSet> {
+  return scopeSetOf(db, orgId, scopes.map((scope) => ({ label: scope, scope, own })));
+}
+
+/** The keys for several reads at once, each counted under its own label, so a tree read whole and its own work cost one pass. */
+export async function scopeSetOf(db: Db, orgId: string, reads: readonly ScopeRead[]): Promise<ScopeSet> {
   const [tree, spaces] = await Promise.all([
     db.query<{ id: string; parent: string | null }>('select id, parent from scopes where org_id = $1', [orgId]),
     db.query<SpacePlace>(
@@ -67,30 +83,30 @@ export async function scopeSet(db: Db, orgId: string, scopes: readonly string[],
     return out;
   };
   const served = new Set(spaces.map((w) => w.serves).filter((x): x is string => x !== null));
-  const read = [...new Set(scopes)];
+  const read = [...new Map(reads.map((r) => [r.label, r])).values()];
   const trees = new Map<string, ReadonlySet<string>>();
   const kept = new Map<string, ReadonlySet<string>>();
-  for (const top of read) {
-    const strict = below([top]);
-    trees.set(top, known.has(top) ? new Set([top, ...strict]) : new Set<string>());
+  for (const { label, scope, own } of read) {
+    const strict = below([scope]);
+    trees.set(label, known.has(scope) ? new Set([scope, ...strict]) : new Set<string>());
     const keepers = own ? [...strict].filter((s) => served.has(s)) : [];
-    kept.set(top, new Set([...keepers, ...below(keepers)]));
+    kept.set(label, new Set([...keepers, ...below(keepers)]));
   }
   const map: Record<string, string[]> = {};
   const add = (key: string, top: string): void => {
     (map[key] ??= []).push(top);
   };
-  for (const top of read) {
-    const homes = trees.get(top)!;
-    const keeps = kept.get(top)!;
-    for (const x of homes) if (!keeps.has(x)) add(`s:${x}`, top);
+  for (const { label, scope } of read) {
+    const homes = trees.get(label)!;
+    const keeps = kept.get(label)!;
+    for (const x of homes) if (!keeps.has(x)) add(`s:${x}`, label);
     for (const w of spaces) {
-      const inTree = (w.place !== null && homes.has(w.place)) || w.program === top;
-      if (inTree && !(w.keeps !== null && keeps.has(w.keeps))) add(`w:${w.id}`, top);
-      if (w.program === top) add(`p:${w.id}`, top);
+      const inTree = (w.place !== null && homes.has(w.place)) || w.program === scope;
+      if (inTree && !(w.keeps !== null && keeps.has(w.keeps))) add(`w:${w.id}`, label);
+      if (w.program === scope) add(`p:${w.id}`, label);
     }
   }
-  return { scopes: read, map, homes: Object.fromEntries([...trees].map(([top, t]) => [top, [...t]])), trees };
+  return { scopes: read.map((r) => r.label), map, homes: Object.fromEntries([...trees].map(([top, t]) => [top, [...t]])), trees };
 }
 
 /**
@@ -122,8 +138,13 @@ export interface SetRead {
   readonly next: number;
 }
 
-export async function setRead(ctx: AppContext, p: Principal, scopes: readonly string[], own = false): Promise<SetRead> {
-  const [reach, set] = await Promise.all([reachOf(ctx, p), scopeSet(ctx.dbRead, p.orgId, scopes, own)]);
+export function setRead(ctx: AppContext, p: Principal, scopes: readonly string[], own = false): Promise<SetRead> {
+  return setReadOf(ctx, p, scopes.map((scope) => ({ label: scope, scope, own })));
+}
+
+/** A read of several scope reads as one caller, each under its label. */
+export async function setReadOf(ctx: AppContext, p: Principal, reads: readonly ScopeRead[]): Promise<SetRead> {
+  const [reach, set] = await Promise.all([reachOf(ctx, p), scopeSetOf(ctx.dbRead, p.orgId, reads)]);
   const vis = visibleWhere(reach, 4);
   return { orgId: p.orgId, reach, set, sql: `i.org_id = $1 and ${vis.sql}`, params: [p.orgId, JSON.stringify(set.map), JSON.stringify(set.homes), ...vis.params], next: 4 + vis.params.length };
 }

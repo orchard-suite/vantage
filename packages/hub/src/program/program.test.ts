@@ -13,7 +13,7 @@ import { write } from '../text/change.ts';
 import { PROGRAM_PARTS } from './card.ts';
 import { linkCommits } from '../tracking/commits.ts';
 import { worstFirst, type Health, type ProgramRow } from './rollup.ts';
-import { programFacts, programFactsOf } from './facts.ts';
+import { linesUpOf, programFacts, programFactsBoth, programFactsOf } from './facts.ts';
 import { keepsBelow } from '../tracking/owner.ts';
 
 const KINDS = [
@@ -210,6 +210,14 @@ describe('the program read', () => {
     for (const own of [false, true]) {
       const all = await programFactsOf(t.ctx, a, ['shop', ...PROGRAMS], now, own);
       for (const s of ['shop', ...PROGRAMS]) expect(all.get(s)).toEqual(await programFacts(t.ctx, a, s, now, own));
+    }
+    // A pass that reads each scope whole and its own work beside it answers both as their own reads would, and the whole read says what lines up.
+    const both = await programFactsBoth(t.ctx, a, ['shop', ...PROGRAMS], ['shop', ...PROGRAMS], now);
+    const lined = await linesUpOf(t.ctx, a, ['shop', ...PROGRAMS]);
+    for (const s of ['shop', ...PROGRAMS]) {
+      expect(both.whole.get(s)).toEqual(await programFacts(t.ctx, a, s, now));
+      expect(both.own.get(s)).toEqual(await programFacts(t.ctx, a, s, now, true));
+      expect(both.whole.get(s)!.roadmap.length > 0).toBe(lined.has(s));
     }
     // Its Overview's moves list its own work; its health still counts the tree, and the program's row names the first move on the program's own Overview.
     const page = await (await t.app.request(`/w/${home.slug}`, { headers: { ...ada.headers, 'x-vantage-page': '1' } })).json();

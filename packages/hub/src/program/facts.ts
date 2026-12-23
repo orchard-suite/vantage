@@ -14,7 +14,7 @@ import type { Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { dayOf } from '../day.ts';
 import { visibleWhere } from '../tracking/access.ts';
-import { pagesIn, setRead, SET_ITEMS, SET_JOIN, type SetPage, type SetRead } from '../tracking/scope-set.ts';
+import { ownLabel, pagesIn, setRead, setReadOf, SET_ITEMS, SET_JOIN, type SetPage, type SetRead } from '../tracking/scope-set.ts';
 import { parseTicket, waitsText } from '../tracking/tickets.ts';
 import { OPEN_WAIT, TICKET_UNREADABLE, WAIT_LINKS, WAIT_NAME } from '../tracking/sql-rules.ts';
 import { rollupOf } from '../tracking/milestone.ts';
@@ -466,8 +466,19 @@ export async function programFacts(ctx: AppContext, p: Principal, scope: string,
 /** The program read of several scopes at once, in the statements of one: each scope's facts, as `programFacts` reads it. */
 export async function programFactsOf(ctx: AppContext, p: Principal, scopes: readonly string[], now = new Date(), own = false): Promise<Map<string, ProgramFacts>> {
   if (!scopes.length) return new Map();
+  return factsIn(ctx, p, await setRead(ctx, p, scopes, own), now);
+}
+
+/** Each scope's facts read whole, and each one's own work, in one pass: `whole` and `own` by scope. */
+export async function programFactsBoth(ctx: AppContext, p: Principal, whole: readonly string[], own: readonly string[], now = new Date()): Promise<{ whole: Map<string, ProgramFacts>; own: Map<string, ProgramFacts> }> {
+  if (!whole.length && !own.length) return { whole: new Map(), own: new Map() };
+  const all = await factsIn(ctx, p, await setReadOf(ctx, p, [...whole.map((scope) => ({ label: scope, scope, own: false })), ...own.map((scope) => ({ label: ownLabel(scope), scope, own: true }))]), now);
+  return { whole: new Map(whole.map((s) => [s, all.get(s)!])), own: new Map(own.map((s) => [s, all.get(ownLabel(s))!])) };
+}
+
+/** Every part of the facts of a set's reads, by label. */
+async function factsIn(ctx: AppContext, p: Principal, w: Where, now: Date): Promise<Map<string, ProgramFacts>> {
   const today = dayOf(now);
-  const w = await setRead(ctx, p, scopes, own);
   const [up, loose, road, ms, wait, lateWork, over, money, shipped, closed, uncertified, ask, props, risks, requests, insights, dep, load, beat] = await Promise.all([
     nextUp(ctx, w),
     stray(ctx, w),
