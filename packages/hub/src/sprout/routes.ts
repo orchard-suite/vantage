@@ -101,7 +101,6 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('rewind'), message: z.string().min(1).max(100) }),
   z.object({ type: z.literal('model'), model: z.string().max(100) }),
   z.object({ type: z.literal('persona'), persona: z.string().regex(PERSONA_NAME) }),
-  z.object({ type: z.literal('mode'), mode: z.enum(['default', 'plan']) }),
   z.object({ type: z.literal('effort'), effort: z.enum(EFFORTS as [Effort, ...Effort[]]).nullable() }),
 ]) satisfies z.ZodType<Send>;
 
@@ -439,10 +438,6 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
         }
         return c.json({ ok: true });
       }
-      case 'mode':
-        await append(ctx.db, row.id, [{ kind: 'mode', mode: s.mode }]);
-        await engine.control(row.id, { kind: 'mode', mode: s.mode });
-        return c.json({ ok: true });
       case 'effort':
         await append(ctx.db, row.id, [{ kind: 'effort', effort: s.effort }]);
         await engine.control(row.id, { kind: 'effort', effort: s.effort });

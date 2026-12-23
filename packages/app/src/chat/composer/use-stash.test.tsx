@@ -18,14 +18,14 @@ afterEach(() => {
   for (const entry of promptStash.entries()) promptStash.takeEntry(entry.id);
 });
 
-const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
+const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', entries: [], turns: [], queue: [], todos: [], tasks: [] };
 const mod = (): { metaKey: boolean } | { ctrlKey: boolean } => (isMac() ? { metaKey: true } : { ctrlKey: true });
 const stashKey = (target: Element = promptBox()) => act(async () => void fireEvent.keyDown(target, { key: 's', ...mod() }));
 const stashed = () => promptStash.entries().map((entry) => entry.prompt);
 
 function box(props: { readonly editingQueued?: boolean; readonly onMoveQueuedToStash?: () => Promise<boolean> } = {}) {
   return render(
-    <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} editingQueued={props.editingQueued ?? false} {...(props.onMoveQueuedToStash ? { onMoveQueuedToStash: props.onMoveQueuedToStash } : {})} />,
+    <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} editingQueued={props.editingQueued ?? false} {...(props.onMoveQueuedToStash ? { onMoveQueuedToStash: props.onMoveQueuedToStash } : {})} />,
   );
 }
 

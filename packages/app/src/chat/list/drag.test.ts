@@ -46,7 +46,7 @@ describe('dragging in the list', () => {
   });
 
   it('shows a change at once as the hub will keep it', () => {
-    const c: ConversationSummary = { id: 'shop', title: 'Shop', state: 'done', model: 'harbor-large', mode: 'default', createdAt: 'x', updatedAt: 'x', seq: 1, settledAt: '2026-03-09T10:00:00.000Z', pinKey: 'g', pinnedAt: 'x', endedAt: '2026-03-09T11:00:00.000Z' };
+    const c: ConversationSummary = { id: 'shop', title: 'Shop', state: 'done', model: 'harbor-large', createdAt: 'x', updatedAt: 'x', seq: 1, settledAt: '2026-03-09T10:00:00.000Z', pinKey: 'g', pinnedAt: 'x', endedAt: '2026-03-09T11:00:00.000Z' };
     const now = '2026-03-09T12:00:00.000Z';
     const back = applyChange(c, { settled: false, pinned: false, snoozedUntil: '2026-03-10T09:00:00.000Z', visited: 'unread' }, now);
     expect(back.settledAt).toBeUndefined();

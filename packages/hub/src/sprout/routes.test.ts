@@ -175,14 +175,15 @@ describe("Sprout's routes", () => {
       expect(late.status).toBe(409);
       expect(late.body['error']).toBe(PICKED_AT_START);
     }
-    expect((await h.call(ADA, path, 'POST', { type: 'mode', mode: 'plan' })).status).toBe(200);
+    // Plan mode is gone (VAN-5092): a send that asks for it is not one.
+    expect((await h.call(ADA, path, 'POST', { type: 'mode', mode: 'plan' })).status).toBe(400);
     expect((await h.call(ADA, path, 'POST', { type: 'effort', effort: 'loud' })).status).toBe(400);
     expect((await h.call(ADA, path, 'POST', { type: 'shout' })).status).toBe(400);
     expect((await h.call(ADA, path, 'POST', { type: 'send', text: '   ' })).status).toBe(400);
-    expect(h.engine.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'stop', force: true }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }, { kind: 'mode', mode: 'plan' }]);
-    expect((await h.call(ADA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ mode: 'plan', seq: 6 });
+    expect(h.engine.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'stop', force: true }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }]);
+    expect((await h.call(ADA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ seq: 5 });
     const history = (await h.call(ADA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
-    expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.dropped', 'queue.edited', 'queue.dropped', 'mode']);
+    expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.dropped', 'queue.edited', 'queue.dropped']);
     // Before its first message a conversation still takes a pick, and back to the model's own level the summary names none.
     const fresh = await h.open(ADA);
     const at = `${SPROUT_API}/${fresh.id}/send`;

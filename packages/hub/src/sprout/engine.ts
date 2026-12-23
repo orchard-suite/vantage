@@ -28,7 +28,7 @@ import type { EngineLoad } from '../metrics.ts';
 import { conversationTools } from './tools.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { allowance, left, refusal } from '../revise/limits.ts';
-import type { Answer, ConversationMode, Effort } from './contract.ts';
+import type { Answer, Effort } from './contract.ts';
 import { currentKey } from '../ai-key.ts';
 import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
 import { sproutInstructions, withPlace, zoneOf } from './instructions.ts';
@@ -71,7 +71,7 @@ export const SPROUT_CONTROL_CHANNEL = 'vantage_sprout_control';
  * What reaches a running conversation. A stop with `unless` spares the turn that works on that message: it is the one sent now.
  * A forced stop lets Claude Code go, for a turn that did not end on Stop.
  */
-export type Control = { readonly kind: 'stop'; readonly unless?: string; readonly force?: boolean } | { readonly kind: 'answer'; readonly ask: string; readonly answer: Answer } | { readonly kind: 'model'; readonly model: string } | { readonly kind: 'persona'; readonly persona: string } | { readonly kind: 'mode'; readonly mode: ConversationMode } | { readonly kind: 'effort'; readonly effort: Effort | null };
+export type Control = { readonly kind: 'stop'; readonly unless?: string; readonly force?: boolean } | { readonly kind: 'answer'; readonly ask: string; readonly answer: Answer } | { readonly kind: 'model'; readonly model: string } | { readonly kind: 'persona'; readonly persona: string } | { readonly kind: 'effort'; readonly effort: Effort | null };
 
 export interface SproutEngine {
   /** A message of this conversation waits: lets in every turn this copy can run, in the line's order. */
@@ -272,7 +272,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
   const apply = async (run: ConversationRun, c: Control): Promise<void> => {
     if (c.kind === 'stop') await (c.force ? run.forceStop() : run.stop(c.unless));
     else if (c.kind === 'answer') run.answer(c.ask, c.answer);
-    else await run.apply(c.kind === 'model' ? { model: c.model } : c.kind === 'mode' ? { mode: c.mode } : c.kind === 'persona' ? { persona: c.persona } : { effort: c.effort });
+    else await run.apply(c.kind === 'model' ? { model: c.model } : c.kind === 'persona' ? { persona: c.persona } : { effort: c.effort });
   };
 
   const engine: SproutEngine = {
@@ -387,7 +387,7 @@ export function claudeSession(ctx: AppContext): StartSession {
         promptSuggestions: true,
         // The chat shows what Sprout thought, as T3 Code's does, in summary.
         thinking: { type: 'adaptive', display: 'summarized' },
-        permissionMode: o.mode === 'plan' ? 'plan' : 'default',
+        permissionMode: 'default',
         canUseTool: o.canUseTool,
       },
     });
@@ -396,7 +396,6 @@ export function claudeSession(ctx: AppContext): StartSession {
       interrupt: () => q.interrupt(),
       setModel: (model) => q.setModel(model),
       setEffort: (effort) => q.applyFlagSettings({ effortLevel: effort }),
-      setPermissionMode: (mode) => q.setPermissionMode(mode),
       close: () => {
         q.close();
         void rm(home, { recursive: true, force: true });

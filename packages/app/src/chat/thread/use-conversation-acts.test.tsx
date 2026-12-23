@@ -18,8 +18,8 @@ afterEach(() => {
 });
 
 const TOKENS = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
-const cut: Conversation = { seq: 3, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], queue: [], todos: [], tasks: [], turns: [{ id: 't1', seq: 1, model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'failed', tokens: TOKENS, costUsd: 0, ms: 60_000, resumable: true } }] };
-const newChat = { setMode: () => undefined, setModel: () => undefined, setEffort: () => undefined, setPersona: () => undefined };
+const cut: Conversation = { seq: 3, title: '', state: 'done', model: 'harbor-large', entries: [], queue: [], todos: [], tasks: [], turns: [{ id: 't1', seq: 1, model: 'harbor-large', startedAt: '2026-01-05T09:00:00.000Z', ended: { at: '2026-01-05T09:01:00.000Z', outcome: 'failed', tokens: TOKENS, costUsd: 0, ms: 60_000, resumable: true } }] };
+const newChat = { setModel: () => undefined, setEffort: () => undefined, setPersona: () => undefined };
 
 function hub(answer: (what: Send) => Promise<unknown>) {
   const sent: Array<[string, Send]> = [];

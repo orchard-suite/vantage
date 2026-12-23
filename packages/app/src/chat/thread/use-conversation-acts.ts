@@ -1,12 +1,12 @@
 /**
  * What the chat asks the hub to do to the conversation shown, besides a
- * message: stop its turn, work its queue, change its mode, model, level, or persona,
+ * message: stop its turn, work its queue, change its model, level, or persona,
  * answer a held act or a secret, and resume a turn the hub cut short. Each
  * act on the new chat changes only what its first message will start with.
  * A refusal is told as a notice.
  */
 import { useState } from 'react';
-import type { ConversationMode, Effort, Send } from '../../../../hub/src/sprout/contract.ts';
+import type { Effort, Send } from '../../../../hub/src/sprout/contract.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { canResume, type Conversation } from '../state/conversation.ts';
 import { toastManager } from '../ui/toast.tsx';
@@ -18,7 +18,6 @@ interface ActsApi {
 
 /** What the new chat's first message starts its conversation with. */
 export interface NewChatChoices {
-  readonly setMode: (mode: ConversationMode) => void;
   readonly setModel: (model: string) => void;
   readonly setEffort: (effort: Effort | undefined) => void;
   readonly setPersona: (persona: string) => void;
@@ -37,10 +36,6 @@ export function useConversationActs(input: { readonly shown: string | null; read
   const sendQueuedNow = useStableCallback((id: string) => queueAct('queue.now', id));
   const removeQueued = useStableCallback((id: string) => queueAct('queue.drop', id));
 
-  const changeMode = useStableCallback((next: ConversationMode): void => {
-    if (shown === null) return newChat.setMode(next);
-    api.send(shown, { type: 'mode', mode: next }).catch(tell('The mode did not change'));
-  });
   const changeModel = useStableCallback((next: string): void => {
     if (shown === null) return newChat.setModel(next);
     api.send(shown, { type: 'model', model: next }).catch(tell('The model did not change'));
@@ -76,5 +71,5 @@ export function useConversationActs(input: { readonly shown: string | null; read
     );
   });
 
-  return { stop, forceStop, sendQueuedNow, removeQueued, changeMode, changeModel, changeEffort, changePersona, act, saveAsked, declineAsked, resumable, resume };
+  return { stop, forceStop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, saveAsked, declineAsked, resumable, resume };
 }

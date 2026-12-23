@@ -24,7 +24,7 @@ afterEach(async () => {
   await settle();
 });
 
-const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
+const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', entries: [], turns: [], queue: [], todos: [], tasks: [] };
 const MODELS: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: 'The most able', efforts: [] }], default: 'harbor-large', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } };
 
 function mount(over: { fresh?: boolean; files?: AttachmentStore; side?: string | null } = {}) {
@@ -35,8 +35,6 @@ function mount(over: { fresh?: boolean; files?: AttachmentStore; side?: string |
       conversation={conversation}
       configured
       roomy={false}
-      mode="default"
-      onMode={() => undefined}
       modelPicker={{ models: MODELS, model: '', effort: undefined, onModel: () => undefined, onEffort: () => undefined }}
       onSend={(text) => void seen.sends.push(text)}
       onStop={() => undefined}

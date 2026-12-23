@@ -11,13 +11,13 @@
  * copy began is taken up here.
  */
 import { withPulse } from '../day/pulse.ts';
-import type { CanUseTool, PermissionMode, PermissionResult, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { CanUseTool, PermissionResult, SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { actsWaiting, untoldActs } from './acts.ts';
 import { aboutText, untoldAbout } from './about.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
-import type { Answer, Ask, Background, ConversationMode, Effort, EventBody, Tokens, TurnOutcome } from './contract.ts';
+import type { Answer, Ask, Background, Effort, EventBody, Tokens, TurnOutcome } from './contract.ts';
 import { pricesOf } from '../revise/prices.ts';
 import { Inbox, userMessage } from './inbox.ts';
 import { answerTool } from './tool-asks.ts';
@@ -56,7 +56,6 @@ export class ConversationRun {
   private waitedMs = 0;
   private startedAt = 0;
   private model: string;
-  private mode: ConversationMode;
   private effort: Effort | null;
   /** The person as the session that runs now was told of them, with the persona it follows. */
   private person: Person | undefined;
@@ -104,7 +103,6 @@ export class ConversationRun {
     private row: ConversationRow,
   ) {
     this.model = row.model;
-    this.mode = row.mode;
     this.effort = row.effort;
     this.titled = row.title !== '';
   }
@@ -277,19 +275,16 @@ export class ConversationRun {
   }
 
   /** A model, a level, or a mode the person picked, already written as an event, for the running session. */
-  async apply(change: { readonly model: string } | { readonly effort: Effort | null } | { readonly mode: ConversationMode } | { readonly persona: string }): Promise<void> {
+  async apply(change: { readonly model: string } | { readonly effort: Effort | null } | { readonly persona: string }): Promise<void> {
     if ('persona' in change) {
       this.row = { ...this.row, persona: change.persona };
       this.repersona = true;
     } else if ('model' in change) {
       this.model = change.model;
       await this.session?.setModel(change.model || undefined);
-    } else if ('effort' in change) {
+    } else {
       this.effort = change.effort;
       await this.session?.setEffort(change.effort);
-    } else {
-      this.mode = change.mode;
-      await this.session?.setPermissionMode(change.mode === 'plan' ? 'plan' : 'default');
     }
   }
 
@@ -335,7 +330,6 @@ export class ConversationRun {
         model: this.model || undefined,
         resume: this.row.session_id ?? undefined,
         from: this.from,
-        mode: this.mode,
         effort: this.effort ?? undefined,
         door,
         person,
@@ -519,8 +513,7 @@ export class ConversationRun {
     const away = this.card ? awayAsk(name) : undefined;
     if (away) return { behavior: 'deny', message: away };
     const ask = (body: Ask): Promise<Answer | undefined> => this.ask(toolUseID, body, signal);
-    const planTaken = async (): Promise<void> => void (await this.write([{ kind: 'mode', mode: (this.mode = 'default') }]));
-    return (await this.tools?.web?.check(name, input)) ?? (await answerTool(name, input, { db: this.deps.ctx.db, orgId: this.row.org_id, ask, planTaken })) ?? { behavior: 'allow', updatedInput: input };
+    return (await this.tools?.web?.check(name, input)) ?? (await answerTool(name, input, { db: this.deps.ctx.db, orgId: this.row.org_id, ask })) ?? { behavior: 'allow', updatedInput: input };
   };
 
   /** A call was kept for the person's Send: its card goes into the conversation where the turn stands. */

@@ -201,7 +201,19 @@ describe('a conversation running a turn', () => {
     await r.ctx.db.close();
   });
 
-  test('a plan waits for a yes: a no with a note goes back as the change asked for; a yes leaves plan mode', async () => {
+  test('a chat left in plan mode answers its next message as an ordinary chat, and its old event changes nothing', async () => {
+    const r = await rig([async ({ say }) => (say(blockStart(0, 'text')), say(textDelta(0, 'Twelve in the north bin.')), say(done(0.01)))], { planned: true });
+    await enqueue(r.ctx.db, r.row.id, 'Count the stock', undefined);
+    await r.run.pump();
+    const es = await r.until(ended(1));
+    expect(es.filter((e) => e.kind === 'text').map((e) => e['delta'])).toEqual(['Twelve in the north bin.']);
+    expect(es.find((e) => e.kind === 'turn.ended')).toMatchObject({ outcome: 'done' });
+    expect(kinds(es)).not.toContain('ask');
+    await r.run.close();
+    await r.ctx.db.close();
+  });
+
+  test('a plan Sprout proposes by itself waits for a yes: a no with a note goes back as the change asked for', async () => {
     const answers: (PermissionResult | null)[] = [];
     const r = await rig(
       [
@@ -211,11 +223,9 @@ describe('a conversation running a turn', () => {
           say(done(0.01));
         },
       ],
-      { mode: 'plan' },
     );
     await enqueue(r.ctx.db, r.row.id, 'Plan a diagram', undefined);
     await r.run.pump();
-    expect(r.claude.starts[0]!.mode).toBe('plan');
     await r.until((es) => es.some((e) => e.kind === 'ask' && e.ask === 'p1'));
     r.run.answer('p1', { allow: false, note: 'make it bigger' });
     await r.until((es) => es.some((e) => e.kind === 'ask' && e.ask === 'p2'));
@@ -225,7 +235,6 @@ describe('a conversation running a turn', () => {
       { behavior: 'deny', message: 'The person wants the plan changed: make it bigger' },
       { behavior: 'allow', updatedInput: { plan: '1. Draw it bigger' } },
     ]);
-    expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).mode).toBe('default');
     await r.run.close();
     await r.ctx.db.close();
   });
@@ -337,7 +346,7 @@ describe('a conversation running a turn', () => {
     await r.ctx.db.close();
   });
 
-  test('a model, a level, or a mode the person picks reaches the running session', async () => {
+  test('a model or a level the person picks reaches the running session', async () => {
     const r = await rig([async ({ say }) => say(done(0.01))]);
     await enqueue(r.ctx.db, r.row.id, 'Go', undefined);
     await r.run.pump();
@@ -345,11 +354,9 @@ describe('a conversation running a turn', () => {
     // A conversation that picked no level starts at the model's own.
     expect(r.claude.starts[0]?.effort).toBeUndefined();
     await r.run.apply({ model: 'claude-other' });
-    await r.run.apply({ mode: 'plan' });
     await r.run.apply({ effort: 'high' });
     await r.run.apply({ effort: null });
     expect(r.claude.models).toEqual(['claude-other']);
-    expect(r.claude.modes).toEqual(['plan']);
     expect(r.claude.efforts).toEqual(['high', null]);
     await r.run.close();
     await r.ctx.db.close();

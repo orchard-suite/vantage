@@ -6,9 +6,8 @@ import { answerTool, SECRET_TOOL_ID, type ToolAsks } from './tool-asks.ts';
 
 function asker(t: TestApp, answer: Answer | undefined) {
   const asked: Ask[] = [];
-  let planned = 0;
-  const asks: ToolAsks = { db: t.ctx.db, orgId: 'default', ask: async (body) => (asked.push(body), answer), planTaken: async () => void planned++ };
-  return { asks, asked, planned: () => planned };
+  const asks: ToolAsks = { db: t.ctx.db, orgId: 'default', ask: async (body) => (asked.push(body), answer) };
+  return { asks, asked };
 }
 
 test('a secret ask waits on the person, says when it replaces one, and goes on only once the value is saved', async () => {
@@ -33,7 +32,6 @@ test('a question and a plan wait on the person as before, and any other tool run
   const t = await bare();
   const plan = asker(t, { allow: true });
   expect(await answerTool('ExitPlanMode', { plan: '1. Draw it' }, plan.asks)).toEqual({ behavior: 'allow', updatedInput: { plan: '1. Draw it' } });
-  expect(plan.planned()).toBe(1);
   expect(await answerTool('ExitPlanMode', { plan: 'x' }, asker(t, { allow: false, note: 'smaller' }).asks)).toEqual({ behavior: 'deny', message: 'The person wants the plan changed: smaller' });
   expect(await answerTool('mcp__vantage__vantage_read', {}, asker(t, undefined).asks)).toBeUndefined();
   await t.ctx.db.close();

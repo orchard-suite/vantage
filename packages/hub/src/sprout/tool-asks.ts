@@ -54,8 +54,6 @@ export interface ToolAsks {
   readonly orgId: string;
   /** Asks the person and waits; undefined when the turn ends first. */
   readonly ask: (body: Ask) => Promise<Answer | undefined>;
-  /** The person took the plan: the conversation leaves plan mode. */
-  readonly planTaken: () => Promise<void>;
 }
 
 /** The answer to a tool that waits on the person, or undefined for every other tool, which runs as asked. */
@@ -69,7 +67,6 @@ export async function answerTool(name: string, input: Record<string, unknown>, t
     const plan = typeof input['plan'] === 'string' ? input['plan'] : '';
     const answer = await t.ask({ kind: 'plan', plan });
     if (!answer?.allow) return { behavior: 'deny', message: answer?.note ? `The person wants the plan changed: ${answer.note}` : 'The person did not take the plan.' };
-    await t.planTaken();
     return { behavior: 'allow', updatedInput: input };
   }
   if (name === SECRET_TOOL_ID) {

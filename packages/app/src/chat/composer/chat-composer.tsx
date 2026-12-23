@@ -8,7 +8,7 @@
  * that says so stands in the box's place.
  */
 import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
-import { trimMessageText, type Answer, type ConversationMode, type Question } from '../../../../hub/src/sprout/contract.ts';
+import { trimMessageText, type Answer, type Question } from '../../../../hub/src/sprout/contract.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { openTurn, type Conversation } from '../state/conversation.ts';
 import { LockIcon, PaperclipIcon } from '../ui/icons.tsx';
@@ -86,8 +86,6 @@ export interface ChatComposerProps {
   readonly configured: boolean;
   /** The new chat's box is taller. */
   readonly roomy: boolean;
-  readonly mode: ConversationMode;
-  readonly onMode: (mode: ConversationMode) => void;
   /** The model and its level, picked under the box; none shows no picker. */
   readonly modelPicker?: ModelPickerProps;
   readonly personaPicker?: PersonaPickerProps;
@@ -141,7 +139,7 @@ const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
 const NO_ASKS: readonly string[] = [];
 const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, mode, onMode, modelPicker, personaPicker, hostPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, roomy, modelPicker, personaPicker, hostPicker, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
@@ -242,12 +240,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
       hostPicker={hostPicker}
       pickerOpen={pickerOpen}
       onPickerOpenChange={setPickerOpen}
-      mode={mode}
-      onMode={onMode}
-      collapsed={collapse.collapsed}
       hidden={controlsHidden}
-      measuredHiddenBlockCount={collapse.collapsed ? resting.hiddenBlockCount : expanded.hiddenBlockCount}
-      iconOnlyBlockCount={collapse.collapsed ? resting.iconOnlyBlockCount : expanded.iconOnlyBlockCount}
     />
   );
   // A folded box shows no controls, so a chord opens the box first.

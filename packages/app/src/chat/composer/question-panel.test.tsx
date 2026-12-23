@@ -16,7 +16,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-const conversation: Conversation = { seq: 1, title: '', state: 'waiting', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
+const conversation: Conversation = { seq: 1, title: '', state: 'waiting', model: 'harbor-large', entries: [], turns: [], queue: [], todos: [], tasks: [] };
 
 const shop: Question = { question: 'Which shop?', header: 'Shop', options: [{ label: 'North', description: 'The north shop' }, { label: 'South', description: 'The south shop' }], multiSelect: false };
 const dock: Question = { question: 'Which dock?', header: 'Dock', options: [{ label: 'East', description: 'The east dock' }], multiSelect: false };
@@ -31,8 +31,6 @@ function mount(questions: Question[], extra?: React.ReactNode) {
         conversation={conversation}
         configured
         roomy={false}
-        mode="default"
-        onMode={() => undefined}
         onSend={() => true}
         onStop={() => undefined}
         onForceStop={async () => undefined}
@@ -98,7 +96,7 @@ test('a question that arrives while the person types waits until they pause, so 
   jest.useFakeTimers();
   const drafts = createDraftStore();
   const draw = (question?: { ask: string; questions: Question[] }) => (
-    <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} question={question} onAnswer={async () => undefined} />
+    <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} question={question} onAnswer={async () => undefined} />
   );
   const view = render(draw());
   fireEvent.focusIn(box());

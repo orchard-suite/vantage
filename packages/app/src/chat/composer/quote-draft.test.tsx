@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 const quote: AnswerQuote = { version: 1, conversationId: 'c-1', messageId: 't1:0', text: 'hello', start: 0, end: 5, prefix: '', suffix: ' world' };
-const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', mode: 'default', entries: [], turns: [], queue: [], todos: [], tasks: [] };
+const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', entries: [], turns: [], queue: [], todos: [], tasks: [] };
 
 function renderBox(sent: string[]) {
   const source = document.createElement('p');
@@ -38,7 +38,7 @@ function renderBox(sent: string[]) {
     drafts.clear('c-1');
     return true;
   };
-  render(<ChatComposer ref={ref} draftKey="c-1" conversation={conversation} configured roomy={false} mode="default" onMode={() => undefined} onSend={onSend} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} editingQueued={false} />);
+  render(<ChatComposer ref={ref} draftKey="c-1" conversation={conversation} configured roomy={false} onSend={onSend} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} editingQueued={false} />);
   const anchor = findQuoteSourceAnchor(document, quote);
   if (!anchor) throw new Error('the quote source did not resolve');
   return { ref, anchor };

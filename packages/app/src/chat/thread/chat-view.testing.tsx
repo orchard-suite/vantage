@@ -34,7 +34,6 @@ export const summary = (
   title: "",
   state: "done",
   model: "harbor-large",
-  mode: "default",
   createdAt: "2026-01-05T09:00:00.000Z",
   updatedAt: "2026-01-05T09:00:00.000Z",
   seq: 0,

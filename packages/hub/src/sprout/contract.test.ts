@@ -35,7 +35,6 @@ const EVERY: readonly EventBody[] = [
   { kind: 'turn.ended', turn: 'trn_2', outcome: 'stopped', model: 'claude-test', tokens: TOKENS, costUsd: 2.1, ms: 900, error: 'Stopped.', limit: 'cost' },
   { kind: 'state', state: 'waiting' },
   { kind: 'model', model: 'claude-test' },
-  { kind: 'mode', mode: 'plan' },
   { kind: 'titled', title: 'A talk' },
 ];
 
@@ -51,6 +50,8 @@ describe('the initiative contract', () => {
     expect(parseEvent('[]')).toBeUndefined();
     expect(parseEvent(JSON.stringify({ kind: 'state', state: 'done' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'shout', text: 'hi' }))).toBeUndefined();
+    // A plan mode event from before Sprout dropped it (VAN-5092) stays in its history, and the chat reads it as nothing.
+    expect(parseEvent(wire({ kind: 'mode', mode: 'plan' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'text', turn: 'trn_1', delta: 'Hi' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'text', turn: 'trn_1', block: '1', delta: 'Hi' }))).toBeUndefined();
     expect(parseEvent(wire({ kind: 'state', state: 'asleep' }))).toBeUndefined();

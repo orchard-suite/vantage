@@ -100,7 +100,7 @@ export const FEATURES: readonly Feature[] = [
     ['composer.voice', 'Speak a message', ['ComposerSpeechButton*', 'VoiceInput*', 'GlobalVoiceInputIndicator*'], "The owner chose to skip voice: a person types, or dictates with their own tool or keyboard, and the hub runs no speech service"],
     ['composer.suggestion', 'A suggested next message shows as ghost text', ['usePromptSuggestion*']],
     ['composer.controls', 'The controls under the message box, which fold into one menu when it is narrow', ['ComposerControl.tsx', 'ComposerControlsBar*', 'ComposerFooterControls*', 'CompactComposerControlsMenu*', 'composerFooterLayout*', 'composerControlsOwnership*', 'restingComposerControlsMeasurement*', 'useRestingComposerControlsLayout*', 'useComposerRestingTransition*', 'CollapsedComposerPromptPreview*']],
-    ['composer.mode', 'Pick how much the agent may do alone, and plan mode', ['runtimeModeConfig*']],
+    ['composer.mode', 'Pick how much the agent may do alone, and plan mode', ['runtimeModeConfig*'], 'Sprout dropped plan mode (VAN-5092): nobody used it, T3 took the button out, and the model plans well enough on its own'],
     ['composer.banners', 'Notices above the message box: errors, activity, and what the next send does', ['ComposerBanner*', 'ChatBannerLane*', 'useSystemComposerBanners*', 'ThreadActivityBanners*', 'ThreadErrorBanner*']],
     ['composer.usage', 'Usage and limits, and what to do when a limit is hit', ['ComposerUsageLimits*', 'UsageLimitRecoveryBanner*', 'useUsageLimitsPanel*', 'ThreadDetailsUsage*']],
     ['composer.fresh-session', 'Clear the conversation and start a fresh session, or resume one', ['ComposerFreshSession*', 'freshSessionArms*', 'useComposerResume*']],

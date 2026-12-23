@@ -15,9 +15,6 @@ import { readPoints, type GoPoints } from '../go/acts.ts';
 /** Where a conversation stands, as its list shows it (VAN-5027). */
 export type ConversationState = 'working' | 'waiting' | 'done' | 'failed';
 
-/** Plan mode proposes a plan and waits; default acts. */
-export type ConversationMode = 'default' | 'plan';
-
 /** How hard the model thinks, as Claude Code names its levels; none is the model's own default. */
 export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
@@ -221,7 +218,6 @@ export type EventBody =
   | { readonly kind: 'model'; readonly model: string }
   /** The persona the conversation follows from its next turn (VAN-5046); `fell` when the one it named could not be followed, and why. */
   | { readonly kind: 'persona'; readonly persona: string | null; readonly fell?: PersonaFell }
-  | { readonly kind: 'mode'; readonly mode: ConversationMode }
   /** The level the person picked; null goes back to the model's default. */
   | { readonly kind: 'effort'; readonly effort: Effort | null }
   | { readonly kind: 'titled'; readonly title: string }
@@ -274,7 +270,6 @@ export type Send =
   | { readonly type: 'model'; readonly model: string }
   /** The persona the conversation follows from its next turn. */
   | { readonly type: 'persona'; readonly persona: string }
-  | { readonly type: 'mode'; readonly mode: ConversationMode }
   | { readonly type: 'effort'; readonly effort: Effort | null };
 
 /** A conversation as its list and its header show it. */
@@ -283,7 +278,6 @@ export interface ConversationSummary {
   readonly title: string;
   readonly state: ConversationState;
   readonly model: string;
-  readonly mode: ConversationMode;
   /** The level the person picked; none is the model's default. */
   readonly effort?: Effort;
   /** The persona it follows; none before its first turn names one. */
@@ -466,7 +460,6 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'host',
   'model',
   'persona',
-  'mode',
   'effort',
   'titled',
   'about',
@@ -569,8 +562,6 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'model');
     case 'persona':
       return (o['persona'] === null || str(o, 'persona')) && (o['fell'] === undefined || (isObject(o['fell']) && str(o['fell'], 'from') && ['off', 'closed', 'gone'].includes(String(o['fell']['why']))));
-    case 'mode':
-      return o['mode'] === 'default' || o['mode'] === 'plan';
     case 'effort':
       return o['effort'] === null || (EFFORTS as readonly unknown[]).includes(o['effort']);
     case 'titled':

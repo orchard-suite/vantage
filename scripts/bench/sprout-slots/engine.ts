@@ -100,7 +100,6 @@ const standIn: StartSession = async (input, o) => {
     interrupt: async () => undefined,
     setModel: async () => undefined,
     setEffort: async () => undefined,
-    setPermissionMode: async () => undefined,
     close: () => {
       child.kill();
       out.end();

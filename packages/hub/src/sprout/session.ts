@@ -3,9 +3,9 @@
  * of it, what it is started with, and the tools it holds. The engine starts
  * one for real; a test plays a script.
  */
-import type { CanUseTool, PermissionMode, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { CanUseTool, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { Background, ConversationMode, Effort, HeldAct } from './contract.ts';
+import type { Background, Effort, HeldAct } from './contract.ts';
 import type { Person } from './instructions.ts';
 import type { SessionStart } from './rewind.ts';
 import type { LoadedSkill } from './skills/session.ts';
@@ -17,7 +17,6 @@ export interface Session extends AsyncIterable<SDKMessage> {
   setModel(model?: string): Promise<void>;
   /** A level, or null for the model's default. */
   setEffort(effort: Effort | null): Promise<void>;
-  setPermissionMode(mode: PermissionMode): Promise<unknown>;
   close(): void;
 }
 
@@ -27,7 +26,6 @@ export interface SessionOptions {
   readonly resume: string | undefined;
   /** Where in the resumed session to go on from, after the person went back or forked; a fork goes on in a session of its own. */
   readonly from?: SessionStart | undefined;
-  readonly mode: ConversationMode;
   readonly effort: Effort | undefined;
   /** The tools the session holds, and what Sprout is told of them. */
   readonly door: Omit<Door, 'close'>;

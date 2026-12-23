@@ -106,7 +106,6 @@ describe('a conversation folded from its events', () => {
       { kind: 'turn.moved', turn: 't1', why: 'lost' },
       { kind: 'titled', title: 'The shop' },
       { kind: 'model', model: 'quay-fast' },
-      { kind: 'mode', mode: 'plan' },
     ]);
     expect(c.entries.map((e) => e.kind)).toEqual(['ask', 'compacted', 'moved']);
     // Where the turn moved to another copy of the engine is a row of its turn.
@@ -115,7 +114,7 @@ describe('a conversation folded from its events', () => {
     expect(c.entries[1]).toMatchObject({ trigger: 'auto', before: 9000, after: 1200 });
     expect(c.todos).toHaveLength(1);
     expect(c.tasks[0]).toMatchObject({ id: 'k1', call: 'c9', ended: { status: 'completed', summary: 'Read.' } });
-    expect([c.title, c.model, c.mode, c.state]).toEqual(['The shop', 'quay-fast', 'plan', 'waiting']);
+    expect([c.title, c.model, c.state]).toEqual(['The shop', 'quay-fast', 'waiting']);
   });
 
   test("an act held for the person's Send is a row where the turn made it, and carries how it ended once they send or cancel", () => {
@@ -143,7 +142,7 @@ describe('a conversation folded from its events', () => {
   });
 
   test('a conversation starts from what its summary says', () => {
-    expect(emptyConversation({ title: 'The shop', state: 'working', model: 'harbor-large', mode: 'plan' })).toMatchObject({ seq: 0, title: 'The shop', state: 'working', model: 'harbor-large', mode: 'plan', entries: [] });
+    expect(emptyConversation({ title: 'The shop', state: 'working', model: 'harbor-large' })).toMatchObject({ seq: 0, title: 'The shop', state: 'working', model: 'harbor-large', entries: [] });
   });
 });
 

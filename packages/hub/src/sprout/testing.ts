@@ -108,7 +108,6 @@ export class FakeClaude {
   /** Each message whole, files and all. */
   readonly messages: SDKUserMessage[] = [];
   readonly models: (string | undefined)[] = [];
-  readonly modes: string[] = [];
   readonly efforts: (string | null)[] = [];
   closes = 0;
   /** Set to make the next start fail. */
@@ -163,7 +162,6 @@ export class FakeClaude {
         interrupt();
       },
       setModel: async (m) => void this.models.push(m),
-      setPermissionMode: async (m) => void this.modes.push(m),
       setEffort: async (e) => void this.efforts.push(e),
       close: () => {
         this.closes++;
