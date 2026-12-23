@@ -1,9 +1,10 @@
 /**
  * Runs Sprout's own eval cases (VAN-5042 point 21): each run of a case gets
- * a hub in memory of its own, seeded for the case, and the real Sprout
- * engine on it, with the engine's own instructions, tools, and limits. The
- * person writes the case's messages; the graders read what the conversation
- * kept. The eval gate runs it, on the runner's own credential
+ * a hub in memory of its own, seeded for the case, whose chats run on the
+ * runner a sandbox runs, as a plain process (host.ts), with the
+ * instructions and tools the hub hands a sandbox. The person writes the
+ * case's messages through the hub's own API; the graders read what the
+ * conversation kept. The eval gate runs it, on the runner's own credential
  * (scripts/sprout-eval.ts).
  *
  * A fault of the machinery (a model call that failed, a turn that never
@@ -19,15 +20,16 @@ import { DEFAULT_ORG } from '../../auth/authenticate.ts';
 import { currentKey } from '../../ai-key.ts';
 import { caseHub } from '../../evals/case-hub.ts';
 import { scratchContext } from '../../scratch.ts';
-import type { Answer, ConversationEvent } from '../contract.ts';
+import { SPROUT_API, type Answer, type ConversationEvent, type ConversationSummary } from '../contract.ts';
 import { credentialEnv, processEnv } from '../credential.ts';
-import { createSproutEngine } from '../engine.ts';
 import { ESTATE, personaLayer, saveLayer } from '../layers.ts';
 import { DEFAULT_PERSONA } from '../personas.ts';
-import { createConversation, enqueue, eventsAfter } from '../store.ts';
+import { RUNTIME_ENV, runtimeCatalog } from '../shared-runtime.ts';
+import { eventsAfter } from '../store.ts';
 import { budgetOf, countGrade, judgeText, MACHINERY, scoreOf, transcriptOf, type Caller, type CaseHub, type SproutCase, type Verdict } from './case.ts';
 import { CASES } from './cases/index.ts';
 import { verdictOf } from './verdict.ts';
+import { serveHub, type ServedHub } from './host.ts';
 
 /** How long one turn may take before the run is a fault. */
 const TURN_MS = 6 * 60_000;
@@ -66,43 +68,44 @@ function answerOf(e: Extract<ConversationEvent, { kind: 'ask' }>, reply: string)
   return { saved: false };
 }
 
-/** Runs the case's messages through the real engine, and answers what the conversation kept. */
-async function converse(hub: CaseHub, ada: Caller, c: SproutCase, model = ''): Promise<ConversationEvent[]> {
+/** Runs the case's messages through the hub to Sprout on the runner, as its person, and answers what the conversation kept. */
+async function converse(hub: CaseHub, served: ServedHub, ada: Caller, c: SproutCase, model = ''): Promise<ConversationEvent[]> {
   const { ctx } = hub;
+  const token = await served.token(ada.principal);
+  const call = async (path: string, body: unknown): Promise<Record<string, unknown>> => {
+    const res = await fetch(`${served.url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, origin: served.url, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const text = await res.text();
+    if (!res.ok) throw new Fault(`the hub refused ${path}: ${res.status} ${text.slice(0, 300)}`);
+    return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  };
   // A case with no messages runs the conversation its seed opened through the hub, as a comment that calls Sprout opens one.
   const opened = c.messages.length ? undefined : (await ctx.db.query<{ id: string }>('select id from sprout_conversations where user_id = $1 order by created_at desc limit 1', [ada.userId]))[0];
   if (!c.messages.length && !opened) throw new Fault('the case sends no messages and its seed opened no conversation');
-  const conversation = opened ?? (await createConversation(ctx.db, { orgId: DEFAULT_ORG, userId: ada.userId }, model));
-  const engine = createSproutEngine(ctx, { runner: 'eval', slots: 1 });
-  await engine.start();
-  const events = (): Promise<ConversationEvent[]> => eventsAfter(ctx.db, conversation.id, 0, 5000);
+  const id = opened?.id ?? ((await call(SPROUT_API, model ? { model } : {})) as unknown as ConversationSummary).id;
+  await served.run(id, ada.principal, model || undefined);
+  const events = (): Promise<ConversationEvent[]> => eventsAfter(ctx.db, id, 0, 5000);
   const answered = new Set<string>();
-  try {
-    const turns: readonly (string | undefined)[] = c.messages.length ? c.messages : [undefined];
-    for (const [i, text] of turns.entries()) {
-      if (text !== undefined) await enqueue(ctx.db, conversation.id, text, c.page ? { page: c.page } : {});
-      await engine.wake(conversation.id);
-      const deadline = Date.now() + TURN_MS;
-      for (;;) {
-        const es = await events();
-        for (const e of es) {
-          if (e.kind !== 'ask' || answered.has(e.ask) || es.some((x) => x.kind === 'ask.answered' && x.ask === e.ask)) continue;
-          answered.add(e.ask);
-          await engine.control(conversation.id, { kind: 'answer', ask: e.ask, answer: answerOf(e, c.reply ?? 'Use your judgment.') });
-        }
-        const last = es.filter((e) => e.kind === 'turn.ended')[i];
-        if (last?.kind === 'turn.ended') {
-          if (last.outcome === 'failed' && last.error && MACHINERY.test(last.error)) throw new Fault(`a turn failed in the machinery: ${last.error}`);
-          break;
-        }
-        if (Date.now() > deadline) throw new Fault(`turn ${i + 1} did not end in ${TURN_MS / 60_000} minutes`);
-        await Bun.sleep(500);
+  const turns: readonly (string | undefined)[] = c.messages.length ? c.messages : [undefined];
+  for (const [i, text] of turns.entries()) {
+    if (text !== undefined) await call(`${SPROUT_API}/${id}/send`, { type: 'send', text, ...(c.page ? { page: c.page } : {}) });
+    const deadline = Date.now() + TURN_MS;
+    for (;;) {
+      const es = await events();
+      for (const e of es) {
+        if (e.kind !== 'ask' || answered.has(e.ask) || es.some((x) => x.kind === 'ask.answered' && x.ask === e.ask)) continue;
+        answered.add(e.ask);
+        await call(`${SPROUT_API}/${id}/send`, { type: 'answer', ask: e.ask, answer: answerOf(e, c.reply ?? 'Use your judgment.') });
       }
+      const last = es.filter((e) => e.kind === 'turn.ended')[i];
+      if (last?.kind === 'turn.ended') {
+        if (last.outcome === 'failed' && last.error && MACHINERY.test(last.error)) throw new Fault(`a turn failed in the machinery: ${last.error}`);
+        break;
+      }
+      if (Date.now() > deadline) throw new Fault(`turn ${i + 1} did not end in ${TURN_MS / 60_000} minutes`);
+      await Bun.sleep(500);
     }
-    return await events();
-  } finally {
-    await engine.stop();
   }
+  return await events();
 }
 
 /** A model passes or fails a run by the case's rubric, on the hub's own credential. */
@@ -139,14 +142,16 @@ export interface RunOptions {
 
 /** One run of one case, on a hub in memory of its own. */
 export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> {
-  const ctx = await scratchContext({ env: { ...o.credential, SPROUT_IDLE_SECONDS: '120' } });
+  const { ctx, hub: served } = await serveHub((url) => scratchContext({ env: { ...o.credential, PUBLIC_URL: url, ...RUNTIME_ENV }, fetch: runtimeCatalog }));
   const hub = caseHub(ctx);
   try {
+    // The runtime's own agent is a Platform admin's, who turns the shared host on before the case is seeded.
+    await served.share((await hub.as('graft', { admin: true })).principal);
     const ada = await hub.as('ada', { admin: c.admin ?? false });
     if (c.estate) await saveLayer(ctx.db, DEFAULT_ORG, ESTATE, c.estate, null);
     if (c.persona) await saveLayer(ctx.db, DEFAULT_ORG, personaLayer(DEFAULT_PERSONA), c.persona, null);
     await c.seed(hub, ada);
-    const transcript = c.act ? await c.act(hub, ada) : transcriptOf(await converse(hub, ada, c, o.model));
+    const transcript = c.act ? await c.act(hub, ada) : transcriptOf(await converse(hub, served, ada, c, o.model));
     const verdicts: Verdict[] = [];
     let judging = 0;
     for (const g of c.graders) {
@@ -166,6 +171,7 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
     if (e instanceof Fault) return { fault: e.message };
     return { fault: `the run broke: ${e instanceof Error ? e.message : String(e)}` };
   } finally {
+    await served.close();
     await hub.close();
     await ctx.db.close().catch(() => undefined);
   }
