@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.165.2](https://github.com/orchard-suite/vantage/compare/v7.165.1...v7.165.2) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** place a sandbox's repository by registry ([2742856](https://github.com/orchard-suite/vantage/commit/274285680aaa660adf668d0067156f03b00030a5))
+
 ## [7.165.1](https://github.com/orchard-suite/vantage/compare/v7.165.0...v7.165.1) (2026-12-23)
 
 ### Bug Fixes
