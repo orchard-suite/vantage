@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.175.1](https://github.com/orchard-suite/vantage/compare/v7.175.0...v7.175.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** catalog migration takes locks first ([7507555](https://github.com/orchard-suite/vantage/commit/7507555bd0197fc3c714c5a7b4df1055a47d7a9e))
+
 ## [7.175.0](https://github.com/orchard-suite/vantage/compare/v7.174.1...v7.175.0) (2026-12-23)
 
 ### Features
