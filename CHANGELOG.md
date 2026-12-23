@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.165.0](https://github.com/orchard-suite/vantage/compare/v7.164.0...v7.165.0) (2026-12-23)
+
+### Features
+
+* **vantage:** raise a start card for owed work ([d22a1da](https://github.com/orchard-suite/vantage/commit/d22a1da660d2aa5e140a730daa382f731ff81e93))
+
 ## [7.164.0](https://github.com/orchard-suite/vantage/compare/v7.163.0...v7.164.0) (2026-12-23)
 
 ### Features
