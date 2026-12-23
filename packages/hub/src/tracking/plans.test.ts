@@ -200,6 +200,10 @@ describe('a plan', () => {
     // A wait on open work outside the plan still holds, and the graph says so with both fixes.
     await link(ctx, w.p, lone, { rel: 'waits-on', target: w.two }, 'g9');
     expect((await itemPart(ctx, w.p, w.plan, 'frontier'))!).toContain(`; waits on ${w.two} (outside this plan, so nothing here starts it; add it with {"item": "${w.two}", "plan": "${w.plan}"} or start past it with {"item": "${lone}", "start": "anyway"})`);
+    // The plan's page draws the same graph: the line under its name, and each open row's place in it. A person's own work is no builder's start.
+    const drawn = await planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: 'Own' });
+    expect(drawn.graph).toBe('2 start at once · 2 wait · 1 on work outside this plan');
+    expect(drawn.rows.map((r) => [r.key, r.starts, ...(r.waits ?? []).map((x) => `${x.name} ${x.by ?? 'person'}${x.outside ? ' outside' : ''}`)])).toEqual([[page, 'now'], [api, 'now'], [tune, 'waits', `${api} hub`], [lone, 'waits', `${w.two} person outside`], [w.one, 'own']]);
     // Work it out again is a person's, and what a person set stays: the page stays free of the API.
     expect((await runAction(ctx, w.session, { item: w.plan, workout: true })).line).toContain(`${w.plan} worked out again`);
     expect(await waits()).not.toContain(`${page} on ${api}`);

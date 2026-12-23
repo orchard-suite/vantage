@@ -2,7 +2,8 @@
  * A plan's page (the app's plan.tsx): the page's header with its state,
  * the fit line, then its rows beside the backlog, the two other
  * ways in, and the plans beside it. A row is a grid of fixed columns, so
- * the order reads down one edge; a drop shows as an accent line. The narrow
+ * the order reads down one edge; a drop shows as an accent line. A row's
+ * Starts cell opens its waits under it (plan-waits.tsx). The narrow
  * rules come last, so they win over the wide ones they change.
  */
 export const PLAN_CSS = `
@@ -25,9 +26,10 @@ export const PLAN_CSS = `
 .pl-note .field{flex:1 1 200px;min-width:160px}
 .pl-grid{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;margin-top:16px}
 .pl-lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:var(--w-strong)}
+.pl-lh>.pl-lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .pl-num{text-align:right}
 .pl-list{border:1px solid var(--line);border-radius:var(--r-l);background:var(--raise);overflow:hidden}
-.pl-lh,.pl-r{display:grid;grid-template-columns:20px 22px 56px 64px minmax(0,1fr) 170px 24px 34px;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line)}
+.pl-lh,.pl-r{display:grid;grid-template-columns:20px 22px 56px 64px minmax(0,1.7fr) minmax(0,1fr) 104px 24px 34px;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line)}
 .pl-lh{background:var(--bg)}
 .pl-r{padding:9px 14px;font-size:13.5px;position:relative}
 .pl-r[draggable=true]{cursor:grab}
@@ -48,6 +50,20 @@ export const PLAN_CSS = `
 .pl-feat b{font-weight:var(--w-medium);color:var(--ink2)}
 .pl-feat.none{opacity:.7}
 .pl-r .avatar{width:20px;height:20px;font-size:9.5px}
+.pl-graph{color:var(--ink2)}
+.pl-go{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;height:22px;padding:0 7px;margin-left:-7px;border:1px solid transparent;border-radius:var(--r-s);background:none;font:inherit;font-size:12.5px;color:var(--muted);cursor:pointer;justify-self:start}
+.pl-go>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-go:hover,.pl-go[aria-expanded=true]{border-color:var(--line2);background:var(--bg)}
+.pl-go.now{color:var(--ok-ink)}
+.pl-go.waits{color:var(--ink2);font-family:var(--mono);font-size:var(--fs-s)}
+.pl-go.out{color:var(--warn-ink)}
+.pl-w{display:flex;flex-direction:column;gap:8px;padding:10px 14px 12px 76px;background:var(--bg);border-bottom:1px solid var(--line);font-size:12.5px}
+.pl-wr{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:start}
+.pl-wt{font-weight:var(--w-medium);color:var(--ink)}
+.pl-wy,.pl-wn{color:var(--muted)}
+.pl-wo{color:var(--warn-ink)}
+.pl-wa{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.pl-ws{align-self:flex-start;width:auto;max-width:100%;height:28px;font-size:12.5px}
 .pl-add{display:flex;align-items:center;gap:10px;padding:10px 14px;color:var(--muted)}
 .pl-add.pl-drop-before{box-shadow:inset 0 2px 0 var(--accent)}
 .pl-plus{font-size:16px;color:var(--accent)}
@@ -81,5 +97,5 @@ export const PLAN_CSS = `
 .pl-st .pl-hl{gap:8px}
 .pl-stt{font:400 24px/1 var(--display);color:var(--ink);text-decoration:none}
 .pl-st p{margin:8px 0 0;color:var(--muted);font-size:12.5px}
-@container (max-width:820px){.pl-grid,.pl-ways,.pl-states{grid-template-columns:minmax(0,1fr)}.pl-menu{margin-left:0;max-width:100%}.pl-bulk{flex-wrap:wrap}.pl-hint{display:none}.pl-lh,.pl-r{grid-template-columns:20px 22px 56px minmax(0,1fr) 34px}.pl-lh>:nth-child(4),.pl-lh>:nth-child(6),.pl-lh>:nth-child(7),.pl-r>.pl-key,.pl-r>.pl-feat,.pl-r>:nth-child(7){display:none}}
+@container (max-width:820px){.pl-grid,.pl-ways,.pl-states{grid-template-columns:minmax(0,1fr)}.pl-menu{margin-left:0;max-width:100%}.pl-bulk{flex-wrap:wrap}.pl-hint{display:none}.pl-lh,.pl-r{grid-template-columns:20px 22px 56px minmax(0,1fr) 34px}.pl-lh>:nth-child(4),.pl-lh>:nth-child(6),.pl-lh>:nth-child(7),.pl-lh>:nth-child(8),.pl-r>.pl-key,.pl-r>.pl-feat,.pl-r>:nth-child(7):not(.pl-go),.pl-r>:nth-child(8){display:none}.pl-r{row-gap:2px}.pl-r>.pl-go{grid-column:4/-1;grid-row:2}.pl-w{padding-left:14px}.pl-wr{grid-template-columns:minmax(0,1fr)}.pl-wa{justify-content:flex-start}}
 `;

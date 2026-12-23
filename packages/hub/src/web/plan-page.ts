@@ -1,6 +1,7 @@
 /**
- * A plan's page (VAN-3211): its work in the order its person gave, whether
- * it fits, the backlog it fills from, and the plans beside it in its list.
+ * A plan's page (VAN-3211): its work in its order, where each open row
+ * stands in the plan's graph (it starts at once, or what it waits on and
+ * why), whether it fits, the backlog it fills from, and the plans beside it.
  * A plan is filled by hand: a row is dragged to a new place, a backlog card
  * dragged in or added last, a key or a title typed, or a query run with
  * `| plan:`. Only a person runs, stops, closes, or reopens one.
@@ -9,6 +10,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { userWho, type Who } from '../auth/address.ts';
 import { findItem, reachOf, visibleWhere, type Found } from '../tracking/access.ts';
+import { frontierOf, type WaitOn } from '../tracking/frontier.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { people } from '../tracking/item-turn.ts';
 import { fitLine, fitOf, hoursText, needsOf, workdays, type FitItem } from '../tracking/plan-fit.ts';
@@ -41,6 +43,10 @@ export interface PlanRow {
   /** Its size in hours, as its kind's finished items of its size took; else its size as written. */
   readonly size?: string;
   readonly done?: true;
+  /** A plan's open row, in its graph: it waits on nothing, as a builder's work or as a person's own, it waits, or someone has it already. */
+  readonly starts?: 'now' | 'own' | 'waits' | 'working';
+  /** What it waits on, each with who set it and why, and whether that work is outside the plan. */
+  readonly waits?: readonly WaitOn[];
 }
 
 /** A plan of the same list, as a card of the strip. */
@@ -70,8 +76,10 @@ export interface PlanPageModel {
   readonly moves: readonly PlanMove[];
   /** The plan's item page, where its name, goal, dates, and cadence are edited. */
   readonly edit: string;
-  /** Suggest an order: the batch that hands the plan to its owner's agents with the ask. */
-  readonly suggest?: Readonly<Record<string, unknown>>;
+  /** Its graph in one line: how many start at once, how many wait, and how many of those on work outside it. */
+  readonly graph?: string;
+  /** The reader may have it worked out again: the hub's pass, and the planner job's read. */
+  readonly again?: true;
   /** The list a title typed into Add work makes its item in. */
   readonly adds?: string;
   /** The reader may fill it: a draft they write, or a running plan of their own. */
@@ -81,9 +89,6 @@ export interface PlanPageModel {
   /** The open plans of its list, for the picture of the Plan menu. */
   readonly menu: readonly { readonly title: string; readonly state: PlanState }[];
 }
-
-/** What Suggest an order hands the owner's agents. */
-export const SUGGEST_NOTE = "Suggest an order for this plan: read each item's priority, size, epic, and what it waits on, and propose the order as one proposal its owner accepts. Change no plan yourself.";
 
 export const stateOf = (cls: string): PlanState => (cls === 'in-progress' ? 'running' : cls === 'done' || cls === 'parked' ? 'closed' : 'draft');
 const MOVE_OF: Record<string, PlanMove> = { running: 'run', closed: 'close' };
@@ -144,7 +149,7 @@ async function cardLine(ctx: AppContext, orgId: string, plan: { readonly id: str
   if (state === 'running') {
     const setting = await timeSetting(ctx.dbRead, orgId);
     const day = start && end && start <= today ? `Day ${Math.max(1, workdays(setting, start, today).length)} of ${workdays(setting, start, end).length} · ` : '';
-    return `${day}${n?.shipped ?? 0} of ${n?.total ?? 0} shipped · builders take it in this order. Only ${owner === 'you' ? 'you add' : `${owner ?? 'its owner'} adds`} work now.`;
+    return `${day}${n?.shipped ?? 0} of ${n?.total ?? 0} shipped · each item starts when nothing it waits on is open. Only ${owner === 'you' ? 'you add' : `${owner ?? 'its owner'} adds`} work now.`;
   }
   const closed = dayOf(plan.since);
   const after = end && closed === addDays(end, 1) ? ', the day after its end' : '';
@@ -191,6 +196,24 @@ export function datesText(start: string, end: string, today: string): string {
   return `${calendarDay(start, same ? end : today)} to ${calendarDay(end, today)}`;
 }
 
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** A plan's rows with where each stands in its graph, and the graph in one line (frontier.ts). */
+async function graphOf(ctx: AppContext, p: Principal, f: Found, state: PlanState, rows: readonly PlanRow[]): Promise<{ readonly rows: readonly PlanRow[]; readonly line?: string }> {
+  if (state === 'closed') return { rows };
+  const g = await frontierOf(ctx, p, f, PLAN_ROWS);
+  const now = new Map(g.now.map((x) => [x.row.key, x.own === true]));
+  const built = g.now.filter((x) => !x.own).length;
+  const held = new Map(g.waits.map((x) => [x.row.key, x.set]));
+  const outside = g.waits.filter((x) => x.set.some((w) => w.outside)).length;
+  const starts = state === 'draft' ? count(built, 'starts at once', 'start at once') : count(built, 'can start now', 'can start now');
+  const line = now.size + held.size ? [starts, ...(held.size ? [count(held.size, 'waits', 'wait')] : []), ...(outside ? [`${outside} on work outside this plan`] : [])].join(' · ') : undefined;
+  return {
+    rows: rows.map((r): PlanRow => (r.done ? r : held.has(r.key) ? { ...r, starts: 'waits', waits: held.get(r.key)! } : { ...r, starts: now.get(r.key) ? 'own' : now.has(r.key) ? 'now' : 'working' })),
+    ...(line ? { line } : {}),
+  };
+}
+
 /** The plan page's model, for an item of a plan kind. */
 export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space: { readonly slug: string; readonly name: string }, today: string = dayOf()): Promise<PlanPageModel> {
   const { item } = f;
@@ -225,6 +248,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
   );
   const cadence = label(item.labels['cadence']);
   const goal = label(item.labels['goal']);
+  const graph = await graphOf(ctx, p, f, state, await rowsOf(ctx, p, rows, needs));
   return {
     key: item.key,
     title: item.title,
@@ -235,10 +259,11 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     ...(cadence ? { cadence } : {}),
     ...(goal ? { goal } : {}),
     fit: state === 'closed' ? { head: 'Closed', hours: `${rows.filter((r) => r.class === 'done').length} of ${rows.length} shipped` } : fitLine(fit),
-    rows: await rowsOf(ctx, p, rows, needs),
+    rows: graph.rows,
+    ...(graph.line ? { graph: graph.line } : {}),
+    ...(author && state !== 'closed' ? { again: true as const } : {}),
     moves,
     edit: `${itemUrl(space.slug, item.key)}?as=item`,
-    ...(own && state !== 'closed' ? { suggest: { actions: [{ verb: 'put', item: item.key, delegate: true, key: `suggest-${item.key}-${item.events}-d` }, { verb: 'note', item: item.key, text: SUGGEST_NOTE, to: 'next', key: `suggest-${item.key}-${item.events}-n` }] } } : {}),
     ...(adds ? { adds: adds.address } : {}),
     fills: author && (state === 'draft' || (state === 'running' && own)),
     backlog: { total: count?.n ?? 0, rows: await rowsOf(ctx, p, backlog, backlogNeeds) },
