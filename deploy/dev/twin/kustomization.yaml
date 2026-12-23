@@ -1,7 +1,10 @@
 # The hub on a perf twin (dev.yaml's perf profile): the cluster hub, with its
 # runtime and gate set to the bench's stand-in (scripts/bench/outside.ts,
 # deployed with the bench), so a person's Timeline reads their made-up mail
-# and calendar with production's waits, and nothing reaches outside.
+# and calendar with production's waits, and nothing reaches outside. Its
+# web and worker reach the database through the relay (deploy/dev/relay,
+# deployed before the hub), so a trip takes what it takes on the busiest
+# hub; its migrations go straight.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources: [../hub]
@@ -9,4 +12,8 @@ patches:
   - path: outside.yaml
     target: { kind: Deployment, name: vantage-web }
   - path: outside.yaml
+    target: { kind: Deployment, name: vantage-worker }
+  - path: relay-env.yaml
+    target: { kind: Deployment, name: vantage-web }
+  - path: relay-env.yaml
     target: { kind: Deployment, name: vantage-worker }

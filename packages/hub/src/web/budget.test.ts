@@ -13,7 +13,7 @@ import { createToken } from '../auth/tokens.ts';
 import { settleModels, SAMPLE_YAML, world, type TestApp } from '../testing.ts';
 import { currentWork, type Work } from '../load/work.ts';
 import { changeOf } from '../load/loader.ts';
-import { BUDGETS, GROWS, SURFACES, type Asked, type At } from './trip-budgets.ts';
+import { BUDGETS, GROWS, SURFACES, type Asked, type At } from './surface-budgets.ts';
 import { keepForecast } from '../forecast/plan.ts';
 import { createWorker } from '../worker/loop.ts';
 
@@ -136,7 +136,7 @@ test('a surface over its budget, sending a statement twice, or sending more as d
   for (const s of SURFACES) {
     const a = small.get(s.id)!;
     const b = large.get(s.id)!;
-    const budget = BUDGETS[s.id];
+    const budget = BUDGETS[s.id]?.trips;
     if (budget === undefined) over.push(`${s.id}: no budget; it sent ${a.trips} at 20 items`);
     else if (Math.max(a.trips, b.trips) > budget) over.push(`${s.id}: ${Math.max(a.trips, b.trips)} trips, budget ${budget}`);
     else if (Math.max(a.trips, b.trips) < budget) over.push(`${s.id}: ${Math.max(a.trips, b.trips)} trips; lower its budget from ${budget}`);
@@ -152,15 +152,17 @@ test('a surface over its budget, sending a statement twice, or sending more as d
 /** Each budget in a version of the budgets file. */
 function budgetsIn(text: string): Map<string, number> {
   const block = text.slice(text.indexOf('export const BUDGETS'), text.indexOf('};', text.indexOf('export const BUDGETS')));
-  return new Map([...block.matchAll(/^\s+'?([\w-]+)'?: (\d+),/gm)].map((m) => [m[1]!, Number(m[2])]));
+  return new Map([...block.matchAll(/^\s+'?([\w-]+)'?: (?:at\()?(\d+)\)?,/gm)].map((m) => [m[1]!, Number(m[2])]));
 }
 
 test('a budget raised above the one on main fails', async () => {
-  const file = 'packages/hub/src/web/trip-budgets.ts';
-  const main = Bun.spawnSync(['git', 'show', `origin/main:${file}`], { cwd: `${import.meta.dir}/../../../..`, stderr: 'ignore' });
+  // Main's file, by its name now or the one it had before it held three budgets.
+  const show = (file: string) => Bun.spawnSync(['git', 'show', `origin/main:packages/hub/src/web/${file}`], { cwd: `${import.meta.dir}/../../../..`, stderr: 'ignore' });
+  const first = show('surface-budgets.ts');
+  const main = first.exitCode === 0 ? first : show('trip-budgets.ts');
   // A checkout with no main to compare with has nothing to hold its budgets to.
   if (main.exitCode !== 0) return;
   const was = budgetsIn(main.stdout.toString());
-  const now = budgetsIn(await Bun.file(`${import.meta.dir}/trip-budgets.ts`).text());
+  const now = budgetsIn(await Bun.file(`${import.meta.dir}/surface-budgets.ts`).text());
   expect([...now].filter(([id, n]) => n > (was.get(id) ?? Infinity)).map(([id, n]) => `${id}: ${was.get(id)} on main, ${n} here`)).toEqual([]);
 });

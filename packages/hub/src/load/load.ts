@@ -20,7 +20,7 @@ export const BACKGROUND = 'background';
 /** The area a stack of work with no name is kept under. */
 export const NO_AREA = 'none';
 /** How much of a work's name and of a detail a stack keeps, so its whole name fits the ledger's. */
-const STACK_WORK = 120;
+export const STACK_WORK = 120;
 const STACK_DETAIL = 48;
 /** The most listener channels counted by name; past it they count as one. */
 const CHANNELS_MAX = 40;
@@ -170,6 +170,7 @@ export class Load {
     this.ledger.note('loop', work.name, { calls: 1, ms: mine, time: mine, peak: mine, errors: failed ? 1 : 0 });
     this.ledger.note('area', 'loops', { calls: 1, ms: mine });
     this.ledger.note('part', `${work.name}\town`, { calls: 1, ms: own });
+    if (work.trips) this.ledger.note('trips', work.name, { calls: work.trips });
     this.stack('loops', work.name, 'own', undefined, { calls: 1, ms: Math.max(0, own - steps), rows: 0 });
     this.metrics.part.record(own / 1000, { area: 'loops', part: 'own' });
     this.ledger.slow({ at: new Date(), kind: 'loop', name: work.name, caller: 'hub', ms: mine, ...(failed ? { status: 500 } : {}), parts: this.split(work, mine), statements: busiest(work) });
@@ -333,6 +334,7 @@ export class Load {
       this.metrics.part.record(s.ms / 1000, { area: work.area, part: p });
       rest(p, s);
     }
+    if (work.trips) this.ledger.note('trips', work.name, { calls: work.trips });
     const db = work.parts.db;
     if (db.calls) this.ledger.note('pool', work.area, { calls: db.calls, ms: work.parts.pool.ms, extra: work.parts.pool.calls });
     // One `own` per piece of work, so its calls count the work.

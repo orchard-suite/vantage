@@ -7091,7 +7091,11 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   `<x>`, or `<n>`, and their share of the tool's calls), `#callers` (people, agents, tokens,
   connector clients, the connector pool), `#where-the-time-goes` (each
   type of work, its time split between the database, the file store,
-  drawing, search, calls out, and its own code), `#slowest-calls`,
+  drawing, search, calls out, and its own code; its trips to the
+  database; and its database time split again into the database's own,
+  from `pg_stat_statements`, and the rest, the trips themselves. Its
+  heading says what one trip with next to no work takes, and whether the
+  database keeps the counters at all), `#slowest-calls`,
   `#jobs` (run and wait times, failures, retries, leases lost, what is
   due now), `#calls-out` (each host, and how often it said 429),
   `#file-store`, `#item-changes-by-source`, `#processes` (CPU and memory

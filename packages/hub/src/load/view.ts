@@ -14,6 +14,8 @@ import { labels } from './names.ts';
 import type { Check } from './checks.ts';
 import { checksOf } from './check-families.ts';
 import { loadHistory } from './view-days.ts';
+import { dbOwnOf } from './db-own.ts';
+import { STACK_WORK } from './load.ts';
 
 export const WINDOWS = [24, 168, 720] as const;
 export type Window = (typeof WINDOWS)[number];
@@ -69,6 +71,12 @@ export interface SplitLine {
   readonly parts: Readonly<Record<Part | 'own', number>>;
   readonly statements: number;
   readonly rows: number;
+  /** Trips to the database its pieces made. */
+  readonly trips: number;
+  /** The part of its database time the database itself spent (db-own.ts); null where its counters say nothing of it. */
+  readonly dbOwn: number | null;
+  /** The rest of its time: everything but the database's own. */
+  readonly rest: number | null;
 }
 
 export interface SlowLine {
@@ -156,6 +164,8 @@ export interface LoadView {
   /** What each caller and source used in the hour now running and in its fullest hour of the window. */
   readonly use: Readonly<Record<'calls' | 'changes', Readonly<Record<string, { readonly now: number; readonly peak: number }>>>>;
   readonly settings: { readonly historyDays: number; readonly dbPool: number; readonly workerSlots: number };
+  /** Whether the database's own counters reached the ledger, and the time of one trip with next to no work in it (db-own.ts). */
+  readonly database: { readonly counted: boolean; readonly tripMs: number | null };
   /** Every check on the above, judged (checks.ts). */
   readonly checks: readonly Check[];
 }
@@ -216,6 +226,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
   const b = new Map(buckets.map((r) => [`${r.kind}\t${r.name}`, r.b.map(Number)]));
   const rows = sums.map((r) => ({ ...r, calls: Number(r.calls), ms: Number(r.ms), rows: Number(r.rows), bytes: Number(r.bytes), errors: Number(r.errors), extra: Number(r.extra), peak: Number(r.peak) }));
   const of = (kind: LoadKind) => rows.filter((r) => r.kind === kind);
+  const owned = dbOwnOf(rows);
   const timed = (kind: LoadKind) => of(kind).map((r) => timedOf(r, b.get(`${kind}\t${r.name}`)));
 
   const hourly: ({ hour: string } & Record<AreaName, number>)[] = [];
@@ -263,7 +274,13 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     }
     splits.set(work, s);
   }
-  const split = [...splits].map(([work, s]) => ({ work, count: s.count, ms: s.ms, parts: s.parts, statements: s.statements, rows: s.rows })).sort((x, y) => y.ms - x.ms);
+  const tripsOf = new Map(of('trips').map((r) => [r.name, r.calls]));
+  const split = [...splits]
+    .map(([work, s]) => {
+      const own = owned.works.get(work.slice(0, STACK_WORK))?.own ?? null;
+      return { work, count: s.count, ms: s.ms, parts: s.parts, statements: s.statements, rows: s.rows, trips: tripsOf.get(work) ?? 0, dbOwn: own, rest: own === null ? null : Math.max(0, s.ms - own) };
+    })
+    .sort((x, y) => y.ms - x.ms);
 
   const leases = new Map<string, { lost: number; reclaimed: number }>();
   for (const r of of('lease')) {
@@ -330,6 +347,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     budgets,
     use,
     settings: { historyDays: ctx.config.HISTORY_DAYS, dbPool: ctx.config.DB_POOL, workerSlots: ctx.config.WORKER_CONCURRENCY },
+    database: { counted: owned.kept, tripMs: owned.tripMs },
   };
   return { ...view, checks: checksOf(view, history) };
 }

@@ -348,6 +348,11 @@ database:
     parameters:
       max_connections: "200"
       shared_buffers: 128MB
+      # The database's own time of each statement, which the Health room shows beside the hub's
+      # clock (VAN-3107). Naming a pg_stat_statements setting has the operator load it and make
+      # the extension.
+      pg_stat_statements.max: "5000"
+      pg_stat_statements.track: top
     # Send reads that tolerate a moment of lag (page lists, search, bundles) to any instance, standbys included.
     readReplicas: true
     # Seconds a stopping primary waits for clients to leave before it shuts down

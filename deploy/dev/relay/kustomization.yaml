@@ -1,0 +1,6 @@
+# The relay in front of a perf twin's database (dev.yaml's perf profile). It
+# is a service of its own, deployed before the hub, since the twin's hub
+# reaches its database only through it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [relay.yaml]

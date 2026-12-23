@@ -19,6 +19,7 @@ import { FAMILIES, tally } from './checks.ts';
 import { countedSince, flameText, fullestHour, loadFlame, type Flame } from './flame.ts';
 import { bytes, count, loadSignals, said, took } from './signals.ts';
 import { AREAS, PARTS } from './work.ts';
+import { databaseWords } from './db-own.ts';
 import { LOAD_BUDGETS, loadAddress } from '../text/address.ts';
 import { who } from '../api/common.ts';
 import { can } from '../roles.ts';
@@ -61,7 +62,7 @@ export function loadText(v: LoadView, flame?: Flame): string {
   L.push('', '## Agent tools', '', ...table(TIMED, timedRows(v.tools, (x) => (x.calls ? `${count(x.bytes / x.calls)} chars` : '-')), v.tools.length - ROWS));
   L.push('', '## Refusals', '', ...table(['tool', 'reason', 'refused', 'of its calls'], v.refusals.slice(0, ROWS).map((r) => [r.tool, r.reason, count(r.calls), pct(r.calls, r.toolCalls)]), v.refusals.length - ROWS));
   L.push('', '## Callers', '', ...table(['caller', 'id', 'calls', 'time', 'failed', 'refused', 'top routes'], v.callers.slice(0, ROWS).map((c) => [c.label, c.id, count(c.calls), took(c.ms), pct(c.errors, c.calls), count(c.refused), c.routes.map((r) => `${r.route} ${count(r.calls)}`).join(', ')]), v.callers.length - ROWS));
-  L.push('', '## Where the time goes', '', 'Each piece of work on average, by part.', '', ...table(['work', 'pieces', 'each', ...PARTS, 'own', 'statements'], v.split.slice(0, ROWS).map((s) => [s.work, count(s.count), took(s.ms / (s.count || 1)), ...[...PARTS, 'own' as const].map((k) => (s.parts[k] ? took(s.parts[k] / (s.count || 1)) : '-')), s.statements ? count(s.statements / (s.count || 1)) : '-']), v.split.length - ROWS));
+  L.push('', '## Where the time goes', '', `Each piece of work on average, by part. ${databaseWords(v)}`, '', ...table(['work', 'pieces', 'each', ...PARTS, 'own', 'statements', 'trips', 'db itself', 'rest'], v.split.slice(0, ROWS).map((s) => [s.work, count(s.count), took(s.ms / (s.count || 1)), ...[...PARTS, 'own' as const].map((k) => (s.parts[k] ? took(s.parts[k] / (s.count || 1)) : '-')), s.statements ? count(s.statements / (s.count || 1)) : '-', s.trips ? count(s.trips / (s.count || 1)) : '-', s.dbOwn === null ? '-' : took(s.dbOwn / (s.count || 1)), s.rest === null ? '-' : took(s.rest / (s.count || 1))]), v.split.length - ROWS));
   L.push('', '## Slowest calls', '', ...table(['at (UTC)', 'kind', 'name', 'caller', 'took', 'status', 'parts'], v.slow.slice(0, ROWS).map((s) => [s.at.slice(0, 16), s.kind, s.name, s.caller, took(s.ms), s.status === null ? '-' : String(s.status), Object.entries(s.parts).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${took(n)}`).join(', ')]), v.slow.length - ROWS));
   L.push('', '## Jobs', '', ...table(['kind', 'ran', 'failed', 'retries', 'p50', 'p95', 'max', 'wait p95', 'wait max', 'due now', 'oldest due', 'leases lost'], v.jobs.slice(0, ROWS).map((j) => [j.name, count(j.calls), count(j.errors), count(j.extra), t(j.p50), t(j.p95), took(j.max), t(j.wait.p95), took(j.wait.max), count(j.due), j.oldestDue === null ? '-' : took(j.oldestDue * 1000), count(j.lost)]), v.jobs.length - ROWS));
   if (v.running.length) L.push('', `Running now: ${v.running.map((r) => `${r.kind} ${took(r.seconds * 1000)}`).join(', ')}.`);

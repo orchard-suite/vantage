@@ -59,6 +59,8 @@ export interface HubOptions {
   readonly database?: string;
   /** Where a named database's files and logs are kept, in place of the machine's temporary folder. */
   readonly files?: string;
+  /** The server the hub migrates on when `serverUrl` is a relay in front of it, so only its work pays the relay's delay, as on a twin. */
+  readonly straight?: string;
 }
 
 export async function startHub(serverUrl: string, env: Record<string, string> = {}, root = HERE, opts: HubOptions = {}): Promise<BenchHub> {
@@ -101,7 +103,8 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
     const out = openSync(join(dir, `${log}.log`), 'a');
     return Bun.spawn([process.execPath, main, cmd, ...args], { cwd: root, env: { ...process.env, ...base, ...extra }, stdout: out, stderr: out });
   };
-  const migrate = opts.restore && !exists ? spawn('restore', {}, [opts.restore]) : spawn('migrate');
+  const straight = opts.straight ? { DATABASE_URL: Object.assign(new URL(opts.straight), { pathname: `/${name}` }).toString() } : {};
+  const migrate = opts.restore && !exists ? spawn('restore', straight, [opts.restore]) : spawn('migrate', straight);
   if ((await migrate.exited) !== 0) throw new Error(`${opts.restore ? 'restore' : 'migrate'} failed:\n${tail(join(dir, `${opts.restore ? 'restore' : 'migrate'}.log`))}`);
   const webs = ports.map((p, i) => spawn('web', { PORT: String(p) }, [], i ? `web-${i + 1}` : 'web'));
   const worker = spawn('worker', { OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${otlp.port}`, OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json' });

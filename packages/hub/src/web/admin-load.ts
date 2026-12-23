@@ -12,6 +12,7 @@ import { count, said, took } from '../load/signals.ts';
 import { BUDGET_ADVICE, BUDGET_KINDS, budgetState, EVERY, WARN_ONLY, type BudgetKind } from '../load/budgets.ts';
 import { usedNow } from '../load/check-families.ts';
 import { BY_WORDS, FLAME_BY, type Flame, type FlameBy } from '../load/flame.ts';
+import { databaseWords } from '../load/db-own.ts';
 import { everyList, whenSaid } from './admin-load-lists.ts';
 import { checksModel, type ChecksModel } from './admin-load-checks.ts';
 import type { HealthModel } from './health.ts';
@@ -97,7 +98,7 @@ function time(v: LoadView, zone: string, bars: readonly TimeBar[], flame: Flame)
   const whole = flame.by === 'hub' ? took(AREAS.reduce((s, a) => s + v.areas[a], 0)) : flame.by === 'db' ? took(v.split.reduce((s, x) => s + x.parts.db, 0)) : count(v.split.reduce((s, x) => s + x.statements, 0));
   return {
     by: FLAME_BY.map((id) => ({ id, label: BY_WORDS[id].title, href: link(flame.hour, id), pressed: flame.by === id })),
-    note: `${picked?.label ?? ''}${picked && picked === fullest ? `, the fullest ${one}` : ''}: ${flame.total} ${flame.by === 'statements' ? '' : 'of '}${BY_WORDS[flame.by].of}. ${whole} in the ${WINDOW_WORDS[v.hours]}.`,
+    note: `${picked?.label ?? ''}${picked && picked === fullest ? `, the fullest ${one}` : ''}: ${flame.total} ${flame.by === 'statements' ? '' : 'of '}${BY_WORDS[flame.by].of}. ${whole} in the ${WINDOW_WORDS[v.hours]}. ${databaseWords(v)}`,
     bars: bars.map((b) => ({
       href: link(b.hour, flame.by),
       title: `${b.label}: ${b.ms ? AREAS.filter((a) => b.areas[a] > 0).map((a) => `${AREA_WORDS[a].title} ${took(b.areas[a])}`).join(', ') : 'nothing'}`,

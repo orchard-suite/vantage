@@ -4007,9 +4007,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   request's own write reads again, and a transaction that rolls back
   forgets the tables it wrote. A write whose tables cannot be told
   forgets every ask. Nothing outlives the request. Every page and call
-  with over 1% of people's or agents' load has a budget of trips to the
-  database, in one file, that only goes down. A test counts each on a
-  hub of 20 items and again on one of 200, with twice the spaces and
+  with over 1% of people's or agents' load has three budgets in one
+  file: its trips to the database, which only go down, the database's
+  own time, and the hub's own time, each time starting at the even share
+  of the bar. The speed pass reads the two times. A test counts the trips
+  of each on a hub of 20 items and again on one of 200, with twice the spaces and
   kinds, and fails one that sends more than its budget, more at the
   larger size, or one statement twice with the same values and no write
   between.
@@ -6614,7 +6616,12 @@ same anchors the page draws).
   the loop `gauges`, and a release's migrations and backfills are the
   loop `migrate`. Each piece of work's time is kept down to the
   statement, by an id of the statement's text, and the ledger is added
-  up by the day beside the hour. Everything counted is a check with one
+  up by the day beside the hour. Each kind of work counts its trips to
+  the database, and where the database keeps its own statistics
+  (`pg_stat_statements`), a worker reads what they added once a minute,
+  so each kind of work shows the database's own time beside the rest of
+  its time, and the Health room says what one trip with next to no work
+  in it takes. Everything counted is a check with one
   judge: a number at or past its budget is over budget, a number past
   the range most of its last four weeks of days fell in, by a clear
   margin, is outside its normal, and the rest are normal. An

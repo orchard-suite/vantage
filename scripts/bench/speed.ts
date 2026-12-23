@@ -3,7 +3,7 @@
  * How fast the hub is on this machine, in one command and one number.
  *
  *   bun scripts/bench/speed.ts [--only today,inbox] [--seconds 40] [--people 200]
- *     [--shape scripts/bench/perf/shape.json] [--json out.json]
+ *     [--shape scripts/bench/perf/shape.json] [--json out.json] [--delay <ms>]
  *
  * It starts a Postgres of its own in Docker, builds a hub of made-up data the size
  * of a busy one (perf/shape.json) the first time, and keeps it. Every run
@@ -13,6 +13,14 @@
  * it (outside.ts), so a Timeline waits as a person's does. It loads the
  * surfaces with 200 people and their agents, prints each against the bar,
  * and prints last the one line a climb scores: the worst p99, in ms.
+ *
+ * The hub reaches its Postgres through a relay (relay.ts) that holds each
+ * trip as long as a trip to the busiest hub's database takes past one
+ * here, so a page that makes many trips is as slow here as there. It
+ * prints the delay it added and what a trivial statement takes through
+ * it, beside the busiest hub's; `--delay` sets the delay instead, and
+ * `--delay 0` runs without one. The database keeps its own statistics,
+ * so the hub's Health room shows the database's own time.
  *
  * A failed load is often a fast one, so a surface with a failed load
  * counts at its slowest load. Everything a run starts it stops, and one run
@@ -29,10 +37,11 @@ import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
 import { FILL_POOL, fillScenario, settled } from '../scenario/fill.ts';
 import type { Shape } from '../scenario/shape.ts';
-import { startHub } from './hub-process.ts';
+import { startHub, type BenchHub } from './hub-process.ts';
 import { manifestOf, type Manifest } from './perf/manifest.ts';
 import { runBench } from './perf/run.ts';
 import { reachOutside } from './perf/step.ts';
+import { delayFor, startRelay, tripMs, type Relay } from './relay.ts';
 
 const args = process.argv.slice(2);
 const opt = (name: string, fallback: string): string => (args.includes(`--${name}`) ? (args[args.indexOf(`--${name}`) + 1] ?? fallback) : fallback);
@@ -69,7 +78,11 @@ const freePort = async (): Promise<number> => {
 /** The container this run started, by its id, so it stops that one and no other. */
 let container: string | undefined;
 let standIn: Subprocess | undefined;
+let relay: Relay | undefined;
+let hubs: BenchHub[] = [];
 const stopAll = async (): Promise<void> => {
+  for (const h of hubs) h.kill();
+  relay?.stop();
   standIn?.kill('SIGTERM');
   await standIn?.exited;
   if (container) spawnSync('docker', ['stop', container]);
@@ -77,12 +90,13 @@ const stopAll = async (): Promise<void> => {
 
 /**
  * Starts this bench's own Postgres on a free port; its rows live in a volume of their own, kept between runs.
- * JIT is off, as on the perf twin's server, so a plan takes the time here that it takes there.
+ * JIT is off, as on the perf twin's server, so a plan takes the time here that it takes there, and it keeps
+ * pg_stat_statements as the busiest hub's server does.
  */
 async function postgres(): Promise<string> {
   mkdirSync(DIR, { recursive: true });
   const port = await freePort();
-  const run = spawnSync('docker', ['run', '-d', '--rm', '--name', CONTAINER, '-p', `127.0.0.1:${port}:5432`, '-v', `${CONTAINER}:/var/lib/postgresql/data`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '--shm-size=1g', IMAGE, '-c', 'max_connections=200', '-c', 'shared_buffers=1GB', '-c', 'jit=off'], { encoding: 'utf8' });
+  const run = spawnSync('docker', ['run', '-d', '--rm', '--name', CONTAINER, '-p', `127.0.0.1:${port}:5432`, '-v', `${CONTAINER}:/var/lib/postgresql/data`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '--shm-size=1g', IMAGE, '-c', 'max_connections=200', '-c', 'shared_buffers=1GB', '-c', 'jit=off', '-c', 'shared_preload_libraries=pg_stat_statements', '-c', 'pg_stat_statements.track=top'], { encoding: 'utf8' });
   if (run.status !== 0) throw new Error(/already in use/.test(run.stderr) ? 'another speed run is working on this machine; wait for it to end' : `Postgres did not start; is Docker running?\n${run.stderr || run.error}`);
   container = run.stdout.trim();
   const url = `postgres://postgres@127.0.0.1:${port}/postgres`;
@@ -103,6 +117,7 @@ async function build(server: string, shape: Shape, key: string): Promise<Kept> {
   for (const name of [RUN, KEPT]) await admin.exec(`drop database if exists ${name} with (force)`);
   for (const dir of [FILES, FILES_KEPT]) rmSync(dir, { recursive: true, force: true });
   const hub = await startHub(server, ENV, undefined, { webs: 2, database: RUN, files: FILES });
+  hubs.push(hub);
   const db = connectPostgres(hub.databaseUrl, silentLogger, { max: FILL_POOL });
   let kept: Kept;
   try {
@@ -136,6 +151,9 @@ async function fresh(server: string): Promise<void> {
   await admin.exec(`drop database if exists ${RUN} with (force)`);
   await admin.exec(`create database ${RUN} template ${KEPT}`);
   await admin.close();
+  const run = connectPostgres(Object.assign(new URL(server), { pathname: `/${RUN}` }).toString(), silentLogger, { max: 1 });
+  await run.exec('create extension if not exists pg_stat_statements');
+  await run.close();
   rmSync(FILES, { recursive: true, force: true });
   cpSync(FILES_KEPT, FILES, { recursive: true });
 }
@@ -152,7 +170,12 @@ async function main(): Promise<number> {
   const outsidePort = await freePort();
   const outside = `http://127.0.0.1:${outsidePort}`;
   standIn = Bun.spawn([process.execPath, join(import.meta.dir, 'outside.ts'), '--port', String(outsidePort)], { env: { ...process.env, OUTSIDE_TOKEN }, stdout: 'ignore', stderr: 'ignore' });
-  const hub = await startHub(server, { ...ENV, OUTSIDE_TOKEN, JOB_RUNNER: JSON.stringify({ events: `${outside}/v1/events`, token: 'env:OUTSIDE_TOKEN', gate: outside }) }, undefined, { webs: 2, database: RUN, files: FILES });
+  const asked = args.includes('--delay') ? Number(opt('delay', '0')) : undefined;
+  const d = asked === undefined ? await delayFor(server) : { delayMs: asked, directMs: await tripMs(server), busiestMs: NaN };
+  relay = await startRelay(server, d.delayMs);
+  log(`relay: ${d.delayMs} ms added to each trip; a trivial statement takes ${(await tripMs(relay.url)).toFixed(2)} ms through it, ${d.directMs.toFixed(2)} ms straight${Number.isNaN(d.busiestMs) ? '' : `, ${d.busiestMs} ms on the busiest hub`}`);
+  const hub = await startHub(relay.url, { ...ENV, OUTSIDE_TOKEN, JOB_RUNNER: JSON.stringify({ events: `${outside}/v1/events`, token: 'env:OUTSIDE_TOKEN', gate: outside }) }, undefined, { webs: 2, database: RUN, files: FILES, straight: server });
+  hubs.push(hub);
   try {
     const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
     await reachOutside(db, outside, log).finally(() => db.close());
@@ -177,6 +200,9 @@ async function main(): Promise<number> {
     await hub.stop();
   }
 }
+
+// A run stopped from outside stops what it started too, so the next run finds the machine free.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => void stopAll().finally(() => process.exit(130)));
 
 let code = 1;
 try {
