@@ -23,6 +23,7 @@ import { itemLink } from '../text/links.ts';
 import type { Found } from './access.ts';
 import { UNCLAIMED, WAITS } from './facts.ts';
 import { linkText } from './links.ts';
+import { builderTakes } from './order-items.ts';
 import { isPlan } from './plans.ts';
 import { find, type Row } from './read.ts';
 import { OPEN_WAIT, STALE, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
@@ -48,7 +49,7 @@ const PLANNED = 'with t(id) as (select $1::text union select x.id from items x w
 const candidates = (plan: boolean): string => `${plan ? PLANNED : UNDER},
   tree as (select i.id from items i where i.id in (select id from t) and i.id <> $1 and i.class not in ('done', 'parked')),
   beyond as (select w.id from item_links l join items w on w.id = l.target where (l.item_id in (select id from tree) or l.item_id = $1) and l.rel = 'waits-on' and w.class not in ('done', 'parked') and w.id not in (select id from t))
-  select i.id, i.key, i.id in (select id from tree) as inside, ${UNCLAIMED} as unclaimed, ${STALE} as stale, ${WAITS} as blocked, ${UNSHAPED} as unshaped, i.plan_rank as rank,
+  select i.id, i.key, k.root, i.id in (select id from tree) as inside, ${UNCLAIMED} as unclaimed, ${STALE} as stale, ${WAITS} as blocked, ${UNSHAPED} as unshaped, i.plan_rank as rank,
     ${plan ? 'false' : "exists (select 1 from items c where c.parent_id = i.id and c.class not in ('done', 'parked'))"} as parent, ${OPEN_WAITS} as waits
   from items i join item_kinds k on k.id = i.kind_id where i.id in (select id from tree union select id from beyond)`;
 
@@ -66,6 +67,7 @@ interface Candidate {
   readonly id: string;
   readonly rank: string | null;
   readonly key: string;
+  readonly root: string | null;
   readonly inside: boolean;
   readonly unclaimed: boolean;
   readonly stale: boolean;
@@ -105,7 +107,7 @@ export interface Frontier {
   /** A plan's graph, and whether it runs: its rows are in the plan's order. */
   readonly plan?: 'draft' | 'running';
   /** What can be worked now, the one that frees the most first; a plan's in its order. */
-  readonly now: readonly (FrontierRow & { readonly frees: number; readonly shares?: readonly Share[]; readonly sharesMore?: number })[];
+  readonly now: readonly (FrontierRow & { readonly frees: number; readonly shares?: readonly Share[]; readonly sharesMore?: number; /** A plan's work no builder takes: its person's own. */ readonly own?: true })[];
   /** What waits, and on what. */
   readonly waits: readonly (FrontierRow & { readonly on: readonly string[]; readonly set: readonly WaitOn[] })[];
   /** The parts not shaped yet. */
@@ -118,8 +120,8 @@ export interface Frontier {
   readonly hidden: number;
 }
 
-/** The frontier of an item: what under it can be worked now, what waits, and what is not shaped yet. */
-export async function frontierOf(ctx: AppContext, p: Principal, f: Found): Promise<Frontier> {
+/** The frontier of an item: what under it can be worked now, what waits, and what is not shaped yet. `max` is the most rows each list holds. */
+export async function frontierOf(ctx: AppContext, p: Principal, f: Found, max: number = FRONTIER_MAX): Promise<Frontier> {
   const plan = isPlan(f.kind.definition);
   const all = await ctx.dbRead.query<Candidate>(candidates(plan), [f.item.id]);
   const seen = new Map((await find(ctx, p, { keys: all.map((c) => c.key), limit: all.length || 1 })).rows.map((r) => [r.key, r]));
@@ -132,7 +134,7 @@ export async function frontierOf(ctx: AppContext, p: Principal, f: Found): Promi
   const frees = (key: string): number => visible.filter((c) => c.inside && c.waits.length === 1 && c.waits[0] === key).length;
   // A running plan starts every item of its own that waits on nothing and nobody holds, shaped or not; a tree offers what is ready to pick up.
   const free = (c: Candidate): boolean => (plan ? c.inside && !c.blocked && c.unclaimed : !c.blocked && !c.parent && !c.stale && c.unclaimed && !(c.inside && c.unshaped));
-  const now = visible.filter(free).map((c) => ({ ...at(c), frees: frees(c.key) }));
+  const now = visible.filter(free).map((c) => ({ ...at(c), frees: frees(c.key), ...(plan && !builderTakes(c.root) ? { own: true as const } : {}) }));
   if (!plan) now.sort((a, b) => b.frees - a.frees || a.row.key.localeCompare(b.row.key, 'en', { numeric: true }));
   const held = visible.filter((c) => c.inside && c.blocked);
   const set = new Map<string, { why: string | null; by: string | null }>();
@@ -151,8 +153,8 @@ export async function frontierOf(ctx: AppContext, p: Principal, f: Found): Promi
     return { ...n, ...(all.length ? { shares: all.slice(0, SHARES_MAX) } : {}), ...(all.length > SHARES_MAX ? { sharesMore: all.length - SHARES_MAX } : {}) };
   });
   const fog = plan ? [] : visible.filter((c) => c.inside && !c.blocked && !c.parent && c.unshaped).map(at);
-  const page = <T>(xs: readonly T[]): T[] => xs.slice(0, FRONTIER_MAX);
-  const more = [now, waits, fog].reduce((s, xs) => s + Math.max(0, xs.length - FRONTIER_MAX), 0);
+  const page = <T>(xs: readonly T[]): T[] => xs.slice(0, max);
+  const more = [now, waits, fog].reduce((s, xs) => s + Math.max(0, xs.length - max), 0);
   return {
     key: f.item.key,
     ...(plan ? { plan: f.item.class === 'in-progress' ? ('running' as const) : ('draft' as const) } : {}),
@@ -208,12 +210,14 @@ const line = (x: FrontierRow): string => `${x.row.key} ${x.row.title}; ${x.row.s
 
 /** The `#frontier` read. */
 export function frontierText(f: Frontier): string {
-  const can = f.plan === 'draft' ? `${f.now.length === 1 ? 'starts' : 'start'} at once when it runs` : f.plan ? 'can start now, each with a builder of its own' : 'can be worked now';
-  const head = `${f.key} frontier: ${f.now.length} ${can}, ${f.waits.length} ${f.waits.length === 1 ? 'waits' : 'wait'}${f.plan ? '' : `, ${f.fog.length} not shaped yet`}${f.working ? `; ${f.working} being worked` : ''}${f.stale ? `; ${f.stale} stale, for their owners` : ''}`;
+  const own = f.now.filter((x) => x.own).length;
+  const built = f.now.length - own;
+  const can = f.plan === 'draft' ? `${built === 1 ? 'starts' : 'start'} at once when it runs` : f.plan ? 'can start now, each with a builder of its own' : 'can be worked now';
+  const head = `${f.key} frontier: ${built} ${can}${own ? `, ${own} ${own === 1 ? "is a person's own and waits" : "are people's own and wait"} on nothing` : ''}, ${f.waits.length} ${f.waits.length === 1 ? 'waits' : 'wait'}${f.plan ? '' : `, ${f.fog.length} not shaped yet`}${f.working ? `; ${f.working} being worked` : ''}${f.stale ? `; ${f.stale} stale, for their owners` : ''}`;
   const shares = (x: Frontier['now'][number]): string => (x.shares ? `; shares ${x.shares.map((s) => `${s.what} with ${s.with}`).join(', ')}${x.sharesMore ? `, and ${x.sharesMore} more` : ''}` : '');
   return [
     head,
-    ...(f.now.length ? [f.plan ? "Now, in the plan's order:" : 'Now, the one that frees the most first:', ...f.now.map((x) => `- ${line(x)}${x.frees ? `; frees ${x.frees}` : ''}${shares(x)}`)] : []),
+    ...(f.now.length ? [f.plan ? "Now, in the plan's order:" : 'Now, the one that frees the most first:', ...f.now.map((x) => `- ${line(x)}${x.own ? "; a person's own, so no builder takes it" : ''}${x.frees ? `; frees ${x.frees}` : ''}${shares(x)}`)] : []),
     ...(f.waits.length ? ['Waits:', ...f.waits.map((x) => `- ${line(x)}; waits on ${x.set.map((w) => waitText(f.key, x.row.key, w)).join(', ')}`)] : []),
     ...(f.fog.length ? ['Not shaped yet:', ...f.fog.map((x) => `- ${line(x)}`)] : []),
     ...(f.more ? [`${f.more} more past ${FRONTIER_MAX} a list; ?under: ${f.key} is: blocked, or ?under: ${f.key} state: open, reads them`] : []),

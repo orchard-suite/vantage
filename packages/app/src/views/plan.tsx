@@ -1,11 +1,12 @@
 /**
  * A plan's page (VAN-3211; plan-page.ts builds it): its work in the order
  * its person gave, whether it fits, the backlog it fills from, and the
- * plans beside it. A row is dragged to a new place; a backlog card is
+ * plans beside it. Each open row says whether it starts at once or what it
+ * waits on (plan-waits.tsx). A row is dragged to a new place; a backlog card is
  * dragged in at any place or added last with +; a key, a title, or a query
  * is typed into Add work. Only a person runs, stops, closes, or reopens it.
  */
-import { useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { PlanCard, PlanMove, PlanRow } from '../../../hub/src/web/plan-page.ts';
 import { useWrite } from '../lib/write.ts';
@@ -13,6 +14,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { Face, PageHeader } from '../kit/marks.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { whoName } from '../lib/people.ts';
+import { Starts, Waits } from './plan-waits.tsx';
 
 type Plan = ViewOf<'plan'>;
 
@@ -109,9 +111,9 @@ function Header({ m }: { readonly m: Plan }) {
         actions={
           <span className="pl-acts">
             <span className={`pl-pill ${m.state}`}>{STATE_WORD[m.state]}</span>
-            {m.suggest ? (
-              <button type="button" className="btn ghost" disabled={w.busy} title="Your agents propose an order; you accept it or not" onClick={() => void w.run('POST', '/api/v1/items/batch', m.suggest)}>
-                Suggest an order
+            {m.again ? (
+              <button type="button" className="btn ghost" disabled={w.busy} title="The hub works out the waits and the order again, and the planner reads it once more. What a person set stays." onClick={() => void w.run('PUT', '/api/v1/items', { item: m.key, workout: true })}>
+                Work it out again
               </button>
             ) : null}
             <a className="btn" href={m.edit}>
@@ -134,6 +136,12 @@ function Header({ m }: { readonly m: Plan }) {
             <span className="pl-from">{m.fit.from}</span>
           </>
         ) : null}
+        {m.graph ? (
+          <>
+            <span className="pl-sep">·</span>
+            <span className="pl-graph">{m.graph}</span>
+          </>
+        ) : null}
       </div>
       <WriteError text={w.error} />
     </div>
@@ -145,6 +153,7 @@ function Rows({ m }: { readonly m: Plan }) {
   const w = useWrite();
   const [spot, setSpot] = useState<Spot | null>(null);
   const [adding, setAdding] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
   const place = (key: string, at: Spot): void => void w.run('PUT', '/api/v1/items', { item: key, plan: m.key, ...(at === 'last' ? {} : { place: at }) });
   const over = (e: DragEvent<HTMLElement>, at: Spot): void => {
     if (!m.fills) return;
@@ -182,12 +191,13 @@ function Rows({ m }: { readonly m: Plan }) {
         <span className="pl-lbl">Key</span>
         <span className="pl-lbl">Title</span>
         <span className="pl-lbl">Domain › Feature</span>
+        <span className="pl-lbl">Starts</span>
         <span />
         <span className="pl-lbl pl-num">Size</span>
       </div>
       {m.rows.map((r, i) => (
+        <Fragment key={r.key}>
         <div
-          key={r.key}
           className={`pl-r${r.done ? ' done' : ''}${line(r.key, 'before') ? ' pl-drop-before' : ''}${line(r.key, 'after') ? ' pl-drop-after' : ''}`}
           draggable={m.fills}
           onDragStart={(e) => {
@@ -208,9 +218,12 @@ function Rows({ m }: { readonly m: Plan }) {
             {r.title}
           </a>
           <Feature r={r} />
+          <Starts r={r} state={m.state} open={open === r.key} toggle={() => setOpen(open === r.key ? null : r.key)} />
           <span>{r.owner ? <Face who={r.owner} /> : null}</span>
           <span className="pl-sz">{r.size ?? ''}</span>
         </div>
+        {open === r.key && r.starts ? <Waits r={r} plan={m.key} state={m.state} fills={m.fills} rows={m.rows} /> : null}
+        </Fragment>
       ))}
       {m.fills ? (
         <form className={`pl-add${spot === 'last' ? ' pl-drop-before' : ''}`} onSubmit={add} onDragOver={(e) => over(e, 'last')}>
@@ -218,7 +231,7 @@ function Rows({ m }: { readonly m: Plan }) {
             +
           </span>
           <input className="pl-in" value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="Add work: type a title or a key, or paste a query" aria-label="Add work" />
-          <span className="pl-hint">Drag a row to change the order. Builders follow it.</span>
+          <span className="pl-hint">Drag a row to change the order. It picks which free item starts first.</span>
         </form>
       ) : null}
       <WriteError text={w.error} />

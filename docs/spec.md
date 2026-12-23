@@ -4632,11 +4632,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   A plan opens on its work: its rows in order, dragged into place, beside
   its space's backlog; a fit line of its sized work against the
   builders' measured pace and its people's free hours; and the space's
-  draft, running, and closed plans side by side. Its owner may ask an
-  agent to suggest an order, which comes back as one proposal. Anyone
-  who fills a plan may have it worked out again (`workout` on put):
-  the hub's pass runs now and the planner job reads it once more, and
-  what a person set stays. A
+  draft, running, and closed plans side by side. Each open row says
+  whether it starts at once or the item it comes after, and opens on
+  its waits: who set each, why, and the fixes for a wait on work
+  outside the plan; whoever fills the plan adds a wait or takes one
+  away there. Anyone
+  who fills a plan may have it worked out again (`workout` on put, Work
+  it out again on its page): the hub's pass runs now and the planner
+  job reads it once more, and what a person set stays. A
   planner agent drafts a plan's work from its goal as one proposal of
   `plan` changes (`tracking/proposal.ts`), picking only from the
   backlog: by the goal, then priority, then who asked, with what the

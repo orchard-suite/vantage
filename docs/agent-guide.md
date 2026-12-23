@@ -8307,10 +8307,12 @@ holds work or plans already gets none.
   (`queue`) and starts the moment that lifts. An agent working by
   itself never starts anyway: the hub answers 403
   `AGENT_STARTS_NO_WAIT`. Say what you would start, and why, in a note.
-- Its owner's Suggest an order hands the plan to agents with a note:
-  read each item's priority, size, epic, and what it waits on, and
-  propose the order as one proposal, each move a `plan` change with
-  its `place`. Asked for it, change no plan: write the proposal.
+- A plan's page draws that graph. Each open row says it starts at
+  once, or the item it comes after, and opens on each wait: who set it
+  (the hub, an agent, or a person), its one line of why, and, for a
+  wait on work outside the plan, the two fixes. Whoever fills the plan
+  adds a wait or takes one away there, and Work it out again on the
+  page is the `workout` write.
 - On the Work list, picked rows go into a plan from the bar's Plan
   menu (the space's open plans, drafts first, and No plan), and take a
   type from its Type menu.

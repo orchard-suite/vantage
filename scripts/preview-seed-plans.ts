@@ -57,9 +57,20 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   await call(agent, 'POST', `/items/${standard}/release`, { run: { summary: 'Built it.', proof: [], seconds: 160 * 60 } }).catch(() => undefined);
   await orderPass(t.ctx, DEFAULT_ORG);
   for (const k of [reader, twoLeft[0]!]) await call(agent, 'POST', `/items/${k}/hold`, { claim: 240 }).catch(() => undefined);
+  // Sprint 4 is a draft with a graph (VAN-3211): two items start at once, and three wait: one by the hub's own rule (it changes a box another adds), one an agent set with its why, and one a person set on work outside the plan.
   const four = await plan('Sprint 4', { goal, start: day(14), end: day(27), cadence: 'every two weeks' });
-  await fill(four, [await work('Records that clash are found when written', 'bug', 'M')]);
+  const boards = await work('Boards open by state and remember the display', 'story', 'M');
+  const digest = await work('A reader gets one digest each morning of what waits', 'story', 'M');
+  const quiet = await work('The digest keeps quiet hours', 'story', 'S');
+  const unread = await work('The digest counts what is still unread', 'story', 'S', sam.email);
+  const phone = await work('The board fits a phone', 'story', 'S');
+  const box = `${space}/beacon-architecture#insight-service-2`;
+  await call(ada.headers, 'POST', `/items/${digest}/links`, { rel: 'adds', target: box });
+  await call(ada.headers, 'POST', `/items/${quiet}/links`, { rel: 'changes', target: box });
+  await call(agent, 'POST', `/items/${unread}/links`, { rel: 'waits-on', target: digest, why: 'It reads the count the digest keeps.' });
+  await call(ada.headers, 'POST', `/items/${phone}/links`, { rel: 'waits-on', target: boards });
+  await fill(four, [await work('Records that clash are found when written', 'bug', 'M'), phone, unread, quiet, digest]);
+  await call(ada.headers, 'PUT', '/items', { item: four, workout: true });
   // The backlog the page fills from: work in no plan.
-  await work('Boards open by state and remember the display', 'story', 'M');
   await work('Renew the carrier key', 'task', 'S');
 }
