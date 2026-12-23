@@ -98,6 +98,8 @@ export interface Conversation {
   readonly session?: { readonly point: string | null } | null;
   /** The machine the conversation waits on now (ORC-0077): it runs there, and the hub cannot reach the machine. */
   readonly waitsOn?: string;
+  /** Where the conversation opens now (ORC-0077): the shared host's sandbox, or a machine of its person's. Its agent has not begun. */
+  readonly opening?: string;
   /** The model's usage limits as last told. */
   readonly limits?: { readonly status: LimitStatus; readonly window?: string; readonly used?: number; readonly resetsAt?: string; readonly seq: number };
 }
@@ -228,6 +230,10 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
     case 'host': {
       const { waitsOn: _was, ...rest } = c;
       return { ...rest, ...at, ...(e.waits ? { waitsOn: e.machine } : {}) };
+    }
+    case 'opening': {
+      const { opening: _was, ...rest } = c;
+      return { ...rest, ...at, ...(e.on !== null ? { opening: e.on } : {}) };
     }
     case 'model':
       return { ...c, ...at, model: e.model };

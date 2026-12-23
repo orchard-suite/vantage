@@ -34,7 +34,9 @@ describe('a conversation on a machine of its person', () => {
     expect(c).toMatchObject({ host: MACHINE, title: '', state: 'done' });
     expect((await h.say(ANA, c.id, ASKS.reply('PLUM'))).status).toBe(202);
     const first = await h.when(c.id, (e) => h.ended(e).length === 1);
-    expect(h.kinds(first)).toEqual(['queued', 'sent', 'titled', 'state', 'turn.started', 'text', 'turn.ended', 'state']);
+    expect(h.kinds(first)).toEqual(['queued', 'opening', 'opening', 'sent', 'titled', 'state', 'turn.started', 'text', 'turn.ended', 'state']);
+    // While it opens on the machine, it says so, not that its agent works; once open, the agent's work shows.
+    expect(first.filter((e) => e.kind === 'opening')).toMatchObject([{ on: MACHINE }, { on: null }]);
     expect(h.said(first)).toEqual(['PLUM']);
     expect(h.ended(first)[0]).toMatchObject({ outcome: 'done', model: 'scripted' });
     // The second message goes to the same session, which knows what was said.

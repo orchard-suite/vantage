@@ -37,6 +37,14 @@ describe('what the conversation is doing now', () => {
     expect(deriveThreadNow(back).line).toBeNull();
   });
 
+  test('a conversation whose host is still opening says the sandbox is being set up, or the agent is starting on the machine, until it is open', () => {
+    const queued = conversationOf([{ kind: 'queued', id: 'm1', text: 'Draw the shop' }]);
+    const sandbox = conversationOf([{ kind: 'opening', on: 'sandbox' }], queued);
+    expect(deriveThreadNow(sandbox).line).toEqual({ id: 'line:opening', title: 'Setting up the sandbox', description: 'Sprout starts once it is ready. The first time can take a few minutes.' });
+    expect(deriveThreadNow(conversationOf([{ kind: 'opening', on: 'studio-mac' }], queued)).line).toMatchObject({ title: 'Starting on studio-mac' });
+    expect(deriveThreadNow(conversationOf([{ kind: 'opening', on: null }, { kind: 'sent', id: 'm1', text: 'Draw the shop' }], sandbox)).line).toBeNull();
+  });
+
   test('a question Sprout waits on needs the person, until it is answered', () => {
     const waiting = conversationOf([...started, asks, { kind: 'state', state: 'waiting' }]);
     expect(deriveThreadNow(waiting).attention).toEqual({ id: 'attention:ask', title: 'Sprout is waiting for your answer' });

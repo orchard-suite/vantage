@@ -133,10 +133,14 @@ describe('the rows of a conversation', () => {
     expect(rowsOf([...asked, ask, { kind: 'ask.answered', ask: 'a1', answer: { allow: true } }]).at(-1)?.kind).toBe('thinking');
   });
 
-  test('a message whose turn has not started still says Sprout is at work', () => {
+  test('a message whose turn has not started still says Sprout is at work, unless its sandbox is still being set up', () => {
     const rows = rowsOf([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'state', state: 'working' }]);
     expect(ids(rows)).toEqual(['m1', WORKING_ROW_ID]);
     expect(rows[1]).toMatchObject({ since: null });
+    // The line under the conversation says the sandbox opens (status-line.logic.ts); the agent has not begun.
+    const opening: EventBody[] = [{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'state', state: 'working' }, { kind: 'opening', on: 'sandbox' }];
+    expect(ids(rowsOf(opening))).toEqual(['m1']);
+    expect(ids(rowsOf([...opening, { kind: 'opening', on: null }]))).toEqual(['m1', WORKING_ROW_ID]);
   });
 
   test('folds a stopped turn once a newer turn has run after it', () => {

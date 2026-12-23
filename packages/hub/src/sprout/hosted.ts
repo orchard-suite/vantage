@@ -69,10 +69,8 @@ interface Hosted {
   state: 'closed' | 'opening' | 'open';
   /** The most conversations its person holds open on the shared host at once (ORC-0077 point 15). */
   readonly cap: number;
-  session: string | null;
-  n: number;
-  turn: string | null;
-  held: string | null;
+  session: string | null; n: number;
+  turn: string | null; held: string | null;
   fresh: boolean;
 }
 
@@ -164,7 +162,7 @@ async function wordsFor(db: Db, at: Pick<Hosted, 'id'>, m: Pick<Waiting, 'text' 
   return [about ? aboutText(about) : '', told ?? '', withPoints(wordsOf(m.text), m.points)].filter((x) => x).join('\n\n');
 }
 
-/** Opens the conversation on its host: in the session the host kept, or a new one. One its person has no place for waits, closed, until one of theirs goes quiet. */
+/** Opens the conversation on its host: in the session the host kept, or a new one, and says it opens there until the host says it is open, not that its agent works. One its person has no place for waits, closed, until one of theirs goes quiet. */
 async function open(tx: Db, at: Hosted, text: string): Promise<void> {
   if (await full(tx, at)) return tellFull(tx, at);
   const person = await personOf(tx, at.user_id);
@@ -173,6 +171,7 @@ async function open(tx: Db, at: Hosted, text: string): Promise<void> {
   const on = at.host === SHARED_HOST && at.template ? { template: at.template } : {};
   await put(tx, at, at.session !== null ? { do: 'resume', conversation: at.id, person, name, session: at.session, ...on } : { do: 'start', conversation: at.id, person, name, ...on });
   await keep(tx, at, { state: 'opening', n: 0 });
+  await appendIn(tx, at.id, [{ kind: 'opening', on: at.host }]);
   // The start is timed from the person's ask that waits for it, kept through a resume that becomes a start.
   await tx.query("update sprout_hosted set asked_at = coalesce(asked_at, (select min(q.created_at) from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken')), now()) where conversation_id = $1", [at.id]);
 }
@@ -263,7 +262,7 @@ async function fail(tx: Db, at: Hosted, says: string): Promise<void> {
     await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
     bodies.push({ kind: 'sent', id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}) });
   }
-  bodies.push({ kind: 'turn.started', turn, model: '' }, { kind: 'turn.ended', turn, outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: says }, { kind: 'state', state: 'failed' });
+  bodies.push({ kind: 'turn.started', turn, model: '' }, { kind: 'turn.ended', turn, outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: says }, { kind: 'state', state: 'failed' }, { kind: 'opening', on: null });
   await appendIn(tx, at.id, bodies);
   if (message !== undefined) await finishMessage(tx, message);
   await keep(tx, at, { held: null, turn: null });
@@ -331,6 +330,7 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
       if (at.state !== 'opening') return;
       if (r.ok) {
         await keep(tx, at, { state: 'open', session: r.session ?? at.session, n: 0 });
+        await appendIn(tx, at.id, [{ kind: 'opening', on: null }]);
         // The conversation's template is the agent that opened it: a later change of the machine's agent leaves it.
         if (key.userId === undefined) await tx.query('update sprout_conversation_rows c set template = s.agent from sprout_shared_hosts s where c.id = $1 and c.template is null and s.org_id = c.org_id', [at.id]);
         else await tx.query('update sprout_conversation_rows c set template = s.agent from sprout_hosts s where c.id = $1 and c.template is null and s.org_id = c.org_id and s.user_id = c.user_id and s.machine = c.host', [at.id]);
