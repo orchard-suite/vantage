@@ -30,7 +30,6 @@ import { takeOnFiled } from './tracking/took-on.ts';
 import { backfillShares } from './tracking/goal-shares.ts';
 import { retirePersonLines } from './tracking/person-lines.ts';
 import { retireStepTasks } from './tracking/step-cards.ts';
-import { settleAsks, settledText } from './tracking/ask-settle.ts';
 import { settleSureConflicts } from './conflicts/settle.ts';
 import { closeReplacedAll } from './conflicts/replaced.ts';
 import { retireOwnerQuestions } from './tracking/mover-mend.ts';
@@ -149,13 +148,12 @@ function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise<{ app
     const owned = await retireOwnerQuestions(ctx.db);
     const carded = await retireStepTasks(ctx.db);
     const tookOn = await takeOnFiled(ctx.db);
-    const asks = await settleAsks(ctx);
     const settled = await settleSureConflicts(ctx);
     const moot = await closeReplacedAll(ctx);
     const narrowed = await retireNarrowing(ctx);
     await setHubDay(ctx.db, config.TIME_ZONE);
     await syncBroker(ctx.db, config);
-    process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, dated ${active} items by their last write, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, kept what ${read} old Sprout turns read and named, laid ${relaid} kinds over their bases again, sized ${rebanded} items on the scale of agent time, graded ${graded} done items, counted the open lines of ${counted} items, gave ${shared} goal links their child's weight as a share, asked ${retired} person lines as questions, retired ${narrowed.lifted + narrowed.moved} narrowings (${narrowed.moved} moved into areas${narrowed.left ? `, ${narrowed.left} left with nowhere to go` : ''}), took back ${owned} questions of who owns an item, moved ${carded} step tasks onto their work as cards, took on ${tookOn} items their own team filed, brought every Inbox in line with what may wait on a person (${settledText(asks)}), settled ${settled} conflicts an agent was sure of, closed ${moot} over a record that no longer stands\n`);
+    process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, dated ${active} items by their last write, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, kept what ${read} old Sprout turns read and named, laid ${relaid} kinds over their bases again, sized ${rebanded} items on the scale of agent time, graded ${graded} done items, counted the open lines of ${counted} items, gave ${shared} goal links their child's weight as a share, asked ${retired} person lines as questions, retired ${narrowed.lifted + narrowed.moved} narrowings (${narrowed.moved} moved into areas${narrowed.left ? `, ${narrowed.left} left with nowhere to go` : ''}), took back ${owned} questions of who owns an item, moved ${carded} step tasks onto their work as cards, took on ${tookOn} items their own team filed, settled ${settled} conflicts an agent was sure of, closed ${moot} over a record that no longer stands\n`);
     return out;
   });
 }

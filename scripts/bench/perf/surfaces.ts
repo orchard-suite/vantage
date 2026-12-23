@@ -120,6 +120,9 @@ export const SURFACES: readonly Surface[] = [
   { id: 'space-settings', name: "A space's settings", who: 'person', routes: ['GET /settings/spaces/:workspace'], steps: (s) => [[page(`/settings/spaces/${s.workspace}`)]] },
   // The Control room; the admin console's overview sends here (VAN-5048), so its old route counts too.
   { id: 'hub', name: 'The Control room', who: 'person', routes: ['GET /hub', 'GET /admin'], steps: () => [[{ ...page('/hub'), admin: true }]] },
+  // The Health room, and its numbers as agents read them (VAN-5048 point 4).
+  { id: 'health', name: 'The Health room', who: 'person', routes: ['GET /admin/health', 'GET /admin/load'], steps: () => [[{ ...page('/admin/health'), admin: true }]] },
+  { id: 'api-load', name: "API: the hub's load", who: 'agent', routes: ['GET /api/v1/admin/load'], steps: () => [[{ ...get('/api/v1/admin/load?hours=24'), admin: true }]] },
   { id: 'thumb', name: "A document's thumbnail", who: 'person', routes: ['GET /w/:workspace/:doc/thumb.svg'], steps: (s) => [[get(`/w/${s.documentSpace}/${s.document}/thumb.svg`)]] },
   { id: 'comments', name: 'My comments', who: 'person', routes: ['GET /api/v1/me/comments'], steps: (s) => [[get(`/api/v1/me/comments?page=${enc(`/w/${s.workspace}/work/${s.item}`)}`)]] },
   { id: 'item-history', name: "An item's history", who: 'person', routes: ['GET /api/v1/items/:item/history'], steps: (s) => [[get(`/api/v1/items/${s.item}/history`)]] },

@@ -12,7 +12,8 @@ import type { AppContext } from '../context.ts';
 import { orgConnectors } from '../sources/repo.ts';
 import { orgPublications } from '../publishing/repo.ts';
 import { governance, type Governance } from '../governance/model.ts';
-import { loadView, type LoadView } from '../load/view.ts';
+import type { LoadView } from '../load/view.ts';
+import { loadCopy } from '../load/kept.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
 import { acts } from '../models/agent-acts.ts';
 import { monthStart } from '../day.ts';
@@ -62,7 +63,7 @@ const one = async (q: Promise<readonly { readonly n: number }[]>): Promise<numbe
 export async function hubFacts(ctx: AppContext, orgId: string, reader: string, seesAreas: boolean, now = new Date()): Promise<HubFacts> {
   const db = ctx.dbRead;
   const week = new Date(now.getTime() - WEEK);
-  const [h, load, actsDays, conns, pubs, g] = await Promise.all([health(db), loadView(ctx, orgId, 24), actsByDay(db, orgId, now), orgConnectors(db, orgId), orgPublications(db, orgId), governance(db, orgId, now.getTime())]);
+  const [h, load, actsDays, conns, pubs, g] = await Promise.all([health(db), loadCopy(ctx, orgId, 24).then((c) => c.view), actsByDay(db, orgId, now), orgConnectors(db, orgId), orgPublications(db, orgId), governance(db, orgId, now.getTime())]);
   const [agents, people, pending, stranded, tokens, forever, idle, installs, failedJobs, notices, sproutPeople, scopeRows, spaces, loose, registries, unpriced, budgetRows, changes, machines] = await Promise.all([
     one(db.query('select count(*)::int as n from agents where org_id = $1 and revoked_at is null', [orgId])),
     one(db.query('select count(*)::int as n from users where org_id = $1 and disabled_at is null', [orgId])),

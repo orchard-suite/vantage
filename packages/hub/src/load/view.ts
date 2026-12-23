@@ -6,7 +6,7 @@
  * may still be on its way.
  */
 import type { AppContext } from '../context.ts';
-import { quantile, type LoadKind, type SlowStatement } from './ledger.ts';
+import { NOT_BY_DAY, quantile, type LoadKind, type SlowStatement } from './ledger.ts';
 import { AREAS, PARTS, type Part } from './work.ts';
 import type { BudgetSet } from './budgets.ts';
 import { censusView, type CensusView } from './view-census.ts';
@@ -175,6 +175,26 @@ export function windowOf(v: string | undefined): Window {
   return (WINDOWS as readonly number[]).includes(n) ? (n as Window) : 24;
 }
 
+/**
+ * The ledger's rows of a window: the day rows the ledger keeps as it
+ * writes (VAN-3123 point 2) for each whole day inside it, and the hours
+ * only for its ends and the kinds kept by the hour alone. A week reads a
+ * row a day of each name, never 168. `$1` is the window's start, `$2` and
+ * `$3` the whole days between.
+ */
+function windowRows(cols: string, where = 'true'): string {
+  return `(select ${cols} from load_days where day >= $2::date and day < $3::date and ${where}
+     union all
+     select ${cols} from load_hours where hour >= $1 and (hour < $2::date or hour >= $3::date or kind = any('{${[...NOT_BY_DAY].join(',')}}'::text[])) and ${where})`;
+}
+
+/** The whole days inside a window that starts at `since`, as dates; none for a window shorter than a day. */
+function wholeDays(since: Date, now = Date.now()): [string, string] {
+  const first = Math.ceil(since.getTime() / DAY_MS) * DAY_MS;
+  const last = Math.max(first, Math.floor(now / DAY_MS) * DAY_MS);
+  return [new Date(first).toISOString().slice(0, 10), new Date(last).toISOString().slice(0, 10)];
+}
+
 interface SumRow {
   kind: LoadKind;
   name: string;
@@ -201,24 +221,26 @@ const timedOf = (r: SumRow, buckets: readonly number[] | undefined): Timed => ({
 });
 
 export async function loadView(ctx: AppContext, orgId: string, hours: Window): Promise<LoadView> {
-  await ctx.load.ledger.flush();
+  // It reads what the ledger has stored, a minute behind at most: a page never waits on its own process's store.
   const db = ctx.dbRead;
   const since = new Date((Math.floor(Date.now() / HOUR_MS) - hours + 1) * HOUR_MS);
+  const days = wholeDays(since);
   const [sums, buckets, byHour, slow, queue, running, procDays, budgets, census, history] = await Promise.all([
     db.query<SumRow>(
-      'select kind, name, sum(calls)::float8 as calls, sum(ms)::float8 as ms, sum(rows)::float8 as rows, sum(bytes)::float8 as bytes, sum(errors)::float8 as errors, sum(extra)::float8 as extra, max(peak)::float8 as peak from load_hours where hour >= $1 group by kind, name order by sum(ms) desc, name',
-      [since],
+      `select kind, name, sum(calls)::float8 as calls, sum(ms)::float8 as ms, sum(rows)::float8 as rows, sum(bytes)::float8 as bytes, sum(errors)::float8 as errors, sum(extra)::float8 as extra, max(peak)::float8 as peak
+         from ${windowRows('kind, name, calls, ms, rows, bytes, errors, extra, peak')} w group by kind, name order by sum(ms) desc, name`,
+      [since, ...days],
     ),
     db.query<{ kind: string; name: string; b: number[] }>(
-      `with u as (select kind, name, i, sum(v)::float8 as v from load_hours, unnest(buckets) with ordinality as x(v, i) where hour >= $1 and kind in ('route', 'tool', 'job', 'wait', 'outbound', 'files', 'loop') group by kind, name, i)
+      `with u as (select kind, name, i, sum(v)::float8 as v from ${windowRows('kind, name, buckets', "kind in ('route', 'tool', 'job', 'wait', 'outbound', 'files', 'loop')")} w, unnest(buckets) with ordinality as x(v, i) group by kind, name, i)
        select kind, name, array_agg(v order by i) as b from u group by kind, name`,
-      [since],
+      [since, ...days],
     ),
     db.query<{ hour: Date; name: string; ms: number }>("select hour, name, ms::float8 as ms from load_hours where hour >= $1 and kind = 'area'", [since]),
     db.query<{ at: Date; kind: string; name: string; caller: string; ms: number; status: number | null; parts: Record<string, number>; statements: SlowStatement[] }>('select at, kind, name, caller, ms, status, parts, statements from load_slow where at >= $1 order by ms desc limit $2', [since, SLOW_SHOWN]),
     db.query<{ kind: string; due: number; oldest: number | null }>("select kind, count(*)::int as due, extract(epoch from now() - min(run_at))::float8 as oldest from jobs where state = 'queued' and run_at <= now() group by kind"),
     db.query<{ id: string; kind: string; seconds: number; by: string | null }>("select id, kind, extract(epoch from now() - coalesce(locked_at, updated_at))::float8 as seconds, locked_by as by from jobs where state = 'running' order by 3 desc limit 20"),
-    db.query<{ day: string; name: string; peak: number }>("select to_char(hour, 'YYYY-MM-DD') as day, name, max(peak)::float8 as peak from load_hours where kind = 'process' and hour >= $1 and name not like '%\tlimit' group by 1, 2 order by 1", [new Date(Date.now() - Math.max(hours * HOUR_MS, 14 * DAY_MS))]),
+    db.query<{ day: string; name: string; peak: number }>("select to_char(day, 'YYYY-MM-DD') as day, name, peak::float8 as peak from load_days where kind = 'process' and day >= $1::date and name not like '%\tlimit' order by 1", [new Date(Date.now() - Math.max(hours * HOUR_MS, 14 * DAY_MS)).toISOString().slice(0, 10)]),
     ctx.load.budgets.load(orgId),
     censusView(ctx, orgId),
     loadHistory(ctx),

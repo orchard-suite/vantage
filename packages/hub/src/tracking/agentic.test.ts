@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { parseDocumentText } from '@vantage/model';
 import { headVersionOf, world } from '../testing.ts';
+import type { Db } from '../db/db.ts';
 import { createAgent } from '../auth/agents.ts';
 import { HttpError } from '../http.ts';
 import { kindOutline } from '../text/items.ts';
@@ -212,7 +213,11 @@ describe('an item on the base, end to end', () => {
     await t.ctx.db.query('update item_rows set asker_id = $2 where key = $1', [asked, outsider.principal.userId]);
     const stands = async (start: string) => (await runQuery(t.ctx, owner.principal, `kind: TW start: ${start}`)).rows.map((r) => r.key).sort();
     expect(await stands('incoming')).toEqual([asked]);
-    expect([await takeOnFiled(t.ctx.db), await takeOnFiled(t.ctx.db)]).toEqual([1, 0]);
+    expect(await takeOnFiled(t.ctx.db)).toBe(1);
+    // A sweep with nothing left to move locks no item, so a release never holds every row (VANW-6462).
+    const locks: string[] = [];
+    const watched = (db: Db): Db => new Proxy(db, { get: (d, k) => (k === 'query' ? (text: string, p?: readonly unknown[]) => (/for update/i.test(text) && locks.push(text), d.query(text, p)) : k === 'transaction' ? <T>(fn: (tx: Db) => Promise<T>) => d.transaction((tx) => fn(watched(tx))) : Reflect.get(d, k)) });
+    expect([await takeOnFiled(watched(t.ctx.db)), locks]).toEqual([0, []]);
     expect([await stateOf(old), await stateOf(asked)]).toEqual(['shaping', 'triage']);
     expect((await history(t.ctx, await findItem(t.ctx, owner.principal, old))).lines.join('\n')).toContain('Its own team filed it');
     // Ready is only what can start now: an unapproved design and a wait are both in the way.

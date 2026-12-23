@@ -22,6 +22,7 @@ test("each refused agent call counts by its tool and reason, beside the tool's c
   await a.call('vantage_write', { writes: [{ address: 'shop/map', text: 'title: Map\nnodes:\n  - name: Cart\n' }] });
   for (const old of ['the till', 'the shelf']) expect((await a.attempt('vantage_patch', { edits: [{ address: 'shop/map', old, new: 'x' }] })).isError).toBe(true);
   await a.call('vantage_patch', { edits: [{ address: 'shop/map', old: 'Cart', new: 'Basket' }] });
+  await t.ctx.load.ledger.flush();
   const v = await loadView(t.ctx, ada.principal.orgId, 24);
   const patch = v.refusals.filter((r) => r.tool === 'vantage_patch');
   expect(patch).toHaveLength(1);

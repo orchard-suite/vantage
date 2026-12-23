@@ -13,7 +13,7 @@
 export const WORK_CHANNEL = 'vantage_work';
 
 /** What a notice on the work channel says moved: `jobs` when a write may have queued a job. */
-export type Moved = 'feed' | 'jobs' | 'marks' | 'runs' | 'score' | 'wanted' | 'copy';
+export type Moved = 'feed' | 'jobs' | 'marks' | 'runs' | 'score' | 'wanted' | 'copy' | 'health';
 
 /** The most often a process tells one notice: the fold's own gap, so a notice sooner would wake nothing sooner. */
 export const TELL_MS = 250;

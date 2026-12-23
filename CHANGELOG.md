@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.180.0](https://github.com/orchard-suite/vantage/compare/v7.179.1...v7.180.0) (2026-12-23)
+
+### Features
+
+* **vantage:** hand a builder what its item waited on ([8f9ae4b](https://github.com/orchard-suite/vantage/commit/8f9ae4b97073376939c415da957a61d2bd474e37))
+
+## [7.179.1](https://github.com/orchard-suite/vantage/compare/v7.179.0...v7.179.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** keep the Health room's numbers ([a7c2abb](https://github.com/orchard-suite/vantage/commit/a7c2abb9564f36eb78d4481872c13375090ff615))
+* **vantage:** give the budget test room to run ([43cd333](https://github.com/orchard-suite/vantage/commit/43cd333170665069fc5851b8b32cd6f9cc63164e))
+
+## [7.179.0](https://github.com/orchard-suite/vantage/compare/v7.178.0...v7.179.0) (2026-12-23)
+
+### Features
+
+* **vantage:** start every free item of an order ([6eb8e2e](https://github.com/orchard-suite/vantage/commit/6eb8e2eaeb4d41960f2171b5f6ac4a89e7e54899))
+
 ## [7.178.0](https://github.com/orchard-suite/vantage/compare/v7.177.0...v7.178.0) (2026-12-23)
 
 ### Features
