@@ -110,8 +110,10 @@ function open(chrome: string, nice: number, ended: (why: Error) => void): Live {
   };
   child.on('error', (e) => end(`could not start (${e.message})`));
   child.on('exit', (code, signal) => end(signal ? `was killed by ${signal}` : `exited ${code}`));
-  // A pipe closed under a write is the browser ending; the exit says why.
+  // A pipe that fails is the browser ending, and the exit says why. A browser that ends as it starts
+  // fails either pipe before it is joined, and an error no one listens for ends this process.
   toChrome.on('error', () => undefined);
+  fromChrome.on('error', () => undefined);
   return live;
 }
 
