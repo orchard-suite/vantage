@@ -239,7 +239,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const model = shown === null ? newModel : (conversation?.model ?? known?.model ?? '');
   const effort = shown === null ? newEffort : conversation ? conversation.effort : known?.effort;
   const persona = shown === null ? newPersona : (conversation?.persona ?? known?.persona ?? '');
-  const host = shown === null ? (today ? '' : newHost) : (known?.host ?? '');
+  // A new chat that names no place runs where the hub puts it, so it shows that place and offers only what runs there.
+  const newAt = newHost ? newPlace : (hostList.default ?? newPlace);
+  const host = shown === null ? (today ? '' : newAt.host) : (known?.host ?? '');
   // A conversation on a host talks to the agent there, so it needs no model of the hub's.
   const talks = configured || host !== '';
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
@@ -368,16 +370,17 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
           });
           onOpen(made);
           // A new chat set to plan first starts its conversation in plan mode, before its first message.
-          // A machine's agent keeps its own mode, level, and voice.
-          if (!newHost && newMode !== 'default') {
+          // A machine's agent keeps its own mode, level, and voice: where it runs is the hub's answer, never the place the box named.
+          const inHub = !made.host;
+          if (inHub && newMode !== 'default') {
             await api.send(made.id, { type: 'mode', mode: newMode });
             setNewMode('default');
           }
-          if (!newHost && newEffort !== undefined) {
+          if (inHub && newEffort !== undefined) {
             await api.send(made.id, { type: 'effort', effort: newEffort });
             setNewEffort(undefined);
           }
-          if (!newHost && newPersona) {
+          if (inHub && newPersona) {
             await api.send(made.id, { type: 'persona', persona: newPersona });
             setNewPersona('');
           }
@@ -564,7 +567,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       onMode={acts.changeMode}
                       {...(modelList?.locked ? {} : { modelPicker: { models: modelList, model, effort, onModel: acts.changeModel, onEffort: acts.changeEffort } })}
                       personaPicker={{ list: personaList, persona, onPersona: acts.changePersona }}
-                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, host, agent: shown === null ? newPlace.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace } : {}) }}
+                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace, standing: hostList.default } : {}) }}
                       onSend={send}
                       onStop={stop}
                       onForceStop={acts.forceStop}
