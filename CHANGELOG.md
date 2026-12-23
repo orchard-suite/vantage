@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.169.1](https://github.com/orchard-suite/vantage/compare/v7.169.0...v7.169.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** keep the eval run's tree out of tmp ([8d7ee72](https://github.com/orchard-suite/vantage/commit/8d7ee72255770e8deb3a3d47974584cf9e15b8c1))
+* **vantage:** file a challenge before asking a ruling ([ecf559c](https://github.com/orchard-suite/vantage/commit/ecf559cba1650509b857c662b3e619fc03494778))
+
 ## [7.169.0](https://github.com/orchard-suite/vantage/compare/v7.168.1...v7.169.0) (2026-12-23)
 
 ### Features
