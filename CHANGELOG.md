@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.19](https://github.com/orchard-suite/vantage/compare/v7.161.18...v7.161.19) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** read the areas' orders at once ([2eaa54e](https://github.com/orchard-suite/vantage/commit/2eaa54e72588cc603fffd43a3891fcbbd75a4cd3))
+
 ## [7.161.18](https://github.com/orchard-suite/vantage/compare/v7.161.17...v7.161.18) (2026-12-22)
 
 ### Bug Fixes
