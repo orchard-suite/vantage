@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.163.0](https://github.com/orchard-suite/vantage/compare/v7.162.1...v7.163.0) (2026-12-23)
+
+### Features
+
+* **vantage:** hear a second repository's rules ([03df275](https://github.com/orchard-suite/vantage/commit/03df275c43b0281b6d8defde21be44c413e66ecf))
+
 ## [7.162.1](https://github.com/orchard-suite/vantage/compare/v7.162.0...v7.162.1) (2026-12-23)
 
 ### Bug Fixes
