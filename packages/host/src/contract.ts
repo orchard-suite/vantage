@@ -11,8 +11,29 @@
  * nothing and checks its own shapes.
  */
 
-/** The contract's version. A host says it in its hello, and a hub that speaks another refuses the host. */
+/**
+ * The contract's number, which a host says in its hello. It moves only on a
+ * break no host could pass over. A hub never refuses a host for its number:
+ * what a host can do it names in `can`, and each side passes over what it
+ * does not know, so a hub and a host of different releases still run a
+ * conversation together.
+ */
 export const HOST_CONTRACT = 1;
+
+/**
+ * What a host may name in its hello that it can do, beyond the verbs every
+ * host does. The hub asks a host only for what it named.
+ * `files`: a send names files the person attached (`HostFile`).
+ * `limits`: a send says what its turn may spend.
+ * `rewind`: a resume goes on from a point of the session, or a turn cut short goes on.
+ * `fork`: a resume goes on from another conversation's session, as a side conversation.
+ * `background`: a turn goes on in the background while the person does other things.
+ * `secrets`: the agent asks its person for a secret on a card.
+ * `model`, `effort`, `persona`: the picks a conversation takes before its first message.
+ */
+export type Ability = 'files' | 'limits' | 'rewind' | 'fork' | 'background' | 'secrets' | 'model' | 'effort' | 'persona';
+
+export const ABILITIES: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'background', 'secrets', 'model', 'effort', 'persona'];
 
 /**
  * Why a host refuses a command.
@@ -51,8 +72,8 @@ export type Command =
   | (Opens & { readonly do: 'start' })
   /** Opens a conversation in a session the host kept: it goes on knowing what was said. */
   | (Opens & { readonly do: 'resume'; readonly session: string })
-  /** One message of the person's, which begins the turn the hub named. Refused while a turn runs: the hub keeps the line. */
-  | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string })
+  /** One message of the person's, which begins the turn the hub named, with the files it carries, to a host that named `files`. Refused while a turn runs: the hub keeps the line. */
+  | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string; readonly files?: readonly HostFile[] })
   /** One message of the person's into the turn under way, which the agent reads as an instruction between its steps (ORC-0077 point 12). Refused as `no-turn` when that turn is not running. */
   | (Named & { readonly do: 'steer'; readonly turn: string; readonly message: string; readonly words: string })
   /** The person's answer to the question the agent asked in `call` (an `asked` event): the turn goes on with it. Refused as `no-turn` when no question waits on that call. */
@@ -65,6 +86,30 @@ export type Command =
   | (Named & { readonly do: 'stop' });
 
 export type Verb = Command['do'];
+
+/**
+ * A file on the wire: never its bytes, which would hold back every
+ * conversation the line carries, but a path at the hub, which the other
+ * side fetches, or stores to, under its own token.
+ */
+export interface HostFile {
+  /** The file's name, as its person or its tool named it. */
+  readonly name: string;
+  readonly type: string;
+  readonly size: number;
+  /** Its path at the hub, from the hub's own address. */
+  readonly path: string;
+}
+
+/** Each field of a command that only a host that named an ability is sent, by verb. */
+const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { send: { files: 'files' } };
+
+/** A command as a host that names `can` takes it: each field it did not name an ability for is left out. */
+export function fitTo<C extends { readonly do: Verb }>(command: C, can: readonly Ability[]): C {
+  const needs = NEEDS[command.do];
+  if (!needs) return command;
+  return Object.fromEntries(Object.entries(command).filter(([k]) => !(k in needs) || can.includes(needs[k]!))) as C;
+}
 
 /** How a turn id the host made begins: a turn the agent began itself. */
 export const OWN_TURN = 'own_';
@@ -131,7 +176,8 @@ export type HostEvent =
   | { readonly kind: 'thinking'; readonly turn: string; readonly block: number; readonly delta: string }
   /** A tool call; `parent` is the call of the subagent it runs under. */
   | { readonly kind: 'tool.started'; readonly turn: string; readonly call: string; readonly name: string; readonly input: unknown; readonly parent?: string }
-  | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean }
+  /** `pictures` are those the tool handed the agent, each by its path at the hub, which the host stored it to. */
+  | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean; readonly pictures?: readonly HostFile[] }
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
   /** The agent waits on its person, in the tool call `call`, until an `answer` names it or the turn ends. */
   | { readonly kind: 'asked'; readonly turn: string; readonly call: string; readonly ask: HostAsk }
@@ -143,11 +189,18 @@ export type HostEvent =
 
 export type HostEventKind = HostEvent['kind'];
 
+/** An event of a kind this side does not know, from a host of a newer release: the hub passes over it and keeps its place. */
+export interface PassedEvent {
+  readonly kind: 'passed';
+  /** The kind it said it was. */
+  readonly was: string;
+}
+
 /** An event on the wire: its conversation, and its place, which counts from 1 each time the conversation is opened. */
 export interface EventFrame {
   readonly conversation: string;
   readonly n: number;
-  readonly event: HostEvent;
+  readonly event: HostEvent | PassedEvent;
 }
 
 /** A verb a host may lack: its agent app gives no way to stop a turn part way, to hand it words mid-turn, to put a question to its person, or to send events again. Every host does the other four. A host that cannot answer never asks. */
@@ -155,12 +208,20 @@ export type Optional = 'interrupt' | 'steer' | 'answer' | 'stream';
 
 export const OPTIONAL: readonly Optional[] = ['interrupt', 'steer', 'answer', 'stream'];
 
-/** A host's first frame: the contract it speaks, the agent it runs, the person it runs for, the verbs it cannot do, which it refuses as `cannot`, and the conversations it still holds open. */
+/**
+ * A host's first frame: the contract it speaks, the agent it runs, the
+ * person it runs for, what it can do beyond every host's verbs, the verbs it
+ * cannot do, which it refuses as `cannot`, and the conversations it still
+ * holds open. A name this side does not know, in `can` or `cannot`, is a
+ * newer host's, and is passed over.
+ */
 export interface Hello {
   readonly hello: number;
   readonly agent: string;
   /** The person it runs for; empty for a shared host, which runs each conversation for the person its start names. */
   readonly person: string;
+  /** What it can do; none is a host that does the contract's verbs alone, and still runs a conversation. */
+  readonly can?: readonly Ability[];
   readonly cannot?: readonly Optional[];
   /** The conversations a host that started again still holds open, their turns and commands with them: Graft picks up those its last copy left going (GRF-1005). Every other one is closed. */
   readonly holds?: readonly string[];
@@ -194,6 +255,7 @@ function commandFits(o: Fields): boolean {
     case 'resume':
       return filled(o, 'person') && str(o, 'name') && filled(o, 'session');
     case 'send':
+      return filled(o, 'turn') && filled(o, 'message') && str(o, 'words') && (o['files'] === undefined || (Array.isArray(o['files']) && o['files'].every(isFile)));
     case 'steer':
       return filled(o, 'turn') && filled(o, 'message') && str(o, 'words');
     case 'answer':
@@ -207,6 +269,9 @@ function commandFits(o: Fields): boolean {
       return false;
   }
 }
+
+/** A file by its path at the hub; one that carries its bytes is no file of this contract. */
+const isFile = (v: unknown): boolean => isObject(v) && filled(v, 'name') && str(v, 'type') && count(v, 'size') && filled(v, 'path') && String(v['path']).startsWith('/') && !('data' in v);
 
 /** Reads one command off the wire; anything that is not one, whole, answers undefined. */
 export function parseCommand(line: string): Command | undefined {
@@ -242,7 +307,7 @@ function eventFits(o: Fields): boolean {
     case 'tool.started':
       return filled(o, 'turn') && filled(o, 'call') && str(o, 'name') && 'input' in o && optStr(o, 'parent');
     case 'tool.ended':
-      return filled(o, 'call') && str(o, 'output') && typeof o['error'] === 'boolean';
+      return filled(o, 'call') && str(o, 'output') && typeof o['error'] === 'boolean' && (o['pictures'] === undefined || (Array.isArray(o['pictures']) && o['pictures'].every(isFile)));
     case 'todos':
       return filled(o, 'turn') && Array.isArray(o['todos']) && o['todos'].every(isTodo);
     case 'asked':
@@ -258,24 +323,38 @@ function eventFits(o: Fields): boolean {
   }
 }
 
+const KNOWN: ReadonlySet<string> = new Set<HostEventKind>(['turn.started', 'text', 'thinking', 'tool.started', 'tool.ended', 'todos', 'asked', 'turn.ended', 'steered', 'session.ended']);
+
 function replyFits(o: Fields): boolean {
   if (!str(o, 're')) return false;
   if (o['ok'] === true) return optStr(o, 'session') && (o['at'] === undefined || count(o, 'at')) && (o['gap'] === undefined || o['gap'] === true);
   return o['ok'] === false && (REFUSALS as readonly unknown[]).includes(o['why']) && str(o, 'says');
 }
 
-const holdsFit = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every((x) => typeof x === 'string' && x !== ''));
+const names = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every((x) => typeof x === 'string' && x !== ''));
 
-const lacksFit = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.every((x) => (OPTIONAL as readonly unknown[]).includes(x)));
+/** The names of a list this side knows, each once. */
+const known = <T extends string>(v: unknown, of: readonly T[]): T[] => (Array.isArray(v) ? of.filter((x) => v.includes(x)) : []);
+
+function helloOf(o: Fields): Hello | undefined {
+  if (!count(o, 'hello') || !filled(o, 'agent') || !str(o, 'person') || !names(o['can']) || !names(o['cannot']) || !names(o['holds'])) return undefined;
+  const [can, cannot] = [known(o['can'], ABILITIES), known(o['cannot'], OPTIONAL)];
+  const { can: _can, cannot: _cannot, ...rest } = o;
+  return { ...(rest as unknown as Hello), ...(can.length ? { can } : {}), ...(cannot.length ? { cannot } : {}) };
+}
 
 /** Reads one frame a host sent; anything that is not one, whole, answers undefined. */
 export function parseFromHost(line: string): FromHost | undefined {
   const o = json(line);
   if (!o) return undefined;
-  if ('hello' in o) return count(o, 'hello') && filled(o, 'agent') && str(o, 'person') && lacksFit(o['cannot']) && holdsFit(o['holds']) ? (o as unknown as Hello) : undefined;
+  if ('hello' in o) return helloOf(o);
   if ('re' in o) return replyFits(o) ? (o as unknown as Reply) : undefined;
-  if (!filled(o, 'conversation') || !count(o, 'n') || o['n'] === 0 || !isObject(o['event']) || !eventFits(o['event'])) return undefined;
-  return o as unknown as EventFrame;
+  if (!filled(o, 'conversation') || !count(o, 'n') || o['n'] === 0 || !isObject(o['event'])) return undefined;
+  const e = o['event'];
+  if (eventFits(e)) return o as unknown as EventFrame;
+  // A kind this side does not know is a newer host's: its place is kept, and nothing else. A known kind that does not fit is no frame.
+  if (filled(e, 'kind') && !KNOWN.has(String(e['kind']))) return { conversation: String(o['conversation']), n: o['n'] as number, event: { kind: 'passed', was: String(e['kind']) } };
+  return undefined;
 }
 
 export const isHello = (f: FromHost): f is Hello => 'hello' in f;

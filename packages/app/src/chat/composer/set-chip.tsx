@@ -1,6 +1,6 @@
 /**
  * A pick under the box that cannot change: a conversation's model or
- * persona once its first message went, which it keeps (place-picks.ts),
+ * persona once its first message went, which it keeps (abilities.ts),
  * or the one persona open to a person. It shows the pick, and a locked
  * one says it was set when the chat began.
  */

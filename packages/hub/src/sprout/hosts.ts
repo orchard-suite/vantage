@@ -16,7 +16,7 @@ import { HttpError } from '../http.ts';
 import type { SproutHost } from './contract.ts';
 import { sproutSettings } from './settings.ts';
 import type { Owner } from './store.ts';
-import { SHARED_PLACE } from './place-picks.ts';
+import { carried, HUB_PLACE, SHARED_PLACE, type Ability } from './abilities.ts';
 
 /** One person's machine. */
 export interface HostKey extends Owner {
@@ -81,12 +81,24 @@ export async function firstMachine(db: Db, owner: Owner, machine: string): Promi
 /** The machines a person named, and whether the hub reaches each now. None where the estate turned hosts off. */
 export async function hostsOf(db: Db, owner: Owner): Promise<SproutHost[]> {
   if (!(await ownMachines(db, owner.orgId))) return [];
-  const rows = await db.query<{ machine: string; agent: string | null; here: boolean }>(
-    `select machine, agent, coalesce(seen_at >= now() - make_interval(secs => $3::double precision / 1000), false) as here
+  const rows = await db.query<{ machine: string; agent: string | null; can: string[]; here: boolean }>(
+    `select machine, agent, can, coalesce(seen_at >= now() - make_interval(secs => $3::double precision / 1000), false) as here
        from sprout_hosts where org_id = $1 and user_id = $2 order by machine`,
     [owner.orgId, owner.userId, HOST_AWAY_MS],
   );
-  return rows.map((r) => ({ machine: r.machine, ...(r.agent ? { agent: r.agent } : {}), here: r.here }));
+  return rows.map((r) => ({ machine: r.machine, ...(r.agent ? { agent: r.agent } : {}), can: carried(r.can), here: r.here }));
+}
+
+/** What a conversation on the shared host can do, as its last hello named it; nothing before it said hello. */
+export async function sharedCan(db: Db, orgId: string): Promise<Ability[]> {
+  return carried((await maybe<{ can: string[] }>(db, 'select can from sprout_shared_hosts where org_id = $1', [orgId]))?.can ?? []);
+}
+
+/** What a conversation of a person's on `host` can do: in the hub, all of it; on a host, what its last hello named and the hub carries. */
+export async function canAt(db: Db, owner: Owner, host: string | null | undefined): Promise<readonly Ability[]> {
+  if (!host) return HUB_PLACE;
+  if (host === SHARED_HOST) return sharedCan(db, owner.orgId);
+  return carried((await maybe<{ can: string[] }>(db, 'select can from sprout_hosts where org_id = $1 and user_id = $2 and machine = $3', [owner.orgId, owner.userId, host]))?.can ?? []);
 }
 
 /** One of a person's machines: one their listener beats from, one they named as a host, or both. */

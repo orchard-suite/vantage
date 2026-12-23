@@ -35,11 +35,40 @@ The host's first frame says what it speaks:
 {"hello": 1, "agent": "claude-code", "person": "ada@example.com"}
 ```
 
-`hello` is the contract's version. `agent` is the agent the host runs.
-`person` is the sign-in address the host runs for. A host that has no way
-to do a verb says so with `cannot`, which may hold `interrupt`, `steer`,
-`answer`, and `stream`: `{"hello": 1, "agent": "an-app", "person": "ada@example.com", "cannot": ["interrupt"]}`.
+`hello` is the contract's number. It moves only on a break no host could
+pass over, and the hub never refuses a host for it. `agent` is the agent the
+host runs. `person` is the sign-in address the host runs for. A host that
+has no way to do a verb says so with `cannot`, which may hold `interrupt`,
+`steer`, `answer`, and `stream`: `{"hello": 1, "agent": "an-app", "person": "ada@example.com", "cannot": ["interrupt"]}`.
 Every host does the other four verbs.
+
+A host names what it can do beyond those verbs with `can`, by name:
+
+| Name | What the host can do |
+|---|---|
+| `files` | A send names files its person attached, by their path at the hub. |
+| `limits` | A send says what its turn may spend. |
+| `rewind` | A conversation goes on from an earlier point of its session, or a turn cut short goes on. |
+| `fork` | A conversation goes on from another's session, as a side conversation. |
+| `background` | A turn goes on in the background. |
+| `secrets` | The agent asks its person for a secret on a card. |
+| `model`, `effort`, `persona` | The picks a conversation takes before its first message. |
+
+`{"hello": 1, "agent": "claude-code", "person": "", "can": ["model", "effort", "persona"]}`.
+A host that names nothing does the verbs alone, and still runs a
+conversation. The hub asks a host only for what it named, and what the
+hub itself carries: a command never carries a field for an ability its
+host did not name. A person who asks a conversation for something its
+place did not name is told so in plain words. The message box shows the
+picks the place named. Where a host names neither, a machine's agent keeps
+its own model and persona.
+
+Each side passes over what it does not know, so a hub and a host of
+different releases still run a conversation together. A host takes a
+command with a field it does not know and does what it knows of it. The
+hub passes over a name in `can` or `cannot` that it does not know, and an
+event of a kind it does not know, whose place it keeps, so the next event
+is no gap. An event of a kind it knows that does not fit is no frame.
 
 A shared host runs every person's conversations on agent templates: Graft, which opens a
 sandbox of its own for each one. Its hello names no person, `"person": ""`,
@@ -54,7 +83,7 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 |---|---|---|
 | `start` | `person`, `name`, `template` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
 | `resume` | `person`, `name`, `session`, `template` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. |
-| `send` | `turn`, `message`, `words` | Hands the agent one message. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
+| `send` | `turn`, `message`, `words`, `files` | Hands the agent one message, with the files it carries, to a host that named `files`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
 | `answer` | `call`, `answer` | The person's answer to the question the agent asked in `call` (an `asked` event). The turn goes on with it. |
 | `interrupt` | | Stops the turn under way. The session stays open. |
@@ -125,7 +154,7 @@ host drops, it sends `stream` with that place and takes what it missed.
 | `text` | `turn`, `block`, `delta` | More of the answer's text. `block` counts the answer's parts from 0. |
 | `thinking` | `turn`, `block`, `delta` | More of the answer's thinking. |
 | `tool.started` | `turn`, `call`, `name`, `input`, `parent` | A tool call. `parent`, when present, is the call of the subagent it runs under. |
-| `tool.ended` | `call`, `output`, `error` | The call ended. `output` is text, cut where it is very long. |
+| `tool.ended` | `call`, `output`, `error`, `pictures` | The call ended. `output` is text, cut where it is very long. `pictures` are those the tool handed the agent, each a file at the hub. |
 | `todos` | `turn`, `todos` | The agent's list of what it is doing. |
 | `asked` | `turn`, `call`, `ask` | The agent waits on its person, in the tool call `call`: `ask` is `{"kind": "question", "questions": [...]}`, each with `question`, `header`, `options` (each a `label` and a `description`), and `multiSelect`; or `{"kind": "plan", "plan": "..."}`. |
 | `turn.ended` | `turn`, `outcome`, `model`, `tokens`, `costUsd`, `ms`, `error` | The turn ended: `done`, `stopped` by an interrupt or a stop, or `failed` with `error`. |
@@ -233,14 +262,18 @@ sandbox unpacks it (`GET` on the same path, 404 when none was kept) before
 the session resumes. The pack goes when the conversation goes. Only the
 runtime's own agent or an admin keeps or reads it.
 
+## No bytes on the line
+
+A line carries every conversation of a hub, so one large frame holds all
+of them back. A file crosses as a path at the hub, never as its bytes:
+`{"name": "notes.txt", "type": "text/plain", "size": 5, "path": "/api/sprout/conversations/cnv_1/attachments/att_1"}`.
+The other side fetches it, or stores it there, under its own token. A file
+on a frame that carries its bytes (`data`) is no frame of this contract.
+
 ## Not in contract 1
 
-These are the hub's today for conversations it runs itself, and no host
-does them yet:
-
-- The model, the effort, and the mode, chosen for each turn.
-- Attached files, and pictures a tool returns.
-- A folder to work in, chosen for each conversation.
+A folder to work in, chosen for each conversation, is the hub's today for
+conversations it runs itself, and no host does it yet.
 
 ## The suite
 

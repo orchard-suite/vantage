@@ -14,7 +14,7 @@ import type {
   SproutPersonas,
   SproutPlace,
 } from "../../../../hub/src/sprout/contract.ts";
-import type { StartPicks } from "../../../../hub/src/sprout/place-picks.ts";
+import type { StartPicks } from "../../../../hub/src/sprout/abilities.ts";
 import { fakeConversations } from "../testing/stream.ts";
 import { createDraftStore } from "../composer/draft-store.ts";
 import { createFreshSessionArms } from "../composer/fresh-session.ts";

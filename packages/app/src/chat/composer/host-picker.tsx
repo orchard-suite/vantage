@@ -11,7 +11,7 @@
  */
 import { useEffect, useState } from 'react';
 import { SPROUT_HOSTS_API, type SproutHost, type SproutHosts, type SproutPlace, type SproutTemplate } from '../../../../hub/src/sprout/contract.ts';
-import { SHARED_PLACE } from '../../../../hub/src/sprout/place-picks.ts';
+import { HUB_PLACE, placeCan, SHARED_PLACE, type Ability } from '../../../../hub/src/sprout/abilities.ts';
 import { get } from '../../lib/api.ts';
 import { Button } from '../ui/button.tsx';
 import { ChevronDownIcon } from '../ui/icons.tsx';
@@ -30,7 +30,7 @@ export function useSproutHosts(read: ReadHosts = readHosts): SproutHosts {
     let live = true;
     read().then(
       // An answer without the list is no list, as when the hub is older than hosts.
-      (l) => live && Array.isArray(l?.hosts) && setHosts({ hosts: l.hosts, ...(Array.isArray(l.templates) ? { templates: l.templates } : {}), ...(typeof l.says === 'string' ? { says: l.says } : {}), ...(typeof l.default?.host === 'string' && l.default.host ? { default: l.default } : {}) }),
+      (l) => live && Array.isArray(l?.hosts) && setHosts({ hosts: l.hosts, ...(Array.isArray(l.templates) ? { templates: l.templates } : {}), ...(typeof l.says === 'string' ? { says: l.says } : {}), ...(Array.isArray(l.shared?.can) ? { shared: l.shared } : {}), ...(typeof l.default?.host === 'string' && l.default.host ? { default: l.default } : {}) }),
       () => undefined,
     );
     return () => {
@@ -46,6 +46,8 @@ export interface HostPickerProps {
   readonly templates?: readonly SproutTemplate[] | undefined;
   /** Why no template is listed, when the catalog did not answer. */
   readonly says?: string | undefined;
+  /** What a conversation on the shared host can do, as it named it. */
+  readonly shared?: { readonly can: readonly Ability[] } | undefined;
   /** The machine the conversation runs on, or the shared host; empty runs in the hub. */
   readonly host: string;
   /** Where a new chat runs when it names no place, when that is not the hub: the hub is then no place to pick. */
@@ -55,6 +57,9 @@ export interface HostPickerProps {
   /** Picks where the new chat runs; absent once the conversation began, which keeps its place. */
   readonly onHost?: ((place: SproutPlace) => void) | undefined;
 }
+
+/** What the conversation's place can do, as the place named it: with no picker, it runs in the hub. */
+export const canHere = (picker: HostPickerProps | undefined): readonly Ability[] => (picker ? placeCan(picker, picker.host) : HUB_PLACE);
 
 /** Sprout's own entry in the list, wherever the hub runs it. */
 export const SPROUT = 'Sprout';

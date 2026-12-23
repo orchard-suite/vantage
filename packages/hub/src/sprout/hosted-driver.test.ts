@@ -103,9 +103,9 @@ describe("the hub's side of the host contract", () => {
     expect(await b.verbs()).toEqual([]);
   });
 
-  test('a host that speaks another contract is refused, and frames that are none are passed over', async () => {
+  test('a host that says another contract number is still taken, and frames that are none are passed over', async () => {
     const b = await byHand();
-    expect((await b.up({ hello: 2, agent: 'scripted', person: 'ana@example.com' })).status).toBe(409);
+    expect((await b.up({ hello: 2, agent: 'scripted', person: 'ana@example.com' })).status).toBe(200);
     expect((await b.h.call(ANA, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: ['not a frame', '{"re":"hc_999999","ok":true}'] })).status).toBe(200);
     expect(await b.h.events(b.c.id)).toEqual([]);
   });

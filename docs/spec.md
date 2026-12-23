@@ -2762,9 +2762,12 @@ export interface IndexTarget {
   /api/sprout` takes `model`, `effort`, and `persona`), and from then the
   conversation keeps them: the box shows each one, locked, and says it
   was set when the chat began, and a later pick is refused (409). A place
-  takes only the picks it runs (`sprout/place-picks.ts`): the hub and the
-  shared host take all three, and a person's own machine runs its agent's
-  own, so its box shows none. The box names where a conversation runs only
+  takes only the picks it named in its host's hello (`sprout/abilities.ts`,
+  `docs/host-contract.md`): the hub takes all three, the shared host those
+  Graft names, and a person's own machine runs its agent's own, so its box
+  shows none. A pick made for a place that does not take it is let go, and
+  a person who asks a conversation for anything its place did not name is
+  told so in plain words. The box names where a conversation runs only
   when its person picked a machine of their own. A conversation's model
   follows one order (ORC-0080 point 6, `sprout/model-pick.ts`): the model
   an admin locked for the person, else the one picked in the

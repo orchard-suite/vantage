@@ -13,12 +13,12 @@ import { openingOf, RUN_RESUMED, RUN_STARTED, STEP_OPENED } from './about.ts';
 import { onItem } from './on-item.ts';
 import type { AboutRef, Effort, EventBody } from './contract.ts';
 import { advance } from './hosted.ts';
-import { firstMachine, heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
+import { canAt, firstMachine, heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { heldTemplate } from '../catalog/templates.ts';
 import { pickModel } from './model-pick.ts';
 import { openPersonas } from './persona-follow.ts';
-import { placePicks, type StartPicks } from './place-picks.ts';
+import { picksFor, type StartPicks } from './abilities.ts';
 import { sproutSettings } from './settings.ts';
 import { append, createConversation, enqueue, ownConversation, type ConversationRow, type Owner } from './store.ts';
 
@@ -39,14 +39,15 @@ export interface Opening {
 }
 
 /**
- * The events that keep a new conversation's picks, where its place takes
- * them (place-picks.ts): a machine's agent keeps its own, so it takes none.
- * A persona not open to its person is refused before anything is made.
+ * The picks a new conversation keeps, of those its person made: only the
+ * ones its place takes, as it named them (abilities.ts). A pick made before
+ * the person knew where the chat runs is let go, never a reason to refuse
+ * it. A persona not open to its person is refused before anything is made.
  */
-export async function pickedAtStart(ctx: AppContext, p: Principal, host: string | undefined, picks: StartPicks): Promise<EventBody[]> {
-  if (!placePicks(host).persona) return [];
-  if (picks.persona && !(await openPersonas(ctx, p)).names.includes(picks.persona)) throw badRequest(`${picks.persona} is not a persona open to you`);
-  return [...(picks.persona ? [{ kind: 'persona' as const, persona: picks.persona }] : []), ...(picks.effort ? [{ kind: 'effort' as const, effort: picks.effort }] : [])];
+export async function keptPicks(ctx: AppContext, p: Principal, o: Owner, host: string | undefined, picks: StartPicks): Promise<{ readonly model: string | undefined; readonly events: EventBody[] }> {
+  const kept = picksFor(await canAt(ctx.db, o, host), picks);
+  if (kept.persona && !(await openPersonas(ctx, p)).names.includes(kept.persona)) throw badRequest(`${kept.persona} is not a persona open to you`);
+  return { model: kept.model, events: [...(kept.persona ? [{ kind: 'persona' as const, persona: kept.persona }] : []), ...(kept.effort ? [{ kind: 'effort' as const, effort: kept.effort }] : [])] };
 }
 
 /** A conversation just started, and where it came from, for the count of conversations opened. */
@@ -122,8 +123,8 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
     if (held) return { row: await ownConversation(ctx.db, o, held.id), from: 'step', again: true };
   }
   const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
-  const { model } = await pickModel(ctx, p, { pick: open.model, template: template?.name });
-  const picked = await pickedAtStart(ctx, p, host, open);
+  const { model: pick, events: picked } = await keptPicks(ctx, p, o, host, open);
+  const { model } = await pickModel(ctx, p, { pick, template: template?.name });
   const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(step ? { works: 'step' as const } : run ? { works: 'start' as const } : {}) } : undefined);
   if (picked.length) await append(ctx.db, row.id, picked);
   // On a host it carries the item's key and title as its name there, and the item's facts in its first words; in the hub it says what it is about.

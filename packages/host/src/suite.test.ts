@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { ABILITIES } from './contract.ts';
 import { ReferenceHost, type Flaw } from './reference.ts';
 import { CASES, runSuite } from './suite.ts';
 
@@ -9,6 +10,12 @@ const run = (h: ReferenceHost): ReturnType<typeof runSuite> => runSuite({ open: 
 describe('the host contract suite', () => {
   test('passes a host that keeps the contract', async () => {
     const report = await run(host());
+    expect(report.failed).toEqual([]);
+    expect(report.passed).toHaveLength(CASES.length);
+  });
+
+  test('passes a host that names every ability, as one that names none passes', async () => {
+    const report = await run(new ReferenceHost({ person, laterMs: 20, can: ABILITIES }));
     expect(report.failed).toEqual([]);
     expect(report.passed).toHaveLength(CASES.length);
   });

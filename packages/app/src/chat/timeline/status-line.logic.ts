@@ -5,7 +5,7 @@
  * rows above say what happened; these say what is true this minute.
  */
 import type { QueueWait, TurnLimit } from '../../../../hub/src/sprout/contract.ts';
-import { SHARED_PLACE } from '../../../../hub/src/sprout/place-picks.ts';
+import { SHARED_PLACE } from '../../../../hub/src/sprout/abilities.ts';
 import { lastLimit, type Conversation } from '../state/conversation.ts';
 import type { StreamStatus } from '../state/store.ts';
 import { isSubagentCall, subagentOf, type Subagent } from './subagents.ts';
