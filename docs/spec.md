@@ -4013,7 +4013,29 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   one it wrote. A read the wait runs out on reads the sources. Nothing a
   page needs lives in one process's memory, so every web process answers
   the same. Each model's lag behind the feed, in positions and in
-  seconds, is in `GET /admin/load` and in the metrics.
+  seconds, is in `GET /admin/load` and in the metrics, and the Health
+  room holds each to a check.
+- **Kept item facts.** Each item keeps the facts every page would
+  otherwise work out as it loads (VAN-3123 point 1): the items above it,
+  at every level and through every parent, the scope it falls under (its
+  own, else its space's, else its sister space's) and its space's
+  program, whether an open order holds it or an item above it, where it
+  stands for a person who wants to start work, and when one of those
+  next changes with the clock. One rule works them out, the same rules a
+  page reads, and one read model keeps them, in the feed's order: it is
+  the authority. A save works out the rows it reaches before it answers,
+  50 or fewer, so its person sees their own change at once; over that,
+  its own items, and the model the rest. Each row keeps the feed
+  position it was worked out at: the model writes a row at or below its
+  own, a save only below its own, so nothing older lands on something
+  newer. A save skips a row another write holds and leaves it to the
+  model, so it never waits on another item's row. A change that is no
+  event (a record ruled, a clash settled, a catalog run ended, a source
+  read, a citation, a kind's moves, a space's scope, a person joining a
+  team) leaves a mark in the same transaction, and the facts pass works
+  out the rows that read it; it also works out each row whose claim ran
+  out or whose start day came, and rests until the next. The Health room
+  shows how far they are behind, and how many marks wait.
 - **One loader for each request.** Code asks a request's loader for a
   thing by its id, for the spaces the reader may open, and for the other
   reads many parts of a page share (VAN-3123). The loader answers each

@@ -305,7 +305,7 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
   if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at, row.position, input.data.type === 'ran');
   // A question is counted against whoever wrote its card (VAN-0014 point 9).
   if (data.type === 'asked') await keepAsked(tx, input.orgId, input.itemId, { agentId: input.actor.agentId, run: input.actor.run ?? null, person: input.actor.userId !== null, header: data.header, words: askWords(data) });
-  wroteAt(Number(row.position));
+  wroteAt(Number(row.position), input.itemId);
   const event: ItemEvent = { position: Number(row.position), id, itemId: input.itemId, at: iso(row.at), data, by: input.actor.kind };
   const after = fold(input.before, event, input.orgId);
   const named = input.named(after);

@@ -17,6 +17,8 @@ import { loadHistory } from './view-days.ts';
 import { dbOwnOf } from './db-own.ts';
 import { STACK_WORK } from './load.ts';
 import { shareOf, type Share } from '../db/shares.ts';
+import { lags, type Lag } from '../models/model.ts';
+import { FACTS_MODEL, factsWaiting } from '../tracking/item-facts.ts';
 
 export const WINDOWS = [24, 168, 720] as const;
 export type Window = (typeof WINDOWS)[number];
@@ -156,6 +158,8 @@ export interface LoadView {
   /** By kind of work: statements the database stopped at their limit, and waits for a connection refused at theirs (VAN-3123 point 5). */
   readonly stopped: readonly { readonly area: string; readonly stopped: number; readonly refused: number }[];
   readonly running: readonly RunningJob[];
+  /** Each read model's lag behind the feed, read from the primary now; the kept facts add the changes off the feed they have not read (tracking/item-facts.ts). */
+  readonly models?: readonly (Lag & { readonly waiting?: number })[];
   readonly outbound: readonly Timed[];
   readonly files: readonly Timed[];
   readonly writes: readonly WriteLine[];
@@ -229,7 +233,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
   const db = ctx.dbRead;
   const since = new Date((Math.floor(Date.now() / HOUR_MS) - hours + 1) * HOUR_MS);
   const days = wholeDays(since);
-  const [sums, buckets, byHour, slow, queue, running, procDays, budgets, census, history] = await Promise.all([
+  const [sums, buckets, byHour, slow, queue, running, procDays, budgets, census, history, models, waiting] = await Promise.all([
     db.query<SumRow>(
       `select kind, name, sum(calls)::float8 as calls, sum(ms)::float8 as ms, sum(rows)::float8 as rows, sum(bytes)::float8 as bytes, sum(errors)::float8 as errors, sum(extra)::float8 as extra, max(peak)::float8 as peak
          from ${windowRows('kind, name, calls, ms, rows, bytes, errors, extra, peak')} w group by kind, name order by sum(ms) desc, name`,
@@ -248,6 +252,10 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     ctx.load.budgets.load(orgId),
     censusView(ctx, orgId),
     loadHistory(ctx),
+    // Where a model stands is the primary's: a copy behind it would say the model is behind too.
+    // Loaded when asked: the models reach the Inbox, whose own reads reach this view.
+    import('../models/models.ts').then(({ MODELS }) => lags(ctx.db, MODELS)),
+    factsWaiting(ctx.db),
   ]);
   const b = new Map(buckets.map((r) => [`${r.kind}\t${r.name}`, r.b.map(Number)]));
   const rows = sums.map((r) => ({ ...r, calls: Number(r.calls), ms: Number(r.ms), rows: Number(r.rows), bytes: Number(r.bytes), errors: Number(r.errors), extra: Number(r.extra), peak: Number(r.peak) }));
@@ -365,6 +373,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     pool: of('pool').map((r) => ({ area: r.name, statements: r.calls, ms: r.ms, waited: r.extra })),
     stopped: of('stopped').map((r) => ({ area: r.name, stopped: r.calls, refused: r.extra })),
     running: running.map((r) => ({ id: r.id, kind: r.kind, seconds: Math.round(Number(r.seconds)), by: r.by ?? '' })),
+    models: models.map((l) => (l.model === FACTS_MODEL ? { ...l, waiting: waiting.marks + waiting.overdue } : l)),
     outbound: timed('outbound'),
     files: timed('files'),
     writes: of('write').map((r) => ({ source: r.name, label: names.of(r.name), events: r.calls, created: r.extra })).sort((x, y) => y.events - x.events),

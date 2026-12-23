@@ -62,6 +62,8 @@ export interface Work {
   loader?: Loader;
   /** The newest feed position the caller is known to have written: what their browser said they wrote, raised by each event this work writes. A read model a read uses waits for it (VAN-3123). */
   wrote?: number;
+  /** Each item the work wrote an event to, and the feed position of its last: a save works their kept facts out before it answers (tracking/item-facts.ts). */
+  items?: Map<string, number>;
   /** Told of each item event the work writes, before it is written: the budgets refuse here. */
   readonly onWrite?: (work: Work, createdIn: string | undefined) => void;
 }
@@ -202,10 +204,12 @@ export function wrote(createdIn?: string): void {
   work?.onWrite?.(work, createdIn);
 }
 
-/** The work running now wrote an event at this feed position. */
-export function wroteAt(position: number): void {
+/** The work running now wrote an event to this item at this feed position. */
+export function wroteAt(position: number, itemId: string): void {
   const work = currentWork();
-  if (work && position > (work.wrote ?? 0)) work.wrote = position;
+  if (!work) return;
+  if (position > (work.wrote ?? 0)) work.wrote = position;
+  (work.items ??= new Map()).set(itemId, Math.max(position, work.items.get(itemId) ?? 0));
 }
 
 /**

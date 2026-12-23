@@ -64,8 +64,8 @@ describe('a kind read from a field', () => {
 describe('the places a scope id is kept', () => {
   test('every column of the schema named for a scope is in the list, or named here as no scope id', async () => {
     const t = await base();
-    // A token's scope is what the token may do, and a term's scope_mode is a word: neither holds a scope's id. `items` is a view of item_rows. The tree itself is replaced, never moved.
-    const not = new Set(['tokens.scope', 'glossary_terms.scope_mode', 'items.scope']);
+    // A token's scope is what the token may do, and a term's scope_mode is a word: neither holds a scope's id. `items` is a view of item_rows. The tree itself is replaced, never moved. An item's kept facts copy the scope of the item and its space, and are worked out again when either moves.
+    const not = new Set(['tokens.scope', 'glossary_terms.scope_mode', 'items.scope', 'item_facts.scope']);
     const columns = await t.ctx.db.query<{ at: string }>("select table_name || '.' || column_name as at from information_schema.columns where table_schema = 'public' and column_name ~ '(^|_)scope(_|$)' and table_name <> 'scopes' order by 1");
     const listed = new Set(PLACES.map((p) => `${p.table}.${p.column}`));
     expect(columns.map((c) => c.at).filter((at) => !listed.has(at) && !not.has(at))).toEqual([]);

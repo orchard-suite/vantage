@@ -33,6 +33,10 @@ const UNNAMED_SHARE = 0.02;
 /** A table smaller than this has no dead-row share worth a look. */
 const TABLE_MIN = 1_000;
 const POOL_MIN = 100;
+/** A read model this far behind the feed shows pages what was true before the change a person just made. */
+const MODEL_LAG_MS = 30_000;
+/** Changes off the feed the kept facts have not read: a pass reads 2,000 at a time, four times a second. */
+const FACTS_WAITING = 10_000;
 /** How the pool of work with no name is called, beside the areas. */
 const NO_NAME = 'no name';
 
@@ -191,6 +195,13 @@ export function checksOf(v: View, h: History): Check[] {
       statements!,
       { label: 'Pass p99', unit: 'ms', value: l.p99, quiet: l.calls < TIMED_MIN, series: timed('loop', l.name, 'p99'), say: () => ({ title: 'Passes take longer than usual', seen: `${l.name} ran ${count(l.calls)} passes; 99 in 100 within ${took(l.p99 ?? 0)}.${splitSaid(splits.get(l.name))}`, why: 'A pass that takes longer holds a database connection longer, and what it keeps up is later.', fixes: ['Open its block under Where the time goes for its statements.'] }) },
       failed(l, 'loop', FAILING.runs, 'A pass that fails does its work again on the next one, and what it keeps up is late.', ['Read the hub log for this pass by its name.'], 'Passes fail often'),
+    ]);
+  }
+  for (const m of v.models ?? []) {
+    const behind = (): Advice => ({ title: 'Behind the feed', seen: `${m.model} has not read ${count(m.behind)} changes yet; the oldest has waited ${took(m.seconds * 1000)}.`, why: 'A page that reads it shows what was true before those changes, or waits for it to catch up.', fixes: [`See the fold ${m.model} pass under Loops for how long a pass takes.`, 'Read the hub log for model.fold.failed.'] });
+    add('loops', `model:${m.model}`, { label: `Read model ${m.model}` }, [
+      { label: 'Behind the feed', unit: 'ms', value: m.seconds * 1000, budget: MODEL_LAG_MS, say: behind },
+      { label: 'Changes off the feed waiting', unit: 'count', value: m.waiting, budget: FACTS_WAITING, say: () => ({ title: 'Changes off the feed waiting', seen: `${count(m.waiting ?? 0)} changes to records, runs, kinds, spaces, or access, or claims and start days that came due, wait for ${m.model} to read them.`, why: 'Until it reads them, a page shows an item as ready, held, or under a scope it no longer is.', fixes: ['See the facts pass under Loops for how long a pass takes.', 'Read the hub log for facts.pass.failed.'] }) },
     ]);
   }
   const none = splits.get(BACKGROUND);
