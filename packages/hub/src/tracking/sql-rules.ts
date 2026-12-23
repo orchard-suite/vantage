@@ -44,6 +44,9 @@ export const OPEN_WAIT = `((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) o
 /** SQL for what a wait row (aliased `l`) waits on, in the words people use: an item's key, a record's citation, a clash's address, or the ticket or run as linked. */
 export const WAIT_NAME = `coalesce((select w.key from items w where w.id = l.target), (select g.prefix || '-' || lpad(d.number::text, 4, '0') from decisions d join decision_registries g on g.id = d.registry_id where l.target like 'record:%' and d.id = substr(l.target, 8)), case when l.target like 'conflict:%' then 'conflicts/' || substr(l.target, 10) end, l.target)`;
 
+/** SQL for whether an item event (aliased `e`) is a wait anyone but the hub took away (VAN-3006): the hub, and a run working by itself, never write that wait again. */
+export const TAKEN = "e.type = 'unlinked' and e.data ->> 'rel' = 'waits-on' and e.actor_kind <> 'system'";
+
 /**
  * SQL rows (item_id, record_id): the records an open item rests on (VAN-0025). The records it or its parent
  * links as their decision, and the records its own body cites, as the citation index keeps them. Read, never stored.

@@ -4,6 +4,7 @@ import { agent, laptop } from '../mcp/testing.ts';
 import { personCheck, world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
+import { runMeasures } from './plan-measures.ts';
 import { createAgent } from '../auth/agents.ts';
 import { queue } from './queue.ts';
 import { hold, link, move, note, put } from './write.ts';
@@ -140,6 +141,8 @@ describe('agents on items', () => {
     expect(item.state).toBe('review');
     expect(item.holders).toEqual([]);
     expect(item.claim).toBeNull();
+    // The telemetry counts the run, and that it left a handoff for the next builder.
+    expect(await runMeasures(t.ctx.db)).toEqual([{ org: me.principal.orgId, runs: 1, handoffs: 1 }]);
     expect((await t.ctx.db.query("select 1 from item_events e join items i on i.id = e.item_id where i.key = 'AUTH-1' and e.type = 'ran'")).length).toBe(1);
     const next = (await queue(t.ctx, other.principal)).cards.find((c) => c.key === 'AUTH-1');
     expect(next?.handoff).toBe('The cache warms on deploy; check the miss rate.');

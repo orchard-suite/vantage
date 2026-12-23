@@ -22,11 +22,11 @@ import { stopsOf } from './stop-words.ts';
 import { put } from './write.ts';
 import { link } from './link-write.ts';
 import { fromOf } from './order.ts';
+import { NUDGE_MINUTES } from './order-items.ts';
 import type { Seat } from './wake-shape.ts';
 import type { ItemState } from './state.ts';
 
-/** How long a run that went quiet has to come back before its item starts again. */
-export const NUDGE_MINUTES = 10;
+export { NUDGE_MINUTES };
 
 /** An item of an order, as these acts name it. */
 interface Stopped {

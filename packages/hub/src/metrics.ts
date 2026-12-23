@@ -15,6 +15,7 @@ import { monthStart } from './day.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
 import { orderMeasures } from './tracking/order-measures.ts';
 import { cardMeasures, MISSES } from './tracking/card-misses.ts';
+import { PLAN_STANDS, planMeasures, runMeasures } from './tracking/plan-measures.ts';
 
 export interface HubMetrics {
   /** One per finished job, by `task` (the job kind) and `outcome`. */
@@ -328,6 +329,28 @@ export function observeOrders(db: Db, meter: Meter = hubMeter()): void {
       if (m.move === 'machine') r.observe(waited, m.waitedSeconds, { org: m.org });
     }
   }, [open, tries, waited]);
+}
+
+/**
+ * Reports how the plans build (VAN-3211): each organization's running plans by where their open items stand, the waits the hub
+ * wrote in its open plans, kept or taken away by a person, and the last week's runs by whether each left a handoff. Free items
+ * beside no builders at work is a plan that does not start; a rising share of removed waits is a hub that derives them poorly.
+ */
+export function observePlans(db: Db, meter: Meter = hubMeter()): void {
+  const items = meter.createObservableGauge('vantage.plans.items', { description: 'Open items a builder takes in running plans, by organization and where each stands: working, asked, held_outside, held_plan, free, or quiet.' });
+  const waits = meter.createObservableGauge('vantage.plans.hub_waits', { description: 'Waits the hub wrote in open plans, by organization and state: kept, or removed by a person or their agent.' });
+  const runs = meter.createObservableGauge('vantage.runs.ended', { description: 'Runs on items that ended in the last 7 days, by organization and handoff: left or none.' });
+  meter.addBatchObservableCallback(async (r) => {
+    for (const m of (await planMeasures(db).catch(() => undefined)) ?? []) {
+      for (const stands of PLAN_STANDS) r.observe(items, m.items[stands], { org: m.org, stands });
+      r.observe(waits, m.hubWaits.kept, { org: m.org, state: 'kept' });
+      r.observe(waits, m.hubWaits.removed, { org: m.org, state: 'removed' });
+    }
+    for (const m of (await runMeasures(db).catch(() => undefined)) ?? []) {
+      r.observe(runs, m.handoffs, { org: m.org, handoff: 'left' });
+      r.observe(runs, m.runs - m.handoffs, { org: m.org, handoff: 'none' });
+    }
+  }, [items, waits, runs]);
 }
 
 /**

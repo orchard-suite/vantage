@@ -4716,7 +4716,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   host that named `worktree` in its hello starts the run in a worktree
   of that repository made for it alone (`docs/host-contract.md`). Two
   items that would wait on each other are refused when the link is
-  written, with both named. A goal counts as under way only while it or a part
+  written, with both named. The telemetry says how the plans build
+  (`tracking/plan-measures.ts`): `vantage.plans.items` counts each open
+  item a builder takes in a running plan once, by where it stands
+  (`working`, `asked`, `held_outside`, `held_plan`, `free`, `quiet`), so
+  free items beside no builder at work is a plan that does not start;
+  `vantage.plans.hub_waits` counts the waits the hub wrote in open
+  plans, `kept` or `removed` by a person, so a rising share removed is
+  a hub that derives them poorly; and `vantage.runs.ended` counts the
+  last seven days' runs by whether each left a handoff (`left`,
+  `none`). A goal counts as under way only while it or a part
   of it is held, or the order started it after its last move and no run
   on it or a part let go since; its state and its delegation say nothing
   of that. Its `told` event names the goals it started. When a run lets

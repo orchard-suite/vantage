@@ -39,6 +39,22 @@ export const ORDER_ITEMS = `(select l.item_id as order_id, l.target as item_id, 
      from item_links l join items x on x.plan_id = l.target join item_kinds xk on xk.id = x.kind_id
     where l.rel = 'waits-on' and coalesce(xk.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]::text[]))`;
 
+/** How long a run that went quiet has to come back before its item starts again. */
+export const NUDGE_MINUTES = 10;
+
+/**
+ * SQL for whether a builder is at the item (aliased `g`) of the open order
+ * (aliased `o`): no question is open on it, and a live agent claim holds
+ * it or a part of it, or its order started it in the last `NUDGE_MINUTES`
+ * with no run let go of it since, so a builder on its way counts before
+ * it claims. The builders limit and the telemetry read this one rule.
+ */
+export const AT_WORK = `(jsonb_array_length(g.questions) = 0
+  and ((g.claim_until > now() and g.claim_agent is not null)
+       or exists (select 1 from item_links pl join items pt on pt.id = pl.item_id where pl.rel = 'part-of' and pl.target = g.id and pt.claim_until > now() and pt.claim_agent is not null)
+       or exists (select 1 from item_events t where t.item_id = o.id and t.type = 'told' and t.data -> 'started' ? g.id and t.at > now() - make_interval(mins => ${NUDGE_MINUTES})
+                    and not exists (select 1 from item_events r where r.item_id = g.id and r.type in ('released', 'run-ended') and r.position > t.position))))`;
+
 /** How far up an item's parents an order that holds it is looked for. */
 const ORDER_DEPTH = 6;
 
