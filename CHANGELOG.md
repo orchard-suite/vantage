@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.167.1](https://github.com/orchard-suite/vantage/compare/v7.167.0...v7.167.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** name gauge reads and migrate work ([647f416](https://github.com/orchard-suite/vantage/commit/647f41660d5c5a8742423a3f3cea454c3bf31187))
+
 ## [7.167.0](https://github.com/orchard-suite/vantage/compare/v7.166.1...v7.167.0) (2026-12-23)
 
 ### Features
