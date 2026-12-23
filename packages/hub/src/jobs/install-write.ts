@@ -45,6 +45,7 @@ export const TriggerSchema = z.discriminatedUnion('on', [
   z.object({ on: z.literal('schedule'), cron: z.string().min(1) }).strict(),
   z.object({ on: z.literal('nightly'), at: z.string() }).strict(),
   z.object({ on: z.literal('stale') }).strict(),
+  z.object({ on: z.literal('plan') }).strict(),
   z.object({ on: z.literal('released') }).strict(),
   z.object({ on: z.literal('intake') }).strict(),
   z.object({ on: z.literal('showcase') }).strict(),
@@ -124,6 +125,10 @@ export function triggerOf(t: z.output<typeof TriggerSchema> | undefined, templat
   }
   if (t.on === 'stale') {
     if (mode !== 'workspace') throw badRequest("stale work starts only a space job: a change is judged once for the space, never once for each person");
+    return t;
+  }
+  if (t.on === 'plan') {
+    if (mode !== 'workspace') throw badRequest("a plan starts only a space job: its graph is read once for the space, never once for each person");
     return t;
   }
   if (t.on === 'triage') {

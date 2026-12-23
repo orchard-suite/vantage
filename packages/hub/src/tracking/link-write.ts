@@ -15,11 +15,25 @@ import { askCommitCheck, namedCommit } from './commit-check.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { isGoal } from './goal.ts';
 import type { KindRow } from './kinds.ts';
-import { commit, repeat, type WriteAnswer } from './write.ts';
+import { actorOf, commit, repeat, type WriteAnswer } from './write.ts';
+import { inPersonsConversation } from './filing.ts';
+import { HttpError } from '../http.ts';
+import { takenAway } from './plan-graph.ts';
+import { ordersHolding } from './order-items.ts';
+import { maybe } from '../db/db.ts';
 import { isRunTarget, queueRunRead, runIdOf } from '../catalog/runs.ts';
 
-/** Links an item to another item, a box, a view, or a decision record; `remove` takes the link away. */
-export async function link(ctx: AppContext, p: Principal, ref: string, input: { rel: string; target: string; remove?: boolean | undefined; share?: number | undefined }, key: string | undefined): Promise<WriteAnswer> {
+/** The longest line of why a wait carries. */
+export const WHY_MAX = 200;
+
+/** What a run working by itself is told when it writes a wait a person took away. */
+export const WAIT_TAKEN_AWAY = 'that wait was taken away by a person, or by an agent they asked, and it stays away (VAN-3211): a run working by itself never writes it again. Say why the item should wait in a note on it';
+
+/** What a run working by itself is told when it takes a wait away from work an open order carries. */
+export const WAIT_HOLDS_A_START = 'an agent working by itself takes no wait away from work an open order carries (VAN-3200): what it held would start, and a start is a person\'s. Propose it: a link change with remove: true, which the item\'s person accepts (guide#delegations-and-proposals)';
+
+/** Links an item to another item, a box, a view, or a decision record; `remove` takes the link away. A wait may say `why` in one line. */
+export async function link(ctx: AppContext, p: Principal, ref: string, input: { rel: string; target: string; remove?: boolean | undefined; share?: number | undefined; why?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
@@ -38,6 +52,14 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   const share = input.share;
   if (share !== undefined && (input.remove || !goalUp)) throw badRequest('a share belongs only on a goal linked part-of a goal: its share of that parent, 0 to 100 (VAN-3104)');
   if (share !== undefined && !(Number.isFinite(share) && share >= 0 && share <= 100)) throw badRequest(`a share is a number from 0 to 100; got ${share}`);
+  const why = input.why?.trim();
+  if (why !== undefined && (input.remove || rel !== 'waits-on')) throw badRequest('why belongs only on a new wait (rel waits-on): one line that says why the item must wait');
+  if (why !== undefined && (!why || why.length > WHY_MAX || why.includes('\n'))) throw badRequest(`why is one line of at most ${WHY_MAX} characters`);
+  const alone = rel === 'waits-on' && target !== undefined && p.agent !== undefined && !(await inPersonsConversation(ctx.db, p.orgId, actorOf(p)));
+  // A wait anyone but the hub took away is a person's word, and no run working by itself writes it again (VAN-3211).
+  if (alone && !input.remove && (await takenAway(ctx.db, f.item.id, target!))) throw new HttpError(403, `${f.item.key} no longer waits on ${input.target}: ${WAIT_TAKEN_AWAY}`);
+  // What a wait holds starts when the wait goes, and a start is a person's (VAN-3200).
+  if (alone && input.remove && (await maybe(ctx.db, `select 1 as x where exists ${ordersHolding('$1')}`, [f.item.id]))) throw new HttpError(403, `${f.item.key} still waits on ${input.target}: ${WAIT_HOLDS_A_START}`);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const answer = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
@@ -52,8 +74,8 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
     // Work keeps one parent, so a new one takes the old one's place; a goal adds the parent beside the ones it has.
     const old = rel === 'part-of' && !goalUp ? s.links.find((l) => l.rel === 'part-of') : undefined;
     if (old) events.push({ id: s.id, data: { type: 'unlinked', rel, target: old.target } });
-    events.push({ id: s.id, data: { type: 'linked', rel, target, ...(share !== undefined ? { share } : {}) } });
-    return { events, line: `${s.key} ${rel} ${input.target}${shareText}`, key: s.key, named };
+    events.push({ id: s.id, data: { type: 'linked', rel, target, ...(share !== undefined ? { share } : {}), ...(why ? { why } : {}) } });
+    return { events, line: `${s.key} ${rel} ${input.target}${shareText}${why ? `: ${why}` : ''}`, key: s.key, named };
   });
   // A run waited on is read at once, so the card says where it stands and who decides it (ORC-1019).
   const run = !input.remove && target && isRunTarget(target) ? runIdOf(target) : undefined;

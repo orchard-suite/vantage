@@ -30,6 +30,7 @@ import { planName } from './plans.ts';
 import { rankBetween } from './rank.ts';
 import type { EventData, ItemState } from './state.ts';
 import { append, HUB, stateById } from './store.ts';
+import { queuePlanLook } from '../jobs/plan-queue.ts';
 
 const OPEN = "not in ('done', 'parked')";
 const PRIORITIES = ['highest', 'high', 'medium', 'low', 'lowest'];
@@ -163,20 +164,20 @@ async function featureWaits(ctx: AppContext, orgId: string, plan: ItemState): Pr
   return out;
 }
 
+/** A wait anyone but the hub took away, on the events `e`. */
+const TAKEN = "e.type = 'unlinked' and e.data ->> 'rel' = 'waits-on' and e.actor_kind <> 'system'";
+
+/** Whether anyone but the hub took this wait away: the hub, and a run working by itself, never write it again. */
+export async function takenAway(db: Db, itemId: string, onId: string): Promise<boolean> {
+  return (await db.query(`select 1 from item_events e where e.item_id = $1 and e.data ->> 'target' = $2 and ${TAKEN} limit 1`, [itemId, onId])).length > 0;
+}
+
 /** Writes the waits the model shows among a plan's open work, as the hub. Answers how many it wrote. */
 async function deriveWaits(ctx: AppContext, orgId: string, plan: ItemState): Promise<number> {
   const shown = [...(await boxWaits(ctx, orgId, plan.id)), ...(await featureWaits(ctx, orgId, plan))];
   if (!shown.length) return 0;
   // A wait a person, or an agent of theirs, took away stays away (VAN-3006): the item's history says who did.
-  const taken = new Set(
-    (
-      await ctx.db.query<{ item_id: string; target: string }>(
-        `select e.item_id, e.data ->> 'target' as target from item_events e
-          where e.item_id = any($1::text[]) and e.type = 'unlinked' and e.data ->> 'rel' = 'waits-on' and e.actor_kind <> 'system'`,
-        [[...new Set(shown.map((s) => s.item))]],
-      )
-    ).map((r) => `${r.item_id}\n${r.target}`),
-  );
+  const taken = new Set((await ctx.db.query<{ item_id: string; target: string }>(`select e.item_id, e.data ->> 'target' as target from item_events e where e.item_id = any($1::text[]) and ${TAKEN}`, [[...new Set(shown.map((s) => s.item))]])).map((r) => `${r.item_id}\n${r.target}`));
   let wrote = 0;
   for (const w of shown) {
     if (taken.has(`${w.item}\n${w.on}`)) continue;
@@ -258,6 +259,8 @@ export async function plansChanged(ctx: AppContext, orgId: string, events: reado
   for (const id of new Set([...joined, ...drafts.map((d) => d.id)])) {
     try {
       await workOut(ctx, orgId, id);
+      // What the model does not show is the planner's to read, once the draft has been quiet.
+      if (joined.has(id)) await queuePlanLook(ctx.db, orgId, { plan: id, look: 'waits' });
     } catch (err) {
       ctx.log.warn('plan.graph.failed', { plan: id, error: err as Error });
     }

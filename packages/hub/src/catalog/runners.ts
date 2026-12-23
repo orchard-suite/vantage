@@ -20,6 +20,7 @@ import { kept, withIds, type Entity } from './inventory.ts';
 function jobTrigger(t: JobTrigger): string {
   if (t.on === 'live') return "nothing: Sprout calls its tools";
   if (t.on === 'stale') return 'stale work, once for each change';
+  if (t.on === 'plan') return "a plan's graph, once for each set of work in a draft and once when a running plan stops";
   if (t.on === 'released') return 'released work nobody closed, once for each release';
   if (t.on === 'intake') return 'requests from another hub that no item here answers, once for each';
   if (t.on === 'showcase') return 'a done item owed its showcase, once the work under it rests';

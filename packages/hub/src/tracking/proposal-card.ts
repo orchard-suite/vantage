@@ -79,7 +79,7 @@ export function changeCard(r: Resolved): ChangeCard {
     case 'order':
       return { ...base, kind: 'order', to: c.place === 'first' || c.place === 'last' ? `${c.place} in its list` : 'before' in c.place ? `before ${c.place.before}` : `after ${c.place.after}` };
     case 'link':
-      return { ...base, kind: 'link', field: c.rel, to: `${c.remove ? 'no longer ' : ''}${c.target}` };
+      return { ...base, kind: 'link', field: c.rel, to: `${c.remove ? 'no longer ' : ''}${c.target}${c.why ? `: ${c.why}` : ''}` };
     case 'drop':
       return { ...base, kind: 'drop', field: 'state', from: s.state, to: r.to ?? 'dropped' };
     case 'report':

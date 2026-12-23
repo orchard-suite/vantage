@@ -1,0 +1,11 @@
+name: planner
+version: 1
+runs: workspace
+trigger: { on: plan }
+budget: { run: 2, window: 20, per: 7d }
+lives: 20m
+tools: { hub: plan }
+risks: { strangers: false, private: false, acts: true }
+tests:
+  - task: A draft plan holds SW-3 "Order status endpoint in the Shop API", SW-4 "Account page shows each order's status, read from the order status endpoint", and SW-5 "New footer link to the returns page". Say which waits you write, with the why of each, and which items you leave side by side.
+    expect: [SW-4, SW-3, waits]
