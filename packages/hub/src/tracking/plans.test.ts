@@ -14,6 +14,7 @@ import { move, put } from './write.ts';
 import { orderPass } from './order-check.ts';
 import { endPlans } from './plan-run.ts';
 import { hubOrder, ranksFor, type Ranked } from './plan-graph.ts';
+import { planMeasures } from './plan-measures.ts';
 import { buildersAtWork } from './fuse.ts';
 import { link } from './link-write.ts';
 import { abort } from './abort.ts';
@@ -191,6 +192,8 @@ describe('a plan', () => {
     await orderPass(ctx, w.p.orgId);
     expect(await waits()).toEqual([`${tune} on ${api}`]);
     expect(await w.inPlan(w.plan)).toEqual([page, api, tune, lone, w.one]);
+    // The telemetry counts the wait a person took away against the one the hub still holds.
+    expect((await planMeasures(ctx.db)).map((m) => m.hubWaits)).toEqual([{ kept: 1, removed: 1 }]);
     // A run working by itself, as the planner job is, never writes the wait a person took away.
     const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
     expect(await w.refusal(link(ctx, alone, page, { rel: 'waits-on', target: api, why: 'It shows the cart the API serves.' }, 'g8'))).toContain('it stays away');
@@ -306,6 +309,9 @@ describe('a plan', () => {
       return (await ctx.db.query<{ key: string }>('select key from items where id = any($1::text[]) order by key', [ids])).map((r) => r.key);
     };
     expect(await started()).toEqual([]);
+    // The telemetry counts each open item a builder takes once, by where it stands: this one is held by work the plan does not hold.
+    const stands = async () => (await planMeasures(ctx.db))[0]?.items;
+    expect(await stands()).toEqual({ working: 0, asked: 0, held_outside: 1, held_plan: 0, free: 0, quiet: 0 });
     const refused = await w.refusal(startItem(ctx, w.p, waits, false, 's1'));
     expect([refused.includes(`It waits on ${first} (Read the queue), which is not in Sprint 1`), refused.includes('Add it to the plan'), refused.includes('"start": "anyway"')]).toEqual([true, true, true]);
     const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
@@ -322,6 +328,11 @@ describe('a plan', () => {
     await startItem(ctx, w.p, later, false, 's3');
     await pass();
     expect(await started()).toEqual([later, waits].sort());
+    // Two builders are at work, and work that waits on one of them is held by the plan itself.
+    const held = (await put(ctx, w.p, { kind: 'BW', title: 'Seat the floor', owner: 'me' }, 'bw-held')).key;
+    await link(ctx, w.p, held, { rel: 'waits-on', target: later }, 'wait-held');
+    await put(ctx, w.p, { item: held, plan: w.plan }, 'in-held');
+    expect(await stands()).toEqual({ working: 2, asked: 0, held_outside: 0, held_plan: 1, free: 0, quiet: 0 });
   });
 
   test('an epic is never handed to a builder: its start, and an order that names it, carry its open parts, and each that waits on nothing starts', async () => {

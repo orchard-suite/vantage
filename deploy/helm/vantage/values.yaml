@@ -331,7 +331,12 @@ database:
     #   postgresql://<identity name>@<server>.postgres.database.azure.com:5432/vantage?sslmode=require
     # Empty reads DATABASE_URL from secrets.existingSecret.
     url: ""
-  # Connections in each pod's pool. Postgres needs (web + worker pods) x 2 x pool, plus headroom.
+  # The database's cores. The whole hub holds three connections for each, and
+  # every web, worker, and engine pod takes its share, sized for the most pods
+  # each may run (an autoscaler's maxReplicas, each lane's max), so the sum
+  # Postgres sees stays the same as pods are added. With cnpg, its CPU limit.
+  cores: 2
+  # Connections of a command that runs once: the release's migrate.
   pool: 10
   # How long a statement of each kind of work may run before the database stops it, in ms;
   # the longest is every session's own limit too. A release's migrate keeps its own.

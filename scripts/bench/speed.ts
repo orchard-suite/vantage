@@ -57,8 +57,10 @@ const RUN = 'vantage_speed';
 const KEPT = 'vantage_speed_kept';
 const FILES = join(DIR, 'files');
 const FILES_KEPT = join(DIR, 'files-kept');
-/** The deployed shape (deploy/helm/vantage/values.yaml): two web processes, each with the deployed pool. */
-const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_POOL: '10' };
+/** The cores Docker gives the database: its container has no limit of its own. */
+const CORES = spawnSync('docker', ['info', '--format', '{{.NCPU}}'], { encoding: 'utf8' }).stdout?.trim() || '4';
+/** The deployed shape (deploy/helm/vantage/values.yaml): two web processes and a worker, each with its share of the database's connections (db/shares.ts). */
+const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_CORES: CORES, DB_PROCESSES: 'web=2,worker=1,engine=0' };
 const OUTSIDE_TOKEN = 'bench-outside-stand-in';
 
 interface Kept {

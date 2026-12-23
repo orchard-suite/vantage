@@ -2,6 +2,42 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.186.0](https://github.com/orchard-suite/vantage/compare/v7.185.0...v7.186.0) (2026-12-23)
+
+### Features
+
+* **vantage:** measure how a plan's work builds ([dbda786](https://github.com/orchard-suite/vantage/commit/dbda786602b72b99e39a0bd418e9f7b03533bcd6))
+
+## [7.185.0](https://github.com/orchard-suite/vantage/compare/v7.184.1...v7.185.0) (2026-12-23)
+
+### Features
+
+* **vantage:** show a slow tool's call on a live card ([b53db13](https://github.com/orchard-suite/vantage/commit/b53db1399f820e5a241bc8e35c57f4c6f19ae140))
+
+## [7.184.1](https://github.com/orchard-suite/vantage/compare/v7.184.0...v7.184.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** take a host frame that holds a NUL ([f9ab0c0](https://github.com/orchard-suite/vantage/commit/f9ab0c0d6f5844cf8c63848f55035ad7af704bd3))
+
+## [7.184.0](https://github.com/orchard-suite/vantage/compare/v7.183.1...v7.184.0) (2026-12-23)
+
+### Features
+
+* **vantage:** start a builder in its own worktree ([eb50267](https://github.com/orchard-suite/vantage/commit/eb50267ff0a377366c0f9f6f131a4e6bb4aaf302))
+
+## [7.183.1](https://github.com/orchard-suite/vantage/compare/v7.183.0...v7.183.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** split connections by kind of caller ([c85d8af](https://github.com/orchard-suite/vantage/commit/c85d8af5426dc045707ccee564b3a79d087c994f))
+
+## [7.183.0](https://github.com/orchard-suite/vantage/compare/v7.182.1...v7.183.0) (2026-12-23)
+
+### Features
+
+* **vantage:** start an epic's work, not the epic ([295ed56](https://github.com/orchard-suite/vantage/commit/295ed56811baaebfcb176dbb90c416b9c13fd0e6))
+
 ## [7.182.1](https://github.com/orchard-suite/vantage/compare/v7.182.0...v7.182.1) (2026-12-23)
 
 ### Bug Fixes

@@ -10,12 +10,13 @@ import { setTimeZone } from './day.ts';
 import { setHubDay } from './db/hub-day.ts';
 import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
-import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeCards, observeOrders, observeSpend, observeSproutMeasures, observeSprout } from './metrics.ts';
+import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeCards, observeOrders, observePlans, observeSpend, observeSproutMeasures, observeSprout } from './metrics.ts';
 import { line } from './sprout/slots.ts';
 import { createSproutEngine } from './sprout/engine.ts';
 import { withHosts } from './sprout/hosted-engine.ts';
 import { sproutUpkeep } from './sprout/upkeep.ts';
 import { connectPostgres, type PoolOptions } from './db/postgres.ts';
+import { hubTotal, kindOf, PER_CORE, shareOf, type Role } from './db/shares.ts';
 import { databasePassword } from './db/auth.ts';
 import { migrate } from './db/migrate.ts';
 import { loadDump, recordRestore, type Loaded } from './restore/restore.ts';
@@ -95,11 +96,27 @@ function limitsOf(config: Config): Pick<PoolOptions, 'limits' | 'backstopMs'> {
   return { backstopMs: longest.statementMs, limits: () => byArea.get(currentWork()?.area as (typeof AREAS)[number]) ?? longest };
 }
 
+/** The roles a serving command plays: a web that runs its worker or its engine itself plays theirs too. */
+function rolesOf(config: Config, cmd: string): Role[] {
+  if (cmd === 'worker' || cmd === 'engine') return [cmd];
+  return ['web', ...(config.WORKER_EMBEDDED ? (['worker'] as const) : []), ...(config.SPROUT_EMBEDDED ? (['engine'] as const) : [])];
+}
+
+/** A serving command's share of the hub's connections, split among its kinds of caller; a command that runs once takes DB_POOL. */
+function sizeOf(config: Config, cmd: string): Pick<PoolOptions, 'max' | 'split'> {
+  if (!LIMITED.has(cmd)) return { max: config.DB_POOL };
+  const share = shareOf(config.DB_CORES, config.DB_PROCESSES, rolesOf(config, cmd));
+  return { max: share.max, split: { share, kind: () => kindOf(currentWork()?.area) } };
+}
+
 /** Everything a command of the hub works with, as that command needs it. */
 export async function buildContext(config: Config, log: Logger, cmd: string): Promise<HubContext> {
   const telemetry = await startTelemetry(log);
   const password = await databasePassword(config);
-  const pool = { max: config.DB_POOL, password, onWait: waitedForPool, unit: currentWork, ...(LIMITED.has(cmd) ? limitsOf(config) : {}) };
+  const pool = { ...sizeOf(config, cmd), password, onWait: waitedForPool, unit: currentWork, ...(LIMITED.has(cmd) ? limitsOf(config) : {}) };
+  // Past this the database holds more connections than its cores answer well: each process took the least it works with.
+  const most = config.DB_CORES * PER_CORE;
+  if (LIMITED.has(cmd) && hubTotal(config.DB_CORES, config.DB_PROCESSES) > most) log.warn('db.shares.over', { cores: config.DB_CORES, processes: config.DB_PROCESSES, connections: hubTotal(config.DB_CORES, config.DB_PROCESSES), most });
   const primary = connectPostgres(config.DATABASE_URL, log, pool);
   // The ledger stores through the database as it is, so storing it is never counted as work (VAN-3107).
   const load = new Load(primary, log);
@@ -120,6 +137,7 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   observeModels(gauges);
   observeSpend(gauges);
   observeOrders(gauges);
+  observePlans(gauges);
   observeCards(gauges);
   observeSproutMeasures(gauges);
   if (config.INDEX_TARGET) observeIndex(gauges);

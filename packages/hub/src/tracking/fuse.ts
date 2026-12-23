@@ -16,8 +16,7 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { seatsOf, steeringOf, treeOf, type Tree } from '../steering/rules.ts';
 import { reached, reachedText, tellAtWork, tellReached, type Standing, type Whose } from './budget.ts';
-import { NUDGE_MINUTES } from './order-check.ts';
-import { ORDER_ITEMS } from './order-items.ts';
+import { AT_WORK, ORDER_ITEMS } from './order-items.ts';
 
 /** An item a builder works now, as the builder limit counts it. */
 export interface AtWork {
@@ -31,10 +30,7 @@ export interface AtWork {
 
 /**
  * Every builder at work in the organization: an item of an open order,
- * planned or walk-in, with no question open on it, that a live agent claim
- * holds (on it or on a part of it), or that its order started in the last
- * `NUDGE_MINUTES` with no run let go of it since, so a builder on its way
- * counts before it claims.
+ * planned or walk-in, that a builder is at (`AT_WORK`).
  */
 export async function buildersAtWork(db: Db, orgId: string): Promise<AtWork[]> {
   return db.query<AtWork>(
@@ -43,11 +39,7 @@ export async function buildersAtWork(db: Db, orgId: string): Promise<AtWork[]> {
        join ${ORDER_ITEMS} l on l.order_id = o.id
        join items g on g.id = l.item_id
        join workspaces w on w.id = g.workspace_id
-      where o.org_id = $1 and o.class = 'in-progress' and g.class not in ('done', 'parked') and jsonb_array_length(g.questions) = 0
-        and ((g.claim_until > now() and g.claim_agent is not null)
-             or exists (select 1 from item_links pl join items pt on pt.id = pl.item_id where pl.rel = 'part-of' and pl.target = g.id and pt.claim_until > now() and pt.claim_agent is not null)
-             or exists (select 1 from item_events t where t.item_id = o.id and t.type = 'told' and t.data -> 'started' ? g.id and t.at > now() - make_interval(mins => ${NUDGE_MINUTES})
-                          and not exists (select 1 from item_events r where r.item_id = g.id and r.type in ('released', 'run-ended') and r.position > t.position)))
+      where o.org_id = $1 and o.class = 'in-progress' and g.class not in ('done', 'parked') and ${AT_WORK}
       order by g.id`,
     [orgId],
   );

@@ -19,6 +19,7 @@ import { liveBack } from '../live/session.ts';
 import { sharedBack } from '../sprout/shared-back.ts';
 import { keepFiles, keptFiles } from '../sprout/kept-files.ts';
 import { HeldSchema, holdHosted } from '../sprout/host-acts.ts';
+import { toolProgress, ToolProgressSchema } from '../sprout/tool-progress.ts';
 import { keepShownPicture, sharedAttachment, sharedMcp } from '../sprout/shared-tools.ts';
 import { ATTACHMENT_MAX_BYTES } from '../sprout/contract.ts';
 import { personalTools, setSwitch, switchBack, switchEvents, SwitchSchema } from '../live/switches.ts';
@@ -62,6 +63,9 @@ export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'post', path: '/sprout/shared/{id}/acts', summary: "Hold an act of a person's own conversation on the shared host for their Send (GRF-2014): the runtime's gate holds a served tool's act by its shape and hands the hub its inputs, which show as a card. Send hands them back to the runtime to make once; Cancel tells it to forget. Only the runtime's own agent or an admin holds one", tag: 'jobs', body: { act: "the runtime's id for the act", tool: 'the served tool', description: 'what the tool says of itself', inputs: 'the call: method, path, query, and body' }, responses: { '409': "a job's conversation, one no longer on the shared host, or one that holds too many cards" } });
   app.post('/sprout/shared/:id/acts', async (c) => c.json(await holdHosted(ctx, principal(c), c.req.param('id'), await body(c, HeldSchema))));
+
+  reg.add({ method: 'post', path: '/sprout/shared/{id}/tools/{call}/progress', summary: "Tell the hub one fact of a slow tool's call in a person's own conversation on the shared host, which shows on a live card in place of the call's row (ORC-0085): once as the call begins, with how its card reads (card), then once for each step its product tells (step). call is the id the agent's runtime gave the call. Only the runtime's own agent or an admin tells one", tag: 'jobs', body: { card: 'tool, label, title, shows, as (sql, json, or text), limit and cap in milliseconds', step: 'message, progress, total, tone (ok, warn, or fail), rows, masked, preview of columns and rows' }, responses: { '409': 'a conversation no longer on the shared host' } });
+  app.post('/sprout/shared/:id/tools/:call/progress', async (c) => c.json(await toolProgress(ctx, principal(c), c.req.param('id'), c.req.param('call'), await body(c, ToolProgressSchema))));
 
   reg.add({ method: 'get', path: '/sprout/shared/{id}/attachments/{file}', summary: "One file a person sent with a message of their conversation on the shared host, as the runtime puts it in the sandbox's work folder before the message goes in, or a picture a tool handed its agent (ORC-0063 point 11). Only the runtime's own agent or an admin takes one", tag: 'jobs', responses: { '404': 'no such file', '409': "a job's conversation, or one no longer on the shared host" } });
   app.get('/sprout/shared/:id/attachments/:file', async (c) => {

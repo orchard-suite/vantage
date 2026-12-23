@@ -31,6 +31,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
 import { featureTarget, linkText, waitsLoop } from './links.ts';
 import { isPlan, planName } from './plans.ts';
+import { TAKEN } from './sql-rules.ts';
 import { rankBetween } from './rank.ts';
 import type { EventData, ItemState } from './state.ts';
 import { append, HUB, stateById } from './store.ts';
@@ -168,9 +169,6 @@ async function featureWaits(ctx: AppContext, orgId: string, plan: ItemState): Pr
   }
   return out;
 }
-
-/** A wait anyone but the hub took away, on the events `e`. */
-const TAKEN = "e.type = 'unlinked' and e.data ->> 'rel' = 'waits-on' and e.actor_kind <> 'system'";
 
 /** Whether anyone but the hub took this wait away: the hub, and a run working by itself, never write it again. */
 export async function takenAway(db: Db, itemId: string, onId: string): Promise<boolean> {

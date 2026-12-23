@@ -7,7 +7,7 @@
  * after the commit.
  */
 import type { Db } from '../db/db.ts';
-import { channelName, maybe } from '../db/db.ts';
+import { channelName, keepable, maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { NOT_HELD, type Hold } from './records.ts';
 import { HttpError } from '../http.ts';
@@ -223,7 +223,7 @@ export async function appendIn(tx: Db, conversationId: string, bodies: readonly 
   const at = await tx.query<{ at: Date }>('insert into sprout_events (conversation_id, seq, body) select $1, s, b from unnest($2::bigint[], $3::jsonb[]) as e(s, b) returning at', [
     conversationId,
     bodies.map((_, i) => first + i),
-    bodies.map((b) => JSON.stringify(b)),
+    bodies.map((b) => keepable(JSON.stringify(b))),
   ]);
   const when = (at[0]?.at ?? new Date()).toISOString();
   await tx.notify(channelName(CONVERSATION_CHANNEL_PREFIX, conversationId), String(last));

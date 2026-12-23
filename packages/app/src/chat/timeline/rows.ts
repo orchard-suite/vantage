@@ -8,7 +8,7 @@
  * is plain data a test can read.
  */
 import { lastFailure, openTurn, type Conversation, type Entry, type EntryOf } from '../state/conversation.ts';
-import type { Answer, Ask } from '../../../../hub/src/sprout/contract.ts';
+import type { Answer, Ask, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import { deriveActiveWork, isWorkSource, LIVE_ACTIVITY_ROW_ID, workGroupRows, type WorkSource, type WorkTimelineRow } from './work-rows.ts';
 import type { PendingSend } from '../thread/chat-view.logic.ts';
 import type { ShownFile } from '../composer/attachment-strip.tsx';
@@ -24,6 +24,7 @@ import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
 import { madeRowsOf, thingsRowsOf, type AsksRow, type MadeRow, type ReadRow } from './made.ts';
 import { linkEveryKey } from '../../../../hub/src/text/key-links.ts';
 import { awayCard, awayEnd } from './away.ts';
+import { isCardCall } from './tool-card.ts';
 
 /** Where a message of the person's stands: in the conversation, or on its way to the hub. Messages that wait in the queue are the queue's to show. */
 export type Delivery = 'sent' | 'sending';
@@ -79,6 +80,8 @@ export type TimelineRow =
   | { readonly kind: 'proposed-plan'; readonly id: string; readonly at: string; readonly plan: string; readonly answer?: Answer }
   /** What Sprout did before the hub lost its engine and Sprout began the answer again, folded. */
   | { readonly kind: 'attempt-fold'; readonly id: string; readonly attempt: string; readonly at: string; readonly label: string; readonly expanded: boolean }
+  /** A slow tool's call on its live card (ORC-0085), with how its turn ended once it has. */
+  | { readonly kind: 'tool-card'; readonly id: string; readonly entry: EntryOf<'tool'> & { readonly live: NonNullable<EntryOf<'tool'>['live']> & { readonly card: NonNullable<NonNullable<EntryOf<'tool'>['live']>['card']> } }; readonly outcome?: TurnOutcome }
   /** An act held for the person's Send: its card, where the turn made it. */
   | { readonly kind: 'act'; readonly id: string; readonly entry: EntryOf<'act'> }
   | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
@@ -220,7 +223,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const groupFrom = (index: number, first: WorkSource): WorkSource[] => {
       const group = [first];
       if (foldedTurns.has(first.turn) && !foldOf.has(first.id)) return group;
-      for (let next = entries[index + group.length]; isWorkSource(next) && !isSubagentCall(next) && !isShowCall(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && (foldOf.get(next.id) === foldOf.get(first.id) || quiet(next)) && attemptOf.get(next.id) === attemptOf.get(first.id); next = entries[index + group.length]) group.push(next);
+      for (let next = entries[index + group.length]; isWorkSource(next) && !isSubagentCall(next) && !isShowCall(next) && !isCardCall(next) && next.turn === first.turn && !activeWork.entryIds.has(next.id) && (foldOf.get(next.id) === foldOf.get(first.id) || quiet(next)) && attemptOf.get(next.id) === attemptOf.get(first.id); next = entries[index + group.length]) group.push(next);
       return group;
     };
 
@@ -253,6 +256,14 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
       const shown = shownRowOf(entry);
       if (shown) {
         if (!hidden) rows.push(shown);
+        continue;
+      }
+      // A slow call stands alone on its live card: a step, so a fold and the person's choice of steps hide it as any step.
+      if (isCardCall(entry)) {
+        if (hidden || quiet(entry)) continue;
+        const outcome = turns.get(entry.turn)?.ended?.outcome;
+        rows.push({ kind: 'tool-card', id: entry.id, entry, ...(outcome ? { outcome } : {}) });
+        if (entry.ended === undefined && entry.turn === active?.id) showsActivity = true;
         continue;
       }
       if (isSubagentCall(entry)) {
@@ -336,7 +347,7 @@ function supersededAttempts(groups: readonly TurnGroup[]): ReadonlyMap<string, s
   return attemptOf;
 }
 
-const isTrailingWork = (row: TimelineRow): boolean => row.kind === 'work' || row.kind === 'work-toggle' || row.kind === 'viewed-images' || (row.kind === 'event' && row.event.type === 'subagent');
+const isTrailingWork = (row: TimelineRow): boolean => row.kind === 'work' || row.kind === 'tool-card' || row.kind === 'work-toggle' || row.kind === 'viewed-images' || (row.kind === 'event' && row.event.type === 'subagent');
 
 /**
  * A turn's last reply keeps its time and copy button where the turn ends:
@@ -409,8 +420,8 @@ function activityShows(last: Entry | undefined, turn: string): boolean {
   if (!last) return false;
   if (last.kind === 'text') return last.turn === turn;
   if (last.kind === 'ask') return last.answer === undefined;
-  // A subagent at work shows on its card.
-  if (isSubagentCall(last)) return last.turn === turn && last.ended === undefined;
+  // A subagent at work, and a slow call, show on their cards.
+  if (isSubagentCall(last) || isCardCall(last)) return last.turn === turn && last.ended === undefined;
   return false;
 }
 

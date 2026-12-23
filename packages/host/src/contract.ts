@@ -30,10 +30,11 @@ export const HOST_CONTRACT = 1;
  * `background`: a send runs its turn in the background (`away`), with its person away: it never waits on them, and ends with what it needs.
  * `secrets`: the agent asks its person for a secret on a card.
  * `model`, `effort`, `persona`: the picks a conversation takes before its first message.
+ * `worktree`: a start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone.
  */
-export type Ability = 'files' | 'limits' | 'rewind' | 'fork' | 'background' | 'secrets' | 'model' | 'effort' | 'persona';
+export type Ability = 'files' | 'limits' | 'rewind' | 'fork' | 'background' | 'secrets' | 'model' | 'effort' | 'persona' | 'worktree';
 
-export const ABILITIES: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'background', 'secrets', 'model', 'effort', 'persona'];
+export const ABILITIES: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'background', 'secrets', 'model', 'effort', 'persona', 'worktree'];
 
 /**
  * Why a host refuses a command.
@@ -64,6 +65,8 @@ interface Opens extends Named {
   readonly name: string;
   /** The agent template it runs on, by name, where the host runs more than one: the shared host. A host that runs one agent leaves it be. */
   readonly template?: string;
+  /** The repository the conversation builds in, as `host/owner/name`, to a host that named `worktree`: the host runs it in a worktree of its own, cut from the default branch as the forge holds it, and keeps that worktree for a resume. A host that holds no copy of the repository runs the conversation where it runs any other. */
+  readonly repository?: string;
 }
 
 /** What the hub says to a host. */
@@ -116,7 +119,7 @@ export interface ResumeFrom {
 }
 
 /** Each field of a command that only a host that named an ability is sent, by verb. */
-const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { send: { files: 'files', limits: 'limits', away: 'background' }, resume: { from: 'rewind' } };
+const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { start: { repository: 'worktree' }, send: { files: 'files', limits: 'limits', away: 'background' }, resume: { from: 'rewind', repository: 'worktree' } };
 
 /** A command as a host that names `can` takes it: each field it did not name an ability for is left out. */
 export function fitTo<C extends { readonly do: Verb }>(command: C, can: readonly Ability[]): C {

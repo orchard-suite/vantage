@@ -45,6 +45,7 @@ export const OWN: readonly OwnFeature[] = [
   { id: 'own.about', name: 'A conversation opened from a card shows the card it came from', record: 'VAN-5039', ours: ['packages/app/src/chat/timeline/about-row.tsx'] },
   { id: 'own.moved', name: 'A line where another copy of the engine took over a turn', record: 'VAN-5033 point 7', ours: ['packages/app/src/chat/timeline/moved.ts'] },
   { id: 'own.host', name: "A chat runs on a machine of its person's own, says where it runs, and says when it waits on the machine", record: 'ORC-0077', ours: ['packages/app/src/chat/composer/host-picker.tsx', 'packages/app/src/chat/timeline/status-line.logic.ts'] },
+  { id: 'own.tool-card', name: 'A slow tool shows its query, a timer, and its steps on a live card while it runs', record: 'ORC-0085', ours: ['packages/app/src/chat/timeline/tool-card-row.tsx', 'packages/app/src/chat/timeline/tool-card.ts', 'packages/hub/src/sprout/tool-progress.ts'] },
   { id: 'own.face', name: "Sprout's face, one drawing for each state", record: 'VAN-5025', ours: ['packages/app/src/frame/sprout-face.tsx'] },
 ];
 

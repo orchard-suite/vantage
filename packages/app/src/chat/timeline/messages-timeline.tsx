@@ -29,6 +29,7 @@ import { ContextCompactionRow } from './compaction-row.tsx';
 import { EventTimelineRow } from './event-row.tsx';
 import { SecretAskCtx, type OnSecret } from './secret-request-card.tsx';
 import { HeldActCtx, HeldActRow, type OnAct } from './held-act-row.tsx';
+import { ToolCardRow, ToolCardStopCtx } from './tool-card-row.tsx';
 import { deriveTimelineRows, keepUnchangedRows, type TimelineRow } from './rows.ts';
 import { AskRow, ProposedPlanRow } from './ask-rows.tsx';
 import { AboutRow } from './about-row.tsx';
@@ -73,6 +74,8 @@ export interface MessagesTimelineProps {
   readonly onAct?: OnAct | undefined;
   /** Saves or declines the secret Sprout waits on, from its private card. */
   readonly onSecret?: OnSecret | undefined;
+  /** Stops the answer under way, from a slow call's live card. */
+  readonly onStop?: (() => void) | undefined;
   /** Puts a passage of an answer in the message box as a quote; false when the box cannot take it. */
   readonly onCite?: ((quote: Quote, sourceAnchor: QuoteSourceAnchor) => boolean) | undefined;
   /** Starts a side chat whose unsent words quote the selection; false keeps the selection. */
@@ -116,7 +119,7 @@ function spacing(row: TimelineRow): string {
   // The rows of the work log own their trailing space: a group spans several of them.
   if (row.kind === 'work' || row.kind === 'work-live' || row.kind === 'work-toggle') return '';
   if (row.kind === 'viewed-images') return 'pt-1 pb-4';
-  if (row.kind === 'ask' || row.kind === 'thinking' || row.kind === 'attempt-fold' || row.kind === 'sent-message' || row.kind === 'html-render' || row.kind === 'made' || row.kind === 'read' || row.kind === 'turn-asks') return 'pb-2';
+  if (row.kind === 'ask' || row.kind === 'tool-card' || row.kind === 'thinking' || row.kind === 'attempt-fold' || row.kind === 'sent-message' || row.kind === 'html-render' || row.kind === 'made' || row.kind === 'read' || row.kind === 'turn-asks') return 'pb-2';
   if (row.kind === 'message' && row.role === 'user') return row.groupedWithNext ? 'pb-1' : 'pb-4';
   if (row.kind === 'message' && !row.showMeta) return 'pb-2';
   return 'pb-4';
@@ -167,6 +170,8 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
       return <ProposedPlanRow row={row} />;
     case 'act':
       return <HeldActRow row={row} />;
+    case 'tool-card':
+      return <ToolCardRow row={row} />;
     case 'turn-fold':
       return <TurnFoldRow row={row} onToggle={(turn) => onToggleFold(turn, row.id)} />;
     case 'attempt-fold':
@@ -195,7 +200,7 @@ const TimelineRowShell = memo(function TimelineRowShell({ row, onToggleFold, con
   );
 });
 
-export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onCite, onAskInSideChat, rewind, footer, find = null, view = DEFAULT_CHAT_VIEW }: MessagesTimelineProps) {
+export function MessagesTimeline({ ref, conversationId, conversation, pending, loading, endInset, hideEmpty, onShowScrollToEndChange, onAct, onSecret, onStop, onCite, onAskInSideChat, rewind, footer, find = null, view = DEFAULT_CHAT_VIEW }: MessagesTimelineProps) {
   const [openedBefore, setOpened] = useState<Opened>(() => openedIn(conversationId));
   let opened = openedBefore;
   if (opened.conversation !== conversationId) {
@@ -255,6 +260,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
               {rows.length === 0 && !hideEmpty ? <p className="m-0 py-10 text-center text-muted">{loading ? 'Loading the conversation.' : 'Nothing has been said here yet.'}</p> : null}
               <MarkdownFindContext value={find !== null}>
               <HeldActCtx value={onAct ?? null}>
+                <ToolCardStopCtx value={onStop ?? null}>
                 <SecretAskCtx value={onSecret ?? null}>
                   <WorkLogCtx value={workLog}>
                     <TimelineRewindCtx value={rewind ?? null}>
@@ -264,6 +270,7 @@ export function MessagesTimeline({ ref, conversationId, conversation, pending, l
                     </TimelineRewindCtx>
                   </WorkLogCtx>
                 </SecretAskCtx>
+                </ToolCardStopCtx>
               </HeldActCtx>
               </MarkdownFindContext>
               <ThreadNow {...now} />

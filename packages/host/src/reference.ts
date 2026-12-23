@@ -50,6 +50,8 @@ interface Open {
 const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 /** The scripted agent's pause between two pieces of a long answer. */
 const TICK_MS = 2;
+/** Lines of a long answer in one piece: it runs long enough to be stopped part way, and a host that cannot stop it ends well inside a case's wait. */
+const LINES_PER_PIECE = 10;
 
 export class ReferenceHost {
   /** What the host keeps on its disk: a conversation's session outlives the process that ran it. */
@@ -169,8 +171,9 @@ export class ReferenceHost {
           return end('done');
         }
         if (next > script.count) return end('done');
-        emit(c.conversation, at, { kind: 'text', turn: c.turn, block: 0, delta: `${next}\n` });
-        later(TICK_MS, () => step(next + 1));
+        const last = Math.min(script.count, next + LINES_PER_PIECE - 1);
+        emit(c.conversation, at, { kind: 'text', turn: c.turn, block: 0, delta: Array.from({ length: last - next + 1 }, (_, i) => `${next + i}\n`).join('') });
+        later(TICK_MS, () => step(last + 1));
       };
       later(TICK_MS, () => step(1));
     };

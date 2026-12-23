@@ -16,7 +16,7 @@
 import { pulseNow, sproutEvents } from '../day/pulse.ts';
 import { fitTo, HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type Command, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
-import { channelName, maybe, type Db } from '../db/db.ts';
+import { channelName, keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
@@ -33,6 +33,7 @@ import { tellAway } from './hosted-away.ts';
 import { sessionStart } from './rewind.ts';
 import { lanesOf } from './hosted-lanes.ts';
 import { recallBefore } from './hosted-recall.ts';
+import { runRepository } from './run-repository.ts';
 
 /** Where a machine's line hears that a command waits for it. */
 export const HOST_CHANNEL_PREFIX = 'vantage_sprout_host';
@@ -158,12 +159,14 @@ async function handedTo(o: Sending, at: Hosted, m: Handed): ReturnType<typeof ha
 }
 
 /** Opens the conversation on its host: in the session the host kept, or a new one (always, `anew`), and says it opens there until the host says it is open, not that its agent works. One its person has no place for waits, closed, until one of theirs goes quiet. */
-async function open(tx: Db, at: Hosted, text: string, anew = false): Promise<void> {
+async function open(o: Sending, at: Hosted, text: string, anew = false): Promise<void> {
+  const { tx } = o;
   if (await full(tx, at)) return tellFull(tx, at);
   const person = await personOf(tx, at.user_id);
   const name = await hostName(tx, at, text);
   // The shared host runs each conversation on the template it was started on; a machine runs the one agent it has.
-  const on = at.host === SHARED_HOST && at.template ? { template: at.template } : {};
+  const repository = await runRepository(o.ctx, tx, at.id);
+  const on = { ...(at.host === SHARED_HOST && at.template ? { template: at.template } : {}), ...(repository ? { repository } : {}) };
   const from = anew ? undefined : await resumeFrom(tx, at);
   // Gone back to before the first message: the session that follows knows nothing said.
   if (from && from.at === null && !from.fork) await keep(tx, at, { session: null });
@@ -242,7 +245,7 @@ async function step(o: Sending, at: Hosted): Promise<void> {
     // A turn the hub took a message into, whose send the host has yet to take.
     const m = await handedOf(tx, at.id, at.held);
     const turn = at.held;
-    if (m && at.state === 'closed') return open(tx, at, m.text);
+    if (m && at.state === 'closed') return open(o, at, m.text);
     await keep(tx, at, { held: null });
     if (m) return put(tx, at, { do: 'send', conversation: at.id, turn, message: m.id, ...(await handedTo(o, at, m)) });
   }
@@ -258,7 +261,7 @@ async function step(o: Sending, at: Hosted): Promise<void> {
     await put(tx, at, { do: 'stop', conversation: at.id });
     await keep(tx, at, { state: 'closed' });
   }
-  if (at.state === 'closed') return open(tx, at, next.text);
+  if (at.state === 'closed') return open(o, at, next.text);
   const turn = `trn_${randomId()}`;
   await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [
@@ -366,7 +369,7 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
       if (c.do === 'resume' && r.why === 'no-session') {
         // The host let the session go, its own or the one it was to fork: the conversation goes on in a new one, told what was said before.
         await keep(tx, at, { state: 'closed', session: null });
-        return open(tx, at, (await maybe<{ text: string }>(tx, "select q.text from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken') order by q.created_at limit 1", [at.id]))?.text ?? '', true);
+        return open({ ctx, tx }, at, (await maybe<{ text: string }>(tx, "select q.text from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken') order by q.created_at limit 1", [at.id]))?.text ?? '', true);
       }
       await keep(tx, at, { state: 'closed' });
       await untime(tx, at);
@@ -557,7 +560,7 @@ export async function hostHere(ctx: AppContext, key: Line): Promise<void> {
 export async function hostSaid(ctx: AppContext, key: Line, lines: readonly string[]): Promise<void> {
   await hostHere(ctx, key);
   const frames = lines.flatMap((line) => {
-    const f = parseFromHost(line);
+    const f = parseFromHost(keepable(line));
     if (!f) ctx.log.warn('sprout.host.frame.unread', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, bytes: line.length });
     return f ? [f] : [];
   });

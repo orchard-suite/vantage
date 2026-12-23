@@ -183,10 +183,10 @@ export async function* eventData(body: ReadableStream<Uint8Array>): AsyncIterabl
   }
 }
 
-/** A machine's line to a Vantage hub, over the hub's own API as the machine's person. */
-export function hubLine(o: { readonly url: string; readonly token: string; readonly machine: string; readonly fetch?: Fetch }): Line {
+/** A machine's line to a Vantage hub, over the hub's own API as the machine's person; with no machine, the shared host's line, as the hub's own runtime. */
+export function hubLine(o: { readonly url: string; readonly token: string; readonly machine?: string; readonly fetch?: Fetch }): Line {
   const call = o.fetch ?? ((input, init) => fetch(input, init));
-  const at = `${o.url.replace(/\/+$/, '')}/api/v1/hosts/${encodeURIComponent(o.machine)}/frames`;
+  const at = `${o.url.replace(/\/+$/, '')}/api/v1/${o.machine === undefined ? 'shared-host' : `hosts/${encodeURIComponent(o.machine)}`}/frames`;
   const auth = { authorization: `Bearer ${o.token}` };
   return {
     async up(lines) {

@@ -2963,6 +2963,21 @@ export interface IndexTarget {
   to forget. A job's conversation, or one past 20 cards, holds none: the
   hub answers 409 and the runtime drops the act. The agent hears how
   each ended with the person's next message.
+- The live card on the shared host (ORC-0085). A served tool whose
+  shelf entry names a card shows each call in a person's conversation
+  on the shared host as one card, in place of the call's row. The
+  runtime's gate tells the hub, off the call's path
+  (`POST /sprout/shared/{id}/tools/{call}/progress`, the runtime's agent
+  only): once how the card reads as the call begins, then each step its
+  product tells. The hub keeps each as a `tool.progress` event, so a page
+  opened later draws the same card. The card shows the tool, its state
+  (running, stopping, stopped, done, failed), why it was called, the
+  input as code, a timer against the agent's limit with a mark at the
+  product's own, each step with its time, and the newest first rows
+  with masked columns marked. Stop stops the answer. A call the turn's
+  stop ended reads Stopped. Done, it folds to one line of rows, masked
+  columns, and time. It is a step: each person's choice of what the chat
+  shows (VAN-5086) and a finished turn's fold apply to it.
 - Sprout's engine (VAN-5033). Sessions run in the engine: the `engine`
   command, the hub's image, a deployment of its own. A web copy holds no
   session, so a page never waits on one (`SPROUT_EMBEDDED` puts the
@@ -4097,7 +4112,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   sentence, an agent and an API caller a 503 that says to try again in
   a few seconds, and the Health room counts both for each kind of work,
   with a check that goes red at one. A command that runs once, such as
-  a release's migrate, keeps its own limits.
+  a release's migrate, keeps its own limits. A request is its kind from
+  the moment its caller is known, so a check-in waits and stops as a
+  check-in.
+- **Each kind of caller has its share of the database.** The whole hub
+  holds three connections for each of its database's cores, and each
+  process takes its share, sized for the most processes of each role the
+  hub runs, so the sum the database sees stays the same as processes are
+  added (VAN-3123). Of the hub's connections, people's pages keep 30%,
+  agents' calls 15%, check-ins and sources 15%, and 15% more is room the
+  three borrow; workers hold 15% and engines 10%. In a web process each
+  of the three keeps its floor and borrows what is free up to the floors
+  of the others, and a freed connection goes first to the kind furthest
+  under its floor, then to the longest wait. Background work holds one
+  connection of a web process at most, and a worker's or an engine's own
+  small share, so a job never takes a connection a page is owed. The
+  Health room shows each kind's wait for a connection beside its share.
 - **A write costs what changed.** A document save reads the other
   documents its pages name, and their files, in a few statements and
   together, however many it names; a version's files and a workspace's
@@ -4682,9 +4712,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   open goal that waits on nothing (VAN-3211), each with a builder of its
   own, as the order's person, delegating it to the seat's template or to
   their own agents; a goal that closes frees each goal that waited on
-  it, in the same pass, and no label on an order changes that. Two
+  it, in the same pass, and no label on an order changes that. Each
+  builder has a folder of its own: a run of an item names its
+  repository to its host (the one its `feature` label names, else the
+  one repository its space reads, `sprout/run-repository.ts`), and a
+  host that named `worktree` in its hello starts the run in a worktree
+  of that repository made for it alone (`docs/host-contract.md`). Two
   items that would wait on each other are refused when the link is
-  written, with both named. A goal counts as under way only while it or a part
+  written, with both named. The telemetry says how the plans build
+  (`tracking/plan-measures.ts`): `vantage.plans.items` counts each open
+  item a builder takes in a running plan once, by where it stands
+  (`working`, `asked`, `held_outside`, `held_plan`, `free`, `quiet`), so
+  free items beside no builder at work is a plan that does not start;
+  `vantage.plans.hub_waits` counts the waits the hub wrote in open
+  plans, `kept` or `removed` by a person, so a rising share removed is
+  a hub that derives them poorly; and `vantage.runs.ended` counts the
+  last seven days' runs by whether each left a handoff (`left`,
+  `none`). A goal counts as under way only while it or a part
   of it is held, or the order started it after its last move and no run
   on it or a part let go since; its state and its delegation say nothing
   of that. Its `told` event names the goals it started. When a run lets

@@ -119,6 +119,8 @@ export interface Connector<C = unknown> {
   readKeys?(config: C, keys: readonly string[], net: boolean): C;
   /** For a kind that reads code (VAN-3037): whether this config reads the repository, named host/owner/name. */
   readsRepository?(config: C, repository: string): boolean;
+  /** For a kind that reads code: every repository this config reads, each named host/owner/name. */
+  repositories?(config: C): readonly string[];
   /** For a kind that reads code: the branch this config reads, when it names one; otherwise each repository's default branch. */
   readsBranch?(config: C): string | undefined;
   /**
