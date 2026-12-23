@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.174.1](https://github.com/orchard-suite/vantage/compare/v7.174.0...v7.174.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** withdraw a question its parent settled ([02d64e6](https://github.com/orchard-suite/vantage/commit/02d64e6fbfe551860d1e86b38d047a6df97cbeeb))
+
 ## [7.174.0](https://github.com/orchard-suite/vantage/compare/v7.173.1...v7.174.0) (2026-12-23)
 
 ### Features
