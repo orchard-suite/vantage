@@ -6,6 +6,11 @@
  * budget fails, and so does a statement sent twice with the same values.
  * The count is the request's own, as the load ledger counts it, so the
  * statements inside a transaction count too.
+ *
+ * A witness: it seeds a hub and reads every surface at both sizes, six
+ * seconds of processor time alone and twice that beside a landing's other
+ * files, so a landing runs it only when it changes this file or one it
+ * imports, and GitHub's run of every file runs it on every push.
  */
 import { expect, test } from 'bun:test';
 import { createAgent } from '../auth/agents.ts';
@@ -117,7 +122,6 @@ async function settled(t: TestApp, orgId: string): Promise<void> {
   await keepForecast(t.ctx.db, orgId);
 }
 
-// It reads every surface on a hub at two sizes: six seconds alone, and past the usual limit on a machine whose other runs hold the cores.
 test('a surface over its budget, sending a statement twice, or sending more as data grows fails', async () => {
   const t = await hub();
   const ask = asker(t, t.made);

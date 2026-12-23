@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { Socket } from 'node:net';
 import { connectPostgres } from './postgres.ts';
 import { silentLogger } from '../log.ts';
 import { migrate, readMigrations } from './migrate.ts';
@@ -179,6 +180,83 @@ describe.if(Boolean(url))('a session ended under a query', () => {
       await Promise.all([tx, killWhenRunning(admin, 'tx-marker')]);
       expect(runs).toBe(2);
       expect(await admin.query(`select n from ${table} order by n`)).toEqual([{ n: 2 }]);
+    } finally {
+      await admin.exec(`drop table ${table}`);
+      await db.close();
+      await admin.close();
+    }
+  }, 20_000);
+});
+
+describe.if(Boolean(url))('one unit of work on the pool', () => {
+  test('fifty statements side by side never hold more than two connections', async () => {
+    const unit = {};
+    const db = connectPostgres(url!, silentLogger, { max: 10, unit: () => unit });
+    try {
+      // Each answers how many sessions run it at that moment: a unit spread over the pool would read up to ten.
+      const probe = "select pg_sleep(0.005), (select count(*)::int from pg_stat_activity where state = 'active' and query like '%lanes-probe%' and pid <> pg_backend_pid()) + 1 as n /* lanes-probe */";
+      const rows = await Promise.all(Array.from({ length: 50 }, () => db.query<{ n: number }>(probe)));
+      expect(Math.max(...rows.map((r) => r[0]!.n))).toBeLessThanOrEqual(2);
+    } finally {
+      await db.close();
+    }
+  });
+
+  test('ten statements of ten kinds asked in one turn go to the database in one write', async () => {
+    const unit = {};
+    const db = connectPostgres(url!, silentLogger, { max: 10, unit: () => unit });
+    const kinds = Array.from({ length: 10 }, (_, i) => `select pg_backend_pid() as pid, $1::int + ${i} as n`);
+    const ask = () => Promise.all(kinds.map((k, i) => db.query<{ pid: number; n: number }>(k, [i])));
+    const write = Socket.prototype.write;
+    let writes = 0;
+    try {
+      // The first time a connection meets a statement it asks the server what its parameters are, a trip of its own.
+      await ask();
+      Socket.prototype.write = function (this: Socket, ...args: Parameters<Socket['write']>) {
+        writes++;
+        return write.apply(this, args);
+      } as Socket['write'];
+      const rows = await ask();
+      Socket.prototype.write = write;
+      expect(rows.map((r) => r[0]!.n)).toEqual(kinds.map((_, i) => 2 * i));
+      expect(new Set(rows.map((r) => r[0]!.pid)).size).toBe(1);
+      expect(writes).toBe(1);
+    } finally {
+      Socket.prototype.write = write;
+      await db.close();
+    }
+  });
+
+  test('a statement waiting on its own transaction lock never holds that transaction up, and a connection that dies fails every statement on it', async () => {
+    const admin = connectPostgres(url!, silentLogger);
+    const unit = {};
+    const db = connectPostgres(url!, silentLogger, { max: 4, unit: () => unit });
+    const table = `t_lanes_${Date.now().toString(36)}`;
+    await admin.exec(`create table ${table} (id int primary key, n int)`);
+    await admin.query(`insert into ${table} values (1, 0)`);
+    try {
+      // The plain update waits on the row the transaction holds, while the transaction's callback asks past it.
+      let locked!: () => void;
+      const held = new Promise<void>((r) => (locked = r));
+      const tx = db.transaction(async (t) => {
+        await t.query(`update ${table} set n = n + 1 where id = 1`);
+        locked();
+        await new Promise((r) => setTimeout(r, 50));
+        return (await db.query<{ x: number }>('select 7 as x'))[0]!.x;
+      });
+      await held;
+      const plain = db.query(`update ${table} set n = n + 10 where id = 1`);
+      const busy = db.query('select pg_sleep(0.2)');
+      expect(await tx).toBe(7);
+      await Promise.all([plain, busy]);
+      expect(await admin.query(`select n from ${table}`)).toEqual([{ n: 11 }]);
+
+      // A write in flight and the writes queued behind it each fail; none waits forever.
+      const sent = Array.from({ length: 5 }, (_, i) => db.query(`insert into ${table} select ${10 + i}, 0 from pg_sleep(0.3) /* lane-kill */`).then(() => 'ran', (e: { code?: string }) => e.code));
+      await killWhenRunning(admin, 'lane-kill');
+      expect((await Promise.all(sent)).every((c) => c === 'ran' || c === 'CONNECTION_CLOSED')).toBe(true);
+      expect(await Promise.all(sent)).toContain('CONNECTION_CLOSED');
+      expect((await db.query<{ x: number }>('select 1 as x'))[0]!.x).toBe(1);
     } finally {
       await admin.exec(`drop table ${table}`);
       await db.close();

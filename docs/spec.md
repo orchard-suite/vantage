@@ -4074,6 +4074,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   kinds, and fails one that sends more than its budget, more at the
   larger size, or one statement twice with the same values and no write
   between.
+- **A request holds two connections.** One piece of work (a request, a
+  job, a pass) holds at most two of its process's connections to each
+  database at once, its transaction counted among them, so a page that
+  asks many things side by side never takes the whole pool (VAN-3123).
+  What it asks in one turn of the event loop goes on one connection
+  together, written before any answer is read, so it reaches the
+  database in one trip, and each statement keeps its own answer and its
+  own error. A connection that dies fails every statement still on it.
+  A transaction's callback that asks past its own transaction takes a
+  connection of its own, so it never waits behind a statement that
+  waits on its lock. A trip budget counts trips this way.
 - **A write costs what changed.** A document save reads the other
   documents its pages name, and their files, in a few statements and
   together, however many it names; a version's files and a workspace's

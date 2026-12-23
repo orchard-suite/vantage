@@ -11,7 +11,7 @@ import { hostname } from 'node:os';
 import type { Db } from '../db/db.ts';
 import type { BlobStore } from '../blob/blob.ts';
 import type { RenderPool } from '../render/pool.ts';
-import { timed, trip } from './work.ts';
+import { timed, tripper } from './work.ts';
 import { forgetChange, seen, type Change } from './loader.ts';
 import type { Ledger } from './ledger.ts';
 import type { Load } from './load.ts';
@@ -29,9 +29,9 @@ export function measuredDb(db: Db, load: Load): Db {
     if (change === 'all') wrote.all = true;
     else for (const t of change) wrote.tables.add(t);
   };
-  const wrap = (d: Db, wrote?: Wrote): Db => ({
-    query: <T extends object>(text: string, params?: readonly unknown[]) => (note(wrote, seen(text)), trip(), timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length, text)),
-    exec: (text) => (note(wrote, seen(text)), trip(), timed('db', () => d.exec(text), outside, undefined, text)),
+  const wrap = (d: Db, wrote?: Wrote, trip = tripper()): Db => ({
+    query: <T extends object>(text: string, params?: readonly unknown[]) => (note(wrote, seen(text)), trip(() => timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length, text))),
+    exec: (text) => (note(wrote, seen(text)), trip(() => timed('db', () => d.exec(text), outside, undefined, text))),
     // What a transaction read after its writes is what it kept, once it commits; a rollback takes its writes away, and the request reads those tables again.
     transaction: (fn) => {
       const mine: Wrote = wrote ?? { tables: new Set(), all: false };
