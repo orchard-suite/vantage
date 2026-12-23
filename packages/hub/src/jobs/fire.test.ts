@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { link, move, put } from '../tracking/write.ts';
 import { orderPass } from '../tracking/order-check.ts';
+import { workOutAgain } from '../tracking/plan-graph.ts';
 import { planLook } from './plan-look.ts';
 import type { PlanLookJob } from './plan-queue.ts';
 import { jobsWorld, ran, RUNNER } from './fixture.ts';
@@ -202,5 +203,9 @@ describe('firing jobs', () => {
     await planLook(t.ctx, org, stopped!);
     await planLook(t.ctx, org, stopped!);
     expect(await planned()).toEqual([{ on: 'plan', plan, look: 'waits', items: 2, read: `?plan: ${plan}` }, { on: 'plan', plan, look: 'stalled', items: 2, read: `?plan: ${plan}` }]);
+    // A person's Work it out again has it read once more, whatever was read before.
+    expect((await workOutAgain(t.ctx, p, plan, 'again-1')).line).toContain('the planner job reads it now');
+    await planLook(t.ctx, org, (await looks()).find((l) => l.again)!);
+    expect((await planned()).map((x) => (x as { look: string }).look)).toEqual(['waits', 'stalled', 'waits']);
   });
 });

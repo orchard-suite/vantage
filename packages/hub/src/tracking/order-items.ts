@@ -7,6 +7,10 @@
  * It imports nothing, so a page or a metric reads it without the store.
  */
 
+/** The label that marks an order a walk-in, a run's own hand-out (VAN-3172), and its value. */
+export const WALK_IN = 'walk_in';
+export const WALK_IN_YES = 'yes';
+
 /** The roots whose items no builder takes: a person works them, or nobody builds them. */
 export const NOT_BUILDERS = ['task', 'people-work', 'follow-up', 'request', 'unknown', 'order', 'plan', 'goal', 'milestone', 'insight', 'proposal', 'risk'] as const;
 

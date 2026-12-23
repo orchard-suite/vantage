@@ -6,6 +6,7 @@
  */
 import { BUDGET } from '@vantage/mcp';
 import { clip } from '../tracking/notices.ts';
+import { freeWords } from '../tracking/next.ts';
 import type { ProfileField } from '../scopes/profile.ts';
 import { fieldTitle } from '../scopes/profile.ts';
 import { AGING_DAYS, CLOSING_DAYS, PART_ROWS, type ItemLine, type MilestoneLine, type Page, type ProgramFacts } from './facts.ts';
@@ -56,14 +57,20 @@ const pageHead = <T,>(p: Page<T>, what: string, many?: string): string => (p.tot
 
 /** The lineup's answer, then the open work no initiative reaches, so a reader that asks what is next sees all the program holds (VAN-5041). */
 function nextSection(f: ProgramFacts, goal: ProgramFacts['goal']): Section {
-  const streams = f.next.length ? `${plural(f.next.length, 'epic')}${f.next.some((x) => !x.running) ? ', none running yet: the first that may start' : ' running'}` : 'nothing on the roadmap may start now';
+  const free = f.next.reduce((n, x) => n + x.free.length + x.freeMore, 0);
+  const streams = f.next.length ? `${plural(f.next.length, 'epic')}${f.next.some((x) => !x.running) ? ', none running yet: the first that may start' : ' running'}, ${plural(free, 'item')} free to start` : 'nothing on the roadmap may start now';
   const loose = f.stray.total ? `${plural(f.stray.total, 'open item')} off the roadmap, which no epic reaches: sort each under an epic, or close it` : '';
   const rows = [
-    ...f.next.flatMap((x) => [one(`- ${x.stream}: ${x.next ? `${x.next.key} ${x.next.title} (${x.next.state})` : 'nothing may start now'}`), ...x.skipped.map((y) => one(`  - skipped ${y.key} ${y.title}: ${y.note ?? ''}`))]),
+    ...f.next.flatMap((x) => [
+      one(`- ${x.stream}: ${freeWords(x.free.length + x.freeMore)}`),
+      ...x.free.map((y) => one(`  - free ${y.key} ${y.title} (${y.state})${y.note ? `, ${y.note}` : ''}`)),
+      ...(x.freeMore ? [one(`  - and ${x.freeMore} more free${x.top ? `: ${x.top}#frontier names each` : ''}`)] : []),
+      ...x.skipped.map((y) => one(`  - skipped ${y.key} ${y.title}: ${y.note ?? ''}`)),
+    ]),
     ...(goal ? [one(`- next item to hand out: ${goal.key} ${goal.title}${goal.first.key === goal.key ? ` (${goal.first.state})` : `, which starts at ${goal.first.key} ${goal.first.title} (${goal.first.state})`}`)] : []),
     ...f.stray.rows.map((r) => one(`- off the roadmap: ${r.key} ${r.title} (${r.state})${r.note ? `, ${r.note}` : ''}`)),
   ];
-  return { part: 'next', title: 'Next, by running epic (the lineup)', head: [streams, ...(goal ? [`the next item to hand out is ${goal.key} ${goal.title}`] : []), ...(loose ? [loose] : [])].join('; '), rows, total: f.next.length + (goal ? 1 : 0) + f.stray.total, deeper: 'guide#the-one-order' };
+  return { part: 'next', title: 'Free to start, by running epic (the lineup)', head: [streams, ...(goal ? [`the next item to hand out is ${goal.key} ${goal.title}`] : []), ...(loose ? [loose] : [])].join('; '), rows, total: f.next.length + (goal ? 1 : 0) + f.stray.total, deeper: 'guide#the-one-order' };
 }
 
 function sections(v: ProgramView): Section[] {

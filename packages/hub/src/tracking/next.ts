@@ -7,14 +7,19 @@
  * A program's initiatives go horizon first, then place; work under no
  * initiative shares one line of its own, last. Inside an initiative, place orders
  * the parts, at every depth, and a place is horizon, then rank, as every
- * list shows it. An item with open parts is never next; its
- * first open part is. An item that is held, blocked, or asks a question
- * is skipped, and the answer says why. An epic starts as many of its parts
- * as builders are free: only builders at once and spend hold a start
- * (VAN-3211). Asked for a program, the answer is the next item of each running
- * initiative (one with an item started or held), in the initiatives' order; with
- * none running, the first initiative that has a next item. The next goal to
- * hand out is the first initiative not running that has a next item: its
+ * list shows it. An item with open parts is never free; its open parts
+ * are. An item that is held, blocked, or asks a question is skipped, and
+ * the answer says why.
+ *
+ * An epic only groups work (VAN-3211): every item of it that waits on
+ * nothing is free to start, each with a builder of its own, and the
+ * answer names each one, first to last, never one for an epic. One an
+ * open order carries is the hub's to start, inside builders at once and
+ * spend; one no order carries waits to be handed out. Asked for a
+ * program, the answer is the free items of each running initiative (one
+ * with an item started, held, or on an order), in the initiatives' order; with none
+ * running, the first initiative that has a free item. The next goal to
+ * hand out is the first initiative not running that has a free item: its
  * initiative, or that item where it is under no initiative.
  */
 import type { Db } from '../db/db.ts';
@@ -26,10 +31,14 @@ import { horizonOf } from './rank.ts';
 import { ASKED, DATE_WAIT } from './facts.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { itemLink, titledLink } from '../text/links.ts';
+import { ORDER_ITEMS, WALK_IN, WALK_IN_YES } from './order-items.ts';
 import type { StreamTop } from './streams.ts';
 
 /** The most skipped items an answer names for one initiative; it counts the rest. */
 export const SKIPPED_MAX = 5;
+
+/** The most free items an answer names for one initiative; it counts the rest, and the initiative's `#frontier` names them all. */
+export const FREE_MAX = 8;
 
 /** An item as the lineup names it. */
 export interface NextItem {
@@ -40,7 +49,13 @@ export interface NextItem {
   readonly workspace: string;
 }
 
-/** An item the order passed over, and why. */
+/** An item free to start now. */
+export interface FreeItem extends NextItem {
+  /** What carries it: an open order that names it, so the hub starts it, or a run's own order (a walk-in, or work it sits under that a run took whole), so that run takes it. With neither it waits to be handed out. */
+  readonly carried?: 'order' | 'run';
+}
+
+/** An item that may not start now, and why. */
 export interface Skipped extends NextItem {
   readonly why: string;
 }
@@ -51,14 +66,23 @@ export interface StreamNext {
   readonly top: StreamTop | null;
   /** The kind of a line of work under no initiative, which is one per kind. */
   readonly kindId: string;
-  /** It has an item started: under way or paused. */
+  /** Its work is someone's: an item started or held, or one an open order carries. */
   readonly running: boolean;
+  /** Every item free to start now, first to last, at most `FREE_MAX`. */
+  readonly free: readonly FreeItem[];
+  /** Free items past `FREE_MAX`. */
+  readonly freeMore: number;
+  /** The first free item, for a reader that shows one. */
   readonly next?: NextItem;
-  /** What it passed over before its next item, at most `SKIPPED_MAX`. */
+  /** What may not start now, and why, at most `SKIPPED_MAX`. */
   readonly skipped: readonly Skipped[];
   /** Skipped items past `SKIPPED_MAX`. */
   readonly more: number;
 }
+
+/** Every item an open order of the organization carries, and whether each order that does is a run's own (a walk-in), which that run works and the hub starts nothing of. A part under one is carried with it. */
+const CARRIED = `select oi.item_id as id, bool_and(coalesce(ho.labels ->> '${WALK_IN}', '') = '${WALK_IN_YES}') as run from items ho join item_kinds hk on hk.id = ho.kind_id join ${ORDER_ITEMS} oi on oi.order_id = ho.id
+  where ho.org_id = $1 and ho.class = 'in-progress' and hk.root = 'order' group by oi.item_id`;
 
 /** An open item as the lineup lays it out. */
 export interface Node {
@@ -154,32 +178,42 @@ export async function laidOut(db: Db, orgId: string, kindIds: readonly string[])
 
 const item = (n: Node): NextItem => ({ id: n.id, key: n.key, title: n.title, state: n.state, workspace: n.workspace });
 
-/** Each initiative of these kinds and its next item, in the lineup. */
+/** Each initiative of these kinds and its free items, in the lineup. */
 export async function streamsNext(db: Db, orgId: string, kindIds: readonly string[]): Promise<StreamNext[]> {
   const { streams, nodes } = await laidOut(db, orgId, kindIds);
   const people = await personLabels(db, nodes.flatMap((n) => n.holders));
   const agents = await agentLabels(db, nodes.map((n) => n.claim_agent));
   const holder = (n: Node): string | undefined => (n.holders.length ? n.holders.map((id) => people.get(id) ?? id).join(', ') : n.claim_agent ? (agents.get(n.claim_agent) ?? 'an agent') : undefined);
+  const ordered = new Map(nodes.length ? (await db.query<{ id: string; run: boolean }>(CARRIED, [orgId])).map((r) => [r.id, r.run ? ('run' as const) : ('order' as const)]) : []);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  // The hub starts an item an order names. A part under one is its builder's, taken whole with it (VAN-3131), as a walk-in's item is its session's.
+  const carried = (n: Node): 'order' | 'run' | undefined => {
+    if (ordered.has(n.id)) return ordered.get(n.id);
+    for (let at = n.parent_id ? byId.get(n.parent_id) : undefined; at; at = at.parent_id ? byId.get(at.parent_id) : undefined) if (ordered.has(at.id)) return 'run';
+    return undefined;
+  };
   return streams.map((s) => {
     const started = s.leaves.filter((n) => n.class === 'in-progress');
-    const running = started.length > 0 || s.leaves.some((n) => holder(n));
+    // An initiative runs once its work is anyone's: an item started or held, or one an open order carries, which starts as a builder frees up.
+    const running = started.length > 0 || s.leaves.some((n) => holder(n) || carried(n));
     const skipped: Skipped[] = [];
-    let next: NextItem | undefined;
+    const free: FreeItem[] = [];
     for (const n of s.leaves) {
       const by = holder(n);
       const why = by ? `held by ${by}` : n.blocked ? `waits on ${n.waits.length ? n.waits.join(', ') : 'a ticket or a run'}` : n.asked ? 'waits on the answer to its question' : undefined;
-      if (!why) {
-        next = item(n);
-        break;
+      if (why) skipped.push({ ...item(n), why });
+      else {
+        const by = carried(n);
+        free.push({ ...item(n), ...(by ? { carried: by } : {}) });
       }
-      skipped.push({ ...item(n), why });
     }
+    const first = s.leaves.find((n) => n.id === free[0]?.id);
     const top = s.top ? { id: s.top.id, key: s.top.key, title: s.top.title, workspace: s.top.workspace } : null;
-    return { top, kindId: s.kindId, running, ...(next ? { next } : {}), skipped: skipped.slice(0, SKIPPED_MAX), more: Math.max(0, skipped.length - SKIPPED_MAX) };
+    return { top, kindId: s.kindId, running, free: free.slice(0, FREE_MAX), freeMore: Math.max(0, free.length - FREE_MAX), ...(first ? { next: item(first) } : {}), skipped: skipped.slice(0, SKIPPED_MAX), more: Math.max(0, skipped.length - SKIPPED_MAX) };
   });
 }
 
-/** A program's answer: the next item of each running initiative, in the initiatives' order; with none running, the first initiative that has a next item. */
+/** A program's answer: the free items of each running initiative, in the initiatives' order; with none running, the first initiative that has a free item. */
 export async function programNext(db: Db, orgId: string, kindIds: readonly string[]): Promise<StreamNext[]> {
   return programOf(await streamsNext(db, orgId, kindIds));
 }
@@ -192,7 +226,7 @@ export function programOf(all: readonly StreamNext[]): StreamNext[] {
   return first ? [first] : [];
 }
 
-/** The next item to hand out, from a program's initiatives: the first initiative, in the lineup, that runs nothing yet, and its next item; that initiative is the item, or the item itself where it is under no initiative. */
+/** The next item to hand out, from a program's initiatives: the first initiative, in the lineup, that runs nothing yet, and its first free item; that initiative is the item, or the item itself where it is under no initiative. */
 export function goalOf(all: readonly StreamNext[]): { readonly goal: Pick<NextItem, 'key' | 'title' | 'workspace'>; readonly first: NextItem } | undefined {
   const s = all.find((x) => !x.running && x.next);
   return s?.next ? { goal: s.top ?? s.next, first: s.next } : undefined;
@@ -253,12 +287,20 @@ export function inOneOrder<T>(xs: readonly T[], place: (x: T) => { readonly prog
   });
 }
 
-/** The answer as lines, each item a titled link: an initiative, its next item, and what it passed over. */
+/** How many of an initiative's items are free to start, in words. */
+export const freeWords = (n: number): string => (n ? `${n} free to start, each with a builder of its own` : 'nothing may start now');
+
+/** What a free item's line says of what carries it: the hub starts one an open order carries, a run takes one in an order of its own, and one with neither waits to be handed out. */
+export const CARRIED_BY = { order: 'on an order, so the hub starts it', run: "in a run's own order, so that run takes it" } as const;
+
+/** The answer as lines, each item a titled link: an initiative, each item free to start, and what may not start. */
 export function nextLines(ctx: Pick<AppContext, 'config'>, streams: readonly StreamNext[], none: string): string[] {
   if (!streams.length) return [none];
   const link = (x: Pick<NextItem, 'key' | 'title' | 'workspace'>): string => titledLink(x.key, x.title, itemLink(ctx, x.workspace, x.key));
   return streams.flatMap((s) => [
-    `  ${s.top ? link(s.top) : 'work under no epic'}${s.running ? '' : ' (no epic is running; the first that may start)'}: ${s.next ? `${link(s.next)}  ${s.next.state}` : 'nothing may start now'}`,
+    `  ${s.top ? link(s.top) : 'work under no epic'}${s.running ? '' : ' (no epic is running; the first that may start)'}: ${freeWords(s.free.length + s.freeMore)}`,
+    ...s.free.map((x) => `    free ${link(x)}  ${x.state}${x.carried ? `, ${CARRIED_BY[x.carried]}` : ''}`),
+    ...(s.freeMore ? [`    and ${s.freeMore} more free${s.top ? `: ${s.top.key}#frontier names each` : ''}`] : []),
     ...s.skipped.map((x) => `    skipped ${link(x)}: ${x.why}`),
     ...(s.more ? [`    and ${s.more} more skipped`] : []),
   ]);

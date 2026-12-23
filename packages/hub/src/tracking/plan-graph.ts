@@ -19,17 +19,22 @@
  * the hub orders the rest around it. The hub takes no wait away.
  */
 import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
+import { badRequest, HttpError } from '../http.ts';
 import { factsOf, keysOf, lastPart } from '../catalog/features.ts';
 import { personPrincipal } from '../models/desk.ts';
+import { findItem } from './access.ts';
 import { itemTransaction } from './feed.ts';
+import { inPersonsConversation } from './filing.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
 import { featureTarget, linkText, waitsLoop } from './links.ts';
-import { planName } from './plans.ts';
+import { isPlan, planName } from './plans.ts';
 import { rankBetween } from './rank.ts';
 import type { EventData, ItemState } from './state.ts';
 import { append, HUB, stateById } from './store.ts';
+import { actorOf, repeat, type WriteAnswer } from './write.ts';
 import { queuePlanLook } from '../jobs/plan-queue.ts';
 
 const OPEN = "not in ('done', 'parked')";
@@ -243,6 +248,31 @@ export async function workOut(ctx: AppContext, orgId: string, planId: string): P
   const waits = await deriveWaits(ctx, orgId, plan);
   const moved = plan.class === 'not-started' ? await orderPlan(ctx, orgId, plan) : 0;
   return { waits, moved };
+}
+
+/** What a run working by itself is told when it asks for a plan to be worked out again. */
+export const AGAIN_IS_A_PERSONS = "an agent working by itself never has a plan worked out again (VAN-3211): the hub does it as work joins, and a person asks for it on the plan's page";
+
+/**
+ * A person's Work it out again (VAN-3211): the hub's own pass now, and one
+ * more look by the space's planner job, on a draft or a running plan.
+ * Whoever may fill the plan may ask. Nothing a person set changes: a wait
+ * they took away stays away, and an item they placed keeps its place.
+ */
+export async function workOutAgain(ctx: AppContext, p: Principal, ref: string, key: string | undefined): Promise<WriteAnswer> {
+  const again = await repeat(ctx, p, key);
+  if (again) return again;
+  const f = await findItem(ctx, p, ref);
+  const s = f.item;
+  if (!isPlan(f.kind.definition)) throw badRequest(`${s.key} is a ${f.kind.definition.name} item, not a plan: only a plan is worked out again`);
+  if (f.caller.role !== 'author' || f.locked) throw new HttpError(403, `only someone who writes ${s.key}'s space has it worked out again`);
+  if (!(await inPersonsConversation(ctx.db, p.orgId, actorOf(p)))) throw new HttpError(403, AGAIN_IS_A_PERSONS);
+  if (s.class === 'done' || s.class === 'parked') return { status: 'unchanged', line: `unchanged: ${s.key} is closed, and a closed plan is not worked out`, key: s.key };
+  const did = await workOut(ctx, p.orgId, s.id);
+  const reads = await queuePlanLook(ctx.db, p.orgId, { plan: s.id, look: 'waits', again: key ?? `${Date.now()}` });
+  const n = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+  const hub = did.waits || did.moved ? [did.waits ? `the hub added ${n(did.waits, 'wait', 'waits')}` : '', did.moved ? `moved ${n(did.moved, 'item', 'items')}` : ''].filter(Boolean).join(' and ') : 'the hub found nothing to change';
+  return { status: 'done', line: `${s.key} worked out again: ${hub}${reads ? ', and the planner job reads it now' : ''}. What a person set stays; ${s.key}#frontier reads the graph`, key: s.key };
 }
 
 /** Works out each plan a pass's events changed: one that gained work, and a draft whose work a person made wait or freed. */

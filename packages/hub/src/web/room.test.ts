@@ -37,11 +37,11 @@ describe('the next moves (VAN-5059)', () => {
   test('leads with the move that moves the most, and starts only the work this space holds', () => {
     const item = (key: string, workspace: string) => ({ key, title: key, state: 'ready', workspace });
     const late = { rows: [item('SHOP-9', 'shop')], total: 1 };
-    const here = spaceMoves(space({ facts: facts({ next: [{ stream: 'SHOP-1 Checkout', running: false, next: item('SHOP-2', 'shop'), skipped: [] }], overdue: late }) }));
+    const here = spaceMoves(space({ facts: facts({ next: [{ stream: 'SHOP-1 Checkout', running: false, free: [item('SHOP-2', 'shop')], freeMore: 0, next: item('SHOP-2', 'shop'), skipped: [] }], overdue: late }) }));
     expect([here.lead?.id, here.lead?.acts[0]]).toEqual(['paused', { kind: 'start', label: 'Start SHOP-2', keys: ['SHOP-2'], primary: true }]);
     expect(here.lanes.do.map((m) => m.id)).toEqual(['overdue']);
     // A department's page names work its programs hold: it asks their lead, and never starts it for them.
-    const above = spaceMoves(space({ facts: facts({ next: [{ stream: 'PAY-1 Refunds', running: false, next: item('PAY-2', 'payments'), skipped: [] }] }) }));
+    const above = spaceMoves(space({ facts: facts({ next: [{ stream: 'PAY-1 Refunds', running: false, free: [item('PAY-2', 'payments')], freeMore: 0, next: item('PAY-2', 'payments'), skipped: [] }] }) }));
     expect(above.lead?.acts.map((a) => a.kind)).toEqual(['sprout']);
   });
 });

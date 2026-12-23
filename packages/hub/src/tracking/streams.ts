@@ -1,10 +1,11 @@
 /**
  * Initiatives (VAN-3165): an initiative counts with its parts, and
- * work under no initiative shares one line of its own, per kind. An initiative
- * starts at most its kind's `start_limit` items at a time; a paused item
- * counts until it ships, drops, or its owner sets it aside
- * (VAN-3164). A started item is one under way or paused with no open
- * part: an initiative with open parts is never the item, its parts are.
+ * work under no initiative shares one line of its own, per kind. An
+ * initiative holds no item back: every part that waits on nothing may
+ * start, and only builders at once and spend hold a start (VAN-3211). A
+ * paused item counts as started until it ships, drops, or its owner sets
+ * it aside (VAN-3164). A started item is one under way or paused with no
+ * open part: an initiative with open parts is never the item, its parts are.
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';

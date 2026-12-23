@@ -10,6 +10,7 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { LINK_RELS, type EventData, type ItemState, type LinkRel } from './state.ts';
 import { findItem, requireAuthor } from './access.ts';
+import { epicWork } from './epic-work.ts';
 import { heldLink, linkTarget, refuseContributor } from './links.ts';
 import { askCommitCheck, namedCommit } from './commit-check.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -61,10 +62,18 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   // What a wait holds starts when the wait goes, and a start is a person's (VAN-3200).
   if (alone && input.remove && (await maybe(ctx.db, `select 1 as x where exists ${ordersHolding('$1')}`, [f.item.id]))) throw new HttpError(403, `${f.item.key} still waits on ${input.target}: ${WAIT_HOLDS_A_START}`);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
+  // An order that names an epic carries the epic's open work in its place, never the epic (VAN-3211).
+  const work = rel === 'waits-on' && !input.remove && target !== undefined && f.kind.definition.root === 'order' ? await epicWork(ctx.db, target) : [];
   const answer = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     const has = s.links.some((l) => l.rel === rel && l.target === target);
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
+    if (work.length) {
+      const fresh = work.filter((w) => !w.carried && !s.links.some((l) => l.rel === rel && l.target === w.id));
+      if (!fresh.length) return { events: [], line: `unchanged: ${input.target} is an epic, and an order already carries each of its open parts`, key: s.key, named };
+      const free = fresh.filter((w) => !w.waits).length;
+      return { events: fresh.map((w) => ({ id: s.id, data: { type: 'linked' as const, rel, target: w.id } })), line: `${input.target} is an epic, so ${s.key} carries its open work, never the epic (VAN-3211): ${fresh.map((w) => w.key).join(', ')}. ${free} of ${fresh.length} wait on nothing and start at once, each with a builder of its own`, key: s.key, named };
+    }
     if (input.remove || target === undefined) return has && target !== undefined ? { events: [{ id: s.id, data: { type: 'unlinked', rel, target } }], line: `${s.key} no longer ${rel} ${input.target}`, key: s.key, named } : { events: [], line: `unchanged: ${s.key} has no ${rel} link to ${input.target}`, key: s.key, named };
     const held = s.links.find((l) => l.rel === rel && l.target === target);
     const shareText = share !== undefined ? `, a share of ${share}` : '';

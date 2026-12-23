@@ -221,7 +221,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   const at = listAddress(kind.address);
   if (part === 'sizes') return sizesText(at, def, await sizesOf(ctx, p, kind));
   if (part === 'declines') return declinesText(at, await declinesByLine(ctx.dbRead, [kind.workspace_id], kind.id));
-  if (part === 'next-up') return [`${at}#next-up: the next item of each running epic, in the lineup (guide#the-one-order)`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now')].join('\n');
+  if (part === 'next-up') return [`${at}#next-up: each item free to start, by running epic, in the lineup (guide#the-one-order)`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now')].join('\n');
   const within = (await kindsFor(ctx, p)).filter((k) => k.id !== kind.id && takesPart(k, kind)).map((k) => listAddress(k.address));
   const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact; year?: number } = {};
   const goal = isGoal(def);
@@ -275,7 +275,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   if (part === undefined && (linesUp(def) || restOf(def))) {
     lines.push('', ...(await inFlightLines(ctx.dbRead, ctx, p.orgId, [kind.id])));
     // What is next comes from the lineup every reader asks (VAN-3164, VAN-3165).
-    lines.push(`next, by running epic (the lineup; ${at}#next-up reads it alone):`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now'));
+    lines.push(`free to start, by running epic (the lineup; ${at}#next-up reads it alone):`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now'));
   }
   if (part === undefined) {
     const pulse = await pulseOf(ctx.dbRead, p.orgId, [kind.id]);

@@ -174,7 +174,7 @@ export function orderPlan(d: ScheduleData, p: ScheduleProgram, stream: string, u
     : !p.orders
       ? `${p.name} keeps no orders, so nothing can be ordered here.`
       : s.order
-        ? `${s.order.key} (${s.order.title}) carries this epic; its builder takes the parts in this order.`
+        ? `${s.order.key} (${s.order.title}) carries work of this epic. Each part starts when nothing it waits on is open, with a builder of its own.`
         : !parts.length
           ? 'Every part up to it is at work now.'
           : undefined;

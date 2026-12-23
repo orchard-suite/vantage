@@ -7,8 +7,8 @@
  * the second when it finds open work, none of it free, at work, or
  * waiting on its person. A look it fired keeps its key, so the same set
  * of work, or the same standstill, is never handed to a run twice. A
- * person's Work it out again fires one with no key, whatever was read
- * before.
+ * person's Work it out again queues a look of its own, at once, on a
+ * draft or a running plan, whatever was read before.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -44,25 +44,16 @@ export async function plannersOf(ctx: AppContext, plan: Pick<ItemState, 'orgId' 
 export async function planLook(ctx: AppContext, orgId: string, job: PlanLookJob): Promise<Fired[]> {
   const plan = await stateById(ctx.db, job.plan);
   // A draft is read for its waits, and a running plan for what stopped it; a plan that moved on since the look was queued needs neither.
-  if (!plan || plan.orgId !== orgId || plan.class !== (job.look === 'waits' ? 'not-started' : 'in-progress')) return [];
+  const open = plan?.class === 'not-started' || plan?.class === 'in-progress';
+  if (!plan || plan.orgId !== orgId || (job.again ? !open : plan.class !== (job.look === 'waits' ? 'not-started' : 'in-progress'))) return [];
   const installs = await plannersOf(ctx, plan);
   if (!installs.length) return [];
   const work = await openWork(ctx.db, plan.id);
-  const version = job.look === 'waits' ? work.newest : (job.shape ?? null);
+  const version = job.again ? `again:${job.again}` : job.look === 'waits' ? work.newest : (job.shape ?? null);
   if (work.items < (job.look === 'waits' ? PLAN_LOOK_MIN : 1) || !version) return [];
   const look: PlanLook = { plan: plan.key, look: job.look, items: work.items, read: planRead(plan.key) };
   const out: Fired[] = [];
   for (const i of installs) out.push(await fireInstall(ctx, i, null, { plan: look }, `plan:${i.id}:${plan.key}:${job.look}@${version}`));
   ctx.log.info('jobs.plan.look', { plan: plan.key, look: job.look, installs: installs.length, fired: out.filter((f) => f.run && !f.held).length, held: out.filter((f) => f.held).length });
   return out;
-}
-
-/** A person's Work it out again: each install on plans in the plan's space reads it now, whatever was read before. Answers how many runs started. */
-export async function planLookNow(ctx: AppContext, plan: ItemState): Promise<number> {
-  const work = await openWork(ctx.db, plan.id);
-  if (work.items < PLAN_LOOK_MIN) return 0;
-  const look: PlanLook = { plan: plan.key, look: 'waits', items: work.items, read: planRead(plan.key) };
-  let fired = 0;
-  for (const i of await plannersOf(ctx, plan)) if ((await fireInstall(ctx, i, null, { plan: look })).run) fired += 1;
-  return fired;
 }

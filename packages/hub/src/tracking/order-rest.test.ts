@@ -135,7 +135,8 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
 
   test('a goal its proof keeps in progress, left by its last run with nobody on it, starts again after a look back; one taken up in time never does', async () => {
     const w = await seeded();
-    const goal = await w.plan('Retire the old API');
+    // A goal a builder takes whole, with its part, sits under an epic: an order never carries the epic itself (VAN-3211).
+    const goal = await w.plan('Retire the old API', await w.plan('One API for every reader'));
     const part = await w.plan('Move the readers off the old API', goal);
     const key = await w.order([goal]);
     await w.pass();
@@ -163,7 +164,7 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
 
   test("a question on a goal's part reaches the order's person, and stays in what waits on them", async () => {
     const w = await seeded();
-    const goal = await w.plan('Retire the old API');
+    const goal = await w.plan('Retire the old API', await w.plan('One API for every reader'));
     const part = await w.plan('Move the readers off the old API', goal);
     const key = await w.order([goal]);
     await w.pass();

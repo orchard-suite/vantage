@@ -34,6 +34,8 @@ export interface PlanLookJob {
   readonly plan: string;
   readonly look: PlanLookKind;
   readonly shape?: string;
+  /** A person's Work it out again, by the id of their ask: read it now, whatever was read before. */
+  readonly again?: string;
 }
 
 /** A standstill as a short name: the same open items held by the same work are the same standstill. */
@@ -43,15 +45,17 @@ export const standstill = (lines: readonly string[]): string => createHash('sha2
  * Queues one look at a plan, when a job in the plan's space starts on
  * plans. A draft's look waits out a quiet spell, and work that joins
  * meanwhile moves it later, so a plan filled in one sitting is one run. A
- * stopped plan's look goes at once: nothing in it is moving.
+ * stopped plan's look goes at once: nothing in it is moving. So does a
+ * look a person asked for. Answers whether a job there will read it.
  */
-export async function queuePlanLook(db: Db, orgId: string, job: PlanLookJob): Promise<void> {
+export async function queuePlanLook(db: Db, orgId: string, job: PlanLookJob): Promise<boolean> {
   const rows = await db.query<{ id: string }>(
     `insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key)
      select $1, $2, 'job-plan', $3, now() + make_interval(mins => $5), 3, $4
       where exists (select 1 from job_installs j join item_rows p on p.workspace_id = j.workspace_id where p.id = $6 and j.org_id = $2 and j.removed_at is null and j.trigger ->> 'on' = 'plan')
      on conflict (dedupe_key) where state = 'queued' do update set run_at = greatest(jobs.run_at, excluded.run_at), payload = excluded.payload, updated_at = now() returning id`,
-    [randomId(), orgId, JSON.stringify(job), `job-plan:${job.plan}:${job.look}`, job.look === 'waits' ? PLAN_QUIET_MINUTES : 0, job.plan],
+    [randomId(), orgId, JSON.stringify(job), `job-plan:${job.plan}:${job.again ? 'again' : job.look}`, job.look === 'waits' && !job.again ? PLAN_QUIET_MINUTES : 0, job.plan],
   );
   if (rows.length) await wakeWorkers(db);
+  return rows.length > 0;
 }

@@ -31,7 +31,7 @@ import { questionLine } from '../tracking/question-shape.ts';
 import type { Question } from '../tracking/state.ts';
 import { budgetOf, moneyOf, moneyText } from '../money/outcome.ts';
 import { LINES_UP, type KindDef } from '../tracking/kinds.ts';
-import { goalOf, programOf, streamsNext } from '../tracking/next.ts';
+import { CARRIED_BY, goalOf, programOf, streamsNext } from '../tracking/next.ts';
 
 /** The most rows a part gathers; its total counts the rest. */
 export const PART_ROWS = 20;
@@ -99,17 +99,24 @@ export interface Departure {
   readonly line: string;
 }
 
-/** One initiative's line in the lineup (VAN-3164, VAN-3165): its initiative, its next item, and what it skipped and why. */
+/** One initiative's line in the lineup (VAN-3164, VAN-3165, VAN-3211): its initiative, each item free to start, and what it skipped and why. */
 export interface NextLine {
   readonly stream: string;
+  /** The initiative's key, which reads its whole frontier; none for work under no initiative. */
+  readonly top?: string;
   readonly running: boolean;
+  /** Every item free to start now, first to last; `note` says when an open order carries one. */
+  readonly free: readonly ItemLine[];
+  /** Free items the line does not name. */
+  readonly freeMore: number;
+  /** The first free item, for a reader that shows one. */
   readonly next?: ItemLine;
   readonly skipped: readonly ItemLine[];
 }
 
 export interface ProgramFacts {
   readonly today: string;
-  /** The next item of each running initiative, from the lineup every reader asks. */
+  /** The free items of each running initiative, from the lineup every reader asks. */
   readonly next: readonly NextLine[];
   /** The next item to hand out: the first initiative that runs nothing yet, or its item where it is under none, and the item it starts at. */
   readonly goal?: { readonly key: string; readonly title: string; readonly first: ItemLine };
@@ -396,7 +403,7 @@ async function pulse(ctx: AppContext, w: Where): Promise<Each<ProgramFacts['puls
   );
 }
 
-/** The lineup's answer for each scope's roadmaps: each running initiative's next item. The lineup is laid out once for every scope's kinds; items the reader may not see in a scope are left out. */
+/** The lineup's answer for each scope's roadmaps: each running initiative's free items. The lineup is laid out once for every scope's kinds; items the reader may not see in a scope are left out. */
 async function nextUp(ctx: AppContext, w: Where): Promise<Each<Pick<ProgramFacts, 'next' | 'goal'>>> {
   const kinds = await eachOf<{ top: string; id: string }>(ctx, w, `select distinct tops.top, i.kind_id as id from ${SET_ITEMS} where ${w.sql} and ${LINES_UP}`);
   const all = await streamsNext(ctx.dbRead, w.orgId, [...new Set([...kinds.values()].flat().map((k) => k.id))]);
@@ -407,7 +414,7 @@ async function nextUp(ctx: AppContext, w: Where): Promise<Each<Pick<ProgramFacts
       return [s, { streams: programOf(streams), goal: goalOf(streams) }];
     }),
   );
-  const keys = [...new Set([...answers.values()].flatMap(({ streams, goal }) => [...streams.flatMap((s) => [...(s.top ? [s.top.key] : []), ...(s.next ? [s.next.key] : []), ...s.skipped.map((x) => x.key)]), ...(goal ? [goal.goal.key, goal.first.key] : [])]))];
+  const keys = [...new Set([...answers.values()].flatMap(({ streams, goal }) => [...streams.flatMap((s) => [...(s.top ? [s.top.key] : []), ...s.free.map((x) => x.key), ...s.skipped.map((x) => x.key)]), ...(goal ? [goal.goal.key, goal.first.key] : [])]))];
   const found = keys.length ? await eachOf<{ top: string; key: string }>(ctx, w, `select tops.top, i.key from ${SET_ITEMS} where ${w.sql} and i.key = any($${w.next}::text[])`, [keys]) : undefined;
   return new Map(
     [...answers].map(([s, { streams, goal }]) => {
@@ -417,7 +424,10 @@ async function nextUp(ctx: AppContext, w: Where): Promise<Each<Pick<ProgramFacts
         .filter((x) => !x.top || seen.has(x.top.key))
         .map((x) => ({
           stream: x.top ? `${x.top.key} ${x.top.title}` : 'work under no epic',
+          ...(x.top ? { top: x.top.key } : {}),
           running: x.running,
+          free: x.free.filter((k) => seen.has(k.key)).map((k) => ({ key: k.key, title: k.title, state: k.state, workspace: k.workspace, ...(k.carried ? { note: CARRIED_BY[k.carried] } : {}) })),
+          freeMore: x.freeMore,
           ...(x.next && seen.has(x.next.key) ? { next: { key: x.next.key, title: x.next.title, state: x.next.state, workspace: x.next.workspace } } : {}),
           skipped: x.skipped.filter((k) => seen.has(k.key)).map((k) => ({ key: k.key, title: k.title, state: k.state, note: k.why, workspace: k.workspace })),
         }));

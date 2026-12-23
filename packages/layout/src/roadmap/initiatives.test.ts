@@ -54,6 +54,6 @@ describe('an initiative on Orchestrate (VAN-3180, VAN-5063)', () => {
   test('an initiative an order carries opens no second order, and says which one carries it', () => {
     const plan = orderPlan(SCHEDULE_FIXTURE, shop, 'SW-40')!;
     expect(plan.ask).toBeUndefined();
-    expect(plan.why).toContain('SW-40 (Checkout before the sale) carries this epic');
+    expect(plan.why).toContain('SW-40 (Checkout before the sale) carries work of this epic');
   });
 });
