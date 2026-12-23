@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.162.1](https://github.com/orchard-suite/vantage/compare/v7.162.0...v7.162.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** read a source tally lacks as off ([44f35cb](https://github.com/orchard-suite/vantage/commit/44f35cb32685b810de88936f8186f5beb707267d))
+
 ## [7.162.0](https://github.com/orchard-suite/vantage/compare/v7.161.24...v7.162.0) (2026-12-23)
 
 ### Features
