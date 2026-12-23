@@ -6225,7 +6225,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   exceptions, conflicts, kinds, items, delegations, each person's load
   (`vantage_person`, VAN-3088), and what runs on its own (agents,
   routines, job installs, connectors, and publications, ORC-0062) to the
-  estate's catalog under its own prefix, on every change. Every workspace
+  estate's catalog under its own prefix, as each changes. Every workspace
   goes, with its owner and level; a personal one carries only its owner
   and the jobs installed in it. A job install carries its mode, budget,
   guidance, model, template, the people it serves, and who turned it on,
@@ -6260,6 +6260,18 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and per person, workspace, model, skill, and tool, never a conversation's
   words, so the estate's catalog keeps the reports on use, spend, and
   health (ORC-0071 point 12).
+  A push sends only what changed (VAN-3123 point 3). A change marks the
+  parts it moves, in its own transaction: an item or a run by its id, or
+  a part whole, such as the records or the people. The push builds only
+  what is marked, compares each entity's digest with what it last sent,
+  and sends only what moved, within half a minute of the change; with
+  nothing marked it reads nothing. A run that names something gone is a
+  snapshot, and with a catalog that takes sightings, an unchanged entity
+  goes as its digest alone. Each hour, and when the hub starts, it builds
+  everything again, which carries what changes with the clock alone: a
+  workspace's counts and bytes, a day of Sprout's use, a claim that
+  lapsed. An entity the catalog refused is not kept as sent, so that
+  build sends it again.
 - **Not in the hub.** A module's fields, layouts, and exports. What runs
   because an item moved is the hub's own and nothing else: worked state,
   notices, forecasts, and detectors.

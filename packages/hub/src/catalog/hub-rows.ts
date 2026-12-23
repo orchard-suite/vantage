@@ -14,7 +14,7 @@ import { scopeName } from '../standards/model.ts';
 import { eventKeys } from '../models/event-keys.ts';
 import { keptSql, reachSql } from '../models/model.ts';
 import { PREFIX } from './kinds.ts';
-import { iso, kept, withIds, type Entity } from './inventory.ts';
+import { iso, kept, withIds, type Entity, type Row } from './inventory.ts';
 
 /** What a push may name of people: a team's members travel only once the catalog keeps teams to them. */
 export interface HubRowOptions {
@@ -25,48 +25,72 @@ const day = (d: Date | null): string | null => (d ? new Date(d).toISOString().sl
 
 /** Every run, team, listening machine, token, saved query, guest link, bundle, status edition, mirror, and kept scope of one organization, in a stable order. */
 export async function hubRowsOf(db: Db, orgId: string, hub: string, opts: HubRowOptions = { members: false }): Promise<Entity[]> {
+  return [...(await runsOf(db, orgId, hub)), ...(await aroundOf(db, orgId, hub, opts))].map((r) => r.entity);
+}
+
+/** Who a person is, as a row names them: their email in lowercase. */
+async function emails(db: Db, orgId: string): Promise<(id: string | null) => string | null> {
+  const email = new Map((await db.query<{ id: string; email: string | null }>('select id, email from users where org_id = $1', [orgId])).map((u) => [u.id, u.email?.toLowerCase() ?? null]));
+  return (id) => (id ? (email.get(id) ?? null) : null);
+}
+
+/**
+ * Every run the hub tracks, wherever it ran, keyed by its id; given ids,
+ * only those. A run names what it was handed only when it worked a team
+ * workspace's items: a personal one's words never leave.
+ */
+export async function runsOf(db: Db, orgId: string, hub: string, ids?: readonly string[]): Promise<Row[]> {
+  if (ids && !ids.length) return [];
   const org = (await db.query<{ slug: string }>('select slug from orgs where id = $1', [orgId]))[0]?.slug;
   if (!org) return [];
   const k = (...parts: (string | number)[]): string => [org, ...parts].join('/');
   const at = (path: string): string => `${hub}${path}`;
-  const out: Entity[] = [];
-  const email = new Map((await db.query<{ id: string; email: string | null }>('select id, email from users where org_id = $1', [orgId])).map((u) => [u.id, u.email?.toLowerCase() ?? null]));
-  const who = (id: string | null): string | null => (id ? (email.get(id) ?? null) : null);
-  const wsKey = new Map((await db.query<{ id: string; slug: string }>("select id, slug from workspaces where org_id = $1 and kind = 'team' and disabled_at is null", [orgId])).map((w) => [w.id, k(w.slug)]));
-
-  // A run names what it was handed only when it worked a team workspace's items: a personal one's words never leave.
-  // The items a run worked are read from the events filed under its key, and the events no worker filed yet.
+  const who = await emails(db, orgId);
+  const only = ids ? [...ids] : undefined;
   // What a run spent is its newest report (VAN-3065): money at API prices, tokens, and the most context a turn read.
   const runs = await db.query<{ id: string; user_id: string | null; agent: string | null; handout: HandOut | null; seat: Seat | null; ended: string | null; ended_at: Date | null; started_at: Date; events: number; usd: string | null; tokens: string | null; peak: number | null }>(
     `select r.id, r.user_id, a.name as agent, r.handout, r.seat, r.ended, r.ended_at, r.started_at, r.events, s.usd, s.tokens, s.peak
        from runs r left join agents a on a.id = r.agent_id
        left join lateral (select x.usd, x.tokens, (select max(y.peak) from run_spend y where y.org_id = r.org_id and y.run = r.id) as peak from run_spend x where x.org_id = r.org_id and x.run = r.id order by x.at desc limit 1) s on true
-      where r.org_id = $1 order by r.id`,
-    [orgId],
+      where r.org_id = $1${only ? ' and r.id = any($2::text[])' : ''} order by r.id`,
+    only ? [orgId, only] : [orgId],
   );
+  // The items a run worked are read from the events filed under its key, and the events no worker filed yet.
   const worked = new Map(
     (
       await db.query<{ run: string; items: string[] }>(
         `select r.run, array_agg(distinct i.key order by i.key) as items
-           from (select substr(key, 5) as run, item_id from event_keys where org_id = $1 and key like 'run:%' and ${keptSql(eventKeys)}
-                 union all select t.run, t.item_id from item_events t where t.org_id = $1 and t.position > ${reachSql(eventKeys)} and t.run is not null) r
+           from (select substr(key, 5) as run, item_id from event_keys where org_id = $1 and ${only ? "key = any(array(select 'run:' || x from unnest($2::text[]) x))" : "key like 'run:%'"} and ${keptSql(eventKeys)}
+                 union all select t.run, t.item_id from item_events t where t.org_id = $1 and t.position > ${reachSql(eventKeys)} and ${only ? 't.run = any($2::text[])' : 't.run is not null'}) r
            join items i on i.id = r.item_id join workspaces w on w.id = i.workspace_id
           where w.kind = 'team' and w.disabled_at is null
           group by r.run`,
-        [orgId],
+        only ? [orgId, only] : [orgId],
       )
     ).map((r) => [r.run, r.items]),
   );
-  for (const r of runs) {
+  return runs.map((r) => {
     const items = worked.get(r.id) ?? [];
-    out.push({
+    const entity: Entity = {
       blueprint: `${PREFIX}run`,
       key: k('run', r.id),
       title: runName(r.id, items.length ? r.handout : null, r.agent),
       fields: kept({ person: who(r.user_id), agent: r.agent, handed: items.length && r.handout ? runName(r.id, r.handout, r.agent) : null, machine: r.seat?.machine, app: r.seat?.app, state: r.ended ? 'ended' : 'live', ended: r.ended, events: r.events, cost_usd: r.usd === null ? null : Number(r.usd), tokens: r.tokens === null ? null : Number(r.tokens), peak: r.peak, started_at: iso(r.started_at), ended_at: iso(r.ended_at), url: at(`/runs/${encodeURIComponent(r.id)}`) }),
       relations: { items: items.map((key) => k(key)) },
-    });
-  }
+    };
+    return { ref: r.id, entity: withIds(entity) };
+  });
+}
+
+/** Every team, listening machine, token, saved query, guest link, bundle, status edition, mirror, and kept scope. */
+export async function aroundOf(db: Db, orgId: string, hub: string, opts: HubRowOptions = { members: false }): Promise<Row[]> {
+  const org = (await db.query<{ slug: string }>('select slug from orgs where id = $1', [orgId]))[0]?.slug;
+  if (!org) return [];
+  const k = (...parts: (string | number)[]): string => [org, ...parts].join('/');
+  const at = (path: string): string => `${hub}${path}`;
+  const out: Entity[] = [];
+  const who = await emails(db, orgId);
+  const wsKey = new Map((await db.query<{ id: string; slug: string }>("select id, slug from workspaces where org_id = $1 and kind = 'team' and disabled_at is null", [orgId])).map((w) => [w.id, k(w.slug)]));
 
   const teams = await db.query<{ id: string; slug: string; name: string; external_group: string | null; members: string[] }>(
     `select t.id, t.slug, t.name, t.external_group,
@@ -128,5 +152,5 @@ export async function hubRowsOf(db: Db, orgId: string, hub: string, opts: HubRow
   const scopes = await db.query<{ id: string; name: string; kind: string; parent: string | null; steward: string | null }>("select id, name, kind, parent, steward from scopes where org_id = $1 and origin = 'hub' order by id", [orgId]);
   for (const s of scopes) out.push({ blueprint: `${PREFIX}scope`, key: k('scope', s.id), title: s.name, fields: kept({ scope: s.id, kind: s.kind, parent: s.parent, steward: s.steward, url: at(`/program/${encodeURIComponent(scopeName(s.id))}`) }), relations: {} });
 
-  return out.map(withIds);
+  return out.map((entity) => ({ ref: '', entity: withIds(entity) }));
 }
