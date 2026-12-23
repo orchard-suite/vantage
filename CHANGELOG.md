@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.167.0](https://github.com/orchard-suite/vantage/compare/v7.166.1...v7.167.0) (2026-12-23)
+
+### Features
+
+* **vantage:** a middle form for the Health room ([94f178c](https://github.com/orchard-suite/vantage/commit/94f178ccac9e4933e12db2fcac93f5b080946d75))
+
+### Bug Fixes
+
+* **vantage:** open the time on an hour with blocks ([85bd306](https://github.com/orchard-suite/vantage/commit/85bd306ce3b7cdf759235d24a8f00563dbbb0b54))
+
 ## [7.166.1](https://github.com/orchard-suite/vantage/compare/v7.166.0...v7.166.1) (2026-12-23)
 
 ### Bug Fixes
