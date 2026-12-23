@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { About, ActOutcome, Answer, Ask, Background, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, PageRef, QueueWait, SproutAttachment, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { About, ActOutcome, Answer, Ask, Background, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, PageRef, QueueWait, SproutAttachment, Todo, Tokens, ToolCard, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { personaLine } from '../../../../hub/src/sprout/contract.ts';
 
@@ -20,7 +20,8 @@ export type Entry =
   | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly back?: true; readonly hub?: true; readonly background?: Background })
   | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
-  | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] } })
+  /** `live`: what the runtime's gate told of a slow call that shows on a live card (ORC-0085). */
+  | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly live?: ToolLive; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] } })
   | (Placed & { readonly kind: 'ask'; readonly turn: string; readonly body: Ask; readonly answer?: Answer })
   /** An act that reaches other people, held for the person's Send; `settled` once they sent or cancelled it. */
   | (Placed & { readonly kind: 'act'; readonly turn: string; readonly tool: string; readonly body: HeldAct; readonly settled?: { readonly at: string; readonly outcome: ActOutcome; readonly text: string } })
@@ -36,6 +37,12 @@ export type Entry =
   | (Placed & { readonly kind: 'persona'; readonly line: string });
 
 export type EntryOf<K extends Entry['kind']> = Extract<Entry, { readonly kind: K }>;
+
+/** A slow call's live card: how it reads, once the gate told it, and each step its product told, with when. */
+export interface ToolLive {
+  readonly card?: ToolCard;
+  readonly steps: readonly (ToolStep & { readonly at: string })[];
+}
 
 /** One answer Sprout gave, or is giving: its rows name it. */
 /** What an ended turn read or found, how each key it named reads, and the keys whose cards show under its answer. */
@@ -104,6 +111,8 @@ export interface Conversation {
   readonly opening?: string;
   /** The model's usage limits as last told. */
   readonly limits?: { readonly status: LimitStatus; readonly window?: string; readonly used?: number; readonly resetsAt?: string; readonly seq: number };
+  /** What the gate told of calls whose start has not come yet, by call: the gate and the engine tell the hub apart, so either may come first. */
+  readonly early?: Readonly<Record<string, ToolLive>>;
 }
 
 /** A conversation before its first event; what its summary says stands until the events say otherwise. */
@@ -197,8 +206,16 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
     case 'text':
     case 'thinking':
       return { ...c, ...at, entries: grow(c.entries, e.kind, e) };
-    case 'tool.started':
-      return { ...c, ...at, entries: [...c.entries, { kind: 'tool', id: e.call, seq: e.seq, at: e.at, turn: e.turn, name: e.name, input: e.input, ...(e.parent ? { parent: e.parent } : {}) }] };
+    case 'tool.started': {
+      const { [e.call]: live, ...early } = c.early ?? {};
+      return { ...c, ...at, ...(live ? { early } : {}), entries: [...c.entries, { kind: 'tool', id: e.call, seq: e.seq, at: e.at, turn: e.turn, name: e.name, input: e.input, ...(e.parent ? { parent: e.parent } : {}), ...(live ? { live } : {}) }] };
+    }
+    case 'tool.progress': {
+      const told = (live: ToolLive | undefined): ToolLive => ({ ...(e.card ? { card: e.card } : live?.card ? { card: live.card } : {}), steps: e.step ? [...(live?.steps ?? []), { ...e.step, at: e.at }] : (live?.steps ?? []) });
+      const known = c.entries.some((x) => x.kind === 'tool' && x.id === e.call);
+      if (!known) return { ...c, ...at, early: { ...c.early, [e.call]: told(c.early?.[e.call]) } };
+      return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), live: told((x as EntryOf<'tool'>).live) })) };
+    }
     case 'tool.ended':
       return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), ended: { at: e.at, output: e.output, error: e.error, ...(e.images ? { images: e.images } : {}) } })) };
     case 'ask':

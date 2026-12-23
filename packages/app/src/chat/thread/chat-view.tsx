@@ -518,6 +518,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               onShowScrollToEndChange={setShowScrollToEnd}
               onAct={acts.act}
               onSecret={onSecret}
+              onStop={acts.stop}
               onCite={citeQuote}
               {...(sideChat.available ? { onAskInSideChat: askInSideChat } : {})}
               rewind={rewind}
