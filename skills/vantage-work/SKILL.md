@@ -63,7 +63,10 @@ changed. File an item only when your person asks for one ("track this",
 "file it for later"): write it as `guide#writing-an-item` says, with a title as
 `guide#writing-a-title` says, in the
 work type of the space that serves its program (`vantage_read
-scopes/<program>` names it), and stop. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
+scopes/<program>` names it), and stop. Size it with your estimate in
+agent minutes (`size: 40`): the hub sets its band, `XS` under 5 minutes,
+`S` 5 to 15, `M` 15 to 45, `L` 45 minutes to 2 hours, `XL` 2 to 6 hours.
+It refuses work over 6 hours: split that into parts (VAN-3174). File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
 
 A small fix made along the way, a thing you noticed, or a leftover line
 never gets an item of its own. Fix it in the same pass.
@@ -154,7 +157,9 @@ say so. The claim is what keeps two runs off one item.
    even when you expect the first thing you do is ask:
    `{"actions": [{"item": "SW-12", "claim": true}, {"item": "SW-12",
    "move": "doing"}]}`. A refused claim means another run holds it: take
-   the next card. Never send a heartbeat.
+   the next card. Never send a heartbeat. When you told your person an
+   estimate, send it with the claim in agent minutes (`"estimate": 45`):
+   the hub moves the item's size to the band that holds it.
 3. **Read it for what its person wanted**, in one call: `vantage_read`
    with `SW-12`, `SW-12#notes`, and each record it follows. The item's
    text only counts its notes, and the notes hold what was learned since
