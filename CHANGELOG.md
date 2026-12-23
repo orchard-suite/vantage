@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.187.0](https://github.com/orchard-suite/vantage/compare/v7.186.1...v7.187.0) (2026-12-23)
+
+### Features
+
+* **vantage:** show a plan's graph on its page ([3410626](https://github.com/orchard-suite/vantage/commit/3410626c60a0c10e651d6379f6aa437876a36f63))
+
+### Bug Fixes
+
+* **vantage:** keep a done row on one line on a phone ([33ae4cf](https://github.com/orchard-suite/vantage/commit/33ae4cfe38144f124668e098a55af9cc04ffec5c))
+
 ## [7.186.1](https://github.com/orchard-suite/vantage/compare/v7.186.0...v7.186.1) (2026-12-23)
 
 ### Bug Fixes
