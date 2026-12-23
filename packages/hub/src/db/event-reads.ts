@@ -80,7 +80,7 @@ const PLANNED = /^\s*(select|with|insert|update|delete)\b/i;
 
 /** The first frame outside the database layer: the code that sent the statement. */
 function firstCaller(where: Error): string {
-  return (where.stack ?? '').split('\n').find((l) => /\/src\//.test(l) && !/\/db\/|\/load\/(loader|work)\.ts|testing\.ts|event-reads/.test(l)) ?? '';
+  return (where.stack ?? '').split('\n').find((l) => /\/src\//.test(l) && !/\/db\/|\/load\/(loader|work|measure)\.ts|testing\.ts|event-reads/.test(l)) ?? '';
 }
 
 /** What each statement was found to be, once in a process: a statement is judged by its text alone. */

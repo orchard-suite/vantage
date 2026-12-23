@@ -152,6 +152,8 @@ export interface LoadView {
   readonly loops: readonly Timed[];
   /** Each area's statements and their wait for a free database connection; `none` is work with no name. */
   readonly pool: readonly { readonly area: string; readonly statements: number; readonly ms: number; readonly waited: number }[];
+  /** By kind of work: statements the database stopped at their limit, and waits for a connection refused at theirs (VAN-3123 point 5). */
+  readonly stopped: readonly { readonly area: string; readonly stopped: number; readonly refused: number }[];
   readonly running: readonly RunningJob[];
   readonly outbound: readonly Timed[];
   readonly files: readonly Timed[];
@@ -163,7 +165,8 @@ export interface LoadView {
   readonly budgets: BudgetSet;
   /** What each caller and source used in the hour now running and in its fullest hour of the window. */
   readonly use: Readonly<Record<'calls' | 'changes', Readonly<Record<string, { readonly now: number; readonly peak: number }>>>>;
-  readonly settings: { readonly historyDays: number; readonly dbPool: number; readonly workerSlots: number };
+  /** `statementMs`: how long a statement of each kind of work may run, by area. */
+  readonly settings: { readonly historyDays: number; readonly dbPool: number; readonly workerSlots: number; readonly statementMs?: Readonly<Record<string, number>> };
   /** Whether the database's own counters reached the ledger, and the time of one trip with next to no work in it (db-own.ts). */
   readonly database: { readonly counted: boolean; readonly tripMs: number | null };
   /** Every check on the above, judged (checks.ts). */
@@ -359,6 +362,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     jobs,
     loops: timed('loop'),
     pool: of('pool').map((r) => ({ area: r.name, statements: r.calls, ms: r.ms, waited: r.extra })),
+    stopped: of('stopped').map((r) => ({ area: r.name, stopped: r.calls, refused: r.extra })),
     running: running.map((r) => ({ id: r.id, kind: r.kind, seconds: Math.round(Number(r.seconds)), by: r.by ?? '' })),
     outbound: timed('outbound'),
     files: timed('files'),
@@ -368,7 +372,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     census,
     budgets,
     use,
-    settings: { historyDays: ctx.config.HISTORY_DAYS, dbPool: ctx.config.DB_POOL, workerSlots: ctx.config.WORKER_CONCURRENCY },
+    settings: { historyDays: ctx.config.HISTORY_DAYS, dbPool: ctx.config.DB_POOL, workerSlots: ctx.config.WORKER_CONCURRENCY, statementMs: ctx.config.DB_STATEMENT_LIMITS },
     database: { counted: owned.kept, tripMs: owned.tripMs },
   };
   return { ...view, checks: checksOf(view, history) };

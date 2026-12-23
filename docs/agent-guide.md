@@ -7111,6 +7111,14 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   weeks. A check is over budget when a number is at or past its budget,
   outside its normal when a number passed its own range by a clear
   margin, and normal otherwise.
+- A call the database gave up on answers 503 with a line that says to
+  try again in a few seconds. Each kind of work has a limit on one
+  statement (by default a person's page 5 seconds, an agent's call 10, a check-in
+  1, a job 60, a loop 30) and on its wait for a free connection; past
+  it the database stops the statement, or the wait is refused, and
+  nothing is sent again. Send the call again after a few seconds. Each
+  pool's check counts both, as stopped at their limit and waits
+  refused.
 - `#needs-a-look` comes first: each line is a check that is not normal,
   with its number, what it is held to, its normal, what we see, why it
   costs, and what you can do. Over budget leads, then the costliest.
