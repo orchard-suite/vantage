@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.183.0](https://github.com/orchard-suite/vantage/compare/v7.182.1...v7.183.0) (2026-12-23)
+
+### Features
+
+* **vantage:** start an epic's work, not the epic ([295ed56](https://github.com/orchard-suite/vantage/commit/295ed56811baaebfcb176dbb90c416b9c13fd0e6))
+
 ## [7.182.1](https://github.com/orchard-suite/vantage/compare/v7.182.0...v7.182.1) (2026-12-23)
 
 ### Bug Fixes
