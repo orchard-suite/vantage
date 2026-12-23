@@ -60,23 +60,33 @@ which look this run takes; `items`, how many open items it holds; and
    item, what it waits on, who set that wait and why, and which waits
    are on work outside the plan. Read an item's `#path` (`SW-12#path`)
    only where the graph does not say what holds it.
-2. Judge each wait that holds an item: is it still true? It is not when
-   what the item needed has shipped under other work, when the work it
-   waits on was dropped, or when the design changed and the item no
-   longer needs it. A wait on open work that nobody has planned is
-   true, and it is the plan's problem: that work must join the plan, or
-   the item must leave it.
-3. Say it once, to the plan's person:
+2. Read what each held item needs today, in one call: the text of each
+   item that waits, and the text of the work it waits on. Then read the
+   design once for each epic those items sit in (each item's `parents`
+   names it). A wait's why says what the item needed on the day the wait
+   was written. Never take it as true unread: the item's own text and
+   its epic's design say what it needs now.
+3. Judge each wait that holds an item: is it still true? It is not when
+   the design, or the item's own done-when, no longer names what the
+   why says it needs; when what the item needed has shipped under other
+   work; or when the work it waits on was dropped. A wait the design
+   still shows is true. A true wait on open work that nobody has
+   planned is the plan's problem: that work must join the plan, or the
+   item must leave it.
+4. Say it once, to the plan's person:
    - A wait that is no longer true, or an item to take out, is one
      proposal in the space's proposals list: a `link` change with
      `remove: true`, or a `plan` change with `plan: null`, with the
-     evidence for each in its reason. It waits for the plan's person.
+     evidence for each in its reason: the line of the design or the
+     item that shows it. It waits for the plan's person.
    - Where neither is plain, ask the one question that would move the
      plan, on the plan itself, with its choices and your pick
      (guide#agents-on-items): `{"item": "PLAN-4", "asks": "choice",
      "ask": "...", "header": "...", "why": "...", "choices": [...]}`.
-4. End with a summary: what holds each item, and what you proposed or
-   asked.
+   - One or the other, never both: a proposal that moves the plan needs
+     no question beside it.
+5. End with a summary: what holds each item, which waits are still
+   true and which are not, and what you proposed or asked.
 
 ## Its rules
 
@@ -91,8 +101,8 @@ which look this run takes; `items`, how many open items it holds; and
   so.
 - **Evidence only.** Each why names the thing one item needs from the
   other, in words a person can check against the two items.
-- **Small.** One outline, one read of the items, one read of the
-  designs, one write. A plan of 20 items is five calls.
+- **Small.** One outline or one graph, one read of the items, one read
+  of the designs, one write. A plan of 20 items is five calls.
 
 **Its calls**, with the hub's tools or over HTTP (`/api/v1`), whichever
 the run has:
