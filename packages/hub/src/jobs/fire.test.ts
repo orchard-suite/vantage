@@ -1,6 +1,9 @@
 /** Firing installed jobs (ORC-0062): a journal day fires once, item events and schedules pass a plain check first, a budget holds a fire back, and each fire waits for the runtime's shared host line, tried again until it is taken or refused. */
 import { describe, expect, test } from 'bun:test';
-import { put } from '../tracking/write.ts';
+import { link, move, put } from '../tracking/write.ts';
+import { orderPass } from '../tracking/order-check.ts';
+import { planLook } from './plan-look.ts';
+import type { PlanLookJob } from './plan-queue.ts';
 import { jobsWorld, ran, RUNNER } from './fixture.ts';
 import { installJob, putJobSettings, switchInstall } from './install-write.ts';
 import { check, fireInstall, jobPass, journalSaved, JOB_FIRED, JOURNAL_QUIET_MINUTES, scheduleDue } from './fire.ts';
@@ -15,6 +18,8 @@ const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
 views: []
 `;
+
+const BUILT = 'title: Built work\nkind: { prefix: BW, name: Built work, base: agentic-work }\nviews: []\n';
 
 const working = jobsWorld(async (t, { ada }) => {
   expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
@@ -165,5 +170,37 @@ describe('firing jobs', () => {
     expect((await sendFires(t.ctx, org, later(10))).failed).toBe(1);
     expect((await fires())[0]).toMatchObject({ run: a.run, attempts: 2, sent_at: null });
     expect(net.calls.filter((c) => c.url === RUNNER.events)).toEqual([]);
+  });
+  test('a draft plan that gains work fires its planner once for that set of work, and a running plan that stops moving once for that standstill', async () => {
+    const { t, ada, bob, org, fires } = await withWork();
+    const p = ada.principal;
+    expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: BUILT }) })).status).toBe(201);
+    const planner = await turnedOn(t.ctx, p, await installJob(t.ctx, p, { workspace: 'shop-floor', template: 'tidy-up', trigger: { on: 'plan' } }));
+    const plan = (await put(t.ctx, p, { kind: 'shop-floor/plans', title: 'Sprint 1' }, 'plan')).key;
+    const made = async (title: string, by = p): Promise<string> => (await put(t.ctx, by, { kind: 'BW', title, owner: 'me' }, `bw-${title}`)).key;
+    const [api, page] = [await made('Build the cart API'), await made('Show the cart')];
+    const outside = await made('Pick the cart store', bob.principal);
+    for (const k of [api, page]) await put(t.ctx, p, { item: k, plan }, `in-${k}`);
+    await orderPass(t.ctx, org);
+    const looks = async (): Promise<PlanLookJob[]> => (await t.ctx.db.query<{ payload: PlanLookJob }>("select payload from jobs where kind = 'job-plan' and state = 'queued' order by created_at")).map((r) => r.payload);
+    const planned = async (): Promise<unknown[]> => (await fires()).filter((f) => f.key?.startsWith('plan:')).map((f) => (f.event as { data: { trigger: unknown } }).data.trigger);
+    const [draft, ...more] = await looks();
+    expect([draft?.look, more]).toEqual(['waits', []]);
+    const first = await planLook(t.ctx, org, draft!);
+    expect(first.map((f) => f.install)).toEqual([planner.id]);
+    // The same set of work is never handed to a run twice.
+    expect((await planLook(t.ctx, org, draft!))[0]?.run).toBe(first[0]!.run!);
+    expect(await planned()).toEqual([{ on: 'plan', plan, look: 'waits', items: 2, read: `?plan: ${plan}` }]);
+    // Every open item waits, on work outside the plan that nobody moves: the running plan stopped.
+    await link(t.ctx, p, api, { rel: 'waits-on', target: outside }, 'w1');
+    await link(t.ctx, p, page, { rel: 'waits-on', target: api }, 'w2');
+    await move(t.ctx, p, plan, { to: 'running' }, 'run');
+    await orderPass(t.ctx, org);
+    await orderPass(t.ctx, org);
+    const stopped = (await looks()).find((l) => l.look === 'stalled');
+    expect(stopped?.shape).toMatch(/^[0-9a-f]{16}$/);
+    await planLook(t.ctx, org, stopped!);
+    await planLook(t.ctx, org, stopped!);
+    expect(await planned()).toEqual([{ on: 'plan', plan, look: 'waits', items: 2, read: `?plan: ${plan}` }, { on: 'plan', plan, look: 'stalled', items: 2, read: `?plan: ${plan}` }]);
   });
 });

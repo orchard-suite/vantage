@@ -7311,7 +7311,9 @@ policy.
   earlier `create` in the same proposal that makes a plan in a
   `<space>/plans` list; `place` as in `vantage_item`, last when left
   out; `plan: null` takes it out; guide#drafting-a-plan), `link`
-  (`remove: true` takes one away), `drop` (to the parked state its lifecycle's drop
+  (`remove: true` takes one away; a new `waits-on` may carry `why`, one
+  line; one that takes a `waits-on` away always waits for its person,
+  since what it held would start), `drop` (to the parked state its lifecycle's drop
   reaches), or `report` (VAN-3118: the item reported done, with a
   `note` that says why, required, and `proof`, each as a `proof` link
   takes it, except a commit: it names one the item already holds, as
@@ -7668,8 +7670,8 @@ Read them as text:
 Jobs Vantage ships (VAN-3216):
 
 - Vantage ships the jobs that work its own model: triage, intake,
-  recheck, close-shipped, showcase, goals, the program jobs, the whole
-  look, the briefing, the journal, and
+  recheck, close-shipped, showcase, goals, the program jobs, the
+  planner, the whole look, the briefing, the journal, and
   review. `vantage_read jobs` lists them; `jobs/<name>` reads one: its
   instructions, its trigger, the rubric its work is graded by, and, for
   a reader of the Jobs room, how its runs did here over the last 30
@@ -7840,6 +7842,14 @@ never fires a run (ORC-4007):
   for that version. Its trigger names `change`, `version`, `items`, and
   `read`. Turning it on judges what is stale there now
   (guide#the-recheck-job).
+- `{"on": "plan"}`, for a space job: a plan in the space whose graph
+  wants a reader (VAN-3211). It fires once for each set of work a draft
+  holds, 5 minutes after the last item joined it, when it holds two
+  open items or more; and once for each standstill of a running plan,
+  when every open item waits, none is at work, and nothing is asked of
+  its person. Its trigger names `plan`, `look` (`waits` or `stalled`),
+  `items`, and `read`. The same set of work, or the same standstill, is
+  never handed to a run twice (guide#the-planner-job).
 - `{"on": "released"}`, for a space job: when work in the space
   ships and nobody closed it (`is: released`, VAN-3129), 30 seconds
   after the write that made it, once with every item it has not handed
@@ -8209,6 +8219,21 @@ holds work or plans already gets none.
 - A wait you or a person took away stays away: the hub never writes it
   again, and it takes no wait away itself. Two items never wait on each
   other: the link that would close the loop is refused with both named.
+- Say why when you write a wait: `{"item": "SW-12", "link": {"rel":
+  "waits-on", "target": "SW-9", "why": "It calls the order status
+  endpoint, which SW-9 adds."}}`. `why` is one line, at most 200
+  characters, on a `waits-on` link alone. The plan shows it beside the
+  wait, and the item's history keeps it.
+- The planner job reads what the model cannot show (guide#the-planner-job):
+  where one is installed in the plan's space, it reads a draft's items
+  and the design of each epic they sit in, and writes the waits a
+  reader of that design would see. Two items in one epic, on one
+  feature, or in one file do not wait for that alone.
+- An agent working by itself never writes a wait a person took away
+  (403, and it stays away), and never takes a wait away from work an
+  open order carries: what it held would start, and a start is a
+  person's (VAN-3200). It proposes that instead, and a proposal that
+  takes a wait away waits for the item's person.
 - The hub orders a draft plan by itself: an item before everything
   that waits on it, then the item more open work waits behind, then
   `priority`, then the place it had. An item joined or moved with a
@@ -8901,6 +8926,10 @@ The journal job writes the turns a person started into their journal once their 
 ### The recheck job
 
 The recheck job judges approved work a change left stale, once for each change. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/recheck`.
+
+### The planner job
+
+The planner job reads a plan's graph: it writes the waits a reader of the design would see when a draft gains work, each with one line of why, and says what holds a running plan that stopped moving. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/planner`.
 
 ### The close-shipped job
 

@@ -20,6 +20,7 @@ export function triggerWords(t: JobTrigger, you = true, every = false): string {
   if (t.on === 'live') return 'gives Sprout its tools for each person who belongs to its space';
   if (t.on === 'review') return 'grades a sample of the work the jobs Vantage ships do here, against each job\'s rubric';
   if (t.on === 'stale') return 'runs once for each change that puts approved work here out of date';
+  if (t.on === 'plan') return 'runs when a draft plan here gains work, and when a running plan stops moving';
   if (t.on === 'released') return 'runs when work here ships and nobody closed it';
   if (t.on === 'intake') return 'runs when a request for this space comes in from another hub';
   if (t.on === 'showcase') return 'makes one showcase page for each finished item here that is owed one';

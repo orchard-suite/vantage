@@ -150,6 +150,7 @@ function firesWords(t: JobTrigger): string {
   if (t.on === 'nightly') return 'nightly';
   if (t.on === 'times') return 'at times they pick';
   if (t.on === 'stale') return 'when approved work goes out of date';
+  if (t.on === 'plan') return 'when a plan gains work or stops moving';
   if (t.on === 'released') return 'when work ships';
   if (t.on === 'intake') return 'when a request comes in from another hub';
   if (t.on === 'showcase') return 'when an item is owed a showcase';

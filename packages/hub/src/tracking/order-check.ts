@@ -66,6 +66,7 @@ import { carryWalkIn, isWalkIn } from './walk-in.ts';
 import { fusesFor } from './fuse.ts';
 import { CARRIES_TOUCHED, carriedPlan, endCarried, plansMoved } from './plan-run.ts';
 import { plansChanged } from './plan-graph.ts';
+import { queuePlanLook, standstill } from '../jobs/plan-queue.ts';
 import { ORDER_ITEMS } from './order-items.ts';
 import { WAKE_HELD } from './wake-hold.ts';
 import { programAhead, type ProgramFacts } from '../program/facts.ts';
@@ -293,6 +294,8 @@ interface Carried {
   /** Each item's stops, by key (order-tries.ts). */
   readonly tries: ReadonlyMap<string, number>;
   readonly done: boolean;
+  /** The order stopped moving: every open item waits, on work nobody moves, and nothing is asked. Each line is an item and what holds it. */
+  readonly stalled?: readonly string[];
   /** It has no items yet, and nothing changes. */
   readonly none?: true;
 }
@@ -471,7 +474,8 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
   if (placed.some((x) => x.whose === 'yours' && !said.has(x.line))) heard = true;
   // The conversation hears only of the four events, and of a worker on its own machine only it can open or wake.
   const speaks = heard || (where === undefined && (start.length > 0 || waking.length > 0));
-  return { log: news, parts, speaks, start, restart, nudge, look, ask, drop: [...drop.values()], move, tries, done: false };
+  const stalled = stuck && open.every((g) => g.waits) && !open.every(onProof) ? open.map((g) => `${g.key}>${g.stands.map((s) => s.key).sort().join(',')}`) : undefined;
+  return { log: news, parts, speaks, start, restart, nudge, look, ask, drop: [...drop.values()], move, tries, done: false, ...(stalled ? { stalled } : {}) };
 }
 
 /** What a program holds once an order closes: its next item, and each open item no initiative reaches; or that it holds nothing. */
@@ -551,6 +555,8 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
     for (const l of c.look) await enqueue(tx, { orgId, kind: 'order-pass', payload: { order: s.id, look: l.goal.id }, runAt: new Date(Date.now() + NUDGE_MINUTES * 60_000), dedupeKey: `order-look:${l.goal.id}:${l.position}` });
   });
   for (const g of c.drop) if (owner) await letGo(ctx, owner, order, g, Boolean(plan));
+  // A running plan that stopped moving gets a look from its space's planner (VAN-3211), once for this standstill.
+  if (plan && c.stalled) await queuePlanLook(ctx.db, orgId, { plan: plan.id, look: 'stalled', shape: standstill(c.stalled) });
   if (c.log.length && speaks) await wakeHub(ctx, order, parts);
   ctx.log.info('order.carried', { order: order.key, move: c.move, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, done: c.done });
 }

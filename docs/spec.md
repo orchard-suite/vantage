@@ -4594,7 +4594,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   is never written again, and the hub takes none away. It orders a
   draft: an item before everything that waits on it, then the item more
   open work waits behind, then priority, then the place it had, around
-  each item a person placed. Running a plan
+  each item a person placed. What the model cannot show is the planner
+  job's to read (`jobs/shipped/planner`, a space job on `{"on":
+  "plan"}`): a draft that gained work queues one look, held back five
+  minutes (`jobs/plan-queue.ts`), and the look fires each install in
+  the plan's space once for that set of work (`jobs/plan-look.ts`). The
+  run reads the items and their epics' designs and writes the waits a
+  reader would see, each with a `why` on the link's event. The order
+  check queues a second look when a running plan stops: every open item
+  waits, none is at work, and nothing is asked. That run writes one
+  proposal or one question, and starts nothing. A run working by itself
+  never writes a wait a person took away, and never takes one away from
+  work an open order carries; a proposal that takes one away waits for
+  its person (VAN-3200). Running a plan
   opens one order that waits on it and carries its work builders take:
   every piece that waits on nothing starts, first in the plan's order
   as places open under the builder limit; people's own

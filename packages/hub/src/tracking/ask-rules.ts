@@ -64,19 +64,28 @@ const started = (item: ItemState): boolean => item.class === 'in-progress' || (i
 
 /** The changes a proposal does only to file and size work: an agent's to make alone (VAN-3186 point 2). A move into now is never one: it waits on the owner (VAN-3164). */
 const FILING = new Set(['label', 'horizon', 'order', 'link']);
-const files = (c: { readonly do: string; readonly to?: unknown }): boolean => FILING.has(c.do) && !(c.do === 'horizon' && c.to === 'now');
+/** One change of a proposal as the rules read it. */
+export interface ProposalDoes {
+  readonly do: string;
+  readonly to?: unknown;
+  /** A `link` change takes a wait away: what it held may start, so it is its person's to accept (VAN-3200). */
+  readonly frees?: true;
+}
+const files = (c: ProposalDoes): boolean => FILING.has(c.do) && !(c.do === 'horizon' && c.to === 'now') && !c.frees;
 
 /** What each change of a proposal's block does, and where a horizon change moves its item; none when the block does not read. */
-export function proposalDoes(body: string): { readonly do: string; readonly to?: unknown }[] | undefined {
+export function proposalDoes(body: string): ProposalDoes[] | undefined {
   const m = /```proposal[^\n]*\n([\s\S]*?)\n```/.exec(body);
   if (!m) return undefined;
   try {
     const changes = (parse(m[1]!) as { changes?: unknown } | null)?.changes;
-    return Array.isArray(changes) && changes.length ? changes.map((c) => ({ do: String((c as { do?: unknown }).do), to: (c as { to?: unknown }).to })) : undefined;
+    return Array.isArray(changes) && changes.length ? changes.map((c) => change(c as Record<string, unknown>)) : undefined;
   } catch {
     return undefined;
   }
 }
+
+const change = (c: Readonly<Record<string, unknown>>): ProposalDoes => ({ do: String(c['do']), to: c['to'], ...(c['do'] === 'link' && c['rel'] === 'waits-on' && c['remove'] === true ? { frees: true as const } : {}) });
 
 /** Whether a turn needs the item's body for the rules: a proposal an agent filed. */
 export const bodyNeeded = (item: ItemState, def: Pick<KindDef, 'base' | 'root'>): boolean => rootOf(def) === 'proposal' && item.askerAgent !== null && item.class === 'not-started';

@@ -53,6 +53,8 @@ export type JobTrigger =
   | { readonly on: 'times'; readonly each: boolean }
   /** Approved work in the install's workspace left stale by a change: once for each change, at the version it has now (VAN-3111). Workspace jobs only. */
   | { readonly on: 'stale' }
+  /** A plan in the install's space whose graph wants a reader (VAN-3211): once for each set of work a draft holds, and once for each standstill of a running plan. Workspace jobs only. */
+  | { readonly on: 'plan' }
   /** Work in the workspace released with nobody closing it (VAN-3129): once for each item at each release, and again when it becomes an orphan. */
   | { readonly on: 'released' }
   /** A done item in the workspace owed its showcase (VAN-3143): once for each item, when the work under it has come to rest, and again when a piece finishes or a release lands under it. Workspace jobs only. */

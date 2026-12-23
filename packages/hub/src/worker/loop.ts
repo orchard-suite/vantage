@@ -22,6 +22,8 @@ import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
 import { lookAgain, nudgeRanOut, orderPass } from '../tracking/order-check.ts';
 import { liftEnded } from '../steering/lift.ts';
 import { stalePass } from '../jobs/stale.ts';
+import { planLook } from '../jobs/plan-look.ts';
+import type { PlanLookJob } from '../jobs/plan-queue.ts';
 import { releasedPass } from '../jobs/released.ts';
 import { intakePass } from '../jobs/intake.ts';
 import { showcasePass } from '../jobs/showcase.ts';
@@ -218,6 +220,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     // A cap that names what ends it lifts once that ends (VAN-3173).
     if (job.kind === 'steering-lift') return liftEnded(ctx, job.org_id);
     if (job.kind === 'job-stale') return stalePass(ctx, job.org_id);
+    // The planner's look at one plan (VAN-3211): a draft that gained work, or a running plan that stopped moving.
+    if (job.kind === 'job-plan') return planLook(ctx, job.org_id, job.payload as unknown as PlanLookJob);
     if (job.kind === 'job-released') return releasedPass(ctx, job.org_id);
     if (job.kind === 'job-intake') return intakePass(ctx, job.org_id);
     if (job.kind === 'job-showcase') return showcasePass(ctx, job.org_id);

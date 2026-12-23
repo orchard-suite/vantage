@@ -77,7 +77,7 @@ export async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record
       if (c.remove) return has ? [e({ type: 'unlinked', rel: c.rel, target })] : [];
       if (has) return [];
       const old = c.rel === 'part-of' ? s.links.find((l) => l.rel === 'part-of') : undefined;
-      return [...(old ? [e({ type: 'unlinked', rel: 'part-of', target: old.target })] : []), e({ type: 'linked', rel: c.rel, target })];
+      return [...(old ? [e({ type: 'unlinked', rel: 'part-of', target: old.target })] : []), e({ type: 'linked', rel: c.rel, target, ...(c.why && c.rel === 'waits-on' ? { why: c.why } : {}) })];
     }
     case 'drop': {
       if (s.state === r.to) return [];

@@ -186,6 +186,9 @@ describe('a plan', () => {
     await orderPass(ctx, w.p.orgId);
     expect(await waits()).toEqual([`${tune} on ${api}`]);
     expect(await w.inPlan(w.plan)).toEqual([page, api, tune, lone, w.one]);
+    // A run working by itself, as the planner job is, never writes the wait a person took away.
+    const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
+    expect(await w.refusal(link(ctx, alone, page, { rel: 'waits-on', target: api, why: 'It shows the cart the API serves.' }, 'g8'))).toContain('it stays away');
   });
 
   test('the hub orders only what no person placed and nothing closed, and gives a new rank only to what moves', () => {
@@ -290,6 +293,7 @@ describe('a plan', () => {
     const refused = await w.refusal(startItem(ctx, w.p, waits, false, 's1'));
     expect([refused.includes(`It waits on ${first} (Read the queue), which is not in Sprint 1`), refused.includes('Add it to the plan'), refused.includes('"start": "anyway"')]).toEqual([true, true, true]);
     const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
+    expect(await w.refusal(link(ctx, alone, waits, { rel: 'waits-on', target: first, remove: true }, 'a0'))).toContain('takes no wait away from work an open order carries');
     expect(await w.refusal(startItem(ctx, alone, waits, true, 'a1'))).toContain('an agent working by itself never starts an item past a warning');
     expect((await startItem(ctx, w.p, waits, true, 's2')).line).toBe(`${waits} starts now in Sprint 1, past what it waits on`);
     await pass();

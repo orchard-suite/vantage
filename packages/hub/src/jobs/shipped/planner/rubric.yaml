@@ -1,0 +1,6 @@
+version: 1
+criteria:
+  - { id: right-waits, weight: 4, met: "Each wait it wrote is one a reader of the design would see: the item cannot be built or proven until the other ships. It wrote no wait between items that only touch the same place." }
+  - { id: why, weight: 2, met: "Each wait carries one line that names what the item needs from the other." }
+  - { id: hands-off, weight: 2, met: "It took no wait away, moved no item, filled no plan, and started nothing. A stalled plan got one proposal or one question." }
+  - { id: small, weight: 1, met: "It read the plan's items and their epics' designs, and nothing else." }

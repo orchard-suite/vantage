@@ -50,7 +50,7 @@ const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('order'), item: z.string(), place: PlaceSchema }).strict(),
   // A plan's work (VAN-3211): the plan by its key or name, or the id of the change in this proposal that makes it; null takes the item out.
   z.object({ id: Id, do: z.literal('plan'), item: z.string(), plan: z.string().min(1).nullable(), place: PlaceSchema.optional() }).strict(),
-  z.object({ id: Id, do: z.literal('link'), item: z.string(), rel: z.enum(LINK_RELS), target: z.string(), remove: z.boolean().optional() }).strict(),
+  z.object({ id: Id, do: z.literal('link'), item: z.string(), rel: z.enum(LINK_RELS), target: z.string(), remove: z.boolean().optional(), why: z.string().trim().min(1).max(200).optional() }).strict(),
   z.object({ id: Id, do: z.literal('drop'), item: z.string(), note: z.string().max(4_000, tooLongError('note', `a note is at most 4000 characters`)).optional() }).strict(),
   z.object({ id: Id, do: z.literal('report'), item: z.string(), note: z.string().trim().min(1, 'a report says why the work is done').max(4_000, tooLongError('note', `a note is at most 4000 characters`)), proof: z.array(z.string().max(300)).max(20).default([]) }).strict(),
   z.object({ id: Id, do: z.literal('promote'), item: z.string(), criterion: z.union([z.number().int().min(1), z.string()]), kind: z.string().optional() }).strict(),
@@ -262,7 +262,7 @@ export function changeLine(r: Resolved): string {
       return `${c.id}  ${s.key} plan: ${r.planning?.from ?? 'none'} → ${into}${c.place ? `, ${typeof c.place === 'string' ? c.place : 'before' in c.place ? `before ${c.place.before}` : `after ${c.place.after}`}` : ''}`;
     }
     case 'link':
-      return `${c.id}  ${s.key} ${c.remove ? 'no longer ' : ''}${c.rel} ${c.target}`;
+      return `${c.id}  ${s.key} ${c.remove ? 'no longer ' : ''}${c.rel} ${c.target}${c.why ? `: ${c.why}` : ''}`;
     case 'drop':
       return `${c.id}  ${s.key} dropped: ${s.state} → ${r.to}${c.note ? ` (${c.note.split('\n')[0]!.slice(0, 120)})` : ''}`;
     case 'promote':
