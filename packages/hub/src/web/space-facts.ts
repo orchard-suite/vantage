@@ -7,7 +7,7 @@
  * program read of the scope it serves (VAN-0003), and room.ts and
  * overview.ts for the space's own parts.
  */
-import { ordersView, type OrdersView } from './orders-model.ts';
+import { ordersOf, ordersView, type OrdersView } from './orders-model.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -240,13 +240,13 @@ async function underRows(ctx: AppContext, p: Principal, view: ProgramView, also?
   const spaces = await servingSpaces(ctx, p, first.filter((r) => r.quiet !== 'no space').map((r) => r.scope));
   // Each space's own work, and whether its tree lines anything up, is one program read for them all.
   const serves = [...new Set([...spaces.values()].flatMap((s) => (s.b.serves ? [s.b.serves] : [])))];
-  const [own, lined] = await Promise.all([programFactsOf(ctx, p, [...new Set([...serves, ...(also ? [also] : [])])], new Date(), true), linesUpOf(ctx, p, serves)]);
+  const [own, lined, orders] = await Promise.all([programFactsOf(ctx, p, [...new Set([...serves, ...(also ? [also] : [])])], new Date(), true), linesUpOf(ctx, p, serves), ordersOf(ctx, p, [...spaces.values()].map((s) => s.ws.id))]);
   const shown = await Promise.all(
     first.map(async (r) => {
       const s = spaces.get(r.scope);
       if (!s) return r;
       const facts = s.b.serves ? own.get(s.b.serves) : undefined;
-      const next = await firstMove(ctx, p, s.ws, s.b, { ...(facts ? { facts } : {}), lined: !!facts?.roadmap.length || (!!s.b.serves && lined.has(s.b.serves)) });
+      const next = await firstMove(ctx, p, s.ws, s.b, { ...(facts ? { facts } : {}), lined: !!facts?.roadmap.length || (!!s.b.serves && lined.has(s.b.serves)), orders: orders.get(s.ws.id)! });
       return { ...r, ...(next ? { next } : {}), href: `/w/${encodeURIComponent(s.ws.slug)}` };
     }),
   );

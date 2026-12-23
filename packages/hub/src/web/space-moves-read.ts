@@ -78,7 +78,7 @@ export interface FirstMove {
  * comes read already, with other spaces': `facts` of its own work, and
  * whether its tree lines anything up.
  */
-export async function firstMove(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, b: MovesBasics, read: { readonly facts?: ProgramFacts; readonly lined: boolean }): Promise<FirstMove | undefined> {
+export async function firstMove(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, b: MovesBasics, read: { readonly facts?: ProgramFacts; readonly lined: boolean; readonly orders?: OrdersView }): Promise<FirstMove | undefined> {
   const { facts, lined } = read;
   const work = b.kinds.filter((k) => !isGoal(k.definition));
   const keepsGoals = spaceHolds(ws, b.kinds).goals;
@@ -86,7 +86,7 @@ export async function firstMove(ctx: AppContext, p: Principal, ws: AccessibleWor
   const year = Number(today.slice(0, 4));
   const [asks, orders, goals] = await Promise.all([
     roomAsks(ctx, p, work, b.registries),
-    ordersView(ctx, p, { workspace: ws.id }),
+    read.orders ? Promise.resolve(read.orders) : ordersView(ctx, p, { workspace: ws.id }),
     keepsGoals ? roomGoals(ctx, p, ws.slug) : Promise.resolve(undefined),
   ]);
   const pace = goals ? paceGoals(goals, today) : undefined;
