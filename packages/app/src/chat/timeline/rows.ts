@@ -275,8 +275,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
       if (row) rows.push(row);
     }
 
-    // A turn that has shown nothing yet, or a message its turn has not started on, still says Sprout is at work.
-    if (working && activeAnchorId === undefined && (active !== undefined || last === undefined || last.kind === 'message')) rows.push(workingRow);
+    // A turn that has shown nothing yet, or a message its turn has not started on, still says Sprout is at work; while its host opens, the line under the conversation says that instead.
+    if (working && conversation.opening === undefined && activeAnchorId === undefined && (active !== undefined || last === undefined || last.kind === 'message')) rows.push(workingRow);
     if (active && activeWork.failed) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID, groupId: activeWork.failed.groupId, expanded: activeWork.failed.expanded }, ...activeWork.failed.rows);
     else if (active && answersOnly) {
       // Its replies wait for the turn to end, so the turn's newest line stands in for them, unless a question waits on the person.

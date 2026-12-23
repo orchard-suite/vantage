@@ -2523,6 +2523,10 @@ export interface IndexTarget {
   sleeps loses nothing. While the hub has not heard from the machine for
   45 seconds and a message or a turn waits on it, the conversation says
   it waits on the machine, and says so no more once the machine is back.
+  While a conversation opens on its host, its agent not yet begun, it
+  says the sandbox is being set up, or the agent is starting on the
+  machine, in place of "Working"; once the host says it is open, the
+  agent's work shows as it comes.
   A runner that starts again holds nothing open: a turn that was under
   way reads as failed, and the next message resumes the session the
   runner kept. With the setting off no machine is named or listed, no

@@ -5,6 +5,7 @@
  * rows above say what happened; these say what is true this minute.
  */
 import type { QueueWait, TurnLimit } from '../../../../hub/src/sprout/contract.ts';
+import { SHARED_PLACE } from '../../../../hub/src/sprout/place-picks.ts';
 import { lastLimit, type Conversation } from '../state/conversation.ts';
 import type { StreamStatus } from '../state/store.ts';
 import { isSubagentCall, subagentOf, type Subagent } from './subagents.ts';
@@ -46,6 +47,10 @@ const WAITS: Readonly<Record<QueueWait, NowLine>> = {
 /** The conversation runs on a machine of its person's own, and the hub cannot reach the machine now. */
 const waitsOnMachine = (machine: string): NowLine => ({ id: 'line:host', title: `Waiting on ${machine}`, description: 'This conversation runs there. It goes on when the machine is awake and online.' });
 
+/** The conversation opens on its host, and its agent has not begun: a sandbox can take minutes to set up the first time. */
+const opensOn = (on: string): NowLine =>
+  on === SHARED_PLACE ? { id: 'line:opening', title: 'Setting up the sandbox', description: 'Sprout starts once it is ready. The first time can take a few minutes.' } : { id: 'line:opening', title: `Starting on ${on}`, description: 'This conversation runs there. It goes on once its agent is up.' };
+
 export function deriveThreadNow(conversation: Conversation | undefined): ThreadNowLines {
   if (!conversation) return NOTHING;
   const asked = conversation.state === 'waiting' && conversation.entries.some((entry) => entry.kind === 'ask' && entry.answer === undefined);
@@ -60,7 +65,7 @@ export function deriveThreadNow(conversation: Conversation | undefined): ThreadN
   });
   return {
     background,
-    line: conversation.waitsOn !== undefined ? waitsOnMachine(conversation.waitsOn) : waits === undefined ? null : WAITS[waits],
+    line: conversation.waitsOn !== undefined ? waitsOnMachine(conversation.waitsOn) : conversation.opening !== undefined ? opensOn(conversation.opening) : waits === undefined ? null : WAITS[waits],
     limit: limit === undefined ? null : LIMITS[limit],
     attention: asked ? { id: 'attention:ask', title: 'Sprout is waiting for your answer' } : held > 0 ? { id: 'attention:act', title: held === 1 ? 'One act waits for your Send' : `${held} acts wait for your Send` } : null,
     work: newest === undefined ? null : running.length === 1 ? { id: 'background-work', title: `Running · ${newest.description}` } : { id: 'background-work', title: `${running.length} tasks running in the background`, description: newest.description },
