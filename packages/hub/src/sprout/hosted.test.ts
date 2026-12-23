@@ -9,7 +9,7 @@ import { ANA, BEN, CODER, HELD, hostBench, ITEM, JOB, MACHINE, SHARED, UNHOSTED 
 import { sendFires } from '../jobs/runner.ts';
 import { sharedLineLive } from '../jobs/conversation.ts';
 import { RUN_RESUMED, RUN_STARTED } from './about.ts';
-import { tellAway } from './hosted.ts';
+import { tellAway } from './hosted-away.ts';
 import { claimTurn } from './slots.ts';
 import { until } from './testing.ts';
 
@@ -270,7 +270,7 @@ describe('a host of another release (ORC-0077, "How the contract grows")', () =>
     await line.close();
     const hello = { hello: 2, agent: 'newer', person: 'ana@example.com', can: ['model', 'persona', 'files', 'dreams'], cannot: ['steer', 'fly'] };
     expect((await post([hello])).status).toBe(200);
-    expect(hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body)).toEqual([{ machine: MACHINE, agent: 'newer', can: ['model', 'persona'], here: true }]);
+    expect(hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body)).toEqual([{ machine: MACHINE, agent: 'newer', can: ['files', 'model', 'persona'], here: true }]);
     expect(await h.t.ctx.db.query('select can, cannot from sprout_hosts')).toEqual([{ can: ['files', 'model', 'persona'], cannot: ['steer'] }]);
     // The hub sends a host only what it named: files go to a host that named them, and to no other.
     const send: Omit<Extract<Command, { do: 'send' }>, 'id'> = { do: 'send', conversation: c.id, turn: 'trn_1', message: 'msg_1', words: 'Hi', files: [picture] };

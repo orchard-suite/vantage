@@ -8,7 +8,7 @@
  * session, cannot be gone back to.
  */
 import type { AppContext } from '../context.ts';
-import type { Db } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import { copyAttachments } from './attachments.ts';
 import { SIDE_CHAT_TITLE, type EventBody } from './contract.ts';
@@ -94,7 +94,9 @@ export async function forkConversation(ctx: Pick<AppContext, 'db' | 'blob'>, own
   const point = end?.body.kind === 'turn.ended' ? end.body.point : undefined;
   // The point holds only while the session that wrote it is the conversation's own.
   const later = rows.filter((r) => end && Number(r.seq) > Number(end.seq)).map((r) => r.body);
-  if (!end || !point || !source.session_id || later.some((b) => (b.kind === 'sent' && b.fresh) || (b.kind === 'rewound' && b.point === null))) throw new HttpError(409, 'that answer cannot be forked');
+  // A conversation on a host goes on from the session its host keeps; the hub's own from the one it keeps.
+  const session = source.host === null ? source.session_id : ((await maybe<{ session: string | null }>(ctx.db, 'select session from sprout_hosted where conversation_id = $1', [source.id]))?.session ?? null);
+  if (!end || !point || !session || later.some((b) => (b.kind === 'sent' && b.fresh) || (b.kind === 'rewound' && b.point === null))) throw new HttpError(409, 'that answer cannot be forked');
   const copied = rows
     .filter((r) => Number(r.seq) <= Number(end.seq) && !LEFT.has(r.body.kind))
     .map((r): EventBody => {
@@ -103,11 +105,12 @@ export async function forkConversation(ctx: Pick<AppContext, 'db' | 'blob'>, own
       return rest;
     });
   const title = side ? SIDE_CHAT_TITLE : `${source.title} fork`.slice(0, 200);
-  const fork = await createConversation(ctx.db, owner, source.model);
-  await ctx.db.query('update sprout_conversations set session_id = $2, forked_from = $3, side = $4 where id = $1', [fork.id, source.session_id, source.id, side]);
+  // The copy runs where its source does, on the same picks; on a host its first open goes on from the source's session at the point (hosted.ts).
+  const fork = await createConversation(ctx.db, owner, source.model, source.host ?? undefined, source.template ?? undefined);
+  await ctx.db.query('update sprout_conversations set session_id = $2, forked_from = $3, side = $4, effort = $5, persona = $6 where id = $1', [fork.id, source.host === null ? session : null, source.id, side, source.effort, source.persona]);
   await copyAttachments(ctx.blob, source.id, fork.id);
   await append(ctx.db, fork.id, [...copied, { kind: 'forked', from: source.id, title: source.title, point }, { kind: 'titled', title }, { kind: 'state', state: 'done' }]);
-  return { ...fork, title, session_id: source.session_id, forked_from: source.id, side };
+  return { ...fork, title, session_id: source.host === null ? session : null, forked_from: source.id, side, effort: source.effort, persona: source.persona };
 }
 
 /** How the next turn's session starts: from the latest point gone back to, or the fork's, unless a turn already started after it. */

@@ -19,6 +19,8 @@ import { liveBack } from '../live/session.ts';
 import { sharedBack } from '../sprout/shared-back.ts';
 import { keepFiles, keptFiles } from '../sprout/kept-files.ts';
 import { HeldSchema, holdHosted } from '../sprout/host-acts.ts';
+import { keepShownPicture, sharedAttachment, sharedMcp } from '../sprout/shared-tools.ts';
+import { ATTACHMENT_MAX_BYTES } from '../sprout/contract.ts';
 import { personalTools, setSwitch, switchBack, switchEvents, SwitchSchema } from '../live/switches.ts';
 
 export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
@@ -60,6 +62,23 @@ export function liveRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
 
   reg.add({ method: 'post', path: '/sprout/shared/{id}/acts', summary: "Hold an act of a person's own conversation on the shared host for their Send (GRF-2014): the runtime's gate holds a served tool's act by its shape and hands the hub its inputs, which show as a card. Send hands them back to the runtime to make once; Cancel tells it to forget. Only the runtime's own agent or an admin holds one", tag: 'jobs', body: { act: "the runtime's id for the act", tool: 'the served tool', description: 'what the tool says of itself', inputs: 'the call: method, path, query, and body' }, responses: { '409': "a job's conversation, one no longer on the shared host, or one that holds too many cards" } });
   app.post('/sprout/shared/:id/acts', async (c) => c.json(await holdHosted(ctx, principal(c), c.req.param('id'), await body(c, HeldSchema))));
+
+  reg.add({ method: 'get', path: '/sprout/shared/{id}/attachments/{file}', summary: "One file a person sent with a message of their conversation on the shared host, as the runtime puts it in the sandbox's work folder before the message goes in, or a picture a tool handed its agent (ORC-0063 point 11). Only the runtime's own agent or an admin takes one", tag: 'jobs', responses: { '404': 'no such file', '409': "a job's conversation, or one no longer on the shared host" } });
+  app.get('/sprout/shared/:id/attachments/:file', async (c) => {
+    const f = await sharedAttachment(ctx, principal(c), c.req.param('id'), c.req.param('file'));
+    return new Response(f.bytes.slice(), { headers: { 'content-type': f.type, 'content-length': String(f.bytes.length) } });
+  });
+
+  reg.add({ method: 'post', path: '/sprout/shared/{id}/pictures', summary: "Keep a picture a tool handed the agent of a conversation on the shared host, before the event that names it (docs/host-contract.md, No bytes on the line): the body is the picture, its type the content type. Answers the file as the event names it, by its path here. Only the runtime's own agent or an admin keeps one", tag: 'jobs', responses: { '200': 'the file: name, type, size, and path', '413': 'too large', '415': 'not a picture the chat shows' } });
+  app.post('/sprout/shared/:id/pictures', async (c) => {
+    const size = Number(c.req.header('content-length') ?? '0');
+    if (size > ATTACHMENT_MAX_BYTES.image) throw new HttpError(413, 'too large');
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    return c.json(await keepShownPicture(ctx, principal(c), c.req.param('id'), c.req.header('content-type') ?? '', bytes));
+  });
+
+  reg.add({ method: 'post', path: '/sprout/shared/{id}/mcp', summary: "Sprout's own tools for a person's conversation on the shared host, as MCP over streamable HTTP, stateless (ORC-0063 point 11): what Sprout shows, and for a Platform admin's conversation the secret ask. The runtime's gate hands each call of the sandbox's agent here. Only the runtime's own agent or an admin calls them", tag: 'jobs', responses: { '409': "a job's conversation, or one no longer on the shared host" } });
+  app.post('/sprout/shared/:id/mcp', async (c) => sharedMcp(ctx, principal(c), c.req.param('id'), c.req.raw));
 
   return app;
 }

@@ -17,7 +17,7 @@ import { waitsAlone } from '../live/hub-tools.ts';
 import { bare } from '../testing.ts';
 import { SPROUT_TOOLS } from './engine.ts';
 import { webDoor, WEB_TOOLS } from './web.ts';
-import { CHIEF_OF_STAFF, NO_LAYERS, sproutInstructions } from './instructions.ts';
+import { CHIEF_OF_STAFF, NO_LAYERS, sandboxKernel, sproutInstructions } from './instructions.ts';
 import { sproutServer } from './tool-asks.ts';
 
 const PIN = join(import.meta.dir, 'evals', 'surface.json');
@@ -43,6 +43,9 @@ async function surface(): Promise<Record<string, unknown>> {
       layers: hash(sproutInstructions({ ...person, standing: 'Answer in French.', layers: { estate: 'Answer in English.', workspaces: [{ slug: 'shop', name: 'Shop', text: 'Call orders tickets.' }] } })),
       // The day's conversation: the chief of staff skill that ships with Vantage (VAN-5042 point 17).
       chief: hash(sproutInstructions({ ...person, chief: CHIEF_OF_STAFF })),
+      // A conversation in a sandbox reads the same kernel back, for the place it runs in (shared-back.ts).
+      sandbox: hash(sandboxKernel(person)),
+      sandboxWeb: hash(sandboxKernel({ ...person, web: true, chief: CHIEF_OF_STAFF })),
     },
     claudeCode: [...SPROUT_TOOLS],
     // The web, where an estate turns it on (VAN-5042 point 18): its tools and what Sprout is told of them.

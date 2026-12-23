@@ -7,7 +7,7 @@
  */
 import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
-import { badRequest } from '../http.ts';
+import { badRequest, HttpError } from '../http.ts';
 import type { Usable } from '../catalog/templates.ts';
 import { openingOf, RUN_RESUMED, RUN_STARTED, STEP_OPENED } from './about.ts';
 import { onItem } from './on-item.ts';
@@ -15,6 +15,7 @@ import type { AboutRef, Effort, EventBody } from './contract.ts';
 import { advance } from './hosted.ts';
 import { canAt, firstMachine, heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
 import { readPrefs } from '../prefs/repo.ts';
+import { personPrincipal } from '../models/desk.ts';
 import { heldTemplate } from '../catalog/templates.ts';
 import { pickModel } from './model-pick.ts';
 import { openPersonas } from './persona-follow.ts';
@@ -76,6 +77,18 @@ export async function defaultPlace(ctx: AppContext, p: Principal, o: Owner, shar
   const own = shared ? undefined : await firstMachine(ctx.db, o, prefs['sprout.host']);
   if (own) return { host: own };
   return s.hostTemplate ? { host: SHARED_HOST, template: await heldTemplate(ctx, p, s.hostTemplate) } : {};
+}
+
+/** Where a conversation the hub opens for its person runs, as defaultPlace says; none for a person who is gone or switched off. */
+export async function placeOfPerson(ctx: AppContext, o: Owner): Promise<{ readonly p: Principal; readonly place: Place } | undefined> {
+  const p = await personPrincipal(ctx.db, o.userId);
+  if (!p) return undefined;
+  // A template the hub cannot settle now leaves the conversation in the hub, as a chat that names no place does.
+  const place = await defaultPlace(ctx, p, o).catch((err: unknown): Place => {
+    if (err instanceof HttpError) return {};
+    throw err;
+  });
+  return { p, place };
 }
 
 /**

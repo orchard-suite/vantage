@@ -29,6 +29,10 @@ export const ASKS = {
     `Use your shell tool with run_in_background set to true to run exactly this command: sleep ${LATER_SECONDS} && echo ${word}\nThen reply STARTED and end your turn. When the command finishes, reply with its output and nothing else.`,
 } as const;
 
+/** The head the hub puts on a message for the shared host: the day, then the page its person is on, each in brackets, and a blank line. */
+const HEAD = /^\[[^\n]*\]\n(?:\[[^\n]*\]\n)*\n/;
+const ownWords = (message: string): string => message.replace(HEAD, '');
+
 const REPLY = /^Reply with exactly this one word and nothing else: (\S+)$/;
 const SHELL = /: echo (\S+)$/;
 const LATER = /: sleep \d+ && echo (\S+)\n/;
@@ -57,9 +61,13 @@ export type Script = { readonly say: string } | { readonly count: number } | { r
  * word of the first `reply` ask among `said`, the messages the session
  * was sent before this one, or NOTHING with none. Anything else is
  * answered OK. A steer into a turn is read before the turn's next piece:
- * the turn goes on as that message's own ask, by the same rule.
+ * the turn goes on as that message's own ask, by the same rule. A message
+ * the hub heads with the day and the page its person is on is read from
+ * the words after that head.
  */
-export function scripted(words: string, said: readonly string[]): Script {
+export function scripted(message: string, earlier: readonly string[]): Script {
+  const words = ownWords(message);
+  const said = earlier.map(ownWords);
   const reply = REPLY.exec(words);
   if (reply) return { say: reply[1]! };
   if (words === ASKS.long) return { count: LONG_COUNT };

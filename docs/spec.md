@@ -2512,7 +2512,27 @@ export interface IndexTarget {
   agent begins itself, when work it left running ends, lands in the
   conversation like any other. Such a conversation takes words and a
   stop: files, a fork, a rewind, and a choice of model or mode are
-  refused, since the session is the machine's. The machine calls out and
+  refused, since the session is the machine's. A conversation in a
+  sandbox on the shared host does what Graft named in its hello
+  (`sprout/abilities.ts`): the files its person sends reach the sandbox's
+  work folder by their path at the hub; going back to before a message,
+  a side chat, and going on with a turn cut short go on from the point
+  the host named at each turn's end, which the hub keeps and never reads;
+  a turn stops at the hub's money and step limits (`SPROUT_TURN_USD`,
+  `SPROUT_TURN_STEPS`), which its send carries, and its end says which; a
+  Platform admin's Sprout asks for a secret on the private card, whose
+  value goes to the sealed store alone; Sprout's own tools (what it shows,
+  and the page acts) are served to the sandbox as MCP
+  (`/sprout/shared/{id}/mcp`), and each message carries the day and the
+  page its person is on; each turn keeps its full record (tool counts,
+  suggestions, tasks, compaction, usage limits, pictures by path, and the
+  journal line); and Sprout's own instructions are the hub's one kernel,
+  read back as the conversation's `chat` (`sprout/shared-back.ts`), so no
+  template holds a copy. A web fetch there goes through Graft's gate,
+  under the estate's web settings, which the read-back carries. `@Sprout`
+  in a comment, and a chief of staff's wake, open or reach the
+  conversation where a chat that names no place runs, and its host hears
+  the message at once. The machine calls out and
   the hub never calls in: its listener holds a line, commands down one
   event stream and what the host says up as lines
   (`/api/v1/hosts/<machine>/frames`), acting as the person, so a machine

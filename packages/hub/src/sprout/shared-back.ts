@@ -21,7 +21,8 @@ import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
 import { personStack } from './stack.ts';
-import { chatText } from './chat-facts.ts';
+import { NO_LAYERS, sandboxKernel } from './instructions.ts';
+import { sproutSettings, type WebSettings } from './settings.ts';
 import { chiefOfStaff } from './skills/chief.ts';
 import { pickModel } from './model-pick.ts';
 
@@ -60,8 +61,12 @@ export interface SharedBack {
   readonly model: string;
   /** How hard its model thinks, where its person picked; none is the model's own. */
   readonly effort?: string;
-  /** What the chat that draws its words is, and its role in its person's conversation for the day (chat-facts.ts); Graft adds it after its template's words, before the stack. None for a job, which no chat draws. */
+  /** Whether its agent holds Sprout's own tools, which the hub serves at /sprout/shared/{id}/mcp: a person's own conversation does, a job's does not. */
+  readonly sprout: boolean;
+  /** Sprout's own instructions, with the chat that draws its words and its role in its person's conversation for the day (instructions.ts); Graft adds them after its template's words, before the stack. None for a job, which no chat draws. */
   readonly chat?: string;
+  /** The web as the estate turned it on for Sprout: Graft's gate fetches a page only while it is on, and only on a site the lists let through. None for a job, whose template says. */
+  readonly web?: WebSettings;
   /** Its person's stack of instructions, as its session opens, with each part's layer, name, and version; none for a job. */
   readonly stack?: { readonly text: string; readonly version: string; readonly parts: readonly { readonly layer: string; readonly name: string; readonly version: string }[] };
 }
@@ -79,7 +84,9 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona }) : undefined;
-  const chat = person ? chatText(r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined) : undefined;
+  const web = person ? (await sproutSettings(ctx.db, p.orgId)).web : undefined;
+  const who = person ? await maybe<{ name: string; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, email, system_role = 'platform' as admin from users where id = $1", [r.user_id]) : undefined;
+  const chat = person ? sandboxKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: '', layers: NO_LAYERS, web: web?.on ?? false, chief: r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined }) : undefined;
   // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
   const model = person ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
   return {
@@ -89,6 +96,8 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
     budget_usd: usd,
     model,
     ...(r.effort && !job ? { effort: r.effort } : {}),
+    sprout: person !== undefined,
+    ...(web ? { web } : {}),
     ...(job ? { job: { ...job, budget_usd: usd } } : {}),
     ...(chat ? { chat } : {}),
     ...(stack?.text ? { stack: { text: stack.text, version: stack.version, parts: stack.parts.map(({ layer, name, version }) => ({ layer, name, version })) } } : {}),
