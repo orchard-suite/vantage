@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.167.3](https://github.com/orchard-suite/vantage/compare/v7.167.2...v7.167.3) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** start a sandbox chat on first send ([301255b](https://github.com/orchard-suite/vantage/commit/301255b883744ae84588da059d61525d1a21eb19))
+
 ## [7.167.2](https://github.com/orchard-suite/vantage/compare/v7.167.1...v7.167.2) (2026-12-23)
 
 ### Bug Fixes
