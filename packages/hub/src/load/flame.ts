@@ -11,7 +11,7 @@ import type { CheckState } from './checks.ts';
 import { NO_AREA } from './load.ts';
 import { count, said, took } from './signals.ts';
 import { AREA_WORDS, type AreaName, type LoadView } from './view.ts';
-import { AREAS } from './work.ts';
+import { AREAS, type Part } from './work.ts';
 
 export const FLAME_BY = ['db', 'hub', 'statements'] as const;
 export type FlameBy = (typeof FLAME_BY)[number];
@@ -28,7 +28,7 @@ const INSIDE = { from: 0.04, keep: 3, share: 0.012 };
 /** How many lines a block's table lists. */
 const LINES = 4;
 const SQL_SHOWN = 200;
-const PART_WORDS: Record<string, string> = { db: 'Database', pool: 'Waiting for a connection', files: 'File store', render: 'Drawing', search: 'Search', outbound: 'Calls out', own: "The hub's own code" };
+const PART_WORDS: Record<Part | 'own', string> = { db: 'Database', pool: 'Waiting for a connection', files: 'File store', render: 'Drawing', search: 'Search', outbound: 'Calls out', own: "The hub's own code" };
 
 export interface FlameLine {
   readonly what: string;
@@ -130,7 +130,7 @@ export async function loadFlame(ctx: Pick<AppContext, 'dbRead'>, v: Pick<LoadVie
   const top = (s: WorkSum): [string, Sum & { w: number }][] => [...s.inside].sort((a, b) => b[1].w - a[1].w);
   const ids = by === 'hub' ? [] : [...new Set(shown.flatMap((a) => a.works.flatMap(([, s]) => top(s).slice(0, LINES).map(([id]) => id))))].filter(Boolean);
   const sql = new Map(ids.length ? (await ctx.dbRead.query<{ id: string; sql: string }>('select id, sql from load_statements where id = any($1::text[])', [ids])).map((r) => [r.id, r.sql]) : []);
-  const named = (key: string): string => (by === 'hub' ? (PART_WORDS[key] ?? key) : !key ? 'other statements' : (sql.get(key)?.slice(0, SQL_SHOWN) ?? `statement ${key}`));
+  const named = (key: string): string => (by === 'hub' ? (PART_WORDS[key as Part | 'own'] ?? key) : !key ? 'other statements' : (sql.get(key)?.slice(0, SQL_SHOWN) ?? `statement ${key}`));
 
   const checks = new Map(v.checks.filter((c) => c.work).map((c) => [c.work!, c]));
   const what = BY_WORDS[by].of;

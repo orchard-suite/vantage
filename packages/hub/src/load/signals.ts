@@ -7,7 +7,7 @@
 import type { Budget, BudgetKind } from './budgets.ts';
 import { FAMILIES, worstFirst, type Check, type FamilyId, type Unit } from './checks.ts';
 import type { SplitLine } from './view.ts';
-import { PARTS } from './work.ts';
+import { PARTS, type Part } from './work.ts';
 
 /** At or past its budget, or outside its own normal. */
 export type SignalLevel = 'over' | 'off';
@@ -70,7 +70,7 @@ export function splitSaid(s: SplitLine | undefined): string {
   const parts = [...PARTS, 'own' as const].map((p) => [p, s.parts[p] ?? 0] as const).filter(([, ms]) => ms > 0).sort((a, b) => b[1] - a[1]);
   const top = parts[0];
   if (!top) return '';
-  const word: Record<string, string> = { db: 'the database', files: 'the file store', render: 'drawing', search: 'search', outbound: 'calls out', own: "the hub's own code" };
+  const word: Record<Part | 'own', string> = { db: 'the database', pool: 'the wait for a database connection', files: 'the file store', render: 'drawing', search: 'search', outbound: 'calls out', own: "the hub's own code" };
   const each = s.work.startsWith('job:') ? 'a run' : 'a call';
   const per = top[1] / s.count;
   const wall = s.ms / s.count;
