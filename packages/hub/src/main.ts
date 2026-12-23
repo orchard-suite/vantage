@@ -10,7 +10,7 @@ import { setTimeZone } from './day.ts';
 import { setHubDay } from './db/hub-day.ts';
 import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
-import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeCards, observeOrders, observeSpend, observeSproutMeasures, observeSprout } from './metrics.ts';
+import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeCards, observeOrders, observePlans, observeSpend, observeSproutMeasures, observeSprout } from './metrics.ts';
 import { line } from './sprout/slots.ts';
 import { createSproutEngine } from './sprout/engine.ts';
 import { withHosts } from './sprout/hosted-engine.ts';
@@ -137,6 +137,7 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   observeModels(gauges);
   observeSpend(gauges);
   observeOrders(gauges);
+  observePlans(gauges);
   observeCards(gauges);
   observeSproutMeasures(gauges);
   if (config.INDEX_TARGET) observeIndex(gauges);
