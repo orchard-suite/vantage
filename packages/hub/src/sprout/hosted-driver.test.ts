@@ -114,6 +114,45 @@ describe("the hub's side of the host contract", () => {
     expect(await b.verbs()).toEqual([]);
   });
 
+  test('a batch is taken by conversation: each chat\'s events in it are one write however the host mixed them, an answer goes in order with its chat, and the hub says it takes merged text', async () => {
+    const b = await byHand();
+    // Three chats open on the machine, each with a turn under way.
+    const chats = [b.c, await b.h.open(ANA), await b.h.open(ANA)];
+    const turns: string[] = [await b.begin('first')];
+    for (const c of chats.slice(1)) {
+      await b.h.say(ANA, c.id, 'hello');
+      const rows = await until(() => b.h.waiting(ANA), (r) => r.some((x) => x.command.do === 'start' && (x.command as { conversation?: string }).conversation === c.id));
+      const start = rows.find((x) => x.command.do === 'start' && (x.command as { conversation?: string }).conversation === c.id)!;
+      await b.up(b.ok(start, { session: `ses_${c.id}`, at: 0 }));
+      const sends = await until(() => b.h.waiting(ANA), (r) => r.some((x) => x.command.do === 'send' && (x.command as { conversation?: string }).conversation === c.id));
+      const send = sends.find((x) => x.command.do === 'send' && (x.command as { conversation?: string }).conversation === c.id)! as { id: string; command: { turn?: string } };
+      await b.up(b.ok(send));
+      turns.push(send.command.turn!);
+    }
+    const frame = (i: number, n: number, e: object, more: object = {}) => ({ conversation: chats[i]!.id, n, event: e, ...more });
+    const writes = { n: 0 };
+    const db = b.h.t.ctx.db;
+    const transaction = db.transaction.bind(db);
+    db.transaction = ((fn: Parameters<typeof transaction>[0]) => {
+      writes.n += 1;
+      return transaction(fn);
+    }) as typeof db.transaction;
+    const mixed: object[] = [];
+    for (let k = 0; k < 4; k++) for (let i = 0; i < 3; i++) mixed.push(k === 0 ? frame(i, 1, { kind: 'turn.started', turn: turns[i], message: '', model: 'scripted' }) : frame(i, k + 1, { kind: 'text', turn: turns[i], block: 0, delta: String(k) }));
+    const answered = await b.up(...mixed);
+    db.transaction = transaction;
+    expect(answered.body).toEqual({ ok: true, takes: ['merged'] });
+    expect(writes.n).toBe(3);
+    for (const c of chats) expect(b.h.said(await b.h.events(c.id))).toEqual(['123']);
+
+    // Pieces merged into one frame are taken as their places; one that begins among those taken asks for what follows.
+    await b.up(frame(0, 7, { kind: 'text', turn: turns[0], block: 0, delta: '456' }, { from: 5 }));
+    expect(b.h.said(await b.h.events(b.c.id))).toEqual(['123456']);
+    await b.up(frame(0, 9, { kind: 'text', turn: turns[0], block: 0, delta: '789' }, { from: 7 }));
+    expect((await b.next('stream')).command).toMatchObject({ after: 7 });
+    expect(b.h.said(await b.h.events(b.c.id))).toEqual(['123456']);
+  });
+
   test('a host that says another contract number is still taken, and frames that are none are passed over', async () => {
     const b = await byHand();
     expect((await b.up({ hello: 2, agent: 'scripted', person: 'ana@example.com' })).status).toBe(200);

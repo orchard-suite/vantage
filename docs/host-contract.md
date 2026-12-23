@@ -326,6 +326,34 @@ sandbox unpacks it (`GET` on the same path, 404 when none was kept) before
 the session resumes. The pack goes when the conversation goes. Only the
 runtime's own agent or an admin keeps or reads it.
 
+## The conversation is the line's unit
+
+Order matters only inside one conversation (ORC-0077). The hub takes a
+batch by conversation: each conversation's frames in the order they came,
+beside every other conversation's, and the events of one that came
+together are one write, however the host mixed them with others'. A reply
+goes with the conversation its command was for, in order with its events,
+so a host sends a reply before the events that follow from it. A host may
+send several batches at once, so long as each conversation is on one
+batch at a time.
+
+The hub answers each batch with what it takes beyond the contract's own
+frames: `{"ok": true, "takes": ["merged"]}`. To a hub that takes `merged`,
+one frame may carry the pieces of one answer's text that follow each
+other, from the same turn and block, with `from` the place of the first
+and `n` the last's:
+
+```json
+{"conversation": "cnv_1", "n": 7, "from": 5, "event": {"kind": "text", "turn": "trn_1", "block": 0, "delta": "Hello there"}}
+```
+
+A host merges only while a conversation's frames wait for the line, so a
+busy hub takes fewer, larger frames and an idle one each piece as it
+comes. It merges nothing for a hub that names nothing: an older hub reads
+a merged frame as a gap. A merged frame that begins among the places the
+hub took already asks the host again, with `stream`, from the newest place
+it took. The shared host sends a person's conversations ahead of a job's.
+
 ## No bytes on the line
 
 A line carries every conversation of a hub, so one large frame holds all
