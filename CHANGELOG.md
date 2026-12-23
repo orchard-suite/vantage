@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.180.0](https://github.com/orchard-suite/vantage/compare/v7.179.1...v7.180.0) (2026-12-23)
+
+### Features
+
+* **vantage:** hand a builder what its item waited on ([8f9ae4b](https://github.com/orchard-suite/vantage/commit/8f9ae4b97073376939c415da957a61d2bd474e37))
+
 ## [7.179.1](https://github.com/orchard-suite/vantage/compare/v7.179.0...v7.179.1) (2026-12-23)
 
 ### Bug Fixes
