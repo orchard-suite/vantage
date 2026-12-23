@@ -71,6 +71,17 @@ export function likeText(s: string): string {
   return s.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
+/**
+ * JSON text as the database can keep it. Postgres holds the character
+ * U+0000 in no `text` and no `jsonb`, and refuses the whole statement that
+ * carries one. Each one written as an escape becomes U+FFFD, the mark for a
+ * character that could not be kept, so text from outside (a tool's output,
+ * a file's bytes) is stored and never stops the write it came in.
+ */
+export function keepable(json: string): string {
+  return json.includes('\\u0000') ? json.replace(/(?<!\\)((?:\\\\)*)\\u0000/g, '$1\\ufffd') : json;
+}
+
 /** Channel names stay short, lower case (LISTEN folds identifiers), and safe. */
 export function channelName(prefix: string, id: string): string {
   return `${prefix}_${id.replace(/[^a-zA-Z0-9_]/g, '_')}`.toLowerCase().slice(0, 63);

@@ -169,10 +169,14 @@ describe("the hub's side of the host contract", () => {
     expect([pickRepository([shop, till], [shop, till], ['github/acme/till/drawer']), pickRepository([shop, till], [shop, till], []), pickRepository([shop, till], [shop], [])]).toEqual([till, undefined, shop]);
   });
 
-  test('a host that says another contract number is still taken, and frames that are none are passed over', async () => {
+  test('a host that says another contract number is still taken, frames that are none are passed over, and a frame the database cannot keep as it stands does not stop the line', async () => {
     const b = await byHand();
     expect((await b.up({ hello: 2, agent: 'scripted', person: 'ana@example.com' })).status).toBe(200);
     expect((await b.h.call(ANA, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: ['not a frame', '{"re":"hc_999999","ok":true}'] })).status).toBe(200);
     expect(await b.h.events(b.c.id)).toEqual([]);
+    // A tool's output may hold the character U+0000, which the database keeps in no text: the frame is kept with a mark in its place, and the machine's line goes on.
+    const turn = await b.begin('first');
+    expect((await b.up(b.started(1, turn), b.text(2, turn, 'a\u0000b'))).status).toBe(200);
+    expect(b.h.said(await b.h.events(b.c.id))).toEqual(['a\ufffdb']);
   });
 });
