@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.182.0](https://github.com/orchard-suite/vantage/compare/v7.181.1...v7.182.0) (2026-12-23)
+
+### Features
+
+* **vantage:** add the planner job for a plan ([10ea0dd](https://github.com/orchard-suite/vantage/commit/10ea0ddb02baa036d963c6ce205671f033cbf08b))
+
 ## [7.181.1](https://github.com/orchard-suite/vantage/compare/v7.181.0...v7.181.1) (2026-12-23)
 
 ### Bug Fixes
