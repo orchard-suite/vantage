@@ -125,7 +125,7 @@ export async function planned(tx: Db, ctx: AppContext, p: Principal, def: KindDe
   const rank = rankBetween(pending !== undefined && pending > before ? pending : before, peers[at]?.rank ?? null);
   if (at === peers.length) input.tail?.set(plan.id, rank);
   const was = joins && s.plan ? await stateById(tx, s.plan.id) : undefined;
-  events.push({ id: s.id, data: { type: 'planned', plan: { id: plan.id, rank }, named, ...(was ? { was: planName(was) } : {}), ...(joins ? {} : { moved: true as const }) } });
+  events.push({ id: s.id, data: { type: 'planned', plan: { id: plan.id, rank }, named, ...(was ? { was: planName(was) } : {}), ...(joins ? (input.place ? { placed: true as const } : {}) : { moved: true as const }) } });
   const where = typeof place === 'string' ? place : 'before' in place ? `before ${place.before.trim().toUpperCase()}` : `after ${place.after.trim().toUpperCase()}`;
   return [`${joins ? 'in' : 'moved in'} ${named}, ${where} of ${peers.length + 1}`];
 }

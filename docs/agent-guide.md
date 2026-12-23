@@ -8196,6 +8196,26 @@ holds work or plans already gets none.
 - Joining a plan, leaving it, and moving in it are events on the item,
   so its history says who planned it and when, and undoing a run puts
   each item back.
+- The hub works out what waits on what when work joins a plan that is
+  open, with no model call, and writes each wait as itself with one
+  line of why on its event (VAN-3211). An item that `changes` or
+  `retires` a box waits on the open item that `adds` it. An item that
+  names a feature in its `feature` label waits on the open item that
+  adds that feature, unless the catalog says the feature is past
+  planned. Say that an item adds a feature with a link: `{"item":
+  "SW-3", "link": {"rel": "adds", "target":
+  "feature:shop/checkout/cart"}}`. Only `adds` takes a feature. The
+  item that adds is looked for in the same plan and the same space.
+- A wait you or a person took away stays away: the hub never writes it
+  again, and it takes no wait away itself. Two items never wait on each
+  other: the link that would close the loop is refused with both named.
+- The hub orders a draft plan by itself: an item before everything
+  that waits on it, then the item more open work waits behind, then
+  `priority`, then the place it had. An item joined or moved with a
+  `place` keeps that place, and the rest are ordered around it. A
+  running plan keeps the order it has. The order only picks which free
+  item starts first when the builder limit holds some back: to hold an
+  item back, make it wait.
 - Running a plan (its move `run`, from `draft` to `running`) opens one
   order that waits on the plan, written as the person who ran it. The
   hub starts every piece of the plan's built work that waits on
@@ -9484,7 +9504,9 @@ document.
   attested, awaits proof, since 2026-11-24)`), and so do rows, the
   roadmap, and the history.
 - Link what the plan changes on the picture: `adds`, `changes`, or
-  `retires` with `workspace/document#box-id`. The viewer draws a box still
+  `retires` with `workspace/document#box-id`. `adds` also takes a
+  feature of the catalog that is still planned, `feature:<key>`, on the
+  item that builds it (guide#plans). The viewer draws a box still
   to be added as a dashed ghost and one still to be retired hatched, and a
   switch shows the system today or after a horizon. A save that deletes a
   box an item still `adds`, `changes`, or names warns with each such item;
