@@ -545,7 +545,7 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
   for (const id of ids) await advance(ctx, id);
 }
 
-/** The machine's line carried something: it is here, and each conversation that said it waits on the machine says it no longer does. */
+/** The machine's line carried something the hub kept: it is here, and each conversation that said it waits on the machine says it no longer does. */
 export async function hostHere(ctx: AppContext, key: Line): Promise<void> {
   if (key.userId === undefined) await ctx.db.query('insert into sprout_shared_hosts (org_id, seen_at) values ($1, now()) on conflict (org_id) do update set seen_at = now()', [key.orgId]);
   else await ctx.db.query('update sprout_hosts set seen_at = now() where org_id = $1 and user_id = $2 and machine = $3', [key.orgId, key.userId, key.machine]);
@@ -558,7 +558,6 @@ export async function hostHere(ctx: AppContext, key: Line): Promise<void> {
 
 /** What a machine's line carried up: each line one frame of the contract, in the order the host wrote them. A line that is no frame is passed over. */
 export async function hostSaid(ctx: AppContext, key: Line, lines: readonly string[]): Promise<void> {
-  await hostHere(ctx, key);
   const frames = lines.flatMap((line) => {
     const f = parseFromHost(keepable(line));
     if (!f) ctx.log.warn('sprout.host.frame.unread', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, bytes: line.length });
@@ -569,6 +568,8 @@ export async function hostSaid(ctx: AppContext, key: Line, lines: readonly strin
   // Each conversation goes on beside the others, in its own order (hosted-lanes.ts).
   const went = await Promise.allSettled(lanes.map(async (parts) => { for (const p of parts) await ('reply' in p ? replied(ctx, key, p.reply) : happened(ctx, key, p.events[0]!.conversation, p.events)); }));
   for (const w of went) if (w.status === 'rejected') throw w.reason;
+  // Here means heard: a machine whose words the hub could not keep sends them again, and reads as away until they are kept.
+  await hostHere(ctx, key);
   if (key.userId === undefined) await letIn(ctx, key.orgId);
 }
 

@@ -73,13 +73,29 @@ export function likeText(s: string): string {
 
 /**
  * JSON text as the database can keep it. Postgres holds the character
- * U+0000 in no `text` and no `jsonb`, and refuses the whole statement that
- * carries one. Each one written as an escape becomes U+FFFD, the mark for a
- * character that could not be kept, so text from outside (a tool's output,
- * a file's bytes) is stored and never stops the write it came in.
+ * U+0000 in no `text` and no `jsonb`, and keeps half of a surrogate pair
+ * in no `jsonb`; it refuses the whole statement that carries either. Each
+ * one written as an escape becomes U+FFFD, the mark for a character that
+ * could not be kept, so text from outside (a tool's output, a file's
+ * bytes, a string cut in the middle of a character) is stored and never
+ * stops the write it came in. A whole pair is left as it stands.
  */
 export function keepable(json: string): string {
-  return json.includes('\\u0000') ? json.replace(/(?<!\\)((?:\\\\)*)\\u0000/g, '$1\\ufffd') : json;
+  if (!/\\u(?:0000|[dD][89a-fA-F])/.test(json)) return json;
+  // Where the last escape kept was the first half of a pair: its second half must start there.
+  let pairAt = -1;
+  return json.replace(/\\(?:u([0-9a-fA-F]{4})|[^])/g, (escape: string, hex: string | undefined, at: number) => {
+    if (hex === undefined) return escape;
+    const code = Number.parseInt(hex, 16);
+    if (code === 0) return '\\ufffd';
+    if (code >= 0xd800 && code <= 0xdbff) {
+      if (!/^\\u[dD][c-fC-F][0-9a-fA-F]{2}/.test(json.slice(at + 6, at + 12))) return '\\ufffd';
+      pairAt = at + 6;
+      return escape;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) return pairAt === at ? escape : '\\ufffd';
+    return escape;
+  });
 }
 
 /** Channel names stay short, lower case (LISTEN folds identifiers), and safe. */

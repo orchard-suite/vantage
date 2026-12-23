@@ -71,8 +71,11 @@ hub passes over a name in `can` or `cannot` that it does not know, and an
 event of a kind it does not know, whose place it keeps, so the next event
 is no gap. An event of a kind it knows that does not fit is no frame.
 A frame's text may hold any character a tool wrote. The hub's database
-keeps no U+0000, so the hub keeps U+FFFD in its place and takes the frame:
-one frame never stops a machine's line.
+keeps no U+0000 and no half of a surrogate pair, so the hub keeps U+FFFD in
+the place of each and takes the frame: one frame never stops a machine's
+line. A machine is here once the hub has kept what it sent. Where the hub
+could not keep a batch, the host sends it again, and until it is kept the
+machine reads as away, and its conversations say they wait on it.
 
 A shared host runs every person's conversations on agent templates: Graft, which opens a
 sandbox of its own for each one. Its hello names no person, `"person": ""`,
