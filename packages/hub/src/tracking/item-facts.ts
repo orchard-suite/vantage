@@ -1,0 +1,210 @@
+/**
+ * Each item's kept facts (VAN-3123 point 1): the items above it, the scope
+ * and program it falls under, whether an open order holds it, and where it
+ * stands for a person who wants to start work. They are worked out once,
+ * when what they read changes, and every page reads them.
+ *
+ * `workOut` is the one function that writes them, from the same rules the
+ * pages read today (`READINESS_SQL`, `ordersHolding`), so a kept row and a
+ * row worked out from nothing never differ. The read model works them out
+ * in the feed's order, one worker at a time: it is the authority. A save
+ * works out the rows it reaches itself before it answers, so a person sees
+ * their own change at once; and a change that is no event on the feed (a
+ * kind's moves, a space's scope, a record ruled, a run ended) leaves a mark
+ * through a trigger, which the facts pass reads.
+ *
+ * Each row keeps the feed position it was worked out at. The pass writes a
+ * row at or below its own position; a save only below its own, so the pass
+ * wins a tie and nothing old lands on something newer.
+ */
+import type { Db } from '../db/db.ts';
+import type { Model } from '../models/model.ts';
+import { feedBound } from './feed.ts';
+import { DATE_WAIT, READINESS_SQL } from './facts.ts';
+import { ORDER_ITEMS, ordersHolding } from './order-items.ts';
+
+export const FACTS_MODEL = 'item-facts';
+/** The rows a save works out itself before it answers; past this, its own items, and the pass the rest. */
+export const SAVE_ROWS = 50;
+/** Items worked out in one statement. */
+const CHUNK = 1_000;
+/** Marks the facts pass reads at once. */
+const MARKS = 2_000;
+/** The most levels walked up from an item: past any real tree, so a loop of links ends. */
+const DEPTH = 50;
+
+/** Who writes: the pass at or below its position, a save only below its own. */
+type Writer = 'pass' | 'save';
+
+/** Each item's facts, from the rules a page reads, for the items in `free`. */
+const FRESH = `select i.id as item_id, i.org_id, coalesce(i.scope, w.scope, s.scope) as scope, coalesce(w.program, s.program) as program,
+    exists ${ordersHolding('i.id')} as held, ${READINESS_SQL} as ready,
+    least(case when i.claim_until > now() then i.claim_until end, case when ${DATE_WAIT} then hub_day_starts(i.labels ->> 'start') end) as due_at
+  from items i join item_kinds k on k.id = i.kind_id left join workspaces w on w.id = i.workspace_id left join workspaces s on s.id = w.sister_id
+  where i.id in (select item_id from free)`;
+
+/** Every item above each item in `$1`, by its links up; `above` keeps the fewest levels between. */
+const UP = `up (item_id, above_id, depth) as (
+    select l.item_id, l.target, 1 from item_links l where l.rel = 'part-of' and l.item_id = any($1::text[])
+    union select up.item_id, l.target, up.depth + 1 from up join item_links l on l.item_id = up.above_id and l.rel = 'part-of' where up.depth < ${DEPTH})`;
+
+/** What a wait link (aliased `l`) names, as a thing and its ref. */
+const WAIT_THING = `case when l.target like 'ticket:%' then 'source' when l.target like 'run:%' then 'run' when l.target like 'record:%' then 'record' when l.target like 'conflict:%' then 'conflict' else 'item' end`;
+const WAIT_REF = `case when l.target like 'ticket:%' then split_part(l.target, ':', 2) when l.target like 'run:%' then split_part(l.target, '#', 2) when l.target like 'record:%' then substr(l.target, 8) when l.target like 'conflict:%' then substr(l.target, 10) else l.target end`;
+
+/**
+ * Everything each item written reads, as (thing, ref): itself and each
+ * item above it, its space and its sister, its asker, the item it came
+ * from and that item's space and asker, the orders that hold it, what it
+ * waits on, and the records it rests on. Its kind is read through its own
+ * row, so a kind's change finds its items by their kind.
+ */
+const READS = `select distinct i.id as item_id, r.thing, r.ref from items i cross join lateral (
+    select 'item' as thing, i.id as ref
+    union select 'item', a.above_id from above a where a.item_id = i.id
+    union select 'space', i.workspace_id
+    union select 'space', w.sister_id from workspaces w where w.id = i.workspace_id and w.sister_id is not null
+    union select 'user', i.asker_id where i.asker_id is not null
+    union select x.thing, x.ref from item_links cf join item_rows src on src.id = cf.target
+      cross join lateral (values ('item', src.id), ('space', src.workspace_id), ('user', src.asker_id)) x(thing, ref)
+      where cf.item_id = i.id and cf.rel = 'came-from' and x.ref is not null
+    union select 'item', ho.id from ${ordersHolding('i.id')} ho
+    union select ${WAIT_THING}, ${WAIT_REF} from item_links l where l.item_id = i.id and l.rel = 'waits-on'
+    union select 'record', d.target from item_links d where d.rel = 'decision' and (d.item_id = i.id or d.item_id = i.parent_id)
+    union select 'record', c.target_id from links c where c.source_kind = 'item' and c.source_id = i.id and c.rel = 'cites' and c.target_id is not null
+  ) r where i.id in (select item_id from w) and r.ref is not null`;
+
+/**
+ * One statement for a set of items: the rows the guard lets this writer
+ * write (a save skips one another write holds, and the pass works it out),
+ * each item's facts, the items above it, and what it reads, each changed
+ * only where it moved; an item gone or discarded loses its rows.
+ */
+const workOutSql = (by: Writer): string => {
+  const guard = by === 'pass' ? '<=' : '<';
+  const free =
+    by === 'pass'
+      ? 'select unnest($1::text[]) as item_id'
+      : 'select x.item_id from unnest($1::text[]) x(item_id) where not exists (select 1 from item_facts f where f.item_id = x.item_id) union select item_id from locked';
+  return `with recursive ${UP},
+    locked as (select item_id from item_facts where ${by === 'save' ? 'item_id = any($1::text[])' : 'false'} for update skip locked),
+    free as (${free}),
+    gone as (delete from item_facts f where f.item_id in (select item_id from free) and f.position ${guard} $2::bigint and not exists (select 1 from items i where i.id = f.item_id) returning f.item_id),
+    w as (insert into item_facts (item_id, org_id, scope, program, held, ready, due_at, position) select f.*, $2::bigint from (${FRESH}) f order by f.item_id
+      on conflict (item_id) do update set org_id = excluded.org_id, scope = excluded.scope, program = excluded.program, held = excluded.held, ready = excluded.ready, due_at = excluded.due_at, position = excluded.position
+      where item_facts.position ${guard} excluded.position returning item_id),
+    above as (select item_id, above_id, min(depth)::int as depth from up where above_id <> item_id and item_id in (select item_id from w) group by 1, 2),
+    above_out as (delete from item_above a where a.item_id in (select item_id from gone) or (a.item_id in (select item_id from w) and not exists (select 1 from above b where b.item_id = a.item_id and b.above_id = a.above_id))),
+    above_in as (insert into item_above (item_id, above_id, depth) select item_id, above_id, depth from above on conflict (item_id, above_id) do update set depth = excluded.depth where item_above.depth <> excluded.depth),
+    reads as (${READS}),
+    reads_out as (delete from item_fact_reads r where r.item_id in (select item_id from gone) or (r.item_id in (select item_id from w) and not exists (select 1 from reads x where x.item_id = r.item_id and x.thing = r.thing and x.ref = r.ref))),
+    reads_in as (insert into item_fact_reads (item_id, thing, ref) select item_id, thing, ref from reads on conflict do nothing)
+  select item_id from w`;
+};
+const PASS_SQL = workOutSql('pass');
+const SAVE_SQL = workOutSql('save');
+
+/** Works out the facts of these items and writes them at `position`, where the guard lets this writer; answers the ids it wrote. */
+export async function workOut(db: Db, ids: readonly string[], position: number, by: Writer): Promise<string[]> {
+  const written: string[] = [];
+  const all = [...new Set(ids)].sort();
+  for (let at = 0; at < all.length; at += CHUNK) {
+    const rows = await db.query<{ item_id: string }>(by === 'pass' ? PASS_SQL : SAVE_SQL, [all.slice(at, at + CHUNK), position]);
+    written.push(...rows.map((r) => r.item_id));
+  }
+  return written;
+}
+
+/**
+ * The items whose facts read what moved: items written (each itself, each
+ * row that reads it, and, for an order, what it carries and everything
+ * under that), and the things a mark names.
+ */
+export async function reaching(db: Db, items: readonly string[], marks: readonly { readonly thing: string; readonly ref: string }[] = []): Promise<string[]> {
+  const by = (thing: string): string[] => [...new Set(marks.filter((m) => m.thing === thing).map((m) => m.ref))];
+  const touched = [...new Set([...items, ...by('item')])];
+  const rows = await db.query<{ id: string }>(
+    `with carried as (select oi.item_id from ${ORDER_ITEMS} oi where oi.order_id = any($1::text[]))
+     select unnest($1::text[]) as id
+     union select r.item_id from item_fact_reads r where r.thing = 'item' and r.ref = any($1::text[])
+     union select item_id from carried
+     union select a.item_id from item_above a where a.above_id in (select item_id from carried)
+     union select i.id from item_rows i where i.kind_id = any($2::text[])
+     union select i.id from item_rows i where i.workspace_id = any($3::text[])
+     union select i.id from item_rows i where i.asker_id = any($4::text[])
+     union select r.item_id from item_fact_reads r join unnest($5::text[], $6::text[]) m(thing, ref) on r.thing = m.thing and r.ref = m.ref`,
+    [touched, by('kind'), by('space'), by('user'), marks.filter((m) => m.thing !== 'item').map((m) => m.thing), marks.filter((m) => m.thing !== 'item').map((m) => m.ref)],
+  );
+  return rows.map((r) => r.id);
+}
+
+/** The read model: each stretch of the feed works out the rows that read what it touched. */
+export const itemFacts: Model = {
+  name: FACTS_MODEL,
+  version: 1,
+  async fold(tx, from, to) {
+    const touched = await tx.query<{ item_id: string }>('select distinct item_id from item_events where position > $1 and position <= $2', [from, to]);
+    if (!touched.length) return;
+    await workOut(tx, await reaching(tx, touched.map((t) => t.item_id)), to, 'pass');
+  },
+  async rebuild(tx, at) {
+    await tx.query('delete from item_fact_reads');
+    await tx.query('delete from item_above');
+    await tx.query('delete from item_facts');
+    const ids = (await tx.query<{ id: string }>('select id from items order by id')).map((r) => r.id);
+    await workOut(tx, ids, at, 'pass');
+    await tx.exec('analyze item_facts; analyze item_above; analyze item_fact_reads');
+  },
+};
+
+/** What the facts pass did: rows it worked out, and whether more waits for it at once. */
+export interface FactsPass {
+  readonly rows: number;
+  readonly more: boolean;
+  /** When the next row's clock runs out, for the pass to wake then. */
+  readonly due?: Date;
+}
+
+/**
+ * The facts pass: the marks of changes that are no event on the feed, and
+ * the rows whose clock ran out (a claim ended, the day it starts came).
+ * It holds the model's bookmark while it works, so it never runs beside a
+ * fold, and writes at the feed's bound: what it read holds every event up
+ * to it. Before the model is first built, there is nothing to keep.
+ */
+export async function factsPass(db: Db): Promise<FactsPass> {
+  return db.transaction(async (tx) => {
+    const mark = await tx.query<{ position: string }>('select position from feed_bookmarks where name = $1 and version = $2 for update', [FACTS_MODEL, itemFacts.version]);
+    if (!mark.length) return { rows: 0, more: false };
+    const bound = await feedBound(tx);
+    const marks = await tx.query<{ id: string; thing: string; ref: string }>('select id::text, thing, ref from item_fact_marks order by id limit $1', [MARKS]);
+    const due = await tx.query<{ item_id: string }>('select item_id from item_facts where due_at <= now() order by due_at limit $1', [MARKS]);
+    const ids = new Set(due.map((d) => d.item_id));
+    if (marks.length) for (const id of await reaching(tx, [], marks)) ids.add(id);
+    const rows = ids.size ? (await workOut(tx, [...ids], bound, 'pass')).length : 0;
+    if (marks.length) await tx.query('delete from item_fact_marks where id = any($1::bigint[])', [marks.map((m) => m.id)]);
+    const next = (await tx.query<{ at: Date | null }>('select min(due_at) as at from item_facts where due_at > now()'))[0]?.at;
+    return { rows, more: marks.length === MARKS || due.length === MARKS, ...(next ? { due: next } : {}) };
+  });
+}
+
+/**
+ * After a save has committed, and before it answers: the rows it reaches,
+ * worked out at its own position when they are `SAVE_ROWS` or fewer, else
+ * its own items alone. The pass works out the rest, and every row again.
+ */
+export async function savedFacts(db: Db, items: ReadonlyMap<string, number>): Promise<void> {
+  if (!items.size) return;
+  const position = Math.max(...items.values());
+  const own = [...items.keys()];
+  // Both in one trip: before the model is first built there is nothing to keep.
+  const [kept, reached] = await Promise.all([db.query('select 1 as x from feed_bookmarks where name = $1 and version = $2', [FACTS_MODEL, itemFacts.version]), reaching(db, own)]);
+  if (!kept.length) return;
+  await workOut(db, reached.length <= SAVE_ROWS ? reached : own, position, 'save');
+}
+
+/** How far the facts are behind: marks not read yet, and rows whose clock ran out more than a minute ago. */
+export async function factsWaiting(db: Db): Promise<{ readonly marks: number; readonly overdue: number }> {
+  const [row] = await db.query<{ marks: number; overdue: number }>("select (select count(*) from item_fact_marks)::int as marks, (select count(*) from item_facts where due_at < now() - interval '1 minute')::int as overdue");
+  return { marks: row?.marks ?? 0, overdue: row?.overdue ?? 0 };
+}

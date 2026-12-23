@@ -23,6 +23,7 @@ import { isPageRequest, pageError } from './page-errors.ts';
 import { callerOf, currentWork, within } from '../load/work.ts';
 import { asCall } from '../areas/mark.ts';
 import { cookieHeader, readCookie } from '../auth/session.ts';
+import { savedFacts } from '../tracking/item-facts.ts';
 
 /** The cookie that carries the newest feed position a browser wrote. */
 export const WROTE_COOKIE = 'vantage_wrote';
@@ -50,6 +51,8 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
       try {
         log.debug('request.start', { method: c.req.method, path: c.req.path });
         await next();
+        // A save's kept facts are worked out before it answers, so the next read sees them (VAN-3123 point 1); the pass is the authority, so a miss here is only late.
+        if (work.items?.size) await savedFacts(ctx.db, work.items).catch((err: unknown) => log.warn('facts.save.failed', { error: err as Error }));
         // After next() the route index points at the handler that answered.
         const route = routePath(c);
         span.updateName(`${c.req.method} ${route}`);

@@ -7,6 +7,9 @@
  *
  * - the fold reads the feed into the read models, the feed's teller
  *   first, when an item event is written;
+ * - the facts pass works out the kept facts a change off the feed reached,
+ *   when a table they read is written or a fold moved, and each row whose
+ *   clock ran out, when it runs out (tracking/item-facts.ts);
  * - the Desk builder builds the people a fold or a write wanted, a row
  *   whose time came, and reads each organization's sources off the feed
  *   when one of them is written;
@@ -30,10 +33,12 @@ import { COPY_MS, copyDue, refreshCopies } from '../day/refresh.ts';
 import { SCORE_MS, scorePass } from '../friction/days.ts';
 import { settleAsks, settledText, settleMoved, type Settled } from '../tracking/ask-settle.ts';
 import { loadCopyDue, refreshLoadCopies } from '../load/kept.ts';
+import { factsPass } from '../tracking/item-facts.ts';
 import { Pass, type Clock } from './rest.ts';
 
 /** The slow safety passes: the most a lost notice costs each pass. */
 export const FOLD_SAFETY_MS = 60_000;
+const FACTS_SAFETY_MS = 60_000;
 const BUILD_SAFETY_MS = 5 * 60_000;
 const COPY_SAFETY_MS = 5 * 60_000;
 const SCORE_SAFETY_MS = 6 * 3_600_000;
@@ -73,11 +78,22 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     failed: failed('model.fold.pass_failed'),
     run: async () => {
       if ((await foldOnce()) > 0) {
+        facts.wake();
         build.wake();
         asks.wake();
         moved();
       }
       return undefined;
+    },
+  });
+  const facts: Pass = new Pass({
+    clock,
+    gapMs: FOLD_MS,
+    safetyMs: FACTS_SAFETY_MS,
+    failed: failed('facts.pass.failed'),
+    run: async () => {
+      const r = await named('facts', () => factsPass(ctx.db));
+      return r.more ? clock.now() : r.due ? after(r.due.getTime() - Date.now()) : undefined;
     },
   });
   const build: Pass = new Pass({
@@ -143,7 +159,7 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     // It kept some: it looks again, and a pass that keeps none reads when the next is due.
     run: () => named('load copies', async () => ((await refreshLoadCopies(ctx)) ? clock.now() : after(await loadCopyDue(ctx)))),
   });
-  const passes = [fold, build, copy, score, asks, health];
+  const passes = [fold, facts, build, copy, score, asks, health];
 
   return {
     start: () => passes.forEach((p) => p.start()),
@@ -151,6 +167,7 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     idle: async () => void (await Promise.all(passes.map((p) => p.idle()))),
     heard(what) {
       if (what === 'feed') fold.wake();
+      else if (what === 'facts') facts.wake();
       else if (what === 'wanted') build.wake();
       else if (what === 'marks') {
         marksAsked = true;

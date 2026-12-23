@@ -59,7 +59,7 @@ describe("an agent's pulse", () => {
     expect(personEvent('{"items":true}')).toBe('event: items\ndata: {}\n\n');
 
     // A Sprout conversation the hub runs counts beside it, in the same minute's bin.
-    const [row] = await t.ctx.db.query<{ id: string }>("insert into sprout_conversation_rows (id, org_id, user_id, title) values ('cnv_1', $1, $2, 'Plan the week') returning id", [principal.orgId, principal.userId]);
+    const [row] = await t.ctx.db.query<{ id: string }>("insert into sprout_conversation_rows (id, org_id, user_id, title, host) values ('cnv_1', $1, $2, 'Plan the week', 'sandbox') returning id", [principal.orgId, principal.userId]);
     await pulseNow(t.ctx, principal, { conversation: row!.id }, sproutEvents([{ kind: 'turn.started', turn: 't', model: 'm' }, { kind: 'text', turn: 't', block: 0, delta: 'hi' }, { kind: 'tool.started', turn: 't', call: 'c', name: 'Read', input: {} }]), t.ctx.db, at * 1000);
     const day = await dayModel(t.ctx, principal, dayOf(new Date(at * 1000)), true);
     expect(day.pulse).toEqual({

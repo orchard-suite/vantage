@@ -117,7 +117,7 @@ export async function ran(db: Db, ...runs: readonly Ran[]): Promise<void> {
     const user = (await db.query<{ id: string }>('select coalesce(person, $2) as id from job_fires where run = $1', [r.run, i.installed_by]))[0]!.id;
     const state = r.state === 'running' ? 'working' : r.state;
     const conversation = (await db.query<{ id: string }>(
-      `insert into sprout_conversation_rows (id, org_id, user_id, job_run, state) values ($1, $2, $3, $4, $5)
+      `insert into sprout_conversation_rows (id, org_id, user_id, job_run, state, host) values ($1, $2, $3, $4, $5, 'sandbox')
        on conflict (job_run) where job_run is not null do update set state = excluded.state returning id`,
       [`cnv-${r.run}`, i.org_id, user, r.run, state],
     ))[0]!.id;
