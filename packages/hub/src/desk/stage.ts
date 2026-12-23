@@ -19,6 +19,7 @@ import { bodyOf, people } from '../tracking/read.ts';
 import { criteriaOf, type Criterion } from '../tracking/criteria.ts';
 import { classOf, stateOf, takesBack } from '../tracking/kinds.ts';
 import { cardFactsOf, waysOf } from './card-facts.ts';
+import { startCardOf } from '../sprout/start-card.ts';
 import { askCard } from '../decisions/ask.ts';
 import { askedOf, cardOf, questionFor, stepsFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { foundSteps, stepLooks } from '../tracking/step-checks.ts';
@@ -200,7 +201,7 @@ const backMove = (f: Found, moves: readonly MoveOption[]): MoveOption | undefine
 const moveAct = (api: string, m: MoveOption, act: Pick<Act, 'label' | 'key' | 'icon' | 'primary'>): Act => ({ ...act, method: 'POST', api, body: { to: m.to }, note: 'note', ...(asksNote(m.needs) ? { needsNote: true } : {}) });
 
 /** The open question on the item for the reader (VAN-3137), as the chat's question card draws it (VAN-3142), who asked it, and when. */
-export async function questionOf(ctx: AppContext, who: { readonly userId: string; readonly teamIds: readonly string[] }, f: Found): Promise<{ card: QuestionCard; by: Asker; at: string }> {
+export async function questionOf(ctx: AppContext, who: Principal | { readonly userId: string; readonly teamIds: readonly string[] }, f: Found): Promise<{ card: QuestionCard; by: Asker; at: string }> {
   const q = questionFor(f.item, who);
   if (!q) return { card: cardOf({ id: '', text: 'It waits on your answer.' }), by: { kind: 'hub' }, at: f.item.updatedAt };
   const agent = q.agent ? (await agentLabels(ctx.dbRead, [q.agent])).get(q.agent) : undefined;
@@ -211,7 +212,9 @@ export async function questionOf(ctx: AppContext, who: { readonly userId: string
   const looks = q.step ? await stepLooks(ctx, f.item) : undefined;
   const steps = q.step ? stepsFor(f.item, who).map((s) => (looks?.has(s.id) ? { ...s, look: looks.get(s.id) } : s)) : [];
   const found = steps.length ? await foundSteps(ctx.dbRead, f.item.id) : [];
-  return { card: { ...cardOf(q), ...(steps.length ? { steps } : {}), ...(found.length ? { found } : {}), ...(await cardFactsOf(ctx, f, q, who.userId)), ...(await waysOf(ctx, f.item, q.id, q.step ? who : undefined)) }, by, at: q.at };
+  // A Start card names the templates its reader may start the work on.
+  const start = q.start && 'orgId' in who ? { start: await startCardOf(ctx, who, f, q.start) } : {};
+  return { card: { ...cardOf(q), ...start, ...(steps.length ? { steps } : {}), ...(found.length ? { found } : {}), ...(await cardFactsOf(ctx, f, q, who.userId)), ...(await waysOf(ctx, f.item, q.id, q.step ? who : undefined)) }, by, at: q.at };
 }
 
 /** The newest note on an item: what an agent that let go says is left (VAN-5024). */

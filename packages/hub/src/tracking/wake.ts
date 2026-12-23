@@ -7,7 +7,8 @@
  * whoever resumes that session. The item is then held for that session:
  * another session's claim is refused until the hold ends, and the hold
  * ends only when the waiting session is gone and nothing resumed it in a
- * set time. A run that still beats may still resume, and so may one on a
+ * set time. A conversation in the sandbox hears the wake as a message
+ * from the hub. A run that still beats may still resume, and so may one on a
  * machine whose listener sleeps (ORC-1027); either holds the item no
  * longer than WAKE_HOLD_DAYS.
  */
@@ -24,6 +25,7 @@ import { LOST_SECONDS, WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
 import { WAKE_HELD } from './wake-hold.ts';
 import { wakeWords, type OrderNews } from './order.ts';
 import { missWakes, noteWake, pickWakes } from './wake-outcome.ts';
+import { wakeHosted, type MadeWake } from './wake-hosted.ts';
 
 /** Whether two runs are one session: the same run, or seats that name the same app session or desktop thread, as a session resumed in a new process is. */
 export async function sameSession(db: Db, orgId: string, a: string, b: string): Promise<boolean> {
@@ -49,15 +51,15 @@ export async function wakePass(ctx: AppContext, orgId?: string): Promise<number>
   const due = await ctx.db.query<{ id: string; org_id: string }>(`select i.id, i.org_id from items i where ${WOKEN} and ($1::text is null or i.org_id = $1) and ${inService('i.workspace_id')} order by i.updated_at limit 200`, [orgId ?? null]);
   let woke = 0;
   for (const d of due) {
-    const done = await itemTransaction(ctx.db, async (tx) => {
+    const done = await itemTransaction(ctx.db, async (tx): Promise<MadeWake | undefined> => {
       const s = await stateById(tx, d.id, true);
       const w = s?.waiter;
-      if (!s || !w) return false;
+      if (!s || !w) return undefined;
       // Read again under the lock: still free of every wait.
       const free = await maybe<{ free: boolean }>(tx, `select true as free from items i where i.id = $1 and ${WOKEN}`, [d.id]);
-      if (!free) return false;
+      if (!free) return undefined;
       const kind = await kindById(tx, s.kindId);
-      if (!kind) return false;
+      if (!kind) return undefined;
       const members = await membersOf(tx, d.org_id, kind.definition);
       const seat = (await maybe<{ seat: Seat | null }>(tx, 'select seat from runs where org_id = $1 and id = $2', [d.org_id, w.run]))?.seat ?? undefined;
       const until = new Date(Date.now() + WAKE_HOLD_MINUTES * 60_000).toISOString();
@@ -65,9 +67,12 @@ export async function wakePass(ctx: AppContext, orgId?: string): Promise<number>
       await append(tx, { orgId: d.org_id, itemId: s.id, before: s, data: { type: 'woke', run: w.run, agentId: w.agentId, userId: w.userId, session, ...(seat ? { seat } : {}), until }, actor: HUB, key: undefined, answer: `${s.key}: its wait ended, and the session that waited resumes it`, named: (x) => namedBy(kind.definition, x, members) });
       await noteWake(tx, { orgId: d.org_id, itemId: s.id, key: s.key, run: w.run, userId: w.userId, seat, until });
       ctx.log.info('item.woke', { item: s.key, run: w.run, machine: seat?.machine, app: seat?.app });
-      return true;
+      return { orgId: d.org_id, itemId: s.id, key: s.key, title: s.title, run: w.run, userId: w.userId, until };
     });
-    if (done) woke++;
+    if (!done) continue;
+    woke++;
+    // A conversation in the sandbox has no listener: the hub sends it the wake, once the wake is kept.
+    await wakeHosted(ctx, done).catch((err: unknown) => ctx.log.warn('item.woke-hosted.failed', { item: done.key, error: (err as Error).message }));
   }
   return woke;
 }

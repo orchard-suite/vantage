@@ -27,7 +27,7 @@ const NOT_WORK_AN_AGENT_WRITES: readonly BaseKind[] = ['request', 'proposal', 'o
 
 /** What an agent working by itself is told when it tries to file work: the one place found work goes instead. */
 export const AGENT_FILES_NO_WORK =
-  'an agent working by itself files no work item (VAN-3201): this run holds an order or runs in the background. A line the item you serve still owes is a note on that item. New work nobody asked for is a proposal to its program\'s roadmap, which its owner accepts in one press: {"kind": "<space>/proposals", "title": "...", "body": "```proposal\\nreason: ...\\nchanges:\\n  - { id: a, do: create, kind: <space>/<roadmap>, title: ... }\\n```"} (guide#delegations-and-proposals)';
+  'an agent working by itself files no work item (VAN-3201): this run holds an order or runs in the background. A line the item you serve still owes is a note on that item. Work the item you serve cannot go on without, which another job owes (a change in a repository your sandbox cannot reach), is a Start card on that item: ask with why and work, and it files nothing until its person presses Start (guide#start-cards). New work nobody asked for is a proposal to its program\'s roadmap, which its owner accepts in one press: {"kind": "<space>/proposals", "title": "...", "body": "```proposal\\nreason: ...\\nchanges:\\n  - { id: a, do: create, kind: <space>/<roadmap>, title: ... }\\n```"} (guide#delegations-and-proposals)';
 
 /** Whether this agent acts in a conversation its person opened: no background kind, and a run that holds no order. */
 export async function inPersonsConversation(tx: Db, orgId: string, actor: Actor): Promise<boolean> {

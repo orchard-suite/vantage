@@ -18,6 +18,7 @@ import { randomId } from '../crypto.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { NOTE_MAX, QUESTION_MAX, type Choice, type EventData, type ItemState, type Owner, type Question, type QuestionShape } from './state.ts';
+import type { StartAsk } from './question-shape.ts';
 import { ASKS, headOf, STEP_FOUND, type Asks, type HubQuestion, type StepSaid } from './question-shape.ts';
 import { thingName } from './event-text.ts';
 import { findItem, requireNotManaged, requireWorker } from './access.ts';
@@ -30,6 +31,8 @@ import { recordMiss, writerOf } from './card-misses.ts';
 import { keysIn } from '@vantage/model';
 import { asksHard } from '../writing/on-write.ts';
 import { linkKeys, linksFor, titleKeys } from '../text/links.ts';
+import { START_SHAPE, startShapeOf, type StartInput } from './start-ask.ts';
+import { isOrder } from './order.ts';
 
 /** The most answers a question offers, and the longest one. */
 export const OPTIONS_MAX = 8;
@@ -76,6 +79,8 @@ export interface AskShape {
   readonly reword?: string | true | undefined;
   /** The words are the explanation of the newest open question the caller's side asked (VAN-0014 point 7): kept on its card, and the question stays open. A step's title or id in place of true: the words are why that step is still needed. */
   readonly explain?: boolean | string | undefined;
+  /** It is a Start card (VAN-3201): the work the item waits on, which another job owes; the hub writes its header and choices. */
+  readonly work?: StartInput | undefined;
 }
 
 /** The longest explanation a card keeps: it is read on a phone. */
@@ -127,6 +132,16 @@ export interface QuestionCard {
   readonly explained?: Explained | undefined;
   /** The card's other two ways out beside an answer: where Explain is pressed, where leaving for a conversation is counted, and the item Something else takes there. */
   readonly ways?: { readonly explain: string; readonly back: string; readonly item: string } | undefined;
+  /** A Start card (VAN-3201): the work it files and starts on its person's press, which they may change first, the templates they may start it on, and where it lands. */
+  readonly start?: StartCard | undefined;
+}
+
+/** A Start card's work as its reader may change it before Start. */
+export interface StartCard extends StartAsk {
+  /** The agent templates the reader may start it on, by name and title; empty while the catalog does not answer. */
+  readonly templates: readonly { readonly name: string; readonly title: string }[];
+  /** The list it is filed in, by name. */
+  readonly lands?: string | undefined;
 }
 
 /** One step on a step card: its question, its words, why only the person can do it, and the act a grant would hand their agents. */
@@ -194,8 +209,8 @@ export interface AskCard extends QuestionCard {
   readonly choices: readonly CardChoice[];
 }
 
-export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent' | 'step'>>): QuestionCard {
-  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true, ...(q.step ? { step: true as const } : {}), ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}) };
+export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent' | 'step' | 'start'>>): QuestionCard {
+  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true, ...(q.step ? { step: true as const } : {}), ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}), ...(q.start ? { start: { ...q.start, templates: [] } } : {}) };
 }
 
 /** Two or more lines of the question that read as a list: choices named in its words. */
@@ -247,7 +262,7 @@ export function shapeOf(q: string, s: AskShape | undefined): QuestionShape {
 }
 
 /** What an agent does in place of a question that is none of the three (VAN-3186): the refusal says the fix. */
-export const ASKS_RULE = 'An agent asks a person one of three things, named with asks (VAN-3186): "ruling" when the work clashes with a decision record or an item, which the question names by its key; "choice" between two answers that are each the best, sent as choices; "yours" for a fact only the person holds, answered in words. A step only the person can do with their own hands or sign-in is never a question: send it with task, as steps, each with its needs. Anything else is yours to settle, so ask nothing: leave to start, to go on, or to take the next part (go on); where an item is filed, which epic it serves, who owns it, or whether agents take it (pick, write your pick as a note on the item, and go on; the person moves it if it is wrong); and an answer with one clear pick (build your pick and note why)';
+export const ASKS_RULE = 'An agent asks a person one of three things, named with asks (VAN-3186): "ruling" when the work clashes with a decision record or an item, which the question names by its key; "choice" between two answers that are each the best, sent as choices; "yours" for a fact only the person holds, answered in words. A step only the person can do with their own hands or sign-in is never a question: send it with task, as steps, each with its needs. Work the item cannot go on without, which another job owes, is never a question either: send it with work, as a Start card (guide#start-cards). Anything else is yours to settle, so ask nothing: leave to start, to go on, or to take the next part (go on); where an item is filed, which epic it serves, who owns it, or whether agents take it (pick, write your pick as a note on the item, and go on; the person moves it if it is wrong); and an answer with one clear pick (build your pick and note why)';
 
 /** An agent's question is one of the three (VAN-3186 point 3): it names which, a ruling names what it clashes with, and a choice sends its choices. */
 export function onlyThree(q: string, shape: AskShape | undefined): Asks {
@@ -336,9 +351,11 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   try {
     plainQuestion(q);
     refuseRunQuestion(q);
-    // A person asks what they like; an agent asks one of three things, and the shape it keeps says which.
-    const shaped = shapeOf(q, shape);
-    const asks = isAgent(p) ? onlyThree(q, shape) : undefined;
+    // A person asks what they like; an agent asks one of three things, and the shape it keeps says which. A Start card asks for a step only the person can do: start work.
+    if (shape?.work && isOrder(f.kind.definition)) throw badRequest(`${f.item.key} is an order; raise a Start card on the item you work, which waits on the new work`);
+    if (shape?.work && (shape.choices || shape.words || shape.multi || shape.header)) throw badRequest(`a Start card's header and choices are the hub's: send ask, why, and work. ${START_SHAPE}`);
+    const shaped = shape?.work ? startShapeOf(f.item.key, shape.why, shape.work) : shapeOf(q, shape);
+    const asks = shape?.work ? undefined : isAgent(p) ? onlyThree(q, shape) : undefined;
     if (asks === 'ruling') await requireWholeGround(ctx, p, [q, shape?.why ?? '', ...(shape?.choices ?? []).flatMap((c) => [c.label, c.line])]);
     checked = await titled(ctx, p, q, { ...shaped, ...(asks ? { asks } : {}) });
   } catch (err) {

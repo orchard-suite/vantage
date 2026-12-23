@@ -4050,7 +4050,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   step that names what the hub already asks its rulers in their Inbox (an
   open conflict or challenge, a record that waits for its ruling) is
   refused with the links, so a ruling is never a chore beside its own
-  page. A
+  page. Work an item cannot go on without, which another job owes, is a
+  Start card on that item, which any agent may raise, even one working
+  alone (VAN-3201): it files nothing, and its person's one press on
+  Start files the work with the card's Done when, makes the item wait on
+  it, and starts it on the template the card names; Not now files
+  nothing. The item's waiter wakes once that work is done, and a
+  conversation in the sandbox hears the wake as a message from the hub. A
   person grants their agents a named act the hub keeps from agents (a
   fold, a status publish, an undo, a run's retry, a delegation job) once, by
   their own hand; the hub then lets those agents take it and writes each

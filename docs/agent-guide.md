@@ -6090,7 +6090,9 @@ note you may change has Edit or retract under it.
   /items/SW-12/hold` with `{"claim": true}` or `{"claim": 30}` claims and
   `{"renew": true}` renews; `POST /items/SW-12/move` with `{"ask": "..."}`
   asks, and `POST /items/SW-12/answer` with `{"text": "..."}` or
-  `{"option": "..."}` answers (a person only), and `POST
+  `{"option": "..."}` answers (a person only; on a Start card,
+  `{"option": "Start", "start": {"title", "done", "template"}}` presses
+  Start with the person's changes), and `POST
   /items/SW-12/withdraw` with `{"note": "..."}` withdraws one your side
   asked; `POST /items/SW-12/release` with `{"run": {...}, "move": "review"}`
   finishes; `PUT /items/roadmap?kind=PLAN` brings a Markdown roadmap in.
@@ -6201,6 +6203,36 @@ same step again, with the same title and body and a `check` or an
 card are not judged again, and keep as they are. A place the hub cannot read when it looks, such as a
 connector that cannot run, shows why on the row and keeps I did it
 there, so a check that breaks never traps a person.
+
+### Start cards
+
+Some work your item cannot go on without belongs to another job: a
+change in a repository your session cannot reach, or work another
+template makes. You never file it, and you never ask leave to. Raise a
+Start card on the item it blocks, and the person decides with one press
+(VAN-3201):
+
+`{"item": "SW-12", "ask": "<what the work is and why SW-12 needs it>", "why": "<one line: what it unblocks>", "work": {"title": "<the new item's title>", "done": ["<a line a person can check>", "..."], "template": "<an agent template, by name>"}}`
+
+- The card files nothing. The hub writes its header and its two
+  choices, Start and Not now, so send no `header`, `choices`, or `asks`.
+  `done` is 1 to 12 lines, each at most 200 characters; `template` is
+  optional, and with none the work starts where its person runs new
+  work.
+- Its person may change the title, the lines, and the template on the
+  card, then press Start. That one press files the item in the list of
+  the item the card sits on (or in their own tasks, where that list takes
+  no new item from them), with your lines as its Done when, makes your
+  item wait on it, and starts it. Not now files nothing.
+- An agent working alone may raise one, as well as a note or a
+  proposal: the press is the person's act, so the filing is theirs.
+- Claim your item before you ask, so your session is its waiter. It then
+  waits on the card, then on the new work, and the hub wakes it once
+  that work is done: a listener resumes a session on a machine, and a
+  conversation in the sandbox hears the wake as a message from the hub.
+  Claim the item again when you wake.
+- A Start card is never raised on an order. Raise it on the item you
+  work.
 
 ### Runs
 
@@ -7114,7 +7146,7 @@ names the delegation, and the queue offers only what was handed to you.
 There you never file a proposal for your person: say in the
 conversation what you would do, and do it when they say so.
 
-**Who files work.** File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201). The hub
+**Who files work.** File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201). The hub
 tells the two apart by your run: one that holds an order or names a
 background kind is working by itself, whatever its policy lists. It
 cannot read the conversation, so "when your person tells you to" is
