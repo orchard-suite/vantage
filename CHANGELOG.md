@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.173.1](https://github.com/orchard-suite/vantage/compare/v7.173.0...v7.173.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** read whole text in a step's check ([a537b48](https://github.com/orchard-suite/vantage/commit/a537b48c829428107465f7d213abf296fbbe1f8b))
+
 ## [7.173.0](https://github.com/orchard-suite/vantage/compare/v7.172.0...v7.173.0) (2026-12-23)
 
 ### Features
