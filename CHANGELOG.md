@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.186.0](https://github.com/orchard-suite/vantage/compare/v7.185.0...v7.186.0) (2026-12-23)
+
+### Features
+
+* **vantage:** measure how a plan's work builds ([dbda786](https://github.com/orchard-suite/vantage/commit/dbda786602b72b99e39a0bd418e9f7b03533bcd6))
+
 ## [7.185.0](https://github.com/orchard-suite/vantage/compare/v7.184.1...v7.185.0) (2026-12-23)
 
 ### Features
