@@ -1,7 +1,9 @@
 /**
  * The Money room's reads from Tally (ORC-4016), one shape for each: the
  * hub reads them with TALLY_URL and TALLY_TOKEN, and without TALLY_URL
- * there is nothing to read.
+ * there is nothing to read. Tally serves a read only where it counts that
+ * source, so a read it does not have (404) is an estate without the
+ * source, such as one with no AI gateway: off, never a failure.
  *
  * A read is kept a few minutes for each month. A read that fails keeps the
  * last good one with its error, so the room says how old its count is and
@@ -26,6 +28,8 @@ export type TallyRead<T> =
 interface Held<T> {
   good?: { readonly read: Date; readonly value: T; readonly at: number };
   error?: { readonly message: string; readonly at: number };
+  /** When Tally last said it does not count this source. */
+  absent?: number;
 }
 
 const held = new WeakMap<AppContext, Map<string, Held<unknown>>>();
@@ -45,11 +49,16 @@ export async function tallyRead<T>(ctx: AppContext, path: string, month: string,
   const key = `${path} ${month}`;
   const h = (reads.get(key) ?? {}) as Held<T>;
   reads.set(key, h);
+  if (h.absent !== undefined && now - h.absent < FRESH_MS) return { state: 'off' };
   const fresh = h.good && now - h.good.at < FRESH_MS && !h.error;
   const waiting = h.error && now - h.error.at < RETRY_MS;
   if (!fresh && !waiting) {
     try {
       const res = await ctx.fetch(`${base}${path}?month=${encodeURIComponent(month)}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (res.status === 404) {
+        reads.set(key, { absent: now });
+        return { state: 'off' };
+      }
       if (!res.ok) throw new Error(`Tally answered ${res.status}`);
       const got = parse(await res.json(), now);
       h.good = { ...got, at: now };

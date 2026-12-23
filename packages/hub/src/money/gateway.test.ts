@@ -36,3 +36,9 @@ test('a gateway address with no token starts the hub and reads as failed, never 
   const ctx = await testContext({ env: { TALLY_URL: 'https://tally.example.com' } });
   expect(await gatewayRead(ctx, MONTH)).toEqual({ state: 'failed', error: 'The hub has TALLY_URL but no TALLY_TOKEN.' });
 });
+
+test('a Tally that counts no gateway reads as no gateway, never as a failure', async () => {
+  const fetch = Object.assign(async () => new Response('404 page not found', { status: 404 }), { preconnect: () => undefined });
+  const ctx = await testContext({ env: { TALLY_URL: 'https://tally.example.com', TALLY_TOKEN: 'tally-token' }, fetch });
+  expect(await gatewayRead(ctx, MONTH)).toEqual({ state: 'off' });
+});
