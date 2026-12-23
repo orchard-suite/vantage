@@ -23,7 +23,7 @@ function Destination() {
   const state = useDock();
   const { conversations } = useConversationList();
   const today = useMemo(() => todayOf(conversations, dayOf())?.id, [conversations]);
-  const listed = conversations.filter((c) => !c.side && c.settledAt === undefined && c.id !== today && !c.host).slice(0, 8);
+  const listed = conversations.filter((c) => !c.side && c.settledAt === undefined && c.id !== today).slice(0, 8);
   const value = state.conversation ?? '';
   return (
     <label className="flex items-center gap-2 text-s text-muted">

@@ -1,4 +1,5 @@
 /** Sprout's six measures (VAN-5032): counted from turns, act counts, people, and the seats an admin wrote, never from a conversation. */
+import { SHARED_HOST } from './hosts.ts';
 import { describe, expect, test } from 'bun:test';
 import { bare } from '../testing.ts';
 import { monthStart } from '../day.ts';
@@ -24,8 +25,8 @@ describe("Sprout's six measures", () => {
       await recordTurn(db, { orgId: org, userId, conversationId, model: 'claude-test', outcome: 'done', tokens, costUsd: 0.5, outside });
       await db.query("update sprout_turns set created_at = now() - make_interval(days => $2) where id = (select id from sprout_turns where conversation_id = $1 order by created_at desc limit 1)", [conversationId, daysAgo]);
     };
-    const b = await createConversation(db, { orgId: org, userId: bob.principal.userId }, '');
-    const a = await createConversation(db, { orgId: org, userId: admin.principal.userId }, '');
+    const b = await createConversation(db, { orgId: org, userId: bob.principal.userId }, '', SHARED_HOST);
+    const a = await createConversation(db, { orgId: org, userId: admin.principal.userId }, '', SHARED_HOST);
     // Bob started 40 days ago and still uses it; Ada only this week.
     await turn(bob.principal.userId, b.id, false, 40);
     await turn(bob.principal.userId, b.id, true, 1);

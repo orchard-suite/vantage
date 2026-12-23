@@ -1,14 +1,13 @@
 /**
  * What a place a conversation runs in can do (ORC-0077, "How the contract
  * grows"). The shared host's sandbox and a person's machine each name their
- * abilities in their hello; the hub runs its own conversations, which can do
- * all of them. A conversation can do what its place named and the hub
+ * abilities in their hello. A conversation can do what its place named and the hub
  * carries to a host: a person asking for anything else is told so, in plain
  * words. A conversation takes its picks before its first message, in the
  * start that makes it, and keeps them from then on: the chat shows them, and
  * changes none.
  */
-import { ABILITIES, type Ability } from '@vantage/host/contract';
+import type { Ability } from '@vantage/host/contract';
 import type { Effort } from './contract.ts';
 
 export type { Ability } from '@vantage/host/contract';
@@ -19,9 +18,6 @@ export const SHARED_PLACE = 'sandbox';
 /** What the hub carries to a host of what a host may name: each other ability waits on the hub to carry it. */
 export const CARRIED: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'background', 'secrets', 'model', 'effort', 'persona', 'worktree'];
 
-/** What a conversation in the hub can do: all of it, in the hub's own engine. */
-export const HUB_PLACE: readonly Ability[] = ABILITIES;
-
 /** What a conversation on a host can do, of all its hello named. */
 export const carried = (named: readonly string[]): Ability[] => CARRIED.filter((a) => named.includes(a));
 
@@ -31,9 +27,8 @@ export interface PlacesCan {
   readonly shared?: { readonly can: readonly Ability[] } | undefined;
 }
 
-/** What a conversation on `host` can do: empty is the hub, `SHARED_PLACE` the shared host, any other a machine of the person's own. A place the hub has not heard from can do nothing beyond the contract's verbs. */
-export function placeCan(places: PlacesCan, host: string | null | undefined): readonly Ability[] {
-  if (!host) return HUB_PLACE;
+/** What a conversation on `host` can do: `SHARED_PLACE` the shared host, any other a machine of the person's own. A place the hub has not heard from, and none, can do nothing beyond the contract's verbs. */
+export function placeCan(places: PlacesCan, host: string): readonly Ability[] {
   if (host === SHARED_PLACE) return places.shared?.can ?? [];
   return places.hosts.find((h) => h.machine === host)?.can ?? [];
 }

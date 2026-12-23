@@ -46,10 +46,10 @@ const byArea = (fallback: string) =>
       return out as Record<(typeof AREAS)[number], number>;
     });
 
-/** The most processes of each role the hub runs, as `web=6,worker=2,engine=2`: every role named once, at least one web. */
+/** The most processes of each role the hub runs, as `web=6,worker=2`: every role named once, at least one web. */
 const processes = z
   .string()
-  .default('web=2,worker=2,engine=2')
+  .default('web=2,worker=2')
   .transform((v, c) => {
     const out: Partial<Record<Role, number>> = {};
     for (const pair of v.split(',').map((x) => x.trim()).filter(Boolean)) {
@@ -234,20 +234,8 @@ export const ConfigSchema = z
     SPROUT_BACKGROUND_USD: money(20),
     /** The most steps a turn sent to the background may take: its card offers no more. */
     SPROUT_BACKGROUND_STEPS: int(1, 400),
-    /** `true` runs Sprout's engine inside the web process. A session is a Claude Code process of about 1 GiB, so only where one process is the whole hub (local development, a small single-process install); elsewhere the `engine` command runs it in pods of its own (VAN-5033). */
-    SPROUT_EMBEDDED: bool.default(false),
-    /** Sessions one engine process holds at once. A turn with no slot free anywhere waits in line. */
-    SPROUT_SLOTS: int(1, 4),
-    /** Turns one person runs at once; their next waits for one to end. */
-    SPROUT_PERSON_SESSIONS: int(1, 2),
     /** Conversations one person holds open on the shared host at once (ORC-0077 point 15): their next waits, and says so, until one goes quiet. A quiet one holds no sandbox and does not count, and a job's does not either. */
     SPROUT_HOSTED_PER_PERSON: int(1, 5),
-    /** How long the model keeps what Claude Code cached for a conversation: `1h` or `5m`. The cache lives on its own clock, so a message inside it reads from cache even after the session's process ended (VAN-5042 point 9). An hour's cache costs more to write and is read for an hour. */
-    SPROUT_CACHE: z.enum(['5m', '1h']).default('1h'),
-    /** Seconds a Sprout session's process lives after its turn ends with nothing to do. The conversation is in the database, so the next message resumes it; a process holds about 1 GiB while it waits (VAN-5042 point 9). */
-    SPROUT_IDLE_SECONDS: int(5, 120),
-    /** Seconds a stopping engine lets its running turns finish. A turn still running after that is handed to another engine copy, which goes on with it (VAN-5033 point 7). The pod's grace period must be longer by half a minute. */
-    SPROUT_DRAIN_SECONDS: int(0, 60),
     /** The personal template that reaches a person's file store at the runtime's gate, by its name there: its `read` and `save` tools carry a file's bytes, so `files/<id>` reads and writes a Word or Excel file as text (VAN-5028). */
     SPROUT_FILES_TEMPLATE: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/).default('files'),
     /** Dispatch's API base (https://dispatch-api.example.org); with DISPATCH_TOKEN, notifications are delivered through it. Without both they are stored only. */

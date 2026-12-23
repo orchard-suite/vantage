@@ -129,7 +129,7 @@ export async function explain(ctx: AppContext, p: Principal, ref: string, cardId
   });
   if (conversation) {
     await enqueue(ctx.db, conversation.id, askRun(f.item.key, on.card.header));
-    if (conversation.host !== null) await advance(ctx, conversation.id);
+    await advance(ctx, conversation.id);
   }
   await recordMiss(ctx.db, ctx.log, { orgId: p.orgId, miss: 'explain', writer: on.writer, itemId: f.item.id, card: cardId });
   return { writing: run ? 'agent' : 'sprout' };

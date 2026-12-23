@@ -5,11 +5,7 @@ import { bare, type TestApp } from '../testing.ts';
 import { agent, type Agent } from '../mcp/testing.ts';
 import { writePrefs } from '../prefs/repo.ts';
 import { sessionLayers } from './layers-text.ts';
-import { sproutInstructions } from './instructions.ts';
 import { openPersonas } from './persona-follow.ts';
-import { ended, rig } from './run-rig.ts';
-import { enqueue, ownConversation } from './store.ts';
-import { done } from './testing.ts';
 
 describe("Sprout's personas", () => {
   let t: TestApp;
@@ -85,33 +81,5 @@ describe("Sprout's personas", () => {
     const mine = await (await agent(t, (await t.bearer('eve')).headers)).call('vantage_read', { addresses: ['instructions/@me'] });
     expect(mine).toContain('A new conversation of yours follows the engineer persona');
     expect(mine.indexOf('## Persona engineer: set by its admins, at instructions/persona/engineer\n\nSpeak as to an engineer.')).toBeGreaterThan(mine.indexOf('## Estate'));
-    const said = sproutInstructions({ name: 'Eve', admin: false, standing: '', layers: await sessionLayers(t.ctx, eveP) });
-    expect(said.indexOf('<persona-instructions persona="engineer">')).toBeGreaterThan(said.indexOf('<estate-instructions>'));
-  });
-});
-
-describe('a conversation following a persona', () => {
-  test('keeps its persona, records the version each turn ran, and says so when it falls back', async () => {
-    let fell = false;
-    const r = await rig([async ({ say }) => say(done(0.01)), async ({ say }) => say(done(0.01))], {
-      person: async (pick) => ({ name: 'Ana', admin: false, standing: '', layers: { estate: '', workspaces: [], persona: { name: fell ? 'default' : 'engineer', version: fell ? 0 : 4, text: '' }, ...(fell && pick ? { fell: { from: pick, why: 'off' as const } } : {}) } }),
-    });
-    await enqueue(r.ctx.db, r.row.id, 'Hello');
-    await r.run.pump();
-    await r.until(ended(1));
-    expect((await ownConversation(r.ctx.db, r.owner, r.row.id)).persona).toBe('engineer');
-    // The person picks again; the next turn opens a new session told of it.
-    fell = true;
-    await r.run.apply({ persona: 'engineer' });
-    await enqueue(r.ctx.db, r.row.id, 'Again');
-    await r.run.pump();
-    await r.until(ended(2));
-    const personas = (await r.events()).filter((e) => e['kind'] === 'persona');
-    expect(personas).toEqual([{ kind: 'persona', persona: 'engineer' }, { kind: 'persona', persona: 'default', fell: { from: 'engineer', why: 'off' } }]);
-    expect(r.claude.starts.length).toBe(2);
-    const turns = await r.ctx.db.query<{ persona: string; persona_version: number }>('select persona, persona_version from sprout_turns where conversation_id = $1 order by created_at', [r.row.id]);
-    expect(turns).toEqual([{ persona: 'engineer', persona_version: 4 }, { persona: 'default', persona_version: 0 }]);
-    await r.run.close();
-    await r.ctx.db.close();
   });
 });

@@ -1,3 +1,4 @@
+import { SHARED_HOST } from './hosts.ts';
 import { describe, expect, test } from 'bun:test';
 import { randomId } from '../crypto.ts';
 import { monthStart } from '../day.ts';
@@ -11,7 +12,7 @@ describe("Sprout's turns on the organization's spend", () => {
     const { ctx } = await bare();
     const { principal } = await testUser(ctx, 'ana');
     const owner = { orgId: principal.orgId, userId: principal.userId };
-    const c = await createConversation(ctx.db, owner, '');
+    const c = await createConversation(ctx.db, owner, '', SHARED_HOST);
     const tokens = { input: 100, output: 20, cacheRead: 30, cacheWrite: 0 };
     await recordTurn(ctx.db, { ...owner, conversationId: c.id, model: 'claude-test', outcome: 'done', tokens, costUsd: 0.01 });
     await recordTurn(ctx.db, { ...owner, conversationId: c.id, model: 'claude-test', outcome: 'stopped', tokens, costUsd: 0.002, limit: 'cost' });
@@ -38,7 +39,7 @@ describe("Sprout's turns on the organization's spend", () => {
     const { ctx } = await bare();
     const { principal } = await testUser(ctx, 'ana');
     const owner = { orgId: principal.orgId, userId: principal.userId };
-    const c = await createConversation(ctx.db, owner, '');
+    const c = await createConversation(ctx.db, owner, '', SHARED_HOST);
     const toolNames = { vantage_read: { calls: 2, errors: 1 }, WebSearch: { calls: 1, errors: 0 } };
     await recordTurn(ctx.db, { ...owner, conversationId: c.id, model: 'claude-test', outcome: 'done', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, tools: 3, toolErrors: 1, toolNames });
     await recordTurn(ctx.db, { ...owner, conversationId: c.id, model: 'claude-test', outcome: 'done', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0 });

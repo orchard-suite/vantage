@@ -1,9 +1,8 @@
 /**
  * What Sprout is told of the chat that draws its words: facts of the
  * surface, never a way of working (VAN-5042 point 14). They are part of
- * Sprout's kernel (instructions.ts), which the hub's own engine reads and
- * a conversation in a sandbox reads back, so every chat hears the same
- * facts wherever it runs (ORC-0080 point 1). Each fact is true of the chat's
+ * Sprout's kernel (instructions.ts), which every conversation reads back
+ * at its start, so every chat hears the same facts wherever it runs (ORC-0080 point 1). Each fact is true of the chat's
  * code: the fold and what each person chooses of it (turn-fold-replies.ts,
  * chat-view.ts), the key titles and the sources
  * line (turn-things.ts), and the cards under an answer (turn-asks-row.tsx).

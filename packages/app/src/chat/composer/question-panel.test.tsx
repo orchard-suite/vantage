@@ -33,7 +33,6 @@ function mount(questions: Question[], extra?: React.ReactNode) {
         roomy={false}
         onSend={() => true}
         onStop={() => undefined}
-        onForceStop={async () => undefined}
         drafts={createDraftStore()}
         editingQueued={false}
         question={{ ask: 'ask_1', questions }}
@@ -96,7 +95,7 @@ test('a question that arrives while the person types waits until they pause, so 
   jest.useFakeTimers();
   const drafts = createDraftStore();
   const draw = (question?: { ask: string; questions: Question[] }) => (
-    <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} question={question} onAnswer={async () => undefined} />
+    <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} drafts={drafts} question={question} onAnswer={async () => undefined} />
   );
   const view = render(draw());
   fireEvent.focusIn(box());

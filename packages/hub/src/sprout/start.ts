@@ -1,13 +1,15 @@
 /**
  * Every conversation starts here (ORC-0077 point 1): a chat, and a run on an
  * item, which is a conversation whose first message is its item. Where it
- * runs is decided once, in one place: on a machine its person named, else on
- * the shared host when it runs an agent template its person holds, else in
- * the hub, as the assistant every person has (ORC-0077 point 13).
+ * runs is decided once, in one place: on a machine its person named, else in
+ * a sandbox on the shared host, on an agent template its person holds
+ * (ORC-0077 point 13). Vantage runs no chat of its own: a person with no
+ * place is told Sprout is off for them, and whom to ask.
  */
 import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
-import { badRequest, HttpError } from '../http.ts';
+import { badRequest, conflict, HttpError } from '../http.ts';
+import type { Db } from '../db/db.ts';
 import type { Usable } from '../catalog/templates.ts';
 import { openingOf, RUN_RESUMED, RUN_STARTED, STEP_OPENED } from './about.ts';
 import { onItem } from './on-item.ts';
@@ -45,7 +47,7 @@ export interface Opening {
  * the person knew where the chat runs is let go, never a reason to refuse
  * it. A persona not open to its person is refused before anything is made.
  */
-export async function keptPicks(ctx: AppContext, p: Principal, o: Owner, host: string | undefined, picks: StartPicks): Promise<{ readonly model: string | undefined; readonly events: EventBody[] }> {
+export async function keptPicks(ctx: AppContext, p: Principal, o: Owner, host: string, picks: StartPicks): Promise<{ readonly model: string | undefined; readonly events: EventBody[] }> {
   const kept = picksFor(await canAt(ctx.db, o, host), picks);
   if (kept.persona && !(await openPersonas(ctx, p)).names.includes(kept.persona)) throw badRequest(`${kept.persona} is not a persona open to you`);
   return { model: kept.model, events: [...(kept.persona ? [{ kind: 'persona' as const, persona: kept.persona }] : []), ...(kept.effort ? [{ kind: 'effort' as const, effort: kept.effort }] : [])] };
@@ -54,41 +56,68 @@ export async function keptPicks(ctx: AppContext, p: Principal, o: Owner, host: s
 /** A conversation just started, and where it came from, for the count of conversations opened. */
 export interface Started {
   readonly row: ConversationRow;
-  readonly from: 'host' | 'shared' | 'step' | 'item' | 'run' | 'start' | 'new';
+  readonly from: 'host' | 'shared' | 'step' | 'item' | 'run' | 'start';
   /** A step's button pressed again: the person's conversation already on the item, and nothing made. */
   readonly again?: true;
 }
 
-/** Where a conversation runs and on which template: a host, or none for the hub. */
+/** Where a conversation runs and on which template: a machine of its person's, or the shared host. */
 export interface Place {
-  readonly host?: string;
+  readonly host: string;
   readonly template?: Usable;
+}
+
+/** Whom a person asks to turn Sprout on for them: the hub's admins, at most five. */
+async function adminsOf(db: Db, orgId: string): Promise<string[]> {
+  const rows = await db.query<{ who: string }>(
+    "select coalesce(email, display_name) as who from users where org_id = $1 and system_role in ('admin', 'platform') and disabled_at is null and coalesce(email, display_name) is not null order by 1 limit 5",
+    [orgId],
+  );
+  return rows.map((r) => r.who);
+}
+
+/** The answer for a person Sprout has no place for: why, in plain words, and whom to ask. */
+async function sproutOff(db: Db, orgId: string, why: string): Promise<HttpError> {
+  const admins = await adminsOf(db, orgId);
+  return conflict(`${why}; ask ${admins.length ? admins.join(' or ') : 'an admin of this hub'} to turn it on for you`);
 }
 
 /**
  * Where a conversation its person names no place for runs: on the machine
  * of theirs they picked to run first, while the hub reaches it; else on the
  * shared host, on the estate's template for it, where the estate names one
- * (ORC-0080); else in the hub, the assistant every person has. `shared`
- * is a person who asked for the shared host, so no machine of theirs.
+ * (ORC-0080). With neither, Sprout is off for the person: the 409 says so
+ * and whom to ask. `shared` is a person who asked for the shared host, so
+ * no machine of theirs.
  */
 export async function defaultPlace(ctx: AppContext, p: Principal, o: Owner, shared = false): Promise<Place> {
   const [s, prefs] = await Promise.all([sproutSettings(ctx.db, o.orgId), readPrefs(ctx.db, o.userId)]);
   const own = shared ? undefined : await firstMachine(ctx.db, o, prefs['sprout.host']);
   if (own) return { host: own };
-  return s.hostTemplate ? { host: SHARED_HOST, template: await heldTemplate(ctx, p, s.hostTemplate) } : {};
+  const name = s.hostTemplate;
+  if (!name) throw await sproutOff(ctx.db, o.orgId, 'Sprout is off on this hub: it names no agent template for chats');
+  const template = await heldTemplate(ctx, p, name).catch(async (err: unknown) => {
+    // A template the person does not hold, or a hub that reads no catalog, is no place for them; a catalog that did not answer is the error it was.
+    if (!(err instanceof HttpError) || err.status >= 500) throw err;
+    throw await sproutOff(ctx.db, o.orgId, err.status === 403 ? `Sprout is off for you: its agent template, ${name}, is not open to you` : `Sprout is off on this hub: ${err.message}`);
+  });
+  return { host: SHARED_HOST, template };
 }
 
-/** Where a conversation the hub opens for its person runs, as defaultPlace says; none for a person who is gone or switched off. */
+/** Where a conversation that names no place would run, or none while Sprout has no place for the person now. */
+export async function placeIfAny(ctx: AppContext, p: Principal, o: Owner): Promise<Place | undefined> {
+  return defaultPlace(ctx, p, o).catch((err: unknown) => {
+    if (err instanceof HttpError) return undefined;
+    throw err;
+  });
+}
+
+/** Where a conversation the hub opens for its person runs, as defaultPlace says; none for a person who is gone, switched off, or has no place for Sprout now. */
 export async function placeOfPerson(ctx: AppContext, o: Owner): Promise<{ readonly p: Principal; readonly place: Place } | undefined> {
   const p = await personPrincipal(ctx.db, o.userId);
   if (!p) return undefined;
-  // A template the hub cannot settle now leaves the conversation in the hub, as a chat that names no place does.
-  const place = await defaultPlace(ctx, p, o).catch((err: unknown): Place => {
-    if (err instanceof HttpError) return {};
-    throw err;
-  });
-  return { p, place };
+  const place = await placeIfAny(ctx, p, o);
+  return place ? { p, place } : undefined;
 }
 
 /**
@@ -105,11 +134,7 @@ async function placeFor(ctx: AppContext, p: Principal, o: Owner, machine: string
     await heldHost(ctx.db, { ...o, machine });
     return { host: machine };
   }
-  if (!template) {
-    const place = await defaultPlace(ctx, p, o, machine === SHARED_HOST);
-    if (machine === SHARED_HOST && !place.template) throw badRequest('the shared host runs an agent template you hold: name one');
-    return place;
-  }
+  if (!template) return defaultPlace(ctx, p, o, machine === SHARED_HOST);
   if (!(await sharedHost(ctx.db, o.orgId))) throw badRequest('this hub runs no shared host; an admin turns it on in Sprout\'s settings (hosts.shared)');
   return { host: SHARED_HOST, template };
 }
@@ -140,15 +165,15 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   const { model } = await pickModel(ctx, p, { pick, template: template?.name });
   const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(step ? { works: 'step' as const } : run ? { works: 'start' as const } : {}) } : undefined);
   if (picked.length) await append(ctx.db, row.id, picked);
-  // On a host it carries the item's key and title as its name there, and the item's facts in its first words; in the hub it says what it is about.
-  if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: (host === undefined ? `About ${about.title}` : about.title).slice(0, 200) }]);
+  // It carries the item's key and title as its name on its host, and the item's facts in its first words.
+  if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: about.title.slice(0, 200) }]);
   if (about && (step || run)) {
     await enqueue(ctx.db, row.id, step ? STEP_OPENED : RUN_STARTED, { scheduled: true, ...(open.zone ? { zone: open.zone } : {}) });
-    // The hub's engine wakes on the message; a host hears it now, never on the next thing it says.
-    if (host !== undefined) await advance(ctx, row.id);
+    // Its host hears it now, never on the next thing it says.
+    await advance(ctx, row.id);
   }
-  const from = run ? 'start' : open.host !== undefined && open.host !== SHARED_HOST ? 'host' : host !== undefined ? 'shared' : !open.about ? 'new' : 'item' in open.about ? (step ? 'step' : 'item') : 'run';
-  ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, ...(host !== undefined ? { host } : {}), ...(open.about ? { about: 'item' in open.about ? open.about.item : open.about.run } : {}), ...(row.template ? { template: row.template } : {}), ...(step || run ? { started: true } : {}) });
+  const from = run ? 'start' : host !== SHARED_HOST ? 'host' : !open.about ? 'shared' : 'item' in open.about ? (step ? 'step' : 'item') : 'run';
+  ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, host, ...(open.about ? { about: 'item' in open.about ? open.about.item : open.about.run } : {}), ...(row.template ? { template: row.template } : {}), ...(step || run ? { started: true } : {}) });
   ctx.metrics.sproutOpened.add(1, { from });
   return { row: about || picked.length ? await ownConversation(ctx.db, o, row.id) : row, from };
 }
@@ -161,6 +186,6 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
 export async function carryOn(ctx: AppContext, o: Owner, id: string): Promise<ConversationRow> {
   await enqueue(ctx.db, id, RUN_RESUMED, { scheduled: true });
   const row = await ownConversation(ctx.db, o, id);
-  if (row.host !== null) await advance(ctx, id);
+  await advance(ctx, id);
   return row;
 }

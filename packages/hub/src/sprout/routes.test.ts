@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'bun:test';
+import { chatsOn, placeChats } from './testing.ts';
 import { createLive } from '../live.ts';
 import { bare, pageModel, world, type TestApp } from '../testing.ts';
 import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
 import { createToken } from '../auth/tokens.ts';
 import { createHubApp } from '../web/app.ts';
 import { keepAct } from './acts.ts';
-import { ATTACHMENT_MAX_BYTES, PAGE_LIMITS, pagePath, parseEvent, SHOW_TOOLS, SPROUT_API, SPROUT_MODELS_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary, type PageRef, type SproutModel } from './contract.ts';
+import { ATTACHMENT_MAX_BYTES, PAGE_LIMITS, pagePath, parseEvent, SHOW_TOOLS, SPROUT_API, SPROUT_HOSTS_API, SPROUT_MODELS_API, SPROUT_PAGE, type ConversationEvent, type ConversationSummary, type PageRef, type SproutModel } from './contract.ts';
 import { PAGE_HEADER } from '../web/app-paths.ts';
-import type { Control, SproutEngine } from './engine.ts';
+import type { Control, SproutChats } from './chats.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 import { PICKED_AT_START } from './abilities.ts';
 import { PAGE_POLICY } from './page.ts';
@@ -16,11 +17,11 @@ const ADA = { 'x-forwarded-user': 'ada@example.com' };
 const GRACE = { 'x-forwarded-user': 'grace@example.com' };
 const CONFIGURED = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' };
 
-/** An engine that only records what the routes hand it. */
-function recorder(): SproutEngine & { readonly woken: string[]; readonly controls: { id: string; c: Control }[] } {
+/** Hosts that only record what the routes hand them. */
+function recorder(): SproutChats & { readonly woken: string[]; readonly controls: { id: string; c: Control }[] } {
   const woken: string[] = [];
   const controls: { id: string; c: Control }[] = [];
-  return { woken, controls, wake: async (id) => void woken.push(id), control: async (id, c) => void controls.push({ id, c }), start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
+  return { woken, controls, wake: async (id) => void woken.push(id), control: async (id, c) => void controls.push({ id, c }) };
 }
 
 const HARBOR: SproutModel = { value: 'harbor-large', name: 'Harbor Large', description: 'The most able', efforts: ['low', 'medium', 'high', 'max'] };
@@ -30,14 +31,15 @@ async function signIn(t: TestApp): Promise<null> {
   for (const h of [ADA, GRACE]) expect((await t.json('/api/v1/me', { headers: h })).status).toBe(200);
   return null;
 }
-const people = world(signIn, { env: CONFIGURED });
+const people = world(signIn, chatsOn({ env: CONFIGURED }));
 
-/** A hub whose Sprout runs on a recording engine; `configured: false` holds no model credential. */
+/** A hub whose Sprout runs on recording hosts; `configured: false` holds no model credential. */
 async function hub(configured = true, models: () => Promise<readonly SproutModel[]> = async () => [HARBOR]) {
   const t = configured ? await people() : await bare();
+  if (configured) await placeChats(t.ctx);
   if (!configured) await signIn(t);
-  const engine = recorder();
-  const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models } });
+  const chats = recorder();
+  const app = createHubApp(t.ctx, { sprout: { chats, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
   const call = async (as: Record<string, string>, path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
     const res = await app.request(path, { method, headers: { ...as, origin, 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
@@ -45,7 +47,7 @@ async function hub(configured = true, models: () => Promise<readonly SproutModel
     return { status: res.status, body: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
   };
   const open = async (as: Record<string, string>): Promise<ConversationSummary> => (await call(as, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary;
-  return { t, app, engine, origin, call, open };
+  return { t, app, chats, origin, call, open };
 }
 
 /** Reads an event stream until `enough` holds of what came, then lets it go. */
@@ -96,8 +98,8 @@ describe("Sprout's routes", () => {
       [`${SPROUT_API}/${c.id}`, 'DELETE', undefined],
     ] as const)
       expect([path, method, (await h.call(GRACE, path, method, body)).status]).toEqual([path, method, 404]);
-    expect(h.engine.woken).toEqual([]);
-    expect(h.engine.controls).toEqual([]);
+    expect(h.chats.woken).toEqual([]);
+    expect(h.chats.controls).toEqual([]);
     expect((await h.call({}, SPROUT_API)).status).toBe(401);
   });
 
@@ -125,11 +127,11 @@ describe("Sprout's routes", () => {
     expect((await h.call(ADA, path, 'POST', { type: 'queue.drop', id: waits })).status).toBe(200);
     expect((await h.call(ADA, path, 'POST', { type: 'queue.now', id: waits })).status).toBe(409);
     expect((await h.call(GRACE, path, 'POST', { type: 'queue.now', id })).status).toBe(404);
-    expect(h.engine.controls.map((x) => x.c)).toEqual([
+    expect(h.chats.controls.map((x) => x.c)).toEqual([
       { kind: 'stop', unless: id },
       { kind: 'stop', unless: waits },
     ]);
-    expect(h.engine.woken).toEqual([c.id, c.id, c.id]);
+    expect(h.chats.woken).toEqual([c.id, c.id, c.id]);
     const history = (await h.call(ADA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
     expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.ahead', 'queue.ahead', 'queue.dropped']);
   });
@@ -146,7 +148,7 @@ describe("Sprout's routes", () => {
     expect(history).toMatchObject([{ kind: 'queued', text: 'Sum the year', background: { usd, steps } }]);
   });
 
-  test('a message waits in the queue and wakes a runner; stops, answers, models, and modes go to the engine; a waiting message can be edited or dropped', async () => {
+  test('a message waits in the queue and wakes a runner; stops and answers go to its host; a waiting message can be edited or dropped', async () => {
     const h = await hub();
     const c = await h.open(ADA);
     const path = `${SPROUT_API}/${c.id}/send`;
@@ -159,7 +161,7 @@ describe("Sprout's routes", () => {
     expect(odd.status).toBe(202);
     expect(await h.t.ctx.db.query<{ text: string; zone: string | null }>('select text, zone from sprout_queue where conversation_id = $1 order by created_at', [c.id])).toEqual([{ text: 'Draw the shop', zone: 'Asia/Tokyo' }, { text: 'And the dock', zone: null }]);
     expect((await h.call(ADA, path, 'POST', { type: 'queue.drop', id: odd.body['id'] })).status).toBe(200);
-    expect(h.engine.woken).toEqual([c.id, c.id]);
+    expect(h.chats.woken).toEqual([c.id, c.id]);
     const id = sent.body['id'] as string;
     expect((await h.call(ADA, path, 'POST', { type: 'queue.edit', id, text: 'Draw the shop, big' })).status).toBe(200);
     expect((await h.call(ADA, path, 'POST', { type: 'queue.drop', id })).status).toBe(200);
@@ -167,7 +169,9 @@ describe("Sprout's routes", () => {
     // No turn was cut short, so there is nothing to resume.
     expect((await h.call(ADA, path, 'POST', { type: 'resume' })).status).toBe(409);
     expect((await h.call(ADA, path, 'POST', { type: 'stop' })).status).toBe(202);
-    expect((await h.call(ADA, path, 'POST', { type: 'stop', force: true })).status).toBe(202);
+    // An answer goes to the host only while its agent's question waits on it.
+    expect((await h.call(ADA, path, 'POST', { type: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } })).status).toBe(409);
+    await append(h.t.ctx.db, c.id, [{ kind: 'ask', ask: 'a1', turn: 't1', body: { kind: 'question', questions: [{ question: 'Which?', header: 'Pick', options: [{ label: 'North', description: 'the north side' }], multiSelect: false }] } }]);
     expect((await h.call(ADA, path, 'POST', { type: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } })).status).toBe(202);
     // The chat began on its model, level, and persona, and keeps them; its mode still changes.
     for (const pick of [{ type: 'model', model: 'claude-other' }, { type: 'effort', effort: 'high' }, { type: 'persona', persona: 'clerk' }]) {
@@ -180,10 +184,10 @@ describe("Sprout's routes", () => {
     expect((await h.call(ADA, path, 'POST', { type: 'effort', effort: 'loud' })).status).toBe(400);
     expect((await h.call(ADA, path, 'POST', { type: 'shout' })).status).toBe(400);
     expect((await h.call(ADA, path, 'POST', { type: 'send', text: '   ' })).status).toBe(400);
-    expect(h.engine.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'stop', force: true }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }]);
-    expect((await h.call(ADA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ seq: 5 });
+    expect(h.chats.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }]);
+    expect((await h.call(ADA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ seq: 6 });
     const history = (await h.call(ADA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
-    expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.dropped', 'queue.edited', 'queue.dropped']);
+    expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.dropped', 'queue.edited', 'queue.dropped', 'ask']);
     // Before its first message a conversation still takes a pick, and back to the model's own level the summary names none.
     const fresh = await h.open(ADA);
     const at = `${SPROUT_API}/${fresh.id}/send`;
@@ -226,14 +230,14 @@ describe("Sprout's routes", () => {
     const { headers } = await h.t.bearer('ada@example.com');
     expect((await h.call(headers, path, 'POST', { ask: 's1', value: 'tok-1' })).status).toBe(403);
     expect((await h.call(ADA, path, 'POST', { ask: 's1', value: 'tok-1' })).status).toBe(202);
-    expect(h.engine.controls.at(-1)).toEqual({ id: c.id, c: { kind: 'answer', ask: 's1', answer: { saved: true } } });
+    expect(h.chats.controls.at(-1)).toEqual({ id: c.id, c: { kind: 'answer', ask: 's1', answer: { saved: true } } });
     const stored = await h.t.ctx.db.query<{ name: string }>("select name from secrets where name = 'orrery/read'");
     expect(stored).toHaveLength(1);
     // The value is in no event of the conversation, and the answer route cannot claim a save.
     const events = await h.t.ctx.db.query<{ body: unknown }>('select body from sprout_events where conversation_id = $1', [c.id]);
     expect(JSON.stringify(events)).not.toContain('tok-1');
-    await h.call(ADA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'answer', ask: 's1', answer: { saved: true } });
-    expect(h.engine.controls.at(-1)?.c).toEqual({ kind: 'answer', ask: 's1', answer: {} });
+    expect((await h.call(ADA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'answer', ask: 's1', answer: { saved: true } })).status).toBe(409);
+    expect(h.chats.controls.filter((x) => x.c.kind === 'answer')).toHaveLength(1);
   });
 
   test("a held act is sent or cancelled by its person's own click, signed in: once, never by a token, never by another person", async () => {
@@ -256,13 +260,15 @@ describe("Sprout's routes", () => {
     expect(history).toMatchObject([{ kind: 'act.settled', act, outcome: 'cancelled', text: '' }]);
   });
 
-  test('a hub with no model credential takes no messages, and says so in the list', async () => {
+  test('a hub where Sprout has no place starts no chat, says so in the list, and names whom to ask', async () => {
     const h = await hub(false);
-    const c = await h.open(ADA);
     expect((await h.call(ADA, SPROUT_API)).body['configured']).toBe(false);
-    const res = await h.call(ADA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'send', text: 'hi' });
+    const res = await h.call(GRACE, SPROUT_API, 'POST', {});
     expect(res.status).toBe(409);
-    expect(h.engine.woken).toEqual([]);
+    expect(res.body['error']).toBe("Sprout is off on this hub: it names no agent template for chats; ask ada@example.com to turn it on for you");
+    expect((await h.call(GRACE, SPROUT_HOSTS_API)).body['off']).toBe(res.body['error']);
+    expect(await h.t.ctx.db.query('select id from sprout_conversations')).toEqual([]);
+    expect(h.chats.woken).toEqual([]);
   });
 
   test('the history reads in pages, each naming the next', async () => {
@@ -389,7 +395,7 @@ describe("Sprout's routes", () => {
     await h.open(GRACE);
     expect((await h.call(ADA, `${SPROUT_API}/${one.id}`, 'PATCH', { title: 'Orders' })).body).toMatchObject({ title: 'Orders' });
     expect((await h.call(ADA, `${SPROUT_API}/${one.id}`, 'DELETE')).body).toEqual({ deleted: 1 });
-    expect(h.engine.controls).toEqual([{ id: one.id, c: { kind: 'stop' } }]);
+    expect(h.chats.controls).toEqual([{ id: one.id, c: { kind: 'stop' } }]);
     expect(((await h.call(ADA, SPROUT_API)).body['conversations'] as ConversationSummary[]).map((x) => x.id)).toEqual([two!.id]);
     expect((await h.call(ADA, SPROUT_API, 'DELETE', {})).body).toEqual({ deleted: 1 });
     expect((await h.call(ADA, SPROUT_API)).body['conversations']).toEqual([]);

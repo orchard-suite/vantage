@@ -13,7 +13,7 @@ async function asks(pool: ReturnType<typeof turns>, as: { kind: Kind }, kind: Ki
 
 describe('the hub’s connections, split among its callers', () => {
   test('the database never sees more connections as web processes are added, and each kind keeps its part', () => {
-    const at = (web: number) => ({ web, worker: 2, engine: 2 });
+    const at = (web: number) => ({ web, worker: 2 });
     for (const cores of [16, 32, 64])
       for (const web of [1, 2, 3, 4, 5, 6]) {
         const total = cores * PER_CORE;
@@ -26,7 +26,7 @@ describe('the hub’s connections, split among its callers', () => {
   });
 
   test('background work waits at its ceiling while a person’s page takes a connection at once', async () => {
-    const share = shareOf(8, { web: 2, worker: 2, engine: 2 }, ['web']);
+    const share = shareOf(8, { web: 2, worker: 2 }, ['web']);
     const as = { kind: 'background' as Kind };
     const pool = turns(share.max, undefined, { share, kind: () => as.kind });
     const loop = await asks(pool, as, 'background');

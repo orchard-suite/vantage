@@ -9,13 +9,11 @@ import { sproutDoor } from '../mcp/index.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { keepAct, settleAct, untoldActs } from '../sprout/acts.ts';
 import { SPROUT_AGENT } from '../sprout/principal.ts';
-import type { Held } from '../sprout/session.ts';
 import { SHARED_HOST } from '../sprout/hosts.ts';
 import { append, createConversation, eventsAfter } from '../sprout/store.ts';
-import { conversationTools } from '../sprout/tools.ts';
 import { checkTool } from './check.ts';
-import { HELD } from './held.ts';
-import { hubDeclared } from './hub-tools.ts';
+import { HELD, type Hold, type Holding } from './held.ts';
+import { hubDeclared, waitsAlone } from './hub-tools.ts';
 import { openLive, setFor, sweepLive, type LiveOpen } from './session.ts';
 
 const GATE = 'https://runtime-gate.example.com';
@@ -184,7 +182,7 @@ describe("a person's live session", () => {
     expect(net.calls.filter((c) => c.url === LIVE)).toEqual([]);
 
     rt.opened = { ...rt.opened, grant: false, skipped: [{ template: 'ledger', why: 'the install is off' }], all_risks: true, hub_waits: ['vantage_publish', 'vantage_access', 'vantage_workspaces'] };
-    const got = await openLive(t.ctx, { ...who(bob), conversationId: (await createConversation(t.ctx.db, who(bob), '')).id });
+    const got = await openLive(t.ctx, { ...who(bob), conversationId: (await createConversation(t.ctx.db, who(bob), '', SHARED_HOST)).id });
     const open = (got as { open: LiveOpen }).open;
     expect(open).toMatchObject({ person: 'bob@example.com', secret: `secret-of-${open.id}`, gate: GATE, grant: false, skipped: [{ template: 'ledger', why: 'the install is off' }], hubWaits: ['vantage_publish', 'vantage_access', 'vantage_workspaces'] });
     expect(open.id).toMatch(/^live_[0-9a-z]{26}$/);
@@ -220,78 +218,27 @@ describe("a person's live session", () => {
     expect(await sweepLive(t.ctx, bob.principal.orgId)).toBe(2);
   });
 
-  test("a conversation's tools are the hub's, the gate's, and Sprout's own, fixed when it opens; an act that reaches other people is kept as a card, and letting them go ends the session", async () => {
-    const { t, ada, bob, rt, put } = await liveWorld();
-    await put(ada.headers, 'mail', { on: true, version: 3 });
-    rt.opened = { ...rt.opened, all_risks: true, hub_waits: ['vantage_publish', 'vantage_access'] };
+  test("the hub's own tools that send out wait as a card for the person's Send; reading who holds a thing does not", async () => {
+    const { t, bob } = await liveWorld();
     const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
-    const c = await createConversation(t.ctx.db, owner, '');
+    const c = await createConversation(t.ctx.db, owner, '', SHARED_HOST);
     const p = { ...(await personPrincipal(t.ctx.db, owner.userId))!, surface: 'mcp' as const, agent: SPROUT_AGENT, conversation: c.id };
-    const cards: Parameters<Held>[0][] = [];
-    const held: Held = async (e) => void cards.push(e);
-    const door = await conversationTools(t.ctx, p, c.id, held);
-    expect(Object.keys(door.servers)).toEqual(['vantage', 'gate', 'sprout']);
-    expect(door.outside).toBe('You also hold outside tools, as the gate tools, from mail (mail_search, mail_send). Each acts as the person at its own product, never past what they may do there.');
-    const session = (await t.ctx.db.query<{ id: string; conversation_id: string }>('select id, conversation_id from live_sessions where ended_at is null'))[0]!;
-    expect(session.conversation_id).toBe(c.id);
-
-    const gate = await connect(door.servers['gate']!);
-    const listed = (await gate.listTools()).tools;
-    expect(listed.map((x) => [x.name, x.description])).toEqual([['mail_search', 'Finds messages in the mailbox.'], ['mail_send', "Sends a message. Each act of it waits for the person's own Send."]]);
-    expect(Object.keys(listed[0]!.inputSchema.properties ?? {})).toEqual(['method', 'path', 'query', 'body', 'folder']);
-    const found = await gate.callTool({ name: 'mail_search', arguments: { path: '/me/messages', query: { $top: '2' } } });
-    expect([found.isError, said(found)]).toEqual([undefined, 'two messages']);
-    expect(rt.called).toEqual([{ tool: 'mail.search', secret: `Bearer secret-of-${session.id}`, inputs: { path: '/me/messages', query: { $top: '2' } } }]);
-
-    // An act the gate holds for the person's Send is kept with its inputs, and its card says what will go and to whom. Nothing is dropped at the runtime.
-    rt.answer = () => ({ body: { state: 'waiting', act: 'act-7', text: '' } });
-    const mail = { method: 'POST', path: '/me/sendMail', body: { message: { subject: 'Hello', toRecipients: [{ emailAddress: { address: 'Cy@example.com' } }] } } };
-    const kept = await gate.callTool({ name: 'mail_send', arguments: mail });
-    expect([kept.isError, said(kept), rt.cancelled]).toEqual([undefined, HELD, []]);
-    expect(cards).toEqual([{ act: expect.stringMatching(/^act_/), tool: 'mail.send', body: { title: 'Sends a message.', to: ['cy@example.com'], lines: ['POST /me/sendMail', 'message:', '  subject: Hello', '  toRecipients:', '    1.', '      emailAddress:', '        address: Cy@example.com'] } }]);
-    expect(await t.ctx.db.query('select via, tool, args, gate_act, state from sprout_acts')).toEqual([{ via: 'gate', tool: 'mail.send', args: mail, gate_act: 'act-7', state: 'waiting' }]);
-    // The same call again is the same card.
-    expect(said(await gate.callTool({ name: 'mail_send', arguments: mail }))).toBe(HELD);
-    expect(cards.length).toBe(1);
-    // A gate that holds an act and does not say which leaves nothing a card could send.
-    rt.answer = () => ({ body: { state: 'waiting', text: '' } });
-    expect((await gate.callTool({ name: 'mail_send', arguments: { ...mail, path: '/me/other' } })).isError).toBe(true);
-    expect(cards.length).toBe(1);
-    // Graft holds no grant for the person: Sprout hands them the way to sign in.
-    rt.answer = () => ({ body: { state: 'failed', consent: true } });
-    expect(said(await gate.callTool({ name: 'mail_search', arguments: {} }))).toContain('https://runtime.example.com/api/consent?silent=1&person=bob%40example.com');
-    rt.answer = () => ({ status: 401 });
-    expect(said(await gate.callTool({ name: 'mail_search', arguments: {} }))).toStartWith('This conversation no longer holds its outside tools');
-    rt.answer = () => ({ status: 502 });
-    expect(said(await gate.callTool({ name: 'mail_search', arguments: {} }))).toBe('The tool could not be called (502).');
-    expect(said(await gate.callTool({ name: 'mail_delete', arguments: {} }))).toBe('no tool mail_delete in this conversation');
-
-    // The hub's own tools that send out wait too: sharing is kept as a card, reading who holds a thing is not.
-    const hub = await connect(door.servers['vantage']!);
+    const cards: Holding[] = [];
+    const hold: Hold = async (h) => (cards.push(h), HELD);
+    // The hub's own set holds every risk by itself, with no session at the runtime.
+    const door = sproutDoor(t.ctx, p, waitsAlone(), hold);
+    const hub = await connect(door.server);
     const share = await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'mark', address: 'shop-floor' } } });
     expect([share.isError, said(share)]).toEqual([undefined, HELD]);
-    expect(cards[1]).toEqual({ act: expect.stringMatching(/^act_/), tool: 'vantage_access', body: { title: 'Mark shop-floor as sensitive', to: [], lines: ['It is kept out of every bundle.'] } });
+    expect(cards.map((h) => [h.via, h.tool, h.body])).toEqual([['hub', 'vantage_access', { title: 'Mark shop-floor as sensitive', to: [], lines: ['It is kept out of every bundle.'] }]]);
     expect(said(await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'show', address: 'shop-floor' } } }))).not.toBe(HELD);
-    expect(cards.length).toBe(2);
+    expect(said(await hub.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_workspaces', arguments: { action: 'owner', slug: 'shop-floor', owner: 'cy@example.com' } } }))).toBe(HELD);
+    expect(cards[1]?.body).toEqual({ title: 'Hand the space shop-floor to cy@example.com', to: ['cy@example.com'], lines: ['They become its owner. You keep it as an author.'] });
     // A door with nothing named holds nothing back.
     const plain = sproutDoor(t.ctx, p, [], async () => 'never asked');
-    expect(said(await (await connect(plain.server)).callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'show', address: 'shop-floor' } } }))).not.toBe(HELD);
-
-    await gate.close();
+    expect(said(await (await connect(plain.server)).callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_access', arguments: { act: 'mark', address: 'shop-floor' } } }))).not.toBe(HELD);
     await hub.close();
     await door.close();
-    expect(rt.ended).toEqual([session.id]);
-    expect(await t.ctx.db.query('select 1 as x from live_sessions where ended_at is null')).toEqual([]);
-
-    // With nothing on, a conversation holds the hub's tools alone and is told nothing of outside ones. The hub's own that send out still wait: its set holds every risk by itself.
-    await put(ada.headers, 'mail', { on: false });
-    const bare = await conversationTools(t.ctx, p, c.id, held);
-    expect([Object.keys(bare.servers), bare.outside]).toEqual([['vantage', 'sprout'], undefined]);
-    const alone = await connect(bare.servers['vantage']!);
-    expect(said(await alone.callTool({ name: 'vantage_tool', arguments: { tool: 'vantage_workspaces', arguments: { action: 'owner', slug: 'shop-floor', owner: 'cy@example.com' } } }))).toBe(HELD);
-    expect(cards[2]?.body).toEqual({ title: 'Hand the space shop-floor to cy@example.com', to: ['cy@example.com'], lines: ['They become its owner. You keep it as an author.'] });
-    await alone.close();
-    await bare.close();
     await plain.close();
   });
 
@@ -299,7 +246,7 @@ describe("a person's live session", () => {
     const { t, ada, bob, rt, put } = await liveWorld();
     await put(ada.headers, 'mail', { on: true, version: 3 });
     const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
-    const c = await createConversation(t.ctx.db, owner, '');
+    const c = await createConversation(t.ctx.db, owner, '', SHARED_HOST);
     const o = { conversationId: c.id, ...owner };
     const body = { title: 'Sends a message.', to: [], lines: [] };
     const keep = async (args: Record<string, unknown>, gateAct: string): Promise<string> => ((await keepAct(t.ctx.db, o, { via: 'gate', tool: 'mail.send', args, gateAct, body })) as { id: string }).id;
@@ -350,7 +297,7 @@ describe("a person's live session", () => {
 
     // One of the hub's own: Send makes the call as the person, past the hold, and what they may not do fails as it would for them.
     const hers = { orgId: ada.principal.orgId, userId: ada.principal.userId };
-    const mine = { conversationId: (await createConversation(t.ctx.db, hers, '')).id, ...hers };
+    const mine = { conversationId: (await createConversation(t.ctx.db, hers, '', SHARED_HOST)).id, ...hers };
     const add = (await keepAct(t.ctx.db, mine, { via: 'hub', tool: 'vantage_workspaces', args: { action: 'members', slug: 'shop-floor', members: [{ who: 'cy@example.com', role: 'viewer' }] }, body })) as { id: string };
     const went = await settleAct(t.ctx, mine, add.id, true);
     expect(went).toEqual({ outcome: 'sent', text: 'shop-floor: granted 1, invited 0 who have not signed in yet' });
@@ -362,9 +309,9 @@ describe("a person's live session", () => {
   test("a shared conversation's served act is held only by the runtime, shows what it hands its tool, and Send hands back exactly the inputs the card showed", async () => {
     const { t, bob, rt, reader } = await liveWorld();
     const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
-    const c = await createConversation(t.ctx.db, owner, '');
-    const off = await createConversation(t.ctx.db, owner, '');
-    await t.ctx.db.query('update sprout_conversation_rows set host = $2 where id = $1', [c.id, SHARED_HOST]);
+    const c = await createConversation(t.ctx.db, owner, '', SHARED_HOST);
+    // A conversation on a machine of its person's is not the runtime's to hold acts for.
+    const off = await createConversation(t.ctx.db, owner, '', 'bob-laptop');
     const inputs = { method: 'POST', path: '/mcp', body: { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'send_chat_message', arguments: { chat: '19:a1_b2@unq.gbl.spaces', text: 'Shipped at noon', to: 'cy@example.com' } } } };
     const hold = (id: string, headers: Record<string, string>, body: unknown) => t.json(`/api/v1/sprout/shared/${id}/acts`, { method: 'POST', headers, body: JSON.stringify(body) });
     expect((await hold(c.id, bob.headers, { act: 'g-1', tool: 'teams', inputs })).status).toBe(403);
@@ -383,9 +330,9 @@ describe("a person's live session", () => {
   test("a shared conversation's live card is told only by the runtime, and its card and steps are kept for a page opened later (ORC-0085)", async () => {
     const { t, bob, reader } = await liveWorld();
     const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
-    const c = await createConversation(t.ctx.db, owner, '');
-    const off = await createConversation(t.ctx.db, owner, '');
-    await t.ctx.db.query('update sprout_conversation_rows set host = $2 where id = $1', [c.id, SHARED_HOST]);
+    const c = await createConversation(t.ctx.db, owner, '', SHARED_HOST);
+    // A conversation on a machine of its person's is not the runtime's to tell.
+    const off = await createConversation(t.ctx.db, owner, '', 'bob-laptop');
     const tell = (id: string, headers: Record<string, string>, body: unknown) => t.json(`/api/v1/sprout/shared/${id}/tools/toolu_1/progress`, { method: 'POST', headers, body: JSON.stringify(body) });
     const card = { tool: 'ledger-ask', label: 'Ask the ledger', title: 'Open orders', shows: 'select id from orders', as: 'sql', limit: 120000, cap: 300000 };
     expect((await tell(c.id, bob.headers, { card })).status).toBe(403);

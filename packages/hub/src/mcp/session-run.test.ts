@@ -1,4 +1,5 @@
 /** Each connection to the hub's MCP door, and each Sprout conversation, is its own run (VAN-2009), so a mark an area leaves on one session never fences another (VAN-2023). */
+import { SHARED_HOST } from '../sprout/hosts.ts';
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -84,7 +85,7 @@ describe('Sprout in the hub', () => {
     const adaHome = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [ada.principal.userId]))[0]!.slug;
 
     const open = async (userId: string, orgId: string) => {
-      const c = await createConversation(t.ctx.db, { orgId, userId }, '');
+      const c = await createConversation(t.ctx.db, { orgId, userId }, '', SHARED_HOST);
       const door = sproutDoor(t.ctx, (await sproutPrincipal(t.ctx.db, userId, c.id))!, [], async () => 'never asked');
       const [client, server] = InMemoryTransport.createLinkedPair();
       await door.server.connect(server);

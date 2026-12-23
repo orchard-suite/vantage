@@ -1,4 +1,5 @@
 /** A person's conversation for the day (VAN-5042 point 5): one a day, in their zone, where Sprout is their chief of staff. */
+import { chatsOn, placeChats } from './testing.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createLive } from '../live.ts';
@@ -7,8 +8,8 @@ import { bare, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationSummary } from './contract.ts';
 import { dayOfPerson, dayTitle } from './day.ts';
-import type { SproutEngine } from './engine.ts';
-import { CHIEF_OF_STAFF, CHIEF_OF_STAFF_FILE, NO_LAYERS, skillBody, sproutInstructions } from './instructions.ts';
+import type { SproutChats } from './chats.ts';
+import { CHIEF_OF_STAFF, CHIEF_OF_STAFF_FILE, NO_LAYERS, skillBody, sproutKernel } from './instructions.ts';
 import { CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 
 const ADA = { 'x-forwarded-user': 'ada@example.com' };
@@ -17,12 +18,13 @@ afterEach(async () => {
   for (const t of opened.splice(0)) await t.ctx.db.close();
 });
 
-const idle: SproutEngine = { wake: async () => undefined, control: async () => undefined, start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
+const idle: SproutChats = { wake: async () => undefined, control: async () => undefined };
 
 async function hub(env: Record<string, string> = {}) {
-  const t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', ...env } });
+  const t = await bare(chatsOn({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', ...env } }));
+  await placeChats(t.ctx);
   opened.push(t);
-  const app = createHubApp(t.ctx, { sprout: { engine: idle, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
+  const app = createHubApp(t.ctx, { sprout: { chats: idle, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
   const call = async (path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
     const res = await app.request(path, { method, headers: { ...ADA, origin, 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
@@ -71,8 +73,8 @@ describe("a person's conversation for the day", () => {
 
   test("Sprout is the chief of staff only in the day's conversation", () => {
     const ada = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '', layers: NO_LAYERS };
-    expect(sproutInstructions({ ...ada, chief: CHIEF_OF_STAFF })).toContain(CHIEF_OF_STAFF);
-    expect(sproutInstructions(ada)).not.toContain('chief of staff');
+    expect(sproutKernel({ ...ada, chief: CHIEF_OF_STAFF })).toContain(CHIEF_OF_STAFF);
+    expect(sproutKernel(ada)).not.toContain('chief of staff');
     expect(CHIEF_OF_STAFF).toContain('read_journal');
     expect(CHIEF_OF_STAFF).toContain('"to": "run"');
     expect(dayTitle('2026-12-09')).toBe('Chief of staff, Wednesday, December 9');

@@ -29,7 +29,7 @@ export type Entry =
   | (Placed & { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number; readonly quiet?: true })
   /** The card the conversation was opened from, with what it showed (VAN-5039). */
   | (Placed & { readonly kind: 'about'; readonly about: About })
-  /** The hub's engine was replaced under the turn, and another copy went on with it. */
+  /** In a chat from when the hub ran chats itself: its engine was replaced under the turn, and another copy went on with it. */
   | (Placed & { readonly kind: 'moved'; readonly turn: string; readonly why: TurnMove })
   /** The conversation is a copy of `from` up to here, and goes on from here on its own. */
   | (Placed & { readonly kind: 'forked'; readonly from: string; readonly title: string })

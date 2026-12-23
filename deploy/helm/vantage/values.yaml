@@ -109,19 +109,9 @@ web:
   podLabels: {}
   extraEnv: []
 
-# Sprout's engine (VAN-5033): the pods that hold Sprout's Claude Code
-# sessions, on the hub's image. It deploys once the hub has a model credential
-# (ai.baseUrl or ai.keySecret.name). Web pods hold no session, so a page never
-# waits on one.
-engine:
-  # Two, so Sprout answers through an upgrade or a lost node.
-  replicas: 2
-  # Sessions one pod holds at once, working or at rest. A turn with no free
-  # slot waits in line, and its chat says so. Size the pod's limits from this:
-  # one CPU and 1Gi for each slot, and 1Gi for the hub itself.
-  slots: 4
-  # Turns one person runs at once, across every pod; their next waits for one to end.
-  personSessions: 2
+# Sprout's chats, each in a sandbox on the shared host (Graft) or on a
+# machine of its person's. Vantage runs no chat of its own.
+sprout:
   # Conversations one person holds open on the shared host at once; a quiet
   # one counts for nothing. Their next waits until one goes quiet.
   hostedPerPerson: 5
@@ -134,38 +124,6 @@ engine:
     steps: 40
     # What one turn may cost, in US dollars.
     usd: 2
-  # One thread draws the pictures Sprout's tools ask for.
-  renderThreads: 1
-  # How long the model keeps a conversation in its cache: 1h or 5m. The
-  # cache lives on its own clock, so a message inside it reads from cache
-  # even after the session's process ended. An hour costs more for each
-  # cache write and less for every turn that follows inside it.
-  cache: 1h
-  # Seconds a session's process lives after its turn. A process holds about
-  # 1 GiB while it waits; the next message resumes it from the database.
-  idleSeconds: 120
-  # How long a stopping pod lets its running turns end. A turn still running
-  # then is handed to another pod, which goes on with it. The pod is killed
-  # half a minute after this.
-  drainSeconds: 60
-  resources:
-    requests: { cpu: 500m, memory: 1Gi }
-    limits: { cpu: "4", memory: 5Gi }
-  podDisruptionBudget: { minAvailable: 1 }
-  # Where the engine reaches inside, beside DNS, its own namespace, and the
-  # public internet: it never reaches another private or local address, so a
-  # web page Sprout reads can never point it inside. List the namespaces of
-  # what the hub calls in the cluster (telemetry, Dispatch, the catalog, the
-  # job runner), and any private address outside it the hub calls, as a CIDR.
-  egress:
-    namespaces: []
-    cidrs: []
-  nodeSelector: {}
-  tolerations: []
-  affinity: {}
-  podAnnotations: {}
-  podLabels: {}
-  extraEnv: []
 
 worker:
   # Two, so renders and source runs go on through an upgrade or a lost node.
@@ -332,7 +290,7 @@ database:
     # Empty reads DATABASE_URL from secrets.existingSecret.
     url: ""
   # The database's cores. The whole hub holds three connections for each, and
-  # every web, worker, and engine pod takes its share, sized for the most pods
+  # every web and worker pod takes its share, sized for the most pods
   # each may run (an autoscaler's maxReplicas, each lane's max), so the sum
   # Postgres sees stays the same as pods are added. With cnpg, its CPU limit.
   cores: 2

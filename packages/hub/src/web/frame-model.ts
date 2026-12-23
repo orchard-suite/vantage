@@ -28,7 +28,7 @@ import type { Who } from '../auth/address.ts';
 import { photoPath, readPhoto } from '../auth/photos.ts';
 import { requestPeople } from './people.ts';
 import { timeZone } from '../day.ts';
-import { sproutConfigured } from '../sprout/credential.ts';
+import { chatsOn, sproutSettings } from '../sprout/settings.ts';
 
 /** A space as the frame lists it. */
 export interface FrameWorkspace {
@@ -113,7 +113,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     accounts: Object.fromEntries(people.accounts),
     zone: timeZone(),
     version: HUB_VERSION,
-    sprout: { configured: sproutConfigured(ctx.config) },
+    sprout: { configured: chatsOn(await sproutSettings(ctx.db, p.orgId)) },
   };
 }
 

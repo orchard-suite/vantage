@@ -4,23 +4,22 @@
  * so Sprout's conversation view has something to draw where no model is set
  * up. The first answers, then works on and signs off, and names a record
  * that waits on Ada, so its answer, its sources, and the record's card all
- * show under the fold. The turns go through the real run; a scripted session stands in for
- * Claude Code. Beside it, yesterday's in her history and a one-off.
+ * show under the fold. Each turn is written as its host tells it, through
+ * the hub's own writers, on the shared host. Beside it, yesterday's in her
+ * history and a one-off.
  */
 import { clockIn } from '../packages/hub/src/day.ts';
 import { dayTitle } from '../packages/hub/src/sprout/day.ts';
 import type { TestApp } from '../packages/hub/src/testing.ts';
-import { NO_LAYERS, withPage } from '../packages/hub/src/sprout/instructions.ts';
-import { ConversationRun } from '../packages/hub/src/sprout/run.ts';
-import { createConversation, dayConversation, enqueue, eventsAfter, ownConversation, type Owner } from '../packages/hub/src/sprout/store.ts';
+import type { EventBody } from '../packages/hub/src/sprout/contract.ts';
+import { SHARED_HOST } from '../packages/hub/src/sprout/hosts.ts';
+import { append, createConversation, dayConversation, enqueue, type Owner } from '../packages/hub/src/sprout/store.ts';
+import { keepTurnThings } from '../packages/hub/src/sprout/turn-things.ts';
 import { recordTurn } from '../packages/hub/src/sprout/usage.ts';
 import { keepSkillUse } from '../packages/hub/src/sprout/skills/store.ts';
 import { keepPersona } from '../packages/hub/src/sprout/personas.ts';
 import { personaLayer, saveLayer } from '../packages/hub/src/sprout/layers.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
-import { FakeClaude, blockStart, done, messageStart, textDelta, thinkingDelta, toolCall, toolResult, until, type Step } from '../packages/hub/src/sprout/testing.ts';
-
-const RUNNER = 'preview';
 
 /** What Ada asks, in order. */
 const ASKS = ['What waits on me in Beacon today?', 'Which one should I take first?'] as const;
@@ -52,69 +51,43 @@ const READ = [
   'state: in review',
 ].join('\n');
 
-/** The script: the first ask reads the hub, answers with a table, reads on, and signs off; the second answers in words. */
-const steps = (record: string): Step[] => [
-  async ({ say }) => {
-    say(messageStart());
-    say(blockStart(0, 'thinking'));
-    say(thinkingDelta(0, 'The person asks what waits on them in one space. Their own work, narrowed to Beacon, answers it.'));
-    say(toolCall('seed-1', 'mcp__vantage__vantage_outline', { address: '@me' }));
-    say(toolResult('seed-1', WAITING));
-    say(toolCall('seed-2', 'mcp__vantage__vantage_read', { addresses: ['BCN-35#card', 'BCN-23#card'] }));
-    say(toolResult('seed-2', READ));
-    say(messageStart());
-    say(blockStart(0, 'text'));
-    say(textDelta(0, FIRST));
-    say(toolCall('seed-3', 'mcp__vantage__vantage_find', { query: 'budget', in: 'BEA' }));
-    say(toolResult('seed-3', `[${record} (Spend is shown against the budget a person set)](http://localhost/w/beacon/decisions/${record})\n  12: Each run shows its spend beside its budget.`));
-    say(messageStart());
-    say(blockStart(1, 'text'));
-    say(textDelta(1, signOff(record)));
-    say(done(0.04, 2100, 180));
-  },
-  async ({ say }) => {
-    say(messageStart());
-    say(blockStart(0, 'text'));
-    say(textDelta(0, SECOND));
-    say(done(0.02, 2400, 60));
-  },
+/** One tool call and its answer, as a host tells them. */
+const tool = (turn: string, call: string, name: string, input: unknown, output: string): EventBody[] => [
+  { kind: 'tool.started', turn, call, name, input },
+  { kind: 'tool.ended', call, output, error: false },
 ];
 
-export async function seedSprout(t: TestApp, owner: Owner, name: string, record: string): Promise<void> {
+/** Each turn as its host tells it: the first reads the hub, answers with a table, reads on, and signs off; the second answers in words. */
+const turns = (record: string): ((turn: string) => EventBody[])[] => [
+  (turn) => [
+    { kind: 'thinking', turn, block: 0, delta: 'The person asks what waits on them in one space. Their own work, narrowed to Beacon, answers it.' },
+    ...tool(turn, 'seed-1', 'mcp__vantage__vantage_outline', { address: '@me' }, WAITING),
+    ...tool(turn, 'seed-2', 'mcp__vantage__vantage_read', { addresses: ['BCN-35#card', 'BCN-23#card'] }, READ),
+    { kind: 'text', turn, block: 1, delta: FIRST },
+    ...tool(turn, 'seed-3', 'mcp__vantage__vantage_find', { query: 'budget', in: 'BEA' }, `[${record} (Spend is shown against the budget a person set)](http://localhost/w/beacon/decisions/${record})\n  12: Each run shows its spend beside its budget.`),
+    { kind: 'text', turn, block: 2, delta: signOff(record) },
+    { kind: 'turn.ended', turn, outcome: 'done', model: 'claude-sonnet', tokens: { input: 2100, output: 180, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.04, ms: 6200 },
+  ],
+  (turn) => [
+    { kind: 'text', turn, block: 0, delta: SECOND },
+    { kind: 'turn.ended', turn, outcome: 'done', model: 'claude-sonnet', tokens: { input: 2400, output: 60, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.02, ms: 2100 },
+  ],
+];
+
+export async function seedSprout(t: TestApp, owner: Owner, record: string): Promise<void> {
   const { ctx } = t;
-  // Today's and yesterday's, in the estate's zone (VAN-5042 points 4 and 5), and a one-off.
+  // Today's and yesterday's, in the estate's zone (VAN-5042 points 4 and 5), and a one-off, each on the shared host.
   const [today, yesterday] = [Date.now(), Date.now() - 86_400_000].map((at) => clockIn(ctx.config.TIME_ZONE, at).day) as [string, string];
-  await dayConversation(ctx.db, owner, '', yesterday, dayTitle(yesterday));
-  const once = await createConversation(ctx.db, owner, '');
+  const place = { host: SHARED_HOST };
+  await dayConversation(ctx.db, owner, '', yesterday, dayTitle(yesterday), place);
+  const once = await createConversation(ctx.db, owner, '', SHARED_HOST);
   await ctx.db.query("update sprout_conversations set title = 'Price list page for the shop' where id = $1", [once.id]);
-  const { row: created } = await dayConversation(ctx.db, owner, '', today, dayTitle(today));
-  await ctx.db.query("update sprout_conversations set runner = $2, runner_until = now() + interval '5 minutes' where id = $1", [created.id, RUNNER]);
-  const run = new ConversationRun(
-    {
-      ctx,
-      // The scripted session calls no tool, so the door opens on no server.
-      door: async () => ({ servers: {}, close: async () => undefined }),
-      person: async () => ({ name, admin: true, standing: '', layers: NO_LAYERS }),
-      words: (text, from) => withPage(text, from.page),
-      start: new FakeClaude(steps(record)).start,
-      runner: RUNNER,
-      idleMs: 600_000,
-      allow: async () => ({ steps: 40, usd: 2, from: 'cost' }),
-      closed: () => undefined,
-      ended: () => undefined,
-    },
-    await ownConversation(ctx.db, owner, created.id),
-  );
+  const { row: created } = await dayConversation(ctx.db, owner, '', today, dayTitle(today), place);
   for (const [i, text] of ASKS.entries()) {
-    await enqueue(ctx.db, created.id, text);
-    await run.pump();
-    await until(
-      () => eventsAfter(ctx.db, created.id, 0, 1000),
-      (es) => es.filter((e) => e.kind === 'turn.ended').length > i,
-      10_000,
-    );
+    const turn = `trn_seed_${i + 1}`;
+    await append(ctx.db, created.id, [{ kind: 'sent', id: `msg_seed_${i + 1}`, text }, { kind: 'state', state: 'working' }, { kind: 'turn.started', turn, model: 'claude-sonnet' }, ...turns(record)[i]!(turn), { kind: 'state', state: 'done' }]);
+    await keepTurnThings(ctx, { userId: owner.userId, conversationId: created.id, turn });
   }
-  await run.close();
 }
 
 /**
@@ -129,7 +102,7 @@ export async function seedSproutUse(t: TestApp, people: readonly { readonly id: 
   const skills = [['estate', 'house-style'], ['estate', 'release-notes'], ['beacon', 'triage']] as const;
   for (const [p, person] of people.entries()) {
     const owner = { orgId, userId: person.id };
-    const c = await createConversation(db, owner, '');
+    const c = await createConversation(db, owner, '', SHARED_HOST);
     for (let day = 0; day < 24; day++) {
       const turns = (day * 7 + p * 3) % 5;
       for (let n = 0; n < turns; n++) {

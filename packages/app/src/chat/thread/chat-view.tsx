@@ -178,7 +178,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const [newModel, setNewModel] = useState('');
   const [newEffort, setNewEffort] = useState<Effort | undefined>();
   const [newPersona, setNewPersona] = useState('');
-  // Where the new chat runs (ORC-0077): a machine of the person's own, or a template they hold on the shared host; none runs in the hub. Today's conversation is Sprout's.
+  // Where the new chat runs (ORC-0077): a machine of the person's own, or a template they hold on the shared host; none takes where the hub puts it.
   const [newPlace, setNewPlace] = useState<SproutPlace>({ host: '' });
   const newHost = newPlace.host;
   const hostList = useSproutHosts(hosts);
@@ -241,9 +241,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const persona = shown === null ? newPersona : (conversation?.persona ?? known?.persona ?? '');
   // A new chat that names no place runs where the hub puts it, so it shows that place and offers only what runs there.
   const newAt = newHost ? newPlace : (hostList.default ?? newPlace);
-  const host = shown === null ? (today ? '' : newAt.host) : (known?.host ?? '');
-  // A conversation on a host talks to the agent there, so it needs no model of the hub's.
-  const talks = configured || host !== '';
+  const host = shown === null ? newAt.host : (known?.host ?? '');
+  // A new chat with no place, where the hub said why, cannot start: Sprout is off for its person.
+  const off = shown === null && host === '' ? hostList.off : undefined;
+  const talks = configured && off === undefined;
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const title = conversation?.title || known?.title || NEW_TITLE;
   // Only a conversation with something said in it has a session to clear.
@@ -556,14 +557,14 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       draftKey={shown === null ? key : queued.draftKey}
                       conversation={conversation}
                       configured={talks}
+                      off={off}
                       roomy={isNewChatState}
                       {...(modelList?.locked ? {} : { modelPicker: { models: modelList, model, effort, locked: began, onModel: acts.changeModel, onEffort: acts.changeEffort } })}
                       personaPicker={{ list: personaList, persona, locked: began, onPersona: acts.changePersona }}
-                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, shared: hostList.shared, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace, standing: hostList.default } : {}) }}
+                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, shared: hostList.shared, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace } : {}) }}
                       backgroundCard={hostList.background ? { most: hostList.background, card: awayCards.of(key), onCard: (c) => awayCards.set(key, c) } : undefined}
                       onSend={send}
                       onStop={stop}
-                      onForceStop={acts.forceStop}
                       pageKeys={pageKeys}
                       drafts={drafts}
                       files={files}

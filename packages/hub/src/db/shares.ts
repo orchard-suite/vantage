@@ -14,22 +14,22 @@
  * (the hub's own loops). Each of the first three has a floor, connections
  * only it may use, and borrows what is free up to the floors of the
  * others; background work in a web process never holds more than one. A
- * worker and an engine run background work alone, on small fixed shares,
- * so a job never takes a connection a person's page is owed.
+ * worker runs background work alone, on a small fixed share, so a job
+ * never takes a connection a person's page is owed.
  */
 import type { Area } from '../load/work.ts';
 
 export const KINDS = ['people', 'agents', 'in', 'background'] as const;
 export type Kind = (typeof KINDS)[number];
 
-export const ROLES = ['web', 'worker', 'engine'] as const;
+export const ROLES = ['web', 'worker'] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Connections the database answers well for each of its cores: on the speed bench at 200 people, the hub answered the most with three for each core, and fewer with six. */
 export const PER_CORE = 3;
 
 /** Each part of the hub's connections. `shared` is the web processes' room that people, agents, and check-ins borrow. */
-const PARTS = { people: 0.3, agents: 0.15, in: 0.15, shared: 0.15, worker: 0.15, engine: 0.1 } as const;
+const PARTS = { people: 0.3, agents: 0.15, in: 0.15, shared: 0.15, worker: 0.25 } as const;
 
 /** The fewest connections a worker holds: its passes and its jobs take turns on it. */
 const WORKER_LEAST = 1;
@@ -62,13 +62,13 @@ function partOf(total: number, processes: Readonly<Record<Role, number>>, role: 
     floors.in = each(PARTS.in, 1);
     return { floors, room: each(PARTS.shared, 1), background: 1 };
   }
-  floors.background = role === 'worker' ? each(PARTS.worker, WORKER_LEAST) : each(PARTS.engine, 1);
+  floors.background = each(PARTS.worker, WORKER_LEAST);
   return { floors, room: 0, background: floors.background };
 }
 
 /**
- * The share of a process that plays `roles` (one, or more when a web runs
- * its worker or its engine itself), on a database of `cores`, in a hub that
+ * The share of a process that plays `roles` (one, or both when a web runs
+ * its worker itself), on a database of `cores`, in a hub that
  * runs at most `processes` of each role.
  */
 export function shareOf(cores: number, processes: Readonly<Record<Role, number>>, roles: readonly Role[]): Share {

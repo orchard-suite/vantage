@@ -27,10 +27,9 @@ import { PRESENCE_CHANNEL_PREFIX } from '../presence.ts';
 import { KIND_CHANNEL_PREFIX, PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import type { OidcProvider } from '../auth/oidc.ts';
 import { HUB_VERSION } from '../version.ts';
-import { createSproutEngine, engineFront, type SproutEngine } from '../sprout/engine.ts';
+import { hostedChats, type SproutChats } from '../sprout/chats.ts';
 import { sproutRoutes } from '../sprout/routes.ts';
 import { goRoutes } from '../go/routes.ts';
-import { withHosts } from '../sprout/hosted-engine.ts';
 import { recordRoutes } from '../sprout/record-routes.ts';
 import type { ListModels } from '../sprout/models.ts';
 import { CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from '../sprout/store.ts';
@@ -46,13 +45,13 @@ export interface HubAppOptions {
   readonly presence?: Live;
   readonly oidc?: OidcProvider | undefined;
   readonly lifecycle?: Lifecycle;
-  /** Sprout's engine and its streams; made here, not started, when not given. */
+  /** Where Sprout's conversations go, and their streams; made here when not given. */
   readonly sprout?: SproutParts;
 }
 
-/** Sprout's engine, its conversations' streams, and its people's list streams: the process starts and drains them. */
+/** Where Sprout's conversations go, their streams, and their people's list streams: the process drains the streams. */
 export interface SproutParts {
-  readonly engine: SproutEngine;
+  readonly chats: SproutChats;
   readonly conversations: Live;
   readonly lists: Live;
   /** Reads the models a person may pick; Claude Code's own list when not given. */
@@ -60,7 +59,7 @@ export interface SproutParts {
 }
 
 export function sproutParts(ctx: AppContext): SproutParts {
-  return { engine: withHosts(ctx, ctx.config.SPROUT_EMBEDDED ? createSproutEngine(ctx) : engineFront(ctx), { sweep: ctx.config.SPROUT_EMBEDDED }), conversations: createLive(ctx.db, ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(ctx.db, ctx.log, SPROUT_PERSON_PREFIX) };
+  return { chats: hostedChats(ctx), conversations: createLive(ctx.db, ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(ctx.db, ctx.log, SPROUT_PERSON_PREFIX) };
 }
 
 export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<HubEnv> {
@@ -123,7 +122,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.route('/', liveRoutes(ctx, live, presence, kinds, people));
   const sprout = opts.sprout ?? sproutParts(ctx);
   app.route('/', recordRoutes(ctx));
-  app.route('/', sproutRoutes(ctx, sprout.engine, sprout.conversations, sprout.lists, sprout.models));
+  app.route('/', sproutRoutes(ctx, sprout.chats, sprout.conversations, sprout.lists, sprout.models));
   app.route('/', goRoutes(ctx));
   app.route('/', frameRoutes(ctx));
   app.route('/', pageRoutes(ctx, api.routes));

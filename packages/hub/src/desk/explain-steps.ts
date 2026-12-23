@@ -109,7 +109,7 @@ export async function explainSteps(ctx: AppContext, p: Principal, f: Found, card
   });
   if (theirs.length && !holder && o.conversation) {
     await enqueue(ctx.db, o.conversation.id, askRun(g.item.key, theirs));
-    if (o.conversation.host !== null) await advance(ctx, o.conversation.id);
+    await advance(ctx, o.conversation.id);
   }
   return (await stepsExplained(ctx, (await findItem(ctx, p, f.item.key)).item, who, true)) ?? {};
 }

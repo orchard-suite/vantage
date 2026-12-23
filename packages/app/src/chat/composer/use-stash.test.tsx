@@ -25,7 +25,7 @@ const stashed = () => promptStash.entries().map((entry) => entry.prompt);
 
 function box(props: { readonly editingQueued?: boolean; readonly onMoveQueuedToStash?: () => Promise<boolean> } = {}) {
   return render(
-    <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} editingQueued={props.editingQueued ?? false} {...(props.onMoveQueuedToStash ? { onMoveQueuedToStash: props.onMoveQueuedToStash } : {})} />,
+    <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} drafts={createDraftStore()} editingQueued={props.editingQueued ?? false} {...(props.onMoveQueuedToStash ? { onMoveQueuedToStash: props.onMoveQueuedToStash } : {})} />,
   );
 }
 

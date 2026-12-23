@@ -74,7 +74,7 @@ const DIR = join(homedir(), '.cache', 'vantage', 'perf');
 const MANIFEST = join(DIR, TWIN ? `twin-${new URL(TWIN).host.replace(/[^a-z0-9.-]/gi, '_')}.json` : `${DATABASE}.json`);
 /** The deployed shape (deploy/helm/vantage/values.yaml): two web processes, each with the deployed pool. */
 const SHAPE = { webs: 2, database: DATABASE } as const;
-const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_PROCESSES: 'web=2,worker=1,engine=0' };
+const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_PROCESSES: 'web=2,worker=1' };
 
 if (TWIN && verb === 'step') {
   if (!TWIN_DB) throw new Error("--database-url is needed: the bench keeps its stages in the twin's own database");

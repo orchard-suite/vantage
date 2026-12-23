@@ -1,4 +1,5 @@
 /** Sprout's admin page (VAN-5042 point 19): its settings as text with every change audited, and use, spend, and health from counts alone. */
+import { SHARED_HOST } from '../sprout/hosts.ts';
 import { describe, expect, test } from 'bun:test';
 import { pageModel, world } from '../testing.ts';
 import { createConversation, deleteConversations, enqueue } from '../sprout/store.ts';
@@ -10,7 +11,7 @@ const used = world(async (t) => {
   const grace = await t.bearer('grace');
   const slug = ((await t.json('/api/v1/workspaces', { headers: grace.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   const owner = { orgId: grace.principal.orgId, userId: grace.principal.userId };
-  const conversation = (await createConversation(t.ctx.db, owner, 'claude-test')).id;
+  const conversation = (await createConversation(t.ctx.db, owner, 'claude-test', SHARED_HOST)).id;
   const tokens = { input: 100, output: 20, cacheRead: 300, cacheWrite: 0 };
   const asked = await enqueue(t.ctx.db, conversation, 'hi', { page: { href: `/w/${slug}/shop`, title: 'Shop' } });
   await recordTurn(t.ctx.db, { ...owner, conversationId: conversation, model: 'claude-test', outcome: 'done', tokens, costUsd: 0.02, message: asked });

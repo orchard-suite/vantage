@@ -1,3 +1,4 @@
+import { SHARED_HOST } from './hosts.ts';
 import { describe, expect, test } from 'bun:test';
 import type { AppContext } from '../context.ts';
 import { setOrgSetting } from '../org-settings.ts';
@@ -23,7 +24,7 @@ describe('Sprout conversations as records (VAN-5029)', () => {
     const r = await recordsSettings(ctx.db, ana.orgId);
     expect(r.mode).toBe('private');
     expect(keepingLine(r, 90)).toMatch(/private: nobody else reads them, and a delete is final/);
-    const c = await createConversation(ctx.db, own(ana), 'claude-test');
+    const c = await createConversation(ctx.db, own(ana), 'claude-test', SHARED_HOST);
     expect(await deleteConversations(ctx.db, own(ana), [c.id])).toEqual({ removed: [c.id], hidden: [] });
     expect(await rows(ctx, c.id)).toBe(0);
     await ctx.db.close();
@@ -33,7 +34,7 @@ describe('Sprout conversations as records (VAN-5029)', () => {
     const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     await records(ctx, ana, { floor_days: 400 });
-    const c = await createConversation(ctx.db, own(ana), 'claude-test');
+    const c = await createConversation(ctx.db, own(ana), 'claude-test', SHARED_HOST);
     expect(await deleteConversations(ctx.db, own(ana), [c.id])).toEqual({ removed: [], hidden: [c.id] });
     expect(await listConversations(ctx.db, own(ana), 10)).toEqual([]);
     await setOrgSetting(ctx.db, ana.orgId, RETENTION_KEY, 30);
@@ -51,8 +52,8 @@ describe('Sprout conversations as records (VAN-5029)', () => {
     const ana = await person(ctx, 'ana');
     const ben = await person(ctx, 'ben');
     await records(ctx, ana, { holds: [{ user_id: ana.userId, why: 'The supplier matter' }] });
-    const held = await createConversation(ctx.db, own(ana), 'claude-test');
-    const free = await createConversation(ctx.db, own(ben), 'claude-test');
+    const held = await createConversation(ctx.db, own(ana), 'claude-test', SHARED_HOST);
+    const free = await createConversation(ctx.db, own(ben), 'claude-test', SHARED_HOST);
     await deleteConversations(ctx.db, own(ana), [held.id]);
     await age(ctx, held.id, 200);
     await age(ctx, free.id, 200);
@@ -72,7 +73,7 @@ describe('Sprout conversations as records (VAN-5029)', () => {
     const rita = await person(ctx, 'rita');
     const ada = await person(ctx, 'ada', true);
     await records(ctx, ana, { readers: [rita.userId] });
-    const c = await createConversation(ctx.db, own(ana), 'claude-test');
+    const c = await createConversation(ctx.db, own(ana), 'claude-test', SHARED_HOST);
     await append(ctx.db, c.id, [{ kind: 'sent', id: 'msg_1', text: 'What did the supplier quote?' }]);
     await deleteConversations(ctx.db, own(ana), [c.id]);
     await expect(searchRecords(ctx.db, rita, { text: 'supplier' })).rejects.toMatchObject({ status: 400 });
@@ -95,7 +96,7 @@ describe('Sprout conversations as records (VAN-5029)', () => {
     const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const rita = await person(ctx, 'rita');
-    const before = await createConversation(ctx.db, own(ana), 'claude-test');
+    const before = await createConversation(ctx.db, own(ana), 'claude-test', SHARED_HOST);
     await records(ctx, ana, { readers: [rita.userId], floor_days: 400 });
     expect(await searchRecords(ctx.db, rita, { why: 'Audit' })).toEqual([]);
     await expect(readRecord(ctx.db, rita, before.id, 'Audit')).rejects.toMatchObject({ status: 404 });

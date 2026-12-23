@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { chatsOn, placeChats } from './testing.ts';
 import { bare, SAMPLE_YAML } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { postComment } from '../mentions.ts';
@@ -7,8 +8,10 @@ import type { EventBody } from './contract.ts';
 
 const ON = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', AI_MODEL: 'claude-test' };
 
-async function seeded(env: Record<string, string> = ON) {
-  const t = await bare({ env });
+/** A hub with a document Ada can comment on; `on` gives her chats a place, so Sprout is on for her. */
+async function seeded(on = true) {
+  const t = await bare(on ? chatsOn({ env: ON }) : {});
+  if (on) await placeChats(t.ctx);
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string; id: string }[])[0]!;
   const doc = (await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: SAMPLE_YAML }) })).body['document'] as { id: string; slug: string; name: string };
@@ -37,7 +40,7 @@ describe('@Sprout in a comment', () => {
     await t.ctx.db.close();
   });
 
-  test("calls nothing when Sprout's own answer names it, when no one calls it, or when the hub has no model", async () => {
+  test("calls nothing when Sprout's own answer names it, when no one calls it, or when Sprout is off on the hub", async () => {
     const { t, ada, base, conversations, ws, doc } = await seeded();
     await t.json(`${base}/comments`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ text: 'Plain words', view: 'context' }) });
     const answer = await postComment(t.ctx, { orgId: DEFAULT_ORG, userId: ada.principal.userId, who: ada.principal.userId, surface: 'mcp', agent: 'sprout' }, { workspace: ws, document: doc }, { text: 'As @Sprout I read the view.', viewId: 'context' });
@@ -46,7 +49,7 @@ describe('@Sprout in a comment', () => {
     const listed = (await t.json(`${base}/comments`, { headers: ada.headers })).body['comments'] as { text: string; agent?: string }[];
     expect(listed.find((c) => c.text.startsWith('As'))?.agent).toBe('sprout');
     await t.ctx.db.close();
-    const off = await seeded({});
+    const off = await seeded(false);
     await off.t.json(`${off.base}/comments`, { method: 'POST', headers: off.ada.headers, body: JSON.stringify({ text: '@Sprout hello', view: 'context' }) });
     expect(await off.conversations()).toEqual([]);
     await off.t.ctx.db.close();

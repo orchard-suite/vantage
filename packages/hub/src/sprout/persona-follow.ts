@@ -8,8 +8,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { readPrefs } from '../prefs/repo.ts';
-import type { EventBody, PersonaFell } from './contract.ts';
-import type { Layers } from './instructions.ts';
+import type { PersonaFell } from './contract.ts';
 import { liveLayer, personaLayer } from './layers.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { openTo, persona as personaRow, personas } from './personas.ts';
@@ -52,11 +51,4 @@ export async function openPersonas(ctx: AppContext, p: Principal): Promise<{ rea
   const teams = await teamIds(ctx, p);
   const [all, followed] = await Promise.all([personas(ctx.db, p.orgId), followedPersona(ctx, p, teams, null)]);
   return { names: all.filter((r) => openTo(r, teams)).map((r) => r.name), follows: followed.persona?.name ?? null };
-}
-
-/** The event that says a conversation follows another persona from here, when the one its session follows is not the one it named. */
-export function personaChange(named: string | null, layers: Layers): Extract<EventBody, { kind: 'persona' }> | undefined {
-  const name = layers.persona?.name ?? null;
-  if (name === named && !layers.fell) return undefined;
-  return { kind: 'persona', persona: name, ...(layers.fell ? { fell: layers.fell } : {}) };
 }

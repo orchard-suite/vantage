@@ -11,7 +11,6 @@ import { actCounts, deskRun, movedAct, openActs, recentRuns } from './acts.ts';
 import { aboutOf } from '../sprout/about.ts';
 import { append, createConversation } from '../sprout/store.ts';
 import { SHARED_HOST } from '../sprout/hosts.ts';
-import { NO_TOKENS } from '../sprout/meter.ts';
 import { forgetRuns } from '../jobs/meter.ts';
 import { runsThing } from '../tracking/runs-text.ts';
 
@@ -97,7 +96,7 @@ describe('what jobs did for a person', () => {
     await fire('run-3');
     await t.ctx.db.query("update job_fires set sent_at = now() where run = 'run-3'");
     const talk = await createConversation(t.ctx.db, { orgId: bob.principal.orgId, userId: bob.principal.userId }, '', SHARED_HOST, 'day-brief', 'run-3');
-    await append(t.ctx.db, talk.id, [{ kind: 'turn.started', turn: 'trn-1', model: '' }, { kind: 'turn.ended', turn: 'trn-1', outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: 'Its sandbox did not open' }, { kind: 'state', state: 'failed' }]);
+    await append(t.ctx.db, talk.id, [{ kind: 'turn.started', turn: 'trn-1', model: '' }, { kind: 'turn.ended', turn: 'trn-1', outcome: 'failed', model: '', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 0, error: 'Its sandbox did not open' }, { kind: 'state', state: 'failed' }]);
     expect(await deskRun(t.ctx, bob.principal, 'run-3')).toMatchObject({ state: 'failed', why: 'Its sandbox did not open' });
     // Once the meter counts the failed run, its card and its page still say why, and its person's runs text lists it.
     forgetRuns();

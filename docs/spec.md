@@ -2486,12 +2486,16 @@ export interface IndexTarget {
   the box says where the conversation runs, and a machine's conversation
   runs there in the agent the machine has, with the person's own sign-ins
   and none of the hub's model or tools. Sprout is for everyone, and a
-  template says what a person's Sprout can do (ORC-0077 point 13): a
-  chat that names no template stays in the hub as the assistant, which
-  has no shell and no files, and where `hosts.shared` is on the box also
-  offers each agent template the catalog lets its person hold, run on
-  the shared host in a sandbox of its own, which the box lists by the
-  template's title alone. A template its person does not
+  template says what a person's Sprout can do (ORC-0077 point 13).
+  Vantage runs no chat of its own (VAN-5033 is retired): where
+  `hosts.shared` is on, a chat that names no place runs on the
+  admin's default template (`hosts.template`, ORC-0080), and the box
+  also offers each agent template the catalog lets its person hold,
+  each run on the shared host in a sandbox of its own and listed by the
+  template's title alone. A person with no place for a chat (no shared
+  host, or not holding its template, and no machine of their own) is
+  told in plain words that Sprout is off for them and which admins to
+  ask, and the box is a bar that says so. A template its person does not
   hold is refused, so a person with no coding template cannot have code
   written. A person holds a few conversations open on the shared host at
   once (`SPROUT_HOSTED_PER_PERSON`, ORC-0077 point 15): one that goes
@@ -2561,31 +2565,22 @@ export interface IndexTarget {
   runner kept. With the setting off no machine is named or listed, no
   message goes to one, and a machine's line is refused; what was said
   stays readable.
-- Sprout (ORC-0063, VAN-5027): each person talks to Claude Code inside
-  the hub. On an estate with a shared host, every conversation runs there,
-  on the template its person names or the admin's default (ORC-0080),
-  equipped as the person's laptop is. A hub with no shared host runs
-  Claude Code in its own engine, apart from the pages people read
-  (below), with its shell and
-  file tools off; its only tools are the hub's own, behind the same door
-  and gate as the person's other calls, called as the person with Sprout
-  named beside them, plus asking the person a question, proposing a
-  plan, and its todo list. Every other tool runs without asking. A
+- Sprout (ORC-0063, VAN-5027): each person talks to an agent the hub
+  keeps every word of. Every conversation runs on a host: on the shared
+  host, on the template its person names or the admin's default
+  (ORC-0080), equipped as the person's laptop is, or on a machine of the
+  person's own. The hub's own tools reach it behind the same door and
+  gate as the person's other calls, called as the person with Sprout
+  named beside them. A
   conversation is the person's alone: no one else reads it, an admin
   viewing as them included. It keeps every event in order with its
   place (`seq`), follows the person from page to page and knows the page
   they wrote from, and several run at once. A message sent while a turn
   runs waits in a queue the person may edit or empty, or send now: a
   message sent now goes ahead of the rest, and the answer under way stops
-  for it (a stop that names the message spares a turn already on it). A
-  stop Claude Code does not answer may be forced: the engine lets the
-  session go, the turn reads as stopped, and the next message resumes the
-  session. Any web copy of the
-  hub takes a message; the engine copy that holds the conversation's
-  lease runs it, a stop or an answer finds that copy, and a copy that
-  stops hands its turns and what waits to another, which resumes the
-  session from Claude Code's transcript kept in the database (a turn
-  outlives its engine copy, below). The stream is one typed contract the
+  for it (a stop that names the message spares a turn already on it). Any
+  web copy of the hub takes a message and hands it, a stop, or an answer
+  to the conversation's host. The stream is one typed contract the
   chat and the server share (`packages/hub/src/sprout/contract.ts`): a
   reader that opens late or comes back reads every event after the place
   it holds (the SSE id, or `after`), then the live ones, nothing doubled
@@ -2704,9 +2699,9 @@ export interface IndexTarget {
   and while Sprout answers it queues, with Command or Control and Enter
   to send now; Arrow Up on the first line brings back earlier messages;
   a message longer than the hub takes (20,000 characters) stays in the
-  box with a notice; Stop shows it is stopping, and ten seconds on offers
-  Force stop; a toggle starts a conversation, or moves one, into plan
-  mode; and on a hub with no model a bar where the box would be says so.
+  box with a notice; Stop shows it is stopping, and ten seconds on says
+  Sprout is not answering it; and where Sprout is off for the person a
+  bar where the box would be says so, and whom to ask.
   Files go with a message: pasted, dropped on the box, or picked with
   its attach button, up to 10. Sprout reads pictures (PNG, JPEG, GIF,
   WebP, up to 5 MB), PDFs (up to 20 MB), and text (up to 1 MB); the box
@@ -2978,71 +2973,21 @@ export interface IndexTarget {
   stop ended reads Stopped. Done, it folds to one line of rows, masked
   columns, and time. It is a step: each person's choice of what the chat
   shows (VAN-5086) and a finished turn's fold apply to it.
-- Sprout's engine (VAN-5033). Sessions run in the engine: the `engine`
-  command, the hub's image, a deployment of its own. A web copy holds no
-  session, so a page never waits on one (`SPROUT_EMBEDDED` puts the
-  engine in the web process, for an install of one process). An engine
-  copy holds a fixed number of sessions, its slots (`SPROUT_SLOTS`),
-  working or at rest. A turn is let in before it starts, from one line
-  every copy shares, one turn at a time: a person at the keyboard ahead
-  of a scheduled prompt, then the person running the fewest turns, then
-  the message that has waited longest. So one person's many turns never
-  hold back another person's first. A person runs a set number of turns
-  at once (`SPROUT_PERSON_SESSIONS`); their next waits for one to end. A
-  session at rest takes its own next turn on the copy that holds it. When
-  a waiting turn needs a slot and every one holds a session, the session
-  that has rested longest gives up its slot, and resumes later from its
-  transcript. A turn that waits over a second for a slot is told so once
-  (`queue.waiting`, with why: every slot is taken, or its person runs as
-  many turns as one may), and its chat says it until the turn starts. A
-  message a schedule sends is marked `scheduled`, and a repeating prompt
-  runs at a minute inside its period that is its own
-  (`spreadMinute`), so prompts never all start on the hour.
-- A turn outlives its engine copy (VAN-5033 points 7 and 8). The line
-  keeps the turn a message has: the message stays `taken` while its turn
-  runs, with the turn's id, how often it moved, and what it has spent,
-  and is `done` in the same write as `turn.ended`. A copy that is told
-  to stop lets in no new turn and gives its running turns
-  `SPROUT_DRAIN_SECONDS` to end. A session at rest goes at once, and so
-  does a turn that waits on its person. What still runs when the time is
-  up is handed over: the copy ends the turn's work in Claude Code, which
-  keeps its transcript, writes `turn.moved` (`why: stopping`), and lets
-  the conversation go; the next copy resumes the session and tells
-  Sprout to go on from where it stopped. A copy that died hands nothing
-  over. Once its lease runs out its turn is in the line again, ahead of
-  everything that only waits, and the copy that takes it closes the
-  calls left open as errors, writes `turn.moved` (`why: lost`), and
-  gives Sprout the message again with the tool calls it had made, since
-  Claude Code keeps a turn's transcript only when the turn ends. Either
-  way it is one turn: the same id, its parts numbered on, and its step
-  and cost limits counted across every copy that ran it. A turn moves
-  twice at most; a third move ends it as failed. Every write a copy
-  makes for a conversation names the copy and lands only while that copy
-  holds the lease, so a copy that lost it writes nothing, runs no tool,
-  and lets its session go. The chat shows a line where a turn moved. A
-  session's process ends a short while after its turn
-  (`SPROUT_IDLE_SECONDS`, two minutes) and holds no memory while nobody
-  talks (VAN-5042 point 9). The conversation is in the database, and the
-  model's cache lives on its own clock (`SPROUT_CACHE`, an hour or five
-  minutes), so the next message resumes the session with the same
-  opening and reads its conversation from cache. Each turn's row counts
-  its cache reads and writes and marks a turn that followed a resume.
-  What waits for a person
-  who is gone or switched off is dropped, never left in the line.
+- A message waits in one line the hub keeps for its conversation: it is
+  `taken` while its turn runs, with the turn's id, and `done` in the same
+  write as `turn.ended`. A message a schedule sends is marked
+  `scheduled`, and a repeating prompt runs at a minute inside its period
+  that is its own (`spreadMinute`), so prompts never all start on the
+  hour. What waits for a person who is gone or switched off is dropped,
+  never left in the line.
 - A limit on every Sprout turn (VAN-5033 point 6). A turn has a step
   limit (`SPROUT_TURN_STEPS`; a step is one answer of the model, with the
   tools it calls) and a cost limit in US dollars (`SPROUT_TURN_USD`); an
   admin sets both in Hub settings, and the deployment's are the defaults. It
   also never spends more than its person, or the organization, has left
-  under the limits below, when that is less. The hub works the cost out
-  as the turn runs, from the tokens each answer reports and its prices,
-  with input cached for an hour at its own rate, and logs its count beside
-  the cost Claude Code reports when the turn ends (`meteredUsd`).
-  Past a limit every tool the turn asks for is refused, with words that
-  tell Sprout to stop and say what it did and what is left, so the turn
-  ends as `done` with its own account. A turn that goes on for three more
-  steps, or reaches one and a half times its cost limit, is stopped by
-  the hub and ends as `stopped`, with the number of tool calls it made.
+  under the limits below, when that is less. Each send carries them to
+  its host as the turn's `limits` (`docs/host-contract.md`), and the host
+  stops a turn past either, which ends as `stopped`.
   `turn.ended` names the limit (`limit`: `steps`, `cost`, or
   `allowance`), the chat says it under the turn until the next message,
   and the turn's row keeps it. Two turns of one person running at once
@@ -3199,9 +3144,7 @@ export interface IndexTarget {
   host resolves only to public addresses. The pod that runs Claude Code
   reaches the public internet less every private, local, and link-local
   range, so an address that changes after the check still reaches nothing
-  inside: the chart gives the engine that egress policy (DNS, its
-  namespace, the namespaces `engine.egress` names); on the shared host,
-  Graft's sandbox holds it. An act that reaches other people waits on
+  inside: Graft's sandbox holds that egress policy. An act that reaches other people waits on
   Send in every conversation, web or not.
 - Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
   `packages/hub/src/web/admin-sprout.ts`), a room with tabs (Overview,
@@ -3235,8 +3178,7 @@ export interface IndexTarget {
 - Small asks on a page (VAN-5042 point 12, `packages/hub/src/revise/ask.ts`):
   Reword, Title, and Summary on a passage a person selected. Each is one
   call to the organization's model on the plain path Revise takes, with
-  no session, no tools of the hub's, and no slot in Sprout's engine
-  (`POST /api/v1/ask`). The answer goes in place in the editor: a reword
+  no session and no tools of the hub's (`POST /api/v1/ask`). The answer goes in place in the editor: a reword
   replaces the passage, a title goes above it, a summary below it, as
   typing does, so the browser's undo and an Undo button take it back.
   Nothing is saved until the person saves the page. Each call is checked
@@ -4121,11 +4063,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hub runs, so the sum the database sees stays the same as processes are
   added (VAN-3123). Of the hub's connections, people's pages keep 30%,
   agents' calls 15%, check-ins and sources 15%, and 15% more is room the
-  three borrow; workers hold 15% and engines 10%. In a web process each
+  three borrow; workers hold 25%. In a web process each
   of the three keeps its floor and borrows what is free up to the floors
   of the others, and a freed connection goes first to the kind furthest
   under its floor, then to the longest wait. Background work holds one
-  connection of a web process at most, and a worker's or an engine's own
+  connection of a web process at most, and a worker's own
   small share, so a job never takes a connection a page is owed. The
   Health room shows each kind's wait for a connection beside its share.
 - **A write costs what changed.** A document save reads the other
@@ -6735,14 +6677,8 @@ same anchors the page draws).
 ### Scalability
 
 - Web pods stateless; the chart runs 2, and a larger estate runs 3 or more.
-- Sprout's sessions run in engine pods of their own (VAN-5033), never
-  inside the web process: a session is a process that holds a quarter of
-  a gigabyte at rest and works a core, and a web pod's memory is the
-  pages'. An engine pod's size follows its slots. `scripts/bench/sprout-slots.ts`
-  fills every slot of several copies with stand-in sessions that hold real
-  memory and work a core, and fails unless the pages keep answering, the
-  slots and each person's number hold, and every person gets a turn in
-  the first round.
+- Sprout's chats run in sandboxes on the shared host or on people's own
+  machines, never in a hub pod: the hub keeps their words and their line.
 - Workers are their own deployment, never inside the web process, because
   a render stalls every request in that process. `WORKER_EMBEDDED` runs one
   in the web process for local development only. Job table in Postgres with

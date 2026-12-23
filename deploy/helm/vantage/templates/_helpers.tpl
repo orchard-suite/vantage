@@ -135,16 +135,12 @@ app.kubernetes.io/component: {{ .component }}
   value: {{ .Values.database.waitLimits | quote }}
 - name: WORKER_EMBEDDED
   value: "false"
-- name: SPROUT_EMBEDDED
-  value: "false"
-- name: SPROUT_PERSON_SESSIONS
-  value: {{ .Values.engine.personSessions | int | quote }}
 - name: SPROUT_HOSTED_PER_PERSON
-  value: {{ .Values.engine.hostedPerPerson | int | quote }}
+  value: {{ .Values.sprout.hostedPerPerson | int | quote }}
 - name: SPROUT_TURN_STEPS
-  value: {{ .Values.engine.turn.steps | int | quote }}
+  value: {{ .Values.sprout.turn.steps | int | quote }}
 - name: SPROUT_TURN_USD
-  value: {{ .Values.engine.turn.usd | quote }}
+  value: {{ .Values.sprout.turn.usd | quote }}
 {{- with .Values.ai.baseUrl }}
 - name: AI_BASE_URL
   value: {{ . | quote }}
@@ -296,14 +292,6 @@ release working, because its pods serve until the rollout replaces them.
     {{- include "vantage.mounts" . | nindent 4 }}
 {{- end -}}
 
-{{/*
-Whether Sprout's engine deploys (VAN-5033): the hub has a model credential,
-so Sprout can run, and the engine has pods. Empty when not.
-*/}}
-{{- define "vantage.engine" -}}
-{{- if and (or .Values.ai.baseUrl .Values.ai.keySecret.name) (gt (int .Values.engine.replicas) 0) }}true{{ end }}
-{{- end -}}
-
 
 {{/* Spread a tier across nodes, so one node going down never takes all of it. */}}
 {{- define "vantage.spread" -}}
@@ -369,6 +357,5 @@ waitSeconds: {{ int (default 10 $s.waitSeconds) }}
 {{- else }}
 {{- $worker = ternary .Values.worker.autoscaling.maxReplicas .Values.worker.replicas .Values.worker.autoscaling.enabled }}
 {{- end }}
-{{- $engine := ternary .Values.engine.replicas 0 (eq (include "vantage.engine" .) "true") }}
-{{- printf "web=%d,worker=%d,engine=%d" (int $web) (int $worker) (int $engine) }}
+{{- printf "web=%d,worker=%d" (int $web) (int $worker) }}
 {{- end -}}

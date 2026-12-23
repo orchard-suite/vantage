@@ -5,9 +5,10 @@ import { createLive } from '../live.ts';
 import { bare } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { forkPath, SPROUT_API, type ConversationSummary, type EventBody } from './contract.ts';
-import type { SproutEngine } from './engine.ts';
+import type { SproutChats } from './chats.ts';
 import { rewindPoints, startFrom } from './rewind.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
+import { chatsOn, placeChats } from './testing.ts';
 
 const ANA = { 'x-forwarded-user': 'ana@example.com' };
 const BEN = { 'x-forwarded-user': 'ben@example.com' };
@@ -50,12 +51,13 @@ describe('where a conversation can go back to', () => {
   });
 });
 
-/** An engine that does nothing: these routes only write the conversation's history. */
-const idle: SproutEngine = { wake: async () => undefined, control: async () => undefined, start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
+/** Hosts that do nothing: these routes only write the conversation's history. */
+const idle: SproutChats = { wake: async () => undefined, control: async () => undefined };
 
 async function hub() {
-  const t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
-  const app = createHubApp(t.ctx, { sprout: { engine: idle, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
+  const t = await bare(chatsOn({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } }));
+  await placeChats(t.ctx);
+  const app = createHubApp(t.ctx, { sprout: { chats: idle, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
   const call = async (as: Record<string, string>, path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
     const res = await app.request(path, { method, headers: { ...as, origin, 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
@@ -90,7 +92,7 @@ describe('going back and forking, through the routes', () => {
     const h = await hub();
     const c = (await h.call(ANA, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary;
     await append(h.t.ctx.db, c.id, [{ kind: 'titled', title: 'Shop' }, ...answered('m1', 't1', 'p1'), ...answered('m2', 't2', 'p2'), { kind: 'queued', id: 'm3', text: 'Then the till' }]);
-    await h.t.ctx.db.query("update sprout_conversations set session_id = 'harbor-session' where id = $1", [c.id]);
+    await h.t.ctx.db.query("update sprout_hosted set session = 'harbor-session' where conversation_id = $1", [c.id]);
 
     expect((await h.call(BEN, forkPath(c.id), 'POST', { turn: 't1' })).status).toBe(404);
     expect((await h.call(ANA, forkPath(c.id), 'POST', { turn: 't9' })).status).toBe(409);
@@ -104,8 +106,6 @@ describe('going back and forking, through the routes', () => {
     expect(copied.map((e) => e.kind)).toEqual(['titled', 'sent', 'turn.started', 'text', 'turn.ended', 'forked', 'titled', 'state']);
     expect(copied.find((e) => e.kind === 'turn.ended')).not.toHaveProperty('point');
     expect(copied.find((e) => e.kind === 'forked')).toEqual({ kind: 'forked', from: c.id, title: 'Shop', point: 'p1' });
-    const [row] = await h.t.ctx.db.query<{ session_id: string | null }>('select session_id from sprout_conversations where id = $1', [fork.id]);
-    expect(row?.session_id).toBe('harbor-session');
     // The source goes on as it was.
     expect((await h.kinds(c.id)).at(-1)?.kind).toBe('queued');
   });
@@ -114,9 +114,10 @@ describe('going back and forking, through the routes', () => {
     const h = await hub();
     const c = (await h.call(ANA, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary;
     await append(h.t.ctx.db, c.id, [{ kind: 'titled', title: 'Dock' }, ...answered('m1', 't1', 'p1')]);
-    await h.t.ctx.db.query("update sprout_conversations set session_id = 'harbor-session' where id = $1", [c.id]);
+    await h.t.ctx.db.query("update sprout_hosted set session = 'harbor-session' where conversation_id = $1", [c.id]);
     const fork = (await h.call(ANA, forkPath(c.id), 'POST', { turn: 't1' })).body as unknown as ConversationSummary;
     await append(h.t.ctx.db, fork.id, answered('m2', 't2', 'p2'));
+    await h.t.ctx.db.query("update sprout_hosted set session = 'fork-session' where conversation_id = $1", [fork.id]);
     const again = (await h.call(ANA, forkPath(fork.id), 'POST', { turn: 't2' })).body as unknown as ConversationSummary;
     await h.t.ctx.db.query('update sprout_conversations set forked_from = null');
     await h.t.ctx.db.exec(readFileSync(join(import.meta.dir, '../../migrations/0166_sprout_fork_lineage.sql'), 'utf8'));
