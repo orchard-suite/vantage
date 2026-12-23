@@ -150,7 +150,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'planned':
       return d.moved ? `moved it in ${d.named}` : d.was ? `moved it from ${d.was} to ${d.named}` : d.plan ? `put it in ${d.named}` : `took it out of ${d.named}`;
     case 'linked':
-      return `linked ${relWords(d.rel)}`;
+      return `linked ${relWords(d.rel)}${d.why ? `: ${line(d.why)}` : ''}`;
     case 'asked':
       return `asked: ${plainText(line(d.text))}${d.choices ? ` (${d.choices.map((c) => c.label).join(' / ')})` : d.options ? ` (${d.options.join(' / ')})` : ''}`;
     case 'answered':

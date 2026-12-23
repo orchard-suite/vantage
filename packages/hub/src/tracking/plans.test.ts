@@ -1,7 +1,7 @@
 /** Plans (VAN-3211): a person puts any work in a plan, in their own order, and only they say it runs. */
 import { describe, expect, test } from 'bun:test';
 import { agent } from '../mcp/testing.ts';
-import { world } from '../testing.ts';
+import { SAMPLE_YAML, world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { commitItem, itemThing } from '../text/items.ts';
@@ -13,6 +13,7 @@ import { undoRun } from './undo.ts';
 import { move, put } from './write.ts';
 import { orderPass } from './order-check.ts';
 import { endPlans } from './plan-run.ts';
+import { hubOrder, ranksFor, type Ranked } from './plan-graph.ts';
 import { buildersAtWork } from './fuse.ts';
 import { link } from './link-write.ts';
 import { abort } from './abort.ts';
@@ -150,6 +151,49 @@ describe('a plan', () => {
     expect(await w.inPlan(made)).toEqual([w.three, w.one]);
     expect(await w.inPlan(w.plan)).toEqual([w.four, w.two]);
     expect((await findItem(w.t.ctx, w.p, made)).item.owner?.id).toBe(w.p.userId);
+  });
+
+  test('work that joins a plan waits on the open item that adds its box or its feature, and says why; a wait a person took away stays away, and the hub orders a draft around a place a person gave', async () => {
+    const w = await seeded();
+    const ctx = w.t.ctx;
+    expect((await w.t.json(`/api/v1/workspaces/${w.own.slug}/documents`, { method: 'POST', headers: w.ada.headers, body: JSON.stringify({ yaml: SAMPLE_YAML }) })).status).toBe(201);
+    const made = async (title: string, labels: Record<string, string> = {}): Promise<string> => (await put(ctx, w.p, { kind: 'BW', title, owner: 'me', labels }, `g-${title}`)).key;
+    const page = await made('Show the cart', { feature: 'shop/cart' });
+    const api = await made('Build the cart API');
+    const tune = await made('Tune the cart API', { priority: 'highest' });
+    const lone = await made('Fix a typo');
+    const box = `${w.own.slug}/sample#shop-api`;
+    await link(ctx, w.p, api, { rel: 'adds', target: box }, 'g1');
+    await link(ctx, w.p, api, { rel: 'adds', target: 'feature:shop/cart' }, 'g2');
+    await link(ctx, w.p, tune, { rel: 'changes', target: box }, 'g3');
+    expect(await w.refusal(link(ctx, w.p, tune, { rel: 'changes', target: 'feature:shop/cart' }, 'g4'))).toContain('only adds names a feature');
+    for (const k of [lone, page, tune, api]) await put(ctx, w.p, { item: k, plan: w.plan }, `gp-${k}`);
+    await orderPass(ctx, w.p.orgId);
+    const waits = async (): Promise<string[]> =>
+      (await ctx.db.query<{ line: string }>("select i.key || ' on ' || t.key as line from item_links l join items i on i.id = l.item_id join items t on t.id = l.target where l.rel = 'waits-on' and i.plan_id is not null order by i.key", [])).map((r) => r.line);
+    expect(await waits()).toEqual([`${page} on ${api}`, `${tune} on ${api}`]);
+    const why = await ctx.db.query<{ why: string; by: string }>("select e.data ->> 'why' as why, e.actor_kind as by from item_events e join items i on i.id = e.item_id where e.type = 'linked' and e.data ->> 'rel' = 'waits-on' order by i.key", []);
+    expect(why).toEqual([
+      { why: `It names the feature cart, which ${api} adds.`, by: 'system' },
+      { why: `It changes ${box}, which ${api} adds.`, by: 'system' },
+    ]);
+    // The blocker goes first, then the most pressing, then the places they had.
+    expect(await w.inPlan(w.plan)).toEqual([api, tune, lone, page]);
+    // A person frees the page and puts the typo first; work that joins later brings neither back.
+    await link(ctx, w.p, page, { rel: 'waits-on', target: api, remove: true }, 'g5');
+    await put(ctx, w.p, { item: page, plan: w.plan, place: 'first' }, 'g6');
+    await put(ctx, w.p, { item: w.one, plan: w.plan }, 'g7');
+    await orderPass(ctx, w.p.orgId);
+    expect(await waits()).toEqual([`${tune} on ${api}`]);
+    expect(await w.inPlan(w.plan)).toEqual([page, api, tune, lone, w.one]);
+  });
+
+  test('the hub orders only what no person placed and nothing closed, and gives a new rank only to what moves', () => {
+    const item = (id: string, rank: string, more: Partial<Ranked> = {}): Ranked => ({ id, rank, open: true, pinned: false, priority: 2, waits: [], ...more });
+    const items = [item('a', '1', { waits: ['d'] }), item('b', '2', { pinned: true }), item('c', '3', { priority: 0 }), item('d', '4'), item('e', '5', { open: false }), item('f', '6', { waits: ['d'] })];
+    const order = hubOrder(items);
+    expect(order).toEqual(['d', 'b', 'c', 'a', 'e', 'f']);
+    expect(ranksFor(items, order)).toEqual([{ id: 'd', rank: '1' }, { id: 'a', rank: '4' }]);
   });
 
   test('running a plan opens one order that starts its built work in the order given, skips people\'s work, takes what joins, and ends with the plan; closing hands on what is left', async () => {

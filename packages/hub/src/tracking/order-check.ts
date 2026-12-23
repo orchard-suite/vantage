@@ -65,6 +65,7 @@ import { standsOf, type Stand } from './order-stands.ts';
 import { carryWalkIn, isWalkIn } from './walk-in.ts';
 import { fusesFor } from './fuse.ts';
 import { CARRIES_TOUCHED, carriedPlan, endCarried, plansMoved } from './plan-run.ts';
+import { plansChanged } from './plan-graph.ts';
 import { ORDER_ITEMS } from './order-items.ts';
 import { WAKE_HELD } from './wake-hold.ts';
 import { programAhead, type ProgramFacts } from '../program/facts.ts';
@@ -106,13 +107,13 @@ const OWN_WRITES = new Set<string>(['told', 'woke', 'changed']);
 export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read: number; orders: number }> {
   const mark = await maybe<{ position: string }>(ctx.db, 'select position from order_cursors where org_id = $1', [orgId]);
   const bound = await feedBound(ctx.db);
-  // The first pass starts just before the oldest open order's or running plan's first event, so the one that queued it is carried; with none, at the newest event.
+  // The first pass starts just before the oldest open order's or open plan's first event, so the one that queued it is carried; with none, at the newest event.
   const from =
     mark?.position ??
     (await maybe<{ p: string }>(
       ctx.db,
       `select coalesce(min(e.position) - 1, 0) as p from item_events e
-        where e.item_id = (select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and (${OPEN_ORDER} or (k.root = 'plan' and o.class = 'in-progress')) order by o.created_at limit 1)`,
+        where e.item_id = (select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and (${OPEN_ORDER} or (k.root = 'plan' and o.class in ('not-started', 'in-progress'))) order by o.created_at limit 1)`,
       [orgId],
     ))?.p ??
     bound;
@@ -133,6 +134,8 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
   } catch (err) {
     ctx.log.warn('plan.moved.failed', { error: err as Error });
   }
+  // A plan that gained work has its waits and its order worked out before any of it starts (VAN-3211).
+  await plansChanged(ctx, orgId, events);
   // An order a fuse holds looks again on every pass: a builder that let go, a raised cap, or a new month may let it start (VAN-3200).
   const held = await ctx.db.query<{ id: string }>(`select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER} and o.labels ->> 'move' = 'held' and o.id <> all($2::text[]) order by o.created_at`, [orgId, touched.map((o) => o.id)]);
   for (const o of [...touched, ...held]) {

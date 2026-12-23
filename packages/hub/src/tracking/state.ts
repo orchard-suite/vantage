@@ -243,9 +243,9 @@ export type EventData =
   /** A verdict on a done item's showcase (VAN-3143): the page made for it, or that it gets none. */
   | ({ readonly type: 'showcased' } & ShowcaseVerdict)
   | { readonly type: 'placed'; readonly rank: string | null }
-  | { readonly type: 'planned'; readonly plan: InPlan | null; /** The plan joined, or the one left, by key and title as it stood. */ readonly named: string; /** The plan it left for this one. */ readonly was?: string; /** It only moved within the plan. */ readonly moved?: true }
-  /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. */
-  | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy }
+  | { readonly type: 'planned'; readonly plan: InPlan | null; /** The plan joined, or the one left, by key and title as it stood. */ readonly named: string; /** The plan it left for this one. */ readonly was?: string; /** It only moved within the plan. */ readonly moved?: true; /** It joined at a place its writer named, which the hub's own ordering leaves alone (VAN-3211). */ readonly placed?: true }
+  /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. `why` is one line on a wait the hub or a planner worked out (VAN-3211). */
+  | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy; readonly why?: string }
   /** A question asked on the item, of the people `to` names (VAN-3137); it moves nothing. */
   | ({ readonly type: 'asked'; readonly id: string; readonly text: string; readonly options?: readonly string[]; readonly to: readonly Owner[]; readonly by: string | null; readonly agent?: string | null; readonly run?: string } & QuestionShape)
   /** An open question in new words and shape (VAN-3147); whom it asks, who asked, and its run stay. */

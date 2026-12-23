@@ -54,6 +54,11 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     return other.item.id;
   }
   if (rel === 'about') return aboutTarget(ctx, f, t);
+  // The work that adds a feature the catalog still calls planned names it, so work that names the feature waits on it (VAN-3211).
+  if (FEATURE.test(t)) {
+    if (rel !== 'adds') throw badRequest(`only adds names a feature (adds: feature:<key>): the item that builds a feature that is still planned. Work that changes a feature names it in its feature label`);
+    return t;
+  }
   // A message in the person's own mail or Teams is read as them before it is proof (VAN-3207).
   if (isMessageTarget(t)) return messageTarget(ctx, p, f, rel, t);
   if (isTicketTarget(t)) return ticketTarget(ctx, p, f.item.workspaceId, rel, t);
@@ -93,6 +98,10 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   if (rel === 'view' && !model?.views.some((v) => v.id === id)) throw badRequest(`${m[1]}/${m[2]} has no view ${id}; vantage_outline ${m[1]}/${m[2]} lists its views`);
   return `${at.doc.id}#${id}`;
 }
+
+/** A feature of the catalog as the target of `adds`: `feature:<key>`. */
+const FEATURE = /^feature:\S{1,300}$/;
+export const featureTarget = (key: string): string => `feature:${key}`;
 
 /** `<connector>:<entity>`, as a bound box names a thing a connector reads. */
 const ABOUT = /^([a-z0-9][a-z0-9-]*):(.+)$/;
@@ -157,10 +166,15 @@ export async function refuseLoop(ctx: AppContext, child: { readonly id: string; 
   if (below.some((r) => r.id === parent.item.id)) throw badRequest(`${parent.item.key} sits under ${child.key}; an item cannot be part of an item below it`);
 }
 
+/** Whether `onId` waits on `itemId` already, straight or through others, so a wait the other way would close a loop. */
+export async function waitsLoop(db: Db, itemId: string, onId: string): Promise<boolean> {
+  const ahead = await db.query<{ id: string }>("with recursive t(id) as (select $1::text union select l.target from item_links l join t on l.item_id = t.id where l.rel = 'waits-on') select id from t", [onId]);
+  return ahead.some((r) => r.id === itemId);
+}
+
 /** Two items never wait on each other, straight or through others: neither could ever start (VAN-3211). */
 export async function refuseWaitLoop(ctx: AppContext, item: { readonly id: string; readonly key: string }, on: Found): Promise<void> {
-  const ahead = await ctx.db.query<{ id: string }>("with recursive t(id) as (select $1::text union select l.target from item_links l join t on l.item_id = t.id where l.rel = 'waits-on') select id from t", [on.item.id]);
-  if (ahead.some((r) => r.id === item.id)) throw badRequest(`${on.item.key} already waits on ${item.key}, so ${item.key} cannot wait on ${on.item.key}: neither could start. Take away the wait that is wrong first`);
+  if (await waitsLoop(ctx.db, item.id, on.item.id)) throw badRequest(`${on.item.key} already waits on ${item.key}, so ${item.key} cannot wait on ${on.item.key}: neither could start. Take away the wait that is wrong first`);
 }
 
 /** A kept link target in the words people use: an item's key, workspace/document#id, a record's citation. */
@@ -169,7 +183,7 @@ export async function linkText(ctx: AppContext, rel: LinkRel, target: string): P
   if (isReleaseTarget(target)) return releaseText(target);
   if (isCarrierTarget(target)) return carrierText(target);
   if (isVerifiedTarget(target)) return verifiedText(target);
-  if (INCIDENT.test(target) || isRunTarget(target) || rel === 'about') return target;
+  if (INCIDENT.test(target) || isRunTarget(target) || rel === 'about' || FEATURE.test(target)) return target;
   if (isMessageTarget(target)) {
     const m = await maybe<{ target: string; dir: 'out' | 'in'; title: string; who: string[] }>(ctx.db, 'select target, dir, title, who from message_proofs where target = $1', [target]);
     return m ? messageText(m) : target.startsWith('mail:') ? 'a mail' : 'a Teams message';

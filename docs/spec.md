@@ -4572,7 +4572,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   The query reads a plan's work in its order (`plan:`, `sort: plan`,
   `columns: plan`), the Work list shows and groups by Plan, and an
   item's text says its place (`planned:`). Whether an item is ready for
-  its approval reads `shape:` in its text, never `plan:`. Running a plan
+  its approval reads `shape:` in its text, never `plan:`. The hub
+  writes a plan's graph when work joins it (`tracking/plan-graph.ts`),
+  with no model call: an item that changes or retires a box waits on
+  the open item that adds it, and an item that names a feature waits on
+  the open item that adds that feature (`adds: feature:<key>`) unless
+  the catalog says the feature is past planned. Each wait is the hub's
+  own event with one line of why. A wait anyone but the hub took away
+  is never written again, and the hub takes none away. It orders a
+  draft: an item before everything that waits on it, then the item more
+  open work waits behind, then priority, then the place it had, around
+  each item a person placed. Running a plan
   opens one order that waits on it and carries its work builders take:
   every piece that waits on nothing starts, first in the plan's order
   as places open under the builder limit; people's own
