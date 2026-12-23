@@ -217,7 +217,11 @@ export class TestPool {
     const { db } = member;
     const heard: (() => Promise<void>)[] = [];
     let lent = true;
-    const gone = (): Error => new Error('this test database was given back; a test that ended still reads it');
+    // Refused a moment later, as a real database fails: a promise made already rejected has no handler for a moment, and the runner fails whichever test waits on a rejection of its own just then.
+    const gone = async (): Promise<never> => {
+      await Promise.resolve();
+      throw new Error('this test database was given back; a test that ended still reads it');
+    };
     return {
       kept,
       keep: async (what) => {
@@ -234,12 +238,12 @@ export class TestPool {
         member.mark = await one(member.pg, MARK, 'mark');
       },
       db: {
-        query: <T extends object = Row>(text: string, params?: readonly unknown[]) => (lent ? db.query<T>(text, params) : Promise.reject(gone())),
-        exec: (text) => (lent ? db.exec(text) : Promise.reject(gone())),
-        transaction: (fn) => (lent ? db.transaction(fn) : Promise.reject(gone())),
-        notify: (channel, payload) => (lent ? db.notify(channel, payload) : Promise.reject(gone())),
+        query: <T extends object = Row>(text: string, params?: readonly unknown[]) => (lent ? db.query<T>(text, params) : gone()),
+        exec: (text) => (lent ? db.exec(text) : gone()),
+        transaction: (fn) => (lent ? db.transaction(fn) : gone()),
+        notify: (channel, payload) => (lent ? db.notify(channel, payload) : gone()),
         listen: async (channel, handler) => {
-          if (!lent) throw gone();
+          if (!lent) return gone();
           const un = await db.listen(channel, (payload) => {
             if (lent) handler(payload);
           });

@@ -28,6 +28,17 @@ describe('the pool of test databases', () => {
     const loan = await pool.take();
     await loan.db.close();
     await expect(loan.db.query('select 1')).rejects.toThrow('given back');
+    // Work that outlives its test reads while a later test waits on a rejection of its own. A refusal made already rejected fails that test, though its reader handles it.
+    const read = async (): Promise<unknown> => loan.db.query('select 1');
+    let late: Promise<string> | undefined;
+    const own = new Promise((_, reject) =>
+      setImmediate(() => {
+        late = read().then(String, (e: Error) => e.message);
+        setImmediate(() => reject(new Error('its own')));
+      }),
+    );
+    await expect(own).rejects.toThrow('its own');
+    expect(await late).toContain('given back');
   });
 
   test('a world is built once and put back for each loan that names it, whatever the loan before wrote', async () => {
