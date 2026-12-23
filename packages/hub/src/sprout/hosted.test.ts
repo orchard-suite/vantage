@@ -405,6 +405,8 @@ describe('the shared host', () => {
     const text = (await h.call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
     await h.call(ANA, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace('shared: true', `shared: true\n  template: ${CODER}`) }] });
     expect((await h.call(BEN, SPROUT_API, 'POST', {})).body).toMatchObject({ host: 'sandbox', template: CODER });
+    // The new chat is told so before it starts: it picks no mode, level, or voice the hub would refuse on the sandbox.
+    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['default']).toEqual({ host: 'sandbox', template: CODER });
     await h.say(BEN, chat.id, ASKS.reply('FIG'));
     await h.say(ANA, run.id, 'Start on it.');
     expect(h.said(await h.when(chat.id, (e) => h.ended(e).length === 1))).toEqual(['FIG']);

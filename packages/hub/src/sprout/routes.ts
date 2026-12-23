@@ -27,7 +27,7 @@ import { sproutConfigured } from './credential.ts';
 import { knownZone } from '../prefs/model.ts';
 import { settleAct } from './acts.ts';
 import { openedFrom } from './about.ts';
-import { defaultPlace, startConversation } from './start.ts';
+import { defaultPlace, startConversation, type Place } from './start.ts';
 import { pickModel } from './model-pick.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
 import { ChangeSchema, changePlace } from './list.ts';
@@ -167,7 +167,9 @@ export function sproutRoutes(ctx: AppContext, engine: SproutEngine, conversation
   app.get(SPROUT_HOSTS_API, async (c) => {
     const o = owner(c);
     const usable = (await sharedHost(ctx.db, o.orgId)) ? await usableTemplates(ctx, c.get('principal')!) : undefined;
-    return c.json({ hosts: await hostsOf(ctx.db, o), ...(usable ? { templates: usable.templates.map((t) => ({ name: t.name, title: t.title, ...(t.discipline ? { discipline: t.discipline } : {}) })) } : {}), ...(usable?.error ? { says: `The catalog did not answer for the agent templates: ${usable.error}` } : {}) } satisfies SproutHosts);
+    // Where a chat that names no place goes, so the new chat shows it and offers only what runs there; one the hub cannot settle now is left out, never a reason to withhold the list.
+    const place = await defaultPlace(ctx, c.get('principal')!, o).catch((): Place => ({}));
+    return c.json({ hosts: await hostsOf(ctx.db, o), ...(place.host ? { default: { host: place.host, ...(place.template ? { template: place.template.name } : {}) } } : {}), ...(usable ? { templates: usable.templates.map((t) => ({ name: t.name, title: t.title, ...(t.discipline ? { discipline: t.discipline } : {}) })) } : {}), ...(usable?.error ? { says: `The catalog did not answer for the agent templates: ${usable.error}` } : {}) } satisfies SproutHosts);
   });
 
   app.get(SPROUT_PERSONAS_API, async (c) => {

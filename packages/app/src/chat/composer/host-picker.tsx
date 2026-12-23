@@ -28,7 +28,7 @@ export function useSproutHosts(read: ReadHosts = readHosts): SproutHosts {
     let live = true;
     read().then(
       // An answer without the list is no list, as when the hub is older than hosts.
-      (l) => live && Array.isArray(l?.hosts) && setHosts({ hosts: l.hosts, ...(Array.isArray(l.templates) ? { templates: l.templates } : {}), ...(typeof l.says === 'string' ? { says: l.says } : {}) }),
+      (l) => live && Array.isArray(l?.hosts) && setHosts({ hosts: l.hosts, ...(Array.isArray(l.templates) ? { templates: l.templates } : {}), ...(typeof l.says === 'string' ? { says: l.says } : {}), ...(typeof l.default?.host === 'string' && l.default.host ? { default: l.default } : {}) }),
       () => undefined,
     );
     return () => {
@@ -46,6 +46,8 @@ export interface HostPickerProps {
   readonly says?: string | undefined;
   /** The machine the conversation runs on, or the shared host; empty runs in the hub. */
   readonly host: string;
+  /** Where a new chat runs when it names no place, when that is not the hub: the hub is then no place to pick. */
+  readonly standing?: SproutPlace | undefined;
   /** The agent the conversation runs in, as its host named it: its template. */
   readonly agent?: string | undefined;
   /** Picks where the new chat runs; absent once the conversation began, which keeps its place. */
@@ -70,7 +72,7 @@ export const hostLabel = (machine: string, agent?: string): string => `${machine
 /** How a template reads in the list and on the picker. */
 const templateLabel = (t: SproutTemplate): string => `${t.title}, in a sandbox`;
 
-export function HostPicker({ hosts, templates = [], says, host, agent, onHost, hidden }: HostPickerProps & { readonly hidden: boolean }) {
+export function HostPicker({ hosts, templates = [], says, host, agent, standing, onHost, hidden }: HostPickerProps & { readonly hidden: boolean }) {
   const [open, setOpen] = useState(false);
   const layer = useComposerMenuProps();
   if (!onHost) {
@@ -98,12 +100,14 @@ export function HostPicker({ hosts, templates = [], says, host, agent, onHost, h
           <MenuGroupLabel>Where it runs</MenuGroupLabel>
           {says ? <p className="max-w-64 px-2 pb-1 text-xs text-muted-foreground">{says}</p> : null}
           <MenuRadioGroup value={value} onValueChange={(next: unknown) => typeof next === 'string' && next !== value && pick(next)}>
-            <MenuRadioItem value="">
-              <span className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate">{IN_THE_HUB}</span>
-                <MenuRadioItemIndicator />
-              </span>
-            </MenuRadioItem>
+            {standing ? null : (
+              <MenuRadioItem value="">
+                <span className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate">{IN_THE_HUB}</span>
+                  <MenuRadioItemIndicator />
+                </span>
+              </MenuRadioItem>
+            )}
             {templates.map((t) => (
               <MenuRadioItem key={t.name} value={`${TEMPLATE_AT}${t.name}`}>
                 <span className="flex items-center gap-2">
