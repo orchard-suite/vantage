@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.167.2](https://github.com/orchard-suite/vantage/compare/v7.167.1...v7.167.2) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** catch a dead browser's pipe error ([28d19c3](https://github.com/orchard-suite/vantage/commit/28d19c3443a059437c570c7ed685b8b937ec1a70))
+
 ## [7.167.1](https://github.com/orchard-suite/vantage/compare/v7.167.0...v7.167.1) (2026-12-23)
 
 ### Bug Fixes
