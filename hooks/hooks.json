@@ -24,11 +24,7 @@
         "matcher": "Artifact|Skill",
         "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/deck-route.sh\"", "timeout": 5 }]
       },
-      { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" turn", "timeout": 5 }] },
-      {
-        "matcher": "^mcp__.*__vantage_(item|tool)$",
-        "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" meter", "timeout": 15 }]
-      }
+      { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" turn", "timeout": 5 }] }
     ],
     "PostToolUse": [
       { "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session.sh\" heard", "timeout": 5 }] }

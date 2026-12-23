@@ -94,7 +94,6 @@ jobs:
             scripts/listen.sh scripts/listen.sh
             scripts/paused.sh scripts/paused.sh
             scripts/spend.sh scripts/spend.sh
-            packages/mcp/src/run-meter.mjs scripts/run-meter.mjs
             scripts/sessions-join.mjs scripts/sessions-join.mjs
             scripts/eval-reply.sh scripts/eval-reply.sh
             scripts/eval-reply.ts scripts/eval-reply.ts

@@ -6077,9 +6077,11 @@ note you may change has Edit or retract under it.
   "review", "summary": "...", "proof": ["commit abc1234"], "handoff":
   "...", "seconds": 640, "cost": {"amount": 0.42, "currency": "USD"}}}`.
   The run record, the move, and the release each land as their own event.
-  Where your session's estate names a cost meter, a finish with no `cost`
-  carries what the meter says the run cost, from the local bridge or the
-  plugin's hook alike; send `cost` only when your runtime reported one. The skill `vantage-work` walks through it.
+  Where the hub's estate runs a meter, the hub asks it as the run
+  finishes: the record's `seconds` are the minutes the run used tokens
+  since its work on the item began, and a finish with no `cost` carries
+  what the meter says the run cost. Send `cost` only when your runtime
+  reported one. The skill `vantage-work` walks through it.
 <!-- bridge -->- `vantage_checkout` of a type's list writes its items as files under
   `work/<space>/<kind>/`; a new file there is a new item of that type on
   sync.
@@ -9803,10 +9805,11 @@ anyone for an estimate.
   median and 85th percentile of each item's runs' `seconds` summed,
   over items whose every record gave seconds), their clock time apart
   (the time from a claim to its record, where a record gave none, waits
-  included), and the open items already past one. Your session fills
-  `seconds` from the estate's meter when you send none: the
-  minutes the run used tokens since it claimed the item, so a test
-  suite or a person awaited is not counted. Read it before you size new work.
+  included), and the open items already past one. Where the estate runs a
+  meter, the hub fills `seconds` from it as the run finishes: the
+  minutes the run used tokens since its work on the item began (its
+  last finish, its start, or the `began` its claim gave, whichever is
+  latest), so a test suite or a person awaited is not counted. Read it before you size new work.
   That agent time is the estimate (VAN-3124): when you size work, or
   someone asks how long it will take, quote the measured time for its
   size, in agent clock time. With no measure for a size, say so and

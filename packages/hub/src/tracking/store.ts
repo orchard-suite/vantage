@@ -302,7 +302,7 @@ export async function append(tx: Db, input: AppendInput, pending?: PendingStates
     )
   )[0]!;
   await keepWhole(tx, { id, position: row.position, orgId: input.orgId, key: input.key ?? null, itemId: input.itemId, actorId: input.actor.userId, answer: input.answer });
-  if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at, row.position);
+  if (input.actor.run) await keepRun(tx, input.orgId, input.actor, row.at, row.position, input.data.type === 'ran');
   // A question is counted against whoever wrote its card (VAN-0014 point 9).
   if (data.type === 'asked') await keepAsked(tx, input.orgId, input.itemId, { agentId: input.actor.agentId, run: input.actor.run ?? null, person: input.actor.userId !== null, header: data.header, words: askWords(data) });
   wroteAt(Number(row.position));
@@ -394,16 +394,18 @@ export async function makeMonths(db: Db, times: readonly string[]): Promise<numb
  * its first event and its last act moves with each one. A run belongs to
  * the person it first acted for; a call from another person that names it
  * leaves the row as it is. An event written under a run that was joined to
- * a session as a piece (VAN-3167) counts for the session.
+ * a session as a piece (VAN-3167) counts for the session. A run record
+ * moves when the run last finished an item, which the meter times the
+ * next one from (VAN-3124).
  */
-async function keepRun(tx: Db, orgId: string, actor: Actor, at: Date, position: string | number): Promise<void> {
+async function keepRun(tx: Db, orgId: string, actor: Actor, at: Date, position: string | number, finished: boolean): Promise<void> {
   await tx.query(
-    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, position, background) 
-       values ($1, coalesce((select rp.run from run_parts rp where rp.org_id = $1 and rp.part = $2 and $6::bigint between rp.first and rp.last), $2), $3, $4, $5, $5, 1, $6, $7)
+    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, position, background, finished_at) 
+       values ($1, coalesce((select rp.run from run_parts rp where rp.org_id = $1 and rp.part = $2 and $6::bigint between rp.first and rp.last), $2), $3, $4, $5, $5, 1, $6, $7, case when $8 then $5::timestamptz end)
        on conflict (org_id, id) do update set last_at = greatest(runs.last_at, excluded.last_at), events = runs.events + 1, agent_id = coalesce(runs.agent_id, excluded.agent_id), position = greatest(runs.position, excluded.position),
-         background = coalesce(runs.background, excluded.background)
+         background = coalesce(runs.background, excluded.background), finished_at = greatest(runs.finished_at, excluded.finished_at)
        where runs.user_id is not distinct from excluded.user_id`,
-    [orgId, actor.run, actor.userId, actor.agentId, at, position, actor.background ?? null],
+    [orgId, actor.run, actor.userId, actor.agentId, at, position, actor.background ?? null, finished],
   );
 }
 

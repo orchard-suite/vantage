@@ -215,7 +215,7 @@ export const ConfigSchema = z
     DISPATCH_TOKEN: z.string().min(1).optional(),
     /** Tally's API base (http://tally.example.svc:8081); with TALLY_TOKEN, the Money room reads what the AI gateway counted for each person and app, beside what their runs reported. Without it the room shows only what runs reported; with it and no token, it says the gateway could not be read. */
     TALLY_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
-    /** A token Tally lets read its gateway keys (its GATEWAY_TOKENS holds the token's SHA-256). */
+    /** A token Tally lets read its gateway keys and price any run (its GATEWAY_TOKENS and RUN_TOKENS hold the token's SHA-256); with it a finished run's agent time and cost come from Tally (VAN-3124). */
     TALLY_TOKEN: z.string().min(1).optional(),
     /** The estate's broker (VAN-6002): azure-service-bus or http. With it, every item, proposal, insight, delegation, and status edition event goes onto it through the outbox. Unset, nothing is kept for one. */
     BROKER: z.string().min(1).optional(),

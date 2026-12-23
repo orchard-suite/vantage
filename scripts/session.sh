@@ -23,10 +23,6 @@
 #           while no card holds its person's step goes back once to give
 #           the step a card; otherwise the turn is its person's.
 #   spend   Stop: what the run spent so far, each of its sessions once, totals only (VAN-3065).
-#   meter   PreToolUse on the item call: where no bridge runs, a finish
-#           that names no cost or seconds carries what the estate's meter
-#           (VANTAGE_RUN_COST) says, counted from this session's claim
-#           (VAN-3010); run-meter.mjs holds the rule the bridge follows.
 #   end     SessionEnd: the run ends as its process closes.
 #   ship    the pulse's shipper (VANW-1378): each prompt, tool call, and
 #           reply is one line in a spool, the second it came, and nothing
@@ -372,13 +368,6 @@ case "$cmd" in
     [ -n "$through" ] || exit 0
     mkdir -p "$(dirname "$since")" && printf '%s' "$through" > "$since"
     find "$(dirname "$since")" -type f -mtime +14 -exec rm -f {} + 2>/dev/null
-    ;;
-  meter)
-    # In a checkout the bridge asks the meter; everywhere else this hook does.
-    [ -f "$here/../packages/cli/src/main.ts" ] && exit 0
-    [ -n "${VANTAGE_RUN_COST:-}" ] && [ -s "$dir/run" ] || exit 0
-    js="$(command -v bun 2>/dev/null || command -v node 2>/dev/null)" || exit 0
-    "$js" "$here/run-meter.mjs" hook "$dir/claims.json" "$(cat "$dir/run")" 2>/dev/null
     ;;
   end)
     # A session cleared or switched in the same process goes on.

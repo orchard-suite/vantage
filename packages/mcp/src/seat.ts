@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { hostname } from 'node:os';
 import { basename } from 'node:path';
-import { sessionRun } from './run-cost.ts';
+import { sessionRun } from './session-run.ts';
 
 export interface Seat {
   readonly machine: string;

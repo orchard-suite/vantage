@@ -15,7 +15,6 @@ const scratch = mkdtempSync(join(tmpdir(), 'vantage-session-'));
 const RELEASED = join(scratch, 'released', 'scripts');
 mkdirSync(RELEASED, { recursive: true });
 for (const f of ['session.sh', 'session-lib.sh', 'mcp-headers.sh', 'paused.sh', 'spend.sh']) cpSync(join(HERE, f), join(RELEASED, f));
-cpSync(join(HERE, '..', 'packages', 'mcp', 'src', 'run-meter.mjs'), join(RELEASED, 'run-meter.mjs'));
 
 interface Call {
   readonly path: string;
@@ -400,23 +399,6 @@ describe("a session's hooks", () => {
     const next = calls.length;
     await m.hook('spend', { session_id: 'session-1', transcript_path: transcript }, undefined, { CLAUDE_CODE_USE_FOUNDRY: '1' });
     expect((await called('spend', 1, next))[0]!.body).toMatchObject({ paid: 'tokens' });
-  });
-
-  test('where no bridge runs, a finish with no seconds carries what the meter says since this session claimed the item; in a checkout the bridge does it', async () => {
-    const meter = join(scratch, 'meter');
-    writeFileSync(meter, '#!/bin/sh\n[ -n "$3" ] && echo "{\\"amount\\":0.5,\\"currency\\":\\"USD\\",\\"seconds\\":90,\\"run\\":\\"$2\\"}"\n', { mode: 0o755 });
-    const more = { VANTAGE_RUN_COST: `${meter} cost` };
-    const call = (action: object) => ({ session_id: 'session-1', tool_name: 'mcp__plugin_vantage_vantage__vantage_item', tool_input: { actions: [{ item: 'SW-12', ...action }] } });
-    const released = machine();
-    await released.hook('start', { session_id: 'session-1', source: 'startup' }, RELEASED);
-    expect(await released.hook('meter', call({ claim: true }), RELEASED, more)).toBe('');
-    const out = JSON.parse(await released.hook('meter', call({ finish: { proof: 'tests pass' } }), RELEASED, more)) as { hookSpecificOutput: { updatedInput: unknown } };
-    expect(out.hookSpecificOutput.updatedInput).toEqual({ actions: [{ item: 'SW-12', finish: { proof: 'tests pass', cost: { amount: 0.5, currency: 'USD' }, seconds: 90 } }] });
-    released.claude.kill();
-    const checkout = machine();
-    await checkout.hook('start', { session_id: 'session-2', source: 'startup' });
-    await checkout.hook('meter', call({ claim: true }), HERE, more);
-    expect(await checkout.hook('meter', call({ finish: {} }), HERE, more)).toBe('');
   });
 });
 

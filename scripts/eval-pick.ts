@@ -37,8 +37,8 @@ export const INSTRUCTIONS = 'packages/mcp/src/instructions.ts';
 export const MANIFEST = '.claude-plugin/plugin.json';
 /** The scripts the plugin's hooks run in an agent's session, as `hooks/hooks.json` names them. */
 export const HOOK_SCRIPTS = ['scripts/deck-route.sh', 'scripts/eval-reply.sh', 'scripts/key-titles.sh', 'scripts/onboard-check.sh', 'scripts/own-file.sh', 'scripts/session.sh', 'scripts/stack-check.sh', 'scripts/standard-check.sh'] as const;
-/** What a hook script reads beside it: the session script's shared part, its spend reader, and the run meter. */
-export const HOOK_PARTS = ['scripts/session-lib.sh', 'scripts/spend.sh', 'packages/mcp/src/run-meter.mjs'] as const;
+/** What a hook script reads beside it: the session script's shared part and its spend reader. */
+export const HOOK_PARTS = ['scripts/session-lib.sh', 'scripts/spend.sh'] as const;
 /** The one hook script that is part of the rig: it keeps a run's replies for the graders, and does nothing outside a run. */
 const RIG_HOOK = 'scripts/eval-reply.sh';
 /**

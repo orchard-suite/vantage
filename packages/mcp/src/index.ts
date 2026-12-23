@@ -3,7 +3,7 @@ export { registerGuideDoor, registerLocalTools, validationSummary, type LocalToo
 export { inlineEngine, type LocalEngine } from './engine.ts';
 export { drawDocument, drawExplore, drawView, drawnContent, drawnFrom, type DocumentArgs, type ExploreArgs, type DocumentFormat, type Drawn, type DrawOutcome, type LiveItems, type ViewArgs, type ViewFormat } from './draw.ts';
 export { beatNews, createBridge, createLocalDoor, DOOR_HEADER, handoutFrom, IMPORT_HEADER, INSTALL_HEADER, LISTENER_KEY_BEARER, LISTENER_KEY_HEADER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KEY_HEADER, RUN_KIND_HEADER, TOKEN_HEADER, type Bridge, type BridgeOptions, type HandOut } from './bridge.ts';
-export { costCommand, parseCost, sessionRun, type CostOf, type Metered, type RunCost } from './run-cost.ts';
+export { sessionRun } from './session-run.ts';
 export { checkout, copies, stampText, sync, type Copy, type TextApi } from './workcopy.ts';
 export { bindingOf, restOf, textApiOf, type Fetch, type Rest } from './hub-http.ts';
 export { intoOf, refreshStack, stackCachePath, stackInto } from './stack-copy.ts';

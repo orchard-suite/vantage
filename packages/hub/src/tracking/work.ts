@@ -31,6 +31,7 @@ import { wakeHolds } from './wake-hold.ts';
 import { budgetStop } from './budget.ts';
 import { beganOf } from './began.ts';
 import { beatClaims } from './store.ts';
+import { meterRun, metered, sittingSince } from './meter.ts';
 import { keepOrder, orderHandout } from './handout-order.ts';
 import { fileWalkIn, heldRefusal, walkInOf } from './walk-in.ts';
 
@@ -148,12 +149,15 @@ export async function finish(ctx: AppContext, p: Principal, ref: string, input: 
   requirePerson(p, 'finishing a run');
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  const r = input.run;
-  if (!r.summary.trim()) throw badRequest('a run record says what the run did');
-  const long = r.summary.length > RUN_TEXT_MAX ? ['summary', r.summary.length] as const : (r.handoff?.length ?? 0) > RUN_TEXT_MAX ? ['handoff note', r.handoff?.length ?? 0] as const : undefined;
+  const sent = input.run;
+  if (!sent.summary.trim()) throw badRequest('a run record says what the run did');
+  const long = sent.summary.length > RUN_TEXT_MAX ? ['summary', sent.summary.length] as const : (sent.handoff?.length ?? 0) > RUN_TEXT_MAX ? ['handoff note', sent.handoff?.length ?? 0] as const : undefined;
   if (long) throw badRequest(tooLong(long[0], long[1], RUN_TEXT_RULE));
-  if (r.proof.length > 20 || r.proof.some((x) => x.length > 300)) throw badRequest('a run names at most 20 pieces of proof, each a short address or link');
+  if (sent.proof.length > 20 || sent.proof.some((x) => x.length > 300)) throw badRequest('a run names at most 20 pieces of proof, each a short address or link');
   const f = await findItem(ctx, p, ref);
+  // The meter times the run from when its work on the item began, which only the hub knows (VAN-3124).
+  const run = runOf(p);
+  const r = metered(sent, await meterRun(ctx, run, await sittingSince(ctx.db, p.orgId, run, f.item.id)));
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
   const mine = !!f.item.claim && claimedBy(f.item.claim, p);

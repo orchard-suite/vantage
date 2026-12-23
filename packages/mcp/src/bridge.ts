@@ -29,7 +29,7 @@ import { READ, WRITE, WRITE_SHAPE_FILES } from './verbs.ts';
 import { checkout, sync } from './workcopy.ts';
 import { restOf, textApiOf } from './hub-http.ts';
 import { staleCopies } from './standard-copy.ts';
-import { priceActions, sessionRun, type CostOf } from './run-cost.ts';
+import { sessionRun } from './session-run.ts';
 import { gitFacts, type GitFacts } from './session-facts.ts';
 import { seatOf, type Seat } from './seat.ts';
 import { RUN_HEADER } from './run-header.ts';
@@ -52,8 +52,6 @@ export interface BridgeOptions {
   readonly seat?: Seat;
   /** This session's run; the agent runtime's own session id by default (sessionRun), else a new one. */
   readonly run?: string;
-  /** Asks the estate's meter what the run cost, for a finish that names no cost; the CLI passes VANTAGE_RUN_COST's command. */
-  readonly costOf?: CostOf;
   /** What this session was handed (VAN-3074); the CLI reads VANTAGE_HANDOUT. The bridge sends it with the session's first claim that carries none. */
   readonly handout?: HandOut;
   /** A background run says what started it (VAN-2018): delegation:<number> or routine:<id>; the CLI reads VANTAGE_RUN_KIND. A session a person started sends none. */
@@ -285,15 +283,11 @@ export async function createBridge(link: HubLink, opts: BridgeOptions = {}): Pro
   };
   // The session's order rides on its first claim that carries none, until one lands.
   let handout = opts.handout;
-  // When this session claimed each item it holds: a finish asks the meter how long the run worked since then.
-  const claimedAt = new Map<string, string>();
   laptop.registerTool(ITEM.name, { description: `${ITEM.description} A file to attach is given by its path.`, inputSchema: ITEM.laptopShape }, (args) =>
     guarded(async () => {
-      // A finish that names no cost or no seconds carries what the estate's meter says (VAN-3010, VAN-3124).
-      const priced = await priceActions(args.actions, claimedAt, opts.costOf, run, new Date().toISOString());
-      const handed = handout ? priced.findIndex((a) => a.claim && !a.handout) : -1;
+      const handed = handout ? args.actions.findIndex((a) => a.claim && !a.handout) : -1;
       // The bridge makes each action's key, so a call it sends again lands once.
-      const actions = priced.map(({ attach, ...a }, i) => ({
+      const actions = args.actions.map(({ attach, ...a }, i) => ({
         ...a,
         ...(i === handed ? { handout } : {}),
         key: a.key ?? randomUUID(),
