@@ -37,7 +37,16 @@ export async function migrate(db: Db, log: Logger, dir: string = MIGRATIONS_DIR)
       db.transaction(async (tx) => {
         await steady(tx);
         if ((await tx.query('select 1 as x from schema_migrations where name = $1', [m.name])).length) return false;
+        const named = m.name >= NAMED_FROM;
+        const before = named ? await relations(tx) : new Set<string>();
+        await hold(tx, locksOf(m.sql));
+        const held = named ? await strong(tx) : new Set<string>();
         await tx.exec(m.sql);
+        if (named) {
+          const live = [...(await strong(tx))].filter((r) => before.has(r));
+          const unnamed = live.filter((r) => !held.has(r));
+          if (live.length > 1 && unnamed.length) throw new Error(`${m.name} locks ${unnamed.join(', ')} without naming it on its "-- locks:" line`);
+        }
         await tx.query('insert into schema_migrations (name) values ($1)', [m.name]);
         return true;
       }),
@@ -60,14 +69,77 @@ export async function migrate(db: Db, log: Logger, dir: string = MIGRATIONS_DIR)
  * release job) apply each migration exactly once, one after another. Once
  * it holds that lock a step waits for no table lock longer than
  * `LOCK_WAIT`: the hub keeps serving while it migrates, and a step queued
- * behind a reader would hold every reader after it.
+ * behind a reader would hold every reader after it. A step that changes
+ * several tables takes them all first (`hold`).
  */
 export async function steady(tx: Db): Promise<void> {
   await tx.query("select pg_advisory_xact_lock(hashtext('vantage.migrate'))");
   await tx.exec(`set local lock_timeout = '${LOCK_WAIT}'`);
 }
 
-const LOCK_WAIT = '10s';
+const LOCK_WAIT_MS = 10_000;
+const LOCK_WAIT = `${LOCK_WAIT_MS}ms`;
+
+/**
+ * A migration from this one on that locks more than one table a live hub
+ * writes names every one on a `-- locks:` line, in the order a write
+ * takes them, and the step fails when it locks one it did not name.
+ */
+const NAMED_FROM = '0296_catalog_marks.sql';
+
+/** The tables a migration names on its `-- locks:` line, in the order it takes them. */
+export function locksOf(sql: string): string[] {
+  const line = /^-- locks: (.+)$/m.exec(sql);
+  const names = (line?.[1] ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  for (const n of names) if (!/^[a-z_][a-z0-9_]*$/.test(n)) throw new Error(`a migration's "-- locks:" line names "${n}", which is not a table`);
+  return names;
+}
+
+/**
+ * Takes every lock a migration names before it changes anything, so it
+ * never waits on one table while it holds another. Each try waits on each
+ * table so briefly that the whole try ends well inside the database's
+ * deadlock check: a live write that queued behind a lock the try holds is
+ * never the one the database gives up, the migration is. A try that
+ * cannot have them all lets every one go and starts again; after
+ * `LOCK_WAIT` the step is the caller's to run again.
+ */
+async function hold(tx: Db, tables: readonly string[]): Promise<void> {
+  if (!tables.length) return;
+  const [check] = await tx.query<{ ms: number }>("select (extract(epoch from current_setting('deadlock_timeout')::interval) * 1000)::float8 as ms");
+  const each = Math.max(1, Math.floor(check!.ms / (2 * tables.length)));
+  const until = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    await tx.exec('savepoint migrate_locks');
+    try {
+      await tx.exec(`set local lock_timeout = '${each}ms'`);
+      await tx.exec(`lock table ${tables.join(', ')} in access exclusive mode`);
+      await tx.exec('release savepoint migrate_locks');
+      await tx.exec(`set local lock_timeout = '${LOCK_WAIT}'`);
+      return;
+    } catch (err) {
+      if (!contended(err) || Date.now() > until) throw err;
+      await tx.exec('rollback to savepoint migrate_locks');
+      await new Promise((r) => setTimeout(r, 5 + Math.random() * 45));
+    }
+  }
+}
+
+/** The tables and views the hub can see. */
+async function relations(tx: Db): Promise<Set<string>> {
+  const rows = await tx.query<{ name: string }>("select relname as name from pg_class where relkind in ('r', 'p', 'v', 'm') and pg_table_is_visible(oid)");
+  return new Set(rows.map((r) => r.name));
+}
+
+/** The tables and views this transaction holds in a mode a live write waits on. */
+async function strong(tx: Db): Promise<Set<string>> {
+  const rows = await tx.query<{ name: string }>(
+    `select distinct c.relname as name from pg_locks l join pg_class c on c.oid = l.relation
+      where l.pid = pg_backend_pid() and l.granted and c.relkind in ('r', 'p', 'v', 'm') and pg_table_is_visible(c.oid)
+        and l.mode in ('ShareLock', 'ShareRowExclusiveLock', 'ExclusiveLock', 'AccessExclusiveLock')`,
+  );
+  return new Set(rows.map((r) => r.name));
+}
 const TRIES = 20;
 
 /**

@@ -92,6 +92,12 @@ same pass.
 - A migration that adds a column a read filters on, to a table that holds
   rows, ends by analyzing that table. Until it is analyzed the column has no
   statistics, and the planner guesses that almost no row passes the filter.
+- A migration that locks more than one table a live hub writes (a
+  trigger, an `alter`, a `lock`) names every one on a `-- locks:` line,
+  in the order a write takes them. The runner takes them all before the
+  migration runs and gives way to a live write rather than make it lose a
+  deadlock; a step that locks a table it did not name fails
+  (`packages/hub/src/db/migrate.ts`).
 - Every hub tool passes `packages/hub/src/mcp/client-schema.test.ts`
   (VAN-5016). A tool that only reads goes in `READS`
   (`packages/mcp/src/catalog.ts`). A change to a write tool's name,
