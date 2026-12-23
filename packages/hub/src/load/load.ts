@@ -9,6 +9,7 @@
 import { Loader } from './loader.ts';
 import { reasonOf } from './refusals.ts';
 import type { Db } from '../db/db.ts';
+import { givenUp } from '../db/lanes.ts';
 import type { Logger } from '../log.ts';
 import { createLoadMetrics, type LoadMetrics } from '../metrics.ts';
 import { Budgets } from './budgets.ts';
@@ -285,6 +286,15 @@ export class Load {
     this.ledger.note('outbound', o.host, { calls: 1, ms: o.ms, time: o.ms, peak: o.ms, errors: failed ? 1 : 0, extra: throttled ? 1 : 0 });
     this.metrics.outbound.record(o.ms / 1000, { 'server.address': o.host, outcome: failed ? 'error' : throttled ? 'throttled' : 'ok' });
   }
+
+  /** A statement of the work running now the database layer gave up on (db/lanes.ts): stopped at its limit, or refused a connection. Each error counts once, however many layers it passes. */
+  gaveUp(err: unknown): void {
+    const why = givenUp(err);
+    if (!why || this.givenUpSeen.has(err as object)) return;
+    this.givenUpSeen.add(err as object);
+    this.ledger.note('stopped', currentWork()?.area ?? NO_AREA, why === 'stopped' ? { calls: 1 } : { extra: 1 });
+  }
+  private readonly givenUpSeen = new WeakSet<object>();
 
   /** A job whose worker lost its lease, or a job taken back from a worker that went quiet. */
   lease(what: 'lost' | 'reclaimed', kind: string): void {

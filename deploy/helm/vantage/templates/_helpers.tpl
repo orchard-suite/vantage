@@ -125,6 +125,10 @@ app.kubernetes.io/component: {{ .component }}
 {{- end }}
 - name: DB_POOL
   value: {{ .Values.database.pool | quote }}
+- name: DB_STATEMENT_LIMITS
+  value: {{ .Values.database.statementLimits | quote }}
+- name: DB_WAIT_LIMITS
+  value: {{ .Values.database.waitLimits | quote }}
 - name: WORKER_EMBEDDED
   value: "false"
 - name: SPROUT_EMBEDDED

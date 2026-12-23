@@ -333,6 +333,11 @@ database:
     url: ""
   # Connections in each pod's pool. Postgres needs (web + worker pods) x 2 x pool, plus headroom.
   pool: 10
+  # How long a statement of each kind of work may run before the database stops it, in ms;
+  # the longest is every session's own limit too. A release's migrate keeps its own.
+  statementLimits: people=5000,agents=10000,in=1000,jobs=60000,loops=30000
+  # How long each kind of work waits for a free connection before it is told to try again, in ms.
+  waitLimits: people=2500,agents=5000,in=1000,jobs=30000,loops=15000
   cnpg:
     # A primary and a standby: the standby takes over when the primary's node goes, and serves reads.
     instances: 2

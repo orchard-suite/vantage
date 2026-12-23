@@ -11,7 +11,7 @@ const MESSAGES: Record<number, { readonly title: string; readonly text: string }
   404: { title: 'Not found', text: 'Nothing is at this address that you can open. Ask the person who shared the link where it is now.' },
   410: { title: 'Deleted', text: 'This was deleted. Ask the person who shared the link where its content went.' },
   429: { title: 'Too many requests', text: 'Vantage is getting a lot of requests from you. Wait a minute, then try again.' },
-  503: { title: 'Busy', text: 'Vantage is busy drawing. Try again in a few seconds.' },
+  503: { title: 'Busy', text: 'Vantage is busy. Try again in a few seconds.' },
 };
 const FAULT = { title: 'Something went wrong', text: 'Vantage could not open this page. Try again in a moment.' };
 

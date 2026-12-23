@@ -18,6 +18,7 @@ import { calledBy, callerFields, type Surface } from '../audit.ts';
 import { PictureTooLargeError } from '@vantage/render';
 import { readsOnly } from '../auth/principal.ts';
 import { PoolBusyError } from '../render/pool.ts';
+import { GIVEN_UP_WORDS, givenUp, TRY_AGAIN_S } from '../db/lanes.ts';
 import { isPageRequest, pageError } from './page-errors.ts';
 import { callerOf, currentWork, within } from '../load/work.ts';
 import { asCall } from '../areas/mark.ts';
@@ -182,6 +183,12 @@ export function errorHandler(ctx: AppContext) {
       // A refusal that time alone lifts, such as a budget until the hour turns, says when to ask again.
       const retry = err.details?.['retryAfter'];
       return c.json({ error: err.message, ...(err.details ? { details: err.details } : {}) }, err.status as 400, typeof retry === 'number' ? { 'retry-after': String(retry) } : {});
+    }
+    const gaveUp = givenUp(err);
+    if (gaveUp) {
+      ctx.log.warn('request.db_gave_up', { requestId: c.get('requestId'), path: c.req.path, why: gaveUp });
+      if (isPageRequest(c)) return pageError(c, ctx.config, 503, gaveUp === 'stopped' ? 'this took too long, so Vantage stopped it. Try again in a few seconds' : undefined);
+      return c.json({ error: GIVEN_UP_WORDS[gaveUp] }, 503, { 'retry-after': String(TRY_AGAIN_S) });
     }
     if (err instanceof PoolBusyError) {
       ctx.log.warn('request.busy', { requestId: c.get('requestId'), path: c.req.path, queued: err.queued });

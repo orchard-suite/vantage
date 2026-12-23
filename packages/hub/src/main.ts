@@ -15,7 +15,7 @@ import { line } from './sprout/slots.ts';
 import { createSproutEngine } from './sprout/engine.ts';
 import { withHosts } from './sprout/hosted-engine.ts';
 import { sproutUpkeep } from './sprout/upkeep.ts';
-import { connectPostgres } from './db/postgres.ts';
+import { connectPostgres, type PoolOptions } from './db/postgres.ts';
 import { databasePassword } from './db/auth.ts';
 import { migrate } from './db/migrate.ts';
 import { loadDump, recordRestore, type Loaded } from './restore/restore.ts';
@@ -40,7 +40,7 @@ import { retireNarrowing } from './access/retire.ts';
 import { createRenderPool } from './render/pool.ts';
 import { Load } from './load/load.ts';
 import { gaugeDb, measuredBlob, measuredDb, measuredFetch, measuredRender, sampleProcess } from './load/measure.ts';
-import { currentWork, waitedForPool } from './load/work.ts';
+import { AREAS, currentWork, waitedForPool } from './load/work.ts';
 import { openBlobStore } from './blob/index.ts';
 import { heldBlob } from './blob/held.ts';
 import { openSecretDrop } from './drop/index.ts';
@@ -83,16 +83,29 @@ export interface HubContext extends AppContext {
   close(): Promise<void>;
 }
 
+/** The commands that serve people, agents, and jobs: each statement and wait has its caller's limit. A command that runs once, such as a release's migrate, keeps its own. */
+const LIMITED: ReadonlySet<string> = new Set(['web', 'worker', 'engine']);
+
+/** The limits of the work running now, by its kind; work of no kind, or one that waits on purpose, has the longest. */
+function limitsOf(config: Config): Pick<PoolOptions, 'limits' | 'backstopMs'> {
+  const statement = config.DB_STATEMENT_LIMITS;
+  const wait = config.DB_WAIT_LIMITS;
+  const longest = { statementMs: Math.max(...Object.values(statement)), waitMs: Math.max(...Object.values(wait)) };
+  const byArea = new Map(AREAS.map((a) => [a, { statementMs: statement[a], waitMs: wait[a] }]));
+  return { backstopMs: longest.statementMs, limits: () => byArea.get(currentWork()?.area as (typeof AREAS)[number]) ?? longest };
+}
+
 /** Everything a command of the hub works with, as that command needs it. */
 export async function buildContext(config: Config, log: Logger, cmd: string): Promise<HubContext> {
   const telemetry = await startTelemetry(log);
   const password = await databasePassword(config);
-  const primary = connectPostgres(config.DATABASE_URL, log, { max: config.DB_POOL, password, onWait: waitedForPool, unit: currentWork });
+  const pool = { max: config.DB_POOL, password, onWait: waitedForPool, unit: currentWork, ...(LIMITED.has(cmd) ? limitsOf(config) : {}) };
+  const primary = connectPostgres(config.DATABASE_URL, log, pool);
   // The ledger stores through the database as it is, so storing it is never counted as work (VAN-3107).
   const load = new Load(primary, log);
   const db = measuredDb(primary, load);
   // A command that runs once reads what it has just written, which a replica may not hold yet; it reads through the primary.
-  const dbRead = config.DATABASE_READ_URL && !ONCE.has(cmd) ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, { max: config.DB_POOL, password, onWait: waitedForPool, unit: currentWork }), load) : db;
+  const dbRead = config.DATABASE_READ_URL && !ONCE.has(cmd) ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, pool), load) : db;
   // A document's files are kept by their hash, so the last ones read or written are answered from memory.
   const blob = heldBlob(measuredBlob(await openBlobStore(config, log), load), { bytes: HELD_FILE_BYTES, holds: (key) => key.startsWith('assets/') });
   const fetchImpl = measuredFetch(globalThis.fetch, load);
