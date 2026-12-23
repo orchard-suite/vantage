@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.172.0](https://github.com/orchard-suite/vantage/compare/v7.171.0...v7.172.0) (2026-12-23)
+
+### Features
+
+* **vantage:** database own time and bench relay ([419bd8e](https://github.com/orchard-suite/vantage/commit/419bd8e0f9eafc6dc55ac1c7b47437c60744a825))
+
 ## [7.171.0](https://github.com/orchard-suite/vantage/compare/v7.170.0...v7.171.0) (2026-12-23)
 
 ### Features
