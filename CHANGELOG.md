@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.169.0](https://github.com/orchard-suite/vantage/compare/v7.168.1...v7.169.0) (2026-12-23)
+
+### Features
+
+* **vantage:** a new chat starts with its picks ([cd7a7a2](https://github.com/orchard-suite/vantage/commit/cd7a7a287489c56c26a2c8fad81db9315ea46abb))
+
 ## [7.168.1](https://github.com/orchard-suite/vantage/compare/v7.168.0...v7.168.1) (2026-12-23)
 
 ### Bug Fixes
