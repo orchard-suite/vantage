@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.24](https://github.com/orchard-suite/vantage/compare/v7.161.23...v7.161.24) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** merge a record from an old revision ([be4e6a4](https://github.com/orchard-suite/vantage/commit/be4e6a4038b2e822d90f117e81d65d49370cc97d))
+
 ## [7.161.23](https://github.com/orchard-suite/vantage/compare/v7.161.22...v7.161.23) (2026-12-23)
 
 ### Bug Fixes
