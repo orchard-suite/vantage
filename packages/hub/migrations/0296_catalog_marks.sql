@@ -5,6 +5,17 @@
 -- and sends only what moved. Marks are only ever added, never updated, so
 -- writers at once never wait on each other's mark; a push deletes exactly
 -- the marks it read.
+-- Every table whose triggers this step makes again is taken first, in the
+-- order the hub's own writes take them: a mirror's run writes its mirror
+-- and then its items, a read through the view locks the view and then
+-- item_rows, and an item's write takes its row, then its events and links.
+-- A step that took them as it went would hold one a writer waits on while
+-- it waits on one that writer holds.
+lock table workspace_mirrors, items, item_rows, item_events, item_links, item_kinds, runs, run_spend, documents, decisions, decision_registries,
+  standard_editions, standard_exceptions, standard_conflicts, glossary_terms, standing_delegations, time_labor, agents, routines, job_installs,
+  publications, sources, grants, teams, team_members, listeners, tokens, saved_queries, guest_links, bundles, status_editions, scopes, users,
+  workspaces, catalog_pushed in access exclusive mode;
+
 create table catalog_marks (
   id bigint generated always as identity primary key,
   org_id text not null references orgs(id) on delete cascade,
