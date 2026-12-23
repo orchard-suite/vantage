@@ -22,10 +22,34 @@ export const PER_UNIT = 2;
 
 /** The process's connections, handed out in turn so a wait for one is timed. */
 export interface Turns {
-  /** Runs `fn` once a connection is free. */
-  run<T>(fn: () => Promise<T>): Promise<T>;
+  /** Runs `fn` once a connection is free; past `waitMs` of waiting it is refused with a PoolWait. */
+  run<T>(fn: () => Promise<T>, waitMs?: number): Promise<T>;
   /** Takes a connection until the answer is called. */
-  take(): Promise<() => void>;
+  take(waitMs?: number): Promise<() => void>;
+}
+
+/** A wait for a connection passed its caller's limit (VAN-3123 point 5): the caller is told to try again, and nothing was sent. */
+export class PoolWait extends Error {
+  readonly code = 'POOL_WAIT';
+  constructor(readonly waitMs: number) {
+    super(`no database connection came free in ${waitMs} ms`);
+    this.name = 'PoolWait';
+  }
+}
+
+/** What a caller is told for each, as an agent reads it; a person's page says it in a sentence. */
+export const GIVEN_UP_WORDS: Readonly<Record<'stopped' | 'busy', string>> = {
+  stopped: 'this took longer than its limit, so the database stopped it; try again in a few seconds',
+  busy: 'the database is busy; try again in a few seconds',
+};
+
+/** How long a caller told to try again waits first, in seconds. */
+export const TRY_AGAIN_S = 5;
+
+/** Why the database layer gave a statement up: `stopped` past its time limit, `busy` when no connection came free in time. */
+export function givenUp(err: unknown): 'stopped' | 'busy' | undefined {
+  const { code } = (err ?? {}) as { code?: string };
+  return code === '57014' ? 'stopped' : code === 'POOL_WAIT' ? 'busy' : undefined;
 }
 
 /**
@@ -36,12 +60,19 @@ export interface Turns {
 export function turns(max: number, onWait?: (ms: number) => void): Turns {
   let free = max;
   const waiting: (() => void)[] = [];
-  const take = async (): Promise<() => void> => {
+  const take = async (waitMs?: number): Promise<() => void> => {
     if (free > 0) free--;
     else {
       const at = performance.now();
-      await new Promise<void>((r) => waiting.push(r));
-      onWait?.(performance.now() - at);
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const timer = waitMs === undefined ? undefined : setTimeout(() => (waiting.splice(waiting.indexOf(go), 1), reject(new PoolWait(waitMs))), waitMs);
+          const go = (): void => (clearTimeout(timer), resolve());
+          waiting.push(go);
+        });
+      } finally {
+        onWait?.(performance.now() - at);
+      }
     }
     let given = false;
     return () => {
@@ -54,8 +85,8 @@ export function turns(max: number, onWait?: (ms: number) => void): Turns {
   };
   return {
     take,
-    run: async (fn) => {
-      const give = await take();
+    run: async (fn, waitMs) => {
+      const give = await take(waitMs);
       try {
         return await fn();
       } finally {
@@ -110,10 +141,10 @@ export class Lanes {
   ) {}
 
   /** One plain statement of the unit, on its lane for this turn. */
-  async send<T>(key: object, fn: (sql: Sql) => Promise<T>): Promise<T> {
-    if (this.inTx.getStore() === key) return this.pool.run(() => fn(this.root));
+  async send<T>(key: object, fn: (sql: Sql) => Promise<T>, waitMs?: number): Promise<T> {
+    if (this.inTx.getStore() === key) return this.pool.run(() => fn(this.root), waitMs);
     const u = this.unit(key);
-    const lane = this.laneFor(u);
+    const lane = this.laneFor(u, waitMs);
     lane.open++;
     try {
       return await Promise.race([lane.sql.then(fn), lane.death]);
@@ -126,8 +157,8 @@ export class Lanes {
   }
 
   /** A transaction of the unit, once the one it asked for before has ended. */
-  async transaction<T>(key: object, fn: () => Promise<T>): Promise<T> {
-    if (this.inTx.getStore() === key) return this.pool.run(fn);
+  async transaction<T>(key: object, fn: () => Promise<T>, waitMs?: number): Promise<T> {
+    if (this.inTx.getStore() === key) return this.pool.run(fn, waitMs);
     const u = this.unit(key);
     const before = u.lastTx;
     let ended!: () => void;
@@ -136,7 +167,7 @@ export class Lanes {
     try {
       await before;
       while (u.lanes.length >= PER_UNIT) await new Promise<void>((r) => (u.room = r));
-      return await this.pool.run(() => this.inTx.run(key, fn));
+      return await this.pool.run(() => this.inTx.run(key, fn), waitMs);
     } finally {
       u.txs--;
       ended();
@@ -154,11 +185,11 @@ export class Lanes {
    * holds. Beside a transaction the oldest, so the newer ends and the
    * transaction waiting for it gets its room.
    */
-  private laneFor(u: Unit): Lane {
+  private laneFor(u: Unit, waitMs: number | undefined): Lane {
     if (u.batch && !u.batch.dead) return u.batch;
     const live = u.lanes.filter((l) => !l.dead);
     const room = u.lanes.length + (u.txs > 0 ? 1 : 0) < PER_UNIT;
-    const lane = room || !live.length ? this.open(u) : u.txs > 0 ? live[0]! : live.reduce((a, b) => (b.open < a.open ? b : a));
+    const lane = room || !live.length ? this.open(u, waitMs) : u.txs > 0 ? live[0]! : live.reduce((a, b) => (b.open < a.open ? b : a));
     u.batch = lane;
     setImmediate(() => {
       if (u.batch === lane) u.batch = undefined;
@@ -166,7 +197,8 @@ export class Lanes {
     return lane;
   }
 
-  private open(u: Unit): Lane {
+  /** A new lane; a wait for its connection past `waitMs` fails the statements sent on it. */
+  private open(u: Unit, waitMs: number | undefined): Lane {
     let give: (() => void) | undefined;
     let reserved: ReservedSql | undefined;
     let die!: (err: unknown) => void;
@@ -174,7 +206,7 @@ export class Lanes {
     // Only a statement that waits on it hears of its death.
     death.catch(() => undefined);
     const sql = (async () => {
-      give = await this.pool.take();
+      give = await this.pool.take(waitMs);
       reserved = await this.root.reserve();
       return reserved;
     })();

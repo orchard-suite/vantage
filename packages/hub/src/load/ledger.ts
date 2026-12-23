@@ -30,11 +30,12 @@ import { ownKey } from './db-own.ts';
  * - `loop`, by the loop's work (`loop:<name>` for a timer's or a start-up pass, `listen:<channel>` for a listener's handler): `ms` the time of its passes, `errors` passes that threw.
  * - `stack`, by area, the work's name, its part, and a detail, a tab between each: `calls`, `ms`, and `rows`. The detail is a statement's id under `db` (its text is in `load_statements`), a host under `outbound`, an operation under `files`, a kind under `render`, a named step under `own`, and nothing for the part's time no detail holds. The area is `none` for work with no name.
  * - `pool`, by area: `calls` statements sent, `ms` their wait for a free database connection, `extra` how many waited.
+ * - `stopped`, by area: `calls` statements the database stopped at their limit, `extra` waits for a connection refused at theirs (VAN-3123 point 5).
  * - `trips`, by the work's name: `calls` trips to the database its pieces made: what a piece sends side by side, in one turn of the event loop, is one trip.
  * - `dbown`, by the id a stack row names a statement by (db-own.ts): `calls` and `ms` the database itself spent on it, from its own counters.
  * - `process`, by role and instance, a tab between: `calls` samples, `ms` CPU time, `rows` the memory of every sample added (so `rows / calls` is the mean), `peak` the most memory, `extra` the container's memory limit.
  */
-export type LoadKind = 'area' | 'route' | 'tool' | 'refusal' | 'caller' | 'caller-route' | 'part' | 'job' | 'wait' | 'lease' | 'outbound' | 'files' | 'write' | 'process' | 'loop' | 'stack' | 'pool' | 'trips' | 'dbown';
+export type LoadKind = 'area' | 'route' | 'tool' | 'refusal' | 'caller' | 'caller-route' | 'part' | 'job' | 'wait' | 'lease' | 'outbound' | 'files' | 'write' | 'process' | 'loop' | 'stack' | 'pool' | 'stopped' | 'trips' | 'dbown';
 
 export interface LoadNote {
   readonly calls?: number;

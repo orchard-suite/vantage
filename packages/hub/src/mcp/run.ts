@@ -5,6 +5,7 @@
  */
 import type { Logger } from '../log.ts';
 import { HttpError } from '../http.ts';
+import { GIVEN_UP_WORDS, givenUp } from '../db/lanes.ts';
 import { asCall } from '../areas/mark.ts';
 
 export type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
@@ -14,6 +15,8 @@ export const text = (t: string, isError = false): ToolResult => ({ content: [{ t
 
 /** A refusal as an agent reads it: the status, what was wrong, and each issue on its own line. */
 export function refusalText(err: unknown): string {
+  const gaveUp = givenUp(err);
+  if (gaveUp) return `503: ${GIVEN_UP_WORDS[gaveUp]}`;
   if (!(err instanceof HttpError)) return (err as Error).message;
   const issues = Array.isArray(err.details?.['issues']) ? `\n${(err.details['issues'] as string[]).map((i) => `- ${i}`).join('\n')}` : '';
   return `${err.status}: ${err.message}${issues}`;

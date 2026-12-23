@@ -4085,6 +4085,19 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   A transaction's callback that asks past its own transaction takes a
   connection of its own, so it never waits behind a statement that
   waits on its lock. A trip budget counts trips this way.
+- **Every statement has a limit.** Each kind of work has a limit on one
+  statement and on its wait for a free connection, as settings beside
+  the pool's size: a person's page 5 s and 2.5 s, an agent's call 10 s
+  and 5 s, a check-in 1 s and 1 s, a job 60 s and 30 s, a loop's pass
+  30 s and 15 s (VAN-3123). Past its limit the hub has the database
+  cancel the statement, so it stops there and its connection is free at
+  once, and every session's own limit is the longest, as the net under
+  a cancel that never arrived. A wait past its limit is refused before
+  anything is sent. Neither is sent again. A person reads a plain
+  sentence, an agent and an API caller a 503 that says to try again in
+  a few seconds, and the Health room counts both for each kind of work,
+  with a check that goes red at one. A command that runs once, such as
+  a release's migrate, keeps its own limits.
 - **A write costs what changed.** A document save reads the other
   documents its pages name, and their files, in a few statements and
   together, however many it names; a version's files and a workspace's

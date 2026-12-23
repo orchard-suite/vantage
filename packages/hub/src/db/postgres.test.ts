@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Socket } from 'node:net';
 import { connectPostgres } from './postgres.ts';
+import { givenUp } from './lanes.ts';
 import { silentLogger } from '../log.ts';
 import { migrate, readMigrations } from './migrate.ts';
 import type { Db } from './db.ts';
@@ -263,4 +264,50 @@ describe.if(Boolean(url))('one unit of work on the pool', () => {
       await admin.close();
     }
   }, 20_000);
+});
+
+describe.if(Boolean(url))('a limit for each kind of caller', () => {
+  test('each kind of work is stopped at its own limit, in the database, and its connection is free at once', async () => {
+    const admin = connectPostgres(url!, silentLogger);
+    const LIMITS: Record<string, number> = { in: 200, people: 500, loops: 800, agents: 1100, jobs: 1400 };
+    let kind = 'in';
+    const waits: number[] = [];
+    const db = connectPostgres(url!, silentLogger, { max: 5, onWait: (ms) => waits.push(ms), limits: () => ({ statementMs: LIMITS[kind]!, waitMs: 5_000 }), backstopMs: 10_000 });
+    try {
+      const order: string[] = [];
+      const runs = Object.keys(LIMITS).map((k) => {
+        kind = k;
+        return db.query("select pg_sleep(5) /* limit-probe */").then(
+          () => order.push(`${k} ran`),
+          (e: unknown) => order.push(givenUp(e) === 'stopped' ? k : `${k} failed`),
+        );
+      });
+      await Promise.all(runs);
+      // Stopped in the order of their limits: each at its own, none at another's.
+      expect(order).toEqual(['in', 'people', 'loops', 'agents', 'jobs']);
+      // Stopped in the database too, and never sent again.
+      expect(await admin.query("select pid from pg_stat_activity where state = 'active' and query like '%limit-probe%' and pid <> pg_backend_pid()")).toEqual([]);
+      // Every connection came back: five at once wait for none.
+      kind = 'jobs';
+      await Promise.all(Array.from({ length: 5 }, () => db.query('select 1')));
+      expect(waits).toEqual([]);
+      expect((await db.query<{ statement_timeout: string }>('show statement_timeout'))[0]!.statement_timeout).toBe('10s');
+    } finally {
+      await db.close();
+      await admin.close();
+    }
+  });
+
+  test('a check-in that finds the pool full is told to try again, and its turn goes to no one', async () => {
+    const db = connectPostgres(url!, silentLogger, { max: 1, limits: () => ({ statementMs: 5_000, waitMs: 100 }) });
+    try {
+      const holding = db.query('select pg_sleep(0.5)');
+      const told = await db.query('select 1').then(() => undefined, (e: unknown) => givenUp(e));
+      expect(told).toBe('busy');
+      await holding;
+      expect(await db.query<{ n: number }>('select 1 as n')).toEqual([{ n: 1 }]);
+    } finally {
+      await db.close();
+    }
+  });
 });

@@ -240,12 +240,16 @@ export function checksOf(v: View, h: History): Check[] {
   }
 
   const pools = new Map(v.pool.map((p) => [p.area, p]));
+  const stops = new Map((v.stopped ?? []).map((s) => [s.area, s]));
   for (const area of [...AREAS, 'none']) {
     const p = pools.get(area);
+    const s = stops.get(area);
     const each = p?.statements ? p.ms / p.statements : 0;
     add('connections', `pool: ${area === 'none' ? NO_NAME : area}`, { calls: p?.statements ?? 0, ms: p?.ms ?? 0 }, [
       { label: 'Wait a statement', unit: 'ms', value: each, quiet: (p?.statements ?? 0) < POOL_MIN, series: h.series('pool', area, (d) => (d.calls >= POOL_MIN ? d.ms / d.calls : null)), say: () => ({ title: 'Waits for a connection', seen: `Statements of this kind of work waited ${took(each)} each for a free database connection, ${took(p?.ms ?? 0)} in all; ${count(p?.waited ?? 0)} of ${count(p?.statements ?? 0)} waited.`, why: `Each process holds ${v.settings.dbPool} connections, and every kind of work shares them: what waits here waits behind whatever holds them.`, fixes: ['See which block is widest under Where the time goes at the same hour.', 'A wait that comes with a wide loop or job is that work holding the connections.'] }) },
       { label: 'Statements that waited', unit: 'percent', value: p?.statements ? p.waited / p.statements : 0, quiet: (p?.statements ?? 0) < POOL_MIN, series: h.series('pool', area, (d) => (d.calls >= POOL_MIN ? d.extra / d.calls : null)) },
+      { label: 'Stopped at their limit', unit: 'count', value: s?.stopped ?? 0, budget: 1, series: daily('stopped', area), say: () => ({ title: 'Statements ran past their limit', seen: `The database stopped ${stms(s?.stopped ?? 0)} of this kind of work at ${v.settings.statementMs?.[area] ? took(v.settings.statementMs[area]) : 'its limit'}.`, why: 'A statement that runs that long is work nobody waits for any more, and it held a connection and the database the whole time.', fixes: ['See the slowest calls in this window for the statement that ran long.', 'Make it fast, or raise this kind of work\'s limit in DB_STATEMENT_LIMITS if it must run that long.'] }) },
+      { label: 'Waits refused', unit: 'count', value: s?.refused ?? 0, budget: 1, series: h.series('stopped', area, (d) => d.extra), say: () => ({ title: 'Told to try again', seen: `${count(s?.refused ?? 0)} times this kind of work waited past its limit for a free connection and was told to try again.`, why: `Each process holds ${v.settings.dbPool} connections, and work that holds them long makes the rest wait.`, fixes: ['See which block is widest under Where the time goes at the same hour.', "Raise this kind of work's wait in DB_WAIT_LIMITS only once nothing holds the connections long."] }) },
     ]);
   }
 

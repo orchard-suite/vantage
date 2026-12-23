@@ -1,5 +1,5 @@
 /** The runtime Db over the `postgres` driver. */
-import postgres, { type Sql, type TransactionSql } from 'postgres';
+import postgres, { type PendingQuery, type Row as DriverRow, type Sql, type TransactionSql } from 'postgres';
 import { Notices, type Db, type Row } from './db.ts';
 import { noticesOf, Teller, type Notice } from './tell.ts';
 import { dropped, Lanes, turns } from './lanes.ts';
@@ -14,7 +14,24 @@ export type OnPoolWait = (ms: number) => void;
 /** The unit of work a statement is sent for, when one is running: its statements share at most two connections (lanes.ts). */
 export type UnitOf = () => object | undefined;
 
-export function connectPostgres(url: string, log: Logger, opts: { max: number; password?: PasswordSource | undefined; onWait?: OnPoolWait | undefined; unit?: UnitOf | undefined } = { max: 10 }): Db {
+/** How long the work running now lets a statement run, and wait for a connection, in milliseconds (VAN-3123 point 5). */
+export interface Limits {
+  readonly statementMs: number;
+  readonly waitMs: number;
+}
+
+export interface PoolOptions {
+  readonly max: number;
+  readonly password?: PasswordSource | undefined;
+  readonly onWait?: OnPoolWait | undefined;
+  readonly unit?: UnitOf | undefined;
+  /** The limits of the work running now; none leaves a statement unlimited. */
+  readonly limits?: (() => Limits | undefined) | undefined;
+  /** Every session's own limit on a statement, the net under a stop the hub could not send. */
+  readonly backstopMs?: number | undefined;
+}
+
+export function connectPostgres(url: string, log: Logger, opts: PoolOptions = { max: 10 }): Db {
   const sql = postgres(url, {
     max: opts.max,
     ...(opts.password ? { password: opts.password } : {}),
@@ -26,7 +43,7 @@ export function connectPostgres(url: string, log: Logger, opts: { max: number; p
     // Planning such a query costs more than running it, and Postgres plans it again for each call until a
     // reused plan looks as cheap, which an id list or a reach never does. So a session plans each prepared
     // statement once and reuses that plan; a shipped word the plan must see is written into the text.
-    connection: { jit: 'off', plan_cache_mode: 'force_generic_plan' },
+    connection: { jit: 'off', plan_cache_mode: 'force_generic_plan', ...(opts.backstopMs ? { statement_timeout: opts.backstopMs } : {}) },
     onnotice: (n) => log.debug('db.notice', { message: n.message }),
     // The hub passes json columns as already-encoded text; the driver's default would encode the string a second time.
     types: {
@@ -39,16 +56,16 @@ export function connectPostgres(url: string, log: Logger, opts: { max: number; p
   const pool = turns(opts.max, opts.onWait);
   const lanes = new Lanes(sql, pool);
   const unit = opts.unit;
-  const send: Send = <T>(fn: (s: Sql) => Promise<T>): Promise<T> => {
+  const send: Send = <T>(fn: (s: Sql) => Promise<T>, waitMs?: number): Promise<T> => {
     const key = unit?.();
-    return key ? lanes.send(key, fn) : pool.run(() => fn(sql));
+    return key ? lanes.send(key, fn, waitMs) : pool.run(() => fn(sql), waitMs);
   };
-  const begin: Begin = <T>(fn: () => Promise<T>): Promise<T> => {
+  const begin: Begin = <T>(fn: () => Promise<T>, waitMs?: number): Promise<T> => {
     const key = unit?.();
-    return key ? lanes.transaction(key, fn) : pool.run(fn);
+    return key ? lanes.transaction(key, fn, waitMs) : pool.run(fn, waitMs);
   };
   const teller = new Teller((channel, payload) => pool.run(() => sql.notify(channel, payload)), (err) => log.warn('db.tell.failed', { error: err as Error }));
-  return wrap(sql, sql, log, { send, begin }, teller);
+  return wrap(sql, sql, log, { send, begin, limits: opts.limits ?? (() => undefined) }, teller);
 }
 
 /** How often a subscription checks that the driver still holds its channel. */
@@ -61,14 +78,22 @@ function holds(root: Sql, channel: string): boolean {
 }
 
 /** Sends a plain statement on a connection the pool hands out: the unit's lane when one runs. */
-type Send = <T>(fn: (sql: Sql) => Promise<T>) => Promise<T>;
+type Send = <T>(fn: (sql: Sql) => Promise<T>, waitMs?: number) => Promise<T>;
 /** Begins a transaction once its unit and the pool have room for it. */
-type Begin = <T>(fn: () => Promise<T>) => Promise<T>;
+type Begin = <T>(fn: () => Promise<T>, waitMs?: number) => Promise<T>;
 
-/** How the root's statements and transactions reach a connection. */
+/** How the root's statements and transactions reach a connection, and the limits they run under. */
 interface Ways {
   readonly send: Send;
   readonly begin: Begin;
+  readonly limits: () => Limits | undefined;
+}
+
+/** A statement the driver is told to cancel once it has run `ms`: the database stops it, and its connection is free at once. */
+function stopAfter(q: PendingQuery<DriverRow[]>, ms: number | undefined): Promise<DriverRow[]> {
+  if (ms === undefined) return q;
+  const timer = setTimeout(() => void q.cancel(), ms);
+  return q.finally(() => clearTimeout(timer));
 }
 
 /** Inside a transaction: whether its connection has died, and the notices and tells it sends once it commits. */
@@ -92,11 +117,13 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, ways: Ways, tel
       // Outside a transaction a query is sent again when it never reached the server, or when it
       // only reads; a database failing over refuses or drops connections for a few seconds.
       const read = READ.test(text);
+      const limit = ways.limits();
       for (let attempt = 1; ; attempt++) {
         try {
           // Prepared, so each connection keeps a statement's parse and, once the server finds a generic plan as good, its
           // plan too: the hub's composed reads cost more to plan than to run, and planning each call again filled the CPU.
-          const rows = await send((s) => s.unsafe(text, params.map(bindable) as never[], { prepare: true }));
+          // A statement stopped at its limit is never sent again: neither code below names it.
+          const rows = await send((s) => stopAfter(s.unsafe(text, params.map(bindable) as never[], { prepare: true }), limit?.statementMs), limit?.waitMs);
           told(noticesOf(text));
           return rows as unknown as T[];
         } catch (err) {
@@ -108,7 +135,8 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, ways: Ways, tel
       }
     },
     exec: async (text) => {
-      await send((s) => s.unsafe(text));
+      const limit = ways.limits();
+      await send((s) => stopAfter(s.unsafe(text), limit?.statementMs), limit?.waitMs);
       told(noticesOf(text));
     },
     transaction: async (fn) => {
@@ -131,7 +159,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, ways: Ways, tel
             }
             committing = true;
             return result;
-          }));
+          }), ways.limits()?.waitMs);
           if (state.notices.size) await send((s) => sendAfter(s, state.notices, log));
           told(state.told);
           return out as Awaited<ReturnType<typeof fn>>;

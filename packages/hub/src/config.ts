@@ -11,6 +11,7 @@ import { BROKERS } from './events/brokers/index.ts';
 import { CatalogAskSchema, CatalogPushSchema } from './catalog/setting.ts';
 import { JobRunnerSchema } from './jobs/runner.ts';
 import { LanesSchema } from './worker/lanes.ts';
+import { AREAS } from './load/work.ts';
 import { vaultProblem } from './drop/azure.ts';
 import { PricesSchema } from './revise/prices.ts';
 import { CommandChecksSchema } from '@vantage/publish';
@@ -25,6 +26,24 @@ const list = z
   .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean));
 
 const int = (min: number, fallback: number) => z.coerce.number().int().min(min).default(fallback);
+
+/** Milliseconds for each kind of work, as `people=5000,agents=10000,...`: every kind named once, each 100 ms or more. */
+const byArea = (fallback: string) =>
+  z
+    .string()
+    .default(fallback)
+    .transform((v, c) => {
+      const out: Partial<Record<(typeof AREAS)[number], number>> = {};
+      for (const pair of v.split(',').map((x) => x.trim()).filter(Boolean)) {
+        const [k, n] = pair.split('=').map((x) => x.trim());
+        const ms = Number(n);
+        if (!(AREAS as readonly string[]).includes(k ?? '') || !Number.isInteger(ms) || ms < 100) c.addIssue({ code: 'custom', message: `${pair}: a kind of work (${AREAS.join(', ')}) and a whole number of milliseconds, 100 or more` });
+        else out[k as (typeof AREAS)[number]] = ms;
+      }
+      const missing = AREAS.filter((a) => out[a] === undefined);
+      if (missing.length) c.addIssue({ code: 'custom', message: `no limit for ${missing.join(', ')}` });
+      return out as Record<(typeof AREAS)[number], number>;
+    });
 
 /** An amount in US dollars, a cent or more. */
 const money = (fallback: number) => z.coerce.number().min(0.01).max(1_000_000).default(fallback);
@@ -155,6 +174,10 @@ export const ConfigSchema = z
     OBSERVED_RETENTION_DAYS: int(1, 3),
     /** Connections in the database pool of one process. */
     DB_POOL: int(1, 10),
+    /** How long a statement of each kind of work may run before the database stops it (VAN-3123 point 5); the longest is every session's own limit too. */
+    DB_STATEMENT_LIMITS: byArea('people=5000,agents=10000,in=1000,jobs=60000,loops=30000'),
+    /** How long each kind of work may wait for a free connection before it is told to try again. */
+    DB_WAIT_LIMITS: byArea('people=2500,agents=5000,in=1000,jobs=30000,loops=15000'),
     /** The Grafana Faro collector readers' browser telemetry is relayed to; with FARO_API_KEY. Without both, batches are accepted and dropped. */
     FARO_URL: z.url().optional(),
     FARO_API_KEY: z.string().min(1).optional(),

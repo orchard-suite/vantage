@@ -29,15 +29,19 @@ export function measuredDb(db: Db, load: Load): Db {
     if (change === 'all') wrote.all = true;
     else for (const t of change) wrote.tables.add(t);
   };
+  const gaveUp = (err: unknown): never => {
+    load.gaveUp(err);
+    throw err;
+  };
   const wrap = (d: Db, wrote?: Wrote, trip = tripper()): Db => ({
-    query: <T extends object>(text: string, params?: readonly unknown[]) => (note(wrote, seen(text)), trip(() => timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length, text))),
-    exec: (text) => (note(wrote, seen(text)), trip(() => timed('db', () => d.exec(text), outside, undefined, text))),
+    query: <T extends object>(text: string, params?: readonly unknown[]) => (note(wrote, seen(text)), trip(() => timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length, text)).catch(gaveUp)),
+    exec: (text) => (note(wrote, seen(text)), trip(() => timed('db', () => d.exec(text), outside, undefined, text)).catch(gaveUp)),
     // What a transaction read after its writes is what it kept, once it commits; a rollback takes its writes away, and the request reads those tables again.
     transaction: (fn) => {
       const mine: Wrote = wrote ?? { tables: new Set(), all: false };
       return d.transaction((tx) => fn(wrap(tx, mine))).catch((err: unknown) => {
         forgetChange(mine.all ? 'all' : mine.tables);
-        throw err;
+        return gaveUp(err);
       });
     },
     // A listener's handler is a piece of work of its own, named for its channel.
