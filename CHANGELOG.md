@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.174.0](https://github.com/orchard-suite/vantage/compare/v7.173.1...v7.174.0) (2026-12-23)
+
+### Features
+
+* **vantage:** push only what changed to catalog ([42037e0](https://github.com/orchard-suite/vantage/commit/42037e01fd3ae6174ab637bededa0f49bc518116))
+
+### Bug Fixes
+
+* **vantage:** let the app ship the host contract ([38c69e3](https://github.com/orchard-suite/vantage/commit/38c69e3c0ec80b9d22021649d8e4b9b06347b5d5))
+
 ## [7.173.1](https://github.com/orchard-suite/vantage/compare/v7.173.0...v7.173.1) (2026-12-23)
 
 ### Bug Fixes
