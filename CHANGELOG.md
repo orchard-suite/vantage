@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.184.0](https://github.com/orchard-suite/vantage/compare/v7.183.1...v7.184.0) (2026-12-23)
+
+### Features
+
+* **vantage:** start a builder in its own worktree ([eb50267](https://github.com/orchard-suite/vantage/commit/eb50267ff0a377366c0f9f6f131a4e6bb4aaf302))
+
 ## [7.183.1](https://github.com/orchard-suite/vantage/compare/v7.183.0...v7.183.1) (2026-12-23)
 
 ### Bug Fixes
