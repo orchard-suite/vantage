@@ -15,7 +15,9 @@
  * - each person's friction score is kept after a Desk is built, a journal
  *   turn is written, or the day turns (VAN-3196);
  * - the questions a rule takes off an Inbox settle for what the feed
- *   moved, and once a day for everything (ask-settle.ts).
+ *   moved, and once a day for everything (ask-settle.ts);
+ * - the copy of what the Health room shows is worked out again when one
+ *   is wanted and as each comes due (load/kept.ts).
  */
 import type { AppContext } from '../context.ts';
 import type { Logger } from '../log.ts';
@@ -27,6 +29,7 @@ import { buildDesks, deskDue, markMoved, MARKS_MS } from '../models/desk.ts';
 import { COPY_MS, copyDue, refreshCopies } from '../day/refresh.ts';
 import { SCORE_MS, scorePass } from '../friction/days.ts';
 import { settleAsks, settledText, settleMoved, type Settled } from '../tracking/ask-settle.ts';
+import { loadCopyDue, refreshLoadCopies } from '../load/kept.ts';
 import { Pass, type Clock } from './rest.ts';
 
 /** The slow safety passes: the most a lost notice costs each pass. */
@@ -34,6 +37,9 @@ export const FOLD_SAFETY_MS = 60_000;
 const BUILD_SAFETY_MS = 5 * 60_000;
 const COPY_SAFETY_MS = 5 * 60_000;
 const SCORE_SAFETY_MS = 6 * 3_600_000;
+const HEALTH_SAFETY_MS = 5 * 60_000;
+/** The least time between two passes over the Health room's copies. */
+const HEALTH_GAP_MS = 1_000;
 /** The least time between two passes over the questions the feed moved. */
 const ASKS_GAP_MS = 30_000;
 /** How often the question pass reads everything, the net under what the feed cannot name. */
@@ -129,7 +135,15 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
       return more ? clock.now() : lastWhole + ASKS_WHOLE_MS;
     },
   });
-  const passes = [fold, build, copy, score, asks];
+  const health: Pass = new Pass({
+    clock,
+    gapMs: HEALTH_GAP_MS,
+    safetyMs: HEALTH_SAFETY_MS,
+    failed: failed('load.copy.pass_failed'),
+    // It kept some: it looks again, and a pass that keeps none reads when the next is due.
+    run: () => named('load copies', async () => ((await refreshLoadCopies(ctx)) ? clock.now() : after(await loadCopyDue(ctx)))),
+  });
+  const passes = [fold, build, copy, score, asks, health];
 
   return {
     start: () => passes.forEach((p) => p.start()),
@@ -143,6 +157,7 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
         build.soon(lastMarks + MARKS_MS);
       } else if (what === 'copy') copy.wake();
       else if (what === 'score') score.wake();
+      else if (what === 'health') health.wake();
     },
     all: () => {
       marksAsked = true;

@@ -42,10 +42,10 @@ import { jobPageModel } from './money-job.ts';
 import { adminJobsPage, jobsHref, JOBS_TABS } from './jobs.ts';
 import { sendAdmin } from './settings-send.ts';
 import { adminLoadModel, pickBar, timeBars } from './admin-load.ts';
-import { healthFacts } from './health-data.ts';
 import { healthModel } from './health.ts';
-import { loadView, windowOf } from '../load/view.ts';
-import { countedSince, flameBy, loadFlame } from '../load/flame.ts';
+import { windowOf } from '../load/view.ts';
+import { flameBy } from '../load/flame.ts';
+import { flameOf, loadCopy } from '../load/kept.ts';
 import { adminJobsData } from './jobs-data.ts';
 import { toolsData, toolsPage } from './tools.ts';
 import { sproutHref, SPROUT_TABS } from './sprout-paths.ts';
@@ -240,11 +240,12 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = reads(c, 'health');
     const hours = windowOf(c.req.query('hours'));
     const zone = ctx.config.TIME_ZONE;
-    const [view, facts, since] = await Promise.all([loadView(ctx, p.orgId, hours), healthFacts(ctx, p.orgId, hours), countedSince(ctx)]);
+    const kept = await loadCopy(ctx, p.orgId, hours);
+    const { view, facts, since } = kept;
     const bars = timeBars(view, zone);
     const bar = pickBar(bars, c.req.query('hour'), since);
     const health = healthModel(facts, view.census, zone);
-    return sendAdmin(ctx, c, p, 'health', 'Health', { kind: 'admin-health', ...adminLoadModel(view, zone, health, bars, await loadFlame(ctx, view, flameBy(c.req.query('by')), bar.hour, bar.span)), health });
+    return sendAdmin(ctx, c, p, 'health', 'Health', { kind: 'admin-health', ...adminLoadModel(view, zone, health, bars, await flameOf(ctx, kept, flameBy(c.req.query('by')), bar.hour, bar.span)), health });
   });
 
   // Load became the Health room; its old address and window still open it.

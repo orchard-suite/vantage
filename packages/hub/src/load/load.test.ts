@@ -8,6 +8,7 @@ import { bare, world, type TestApp } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { loadView } from './view.ts';
+import { loadCopy, refreshLoadCopies } from './kept.ts';
 import { loadSignals } from './signals.ts';
 import { within } from './work.ts';
 import { put } from '../tracking/write.ts';
@@ -43,6 +44,7 @@ describe('the load ledger', () => {
     await (await agent(t, (await t.bearer('ada')).headers)).call('vantage_write', { writes: [{ address: 'shop/notes', text: 'title: Notes\nviews: []\n' }] });
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Rebuild the cart' }, undefined);
     await createWorker(t.ctx).drain();
+    await t.ctx.load.ledger.flush();
     const v = await loadView(t.ctx, ada.principal.orgId, 24);
     const route = v.routes.find((r) => r.name === 'GET /api/v1/workspaces');
     expect(route?.calls).toBeGreaterThanOrEqual(1);
@@ -58,12 +60,28 @@ describe('the load ledger', () => {
     expect(v.jobs.length).toBeGreaterThan(0);
   });
 
+  test('a week reads each whole day once, from the day the ledger kept, and today from its hours', async () => {
+    const fresh = await bare();
+    const org = (await fresh.bearer('root', { admin: true })).principal.orgId;
+    const day = new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 - 3 * 86_400_000);
+    // The day's row and an hour of it that disagree, so a read of both, or of the hours alone, shows.
+    await fresh.ctx.db.query("insert into load_days (day, kind, name, calls) values ($1::date, 'route', 'GET /api/v1/shelves', 5)", [day.toISOString().slice(0, 10)]);
+    await fresh.ctx.db.query("insert into load_hours (hour, kind, name, calls) values ($1, 'route', 'GET /api/v1/shelves', 3)", [new Date(day.getTime() + 10 * 3_600_000)]);
+    const work = fresh.ctx.load.request();
+    fresh.ctx.load.ask(work, 'person:shopper', org);
+    fresh.ctx.load.endRequest(work, { method: 'GET', route: '/api/v1/shelves', path: '/api/v1/shelves', status: 200, ms: 5, bytes: 10 });
+    await fresh.ctx.load.ledger.flush();
+    const calls = async (hours: 24 | 168) => (await loadView(fresh.ctx, org, hours)).routes.find((r) => r.name === 'GET /api/v1/shelves')?.calls;
+    expect([await calls(24), await calls(168)]).toEqual([1, 6]);
+  });
+
   test('a long poll counts its calls, never its wait as a slow answer or as hub time', async () => {
     const fresh = await bare();
     const org = (await fresh.bearer('root', { admin: true })).principal.orgId;
     const work = fresh.ctx.load.request();
     fresh.ctx.load.ask(work, 'pool:pool-app', org);
     fresh.ctx.load.endRequest(work, { method: 'POST', route: '/api/v1/connector-pool/lease', path: '/api/v1/connector-pool/lease', status: 204, ms: 20_000, bytes: 0 });
+    await fresh.ctx.load.ledger.flush();
     const v = await loadView(fresh.ctx, org, 24);
     const lease = v.routes.find((r) => r.name === 'POST /api/v1/connector-pool/lease');
     expect(lease?.calls).toBe(1);
@@ -84,6 +102,8 @@ describe('the load ledger', () => {
     expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
     expect(((await refused.json()) as { details?: { say?: string } }).details?.say ?? '').toContain('budget');
     for (let i = 0; i < 3; i++) expect((await t.json('/api/v1/workspaces', { headers: ada.headers })).status).toBe(200);
+
+    await t.ctx.load.ledger.flush();
 
     const v = await loadView(t.ctx, admin.principal.orgId, 24);
     const signal = loadSignals(v).find((s) => s.budget?.name === 'client:shop-app');
@@ -114,6 +134,7 @@ describe('the load ledger', () => {
     expect((await t.json('/api/v1/admin/load/census', { method: 'POST', headers: admin.headers })).status).toBe(202);
     expect((await t.json('/api/v1/admin/load/census', { method: 'POST', headers: ada.headers })).status).toBe(403);
     await createWorker(t.ctx).drain();
+    await t.ctx.load.ledger.flush();
     const v = await loadView(t.ctx, admin.principal.orgId, 168);
     expect(v.census?.database).toBeGreaterThan(0);
     expect(v.census?.tables.some((x) => x.name === 'item_events')).toBe(true);
@@ -122,6 +143,26 @@ describe('the load ledger', () => {
     expect(shop?.source).toBe('Native');
     expect(v.census?.sources.find((s) => s.source === 'Native')?.items).toBeGreaterThanOrEqual(2);
     expect((await t.app.request('/admin/load', { headers: ada.headers })).status).not.toBe(200);
+  });
+
+  test('the Health room answers from its copy with every value the view had, a budget as it stands, and the worker keeps it a minute old', async () => {
+    const org = admin.principal.orgId;
+    await t.ctx.load.ledger.flush();
+    const built = await loadCopy(t.ctx, org, 24);
+    const kept = await loadCopy(t.ctx, org, 24);
+    expect(kept).toEqual(built);
+    expect(kept.facts.workers.every((w) => w.since instanceof Date)).toBe(true);
+
+    await t.ctx.load.budgets.save(org, { calls: { '*': { warn: 7 } } });
+    const budgeted = await loadCopy(t.ctx, org, 24);
+    expect(budgeted.view.budgets.calls['*']).toEqual({ warn: 7 });
+    expect(budgeted.view.checks).not.toEqual(kept.view.checks);
+    await t.ctx.load.budgets.save(org, {});
+
+    expect(await refreshLoadCopies(t.ctx)).toBe(2);
+    await t.ctx.db.query("update load_copies set built_at = now() - interval '2 minutes'");
+    expect(await refreshLoadCopies(t.ctx)).toBe(1);
+    expect(await refreshLoadCopies(t.ctx)).toBe(0);
   });
 
   test('an admin\'s agent reads load by section and writes its budgets; anyone else is refused', async () => {

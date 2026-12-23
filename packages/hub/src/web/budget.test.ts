@@ -117,6 +117,7 @@ async function settled(t: TestApp, orgId: string): Promise<void> {
   await keepForecast(t.ctx.db, orgId);
 }
 
+// It reads every surface on a hub at two sizes: six seconds alone, and past the usual limit on a machine whose other runs hold the cores.
 test('a surface over its budget, sending a statement twice, or sending more as data grows fails', async () => {
   const t = await hub();
   const ask = asker(t, t.made);
@@ -147,7 +148,7 @@ test('a surface over its budget, sending a statement twice, or sending more as d
   }
   for (const id of [...Object.keys(BUDGETS), ...Object.keys(GROWS)]) if (!small.has(id)) over.push(`${id}: no such surface`);
   expect(over).toEqual([]);
-});
+}, 120_000);
 
 /** Each budget in a version of the budgets file. */
 function budgetsIn(text: string): Map<string, number> {

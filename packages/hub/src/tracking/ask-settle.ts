@@ -11,15 +11,17 @@
  *   took off with no write is told only when it stood before the rule's
  *   `since`, so work made after a rule was never a card and tells nothing.
  *
- * The hub runs it whole with its migrations, so a release that changes the
- * rules clears both hubs' piles as it starts. The worker reads the feed
- * from a bookmark of its own (VAN-3123 point 7) and settles only the items
- * a stretch moved and those beside them (its parent, its parts, and what
- * links to it either way), so work an agent let go and a proposal it filed
- * settle within a minute, and a quiet hub reads nothing. It runs whole
+ * The worker reads the feed from a bookmark of its own (VAN-3123 point 7)
+ * and settles only the items a stretch moved and those beside them (its
+ * parent, its parts, and what links to it either way), so work an agent
+ * let go and a proposal it filed settle within a minute, and a quiet hub
+ * reads nothing. The bookmark keeps the version of the rules it read by:
+ * a release that changes a rule finds it moved, and one worker runs the
+ * pass whole, so a release that changes none reads nothing. It runs whole
  * once a day too, the net under what the feed cannot name. A second run
  * finds nothing to do.
  */
+import { createHash } from 'node:crypto';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { personPrincipal } from '../models/desk.ts';
@@ -171,8 +173,14 @@ export async function settleAsks(ctx: AppContext): Promise<Settled> {
   return settleOpen(ctx, undefined);
 }
 
-/** The bookmark of the worker's pass: the feed position it has read to. */
+/** The bookmark of the worker's pass: the feed position it has read to, and the version of the rules it settled by. */
 const ASKS_MARK = 'asks';
+
+/** The rules as this release holds them: what each refuses and how it settles, as a number that moves when any of it does. */
+export const RULES_VERSION = createHash('sha256')
+  .update(JSON.stringify(ASK_RULES.map((r) => [r.id, r.since, r.settle ?? null, String(r.refuses), String(r.instead)])))
+  .digest()
+  .readUInt32BE(0) >>> 1;
 
 /** The items a stretch of the feed moved, and those beside them whose turn reads them. */
 const BESIDE = `
@@ -185,18 +193,20 @@ const BESIDE = `
 
 /**
  * The worker's pass: the items the feed moved since its bookmark, and
- * those beside them. Only the worker that moves the bookmark from where it
- * read it settles the stretch. Answers what it did and whether more of the
- * feed waits, or nothing when no stretch was new.
+ * those beside them; or every open item, when the rules moved since the
+ * bookmark was kept, or it is the first. Only the worker that moves the
+ * bookmark from where it read it settles. Answers what it did and whether
+ * more of the feed waits, or nothing when nothing was new.
  */
 export async function settleMoved(ctx: AppContext): Promise<{ readonly settled: Settled; readonly more: boolean } | undefined> {
   const db = ctx.db;
-  const mark = (await db.query<{ position: string }>('select position from feed_bookmarks where name = $1', [ASKS_MARK]))[0];
+  const mark = (await db.query<{ position: string; version: number }>('select position, version from feed_bookmarks where name = $1', [ASKS_MARK]))[0];
   const bound = await feedBound(db);
-  // The first pass starts at the feed's end: the whole pass the hub runs as it starts read what came before.
-  if (!mark) {
-    await db.query('insert into feed_bookmarks (name, position, version) values ($1, $2, 0) on conflict do nothing', [ASKS_MARK, bound]);
-    return undefined;
+  if (!mark || mark.version !== RULES_VERSION) {
+    const took = mark
+      ? await db.query('update feed_bookmarks set position = $2, version = $3 where name = $1 and version = $4 returning name', [ASKS_MARK, bound, RULES_VERSION, mark.version])
+      : await db.query('insert into feed_bookmarks (name, position, version) values ($1, $2, $3) on conflict do nothing returning name', [ASKS_MARK, bound, RULES_VERSION]);
+    return took.length ? { settled: await settleAsks(ctx), more: false } : undefined;
   }
   const from = Number(mark.position);
   const to = Math.min(bound, from + STRETCH);

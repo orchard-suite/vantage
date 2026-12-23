@@ -7067,6 +7067,9 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   `vantage_read load#jobs` reads one. `load` is the last 24 hours,
   `load/7d` and `load/30d` longer. A section lists its 15 heaviest rows
   and says how many more the Health room shows.
+- What `load` says is a copy the hub keeps, a minute old at most while
+  someone reads it. A budget you write shows at once; a call you just
+  made shows within a minute.
 - Everything the hub does or holds is a check: a route, a tool, a job,
   a loop, a table. Each of its numbers is held to a budget and to its
   own normal, the range most of its days fell in over the last four

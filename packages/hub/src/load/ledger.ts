@@ -102,7 +102,7 @@ const STATEMENTS_MAX = 5_000;
 /** How much of a statement's text is kept. */
 const SQL_KEPT = 2_000;
 /** Kinds the day table leaves out: a stack is read by the hour, and a caller's routes only in the window. */
-const NOT_BY_DAY: ReadonlySet<string> = new Set(['stack', 'caller-route', 'dbown']);
+export const NOT_BY_DAY: ReadonlySet<string> = new Set(['stack', 'caller-route', 'dbown']);
 const DAY_MS = 86_400_000;
 
 /** A statement's text with its spaces folded and each list of parameters as one, so one statement sent with two list lengths is one statement. */

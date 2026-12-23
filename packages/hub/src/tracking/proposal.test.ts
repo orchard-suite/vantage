@@ -12,7 +12,7 @@ import { grantStanding } from './standing-write.ts';
 import { itemPart } from '../text/items.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { createWorker } from '../worker/loop.ts';
-import { settleAsks } from './ask-settle.ts';
+import { settleAsks, settleMoved } from './ask-settle.ts';
 
 /** A roadmap item's cost seen in use, which the gate into now asks for (ORC-0072). */
 const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
@@ -140,7 +140,8 @@ describe('proposals', () => {
     await put(t.ctx, bot, { kind: 'PROP', title: 'Size the cache work', body: proposal('  - { id: c1, do: label, item: ADA-6, label: size, to: large }\n  - { id: c2, do: label, item: ADA-5, label: size, to: large }') }, 'p1');
     await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: proposal('  - { id: c1, do: label, item: ADA-6, label: size, to: small }\n  - { id: c2, do: horizon, item: ADA-3, to: now }') }, 'p2');
     const horizon = (await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon'];
-    expect((await settleAsks(t.ctx))['agent-files-alone']).toEqual({ acted: 1, told: 1 });
+    // A hub whose pass never ran, or ran by other rules, settles every open item once (VANW-6462).
+    expect((await settleMoved(t.ctx))?.settled['agent-files-alone']).toEqual({ acted: 1, told: 1 });
     expect((await findItem(t.ctx, ada.principal, 'ADA-6')).item.labels['size']).toBe('L');
     expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.labels['size']).toBe('S');
     expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon']).toBe(horizon);
