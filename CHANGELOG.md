@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.166.1](https://github.com/orchard-suite/vantage/compare/v7.166.0...v7.166.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** name the wait for a connection ([9dd1039](https://github.com/orchard-suite/vantage/commit/9dd1039abc45e9d7e3d1f5eb9f8b4681d20a049d))
+
 ## [7.166.0](https://github.com/orchard-suite/vantage/compare/v7.165.2...v7.166.0) (2026-12-23)
 
 ### Features
