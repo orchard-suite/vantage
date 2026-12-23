@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.185.0](https://github.com/orchard-suite/vantage/compare/v7.184.1...v7.185.0) (2026-12-23)
+
+### Features
+
+* **vantage:** show a slow tool's call on a live card ([b53db13](https://github.com/orchard-suite/vantage/commit/b53db1399f820e5a241bc8e35c57f4c6f19ae140))
+
+## [7.184.1](https://github.com/orchard-suite/vantage/compare/v7.184.0...v7.184.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** take a host frame that holds a NUL ([f9ab0c0](https://github.com/orchard-suite/vantage/commit/f9ab0c0d6f5844cf8c63848f55035ad7af704bd3))
+
 ## [7.184.0](https://github.com/orchard-suite/vantage/compare/v7.183.1...v7.184.0) (2026-12-23)
 
 ### Features

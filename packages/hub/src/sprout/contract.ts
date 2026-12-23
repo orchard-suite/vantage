@@ -5,7 +5,7 @@
  * every event after the last one it holds, then the live ones, so nothing is doubled or lost.
  */
 import { isPageRef, type PageRef } from './page-ref.ts';
-import type { Ability } from './abilities.ts';
+import { isToolCard, isToolStep, type ToolCard, type ToolStep } from './tool-card-contract.ts';
 import type { SproutAttachment } from './attachment-kinds.ts';
 import { isTurnThings, type Source, type TurnLink } from './turn-things-shape.ts';
 
@@ -177,6 +177,11 @@ export type EventBody =
   | { readonly kind: 'thinking'; readonly turn: string; readonly block: number; readonly delta: string }
   /** A tool call; `parent` is the call of the subagent it runs under. */
   | { readonly kind: 'tool.started'; readonly turn: string; readonly call: string; readonly name: string; readonly input: unknown; readonly parent?: string }
+  /**
+   * A fact of a slow tool's call that shows on a live card (ORC-0085), told by the runtime's gate: once with `card`, how the card reads, as the call begins,
+   * then once with each `step` its product tells as it works. It may come before the call's `tool.started`.
+   */
+  | { readonly kind: 'tool.progress'; readonly call: string; readonly card?: ToolCard; readonly step?: ToolStep }
   /** A tool's end; `images` names the pictures it returned, kept as files of the conversation. */
   | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] }
   | { readonly kind: 'ask'; readonly ask: string; readonly turn: string; readonly body: Ask }
@@ -230,6 +235,9 @@ export type EventBody =
   | { readonly kind: 'limits'; readonly status: LimitStatus; readonly window?: string; readonly used?: number; readonly resetsAt?: string };
 
 export type EventKind = EventBody['kind'];
+export * from './tool-card-contract.ts';
+export * from './place-contract.ts';
+
 /** Why a message waits to be let in (`queue.waiting`). */ export type QueueWait = Extract<EventBody, { kind: 'queue.waiting' }>['why'];
 
 export type ConversationEvent = EventBody & { readonly seq: number; readonly at: string };
@@ -376,44 +384,6 @@ export interface ConversationMatch {
 /** The models a person may pick, as `SproutModels`. */
 export const SPROUT_MODELS_API = '/api/sprout/models';
 
-/** The machines a person named as hosts of their own conversations (ORC-0077). */
-export const SPROUT_HOSTS_API = '/api/sprout/hosts';
-
-/** One machine a person named: the agent its runner last said it runs, and whether the hub reaches it now. */
-export interface SproutHost {
-  readonly machine: string;
-  readonly agent?: string;
-  /** What a conversation on it can do, as its last hello named it (abilities.ts). */
-  readonly can?: readonly Ability[];
-  readonly here: boolean;
-}
-
-/** An agent template a person holds, which runs on the shared host in a sandbox of its own (ORC-0077 point 13). */
-export interface SproutTemplate {
-  readonly name: string;
-  readonly title: string;
-  /** `change` writes code in a repository; `work` does work a person accepts. */
-  readonly discipline?: string;
-}
-
-/** Where a new chat runs: a machine of its person's, or the shared host with a template they hold; an empty host runs in the hub. */
-export type SproutPlace = { readonly host: string; readonly template?: string };
-
-/** What `SPROUT_HOSTS_API` answers. A new conversation that names neither runs where `default` says, else in the hub, as the assistant every person has. */
-export interface SproutHosts {
-  readonly hosts: readonly SproutHost[];
-  /** Where a new conversation that names no place runs, when that is not the hub: the person's first machine, or the estate's template on the shared host (ORC-0080). */
-  readonly default?: SproutPlace;
-  /** The templates the person holds, where the hub runs the shared host. */
-  readonly templates?: readonly SproutTemplate[];
-  /** Why no template is listed, when the catalog did not answer. */
-  readonly says?: string;
-  /** What a conversation on the shared host can do, where the hub runs one (abilities.ts). */
-  readonly shared?: { readonly can: readonly Ability[] };
-  /** The most a turn sent to the background may take, which its card offers up to. */
-  readonly background?: Background;
-}
-
 /** The personas a person may pick, as `SproutPersonas` (VAN-5046). */
 export const SPROUT_PERSONAS_API = '/api/sprout/personas';
 
@@ -448,6 +418,7 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'text',
   'thinking',
   'tool.started',
+  'tool.progress',
   'tool.ended',
   'ask',
   'ask.answered',
@@ -532,6 +503,8 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'turn') && num(o, 'block') && str(o, 'delta');
     case 'tool.started':
       return str(o, 'turn') && str(o, 'call') && str(o, 'name') && 'input' in o && optStr(o, 'parent');
+    case 'tool.progress':
+      return str(o, 'call') && (o['card'] === undefined || isToolCard(o['card'])) && (o['step'] === undefined || isToolStep(o['step']));
     case 'tool.ended':
       return str(o, 'call') && str(o, 'output') && typeof o['error'] === 'boolean' && (o['images'] === undefined || strings(o['images']));
     case 'ask':

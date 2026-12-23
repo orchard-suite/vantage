@@ -379,4 +379,20 @@ describe("a person's live session", () => {
     expect(await settleAct(t.ctx, o, again, false)).toEqual({ outcome: 'cancelled', text: '' });
     expect([rt.hostSent.length, rt.hostCancelled]).toEqual([1, ['g-2']]);
   });
+
+  test("a shared conversation's live card is told only by the runtime, and its card and steps are kept for a page opened later (ORC-0085)", async () => {
+    const { t, bob, reader } = await liveWorld();
+    const owner = { orgId: bob.principal.orgId, userId: bob.principal.userId };
+    const c = await createConversation(t.ctx.db, owner, '');
+    const off = await createConversation(t.ctx.db, owner, '');
+    await t.ctx.db.query('update sprout_conversation_rows set host = $2 where id = $1', [c.id, SHARED_HOST]);
+    const tell = (id: string, headers: Record<string, string>, body: unknown) => t.json(`/api/v1/sprout/shared/${id}/tools/toolu_1/progress`, { method: 'POST', headers, body: JSON.stringify(body) });
+    const card = { tool: 'ledger-ask', label: 'Ask the ledger', title: 'Open orders', shows: 'select id from orders', as: 'sql', limit: 120000, cap: 300000 };
+    expect((await tell(c.id, bob.headers, { card })).status).toBe(403);
+    expect((await tell(off.id, reader, { card })).status).toBe(409);
+    expect((await tell(c.id, reader, { step: { message: 'Sent', preview: { columns: ['id'], rows: null } } })).status).toBe(400);
+    expect((await tell(c.id, reader, { card })).status).toBe(200);
+    expect((await tell(c.id, reader, { step: { message: 'First rows', rows: 2, masked: ['email'], preview: { columns: ['id', 'email'], rows: [[1, null]] } } })).status).toBe(200);
+    expect((await eventsAfter(t.ctx.db, c.id, 0, 100)).filter((e) => e.kind === 'tool.progress')).toMatchObject([{ call: 'toolu_1', card }, { call: 'toolu_1', step: { message: 'First rows', rows: 2 } }]);
+  });
 });
