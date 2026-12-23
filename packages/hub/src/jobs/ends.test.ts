@@ -96,7 +96,7 @@ describe("a job's run that ends", () => {
     await setTrigger({ on: 'schedule', cron: '0 7 * * *' });
     await fire('run-brief', now);
     // A run's words are what its agent said in the run's conversation; the runtime keeps no summary of it.
-    await t.ctx.db.query("insert into sprout_conversation_rows (id, org_id, user_id, job_run) values ('cnv-brief', $1, $2, 'run-brief')", [bob.principal.orgId, bob.principal.userId]);
+    await t.ctx.db.query("insert into sprout_conversation_rows (id, org_id, user_id, job_run, host) values ('cnv-brief', $1, $2, 'run-brief', 'sandbox')", [bob.principal.orgId, bob.principal.userId]);
     await t.ctx.db.query(`insert into sprout_events (conversation_id, seq, body) values ('cnv-brief', 1, '{"kind":"text","turn":"t1","block":0,"delta":"The 10:00 review "}'), ('cnv-brief', 2, '{"kind":"text","turn":"t1","block":0,"delta":"moved to 2:00."}')`);
     await ran(t.ctx.db, { install: install.id, run: 'run-brief', state: 'done', cost: 0.1, at: now.toISOString() });
     await endsPass(t.ctx, bob.principal.orgId, now);
