@@ -11,6 +11,8 @@ import { chainOf, heldChain, policyRows, resolve, type Effective, type Layer } f
 import { PolicySchema, type Policy } from '../decisions/policy-schema.ts';
 import { scopeOwner, workspaceScope } from '../decisions/owner.ts';
 import { overrides } from '../roles.ts';
+import { grants, labelOf, people, teams, type HeldGrant } from '../shared/facts.ts';
+import { scopeRows } from '../scopes/repo.ts';
 
 export interface AuthorityView {
   readonly slug: string;
@@ -46,17 +48,21 @@ export async function workspaceAuthority(db: Db, p: Principal, ws: { readonly id
     position: position ? { line: 'probe', binding: 'must', binds: ['people'], reach: { below: true, facets: [], paths: [] }, enforced_by: [], checked_by: [], locked: false } : null,
   });
   const a = await authorityOf(db, p.orgId, [probe(false), probe(true)]);
-  const users = new Map((await db.query<{ id: string; label: string }>('select id, coalesce(lower(email), display_name, subject) as label from users where org_id = $1', [p.orgId])).map((u) => [u.id, u.label]));
+  const [folk, crews, held, granted] = await Promise.all([people(db, p.orgId), teams(db, p.orgId), scopeRows(db, p.orgId), grants(db, p.orgId)]);
+  const users = new Map([...folk.byId.values()].map((u) => [u.id, labelOf(u)]));
   const label = (ids: readonly string[]): string[] => ids.map((id) => users.get(id) ?? id).sort();
-  const scopes = new Map((await db.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((s) => [s.id, s.name]));
+  const scopes = new Map(held.map((s) => [s.id, s.name]));
   const layerNames: Record<string, string> = {};
   for (const l of chain) layerNames[l] = l === 'estate' ? 'the estate' : l.startsWith('kind:') ? `every ${l.slice(5)}` : l.startsWith('scope:') ? `the scope ${scopes.get(l.slice(6)) ?? l.slice(6)}` : 'this space';
-  const grants = await db.query<{ role: 'viewer' | 'author'; who: string }>(
-    `select g.role, case g.subject_kind when 'org' then 'everyone in the organization' when 'team' then coalesce((select 'team ' || t.name from teams t where t.id = g.subject_id), g.subject_id)
-       else coalesce((select coalesce(lower(u.email), u.subject) from users u where u.id = g.subject_id), g.subject_id) end as who
-       from grants g where g.workspace_id = $1 order by g.role desc, 2`,
-    [ws.id],
-  );
+  // Each grant by who it names, viewers before authors, then by that name.
+  const whoOf = (g: HeldGrant): string => {
+    if (g.subject_kind === 'org') return 'everyone in the organization';
+    if (g.subject_kind === 'team') return crews.byId.has(g.subject_id) ? `team ${crews.byId.get(g.subject_id)!.name}` : g.subject_id;
+    const u = folk.byId.get(g.subject_id);
+    return u ? (u.email?.toLowerCase() ?? u.subject) : g.subject_id;
+  };
+  const audienceOf = (granted.get(ws.id) ?? []).map((g) => ({ role: g.role, who: whoOf(g) }));
+  audienceOf.sort((a, b) => (a.role === b.role ? (a.who < b.who ? -1 : a.who > b.who ? 1 : 0) : a.role < b.role ? 1 : -1));
   return {
     slug: ws.slug,
     canEdit: !p.agent && (overrides(p) || ws.owner_user_id === p.userId) && (!lock || lock === `workspace:${ws.id}`),
@@ -68,6 +74,6 @@ export async function workspaceAuthority(db: Db, p: Principal, ws: { readonly id
     rulers: label(a.get('plain')?.rulers ?? []),
     lineRulers: label(a.get('line')?.rulers ?? []),
     // The owner once, as the owner, whatever grant also names them.
-    audience: [...(ws.owner_user_id ? [{ who: users.get(ws.owner_user_id) ?? ws.owner_user_id, role: 'owner' as const }] : []), ...grants.filter((g) => !ws.owner_user_id || g.who !== users.get(ws.owner_user_id))],
+    audience: [...(ws.owner_user_id ? [{ who: users.get(ws.owner_user_id) ?? ws.owner_user_id, role: 'owner' as const }] : []), ...audienceOf.filter((g) => !ws.owner_user_id || g.who !== users.get(ws.owner_user_id))],
   };
 }

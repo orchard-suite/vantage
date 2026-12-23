@@ -16,6 +16,7 @@
  * everywhere.
  */
 import { personLabels } from '../auth/people.ts';
+import { scopeRows } from '../scopes/repo.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces, personReach, type PersonReach } from '../authz.ts';
@@ -329,7 +330,7 @@ async function namesOf(ctx: AppContext, orgId: string, rows: readonly AggRow[]):
   const u = ids('user_id');
   const people = [...(await personLabels(ctx.dbRead, u))].map(([id, label]) => ({ id, label }));
   const s = ids('scope');
-  const scopes = s.length ? await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1 and id = any($2::text[])', [orgId, s]) : [];
+  const scopes = s.length ? (await scopeRows(ctx.dbRead, orgId)).filter((r) => s.includes(r.id)) : [];
   const ws = ids('workspace_id');
   const spaces = ws.length ? await ctx.dbRead.query<{ id: string; name: string }>('select id, name from workspaces where id = any($1::text[])', [ws]) : [];
   return {

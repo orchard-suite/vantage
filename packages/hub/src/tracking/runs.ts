@@ -11,6 +11,7 @@
  * read holds only events on items the caller may see.
  */
 import { personLabels } from '../auth/people.ts';
+import { scopeRows } from '../scopes/repo.ts';
 import { TIME_SEEN, timeSeenBy } from './time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -113,7 +114,7 @@ export async function whereOf(ctx: AppContext, p: Principal, text: string): Prom
   }
   const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === text);
   if (ws) return { kind: 'workspace', id: ws.id, slug: ws.slug, name: ws.name };
-  const s = await maybe<{ id: string; name: string }>(ctx.db, 'select id, name from scopes where org_id = $1 and id = $2', [p.orgId, text]);
+  const s = (await scopeRows(ctx.db, p.orgId)).find((r) => r.id === text);
   if (s) return { kind: 'scope', id: s.id, name: s.name };
   throw new HttpError(404, `${text} is neither a scope nor a space you can read; runs/<scope> takes a scope id (vantage_outline scopes) or a space slug, runs/${MY_WORKSPACES} reads every space you may open`);
 }

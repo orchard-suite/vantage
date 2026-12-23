@@ -14,10 +14,11 @@
  * A git identity a person's catalog entry lists is one of their addresses
  * too (VAN-3098), so a commit by it counts for them.
  */
-import { byIds, once } from '../load/loader.ts';
+import { byIds } from '../load/loader.ts';
 import { normalAddress, type PersonAddress } from './address.ts';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
+import { labelOf, people, requestOrg } from '../shared/facts.ts';
 
 /** Where the hub learned an address. */
 export type AddressSource = 'sign-in' | 'scope-tree' | 'admin' | 'tracker' | 'catalog';
@@ -32,11 +33,11 @@ export function addressesIn(raws: readonly (string | null | undefined)[]): Perso
 export async function peopleByAddress(db: Db, orgId: string, raws: readonly string[]): Promise<Map<string, string>> {
   const want = addressesIn(raws);
   if (!want.length) return new Map();
-  const rows = await db.query<{ address: string; user_id: string }>(
-    'select a.address, a.user_id from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and a.address = any($2::text[]) and u.disabled_at is null',
-    [orgId, want],
-  );
-  return new Map(rows.map((r) => [r.address, r.user_id]));
+  const all = await people(db, orgId);
+  return new Map(want.flatMap((a) => {
+    const id = all.byAddress.get(a);
+    return id && all.byId.get(id)?.disabled === false ? [[a, id] as const] : [];
+  }));
 }
 
 /** The person an address (or `person:<address>`) names, when the organization has one. */
@@ -61,18 +62,11 @@ export async function addressesOf(db: Db, userId: string): Promise<string[]> {
  * name whichever alias named them; any other name stays as written.
  */
 export async function accountNames(db: Db, orgId: string, names: readonly string[]): Promise<Map<string, string>> {
-  const want = addressesIn(names);
-  if (!want.length) return new Map();
-  const rows = await once(`account-names\n${orgId}\n${[...want].sort().join(',')}`, ['person_addresses', 'users'], () =>
-    db.query<{ address: string; account: string }>(
-      'select a.address, lower(u.email) as account from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and a.address = any($2::text[]) and u.email is not null',
-      [orgId, want],
-    ),
-  );
-  const account = new Map(rows.map((r) => [r.address, r.account]));
+  if (!addressesIn(names).length) return new Map();
+  const all = await people(db, orgId);
   return new Map(names.flatMap((n) => {
-    const a = account.get(normalAddress(n) ?? '');
-    return a ? [[n, a] as const] : [];
+    const email = all.byId.get(all.byAddress.get(normalAddress(n) ?? '') ?? '')?.email;
+    return email ? [[n, email.toLowerCase()] as const] : [];
   }));
 }
 
@@ -91,15 +85,19 @@ export interface OrgPeople {
  * where a record, an item, or a sentence names someone by an address.
  */
 export async function orgPeople(db: Db, orgId: string): Promise<OrgPeople> {
-  const rows = await db.query<{ address: string; user_id: string; account: string | null; name: string; photo: string | null }>(
-    "select a.address, a.user_id, lower(u.email) as account, btrim(coalesce(u.display_name, '')) as name, case when u.disabled_at is null then u.photo end as photo from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and (btrim(coalesce(u.display_name, '')) <> '' or (u.photo is not null and u.disabled_at is null))",
-    [orgId],
-  );
+  const all = await people(db, orgId);
+  const rows = all.addresses.flatMap(({ address, userId }) => {
+    const u = all.byId.get(userId);
+    if (!u) return [];
+    const name = (u.displayName ?? '').trim();
+    const photo = u.disabled ? null : u.photo;
+    return name || photo ? [{ address, userId, account: u.email?.toLowerCase() ?? null, name, photo }] : [];
+  });
   return {
     names: new Map(rows.filter((r) => r.name && !normalAddress(r.name)).map((r) => [r.address, r.name])),
     photos: new Map(rows.flatMap((r) => (r.photo ? [[r.address, r.photo] as const] : []))),
     // The account's own address when it holds it, else any it holds: a later entry wins.
-    accounts: new Map([...rows, ...rows.filter((r) => r.address === r.account)].map((r) => [r.user_id, r.address])),
+    accounts: new Map([...rows, ...rows.filter((r) => r.address === r.account)].map((r) => [r.userId, r.address])),
   };
 }
 
@@ -109,11 +107,11 @@ export const displayNames = async (db: Db, orgId: string): Promise<ReadonlyMap<s
 /** Who holds each of these addresses now, disabled or not, and whether they are pending. */
 export async function holdersOf(db: Db, orgId: string, addresses: readonly string[]): Promise<Map<string, { userId: string; pending: boolean; disabled: boolean }>> {
   if (!addresses.length) return new Map();
-  const rows = await db.query<{ address: string; user_id: string; pending: boolean; disabled: boolean }>(
-    'select a.address, a.user_id, u.pending_since is not null as pending, u.disabled_at is not null as disabled from person_addresses a join users u on u.id = a.user_id where a.org_id = $1 and a.address = any($2::text[])',
-    [orgId, [...addresses]],
-  );
-  return new Map(rows.map((r) => [r.address, { userId: r.user_id, pending: r.pending, disabled: r.disabled }]));
+  const all = await people(db, orgId);
+  return new Map(addresses.flatMap((a) => {
+    const u = all.byId.get(all.byAddress.get(a) ?? '');
+    return u ? [[a, { userId: u.id, pending: u.pending, disabled: u.disabled }] as const] : [];
+  }));
 }
 
 /** A pending person known by these addresses, none of which anyone holds, by the name the scope tree gives them; answers their id. Call inside a transaction. */
@@ -168,8 +166,17 @@ export async function pendingTrackerPerson(tx: Db, orgId: string, who: { readonl
   return id;
 }
 
-/** Each person by id as a page names them: their address, else their name, else their sign-in subject. Gathered with the request's other asks (VAN-3123). */
+/** Each person by id as a page names them: their address, else their name, else their sign-in subject; one of another organization is read with the request's other asks (VAN-3123). */
 export async function personLabels(db: Db, ids: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
   const want = ids.filter((x): x is string => !!x);
-  return byIds('user-label', want, ['users'], async (some) => new Map((await db.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [[...some]])).map((r) => [r.id, r.label])));
+  const org = requestOrg();
+  const held = org ? await people(db, org) : undefined;
+  const out = new Map<string, string>();
+  for (const id of want) {
+    const u = held?.byId.get(id);
+    if (u) out.set(id, labelOf(u, false));
+  }
+  const rest = want.filter((id) => !out.has(id));
+  if (rest.length) for (const [id, label] of await byIds('user-label', rest, ['users'], async (some) => new Map((await db.query<{ id: string; label: string }>('select id, coalesce(email, display_name, subject) as label from users where id = any($1::text[])', [[...some]])).map((r) => [r.id, r.label])))) out.set(id, label);
+  return out;
 }

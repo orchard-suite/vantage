@@ -21,6 +21,7 @@
  * not. Hours by person open only as numbers about people do (VAN-3094).
  */
 import type { AppContext } from '../context.ts';
+import { scopeRows } from '../scopes/repo.ts';
 import type { Principal } from '../auth/principal.ts';
 import { personReach, readsPeopleUnder, type PersonReach } from '../authz.ts';
 import { badRequest } from '../http.ts';
@@ -198,7 +199,7 @@ export async function utilizationOf(ctx: AppContext, p: Principal, z: Zoom, w: W
     .filter(([, xs]) => reach.everyone || reach.people.includes(xs[0]!.userId ?? ''))
     .map(([key, xs]): PersonUse => ({ name: who.get(key)?.name ?? userNames.get(key) ?? 'a person', userId: xs[0]!.userId, ...useOf(xs, cap(key)) }))
     .sort((a, b) => b.hours - a.hours || a.name.localeCompare(b.name));
-  const scopeNames = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [org])).map((s) => [s.id, s.name]));
+  const scopeNames = new Map((await scopeRows(ctx.dbRead, org)).map((s) => [s.id, s.name]));
   const programs = [...group(inZoom, (r) => r.program).entries()]
     .map(([id, xs]): ProgramUse => {
       const keys = [...new Set(xs.map((r) => r.key))];

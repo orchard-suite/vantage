@@ -4,6 +4,7 @@
  * worked out from the same model the page shows, never stored.
  */
 import type { Db } from '../db/db.ts';
+import { people, teams } from '../shared/facts.ts';
 import { personNamed } from '../decisions/owner.ts';
 import type { Policy } from '../decisions/policy-schema.ts';
 import type { LayerView, WaitingView, WorkspaceRule } from './model.ts';
@@ -36,6 +37,16 @@ const SEVERITY: Readonly<Record<FindingKind, Severity>> = {
 
 const ORDER: Readonly<Record<Severity, number>> = { high: 0, medium: 1, low: 2 };
 
+/** How many live people each team holds, by its slug, its name, and its directory group, lowercased; from the held facts (VAN-3123 point 4). */
+async function liveMembers(db: Db, orgId: string): Promise<Map<string, number>> {
+  const [t, who] = await Promise.all([teams(db, orgId), people(db, orgId)]);
+  const n = new Map<string, number>();
+  for (const [userId, ids] of t.ofPerson) if (who.byId.get(userId)?.disabled === false) for (const id of ids) n.set(id, (n.get(id) ?? 0) + 1);
+  const out = new Map<string, number>();
+  for (const team of t.byId.values()) for (const key of [team.slug, team.name, team.externalGroup]) if (key !== null) out.set(key.toLowerCase(), n.get(team.id) ?? 0);
+  return out;
+}
+
 /** Where a proposal waits too long when its policy names no escalation. */
 export const WAIT_DAYS = 30;
 
@@ -61,16 +72,7 @@ export async function findingsOf(db: Db, orgId: string, m: FindingInput): Promis
     if (w.rulers.length === 1 && !w.records.separate) add('self-rule', `One person rules ${w.name} and may accept their own proposals`, `${w.rulers[0]} is its only ruler and separate is off.`, settingsHref(w.slug));
     if (w.records.agents) add('agents-rule', `Agents rule records in ${w.name}`, `An agent acting for ${w.rulers.join(', ') || 'a ruler'} accepts, supersedes, and deprecates records here.`, settingsHref(w.slug));
   }
-  const teamMembers = new Map(
-    (
-      await db.query<{ key: string; n: number }>(
-        `select lower(t.slug) as key, count(u.id)::int as n from teams t left join team_members m on m.team_id = t.id left join users u on u.id = m.user_id and u.disabled_at is null where t.org_id = $1 group by t.slug
-         union all select lower(t.name), count(u.id)::int from teams t left join team_members m on m.team_id = t.id left join users u on u.id = m.user_id and u.disabled_at is null where t.org_id = $1 group by t.name
-         union all select lower(t.external_group), count(u.id)::int from teams t left join team_members m on m.team_id = t.id left join users u on u.id = m.user_id and u.disabled_at is null where t.org_id = $1 and t.external_group is not null group by t.external_group`,
-        [orgId],
-      )
-    ).map((r) => [r.key, r.n]),
-  );
+  const teamMembers = await liveMembers(db, orgId);
   for (const l of m.layers) {
     if (!l.policy) continue;
     if (l.lockedBy) add('held-under-lock', `${l.name} sets a policy that ${l.lockedBy} overrides`, `${l.lockedBy} is locked, so nothing set at ${l.layer} applies.`, layerHref(l));

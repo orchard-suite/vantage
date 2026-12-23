@@ -44,6 +44,7 @@ import { roomModel, type RoomModel } from './room.ts';
 import { holdsItems, spaceHolds } from '../dashboards/write.ts';
 import { mirrorCounts, spacePulse, type SpacePulse } from './space-pulse.ts';
 import { trackerName } from '../tracking/mirrored.ts';
+import { spaces as heldSpaces } from '../shared/facts.ts';
 import { itemHref } from './item-href.ts';
 
 /** A record the space lists as decided this week. */
@@ -283,14 +284,15 @@ async function servingSpaces(ctx: AppContext, p: Principal, scopes: readonly str
   const ids = spaces.map((s) => s.ws.id);
   const kinds = ids.length ? await kindsIn(ctx.db, p.orgId, ids) : [];
   const work = kinds.filter((k) => !isGoal(k.definition));
-  const [registries, held, mirrored] = await Promise.all([
+  const [registries, held, all] = await Promise.all([
     listRegistries(ctx, p),
     // A space holds work when an item of one of its own work kinds sits in it, as holdsItems asks of one.
     work.length ? ctx.dbRead.query<{ id: string }>('select distinct u.ws as id from unnest($1::text[], $2::text[]) as u(ws, kind) where exists (select 1 from items i where i.workspace_id = u.ws and i.kind_id = u.kind)', [work.map((k) => k.workspace_id), work.map((k) => k.id)]) : Promise.resolve([]),
-    ctx.db.query<{ id: string }>('select distinct w.sister_id as id from workspaces w join workspace_mirrors m on m.workspace_id = w.id where w.sister_id = any($1::text[]) and w.disabled_at is null and m.live', [ids]),
+    heldSpaces(ctx.db, p.orgId),
   ]);
   const holds = new Set(held.map((r) => r.id));
-  const live = new Set(mirrored.map((r) => r.id));
+  // Each space a live mirror sits under.
+  const live = new Set(all.rows.flatMap((w) => (w.sister_id && !w.disabled_at && all.mirrored.has(w.id) ? [w.sister_id] : [])));
   return new Map(
     spaces.map(({ scope, ws }) => [scope, { ws, b: { kinds: kinds.filter((k) => k.workspace_id === ws.id), registries: registries.filter((r) => r.workspaceId === ws.id), serves: scope, mirrored: !holds.has(ws.id) && live.has(ws.id) } }] as const),
   );

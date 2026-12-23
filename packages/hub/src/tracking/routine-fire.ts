@@ -12,6 +12,7 @@
  * which routine made it.
  */
 import { kindNamed } from './kinds.ts';
+import { memberTeams } from '../auth/identity.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal, SystemRole } from '../auth/principal.ts';
@@ -63,7 +64,7 @@ export type Cause = { readonly event: string; readonly type: EventType; readonly
 /** The person a routine's agent acts for, as a principal: what they may see bounds what a query matches. */
 export async function asAgentPerson(db: Db, s: Standing, agentLabel: string): Promise<Principal> {
   const u = await maybe<{ subject: string; system_role: SystemRole | null }>(db, 'select subject, system_role from users where id = $1', [s.agentUser]);
-  const teamIds = (await db.query<{ team_id: string }>('select team_id from team_members where user_id = $1', [s.agentUser])).map((t) => t.team_id);
+  const teamIds = await memberTeams(db, s.agentUser, s.orgId);
   return { userId: s.agentUser, orgId: s.orgId, subject: u?.subject ?? s.agentUser, ...(u?.system_role ? { system: u.system_role } : {}), teamIds, surface: 'system', via: 'none', agent: { id: s.agentId, label: agentLabel }, background: { kind: 'routine', ref: '' } };
 }
 

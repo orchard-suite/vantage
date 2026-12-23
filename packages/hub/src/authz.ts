@@ -24,7 +24,10 @@ import { maybe } from './db/db.ts';
 import { scopeReaches, type Principal, type Role } from './auth/principal.ts';
 import type { Config } from './config.ts';
 import { forbidden, notFound, unauthorized } from './http.ts';
-import { liveWorkspace } from './in-service.ts';
+import { workspaceStatus } from './in-service.ts';
+import { grants, people, spaces, type HeldGrant } from './shared/facts.ts';
+import { heldSpacesOf } from './workspace-by-id.ts';
+import { scopesUnder } from './scopes/repo.ts';
 import { auditRow } from './audit.ts';
 import { trackerName } from './tracking/mirrored.ts';
 import { randomId } from './crypto.ts';
@@ -99,7 +102,8 @@ export async function lockText(db: Db, ws: LockedWorkspace): Promise<string> {
   const lock = workspaceLock(ws);
   if (lock === 'archived') return `${ws.slug} is archived: nothing in it changes until a System admin restores it from the Spaces room`;
   if (lock === 'mirror') {
-    const m = await maybe<{ tracker: string; site: string; project: string }>(db, 'select tracker, site, project from workspace_mirrors where workspace_id = $1', [ws.id]);
+    const held = await heldSpacesOf(db, ws.id);
+    const m = held ? held.mirrors.get(ws.id) : await maybe<{ tracker: string; site: string; project: string }>(db, 'select tracker, site, project from workspace_mirrors where workspace_id = $1', [ws.id]);
     return `${ws.slug} is a live mirror of ${m ? `${trackerName(m.tracker)} ${m.tracker === 'confluence' ? 'space' : 'project'} ${m.project} (${m.site})` : 'a tracker'}: only its connector writes it, until its owner cuts it over`;
   }
   return `${ws.slug} is read-only: its owner or a Platform admin turns that off in its settings`;
@@ -175,34 +179,29 @@ async function auditRestricted(db: Db, p: Principal, ws: WorkspaceRow): Promise<
   await auditRow(db, { orgId: p.orgId, who: p.userId, what: 'restricted.read', surface: p.surface, target: `workspace:${ws.id}`, details: { slug: ws.slug, via: p.via, ...(ws.owner_user_id ? { about: ws.owner_user_id } : {}) } });
 }
 
-const MIRROR_LIVE = 'exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live';
-
 /** The tables a list of workspaces reads. */
 const WORKSPACE_TABLES = ['workspaces', 'grants', 'workspace_mirrors'];
 
 /**
  * Every live workspace in the person's organization with the rank their own grants give there:
- * 2 author, 1 viewer, 0 none. Read once a request; both lists of workspaces are cut from it.
+ * 2 author, 1 viewer, 0 none. Worked out once a request from the spaces and grants the process
+ * holds (VAN-3123 point 4); both lists of workspaces are cut from it.
  */
 function rankedWorkspaces(db: Db, p: Principal): Promise<readonly (WorkspaceRow & { rank: number; mirror_live: boolean })[]> {
   const teams = [...p.teamIds].sort();
   // A workspace out of service is out of reach for everyone, Platform admins too (VAN-3077); the admin console reads it by slug.
-  return once(`workspaces:ranked\n${p.orgId}\n${p.userId}\n${teams.join(',')}`, WORKSPACE_TABLES, () =>
-    db.query<WorkspaceRow & { rank: number; mirror_live: boolean }>(
-      `select w.*, ${MIRROR_LIVE},
-              max(case when w.owner_user_id = $2 or g.role = 'author' then 2 when g.role = 'viewer' then 1 else 0 end) as rank
-         from workspaces w
-         left join grants g on g.workspace_id = w.id and (
-           (g.subject_kind = 'org' and g.subject_id = w.org_id)
-           or (g.subject_kind = 'user' and g.subject_id = $2)
-           or (g.subject_kind = 'team' and g.subject_id = any($3::text[]))
-         )
-        where w.org_id = $1 and ${liveWorkspace('w')}
-        group by w.id
-        order by w.kind desc, w.name`,
-      [p.orgId, p.userId, teams],
-    ),
-  );
+  return once(`workspaces:ranked\n${p.orgId}\n${p.userId}\n${teams.join(',')}`, WORKSPACE_TABLES, async () => {
+    const [held, granted] = await Promise.all([spaces(db, p.orgId), grants(db, p.orgId)]);
+    const mine = new Set(teams);
+    const reaches = (g: HeldGrant, w: WorkspaceRow): boolean => (g.subject_kind === 'org' && g.subject_id === w.org_id) || (g.subject_kind === 'user' && g.subject_id === p.userId) || (g.subject_kind === 'team' && mine.has(g.subject_id));
+    return held.rows
+      .filter((w) => workspaceStatus(w) === 'active')
+      .map((w) => {
+        let rank = w.owner_user_id === p.userId ? 2 : 0;
+        for (const g of granted.get(w.id) ?? []) if (reaches(g, w)) rank = Math.max(rank, g.role === 'author' ? 2 : 1);
+        return { ...w, rank, mirror_live: held.mirrored.has(w.id) };
+      });
+  });
 }
 
 /** Whether a workspace is an area that protects what it holds: a person's own, or a space's Legal or Security (VAN-2025, VAN-2033). */
@@ -250,7 +249,7 @@ export async function workspaceRole(db: Db, p: Principal, workspaceId: string): 
 }
 
 export async function workspaceBySlug(db: Db, orgId: string, slug: string): Promise<WorkspaceRow | undefined> {
-  return once(`workspace:slug\n${orgId}\n${slug}`, ['workspaces'], () => maybe<WorkspaceRow>(db, 'select * from workspaces where org_id = $1 and slug = $2', [orgId, slug]));
+  return (await spaces(db, orgId)).bySlug.get(slug);
 }
 
 /**
@@ -341,8 +340,8 @@ export function requireDelete(p: Principal, ws: AccessibleWorkspace, createdBy: 
 /** Whether the principal may make a team workspace: anyone signed in when TEAM_WORKSPACES is everyone; otherwise whoever acts in the Workspaces room and the people they let. */
 export async function mayCreateTeamWorkspace(db: Db, policy: Config['TEAM_WORKSPACES'], p: Principal): Promise<boolean> {
   if (policy === 'everyone' || can(p, 'workspaces', 'act')) return true;
-  const row = await maybe<{ can_create_workspaces: boolean }>(db, 'select can_create_workspaces from users where id = $1 and disabled_at is null', [p.userId]);
-  return row?.can_create_workspaces ?? false;
+  const u = (await people(db, p.orgId)).byId.get(p.userId);
+  return !!u && !u.disabled && u.makesSpaces;
 }
 
 export function requireUser(p: Principal | undefined): Principal {
@@ -410,9 +409,10 @@ export async function peopleReach(db: Db, r: Reader): Promise<PeopleReach> {
   );
   const roots = held.flatMap((h) => (h.scope ? [h.scope] : []));
   const scopes = roots.length
-    ? (await db.query<{ id: string }>('with recursive under(id) as (select id from scopes where org_id = $1 and id = any($2::text[]) union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under', [r.orgId, roots])).map((x) => x.id)
+    ? await scopesUnder(db, r.orgId, roots)
     : [];
-  const byScope = scopes.length ? (await db.query<{ id: string }>('select id from workspaces where org_id = $1 and scope = any($2::text[])', [r.orgId, scopes])).map((x) => x.id) : [];
+  const inTree = new Set(scopes);
+  const byScope = scopes.length ? (await spaces(db, r.orgId)).rows.filter((w) => w.scope !== null && inTree.has(w.scope)).map((w) => w.id) : [];
   const workspaces = [...new Set([...held.flatMap((h) => (h.workspace_id ? [h.workspace_id] : [])), ...byScope])];
   return { estate: false, people, workspaces, scopes };
 }

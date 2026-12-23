@@ -31,6 +31,7 @@ import { diffWords } from '../setup/kind-diff.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
 import type { SourceRow } from './repo.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** What the mirror keeps of its tracker's setup: when it was read, and each thing that did not come across. */
 export interface MirrorSetup {
@@ -73,7 +74,7 @@ export async function applyTrackerSetup(ctx: AppContext, source: Pick<SourceRow,
   const lines: string[] = [MOVES_LINE];
   const drawn: string[] = [];
   const flows = new Map<string, { kind: KindRow; w: Workflow }>();
-  const ws = await maybe<{ slug: string; settings: Record<string, unknown> }>(ctx.db, 'select slug, settings from workspaces where id = $1', [m.workspace_id]);
+  const ws = await workspaceById(ctx.db, m.workspace_id);
   const by = `connector:${source.id}`;
   for (const kind of await placedKinds(ctx, m.workspace_id, home, mapping)) {
     const statuses = kindStatuses(setup, mapping, kind, home);

@@ -7,6 +7,7 @@
  */
 import { whoOf, type Who } from '../auth/address.ts';
 import { once } from '../load/loader.ts';
+import { people } from '../shared/facts.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -138,9 +139,9 @@ async function formsOf(db: Db, rows: readonly Row[]): Promise<Map<string, Docume
 
 /** The reader as the hub knows them: their display name (else the subject the identity provider sent), their email unless it is the name already, and who a face draws. */
 export async function readerIdentity(db: Db, p: Principal): Promise<{ name: string; email?: string; who: Who }> {
-  const rows = await once(`reader-identity\n${p.userId}`, ['users'], () => db.query<{ name: string | null; email: string | null }>('select display_name as name, email from users where id = $1', [p.userId]));
-  const email = rows[0]?.email?.trim();
-  const name = rows[0]?.name?.trim() || p.subject;
+  const u = (await people(db, p.orgId)).byId.get(p.userId);
+  const email = u?.email?.trim();
+  const name = u?.displayName?.trim() || p.subject;
   return { name, ...(email && email !== name ? { email } : {}), who: whoOf(email, name) };
 }
 

@@ -1,0 +1,150 @@
+/**
+ * The shared facts themselves (VAN-3123 point 4), each read whole for an
+ * organization and held under its sets' numbers (held.ts): the people and
+ * their addresses, the teams and who is in each, the spaces, their grants,
+ * the scope tree with its governance, and the kinds. A reader that knows
+ * only an id looks in its request's organization, and reads the row itself
+ * when the id is not there.
+ */
+import type { Db } from '../db/db.ts';
+import type { WorkspaceRow } from '../authz.ts';
+import type { KindRow } from '../tracking/kinds.ts';
+import { currentWork } from '../load/work.ts';
+import { shared } from './held.ts';
+
+/** The organization the request acts in, once its caller is known. */
+export const requestOrg = (): string | undefined => currentWork()?.org;
+
+export interface HeldPerson {
+  readonly id: string;
+  readonly email: string | null;
+  readonly displayName: string | null;
+  readonly subject: string;
+  readonly disabled: boolean;
+  readonly pending: boolean;
+  readonly photo: string | null;
+  /** They may make a team space where only some people may (TEAM_WORKSPACES). */
+  readonly makesSpaces: boolean;
+}
+
+export interface People {
+  readonly byId: ReadonlyMap<string, HeldPerson>;
+  /** Every address with its person, in address order. */
+  readonly addresses: readonly { readonly address: string; readonly userId: string }[];
+  readonly byAddress: ReadonlyMap<string, string>;
+}
+
+/** The organization's people and every address each is known by. */
+export function people(db: Db, orgId: string): Promise<People> {
+  return shared(db, orgId, ['people'], 'people', async () => {
+    const [users, addresses] = await Promise.all([
+      db.query<{ id: string; email: string | null; display_name: string | null; subject: string; disabled: boolean; pending: boolean; photo: string | null; can_create_workspaces: boolean }>(
+        'select id, email, display_name, subject, disabled_at is not null as disabled, pending_since is not null as pending, photo, can_create_workspaces from users where org_id = $1',
+        [orgId],
+      ),
+      db.query<{ address: string; user_id: string }>('select address, user_id from person_addresses where org_id = $1 order by address', [orgId]),
+    ]);
+    const byId = new Map(users.map((u) => [u.id, { id: u.id, email: u.email, displayName: u.display_name, subject: u.subject, disabled: u.disabled, pending: u.pending, photo: u.photo, makesSpaces: u.can_create_workspaces }]));
+    const all = addresses.map((a) => ({ address: a.address, userId: a.user_id }));
+    return { byId, addresses: all, byAddress: new Map(all.map((a) => [a.address, a.userId])) };
+  });
+}
+
+/** How a page names a person by id: their address, else their name, else their sign-in subject. */
+export const labelOf = (p: HeldPerson, lower = true): string => (p.email !== null ? (lower ? p.email.toLowerCase() : p.email) : (p.displayName ?? p.subject));
+
+export interface HeldTeam {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly externalGroup: string | null;
+}
+
+export interface Teams {
+  readonly byId: ReadonlyMap<string, HeldTeam>;
+  readonly bySlug: ReadonlyMap<string, string>;
+  /** The teams each person is in. */
+  readonly ofPerson: ReadonlyMap<string, readonly string[]>;
+}
+
+/** The organization's teams and who is in each. */
+export function teams(db: Db, orgId: string): Promise<Teams> {
+  return shared(db, orgId, ['teams'], 'teams', async () => {
+    const [rows, members] = await Promise.all([
+      db.query<{ id: string; slug: string; name: string; external_group: string | null }>('select id, slug, name, external_group from teams where org_id = $1', [orgId]),
+      db.query<{ team_id: string; user_id: string }>('select team_id, user_id from team_members where org_id = $1 order by team_id', [orgId]),
+    ]);
+    const ofPerson = new Map<string, string[]>();
+    for (const m of members) ofPerson.set(m.user_id, [...(ofPerson.get(m.user_id) ?? []), m.team_id]);
+    return {
+      byId: new Map(rows.map((t) => [t.id, { id: t.id, slug: t.slug, name: t.name, externalGroup: t.external_group }])),
+      bySlug: new Map(rows.map((t) => [t.slug, t.id])),
+      ofPerson,
+    };
+  });
+}
+
+export interface Spaces {
+  /** Every space, live or not, by kind (team before personal) and then name, as the database sorts them; each row as `select *` reads it. */
+  readonly rows: readonly WorkspaceRow[];
+  readonly byId: ReadonlyMap<string, WorkspaceRow>;
+  readonly bySlug: ReadonlyMap<string, WorkspaceRow>;
+  /** The spaces a tracker mirrors now. */
+  readonly mirrored: ReadonlySet<string>;
+  /** Each space that mirrors a tracker, or did: what it mirrors and whether it still does. */
+  readonly mirrors: ReadonlyMap<string, HeldMirror>;
+}
+
+export interface HeldMirror {
+  readonly tracker: string;
+  readonly site: string;
+  readonly project: string;
+  readonly live: boolean;
+}
+
+/** Every space of the organization, and which a tracker mirrors now. */
+export function spaces(db: Db, orgId: string): Promise<Spaces> {
+  return shared(db, orgId, ['spaces'], 'spaces', async () => {
+    const [rows, mirrors] = await Promise.all([
+      db.query<WorkspaceRow>('select * from workspaces where org_id = $1 order by kind desc, name', [orgId]),
+      db.query<HeldMirror & { workspace_id: string }>('select workspace_id, tracker, site, project, live from workspace_mirrors where org_id = $1', [orgId]),
+    ]);
+    return {
+      rows,
+      byId: new Map(rows.map((w) => [w.id, w])),
+      bySlug: new Map(rows.map((w) => [w.slug, w])),
+      mirrored: new Set(mirrors.filter((m) => m.live).map((m) => m.workspace_id)),
+      mirrors: new Map(mirrors.map((m) => [m.workspace_id, { tracker: m.tracker, site: m.site, project: m.project, live: m.live }])),
+    };
+  });
+}
+
+export interface HeldGrant {
+  readonly workspace_id: string;
+  readonly role: 'viewer' | 'author';
+  readonly subject_kind: 'user' | 'team' | 'org';
+  readonly subject_id: string;
+}
+
+/** Every grant of the organization's spaces, by space. */
+export function grants(db: Db, orgId: string): Promise<ReadonlyMap<string, readonly HeldGrant[]>> {
+  return shared(db, orgId, ['access'], 'grants', async () => {
+    const out = new Map<string, HeldGrant[]>();
+    for (const g of await db.query<HeldGrant>('select workspace_id, role, subject_kind, subject_id from grants where org_id = $1', [orgId])) out.set(g.workspace_id, [...(out.get(g.workspace_id) ?? []), g]);
+    return out;
+  });
+}
+
+export interface Kinds {
+  /** Every kind, by address. */
+  readonly rows: readonly KindRow[];
+  readonly byId: ReadonlyMap<string, KindRow>;
+}
+
+/** Every kind of the organization. */
+export function kinds(db: Db, orgId: string): Promise<Kinds> {
+  return shared(db, orgId, ['kinds'], 'kinds', async () => {
+    const rows = await db.query<KindRow>('select * from item_kinds where org_id = $1 order by address', [orgId]);
+    return { rows, byId: new Map(rows.map((k) => [k.id, k])) };
+  });
+}

@@ -7,6 +7,7 @@
  * own `authorityOf`, so the page shows what the hub does.
  */
 import type { Db } from '../db/db.ts';
+import { memberTeams } from '../auth/identity.ts';
 import type { Principal, SystemRole } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
 import { dayOf } from '../day.ts';
@@ -146,7 +147,7 @@ export interface Reach {
 export async function reachOf(db: Db, orgId: string, a: Access, userId: string): Promise<Reach | undefined> {
   const person = a.people.find((p) => p.id === userId);
   if (!person) return undefined;
-  const teamIds = (await db.query<{ team_id: string }>('select team_id from team_members where user_id = $1', [userId])).map((t) => t.team_id);
+  const teamIds = await memberTeams(db, userId, orgId);
   const as: Principal = { userId, orgId, subject: person.label, ...(person.system ? { system: person.system } : {}), ...(person.reader ? { reader: true as const } : {}), teamIds, surface: 'system', via: 'none' };
   const open = await memberWorkspaces(db, as);
   const g = await governance(db, orgId);

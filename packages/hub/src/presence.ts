@@ -10,12 +10,12 @@
  */
 import { z } from 'zod';
 import type { Db } from './db/db.ts';
+import { people } from './shared/facts.ts';
 
 export const PRESENCE_CHANNEL_PREFIX = 'vantage_pres';
 /** NOTIFY refuses payloads near 8000 bytes; a beat is a few hundred. */
 export const MAX_BEAT_BYTES = 7_000;
 /** How long a reader's name is kept per pod before it is read again. */
-const NAME_TTL_MS = 5 * 60_000;
 
 const Session = z.string().regex(/^[A-Za-z0-9_-]{8,40}$/);
 const Id = z.string().min(1).max(200);
@@ -84,16 +84,8 @@ export async function publishBeat(db: Db, channel: string, wire: Wire): Promise<
   return payload.length;
 }
 
-/** A user's display name, else the part of their subject before any `@`; read once per few minutes per pod. */
-export function nameCache(db: Db, now: () => number = Date.now): (userId: string, subject: string) => Promise<{ name: string; named: boolean }> {
-  const cache = new Map<string, { at: number; name: string; named: boolean }>();
-  return async (userId, subject) => {
-    const hit = cache.get(userId);
-    if (hit && now() - hit.at < NAME_TTL_MS) return hit;
-    const rows = await db.query<{ display_name: string | null }>('select display_name from users where id = $1', [userId]);
-    const display = rows[0]?.display_name?.trim();
-    const entry = { at: now(), name: display || subject.split('@')[0] || 'Member', named: Boolean(display) };
-    cache.set(userId, entry);
-    return entry;
-  };
+/** A person's display name, else the part of their subject before any `@`, from the people every process holds (VAN-3123 point 4). */
+export async function speakerName(db: Db, orgId: string, userId: string, subject: string): Promise<{ name: string; named: boolean }> {
+  const display = (await people(db, orgId)).byId.get(userId)?.displayName?.trim();
+  return { name: display || subject.split('@')[0] || 'Member', named: Boolean(display) };
 }

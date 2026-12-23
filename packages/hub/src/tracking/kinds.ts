@@ -7,6 +7,7 @@
  * document says. Nothing here runs because an item moved.
  */
 import { byId, once } from '../load/loader.ts';
+import { kinds, requestOrg, spaces } from '../shared/facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASE_KINDS, BUILT_IN_ROLES, MOVE_ACTORS, parseDocumentText, type BaseKind, type CheckpointBlock, type Document, type KindCheck, type KindLabel, type LifecycleMove, type LifecycleState, type StateClass } from '@vantage/model';
@@ -430,13 +431,13 @@ export async function kindNamed(db: Db, orgId: string, name: string, home?: stri
     const here = async (): Promise<KindRow | undefined> => (home ? kindAt(db, orgId, `${home}/${text.toLowerCase()}`) : undefined);
     // A name written as a code is read as one first; any other is the space's own kind first.
     const found = /^[A-Z][A-Z0-9]{1,11}$/.test(text) ? ((await coded()) ?? (await here())) : ((await here()) ?? (await coded()));
-    return found ?? maybe<KindRow>(db, 'select * from item_kinds where org_id = $1 and id = $2', [orgId, text]);
+    return found ?? (await kinds(db, orgId)).byId.get(text);
   });
 }
 
 /** The kind at an address, or the one whose document held it before a rename or a move (VAN-3045). */
 async function kindAt(db: Db, orgId: string, address: string): Promise<KindRow | undefined> {
-  const at = await maybe<KindRow>(db, 'select * from item_kinds where org_id = $1 and address = $2', [orgId, address.toLowerCase()]);
+  const at = (await kinds(db, orgId)).rows.find((k) => k.address === address.toLowerCase());
   if (at) return at;
   const [ws, doc] = address.toLowerCase().split('/');
   return maybe<KindRow>(
@@ -458,23 +459,31 @@ async function kindAt(db: Db, orgId: string, address: string): Promise<KindRow |
 
 /** The kind a document defines, when it defines one. */
 export async function kindOfDocument(db: Db, documentId: string): Promise<KindRow | undefined> {
+  // A request acts on its own organization's documents, whose kinds its process holds.
+  const org = requestOrg();
+  if (org) return (await kinds(db, org)).rows.find((k) => k.document_id === documentId);
   return maybe<KindRow>(db, 'select * from item_kinds where document_id = $1', [documentId]);
 }
 
 export async function kindById(db: Db, id: string): Promise<KindRow | undefined> {
+  // The request's own organization holds its kinds; any other is read by id.
+  const org = requestOrg();
+  const held = org ? (await kinds(db, org)).byId.get(id) : undefined;
+  if (held) return held;
   return byId('kind', id, ['item_kinds'], async (ids) => new Map((await db.query<KindRow>('select * from item_kinds where id = any($1::text[])', [[...ids]])).map((k) => [k.id, k])));
 }
 
 export async function kindsIn(db: Db, orgId: string, workspaceIds: readonly string[]): Promise<KindRow[]> {
-  const ids = [...new Set(workspaceIds)].sort();
-  return [...(await once(`kinds\n${orgId}\n${ids.join(',')}`, ['item_kinds'], () => db.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = any($2::text[]) order by address', [orgId, ids])))];
+  const ids = new Set(workspaceIds);
+  return (await kinds(db, orgId)).rows.filter((k) => ids.has(k.workspace_id));
 }
 
 /** The one kind a space keeps for a job (VAN-3103), by the space's slug or id, or undefined when the space has none. */
 export async function jobKindOf(db: Db, orgId: string, space: { readonly slug: string } | { readonly id: string }, job: BaseKind): Promise<KindRow | undefined> {
-  const [col, value] = 'slug' in space ? ['w.slug', space.slug] : ['w.id', space.id];
-  const rows = await db.query<KindRow>(`select k.* from item_kinds k join workspaces w on w.id = k.workspace_id where k.org_id = $1 and ${col} = $2 and w.disabled_at is null order by k.address`, [orgId, value]);
-  return rows.find((k) => jobOf(k.definition) === job);
+  const held = await spaces(db, orgId);
+  const w = 'slug' in space ? held.bySlug.get(space.slug) : held.byId.get(space.id);
+  if (!w || w.disabled_at) return undefined;
+  return (await kinds(db, orgId)).rows.find((k) => k.workspace_id === w.id && jobOf(k.definition) === job);
 }
 
 /** The kind's slug: the last step of its address, which names it in its space's lists (`shop/work/<slug>`). */

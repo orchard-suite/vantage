@@ -6,12 +6,14 @@
  * id from outside reads it through `scopeNow`, so an old id keeps
  * answering as the scope it became. An id the tree holds is itself.
  */
-import { maybe, type Db } from '../db/db.ts';
+import type { Db } from '../db/db.ts';
+import { shared } from '../shared/held.ts';
 import { ESTATE, PAIR } from '../standards/model.ts';
 
 export async function scopeNow(db: Db, orgId: string, id: string): Promise<string> {
-  const row = await maybe<{ became: string }>(db, 'select m.became from scope_moves m where m.org_id = $1 and m.was = $2 and not exists (select 1 from scopes s where s.org_id = m.org_id and s.id = m.was)', [orgId, id]);
-  return row?.became ?? id;
+  // Held while the tree stands still (VAN-3123 point 4): a move is written with the tree.
+  const moved = await shared(db, orgId, ['scopes'], 'scope-moves', async () => new Map((await db.query<{ was: string; became: string }>('select m.was, m.became from scope_moves m where m.org_id = $1 and not exists (select 1 from scopes s where s.org_id = m.org_id and s.id = m.was)', [orgId])).map((r) => [r.was, r.became])));
+  return moved.get(id) ?? id;
 }
 
 /** The same for a standard's name: the estate, a scope, or a binding's owner and program, with the edition it names kept. */

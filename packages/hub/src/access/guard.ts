@@ -6,6 +6,7 @@
  * a steward passes it. The steward reads what matched and where.
  */
 import { queueBundleNotices } from '../bundles/notify.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -52,8 +53,7 @@ function compile(name: string): Pattern {
 
 /** A workspace's patterns, as it wrote them; none for most. */
 export async function patternNames(db: Db, workspaceId: string): Promise<string[]> {
-  const rows = await db.query<{ p: unknown }>("select settings->'sensitivePatterns' as p from workspaces where id = $1", [workspaceId]);
-  const p = rows[0]?.p;
+  const p = (await workspaceById(db, workspaceId))?.settings['sensitivePatterns'];
   return Array.isArray(p) ? p.filter((x): x is string => typeof x === 'string') : [];
 }
 

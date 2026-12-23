@@ -13,6 +13,8 @@
  * so it holds only what the reader may see.
  */
 import type { RoadmapData } from '@vantage/layout';
+import { workspaceById } from '../workspace-by-id.ts';
+import { scopeRows } from '../scopes/repo.ts';
 import type { BaseKind } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -127,7 +129,7 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   // A person's Mine and a space's Ours draw every level; a space's Ours is the work that serves it, never its members' work elsewhere.
   const deep = mode === 'mine' || (mode === 'ours' && !person);
   const tree = await treeOf(ctx.dbRead, p.orgId);
-  const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));
+  const names = new Map((await scopeRows(ctx.dbRead, p.orgId)).map((r) => [r.id, r.name]));
   // The lanes come from the place's open work, so a lane with work and no initiatives still shows.
   const lanes = await laneWork(ctx, p, reach, base, tree, names);
   const opened = q.open ? lanes.get(q.open) : undefined;
@@ -192,10 +194,10 @@ export async function mapPlaces(ctx: AppContext, p: Principal, slug: string, mod
   const place = await placeOf(ctx, p, ws, person, modeFor(mode, person));
   const { base } = await baseOf(ctx, p, place, person, modeFor(mode, person));
   const tree = await treeOf(ctx.dbRead, p.orgId);
-  const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));
+  const names = new Map((await scopeRows(ctx.dbRead, p.orgId)).map((r) => [r.id, r.name]));
   const lanes = await laneWork(ctx, p, reach, base, tree, names);
   const ids = [...new Set([...lanes.values()].flatMap((l) => l.places))];
-  const homes = new Map((await ctx.dbRead.query<Omit<Place, 'scope'> & { id: string }>('select id, program, slug, name from workspaces where id = any($1::text[])', [ids])).map((w) => [w.id, w]));
+  const homes = new Map((await Promise.all(ids.map((id) => workspaceById(ctx.dbRead, id)))).flatMap((w) => (w ? [[w.id, { id: w.id, program: w.program, slug: w.slug, name: w.name }] as const] : [])));
   // A space can serve several programs: each place holds only the items whose scope falls in its lane.
   const laneIn = (workspace: string, scope: string | null): string | undefined => {
     const home = homes.get(workspace);
@@ -212,7 +214,7 @@ export async function mapPlaces(ctx: AppContext, p: Principal, slug: string, mod
 /** The place a kind's schedule draws: the program or space its own space falls in, its items alone. */
 export async function kindPlace(ctx: AppContext, p: Principal, kind: Pick<KindRow, 'workspace_id'>): Promise<SchedulePlace> {
   const tree = await treeOf(ctx.dbRead, p.orgId);
-  const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [p.orgId])).map((r) => [r.id, r.name]));
+  const names = new Map((await scopeRows(ctx.dbRead, p.orgId)).map((r) => [r.id, r.name]));
   const w = await ctx.dbRead.query<Place & { n: string }>(
     "select w.scope, w.program, w.slug, w.name, (select count(*) from items i where i.workspace_id = w.id and i.class in ('not-started', 'in-progress')) as n from workspaces w where w.id = $1",
     [kind.workspace_id],

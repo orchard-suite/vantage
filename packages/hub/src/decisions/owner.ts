@@ -21,10 +21,15 @@ import { personByAddress } from '../auth/people.ts';
 import { normalAddress } from '../auth/address.ts';
 import { stewardOf } from '../tracking/owner.ts';
 import { once } from '../load/loader.ts';
+import { labelOf, people, requestOrg, spaces } from '../shared/facts.ts';
 
 /** The owner scope of a workspace; null when it belongs to the whole estate. */
 export async function workspaceScope(db: Db, workspaceId: string): Promise<string | null> {
+  const org = requestOrg();
+  const held = org ? (await spaces(db, org)).byId : undefined;
+  const w = held?.get(workspaceId);
   // An area sits under no scope: it is part of its space, and answers to the space's (VAN-2033).
+  if (w) return w.scope ?? (w.area_of ? (held!.get(w.area_of)?.scope ?? null) : null);
   return once(`workspace-scope\n${workspaceId}`, ['workspaces'], async () => (await maybe<{ scope: string | null }>(db, 'select coalesce(w.scope, s.scope) as scope from workspaces w left join workspaces s on s.id = w.area_of where w.id = $1', [workspaceId]))?.scope ?? null);
 }
 
@@ -128,5 +133,8 @@ export async function personNamed(db: Db, orgId: string, name: string): Promise<
 
 /** How a person is named on a record: the address their account goes by, else the name the hub shows for them. */
 export async function writerName(db: Db, userId: string): Promise<string | null> {
+  const org = requestOrg();
+  const held = org ? (await people(db, org)).byId.get(userId) : undefined;
+  if (held) return labelOf(held);
   return (await maybe<{ label: string | null }>(db, 'select coalesce(lower(email), display_name, subject) as label from users where id = $1', [userId]))?.label ?? null;
 }

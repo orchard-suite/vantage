@@ -8,6 +8,7 @@
  * A project no program names that way is left out.
  */
 import type { AppContext } from '../context.ts';
+import { scopeRows } from '../scopes/repo.ts';
 import { programOf } from '../time/charge.ts';
 import { timeSetting } from '../time/settings.ts';
 import { PREFIX } from './kinds.ts';
@@ -23,7 +24,7 @@ export async function laborOf(ctx: AppContext, orgId: string): Promise<Entity[]>
   );
   if (!costs.length) return [];
   const setting = await timeSetting(ctx.dbRead, orgId);
-  const names = new Map((await ctx.dbRead.query<{ id: string; name: string }>('select id, name from scopes where org_id = $1', [orgId])).map((s) => [s.id, s.name]));
+  const names = new Map((await scopeRows(ctx.dbRead, orgId)).map((s) => [s.id, s.name]));
   const sums = new Map<string, { program: string; month: string; currency: string; amount: number }>();
   for (const c of costs) {
     const program = programOf(setting, { projectId: c.project_id ?? c.project, projectName: c.project_name }, `${c.month}-01`, true);

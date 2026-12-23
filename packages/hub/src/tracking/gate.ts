@@ -5,6 +5,7 @@
  * A lifecycle that does not draw a move makes it impossible.
  */
 import { BUILT_IN_ROLES, type JobAct, type LifecycleMove } from '@vantage/model';
+import { workspaceById } from '../workspace-by-id.ts';
 import type { Db } from '../db/db.ts';
 import type { Role } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
@@ -123,8 +124,10 @@ export function personBarred(move: ShapedMove, item: ItemState, userId: string, 
 /** The workspaces among these that turn self approval off (`approvals.self_approve: false`, VAN-2031). */
 export async function selfApprovalOffIn(db: Db, workspaceIds: readonly string[]): Promise<Set<string>> {
   if (!workspaceIds.length) return new Set();
-  const rows = await db.query<{ id: string }>("select id from workspaces where id = any($1::text[]) and settings->'approvals'->>'self_approve' = 'false'", [[...new Set(workspaceIds)]]);
-  return new Set(rows.map((r) => r.id));
+  const ids = [...new Set(workspaceIds)];
+  const rows = await Promise.all(ids.map((id) => workspaceById(db, id)));
+  // As the database reads `settings->'approvals'->>'self_approve'`: false, written as a word or as text.
+  return new Set(rows.flatMap((w) => (w && String((w.settings['approvals'] as Record<string, unknown> | undefined)?.['self_approve']) === 'false' ? [w.id] : [])));
 }
 
 /** The people and teams each role the kind declares resolves to. */

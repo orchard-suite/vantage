@@ -30,6 +30,7 @@ import { inService } from '../in-service.ts';
 import { displayNames } from '../auth/people.ts';
 import { namesIn } from '../auth/address.ts';
 import { currentCaller } from '../audit.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
 
@@ -185,7 +186,7 @@ interface WorkspaceNotifying {
 
 async function workspaceNotifying(ctx: AppContext, workspaceId: string | null): Promise<WorkspaceNotifying> {
   if (workspaceId === null) return { slug: '', settings: {} };
-  const row = await maybe<{ slug: string; settings: Record<string, unknown> }>(ctx.db, 'select slug, settings from workspaces where id = $1', [workspaceId]);
+  const row = await workspaceById(ctx.db, workspaceId);
   const parsed = NotificationSettingsSchema.safeParse(row?.settings['notifications'] ?? {});
   if (!parsed.success) ctx.log.warn('notify.settings.invalid', { workspaceId, issues: parsed.error.issues.length });
   return { slug: row?.slug ?? '', settings: parsed.success ? parsed.data : {} };

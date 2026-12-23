@@ -17,7 +17,7 @@ import type { Ledger } from './ledger.ts';
 import type { Load } from './load.ts';
 import { processSampler, type ProcessSample } from '@vantage/connectors';
 
-export function measuredDb(db: Db, load: Load): Db {
+export function measuredDb(db: Db, load: Load, copy = false): Db {
   const outside = load.unnamed;
   /** What a transaction wrote, so a rollback forgets only those asks. */
   interface Wrote {
@@ -49,6 +49,7 @@ export function measuredDb(db: Db, load: Load): Db {
     notify: (channel, payload) => d.notify(channel, payload),
     tell: (channel, payload) => d.tell(channel, payload),
     close: () => d.close(),
+    copy,
   });
   return wrap(db);
 }
