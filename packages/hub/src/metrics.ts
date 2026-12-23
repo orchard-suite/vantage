@@ -9,7 +9,7 @@ import { metrics, type Counter, type Histogram, type Meter } from '@opentelemetr
 import type { Db } from './db/db.ts';
 import { HUB_VERSION } from './version.ts';
 import { spendByPerson } from './revise/usage.ts';
-import { line } from './sprout/slots.ts';
+import type { Line } from './sprout/slots.ts';
 import { measureCounts } from './sprout/measures.ts';
 import { monthStart } from './day.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
@@ -382,7 +382,7 @@ export function observeSproutMeasures(db: Db, meter: Meter = hubMeter()): void {
  * this copy holds and its free slots, and the line every copy lets in
  * from, its depth and how long its oldest turn has waited.
  */
-export function observeSprout(db: Db, load: () => EngineLoad, meter: Meter = hubMeter()): void {
+export function observeSprout(load: () => EngineLoad, queue: () => Promise<Line>, meter: Meter = hubMeter()): void {
   const sessions = meter.createObservableGauge('vantage.sprout.sessions', { description: 'Sprout sessions this engine copy holds, by state: working (a turn runs) or warm (kept between turns).' });
   const free = meter.createObservableGauge('vantage.sprout.slots.free', { description: 'Slots this engine copy has free for a new session.' });
   meter.addBatchObservableCallback(
@@ -399,7 +399,7 @@ export function observeSprout(db: Db, load: () => EngineLoad, meter: Meter = hub
   const orphans = meter.createObservableGauge('vantage.sprout.turns.orphaned', { description: 'Sprout turns no engine copy runs: their copy stopped or died, and none has taken them up yet. Above zero for more than a moment, a conversation reads as working with nobody working it.' });
   meter.addBatchObservableCallback(
     async (r) => {
-      const l = await line(db).catch(() => undefined);
+      const l = await queue().catch(() => undefined);
       if (!l) return;
       r.observe(depth, l.depth);
       r.observe(wait, l.waitSeconds);

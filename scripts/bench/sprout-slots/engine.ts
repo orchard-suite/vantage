@@ -15,6 +15,7 @@ import { loadConfig } from '../../../packages/hub/src/config.ts';
 import { createLogger } from '../../../packages/hub/src/log.ts';
 import { buildContext } from '../../../packages/hub/src/main.ts';
 import { observeSprout } from '../../../packages/hub/src/metrics.ts';
+import { line } from '../../../packages/hub/src/sprout/slots.ts';
 import { createSproutEngine } from '../../../packages/hub/src/sprout/engine.ts';
 import type { Session, StartSession } from '../../../packages/hub/src/sprout/session.ts';
 import { blockStart, done, init, messageStart, textDelta } from '../../../packages/hub/src/sprout/testing.ts';
@@ -111,7 +112,7 @@ const config = loadConfig();
 const log = createLogger(config.LOG_LEVEL, undefined, { service: 'vantage-hub', cmd: 'engine' });
 const ctx = await buildContext(config, log, 'engine');
 const engine = createSproutEngine(ctx, { start: standIn });
-observeSprout(ctx.db, engine.load);
+observeSprout(engine.load, () => line(ctx.db));
 await engine.start();
 process.stdout.write('ready\n');
 process.on('SIGTERM', () => {

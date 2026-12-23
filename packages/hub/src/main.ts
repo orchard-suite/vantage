@@ -11,6 +11,7 @@ import { setHubDay } from './db/hub-day.ts';
 import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
 import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeCards, observeOrders, observeSpend, observeSproutMeasures, observeSprout } from './metrics.ts';
+import { line } from './sprout/slots.ts';
 import { createSproutEngine } from './sprout/engine.ts';
 import { withHosts } from './sprout/hosted-engine.ts';
 import { sproutUpkeep } from './sprout/upkeep.ts';
@@ -252,7 +253,7 @@ export async function main(argv: string[]): Promise<number> {
     case 'engine': {
       // Sprout's sessions run here, apart from the pages people read (VAN-5033).
       const engine = withHosts(ctx, createSproutEngine(ctx), { sweep: true });
-      observeSprout(ctx.db, engine.load);
+      observeSprout(engine.load, () => line(ctx.db));
       await engine.start();
       stops.push(() => engine.stop());
       // A new version of the estate's instructions is checked, and its skills read, where Sprout runs (VAN-5042 points 14 and 16).
@@ -276,7 +277,7 @@ export async function main(argv: string[]): Promise<number> {
       const live = createLive(ctx.db, log);
       // A web copy holds the engine's front; it runs sessions itself only where one process is the whole hub.
       const sprout = sproutParts(ctx);
-      if (config.SPROUT_EMBEDDED) observeSprout(ctx.db, sprout.engine.load);
+      if (config.SPROUT_EMBEDDED) observeSprout(sprout.engine.load, () => line(ctx.db));
       await sprout.engine.start();
       const checks = config.SPROUT_EMBEDDED ? sproutUpkeep(ctx) : undefined;
       await checks?.start();
