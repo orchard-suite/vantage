@@ -58,6 +58,8 @@ export interface SharedBack {
   readonly job?: SharedJob;
   /** The model it runs on; empty is its agent template's own. */
   readonly model: string;
+  /** How hard its model thinks, where its person picked; none is the model's own. */
+  readonly effort?: string;
   /** What the chat that draws its words is, and its role in its person's conversation for the day (chat-facts.ts); Graft adds it after its template's words, before the stack. None for a job, which no chat draws. */
   readonly chat?: string;
   /** Its person's stack of instructions, as its session opens, with each part's layer, name, and version; none for a job. */
@@ -70,7 +72,7 @@ const UNLIMITED_USD = 1_000_000;
 /** One conversation on the shared host, as the runtime reads it back. Only the runtime's own agent or a Platform admin reads one: it names a person. */
 export async function sharedBack(ctx: AppContext, p: Principal, id: string): Promise<SharedBack> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
-  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null; model: string; template: string | null; persona: string | null; day: string | null }>(ctx.db, 'select user_id, host, job_run, model, template, persona, day from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
+  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null; model: string; effort: string | null; template: string | null; persona: string | null; day: string | null }>(ctx.db, 'select user_id, host, job_run, model, effort, template, persona, day from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
   const job = r.job_run ? await sharedJob(ctx, p.orgId, r.job_run) : undefined;
   const budget = job ? job.budget_usd : left(await allowance(ctx.db, ctx.config, p.orgId, r.user_id));
@@ -86,6 +88,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
     open: r.host === SHARED_HOST,
     budget_usd: usd,
     model,
+    ...(r.effort && !job ? { effort: r.effort } : {}),
     ...(job ? { job: { ...job, budget_usd: usd } } : {}),
     ...(chat ? { chat } : {}),
     ...(stack?.text ? { stack: { text: stack.text, version: stack.version, parts: stack.parts.map(({ layer, name, version }) => ({ layer, name, version })) } } : {}),

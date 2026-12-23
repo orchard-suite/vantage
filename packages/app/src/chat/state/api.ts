@@ -1,14 +1,17 @@
 /** What the chat asks of the hub about a conversation: list them, find them, start one, send on it with its files, read them back, fork it, save a secret it asked for, change its title or its place in the list, delete it. */
 import { attachmentPath, forkPath, SPROUT_API, SPROUT_SEARCH_API, type ConversationChange, type ConversationMatch, type ConversationSummary, type Send, type SproutAttachment, type SproutPlace } from '../../../../hub/src/sprout/contract.ts';
+import { picksFor, type StartPicks } from '../../../../hub/src/sprout/place-picks.ts';
 import { get, send, sendForm } from '../../lib/api.ts';
 import { hubFetch } from '../../lib/door.ts';
 
 const at = (id: string): string => `${SPROUT_API}/${encodeURIComponent(id)}`;
 
-export const startConversation = (model?: string, place?: SproutPlace): Promise<ConversationSummary> => send<ConversationSummary>('POST', SPROUT_API, place?.host ? { host: place.host, ...(place.template ? { template: place.template } : {}) } : model ? { model } : {});
+/** Starts a conversation where `place` says, else where the hub puts a new one, with every pick its place takes, in one call. */
+export const startConversation = (picks: StartPicks = {}, place?: SproutPlace): Promise<ConversationSummary> =>
+  send<ConversationSummary>('POST', SPROUT_API, { ...(place?.host ? { host: place.host, ...(place.template ? { template: place.template } : {}) } : {}), ...picksFor(place?.host, picks) });
 
-/** The person's conversation for today, made by their first message of the day, with their device's zone for a person whose day follows it. */
-export const startToday = (model?: string): Promise<ConversationSummary> => send<ConversationSummary>('POST', SPROUT_API, { today: true, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(model ? { model } : {}) });
+/** The person's conversation for today, made by their first message of the day, with their device's zone for a person whose day follows it, and its picks. */
+export const startToday = (picks: StartPicks = {}): Promise<ConversationSummary> => send<ConversationSummary>('POST', SPROUT_API, { today: true, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...picksFor('', picks) });
 
 /** Sends on a conversation; a message answers with the id it waits under. */
 export const sendOn = (id: string, what: Send): Promise<{ readonly id?: string }> => send<{ readonly id?: string }>('POST', `${at(id)}/send`, what);

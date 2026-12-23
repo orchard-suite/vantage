@@ -11,12 +11,14 @@ import { badRequest } from '../http.ts';
 import type { Usable } from '../catalog/templates.ts';
 import { openingOf, RUN_RESUMED, RUN_STARTED, STEP_OPENED } from './about.ts';
 import { onItem } from './on-item.ts';
-import type { AboutRef } from './contract.ts';
+import type { AboutRef, Effort, EventBody } from './contract.ts';
 import { advance } from './hosted.ts';
 import { firstMachine, heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { heldTemplate } from '../catalog/templates.ts';
 import { pickModel } from './model-pick.ts';
+import { openPersonas } from './persona-follow.ts';
+import { placePicks, type StartPicks } from './place-picks.ts';
 import { sproutSettings } from './settings.ts';
 import { append, createConversation, enqueue, ownConversation, type ConversationRow, type Owner } from './store.ts';
 
@@ -31,6 +33,20 @@ export interface Opening {
   /** The agent template it runs on, on the shared host: one its person holds, as the catalog said to the caller. */
   readonly template?: Usable;
   readonly zone?: string;
+  /** How hard its model thinks and the persona it follows, picked before its first message; none takes the model's own and the person's default. */
+  readonly effort?: Effort | undefined;
+  readonly persona?: string | undefined;
+}
+
+/**
+ * The events that keep a new conversation's picks, where its place takes
+ * them (place-picks.ts): a machine's agent keeps its own, so it takes none.
+ * A persona not open to its person is refused before anything is made.
+ */
+export async function pickedAtStart(ctx: AppContext, p: Principal, host: string | undefined, picks: StartPicks): Promise<EventBody[]> {
+  if (!placePicks(host).persona) return [];
+  if (picks.persona && !(await openPersonas(ctx, p)).names.includes(picks.persona)) throw badRequest(`${picks.persona} is not a persona open to you`);
+  return [...(picks.persona ? [{ kind: 'persona' as const, persona: picks.persona }] : []), ...(picks.effort ? [{ kind: 'effort' as const, effort: picks.effort }] : [])];
 }
 
 /** A conversation just started, and where it came from, for the count of conversations opened. */
@@ -107,7 +123,9 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   }
   const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
   const { model } = await pickModel(ctx, p, { pick: open.model, template: template?.name });
+  const picked = await pickedAtStart(ctx, p, host, open);
   const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(step ? { works: 'step' as const } : run ? { works: 'start' as const } : {}) } : undefined);
+  if (picked.length) await append(ctx.db, row.id, picked);
   // On a host it carries the item's key and title as its name there, and the item's facts in its first words; in the hub it says what it is about.
   if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: (host === undefined ? `About ${about.title}` : about.title).slice(0, 200) }]);
   if (about && (step || run)) {
@@ -118,7 +136,7 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   const from = run ? 'start' : open.host !== undefined && open.host !== SHARED_HOST ? 'host' : host !== undefined ? 'shared' : !open.about ? 'new' : 'item' in open.about ? (step ? 'step' : 'item') : 'run';
   ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, ...(host !== undefined ? { host } : {}), ...(open.about ? { about: 'item' in open.about ? open.about.item : open.about.run } : {}), ...(row.template ? { template: row.template } : {}), ...(step || run ? { started: true } : {}) });
   ctx.metrics.sproutOpened.add(1, { from });
-  return { row: about ? await ownConversation(ctx.db, o, row.id) : row, from };
+  return { row: about || picked.length ? await ownConversation(ctx.db, o, row.id) : row, from };
 }
 
 /**

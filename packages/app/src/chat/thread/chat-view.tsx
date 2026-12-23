@@ -15,6 +15,7 @@ import { ImageExpandContext, openExpandedImage } from '../media/expanded-image.t
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { Answer, ConversationMode, ConversationSummary, Effort, PageRef, Send, SproutAttachment, SproutPlace } from '../../../../hub/src/sprout/contract.ts';
+import type { StartPicks } from '../../../../hub/src/sprout/place-picks.ts';
 import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDismissed } from '../model/provider-status.tsx';
 import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
 import { readPersonas, useSproutPersonas, type ReadPersonas } from '../composer/persona-picker.tsx';
@@ -73,10 +74,10 @@ import { useFrame } from '../../lib/frame.ts';
 
 /** What the chat asks of the hub about a conversation. */
 export interface ChatApi extends RewindApi {
-  /** Starts a conversation, with the model the new chat picked, if it picked one. */
-  start(model?: string, place?: SproutPlace): Promise<ConversationSummary>;
-  /** Finds or makes the person's conversation for today, for the new chat that stands for it. */
-  today?(model?: string): Promise<ConversationSummary>;
+  /** Starts a conversation with every pick the new chat made, where it picked to run, in one call. */
+  start(picks?: StartPicks, place?: SproutPlace): Promise<ConversationSummary>;
+  /** Finds or makes the person's conversation for today, for the new chat that stands for it, with its picks. */
+  today?(picks?: StartPicks): Promise<ConversationSummary>;
   send(id: string, what: Send): Promise<{ readonly id?: string }>;
   /** Keeps a file on the conversation, for a message to name. */
   attach(id: string, file: File): Promise<SproutAttachment>;
@@ -248,6 +249,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const title = conversation?.title || known?.title || NEW_TITLE;
   // Only a conversation with something said in it has a session to clear.
   const freshAvailable = shown !== null && (conversation?.entries.some((e) => e.kind === 'message') ?? false);
+  // Its first message set its model, level, and persona, which it keeps: they show, locked.
+  const began = shown !== null && (freshAvailable || !!known?.sentAt || pending.some((p) => p.conversation === shown));
   const freshArmed = useFreshSessionArmed(key, freshArms) && freshAvailable;
 
   // A send the conversation now shows is no longer this view's to draw.
@@ -359,7 +362,9 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     void (async () => {
       try {
         if (on === null) {
-          const made = await (newHost ? api.start(undefined, newPlace) : today && api.today ? api.today(newModel || undefined) : api.start(newModel || undefined));
+          // Every pick goes with the start: the chat begins on them, and keeps them.
+          const picks: StartPicks = { model: newModel || undefined, effort: newEffort, persona: newPersona || undefined };
+          const made = await (today && api.today ? api.today(picks) : api.start(picks, newHost ? newPlace : undefined));
           on = made.id;
           started.current.set(made.id, made);
           // The new chat becomes this conversation in one commit, so the page never falls back to the heading.
@@ -370,20 +375,11 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
           });
           onOpen(made);
           // A new chat set to plan first starts its conversation in plan mode, before its first message.
-          // A machine's agent keeps its own mode, level, and voice: where it runs is the hub's answer, never the place the box named.
-          const inHub = !made.host;
-          if (inHub && newMode !== 'default') {
-            await api.send(made.id, { type: 'mode', mode: newMode });
-            setNewMode('default');
-          }
-          if (inHub && newEffort !== undefined) {
-            await api.send(made.id, { type: 'effort', effort: newEffort });
-            setNewEffort(undefined);
-          }
-          if (inHub && newPersona) {
-            await api.send(made.id, { type: 'persona', persona: newPersona });
-            setNewPersona('');
-          }
+          // A machine's agent keeps its own mode: where it runs is the hub's answer, never the place the box named.
+          if (!made.host && newMode !== 'default') await api.send(made.id, { type: 'mode', mode: newMode });
+          setNewMode('default');
+          setNewEffort(undefined);
+          setNewPersona('');
           setNewModel('');
         }
         // Each file goes up first, and the message names what the hub kept.
@@ -565,8 +561,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       roomy={isNewChatState}
                       mode={mode}
                       onMode={acts.changeMode}
-                      {...(modelList?.locked ? {} : { modelPicker: { models: modelList, model, effort, onModel: acts.changeModel, onEffort: acts.changeEffort } })}
-                      personaPicker={{ list: personaList, persona, onPersona: acts.changePersona }}
+                      {...(modelList?.locked ? {} : { modelPicker: { models: modelList, model, effort, locked: began, onModel: acts.changeModel, onEffort: acts.changeEffort } })}
+                      personaPicker={{ list: personaList, persona, locked: began, onPersona: acts.changePersona }}
                       hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace, standing: hostList.default } : {}) }}
                       onSend={send}
                       onStop={stop}

@@ -243,9 +243,9 @@ describe('the chat page', () => {
     expect(files.files('c1').map((file) => file.file.name)).toEqual(['notes.md']);
   });
 
-  test("a new chat's model and level go with its first message", async () => {
+  test("a new chat's picks go with its start in one step, and stay locked once its first message went", async () => {
     const models: SproutModels = { models: [{ value: 'harbor-large', name: 'Harbor Large', description: '', efforts: ['low', 'high'] }, { value: 'quay-fast', name: 'Quay Fast', description: '', efforts: ['low', 'high'] }], default: 'harbor-large', reach: { state: 'ready', checkedAt: '2026-01-05T09:00:00.000Z' } };
-    const { h } = mount({ models });
+    const { h } = mount({ models, personas: { personas: ['shopkeeper', 'clerk'], follows: 'shopkeeper' }, hosts: { hosts: [], default: { host: 'sandbox' } } });
     await settle();
     fireEvent.click(page().getByRole('button', { name: 'Model: Harbor Large' }));
     await settle();
@@ -253,12 +253,19 @@ describe('the chat page', () => {
     await settle();
     fireEvent.click(page().getByRole('radio', { name: 'High' }));
     await settle();
-    expect(page().getByRole('button', { name: 'Model: Quay Fast, High thinking' })).toBeTruthy();
+    fireEvent.click(page().getByRole('button', { name: 'Persona: shopkeeper' }));
+    await settle();
+    fireEvent.click(page().getByRole('menuitemradio', { name: 'clerk' }));
+    await settle();
     expect(h.calls).toEqual([]);
-    await type('Plan the move');
+    await type('Count the stock');
     fireEvent.click(page().getByRole('button', { name: 'Submit message' }));
     await settle();
-    expect(h.calls.slice(0, 2)).toEqual(['start quay-fast', 'effort c1 high']);
+    // One start carries every pick: none is sent alone, and none can change after it.
+    expect(h.calls).toEqual(['start quay-fast high as clerk', 'send c1 Count the stock']);
+    expect(page().getByRole('note', { name: 'Model: Quay Fast, High thinking, set when the chat began' })).toBeTruthy();
+    expect(page().getByRole('note', { name: 'Persona: clerk, set when the chat began' })).toBeTruthy();
+    expect(page().queryByRole('button', { name: /^(Model|Persona):/ })).toBeNull();
   });
 
 });

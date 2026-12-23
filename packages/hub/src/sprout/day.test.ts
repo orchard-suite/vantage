@@ -36,14 +36,16 @@ async function hub(env: Record<string, string> = {}) {
 describe("a person's conversation for the day", () => {
   test('the first message of the day makes it, and every later one that day finds the same one', async () => {
     const { call } = await hub();
-    const first = await call(SPROUT_API, 'POST', { today: true });
+    const first = await call(SPROUT_API, 'POST', { today: true, effort: 'high', persona: 'default' });
     expect(first.status).toBe(201);
     const made = first.body as unknown as ConversationSummary;
+    // It begins on the picks its first message carried, and a later one keeps them.
+    expect(made).toMatchObject({ effort: 'high', persona: 'default' });
     expect(made.day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(made.title).toBe(dayTitle(made.day!));
-    const again = await call(SPROUT_API, 'POST', { today: true });
+    const again = await call(SPROUT_API, 'POST', { today: true, effort: 'low' });
     expect(again.status).toBe(200);
-    expect(again.body['id']).toBe(made.id);
+    expect(again.body).toMatchObject({ id: made.id, effort: 'high' });
     // A one-off is still a conversation of its own, with no day.
     const once = (await call(SPROUT_API, 'POST', {})).body as unknown as ConversationSummary;
     expect(once.day).toBeUndefined();

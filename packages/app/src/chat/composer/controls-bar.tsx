@@ -1,14 +1,16 @@
 // upstream: t3code composer.controls@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 // upstream: t3code apps/web/src/components/chat/ComposerControlsBar.tsx@26b1b48a743ceaf7d83c5de478b10f87448b4bfd
 /**
- * The controls under the box: where the conversation runs (Sprout's own,
- * ORC-0077), then the model picker, then the persona
- * picker, then the plan mode block, then a menu that holds the block once the row is too narrow for
+ * The controls under the box: where the conversation runs, once its
+ * person picked a machine of their own (ORC-0077), then the model picker,
+ * with how hard it thinks, then the persona picker, each where its place
+ * takes it (place-picks.ts), then the plan mode block, then a menu that holds the block once the row is too narrow for
  * it. The same row shows in the open box's footer and, on a phone, under
  * the folded box. Sprout's one mode is plan mode, so its block always
  * shows; T3's permissions chip, which hides at the default, has no match.
  */
 import type { ConversationMode } from '../../../../hub/src/sprout/contract.ts';
+import { placePicks } from '../../../../hub/src/sprout/place-picks.ts';
 import { ModelPicker, type ModelPickerProps } from '../model/model-picker.tsx';
 import { PersonaPicker, type PersonaPickerProps } from './persona-picker.tsx';
 import { HostPicker, type HostPickerProps } from './host-picker.tsx';
@@ -43,7 +45,7 @@ export function ComposerControlsBar({ modelPicker, personaPicker, hostPicker, pi
   readonly modelPicker: ModelPickerProps | undefined;
   /** The persona the conversation follows, beside the model (VAN-5046). */
   readonly personaPicker?: PersonaPickerProps | undefined;
-  /** Where the conversation runs (ORC-0077). On a machine of the person's own, the model, the persona, and the mode are that machine's agent's, so none shows. */
+  /** Where the conversation runs (ORC-0077). A place shows only the picks it takes: on a machine of the person's own, the model, the persona, and the mode are that machine's agent's, so none shows. */
   readonly hostPicker?: HostPickerProps | undefined;
   readonly pickerOpen: boolean;
   readonly onPickerOpenChange: (open: boolean) => void;
@@ -57,13 +59,15 @@ export function ComposerControlsBar({ modelPicker, personaPicker, hostPicker, pi
   readonly iconOnlyBlockCount: number;
 }) {
   const { hiddenBlockCount, hiddenBlockIds, overflowShowsPermissions } = resolveComposerControlsOwnership({ matchesDefault: false, collapsed, measuredHiddenBlockCount });
+  const takes = placePicks(hostPicker?.host);
+  // Plan mode is the hub's own: a host runs none.
   const hosted = !!hostPicker?.host;
   const blocks = hosted ? [] : [{ id: 'mode', content: <ConversationModeToggle mode={mode} onChange={onMode} shortcut={!overflowShowsPermissions} /> }];
   return (
     <>
       {hostPicker ? <HostPicker {...hostPicker} hidden={hidden} /> : null}
-      {modelPicker && !hosted ? <ModelPicker {...modelPicker} open={pickerOpen && !hidden} onOpenChange={onPickerOpenChange} /> : null}
-      {personaPicker && !hosted ? <PersonaPicker {...personaPicker} hidden={hidden} /> : null}
+      {modelPicker && takes.model ? <ModelPicker {...modelPicker} open={pickerOpen && !hidden} onOpenChange={onPickerOpenChange} /> : null}
+      {personaPicker && takes.persona ? <PersonaPicker {...personaPicker} hidden={hidden} /> : null}
       {blocks.map((block, index) => {
         const blockHidden = index >= blocks.length - hiddenBlockCount;
         const iconOnly = index >= blocks.length - iconOnlyBlockCount;

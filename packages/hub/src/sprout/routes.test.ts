@@ -9,6 +9,7 @@ import { ATTACHMENT_MAX_BYTES, PAGE_LIMITS, pagePath, parseEvent, SHOW_TOOLS, SP
 import { PAGE_HEADER } from '../web/app-paths.ts';
 import type { Control, SproutEngine } from './engine.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
+import { PICKED_AT_START } from './place-picks.ts';
 import { PAGE_POLICY } from './page.ts';
 
 const ADA = { 'x-forwarded-user': 'ada@example.com' };
@@ -168,19 +169,28 @@ describe("Sprout's routes", () => {
     expect((await h.call(ADA, path, 'POST', { type: 'stop' })).status).toBe(202);
     expect((await h.call(ADA, path, 'POST', { type: 'stop', force: true })).status).toBe(202);
     expect((await h.call(ADA, path, 'POST', { type: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } })).status).toBe(202);
-    expect((await h.call(ADA, path, 'POST', { type: 'model', model: 'claude-other' })).status).toBe(200);
+    // The chat began on its model, level, and persona, and keeps them; its mode still changes.
+    for (const pick of [{ type: 'model', model: 'claude-other' }, { type: 'effort', effort: 'high' }, { type: 'persona', persona: 'clerk' }]) {
+      const late = await h.call(ADA, path, 'POST', pick);
+      expect(late.status).toBe(409);
+      expect(late.body['error']).toBe(PICKED_AT_START);
+    }
     expect((await h.call(ADA, path, 'POST', { type: 'mode', mode: 'plan' })).status).toBe(200);
-    expect((await h.call(ADA, path, 'POST', { type: 'effort', effort: 'high' })).status).toBe(200);
     expect((await h.call(ADA, path, 'POST', { type: 'effort', effort: 'loud' })).status).toBe(400);
     expect((await h.call(ADA, path, 'POST', { type: 'shout' })).status).toBe(400);
     expect((await h.call(ADA, path, 'POST', { type: 'send', text: '   ' })).status).toBe(400);
-    expect(h.engine.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'stop', force: true }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }, { kind: 'model', model: 'claude-other' }, { kind: 'mode', mode: 'plan' }, { kind: 'effort', effort: 'high' }]);
-    expect((await h.call(ADA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ model: 'claude-other', mode: 'plan', effort: 'high', seq: 8 });
+    expect(h.engine.controls.map((x) => x.c)).toEqual([{ kind: 'stop' }, { kind: 'stop', force: true }, { kind: 'answer', ask: 'a1', answer: { answers: { 'Which?': 'North' } } }, { kind: 'mode', mode: 'plan' }]);
+    expect((await h.call(ADA, `${SPROUT_API}/${c.id}`)).body).toMatchObject({ mode: 'plan', seq: 6 });
     const history = (await h.call(ADA, `${SPROUT_API}/${c.id}/history`)).body['events'] as ConversationEvent[];
-    expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.dropped', 'queue.edited', 'queue.dropped', 'model', 'mode', 'effort']);
-    // Back to the model's own level: the summary names none.
-    expect((await h.call(ADA, path, 'POST', { type: 'effort', effort: null })).status).toBe(200);
-    expect((await h.call(ADA, `${SPROUT_API}/${c.id}`)).body['effort']).toBeUndefined();
+    expect(history.map((e) => e.kind)).toEqual(['queued', 'queued', 'queue.dropped', 'queue.edited', 'queue.dropped', 'mode']);
+    // Before its first message a conversation still takes a pick, and back to the model's own level the summary names none.
+    const fresh = await h.open(ADA);
+    const at = `${SPROUT_API}/${fresh.id}/send`;
+    expect((await h.call(ADA, at, 'POST', { type: 'model', model: 'claude-other' })).status).toBe(200);
+    expect((await h.call(ADA, at, 'POST', { type: 'effort', effort: 'high' })).status).toBe(200);
+    expect((await h.call(ADA, `${SPROUT_API}/${fresh.id}`)).body).toMatchObject({ model: 'claude-other', effort: 'high' });
+    expect((await h.call(ADA, at, 'POST', { type: 'effort', effort: null })).status).toBe(200);
+    expect((await h.call(ADA, `${SPROUT_API}/${fresh.id}`)).body['effort']).toBeUndefined();
   });
 
   test('a person reads the models they may pick, asked of Claude Code once and kept or again on Refresh; one that cannot be read says why', async () => {
