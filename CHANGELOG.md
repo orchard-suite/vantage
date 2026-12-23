@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.0.0](https://github.com/orchard-suite/vantage/compare/v7.187.2...v8.0.0) (2026-12-23)
+
+### ⚠ BREAKING CHANGES
+
+* **vantage:** run every sprout chat on a host ([c7e7f1c](https://github.com/orchard-suite/vantage/commit/c7e7f1c5b316919a3ccc73e2c77c88fd563bdb5e))
+  * the engine command and SPROUT_EMBEDDED are gone, and the chart's engine block is ignored. Drop SPROUT_EMBEDDED, SPROUT_SLOTS, SPROUT_CACHE, SPROUT_IDLE_SECONDS, SPROUT_DRAIN_SECONDS, and SPROUT_PERSON_SESSIONS from a deployment, and move engine.hostedPerPerson and engine.turn to sprout. Name an agent template in Sprout's settings (hosts.template) so people can chat.
+
+### Features
+
+* **vantage:** run every sprout chat on a host ([c7e7f1c](https://github.com/orchard-suite/vantage/commit/c7e7f1c5b316919a3ccc73e2c77c88fd563bdb5e))
+
 ## [7.187.2](https://github.com/orchard-suite/vantage/compare/v7.187.1...v7.187.2) (2026-12-23)
 
 ### Bug Fixes
