@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.168.1](https://github.com/orchard-suite/vantage/compare/v7.168.0...v7.168.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** ask no done question of a mended item ([009513c](https://github.com/orchard-suite/vantage/commit/009513caa41b44a71e75534c2a15c563ec99c72c))
+
 ## [7.168.0](https://github.com/orchard-suite/vantage/compare/v7.167.3...v7.168.0) (2026-12-23)
 
 ### Features
