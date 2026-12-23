@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.162.0](https://github.com/orchard-suite/vantage/compare/v7.161.24...v7.162.0) (2026-12-23)
+
+### Features
+
+* **vantage:** time a finished run with the meter ([336f63c](https://github.com/orchard-suite/vantage/commit/336f63c877b2eca0970b52e05ef9407d6a6fe09d))
+
 ## [7.161.24](https://github.com/orchard-suite/vantage/compare/v7.161.23...v7.161.24) (2026-12-23)
 
 ### Bug Fixes
