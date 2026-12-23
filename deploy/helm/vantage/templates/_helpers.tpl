@@ -125,6 +125,10 @@ app.kubernetes.io/component: {{ .component }}
 {{- end }}
 - name: DB_POOL
   value: {{ .Values.database.pool | quote }}
+- name: DB_CORES
+  value: {{ .Values.database.cores | quote }}
+- name: DB_PROCESSES
+  value: {{ include "vantage.processes" . | quote }}
 - name: DB_STATEMENT_LIMITS
   value: {{ .Values.database.statementLimits | quote }}
 - name: DB_WAIT_LIMITS
@@ -351,4 +355,20 @@ waitSeconds: {{ int (default 10 $s.waitSeconds) }}
 {{/* Not empty when any lane scales with KEDA. */}}
 {{- define "vantage.kedaLanes" -}}
 {{- range .Values.worker.lanes }}{{ if eq ((.scaling | default dict).mode | default "fixed") "keda" }}keda{{ end }}{{ end }}
+{{- end -}}
+
+{{/* The most pods of each role the hub runs, DB_PROCESSES: each pod's share of the database is sized for them all. */}}
+{{- define "vantage.processes" -}}
+{{- $web := ternary .Values.web.autoscaling.maxReplicas .Values.web.replicas .Values.web.autoscaling.enabled }}
+{{- $worker := 0 }}
+{{- if .Values.worker.lanes }}
+{{- range .Values.worker.lanes }}
+{{- $s := include "vantage.laneScaling" (dict "root" $ "lane" .) | fromYaml }}
+{{- $worker = add $worker (ternary $s.replicas $s.max (eq $s.mode "fixed")) }}
+{{- end }}
+{{- else }}
+{{- $worker = ternary .Values.worker.autoscaling.maxReplicas .Values.worker.replicas .Values.worker.autoscaling.enabled }}
+{{- end }}
+{{- $engine := ternary .Values.engine.replicas 0 (eq (include "vantage.engine" .) "true") }}
+{{- printf "web=%d,worker=%d,engine=%d" (int $web) (int $worker) (int $engine) }}
 {{- end -}}

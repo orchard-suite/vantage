@@ -16,6 +16,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ReservedSql, Sql } from 'postgres';
+import { KINDS, type Kind, type Share } from './shares.ts';
 
 /** The most connections one unit of work holds at once. */
 export const PER_UNIT = 2;
@@ -52,23 +53,69 @@ export function givenUp(err: unknown): 'stopped' | 'busy' | undefined {
   return code === '57014' ? 'stopped' : code === 'POOL_WAIT' ? 'busy' : undefined;
 }
 
+/** How a pool's connections are split among its kinds of caller (shares.ts), and the kind that asks now. */
+export interface Split {
+  readonly share: Share;
+  readonly kind: () => Kind;
+}
+
+interface Waiter {
+  readonly kind: Kind;
+  readonly at: number;
+  go(): void;
+}
+
 /**
  * Hands out the pool's connections in turn, as many at once as the pool
  * holds, so a wait for one is timed: the driver would queue it unseen,
- * and the wait would read as the statement's own time.
+ * and the wait would read as the statement's own time. With a split, a
+ * kind takes one only while it holds fewer than its ceiling and the free
+ * ones outnumber what the other kinds are still owed of their floors; a
+ * freed one goes first to the kind furthest under its floor, then to the
+ * longest wait.
  */
-export function turns(max: number, onWait?: (ms: number) => void): Turns {
+export function turns(max: number, onWait?: (ms: number) => void, split?: Split): Turns {
+  const share: Share = split?.share ?? { max, floors: { people: 0, agents: 0, in: 0, background: 0 }, ceilings: { people: max, agents: max, in: max, background: max } };
+  const held: Record<Kind, number> = { people: 0, agents: 0, in: 0, background: 0 };
   let free = max;
-  const waiting: (() => void)[] = [];
+  const waiting: Waiter[] = [];
+  const owed = (but: Kind): number => KINDS.reduce((s, k) => (k === but ? s : s + Math.max(0, share.floors[k] - held[k])), 0);
+  const may = (k: Kind): boolean => held[k] < share.ceilings[k] && free > owed(k);
+  const grant = (): void => {
+    for (;;) {
+      let best: Waiter | undefined;
+      for (const w of waiting) {
+        if (!may(w.kind)) continue;
+        const under = share.floors[w.kind] - held[w.kind];
+        const bestUnder = best ? share.floors[best.kind] - held[best.kind] : -Infinity;
+        if (!best || under > bestUnder || (under === bestUnder && w.at < best.at)) best = w;
+      }
+      if (!best) return;
+      waiting.splice(waiting.indexOf(best), 1);
+      best.go();
+    }
+  };
   const take = async (waitMs?: number): Promise<() => void> => {
-    if (free > 0) free--;
-    else {
+    const kind = split?.kind() ?? 'people';
+    if (may(kind)) {
+      held[kind]++;
+      free--;
+    } else {
       const at = performance.now();
       try {
         await new Promise<void>((resolve, reject) => {
-          const timer = waitMs === undefined ? undefined : setTimeout(() => (waiting.splice(waiting.indexOf(go), 1), reject(new PoolWait(waitMs))), waitMs);
-          const go = (): void => (clearTimeout(timer), resolve());
-          waiting.push(go);
+          const timer = waitMs === undefined ? undefined : setTimeout(() => (waiting.splice(waiting.indexOf(w), 1), reject(new PoolWait(waitMs))), waitMs);
+          const w: Waiter = {
+            kind,
+            at,
+            go: () => {
+              clearTimeout(timer);
+              held[kind]++;
+              free--;
+              resolve();
+            },
+          };
+          waiting.push(w);
         });
       } finally {
         onWait?.(performance.now() - at);
@@ -78,9 +125,9 @@ export function turns(max: number, onWait?: (ms: number) => void): Turns {
     return () => {
       if (given) return;
       given = true;
-      const next = waiting.shift();
-      if (next) next();
-      else free++;
+      held[kind]--;
+      free++;
+      grant();
     };
   };
   return {

@@ -4097,7 +4097,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   sentence, an agent and an API caller a 503 that says to try again in
   a few seconds, and the Health room counts both for each kind of work,
   with a check that goes red at one. A command that runs once, such as
-  a release's migrate, keeps its own limits.
+  a release's migrate, keeps its own limits. A request is its kind from
+  the moment its caller is known, so a check-in waits and stops as a
+  check-in.
+- **Each kind of caller has its share of the database.** The whole hub
+  holds three connections for each of its database's cores, and each
+  process takes its share, sized for the most processes of each role the
+  hub runs, so the sum the database sees stays the same as processes are
+  added (VAN-3123). Of the hub's connections, people's pages keep 30%,
+  agents' calls 15%, check-ins and sources 15%, and 15% more is room the
+  three borrow; workers hold 15% and engines 10%. In a web process each
+  of the three keeps its floor and borrows what is free up to the floors
+  of the others, and a freed connection goes first to the kind furthest
+  under its floor, then to the longest wait. Background work holds one
+  connection of a web process at most, and a worker's or an engine's own
+  small share, so a job never takes a connection a page is owed. The
+  Health room shows each kind's wait for a connection beside its share.
 - **A write costs what changed.** A document save reads the other
   documents its pages name, and their files, in a few statements and
   together, however many it names; a version's files and a workspace's
