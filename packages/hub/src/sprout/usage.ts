@@ -61,6 +61,11 @@ export interface TurnEnd extends TurnUse {
 /** Keeps a turn's use, and tells the counters and the log of it. */
 export async function keepTurn(ctx: AppContext, t: TurnEnd): Promise<void> {
   await recordTurn(ctx.db, t);
+  countTurn(ctx, t);
+}
+
+/** Tells the counters and the log of a turn whose use is kept. */
+export function countTurn(ctx: Pick<AppContext, 'metrics' | 'log'>, t: TurnEnd): void {
   const { model, outcome, tokens, costUsd, ms, limit } = t;
   const [resumed, outside] = [t.resumed ?? false, t.outside ?? false];
   ctx.metrics.sproutTurns.add(1, { outcome, model, resumed, outside });

@@ -17,7 +17,7 @@ export type { Ability } from '@vantage/host/contract';
 export const SHARED_PLACE = 'sandbox';
 
 /** What the hub carries to a host of what a host may name: each other ability waits on the hub to carry it. */
-export const CARRIED: readonly Ability[] = ['model', 'effort', 'persona'];
+export const CARRIED: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'secrets', 'model', 'effort', 'persona'];
 
 /** What a conversation in the hub can do: all of it, in the hub's own engine. */
 export const HUB_PLACE: readonly Ability[] = ABILITIES;

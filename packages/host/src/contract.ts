@@ -70,10 +70,10 @@ interface Opens extends Named {
 export type Command =
   /** Opens a conversation in a new session. One that is open already answers as it stands. */
   | (Opens & { readonly do: 'start' })
-  /** Opens a conversation in a session the host kept: it goes on knowing what was said. */
-  | (Opens & { readonly do: 'resume'; readonly session: string })
-  /** One message of the person's, which begins the turn the hub named, with the files it carries, to a host that named `files`. Refused while a turn runs: the hub keeps the line. */
-  | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string; readonly files?: readonly HostFile[] })
+  /** Opens a conversation in a session the host kept: it goes on knowing what was said, or, to a host that named `rewind`, from an earlier point of it, or of another conversation's, to one that named `fork`. */
+  | (Opens & { readonly do: 'resume'; readonly session: string; readonly from?: ResumeFrom })
+  /** One message of the person's, which begins the turn the hub named, with the files it carries, to a host that named `files`, and what its turn may take, to one that named `limits`. Refused while a turn runs: the hub keeps the line. */
+  | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string; readonly files?: readonly HostFile[]; readonly limits?: TurnLimits })
   /** One message of the person's into the turn under way, which the agent reads as an instruction between its steps (ORC-0077 point 12). Refused as `no-turn` when that turn is not running. */
   | (Named & { readonly do: 'steer'; readonly turn: string; readonly message: string; readonly words: string })
   /** The person's answer to the question the agent asked in `call` (an `asked` event): the turn goes on with it. Refused as `no-turn` when no question waits on that call. */
@@ -101,8 +101,22 @@ export interface HostFile {
   readonly path: string;
 }
 
+/** What one turn may take: model spend in US dollars, and tool calls. A turn past either ends, and its end says which. */
+export interface TurnLimits {
+  readonly usd: number;
+  readonly steps: number;
+}
+
+/** Where a resume goes on from: a point of the session, the newest entry a turn wrote (`point` on its end), and for a side conversation the conversation whose session it goes on from, in a session of its own. */
+export interface ResumeFrom {
+  /** The entry to go on after; none goes on in a new session that knows nothing said. */
+  readonly at: string | null;
+  /** The conversation whose session this one goes on from. */
+  readonly fork?: string;
+}
+
 /** Each field of a command that only a host that named an ability is sent, by verb. */
-const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { send: { files: 'files' } };
+const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { send: { files: 'files', limits: 'limits' }, resume: { from: 'rewind' } };
 
 /** A command as a host that names `can` takes it: each field it did not name an ability for is left out. */
 export function fitTo<C extends { readonly do: Verb }>(command: C, can: readonly Ability[]): C {
@@ -150,13 +164,22 @@ export interface HostQuestion {
   readonly multiSelect: boolean;
 }
 
-/** What the agent waits on its person for: answers to its questions, or a yes to the plan it proposed. */
-export type HostAsk = { readonly kind: 'question'; readonly questions: readonly HostQuestion[] } | { readonly kind: 'plan'; readonly plan: string };
+/**
+ * What the agent waits on its person for: answers to its questions, a yes to
+ * the plan it proposed, or, from a host that named `secrets`, a secret its
+ * person types into a private card, which the hub stores under `name` where
+ * the agent never reads it.
+ */
+export type HostAsk =
+  | { readonly kind: 'question'; readonly questions: readonly HostQuestion[] }
+  | { readonly kind: 'plan'; readonly plan: string }
+  | { readonly kind: 'secret'; readonly name: string; readonly label: string; readonly reason: string };
 
-/** The person's answer: each question's text to its answer, or a yes or no to a plan; `note` is their own words beside it. */
+/** The person's answer: each question's text to its answer, a yes or no to a plan, or whether a secret was stored, never its value; `note` is their own words beside it. */
 export interface HostAnswer {
   readonly answers?: Readonly<Record<string, string>>;
   readonly allow?: boolean;
+  readonly saved?: boolean;
   readonly note?: string;
 }
 
@@ -181,13 +204,26 @@ export type HostEvent =
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
   /** The agent waits on its person, in the tool call `call`, until an `answer` names it or the turn ends. */
   | { readonly kind: 'asked'; readonly turn: string; readonly call: string; readonly ask: HostAsk }
-  | { readonly kind: 'turn.ended'; readonly turn: string; readonly outcome: Outcome; readonly model: string; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string }
+  /** `point` is the newest entry of the session the turn wrote, where a resume may go on from; `limit` the limit that ended it; `resumable` a turn the host cut short, which its person may go on with. */
+  | { readonly kind: 'turn.ended'; readonly turn: string; readonly outcome: Outcome; readonly model: string; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly point?: string; readonly limit?: LimitHit; readonly resumable?: true }
+  /** The agent's guess at its person's next message. */
+  | { readonly kind: 'suggestion'; readonly turn: string; readonly text: string }
+  /** Work the agent handed a subagent or a command in the background, and its end. */
+  | { readonly kind: 'task.started'; readonly task: string; readonly description: string; readonly call?: string; readonly background: boolean }
+  | { readonly kind: 'task.ended'; readonly task: string; readonly status: 'completed' | 'failed' | 'stopped'; readonly summary: string }
+  /** The session's context was compacted: by the agent at its ceiling, or by a command. */
+  | { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number }
+  /** The model's usage limits for the credential the host spends, when they change. */
+  | { readonly kind: 'limits'; readonly status: 'allowed' | 'allowed_warning' | 'rejected'; readonly window?: string; readonly used?: number; readonly resetsAt?: string }
   /** A steer's message: the agent read it in the turn (`taken`), or let it go unread, and the hub sends it as the next turn. */
   | { readonly kind: 'steered'; readonly message: string; readonly taken: boolean }
   /** The session's process is gone: a stop ended it, it rested too long, or it fell over. The next message needs a resume. */
   | { readonly kind: 'session.ended'; readonly why: 'stopped' | 'idle' | 'exited'; readonly error?: string };
 
 export type HostEventKind = HostEvent['kind'];
+
+/** The limit that ended a turn. */
+export type LimitHit = 'cost' | 'steps';
 
 /** An event of a kind this side does not know, from a host of a newer release: the hub passes over it and keeps its place. */
 export interface PassedEvent {
@@ -253,9 +289,9 @@ function commandFits(o: Fields): boolean {
     case 'start':
       return filled(o, 'person') && str(o, 'name');
     case 'resume':
-      return filled(o, 'person') && str(o, 'name') && filled(o, 'session');
+      return filled(o, 'person') && str(o, 'name') && filled(o, 'session') && (o['from'] === undefined || isFrom(o['from']));
     case 'send':
-      return filled(o, 'turn') && filled(o, 'message') && str(o, 'words') && (o['files'] === undefined || (Array.isArray(o['files']) && o['files'].every(isFile)));
+      return filled(o, 'turn') && filled(o, 'message') && str(o, 'words') && (o['files'] === undefined || (Array.isArray(o['files']) && o['files'].every(isFile))) && (o['limits'] === undefined || isLimits(o['limits']));
     case 'steer':
       return filled(o, 'turn') && filled(o, 'message') && str(o, 'words');
     case 'answer':
@@ -273,6 +309,9 @@ function commandFits(o: Fields): boolean {
 /** A file by its path at the hub; one that carries its bytes is no file of this contract. */
 const isFile = (v: unknown): boolean => isObject(v) && filled(v, 'name') && str(v, 'type') && count(v, 'size') && filled(v, 'path') && String(v['path']).startsWith('/') && !('data' in v);
 
+const isFrom = (v: unknown): boolean => isObject(v) && (v['at'] === null || filled(v, 'at')) && (v['fork'] === undefined || filled(v, 'fork'));
+const isLimits = (v: unknown): boolean => isObject(v) && num(v, 'usd') && (v['usd'] as number) >= 0 && count(v, 'steps');
+
 /** Reads one command off the wire; anything that is not one, whole, answers undefined. */
 export function parseCommand(line: string): Command | undefined {
   const o = json(line);
@@ -288,11 +327,13 @@ export function frameId(line: string): string {
 const isQuestion = (v: unknown): boolean =>
   isObject(v) && filled(v, 'question') && str(v, 'header') && typeof v['multiSelect'] === 'boolean' && Array.isArray(v['options']) && v['options'].every((x) => isObject(x) && str(x, 'label') && str(x, 'description'));
 const isAsk = (v: unknown): boolean =>
-  isObject(v) && ((v['kind'] === 'question' && Array.isArray(v['questions']) && v['questions'].length > 0 && v['questions'].every(isQuestion)) || (v['kind'] === 'plan' && str(v, 'plan')));
+  isObject(v) &&
+  ((v['kind'] === 'question' && Array.isArray(v['questions']) && v['questions'].length > 0 && v['questions'].every(isQuestion)) || (v['kind'] === 'plan' && str(v, 'plan')) || (v['kind'] === 'secret' && filled(v, 'name') && filled(v, 'label') && str(v, 'reason')));
 const isAnswer = (v: unknown): boolean =>
   isObject(v) &&
   (v['answers'] === undefined || (isObject(v['answers']) && Object.values(v['answers']).every((x) => typeof x === 'string'))) &&
   (v['allow'] === undefined || typeof v['allow'] === 'boolean') &&
+  (v['saved'] === undefined || typeof v['saved'] === 'boolean') &&
   optStr(v, 'note');
 const isTokens = (v: unknown): boolean => isObject(v) && num(v, 'input') && num(v, 'output') && num(v, 'cacheRead') && num(v, 'cacheWrite');
 const isTodo = (v: unknown): boolean => isObject(v) && str(v, 'content') && str(v, 'activeForm') && ['pending', 'in_progress', 'completed'].includes(String(v['status']));
@@ -313,7 +354,17 @@ function eventFits(o: Fields): boolean {
     case 'asked':
       return filled(o, 'turn') && filled(o, 'call') && isAsk(o['ask']);
     case 'turn.ended':
-      return filled(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error');
+      return filled(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && optStr(o, 'point') && (o['limit'] === undefined || o['limit'] === 'cost' || o['limit'] === 'steps') && (o['resumable'] === undefined || o['resumable'] === true);
+    case 'suggestion':
+      return filled(o, 'turn') && filled(o, 'text');
+    case 'task.started':
+      return filled(o, 'task') && str(o, 'description') && optStr(o, 'call') && typeof o['background'] === 'boolean';
+    case 'task.ended':
+      return filled(o, 'task') && ['completed', 'failed', 'stopped'].includes(String(o['status'])) && str(o, 'summary');
+    case 'compacted':
+      return (o['trigger'] === 'manual' || o['trigger'] === 'auto') && count(o, 'before') && (o['after'] === undefined || count(o, 'after'));
+    case 'limits':
+      return ['allowed', 'allowed_warning', 'rejected'].includes(String(o['status'])) && optStr(o, 'window') && (o['used'] === undefined || num(o, 'used')) && optStr(o, 'resetsAt');
     case 'steered':
       return filled(o, 'message') && typeof o['taken'] === 'boolean';
     case 'session.ended':
@@ -323,7 +374,7 @@ function eventFits(o: Fields): boolean {
   }
 }
 
-const KNOWN: ReadonlySet<string> = new Set<HostEventKind>(['turn.started', 'text', 'thinking', 'tool.started', 'tool.ended', 'todos', 'asked', 'turn.ended', 'steered', 'session.ended']);
+const KNOWN: ReadonlySet<string> = new Set<HostEventKind>(['turn.started', 'text', 'thinking', 'tool.started', 'tool.ended', 'todos', 'asked', 'turn.ended', 'steered', 'session.ended', 'suggestion', 'task.started', 'task.ended', 'compacted', 'limits']);
 
 function replyFits(o: Fields): boolean {
   if (!str(o, 're')) return false;

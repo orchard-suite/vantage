@@ -82,8 +82,8 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 | `do` | More fields | What the host does |
 |---|---|---|
 | `start` | `person`, `name`, `template` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
-| `resume` | `person`, `name`, `session`, `template` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. |
-| `send` | `turn`, `message`, `words`, `files` | Hands the agent one message, with the files it carries, to a host that named `files`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
+| `resume` | `person`, `name`, `session`, `template`, `from` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
+| `send` | `turn`, `message`, `words`, `files`, `limits` | Hands the agent one message, with the files it carries, to a host that named `files`, and what its turn may take, to one that named `limits`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
 | `answer` | `call`, `answer` | The person's answer to the question the agent asked in `call` (an `asked` event). The turn goes on with it. |
 | `interrupt` | | Stops the turn under way. The session stays open. |
@@ -154,10 +154,15 @@ host drops, it sends `stream` with that place and takes what it missed.
 | `text` | `turn`, `block`, `delta` | More of the answer's text. `block` counts the answer's parts from 0. |
 | `thinking` | `turn`, `block`, `delta` | More of the answer's thinking. |
 | `tool.started` | `turn`, `call`, `name`, `input`, `parent` | A tool call. `parent`, when present, is the call of the subagent it runs under. |
-| `tool.ended` | `call`, `output`, `error`, `pictures` | The call ended. `output` is text, cut where it is very long. `pictures` are those the tool handed the agent, each a file at the hub. |
+| `tool.ended` | `call`, `output`, `error`, `pictures` | The call ended. `output` is text, cut where it is very long. `pictures` are those the tool handed the agent, each a file at the hub (see No bytes on the line). |
 | `todos` | `turn`, `todos` | The agent's list of what it is doing. |
-| `asked` | `turn`, `call`, `ask` | The agent waits on its person, in the tool call `call`: `ask` is `{"kind": "question", "questions": [...]}`, each with `question`, `header`, `options` (each a `label` and a `description`), and `multiSelect`; or `{"kind": "plan", "plan": "..."}`. |
-| `turn.ended` | `turn`, `outcome`, `model`, `tokens`, `costUsd`, `ms`, `error` | The turn ended: `done`, `stopped` by an interrupt or a stop, or `failed` with `error`. |
+| `asked` | `turn`, `call`, `ask` | The agent waits on its person, in the tool call `call`: `ask` is `{"kind": "question", "questions": [...]}`, each with `question`, `header`, `options` (each a `label` and a `description`), and `multiSelect`; or `{"kind": "plan", "plan": "..."}`; or, from a host that named `secrets`, `{"kind": "secret", "name": "...", "label": "...", "reason": "..."}` (see A secret for the agent). |
+| `turn.ended` | `turn`, `outcome`, `model`, `tokens`, `costUsd`, `ms`, `error`, `point`, `limit`, `resumable` | The turn ended: `done`, `stopped` by an interrupt or a stop, or `failed` with `error`. `point` is where the session stood after it, `limit` (`cost` or `steps`) the limit that stopped it, and `resumable` a turn the host cut short, which its person may go on with. |
+| `suggestion` | `turn`, `text` | What the person might say next, after the turn ended. |
+| `task.started` | `task`, `description`, `call`, `background` | The agent set work going in a subagent or in the background. |
+| `task.ended` | `task`, `status`, `summary` | That work ended: `completed`, `failed`, or `stopped`. |
+| `compacted` | `trigger`, `before`, `after` | The session's context was summed up, `auto` at its ceiling or `manual` when asked, with its size in tokens before and after. |
+| `limits` | `status`, `window`, `used`, `resetsAt` | The usage limits of the credential the host spends changed: `allowed`, `allowed_warning`, or `rejected`. |
 | `steered` | `message`, `taken` | A steer's message: the agent read it in the turn (`taken` true), or the turn ended before it did (`false`), and the hub sends it as the next turn. Each steer the host took is told once, before its turn ends. |
 | `session.ended` | `why`, `error` | The session's process is gone: `stopped` by a stop, `idle` after it rested too long, or `exited` when it fell over. The conversation is closed on the host. The next message needs a resume. |
 
@@ -191,6 +196,38 @@ person's own words beside it. The turn goes on with the answer. A turn
 that is stopped, or ends, while it waits lets the question go. A host
 that cannot put a question to its person says it `cannot` answer, and its
 agent asks in words.
+
+## A secret for the agent
+
+A host that named `secrets` relays its agent's ask for a secret (a token,
+a key, a password) as `asked`, of kind `secret`, with the `name` it is
+stored under, a short `label`, and the `reason`. The hub shows it as a
+private card, and the value the person types goes from the card to the
+hub's sealed store (VAN-2044). The host never sees it: the hub's `answer`
+says only `saved`, true when it was stored. An agent on the shared host
+asks through Sprout's own `request_secret` tool, which the hub serves to a
+Platform admin's conversation alone.
+
+## Going back
+
+Each turn's end names its `point`, where the session stood after it. The
+hub keeps each point and never reads one: it is the host's. When the
+person goes back to before a message, the hub ends the open session and
+resumes with `from: {"at": "<point>"}`, the point after the turn before
+that message, or `"at": null` for the first message, which opens a new
+session that knows nothing said. A side conversation goes on from another
+conversation's session: its resume names that session, with
+`from: {"at": "<point>", "fork": "<the other conversation>"}`, and the host
+goes on from the point in a session of the side conversation's own,
+leaving the other as it was. A host takes these only once it named
+`rewind`, and a side conversation once it named `fork`.
+
+## Limits on a turn
+
+A send to a host that named `limits` says what its turn may take:
+`{"usd": 2, "steps": 40}`, its model spend in US dollars and its tool
+calls. A turn past either is stopped, and its `turn.ended` says
+`outcome: "stopped"`, the `limit` it reached, and `resumable`.
 
 ## What a host keeps
 
@@ -266,9 +303,17 @@ runtime's own agent or an admin keeps or reads it.
 
 A line carries every conversation of a hub, so one large frame holds all
 of them back. A file crosses as a path at the hub, never as its bytes:
-`{"name": "notes.txt", "type": "text/plain", "size": 5, "path": "/api/sprout/conversations/cnv_1/attachments/att_1"}`.
+`{"name": "notes.txt", "type": "text/plain", "size": 5, "path": "/sprout/shared/cnv_1/attachments/<id>"}`.
 The other side fetches it, or stores it there, under its own token. A file
 on a frame that carries its bytes (`data`) is no frame of this contract.
+
+On the shared host, a send's files are at
+`GET /sprout/shared/{conversation}/attachments/{file}`, which the runtime
+puts in the sandbox's work folder before the message goes in. A picture a
+tool handed the agent is kept first with
+`POST /sprout/shared/{conversation}/pictures` (the picture as the body, its
+type as the content type), which answers the file as `tool.ended` names
+it. Only the runtime's own agent or an admin takes or keeps either.
 
 ## Not in contract 1
 

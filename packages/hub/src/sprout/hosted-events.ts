@@ -1,0 +1,59 @@
+/**
+ * What the conversation shows for an event its host sent, where showing it
+ * changes nothing of where the conversation stands on its host: what the
+ * agent's tools did, its list of things to do, the tasks it set going, the
+ * context it compacted, the suggestion for what to say next, and the
+ * limits of the credential it spends. Each is written as the event
+ * Sprout's chat has always drawn it from.
+ *
+ * A picture a tool handed the agent comes by its path at the hub, where
+ * the host put it before the event (`POST /sprout/shared/{id}/pictures`):
+ * the line never carries its bytes. One that names a path outside its own
+ * conversation's files, or no picture, is left off.
+ */
+import type { HostEvent, HostFile } from '@vantage/host/contract';
+import { servedAs } from './attachments.ts';
+import type { EventBody } from './contract.ts';
+import { sharedFilePath } from './hosted-words.ts';
+
+type Shows = Extract<HostEvent, { kind: 'tool.started' | 'tool.ended' | 'todos' | 'suggestion' | 'task.started' | 'task.ended' | 'compacted' | 'limits' }>;
+
+const SHOWS: ReadonlySet<string> = new Set<Shows['kind']>(['tool.started', 'tool.ended', 'todos', 'suggestion', 'task.started', 'task.ended', 'compacted', 'limits']);
+
+/** Whether the conversation only shows the event. */
+export const onlyShows = (e: HostEvent): e is Shows => SHOWS.has(e.kind);
+
+/** The pictures of a conversation's own files a tool's end names, by the id the chat shows each by. */
+export function picturesOf(conversationId: string, pictures: readonly HostFile[] | undefined): string[] {
+  const own = sharedFilePath(conversationId, '');
+  const ids = (pictures ?? []).flatMap((p) => {
+    if (!p.path.startsWith(own)) return [];
+    const id = decodeURIComponent(p.path.slice(own.length));
+    return servedAs(id)?.kind === 'image' ? [id] : [];
+  });
+  return [...new Set(ids)];
+}
+
+/** What the conversation shows for an event it only shows. */
+export function bodyOf(conversationId: string, e: Shows): EventBody {
+  switch (e.kind) {
+    case 'tool.started':
+      return { kind: 'tool.started', turn: e.turn, call: e.call, name: e.name, input: e.input, ...(e.parent !== undefined ? { parent: e.parent } : {}) };
+    case 'tool.ended': {
+      const images = picturesOf(conversationId, e.pictures);
+      return { kind: 'tool.ended', call: e.call, output: e.output, error: e.error, ...(images.length ? { images } : {}) };
+    }
+    case 'todos':
+      return { kind: 'todos', turn: e.turn, todos: e.todos };
+    case 'suggestion':
+      return { kind: 'suggestion', turn: e.turn, text: e.text };
+    case 'task.started':
+      return { kind: 'task.started', task: e.task, description: e.description, ...(e.call !== undefined ? { call: e.call } : {}), background: e.background };
+    case 'task.ended':
+      return { kind: 'task.ended', task: e.task, status: e.status, summary: e.summary };
+    case 'compacted':
+      return { kind: 'compacted', trigger: e.trigger, before: e.before, ...(e.after !== undefined ? { after: e.after } : {}) };
+    case 'limits':
+      return { kind: 'limits', status: e.status, ...(e.window !== undefined ? { window: e.window } : {}), ...(e.used !== undefined ? { used: e.used } : {}), ...(e.resetsAt !== undefined ? { resetsAt: e.resetsAt } : {}) };
+  }
+}

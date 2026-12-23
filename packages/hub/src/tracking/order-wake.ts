@@ -2,13 +2,14 @@
  * Who an order's news wakes (VAN-5049 point 14): one chief of staff
  * conversation, and never a builder. In order:
  *
- * 1. The conversation that wrote the order: a Sprout conversation in the
- *    hub, or a session on its person's machine.
+ * 1. The conversation that wrote the order: a Sprout conversation, or a
+ *    session on its person's machine.
  * 2. For an order no conversation wrote (one started in a browser) that
  *    runs on its person's machine, the standing conversation they named
  *    for its program (ORC-1025).
- * 3. Else the person's conversation of the day in the hub, which always
- *    exists and needs no naming.
+ * 3. Else the person's Sprout conversation of the day, which always exists
+ *    and needs no naming, where a conversation of theirs that names no
+ *    place runs.
  *
  * A session that works an order itself (a walk-in, or the order the hub
  * wrote for that run's order) is a builder: the news is its own work,
@@ -19,7 +20,9 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
 import { dayOfPerson, today } from '../sprout/day.ts';
+import { advance } from '../sprout/hosted.ts';
 import { pickModel } from '../sprout/model-pick.ts';
+import { placeOfPerson } from '../sprout/start.ts';
 import { conversationById, enqueue as sendToConversation } from '../sprout/store.ts';
 import type { namedBy } from './gate.ts';
 import { fromOf, MACHINE, seatOf, wakeWords, type OrderNews } from './order.ts';
@@ -34,27 +37,34 @@ import { WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
 const standingOf = async (db: Db, s: ItemState): Promise<Awaited<ReturnType<typeof standingFor>>> =>
   !fromOf(s.labels['from']) && seatOf(s) === MACHINE && s.owner?.kind === 'user' ? standingFor(db, s.orgId, s.owner.id, s.scope) : undefined;
 
-/** The conversation in the hub that hears the order's news, by its id; none when a session on a machine hears it, or nobody does. */
-async function hubConversation(ctx: AppContext, s: ItemState): Promise<string | undefined> {
+/** The person's conversation of the day, found or made where a conversation of theirs that names no place runs; none where Sprout runs nowhere for them. */
+async function dayConversationOf(ctx: AppContext, owner: { readonly orgId: string; readonly userId: string }, model?: string): Promise<string | undefined> {
+  const found = await placeOfPerson(ctx, owner);
+  if (!found || (found.place.host === undefined && !sproutConfigured(ctx.config))) return undefined;
+  const template = found.place.template?.name;
+  return (await today(ctx, owner, model ?? (await pickModel(ctx, found.p, { template })).model, undefined, { ...(found.place.host ? { host: found.place.host } : {}), ...(template ? { template } : {}) })).row.id;
+}
+
+/** The Sprout conversation that hears the order's news, by its id; none when a session on a machine hears it, or nobody does. */
+async function sproutConversation(ctx: AppContext, s: ItemState): Promise<string | undefined> {
   const from = fromOf(s.labels['from']);
   if (from && 'conversation' in from) {
     const row = await conversationById(ctx.db, from.conversation);
     if (!row) return undefined;
     // Once it rolled into history, the person's conversation of the day takes its place.
     const rolled = row.day !== null && row.day !== (await dayOfPerson(ctx, row.user_id, undefined));
-    return rolled ? (await today(ctx, { orgId: row.org_id, userId: row.user_id }, row.model, undefined)).row.id : row.id;
+    return rolled ? dayConversationOf(ctx, { orgId: row.org_id, userId: row.user_id }, row.model) : row.id;
   }
   if (from || isWalkIn(s.labels) || s.owner?.kind !== 'user' || (await standingOf(ctx.db, s))) return undefined;
-  const owner = { orgId: s.orgId, userId: s.owner.id };
-  return (await today(ctx, owner, (await pickModel(ctx, owner)).model, undefined)).row.id;
+  return dayConversationOf(ctx, { orgId: s.orgId, userId: s.owner.id });
 }
 
-/** Wakes the order's chief of staff in the hub, where that is who hears it: the news goes to the conversation as a message from the hub. */
+/** Wakes the order's chief of staff in Sprout, where that is who hears it: the news goes to the conversation as a message from the hub, and its host hears it now. */
 export async function wakeHub(ctx: AppContext, s: ItemState, news: OrderNews): Promise<void> {
-  if (!sproutConfigured(ctx.config)) return;
-  const to = await hubConversation(ctx, s);
+  const to = await sproutConversation(ctx, s);
   if (!to) return;
   await sendToConversation(ctx.db, to, wakeWords(s, news), { scheduled: true });
+  await advance(ctx, to);
   ctx.log.info('order.woke', { order: s.key, conversation: to });
 }
 

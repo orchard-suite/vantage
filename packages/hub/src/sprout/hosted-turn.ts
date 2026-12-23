@@ -1,0 +1,101 @@
+/**
+ * What a turn that ran on a host keeps when it ends (ORC-0063 point 12):
+ * its use, with its tool calls counted from the calls the conversation
+ * shows and the limit that cut it, its counters, the line its person's
+ * journal job takes, and the things it rests on. A turn on the shared host
+ * spends the hub's model allowance, so it is kept as the hub's own; a turn
+ * on a person's own machine spends their own sign-in, and keeps only the
+ * things it rests on.
+ */
+import type { AppContext } from '../context.ts';
+import { maybe, type Db } from '../db/db.ts';
+import type { HostEvent } from '@vantage/host/contract';
+import { allowance, left } from '../revise/limits.ts';
+import type { TurnLimit } from './contract.ts';
+import { journalSproutTurn } from './journal-turn.ts';
+import { ToolTally } from './tool-tally.ts';
+import { keepTurnThings } from './turn-things.ts';
+import { countTurn, recordTurn, type TurnEnd } from './usage.ts';
+
+type Ended = Extract<HostEvent, { kind: 'turn.ended' }>;
+
+/** A turn that ended on a host, for what is kept after its transaction. */
+export interface HostedEnd {
+  readonly userId: string;
+  readonly conversationId: string;
+  readonly turn: string;
+  /** Its use, where the hub keeps it: a turn on the shared host. */
+  readonly use?: TurnEnd;
+  /** The message its person sent, which the journal takes with the answer: none for one the agent began itself. */
+  readonly message?: string;
+  /** The limit that cut it. */
+  readonly limit?: TurnLimit;
+}
+
+/** The turn's tool calls, from the calls its conversation shows. */
+async function tally(tx: Db, conversationId: string, turn: string): Promise<ToolTally> {
+  const rows = await tx.query<{ kind: string; call: string; name: string | null; error: boolean | null }>(
+    `with started as (
+       select e.body->>'call' as call, e.body->>'name' as name from sprout_events e
+        where e.conversation_id = $1 and e.body->>'kind' = 'tool.started' and e.body->>'turn' = $2)
+     select 'started' as kind, call, name, null::boolean as error from started
+     union all
+     select 'ended', e.body->>'call', null, (e.body->>'error')::boolean from sprout_events e
+      where e.conversation_id = $1 and e.body->>'kind' = 'tool.ended' and e.body->>'call' in (select call from started)`,
+    [conversationId, turn],
+  );
+  const t = new ToolTally();
+  for (const r of rows) if (r.kind === 'started') t.started(r.call, r.name ?? '');
+  for (const r of rows) if (r.kind === 'ended') t.ended(r.call, r.error === true);
+  return t;
+}
+
+/** The limit that cut the turn: a cost limit its person's allowance set is their allowance. */
+async function limitOf(ctx: Pick<AppContext, 'config'>, tx: Db, at: { readonly org_id: string; readonly user_id: string }, e: Ended): Promise<TurnLimit | undefined> {
+  if (e.limit !== 'cost') return e.limit;
+  return left(await allowance(tx, ctx.config, at.org_id, at.user_id)) <= 0 ? 'allowance' : 'cost';
+}
+
+/** Keeps the turn's use in the host's transaction, and answers what is kept after it, with the limit that cut it. `shared` is a turn on the shared host. */
+export async function recordHostedTurn(ctx: Pick<AppContext, 'config'>, tx: Db, at: { readonly id: string; readonly org_id: string; readonly user_id: string }, e: Ended, shared: boolean): Promise<HostedEnd> {
+  const sent = await maybe<{ id: string; waited_ms: number | null; resumes: string | null }>(
+    tx,
+    `select q.id, q.resumes, (extract(epoch from (select min(s.at) from sprout_events s where s.conversation_id = q.conversation_id and s.body->>'kind' = 'turn.started' and s.body->>'turn' = $2) - q.created_at) * 1000)::int as waited_ms
+       from sprout_queue q where q.conversation_id = $1 and q.turn = $2 and q.steered is null`,
+    [at.id, e.turn],
+  );
+  const limit = await limitOf(ctx, tx, at, e);
+  const base = { userId: at.user_id, conversationId: at.id, turn: e.turn, ...(sent ? { message: sent.id } : {}), ...(limit ? { limit } : {}) };
+  if (!shared) return base;
+  const t = await tally(tx, at.id, e.turn);
+  const use: TurnEnd = {
+    orgId: at.org_id,
+    userId: at.user_id,
+    conversationId: at.id,
+    model: e.model,
+    outcome: e.outcome,
+    tokens: e.tokens,
+    costUsd: e.costUsd,
+    ms: e.ms,
+    tools: t.calls,
+    toolErrors: t.errors,
+    toolNames: t.byName(),
+    outside: t.outside,
+    resumed: sent?.resumes != null,
+    ...(sent ? { message: sent.id } : {}),
+    ...(sent?.waited_ms != null ? { waitedMs: Math.max(0, sent.waited_ms) } : {}),
+    ...(limit ? { limit } : {}),
+    ...(e.error !== undefined ? { error: e.error } : {}),
+  };
+  await recordTurn(tx, use);
+  return { ...base, use };
+}
+
+/** What a turn keeps once its end is: its counters, the journal line for a turn that answered its person, and the things it rests on. */
+export async function settleHostedTurn(ctx: AppContext, end: HostedEnd): Promise<void> {
+  if (end.use) {
+    countTurn(ctx, end.use);
+    if (end.use.outcome === 'done' && end.message) await journalSproutTurn(ctx, { orgId: end.use.orgId, userId: end.userId, conversationId: end.conversationId, turn: end.turn, message: end.message });
+  }
+  await keepTurnThings(ctx, { userId: end.userId, conversationId: end.conversationId, turn: end.turn });
+}

@@ -1,0 +1,197 @@
+/**
+ * A conversation on the shared host does all a chat in the hub does
+ * (ORC-0063 point 11): files by their path, the limits of a turn, pictures a
+ * tool handed the agent, going back and forking, a secret's card, and the
+ * full record of what the agent did. The shared host is played by the test,
+ * by hand, as Graft's desk speaks on its line.
+ */
+import { afterEach, describe, expect, test } from 'bun:test';
+import type { Ability } from '@vantage/host';
+import { hubPolicy } from '../hub-settings.ts';
+import { CODER, hostBench, ANA, BEN } from './hosted-bench.ts';
+import { forkPath, SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
+import { until } from './testing.ts';
+
+let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
+afterEach(async () => {
+  await bench?.close();
+  bench = undefined;
+});
+
+const TOKENS = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0 };
+const ALL: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'secrets', 'model', 'effort', 'persona'];
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
+
+type Row = { id: string; command: { do: string; turn?: string; session?: string; message?: string; words?: string; files?: unknown; limits?: { usd: number; steps: number }; from?: unknown; template?: string; answer?: unknown } };
+
+/** A hub whose shared host the test plays by hand, with every ability named. */
+async function sandbox() {
+  const h = (bench = await hostBench({ shared: true }));
+  const origin = new URL(h.t.ctx.config.PUBLIC_URL).origin;
+  const up = (...frames: object[]) => h.call(h.runtime!, '/api/v1/shared-host/frames', 'POST', { lines: frames.map((f) => JSON.stringify(f)) });
+  expect((await up({ hello: 1, agent: 'claude-code', person: '', can: ALL })).status).toBe(200);
+  const waiting = (id: string): Promise<Row[]> => h.t.ctx.db.query<Row>('select id, command from sprout_host_commands where conversation_id = $1 order by id', [id]);
+  /** The oldest command of a verb the host has yet to answer. */
+  const next = async (id: string, verb: string): Promise<Row> => (await until(() => waiting(id), (r) => r.some((x) => x.command.do === verb))).find((x) => x.command.do === verb)!;
+  const ok = (row: { id: string }, more: object = {}) => ({ re: `hc_${row.id}`, ok: true, ...more });
+  /** The runtime's own call of the hub, as Graft's desk makes it. */
+  const runtime = (path: string, init: RequestInit = {}) => h.t.app.request(`/api/v1${path}`, { ...init, headers: { ...h.runtime!, origin, ...(init.headers as Record<string, string> | undefined) } });
+  const event = (c: string, n: number, e: object) => ({ conversation: c, n, event: e });
+  const ended = (c: string, n: number, turn: string, more: object = {}) => event(c, n, { kind: 'turn.ended', turn, outcome: 'done', model: 'claude-test', tokens: TOKENS, costUsd: 0.01, ms: 5, ...more });
+  const chat = async (as: Record<string, string>): Promise<ConversationSummary> => (await h.call(as, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
+  /** Takes the conversation's next message into a turn: opens it first when it is not open. */
+  const take = async (id: string, open?: 'start' | 'resume', session = 'ses_1'): Promise<Row> => {
+    if (open) await up(ok(await next(id, open), { session, at: 0 }));
+    const send = await next(id, 'send');
+    await up(ok(send));
+    return send;
+  };
+  const events = (id: string): Promise<ConversationEvent[]> => h.events(id);
+  return { h, up, next, ok, runtime, event, ended, chat, take, events, waiting };
+}
+
+describe('a conversation on the shared host', () => {
+  test('a message hands its files by their path, which only the runtime fetches, and says what its turn may take', async () => {
+    const s = await sandbox();
+    const c = await s.chat(BEN);
+    const form = new FormData();
+    form.set('file', new File(['the till counts'], 'till.txt', { type: 'text/plain' }));
+    const kept = (await (await s.h.t.app.request(`${SPROUT_API}/${c.id}/attachments`, { method: 'POST', headers: { ...BEN, origin: new URL(s.h.t.ctx.config.PUBLIC_URL).origin }, body: form })).json()) as { id: string; size: number };
+    expect((await s.h.say(BEN, c.id, 'Read the file.', { attachments: [kept] })).status).toBe(202);
+    const send = await s.take(c.id, 'start');
+    const path = `/sprout/shared/${c.id}/attachments/${kept.id}`;
+    expect(send.command.files).toEqual([{ name: 'till.txt', type: 'text/plain', size: kept.size, path }]);
+    // The words go as Sprout's always have: the day where the person is heads them.
+    expect(send.command.words).toMatch(/^\[[^\n]+\]\n\nRead the file\.$/);
+    // A turn takes no more than the hub's caps on every turn, and no more than its person has left.
+    const caps = await hubPolicy({ db: s.h.t.ctx.db, config: s.h.t.ctx.config }, s.h.orgId);
+    expect(send.command.limits?.steps).toBe(caps.SPROUT_TURN_STEPS);
+    expect(send.command.limits!.usd).toBeGreaterThan(0);
+    expect(send.command.limits!.usd).toBeLessThanOrEqual(caps.SPROUT_TURN_USD);
+    // The file is the runtime's to put in the sandbox, never another's to take.
+    const got = await s.runtime(path);
+    expect([got.status, await got.text()]).toEqual([200, 'the till counts']);
+    expect((await s.h.call(BEN, `/api/v1${path}`)).status).toBe(403);
+    expect((await s.runtime(`/sprout/shared/${c.id}/attachments/${'0'.repeat(64)}.txt`)).status).toBe(404);
+  });
+
+  test("the whole record of a turn shows: a tool's pictures by their path, the agent's tasks, its suggestion, a compaction, its limits, and the limit that ended it", async () => {
+    const s = await sandbox();
+    const c = await s.chat(BEN);
+    await s.h.say(BEN, c.id, 'Draw the shop.');
+    const turn = (await s.take(c.id, 'start')).command.turn!;
+    // The picture goes to the hub before the event that names it; only a picture is kept, and only by the runtime.
+    const picture = (body: Uint8Array, type: string, as: Record<string, string> = {}) => s.runtime(`/sprout/shared/${c.id}/pictures`, { method: 'POST', headers: { 'content-type': type, ...as }, body: body as BodyInit });
+    expect((await picture(new TextEncoder().encode('not a picture'), 'text/plain')).status).toBe(415);
+    expect((await s.h.t.app.request(`/api/v1/sprout/shared/${c.id}/pictures`, { method: 'POST', headers: { ...BEN, origin: new URL(s.h.t.ctx.config.PUBLIC_URL).origin, 'content-type': 'image/png' }, body: PNG as BodyInit })).status).toBe(403);
+    const shot = (await (await picture(PNG, 'image/png')).json()) as { path: string; type: string; size: number };
+    expect([shot.type, shot.size]).toEqual(['image/png', PNG.length]);
+    expect(shot.path).toMatch(new RegExp(`^/sprout/shared/${c.id}/attachments/[0-9a-f]{64}\\.png$`));
+    const other = await s.chat(BEN);
+    const foreign = { ...shot, path: shot.path.replace(c.id, other.id) };
+    await s.up(
+      s.event(c.id, 1, { kind: 'turn.started', turn, message: 'Draw the shop.', model: 'claude-test' }),
+      s.event(c.id, 2, { kind: 'tool.started', turn, call: 'k1', name: 'Bash', input: { command: 'draw shop' } }),
+      s.event(c.id, 3, { kind: 'tool.ended', turn, call: 'k1', output: 'drawn', error: false, pictures: [shot, foreign] }),
+      s.event(c.id, 4, { kind: 'task.started', task: 'b1', description: 'Count the till', call: 'k2', background: true }),
+      s.event(c.id, 5, { kind: 'task.ended', task: 'b1', status: 'completed', summary: 'Counted.' }),
+      s.event(c.id, 6, { kind: 'compacted', trigger: 'auto', before: 90000, after: 12000 }),
+      s.event(c.id, 7, { kind: 'limits', status: 'allowed_warning', window: 'five_hour', used: 0.8, resetsAt: '2026-12-23T20:00:00.000Z' }),
+      // A kind of a newer host's is passed over, and the line keeps its place.
+      s.event(c.id, 8, { kind: 'weather', sky: 'grey' }),
+      s.event(c.id, 9, { kind: 'suggestion', turn, text: 'Now price it.' }),
+      s.ended(c.id, 10, turn, { outcome: 'stopped', limit: 'steps', resumable: true, point: 'p1' }),
+    );
+    const e = await s.h.when(c.id, (x) => s.h.ended(x).length === 1);
+    const id = shot.path.split('/').at(-1)!;
+    expect(e.filter((x) => x.kind === 'tool.ended')).toEqual([expect.objectContaining({ call: 'k1', output: 'drawn', images: [id] })]);
+    expect(e.filter((x) => ['task.started', 'task.ended', 'compacted', 'limits', 'suggestion'].includes(x.kind)).map(({ seq: _s, at: _a, ...x }) => x)).toEqual([
+      { kind: 'task.started', task: 'b1', description: 'Count the till', call: 'k2', background: true },
+      { kind: 'task.ended', task: 'b1', status: 'completed', summary: 'Counted.' },
+      { kind: 'compacted', trigger: 'auto', before: 90000, after: 12000 },
+      { kind: 'limits', status: 'allowed_warning', window: 'five_hour', used: 0.8, resetsAt: '2026-12-23T20:00:00.000Z' },
+      { kind: 'suggestion', turn, text: 'Now price it.' },
+    ]);
+    expect(s.h.ended(e)[0]).toMatchObject({ outcome: 'stopped', limit: 'steps', resumable: true, point: 'p1' });
+    // The picture shows from the conversation's own files, for its person.
+    expect((await s.h.t.app.request(`${SPROUT_API}/${c.id}/attachments/${id}`, { headers: { ...BEN, origin: new URL(s.h.t.ctx.config.PUBLIC_URL).origin } })).status).toBe(200);
+  });
+
+  test('going back opens the next session from the point gone back to, and a fork opens from its source\'s session', async () => {
+    const s = await sandbox();
+    const c = await s.chat(BEN);
+    const turnOf = async (text: string, open?: 'start', point = 'p') => {
+      await s.h.say(BEN, c.id, text);
+      const turn = (await s.take(c.id, open)).command.turn!;
+      const n = (await s.events(c.id)).filter((x) => x.kind === 'turn.ended').length * 3;
+      await s.up(s.event(c.id, n + 1, { kind: 'turn.started', turn, message: text, model: 'claude-test' }), s.event(c.id, n + 2, { kind: 'text', turn, block: 0, delta: 'Done.' }), s.ended(c.id, n + 3, turn, { point }));
+      await s.h.when(c.id, (x) => x.at(-1)?.kind === 'state' && x.filter((y) => y.kind === 'turn.started' && y.turn === turn).length === 1 && x.some((y) => y.kind === 'turn.ended' && y.turn === turn));
+      return turn;
+    };
+    const t1 = await turnOf('First.', 'start', 'p1');
+    await turnOf('Second.', undefined, 'p2');
+    const second = (await s.events(c.id)).filter((x) => x.kind === 'sent').at(-1)! as Extract<ConversationEvent, { kind: 'sent' }>;
+    expect((await s.h.call(BEN, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'rewind', message: second.id })).status).toBeLessThan(300);
+    await s.h.say(BEN, c.id, 'Again.');
+    // The open session ends, and the next goes on from the point before the message gone back past.
+    await s.up(s.ok(await s.next(c.id, 'stop')));
+    const resume = await s.next(c.id, 'resume');
+    expect(resume.command).toMatchObject({ session: 'ses_1', from: { at: 'p1' }, template: CODER });
+
+    const fork = (await s.h.call(BEN, forkPath(c.id), 'POST', { turn: t1 })).body as unknown as ConversationSummary;
+    expect(fork).toMatchObject({ host: 'sandbox', template: CODER });
+    await s.h.say(BEN, fork.id, 'Fork on.');
+    expect((await s.next(fork.id, 'resume')).command).toMatchObject({ session: 'ses_1', from: { at: 'p1', fork: c.id }, template: CODER });
+  });
+
+  test("a secret Sprout asks for in the sandbox goes from the person's card to the sealed store, and the host hears only that it was saved", async () => {
+    const s = await sandbox();
+    const c = await s.chat(ANA);
+    const ask = async (n: number, turn: string, call: string) => {
+      await s.up(s.event(c.id, n, { kind: 'asked', turn, call, ask: { kind: 'secret', name: 'shop/till', label: 'The till token', reason: 'For the till connector.' } }));
+      return (await s.h.when(c.id, (x) => x.some((y) => y.kind === 'ask' && y.ask === call))).find((y) => y.kind === 'ask' && y.ask === call);
+    };
+    await s.h.say(ANA, c.id, 'Connect the till.');
+    const turn = (await s.take(c.id, 'start')).command.turn!;
+    await s.up(s.event(c.id, 1, { kind: 'turn.started', turn, message: 'Connect the till.', model: 'claude-test' }));
+    expect(await ask(2, turn, 'q1')).toMatchObject({ body: { kind: 'secret', name: 'shop/till', replaces: false } });
+    expect((await s.h.call(ANA, `${SPROUT_API}/${c.id}/secret`, 'POST', { ask: 'q1', value: 'till-sealed-41' })).status).toBe(202);
+    expect((await s.next(c.id, 'answer')).command).toMatchObject({ call: 'q1', answer: { saved: true } });
+    // Asked again under the same name, the card says it replaces the one stored.
+    expect(await ask(3, turn, 'q2')).toMatchObject({ body: { kind: 'secret', name: 'shop/till', replaces: true } });
+    // The value is in nothing the hub keeps of the conversation or sends its host.
+    for (const table of ['sprout_events', 'sprout_host_commands', 'audit', 'sprout_queue']) expect([table, JSON.stringify(await s.h.t.ctx.db.query(`select * from ${table}`))]).not.toEqual([table, expect.stringContaining('till-sealed-41')]);
+  });
+
+  test("the runtime reads back Sprout's own text for a sandbox, the person's web, and serves Sprout's tools as the person", async () => {
+    const s = await sandbox();
+    const [ana, ben] = [await s.chat(ANA), await s.chat(BEN)];
+    const back = (await (await s.runtime(`/sprout/shared/${ben.id}`)).json()) as { sprout: boolean; chat?: string; web?: { on: boolean } };
+    expect(back.sprout).toBe(true);
+    expect(back.chat).toContain('You work in a sandbox of your own');
+    expect(back.web).toMatchObject({ on: expect.any(Boolean) });
+    const tools = async (id: string, as?: Record<string, string>) => {
+      const init = { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...as }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) };
+      const r = as ? await s.h.t.app.request(`/api/v1/sprout/shared/${id}/mcp`, { ...init, headers: { ...init.headers, origin: new URL(s.h.t.ctx.config.PUBLIC_URL).origin } }) : await s.runtime(`/sprout/shared/${id}/mcp`, init);
+      if (r.status !== 200) return r.status;
+      return ((await r.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+    };
+    // Only a Platform admin's conversation holds the secret ask; a person never calls the door themself.
+    expect(await tools(ana.id)).toContain('request_secret');
+    expect(await tools(ben.id)).not.toContain('request_secret');
+    expect(await tools(ben.id, BEN)).toBe(403);
+  });
+
+  test('@Sprout in a comment, from a person whose chats run in the sandbox, opens there and goes at once', async () => {
+    const s = await sandbox();
+    const text = (await s.h.call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
+    await s.h.call(ANA, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace('shared: true', `shared: true\n  template: ${CODER}`) }] });
+    const ws = ((await s.h.call(ANA, '/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
+    const doc = ((await s.h.call(ANA, `/api/v1/workspaces/${ws.slug}/documents`)).body['documents'] as { slug: string }[])[0]!;
+    expect((await s.h.call(ANA, `/api/v1/workspaces/${ws.slug}/documents/${doc.slug}/comments`, 'POST', { text: '@Sprout what is this for?' })).status).toBe(201);
+    const [row] = await until(() => s.h.t.ctx.db.query<{ id: string; host: string | null; template: string | null }>('select id, host, template from sprout_conversations'), (r) => r.length > 0);
+    expect(row).toMatchObject({ host: 'sandbox', template: CODER });
+    expect((await s.next(row!.id, 'start')).command).toMatchObject({ do: 'start', template: CODER });
+    expect(s.h.inner.woken).toEqual([]);
+  });
+});

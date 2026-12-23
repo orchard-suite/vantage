@@ -5,7 +5,9 @@
     "outside": "7d61548ba04f7db6",
     "standing": "84377ed77b1c8946",
     "layers": "09f4b9c30b36fc7d",
-    "chief": "de8584df7a073ea7"
+    "chief": "de8584df7a073ea7",
+    "sandbox": "dab6910c67e52623",
+    "sandboxWeb": "66d1ea16f5791d52"
   },
   "claudeCode": [
     "AskUserQuestion",

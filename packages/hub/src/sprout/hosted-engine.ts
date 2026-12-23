@@ -7,7 +7,8 @@
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import type { SproutEngine } from './engine.ts';
-import { advance, answerHosted, interruptHosted, tellAway } from './hosted.ts';
+import { advance, answerHosted, interruptHosted } from './hosted.ts';
+import { tellAway } from './hosted-away.ts';
 
 /** How often a copy looks for conversations that wait on a machine it has not heard from. */
 const AWAY_SWEEP_MS = 15_000;
