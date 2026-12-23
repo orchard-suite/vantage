@@ -97,5 +97,5 @@ export const PLAN_CSS = `
 .pl-st .pl-hl{gap:8px}
 .pl-stt{font:400 24px/1 var(--display);color:var(--ink);text-decoration:none}
 .pl-st p{margin:8px 0 0;color:var(--muted);font-size:12.5px}
-@container (max-width:820px){.pl-grid,.pl-ways,.pl-states{grid-template-columns:minmax(0,1fr)}.pl-menu{margin-left:0;max-width:100%}.pl-bulk{flex-wrap:wrap}.pl-hint{display:none}.pl-lh,.pl-r{grid-template-columns:20px 22px 56px minmax(0,1fr) 34px}.pl-lh>:nth-child(4),.pl-lh>:nth-child(6),.pl-lh>:nth-child(7),.pl-lh>:nth-child(8),.pl-r>.pl-key,.pl-r>.pl-feat,.pl-r>:nth-child(8){display:none}.pl-r{row-gap:2px}.pl-r>.pl-go{grid-column:4/-1;grid-row:2}.pl-w{padding-left:14px}.pl-wr{grid-template-columns:minmax(0,1fr)}.pl-wa{justify-content:flex-start}}
+@container (max-width:820px){.pl-grid,.pl-ways,.pl-states{grid-template-columns:minmax(0,1fr)}.pl-menu{margin-left:0;max-width:100%}.pl-bulk{flex-wrap:wrap}.pl-hint{display:none}.pl-lh,.pl-r{grid-template-columns:20px 22px 56px minmax(0,1fr) 34px}.pl-lh>:nth-child(4),.pl-lh>:nth-child(6),.pl-lh>:nth-child(7),.pl-lh>:nth-child(8),.pl-r>.pl-key,.pl-r>.pl-feat,.pl-r>:nth-child(7):not(.pl-go),.pl-r>:nth-child(8){display:none}.pl-r{row-gap:2px}.pl-r>.pl-go{grid-column:4/-1;grid-row:2}.pl-w{padding-left:14px}.pl-wr{grid-template-columns:minmax(0,1fr)}.pl-wa{justify-content:flex-start}}
 `;
