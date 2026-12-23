@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.176.1](https://github.com/orchard-suite/vantage/compare/v7.176.0...v7.176.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** let the worker rest until work moves ([b2aee9d](https://github.com/orchard-suite/vantage/commit/b2aee9d5e59900c5e7d6fc7d9cbc47856b482552))
+
 ## [7.176.0](https://github.com/orchard-suite/vantage/compare/v7.175.2...v7.176.0) (2026-12-23)
 
 ### Features
