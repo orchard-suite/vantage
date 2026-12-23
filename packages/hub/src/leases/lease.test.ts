@@ -101,11 +101,11 @@ describe('many writers at once', () => {
     const held = (await two.call('vantage_read', { addresses: ['ADA-1'] })).split('\n').slice(1).join('\n');
     expect(held).toContain('url: ');
     await one.call('vantage_patch', { edits: [{ address: 'ADA-1', old: 'title: Cache the price list', new: 'title: Cache the price list per region' }, { address: 'ADA-1', old: 'Second line.', new: 'Second line, edited.' }] });
-    const item = await two.call('vantage_write', { writes: [{ address: 'ADA-1', text: held.replace('size: small', 'size: medium').replace('First line.', 'First line, edited.') }] });
+    const item = await two.call('vantage_write', { writes: [{ address: 'ADA-1', text: held.replace('size: S', 'size: M').replace('First line.', 'First line, edited.') }] });
     expect(item).toContain('merged with what changed since version');
     const card = await one.call('vantage_read', { addresses: ['ADA-1'] });
     expect(card).toContain('title: Cache the price list per region');
-    expect(card).toContain('size: medium');
+    expect(card).toContain('size: M');
     expect(card).toContain('First line, edited.');
     expect(card).toContain('Second line, edited.');
     // Both change the title from the same version: nothing is saved, and the conflict names the field.
