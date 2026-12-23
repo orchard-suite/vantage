@@ -3035,7 +3035,17 @@ export interface IndexTarget {
   person: a question or a plan is refused with words that tell Sprout to
   end with what it did and what it needs, and the person answers in the
   conversation. Its process, and its computer, go when it ends. A turn
-  Claude Code ends at its steps says so.
+  Claude Code ends at its steps says so. On a host (ORC-0063), the send
+  carries the card as its `limits` and says `away` to a host that named
+  `background`; the host refuses each ask as a step that failed, takes
+  no steer, and the hub stops the conversation when the turn ends, so its
+  sandbox goes. The chat's composer offers the card beside the pickers
+  where the conversation's place can do it, up to what the hub allows
+  (`background` on `/api/sprout/hosts`), and its next message carries
+  it. The conversation draws the turn as one: a line before it says what
+  its card let it take, and a line after it says why it ended (done,
+  spent its money, took its steps, needed its person, stopped, or
+  failed).
 - What Sprout is told (VAN-5031, `packages/hub/src/sprout/instructions.ts`).
   A session's instructions say who it works for (their name, their
   address, and whether they are an admin or a member), and they stay the

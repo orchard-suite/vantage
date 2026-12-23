@@ -11,7 +11,7 @@
 import { useMemo, useState, type ComponentType } from 'react';
 import { tickTextContent } from '../lib/tick-text.ts';
 import { cn } from '../ui/cn.ts';
-import { BotIcon, ChevronRightIcon, EraserIcon, ForkIcon, PlayIcon, RefreshIcon } from '../ui/icons.tsx';
+import { BackgroundIcon, BotIcon, ChevronRightIcon, EraserIcon, ForkIcon, PlayIcon, RefreshIcon } from '../ui/icons.tsx';
 import { MiddleTruncate } from '../ui/middle-truncate.tsx';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { formatSubagentElapsed, isSubagentActive, SUBAGENT_STATUS_LABEL, subagentCardDetail, type Subagent, type SubagentStatus } from './subagents.ts';
@@ -39,6 +39,11 @@ export function MovedRow({ label }: { readonly label: string }) {
 /** Marks where the conversation began to follow another persona (VAN-5046). */
 export function PersonaRow({ label }: { readonly label: string }) {
   return <TimelineSystemDivider label={label} icon={RefreshIcon} />;
+}
+
+/** Marks where a turn sent to the background begins, and where it ended, with why. */
+export function AwayRow({ label }: { readonly label: string }) {
+  return <TimelineSystemDivider label={label} icon={BackgroundIcon} />;
 }
 
 /** Marks where a fork begins: everything above it was copied from the conversation it names. */

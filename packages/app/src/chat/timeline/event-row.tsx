@@ -10,7 +10,7 @@ import { memo, useState } from 'react';
 import { cn } from '../ui/cn.ts';
 import { ChevronDownIcon } from '../ui/icons.tsx';
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '../ui/small.tsx';
-import { ForkedRow, FreshSessionRow, MovedRow, PersonaRow, ResumedRow, SubagentAvatar, SubagentElapsed, SubagentTimelineLink } from './lifecycle-row.tsx';
+import { AwayRow, ForkedRow, FreshSessionRow, MovedRow, PersonaRow, ResumedRow, SubagentAvatar, SubagentElapsed, SubagentTimelineLink } from './lifecycle-row.tsx';
 import type { TimelineRowOf } from './rows.ts';
 import { subagentGroupSummary, subagentGroupTiming, summarizeSubagentStatuses, type Subagent } from './subagents.ts';
 import { useWorkLog } from './work-log-context.ts';
@@ -37,6 +37,8 @@ export function EventTimelineRow({ row }: { readonly row: TimelineRowOf<'event'>
       return <ForkedRow title={event.title} />;
     case 'persona':
       return <PersonaRow label={event.label} />;
+    case 'away':
+      return <AwayRow label={event.label} />;
   }
 }
 

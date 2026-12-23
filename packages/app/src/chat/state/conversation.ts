@@ -3,7 +3,7 @@
  * their order, into what the chat draws. Every event makes a new value and
  * leaves the last one whole, so a reader holding one never sees it change.
  */
-import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, PageRef, QueueWait, SproutAttachment, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { About, ActOutcome, Answer, Ask, Background, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, PageRef, QueueWait, SproutAttachment, Todo, Tokens, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { personaLine } from '../../../../hub/src/sprout/contract.ts';
 
@@ -17,7 +17,7 @@ interface Placed {
 /** One row of the conversation, in the order it happened. */
 export type Entry =
   /** `fresh`: it began a new session, which sees nothing said before it. `resumes`: the person pressed Resume on that turn, and wrote nothing. `back`: the person may go back to before it. */
-  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly back?: true; readonly hub?: true })
+  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly back?: true; readonly hub?: true; readonly background?: Background })
   | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'tool'; readonly turn: string; readonly name: string; readonly input: unknown; readonly parent?: string; readonly ended?: { readonly at: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] } })
@@ -49,6 +49,8 @@ export interface Turn {
   readonly ended?: { readonly at: string; readonly outcome: TurnOutcome; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly limit?: TurnLimit; readonly resumable?: true; readonly point?: string };
   /** What the turn rested on and named, once the hub kept it (turn.things). */
   readonly things?: TurnThings;
+  /** Its person sent it to the background, on this budget: it ran with them away. */
+  readonly background?: Background;
 }
 
 /** A message written while Sprout worked: it waits, and may still be edited or dropped. */
@@ -170,7 +172,7 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       // A message after `/clear` begins a session: the turns before it ran in one that is gone.
       const turns = e.fresh ? pointless(c.turns) : c.turns;
       const back = !e.fresh && !e.resumes && c.session !== null;
-      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(e.points ? { points: e.points } : {}), ...(back ? { back: true } : {}), ...(e.hub ? { hub: true } : {}) }] };
+      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(e.points ? { points: e.points } : {}), ...(back ? { back: true } : {}), ...(e.hub ? { hub: true } : {}), ...(e.background ? { background: e.background } : {}) }] };
     }
     case 'queued':
       // What the hub sends on its own waits unseen: the person never wrote it.
@@ -186,8 +188,12 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
     }
     case 'queue.waiting':
       return { ...c, ...at, queue: swapLast(c.queue, (q) => q.id === e.id, (q) => ({ ...q, waits: e.why })) };
-    case 'turn.started':
-      return { ...c, ...at, turns: [...c.turns, { id: e.turn, seq: e.seq, model: e.model, startedAt: e.at }] };
+    case 'turn.started': {
+      // A turn begins on the message sent since the turn before it: one sent to the background makes the turn one.
+      const sent = c.entries.findLast((x) => x.kind === 'message');
+      const away = sent?.kind === 'message' && sent.background && sent.seq > (c.turns.at(-1)?.seq ?? 0) ? sent.background : undefined;
+      return { ...c, ...at, turns: [...c.turns, { id: e.turn, seq: e.seq, model: e.model, startedAt: e.at, ...(away ? { background: away } : {}) }] };
+    }
     case 'text':
     case 'thinking':
       return { ...c, ...at, entries: grow(c.entries, e.kind, e) };

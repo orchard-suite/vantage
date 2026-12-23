@@ -234,11 +234,7 @@ export type EventKind = EventBody['kind'];
 
 export type ConversationEvent = EventBody & { readonly seq: number; readonly at: string };
 
-/**
- * What a turn sent to the background may spend (ORC-0071 point 6): the
- * person sets both on its card, and the turn ends when either is spent, when
- * it is done, or when it needs them. Graft holds its seat to both.
- */
+/** What a turn sent to the background may spend (ORC-0071 point 6), set on its card: it ends when either is spent, when it is done, or when it needs its person. */
 export interface Background {
   /** US dollars; never more than the person, or the organization, has left. */
   readonly usd: number;
@@ -414,6 +410,8 @@ export interface SproutHosts {
   readonly says?: string;
   /** What a conversation on the shared host can do, where the hub runs one (abilities.ts). */
   readonly shared?: { readonly can: readonly Ability[] };
+  /** The most a turn sent to the background may take, which its card offers up to. */
+  readonly background?: Background;
 }
 
 /** The personas a person may pick, as `SproutPersonas` (VAN-5046). */
