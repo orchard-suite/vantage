@@ -23,7 +23,7 @@ import type { AccessibleWorkspace } from '../authz.ts';
 import { headVersion, type DocumentRow, type VersionRow } from '../documents/repo.ts';
 import { documentFollowing } from '../identity/documents.ts';
 import { readPage } from '../documents/pages.ts';
-import { readDecision, requireDecision, veiled } from '../decisions/read.ts';
+import { keptRecord, readDecision, requireDecision, veiled } from '../decisions/read.ts';
 import { revisionsOf, type RevisionRow } from '../decisions/repo.ts';
 import type { Decision } from '../decisions/types.ts';
 import { HttpError, badRequest } from '../http.ts';
@@ -126,7 +126,7 @@ export async function recordAt(ctx: AppContext, p: Principal, ref: string, role:
   const decision = await readDecision(ctx, p, ref);
   const kept = await revisionsOf(ctx.db, row.id);
   // A revision's snapshot shows what its person said only to its deciders (VAN-0030).
-  const shown = await veiled(ctx.db, p, kept.map((r) => r.snapshot as unknown as Decision));
+  const shown = await veiled(ctx.db, p, kept.map((r) => keptRecord(r.snapshot)));
   const revisions = kept.map((r, i) => ({ ...r, snapshot: shown[i] as unknown as RevisionRow['snapshot'] }));
   return { decision, version: revisions[0]?.id ?? 'none', revisions };
 }

@@ -9,9 +9,8 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
-import { present, veiled } from '../decisions/read.ts';
+import { keptRecord, present, veiled } from '../decisions/read.ts';
 import { placedById } from '../decisions/repo.ts';
-import type { Decision } from '../decisions/types.ts';
 import { unifiedDiff } from '../documents/merge.ts';
 import { recordText } from '../text/record-text.ts';
 import type { Footing } from './footing.ts';
@@ -35,8 +34,8 @@ async function recordDiff(ctx: AppContext, p: Principal, id: string, pinned: str
   if (!row) return undefined;
   const [now] = await present(ctx, p, [row]);
   if (!now) return undefined;
-  const then = await maybe<{ snapshot: Decision }>(ctx.db, 'select snapshot from decision_revisions where decision_id = $1 and substance = $2 order by created_at desc, id desc limit 1', [id, pinned]);
-  const [was] = then ? await veiled(ctx.db, p, [then.snapshot]) : [];
+  const then = await maybe<{ snapshot: Record<string, unknown> }>(ctx.db, 'select snapshot from decision_revisions where decision_id = $1 and substance = $2 order by created_at desc, id desc limit 1', [id, pinned]);
+  const [was] = then ? await veiled(ctx.db, p, [keptRecord(then.snapshot)]) : [];
   if (!was) return `${now.ref}: the text it was approved against was kept before revisions named their version; read ${now.ref}#history for what changed`;
   return `${now.ref}, from the version approved to now:\n${clipped(body(unifiedDiff('approved', recordText(was), 'now', recordText(now))), now.ref)}`;
 }

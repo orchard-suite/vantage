@@ -16,7 +16,7 @@ import { incomingFiles, pageFiles, readPage } from '../documents/pages.ts';
 import { mergeText } from '../documents/merge.ts';
 import { saveDocument } from '../documents/save.ts';
 import { createDecision, updateDecision, whoOf } from '../decisions/write.ts';
-import type { Decision } from '../decisions/types.ts';
+import { keptRecord } from '../decisions/read.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { lineRange, markdownRange, type Edit, type Range } from '@vantage/mcp';
 import { isPlace, place } from './place.ts';
@@ -145,7 +145,7 @@ async function commitRecord(ctx: AppContext, p: Principal, w: RecordWork, opts: 
   if (w.base !== undefined && w.base !== at.version) {
     const base = at.revisions.find((r) => r.id === w.base);
     if (!base) throw badRequest(`${w.base} is not a version of ${at.decision.ref}`);
-    const m = mergeText(recordText(base.snapshot as unknown as Decision), current, w.text);
+    const m = mergeText(recordText(keptRecord(base.snapshot)), current, w.text);
     if (!m.ok) return { address: at.decision.ref, status: 'conflict', version: at.version, message: `conflict: ${m.conflicts} region(s) of ${at.decision.ref} changed on both sides since ${w.base}`, preview: m.preview };
     next = m.text;
   }
