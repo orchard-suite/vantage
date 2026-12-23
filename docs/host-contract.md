@@ -129,7 +129,7 @@ read.
 |---|---|
 | `not-yours` | A start or a resume names a person the host does not run for. A host runs only its own person's conversations. |
 | `no-conversation` | The conversation is not open on this host. The hub opens it with a start or a resume. |
-| `no-session` | A resume names a session the host does not hold. The hub starts a new one. |
+| `no-session` | A resume names a session the host does not hold. The hub starts a new one, and tells it what was said before (see A session new to its conversation). |
 | `busy` | A send while a turn runs, or while one was sent and has not begun. The hub keeps the line of waiting messages and sends the next when a turn ends. |
 | `no-turn` | A steer names a turn that is not running: it ended first. The hub sends the message as the next turn. An answer names a call no question waits on. |
 | `cannot` | The host has no way to do this verb, and said so in its hello. |
@@ -222,6 +222,20 @@ goes on from the point in a session of the side conversation's own,
 leaving the other as it was. A host takes these only once it named
 `rewind`, and a side conversation once it named `fork`.
 
+## A session new to its conversation
+
+The hub's record is what a session is rebuilt from (ORC-0063); what a
+host keeps is a speed-up. When a host answers a `start` for a
+conversation that already has words, because the host let its session
+go, its sandbox was lost, or the conversation began in the hub, the
+hub's first `send` to it carries what was said before ahead of the
+person's message: what the person sent, what the agent answered, and the
+tools it used, headed as coming from the hub, as the person still sees
+it. What they went back past, and what came before they began a new
+session on purpose, stays out. Where it runs long the newest of it goes,
+and it says how much is left out. A host needs nothing new for it: it
+reads as the message's words.
+
 ## Limits on a turn
 
 A send to a host that named `limits` says what its turn may take:
@@ -303,8 +317,9 @@ the catalog, where the hub meters the install. So a job's turns never
 count against its person's allowance, and its person's list of
 conversations leaves it out.
 
-A sandbox is throwaway (ORC-0077 point 9). When a conversation there goes
-quiet, Graft packs its work folder, with the agent's own session in it, and
+A sandbox is throwaway (ORC-0077 point 9). At the end of each turn, and
+when a conversation there goes quiet, Graft packs its work folder, with
+the agent's own session in it, and
 keeps it in the hub (`PUT /api/v1/sprout/shared/<conversation>/files`, one
 zstd tar of at most 2 GiB, in place of the last). The next message's
 sandbox unpacks it (`GET` on the same path, 404 when none was kept) before

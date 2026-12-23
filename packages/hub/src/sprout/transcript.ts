@@ -23,7 +23,7 @@ export function transcriptHeader(summary: Pick<ConversationSummary, 'id' | 'titl
   ].join('\n');
 }
 
-type Part = { readonly who: 'you' | 'sprout'; readonly turn?: string; text: string };
+type Part = { readonly who: 'you' | 'sprout'; readonly turn?: string; readonly message?: string; text: string };
 
 /** One thing a turn read, as a transcript names it: its key and title, linked to its page where the hub gave one. */
 function sourceName(s: Source): string {
@@ -42,6 +42,11 @@ export class Transcript {
     this.size = Buffer.byteLength(header);
   }
 
+  /** Whether nothing is said in it. */
+  get empty(): boolean {
+    return this.parts.length === 0;
+  }
+
   /** Its size in bytes so far. */
   get bytes(): number {
     return this.size;
@@ -50,7 +55,7 @@ export class Transcript {
   add(e: ConversationEvent): void {
     if (e.kind === 'sent') {
       const files = e.attachments?.length ? `\n\nFiles: ${e.attachments.map((f) => f.name).join(', ')}` : '';
-      this.push({ who: 'you', text: withPoints(`${renderQuotesAsText(e.text)}${files}`, e.points) });
+      this.push({ who: 'you', message: e.id, text: withPoints(`${renderQuotesAsText(e.text)}${files}`, e.points) });
       this.turn = null;
       return;
     }
@@ -77,10 +82,42 @@ export class Transcript {
     }
   }
 
-  /** The Markdown so far. */
-  text(): string {
+  /** Says what the conversation was opened from, as its person's words that came with their first message. */
+  opened(title: string, text: string): void {
+    this.push({ who: 'you', text: `[Opened from ${title}]\n\n${text}` });
+    this.turn = null;
+  }
+
+  /** Lets go of what was said from one of the person's messages on, as going back to before it does. */
+  cut(message: string): void {
+    const at = this.parts.findIndex((p) => p.message === message);
+    if (at >= 0) this.drop(this.parts.length - at);
+  }
+
+  /** Lets go of one of the person's messages where it is the last thing said. */
+  unsay(message: string): void {
+    if (this.parts.at(-1)?.message === message) this.drop(1);
+  }
+
+  /** Lets go of everything said, as a message that begins a new session does. */
+  clear(): void {
+    this.drop(this.parts.length);
+  }
+
+  /** The Markdown so far. With `most`, only the newest parts that fit in that many bytes, and a line that says the rest is left out. */
+  text(most?: number): string {
     const body = this.parts.map((p) => `## ${p.who === 'you' ? 'You' : 'Sprout'}\n\n${p.text.trim()}\n`);
-    return [this.header, ...body].join('\n');
+    if (most === undefined) return [this.header, ...body].join('\n');
+    let room = most - Buffer.byteLength(this.header);
+    let from = body.length;
+    while (from > 0 && room - Buffer.byteLength(body[from - 1]!) - 1 >= 0) room -= Buffer.byteLength(body[--from]!) + 1;
+    return [this.header, ...(from > 0 ? [`_${from} earlier ${from === 1 ? 'part is' : 'parts are'} left out._\n`] : []), ...body.slice(from)].join('\n');
+  }
+
+  private drop(count: number): void {
+    for (const p of this.parts.splice(this.parts.length - count)) this.size -= Buffer.byteLength(p.text) + 16;
+    this.turn = null;
+    this.block = -1;
   }
 
   private sprout(turn: string): Part {

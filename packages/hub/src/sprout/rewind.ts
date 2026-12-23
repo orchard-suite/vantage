@@ -113,8 +113,11 @@ export async function forkConversation(ctx: Pick<AppContext, 'db' | 'blob'>, own
   return { ...fork, title, session_id: source.host === null ? session : null, forked_from: source.id, side, effort: source.effort, persona: source.persona };
 }
 
-/** How the next turn's session starts: from the latest point gone back to, or the fork's, unless a turn already started after it. */
-export async function sessionStart(db: Db, conversationId: string): Promise<SessionStart | undefined> {
-  const [row] = await db.query<{ body: EventBody }>("select body from sprout_events where conversation_id = $1 and body->>'kind' in ('rewound', 'forked', 'turn.started') order by seq desc limit 1", [conversationId]);
+/** How the next turn's session starts: from the latest point gone back to, or the fork's, unless a turn already started after it; `opened`, or a session already opened on a host after it. */
+export async function sessionStart(db: Db, conversationId: string, opened = false): Promise<SessionStart | undefined> {
+  const [row] = await db.query<{ body: EventBody }>(
+    `select body from sprout_events where conversation_id = $1 and (body->>'kind' in ('rewound', 'forked', 'turn.started') or ($2 and body->>'kind' = 'opening' and body->>'on' is not null)) order by seq desc limit 1`,
+    [conversationId, opened],
+  );
   return startFrom(row?.body);
 }

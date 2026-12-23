@@ -10,6 +10,7 @@ import type { Ability } from '@vantage/host';
 import { hubPolicy } from '../hub-settings.ts';
 import { CODER, hostBench, ANA, BEN } from './hosted-bench.ts';
 import { forkPath, SPROUT_API, SPROUT_HOSTS_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
+import { append } from './store.ts';
 import { until } from './testing.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
@@ -137,6 +138,10 @@ describe('a conversation on the shared host', () => {
     await s.up(s.ok(await s.next(c.id, 'stop')));
     const resume = await s.next(c.id, 'resume');
     expect(resume.command).toMatchObject({ session: 'ses_1', from: { at: 'p1' }, template: CODER });
+    // Open there, the session takes the message: it went on from the point already.
+    await s.up(s.ok(resume, { session: 'ses_1', at: 0 }));
+    expect((await s.next(c.id, 'send')).command).toMatchObject({ words: expect.stringContaining('Again.') });
+    expect((await s.waiting(c.id)).map((x) => x.command.do)).not.toContain('stop');
 
     const fork = (await s.h.call(BEN, forkPath(c.id), 'POST', { turn: t1 })).body as unknown as ConversationSummary;
     expect(fork).toMatchObject({ host: 'sandbox', template: CODER });
@@ -218,5 +223,31 @@ describe('a conversation on the shared host', () => {
     expect(row).toMatchObject({ host: 'sandbox', template: CODER });
     expect((await s.next(row!.id, 'start')).command).toMatchObject({ do: 'start', template: CODER });
     expect(s.h.inner.woken).toEqual([]);
+  });
+
+  test("a chat the hub's own engine began goes on in a sandbox knowing what was said, as does one whose sandbox was lost", async () => {
+    const s = await sandbox();
+    const c = await s.chat(BEN);
+    // What the engine kept of the chat before it came to the sandbox: only the hub's record, no session a host holds.
+    await append(s.h.t.ctx.db, c.id, [
+      { kind: 'sent', id: 'msg_old', text: 'My dog is called Biscuit.' },
+      { kind: 'turn.started', turn: 'trn_old', model: 'claude-test' },
+      { kind: 'text', turn: 'trn_old', block: 0, delta: 'Biscuit is a fine name.' },
+      { kind: 'turn.ended', turn: 'trn_old', outcome: 'done', model: 'claude-test', tokens: TOKENS, costUsd: 0.01, ms: 5 },
+    ]);
+    await s.h.say(BEN, c.id, "What is my dog's name?");
+    const first = (await s.take(c.id, 'start')).command;
+    expect(first.words).toContain('## You\n\nMy dog is called Biscuit.');
+    expect(first.words).toContain('## Sprout\n\nBiscuit is a fine name.');
+    await s.up(s.event(c.id, 1, { kind: 'turn.started', turn: first.turn, message: first.message, model: 'claude-test' }), s.ended(c.id, 2, first.turn!, { point: 'p1' }), s.event(c.id, 3, { kind: 'session.ended', why: 'exited', error: 'its sandbox stopped' }));
+    await s.h.when(c.id, (x) => x.some((y) => y.kind === 'turn.ended' && y.turn === first.turn));
+    // The sandbox was lost with the session in it: the next resume is refused, and the new session is told it all again.
+    await s.h.say(BEN, c.id, 'And what did I ask you?');
+    const resume = await s.next(c.id, 'resume');
+    await s.up({ re: `hc_${resume.id}`, ok: false, why: 'no-session', says: 'The host does not hold that session.' });
+    const again = (await s.take(c.id, 'start', 'ses_2')).command;
+    expect(again.words).toContain('My dog is called Biscuit.');
+    expect(again.words).toContain("## You\n\nWhat is my dog's name?");
+    expect((await s.events(c.id)).flatMap((x) => (x.kind === 'sent' && x.fresh ? [x] : []))).toEqual([]);
   });
 });

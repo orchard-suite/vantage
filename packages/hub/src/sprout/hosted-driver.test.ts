@@ -64,23 +64,34 @@ describe("the hub's side of the host contract", () => {
     expect((await b.h.call(ANA, `/api/sprout/conversations/${b.c.id}`)).body).toMatchObject({ state: 'done' });
   });
 
-  test('a session the host let go begins again, and the conversation says the agent knows nothing said before', async () => {
+  test('a session the host let go begins again, told from the hub\'s record what was said before', async () => {
     const b = await byHand();
-    const first = await b.begin('first');
-    await b.up(b.started(1, first), b.done(2, first), b.event(3, { kind: 'session.ended', why: 'idle' }));
+    const first = await b.begin('The till is in the back room.');
+    await b.up(b.started(1, first), b.text(2, first, 'Noted: FIG.'), b.done(3, first), b.event(4, { kind: 'session.ended', why: 'idle' }));
     await b.h.say(ANA, b.c.id, 'second');
     const resume = await b.next('resume');
     expect(resume.command).toMatchObject({ session: 'ses_1' });
     await b.up(b.no(resume, 'no-session'));
     await b.up(b.ok(await b.next('start'), { session: 'ses_2', at: 0 }));
-    const send = await b.next('send');
+    const send = (await b.next('send')) as { id: string; command: { turn?: string; words?: string } };
+    // The new session reads the conversation so far ahead of the new message, once.
+    const words = send.command.words!;
+    expect(words).toContain('this conversation began before the session you run in now');
+    expect(words.indexOf('The till is in the back room.')).toBeLessThan(words.indexOf('Noted: FIG.'));
+    expect(words.endsWith('second')).toBe(true);
+    expect(words.split('second').length).toBe(2);
     await b.up(b.ok(send), b.started(1, send.command.turn!), b.done(2, send.command.turn!));
     const sent = (await b.h.events(b.c.id)).flatMap((x) => (x.kind === 'sent' ? [x] : []));
-    expect(sent.map((x) => [x.text, x.fresh === true])).toEqual([['first', false], ['second', true]]);
+    // It knows what was said, so it never says it knows nothing.
+    expect(sent.map((x) => x.fresh === true)).toEqual([false, false]);
     // The next resume names the new session.
     await b.up(b.event(3, { kind: 'session.ended', why: 'idle' }));
     await b.h.say(ANA, b.c.id, 'third');
-    expect((await b.next('resume')).command).toMatchObject({ session: 'ses_2' });
+    const again = await b.next('resume');
+    expect(again.command).toMatchObject({ session: 'ses_2' });
+    // A session the host kept knows what was said: its message goes alone.
+    await b.up(b.ok(again, { session: 'ses_2', at: 0 }));
+    expect(((await b.next('send')).command as { words?: string }).words).toBe('third');
   });
 
   test('events the hub missed are asked for again, each is taken once, and what the host let go is passed over', async () => {

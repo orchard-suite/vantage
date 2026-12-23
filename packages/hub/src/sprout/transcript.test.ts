@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { ConversationEvent, EventBody } from './contract.ts';
+import type { Db } from '../db/db.ts';
+import { recallBefore } from './hosted-recall.ts';
 import { Transcript, transcriptHeader } from './transcript.ts';
 
 const at = '2026-03-02T10:00:00.000Z';
@@ -38,5 +40,59 @@ describe('a transcript', () => {
     expect(text).not.toContain('inner');
     expect(text.indexOf('4 coins')).toBeLessThan(text.indexOf('## You\n\nThanks'));
     expect(t.bytes).toBeGreaterThan(Buffer.byteLength(transcriptHeader(summary)));
+  });
+
+  test('held to a size, keeps the newest of what was said and says how much is left out', () => {
+    const t = new Transcript('# H\n');
+    for (const e of events([
+      { kind: 'sent', id: 'm1', text: 'one '.repeat(50) },
+      { kind: 'sent', id: 'm2', text: 'two' },
+      { kind: 'sent', id: 'm3', text: 'three' },
+    ])) t.add(e);
+    const text = t.text(60);
+    expect(Buffer.byteLength(text)).toBeLessThanOrEqual(60 + 40);
+    expect(text).toContain('_1 earlier part is left out._');
+    expect(text).toContain('## You\n\nthree');
+    expect(text).not.toContain('one one');
+  });
+});
+
+/** A database that holds one conversation's events. */
+const holding = (bodies: readonly EventBody[]): Db => {
+  const rows = bodies.map((body, i) => ({ seq: i + 1, at: new Date(at), body }));
+  return { query: async (_text: string, params?: readonly unknown[]) => rows.filter((r) => r.seq > Number(params?.[1] ?? 0)).slice(0, Number(params?.[2] ?? rows.length)) } as unknown as Db;
+};
+
+describe('what a new session is told of its conversation', () => {
+  const turn = (id: string, n: string, said: string): EventBody[] => [
+    { kind: 'sent', id, text: said },
+    { kind: 'turn.started', turn: n, model: 'm' },
+    { kind: 'text', turn: n, block: 0, delta: `Answered ${said}` },
+    { kind: 'turn.ended', turn: n, outcome: 'done', model: 'm', tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 1 },
+  ];
+
+  test('is what its person still sees, before the message it answers: what they went back past and what came before they began again stays out', async () => {
+    const db = holding([
+      { kind: 'about', about: { title: 'SW-6 Clone the template', text: 'The item.' } } as EventBody,
+      ...turn('m1', 't1', 'Gone before.'),
+      { kind: 'sent', id: 'm2', text: 'Began again.', fresh: true },
+      { kind: 'text', turn: 't2', block: 0, delta: 'Kept.' },
+      ...turn('m3', 't3', 'Gone back past.'),
+      { kind: 'rewound', message: 'm3', point: 'p2' },
+      { kind: 'sent', id: 'm4', text: 'The new message.' },
+    ]);
+    const past = (await recallBefore(db, 'c1', 'm4'))!;
+    expect(past).toStartWith('[From the hub, not the person: this conversation began before the session you run in now');
+    expect(past).toContain('## You\n\nBegan again.');
+    expect(past).toContain('## Sprout\n\nKept.');
+    for (const gone of ['Gone before.', 'SW-6', 'Gone back past.', 'The new message.']) expect(past).not.toContain(gone);
+  });
+
+  test('is told what the conversation was opened from, and is nothing where nothing was said or its message begins again', async () => {
+    const about = { kind: 'about', about: { title: 'SW-6 Clone the template', text: 'The item.' } } as EventBody;
+    expect(await recallBefore(holding([about, ...turn('m1', 't1', 'First.')]), 'c1', 'm2')).toContain('[Opened from SW-6 Clone the template]\n\nThe item.');
+    expect(await recallBefore(holding([{ kind: 'sent', id: 'm1', text: 'First.' }]), 'c1', 'm1')).toBeUndefined();
+    expect(await recallBefore(holding([...turn('m1', 't1', 'First.'), { kind: 'sent', id: 'm2', text: 'Anew.', fresh: true }]), 'c1', 'm2')).toBeUndefined();
+    expect(await recallBefore(holding([...turn('m1', 't1', 'First.'), { kind: 'rewound', message: 'm1', point: null }]), 'c1', 'm2')).toBeUndefined();
   });
 });
