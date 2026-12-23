@@ -14,7 +14,7 @@ import type { KindRow } from '../tracking/kinds.ts';
 import type { Registry, Decision } from '../decisions/types.ts';
 import type { Row } from '../tracking/read.ts';
 import { find, FIND_LIMIT } from '../tracking/read.ts';
-import { listDecisions } from '../decisions/read.ts';
+import { listDecisions, listDecisionsIn } from '../decisions/read.ts';
 import { dayOf, dayStart } from '../day.ts';
 import { agentLabel } from '../auth/agents.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
@@ -190,28 +190,37 @@ export async function roomModel(ctx: AppContext, p: Principal, ws: { readonly id
 export type RoomAsks = Pick<RoomModel, 'ruling' | 'rulingTotal' | 'proposed' | 'review'>;
 
 async function asksOf(ctx: AppContext, p: Principal, all: readonly Decision[], flight: readonly Row[]): Promise<RoomAsks> {
+  const mine = await ruleableIds(ctx.dbRead, p, all.filter((d) => d.status === 'proposed').map((d) => d.id));
+  return asksFrom(all, flight, mine);
+}
+
+/** A space's asks from its records, its work under way, and the proposals the reader rules. */
+function asksFrom(all: readonly Decision[], flight: readonly Row[], mine: ReadonlySet<string>): RoomAsks {
   const review = reviewCluster(flight);
   const proposed = all.filter((d) => d.status === 'proposed');
-  const mine = await ruleableIds(ctx.dbRead, p, proposed.map((d) => d.id));
   const ruling = proposed.filter((d) => mine.has(d.id)).sort((a, b) => b.updatedOn.localeCompare(a.updatedOn));
   return { ruling: ruling.slice(0, LANE), rulingTotal: ruling.length, proposed: proposed.length, ...(review ? { review } : {}) };
 }
 
-/** A space's asks alone, for a page that shows its moves but not its room. */
-export async function roomAsks(ctx: AppContext, p: Principal, kinds: readonly KindRow[], registries: readonly Registry[]): Promise<RoomAsks> {
-  const prefixes = kinds.map((k) => k.address);
-  const [records, flight] = await Promise.all([Promise.all(registries.map((r) => listDecisions(ctx, p, r.prefix))), prefixes.length ? find(ctx, p, { kinds: prefixes, class: 'in-progress', limit: FIND_LIMIT }) : Promise.resolve({ rows: [] as Row[] })]);
-  return asksOf(ctx, p, records.flat(), flight.rows);
-}
-
 /**
- * The goals the Overview shows (VAN-3085): this year's, or next year's while
- * this year holds none, so a space that plans ahead shows its plan.
+ * Several spaces' asks at once, each its own: their records read once,
+ * their work under way found once while it fits one page, and the
+ * proposals the reader rules read once.
  */
-export async function roomGoals(ctx: AppContext, p: Principal, slug: string, year = Number(dayOf().slice(0, 4))): Promise<GoalsView> {
-  const held = (v: GoalsView): boolean => (v.person ? v.person.department.length + v.person.personal.length > 0 : v.goals.length > 0);
-  const now = await goalsView(ctx, p, slug, year);
-  if (held(now)) return now;
-  const next = await goalsView(ctx, p, slug, year + 1);
-  return held(next) ? next : now;
+export async function roomAsksOf(ctx: AppContext, p: Principal, spaces: readonly { readonly kinds: readonly KindRow[]; readonly registries: readonly Registry[] }[]): Promise<RoomAsks[]> {
+  const addresses = (s: (typeof spaces)[number]): string[] => s.kinds.map((k) => k.address);
+  const flightOf = async (kinds: readonly string[]): Promise<{ rows: Row[]; total: number }> => (kinds.length ? find(ctx, p, { kinds: [...kinds], class: 'in-progress', limit: FIND_LIMIT }) : { rows: [], total: 0 });
+  const [records, all] = await Promise.all([listDecisionsIn(ctx, p, [...new Set(spaces.flatMap((s) => s.registries.map((r) => r.prefix)))]), flightOf([...new Set(spaces.flatMap(addresses))])]);
+  const flights =
+    all.total <= FIND_LIMIT || spaces.length === 1
+      ? spaces.map((s) => {
+          const kinds = new Set(addresses(s));
+          return all.rows.filter((r) => kinds.has(r.kind));
+        })
+      : await Promise.all(spaces.map(async (s) => (await flightOf(addresses(s))).rows));
+  const mine = await ruleableIds(ctx.dbRead, p, records.filter((d) => d.status === 'proposed').map((d) => d.id));
+  return spaces.map((s, i) => {
+    const prefixes = new Set(s.registries.map((r) => r.prefix));
+    return asksFrom(records.filter((d) => prefixes.has(d.registry)), flights[i]!, mine);
+  });
 }

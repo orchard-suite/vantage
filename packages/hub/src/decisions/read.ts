@@ -256,6 +256,16 @@ export async function listDecisions(ctx: AppContext, p: Principal, prefix: strin
   return present(ctx, p, await listPlaced(ctx.db, ids, filter), r);
 }
 
+/** Several registries' records at once, by prefix, of those the reader may open. */
+export async function listDecisionsIn(ctx: AppContext, p: Principal, prefixes: readonly string[]): Promise<Decision[]> {
+  if (!prefixes.length) return [];
+  const r = await reach(ctx, p);
+  const want = new Set(prefixes);
+  const ids = r.registries.filter((g) => want.has(g.prefix)).map((g) => g.id);
+  if (!ids.length) return [];
+  return present(ctx, p, await listPlaced(ctx.db, ids, {}), r);
+}
+
 export async function decisionHistory(ctx: AppContext, p: Principal, ref: string): Promise<DecisionRevision[]> {
   const { row } = await requireDecision(ctx, p, ref, 'viewer');
   const revisions = await revisionsOf(ctx.db, row.id);

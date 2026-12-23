@@ -7,11 +7,12 @@
  * program read of the scope it serves (VAN-0003), and room.ts and
  * overview.ts for the space's own parts.
  */
-import { ordersOf, ordersView, type OrdersView } from './orders-model.ts';
+import { ordersView, type OrdersView } from './orders-model.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { GoalsView } from '../tracking/goals-view.ts';
+import { goalsWorkspace } from '../tracking/goals-view.ts';
 import type { DocumentForm } from '../documents/form-words.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import type { Registry } from '../decisions/types.ts';
@@ -29,7 +30,7 @@ import { programRead } from '../program/thing.ts';
 import type { ProgramView } from '../program/card.ts';
 import { bindingKey } from '../standards/model.ts';
 import { headline, spaceMoves, whyChips, type SpaceMoves } from './space-moves.ts';
-import { firstMove, movesIn, nextYearHeld, type FirstMove, type MovesBasics } from './space-moves-read.ts';
+import { firstMoves, movesIn, nextYearHeld, roomGoalsOf, type FirstMove, type MovesBasics } from './space-moves-read.ts';
 import { linesUpOf, programFactsOf } from '../program/facts.ts';
 import { keepsBelow } from '../tracking/owner.ts';
 import { requireWorkspaceById } from '../authz.ts';
@@ -39,7 +40,7 @@ import { dayOf } from '../day.ts';
 import { maybe } from '../db/db.ts';
 import { paceGoals, statusOf, UNDER_SHOWN, underTitle, type OverviewHealth } from './overview.ts';
 import type { TodayGoals } from './today-model.ts';
-import { roomGoals, roomModel, type RoomModel } from './room.ts';
+import { roomModel, type RoomModel } from './room.ts';
 import { holdsItems, spaceHolds } from '../dashboards/write.ts';
 import { mirrorCounts, spacePulse, type SpacePulse } from './space-pulse.ts';
 import { trackerName } from '../tracking/mirrored.ts';
@@ -150,7 +151,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   // With spaces under it, its moves read its own work alone; its health still grades the whole tree.
   // Its own work, and the areas under it, whole and their own, are one program read.
   const [goals, room, orders, [view, under, ownFacts], edition, counts] = await Promise.all([
-    keepsGoals ? roomGoals(ctx, p, ws.slug) : Promise.resolve(undefined),
+    keepsGoals ? goalsWorkspace(ctx, p, ws.slug).then(async (g) => (await roomGoalsOf(ctx, p, [g], today)).get(g.id)) : Promise.resolve(undefined),
     roomModel(ctx, p, ws, work, registries),
     ordersView(ctx, p, { workspace: ws.id }),
     serves
@@ -163,9 +164,9 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
     live.length ? mirrorCounts(ctx, p, live.map((c) => c.slug)) : Promise.resolve(undefined),
   ]);
   const copies = b.holdsItems ? [] : live;
-  const pace = goals ? paceGoals(goals, today) : undefined;
+  const pace = goals ? paceGoals(goals.shown, today) : undefined;
   // Late in the year, a space that keeps goals is asked for next year's once it holds none.
-  const nextYear = await nextYearHeld(ctx, p, ws.slug, keepsGoals, goals, pace, year);
+  const nextYear = nextYearHeld(keepsGoals, goals, pace, year);
   const record = (d: RoomModel['decided'][number]): RoomRecord => ({ ref: d.ref, title: d.title, status: d.status, on: d.decidedOn ?? d.updatedOn, href: recordUrl(d.workspace, d.ref) });
   const decided = room.decided.map(record);
   const ruling = room.ruling.map(record);
@@ -210,7 +211,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
     ...(elsewhere?.rows.length ? { elsewhere } : {}),
     ...(under ? { under } : {}),
     library: { records: room.records, ...(edition?.v ? { standard: Number(edition.v) } : {}) },
-    ...(goals ? { goals } : {}),
+    ...(goals ? { goals: goals.shown } : {}),
     ...(pace ? { pace } : {}),
     health,
     docs: docs.slice(0, DOCS_SHOWN).map((d) => ({ slug: d.slug, name: d.name, form: d.form })),
@@ -238,18 +239,22 @@ async function underRows(ctx: AppContext, p: Principal, read: { readonly view: P
   // Each space's own work, and whether its tree lines anything up, came with the program read; a space that serves a scope it did not list is read for them all at once.
   const serves = [...new Set([...spaces.values()].flatMap((s) => (s.b.serves ? [s.b.serves] : [])))];
   const missing = serves.filter((s) => !read.own.has(s) || !read.whole.has(s));
-  const [more, linesUp, orders] = await Promise.all([programFactsOf(ctx, p, missing, new Date(), true), linesUpOf(ctx, p, missing), ordersOf(ctx, p, [...spaces.values()].map((s) => s.ws.id))]);
+  const [more, linesUp] = await Promise.all([programFactsOf(ctx, p, missing, new Date(), true), linesUpOf(ctx, p, missing)]);
   const own = new Map([...read.own, ...more]);
   const lined = new Set([...serves.filter((s) => (read.whole.get(s)?.roadmap.length ?? 0) > 0), ...linesUp]);
-  const shown = await Promise.all(
-    first.map(async (r) => {
-      const s = spaces.get(r.scope);
-      if (!s) return r;
-      const facts = s.b.serves ? own.get(s.b.serves) : undefined;
-      const next = await firstMove(ctx, p, s.ws, s.b, { ...(facts ? { facts } : {}), lined: !!facts?.roadmap.length || (!!s.b.serves && lined.has(s.b.serves)), orders: orders.get(s.ws.id)! });
-      return { ...r, ...(next ? { next } : {}), href: `/w/${encodeURIComponent(s.ws.slug)}` };
-    }),
-  );
+  const named = first.flatMap((r) => {
+    const s = spaces.get(r.scope);
+    if (!s) return [];
+    const facts = s.b.serves ? own.get(s.b.serves) : undefined;
+    return [{ scope: r.scope, ws: s.ws, b: s.b, ...(facts ? { facts } : {}), lined: !!facts?.roadmap.length || (!!s.b.serves && lined.has(s.b.serves)) }];
+  });
+  const nexts = new Map((await firstMoves(ctx, p, named)).map((n, i) => [named[i]!.scope, n] as const));
+  const shown = first.map((r) => {
+    const s = spaces.get(r.scope);
+    if (!s) return r;
+    const next = nexts.get(r.scope);
+    return { ...r, ...(next ? { next } : {}), href: `/w/${encodeURIComponent(s.ws.slug)}` };
+  });
   return { rows: [...shown, ...ordered.slice(UNDER_SHOWN)].map(({ scope: _, ...r }) => r), href: `/program/${encodeURIComponent(view.scope.id)}?part=programs` };
 }
 
