@@ -35,15 +35,13 @@ const ROOT = "coalesce(k.root, '')";
 const WORK = `${ROOT} <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
 const DAY = 86_400_000;
 
-const AT = EVENT_AT;
-
 const ownerKeyOf = (kind: string | null, id: string | null): string | null => (kind && id ? `${kind}:${id}` : null);
 
 /** The logs of the work items that finished in the window, for flow. */
 export async function flowLogs(db: Db, orgId: string, now: Date, days = FLOW_WINDOW_DAYS): Promise<ItemLog[]> {
   const rows = await db.query<{ item_id: string; key: string; address: string; owner_kind: string | null; owner_id: string | null; size: string | null; labels: unknown; type: FlowEvent['type']; at: Date; class: FlowEvent['class'] | null; agent: string | null }>(
-    `with fin as (select distinct e.item_id from ${keyed('$1', "'done'")} d ${eventOf('d', 'e')} where d.at > $2 and ${AT} > $2)
-     select e.item_id, i.key, k.address, i.owner_kind, i.owner_id, i.labels ->> 'size' as size, k.definition -> 'labels' as labels, e.type, ${AT} as at, e.data ->> 'class' as class, e.data ->> 'agentId' as agent
+    `with fin as (select distinct e.item_id from ${keyed('$1', "'done'")} d ${eventOf('d', 'e')} where d.at > $2 and ${EVENT_AT} > $2)
+     select e.item_id, i.key, k.address, i.owner_kind, i.owner_id, i.labels ->> 'size' as size, k.definition -> 'labels' as labels, e.type, ${EVENT_AT} as at, e.data ->> 'class' as class, e.data ->> 'agentId' as agent
        from fin cross join lateral (select * from item_events x where x.item_id = fin.item_id and x.type in ('created', 'moved', 'claimed')) e join items i on i.id = e.item_id join item_kinds k on k.id = i.kind_id
       where ${WORK} and ${inService('i.workspace_id')} order by e.item_id, e.position`,
     [orgId, new Date(now.getTime() - days * DAY)],
