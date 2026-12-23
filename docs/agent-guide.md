@@ -11575,7 +11575,10 @@ position:
   does not answer, the session line and the read both say how long ago
   the copy was fetched: treat it as stale. The gate checks every change
   against the current edition, so a stale copy costs a redo, never a
-  breach.<!-- bridge --> `vantage_checkout standard/<scope>` writes the same copy into
+  breach. When you work in a second repository that another space holds,
+  the first tool call there brings the same line for its space, with that
+  space's own instructions: one conversation carries a job across
+  repositories, and follows each one's rules inside it.<!-- bridge --> `vantage_checkout standard/<scope>` writes the same copy into
   any folder; it is never sent back.<!-- /bridge -->
 - `vantage_outline standard` lists every scope's edition and any that
   wait or were refused; `vantage_outline standard/<scope>` lists its areas

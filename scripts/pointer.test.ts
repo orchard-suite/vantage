@@ -181,3 +181,38 @@ describe('stack hook', () => {
     expect(run(repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n'))).toBe('stack --hub https://vantage.example.com --space tools');
   });
 });
+
+describe('repository entry hook', () => {
+  test('says once what binds a repository of another space the session enters, and nothing for its own', () => {
+    const plugin = join(scratch, 'enter-plugin');
+    mkdirSync(join(plugin, 'scripts'), { recursive: true });
+    mkdirSync(join(plugin, 'node_modules'), { recursive: true });
+    for (const f of ['repo-enter.sh', 'stack-check.sh', 'standard-check.sh', 'pointer.sh', 'session-lib.sh']) copyFileSync(join(SCRIPTS, f), join(plugin, 'scripts', f));
+    mkdirSync(join(plugin, 'packages', 'cli', 'src'), { recursive: true });
+    writeFileSync(join(plugin, 'packages', 'cli', 'src', 'main.ts'), '');
+    // A stand-in bun: the two checks echo what they were asked, and a script it runs goes to the real one.
+    const bin = join(scratch, 'enter-bin');
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, 'bun'), `#!/bin/sh\nif [ "$1" = -e ]; then exec "${process.execPath}" "$@"; fi\nshift\necho "$*"\n`);
+    chmodSync(join(bin, 'bun'), 0o755);
+    const own = repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n');
+    const other = repo('git@github.com:acme-tools/special.git', 'document: special\n');
+    const sibling = repo('git@github.com:acme-tools/gadgets.git', 'document: gadgets\n');
+    writeFileSync(join(other, 'AGENTS.md'), '');
+    const enter = (input: object): string =>
+      Bun.spawnSync(['sh', join(plugin, 'scripts', 'repo-enter.sh')], {
+        stdin: new TextEncoder().encode(JSON.stringify(input)),
+        env: env({ CLAUDE_PROJECT_DIR: own, CLAUDE_PID: String(process.pid), XDG_STATE_HOME: join(scratch, 'enter-state'), PATH: `${bin}:${process.env['PATH'] ?? ''}` }),
+      }).stdout.toString();
+    expect(enter({ tool_name: 'Read', tool_input: { file_path: join(own, 'vantage.yaml') }, cwd: own })).toBe('');
+    // A repository of the session's own space was said at its start.
+    expect(enter({ tool_name: 'Read', tool_input: { file_path: join(sibling, 'vantage.yaml') }, cwd: own })).toBe('');
+    const said = JSON.parse(enter({ tool_name: 'Edit', tool_input: { file_path: join(other, 'AGENTS.md') }, cwd: own })) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
+    expect(said.hookSpecificOutput.hookEventName).toBe('PostToolUse');
+    expect(said.hookSpecificOutput.additionalContext).toMatch(/^You are now working in \S+repo-\d+, which the space special holds\./);
+    expect(said.hookSpecificOutput.additionalContext).toContain('stack --hub https://vantage.example.com --space special');
+    expect(said.hookSpecificOutput.additionalContext).toContain('standard --hub https://vantage.example.com --workspace special');
+    // Once a session: the next call there, by a shell in its folder, says nothing.
+    expect(enter({ tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: other })).toBe('');
+  });
+});
