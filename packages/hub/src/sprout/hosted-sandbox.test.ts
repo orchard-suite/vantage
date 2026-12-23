@@ -9,7 +9,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import type { Ability } from '@vantage/host';
 import { hubPolicy } from '../hub-settings.ts';
 import { CODER, hostBench, ANA, BEN } from './hosted-bench.ts';
-import { forkPath, SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
+import { forkPath, SPROUT_API, SPROUT_HOSTS_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
 import { until } from './testing.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
@@ -19,10 +19,10 @@ afterEach(async () => {
 });
 
 const TOKENS = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0 };
-const ALL: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'secrets', 'model', 'effort', 'persona'];
+const ALL: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'background', 'secrets', 'model', 'effort', 'persona'];
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
 
-type Row = { id: string; command: { do: string; turn?: string; session?: string; message?: string; words?: string; files?: unknown; limits?: { usd: number; steps: number }; from?: unknown; template?: string; answer?: unknown } };
+type Row = { id: string; command: { do: string; turn?: string; session?: string; message?: string; words?: string; files?: unknown; limits?: { usd: number; steps: number }; away?: boolean; from?: unknown; template?: string; answer?: unknown } };
 
 /** A hub whose shared host the test plays by hand, with every ability named. */
 async function sandbox() {
@@ -142,6 +142,31 @@ describe('a conversation on the shared host', () => {
     expect(fork).toMatchObject({ host: 'sandbox', template: CODER });
     await s.h.say(BEN, fork.id, 'Fork on.');
     expect((await s.next(fork.id, 'resume')).command).toMatchObject({ session: 'ses_1', from: { at: 'p1', fork: c.id }, template: CODER });
+  });
+
+  test('a turn sent to the background runs on its card with its person away, takes no steer, and lets its sandbox go when it ends', async () => {
+    const s = await sandbox();
+    const c = await s.chat(BEN);
+    // The chat offers the card up to what the hub allows.
+    const caps = await hubPolicy({ db: s.h.t.ctx.db, config: s.h.t.ctx.config }, s.h.orgId);
+    expect((await s.h.call(BEN, SPROUT_HOSTS_API)).body['background']).toEqual({ usd: caps.SPROUT_BACKGROUND_USD, steps: caps.SPROUT_BACKGROUND_STEPS });
+    const card = { usd: 0.25, steps: 30 };
+    expect((await s.h.say(BEN, c.id, 'Count the till.', { background: card })).status).toBe(202);
+    const send = await s.take(c.id, 'start');
+    expect(send.command).toMatchObject({ limits: card, away: true });
+    const turn = send.command.turn!;
+    expect((await s.events(c.id)).find((e) => e.kind === 'sent')).toMatchObject({ background: card });
+    // A message sent while it runs waits for the next turn: the person is away from this one.
+    await s.up(s.event(c.id, 1, { kind: 'turn.started', turn, message: send.command.message, model: 'claude-test' }));
+    await s.h.when(c.id, (x) => x.some((y) => y.kind === 'turn.started'));
+    expect((await s.h.say(BEN, c.id, 'And the float.')).status).toBe(202);
+    await s.up(s.event(c.id, 2, { kind: 'text', turn, block: 0, delta: 'Counted.' }), s.ended(c.id, 3, turn, { point: 'p1' }));
+    await s.up(s.ok(await s.next(c.id, 'stop')));
+    expect((await s.waiting(c.id)).some((r) => r.command.do === 'steer')).toBe(false);
+    // Its sandbox went with it: the next message opens the conversation again in its session, as an ordinary turn.
+    const again = await s.take(c.id, 'resume');
+    expect(again.command.away).toBeUndefined();
+    expect(again.command.limits?.steps).toBe(caps.SPROUT_TURN_STEPS);
   });
 
   test("a secret Sprout asks for in the sandbox goes from the person's card to the sealed store, and the host hears only that it was saved", async () => {

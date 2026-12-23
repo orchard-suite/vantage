@@ -30,7 +30,7 @@ export function useSproutHosts(read: ReadHosts = readHosts): SproutHosts {
     let live = true;
     read().then(
       // An answer without the list is no list, as when the hub is older than hosts.
-      (l) => live && Array.isArray(l?.hosts) && setHosts({ hosts: l.hosts, ...(Array.isArray(l.templates) ? { templates: l.templates } : {}), ...(typeof l.says === 'string' ? { says: l.says } : {}), ...(Array.isArray(l.shared?.can) ? { shared: l.shared } : {}), ...(typeof l.default?.host === 'string' && l.default.host ? { default: l.default } : {}) }),
+      (l) => live && Array.isArray(l?.hosts) && setHosts({ hosts: l.hosts, ...(Array.isArray(l.templates) ? { templates: l.templates } : {}), ...(typeof l.says === 'string' ? { says: l.says } : {}), ...(Array.isArray(l.shared?.can) ? { shared: l.shared } : {}), ...(typeof l.default?.host === 'string' && l.default.host ? { default: l.default } : {}), ...(typeof l.background?.usd === 'number' && typeof l.background.steps === 'number' ? { background: l.background } : {}) }),
       () => undefined,
     );
     return () => {

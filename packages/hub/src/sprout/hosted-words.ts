@@ -20,7 +20,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { allowance, left } from '../revise/limits.ts';
 import { aboutText, openedFrom, untoldAbout } from './about.ts';
 import { untoldActs } from './act-store.ts';
-import type { PageRef, SproutAttachment } from './contract.ts';
+import type { Background, PageRef, SproutAttachment } from './contract.ts';
 import { titleFrom, withPlace, zoneOf } from './instructions.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
 import { resumeText, turnSoFar } from './takeover.ts';
@@ -35,10 +35,12 @@ export interface Handed {
   readonly attachments: readonly SproutAttachment[] | null;
   /** The turn it goes on with, which its host cut short. */
   readonly resumes: string | null;
+  /** Its person sent it to the background, on this budget (ORC-0071 point 6). */
+  readonly background: Background | null;
 }
 
 /** The columns of a queued message a host is handed. */
-export const HANDED = 'q.id, q.text, q.points, q.page, q.zone, q.attachments, q.resumes';
+export const HANDED = 'q.id, q.text, q.points, q.page, q.zone, q.attachments, q.resumes, q.background';
 
 /** Where a file of a conversation on the shared host is, under the hub's API, as its host fetches it. */
 export const sharedFilePath = (conversationId: string, file: string): string => `/sprout/shared/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(file)}`;
@@ -87,20 +89,27 @@ export function filesOf(conversationId: string, m: Handed): HostFile[] {
  * has left. A job's turn is held to its install's budget by its host, and a
  * person's own machine spends their own sign-in, so neither names any.
  */
-export async function limitsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, shared: boolean): Promise<TurnLimits | undefined> {
+export async function limitsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, shared: boolean, card?: Background | null): Promise<TurnLimits | undefined> {
   if (!shared || at.job_run !== null) return undefined;
-  const caps = await hubPolicy({ db: tx, config: ctx.config }, at.org_id);
   const room = left(await allowance(tx, ctx.config, at.org_id, at.user_id));
+  // A turn in the background takes its card's budget in place of every turn's own, which the hub held under its caps when it was sent.
+  if (card) return { usd: Math.max(0, Math.min(card.usd, room)), steps: card.steps };
+  const caps = await hubPolicy({ db: tx, config: ctx.config }, at.org_id);
   return { usd: Math.max(0, Math.min(caps.SPROUT_TURN_USD, room)), steps: caps.SPROUT_TURN_STEPS };
 }
 
-/** A message as its host is handed it: its words, the files it carries, and what its turn may take. The command fits each to what its host can do. */
-export async function handed(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits }> {
+/** Whether the turn was one its person sent to the background: its sandbox goes when it ends. */
+export async function awayTurn(tx: Db, conversationId: string, turn: string): Promise<boolean> {
+  return (await maybe(tx, 'select 1 as away from sprout_queue where conversation_id = $1 and turn = $2 and background is not null', [conversationId, turn])) !== undefined;
+}
+
+/** A message as its host is handed it: its words, the files it carries, what its turn may take, and whether it runs with its person away. The command fits each to what its host can do. */
+export async function handed(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits; away?: true }> {
   const words = await wordsFor(ctx, tx, at, m, shared);
   // A file's path is the shared host's to fetch.
   const files = shared ? filesOf(at.id, m) : [];
-  const limits = await limitsFor(ctx, tx, at, shared);
-  return { words, ...(files.length ? { files } : {}), ...(limits ? { limits } : {}) };
+  const limits = await limitsFor(ctx, tx, at, shared, m.background);
+  return { words, ...(files.length ? { files } : {}), ...(limits ? { limits } : {}), ...(m.background ? { away: true as const } : {}) };
 }
 
 /** The message a turn answers, as its host is handed it. */

@@ -50,7 +50,7 @@ A host names what it can do beyond those verbs with `can`, by name:
 | `limits` | A send says what its turn may spend. |
 | `rewind` | A conversation goes on from an earlier point of its session, or a turn cut short goes on. |
 | `fork` | A conversation goes on from another's session, as a side conversation. |
-| `background` | A turn goes on in the background. |
+| `background` | A send runs its turn with its person away (`away`): it never waits on them. |
 | `secrets` | The agent asks its person for a secret on a card. |
 | `model`, `effort`, `persona` | The picks a conversation takes before its first message. |
 
@@ -83,7 +83,7 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 |---|---|---|
 | `start` | `person`, `name`, `template` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
 | `resume` | `person`, `name`, `session`, `template`, `from` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
-| `send` | `turn`, `message`, `words`, `files`, `limits` | Hands the agent one message, with the files it carries, to a host that named `files`, and what its turn may take, to one that named `limits`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
+| `send` | `turn`, `message`, `words`, `files`, `limits`, `away` | Hands the agent one message, with the files it carries, to a host that named `files`, what its turn may take, to one that named `limits`, and `away: true` for a turn in the background, to one that named `background`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
 | `answer` | `call`, `answer` | The person's answer to the question the agent asked in `call` (an `asked` event). The turn goes on with it. |
 | `interrupt` | | Stops the turn under way. The session stays open. |
@@ -228,6 +228,18 @@ A send to a host that named `limits` says what its turn may take:
 `{"usd": 2, "steps": 40}`, its model spend in US dollars and its tool
 calls. A turn past either is stopped, and its `turn.ended` says
 `outcome: "stopped"`, the `limit` it reached, and `resumable`.
+
+## A turn in the background
+
+A send to a host that named `background` may say `away: true`: its
+person sent it to the background, on the limits its card set, and is
+not there. The turn never waits on them. A call that would (a question,
+a plan, a secret) is refused with words that tell the agent to end with
+what it did and what it needs, and shows as a `tool.started` and a
+`tool.ended` with `error`, never an `asked`. The hub sends no `steer`
+into it: a message the person sends meanwhile waits for the next turn.
+When it ends, the hub stops the conversation, so its process goes, and
+the next message opens it again in its session.
 
 ## What a host keeps
 

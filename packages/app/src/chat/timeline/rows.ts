@@ -23,6 +23,7 @@ import { isSubagentCall, isSubagentStep, subagentOf, type Subagent } from './sub
 import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
 import { madeRowsOf, thingsRowsOf, type AsksRow, type MadeRow, type ReadRow } from './made.ts';
 import { linkEveryKey } from '../../../../hub/src/text/key-links.ts';
+import { awayCard, awayEnd } from './away.ts';
 
 /** Where a message of the person's stands: in the conversation, or on its way to the hub. Messages that wait in the queue are the queue's to show. */
 export type Delivery = 'sent' | 'sending';
@@ -104,7 +105,9 @@ export type TimelineEvent =
   /** Where the conversation was forked from another: what came before is a copy. */
   | { readonly type: 'forked'; readonly from: string; readonly title: string }
   /** Where the conversation began to follow another persona, in one line. */
-  | { readonly type: 'persona'; readonly label: string };
+  | { readonly type: 'persona'; readonly label: string }
+  /** Where a turn its person sent to the background begins, with what it may take, and where it ended, with why (away.ts). */
+  | { readonly type: 'away'; readonly label: string };
 
 export type TimelineRowOf<K extends TimelineRow['kind']> = Extract<TimelineRow, { readonly kind: K }>;
 export type UserMessageRow = Extract<TimelineRow, { readonly role: 'user' }>;
@@ -221,8 +224,21 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
       return group;
     };
 
+    // A turn sent to the background ends in a line that says why, before the next message.
+    const awayEnds = conversation.turns.flatMap((turn) => {
+      const label = awayEnd(conversation, turn);
+      return label && turn.ended ? [{ kind: 'event' as const, id: `away-end:${turn.id}`, at: turn.ended.at, seq: turn.seq, event: { type: 'away' as const, label } }] : [];
+    });
+    const endAway = (before: number): void => {
+      while (awayEnds[0] && awayEnds[0].seq < before) {
+        const { seq: _seq, ...row } = awayEnds.shift()!;
+        rows.push(row);
+      }
+    };
+
     for (let index = 0; index < entries.length; index += 1) {
       const entry = entries[index] as Entry;
+      if (entry.kind === 'message') endAway(entry.seq);
       if (entry.id === activeAnchorId) rows.push(workingRow);
       if (entry.id === activeWork.placementId) rows.push(...activeWork.rows);
       const fold = folds.get(entry.id);
@@ -271,10 +287,12 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
       if (hidden) continue;
       if (answers && entry.kind === 'text' && !answers.has(entry.id)) continue;
       if (entry.kind === 'message' && entry.fresh) rows.push({ kind: 'event', id: `fresh-session:${entry.id}`, at: entry.at, event: { type: 'fresh-session' } });
+      if (entry.kind === 'message' && entry.background && !entry.hub) rows.push({ kind: 'event', id: `away:${entry.id}`, at: entry.at, event: { type: 'away', label: awayCard(entry.background) } });
       const row = rowOf(entry);
       if (row) rows.push(row);
     }
 
+    endAway(Infinity);
     // A turn that has shown nothing yet, or a message its turn has not started on, still says Sprout is at work; while its host opens, the line under the conversation says that instead.
     if (working && conversation.opening === undefined && activeAnchorId === undefined && (active !== undefined || last === undefined || last.kind === 'message')) rows.push(workingRow);
     if (active && activeWork.failed) rows.push({ kind: 'thinking', id: LIVE_ACTIVITY_ROW_ID, groupId: activeWork.failed.groupId, expanded: activeWork.failed.expanded }, ...activeWork.failed.rows);

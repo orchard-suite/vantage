@@ -150,3 +150,29 @@ describe('the message box', () => {
   });
 });
 
+
+describe('the card that sends the next message to the background', () => {
+  const most = { usd: 20, steps: 400 };
+  const draw = (can: readonly ('background' | 'files')[], card: { usd: number; steps: number } | undefined, onCard: (c: { usd: number; steps: number } | undefined) => void) => (
+    <ChatComposer draftKey="c1" conversation={conversation()} configured roomy={false} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} hostPicker={{ hosts: [], host: 'sandbox', shared: { can } }} backgroundCard={{ most, card, onCard }} />
+  );
+  const trigger = (): HTMLElement | null => document.querySelector('[data-chat-background-card]');
+
+  test('shows only where the conversation runs in a place that can do it, and offers up to what the hub allows', async () => {
+    const view = render(draw(['files'], undefined, () => undefined));
+    expect(trigger()).toBeNull();
+    const cards: ({ usd: number; steps: number } | undefined)[] = [];
+    view.rerender(draw(['background'], undefined, (c) => cards.push(c)));
+    expect(trigger()?.textContent).toBe('Background');
+    fireEvent.click(trigger()!);
+    const money = await page().findByLabelText('Most it may spend, in US dollars');
+    expect((money as HTMLInputElement).value).toBe('20');
+    fireEvent.change(money, { target: { value: '3.5' } });
+    fireEvent.change(page().getByLabelText('Most steps it may take'), { target: { value: '9000' } });
+    fireEvent.click(page().getByText('Send it to the background'));
+    // More than the hub allows is held to it.
+    expect(cards).toEqual([{ usd: 3.5, steps: 400 }]);
+    view.rerender(draw(['background'], { usd: 3.5, steps: 400 }, (c) => cards.push(c)));
+    expect(trigger()?.textContent).toBe('$3.50 · 400 steps');
+  });
+});

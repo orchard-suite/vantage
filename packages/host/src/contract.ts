@@ -27,7 +27,7 @@ export const HOST_CONTRACT = 1;
  * `limits`: a send says what its turn may spend.
  * `rewind`: a resume goes on from a point of the session, or a turn cut short goes on.
  * `fork`: a resume goes on from another conversation's session, as a side conversation.
- * `background`: a turn goes on in the background while the person does other things.
+ * `background`: a send runs its turn in the background (`away`), with its person away: it never waits on them, and ends with what it needs.
  * `secrets`: the agent asks its person for a secret on a card.
  * `model`, `effort`, `persona`: the picks a conversation takes before its first message.
  */
@@ -72,8 +72,8 @@ export type Command =
   | (Opens & { readonly do: 'start' })
   /** Opens a conversation in a session the host kept: it goes on knowing what was said, or, to a host that named `rewind`, from an earlier point of it, or of another conversation's, to one that named `fork`. */
   | (Opens & { readonly do: 'resume'; readonly session: string; readonly from?: ResumeFrom })
-  /** One message of the person's, which begins the turn the hub named, with the files it carries, to a host that named `files`, and what its turn may take, to one that named `limits`. Refused while a turn runs: the hub keeps the line. */
-  | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string; readonly files?: readonly HostFile[]; readonly limits?: TurnLimits })
+  /** One message of the person's, which begins the turn the hub named, with the files it carries, to a host that named `files`, and what its turn may take, to one that named `limits`. With `away`, to a host that named `background`, its turn runs with its person away: a call that would wait on them is refused with why and shows as the step it was, and the agent ends its answer with what it needs. Refused while a turn runs: the hub keeps the line. */
+  | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string; readonly files?: readonly HostFile[]; readonly limits?: TurnLimits; readonly away?: true })
   /** One message of the person's into the turn under way, which the agent reads as an instruction between its steps (ORC-0077 point 12). Refused as `no-turn` when that turn is not running. */
   | (Named & { readonly do: 'steer'; readonly turn: string; readonly message: string; readonly words: string })
   /** The person's answer to the question the agent asked in `call` (an `asked` event): the turn goes on with it. Refused as `no-turn` when no question waits on that call. */
@@ -116,7 +116,7 @@ export interface ResumeFrom {
 }
 
 /** Each field of a command that only a host that named an ability is sent, by verb. */
-const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { send: { files: 'files', limits: 'limits' }, resume: { from: 'rewind' } };
+const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { send: { files: 'files', limits: 'limits', away: 'background' }, resume: { from: 'rewind' } };
 
 /** A command as a host that names `can` takes it: each field it did not name an ability for is left out. */
 export function fitTo<C extends { readonly do: Verb }>(command: C, can: readonly Ability[]): C {
@@ -291,7 +291,7 @@ function commandFits(o: Fields): boolean {
     case 'resume':
       return filled(o, 'person') && str(o, 'name') && filled(o, 'session') && (o['from'] === undefined || isFrom(o['from']));
     case 'send':
-      return filled(o, 'turn') && filled(o, 'message') && str(o, 'words') && (o['files'] === undefined || (Array.isArray(o['files']) && o['files'].every(isFile))) && (o['limits'] === undefined || isLimits(o['limits']));
+      return filled(o, 'turn') && filled(o, 'message') && str(o, 'words') && (o['files'] === undefined || (Array.isArray(o['files']) && o['files'].every(isFile))) && (o['limits'] === undefined || isLimits(o['limits'])) && (o['away'] === undefined || o['away'] === true);
     case 'steer':
       return filled(o, 'turn') && filled(o, 'message') && str(o, 'words');
     case 'answer':

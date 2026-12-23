@@ -140,6 +140,13 @@ export class ReferenceHost {
         }
         if ('ask' in script) {
           const call = `ask_${c.turn}`;
+          // With its person away, the question is refused as the step it was, and it picks nothing.
+          if (c.away && this.o.can?.includes('background')) {
+            emit(c.conversation, at, { kind: 'tool.started', turn: c.turn, call, name: 'AskUserQuestion', input: {} });
+            emit(c.conversation, at, { kind: 'tool.ended', call, output: 'Its person is away: it asks them nothing.', error: true });
+            say('NONE');
+            return end('done');
+          }
           const options = script.ask.map((label) => ({ label, description: '' }));
           at.asking = {
             call,

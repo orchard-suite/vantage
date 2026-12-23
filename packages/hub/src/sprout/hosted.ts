@@ -26,7 +26,7 @@ import { hasSecret } from '../secrets.ts';
 import { titleFrom } from './instructions.ts';
 import { quotesToPlainText } from './quotes.ts';
 import { append, appendIn, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
-import { HANDED, handed, handedOf, hostName, type Handed } from './hosted-words.ts';
+import { awayTurn, HANDED, handed, handedOf, hostName, type Handed } from './hosted-words.ts';
 import { recordHostedTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
 import { bodyOf, onlyShows } from './hosted-events.ts';
 import { tellAway } from './hosted-away.ts';
@@ -207,14 +207,15 @@ async function steers(tx: Db, at: Hosted): Promise<boolean> {
  * A message of the person's waits while a turn runs: it goes into that
  * turn, the agent's own or one the hub sent, as an instruction the agent
  * reads between its steps, as on their own machine (ORC-0077 point 12).
- * One the hub scheduled, one that begins again, and one the agent let go
- * unread wait for the next turn.
+ * One the hub scheduled, one that begins again, one sent to the
+ * background, and one the agent let go unread wait for the next turn, as
+ * every message does while a turn runs in the background.
  */
 async function steer(o: Sending, at: Hosted, turn: string): Promise<void> {
   const { tx } = o;
   if (at.state !== 'open' || at.held !== null || !(await steers(tx, at))) return;
   const next = await maybe<Waiting>(tx, QUEUED, [at.id]);
-  if (!next || next.scheduled || next.fresh || next.steered !== null) return;
+  if (!next || next.scheduled || next.fresh || next.background || next.steered !== null || (await awayTurn(tx, at.id, turn))) return;
   await tx.query("update sprout_queue set state = 'taken', turn = $2, steered = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [{ kind: 'sent', id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}) }]);
   await put(tx, at, { do: 'steer', conversation: at.id, turn, message: next.id, words: (await handedTo(o, at, next)).words });
@@ -254,7 +255,7 @@ async function step(o: Sending, at: Hosted): Promise<void> {
   const turn = `trn_${randomId()}`;
   await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [
-    ...(next.steered !== null ? [] : [{ kind: 'sent' as const, id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}), ...(next.scheduled ? { hub: true as const } : {}), ...(next.fresh || at.fresh ? { fresh: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.resumes ? { resumes: next.resumes } : {}), ...(next.attachments?.length ? { attachments: next.attachments } : {}) }]),
+    ...(next.steered !== null ? [] : [{ kind: 'sent' as const, id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}), ...(next.scheduled ? { hub: true as const } : {}), ...(next.fresh || at.fresh ? { fresh: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.resumes ? { resumes: next.resumes } : {}), ...(next.attachments?.length ? { attachments: next.attachments } : {}), ...(next.background ? { background: next.background } : {}) }]),
     ...(at.title ? [] : [{ kind: 'titled' as const, title: titleFrom(quotesToPlainText(next.text) || next.points?.subject || next.attachments?.map((a) => a.name).join(', ') || '') }]),
     { kind: 'state', state: 'working' },
   ]);
@@ -464,6 +465,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
           }
           await flush();
           await keep(tx, at, { n: place, turn: null });
+          // A turn in the background lets its sandbox go when it ends (ORC-0071 point 6): the next message opens it again.
+          if (await awayTurn(tx, at.id, e.turn)) await put(tx, at, { do: 'stop', conversation: at.id }).then(() => keep(tx, at, { state: 'closed' }));
           await step(o, at);
           break;
         case 'steered':

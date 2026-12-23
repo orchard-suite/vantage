@@ -191,6 +191,28 @@ describe('the rows of a conversation', () => {
     expect(live.indexOf('p1')).toBeLessThan(live.indexOf('t1:0'));
   });
 
+  test('a turn sent to the background is one between a line that says what it may take and one that says why it ended', () => {
+    const card = { usd: 2.5, steps: 40 };
+    const away = (id: string, words: string): EventBody[] => [{ kind: 'sent', id, text: words, background: card }, { kind: 'turn.started', turn: `t${id.slice(1)}`, model: 'harbor-large' }, { kind: 'state', state: 'working' }];
+    const asked: EventBody[] = [
+      { kind: 'tool.started', turn: 't2', call: 'q1', name: 'AskUserQuestion', input: {} },
+      { kind: 'tool.ended', call: 'q1', output: 'Its person is away.', error: true },
+    ];
+    const rows = rowsOf([...away('m1', 'Count the till'), text('t1', 0, 'Counted.'), ...ended('t1', 4_000), ...away('m2', 'Count the float'), ...asked, text('t2', 1, 'Which drawer?'), ...ended('t2', 3_000), ...sent('m3', 'The first')]);
+    const lines = rows.flatMap((row) => (row.kind === 'event' && row.event.type === 'away' ? [[row.id, row.event.label]] : []));
+    expect(lines).toEqual([
+      ['away:m1', 'In the background, up to $2.50 and 40 steps'],
+      ['away-end:t1', 'Finished in the background'],
+      ['away:m2', 'In the background, up to $2.50 and 40 steps'],
+      ['away-end:t2', 'Ended in the background: it needs you'],
+    ]);
+    // Each end comes before the next message, and the turn after them is an ordinary one.
+    expect(ids(rows).indexOf('away-end:t1')).toBeLessThan(ids(rows).indexOf('away:m2'));
+    expect(ids(rows).indexOf('away-end:t2')).toBeLessThan(ids(rows).indexOf('m3'));
+    const spent = rowsOf([...away('m1', 'Count the till'), { kind: 'turn.ended', turn: 't1', outcome: 'stopped', model: 'harbor-large', tokens: TOKENS, costUsd: 2.5, ms: 9, limit: 'cost', resumable: true }, { kind: 'state', state: 'done' }]);
+    expect(spent.at(-1)).toMatchObject({ id: 'away-end:t1', event: { label: 'Stopped in the background: it spent its $2.50' } });
+  });
+
   test('a failed turn folds the work before its last reply, and keeps what failed after it in view', () => {
     const bodies = [...sent('m1', 'Draw the shop'), ...tool('t1', 'c1'), text('t1', 0, 'Reading the shop.'), ...tool('t1', 'c2', true), ...ended('t1', 4_000, 'failed', 'The model did not answer.')];
     const collapsed = rowsOf(bodies);
