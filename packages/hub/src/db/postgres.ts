@@ -2,7 +2,7 @@
 import postgres, { type PendingQuery, type Row as DriverRow, type Sql, type TransactionSql } from 'postgres';
 import { Notices, type Db, type Row } from './db.ts';
 import { noticesOf, Teller, type Notice } from './tell.ts';
-import { dropped, Lanes, turns } from './lanes.ts';
+import { dropped, Lanes, turns, type Split } from './lanes.ts';
 import type { Logger } from '../log.ts';
 
 /** A password asked for again each time a connection opens, for a credential that expires. */
@@ -29,6 +29,8 @@ export interface PoolOptions {
   readonly limits?: (() => Limits | undefined) | undefined;
   /** Every session's own limit on a statement, the net under a stop the hub could not send. */
   readonly backstopMs?: number | undefined;
+  /** How the connections are split among the kinds of caller (shares.ts); none hands them out in the order asked. */
+  readonly split?: Split | undefined;
 }
 
 export function connectPostgres(url: string, log: Logger, opts: PoolOptions = { max: 10 }): Db {
@@ -52,8 +54,8 @@ export function connectPostgres(url: string, log: Logger, opts: PoolOptions = { 
       date: { to: 1184, from: [1082, 1114, 1184], serialize: (v: unknown) => (typeof v === 'string' ? v : (v instanceof Date ? v : new Date(v as number)).toISOString()), parse: (v: string) => new Date(v) },
     },
   });
-  log.info('db.connect', { driver: 'postgres', host: safeHost(url), pool: opts.max, auth: opts.password ? 'token' : 'password' });
-  const pool = turns(opts.max, opts.onWait);
+  log.info('db.connect', { driver: 'postgres', host: safeHost(url), pool: opts.max, ...(opts.split ? { floors: opts.split.share.floors, ceilings: opts.split.share.ceilings } : {}), auth: opts.password ? 'token' : 'password' });
+  const pool = turns(opts.max, opts.onWait, opts.split);
   const lanes = new Lanes(sql, pool);
   const unit = opts.unit;
   const send: Send = <T>(fn: (s: Sql) => Promise<T>, waitMs?: number): Promise<T> => {

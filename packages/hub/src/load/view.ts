@@ -16,6 +16,7 @@ import { checksOf } from './check-families.ts';
 import { loadHistory } from './view-days.ts';
 import { dbOwnOf } from './db-own.ts';
 import { STACK_WORK } from './load.ts';
+import { shareOf, type Share } from '../db/shares.ts';
 
 export const WINDOWS = [24, 168, 720] as const;
 export type Window = (typeof WINDOWS)[number];
@@ -28,7 +29,7 @@ export type AreaName = (typeof AREAS)[number];
 export const AREA_WORDS: Record<AreaName, { readonly title: string; readonly short: string; readonly about: string }> = {
   people: { title: 'Answering people', short: 'People', about: 'Pages and the web API' },
   agents: { title: 'Answering agents', short: 'Agents', about: 'Agent tools' },
-  in: { title: 'Taking in', short: 'Taking in', about: 'Connectors, mirrors, and file uploads' },
+  in: { title: 'Taking in', short: 'Taking in', about: 'Check-ins, connectors, mirrors, and file uploads' },
   jobs: { title: 'Working out', short: 'Jobs', about: 'Background jobs' },
   loops: { title: 'Keeping up', short: 'Loops', about: 'Timers, listeners, and start-up passes' },
 };
@@ -166,7 +167,7 @@ export interface LoadView {
   /** What each caller and source used in the hour now running and in its fullest hour of the window. */
   readonly use: Readonly<Record<'calls' | 'changes', Readonly<Record<string, { readonly now: number; readonly peak: number }>>>>;
   /** `statementMs`: how long a statement of each kind of work may run, by area. */
-  readonly settings: { readonly historyDays: number; readonly dbPool: number; readonly workerSlots: number; readonly statementMs?: Readonly<Record<string, number>> };
+  readonly settings: { readonly historyDays: number; /** Each serving role's share of the hub's connections (db/shares.ts). */ readonly shares: { readonly web: Share; readonly worker: Share }; readonly workerSlots: number; readonly statementMs?: Readonly<Record<string, number>> };
   /** Whether the database's own counters reached the ledger, and the time of one trip with next to no work in it (db-own.ts). */
   readonly database: { readonly counted: boolean; readonly tripMs: number | null };
   /** Every check on the above, judged (checks.ts). */
@@ -372,7 +373,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     census,
     budgets,
     use,
-    settings: { historyDays: ctx.config.HISTORY_DAYS, dbPool: ctx.config.DB_POOL, workerSlots: ctx.config.WORKER_CONCURRENCY, statementMs: ctx.config.DB_STATEMENT_LIMITS },
+    settings: { historyDays: ctx.config.HISTORY_DAYS, shares: { web: shareOf(ctx.config.DB_CORES, ctx.config.DB_PROCESSES, ['web']), worker: shareOf(ctx.config.DB_CORES, ctx.config.DB_PROCESSES, ['worker']) }, workerSlots: ctx.config.WORKER_CONCURRENCY, statementMs: ctx.config.DB_STATEMENT_LIMITS },
     database: { counted: owned.kept, tripMs: owned.tripMs },
   };
   return { ...view, checks: checksOf(view, history) };

@@ -120,7 +120,7 @@ export function authMiddleware(ctx: AppContext): MiddlewareHandler<HubEnv> {
     if (csrf) c.set('csrf', csrf);
     // Who asked is known now: the ledger counts the request under them, and a token past its budget on calls is refused here (VAN-3107).
     const work = currentWork();
-    if (work) ctx.load.ask(work, callerOf(principal), principal?.orgId);
+    if (work) ctx.load.ask(work, callerOf(principal), principal?.orgId, { method: c.req.method, path: c.req.path });
     // Every audit row this request writes names the caller's agent and run (VAN-2009).
     await calledBy(principal, () => asCall(`${c.req.method} ${c.req.path}`, next));
   };

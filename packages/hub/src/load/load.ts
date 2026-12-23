@@ -29,9 +29,13 @@ const CHANNELS_MAX = 40;
 /** Routes that wait on purpose (a long poll) or only say the pod is up: counted as calls, never as the hub's time. */
 const IDLE = [/^GET \/(healthz|readyz)$/, /\/connector-pool\/lease$/];
 
+/** Check-ins: an agent's session hooks and a viewer's presence, small calls sent all day, taken in apart from the pages beside them. */
+const CHECK_INS = /^\/api\/v1\/session\/[a-z]+$|\/api\/presence$/;
+
 /** What kind of work a request is, from its path and who asked. */
 export function areaOf(name: string, path: string, caller: string): Area {
   if (IDLE.some((r) => r.test(name))) return 'idle';
+  if (CHECK_INS.test(path)) return 'in';
   if (path === '/mcp' || caller.startsWith('agent:') || caller.startsWith('agent-of:')) return 'agents';
   if (caller.startsWith('client:') || caller.startsWith('pool:') || caller.startsWith('module:')) return 'in';
   return 'people';
@@ -184,10 +188,16 @@ export class Load {
     return work;
   }
 
-  /** Names who asks once authentication knows, and holds them to their budget on calls. */
-  ask(work: Work, caller: string, orgId: string | undefined): void {
+  /**
+   * Names who asks once authentication knows, and holds them to their
+   * budget on calls. With the request's method and path, the work takes its
+   * kind now, so what it sends from here waits and is limited as that kind
+   * (db/shares.ts); the route that answered names it again at the end.
+   */
+  ask(work: Work, caller: string, orgId: string | undefined, at?: { readonly method: string; readonly path: string }): void {
     work.caller = caller;
     work.source = sourceOf(caller);
+    if (at) work.area = areaOf(`${at.method} ${at.path}`, at.path, caller);
     if (orgId) work.org = orgId;
     if (!orgId) return;
     try {

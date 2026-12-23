@@ -55,7 +55,11 @@ malformed value stops the process with the variable named.
 | `SHUTDOWN_GRACE_SECONDS` | Default 20; a stopping worker waits this long for its jobs, then puts them back in the queue. Keep the pod's termination grace above it |
 | `HISTORY_DAYS` | Default 30; finished jobs, connector and publication runs, and notifications older than this are pruned. The audit log is kept |
 | `OBSERVED_RETENTION_DAYS` | Default 3; an entity or relation a connector stopped reporting is dropped after this many days |
-| `DB_POOL` | Default 10 database connections per process, to each of the primary and the read URL |
+| `DB_CORES` | Default 4; the database's cores. The whole hub holds three connections for each, and every web, worker, and engine process takes its share, to each of the primary and the read URL (see Connections) |
+| `DB_PROCESSES` | Default `web=2,worker=2,engine=2`; the most processes of each role the hub runs (an autoscaler's maximum, every lane's pods added up), so each share is sized for them all. A web that runs its worker or its engine itself counts none of them. Set it on every pod |
+| `DB_STATEMENT_LIMITS` | Default `people=5000,agents=10000,in=1000,jobs=60000,loops=30000`; how long a statement of each kind of work runs, in ms, before the database stops it and the caller is told to try again. The longest is every session's own limit too |
+| `DB_WAIT_LIMITS` | Default `people=2500,agents=5000,in=1000,jobs=30000,loops=15000`; how long each kind of work waits for a free connection, in ms, before it is told to try again |
+| `DB_POOL` | Default 10 database connections for a command that runs once (`migrate`, `restore`, `index-reconcile`) |
 | `DRAIN_SECONDS` | Default 5; a stopping web pod answers 503 on `/readyz` this long before it closes |
 | `FARO_URL`, `FARO_API_KEY` | The Grafana Faro collector the hub pages' browser telemetry is relayed to, as `vantage-web`, through `POST /api/telemetry`; the browser never holds the key. Without both, batches are accepted and dropped, counted in `vantage.browser.batches` by outcome. Exported and embedded copies carry no telemetry |
 | `SLIDE_RENDERER_URL` | The slide renderer that draws a deck's HTML slides (see The slide renderer). Unset, an HTML slide shows as an empty frame |
@@ -194,11 +198,19 @@ What grows and where it stops:
   of a source, not its size.
 - The job table holds what is queued and running plus `HISTORY_DAYS` of
   history; it is pruned daily.
-- Connections: each process opens up to `DB_POOL` (default 10) to the
-  primary and as many to the read service. Keep
-  `max_connections` (default 200) above `2 x DB_POOL x (web + worker pods)`
-  plus headroom; past that, add a pooler in session mode, because live
-  updates use `LISTEN`.
+- Connections: the whole hub opens at most three for each of the database's
+  cores (`DB_CORES`) to the primary, and as many to the read service,
+  however many pods run, as long as `DB_PROCESSES` names the most of each.
+  A web pod splits its share among people's pages, agents' calls,
+  check-ins, and its own loops: each of the first three keeps a floor of
+  its own and borrows free ones, and the loops hold one at most. A worker
+  and an engine hold a small fixed share, so background work never takes
+  a connection a page is owed. A pod that would get fewer than it works
+  with takes the least it needs, and the hub logs `db.shares.over` at
+  start: give the database more cores, or run fewer pods. Keep
+  `max_connections` (default 200) above twice that total plus headroom;
+  past that, add a pooler in session mode, because live updates use
+  `LISTEN`.
 - Past one primary's write capacity, the next step is a bigger primary
   (`database.cnpg.resources`) or a managed Postgres; the hub's schema has
   no cross-row writes that would stop a move.
