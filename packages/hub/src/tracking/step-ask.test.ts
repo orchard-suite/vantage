@@ -174,7 +174,7 @@ describe('a step a person must do', () => {
     expect((await item('ADA-1')).questions.map((q) => q.text)).toEqual(['**Approve the firewall rule**']);
   });
 
-  test('a step the hub can see is never asked: one done already never reaches its person, a look ends one done later, and a look that says the same is kept once', async () => {
+  test('a step the hub can see is never asked: one done already never reaches its person, a look ends one done later, and a look that says the same is kept once, and a check reads past the first page of a long text', async () => {
     const { t, ada, session, item, stage } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p1');
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Order the spare disk', owner: 'me' }, 'p2');
@@ -207,6 +207,11 @@ describe('a step a person must do', () => {
     const again = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Read ADA-2 at https://host.example/logs', needs: 'hands', unseen: UNSEEN }] }, 's3');
     expect(again.line).toContain('now says how the hub can tell');
     expect((await item('ADA-1')).questions.map((q) => [q.text, q.unseen])).toEqual([[old, UNSEEN]]);
+    // A check reads the whole text, never only a read's first page or up to a line of its own that opens with dashes: words past either are still there, so a step that waits on their going is asked.
+    await put(t.ctx, ada.principal, { item: 'ADA-2', body: `${'One line of the order.\n'.repeat(1500)}--- the old order ---\nThe old supplier is named here.` }, 'p4');
+    const long = await fileStep(t.ctx, session, 'ADA-1', { late: 'The supplier changed after the first steps.', steps: [{ title: 'Take the old supplier off the order', needs: 'hands', check: { hub: 'ADA-2', lacks: 'The old supplier is named here', found: 'The old supplier is off the order.' } }] }, 's4');
+    expect(long.line).not.toContain('already done');
+    expect((await item('ADA-1')).questions.map((q) => q.text)).toContain('**Take the old supplier off the order**');
   });
 
   test('a step ends with nobody at its card: an event that names what its check watches looks now, the pass after a save looks at the rest, and each end is counted', async () => {

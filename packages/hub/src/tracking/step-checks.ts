@@ -41,6 +41,7 @@ import { personPrincipal } from '../models/desk.ts';
 import { connectorIn, type SourceRow } from '../sources/repo.ts';
 import { queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import { read } from '../text/read.ts';
+import { withoutReadNotes } from '../text/read-lines.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
@@ -232,8 +233,8 @@ export async function keepStepAnswer(ctx: AppContext, tx: Db, orgId: string, s: 
   return keepLook(tx, orgId, s, q, { pass: a.pass, read: a.read, error: a.error, missing: a.missing }, last, connector, 'run', (x) => namedBy(kind.definition, x, members), told);
 }
 
-/** The text a read answered, without the line that names the address and the lines the hub adds after it. */
-const bodyOf = (text: string): string => text.split('\n').slice(1).join('\n').split('\n--- ')[0] ?? '';
+/** The text a read answered, without the line that names the address and the notes the hub adds under it. A line of the text's own that opens like a note stays. */
+const bodyOf = (text: string): string => withoutReadNotes(text.split('\n').slice(1).join('\n'));
 
 /** Why a step's check is refused as it is sent, or nothing: the asker reads the hub address now, and authors the space of the connector it names. */
 export async function refuseCheck(ctx: AppContext, p: Principal, s: Pick<ItemState, 'orgId' | 'workspaceId'>, title: string, check: StepCheck): Promise<void> {
@@ -267,7 +268,8 @@ async function readHub(ctx: AppContext, q: Checked): Promise<Looked> {
   try {
     const p = q.by ? await personPrincipal(ctx.db, q.by) : undefined;
     if (!p) return { pass: false, error: 'The person who asked for this step is no longer on this hub.' };
-    const answer = await read(ctx, p, [check.hub!]);
+    // The whole text, with no size limit: a check judges words wherever they sit, and a read cut at its first page would pass a `lacks` and fail a `has` on anything past it.
+    const answer = await read(ctx, p, [check.hub!], {}, Number.POSITIVE_INFINITY);
     if (answer.isError) return { pass: false, error: (answer.text.split('\n').find((l) => l.trim() && !l.startsWith('===')) ?? 'the hub could not read it').slice(0, 300) };
     const body = bodyOf(answer.text);
     return { pass: check.has !== undefined ? body.includes(check.has) : !body.includes(check.lacks!) };
