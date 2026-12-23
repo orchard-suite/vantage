@@ -2,6 +2,7 @@
 import postgres, { type Sql, type TransactionSql } from 'postgres';
 import { Notices, type Db, type Row } from './db.ts';
 import { noticesOf, Teller, type Notice } from './tell.ts';
+import { dropped, Lanes, turns } from './lanes.ts';
 import type { Logger } from '../log.ts';
 
 /** A password asked for again each time a connection opens, for a credential that expires. */
@@ -10,7 +11,10 @@ export type PasswordSource = () => Promise<string>;
 /** How a pool tells its caller each wait for a free connection, in milliseconds. */
 export type OnPoolWait = (ms: number) => void;
 
-export function connectPostgres(url: string, log: Logger, opts: { max: number; password?: PasswordSource | undefined; onWait?: OnPoolWait | undefined } = { max: 10 }): Db {
+/** The unit of work a statement is sent for, when one is running: its statements share at most two connections (lanes.ts). */
+export type UnitOf = () => object | undefined;
+
+export function connectPostgres(url: string, log: Logger, opts: { max: number; password?: PasswordSource | undefined; onWait?: OnPoolWait | undefined; unit?: UnitOf | undefined } = { max: 10 }): Db {
   const sql = postgres(url, {
     max: opts.max,
     ...(opts.password ? { password: opts.password } : {}),
@@ -32,9 +36,19 @@ export function connectPostgres(url: string, log: Logger, opts: { max: number; p
     },
   });
   log.info('db.connect', { driver: 'postgres', host: safeHost(url), pool: opts.max, auth: opts.password ? 'token' : 'password' });
-  const turn = turns(opts.max, opts.onWait);
-  const teller = new Teller((channel, payload) => turn(() => sql.notify(channel, payload)), (err) => log.warn('db.tell.failed', { error: err as Error }));
-  return wrap(sql, sql, log, turn, teller);
+  const pool = turns(opts.max, opts.onWait);
+  const lanes = new Lanes(sql, pool);
+  const unit = opts.unit;
+  const send: Send = <T>(fn: (s: Sql) => Promise<T>): Promise<T> => {
+    const key = unit?.();
+    return key ? lanes.send(key, fn) : pool.run(() => fn(sql));
+  };
+  const begin: Begin = <T>(fn: () => Promise<T>): Promise<T> => {
+    const key = unit?.();
+    return key ? lanes.transaction(key, fn) : pool.run(fn);
+  };
+  const teller = new Teller((channel, payload) => pool.run(() => sql.notify(channel, payload)), (err) => log.warn('db.tell.failed', { error: err as Error }));
+  return wrap(sql, sql, log, { send, begin }, teller);
 }
 
 /** How often a subscription checks that the driver still holds its channel. */
@@ -46,32 +60,15 @@ function holds(root: Sql, channel: string): boolean {
   return !!channels && channel in channels;
 }
 
-/** Runs a statement or a transaction once one of the pool's connections is free. */
-type Turn = <T>(fn: () => Promise<T>) => Promise<T>;
+/** Sends a plain statement on a connection the pool hands out: the unit's lane when one runs. */
+type Send = <T>(fn: (sql: Sql) => Promise<T>) => Promise<T>;
+/** Begins a transaction once its unit and the pool have room for it. */
+type Begin = <T>(fn: () => Promise<T>) => Promise<T>;
 
-/**
- * Hands out the pool's connections in turn, as many at once as the pool
- * holds, so a wait for one is timed: the driver would queue it unseen,
- * and the wait would read as the statement's own time.
- */
-export function turns(max: number, onWait?: OnPoolWait): Turn {
-  let free = max;
-  const waiting: (() => void)[] = [];
-  return async (fn) => {
-    if (free > 0) free--;
-    else {
-      const at = performance.now();
-      await new Promise<void>((r) => waiting.push(r));
-      onWait?.(performance.now() - at);
-    }
-    try {
-      return await fn();
-    } finally {
-      const next = waiting.shift();
-      if (next) next();
-      else free++;
-    }
-  };
+/** How the root's statements and transactions reach a connection. */
+interface Ways {
+  readonly send: Send;
+  readonly begin: Begin;
 }
 
 /** Inside a transaction: whether its connection has died, and the notices and tells it sends once it commits. */
@@ -81,13 +78,13 @@ interface TxState {
   readonly told: Notice[];
 }
 
-function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, teller: Teller, tx?: TxState): Db {
+function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, ways: Ways, teller: Teller, tx?: TxState): Db {
   const told = (notices: readonly Notice[]): void => {
     if (tx) tx.told.push(...notices);
     else for (const [channel, payload] of notices) teller.tell(channel, payload);
   };
   // Inside a transaction its own connection is held already; waiting for another would wait on itself.
-  const take: Turn = sql === root ? turn : (fn) => fn();
+  const send: Send = sql === root ? ways.send : (fn) => fn(sql as Sql);
   const db: Db = {
     query: async <T extends object>(text: string, params: readonly unknown[] = []) => {
       // The driver crashes the process when asked to write on a connection it has closed.
@@ -99,7 +96,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tel
         try {
           // Prepared, so each connection keeps a statement's parse and, once the server finds a generic plan as good, its
           // plan too: the hub's composed reads cost more to plan than to run, and planning each call again filled the CPU.
-          const rows = await take(() => sql.unsafe(text, params.map(bindable) as never[], { prepare: true }));
+          const rows = await send((s) => s.unsafe(text, params.map(bindable) as never[], { prepare: true }));
           told(noticesOf(text));
           return rows as unknown as T[];
         } catch (err) {
@@ -111,7 +108,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tel
       }
     },
     exec: async (text) => {
-      await take(() => sql.unsafe(text));
+      await send((s) => s.unsafe(text));
       told(noticesOf(text));
     },
     transaction: async (fn) => {
@@ -121,10 +118,10 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tel
         let committing = false;
         try {
           const state: TxState = { dead: false, notices: new Notices(), told: [] };
-          const out = await take(() => (sql as Sql).begin(async (t) => {
+          const out = await (sql === root ? ways.begin : <T>(f: () => Promise<T>) => f())(() => (sql as Sql).begin(async (t) => {
             let result: Awaited<ReturnType<typeof fn>>;
             try {
-              result = await fn(wrap(root, t, log, turn, teller, state));
+              result = await fn(wrap(root, t, log, ways, teller, state));
             } catch (err) {
               // On a lost connection the driver would write a rollback on the dead socket and crash
               // the process. The server has rolled back already, and the driver's own close handler
@@ -135,7 +132,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, turn: Turn, tel
             committing = true;
             return result;
           }));
-          if (state.notices.size) await take(() => sendAfter(root, state.notices, log));
+          if (state.notices.size) await send((s) => sendAfter(s, state.notices, log));
           told(state.told);
           return out as Awaited<ReturnType<typeof fn>>;
         } catch (err) {
@@ -199,10 +196,10 @@ export function bindable(param: unknown): unknown {
 }
 
 /** A committed transaction's notices; the write stands whether or not they go out, so a failure is only logged. */
-async function sendAfter(root: Sql, notices: Notices, log: Logger): Promise<void> {
+async function sendAfter(sql: Sql, notices: Notices, log: Logger): Promise<void> {
   const n = notices.size;
   try {
-    await notices.send((text, params) => root.unsafe(text, params.map(bindable) as never[]));
+    await notices.send((text, params) => sql.unsafe(text, params.map(bindable) as never[]));
   } catch (err) {
     log.warn('db.notify.failed', { notices: n, error: err as Error });
   }
@@ -219,16 +216,6 @@ function pause(attempt: number): Promise<void> {
 export function neverSent(err: unknown): boolean {
   const { code } = err as { code?: string };
   return code === 'CONNECT_TIMEOUT' || code === 'ECONNREFUSED' || code === 'ENOTFOUND' || code === 'EAI_AGAIN' || code === '57P03';
-}
-
-/**
- * The connection died under a query, or the server shut the session down:
- * the query may have run, so only a read or an uncommitted transaction is
- * safe to send again.
- */
-export function dropped(err: unknown): boolean {
-  const { code } = err as { code?: string };
-  return code === 'CONNECTION_CLOSED' || code === 'CONNECTION_ENDED' || code === 'CONNECTION_DESTROYED' || code === '57P01';
 }
 
 function safeHost(url: string): string {

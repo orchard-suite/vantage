@@ -48,7 +48,7 @@ export interface Work {
   /** The organization the work is for, once known: budgets are an organization's. */
   org?: string;
   readonly parts: Record<Part, PartSum>;
-  /** Every statement it sent to the database, inside any part (VAN-3123 point 6): until statements share a trip, a trip is a statement. */
+  /** Its trips to the database, inside any part (VAN-3123 point 6): what it sends in one turn of the event loop goes in one (db/lanes.ts). */
   trips: number;
   /** What each part's time went to, by the part and the detail with a tab between, so the work's time reads down to the statement. */
   details?: Map<string, DetailSum>;
@@ -91,10 +91,32 @@ export function currentWork(): Work | undefined {
   return store.getStore()?.work;
 }
 
-/** The work running now sends a statement to the database: a search or a drawing that sends its own counts too. */
-export function trip(): void {
-  const work = store.getStore()?.work;
-  if (work && (!work.ended || work.live)) work.trips++;
+/**
+ * Counts the trips of one way to the database, as the database layer
+ * sends them (db/lanes.ts): a statement the work running now sends joins
+ * the trip open, one it sent in this turn of the event loop and has not
+ * had every answer to, and starts a trip when none is. A transaction is
+ * a way of its own, on its own connection.
+ */
+export function tripper(): <T>(fn: () => Promise<T>) => Promise<T> {
+  const open = new WeakMap<Work, { n: number }>();
+  return async (fn) => {
+    const work = store.getStore()?.work;
+    if (!work || (work.ended && !work.live)) return fn();
+    let trip = open.get(work);
+    if (!trip) {
+      const t = (trip = { n: 0 });
+      open.set(work, t);
+      work.trips++;
+      setImmediate(() => open.get(work) === t && open.delete(work));
+    }
+    trip.n++;
+    try {
+      return await fn();
+    } finally {
+      if (--trip.n === 0 && open.get(work) === trip) open.delete(work);
+    }
+  };
 }
 
 /** A statement of the work running now waited this long for a database connection: that time is the pool's, not the database's. */

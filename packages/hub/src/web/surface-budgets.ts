@@ -5,9 +5,9 @@
  * model (`scripts/bench/perf/model.json`), and the request one load of it
  * sends.
  *
- * Trips are counted by `budget.test.ts` on a hub of 20 items and again at
- * 200, with twice the spaces and kinds. Until statements share a trip, a
- * trip is a statement. A trip budget is the surface's count, and it only
+ * Trips are counted by `budget.witness.test.ts` on a hub of 20 items and again at
+ * 200, with twice the spaces and kinds. What a request asks side by side,
+ * in one turn of the event loop, goes in one trip (db/lanes.ts). A trip budget is the surface's count, and it only
  * goes down: a surface that needs fewer fails until its budget is lowered,
  * and one raised above main's fails. A surface that sends more as data
  * grows is on `GROWS` with the part that fixes it; nothing is added there,
@@ -106,28 +106,28 @@ const at = (trips: number): Budgets => ({ trips, ...EVEN });
 
 /** Each surface's budgets. */
 export const BUDGETS: Readonly<Record<string, Budgets>> = {
-  today: at(36),
-  day: at(22),
-  frame: at(27),
-  inbox: at(74),
-  space: at(35),
-  journal: at(15),
-  item: at(59),
-  schedule: at(41),
-  record: at(24),
-  document: at(12),
-  thumb: at(11),
+  today: at(15),
+  day: at(6),
+  frame: at(8),
+  inbox: at(33),
+  space: at(11),
+  journal: at(12),
+  item: at(50),
+  schedule: at(26),
+  record: at(23),
+  document: at(11),
+  thumb: at(10),
   'space-map': at(25),
-  comments: at(5),
+  comments: at(4),
   'item-history': at(14),
-  'mcp-read': at(40),
-  'mcp-find': at(179),
+  'mcp-read': at(36),
+  'mcp-find': at(48),
   'mcp-patch': at(43),
   'mcp-read-journal': at(7),
   'api-mine': at(6),
   'api-item-notes': at(14),
-  'api-item': at(31),
-  'api-text-read': at(33),
+  'api-item': at(28),
+  'api-text-read': at(30),
   'api-text-list': at(26),
   'session-beat': at(12),
   'session-pulse': at(5),
