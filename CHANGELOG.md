@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.166.0](https://github.com/orchard-suite/vantage/compare/v7.165.2...v7.166.0) (2026-12-23)
+
+### Features
+
+* **vantage:** add a path color for loops ([0a2e9d5](https://github.com/orchard-suite/vantage/commit/0a2e9d5edc65fd906cf27d9735ab9b0b747515a3))
+* **vantage:** check every number the hub keeps ([d589dcd](https://github.com/orchard-suite/vantage/commit/d589dcdaacf98caa68e2cb630983eca31b691de2))
+* **vantage:** draw the Health room as checks ([1ab6535](https://github.com/orchard-suite/vantage/commit/1ab653536e5655c565008e3573761e763da1ee31))
+
+### Bug Fixes
+
+* **vantage:** judge a log read on an unwritten db ([1bec3ab](https://github.com/orchard-suite/vantage/commit/1bec3ab62529265ce3924de02de491ea8838a591))
+* **vantage:** refuse a given-back test db a tick on ([6e3d053](https://github.com/orchard-suite/vantage/commit/6e3d053c6ed1d5d23fcf0756d0450468017a4209))
+
 ## [7.165.2](https://github.com/orchard-suite/vantage/compare/v7.165.1...v7.165.2) (2026-12-23)
 
 ### Bug Fixes
