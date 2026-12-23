@@ -145,6 +145,7 @@ export function keptTemplate(dir: string = KEPT): Promise<Template> {
 export class TestPool {
   private readonly idle: Member[] = [];
   private schemas = 0;
+  private plans: Promise<Db> | undefined;
 
   constructor(private readonly template: () => Promise<Template> = keptTemplate) {}
 
@@ -155,6 +156,15 @@ export class TestPool {
     const ready = (await this.set(member, world)) ? member : await this.start();
     const has = world === undefined ? undefined : ready.worlds.get(world);
     return this.lend(ready, world, has?.kept);
+  }
+
+  /** A database of this pool that is never lent and never written to, with sequential scans priced out: where a statement is planned the same in every run. */
+  planning(): Promise<Db> {
+    this.plans ??= migratedCopy(this.template()).then(async (pg) => {
+      await pg.exec('set enable_seqscan = off');
+      return connectPglite(pg);
+    });
+    return this.plans;
   }
 
   /** How many databases wait to be lent. */
@@ -207,7 +217,11 @@ export class TestPool {
     const { db } = member;
     const heard: (() => Promise<void>)[] = [];
     let lent = true;
-    const gone = (): Error => new Error('this test database was given back; a test that ended still reads it');
+    // Refused a moment later, as a real database fails: a promise made already rejected has no handler for a moment, and the runner fails whichever test waits on a rejection of its own just then.
+    const gone = async (): Promise<never> => {
+      await Promise.resolve();
+      throw new Error('this test database was given back; a test that ended still reads it');
+    };
     return {
       kept,
       keep: async (what) => {
@@ -224,12 +238,12 @@ export class TestPool {
         member.mark = await one(member.pg, MARK, 'mark');
       },
       db: {
-        query: <T extends object = Row>(text: string, params?: readonly unknown[]) => (lent ? db.query<T>(text, params) : Promise.reject(gone())),
-        exec: (text) => (lent ? db.exec(text) : Promise.reject(gone())),
-        transaction: (fn) => (lent ? db.transaction(fn) : Promise.reject(gone())),
-        notify: (channel, payload) => (lent ? db.notify(channel, payload) : Promise.reject(gone())),
+        query: <T extends object = Row>(text: string, params?: readonly unknown[]) => (lent ? db.query<T>(text, params) : gone()),
+        exec: (text) => (lent ? db.exec(text) : gone()),
+        transaction: (fn) => (lent ? db.transaction(fn) : gone()),
+        notify: (channel, payload) => (lent ? db.notify(channel, payload) : gone()),
         listen: async (channel, handler) => {
-          if (!lent) throw gone();
+          if (!lent) return gone();
           const un = await db.listen(channel, (payload) => {
             if (lent) handler(payload);
           });

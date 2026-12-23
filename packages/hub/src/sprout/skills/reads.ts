@@ -39,8 +39,8 @@ export function skillReads(ctx: AppContext): SkillReads {
   return {
     async start() {
       unlisten = await ctx.db.listen(SPROUT_SETTINGS_CHANNEL, (orgId) => void readOrg(orgId));
-      timer = setInterval(() => void readAll().catch((err: unknown) => ctx.log.error('sprout.skills.read.failed', { error: err })), EVERY_MS);
-      void readAll().catch((err: unknown) => ctx.log.error('sprout.skills.read.failed', { error: err }));
+      timer = setInterval(() => void ctx.load.loop('sprout skills', readAll).catch((err: unknown) => ctx.log.error('sprout.skills.read.failed', { error: err })), EVERY_MS);
+      void ctx.load.loop('sprout skills', readAll).catch((err: unknown) => ctx.log.error('sprout.skills.read.failed', { error: err }));
     },
     async stop() {
       if (timer) clearInterval(timer);

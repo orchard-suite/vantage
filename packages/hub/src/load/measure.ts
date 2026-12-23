@@ -2,32 +2,30 @@
  * The hub's seams, measured once where the context is built (VAN-3107): the
  * database, the file store, the render pool, and outbound fetch each add
  * their time to the work running now, and the file store and outbound
- * calls are counted by operation and host. Nothing that calls them notes
- * its own time. Each process also samples its own memory and CPU.
+ * calls are counted by operation and host. Each says what it was (the
+ * statement, the operation, the kind of drawing, the host), so a piece of
+ * work's time reads down to it. Nothing that calls them notes its own
+ * time. Each process also samples its own memory and CPU.
  */
 import { hostname } from 'node:os';
 import type { Db } from '../db/db.ts';
 import type { BlobStore } from '../blob/blob.ts';
 import type { RenderPool } from '../render/pool.ts';
-import { timed, type Part } from './work.ts';
+import { timed } from './work.ts';
 import { forgetAll, seen } from './loader.ts';
 import type { Ledger } from './ledger.ts';
 import type { Load } from './load.ts';
 import { processSampler, type ProcessSample } from '@vantage/connectors';
 
-/** The work a part's time is counted under when no request, tool call, or job is running: a timer, a listener, the worker's own loop. */
-export const BACKGROUND = 'background';
-
-const outsideOf = (ledger: Ledger, p: Part) => (ms: number) => ledger.note('part', `${BACKGROUND}\t${p}`, { calls: 1, ms });
-
 export function measuredDb(db: Db, load: Load): Db {
-  const outside = outsideOf(load.ledger, 'db');
+  const outside = load.unnamed;
   const wrap = (d: Db): Db => ({
     query: <T extends object>(text: string, params?: readonly unknown[]) => (seen(text), timed('db', () => d.query<T>(text, params), outside, (rows) => rows.length, text)),
     exec: (text) => (seen(text), timed('db', () => d.exec(text), outside, undefined, text)),
     // What a transaction wrote is in or gone once it ends; the request's loader reads again either way.
     transaction: (fn) => d.transaction((tx) => fn(wrap(tx))).finally(forgetAll),
-    listen: (channel, handler) => d.listen(channel, handler),
+    // A listener's handler is a piece of work of its own, named for its channel.
+    listen: (channel, handler) => d.listen(channel, (payload) => load.heard(channel, () => handler(payload))),
     notify: (channel, payload) => d.notify(channel, payload),
     close: () => d.close(),
   });
@@ -35,13 +33,12 @@ export function measuredDb(db: Db, load: Load): Db {
 }
 
 export function measuredBlob(blob: BlobStore, load: Load): BlobStore {
-  const outside = outsideOf(load.ledger, 'files');
   const op = async <T>(operation: string, fn: () => Promise<T>, bytes: (out: T) => number): Promise<T> => {
     const started = performance.now();
     let moved = 0;
     let failed = false;
     try {
-      const out = await timed('files', fn, outside);
+      const out = await timed('files', fn, load.unnamed, undefined, operation);
       moved = bytes(out);
       return out;
     } catch (err) {
@@ -65,13 +62,11 @@ export function measuredBlob(blob: BlobStore, load: Load): BlobStore {
 }
 
 export function measuredRender(pool: RenderPool, load: Load): RenderPool {
-  const outside = outsideOf(load.ledger, 'render');
-  return { ...pool, run: (kind, input, opts) => timed('render', () => pool.run(kind, input, opts), outside), stats: () => pool.stats(), close: () => pool.close() };
+  return { ...pool, run: (kind, input, opts) => timed('render', () => pool.run(kind, input, opts), load.unnamed, undefined, kind), stats: () => pool.stats(), close: () => pool.close() };
 }
 
 /** A fetch that counts each call by host: its time, failures, and throttled answers (429). */
 export function measuredFetch(fetchImpl: typeof fetch, load: Load): typeof fetch {
-  const outside = outsideOf(load.ledger, 'outbound');
   const call = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     let host = 'unknown';
@@ -82,7 +77,7 @@ export function measuredFetch(fetchImpl: typeof fetch, load: Load): typeof fetch
     }
     const started = performance.now();
     try {
-      const res = await timed('outbound', () => fetchImpl(input, init), outside);
+      const res = await timed('outbound', () => fetchImpl(input, init), load.unnamed, undefined, host);
       load.outbound({ host, ms: performance.now() - started, status: res.status });
       return res;
     } catch (err) {

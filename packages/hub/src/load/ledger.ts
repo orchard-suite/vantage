@@ -13,7 +13,7 @@ import type { Logger } from '../log.ts';
  * What is counted, and what each number means for it. `ms` is time spent,
  * `calls` how many, `peak` the largest single value, and `buckets` single
  * timings by BOUNDS, for every kind that times one thing at a time.
- * - `area`, by people, agents, in, or jobs: the hub's time on each kind of work.
+ * - `area`, by people, agents, in, jobs, or loops: the hub's time on each kind of work.
  * - `route`, by `METHOD /route`: `bytes` answered, `errors` 5xx answers, `extra` 4xx answers.
  * - `tool`, by agent tool: `bytes` characters answered, `errors` calls that failed.
  * - `refusal`, by agent tool and reason (refusals.ts), a tab between: `calls` refused.
@@ -26,9 +26,12 @@ import type { Logger } from '../log.ts';
  * - `outbound`, by host: `errors` failed or 5xx, `extra` throttled (429).
  * - `files`, by file store operation: `bytes` moved.
  * - `write`, by source (work.ts names them): `calls` item events written, `extra` items created.
+ * - `loop`, by the loop's work (`loop:<name>` for a timer's or a start-up pass, `listen:<channel>` for a listener's handler): `ms` the time of its passes, `errors` passes that threw.
+ * - `stack`, by area, the work's name, its part, and a detail, a tab between each: `calls`, `ms`, and `rows`. The detail is a statement's id under `db` (its text is in `load_statements`), a host under `outbound`, an operation under `files`, a kind under `render`, a named step under `own`, and nothing for the part's time no detail holds. The area is `none` for work with no name.
+ * - `pool`, by area: `calls` statements sent, `ms` their wait for a free database connection, `extra` how many waited.
  * - `process`, by role and instance, a tab between: `calls` samples, `ms` CPU time, `rows` the memory of every sample added (so `rows / calls` is the mean), `peak` the most memory, `extra` the container's memory limit.
  */
-export type LoadKind = 'area' | 'route' | 'tool' | 'refusal' | 'caller' | 'caller-route' | 'part' | 'job' | 'wait' | 'lease' | 'outbound' | 'files' | 'write' | 'process';
+export type LoadKind = 'area' | 'route' | 'tool' | 'refusal' | 'caller' | 'caller-route' | 'part' | 'job' | 'wait' | 'lease' | 'outbound' | 'files' | 'write' | 'process' | 'loop' | 'stack' | 'pool';
 
 export interface LoadNote {
   readonly calls?: number;
@@ -60,7 +63,7 @@ export interface Sum {
 /** One piece of work slow enough to keep whole: what it was, who asked, and where its time went. */
 export interface SlowCall {
   readonly at: Date;
-  readonly kind: 'route' | 'tool' | 'job';
+  readonly kind: 'route' | 'tool' | 'job' | 'loop';
   readonly name: string;
   readonly caller: string;
   readonly ms: number;
@@ -88,7 +91,100 @@ const SLOW_KEEP = 5;
 /** The most rows a process holds unstored; past it, a store that keeps failing lets go of the oldest hours first. */
 export const PENDING_MAX = 5_000;
 /** How long each table keeps what it holds (VAN-3107). */
-export const KEEP_DAYS = { hours: 90, slow: 30, census: 400 } as const;
+export const KEEP_DAYS = { hours: 90, slow: 30, census: 400, days: 400 } as const;
+/** The details of one piece of work's part a minute's store keeps, the largest by time; the rest are added to the part's row with no detail. */
+export const STACK_KEEP = 20;
+/** The most statements a process knows by id before it forgets them and learns again. */
+const STATEMENTS_MAX = 5_000;
+/** How much of a statement's text is kept. */
+const SQL_KEPT = 2_000;
+/** Kinds the day table leaves out: a stack is read by the hour, and a caller's routes only in the window. */
+const NOT_BY_DAY: ReadonlySet<string> = new Set(['stack', 'caller-route']);
+const DAY_MS = 86_400_000;
+
+/** A statement's text with its spaces folded and each list of parameters as one, so one statement sent with two list lengths is one statement. */
+export function shapeOf(text: string): string {
+  return text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\$\d+(?:\s*,\s*\$\d+)+/g, '$n, ...')
+    .replace(/(\(\$n, \.\.\.\))(?:\s*,\s*\(\$n, \.\.\.\))+/g, '$1, ...')
+    .slice(0, SQL_KEPT);
+}
+
+interface Stored {
+  readonly at: Date;
+  readonly kind: string;
+  readonly name: string;
+  readonly sum: Sum;
+}
+
+/** Keeps each part's largest details by time and adds the rest to its row with no detail, so a minute stores a bounded number of rows. */
+export function capStacks(rows: readonly Stored[]): Stored[] {
+  const out: Stored[] = [];
+  const parts = new Map<string, Stored[]>();
+  for (const r of rows) {
+    if (r.kind !== 'stack') out.push(r);
+    else {
+      const key = `${r.at.getTime()}\t${r.name.slice(0, r.name.lastIndexOf('\t'))}`;
+      const list = parts.get(key);
+      if (list) list.push(r);
+      else parts.set(key, [r]);
+    }
+  }
+  for (const list of parts.values()) {
+    const named = list.filter((r) => !r.name.endsWith('\t')).sort((a, b) => b.sum.ms - a.sum.ms);
+    const rest = list.find((r) => r.name.endsWith('\t'));
+    const over = named.slice(STACK_KEEP);
+    out.push(...named.slice(0, STACK_KEEP));
+    if (!rest && !over.length) continue;
+    const first = list[0]!;
+    const sum = empty();
+    if (rest) addInto(sum, rest.sum);
+    for (const r of over) addInto(sum, r.sum);
+    out.push({ at: first.at, kind: 'stack', name: `${first.name.slice(0, first.name.lastIndexOf('\t'))}\t`, sum });
+  }
+  return out;
+}
+
+/** One insert that adds rows to a ledger table, element by element for the buckets. */
+const addSql = (table: 'load_hours' | 'load_days', at: 'hour' | 'day', type: 'timestamptz' | 'date'): string =>
+  `insert into ${table} (${at}, kind, name, calls, ms, rows, bytes, errors, extra, peak, buckets)
+   select h, k, n, c, m, r, b, e, x, p, bk::bigint[] from unnest($1::${type}[], $2::text[], $3::text[], $4::bigint[], $5::float8[], $6::bigint[], $7::bigint[], $8::bigint[], $9::bigint[], $10::float8[], $11::text[]) as t(h, k, n, c, m, r, b, e, x, p, bk)
+   on conflict (${at}, kind, name) do update set calls = ${table}.calls + excluded.calls, ms = ${table}.ms + excluded.ms, rows = ${table}.rows + excluded.rows,
+     bytes = ${table}.bytes + excluded.bytes, errors = ${table}.errors + excluded.errors, extra = ${table}.extra + excluded.extra, peak = greatest(${table}.peak, excluded.peak),
+     buckets = (select coalesce(array_agg(coalesce(a, 0) + coalesce(b, 0) order by i), '{}') from unnest(${table}.buckets, excluded.buckets) with ordinality as u(a, b, i))`;
+
+const addParams = (rows: readonly Stored[], at: (d: Date) => Date | string): unknown[] => [
+  rows.map((r) => at(r.at)),
+  rows.map((r) => r.kind),
+  rows.map((r) => r.name),
+  rows.map((r) => Math.round(r.sum.calls)),
+  rows.map((r) => r.sum.ms),
+  rows.map((r) => Math.round(r.sum.rows)),
+  rows.map((r) => Math.round(r.sum.bytes)),
+  rows.map((r) => Math.round(r.sum.errors)),
+  rows.map((r) => Math.round(r.sum.extra)),
+  rows.map((r) => r.sum.peak),
+  rows.map((r) => `{${r.sum.buckets.join(',')}}`),
+];
+
+/** Rows in one order in every process, so two stores at once take their row locks in the same order. */
+const inOrder = (rows: Stored[]): Stored[] => rows.sort((a, b) => a.at.getTime() - b.at.getTime() || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+/** The same rows added up by the day, in UTC. */
+function byDay(rows: readonly Stored[]): Stored[] {
+  const days = new Map<string, Stored>();
+  for (const r of rows) {
+    if (NOT_BY_DAY.has(r.kind)) continue;
+    const day = Math.floor(r.at.getTime() / DAY_MS) * DAY_MS;
+    const key = `${day}\t${r.kind}\t${r.name}`;
+    let d = days.get(key);
+    if (!d) days.set(key, (d = { at: new Date(day), kind: r.kind, name: r.name, sum: empty() }));
+    addInto(d.sum, r.sum);
+  }
+  return [...days.values()];
+}
 
 const empty = (): Sum => ({ calls: 0, ms: 0, rows: 0, bytes: 0, errors: 0, extra: 0, peak: 0, buckets: [] });
 
@@ -134,6 +230,11 @@ export function addInto(into: Sum, add: LoadNote | Sum): void {
 export class Ledger {
   private pending = new Map<string, Sum>();
   private slowest: SlowCall[] = [];
+  /** Each statement this process has seen, by its text as sent: its id and its shape. */
+  private known = new Map<string, { readonly id: string; readonly shape: string }>();
+  /** The day each id's text was last stored, and the texts not stored yet today. */
+  private kept = new Map<string, number>();
+  private texts = new Map<string, string>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private storing: Promise<void> = Promise.resolve();
   /** How many times this process stored what it noted. */
@@ -151,6 +252,23 @@ export class Ledger {
     if (!sum) this.pending.set(key, (sum = empty()));
     addInto(sum, add);
     this.arm();
+  }
+
+  /** The id a statement's time is kept under in a stack, and its text kept once a day for whoever reads the stack. */
+  statement(text: string): string {
+    let k = this.known.get(text);
+    if (!k) {
+      const shape = shapeOf(text);
+      k = { id: Bun.hash(shape).toString(36), shape };
+      if (this.known.size >= STATEMENTS_MAX) this.known.clear();
+      this.known.set(text, k);
+    }
+    const day = Math.floor(Date.now() / DAY_MS);
+    if (this.kept.get(k.id) !== day && !this.texts.has(k.id)) {
+      this.texts.set(k.id, k.shape);
+      this.arm();
+    }
+    return k.id;
   }
 
   /** What this process noted of the hour now running and has not stored yet. */
@@ -185,40 +303,40 @@ export class Ledger {
     this.timer = null;
     const taken = this.pending;
     const slow = this.slowest;
+    const texts = this.texts;
     this.pending = new Map();
     this.slowest = [];
-    if (!taken.size && !slow.length) return;
-    const rows = [...taken].map(([key, sum]) => {
-      const [hour, kind, ...name] = key.split('\t');
-      return { hour: new Date(Number(hour) * HOUR_MS), kind: kind!, name: name.join('\t'), sum };
-    });
+    this.texts = new Map();
+    if (!taken.size && !slow.length && !texts.size) return;
+    const rows = inOrder(
+      capStacks(
+        [...taken].map(([key, sum]) => {
+          const [hour, kind, ...name] = key.split('\t');
+          return { at: new Date(Number(hour) * HOUR_MS), kind: kind!, name: name.join('\t'), sum };
+        }),
+      ),
+    );
+    const days = inOrder(byDay(rows));
+    const ids = [...texts.keys()].sort();
     try {
-      if (rows.length)
-        await this.db.query(
-          `insert into load_hours (hour, kind, name, calls, ms, rows, bytes, errors, extra, peak, buckets)
-           select h, k, n, c, m, r, b, e, x, p, bk::bigint[] from unnest($1::timestamptz[], $2::text[], $3::text[], $4::bigint[], $5::float8[], $6::bigint[], $7::bigint[], $8::bigint[], $9::bigint[], $10::float8[], $11::text[]) as t(h, k, n, c, m, r, b, e, x, p, bk)
-           on conflict (hour, kind, name) do update set calls = load_hours.calls + excluded.calls, ms = load_hours.ms + excluded.ms, rows = load_hours.rows + excluded.rows,
-             bytes = load_hours.bytes + excluded.bytes, errors = load_hours.errors + excluded.errors, extra = load_hours.extra + excluded.extra, peak = greatest(load_hours.peak, excluded.peak),
-             buckets = (select coalesce(array_agg(coalesce(a, 0) + coalesce(b, 0) order by i), '{}') from unnest(load_hours.buckets, excluded.buckets) with ordinality as u(a, b, i))`,
-          [
-            rows.map((r) => r.hour),
-            rows.map((r) => r.kind),
-            rows.map((r) => r.name),
-            rows.map((r) => Math.round(r.sum.calls)),
-            rows.map((r) => r.sum.ms),
-            rows.map((r) => Math.round(r.sum.rows)),
-            rows.map((r) => Math.round(r.sum.bytes)),
-            rows.map((r) => Math.round(r.sum.errors)),
-            rows.map((r) => Math.round(r.sum.extra)),
-            rows.map((r) => r.sum.peak),
-            rows.map((r) => `{${r.sum.buckets.join(',')}}`),
-          ],
-        );
-      if (slow.length)
-        await this.db.query(
-          `insert into load_slow (at, kind, name, caller, ms, status, parts, statements) select * from unnest($1::timestamptz[], $2::text[], $3::text[], $4::text[], $5::float8[], $6::int[], $7::jsonb[], $8::jsonb[])`,
-          [slow.map((s) => s.at), slow.map((s) => s.kind), slow.map((s) => s.name.slice(0, NAME_MAX)), slow.map((s) => s.caller), slow.map((s) => s.ms), slow.map((s) => s.status ?? null), slow.map((s) => JSON.stringify(s.parts)), slow.map((s) => JSON.stringify(s.statements ?? []))],
-        );
+      // One transaction, so a store that fails part way adds nothing, and what it held is added once on the next try.
+      await this.db.transaction(async (tx) => {
+        if (rows.length) await tx.query(addSql('load_hours', 'hour', 'timestamptz'), addParams(rows, (d) => d));
+        if (days.length) await tx.query(addSql('load_days', 'day', 'date'), addParams(days, (d) => d.toISOString().slice(0, 10)));
+        if (ids.length)
+          await tx.query(
+            'insert into load_statements (id, sql, seen) select i, s, current_date from unnest($1::text[], $2::text[]) as t(i, s) on conflict (id) do update set seen = excluded.seen where load_statements.seen < excluded.seen',
+            [ids, ids.map((id) => texts.get(id)!)],
+          );
+        if (slow.length)
+          await tx.query(
+            `insert into load_slow (at, kind, name, caller, ms, status, parts, statements) select * from unnest($1::timestamptz[], $2::text[], $3::text[], $4::text[], $5::float8[], $6::int[], $7::jsonb[], $8::jsonb[])`,
+            [slow.map((s) => s.at), slow.map((s) => s.kind), slow.map((s) => s.name.slice(0, NAME_MAX)), slow.map((s) => s.caller), slow.map((s) => s.ms), slow.map((s) => s.status ?? null), slow.map((s) => JSON.stringify(s.parts)), slow.map((s) => JSON.stringify(s.statements ?? []))],
+          );
+      });
+      const day = Math.floor(Date.now() / DAY_MS);
+      if (this.kept.size >= STATEMENTS_MAX) this.kept.clear();
+      for (const id of ids) this.kept.set(id, day);
       this.flushes++;
     } catch (error) {
       // Kept for the next try, added to whatever was noted meanwhile.
@@ -227,6 +345,7 @@ export class Ledger {
         if (now) addInto(now, sum);
         else this.pending.set(key, sum);
       }
+      for (const [id, text] of texts) this.texts.set(id, text);
       this.slowest = [...this.slowest, ...slow].sort((a, b) => b.ms - a.ms).slice(0, SLOW_KEEP);
       const dropped = this.trim();
       this.arm();
@@ -249,12 +368,15 @@ export class Ledger {
   }
 
   /** Lets go of what is older than each table keeps. */
-  async prune(): Promise<{ hours: number; slow: number; census: number }> {
+  async prune(): Promise<{ hours: number; slow: number; census: number; days: number; statements: number }> {
     const count = async (sql: string, days: number): Promise<number> => Number((await this.db.query<{ n: number }>(`with d as (${sql} returning 1) select count(*)::int as n from d`, [days]))[0]?.n ?? 0);
     return {
       hours: await count(`delete from load_hours where hour < now() - make_interval(days => $1)`, KEEP_DAYS.hours),
       slow: await count(`delete from load_slow where at < now() - make_interval(days => $1)`, KEEP_DAYS.slow),
       census: await count(`delete from load_census where day < current_date - $1::int`, KEEP_DAYS.census),
+      days: await count(`delete from load_days where day < current_date - $1::int`, KEEP_DAYS.days),
+      // A statement no stack kept in an hour still held names nothing.
+      statements: await count(`delete from load_statements where seen < current_date - $1::int`, KEEP_DAYS.hours),
     };
   }
 }

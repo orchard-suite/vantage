@@ -1,41 +1,17 @@
 /**
- * The Health room's own parts (VAN-5048 point 4), above the load: four
- * tiles that say each part's state, then the workers and their lanes with
- * leases lost, the jobs that failed with their last error, the search
- * index against the database with Reindex, and the stores with growth.
+ * The Health room's own parts (VAN-5048 point 4), in their fold: the
+ * workers and their lanes with leases lost, the jobs that failed with
+ * their last error, the search index against the database with Reindex,
+ * and the stores with growth. How each part stands is its box at the top
+ * of the room.
  */
-import type { HealthModel, Tone } from '../../../hub/src/web/health.ts';
+import type { HealthModel } from '../../../hub/src/web/health.ts';
 import { CallButton } from '../kit/settings.tsx';
-
-const TONE_WORD: Readonly<Record<Tone, string>> = { ok: 'Fine', warn: 'Worth a look', bad: 'Needs a fix' };
-
-function Tile({ id, title, tone, says }: { readonly id: string; readonly title: string; readonly tone: Tone; readonly says: string }) {
-  return (
-    <a className={`hl-tile ${tone}`} href={`#${id}`}>
-      <span className="hl-dot" aria-hidden="true" />
-      <b>{title}</b>
-      <small>
-        {TONE_WORD[tone]}. {says}
-      </small>
-    </a>
-  );
-}
-
-const worst = (tones: readonly Tone[]): Tone => (tones.includes('bad') ? 'bad' : tones.includes('warn') ? 'warn' : 'ok');
 
 export function HealthParts({ h }: { readonly h: HealthModel }) {
   const failed = h.failed.reduce((s, f) => s + f.n, 0);
-  const lost = h.lost.reduce((s, l) => s + l.n, 0);
-  const workTone = worst([...h.lanes.map((l) => l.tone), lost ? 'warn' : 'ok']);
   return (
     <>
-      <nav className="hl-tiles" aria-label="The hub's parts">
-        <Tile id="hl-workers" title="Workers" tone={workTone} says={`${h.workers.length === 0 ? 'No worker' : h.workers.length === 1 ? '1 worker' : `${h.workers.length} workers`} at work, ${h.lanes.reduce((s, l) => s + l.due, 0)} jobs due${lost ? `, ${lost === 1 ? '1 lease' : `${lost} leases`} lost` : ''}.`} />
-        <Tile id="hl-failed" title="Failed jobs" tone={failed ? (failed > 10 ? 'bad' : 'warn') : 'ok'} says={failed ? `${failed} in this window, across ${h.failed.length === 1 ? '1 kind' : `${h.failed.length} kinds`}.` : 'None in this window.'} />
-        <Tile id="hl-index" title="Search index" tone={h.index?.tone ?? 'ok'} says={h.index ? (h.index.rows.every((r) => r.tone === 'ok') ? 'In step with the database.' : 'Out of step with the database.') : 'This hub keeps none.'} />
-        <Tile id="hl-stores" title="Stores" tone={h.stores?.files?.tone ?? 'ok'} says={h.stores ? `The database holds ${h.stores.database.size}${h.stores.files ? `; files use ${h.stores.files.share}% of their disk` : ''}.` : 'Not counted yet.'} />
-      </nav>
-
       <section className="st-sec" id="hl-workers" aria-labelledby="h-workers">
         <div className="st-h">
           <h2 id="h-workers">Workers and lanes</h2>

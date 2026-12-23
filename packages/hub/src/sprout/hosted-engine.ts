@@ -29,7 +29,7 @@ export function withHosts(ctx: AppContext, engine: SproutEngine, o: { readonly s
     },
     async start() {
       await engine.start();
-      if (o.sweep) sweep = setInterval(() => void tellAway(ctx).catch((err: unknown) => ctx.log.error('sprout.host.sweep.failed', { error: err })), AWAY_SWEEP_MS);
+      if (o.sweep) sweep = setInterval(() => void ctx.load.loop('sprout away', () => tellAway(ctx)).catch((err: unknown) => ctx.log.error('sprout.host.sweep.failed', { error: err })), AWAY_SWEEP_MS);
     },
     async stop() {
       clearInterval(sweep);

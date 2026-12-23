@@ -1,9 +1,10 @@
 /**
  * The hub's load (VAN-3107): the ledger and the budgets, and how a request,
- * an agent tool call, a job, a file call, and an outbound call are counted
- * when they end. Middleware, the agent door, the worker, and the measured
- * seams each call one method here; nothing else notes work. Each timing goes
- * to the hourly ledger and, by the minute, to the metrics (VAN-6005).
+ * an agent tool call, a job, a loop's pass, a file call, and an outbound
+ * call are counted when they end. Middleware, the agent door, the worker,
+ * each loop, and the measured seams each call one method here; nothing else
+ * notes work. Each timing goes to the hourly ledger and, by the minute, to
+ * the metrics (VAN-6005).
  */
 import { Loader } from './loader.ts';
 import { reasonOf } from './refusals.ts';
@@ -12,7 +13,17 @@ import type { Logger } from '../log.ts';
 import { createLoadMetrics, type LoadMetrics } from '../metrics.ts';
 import { Budgets } from './budgets.ts';
 import { Ledger, type SlowStatement } from './ledger.ts';
-import { newWork, PARTS, sourceOf, type Area, type Work } from './work.ts';
+import { currentWork, newWork, PARTS, sourceOf, within, type Area, type Part, type PartSink, type Work } from './work.ts';
+
+/** The work a part's time is counted under when no request, tool call, job, or loop is running. */
+export const BACKGROUND = 'background';
+/** The area a stack of work with no name is kept under. */
+export const NO_AREA = 'none';
+/** How much of a work's name and of a detail a stack keeps, so its whole name fits the ledger's. */
+const STACK_WORK = 120;
+const STACK_DETAIL = 48;
+/** The most listener channels counted by name; past it they count as one. */
+const CHANNELS_MAX = 40;
 
 /** Routes that wait on purpose (a long poll) or only say the pod is up: counted as calls, never as the hub's time. */
 const IDLE = [/^GET \/(healthz|readyz)$/, /\/connector-pool\/lease$/];
@@ -70,12 +81,98 @@ export class Load {
   readonly ledger: Ledger;
   readonly budgets: Budgets;
   private readonly metrics: LoadMetrics;
+  private readonly channels = new Set<string>();
 
   /** `db` is the database as it is before it is measured, so storing the ledger is never counted in it. */
-  constructor(db: Db, log: Logger, metrics: LoadMetrics = createLoadMetrics()) {
+  constructor(
+    db: Db,
+    private readonly log: Logger,
+    metrics: LoadMetrics = createLoadMetrics(),
+  ) {
     this.ledger = new Ledger(db, log);
     this.budgets = new Budgets(db, this.ledger, log);
     this.metrics = metrics;
+  }
+
+  /** One detail of one part, kept in the hour's stacks: a statement by its id, anything else by its own name. */
+  private stack(area: string, work: string, p: Part | 'own', detail: string | undefined, add: { readonly calls: number; readonly ms: number; readonly rows: number }): void {
+    const d = !detail ? '' : p === 'db' ? this.ledger.statement(detail) : detail.slice(0, STACK_DETAIL);
+    this.ledger.note('stack', `${area}\t${work.length > STACK_WORK ? work.slice(0, STACK_WORK) : work}\t${p}\t${d}`, add);
+  }
+
+  /** Counts each part as it ends under one name: a loop's work, or work with no name. */
+  private counted(area: string, name: string): PartSink {
+    return (p, ms, rows, detail, waited) => {
+      this.stack(area, name, p, detail, { calls: 1, ms, rows });
+      // A step of the hub's own code is part of the pass's own time, counted when the pass ends.
+      if (p === 'own') return;
+      this.ledger.note('part', `${name}\t${p}`, { calls: 1, ms, rows });
+      if (p === 'db') this.ledger.note('pool', area, { calls: 1, ms: waited, extra: waited ? 1 : 0 });
+      if (!waited) return;
+      this.ledger.note('part', `${name}\tpool`, { calls: 1, ms: waited });
+      this.stack(area, name, 'pool', undefined, { calls: 1, ms: waited, rows: 0 });
+    };
+  }
+
+  /** What the measured seams count a part under when no work is running: work with no name. */
+  readonly unnamed: PartSink = this.counted(NO_AREA, BACKGROUND);
+
+  /**
+   * One pass of the hub's own work that no request, tool call, or job
+   * holds: a timer's pass, a start-up pass, or a listener's handler
+   * (`listen`). It is a piece of work of its own, so none of its time is
+   * counted under no name, and each part counts as it ends, so what the
+   * pass starts and does not wait for counts under its name too. Inside a
+   * request or a job it only runs: that work holds it. Inside another
+   * loop's pass it counts itself, and the outer pass leaves its time out.
+   * `apart` is for work that outlives whoever starts it and waits on
+   * purpose (a conversation's turn, a pass that asks a model): it is its
+   * own work even inside a request, and its time is its parts' alone.
+   */
+  async loop<T>(name: string, fn: () => Promise<T>, o: { readonly kind?: 'loop' | 'listen'; readonly apart?: boolean } = {}): Promise<T> {
+    const outer = currentWork();
+    if (outer && !outer.live && !outer.ended && !o.apart) return fn();
+    const work = newWork(`${o.kind ?? 'loop'}:${name}`, 'loops', 'hub', 'hub', this.onWrite);
+    work.live = this.counted('loops', work.name);
+    const began = performance.now();
+    let failed = false;
+    try {
+      return await within(work, fn);
+    } catch (err) {
+      failed = true;
+      throw err;
+    } finally {
+      const ms = performance.now() - began;
+      if (outer?.live && !outer.ended) outer.nested = (outer.nested ?? 0) + ms;
+      this.endLoop(work, o.apart ? PARTS.reduce((s, p) => s + work.parts[p].ms, 0) : ms, failed);
+    }
+  }
+
+  /** A listener's handler as a loop's pass, named for its channel without the id it ends in. */
+  heard(channel: string, handle: () => void | Promise<void>): void {
+    let name = channel.replace(/^vantage_/, '').replace(/_[a-z0-9]*\d[a-z0-9_]*$/, '');
+    if (!this.channels.has(name)) {
+      if (this.channels.size >= CHANNELS_MAX) name = 'other';
+      else this.channels.add(name);
+    }
+    void this.loop(name, async () => handle(), { kind: 'listen' }).catch((error: unknown) => this.log.error('load.listener.failed', { channel: name, error: error as Error }));
+  }
+
+  private endLoop(work: Work, ms: number, failed: boolean): void {
+    work.ended = true;
+    // The pass's own time: what its parts, its steps aside, and the loops inside it did not take.
+    const mine = Math.max(0, ms - (work.nested ?? 0));
+    let spent = 0;
+    for (const p of PARTS) spent += work.parts[p].ms;
+    let steps = 0;
+    for (const [key, d] of work.details ?? []) if (key.startsWith('own\t')) steps += d.ms;
+    const own = Math.max(0, mine - spent);
+    this.ledger.note('loop', work.name, { calls: 1, ms: mine, time: mine, peak: mine, errors: failed ? 1 : 0 });
+    this.ledger.note('area', 'loops', { calls: 1, ms: mine });
+    this.ledger.note('part', `${work.name}\town`, { calls: 1, ms: own });
+    this.stack('loops', work.name, 'own', undefined, { calls: 1, ms: Math.max(0, own - steps), rows: 0 });
+    this.metrics.part.record(own / 1000, { area: 'loops', part: 'own' });
+    this.ledger.slow({ at: new Date(), kind: 'loop', name: work.name, caller: 'hub', ms: mine, ...(failed ? { status: 500 } : {}), parts: this.split(work, mine), statements: busiest(work) });
   }
 
   /** A request's work, before anyone knows who asked: authentication names the caller (`ask`). */
@@ -207,7 +304,26 @@ export class Load {
     return out;
   }
 
+  /** A request's or a job's parts once it ends, and each part's time down to its details. */
   private parts(work: Work, ms: number): void {
+    work.ended = true;
+    // What each part's details hold of it; the rest is kept under the part with no detail.
+    const held = new Map<string, { calls: number; ms: number; rows: number }>();
+    for (const [key, d] of work.details ?? []) {
+      const tab = key.indexOf('\t');
+      const p = key.slice(0, tab) as Part | 'own';
+      this.stack(work.area, work.name, p, key.slice(tab + 1), d);
+      const h = held.get(p) ?? { calls: 0, ms: 0, rows: 0 };
+      h.calls += d.calls;
+      h.ms += d.ms;
+      h.rows += d.rows;
+      held.set(p, h);
+    }
+    const rest = (p: Part | 'own', all: { readonly calls: number; readonly ms: number; readonly rows: number }): void => {
+      const h = held.get(p);
+      const left = { calls: Math.max(0, all.calls - (h?.calls ?? 0)), ms: Math.max(0, all.ms - (h?.ms ?? 0)), rows: Math.max(0, all.rows - (h?.rows ?? 0)) };
+      if (left.calls || left.ms > 0.0005) this.stack(work.area, work.name, p, undefined, left);
+    };
     let spent = 0;
     for (const p of PARTS) {
       const s = work.parts[p];
@@ -215,11 +331,15 @@ export class Load {
       spent += s.ms;
       this.ledger.note('part', `${work.name}\t${p}`, { calls: s.calls, ms: s.ms, rows: s.rows });
       this.metrics.part.record(s.ms / 1000, { area: work.area, part: p });
+      rest(p, s);
     }
+    const db = work.parts.db;
+    if (db.calls) this.ledger.note('pool', work.area, { calls: db.calls, ms: work.parts.pool.ms, extra: work.parts.pool.calls });
     // One `own` per piece of work, so its calls count the work.
     const own = Math.max(0, ms - spent);
     this.ledger.note('part', `${work.name}\town`, { calls: 1, ms: own });
     this.metrics.part.record(own / 1000, { area: work.area, part: 'own' });
+    rest('own', { calls: 1, ms: own, rows: 0 });
   }
 }
 
@@ -229,8 +349,9 @@ const SQL_MAX = 400;
 
 /** A piece of work's statements that took longest, all their calls together: what a slow call is first read for. */
 export function busiest(work: Work): SlowStatement[] {
-  return [...(work.statements ?? [])]
+  return [...(work.details ?? [])]
+    .filter(([key]) => key.startsWith('db\t'))
     .sort((a, b) => b[1].ms - a[1].ms)
     .slice(0, BUSIEST)
-    .map(([sql, s]) => ({ sql: sql.replace(/\s+/g, ' ').trim().slice(0, SQL_MAX), calls: s.calls, ms: Math.round(s.ms) }));
+    .map(([key, s]) => ({ sql: key.slice(3).replace(/\s+/g, ' ').trim().slice(0, SQL_MAX), calls: s.calls, ms: Math.round(s.ms) }));
 }

@@ -165,8 +165,8 @@ export const DARK: Surfaces = {
 
 /** The path and family stroke colors the chrome reuses for chips, badges, and diff stories. */
 export const PATH_COLORS = {
-  light: { slate: '#8b95a5', blue: '#3b6fd6', violet: '#7c5cd6', emerald: '#2f9e6a', amber: '#d6912a', red: '#d64545', teal: '#2a9d9d', pink: '#d64a93' },
-  dark: { slate: '#9aa3b2', blue: '#6b9cf5', violet: '#a68cf5', emerald: '#4cc38a', amber: '#e5a84b', red: '#e86a6a', teal: '#4cc3c3', pink: '#e86aa8' },
+  light: { slate: '#8b95a5', blue: '#3b6fd6', violet: '#7c5cd6', emerald: '#2f9e6a', amber: '#d6912a', red: '#d64545', teal: '#2a9d9d', pink: '#d64a93', orange: '#d6682a' },
+  dark: { slate: '#9aa3b2', blue: '#6b9cf5', violet: '#a68cf5', emerald: '#4cc38a', amber: '#e5a84b', red: '#e86a6a', teal: '#4cc3c3', pink: '#e86aa8', orange: '#f0764a' },
 } as const;
 
 /** The order a chart takes the families in, one a series (VAN-5072): far apart in hue first, so two series side by side never look alike. */

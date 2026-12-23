@@ -5,6 +5,12 @@ import type { Db } from '../db/db.ts';
 import { createLogger, type LogFields } from '../log.ts';
 import { newWork, timed, within } from './work.ts';
 import { bare } from '../testing.ts';
+import { judge, normalOf } from './checks.ts';
+import { loadFlame } from './flame.ts';
+import { BACKGROUND } from './load.ts';
+import { loadView } from './view.ts';
+import { DEFAULT_ORG } from '../auth/authenticate.ts';
+import { createWorker } from '../worker/loop.ts';
 
 describe('buckets and quantiles', () => {
   test('a timing falls in the first bucket whose bound holds it; past the last it has a bucket of its own', () => {
@@ -28,6 +34,21 @@ describe('buckets and quantiles', () => {
   });
 });
 
+describe('how a number stands', () => {
+  test('a time is over only past its budget, any other number at it; a number is outside its normal only past its four weeks by a clear margin, and under a week of days judges nothing', () => {
+    // A time is counted to the top of its bucket, so a route whose slow answers fall in the bucket that ends at its budget is inside it.
+    expect(judge(1_000, 'ms', 1_000, undefined)).toBe('ok');
+    expect(judge(2_500, 'ms', 1_000, undefined)).toBe('over');
+    expect(judge(50, 'count', 50, undefined)).toBe('over');
+    const days = [300, 320, 340, 360, 380, 400, 420, 440, 460, 500];
+    const normal = normalOf(days);
+    expect(normal).toEqual([320, 460]);
+    expect(judge(590, 'ms', 1_000, normal)).toBe('ok');
+    expect(judge(740, 'ms', 1_000, normal)).toBe('off');
+    expect(normalOf([300, null, 320, 340, 360, 380, 400])).toBeUndefined();
+  });
+});
+
 describe('work and its parts', () => {
   test('a part inside another counts only to the outer one, and time outside any work goes to the background', async () => {
     const work = newWork('test', 'people', 'person:u', 'people');
@@ -35,7 +56,7 @@ describe('work and its parts', () => {
     await within(work, () => timed('render', () => timed('db', async () => 1)));
     expect(work.parts.render.calls).toBe(1);
     expect(work.parts.db.calls).toBe(0);
-    await timed('db', async () => 1, (ms) => outside.push(ms));
+    await timed('db', async () => 1, (_p, ms) => outside.push(ms));
     expect(outside.length).toBe(1);
   });
 });
@@ -59,6 +80,23 @@ describe('the ledger', () => {
     const b = rows[0]!.buckets.map(Number);
     expect(b[bucketOf(3)]).toBe(2);
     expect(b[bucketOf(700)]).toBe(1);
+  });
+});
+
+describe('work on the hub\'s own clock', () => {
+  test('a worker\'s pass is counted under its loop\'s name down to the statement, never under no name', async () => {
+    const { ctx } = await bare();
+    // The test's own statements run as a loop too, so only the hub's could land under no name.
+    const asked = <T extends object>(sql: string): Promise<T[]> => ctx.load.loop('test', () => ctx.db.query<T>(sql));
+    await ctx.load.ledger.flush();
+    await asked('delete from load_hours');
+    await createWorker(ctx).tick();
+    await ctx.load.ledger.flush();
+    const stacks = (await asked<{ name: string }>("select name from load_hours where kind = 'stack'")).map((r) => r.name.split('\t'));
+    expect(stacks.filter(([, work]) => work === BACKGROUND)).toEqual([]);
+    const flame = await loadFlame(ctx, await loadView(ctx, DEFAULT_ORG, 24), 'db', new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS).toISOString());
+    const claim = flame.areas.find((a) => a.area === 'loops')?.works.find((w) => w.name === 'loop:claim');
+    expect(claim?.lines.some((l) => l.what.includes('jobs'))).toBe(true);
   });
 });
 

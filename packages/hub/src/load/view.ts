@@ -11,6 +11,9 @@ import { AREAS, PARTS, type Part } from './work.ts';
 import type { BudgetSet } from './budgets.ts';
 import { censusView, type CensusView } from './view-census.ts';
 import { labels } from './names.ts';
+import type { Check } from './checks.ts';
+import { checksOf } from './check-families.ts';
+import { loadHistory } from './view-days.ts';
 
 export const WINDOWS = [24, 168, 720] as const;
 export type Window = (typeof WINDOWS)[number];
@@ -20,12 +23,15 @@ const DAY_MS = 86_400_000;
 const SLOW_SHOWN = 25;
 
 export type AreaName = (typeof AREAS)[number];
-export const AREA_WORDS: Record<AreaName, { readonly title: string; readonly about: string }> = {
-  people: { title: 'Answering people', about: 'Pages and the web API' },
-  agents: { title: 'Answering agents', about: 'Agent tools' },
-  in: { title: 'Taking in', about: 'Connectors, mirrors, and file uploads' },
-  jobs: { title: 'Working out', about: 'Background jobs' },
+export const AREA_WORDS: Record<AreaName, { readonly title: string; readonly short: string; readonly about: string }> = {
+  people: { title: 'Answering people', short: 'People', about: 'Pages and the web API' },
+  agents: { title: 'Answering agents', short: 'Agents', about: 'Agent tools' },
+  in: { title: 'Taking in', short: 'Taking in', about: 'Connectors, mirrors, and file uploads' },
+  jobs: { title: 'Working out', short: 'Jobs', about: 'Background jobs' },
+  loops: { title: 'Keeping up', short: 'Loops', about: 'Timers, listeners, and start-up passes' },
 };
+/** No time yet in any area. */
+export const noTime = (): Record<AreaName, number> => ({ people: 0, agents: 0, in: 0, jobs: 0, loops: 0 });
 
 /** A name's counts over the window, with its timings. */
 export interface Timed {
@@ -134,6 +140,10 @@ export interface LoadView {
   readonly split: readonly SplitLine[];
   readonly slow: readonly SlowLine[];
   readonly jobs: readonly JobLine[];
+  /** Each loop's and each listener's passes, by the work's name (`loop:<name>`, `listen:<channel>`). */
+  readonly loops: readonly Timed[];
+  /** Each area's statements and their wait for a free database connection; `none` is work with no name. */
+  readonly pool: readonly { readonly area: string; readonly statements: number; readonly ms: number; readonly waited: number }[];
   readonly running: readonly RunningJob[];
   readonly outbound: readonly Timed[];
   readonly files: readonly Timed[];
@@ -146,6 +156,8 @@ export interface LoadView {
   /** What each caller and source used in the hour now running and in its fullest hour of the window. */
   readonly use: Readonly<Record<'calls' | 'changes', Readonly<Record<string, { readonly now: number; readonly peak: number }>>>>;
   readonly settings: { readonly historyDays: number; readonly dbPool: number; readonly workerSlots: number };
+  /** Every check on the above, judged (checks.ts). */
+  readonly checks: readonly Check[];
 }
 
 export function windowOf(v: string | undefined): Window {
@@ -182,13 +194,13 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
   await ctx.load.ledger.flush();
   const db = ctx.dbRead;
   const since = new Date((Math.floor(Date.now() / HOUR_MS) - hours + 1) * HOUR_MS);
-  const [sums, buckets, byHour, slow, queue, running, procDays, budgets, census] = await Promise.all([
+  const [sums, buckets, byHour, slow, queue, running, procDays, budgets, census, history] = await Promise.all([
     db.query<SumRow>(
       'select kind, name, sum(calls)::float8 as calls, sum(ms)::float8 as ms, sum(rows)::float8 as rows, sum(bytes)::float8 as bytes, sum(errors)::float8 as errors, sum(extra)::float8 as extra, max(peak)::float8 as peak from load_hours where hour >= $1 group by kind, name order by sum(ms) desc, name',
       [since],
     ),
     db.query<{ kind: string; name: string; b: number[] }>(
-      `with u as (select kind, name, i, sum(v)::float8 as v from load_hours, unnest(buckets) with ordinality as x(v, i) where hour >= $1 and kind in ('route', 'tool', 'job', 'wait', 'outbound', 'files') group by kind, name, i)
+      `with u as (select kind, name, i, sum(v)::float8 as v from load_hours, unnest(buckets) with ordinality as x(v, i) where hour >= $1 and kind in ('route', 'tool', 'job', 'wait', 'outbound', 'files', 'loop') group by kind, name, i)
        select kind, name, array_agg(v order by i) as b from u group by kind, name`,
       [since],
     ),
@@ -199,6 +211,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     db.query<{ day: string; name: string; peak: number }>("select to_char(hour, 'YYYY-MM-DD') as day, name, max(peak)::float8 as peak from load_hours where kind = 'process' and hour >= $1 and name not like '%\tlimit' group by 1, 2 order by 1", [new Date(Date.now() - Math.max(hours * HOUR_MS, 14 * DAY_MS))]),
     ctx.load.budgets.load(orgId),
     censusView(ctx, orgId),
+    loadHistory(ctx),
   ]);
   const b = new Map(buckets.map((r) => [`${r.kind}\t${r.name}`, r.b.map(Number)]));
   const rows = sums.map((r) => ({ ...r, calls: Number(r.calls), ms: Number(r.ms), rows: Number(r.rows), bytes: Number(r.bytes), errors: Number(r.errors), extra: Number(r.extra), peak: Number(r.peak) }));
@@ -208,7 +221,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
   const hourly: ({ hour: string } & Record<AreaName, number>)[] = [];
   const at = new Map<number, (typeof hourly)[number]>();
   for (let h = since.getTime(); h <= Date.now(); h += HOUR_MS) {
-    const line = { hour: new Date(h).toISOString(), people: 0, agents: 0, in: 0, jobs: 0 };
+    const line = { hour: new Date(h).toISOString(), ...noTime() };
     hourly.push(line);
     at.set(h, line);
   }
@@ -216,7 +229,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     const line = at.get(new Date(r.hour).getTime());
     if (line && (AREAS as readonly string[]).includes(r.name)) line[r.name as AreaName] += Number(r.ms);
   }
-  const areas = { people: 0, agents: 0, in: 0, jobs: 0 };
+  const areas = noTime();
   for (const h of hourly) for (const a of AREAS) areas[a] += h[a];
   const fullest = hourly.reduce<(typeof hourly)[number] | null>((best, h) => (AREAS.reduce((s, a) => s + h[a], 0) > (best ? AREAS.reduce((s, a) => s + best[a], 0) : 0) ? h : best), null);
   const peakTop = fullest
@@ -292,7 +305,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
   }
 
   const use = await budgetUse(ctx, since);
-  return {
+  const view = {
     hours,
     since: since.toISOString(),
     hourly,
@@ -305,6 +318,8 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     split,
     slow: slow.map((s) => ({ at: new Date(s.at).toISOString(), kind: s.kind, name: s.name, caller: names.of(s.caller), ms: Math.round(Number(s.ms)), status: s.status, parts: s.parts, statements: s.statements })),
     jobs,
+    loops: timed('loop'),
+    pool: of('pool').map((r) => ({ area: r.name, statements: r.calls, ms: r.ms, waited: r.extra })),
     running: running.map((r) => ({ id: r.id, kind: r.kind, seconds: Math.round(Number(r.seconds)), by: r.by ?? '' })),
     outbound: timed('outbound'),
     files: timed('files'),
@@ -316,6 +331,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     use,
     settings: { historyDays: ctx.config.HISTORY_DAYS, dbPool: ctx.config.DB_POOL, workerSlots: ctx.config.WORKER_CONCURRENCY },
   };
+  return { ...view, checks: checksOf(view, history) };
 }
 
 /** What each caller and source used in the hour now running, and in its fullest hour since `since`. */

@@ -71,26 +71,33 @@ export async function follow(db: Db, model: Model, log?: Logger, seen?: Seen): P
   });
 }
 
+/** Runs a pass under a name of its own in the load ledger (VAN-3107); the worker gives the hub's. */
+export type Named = <T>(name: string, fn: () => Promise<T>) => Promise<T>;
+
 /**
  * A worker's fold pass over every model: the feed's bound and every
  * bookmark read once, and only a model behind it folded. When the last
  * pass left every model at the last position drawn, and none was drawn
  * since, nothing can be new, and the pass reads one number and ends.
  */
-export function foldPass(db: Db, models: readonly Model[], log?: Logger): () => Promise<number> {
+export function foldPass(db: Db, models: readonly Model[], log?: Logger, named: Named = (_name, fn) => fn()): () => Promise<number> {
   let quietAt: number | undefined;
   return async () => {
-    const drawn = await lastDrawn(db);
-    if (drawn === quietAt) return 0;
-    const bound = await feedBound(db, drawn);
-    const marks = new Map((await db.query<Mark & { name: string }>('select name, position, version from feed_bookmarks where name = any($1::text[])', [models.map((m) => m.name)])).map((m) => [m.name, m]));
+    const read = await named('fold', async () => {
+      const drawn = await lastDrawn(db);
+      if (drawn === quietAt) return undefined;
+      const bound = await feedBound(db, drawn);
+      return { drawn, bound, marks: new Map((await db.query<Mark & { name: string }>('select name, position, version from feed_bookmarks where name = any($1::text[])', [models.map((m) => m.name)])).map((m) => [m.name, m])) };
+    });
+    if (!read) return 0;
+    const { drawn, bound, marks } = read;
     let moved = 0;
     let caughtUp = bound === drawn;
     for (const model of models) {
       const mark = marks.get(model.name);
       if (mark && mark.version === model.version && Number(mark.position) >= bound) continue;
       try {
-        const n = await follow(db, model, log, { mark, bound });
+        const n = await named(`fold ${model.name}`, () => follow(db, model, log, { mark, bound }));
         moved += n;
         // Caught up only when this pass took it to the bound itself; a rebuild or another worker's stretch is read again next pass.
         if (!mark || mark.version !== model.version || Number(mark.position) + n < bound) caughtUp = false;

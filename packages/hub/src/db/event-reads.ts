@@ -1,8 +1,9 @@
 /**
  * The event log is read by item or by position, never by its content across
  * items (VAN-3122). In tests every statement that reads `item_events` is
- * planned once, with sequential scans priced out, and a scan of the log
- * whose index condition names no item and no position fails the statement.
+ * planned once, on a database that holds nothing, with sequential scans
+ * priced out, and a scan of the log whose index condition names no item
+ * and no position fails the statement.
  * A question across items reads a table a worker keeps (VAN-3123).
  */
 import { appendFileSync } from 'node:fs';
@@ -82,26 +83,29 @@ function firstCaller(where: Error): string {
   return (where.stack ?? '').split('\n').find((l) => /\/src\//.test(l) && !/\/db\/|\/load\/(loader|work)\.ts|testing\.ts|event-reads/.test(l)) ?? '';
 }
 
-/** A database whose reads of the log are checked: each distinct statement is planned once. */
-export function eventReadsChecked(db: Db): Db {
-  const checked = new Map<string, Promise<void>>();
-  const check = (on: Db, text: string, params: readonly unknown[] | undefined, where: Error): Promise<void> => {
+/** What each statement was found to be, once in a process: a statement is judged by its text alone. */
+const checked = new Map<string, Promise<void>>();
+
+/**
+ * A database whose reads of the log are checked. Each distinct statement is
+ * planned once in a process, on `plans`: a database nothing is written to.
+ * The planner prices a read by what the tables and their indexes hold, so a
+ * statement planned where a test wrote is judged one way after a quiet test
+ * and another after a busy one.
+ */
+export function eventReadsChecked(db: Db, plans: () => Promise<Db>): Db {
+  const check = (text: string, params: readonly unknown[] | undefined, where: Error): Promise<void> => {
     let done = checked.get(text);
     if (!done) {
       done = (async () => {
-        await on.query('set enable_seqscan = off');
-        try {
-          const rows = await on.query<{ 'QUERY PLAN': { Plan: PlanNode }[] }>(`explain (format json) ${text}`, params);
-          const found = searchesOf(rows[0]!['QUERY PLAN'][0]!.Plan);
-          if (found.length) {
-            const why = `reads the event log by content across items (VAN-3122): ${found.join('; ')}\n${text.replace(/\s+/g, ' ').trim()}`;
-            if (!REPORT) throw new Error(why);
-            const at = firstCaller(where).trim().replace(/.*\/hub\/src\//, '');
-            appendFileSync(REPORT, `${JSON.stringify({ at, why })}\n`);
-          }
-        } finally {
-          await on.query('set enable_seqscan = on');
-        }
+        const on = await plans();
+        const rows = await on.query<{ 'QUERY PLAN': { Plan: PlanNode }[] }>(`explain (format json) ${text}`, params);
+        const found = searchesOf(rows[0]!['QUERY PLAN'][0]!.Plan);
+        if (!found.length) return;
+        const why = `reads the event log by content across items (VAN-3122): ${found.join('; ')}\n${text.replace(/\s+/g, ' ').trim()}`;
+        if (!REPORT) throw new Error(why);
+        const at = firstCaller(where).trim().replace(/.*\/hub\/src\//, '');
+        appendFileSync(REPORT, `${JSON.stringify({ at, why })}\n`);
       })();
       checked.set(text, done);
     }
@@ -113,7 +117,7 @@ export function eventReadsChecked(db: Db): Db {
       if (READS_LOG.test(text) && PLANNED.test(text) && !WRITES_LOG.test(text)) {
         const where = new Error();
         // A test may read the log any way it likes to see what was written.
-        if (!/\.test\.ts:/.test(firstCaller(where))) await check(inner, text, params, where);
+        if (!/\.test\.ts:/.test(firstCaller(where))) await check(text, params, where);
       }
       return inner.query(text, params);
     },

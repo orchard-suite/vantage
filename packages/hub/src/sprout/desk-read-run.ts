@@ -113,7 +113,8 @@ export function deskReads(ctx: AppContext, ask: ReadAsk = sdkAsk(ctx)): DeskRead
   let busy: Promise<unknown> | undefined;
   const pass = (): void => {
     if (busy || !sproutConfigured(ctx.config)) return;
-    busy = readMornings(ctx, ask)
+    busy = ctx.load
+      .loop('morning reads', () => readMornings(ctx, ask), { apart: true })
       .catch((err: unknown) => ctx.log.error('sprout.desk.reads.failed', { error: err }))
       .finally(() => (busy = undefined));
   };

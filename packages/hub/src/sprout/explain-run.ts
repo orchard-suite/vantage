@@ -26,7 +26,8 @@ export function explains(ctx: AppContext, ask: ReadAsk = sdkAsk(ctx)): Explains 
   let busy: Promise<unknown> | undefined;
   const pass = (): void => {
     if (busy || !sproutConfigured(ctx.config)) return;
-    busy = explainPass(ctx, { ask, model: readModel(ctx.config.AI_MODEL) })
+    busy = ctx.load
+      .loop('card explains', () => explainPass(ctx, { ask, model: readModel(ctx.config.AI_MODEL) }), { apart: true })
       .catch((err: unknown) => ctx.log.error('card.explains.failed', { error: err }))
       .finally(() => (busy = undefined));
   };

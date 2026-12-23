@@ -6589,12 +6589,25 @@ same anchors the page draws).
   the code sends them, with each value a parameter. A refused agent call counts by its tool and its
   reason: the first clause of what the refusal said, with each address,
   key, quoted value, and number in it a placeholder, so one kind of
-  refusal is one reason whatever it named. A nightly census counts what the hub holds. An
-  admin reads both in the Health room (`/admin/health`; `/admin/load`
-  redirects there) and at `load`, and sets budgets on
-  calls per caller, item events per source, and items per workspace: past
-  a warning a look is raised, at a limit the hub answers 429 until the hour
-  turns. A person is never refused.
+  refusal is one reason whatever it named. A nightly census counts what the hub holds.
+  Work the hub does on its own clock, or when the database says
+  something changed, is a piece of work too, named for its loop or its
+  channel, so no time is spent under no name; what still is shows as
+  its own check. Each piece of work's time is kept down to the
+  statement, by an id of the statement's text, and the ledger is added
+  up by the day beside the hour. Everything counted is a check with one
+  judge: a number at or past its budget is over budget, a number past
+  the range most of its last four weeks of days fell in, by a clear
+  margin, is outside its normal, and the rest are normal. An
+  admin reads all of it in the Health room (`/admin/health`; `/admin/load`
+  redirects there) and at `load`: how many checks are normal, a box for
+  each, the ones that are not with their number and trend, and where
+  the time of any hour went, by area, work, and statement. An admin sets budgets on
+  calls per caller, item events per source, and items per workspace (at a
+  limit the hub answers 429 until the hour turns; a person is never
+  refused), and on how long 99 in 100 answers of a route or tool take,
+  how many statements a call sends, and the share of database time a
+  work takes, which only turn a check red.
 - What the ledger times, the hub also emits as metrics, so a change shows
   on a chart within a minute or two (VAN-6005): each route, agent tool,
   job kind with its wait, file store operation, and outbound host, and
