@@ -11,7 +11,8 @@ import { link, put } from '../tracking/write.ts';
 import { grantStanding } from '../tracking/standing-write.ts';
 import { BLUEPRINTS, PREFIX, offered as offeredKinds, personBlueprint } from './kinds.ts';
 import { claim } from '../tracking/work.ts';
-import { pushCatalog } from './push.ts';
+import { askWholePush, pushCatalog } from './push.ts';
+import type { Db } from '../db/db.ts';
 import { decideApproval } from './approvals.ts';
 import { writeEdition } from '../standards/repo.ts';
 import { EMPTY_BODY } from '../standards/model.ts';
@@ -27,20 +28,21 @@ const DOC = 'title: Checkout\nnodes:\n  - { name: Shop API, type: api }\nviews: 
 const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
 const PROPOSAL = 'Move the cache work.\n\n```proposal\nreason: It slipped.\nevidence: [PLAN-1#history]\nchanges:\n  - { id: c1, do: horizon, item: PLAN-1, to: next }\n```\n';
 
-/** A catalog's ingest that takes every call and answers a run's id, refusing an entity once told to. */
+/** A catalog's ingest that takes every call and answers a run's id, refusing one entity once told to, and taking sightings once told to. */
 function catalog() {
   const calls: FakeCall[] = [];
-  let reject = false;
+  let reject: string | undefined;
+  let sightings = false;
   const fetch = Object.assign(
     async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       calls.push({ url, method: init?.method ?? 'GET', headers: Object.fromEntries(new Headers(init?.headers).entries()), body: typeof init?.body === 'string' ? init.body : undefined });
-      const json = url.endsWith('/v1/ingest/runs') ? { id: 'run-1' } : url.endsWith('/entities') && reject ? { rejected: [{ key: 'x', message: 'no' }] } : {};
+      const json = url.endsWith('/v1/ingest/runs') ? { id: 'run-1', ...(sightings ? { sightings: true } : {}) } : url.endsWith('/entities') && reject ? { rejected: [{ blueprint: `${PREFIX}item`, key: reject, reason: 'no' }] } : {};
       return new Response(JSON.stringify(json), { status: url.endsWith('/v1/ingest/runs') ? 201 : 200, headers: { 'content-type': 'application/json' } });
     },
     { preconnect: () => undefined },
   );
-  return { fetch, calls, reject: (on: boolean) => (reject = on) };
+  return { fetch, calls, reject: (key: string | undefined) => (reject = key), sight: (on: boolean) => (sightings = on) };
 }
 
 const PUSH = { url: 'https://catalog.example.com/', token: 'catalog-token', approvals: { blueprint: 'it_approval', person: 'person:{email}', delegate: 'vantage' }, people: { blueprint: 'person' } };
@@ -156,22 +158,72 @@ describe('the catalog push', () => {
     expect([...(offered ?? [])].sort()).toEqual([...states].sort());
   });
 
-  test('a change queues one push for the organization, and a push of the same holdings sends nothing', async () => {
-    const { t, ada, net, queued } = await seeded();
+  test('a change queues one push for the organization, and a push with nothing marked sends nothing and reads no item, document, or record', async () => {
+    const { t, ada, org, net, sent, queued } = await seeded();
     await t.ctx.db.query("delete from jobs where kind = 'catalog'");
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Warm the cache' }, 'r2');
     await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Read through the cache' }, 'r3');
     expect(await queued()).toBe(1);
     expect((await pushCatalog(t.ctx, ada.principal.orgId)).status).toBe('pushed');
     const after = net.calls.length;
-    expect(await pushCatalog(t.ctx, ada.principal.orgId)).toMatchObject({ status: 'unchanged' });
+    const statements: string[] = [];
+    const spy = (db: Db): Db => new Proxy(db, { get: (d, k) => (k === 'query' ? (text: string, params?: readonly unknown[]) => (statements.push(text), d.query(text, params)) : Reflect.get(d, k)) });
+    expect(await pushCatalog({ ...t.ctx, db: spy(t.ctx.db), dbRead: spy(t.ctx.dbRead) }, ada.principal.orgId)).toMatchObject({ status: 'unchanged' });
     expect(net.calls.length).toBe(after);
-    // A push the catalog refused part of is sent again on the next one.
-    await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Empty the cache' }, 'r4');
-    net.reject(true);
+    expect(statements.filter((q) => /\b(items|item_rows|documents|decisions)\b/.test(q))).toEqual([]);
+    // An entity the catalog refused is not kept as sent, so the next whole push sends it again.
+    const empty = await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Empty the cache' }, 'r4');
+    net.reject(`${org}/${empty.key}`);
     await pushCatalog(t.ctx, ada.principal.orgId);
-    net.reject(false);
+    net.reject(undefined);
+    expect((await pushCatalog(t.ctx, ada.principal.orgId)).status).toBe('unchanged');
+    net.calls.length = 0;
+    await askWholePush(t.ctx.db, [ada.principal.orgId]);
     expect((await pushCatalog(t.ctx, ada.principal.orgId)).status).toBe('pushed');
+    expect(sent('/v1/ingest/runs')[0]).toMatchObject({ mode: 'snapshot' });
+    expect(sent('/entities').flatMap((b) => b['entities'] as { key: string }[]).some((e) => e.key === `${org}/${empty.key}`)).toBe(true);
+  });
+
+  test('a change sends only what it moved, within half a minute, and leaves the cache as a whole build would', async () => {
+    const { t, ada, bot, org, net, sent, entities } = await seeded();
+    const a = ada.principal;
+    await pushCatalog(t.ctx, a.orgId);
+    await t.ctx.db.query("delete from jobs where kind = 'catalog'");
+    net.calls.length = 0;
+    await put(t.ctx, a, { item: 'PLAN-1', title: 'Cache every price' }, 'e1');
+    const soon = (await t.ctx.db.query<{ soon: boolean }>("select bool_and(run_at <= now() + interval '31 seconds') as soon from jobs where kind = 'catalog' and state = 'queued'"))[0]!.soon;
+    expect(soon).toBe(true);
+    await pushCatalog(t.ctx, a.orgId);
+    expect(sent('/v1/ingest/runs')[0]).toMatchObject({ mode: 'incremental' });
+    expect(sent('/v1/ingest/blueprints')).toEqual([]);
+    expect(entities().find((e) => e.key === `${org}/PLAN-1` && e.blueprint === `${PREFIX}item`)).toMatchObject({ title: 'PLAN-1 Cache every price' });
+    expect(entities().some((e) => e.blueprint === `${PREFIX}document`)).toBe(false);
+    // New items, one moved under another and that one under PLAN-1 (so its epic moves), a run that works it, and a document's new name: each reaches what it moves.
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Warm the cache' }, 'e2');
+    // One with nobody to move it counts on its space at once (ORC-4026 point 2).
+    await put(t.ctx, a, { kind: 'PLAN', title: 'Warm the cart', owner: null }, 'e4');
+    const under = (child: string, parent: string) => t.ctx.db.query('update item_rows set parent_id = (select id from item_rows where key = $2) where key = $1', [child, parent]);
+    await under('PLAN-3', 'PLAN-2');
+    await pushCatalog(t.ctx, a.orgId);
+    await under('PLAN-2', 'PLAN-1');
+    await claim(t.ctx, { ...bot, run: 'run-cccc3333' }, 'PLAN-1', undefined, 'e3', { name: 'Cache every price', words: 'Cache every price.' });
+    await t.ctx.db.query("update documents set name = 'Checkout flow' where slug = 'checkout'");
+    await pushCatalog(t.ctx, a.orgId);
+    // What a space holds (its counts, bytes, and last change) is counted again each hour, never on a change.
+    const held = "array['documents', 'diagrams', 'pages', 'records', 'items', 'files', 'storage_bytes', 'conversations', 'changed_at']";
+    const kept = async () => (await t.ctx.db.query<{ at: string }>(`select blueprint || ' ' || key || ' ' || case when section = 'workspaces' then md5(jsonb_set(entity, '{fields}', (entity -> 'fields') - ${held})::text) else digest end as at from catalog_entities where org_id = $1 order by 1`, [a.orgId])).map((r) => r.at);
+    const before = await kept();
+    expect(before.some((x) => x.startsWith(`${PREFIX}run ${org}/run/run-cccc3333 `))).toBe(true);
+    expect((await t.ctx.db.query<{ n: number }>("select (entity -> 'fields' ->> 'no_mover')::int as n from catalog_entities where section = 'workspaces' and key = $1", [`${org}/shop`]))[0]!.n).toBeGreaterThan(0);
+    // A whole build finds nothing the pushes missed, and what did not change goes as a sighting by its digest.
+    net.calls.length = 0;
+    net.sight(true);
+    await askWholePush(t.ctx.db, [a.orgId]);
+    await pushCatalog(t.ctx, a.orgId);
+    expect(await kept()).toEqual(before);
+    const sightings = sent('/entities').flatMap((b) => b['entities'] as Record<string, unknown>[]);
+    expect(sightings.length).toBe(before.length);
+    expect(sightings.filter((e) => Object.keys(e).sort().join() !== 'blueprint,digest,key').map((e) => e['blueprint'])).toEqual([`${PREFIX}workspace`]);
   });
 
   test('with no push set, a change queues nothing and a push sends nothing', async () => {

@@ -267,6 +267,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   feed_bookmarks: none('machinery'),
   catalog_push: none('machinery'),
   catalog_pushed: none('machinery'),
+  catalog_marks: none('machinery'),
+  catalog_entities: none('machinery'),
   catalog_runs: none('machinery'),
   catalog_waits: none('machinery'),
   index_access: none('machinery'),
