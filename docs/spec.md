@@ -4016,12 +4016,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it follows changed or its own next time comes (VAN-3123). A committed
   write names, on the work channel, what moved: the feed, a job a
   trigger may have queued, the Inbox's sources, a run, a journal turn,
-  a Desk or a day wanted. Each process says each of these at most once
+  a Desk, a day, or the Health room's copy wanted. Each process says each of these at most once
   a quarter second, and no write waits on it. The job loop sleeps
   until a job is due, a lease renews or lapses, the next minute, or a
   run it keeps an eye on; one worker takes each minute's schedule. The
   Desk builder sleeps until a row is wanted or the earliest row's time
-  comes, and the day's copies until the first comes due. Each loop also
+  comes, and the day's copies and the Health room's until the first
+  comes due. Each loop also
   runs a slow pass of its own, so a notice that never came costs at
   most that pass (a minute for the feed and the jobs), never a change.
   A subscription that drops and comes back makes every loop look once.
@@ -6700,7 +6701,11 @@ same anchors the page draws).
   admin reads all of it in the Health room (`/admin/health`; `/admin/load`
   redirects there) and at `load`: how many checks are normal, a box for
   each, the ones that are not with their number and trend, and where
-  the time of any hour went, by area, work, and statement. An admin sets budgets on
+  the time of any hour went, by area, work, and statement. The room, the
+  `load` answer, and the Control room read a copy the worker keeps of
+  each window (VAN-3123 point 2): a minute old at most while someone
+  reads it, ten minutes old for an organization that read it in the
+  last thirty days, and the budgets as they stand at each look. An admin sets budgets on
   calls per caller, item events per source, and items per workspace (at a
   limit the hub answers 429 until the hour turns; a person is never
   refused), and on how long 99 in 100 answers of a route or tool take,

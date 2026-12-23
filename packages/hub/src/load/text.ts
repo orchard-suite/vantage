@@ -14,9 +14,10 @@ import type { Surface } from '../audit.ts';
 import { audit } from '../audit.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { sha256 } from '../crypto.ts';
-import { loadView, type LoadView, type Timed, type Window, AREA_WORDS } from './view.ts';
+import { type LoadView, type Timed, type Window, AREA_WORDS } from './view.ts';
+import { flameOf, loadCopy, openingHour } from './kept.ts';
 import { FAMILIES, tally } from './checks.ts';
-import { countedSince, flameText, fullestHour, loadFlame, type Flame } from './flame.ts';
+import { flameText, type Flame } from './flame.ts';
 import { bytes, count, loadSignals, said, took } from './signals.ts';
 import { AREAS, PARTS } from './work.ts';
 import { databaseWords } from './db-own.ts';
@@ -44,7 +45,6 @@ const timedRows = (list: readonly Timed[], size: (x: Timed) => string): string[]
 const TIMED = ['name', 'calls', 'p50', 'p95', 'p99', 'max', 'total', 'failed', 'size each'];
 
 /** The fullest hour's database time, down to the statement. */
-const fullestFlame = async (ctx: AppContext, v: LoadView): Promise<Flame> => loadFlame(ctx, v, 'db', fullestHour(v, await countedSince(ctx)) ?? new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString());
 
 export function loadText(v: LoadView, flame?: Flame): string {
   const signals = loadSignals(v);
@@ -89,15 +89,16 @@ export function loadText(v: LoadView, flame?: Flame): string {
 
 export async function loadThing(ctx: AppContext, p: Principal, w: Window | undefined): Promise<{ address: string; version: string; text: string }> {
   own(p);
-  const v = await loadView(ctx, p.orgId, w ?? 24);
-  const text = loadText(v, await fullestFlame(ctx, v));
+  const kept = await loadCopy(ctx, p.orgId, w ?? 24);
+  const v = kept.view;
+  const text = loadText(v, await flameOf(ctx, kept, 'db', openingHour(kept)));
   return { address: loadAddress(w), version: (await sha256(text)).slice(0, 16), text };
 }
 
 /** The sections of `load`, each with how much it holds. */
 export async function loadOutline(ctx: AppContext, p: Principal, w: Window | undefined): Promise<string[]> {
   own(p);
-  const v = await loadView(ctx, p.orgId, w ?? 24);
+  const v = (await loadCopy(ctx, p.orgId, w ?? 24)).view;
   const at = loadAddress(w);
   const n = (k: string, x: number) => `${at}#${k}  ${x}`;
   return [
