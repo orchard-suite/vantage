@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.187.2](https://github.com/orchard-suite/vantage/compare/v7.187.1...v7.187.2) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** fit a long key on a plan's row ([ee01386](https://github.com/orchard-suite/vantage/commit/ee01386d2e748ec4c0ee770c349fb7d464a8fcc7))
+
 ## [7.187.1](https://github.com/orchard-suite/vantage/compare/v7.187.0...v7.187.1) (2026-12-23)
 
 ### Bug Fixes
