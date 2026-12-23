@@ -33,8 +33,8 @@
  * logs/, and reports/.
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { build, Fault, FAULT_EXIT, historyOf, judged, keepReports, oneAtATime, ownScores, recorded, SCORES, suiteIn, table, treeCopy, type Baseline, type Judged, type Take, type Verdict } from './eval-gate.ts';
 import { casesIn, hubOnly, isInput, judgesPlugin, pick, INPUTS, MANIFEST, type Case } from './eval-pick.ts';
@@ -329,16 +329,52 @@ function fetch(repo: Repo): void {
 
 const mainOf = (repo: Repo): string => git(repo, 'rev-parse', `refs/remotes/${repo.remote}/main`);
 
+/** The file in a run's tree that names the process the tree is for. */
+const RUN_PID = '.eval-run-pid';
+
+/** Whether a process is running. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/**
+ * Where runs keep their trees: under the run's home, never the system's
+ * temporary folder. macOS empties that folder of files more than three
+ * days old each night at 3:35, and a tree's packages, cloned from bun's
+ * cache, keep their old dates, so a run of 3:00 lost them midway. A run
+ * removes its own tree as it ends; a tree whose process is gone is one a
+ * run left as it died, and goes as the next run starts.
+ */
+export function runTrees(home: string): string {
+  const trees = join(home, 'trees');
+  mkdirSync(trees, { recursive: true });
+  for (const name of readdirSync(trees)) {
+    const pid = Number(existsSync(join(trees, name, RUN_PID)) ? readFileSync(join(trees, name, RUN_PID), 'utf8') : NaN);
+    if (!alive(pid)) rmSync(join(trees, name), { recursive: true, force: true });
+  }
+  return trees;
+}
+
 /** Starts a run of one commit of main in a tree of its own, apart from this process, and answers its log. */
 export function start(repo: Repo, commit: string, home: string): string {
-  const tree = mkdtempSync(join(tmpdir(), 'vantage-eval-run-'));
+  const tree = mkdtempSync(join(runTrees(home), 'run-'));
+  // Held for this process until the run's own takes it, so no other start takes the tree for one left behind.
+  writeFileSync(join(tree, RUN_PID), String(process.pid));
   const exported = Bun.spawnSync(['sh', '-c', 'git -C "$0" archive "$1" | tar -x -C "$2"', repo.dir, commit, tree]);
   if (exported.exitCode !== 0) throw new Error(`could not export ${short(commit)}: ${exported.stderr.toString().trim()}`);
   const log = join(home, 'logs', `${stamp(new Date())}-${short(commit)}.log`);
   mkdirSync(dirname(log), { recursive: true });
   const out = openSync(log, 'a');
   // The tree is bare: it gets its packages before the run's own code loads.
-  spawn('sh', ['-c', 'bun install --frozen-lockfile && exec bun scripts/eval-run.ts --after "$0" "$1" "$2"', commit, repo.dir, OF_MAIN], { cwd: tree, detached: true, stdio: ['ignore', out, out] }).unref();
+  const run = spawn('sh', ['-c', 'bun install --frozen-lockfile && exec bun scripts/eval-run.ts --after "$0" "$1" "$2"', commit, repo.dir, OF_MAIN], { cwd: tree, detached: true, stdio: ['ignore', out, out] });
+  // The shell becomes the run (exec), so its process is the run's for as long as the tree is in use.
+  if (run.pid) writeFileSync(join(tree, RUN_PID), String(run.pid));
+  run.unref();
   return log;
 }
 

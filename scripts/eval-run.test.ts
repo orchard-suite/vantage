@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { Fault, type Judged } from './eval-gate.ts';
 import type { Case } from './eval-pick.ts';
 import { parseProposal } from '../packages/hub/src/tracking/proposal.ts';
-import { changedInputs, changedInTree, heldItem, HELD_TITLE, HUB_TITLE, proposalOf, promote, readState, runAfter, BRANCH, type Deps, type Repo, type RunRecord } from './eval-run.ts';
+import { changedInputs, changedInTree, heldItem, HELD_TITLE, HUB_TITLE, proposalOf, promote, readState, runAfter, runTrees, BRANCH, type Deps, type Repo, type RunRecord } from './eval-run.ts';
 
 let base: string;
 let work: string;
@@ -187,6 +187,22 @@ describe('an eval run of main', () => {
     expect(readState(fixed.deps.home)).toEqual({ passed: fix });
     expect(promote(repo, fix)).toBe('v1.2.1');
     expect(evaluated()).toBe(released);
+  });
+
+  test("a run's tree lives in the run's home, and a new run clears only trees whose run is gone", () => {
+    const home = mkdtempSync(join(base, 'trees-home-'));
+    const trees = runTrees(home);
+    expect(trees.startsWith(home)).toBe(true);
+    const tree = (name: string, pid?: number): string => {
+      mkdirSync(join(trees, name), { recursive: true });
+      if (pid !== undefined) writeFileSync(join(trees, name, '.eval-run-pid'), String(pid));
+      return join(trees, name);
+    };
+    const running = tree('running', process.pid);
+    const dead = tree('dead', 2 ** 22 + 7);
+    const unnamed = tree('unnamed');
+    runTrees(home);
+    expect([existsSync(running), existsSync(dead), existsSync(unnamed)]).toEqual([true, false, false]);
   });
 
   test('a fault of the machinery judges nothing and moves nothing', async () => {

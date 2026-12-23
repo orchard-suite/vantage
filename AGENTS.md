@@ -239,7 +239,7 @@ A case of the hub's own (the cold reader's, Sprout's) that stays low holds
 nothing agents load: it proposes one item of its own, kept while it stays
 low, and the branch moves (VAN-5047). The run keeps
 its state, each run's cases, scores, time, and cost (`runs/`), its logs,
-and its reports in `~/.cache/vantage/eval-run/`. `make evals` judges a
+its reports, and the tree it runs in (`trees/`, never the system's temporary folder, which macOS empties of old files each night while the daily run works) in `~/.cache/vantage/eval-run/`. `make evals` judges a
 checkout by hand, the same way, against where it left `origin/main`, and
 moves nothing; `make evals CASES="<case> ..."` judges the cases named, and
 `CASES=--all` every case. One run works on a machine at a time; a second
