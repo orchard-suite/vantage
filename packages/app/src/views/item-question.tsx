@@ -55,6 +55,7 @@ import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { StepList } from './item-steps.tsx';
+import { ItemStartCard } from './item-start-card.tsx';
 
 /** How often the card asks whether its explanation is written, and how many times before it stops asking. */
 const LOOK_MS = 2_000;
@@ -78,7 +79,14 @@ export function hasMore(card: AskCard): boolean {
   return !!(card.before || card.why || card.silent || card.ways || card.then || card.outcome || card.choices.some((c) => c.because || c.then || (card.kind === 'approval' && (c.line || c.note))));
 }
 
-export function ItemQuestion({ card, onDone, dock = shared, short }: { readonly card: AskCard; readonly onDone?: (said: string) => void; readonly dock?: DockStore; readonly short?: Short | undefined }) {
+type QuestionProps = { readonly card: AskCard; readonly onDone?: (said: string) => void; readonly dock?: DockStore; readonly short?: Short | undefined };
+
+/** A question on an item, or a Start card, which asks for a press that starts new work rather than an answer. */
+export function ItemQuestion(props: QuestionProps) {
+  return props.card.start ? <ItemStartCard card={props.card} start={props.card.start} onDone={props.onDone} /> : <AskQuestion {...props} />;
+}
+
+function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
   const w = useWrite();
   const bare = !!short;
   // What picking a choice starts is on the choice only when the choices differ in it.

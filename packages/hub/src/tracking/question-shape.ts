@@ -29,6 +29,26 @@ export interface Choice {
 export const ASKS = ['ruling', 'choice', 'yours'] as const;
 export type Asks = (typeof ASKS)[number];
 
+/**
+ * A Start card (VAN-3201): the work an item waits on, which belongs to
+ * another job, as the agent stuck on it would file it. The card files
+ * nothing. Its person's press on Start files the item from these lines,
+ * makes the item the card sits on wait on it, and starts it, in one act;
+ * Not now leaves nothing behind.
+ */
+export interface StartAsk {
+  /** The new item's title. */
+  readonly title: string;
+  /** Its "done when" lines. */
+  readonly done: readonly string[];
+  /** The agent template that makes it, by name; none, and Start runs it where the person runs new work. */
+  readonly template?: string;
+}
+
+/** A Start card's two choices. */
+export const START = 'Start';
+export const NOT_NOW = 'Not now';
+
 /** A question's shape beside its words (VAN-3142, VAN-3147): its header, why it is asked now, and its choices, or `words` for a fact only the person holds. */
 export interface QuestionShape {
   readonly header?: string;
@@ -56,6 +76,8 @@ export interface QuestionShape {
   readonly before?: string;
   /** What stays stuck with no answer, on a question the hub wrote. */
   readonly silent?: string;
+  /** It is a Start card: the work to file and start on its person's press. */
+  readonly start?: StartAsk;
 }
 
 /** The one choice a step offers: the person did it. */
@@ -118,7 +140,7 @@ export interface HubQuestion {
 }
 
 /** The shape's fields an event carries, with none it leaves out. */
-export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}) });
+export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.start ? { start: d.start } : {}) });
 
 /** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
 export function questionLine(q: QuestionShape & { readonly text: string; readonly options?: readonly string[] }): string {

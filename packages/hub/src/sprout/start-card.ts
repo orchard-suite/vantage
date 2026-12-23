@@ -1,0 +1,94 @@
+/**
+ * The press on a Start card (VAN-3201, ORC-0069 points 3 and 4). An agent
+ * stuck on work another job owes raises the card on the item it blocks;
+ * the card files nothing. Its person changes any line, then presses Start,
+ * and that one act files the item from the card's lines, makes the item
+ * the card sits on wait on it, starts it on the template the card names,
+ * and answers the card. The asking run is the waiting item's waiter, so the
+ * session that asked resumes once the new work is done (ORC-1021). Not now
+ * answers the card and files nothing.
+ */
+import type { AppContext } from '../context.ts';
+import { isAgent, type Principal } from '../auth/principal.ts';
+import { forbidden, HttpError } from '../http.ts';
+import { randomId } from '../crypto.ts';
+import { rootOf } from '../tracking/kinds.ts';
+import { findItem, type Found } from '../tracking/access.ts';
+import { isOrder } from '../tracking/order.ts';
+import { kindsFor } from '../tracking/read.ts';
+import { link } from '../tracking/link-write.ts';
+import { answerQuestion, mayAnswer, questionFor } from '../tracking/questions.ts';
+import { START, type StartAsk } from '../tracking/question-shape.ts';
+import { startAskOf, startBody, type StartInput } from '../tracking/start-ask.ts';
+import type { Question } from '../tracking/state.ts';
+import { put, repeat, type WriteAnswer } from '../tracking/write.ts';
+import type { StartCard } from '../tracking/questions.ts';
+import { usableTemplates } from '../catalog/templates.ts';
+import { personalWorkspace } from '../text/workspace-at.ts';
+import { startOnItem } from './item-start.ts';
+
+/** An answer to an item's question, as the answer route takes it; on a Start card, the person's changes to its work go with Start. */
+export interface CardAnswer {
+  readonly option?: string | undefined;
+  readonly options?: readonly string[] | undefined;
+  readonly text?: string | undefined;
+  readonly question?: string | undefined;
+  readonly start?: StartInput | undefined;
+}
+
+/** Answers an item's question: Start on a Start card is the person's act that files and starts its work; any other answer is an answer. */
+export async function answerCard(ctx: AppContext, p: Principal, ref: string, input: CardAnswer, key: string | undefined): Promise<WriteAnswer> {
+  const { start, ...answer } = input;
+  if (isAgent(p) || p.module) return answerQuestion(ctx, p, ref, answer, key);
+  const f = await findItem(ctx, p, ref);
+  const q = input.question ? f.item.questions.find((x) => x.id === input.question) : questionFor(f.item, p);
+  if (!q?.start || input.option !== START) {
+    if (start) throw new HttpError(400, `start goes with ${START} on a Start card`);
+    return answerQuestion(ctx, p, ref, answer, key);
+  }
+  return pressStart(ctx, p, f, { ...q, start: q.start }, startAskOf({ title: start?.title ?? q.start.title, done: start?.done ?? q.start.done, template: start?.template ?? q.start.template }), input.text, key);
+}
+
+/** Where the card's work is filed: in the list of the item it sits on, else, where that list is an order or its person may not add to it, in their own tasks. Answers its key. */
+async function fileWork(ctx: AppContext, p: Principal, f: Found, work: StartAsk, key: string): Promise<string> {
+  const item = { title: work.title, body: startBody(work, f.item.key), owner: 'me', ...(f.item.scope ? { scope: f.item.scope } : {}) };
+  if (!isOrder(f.kind.definition)) {
+    try {
+      return (await put(ctx, p, { kind: f.kind.address, ...item }, key)).key;
+    } catch (err) {
+      if (!(err instanceof HttpError) || err.status !== 403) throw err;
+    }
+  }
+  const own = await personalWorkspace(ctx, p, 'author');
+  const tasks = (await kindsFor(ctx, p)).find((k) => k.workspace_id === own.id && rootOf(k.definition) === 'task');
+  if (!tasks) throw new HttpError(409, `${f.item.key}'s list takes no new item from you, and your own space keeps no task list to file it in`);
+  return (await put(ctx, p, { kind: tasks.address, ...item }, key)).key;
+}
+
+/** The press: file the work, make the card's item wait on it, start it, and answer the card, each write keyed from the press so a press sent twice files once. */
+async function pressStart(ctx: AppContext, p: Principal, f: Found, q: Question & { readonly start: StartAsk }, work: StartAsk, words: string | undefined, key: string | undefined): Promise<WriteAnswer> {
+  if (!mayAnswer({ item: f.item, caller: f.caller }, q, p)) throw forbidden(`${f.item.key}'s Start card asks someone else; its owner, the people it asks, and the people who write its space press Start`);
+  const again = await repeat(ctx, p, key);
+  if (again) return again;
+  const k = key ?? randomId();
+  const made = await fileWork(ctx, p, f, work, `${k}:file`);
+  // The wait comes before the answer, so the run that asked stays waiting from the card to the new work, and wakes only when it is done.
+  await link(ctx, p, f.item.key, { rel: 'waits-on', target: made }, `${k}:wait`);
+  let started: string;
+  try {
+    started = `${(await startOnItem(ctx, p, made, work.template ? { template: work.template } : {})).line}.`;
+  } catch (err) {
+    if (!(err instanceof HttpError)) throw err;
+    started = `It did not start: ${err.message.replace(/\.$/, '')}. Start it from its page.`;
+  }
+  const said = `Filed ${made} (${work.title}), and ${f.item.key} waits on it. ${started}`;
+  ctx.log.info('start-card.pressed', { item: f.item.key, made, template: work.template ?? null });
+  const a = await answerQuestion(ctx, p, f.item.key, { question: q.id, option: START, text: words ? `${said}\n\n${words}` : said }, key);
+  return { ...a, line: said, key: made };
+}
+
+/** A Start card as its reader sees it: the work, the templates they may start it on, and the list it is filed in. */
+export async function startCardOf(ctx: AppContext, p: Principal, f: Found, start: StartAsk): Promise<StartCard> {
+  const usable = await usableTemplates(ctx, p);
+  return { ...start, templates: (usable?.templates ?? []).map((t) => ({ name: t.name, title: t.title })), lands: isOrder(f.kind.definition) ? 'your tasks' : f.kind.name };
+}

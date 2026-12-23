@@ -203,7 +203,7 @@ Then the items that still need an answer from the person, and why: only
 a ruling against a record, a choice between two answers that are each the
 best, or a fact only they hold (VAN-3186). Where an item goes, which
 epic it serves, and who owns it are your picks, shown in the table.
-Write only after the person says yes, and only what they agreed to. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201).
+Write only after the person says yes, and only what they agreed to. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
 
 - A new item: `vantage_write` to the type's list (`shop/work/plan`), with `title` (one
   plain line, at most 80 characters, that a newcomer understands at once,

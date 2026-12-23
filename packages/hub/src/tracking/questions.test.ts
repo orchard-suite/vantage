@@ -13,6 +13,7 @@ import { answerQuestion, ask, askedOf, withdrawQuestion } from './questions.ts';
 import { read as readText } from '../text/read.ts';
 import { timelineOf } from '../web/item-timeline.ts';
 import { retirePersonLines } from './person-lines.ts';
+import { answerCard } from '../sprout/start-card.ts';
 import type { KindDef } from './kinds.ts';
 
 /** Choices of the chat's question shape, each with a line (VAN-3142). */
@@ -177,5 +178,36 @@ describe('a question withdrawn (VAN-3137)', () => {
     await withdrawQuestion(t.ctx, agent, 'AUTH-1', { note: 'Asked in error by the person-line pass.' }, 'w1');
     expect((await item('AUTH-1')).questions).toEqual([]);
     await move(t.ctx, me.principal, 'AUTH-1', { to: 'done' }, 'm2');
+  });
+
+  test('a Start card files nothing; Start files the work once, makes the item wait on it, and answers the card; Not now files nothing; no agent presses it', async () => {
+    const { t, me, item } = await seeded();
+    await put(t.ctx, me.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
+    const laptop = await createAgent(t.ctx.db, { orgId: me.principal.orgId, userId: me.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+    // An agent working alone may raise one (VAN-3201): it files nothing.
+    const alone: Principal = { ...me.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1', background: { kind: 'routine', ref: 'ins-1' } };
+    const work = { title: 'Price feed sends the region', done: ['- The feed names a region.', 'The cache reads it.'], template: 'feed-writer' };
+    const count = async () => (await t.ctx.db.query<{ n: number }>('select count(*)::int as n from items'))[0]!.n;
+    const before = await count();
+    await ask(t.ctx, alone, 'AUTH-1', 'The cache needs the region from the price feed, which another repository holds.', 'a1', { why: 'AUTH-1 cannot cache by region without it.', work });
+    expect(await count()).toBe(before);
+    expect((await item('AUTH-1')).questions[0]!.start).toEqual({ title: work.title, done: ['The feed names a region.', 'The cache reads it.'], template: 'feed-writer' });
+    expect((await refusal(ask(t.ctx, alone, 'AUTH-1', 'Again?', 'a2', { why: 'It waits.', work, choices: [{ label: 'Yes', line: 'Do it.' }] }))).status).toBe(400);
+    expect((await refusal(answerCard(t.ctx, alone, 'AUTH-1', { option: 'Start' }, 'q0'))).status).toBe(403);
+    // The person's press files it with their changes, links the wait, and answers, even where no host can start it yet.
+    const pressed = await answerCard(t.ctx, me.principal, 'AUTH-1', { option: 'Start', start: { title: 'Price feed names its region', done: ['The feed names a region.'] } }, 'q1');
+    expect(pressed.line).toMatch(/^Filed AUTH-2 \(Price feed names its region\), and AUTH-1 waits on it\. It did not start: /);
+    expect((await answerCard(t.ctx, me.principal, 'AUTH-1', { option: 'Start' }, 'q1')).status).toBe('repeat');
+    expect(await count()).toBe(before + 1);
+    const made = await item('AUTH-2');
+    expect([made.title, made.owner]).toEqual(['Price feed names its region', { kind: 'user', id: me.principal.userId }]);
+    expect((await readText(t.ctx, me.principal, ['AUTH-2'])).text).toContain('## Done when\n\n- The feed names a region.');
+    const waiting = await item('AUTH-1');
+    expect(waiting.links).toContainEqual({ rel: 'waits-on', target: made.id });
+    expect(waiting.questions).toEqual([]);
+    // Not now answers the card and files nothing.
+    await ask(t.ctx, alone, 'AUTH-1', 'The cache needs a second feed.', 'a3', { why: 'AUTH-1 waits on it.', work });
+    await answerCard(t.ctx, me.principal, 'AUTH-1', { option: 'Not now' }, 'q2');
+    expect([await count(), (await item('AUTH-1')).questions]).toEqual([before + 1, []]);
   });
 });
