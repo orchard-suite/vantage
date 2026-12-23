@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.181.1](https://github.com/orchard-suite/vantage/compare/v7.181.0...v7.181.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** share two connections per request ([acd79ef](https://github.com/orchard-suite/vantage/commit/acd79efe165a59bd343fc88ad2c61537bffb4e1f))
+
 ## [7.181.0](https://github.com/orchard-suite/vantage/compare/v7.180.0...v7.181.0) (2026-12-23)
 
 ### Features
