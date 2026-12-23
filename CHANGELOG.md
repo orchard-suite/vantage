@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.168.0](https://github.com/orchard-suite/vantage/compare/v7.167.3...v7.168.0) (2026-12-23)
+
+### Features
+
+* **vantage:** budget test at two data sizes ([b2eb89f](https://github.com/orchard-suite/vantage/commit/b2eb89f68d3358d4ccb41cb23573b7719b2b3cfe))
+
 ## [7.167.3](https://github.com/orchard-suite/vantage/compare/v7.167.2...v7.167.3) (2026-12-23)
 
 ### Bug Fixes
