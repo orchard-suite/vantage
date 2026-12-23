@@ -223,7 +223,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
           continue;
         }
       }
-      void run.pump().then(
+      void ctx.load.loop('sprout turn', () => run.pump(), { apart: true }).then(
         (took) => {
           if (!took) ended(id);
         },
@@ -240,7 +240,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
     if (stopped) return;
     tell ??= setTimeout(() => {
       tell = undefined;
-      void tellWaiting(ctx.db, perPerson).then(
+      void ctx.load.loop('sprout tell', () => tellWaiting(ctx.db, perPerson)).then(
         (t) => {
           if (t.soon > 0) tellSoon();
         },
@@ -259,7 +259,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
       try {
         do {
           again = false;
-          await fillOnce();
+          await ctx.load.loop('sprout line', fillOnce);
         } while (again && !stopped);
       } finally {
         filling = undefined;
@@ -292,7 +292,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
         }),
       );
       beat = setInterval(() => {
-        void (async () => {
+        void ctx.load.loop('sprout beat', async () => {
           for (const lost of await renewLeases(ctx.db, runner, [...runs.keys()], LEASE_MS)) {
             // Another copy runs it now: this one lets its session go and writes nothing more.
             log.warn('sprout.lease.lost', { conversationId: lost });
@@ -309,7 +309,7 @@ export function createSproutEngine(ctx: AppContext, opts: EngineOptions = {}): S
           }
           // What a copy that died left behind is in the line again once its lease runs out.
           await fill();
-        })().catch((err: unknown) => log.error('sprout.beat.failed', { error: err }));
+        }).catch((err: unknown) => log.error('sprout.beat.failed', { error: err }));
       }, BEAT_MS);
       // The alert on turns cut short reads this counter, so it has a series from the start, at zero, and not only once one is cut.
       ctx.metrics.sproutCut.add(0);

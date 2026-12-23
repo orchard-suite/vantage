@@ -127,7 +127,8 @@ export function saidWords(ctx: AppContext): { start(): Promise<void>; stop(): Pr
   const tries = new Map<string, number>();
   const tick = (): void => {
     if (busy || !jsonAsk(ctx)) return;
-    busy = wordsPass(ctx, tries)
+    busy = ctx.load
+      .loop('record words', () => wordsPass(ctx, tries), { apart: true })
       .catch((err: unknown) => ctx.log.error('record.words.failed', { error: err }))
       .finally(() => (busy = undefined));
   };

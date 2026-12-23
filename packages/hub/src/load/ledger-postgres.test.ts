@@ -7,12 +7,14 @@ import { describe, expect, test } from 'bun:test';
 import { connectPostgres } from '../db/postgres.ts';
 import { migrate } from '../db/migrate.ts';
 import { silentLogger } from '../log.ts';
-import { Ledger, SLOW_MS, bucketOf } from './ledger.ts';
+import { loadFlame } from './flame.ts';
+import { HOUR_MS, Ledger, SLOW_MS, bucketOf } from './ledger.ts';
+import { readHistory } from './view-days.ts';
 
 const url = process.env['VANTAGE_TEST_DATABASE_URL'];
 
 describe.if(Boolean(url))('the load ledger on postgres', () => {
-  test('a flush stores its hours and its slowest calls, and a second adds into the same row', async () => {
+  test('a flush stores its hours, its days, its stacks, and its slowest calls, and a second adds into the same row', async () => {
     const db = connectPostgres(url!, silentLogger, { max: 2 });
     await migrate(db, silentLogger);
     const name = `GET /proof-${Date.now().toString(36)}`;
@@ -37,8 +39,21 @@ describe.if(Boolean(url))('the load ledger on postgres', () => {
       expect(slow.map((s) => s.status)).toEqual([200, null]);
       expect(slow[0]!.parts).toEqual({ db: 5 });
       expect(slow.map((s) => s.statements)).toEqual([[{ sql: 'select 1 where $1', calls: 2, ms: 5 }], []]);
+      // The day beside the hour, and a stack down to its statement, bind and read back.
+      const id = ledger.statement('select 2 where $1');
+      ledger.note('stack', `people\t${name}\tdb\t${id}`, { calls: 4, ms: 8, rows: 4 });
+      await ledger.flush();
+      const today = new Date().toISOString().slice(0, 10);
+      const days = await db.query<{ calls: number }>('select calls::int from load_days where day = $1::date and kind = $2 and name = $3', [today, 'route', name]);
+      expect(days.map((d) => d.calls)).toEqual([2]);
+      const flame = await loadFlame({ dbRead: db }, { checks: [] }, 'db', new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS).toISOString());
+      expect(flame.areas.flatMap((a) => a.works).find((w) => w.name === name)?.lines[0]?.what).toBe('select 2 where $1');
+      const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+      expect((await readHistory(db, tomorrow)).series('route', name, (d) => d.calls).at(-1)).toBe(2);
     } finally {
-      await db.query('delete from load_hours where name = $1', [name]);
+      await db.query('delete from load_hours where name = $1 or name like $2', [name, `%\t${name}\t%`]);
+      await db.query('delete from load_days where name = $1', [name]);
+      await db.query('delete from load_statements where sql = $1', ['select 2 where $1']);
       await db.query('delete from load_slow where name = $1', [name]);
       await db.close();
     }

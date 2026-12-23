@@ -86,10 +86,13 @@ async function namesOf(db: Db, orgId: string, ids: readonly string[]): Promise<P
 }
 
 /** Gathers the minutes that changed for each person and says them on their stream once a second. */
+/** What a pulse needs of the hub: its database, its log, and the ledger that names the teller's pass. */
+export type PulseCtx = Pick<AppContext, 'db' | 'log' | 'load'>;
+
 export class PulseTeller {
   private readonly told = new Map<string, Set<number>>();
   private timer: ReturnType<typeof setTimeout> | undefined;
-  constructor(private readonly ctx: Pick<AppContext, 'db' | 'log'>) {}
+  constructor(private readonly ctx: PulseCtx) {}
 
   /** The person's minutes changed; their stream hears within a second. */
   touch(userId: string, minutes: Iterable<number>): void {
@@ -97,7 +100,7 @@ export class PulseTeller {
     for (const m of minutes) set.add(m);
     this.told.set(userId, set);
     if (this.timer) return;
-    this.timer = setTimeout(() => void this.flush(), TELL_MS);
+    this.timer = setTimeout(() => void this.ctx.load.loop('pulse tell', () => this.flush()), TELL_MS);
     (this.timer as { unref?: () => void }).unref?.();
   }
 
@@ -125,14 +128,14 @@ export class PulseTeller {
 const tellers = new WeakMap<Db, PulseTeller>();
 
 /** The hub's one teller for its database. */
-export function pulseTeller(ctx: Pick<AppContext, 'db' | 'log'>): PulseTeller {
+export function pulseTeller(ctx: PulseCtx): PulseTeller {
   let t = tellers.get(ctx.db);
   if (!t) tellers.set(ctx.db, (t = new PulseTeller(ctx)));
   return t;
 }
 
 /** Counts events made now and tells the person's stream. `db` is the transaction to write in, when the caller holds one. */
-export async function pulseNow(ctx: Pick<AppContext, 'db' | 'log'>, who: { readonly orgId: string; readonly userId: string }, from: PulseFrom, events: number, db: Db = ctx.db, now = Date.now()): Promise<void> {
+export async function pulseNow(ctx: PulseCtx, who: { readonly orgId: string; readonly userId: string }, from: PulseFrom, events: number, db: Db = ctx.db, now = Date.now()): Promise<void> {
   if (events <= 0) return;
   const m = minuteOf(now);
   await keepPulse(db, who, from, new Map([[m, events]]));
@@ -141,7 +144,7 @@ export async function pulseNow(ctx: Pick<AppContext, 'db' | 'log'>, who: { reado
 
 /** A Sprout conversation's write, with `also` and then the pulse its events make, in one transaction: the hub's own sessions run no hooks, so the hub counts their events as it keeps them. */
 export const withPulse =
-  (ctx: Pick<AppContext, 'db' | 'log'>, row: { readonly org_id: string; readonly user_id: string }, conversation: string, bodies: readonly EventBody[], also?: (tx: Db) => Promise<void>) =>
+  (ctx: PulseCtx, row: { readonly org_id: string; readonly user_id: string }, conversation: string, bodies: readonly EventBody[], also?: (tx: Db) => Promise<void>) =>
   async (tx: Db): Promise<void> => {
     await also?.(tx);
     await pulseNow(ctx, { orgId: row.org_id, userId: row.user_id }, { conversation }, sproutEvents(bodies), tx);

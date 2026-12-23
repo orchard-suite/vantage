@@ -1,22 +1,17 @@
 /**
- * Every list in the Health room (VAN-3107), each in a fold: routes and agent
- * tools with their timings, callers, where the time of each kind of work
- * goes, the slowest single calls, jobs, calls out, the file store, item
- * events by source, processes, and what the hub holds from the census, with
- * what cleanup would free.
+ * Every number behind the Health room's checks (VAN-3107), as the tables
+ * each family's fold holds under its checks: routes and agent tools with
+ * their timings, callers, the slowest single calls, jobs, calls out, the
+ * file store, item events by source, processes, and what the hub holds
+ * from the census, with what cleanup would free.
  */
 import { PARTS } from '../load/work.ts';
-import type { JobLine, LoadView, Timed } from '../load/view.ts';
+import type { JobLine, LoadView, SplitLine, Timed } from '../load/view.ts';
 import type { CensusView } from '../load/view-census.ts';
 import { bytes, count, took } from '../load/signals.ts';
 
-/** A table cell: plain text, a name with a line or lines under it, a number with a small note, a number past its line, or a bar split by part. */
-export type LoadCell =
-  | string
-  | { readonly name: string; readonly sub?: string; readonly lines?: readonly string[] }
-  | { readonly text: string; readonly small: string }
-  | { readonly over: string }
-  | { readonly split: readonly { readonly part: string; readonly pct: number }[] };
+/** A table cell: plain text, a name with a line or lines under it, a number with a small note, or a number past its line. */
+export type LoadCell = string | { readonly name: string; readonly sub?: string; readonly lines?: readonly string[] } | { readonly text: string; readonly small: string } | { readonly over: string };
 
 export interface LoadTable {
   readonly cols: string;
@@ -38,18 +33,8 @@ export type LoadBlock =
   | { readonly table: LoadTable }
   | { readonly h3: string }
   | { readonly stats: readonly (readonly [string, string])[] }
-  | { readonly key: readonly { readonly part: string; readonly label: string }[] }
   | { readonly spark: LoadSpark }
   | { readonly note: string };
-
-export interface LoadFold {
-  readonly id: string;
-  readonly title: string;
-  readonly about: string;
-  readonly n: string;
-  readonly open: boolean;
-  readonly blocks: readonly LoadBlock[];
-}
 
 type Cell = LoadCell;
 
@@ -64,10 +49,6 @@ export function whenSaid(iso: string, zone: string, as: 'hour' | 'day' | 'minute
 }
 
 const grid = (cols: string, head: readonly string[], rows: readonly (readonly Cell[])[], none: string): LoadBlock => ({ table: { cols, head, rows, none } });
-
-function fold(id: string, title: string, about: string, n: number | string, blocks: readonly LoadBlock[], open = false): LoadFold {
-  return { id, title, about, n: n ? String(n) : '', open, blocks };
-}
 
 const ms = (n: number | null): string => (n === null ? '' : took(n));
 const pct = (part: number, of: number): string => (of && part ? `${((part / of) * 100).toFixed(part / of < 0.1 ? 1 : 0)}%` : '');
@@ -90,18 +71,11 @@ function callers(v: LoadView): LoadBlock[] {
 
 const PART_WORDS: Record<string, string> = { db: 'Database', files: 'File store', render: 'Drawing', search: 'Search', outbound: 'Calls out', own: 'Own code' };
 
-function split(v: LoadView): LoadBlock[] {
-  const keys = [...PARTS, 'own'] as const;
-  const rows = v.split.slice(0, LIMIT).map((s): Cell[] => {
-    const of = s.count || 1;
-    const label = s.work === 'background' ? 'Outside any request or job' : s.work;
-    const bar: Cell = { split: keys.filter((k) => s.parts[k]).map((k) => ({ part: k, pct: Number(((s.parts[k] / (s.ms || 1)) * 100).toFixed(1)) })) };
-    return [name(label), s.count ? count(s.count) : '', took(s.ms / of), bar, ...keys.map((k) => (s.parts[k] ? took(s.parts[k] / of) : '')), s.statements ? count(s.statements / of) : '', s.rows ? count(s.rows / of) : ''];
-  });
-  return [
-    { key: keys.map((k) => ({ part: k, label: PART_WORDS[k]! })) },
-    grid(`minmax(220px,2fr) repeat(2,minmax(64px,1fr)) minmax(120px,1.5fr) repeat(${keys.length + 2},minmax(64px,1fr))`, ['Work', 'Pieces', 'Each', 'Split', ...keys.map((k) => PART_WORDS[k]!), 'Statements', 'Rows'], rows, 'Nothing measured in this window.'),
-  ];
+/** Where one kind of work's time goes, a piece: each part, then its statements and rows. */
+export function splitWords(s: SplitLine): string {
+  const of = s.count || 1;
+  const parts = ([...PARTS, 'own'] as const).filter((k) => s.parts[k]).sort((a, b) => s.parts[b] - s.parts[a]).map((k) => `${PART_WORDS[k]!.toLowerCase()} ${took(s.parts[k] / of)}`);
+  return `${took(s.ms / of)} each${parts.length ? `: ${parts.join(', ')}` : ''}${s.statements ? `; ${count(s.statements / of)} statements, ${count(s.rows / of)} rows` : ''}`;
 }
 
 function slow(v: LoadView, zone: string): LoadBlock[] {
@@ -204,26 +178,24 @@ function cleanup(c: CensusView): LoadBlock[] {
   ];
 }
 
-/** Every list in the Health room, each a fold. */
-export function everyList(v: LoadView, zone: string): LoadFold[] {
+/** The tables each family's fold holds under its checks, by the family's id; `slow` is the slowest calls, a list of its own. */
+export function everyList(v: LoadView, zone: string): Readonly<Record<string, readonly LoadBlock[]>> {
   const c = v.census;
   const none: LoadBlock[] = [{ note: 'Not counted yet. The hub counts what it holds each night, or press Count now.' }];
   const avg = (t: Timed, unit: (n: number) => string) => (t.calls ? unit(t.bytes / t.calls) : '');
-  return [
-    fold('routes', 'Routes', 'Each page and API route: how often, how long at each share of calls, and how much it sent.', v.routes.length, timings(v.routes, (t) => avg(t, bytes), 'Sent each', 'Refused')),
-    fold('tools', 'Agent tools', 'Each tool agents called, and how many characters each answer held.', v.tools.length, timings(v.tools, (t) => avg(t, (n) => `${count(n)} chars`), 'Answer each')),
-    fold('refusals', 'Refusals', 'Why agent calls were refused, by tool and reason, and the share of the calls to that tool.', v.refusals.length, refusals(v)),
-    fold('callers', 'Callers', 'Who called: people, agents, tokens, connector clients, and the connector pool, with their busiest routes.', v.callers.length, callers(v)),
-    fold('split', 'Where the time goes', 'For each kind of work, how its time split between the database, the file store, drawing, search, calls out, and its own code.', v.split.length, split(v)),
-    fold('slow', 'Slowest calls', 'The slowest single requests, tool calls, and jobs, and where their time went.', v.slow.length, slow(v, zone)),
-    fold('jobs', 'Jobs', 'Each kind of background job: how long it ran and waited, how often it failed or tried again, and what waits now.', v.jobs.length, jobs(v)),
-    fold('outbound', 'Calls out', 'Each host the hub called, and how often it was told to slow down.', v.outbound.length, outbound(v)),
-    fold('files', 'File store', 'Each kind of file store operation and how long it took.', v.files.length, files(v)),
-    fold('writes', 'Item changes by source', 'Who wrote item events: people, agents, the hub, and each connector.', v.writes.length, writes(v)),
-    fold('processes', 'Processes', 'Each web pod, worker, and connector pool: CPU, memory, and its limit, and memory day by day.', v.processes.length, processes(v, zone)),
-    fold('database', 'Database', 'Its size, and each table: rows, size with its indexes, growth in a week, and dead rows.', c ? c.tables.length : '', c ? database(c) : none),
-    fold('data', 'Data', 'What each source and space holds, and what is written each day.', c ? c.spaces.length : '', c ? data(c) : none),
-    fold('store', 'File store holdings', 'What each space keeps on the file store, by kind.', '', c ? store(c) : none),
-    fold('cleanup', 'Cleanup', 'What could go, and what it would free.', c ? c.cleanup.length : '', c ? cleanup(c) : none, Boolean(c?.cleanup.length)),
-  ];
+  return {
+    routes: timings(v.routes, (t) => avg(t, bytes), 'Sent each', 'Refused'),
+    tools: timings(v.tools, (t) => avg(t, (n) => `${count(n)} chars`), 'Answer each'),
+    refusals: refusals(v),
+    callers: callers(v),
+    slow: slow(v, zone),
+    jobs: jobs(v),
+    outbound: outbound(v),
+    files: files(v),
+    writes: writes(v),
+    processes: processes(v, zone),
+    database: c ? database(c) : none,
+    data: c ? [...data(c), { h3: 'On the file store' }, ...store(c)] : none,
+    cleanup: c ? cleanup(c) : none,
+  };
 }

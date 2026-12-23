@@ -109,7 +109,9 @@ export function createWorker(ctx: AppContext): Worker {
   let folding: ReturnType<typeof setInterval> | undefined;
   let folded: Promise<unknown> = Promise.resolve();
   let foldFree = true;
-  const foldOnce = foldPass(ctx.db, MODELS, log);
+  // Each pass of the worker's own is a named piece of work in the load ledger, so none of its time is counted under no name (VAN-3107).
+  const named = <T>(name: string, fn: () => Promise<T>): Promise<T> => ctx.load.loop(name, fn);
+  const foldOnce = foldPass(ctx.db, MODELS, log, named);
   const fold = (): void => {
     if (!foldFree) return;
     foldFree = false;
@@ -124,7 +126,7 @@ export function createWorker(ctx: AppContext): Worker {
   const copy = (): void => {
     if (!copyFree) return;
     copyFree = false;
-    copied = refreshCopies(ctx)
+    copied = named('day copies', () => refreshCopies(ctx))
       .catch((err: unknown) => log.warn('day.copy.pass.failed', { error: err as Error }))
       .finally(() => (copyFree = true));
   };
@@ -135,7 +137,7 @@ export function createWorker(ctx: AppContext): Worker {
   const score = (): void => {
     if (!scoreFree) return;
     scoreFree = false;
-    scored = scorePass(ctx.db, log)
+    scored = named('friction scores', () => scorePass(ctx.db, log))
       .catch((err: unknown) => log.warn('friction.pass.failed', { error: err as Error }))
       .finally(() => (scoreFree = true));
   };
@@ -150,9 +152,9 @@ export function createWorker(ctx: AppContext): Worker {
     built = (async () => {
       if (Date.now() - lastMarks >= MARKS_MS) {
         lastMarks = Date.now();
-        await markMoved(ctx.db);
+        await named('desk marks', () => markMoved(ctx.db));
       }
-      await buildDesks(ctx, log);
+      await named('desk build', () => buildDesks(ctx, log));
     })()
       .catch((err: unknown) => log.warn('desk.build.pass_failed', { error: err as Error }))
       .finally(() => (buildFree = true));
@@ -165,19 +167,19 @@ export function createWorker(ctx: AppContext): Worker {
   const passRuns = async (): Promise<void> => {
     if (Date.now() - lastPass < PASS_SECONDS * 1000) return;
     lastPass = Date.now();
-    await runsPass(ctx);
+    await named('runs', () => runsPass(ctx));
     // A session that waited is named when its wait ends, and the item is held for it (ORC-1021).
-    await wakePass(ctx);
+    await named('wakes', () => wakePass(ctx));
     // Work an agent let go and a proposal it filed settle by the rules of what may wait on a person, within minutes.
     if (Date.now() - lastAsks >= ASKS_EVERY_MS) {
       lastAsks = Date.now();
-      const asks = await settleAsks(ctx);
+      const asks = await named('asks', () => settleAsks(ctx));
       if (Object.values(asks).some((v) => v.acted || v.told)) log.info('asks.settled', { asks: settledText(asks) });
     }
     // The log's month pieces are made before they are needed, an hour at a time (VAN-3122).
     if (Date.now() - lastMonths < MONTHS_EVERY_MS) return;
     lastMonths = Date.now();
-    const made = await makeMonths(ctx.db, [new Date().toISOString(), new Date(Date.now() + MONTHS_AHEAD_DAYS * 86_400_000).toISOString()]);
+    const made = await named('months', () => makeMonths(ctx.db, [new Date().toISOString(), new Date(Date.now() + MONTHS_AHEAD_DAYS * 86_400_000).toISOString()]));
     if (made) log.info('events.months', { made });
   };
 
@@ -322,7 +324,7 @@ export function createWorker(ctx: AppContext): Worker {
   /** Claims one job, and notes how long the claim took (VAN-4002). */
   const take = async (): Promise<JobRow | undefined> => {
     const began = performance.now();
-    const job = await claim(ctx.db, id, takes);
+    const job = await named('claim', () => claim(ctx.db, id, takes));
     ctx.metrics.jobClaim.record((performance.now() - began) / 1000, { found: !!job, lane: lane.name });
     return job;
   };
@@ -403,9 +405,9 @@ export function createWorker(ctx: AppContext): Worker {
   const loop = async (): Promise<void> => {
     while (running) {
       try {
-        await scheduler.tick();
+        await named('schedule', () => scheduler.tick());
         await passRuns();
-        await housekeep();
+        await named('leases', housekeep);
         await fill();
       } catch (err) {
         log.error('worker.loop.error', { error: err as Error });
@@ -431,14 +433,16 @@ export function createWorker(ctx: AppContext): Worker {
       running = true;
       log.info('worker.start', { lane: lane.name, kinds: lane.kinds, slots: lane.slots, poll: ctx.config.WORKER_POLL_SECONDS, leaseSeconds: ctx.config.JOB_LEASE_SECONDS });
       unlisten = await ctx.db.listen(JOBS_CHANNEL, wakeUp);
+      await named('start', async () => {
       await scheduleMaintenance();
       // A hub with no census from the last day counts itself now, so the Health room never waits for the night (VAN-3107).
       if (!(await ctx.db.query('select 1 from load_census where day >= current_date - 1 limit 1')).length) await queueCensus(ctx, `start:${new Date().toISOString().slice(0, 10)}`);
       // A new drawing redraws in the background what an older one drew, so no save pays for its new cache keys.
       await keepRelease(ctx.db);
       log.info('worker.release.redraw', { release: RENDERER, started: await startReleaseRedraw(ctx) });
+      });
       // This release's shipped kinds reach every kind built on them; then spaces lacking a list get it, and items at a check proof now makes are judged, and items under way with nobody on them go back (VAN-3133, VAN-3135, VAN-3136). A worker of the release before would skip some.
-      void (async () => {
+      void named('release pass', async () => {
         // What is in flight takes this release's rule first, so the kinds it empties relay nothing (VAN-3201).
         await settleInFlight(ctx);
         log.info('worker.shipped-kinds', { changed: await relayShipped(ctx.db, log) });
@@ -446,7 +450,7 @@ export function createWorker(ctx: AppContext): Worker {
         await judgeChecks(ctx);
         // An item an older release left under way, or not started with work landed, with nobody on it, moves now (VAN-3136, VAN-3164).
         await reworkUnheld(ctx);
-      })().catch((err: unknown) => log.warn('worker.release-pass.failed', { error: err as Error }));
+      }).catch((err: unknown) => log.warn('worker.release-pass.failed', { error: err as Error }));
       busy = loop();
       folding = setInterval(fold, FOLD_MS);
       building = setInterval(build, FOLD_MS);
@@ -473,7 +477,7 @@ export function createWorker(ctx: AppContext): Worker {
         await Promise.race([Promise.allSettled(pending), grace]);
         clearTimeout(graceTimer);
         const left = [...inFlight.keys()];
-        if (left.length) log.warn('worker.stop.released', { jobs: left, released: await releaseJobs(ctx.db, id, left) });
+        if (left.length) log.warn('worker.stop.released', { jobs: left, released: await named('stop', () => releaseJobs(ctx.db, id, left)) });
       }
       await unlisten?.();
       log.info('worker.stop', {});

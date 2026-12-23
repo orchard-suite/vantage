@@ -1,9 +1,11 @@
 /**
  * Load as text (VAN-3107, VAN-5002): `load` is what the Health room shows,
  * as markdown an admin's agent reads a section at a time (`load#jobs`);
- * `load/7d` and `load/30d` widen the window from a day. `load/budgets` is
- * the budgets as YAML, written or patched like any setting. Admins only,
- * as the page is.
+ * `load/7d` and `load/30d` widen the window from a day. `load#checks` is
+ * how every check stands, by family, and `load#flame` is the fullest
+ * hour's database time split down to the statement. `load/budgets` is the
+ * budgets as YAML, written or patched like any setting. Admins only, as
+ * the page is.
  */
 import { parse, stringify } from 'yaml';
 import type { AppContext } from '../context.ts';
@@ -13,6 +15,8 @@ import { audit } from '../audit.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { sha256 } from '../crypto.ts';
 import { loadView, type LoadView, type Timed, type Window, AREA_WORDS } from './view.ts';
+import { FAMILIES, tally } from './checks.ts';
+import { flameText, loadFlame, type Flame } from './flame.ts';
 import { bytes, count, loadSignals, said, took } from './signals.ts';
 import { AREAS, PARTS } from './work.ts';
 import { LOAD_BUDGETS, loadAddress } from '../text/address.ts';
@@ -38,13 +42,21 @@ function table(head: readonly string[], rows: readonly (readonly string[])[], mo
 const timedRows = (list: readonly Timed[], size: (x: Timed) => string): string[][] => list.slice(0, ROWS).map((x) => [x.name, count(x.calls), t(x.p50), t(x.p95), t(x.p99), took(x.max), took(x.ms), pct(x.errors, x.calls), size(x)]);
 const TIMED = ['name', 'calls', 'p50', 'p95', 'p99', 'max', 'total', 'failed', 'size each'];
 
-export function loadText(v: LoadView): string {
+/** The fullest hour's database time, down to the statement. */
+const fullestFlame = (ctx: AppContext, v: LoadView): Promise<Flame> => loadFlame(ctx, v, 'db', v.peak?.hour ?? new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString());
+
+export function loadText(v: LoadView, flame?: Flame): string {
   const signals = loadSignals(v);
   const sum = AREAS.reduce((s, a) => s + v.areas[a], 0);
   const L: string[] = [`# Load, the last ${v.hours} hours`, '', `${took(sum)} of hub time: ${AREAS.map((a) => `${AREA_WORDS[a].title.toLowerCase()} ${took(v.areas[a])}`).join(', ')}.${v.peak?.ms ? ` Fullest hour ${v.peak.hour.slice(0, 13)}:00 UTC, ${took(v.peak.ms)}: ${v.peak.top.map((x) => `${x.name} ${took(x.ms)}`).join(', ')}.` : ''}`, ''];
   L.push('## Needs a look', '');
-  for (const s of signals) L.push(`- ${s.level}: ${s.title}, ${s.subject} (${said(s.value, s.unit)}${s.budget ? `; budget ${s.budget.kind} ${s.budget.name}: warn ${s.budget.held.warn ?? '-'}, limit ${s.budget.held.limit ?? '-'}` : ''}). Seen: ${s.seen} Why: ${s.why} Do: ${s.fixes.join(' ')}`);
+  for (const s of signals)
+    L.push(`- ${s.level === 'over' ? 'over budget' : 'outside its normal'}: ${s.title}, ${s.kind.toLowerCase()} ${s.subject} (${s.measure.toLowerCase()} ${said(s.value, s.unit)}${s.at !== undefined ? `, held to ${said(s.at, s.unit)}` : ''}${s.budget ? ` by budget ${s.budget.kind} ${s.budget.name}` : ''}${s.normal ? `; its normal ${said(s.normal[0], s.unit)} to ${said(s.normal[1], s.unit)}` : ''}). Seen: ${s.seen} Why: ${s.why} Do: ${s.fixes.join(' ')}`);
   if (!signals.length) L.push('nothing');
+  const all = tally(v.checks);
+  L.push('', '## Checks', '', `${count(all.ok)} of ${count(v.checks.length)} checks are normal; ${count(all.over)} over budget, ${count(all.off)} outside their normal. Each one not normal is under Needs a look; every row is in the Health room.`, '');
+  L.push(...table(['family', 'checks', 'over budget', 'outside normal'], FAMILIES.map((f) => { const n = tally(v.checks.filter((c) => c.family === f.id)); return [f.title, count(n.ok + n.off + n.over), count(n.over), count(n.off)]; }), 0));
+  if (flame) L.push('', '## Flame', '', `${flame.total} of database time in the hour from ${flame.hour.slice(0, 13)}:00 UTC, the fullest, by area, then by work, then by statement.`, '', ...flameText(flame));
   L.push('', '## Routes', '', ...table(TIMED, timedRows(v.routes, (x) => (x.calls ? bytes(x.bytes / x.calls) : '-')), v.routes.length - ROWS));
   L.push('', '## Agent tools', '', ...table(TIMED, timedRows(v.tools, (x) => (x.calls ? `${count(x.bytes / x.calls)} chars` : '-')), v.tools.length - ROWS));
   L.push('', '## Refusals', '', ...table(['tool', 'reason', 'refused', 'of its calls'], v.refusals.slice(0, ROWS).map((r) => [r.tool, r.reason, count(r.calls), pct(r.calls, r.toolCalls)]), v.refusals.length - ROWS));
@@ -76,7 +88,8 @@ export function loadText(v: LoadView): string {
 
 export async function loadThing(ctx: AppContext, p: Principal, w: Window | undefined): Promise<{ address: string; version: string; text: string }> {
   own(p);
-  const text = loadText(await loadView(ctx, p.orgId, w ?? 24));
+  const v = await loadView(ctx, p.orgId, w ?? 24);
+  const text = loadText(v, await fullestFlame(ctx, v));
   return { address: loadAddress(w), version: (await sha256(text)).slice(0, 16), text };
 }
 
@@ -89,6 +102,8 @@ export async function loadOutline(ctx: AppContext, p: Principal, w: Window | und
   return [
     `${at}  the hub's load over the last ${v.hours} hours, as the Health room shows it; vantage_read ${at}#<section>; load/7d and load/30d widen it`,
     n('needs-a-look', loadSignals(v).length),
+    n('checks', v.checks.length),
+    `${at}#flame  the fullest hour's database time by area, work, and statement`,
     n('routes', v.routes.length),
     n('agent-tools', v.tools.length),
     n('refusals', v.refusals.length),
@@ -103,7 +118,7 @@ export async function loadOutline(ctx: AppContext, p: Principal, w: Window | und
     `${at}#database  ${v.census ? `counted ${v.census.day}` : 'not counted yet'}`,
     `${at}#data  ${v.census?.spaces.length ?? 0} workspaces`,
     n('cleanup', v.census?.cleanup.length ?? 0),
-    `${LOAD_BUDGETS}  the budgets, YAML: calls, changes, items, each by name or * with warn and limit`,
+    `${LOAD_BUDGETS}  the budgets, YAML: calls, changes, items, each by name or * with warn and limit; p99 (ms), statements, share (percent), each with warn`,
   ];
 }
 

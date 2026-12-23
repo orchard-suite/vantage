@@ -87,7 +87,7 @@ describe('the load ledger', () => {
 
     const v = await loadView(t.ctx, admin.principal.orgId, 24);
     const signal = loadSignals(v).find((s) => s.budget?.name === 'client:shop-app');
-    expect(signal?.level).toBe('limit');
+    expect(signal?.level).toBe('over');
     expect(v.callers.find((c) => c.id === 'client:shop-app')?.refused).toBeGreaterThanOrEqual(1);
     await t.json('/api/v1/admin/load/budgets', { method: 'PUT', headers: admin.headers, body: JSON.stringify({}) });
   });
@@ -126,7 +126,9 @@ describe('the load ledger', () => {
 
   test('an admin\'s agent reads load by section and writes its budgets; anyone else is refused', async () => {
     const root = await agent(t, admin.headers);
-    expect(await root.call('vantage_outline', { address: 'load' })).toContain('load#jobs');
+    const outline = await root.call('vantage_outline', { address: 'load' });
+    for (const part of ['load#jobs', 'load#checks', 'load#flame']) expect(outline).toContain(part);
+    expect(await root.call('vantage_read', { addresses: ['load#checks'] })).toContain('checks are normal');
     const jobs = await root.call('vantage_read', { addresses: ['load/7d#jobs'] });
     expect(jobs).toContain('wait p95');
     expect(await root.call('vantage_write', { writes: [{ address: 'load/budgets', text: 'calls:\n  "*": { warn: 5000 }\n' }] })).toContain('1 budget');

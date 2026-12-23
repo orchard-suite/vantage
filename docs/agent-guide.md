@@ -7067,8 +7067,23 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   `vantage_read load#jobs` reads one. `load` is the last 24 hours,
   `load/7d` and `load/30d` longer. A section lists its 15 heaviest rows
   and says how many more the Health room shows.
-- `#needs-a-look` comes first: each line is what we see, why it costs,
-  and what you can do, worst first. A budget passed or neared leads.
+- Everything the hub does or holds is a check: a route, a tool, a job,
+  a loop, a table. Each of its numbers is held to a budget and to its
+  own normal, the range most of its days fell in over the last four
+  weeks. A check is over budget when a number is at or past its budget,
+  outside its normal when a number passed its own range by a clear
+  margin, and normal otherwise.
+- `#needs-a-look` comes first: each line is a check that is not normal,
+  with its number, what it is held to, its normal, what we see, why it
+  costs, and what you can do. Over budget leads, then the costliest.
+- `#checks` counts the checks by family: how many, how many over
+  budget, how many outside their normal.
+- `#flame` is the fullest hour's database time, by area (people,
+  agents, taking in, jobs, loops, and work with no name), then by each
+  kind of work, then by statement, each statement as the code sends it
+  with every value a parameter. A loop is work the hub does on its own
+  clock (`loop:<name>`) or when the database says something changed
+  (`listen:<channel>`).
 - The time sections: `#routes` and `#agent-tools` (calls, p50, p95, p99,
   max, total, failed, size each), `#refusals` (each tool's refused calls
   by reason, the reason with what it named as `<address>`, `<key>`,
@@ -7096,15 +7111,26 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
     connector:01J...: { warn: 10000, limit: 50000 }
   items:          # items a workspace holds, by its slug
     shop-mirror: { limit: 200000 }
+  p99:            # milliseconds 99 in 100 answers of a route or a tool take
+    "*": { warn: 1000 }
+    GET /w/:ws: { warn: 600 }
+  statements:     # statements one call, run, or pass of a work sends
+    GET /w/:ws: { warn: 40 }
+  share:          # percent of all database time a work takes
+    loop:fold: { warn: 5 }
   ```
 
   A name is a caller or source id as `#callers` and
   `#item-changes-by-source` show it, a space slug, or `*` for every
   name. `*` never holds `people`, `agents`, or `hub` among sources; they
-  are held only by a budget of their own name. Past `warn` a look is
-  raised. At `limit` the hub answers 429 with `retry-after`, the seconds
-  until the hour turns; a space at its items limit takes no new item.
-  A person in the browser is never refused.
+  are held only by a budget of their own name. For `p99`,
+  `statements`, and `share` a name is a work as its row shows it: a
+  route, a tool, `job:<kind>`, `loop:<name>`. They take `warn` alone,
+  and nothing is refused for them. Every route and tool is held to a
+  `p99` of one second until a budget says another. At or past `warn` a
+  check is over budget. At `limit` the hub answers 429 with
+  `retry-after`, the seconds until the hour turns; a space at its items
+  limit takes no new item. A person in the browser is never refused.
 
 ### Hub settings
 

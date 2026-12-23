@@ -188,7 +188,8 @@ export function titleBacklog(ctx: AppContext, me = `copy-${process.pid}-${Math.r
   };
   const tick = (): void => {
     if (busy) return;
-    busy = pass()
+    busy = ctx.load
+      .loop('title backlog', pass, { apart: true })
       .catch((err: unknown) => ctx.log.error('title.backlog.failed', { error: err }))
       .finally(() => (busy = undefined));
   };

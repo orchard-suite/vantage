@@ -38,6 +38,8 @@ import { learnAddresses } from '../auth/identity.ts';
 import { queueCensus } from '../worker/schedule.ts';
 import { loadView, windowOf } from '../load/view.ts';
 import { loadSignals } from '../load/signals.ts';
+import { tally } from '../load/checks.ts';
+import { flameBy, loadFlame } from '../load/flame.ts';
 import { oneForm } from '../documents/one-form.ts';
 import { creditWork } from '../documents/credit.ts';
 import { NoticesSettingSchema, noticesSetting, setNoticesSetting } from '../notify/reach.ts';
@@ -270,11 +272,14 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ jobs: await listJobs(ctx.db, p.orgId, Number(c.req.query('limit') ?? 100)) });
   });
 
-  reg.add({ method: 'get', path: '/admin/load', summary: 'What the hub spent its time on over a window of 24, 168, or 720 hours, and what it holds, with what needs a look (VAN-3107); the Health room reads the same', tag: 'admin', query: ['hours'], auth: 'admin' });
+  reg.add({ method: 'get', path: '/admin/load', summary: 'What the hub spent its time on over a window of 24, 168, or 720 hours, and what it holds, with how many checks stand each way and each one that needs a look (VAN-3107); `flame` is one hour of work split down to the statement, the fullest unless `hour` names one, by database time unless `by` is hub or statements. The Health room reads the same', tag: 'admin', query: ['hours', 'hour', 'by'], auth: 'admin' });
   app.get('/admin/load', async (c) => {
     const p = principal(c);
-    const [view, models] = await Promise.all([loadView(ctx, p.orgId, windowOf(c.req.query('hours'))), lags(ctx.db, MODELS)]);
-    return c.json({ view, signals: loadSignals(view), models });
+    const [{ checks, ...view }, models] = await Promise.all([loadView(ctx, p.orgId, windowOf(c.req.query('hours'))), lags(ctx.db, MODELS)]);
+    const asked = Date.parse(c.req.query('hour') ?? '');
+    const hour = Number.isFinite(asked) ? new Date(Math.floor(asked / 3_600_000) * 3_600_000).toISOString() : (view.peak?.hour ?? new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString());
+    // Every check is in the Health room and in the `load` text; this answer holds how they stand and the ones not fine.
+    return c.json({ view, checks: tally(checks), signals: loadSignals({ checks }), flame: await loadFlame(ctx, { ...view, checks }, flameBy(c.req.query('by')), hour), models });
   });
 
   reg.add({ method: 'post', path: '/admin/index/reconcile', summary: 'Queue the pass over the search index now (VAN-3084): it counts what the index holds against the database and pushes what is missing or gone. A pass that already waits stands for this one', tag: 'admin', auth: 'admin', responses: { '202': 'the job queued, or null when a pass already waits', '409': 'this hub keeps no search index' } });

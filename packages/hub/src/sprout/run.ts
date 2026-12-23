@@ -229,7 +229,7 @@ export class ConversationRun {
     if (!this.busy) return this.close();
     for (const resolve of this.asks.values()) resolve(undefined);
     // A turn that does not end in time is let go as it stands, and its answer begins again on the next copy.
-    this.handTimer = setTimeout(() => void this.letGo(), this.deps.handMs ?? HAND_MS);
+    this.handTimer = setTimeout(() => void this.deps.ctx.load.loop('sprout turn', () => this.letGo(), { apart: true }), this.deps.handMs ?? HAND_MS);
     void Promise.resolve(this.session?.interrupt()).catch(() => undefined);
     return this.gone;
   }
@@ -546,7 +546,7 @@ export class ConversationRun {
     if (events.length === 0) return;
     this.pending.push(...events);
     if (events.some((e) => e.kind !== 'text' && e.kind !== 'thinking')) void this.flush();
-    else this.flushTimer ??= setTimeout(() => void this.flush(), FLUSH_MS);
+    else this.flushTimer ??= setTimeout(() => void this.deps.ctx.load.loop('sprout turn', () => this.flush(), { apart: true }), FLUSH_MS);
   }
 
   private flush(): Promise<unknown> {
@@ -590,7 +590,7 @@ export class ConversationRun {
 
   private armIdle(): void {
     this.disarmIdle();
-    this.idleTimer = setTimeout(() => void this.close(), this.deps.idleMs);
+    this.idleTimer = setTimeout(() => void this.deps.ctx.load.loop('sprout turn', () => this.close(), { apart: true }), this.deps.idleMs);
   }
 
   private disarmIdle(): void {

@@ -2,13 +2,20 @@
  * Budgets (VAN-3107): how many calls a caller may make and how many item
  * events a source may write in an hour, and how many items a workspace may
  * hold, before the Health room says so and before the hub refuses. The hub
- * ships none: an admin sets them from what the Health room shows. Past `warn`
- * the page raises it; past `limit` the hub refuses, with the reason and when
- * to ask again: a caller's calls and a source's writes until the hour turns,
- * a workspace's new items until it holds fewer. A person is never refused a
- * call, and the hub's own sources (people, agents, the hub) are held only by
- * a budget of their own name. What is counted is the ledger's own count, so
- * a budget and the Health room always agree.
+ * ships none of these: an admin sets them from what the Health room shows.
+ * Past `warn` the page raises it; past `limit` the hub refuses, with the
+ * reason and when to ask again: a caller's calls and a source's writes
+ * until the hour turns, a workspace's new items until it holds fewer. A
+ * person is never refused a call, and the hub's own sources (people,
+ * agents, the hub) are held only by a budget of their own name. What is
+ * counted is the ledger's own count, so a budget and the Health room
+ * always agree.
+ *
+ * Three more kinds only warn, and turn a check red in the Health room: how
+ * long 99 in 100 answers of a route or a tool may take (`p99`, which ships
+ * with one number for every name, the bar every answer is held to), how
+ * many statements one call may send (`statements`), and what share of the
+ * database's time one kind of work may take (`share`, in percent).
  */
 import { z } from 'zod';
 import type { Db } from '../db/db.ts';
@@ -18,15 +25,17 @@ import { HOUR_MS, type Ledger, type LoadKind } from './ledger.ts';
 import { isPerson } from './work.ts';
 import { orgSetting, setOrgSetting } from '../org-settings.ts';
 
-export const BUDGET_KINDS = ['calls', 'changes', 'items'] as const;
+export const BUDGET_KINDS = ['calls', 'changes', 'items', 'p99', 'statements', 'share'] as const;
 export type BudgetKind = (typeof BUDGET_KINDS)[number];
+/** The kinds that only warn: nothing is refused for them. */
+export const WARN_ONLY: ReadonlySet<BudgetKind> = new Set(['p99', 'statements', 'share']);
+/** What an answer is held to when no budget names it: 99 in 100 within a second. */
+export const P99_MS = 1000;
 
 /** The name a budget is kept under when it is for every name with none of its own. */
 export const EVERY = '*';
 /** The hub's own sources: held only by a budget of their own name. */
 const OWN_SOURCES: ReadonlySet<string> = new Set(['people', 'agents', 'hub']);
-/** Past this share of its first threshold a name is near it. */
-export const NEAR = 0.8;
 
 const budgetSchema = z
   .object({ warn: z.number().int().positive().optional(), limit: z.number().int().positive().optional() })
@@ -34,11 +43,12 @@ const budgetSchema = z
   .refine((b) => b.warn !== undefined || b.limit !== undefined, 'a budget needs a warn or a limit')
   .refine((b) => b.warn === undefined || b.limit === undefined || b.warn <= b.limit, 'warn must not be above limit');
 const named = z.record(z.string().min(1).max(200), budgetSchema);
-export const BudgetsSchema = z.object({ calls: named.default({}), changes: named.default({}), items: named.default({}) }).strict();
+const warned = z.record(z.string().min(1).max(200), z.object({ warn: z.number().int().positive() }).strict());
+export const BudgetsSchema = z.object({ calls: named.default({}), changes: named.default({}), items: named.default({}), p99: warned.default({}), statements: warned.default({}), share: warned.default({}) }).strict();
 export type Budget = z.infer<typeof budgetSchema>;
 export type BudgetSet = z.infer<typeof BudgetsSchema>;
 
-export const NO_BUDGETS: BudgetSet = { calls: {}, changes: {}, items: {} };
+export const NO_BUDGETS: BudgetSet = { calls: {}, changes: {}, items: {}, p99: {}, statements: {}, share: {} };
 /** Where an organization's budgets are kept in its settings. */
 const KEY = 'loadBudgets';
 /** How long what was read of this hour, of what each workspace holds, and of the budgets is taken as current. */
@@ -61,6 +71,21 @@ export const BUDGET_ADVICE: Record<BudgetKind, { readonly what: string; readonly
     why: 'Every item is listed, searched, counted, and folded from its events. Past its limit the space takes no new item until it holds fewer.',
     fixes: ['Mirror only the projects people work in.', 'Archive or purge a space nobody reads.', 'Raise the budget if the space should hold this many.'],
   },
+  p99: {
+    what: 'milliseconds within which 99 in 100 answers of a route or a tool must come',
+    why: 'A slow call holds a database connection while it runs, and the pool each web pod has is small, so one slow call makes others wait.',
+    fixes: ['Open the row to see where its time goes, then its block under Where the time goes for its statements.', 'If the database takes the time, look for a statement run once per row, or one that reads a whole table.'],
+  },
+  statements: {
+    what: 'database statements one call of a route, a tool, or a job may send',
+    why: 'Each statement waits for a connection and a round trip, so a call that sends hundreds is slow however fast each one is, and it grows with the data.',
+    fixes: ['Read many rows in one statement where the code reads them one by one.', 'Keep the fact when the data changes, so the call reads it and never counts.'],
+  },
+  share: {
+    what: 'percent of all database time one loop, listener, job, route, or tool may take',
+    why: 'The database is shared: what one kind of work takes, every page and every agent waits behind.',
+    fixes: ['Open its block under Where the time goes for its statements.', 'Have a pass read only what changed since its last one, and rest when nothing did.'],
+  },
 };
 
 /** The budget a name is held to: its own, else the one for every name. */
@@ -69,12 +94,11 @@ export function budgetFor(set: BudgetSet, kind: BudgetKind, name: string): Budge
 }
 
 /** How a number stands against its budget. */
-export type BudgetState = 'limit' | 'warn' | 'near' | 'ok';
+export type BudgetState = 'limit' | 'warn' | 'ok';
 
 export function budgetState(used: number, b: Budget): BudgetState {
   if (b.limit !== undefined && used >= b.limit) return 'limit';
-  if (b.warn !== undefined && used >= b.warn) return 'warn';
-  return used >= NEAR * (b.warn ?? b.limit!) ? 'near' : 'ok';
+  return b.warn !== undefined && used >= b.warn ? 'warn' : 'ok';
 }
 
 const count = (n: number): string => Math.round(n).toLocaleString('en-US');

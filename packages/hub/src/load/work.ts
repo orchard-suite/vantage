@@ -9,9 +9,9 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Principal } from '../auth/principal.ts';
 import type { Loader } from './loader.ts';
 
-/** The kinds of work the hub's time is split into; `idle` is time spent waiting on purpose (a long poll, a live stream), never counted as the hub's. */
-export type Area = 'people' | 'agents' | 'in' | 'jobs' | 'idle';
-export const AREAS = ['people', 'agents', 'in', 'jobs'] as const satisfies readonly Area[];
+/** The kinds of work the hub's time is split into; `loops` is the hub's own passes (a timer, a listener, a start-up pass), and `idle` is time spent waiting on purpose (a long poll, a live stream), never counted as the hub's. */
+export type Area = 'people' | 'agents' | 'in' | 'jobs' | 'loops' | 'idle';
+export const AREAS = ['people', 'agents', 'in', 'jobs', 'loops'] as const satisfies readonly Area[];
 
 /** Where a piece of work's time goes; `own` is what is left, the hub's own code. */
 /** `pool` is time a statement waited for a free database connection; `db` is the rest of it. */
@@ -24,17 +24,21 @@ export interface PartSum {
   rows: number;
 }
 
-/** One statement's text as the code sends it (its values are parameters), and its time within one piece of work. */
-export interface StatementSum {
+/** What a part's time went to within one piece of work: a statement's text as the code sends it (its values are parameters), a host, a file store operation, a kind of drawing, or a named step of the hub's own code. */
+export interface DetailSum {
   calls: number;
   ms: number;
+  rows: number;
 }
 
-/** The most distinct statements one piece of work keeps; a job that sends more keeps the first ones. */
-const STATEMENTS_HELD = 64;
+/** The most distinct details one piece of work keeps; a job with more keeps the first ones, and the rest count under its part alone. */
+const DETAILS_HELD = 64;
+
+/** Counts one part as it ends: its time less its wait for a database connection, the rows it answered, what it was, and that wait. */
+export type PartSink = (p: Part | 'own', ms: number, rows: number, detail: string | undefined, waited: number) => void;
 
 export interface Work {
-  /** What the work is, as its parts are counted under it: a route (`GET /x`), `tool:<name>`, or `job:<kind>`. */
+  /** What the work is, as its parts are counted under it: a route (`GET /x`), `tool:<name>`, `job:<kind>`, `loop:<name>`, or `listen:<channel>`. */
   name: string;
   area: Area;
   /** Who asked, as callerOf names it; `hub` for a job. */
@@ -44,8 +48,14 @@ export interface Work {
   /** The organization the work is for, once known: budgets are an organization's. */
   org?: string;
   readonly parts: Record<Part, PartSum>;
-  /** Each statement the work sent, by its text, so a slow piece of work names the statements that made it slow. */
-  statements?: Map<string, StatementSum>;
+  /** What each part's time went to, by the part and the detail with a tab between, so the work's time reads down to the statement. */
+  details?: Map<string, DetailSum>;
+  /** Set once the work is counted. A part timed after that is not its own (a timer it armed, a stream it left open): it counts as work with no name, unless the work counts as it goes. */
+  ended?: boolean;
+  /** A loop's work counts each part as it ends, so what a pass starts and does not wait for still counts under its name. */
+  live?: PartSink;
+  /** The time of loops that ran inside this loop's pass and counted themselves. */
+  nested?: number;
   /** The request's loader (loader.ts): each read it asks for once. A job has none, so a long job reads afresh. */
   loader?: Loader;
   /** The newest feed position the caller is known to have written: what their browser said they wrote, raised by each event this work writes. A read model a read uses waits for it (VAN-3123). */
@@ -55,9 +65,13 @@ export interface Work {
 }
 
 interface Frame {
-  readonly work: Work;
+  readonly work?: Work;
   /** The part being timed now, when one is. */
   readonly inside?: Part;
+  /** How long the part being timed waited for a database connection. */
+  waited: number;
+  /** The named step of the hub's own code running now: the time of the parts inside it. */
+  readonly step?: { spent: number };
 }
 
 const store = new AsyncLocalStorage<Frame>();
@@ -68,57 +82,87 @@ export function newWork(name: string, area: Area, caller: string, source: string
 }
 
 export function within<T>(work: Work, fn: () => T): T {
-  return store.run({ work }, fn);
+  return store.run({ work, waited: 0 }, fn);
 }
 
 export function currentWork(): Work | undefined {
   return store.getStore()?.work;
 }
 
+/** A statement of the work running now waited this long for a database connection: that time is the pool's, not the database's. */
+export function waitedForPool(ms: number): void {
+  const frame = store.getStore();
+  if (frame?.inside === 'db') frame.waited += ms;
+}
+
+function hold(work: Work, p: Part | 'own', detail: string, ms: number, rows: number): void {
+  const held = (work.details ??= new Map());
+  const key = `${p}\t${detail}`;
+  const s = held.get(key) ?? (held.size < DETAILS_HELD ? { calls: 0, ms: 0, rows: 0 } : undefined);
+  if (!s) return;
+  s.calls++;
+  s.ms += ms;
+  s.rows += rows;
+  held.set(key, s);
+}
+
 /**
  * Times `fn` as part `p` of the work running now, and answers its result.
  * Inside another part it only runs: the outer part already counts it.
  * `rows` reads how many rows a result holds, for the database, and
- * `statement` names the statement it sent.
+ * `detail` says what it was: the statement it sent, the host it called.
+ * With no work running, or one already counted, `outside` counts it.
  */
-/** A statement of the work running now waited this long for a database connection: that time is the pool's, not the database's. */
-export function waitedForPool(ms: number): void {
-  const frame = store.getStore();
-  if (frame?.inside !== 'db') return;
-  const { db, pool } = frame.work.parts;
-  pool.calls++;
-  pool.ms += ms;
-  db.ms -= ms;
-}
-
-export async function timed<T>(p: Part, fn: () => Promise<T>, outside?: (ms: number) => void, rows?: (out: T) => number, statement?: string): Promise<T> {
+export async function timed<T>(p: Part, fn: () => Promise<T>, outside?: PartSink, rows?: (out: T) => number, detail?: string): Promise<T> {
   const frame = store.getStore();
   if (frame?.inside) return fn();
+  const work = frame?.work;
+  const mine: Frame = { ...(work ? { work } : {}), inside: p, waited: 0, ...(frame?.step ? { step: frame.step } : {}) };
   const started = performance.now();
   const settle = (out: T | undefined): void => {
-    const ms = performance.now() - started;
-    if (!frame) return outside?.(ms);
-    const sum = frame.work.parts[p];
+    const waited = mine.waited;
+    const ms = Math.max(0, performance.now() - started - waited);
+    const n = out !== undefined && rows ? rows(out) : 0;
+    if (frame?.step) frame.step.spent += ms + waited;
+    if (!work || (work.ended && !work.live)) return outside?.(p, ms, n, detail, waited);
+    const sum = work.parts[p];
     sum.calls++;
     sum.ms += ms;
-    if (out !== undefined && rows) sum.rows += rows(out);
-    if (statement) {
-      const held = (frame.work.statements ??= new Map());
-      const s = held.get(statement) ?? (held.size < STATEMENTS_HELD ? { calls: 0, ms: 0 } : undefined);
-      if (s) {
-        s.calls++;
-        s.ms += ms;
-        held.set(statement, s);
-      }
+    sum.rows += n;
+    if (waited) {
+      work.parts.pool.calls++;
+      work.parts.pool.ms += waited;
     }
+    if (detail) hold(work, p, detail, ms, n);
+    work.live?.(p, ms, n, detail, waited);
   };
   try {
-    const out = await (frame ? store.run({ work: frame.work, inside: p }, fn) : fn());
+    const out = await store.run(mine, fn);
     settle(out);
     return out;
   } catch (err) {
     settle(undefined);
     throw err;
+  }
+}
+
+/**
+ * Times `fn` as a named step of the hub's own code in the work running
+ * now: its time less the parts timed inside it. Inside a part or another
+ * step, or with no work running, it only runs.
+ */
+export async function step<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  const frame = store.getStore();
+  const work = frame?.work;
+  if (!work || work.ended || frame.inside || frame.step) return fn();
+  const mine = { work, waited: 0, step: { spent: 0 } };
+  const started = performance.now();
+  try {
+    return await store.run(mine, fn);
+  } finally {
+    const own = Math.max(0, performance.now() - started - mine.step.spent);
+    hold(work, 'own', name, own, 0);
+    work.live?.('own', own, 0, name, 0);
   }
 }
 
