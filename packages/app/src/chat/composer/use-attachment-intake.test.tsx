@@ -18,11 +18,14 @@ withWire();
 
 const conversation: Conversation = { seq: 1, title: '', state: 'done', model: 'harbor-large', entries: [], turns: [], queue: [], todos: [], tasks: [] };
 
+/** A new chat in the sandbox, which takes files. */
+const SANDBOX = { hosts: [], host: 'sandbox', shared: { can: ['files'] as const } };
+
 function box() {
   const files = createAttachmentStore();
   render(
     <ToastProvider>
-      <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={createDraftStore()} files={files} />
+      <ChatComposer draftKey="c1" conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} drafts={createDraftStore()} files={files} hostPicker={SANDBOX} />
     </ToastProvider>,
   );
   return { files, names: () => files.files('c1').map((f) => f.file.name) };

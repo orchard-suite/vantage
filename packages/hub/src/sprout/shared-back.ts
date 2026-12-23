@@ -21,7 +21,7 @@ import { overrides } from '../roles.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
 import { personStack } from './stack.ts';
-import { NO_LAYERS, sandboxKernel } from './instructions.ts';
+import { NO_LAYERS, sproutKernel } from './instructions.ts';
 import { sproutSettings, type WebSettings } from './settings.ts';
 import { chiefOfStaff } from './skills/chief.ts';
 import { pickModel } from './model-pick.ts';
@@ -86,7 +86,7 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   const stack = person ? await personStack(ctx, person, { persona: r.persona }) : undefined;
   const web = person ? (await sproutSettings(ctx.db, p.orgId)).web : undefined;
   const who = person ? await maybe<{ name: string; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, email, system_role = 'platform' as admin from users where id = $1", [r.user_id]) : undefined;
-  const chat = person ? sandboxKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: '', layers: NO_LAYERS, web: web?.on ?? false, chief: r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined }) : undefined;
+  const chat = person ? sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: '', layers: NO_LAYERS, web: web?.on ?? false, chief: r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined }) : undefined;
   // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
   const model = person ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
   return {

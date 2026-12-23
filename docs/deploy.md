@@ -1,8 +1,8 @@
 # Deploying the hub
 
-One image, `ghcr.io/orchard-suite/vantage`, five commands: `web`, `worker`,
-`engine`, `migrate`, and `connector`. One Postgres. One blob location (a shared volume, or Azure Blob).
-Web, worker, and engine pods are stateless; replicas are a number. The Helm chart in
+One image, `ghcr.io/orchard-suite/vantage`, four commands: `web`, `worker`,
+`migrate`, and `connector`. One Postgres. One blob location (a shared volume, or Azure Blob).
+Web and worker pods are stateless; replicas are a number. The Helm chart in
 `deploy/helm/vantage` installs all of it.
 
 ## Configuration
@@ -55,8 +55,8 @@ malformed value stops the process with the variable named.
 | `SHUTDOWN_GRACE_SECONDS` | Default 20; a stopping worker waits this long for its jobs, then puts them back in the queue. Keep the pod's termination grace above it |
 | `HISTORY_DAYS` | Default 30; finished jobs, connector and publication runs, and notifications older than this are pruned. The audit log is kept |
 | `OBSERVED_RETENTION_DAYS` | Default 3; an entity or relation a connector stopped reporting is dropped after this many days |
-| `DB_CORES` | Default 4; the database's cores. The whole hub holds three connections for each, and every web, worker, and engine process takes its share, to each of the primary and the read URL (see Connections) |
-| `DB_PROCESSES` | Default `web=2,worker=2,engine=2`; the most processes of each role the hub runs (an autoscaler's maximum, every lane's pods added up), so each share is sized for them all. A web that runs its worker or its engine itself counts none of them. Set it on every pod |
+| `DB_CORES` | Default 4; the database's cores. The whole hub holds three connections for each, and every web and worker process takes its share, to each of the primary and the read URL (see Connections) |
+| `DB_PROCESSES` | Default `web=2,worker=2`; the most processes of each role the hub runs (an autoscaler's maximum, every lane's pods added up), so each share is sized for them all. A web that runs its worker itself counts none for it. Set it on every pod |
 | `DB_STATEMENT_LIMITS` | Default `people=5000,agents=10000,in=1000,jobs=60000,loops=30000`; how long a statement of each kind of work runs, in ms, before the database stops it and the caller is told to try again. The longest is every session's own limit too |
 | `DB_WAIT_LIMITS` | Default `people=2500,agents=5000,in=1000,jobs=30000,loops=15000`; how long each kind of work waits for a free connection, in ms, before it is told to try again |
 | `DB_POOL` | Default 10 database connections for a command that runs once (`migrate`, `restore`, `index-reconcile`) |
@@ -75,21 +75,15 @@ malformed value stops the process with the variable named.
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key (or `AI_KEY_FILE`), and the model a revision, a generation, or Sprout uses unless the person picks another |
 | `AI_KEY_FILE` | A file holding the key in place of `AI_API_KEY`: the key alone, or JSON whose `token` field holds it. The hub reads it on each use, so a key that rotates is followed without a restart. The chart mounts it from `ai.keySecret` |
-| `AI_KEY_KIND` | Default `key`: an API key sent to `AI_BASE_URL`. `claude-subscription`: a Claude subscription's long-lived token (`claude setup-token`), which runs Sprout alone and needs no `AI_BASE_URL`; revisions and generations need a key. With either, Sprout is on: each person talks to Claude Code inside the hub, and a turn's tokens and cost count toward their limits (`vantage.sprout.turns`, `vantage.sprout.turn.duration`, `vantage.sprout.cost`, `vantage.sprout.tools`) |
+| `AI_KEY_KIND` | Default `key`: an API key sent to `AI_BASE_URL`. `claude-subscription`: a Claude subscription's long-lived token (`claude setup-token`), which runs Sprout alone and needs no `AI_BASE_URL`; revisions and generations need a key. With either, the worker's one-turn helpers run (the Explain writer, the title judge, the morning read, and list tidying), each Claude Code for one turn with no tools, and their cost counts toward each person's limits. Sprout's chats never run in the hub: they run in a sandbox on the shared host or on a person's own machine (see Sprout's chats) |
 | `AI_KEY_HEADER` | Default `x-api-key`; the header the key goes in. `Authorization` sends it as a bearer token |
 | `AI_DAILY_USD` | Default 5; what each person may spend on the model in a day, in US dollars, across revisions, generations, and Sprout, until an admin sets the limits in the admin console's Money room, under Hub AI, which then replace it. Limits are counted in money. The chart sets it from `ai.dailyUsd`. It replaces `AI_DAILY_TOKENS` and `ai.dailyTokens`, from when limits were counted in tokens: a hub or a chart that still sets one refuses to start and says so, and limits an admin had set in tokens are kept as a dollar for each million tokens |
 | `AI_PRICES` | The prices the hub counts money by, where they differ from the list prices it knows or for a model it does not know, as JSON: a model id, or the start of one, to its US dollars for a million tokens (`{"gateway-large": {"input": 3, "output": 12}}`; `cacheRead`, `cacheWrite`, and `cacheWrite1h`, for input cached for an hour, follow `input` when left out). A model with no price is counted at the dearest the hub knows, so a limit is never reached late. A Sprout turn is recorded at the cost Claude Code reports for it. The chart sets it from `ai.prices` |
-| `SPROUT_TURN_STEPS` | Default 40; the steps one Sprout turn may take. A step is one answer of the model, with the tools it calls. Past it every tool is refused and Sprout is told to say what it did and what is left; a turn that goes on for three more steps is stopped. The chart sets it from `engine.turn.steps`. An admin may set it in Hub settings, which then wins; this is the default |
-| `SPROUT_TURN_USD` | Default 2; what one Sprout turn may cost, in US dollars. A turn never spends more than its person, or the organization, has left, when that is less. At the limit the turn ends the way it does at its step limit. The chart sets it from `engine.turn.usd`. An admin may set it in Hub settings, which then wins; this is the default |
+| `SPROUT_TURN_STEPS` | Default 40; the steps one Sprout turn may take. A step is one answer of the model, with the tools it calls. Past it every tool is refused and Sprout is told to say what it did and what is left; a turn that goes on for three more steps is stopped. The chart sets it from `sprout.turn.steps`. An admin may set it in Hub settings, which then wins; this is the default |
+| `SPROUT_TURN_USD` | Default 2; what one Sprout turn may cost, in US dollars. A turn never spends more than its person, or the organization, has left, when that is less. At the limit the turn ends the way it does at its step limit. The chart sets it from `sprout.turn.usd`. An admin may set it in Hub settings, which then wins; this is the default |
 | `SPROUT_BACKGROUND_USD` | Default 20; the most a turn sent to the background may cost, in US dollars: its card offers no more. It still never spends more than its person, or the organization, has left. An admin may set it in Hub settings, which then wins; this is the default |
 | `SPROUT_BACKGROUND_STEPS` | Default 400; the most steps a turn sent to the background may take. Graft holds its process to them, with three more past where Sprout is told to stop. An admin may set it in Hub settings, which then wins; this is the default |
-| `SPROUT_SLOTS` | Default 4; the sessions one engine process holds at once, working or at rest. A turn with no free slot waits in line, and its chat says so. Size the process from it: one CPU and 1 GiB for each slot, and 1 GiB for the hub itself. The chart sets it from `engine.slots` |
-| `SPROUT_PERSON_SESSIONS` | Default 2; the turns one person runs at once, across every engine. Their next waits for one to end, and its chat says so. The chart sets it from `engine.personSessions` |
-| `SPROUT_HOSTED_PER_PERSON` | Default 5; the conversations one person holds open on the shared host at once. A quiet one holds no sandbox and does not count, and neither does a job's. Their next waits until one goes quiet, and its chat says so and names their own machine as the way to run more. The chart sets it from `engine.hostedPerPerson` |
-| `SPROUT_CACHE` | Default `1h`; how long the model keeps a conversation in its cache: `1h` or `5m`. The cache lives on its own clock, so a message inside it reads from cache even after the session's process ended. An hour costs more for each cache write and less for every turn that follows inside it; `5m` suits a hub whose people rarely come back within the hour. The chart sets it from `engine.cache` |
-| `SPROUT_IDLE_SECONDS` | Default `120`; seconds a session's process lives after its turn ends. A process holds about 1 GiB while it waits, so it ends soon; the next message resumes the conversation from the database and still reads the model's cache. A resting session also gives up its slot when a waiting turn needs it. The chart sets it from `engine.idleSeconds` |
-| `SPROUT_DRAIN_SECONDS` | Default 60; how long an engine process that is told to stop lets its running turns end. A session at rest goes at once. A turn still running after it is handed over: another engine process goes on with it. The process needs this long, and half a minute more, before it is killed; the chart sets both from `engine.drainSeconds`. With `SPROUT_EMBEDDED`, the web process waits this long when it stops, so set it to 0 for local work |
-| `SPROUT_EMBEDDED` | `true` runs Sprout's engine inside the web process, for an install of one process (local development). Unset, only the `engine` command runs sessions, and a hub with no engine process leaves every message waiting |
+| `SPROUT_HOSTED_PER_PERSON` | Default 5; the conversations one person holds open on the shared host at once. A quiet one holds no sandbox and does not count, and neither does a job's. Their next waits until one goes quiet, and its chat says so and names their own machine as the way to run more. The chart sets it from `sprout.hostedPerPerson` |
 | `TOOLSHED_URL` | The estate's Toolshed, which the settings page reads to show each person the packs they hold, on laptops and in sessions (ORC-0080). Unset, the page shows no tools section. The hub keeps no copy and writes nothing |
 | `TOOLSHED_TOKEN` | The viewer token Toolshed gave the hub (`toolshed token vantage viewer`), sent as a bearer. Needed with `TOOLSHED_URL`; a secret |
 | `RECORDING_MAX_SECONDS` | Default 900 (15 minutes); the longest voice walkthrough an author may save |
@@ -132,7 +126,6 @@ cluster, so use `secrets.existingSecret`, never `secrets.generate`.
 |---|---|---|
 | Web | 2 pods, rolling `maxUnavailable: 0`, disruption budget 1, spread across nodes | An upgrade, a drained node, or a lost node never takes the site down |
 | Worker | 2 pods, 4 jobs each, 2 render threads each | Renders and source runs go on through an upgrade; a dead worker's jobs come back to the queue when their lease lapses |
-| Engine | 2 pods, 4 Sprout sessions each, rolling `maxUnavailable: 0`, disruption budget 1; only when the hub has a model credential (`ai.baseUrl` or `ai.keySecret.name`) | Sprout answers through an upgrade or a lost node, and a page never waits on a session. A stopping pod lets its turns end for `engine.drainSeconds` and hands the rest to another pod, which goes on with them; a lost pod's turns begin again on another |
 | Database | CloudNativePG, 2 instances on different nodes | The standby takes over when the primary's node goes; it also serves reads |
 | Files | One `ReadWriteMany` volume | Every pod reads and writes the same rendered files; a render swaps its files in one transaction |
 
@@ -204,7 +197,7 @@ What grows and where it stops:
   A web pod splits its share among people's pages, agents' calls,
   check-ins, and its own loops: each of the first three keeps a floor of
   its own and borrows free ones, and the loops hold one at most. A worker
-  and an engine hold a small fixed share, so background work never takes
+  holds a small fixed share, so background work never takes
   a connection a page is owed. A pod that would get fewer than it works
   with takes the least it needs, and the hub logs `db.shares.over` at
   start: give the database more cores, or run fewer pods. Keep
@@ -255,20 +248,9 @@ client room for every connection: Bun holds at most
 `BUN_CONFIG_MAX_HTTP_REQUESTS` requests open (256 by default), and the
 script refuses a run that needs more.
 
-Sprout's engine is sized by its slots, not by readers. A Claude Code
-session is a process of its own: plan one CPU and 1 GiB for each slot at
-the limit, and 1 GiB for the hub's own process, so the default of 4 slots
-has a limit of 4 CPU and 5 GiB. A session at rest holds about a quarter of
-a gigabyte and no CPU, so the request is far lower. Slots times pods is
-how many turns run at once; the rest wait in line and say so. Add pods
-when `vantage.sprout.queue.wait` stays above what people will wait, and
-raise `engine.slots` only with the pod's limits. `engine.personSessions`
-keeps one person from filling the engine. `scripts/bench/sprout-slots.ts`
-fills every slot of several engine copies with stand-in sessions that
-hold real memory and work a core, beside a real web process. On a
-developer laptop, with three copies of four slots full for the whole run
-and 36 turns from 12 people, the pages answered every read, at a 95th
-percentile of 31 ms against 15 ms with nothing running.
+Sprout's chats take nothing from the hub's pods: each runs in a sandbox on
+the shared host or on its person's own machine, which is sized there. The
+hub keeps their words and their line of messages, as it keeps any record.
 
 ### Lanes
 
@@ -325,17 +307,6 @@ and turns ready before an old one stops. A stopping web pod answers 503 on
 (the viewer reconnects to another pod and fetches anything it missed), and
 lets requests in flight finish. A stopping worker waits
 `shutdownGraceSeconds` for its jobs, then hands the rest back to the queue.
-A stopping engine pod takes no new turn and gives its running turns
-`engine.drainSeconds` to end. A turn still running then is handed over:
-the pod ends its work in Claude Code, which keeps the transcript, and
-another pod resumes the session and tells Sprout to go on from where it
-stopped. The person's chat shows one line where that happened, and the
-turn keeps its id and its limits. The pod is killed `drainSeconds` plus
-half a minute after it is told to stop. A pod that dies with no warning
-hands nothing over: its turns come back to the line when its lease runs
-out, half a minute later, and begin their answers again on another pod,
-told which tool calls they had already made. So keep two engine pods:
-with one, a turn waits for the new pod.
 The database's own upgrades restart the standby first, then switch the
 primary role over.
 
@@ -347,7 +318,7 @@ rename in the same release that stops using them.
 
 ```sh
 export DATABASE_URL=postgres://localhost:5432/vantage PUBLIC_URL=http://localhost:4848 AUTH_MODE=none \
-  SESSION_SECRET=$(openssl rand -hex 32) SECRETS_KEY=$(openssl rand -hex 32) BLOB_PATH=./data/blobs WORKER_EMBEDDED=true SPROUT_EMBEDDED=true
+  SESSION_SECRET=$(openssl rand -hex 32) SECRETS_KEY=$(openssl rand -hex 32) BLOB_PATH=./data/blobs WORKER_EMBEDDED=true
 bun packages/hub/src/main.ts migrate
 bun packages/hub/src/main.ts web
 ```
@@ -807,6 +778,19 @@ mirror has heard an event in the last day, its interval rests and its
 timed read runs every 60 minutes as the net; `mirror.events.missed` in
 the worker's log names each change it found that no event did.
 
+## Sprout's chats
+
+Vantage runs no chat of its own (VAN-5033 is retired). Each conversation
+runs on a host (`docs/host-contract.md`): in a sandbox of its own on the
+shared host, an agent runtime such as Graft whose line the hub holds (see
+Jobs an agent runtime runs), or on a machine of its person's. An admin
+turns each on in Sprout's settings: `hosts.shared` with `hosts.template`,
+the agent template every conversation that names no place runs on, and
+`hosts.own_machines`. Each person must hold that template in the catalog
+(`CATALOG_ASK`). A person with no place for a chat, on a hub with neither
+or without the template, is told Sprout is off for them and which admins
+to ask.
+
 ## Jobs an agent runtime runs
 
 With `JOB_RUNNER` set, the hub fires the jobs an admin installs (VAN-3106)
@@ -844,8 +828,7 @@ The runtime needs, in the same estate:
   install back, and with a gate each live session
   (`/api/v1/live/<id>`) and each switch on a person's tools
   (`/api/v1/switches/<template>?person=`).
-- With `gate`: its gate reachable from the engine pods, which run Sprout,
-  and from the web pods, which send what a person's Send approves, and its
+- With `gate`: its gate reachable from the web pods, which send what a person's Send approves, and its
   live port beside `events`. An org admin turns a personal live template
   on for everyone, or installs a workspace one, at Admin, Sprout's tools
   (`/admin/tools`). The session's secret is kept only in the memory of
@@ -1112,8 +1095,8 @@ With `OTEL_EXPORTER_OTLP_ENDPOINT` set the hub exports spans and metrics.
 Each process is an instance of its own: `service.instance.id` is its host's
 name, which in a cluster is the pod's, so a metrics store keeps one series
 for each pod and two pods never write over each other. A dashboard adds a
-counter up across instances. For a gauge each process reports for itself
-(the engine's sessions and free slots), it adds up only the instances that
+counter up across instances. For a gauge each process reports for itself,
+it adds up only the instances that
 reported in the last minute or two, because a pod that is gone leaves its
 last value behind for as long as the store looks back.
 `OTEL_RESOURCE_ATTRIBUTES` names another instance where two processes
@@ -1148,17 +1131,6 @@ act would send; `sprout.act.retry` is a Send that could not be tried and
 left its card waiting, `sprout.act.send.failed` one that broke, and
 `live.act.answered` the runtime hearing a yes or a no.
 
-Each engine process says how full it is: `vantage.sprout.sessions` (by
-`state`: working, warm) and `vantage.sprout.slots.free`. The line is the
-hub's: `vantage.sprout.queue.depth` counts the turns that wait to be let
-in, and `vantage.sprout.queue.wait` is how long the oldest has waited.
-`vantage.sprout.queue.time` is how long each turn's message waited before
-its turn started, and `vantage.sprout.first_word` how long a turn took to
-say its first word. The log keeps `sprout.engine.start` with the slots
-and each person's number, `sprout.run.open` with the sessions held, and
-`sprout.session.evicted` when a session at rest gave up its slot to a
-waiting turn.
-
 A conversation on a host (a person's machine, or the shared host) times
 its start from the person's ask: `vantage.sprout.host.ready` until the
 host says it is open, and `vantage.sprout.host.first_word` until the
@@ -1166,28 +1138,7 @@ agent's first word. Both carry `host` (machine, shared) and `template`,
 and are kept once each time a conversation opens or comes back on its
 host. The estate sets its bar for each in its own alert rules.
 
-A session's process ends `SPROUT_IDLE_SECONDS` after its turn, and the
-next message resumes it from the database. `vantage.sprout.turns` carries
-`resumed` (true for the first turn of a resumed session), and the
-`sprout.turn` log line its `cacheRead` and `cacheWrite` tokens with
-`resumed`; `sprout_turns.resumed` keeps the same mark. A resumed turn
-with cache reads near the conversation's size shows the cache outlived
-the process; one with none shows a cold cache.
-
-A turn that outlives its engine process is counted three ways.
-`vantage.sprout.turns.moved` counts the turns another process went on
-with, by `why`: `stopping` for one a stopping process handed over, `lost`
-for one whose process died. `vantage.sprout.turns.cut` counts the turns
-that ended unfinished because of it, which only a turn that moved more
-than twice does; a deploy leaves it at zero. `vantage.sprout.turns.orphaned`
-is the turns that began and that no process runs now: above zero for
-longer than half a minute means no engine process is taking them. The log
-keeps `sprout.engine.drain` when a process starts to stop, with the turns
-it runs, `sprout.engine.stop` with how many it handed over,
-`sprout.turn.handed` and `sprout.turn.taken` for each turn that moved, and
-`sprout.lease.lost` when a process found another running its conversation.
-
-Sprout's Claude Code sends its own token and cost metrics
+The worker's one-turn helpers run Claude Code, which sends its own token and cost metrics
 (`claude_code.token.usage`, `claude_code.cost.usage`) to the same endpoint,
 with `host.name` set to `OTEL_SERVICE_NAME` (`vantage-hub` unset). A pool of model accounts that
 several services share counts each one's draw by that name. They carry no
@@ -1212,9 +1163,9 @@ nightly checks.
   push limits; set them with that in mind.
 - Live updates fan out through Postgres `LISTEN` and `NOTIFY`; no extra
   service is needed.
-- Sprout's turns scale with engine pods times `engine.slots`. Every engine
-  pod lets turns in from one line in the database, so adding a pod adds
-  its slots at once, and a web pod never runs a session.
+- Sprout's chats scale with the shared host's sandboxes and people's own
+  machines, never with the hub's pods. One person holds at most
+  `SPROUT_HOSTED_PER_PERSON` open on the shared host at once.
 - Rendering is CPU bound and runs on the worker's render threads, once per
   version and again when a bound source changes what the picture shows; an
   overlay whose inputs match the last render draws nothing. One document's

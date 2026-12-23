@@ -12,7 +12,6 @@ import { randomId } from '../crypto.ts';
 import { NOT_HELD, type Hold } from './records.ts';
 import { HttpError } from '../http.ts';
 import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type Background } from './contract.ts';
-import type { Spent } from './meter.ts';
 import type { GoPoints } from '../go/acts.ts';
 import { tellItemPeople, type Works } from './on-item.ts';
 
@@ -20,8 +19,6 @@ import { tellItemPeople, type Works } from './on-item.ts';
 export const CONVERSATION_CHANNEL_PREFIX = 'vantage_sprout';
 /** A person's own list: it hears a conversation's id when its summary changes. */
 export const SPROUT_PERSON_PREFIX = 'vantage_sprout_person';
-/** Every copy of the hub hears a conversation's id when a message waits for a runner. */
-export const SPROUT_WORK_CHANNEL = 'vantage_sprout_work';
 
 export interface ConversationRow {
   readonly id: string;
@@ -35,10 +32,9 @@ export interface ConversationRow {
   readonly effort: Effort | null;
   /** The persona it follows; none before its first turn names one. */
   readonly persona: string | null;
-  readonly session_id: string | null;
-  /** The machine it runs on (ORC-0077); none runs in the hub. */
-  readonly host: string | null;
-  /** The agent it runs in, as its host names it (ORC-0077 point 2); none is Sprout's own. */
+  /** The machine it runs on (ORC-0077): the shared host, or one of its person's. */
+  readonly host: string;
+  /** The agent it runs in, as its host names it (ORC-0077 point 2); none until its host says. */
   readonly template: string | null;
   /** The fired job's run it is, null for a person's own (ORC-0077 point 1): its install's budget pays for it, and its person's list leaves it out. */
   readonly job_run: string | null;
@@ -47,9 +43,6 @@ export interface ConversationRow {
   /** The item it was opened from, and how it works it: a step's button or Start (VAN-5085); none for a card's Ask. */
   readonly item_id: string | null;
   readonly works: Works | null;
-  /** The copy of the hub that runs it now, and until when, if any does. */
-  readonly runner: string | null;
-  readonly runner_until: Date | null;
   /** A bigint: Postgres reads it as a string, PGlite as a number. */
   readonly seq: string | number;
   readonly created_at: Date;
@@ -69,8 +62,6 @@ export interface ConversationRow {
   readonly side: boolean;
   /** The day it is its person's conversation for, YYYY-MM-DD in their zone; a one-off has none. */
   readonly day: string | null;
-  /** When the hub last asked it, quiet, to compact before its cache ran out. */
-  readonly quiet_at: Date | null;
 }
 
 const iso = (d: Date | null | undefined): string | undefined => (d ? d.toISOString() : undefined);
@@ -92,7 +83,7 @@ export function summaryOf(r: ConversationRow): ConversationSummary {
   };
   // Only what is set goes on the wire.
   const set = Object.fromEntries(Object.entries(list).filter(([, v]) => v !== undefined));
-  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), ...(r.host ? { host: r.host } : {}), ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}) };
+  return { id: r.id, title: r.title, state: r.state, model: r.model, ...(r.effort ? { effort: r.effort } : {}), ...(r.persona ? { persona: r.persona } : {}), host: r.host, ...(r.template ? { template: r.template } : {}), createdAt: r.created_at.toISOString(), updatedAt: r.updated_at.toISOString(), seq: Number(r.seq), ...set, ...(r.side ? { side: true as const } : {}), ...(r.day ? { day: r.day } : {}) };
 }
 
 export interface Owner {
@@ -101,15 +92,15 @@ export interface Owner {
 }
 
 /** A new conversation. With `host`, one that runs on that machine of its person's (ORC-0077): the caller holds the machine to being theirs. With `template`, the agent template it runs on, which the caller held to one its person may use. */
-export async function createConversation(db: Db, owner: Owner, model: string, host?: string, template?: string, jobRun?: string, item?: { readonly id: string; readonly works?: Works | undefined }): Promise<ConversationRow> {
+export async function createConversation(db: Db, owner: Owner, model: string, host: string, template?: string, jobRun?: string, item?: { readonly id: string; readonly works?: Works | undefined }): Promise<ConversationRow> {
   const id = `cnv_${randomId()}`;
   return db.transaction(async (tx) => {
     // Its template is the one picked, else the agent its machine last said it runs; a machine not heard from yet says so when the conversation opens there.
     const rows = await tx.query<ConversationRow>(
       'insert into sprout_conversations (id, org_id, user_id, model, host, template, job_run, item_id, works) values ($1, $2, $3, $4, $5, coalesce($6, (select agent from sprout_hosts where org_id = $2 and user_id = $3 and machine = $5)), $7, $8, $9) returning *',
-      [id, owner.orgId, owner.userId, model, host ?? null, template ?? null, jobRun ?? null, item?.id ?? null, item?.works ?? null],
+      [id, owner.orgId, owner.userId, model, host, template ?? null, jobRun ?? null, item?.id ?? null, item?.works ?? null],
     );
-    if (host !== undefined) await tx.query('insert into sprout_hosted (conversation_id) values ($1)', [id]);
+    await tx.query('insert into sprout_hosted (conversation_id) values ($1)', [id]);
     await tx.notify(channelName(SPROUT_PERSON_PREFIX, owner.userId), id);
     // A conversation that works an item shows on it at once (VAN-5085).
     if (item?.works) await tellItemPeople(tx, [id]);
@@ -122,15 +113,15 @@ export async function createConversation(db: Db, owner: Owner, model: string, ho
  * (VAN-5042 point 5). Two first messages at once make one: the second finds
  * the first's.
  */
-export async function dayConversation(db: Db, owner: Owner, model: string, day: string, title: string, place: { readonly host?: string; readonly template?: string } = {}): Promise<{ readonly row: ConversationRow; readonly made: boolean }> {
+export async function dayConversation(db: Db, owner: Owner, model: string, day: string, title: string, place: { readonly host: string; readonly template?: string }): Promise<{ readonly row: ConversationRow; readonly made: boolean }> {
   const id = `cnv_${randomId()}`;
   const made = await db.transaction(async (tx) => {
     const [row] = await tx.query<ConversationRow>(
       'insert into sprout_conversations (id, org_id, user_id, model, day, title, host, template) values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (org_id, user_id, day) where day is not null do nothing returning *',
-      [id, owner.orgId, owner.userId, model, day, title, place.host ?? null, place.template ?? null],
+      [id, owner.orgId, owner.userId, model, day, title, place.host, place.template ?? null],
     );
-    // On a host, the day's conversation runs there as any other does (ORC-0080).
-    if (row && place.host !== undefined) await tx.query('insert into sprout_hosted (conversation_id) values ($1)', [id]);
+    // The day's conversation runs on its host as any other does (ORC-0080).
+    if (row) await tx.query('insert into sprout_hosted (conversation_id) values ($1)', [id]);
     return row;
   });
   if (made) {
@@ -154,7 +145,7 @@ export async function ownConversation(db: Db, owner: Owner, id: string): Promise
   return row;
 }
 
-/** The runner's read: a conversation by id alone, for the copy that holds its lease. */
+/** A conversation by id alone, for the hub's own reads that name no owner. */
 export async function conversationById(db: Db, id: string): Promise<ConversationRow | undefined> {
   return maybe<ConversationRow>(db, 'select * from sprout_conversations where id = $1', [id]);
 }
@@ -180,17 +171,7 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
   return { sql: [...last.keys()].map((c, i) => `, ${c} = $${i + 3}`).join('') + [...times].join(''), params: [...last.values()] };
 }
 
-/** The conversation is not this engine copy's to write: another copy took it over, or it is gone. */
-export class LeaseLost extends Error {
-  constructor(conversationId: string) {
-    super(`conversation ${conversationId} runs on another copy now`);
-    this.name = 'LeaseLost';
-  }
-}
-
 export interface AppendOptions {
-  /** The engine copy that writes, as the conversation's runner. A copy that no longer holds the lease writes nothing and gets `LeaseLost` (VAN-5033 point 7). */
-  readonly runner?: string;
   /** More to change with the events, in their transaction: all of it is kept, or none. */
   readonly also?: (tx: Db) => Promise<void>;
   /** The events tell of a turn long ended, kept after the fact: the conversation keeps its place in its person's list. */
@@ -207,15 +188,7 @@ export async function append(db: Db, conversationId: string, bodies: readonly Ev
 export async function appendIn(tx: Db, conversationId: string, bodies: readonly EventBody[], o: AppendOptions = {}): Promise<ConversationEvent[]> {
   if (bodies.length === 0) return [];
   const change = summaryChange(bodies);
-  // Taking a conversation over changes its runner in one statement, so this one check is the whole fence.
-  const fence = o.runner === undefined ? '' : ` and runner = $${change.params.length + 3}`;
-  const row = await maybe<{ seq: string | number; user_id: string; works: Works | null }>(tx, `update sprout_conversations set seq = seq + $2${o.quiet ? '' : ', updated_at = now()'}${change.sql} where id = $1${fence} returning seq, user_id, works`, [
-    conversationId,
-    bodies.length,
-    ...change.params,
-    ...(o.runner === undefined ? [] : [o.runner]),
-  ]);
-  if (!row && o.runner !== undefined) throw new LeaseLost(conversationId);
+  const row = await maybe<{ seq: string | number; user_id: string; works: Works | null }>(tx, `update sprout_conversations set seq = seq + $2${o.quiet ? '' : ', updated_at = now()'}${change.sql} where id = $1 returning seq, user_id, works`, [conversationId, bodies.length, ...change.params]);
   if (!row) throw new HttpError(404, 'no such conversation');
   await o.also?.(tx);
   const last = Number(row.seq);
@@ -261,41 +234,6 @@ export async function drawnPage(db: Db, conversationId: string, call: string): P
   return typeof html === 'string' ? html : undefined;
 }
 
-export interface Waiting {
-  readonly id: string;
-  readonly text: string;
-  readonly page: PageRef | null;
-  /** The time zone of the device it was written on, when the chat said. */
-  readonly zone: string | null;
-  /** Seconds the message waited before a turn took it. */
-  readonly waited: number;
-  /** The turn that has the message: a new one, or the one a copy that stopped or died had begun. */
-  readonly turn: string;
-  /** Times the turn moved to another copy: 0 for a turn that starts now. */
-  readonly moves: number;
-  /** The copy that had the turn handed it over, with Claude Code's transcript of it kept. */
-  readonly handed: boolean;
-  /** What the turn had spent when its copy was last heard from. */
-  readonly spent: Spent | null;
-  /** The person cleared the session before this message: its turn begins a new one. */
-  readonly fresh: boolean;
-  /** The turn the hub cut short that this message's turn goes on with, when the person pressed Resume. */
-  readonly resumes: string | null;
-  /** The files sent with it. */
-  readonly attachments: readonly SproutAttachment[];
-  /** What a door outside the hub handed in with it. */
-  readonly points: GoPoints | null;
-  /** The hub sent it, not its person: a quiet conversation's `/compact`. */
-  readonly scheduled: boolean;
-  /** The person sent it to the background, on this budget. */
-  readonly background: Background | null;
-}
-
-/**
- * Keeps a message until a turn takes it, and wakes the engine. A message a
- * schedule sent is let in after every person's own. One sent `ahead` is taken
- * before the rest of its conversation that wait.
- */
 /** How a message joins the line. */
 export interface Enqueue {
   /** The page it was written on. */
@@ -316,6 +254,11 @@ export interface Enqueue {
   readonly background?: Background | undefined;
 }
 
+/**
+ * Keeps a message until a turn takes it. A message a schedule sent is let in
+ * after every person's own. One sent `ahead` is taken before the rest of its
+ * conversation that wait. The caller wakes the conversation's host.
+ */
 export async function enqueue(db: Db, conversationId: string, text: string, o: Enqueue = {}): Promise<string> {
   const id = `msg_${randomId()}`;
   const { page, scheduled = false, zone, ahead = false, fresh = false, background } = o;
@@ -323,61 +266,15 @@ export async function enqueue(db: Db, conversationId: string, text: string, o: E
   const points = o.points;
   await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead, fresh, attachments, background, points) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, $8, $9, $10, $11)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead, fresh, files ? JSON.stringify(files) : null, background ? JSON.stringify(background) : null, points ? JSON.stringify(points) : null]);
   await append(db, conversationId, [{ kind: 'queued', id, text, ...(scheduled ? { hub: true as const } : {}), ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}), ...(files ? { attachments: files } : {}), ...(points ? { points } : {}), ...(background ? { background } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
-  await db.notify(SPROUT_WORK_CHANNEL, conversationId);
   return id;
 }
 
-/** A message a turn has: taken, naming its turn, and not done. With no copy running its conversation, the turn is one to take up. */
+/** A message a turn has: taken, naming its turn, and not done. */
 export const RUNNING = "q.state = 'taken' and q.turn is not null and q.steered is null";
-
-/**
- * The message this copy's next turn works on, marked taken so no other turn
- * takes it: the one a turn already had when its copy stopped or died, or
- * else one its person sent ahead of the rest, or else the oldest that
- * waits. Only the copy that holds the conversation's lease takes one.
- */
-export async function takeNext(db: Db, conversationId: string, runner: string): Promise<Waiting | undefined> {
-  return maybe<Waiting>(
-    db,
-    `with pick as (
-       select q.id, q.state, q.handed from sprout_queue q
-        where q.conversation_id = $1 and (q.state = 'queued' or (${RUNNING}))
-          and exists (select 1 from sprout_conversations c where c.id = $1 and c.runner = $2)
-        order by (q.state = 'taken') desc, q.ahead nulls last, q.created_at limit 1 for update of q skip locked)
-     update sprout_queue q set state = 'taken', turn = coalesce(q.turn, $3), moves = q.moves + (pick.state = 'taken')::int, handed = false
-       from pick where q.id = pick.id
-     returning q.id, q.text, q.page, q.zone, extract(epoch from now() - q.created_at)::float8 as waited, q.turn, q.moves, pick.handed, q.spent, q.fresh, q.resumes, coalesce(q.attachments, '[]'::jsonb) as attachments, q.points, q.scheduled, q.background`,
-    [conversationId, runner, `trn_${randomId()}`],
-  );
-}
 
 /** The turn that had the message ended. */
 export async function finishMessage(tx: Db, id: string): Promise<void> {
   await tx.query("update sprout_queue set state = 'done' where id = $1", [id]);
-}
-
-/** The copy that runs the message's turn is stopping, and leaves it for another with Claude Code's transcript of it kept. */
-export async function handMessage(tx: Db, id: string, spent: Spent): Promise<void> {
-  await tx.query('update sprout_queue set handed = true, spent = $2 where id = $1', [id, JSON.stringify(spent)]);
-}
-
-/** Keeps what a running turn has spent, so a copy that takes it up after this one dies holds it to the same limits. */
-export async function keepSpent(db: Db, conversationId: string, runner: string, id: string, spent: Spent): Promise<void> {
-  await db.query('update sprout_queue q set spent = $4 where q.id = $3 and exists (select 1 from sprout_conversations c where c.id = $1 and c.runner = $2)', [conversationId, runner, id, JSON.stringify(spent)]);
-}
-
-/** A conversation whose person is gone or switched off runs nothing more: what waits in it is dropped, so it never holds the line. */
-export async function dropWaiting(db: Db, conversationId: string): Promise<void> {
-  const rows = await db.query<{ id: string; was: string }>(
-    `update sprout_queue q set state = 'dropped' from (select id, state from sprout_queue where conversation_id = $1 and state in ('queued', 'taken') for update) o where q.id = o.id returning o.id, o.state as was`,
-    [conversationId],
-  );
-  if (rows.length) await append(db, conversationId, [...rows.filter((r) => r.was === 'queued').map((r) => ({ kind: 'queue.dropped' as const, id: r.id })), { kind: 'state', state: 'failed' }]);
-}
-
-/** Whether this copy still runs the conversation. */
-export async function holdsLease(db: Db, conversationId: string, runner: string): Promise<boolean> {
-  return (await maybe(db, 'select 1 as held from sprout_conversations where id = $1 and runner = $2', [conversationId, runner])) !== undefined;
 }
 
 /** Changes a waiting message's text; false when a turn already took it. */
@@ -398,23 +295,6 @@ export async function aheadQueued(db: Db, conversationId: string, id: string): P
   const rows = await db.query("update sprout_queue set ahead = now() where id = $2 and conversation_id = $1 and state = 'queued' returning id", [conversationId, id]);
   if (rows.length) await append(db, conversationId, [{ kind: 'queue.ahead', id }]);
   return rows.length > 0;
-}
-
-/** Holds every lease this copy runs for another `ms`; answers the ones it no longer holds. */
-export async function renewLeases(db: Db, runner: string, ids: readonly string[], ms: number): Promise<string[]> {
-  if (ids.length === 0) return [];
-  const kept = await db.query<{ id: string }>(`update sprout_conversations set runner_until = now() + make_interval(secs => $3::double precision / 1000) where id = any($2::text[]) and runner = $1 returning id`, [runner, ids, ms]);
-  const held = new Set(kept.map((r) => r.id));
-  return ids.filter((id) => !held.has(id));
-}
-
-export async function releaseLease(db: Db, conversationId: string, runner: string): Promise<void> {
-  await db.query('update sprout_conversations set runner = null, runner_until = null, turn_at = null where id = $1 and runner = $2', [conversationId, runner]);
-}
-
-/** Names the Claude Code session the conversation's runner opened. */
-export async function setSession(db: Db, conversationId: string, sessionId: string, runner: string): Promise<void> {
-  await db.query('update sprout_conversations set session_id = $2 where id = $1 and runner = $3 and session_id is distinct from $2', [conversationId, sessionId, runner]);
 }
 
 /**
@@ -441,27 +321,11 @@ export async function resumeTurn(db: Db, conversationId: string): Promise<string
     if (!m) return undefined;
     const id = `msg_${randomId()}`;
     await tx.query("insert into sprout_queue (id, conversation_id, text, page, zone, ahead, resumes, attachments, points) values ($1, $2, $3, $4, $5, now(), $6, $7, $8)", [id, conversationId, m.text, m.page ? JSON.stringify(m.page) : null, m.zone, last.turn, m.attachments ? JSON.stringify(m.attachments) : null, m.points ? JSON.stringify(m.points) : null]);
-    await tx.notify(SPROUT_WORK_CHANNEL, conversationId);
     return id;
   });
 }
 
-/**
- * The person cleared the session: the next turn begins a new one, and Claude
- * Code's transcript of the old one goes, since nothing resumes it again.
- * Only the copy that holds the conversation clears it.
- */
-export async function clearSession(db: Db, conversationId: string, runner: string): Promise<void> {
-  await db.transaction(async (tx) => {
-    const old = await tx.query<{ session_id: string | null }>(
-      'update sprout_conversations c set session_id = null from (select id, session_id from sprout_conversations where id = $1 and runner = $2 for update) o where c.id = o.id returning o.session_id',
-      [conversationId, runner],
-    );
-    await forgetSessions(tx, old);
-  });
-}
-
-/** Deletes a person's conversations, with their Claude Code transcripts; all of them when `ids` is absent. Answers the ids it deleted, whose files go next. */
+/** Deletes a person's conversations; all of them when `ids` is absent. Answers the ids it deleted, whose files go next. */
 export async function deleteConversations(db: Db, owner: Owner, ids?: readonly string[]): Promise<{ readonly removed: string[]; readonly hidden: string[] }> {
   return db.transaction(async (tx) => {
     const which = ids ? 'and id = any($3::text[])' : '';
@@ -474,8 +338,7 @@ export async function deleteConversations(db: Db, owner: Owner, ids?: readonly s
 /**
  * Takes these conversations out of their people's lists for good, whoever
  * they belong to. A kept one leaves the list at once and stays a record
- * until the sweep removes it (VAN-5029); any other is deleted, with its
- * Claude Code transcript. Its item's people and its own person are told.
+ * until the sweep removes it (VAN-5029); any other is deleted. Its item's people and its own person are told.
  * Answers the ids deleted, whose files go next, and those hidden. Run it
  * inside a transaction.
  */
@@ -483,9 +346,8 @@ export async function removeConversations(tx: Db, ids: readonly string[]): Promi
   if (!ids.length) return { removed: [], hidden: [] };
   // Told before they go: an item a deleted conversation worked shows it no more (VAN-5085).
   await tellItemPeople(tx, ids);
-  const hidden = await tx.query<{ id: string; user_id: string; session_id: string | null }>('update sprout_conversation_rows set hidden_at = now(), day = null where id = any($1::text[]) and kept and hidden_at is null returning id, user_id, session_id', [ids]);
-  const removed = await tx.query<{ id: string; user_id: string; session_id: string | null }>('delete from sprout_conversations where id = any($1::text[]) and not kept returning id, user_id, session_id', [ids]);
-  await forgetSessions(tx, [...removed, ...hidden]);
+  const hidden = await tx.query<{ id: string; user_id: string }>('update sprout_conversation_rows set hidden_at = now(), day = null where id = any($1::text[]) and kept and hidden_at is null returning id, user_id', [ids]);
+  const removed = await tx.query<{ id: string; user_id: string }>('delete from sprout_conversations where id = any($1::text[]) and not kept returning id, user_id', [ids]);
   const byPerson = new Map<string, string[]>();
   for (const g of [...removed, ...hidden]) byPerson.set(g.user_id, [...(byPerson.get(g.user_id) ?? []), g.id]);
   for (const [userId, gone] of byPerson) await tx.notify(channelName(SPROUT_PERSON_PREFIX, userId), gone.join(','));
@@ -515,15 +377,6 @@ export async function countOlderThan(db: Db, orgId: string, days: number, keepin
  * them; answers their ids.
  */
 export async function deleteOlderThan(db: Db, orgId: string, days: number, keeping: Keeping = { floorDays: 0, holds: [] }): Promise<string[]> {
-  return db.transaction(async (tx) => {
-    const gone = await tx.query<{ id: string; session_id: string | null }>(`delete from sprout_conversation_rows c where ${PAST_KEEPING} returning id, session_id`, [orgId, days, keeping.floorDays, JSON.stringify(keeping.holds)]);
-    await forgetSessions(tx, gone);
-    return gone.map((g) => g.id);
-  });
-}
-
-async function forgetSessions(tx: Db, gone: readonly { session_id: string | null }[]): Promise<void> {
-  const sessions = gone.map((g) => g.session_id).filter((s): s is string => s !== null);
-  // A fork that has not run yet still resumes the session it came from.
-  if (sessions.length) await tx.query('delete from sprout_transcripts t where t.session_id = any($1::text[]) and not exists (select 1 from sprout_conversations c where c.session_id = t.session_id)', [sessions]);
+  const gone = await db.query<{ id: string }>(`delete from sprout_conversation_rows c where ${PAST_KEEPING} returning id`, [orgId, days, keeping.floorDays, JSON.stringify(keeping.holds)]);
+  return gone.map((g) => g.id);
 }

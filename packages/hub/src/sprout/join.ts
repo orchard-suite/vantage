@@ -23,7 +23,7 @@ export async function joinedConversation(ctx: AppContext, p: Principal, id: stri
     throw new HttpError(404, 'no such conversation');
   }
   if (row && row.user_id === p.userId) return { row, admin: false };
-  if (row && row.host !== null && !p.agent && !p.viewAs) {
+  if (row && !p.agent && !p.viewAs) {
     const space = await maybe<{ owner_user_id: string | null }>(
       ctx.db,
       `select w.owner_user_id from sprout_events a

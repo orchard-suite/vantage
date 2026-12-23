@@ -76,6 +76,19 @@ describe('a conversation on the shared host', () => {
     expect((await s.runtime(`/sprout/shared/${c.id}/attachments/${'0'.repeat(64)}.txt`)).status).toBe(404);
   });
 
+  test("a skill the sandbox's agent calls counts in the catalog's uses, as the conversation's person's", async () => {
+    const s = await sandbox();
+    const c = await s.chat(BEN);
+    await s.h.say(BEN, c.id, 'Dock the boat.');
+    const turn = (await s.take(c.id, 'start')).command.turn!;
+    await s.up(s.event(c.id, 1, { kind: 'turn.started', turn, message: 'Dock the boat.', model: 'claude-test' }), s.event(c.id, 2, { kind: 'tool.started', turn, call: 'k1', name: 'Skill', input: { skill: 'harbor:docking' } }));
+    const uses = await until(
+      () => s.h.t.ctx.db.query<{ namespace: string; name: string; conversation_id: string }>('select namespace, name, conversation_id from sprout_skill_uses'),
+      (rows) => rows.length > 0,
+    );
+    expect(uses).toEqual([{ namespace: 'harbor', name: 'docking', conversation_id: c.id }]);
+  });
+
   test("the whole record of a turn shows: a tool's pictures by their path, the agent's tasks, its suggestion, a compaction, its limits, and the limit that ended it", async () => {
     const s = await sandbox();
     const c = await s.chat(BEN);
@@ -222,7 +235,6 @@ describe('a conversation on the shared host', () => {
     const [row] = await until(() => s.h.t.ctx.db.query<{ id: string; host: string | null; template: string | null }>('select id, host, template from sprout_conversations'), (r) => r.length > 0);
     expect(row).toMatchObject({ host: 'sandbox', template: CODER });
     expect((await s.next(row!.id, 'start')).command).toMatchObject({ do: 'start', template: CODER });
-    expect(s.h.inner.woken).toEqual([]);
   });
 
   test("a chat the hub's own engine began goes on in a sandbox knowing what was said, as does one whose sandbox was lost", async () => {

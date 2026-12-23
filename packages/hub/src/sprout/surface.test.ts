@@ -1,7 +1,7 @@
 /**
  * Sprout's surface, pinned (VAN-5042 point 21): its kernel of instructions,
- * the Claude Code tools it keeps, and the name, description, and schema of
- * every tool it holds. Sprout's own evals run when the pin moves, so a
+ * the web tools it may hold, and the name, description, and schema of every
+ * tool the hub serves it. Sprout's own evals run when the pin moves, so a
  * change here fails until the pin is moved on purpose
  * (VANTAGE_SPROUT_PIN=1 bun run test surface), and the landing then runs
  * the cases in evals/cases.
@@ -15,9 +15,8 @@ import { inProcess } from '@vantage/mcp';
 import { hubTools, sproutDoor } from '../mcp/index.ts';
 import { waitsAlone } from '../live/hub-tools.ts';
 import { bare } from '../testing.ts';
-import { SPROUT_TOOLS } from './engine.ts';
-import { webDoor, WEB_TOOLS } from './web.ts';
-import { CHIEF_OF_STAFF, NO_LAYERS, sandboxKernel, sproutInstructions } from './instructions.ts';
+import { WEB_TOOLS } from './web.ts';
+import { CHIEF_OF_STAFF, NO_LAYERS, sproutKernel } from './instructions.ts';
 import { sproutServer } from './tool-asks.ts';
 
 const PIN = join(import.meta.dir, 'evals', 'surface.json');
@@ -35,21 +34,15 @@ async function surface(): Promise<Record<string, unknown>> {
   const own = inProcess(sproutServer(true));
   const person = { name: 'Ada', email: 'ada@example.com', admin: false, standing: '', layers: NO_LAYERS };
   const out = {
+    // The kernel the runtime reads back as each conversation's `chat` (shared-back.ts), for a member, an admin, the web, and the day's conversation with the chief of staff skill that ships with Vantage (VAN-5042 point 17).
     kernel: {
-      member: hash(sproutInstructions(person)),
-      admin: hash(sproutInstructions({ ...person, admin: true })),
-      outside: hash(sproutInstructions(person, 'You also hold outside tools.')),
-      standing: hash(sproutInstructions({ ...person, standing: 'Answer in French.' })),
-      layers: hash(sproutInstructions({ ...person, standing: 'Answer in French.', layers: { estate: 'Answer in English.', workspaces: [{ slug: 'shop', name: 'Shop', text: 'Call orders tickets.' }] } })),
-      // The day's conversation: the chief of staff skill that ships with Vantage (VAN-5042 point 17).
-      chief: hash(sproutInstructions({ ...person, chief: CHIEF_OF_STAFF })),
-      // A conversation in a sandbox reads the same kernel back, for the place it runs in (shared-back.ts).
-      sandbox: hash(sandboxKernel(person)),
-      sandboxWeb: hash(sandboxKernel({ ...person, web: true, chief: CHIEF_OF_STAFF })),
+      member: hash(sproutKernel(person)),
+      admin: hash(sproutKernel({ ...person, admin: true })),
+      web: hash(sproutKernel({ ...person, web: true })),
+      chief: hash(sproutKernel({ ...person, chief: CHIEF_OF_STAFF })),
     },
-    claudeCode: [...SPROUT_TOOLS],
-    // The web, where an estate turns it on (VAN-5042 point 18): its tools and what Sprout is told of them.
-    web: { tools: [...WEB_TOOLS], kernel: hash(sproutInstructions({ ...person, web: true })), note: hash(webDoor({ on: true, allow: ['example.com'], block: ['example.net'] })?.note ?? '') },
+    // The web, where an estate turns it on (VAN-5042 point 18).
+    web: [...WEB_TOOLS],
     front: prints(await front.listTools()),
     hub: prints(await hub.listTools()),
     sprout: prints(await own.listTools()),

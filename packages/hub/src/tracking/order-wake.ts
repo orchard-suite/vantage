@@ -18,7 +18,6 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { sproutConfigured } from '../sprout/credential.ts';
 import { dayOfPerson, today } from '../sprout/day.ts';
 import { advance } from '../sprout/hosted.ts';
 import { pickModel } from '../sprout/model-pick.ts';
@@ -40,9 +39,9 @@ const standingOf = async (db: Db, s: ItemState): Promise<Awaited<ReturnType<type
 /** The person's conversation of the day, found or made where a conversation of theirs that names no place runs; none where Sprout runs nowhere for them. */
 async function dayConversationOf(ctx: AppContext, owner: { readonly orgId: string; readonly userId: string }, model?: string): Promise<string | undefined> {
   const found = await placeOfPerson(ctx, owner);
-  if (!found || (found.place.host === undefined && !sproutConfigured(ctx.config))) return undefined;
+  if (!found) return undefined;
   const template = found.place.template?.name;
-  return (await today(ctx, owner, model ?? (await pickModel(ctx, found.p, { template })).model, undefined, { ...(found.place.host ? { host: found.place.host } : {}), ...(template ? { template } : {}) })).row.id;
+  return (await today(ctx, owner, model ?? (await pickModel(ctx, found.p, { template })).model, undefined, { host: found.place.host, ...(template ? { template } : {}) })).row.id;
 }
 
 /** The Sprout conversation that hears the order's news, by its id; none when a session on a machine hears it, or nobody does. */

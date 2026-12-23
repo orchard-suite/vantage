@@ -1,7 +1,6 @@
 /** Sprout's skills (VAN-5042 point 16): read from the marketplace, written by the estate and its workspaces, kept per conversation, and counted. */
+import { SHARED_HOST } from '../hosts.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Principal } from '../../auth/principal.ts';
 import { fakeFetch, bare, type TestApp } from '../../testing.ts';
@@ -9,7 +8,7 @@ import { agent, type Agent } from '../../mcp/testing.ts';
 import { createConversation } from '../store.ts';
 import { until } from '../testing.ts';
 import { syncMarketplace } from './marketplace.ts';
-import { conversationSkills, skillsNote, writePlugins } from './session.ts';
+import { conversationSkills } from './session.ts';
 import { noteSkillUse } from './uses.ts';
 import { chiefOfStaff } from './chief.ts';
 import { CHIEF_OF_STAFF } from '../instructions.ts';
@@ -123,50 +122,31 @@ describe("Sprout's skills", () => {
   });
 
   test('a conversation keeps the versions it began with, and loads a space skill only for its members', async () => {
-    const conv = await createConversation(t.ctx.db, { orgId: bobP.orgId, userId: bobP.userId }, 'claude-test');
+    const conv = await createConversation(t.ctx.db, { orgId: bobP.orgId, userId: bobP.userId }, 'claude-test', SHARED_HOST);
     const first = await conversationSkills(t.ctx, bobP, conv.id);
     expect(first.map((s) => `${s.namespace}:${s.name}`).sort()).toEqual(['estate:tone', 'ops:deploy', 'ops:standup', 'shop:greet']);
     await bob.call('vantage_write', { writes: [{ address: 'skills/shop/greet', text: skill('greet').replace('Steps', 'New steps') }] });
     const again = await conversationSkills(t.ctx, bobP, conv.id);
     expect(again.find((s) => s.name === 'greet')?.files['SKILL.md']).toContain('Steps for greet.');
-    const fresh = await createConversation(t.ctx.db, { orgId: bobP.orgId, userId: bobP.userId }, 'claude-test');
+    const fresh = await createConversation(t.ctx.db, { orgId: bobP.orgId, userId: bobP.userId }, 'claude-test', SHARED_HOST);
     expect((await conversationSkills(t.ctx, bobP, fresh.id)).find((s) => s.name === 'greet')?.files['SKILL.md']).toContain('New steps');
-    const eves = await createConversation(t.ctx.db, { orgId: eveP.orgId, userId: eveP.userId }, 'claude-test');
+    const eves = await createConversation(t.ctx.db, { orgId: eveP.orgId, userId: eveP.userId }, 'claude-test', SHARED_HOST);
     expect((await conversationSkills(t.ctx, eveP, eves.id)).some((s) => s.namespace === 'shop')).toBe(false);
   });
 
   test("the skill an admin names fills the chief of staff slot; with none, Vantage's own does", async () => {
-    const before = await createConversation(t.ctx.db, { orgId: bobP.orgId, userId: bobP.userId }, 'claude-test');
+    const before = await createConversation(t.ctx.db, { orgId: bobP.orgId, userId: bobP.userId }, 'claude-test', SHARED_HOST);
     expect(await chiefOfStaff(t.ctx, bobP, before.id)).toBe(CHIEF_OF_STAFF);
     const withChief = (chief: string): string => SETTINGS.replace('workspaces: []', `workspaces: [shop]\n  chief: ${chief}`);
     expect((await admin.attempt('vantage_write', { writes: [{ address: 'sprout', text: withChief('shop:greet') }] })).text).toContain('is not a skill every conversation loads');
     await admin.call('vantage_write', { writes: [{ address: 'sprout', text: withChief('estate:tone') }] });
-    const after = await createConversation(t.ctx.db, { orgId: eveP.orgId, userId: eveP.userId }, 'claude-test');
+    const after = await createConversation(t.ctx.db, { orgId: eveP.orgId, userId: eveP.userId }, 'claude-test', SHARED_HOST);
     expect(await chiefOfStaff(t.ctx, eveP, after.id)).toBe('Steps for tone.');
     await admin.call('vantage_write', { writes: [{ address: 'sprout', text: SETTINGS.replace('workspaces: []', 'workspaces: [shop]') }] });
   });
 
-  test('a session gets its skills as plugins with no tool server, and is told which scripts it cannot run', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'sprout-plugins-'));
-    try {
-      const plugins = await writePlugins(dir, [
-        { id: 'a', namespace: 'ops', kind: 'skill', name: 'deploy', files: { 'SKILL.md': skill('deploy'), '../../escape.md': 'out' }, scripts: ['run.sh'] },
-        { id: 'b', namespace: 'ops', kind: 'command', name: 'standup', files: { 'standup.md': skill('standup') }, scripts: [] },
-      ]);
-      expect(plugins).toEqual([{ type: 'local', path: join(dir, 'ops'), skipMcpDiscovery: true }]);
-      expect(JSON.parse(await readFile(join(dir, 'ops', '.claude-plugin', 'plugin.json'), 'utf8'))).toMatchObject({ name: 'ops' });
-      expect(await readFile(join(dir, 'ops', 'skills', 'deploy', 'SKILL.md'), 'utf8')).toContain('Steps for deploy.');
-      expect(await readFile(join(dir, 'ops', 'commands', 'standup.md'), 'utf8')).toContain('Steps for standup.');
-      expect((await readdir(dir)).sort()).toEqual(['ops']);
-      expect(skillsNote([{ id: 'a', namespace: 'ops', kind: 'skill', name: 'deploy', files: {}, scripts: ['run.sh'] }])).toContain('ops:deploy');
-      expect(skillsNote([])).toBeUndefined();
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  });
-
   test("a skill a turn calls is counted against the conversation's version", async () => {
-    const conv = await createConversation(t.ctx.db, { orgId: bobP.orgId, userId: bobP.userId }, 'claude-test');
+    const conv = await createConversation(t.ctx.db, { orgId: bobP.orgId, userId: bobP.userId }, 'claude-test', SHARED_HOST);
     const loaded = await conversationSkills(t.ctx, bobP, conv.id);
     noteSkillUse(t.ctx, conv, { kind: 'tool.started', turn: 't1', call: 'c1', name: 'Skill', input: { skill: 'shop:greet' } });
     const [use] = await until(() => t.ctx.db.query<{ skill_id: string | null }>('select skill_id from sprout_skill_uses where conversation_id = $1', [conv.id]), (r) => r.length > 0);

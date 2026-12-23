@@ -1,10 +1,13 @@
 /**
- * What a copy that runs Sprout keeps up beside its sessions: reading the
+ * What the worker keeps up for Sprout, beside its jobs: reading the
  * estate's skill marketplace (skills/reads.ts), each person's morning
  * read of their Desk (desk-read-run.ts), the explanations of cards no
- * agent is there to write (explain-run.ts), and the rewording of a hub's
- * titles while its admin has it on (desk/title-backlog.ts), and the
- * rewording of what records' people said (decisions/said-words.ts).
+ * agent is there to write (explain-run.ts), the rewording of a hub's
+ * titles while its admin has it on (desk/title-backlog.ts), the rewording
+ * of what records' people said (decisions/said-words.ts), each person's
+ * conversation list kept to what they use (tidy.ts), and, as hosts go
+ * quiet, which conversations wait on one (hosted-away.ts). Each is safe
+ * on every copy of the worker at once.
  */
 import type { AppContext } from '../context.ts';
 import { skillReads } from './skills/reads.ts';
@@ -12,14 +15,45 @@ import { deskReads } from './desk-read-run.ts';
 import { explains } from './explain-run.ts';
 import { titleBacklog } from '../desk/title-backlog.ts';
 import { saidWords } from '../decisions/said-words.ts';
+import { tellAway } from './hosted-away.ts';
+import { tidyConversations } from './tidy.ts';
+import { forgetAttachments } from './attachments.ts';
+
+/** How often a copy looks for conversations that wait on a host it has not heard from. */
+const AWAY_MS = 15_000;
+/** How often a copy tidies its people's conversation lists. */
+const TIDY_MS = 60_000;
 
 export interface SproutUpkeep {
   start(): Promise<void>;
   stop(): Promise<void>;
 }
 
+/** A pass on a timer, each run a named piece of work in the load ledger. */
+function every(ctx: AppContext, name: string, ms: number, run: () => Promise<void>): SproutUpkeep {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  return {
+    start: async () => {
+      timer = setInterval(() => void ctx.load.loop(name, run).catch((err: unknown) => ctx.log.error('sprout.upkeep.failed', { pass: name, error: err })), ms);
+    },
+    stop: async () => clearInterval(timer),
+  };
+}
+
 export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
-  const parts = [skillReads(ctx), deskReads(ctx), explains(ctx), titleBacklog(ctx), saidWords(ctx)];
+  const parts = [
+    skillReads(ctx),
+    deskReads(ctx),
+    explains(ctx),
+    titleBacklog(ctx),
+    saidWords(ctx),
+    every(ctx, 'sprout away', AWAY_MS, async () => void (await tellAway(ctx))),
+    every(ctx, 'sprout tidy', TIDY_MS, async () => {
+      const done = await tidyConversations(ctx.db);
+      await forgetAttachments(ctx.blob, done.removed);
+      if (done.settled.length || done.removed.length || done.hidden.length) ctx.log.info('sprout.tidy', { settled: done.settled.length, removed: done.removed.length, hidden: done.hidden.length });
+    }),
+  ];
   return {
     start: async () => void (await Promise.all(parts.map((p) => p.start()))),
     stop: async () => void (await Promise.all(parts.map((p) => p.stop()))),

@@ -70,7 +70,7 @@ import { favoritesSetting } from '../favorites/repo.ts';
 import { adminSproutModel } from './admin-sprout.ts';
 import { sproutAdminData } from './admin-sprout-data.ts';
 import { sproutThing } from '../sprout/text.ts';
-import { sproutConfigured } from '../sprout/credential.ts';
+import { chatsOn, sproutSettings } from '../sprout/settings.ts';
 import { ESTATE, layerVersions } from '../sprout/layers.ts';
 import { isDefault, writingSetting } from '../writing/settings.ts';
 import { emptyChanges } from '../widgets/empty-settings.ts';
@@ -185,7 +185,7 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
       writingSetting(ctx.dbRead, p.orgId),
       emptyChanges(ctx.dbRead, p.orgId),
     ]);
-    const model = adminHubModel({ tab, footprint, config: ctx.config, policy, follows, favorites, notices, orgPrefs, hubPrefs: defaultPrefs(), sprout: sproutConfigured(ctx.config), writing, custom: !isDefault(writing), empty });
+    const model = adminHubModel({ tab, footprint, config: ctx.config, policy, follows, favorites, notices, orgPrefs, hubPrefs: defaultPrefs(), sprout: chatsOn(await sproutSettings(ctx.db, p.orgId)), writing, custom: !isDefault(writing), empty });
     return sendAdmin(ctx, c, p, 'hub', 'Hub settings', { kind: 'admin-hub', ...model });
   });
 

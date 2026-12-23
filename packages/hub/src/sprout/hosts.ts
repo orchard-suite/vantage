@@ -16,7 +16,7 @@ import { HttpError } from '../http.ts';
 import type { SproutHost } from './contract.ts';
 import { sproutSettings } from './settings.ts';
 import type { Owner } from './store.ts';
-import { carried, HUB_PLACE, SHARED_PLACE, type Ability } from './abilities.ts';
+import { carried, SHARED_PLACE, type Ability } from './abilities.ts';
 
 /** One person's machine. */
 export interface HostKey extends Owner {
@@ -94,9 +94,8 @@ export async function sharedCan(db: Db, orgId: string): Promise<Ability[]> {
   return carried((await maybe<{ can: string[] }>(db, 'select can from sprout_shared_hosts where org_id = $1', [orgId]))?.can ?? []);
 }
 
-/** What a conversation of a person's on `host` can do: in the hub, all of it; on a host, what its last hello named and the hub carries. */
-export async function canAt(db: Db, owner: Owner, host: string | null | undefined): Promise<readonly Ability[]> {
-  if (!host) return HUB_PLACE;
+/** What a conversation of a person's on `host` can do: what its host's last hello named and the hub carries. */
+export async function canAt(db: Db, owner: Owner, host: string): Promise<readonly Ability[]> {
   if (host === SHARED_HOST) return sharedCan(db, owner.orgId);
   return carried((await maybe<{ can: string[] }>(db, 'select can from sprout_hosts where org_id = $1 and user_id = $2 and machine = $3', [owner.orgId, owner.userId, host]))?.can ?? []);
 }

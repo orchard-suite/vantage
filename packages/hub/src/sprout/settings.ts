@@ -107,8 +107,8 @@ export const SproutSettingsSchema = z
     hosts: z
       .object({
         own_machines: z.boolean().default(false).describe("People name their own machine as a host: a conversation they start on it runs there, with their own sign-ins and no gate; off by default"),
-        shared: z.boolean().default(false).describe("Graft, the shared host, runs each conversation that names an agent template its person holds in a sandbox of its own, behind the gate; a conversation that names none stays in the hub, the assistant, unless template names one; off by default"),
-        template: z.string().trim().min(1).max(200).optional().describe("With shared on, the agent template a conversation runs on when its person names none (ORC-0080): every conversation then runs on the shared host, equipped as the person's laptop is, and the hub's own engine runs none. Each person must hold it"),
+        shared: z.boolean().default(false).describe("Graft, the shared host, runs each conversation on an agent template its person holds, in a sandbox of its own, behind the gate. Vantage runs no chat of its own: with shared off and no machines of people's own, Sprout is off; off by default"),
+        template: z.string().trim().min(1).max(200).optional().describe("With shared on, the agent template a conversation runs on when its person names none (ORC-0080), equipped as the person's laptop is. Each person must hold it: one who does not is told Sprout is off for them, and whom to ask"),
       })
       .strict()
       .default({ own_machines: false, shared: false })
@@ -191,6 +191,9 @@ export interface SproutConfig {
   /** Each person's default model an admin set, by lowercase sign-in address. */
   readonly people: ReadonlyMap<string, PersonModel>;
 }
+
+/** Whether the estate runs chats at all (ORC-0063): on the shared host, with the template a chat runs on, or on its people's own machines. Vantage runs none itself. */
+export const chatsOn = (s: Pick<SproutConfig, 'hostTemplate' | 'ownMachines'>): boolean => s.hostTemplate !== undefined || s.ownMachines;
 
 export async function sproutSettings(db: Db, orgId: string): Promise<SproutConfig> {
   const s = ((await orgSetting(db, orgId, KEY)) ?? {}) as Stored;

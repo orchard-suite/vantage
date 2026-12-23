@@ -1,10 +1,11 @@
 /** Ask on a card (VAN-5039): a conversation opened from an item starts with what the card showed, moves nothing, and Sprout reads it once. */
+import { chatsOn, placeChats } from './testing.ts';
 import { describe, expect, test } from 'bun:test';
 import { createLive } from '../live.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, SPROUT_PAGE, type ConversationSummary } from './contract.ts';
 import { pageModel, bare } from '../testing.ts';
-import type { SproutEngine } from './engine.ts';
+import type { SproutChats } from './chats.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
 import { aboutText, STEP_OPENED, untoldAbout } from './about.ts';
 import { sproutPrincipal } from './principal.ts';
@@ -16,11 +17,12 @@ const ordersIn = (text: string): string[] => ['Explain', 'Never ', 'never ', 'He
 const ANA = { 'x-forwarded-user': 'ana@example.com' };
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 const AGENTIC = 'title: Team work\nkind: { prefix: TW, name: Team work, base: agentic-work }\nviews: []\n';
-const engine: SproutEngine = { wake: async () => undefined, control: async () => undefined, start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
+const chats: SproutChats = { wake: async () => undefined, control: async () => undefined };
 
 async function hub() {
-  const t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
-  const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
+  const t = await bare(chatsOn({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } }));
+  await placeChats(t.ctx);
+  const app = createHubApp(t.ctx, { sprout: { chats, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
   const call = async (path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
     const res = await app.request(path, { method, headers: { ...ANA, origin, 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
@@ -42,7 +44,7 @@ describe('a conversation opened from a card', () => {
     const opened = await call(SPROUT_API, 'POST', { about: { item: 'ANA-1' } });
     expect(opened.status).toBe(201);
     const c = opened.body as unknown as ConversationSummary;
-    expect(c.title).toBe('About ANA-1: Cache the prices');
+    expect(c.title).toBe('ANA-1: Cache the prices');
 
     // Opening it moved nothing.
     expect((await call('/api/v1/items/ANA-1')).body['card']).toEqual(before);

@@ -27,11 +27,10 @@ const working = (over: Partial<Conversation> = {}): Conversation => conversation
 interface Seen {
   sends: [string, boolean][];
   stops: number;
-  forced: number;
 }
 
 function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKey?: string; refuse?: boolean; editingQueued?: boolean } = {}) {
-  const seen: Seen = { sends: [], stops: 0, forced: 0 };
+  const seen: Seen = { sends: [], stops: 0 };
   const drafts = over.drafts ?? createDraftStore();
   const draw = (c: Conversation | undefined, key = over.draftKey ?? 'c1') => (
     <ChatComposer
@@ -46,7 +45,6 @@ function mount(over: { conversation?: Conversation; drafts?: DraftStore; draftKe
         return true;
       }}
       onStop={() => void seen.stops++}
-      onForceStop={async () => void seen.forced++}
       drafts={drafts}
       editingQueued={over.editingQueued ?? false}
     />
@@ -154,7 +152,7 @@ describe('the message box', () => {
 describe('the card that sends the next message to the background', () => {
   const most = { usd: 20, steps: 400 };
   const draw = (can: readonly ('background' | 'files')[], card: { usd: number; steps: number } | undefined, onCard: (c: { usd: number; steps: number } | undefined) => void) => (
-    <ChatComposer draftKey="c1" conversation={conversation()} configured roomy={false} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} hostPicker={{ hosts: [], host: 'sandbox', shared: { can } }} backgroundCard={{ most, card, onCard }} />
+    <ChatComposer draftKey="c1" conversation={conversation()} configured roomy={false} onSend={() => true} onStop={() => undefined} hostPicker={{ hosts: [], host: 'sandbox', shared: { can } }} backgroundCard={{ most, card, onCard }} />
   );
   const trigger = (): HTMLElement | null => document.querySelector('[data-chat-background-card]');
 

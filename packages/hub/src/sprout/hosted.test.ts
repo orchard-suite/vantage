@@ -10,7 +10,6 @@ import { sendFires } from '../jobs/runner.ts';
 import { sharedLineLive } from '../jobs/conversation.ts';
 import { RUN_RESUMED, RUN_STARTED } from './about.ts';
 import { tellAway } from './hosted-away.ts';
-import { claimTurn } from './slots.ts';
 import { until } from './testing.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
@@ -29,7 +28,7 @@ describe('a conversation on a machine of its person', () => {
     const h = await hub({ meter: new MeterProvider({ readers: [reader] }).getMeter('test') });
     expect(hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body)).toEqual([{ machine: MACHINE, can: [], here: false }]);
     const line = h.connect(ANA);
-    expect(await until(async () => hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body), (hosts) => hosts[0]?.here === true)).toEqual([{ machine: MACHINE, agent: 'scripted', can: [], here: true }]);
+    expect(await until(async () => hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body), (hosts) => hosts[0]?.here === true && hosts[0].agent !== undefined)).toEqual([{ machine: MACHINE, agent: 'scripted', can: [], here: true }]);
 
     const c = await h.open(ANA);
     expect(c).toMatchObject({ host: MACHINE, title: '', state: 'done' });
@@ -59,8 +58,6 @@ describe('a conversation on a machine of its person', () => {
     expect(kept.title).not.toBe('');
     // On the machine it is named for what it is, beside the ones its person started there.
     expect(line.down[0]).toMatchObject({ name: `Vantage: ${kept.title}` });
-    // The hub's own engine never ran it, and never may: no model of the hub's answered.
-    expect(h.inner.woken).toEqual([]);
     // Nothing is left on its way to the machine: each command went when the host answered it.
     expect(await h.t.ctx.db.query('select id from sprout_host_commands')).toEqual([]);
   });
@@ -234,7 +231,6 @@ describe('a conversation on a machine of its person', () => {
     expect((await send({ type: 'model', model: 'harbor-large' })).body).toMatchObject(told('change its model'));
     expect((await send({ type: 'rewind', message: 'msg_1' })).body).toMatchObject(told('go back to an earlier message, or go on with a turn cut short'));
     expect((await send({ type: 'send', text: 'in the background', background: { usd: 1, steps: 5 } })).body).toMatchObject(told('run a turn in the background'));
-    expect(h.inner.controls).toEqual([]);
     // A press on a card reaches the card: the shared host holds its acts for Send (GRF-2014).
     expect((await send({ type: 'act', act: 'act_1', send: false })).body).toMatchObject({ error: 'that act no longer waits' });
     expect((await h.call(ANA, `${SPROUT_API}/${c.id}/fork`, 'POST', { turn: 'trn_1' })).body).toMatchObject(told('open a side chat'));
@@ -389,8 +385,6 @@ describe('a machine that sleeps', () => {
     expect(await tellAway(h.t.ctx)).toBe(0);
     expect(waits(await h.events(c.id))).toEqual([true]);
     expect(h.ended(await h.events(c.id))).toEqual([]);
-    // The message waits for the machine, and the hub's own engine never takes it.
-    expect(await claimTurn(h.t.ctx.db, { runner: 'run_test', leaseMs: 1000, perPerson: 5, room: true })).toBeUndefined();
 
     h.connect(ANA);
     const e = await h.when(c.id, (x) => h.ended(x).length === 2);
@@ -431,9 +425,9 @@ describe('the shared host', () => {
     // The picks the shared host named are those a new chat there shows.
     expect(await until(async () => (await h.call(BEN, SPROUT_HOSTS_API)).body['shared'], (s) => s !== undefined && (s as { can: string[] }).can.length > 0)).toEqual({ can: ['model', 'effort', 'persona'] });
     // The shared host runs Claude Code with a shell and files, so only a template its person holds goes there (ORC-0077 point 13).
-    // A chat that names none is the assistant in the hub, one that asks for the sandbox bare is refused, and so is a template the catalog keeps from them.
-    expect(((await h.call(BEN, SPROUT_API, 'POST', {})).body as unknown as ConversationSummary).host).toBeUndefined();
-    expect((await h.call(BEN, SPROUT_API, 'POST', { host: 'sandbox' })).status).toBe(400);
+    // With no default template a chat that names none, or asks for the sandbox bare, has nowhere to run; a template the catalog keeps from them is refused.
+    expect((await h.call(BEN, SPROUT_API, 'POST', {})).status).toBe(409);
+    expect((await h.call(BEN, SPROUT_API, 'POST', { host: 'sandbox' })).status).toBe(409);
     expect((await h.call(BEN, SPROUT_API, 'POST', { template: HELD })).status).toBe(403);
     expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER, discipline: 'change' }]);
     const chat = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
@@ -459,7 +453,6 @@ describe('the shared host', () => {
     expect(h.ended(await h.when(run.id, (e) => h.ended(e).length === 1))[0]).toMatchObject({ outcome: 'done' });
     // One line carried both, each started for its own person.
     expect(line.down.filter((d) => d.do === 'start').map((d) => [d.conversation, 'person' in d ? d.person : ''])).toEqual(expect.arrayContaining([[chat.id, 'ben@example.com'], [run.id, 'ana@example.com']]));
-    expect(h.inner.woken).toEqual([]);
     // Each turn counts against its person's allowance, as a turn the hub runs does.
     expect((await h.t.ctx.db.query<{ conversation_id: string }>('select conversation_id from sprout_turns order by conversation_id')).map((r) => r.conversation_id).sort()).toEqual([chat.id, picked.id, run.id].sort());
 

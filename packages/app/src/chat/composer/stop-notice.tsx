@@ -1,12 +1,10 @@
 // upstream: t3code composer.stop@e970d685347be2ea6cf8ab5715f292b8d9cbd909
 /**
  * A Stop that has not ended the answer says so above the box. When the
- * answer is still running ten seconds after Stop, Sprout is not answering
- * it, and Force stop lets its session go: the turn ends as stopped, and the
- * next message starts the session again.
+ * answer is still running ten seconds after Stop, it says Sprout is not
+ * answering it.
  */
 import { useEffect, useState } from 'react';
-import { Button } from '../ui/button.tsx';
 import { WarningIcon } from '../ui/icons.tsx';
 import { Spinner } from '../ui/spinner.tsx';
 import type { ComposerBannerStackItem } from './banner.tsx';
@@ -35,21 +33,11 @@ export function useStopRequest(turn: string | null, running: boolean): StopReque
   return { asked: current !== null, unresponsive: current?.late ?? false, ask: () => setAsked({ turn, late: false }) };
 }
 
-export function runStopItem(input: { readonly id: string; readonly unresponsive: boolean; readonly forcing: boolean; readonly onForceStop: () => void }): ComposerBannerStackItem {
+export function runStopItem(input: { readonly id: string; readonly unresponsive: boolean }): ComposerBannerStackItem {
   return {
     id: `run-stop:${input.id}`,
     variant: input.unresponsive ? 'warning' : 'default',
     icon: input.unresponsive ? <WarningIcon /> : <Spinner size="xs" aria-hidden="true" />,
     title: input.unresponsive ? 'Sprout is not answering Stop' : 'Stopping',
-    ...(input.unresponsive
-      ? {
-          description: 'Force stop lets its session go. The next message starts it again.',
-          actions: (
-            <Button size="xs" variant="outline" disabled={input.forcing} onClick={input.onForceStop}>
-              {input.forcing ? 'Force stopping…' : 'Force stop'}
-            </Button>
-          ),
-        }
-      : {}),
   };
 }

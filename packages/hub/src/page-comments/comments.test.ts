@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { chatsOn, placeChats } from '../sprout/testing.ts';
 import { createLive } from '../live.ts';
 import { world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from '../sprout/contract.ts';
-import type { SproutEngine } from '../sprout/engine.ts';
+import type { SproutChats } from '../sprout/chats.ts';
 import { CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from '../sprout/store.ts';
 import { COMMENTS_API, type CommentLayer, type PageComment } from './contract.ts';
 
@@ -16,12 +17,13 @@ async function signIn(t: TestApp): Promise<null> {
   for (const h of [ADA, GRACE]) expect((await t.json('/api/v1/me', { headers: h })).status).toBe(200);
   return null;
 }
-const people = world(signIn, { env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
+const people = world(signIn, chatsOn({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } }));
 
 async function hub() {
   const t = await people();
-  const engine: SproutEngine = { wake: async () => undefined, control: async () => undefined, start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
-  const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
+  await placeChats(t.ctx);
+  const chats: SproutChats = { wake: async () => undefined, control: async () => undefined };
+  const app = createHubApp(t.ctx, { sprout: { chats, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
   const call = async (as: Record<string, string>, path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: Record<string, unknown> }> => {
     const res = await app.request(path, { method, headers: { ...as, origin, 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });

@@ -31,7 +31,6 @@ export function useConversationActs(input: { readonly shown: string | null; read
   const on = <T>(what: (id: string) => Promise<T>): Promise<T | undefined> => (shown === null ? Promise.resolve(undefined) : what(shown));
 
   const stop = useStableCallback((): void => void on((id) => api.send(id, { type: 'stop' })).catch(tell('The turn did not stop')));
-  const forceStop = useStableCallback((): Promise<unknown> => on((id) => api.send(id, { type: 'stop', force: true })).catch(tell('The turn did not stop')));
   const queueAct = (what: 'queue.now' | 'queue.drop', id: string): Promise<unknown> => on((c) => api.send(c, { type: what, id })).catch(tell(what === 'queue.now' ? 'Could not send queued message' : 'Could not remove queued message'));
   const sendQueuedNow = useStableCallback((id: string) => queueAct('queue.now', id));
   const removeQueued = useStableCallback((id: string) => queueAct('queue.drop', id));
@@ -71,5 +70,5 @@ export function useConversationActs(input: { readonly shown: string | null; read
     );
   });
 
-  return { stop, forceStop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, saveAsked, declineAsked, resumable, resume };
+  return { stop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, saveAsked, declineAsked, resumable, resume };
 }

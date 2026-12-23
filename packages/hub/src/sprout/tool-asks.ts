@@ -10,20 +10,14 @@
  * the conversation ever holds it. Sprout then names the secret where a
  * connector or a target asks for one.
  */
-import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import type { Db } from '../db/db.ts';
-import { hasSecret, SECRET_NAME } from '../secrets.ts';
-import type { Answer, Ask } from './contract.ts';
-import { questionsOf } from './inbox.ts';
+import { SECRET_NAME } from '../secrets.ts';
 import { registerShowTools } from './show.ts';
 
 /** The server Claude Code knows Sprout's own tools by. */
 export const SPROUT_SERVER = 'sprout';
 export const SECRET_TOOL = 'request_secret';
-/** The secret tool as Claude Code names it in a permission check. */
-export const SECRET_TOOL_ID = `mcp__${SPROUT_SERVER}__${SECRET_TOOL}`;
 
 const SECRET_INPUT = {
   name: z.string().regex(SECRET_NAME).describe('The name the secret is stored under, which a connector or target then names: letters, digits, and _ . : / -'),
@@ -46,36 +40,4 @@ export function sproutServer(admin: boolean): McpServer {
     async (args) => ({ content: [{ type: 'text' as const, text: `Stored as ${args.name}. Name it where a connector or a target asks for its secret.` }] }),
   );
   return server;
-}
-
-/** What a tool call that waits on the person needs from the run. */
-export interface ToolAsks {
-  readonly db: Db;
-  readonly orgId: string;
-  /** Asks the person and waits; undefined when the turn ends first. */
-  readonly ask: (body: Ask) => Promise<Answer | undefined>;
-}
-
-/** The answer to a tool that waits on the person, or undefined for every other tool, which runs as asked. */
-export async function answerTool(name: string, input: Record<string, unknown>, t: ToolAsks): Promise<PermissionResult | undefined> {
-  if (name === 'AskUserQuestion') {
-    const answer = await t.ask({ kind: 'question', questions: questionsOf(input) });
-    if (!answer) return { behavior: 'deny', message: 'The person did not answer.' };
-    return { behavior: 'allow', updatedInput: { ...input, answers: answer.answers ?? {}, ...(answer.note ? { response: answer.note } : {}) } };
-  }
-  if (name === 'ExitPlanMode') {
-    const plan = typeof input['plan'] === 'string' ? input['plan'] : '';
-    const answer = await t.ask({ kind: 'plan', plan });
-    if (!answer?.allow) return { behavior: 'deny', message: answer?.note ? `The person wants the plan changed: ${answer.note}` : 'The person did not take the plan.' };
-    return { behavior: 'allow', updatedInput: input };
-  }
-  if (name === SECRET_TOOL_ID) {
-    const parsed = z.object(SECRET_INPUT).safeParse(input);
-    if (!parsed.success) return { behavior: 'deny', message: `The secret ask is not well formed: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}` };
-    const { name: secret, label, reason } = parsed.data;
-    const answer = await t.ask({ kind: 'secret', name: secret, label, reason, replaces: await hasSecret(t.db, t.orgId, secret) });
-    if (!answer?.saved) return { behavior: 'deny', message: answer?.note ? `The person did not give it: ${answer.note}` : 'The person did not give it. Nothing was stored.' };
-    return { behavior: 'allow', updatedInput: input };
-  }
-  return undefined;
 }

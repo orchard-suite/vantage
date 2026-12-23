@@ -28,6 +28,7 @@ import { quotesToPlainText } from './quotes.ts';
 import { append, appendIn, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
 import { awayTurn, HANDED, handed, handedOf, hostName, type Handed } from './hosted-words.ts';
 import { recordHostedTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
+import { noteSkillUse } from './skills/uses.ts';
 import { bodyOf, onlyShows } from './hosted-events.ts';
 import { tellAway } from './hosted-away.ts';
 import { sessionStart } from './rewind.ts';
@@ -405,8 +406,10 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
 /** Events of one conversation, in the order the host sent them. One the hub took already is passed over; a gap asks the host for what was missed. */
 async function happened(ctx: AppContext, key: Line, conversationId: string, frames: readonly EventFrame[]): Promise<void> {
   const ended: HostedEnd[] = [];
+  const calls: { readonly conv: { readonly id: string; readonly org_id: string; readonly user_id: string }; readonly e: EventBody }[] = [];
   await ctx.db.transaction(async (tx) => {
     ended.length = 0;
+    calls.length = 0;
     const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
     if (!at || !onLine(key, at)) return;
     const o: Sending = { ctx, tx };
@@ -414,6 +417,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
     const done: string[] = [];
     const flush = async (): Promise<void> => {
       await appendIn(tx, at.id, bodies);
+      for (const e of bodies) if (e.kind === 'tool.started') calls.push({ conv: at, e });
       // The shared host runs no hooks of the person's: the hub counts its conversations' pulse itself. A person's own machine counts its own.
       if (key.userId === undefined) await pulseNow(ctx, { orgId: at.org_id, userId: at.user_id }, { conversation: at.id }, sproutEvents(bodies), tx);
       for (const turn of done.splice(0)) await tx.query("update sprout_queue set state = 'done' where conversation_id = $1 and turn = $2", [at.id, turn]);
@@ -492,7 +496,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
     await flush();
     if (at.state === 'open') await keep(tx, at, { n: place, turn: at.turn });
   });
-  // What each ended turn keeps is kept once its end is: outside the host's transaction, so a slow resolve never holds the line.
+  // What each ended turn keeps is kept once its end is: outside the host's transaction, so a slow resolve never holds the line. So is each skill a call used.
+  for (const c of calls) noteSkillUse(ctx, c.conv, c.e);
   for (const t of ended) await settleHostedTurn(ctx, t);
 }
 

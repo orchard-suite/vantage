@@ -48,7 +48,8 @@ export function telemetryEnv(hub: Readonly<Record<string, string | undefined>>):
   };
 }
 
-export type CacheLife = Config['SPROUT_CACHE'];
+/** How long the model keeps a call's cache: an hour, or five minutes. */
+export type CacheLife = '5m' | '1h';
 
 /**
  * How long the model keeps what Claude Code caches. Left alone, Claude Code

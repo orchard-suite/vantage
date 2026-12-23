@@ -94,8 +94,8 @@ export async function forkConversation(ctx: Pick<AppContext, 'db' | 'blob'>, own
   const point = end?.body.kind === 'turn.ended' ? end.body.point : undefined;
   // The point holds only while the session that wrote it is the conversation's own.
   const later = rows.filter((r) => end && Number(r.seq) > Number(end.seq)).map((r) => r.body);
-  // A conversation on a host goes on from the session its host keeps; the hub's own from the one it keeps.
-  const session = source.host === null ? source.session_id : ((await maybe<{ session: string | null }>(ctx.db, 'select session from sprout_hosted where conversation_id = $1', [source.id]))?.session ?? null);
+  // The copy goes on from the session its source's host keeps.
+  const session = (await maybe<{ session: string | null }>(ctx.db, 'select session from sprout_hosted where conversation_id = $1', [source.id]))?.session ?? null;
   if (!end || !point || !session || later.some((b) => (b.kind === 'sent' && b.fresh) || (b.kind === 'rewound' && b.point === null))) throw new HttpError(409, 'that answer cannot be forked');
   const copied = rows
     .filter((r) => Number(r.seq) <= Number(end.seq) && !LEFT.has(r.body.kind))
@@ -106,11 +106,11 @@ export async function forkConversation(ctx: Pick<AppContext, 'db' | 'blob'>, own
     });
   const title = side ? SIDE_CHAT_TITLE : `${source.title} fork`.slice(0, 200);
   // The copy runs where its source does, on the same picks; on a host its first open goes on from the source's session at the point (hosted.ts).
-  const fork = await createConversation(ctx.db, owner, source.model, source.host ?? undefined, source.template ?? undefined);
-  await ctx.db.query('update sprout_conversations set session_id = $2, forked_from = $3, side = $4, effort = $5, persona = $6 where id = $1', [fork.id, source.host === null ? session : null, source.id, side, source.effort, source.persona]);
+  const fork = await createConversation(ctx.db, owner, source.model, source.host, source.template ?? undefined);
+  await ctx.db.query('update sprout_conversations set forked_from = $2, side = $3, effort = $4, persona = $5 where id = $1', [fork.id, source.id, side, source.effort, source.persona]);
   await copyAttachments(ctx.blob, source.id, fork.id);
   await append(ctx.db, fork.id, [...copied, { kind: 'forked', from: source.id, title: source.title, point }, { kind: 'titled', title }, { kind: 'state', state: 'done' }]);
-  return { ...fork, title, session_id: source.host === null ? session : null, forked_from: source.id, side, effort: source.effort, persona: source.persona };
+  return { ...fork, title, forked_from: source.id, side, effort: source.effort, persona: source.persona };
 }
 
 /** How the next turn's session starts: from the latest point gone back to, or the fork's, unless a turn already started after it; `opened`, or a session already opened on a host after it. */

@@ -4,8 +4,7 @@
  * its words or its sources name, resolved for the person through the one
  * resolver (VAN-0005), and the keys among them that wait on the person,
  * whose own question cards the chat draws under the answer (VAN-3142
- * point 4). Both engines call it once a turn ends: the hub's own and a
- * host's. A turn that ended before the hub kept them has them kept once,
+ * point 4). The hub calls it once a host's turn ends. A turn that ended before the hub kept them has them kept once,
  * after the migrations (`backfillTurnThings`). A turn holds one such
  * event however many keepers reach it at once: the keeper checks while it
  * holds the conversation, and the table's index refuses a second.

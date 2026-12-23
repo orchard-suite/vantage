@@ -125,7 +125,9 @@ describe('the chat page', () => {
   });
 
   test('a picture pasted in the box sends with no words: it goes up first, and the message names it and shows it', async () => {
-    const { h } = mount();
+    const { h } = mount({ hosts: { hosts: [], default: { host: 'sandbox' }, shared: { can: ['files'] } } });
+    // The box takes a picture once the hub said where the chat runs.
+    await act(async () => undefined);
     const clipboardData = new DataTransfer();
     clipboardData.items.add(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'shop.png', { type: 'image/png' }));
     await act(async () => void fireEvent.paste(box(), { clipboardData }));

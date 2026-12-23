@@ -163,8 +163,8 @@ export async function sproutAdminData(ctx: AppContext, p: Principal, month: stri
     ),
     db.query<{ open: number; working: number; queued: number; waited: number; turns: number; cut: number; failed: number; read: string; fresh: string }>(
       `select
-         (select count(*)::int from sprout_conversations where org_id = $1 and runner_until > now()) as open,
-         (select count(*)::int from sprout_conversations where org_id = $1 and turn_at is not null) as working,
+         (select count(*)::int from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id where c.org_id = $1 and h.state <> 'closed') as open,
+         (select count(*)::int from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id where c.org_id = $1 and h.turn is not null) as working,
          (select count(*)::int from sprout_queue q join sprout_conversations c on c.id = q.conversation_id where c.org_id = $1 and q.state = 'queued') as queued,
          (select count(*)::int from sprout_queue q join sprout_conversations c on c.id = q.conversation_id where c.org_id = $1 and q.told_at > $2) as waited,
          count(*)::int as turns,

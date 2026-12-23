@@ -38,7 +38,6 @@ function mount(over: { fresh?: boolean; files?: AttachmentStore; side?: string |
       modelPicker={{ models: MODELS, model: '', effort: undefined, onModel: () => undefined, onEffort: () => undefined }}
       onSend={(text) => void seen.sends.push(text)}
       onStop={() => undefined}
-      onForceStop={async () => undefined}
       drafts={createDraftStore()}
       onFreshSession={over.fresh ? () => void seen.fresh++ : undefined}
       {...(over.side !== undefined ? { sideChatDisabledReason: over.side } : {})}

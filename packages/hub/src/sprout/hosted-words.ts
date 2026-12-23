@@ -71,7 +71,7 @@ export interface HandedIn {
 export async function wordsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<string> {
   const [about, told] = [await untoldAbout(tx, at.id), await untoldActs(tx, at.id)];
   const words = withPoints(shared ? expandQuotesForModel(m.text) : quotesToPlainText(m.text), m.points);
-  const said = m.resumes ? resumeText(words, false, await turnSoFar(tx, at.id, m.resumes)) : words;
+  const said = m.resumes ? resumeText(words, await turnSoFar(tx, at.id, m.resumes)) : words;
   const text = [past ?? '', about ? aboutText(about) : '', told ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (!shared || at.job_run !== null) return text;

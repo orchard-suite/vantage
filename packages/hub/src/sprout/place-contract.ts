@@ -1,4 +1,4 @@
-/** Where a person's new chat may run: their own machines, the shared host with a template they hold, or the hub (ORC-0077). */
+/** Where a person's new chat may run: their own machines, or the shared host with a template they hold (ORC-0077). Vantage runs none itself. */
 import type { Ability } from './abilities.ts';
 import type { Background } from './contract.ts';
 
@@ -22,14 +22,16 @@ export interface SproutTemplate {
   readonly discipline?: string;
 }
 
-/** Where a new chat runs: a machine of its person's, or the shared host with a template they hold; an empty host runs in the hub. */
+/** Where a new chat runs: a machine of its person's, or the shared host with a template they hold. */
 export type SproutPlace = { readonly host: string; readonly template?: string };
 
-/** What `SPROUT_HOSTS_API` answers. A new conversation that names neither runs where `default` says, else in the hub, as the assistant every person has. */
+/** What `SPROUT_HOSTS_API` answers. A new conversation that names neither runs where `default` says; with no `default`, `off` says why. */
 export interface SproutHosts {
   readonly hosts: readonly SproutHost[];
-  /** Where a new conversation that names no place runs, when that is not the hub: the person's first machine, or the estate's template on the shared host (ORC-0080). */
+  /** Where a new conversation that names no place runs: the person's first machine, or the estate's template on the shared host (ORC-0080). */
   readonly default?: SproutPlace;
+  /** Why a new conversation that names no place has none: Sprout is off for the person, in plain words, and whom to ask. */
+  readonly off?: string;
   /** The templates the person holds, where the hub runs the shared host. */
   readonly templates?: readonly SproutTemplate[];
   /** Why no template is listed, when the catalog did not answer. */

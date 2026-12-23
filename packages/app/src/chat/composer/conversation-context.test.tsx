@@ -72,7 +72,7 @@ describe('a conversation dropped on the box', () => {
   });
   const box = (files: AttachmentStore, draftKey: string) => (
     <ToastProvider>
-      <ChatComposer draftKey={draftKey} conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} onForceStop={async () => undefined} drafts={drafts} files={files} />
+      <ChatComposer draftKey={draftKey} conversation={conversation} configured roomy={false} onSend={() => true} onStop={() => undefined} drafts={drafts} files={files} hostPicker={{ hosts: [], host: 'sandbox', shared: { can: ['files'] } }} />
     </ToastProvider>
   );
   const drafts = createDraftStore();

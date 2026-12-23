@@ -83,8 +83,10 @@ export interface ChatComposerProps {
   /** Whose draft the box holds: a conversation's id, or the new chat's key. */
   readonly draftKey: string;
   readonly conversation: Conversation | undefined;
-  /** Whether the hub holds a model credential; with none, the box is a bar that says so. */
+  /** Whether Sprout can chat here: the hub runs it, and this chat has a place; with none, the box is a bar that says Sprout is off. */
   readonly configured: boolean;
+  /** Why Sprout is off for the person, and whom to ask, as the hub said. */
+  readonly off?: string | undefined;
   /** The new chat's box is taller. */
   readonly roomy: boolean;
   /** The model and its level, picked under the box; none shows no picker. */
@@ -107,7 +109,6 @@ export interface ChatComposerProps {
   /** The files in each draft; the owner takes them out on a send. */
   readonly files?: AttachmentStore;
   readonly onStop: () => void;
-  readonly onForceStop: () => Promise<unknown>;
   readonly pageKeys?: PageScrollKeys | undefined;
   readonly drafts?: DraftStore;
   /** The box holds a queued message open for editing: a send saves it over the queued one. */
@@ -137,12 +138,12 @@ interface QuestionDrafts {
   readonly answers: Record<string, PendingUserInputDraftAnswer>;
 }
 
-export const NOT_CONFIGURED = 'Sprout has no model to talk to yet';
+export const NOT_CONFIGURED = 'Sprout is off';
 const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
 const NO_ASKS: readonly string[] = [];
-const NOT_CONFIGURED_STATUS = 'Whoever runs this hub can set one up.';
+const NOT_CONFIGURED_STATUS = 'Ask an admin of this hub to turn it on.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, roomy, modelPicker, personaPicker, hostPicker, backgroundCard, onSend, onStop, onForceStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, off, roomy, modelPicker, personaPicker, hostPicker, backgroundCard, onSend, onStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
@@ -154,7 +155,6 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const position = history.key === draftKey ? history.position : null;
   // Once a send was refused as too long, the line under the box follows the draft until it fits.
   const [invalidKey, setInvalidKey] = useState<string | null>(null);
-  const [forcing, setForcing] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   // Where the caret goes once the draft takes a menu pick; dropped as soon as the draft moves on.
   const [caret, setCaret] = useState<{ readonly prompt: string; readonly cursor: number } | null>(null);
@@ -358,11 +358,6 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
     return walk(key === 'arrow-up' ? 'backward' : 'forward');
   };
 
-  const forceStop = (): void => {
-    setForcing(true);
-    void onForceStop().finally(() => setForcing(false));
-  };
-
   if (!configured) {
     return (
       <div className="pb-[calc(var(--dock-inset,env(safe-area-inset-bottom))+0.75rem)]" data-chat-message-box="true">
@@ -371,7 +366,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
             <LockIcon />
             <span className="truncate">{NOT_CONFIGURED}</span>
           </ReadOnlyComposerLead>
-          <ReadOnlyComposerStatus>{NOT_CONFIGURED_STATUS}</ReadOnlyComposerStatus>
+          <ReadOnlyComposerStatus>{off ?? NOT_CONFIGURED_STATUS}</ReadOnlyComposerStatus>
         </ReadOnlyComposerBar>
       </div>
     );
@@ -380,7 +375,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, roomy, m
   const notices: ComposerBannerStackItem[] = [...given];
   const limits = usageLimitsItem(conversation, Date.now(), (id) => setDismissed((d) => new Set(d).add(id)));
   if (limits && !dismissed.has(limits.id)) notices.push(limits);
-  if (stopRequest.asked) notices.push(runStopItem({ id: turn ?? draftKey, unresponsive: stopRequest.unresponsive, forcing, onForceStop: forceStop }));
+  if (stopRequest.asked) notices.push(runStopItem({ id: turn ?? draftKey, unresponsive: stopRequest.unresponsive }));
 
   const lengthMessage = invalidKey === draftKey ? getComposerPromptLengthValidationMessage(prompt) : null;
   const placeholder = answering ? 'Type your own answer, or pick a choice above' : planChanges ? 'Say what to change in the plan' : running ? 'Ask a follow-up' : (suggestion ?? 'Ask Sprout anything');

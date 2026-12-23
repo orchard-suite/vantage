@@ -37,7 +37,6 @@ import { scopesState } from '../scopes/text.ts';
 import { maybe } from '../db/db.ts';
 import { prefsModel, prefsSections } from './settings-prefs.ts';
 import { ownSaved } from '../tracking/saved-query.ts';
-import { sproutConfigured } from '../sprout/credential.ts';
 import { notifyModel } from './settings-notify.ts';
 import { tokensModel } from './settings-tokens.ts';
 import { jobsPage } from './jobs.ts';
@@ -47,7 +46,7 @@ import { jobActsIn } from '../jobs/triage.ts';
 import { levelsOf, spaceSteps } from '../tracking/steps.ts';
 import { spaceSections, spaceSettingsModel } from './space-settings.ts';
 import { layerVersions, workspaceLayer } from '../sprout/layers.ts';
-import { sproutSettings } from '../sprout/settings.ts';
+import { chatsOn, sproutSettings } from '../sprout/settings.ts';
 import { openPersonas } from '../sprout/persona-follow.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { can, overrides } from '../roles.ts';
@@ -97,9 +96,9 @@ export function settingsRoutes(ctx: AppContext): Hono<HubEnv> {
     const set = email ? sprout.people.get(email) : undefined;
     const packs = email ? await holding(ctx.config, email) : undefined;
     const machines = org ? [] : (await hostsOf(ctx.db, { orgId: p.orgId, userId: p.userId })).map((h) => h.machine);
-    const view = prefsModel({ machines, model: { ...(set ? { admin: set.model } : {}), locked: set?.lock ?? false }, ...(packs ? { packs } : {}), org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: sproutConfigured(ctx.config), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
+    const view = prefsModel({ machines, model: { ...(set ? { admin: set.model } : {}), locked: set?.lock ?? false }, ...(packs ? { packs } : {}), org, admin: can(p, 'hub', 'act'), prefs: tier.prefs, sources: tier.sources, hubZone: timeZone(), theme: readerTheme(p), spaces, rows: sample.rows, deputies, today: dayOf(), now: Date.now(), sprout: chatsOn(sprout), deskRead: sprout.deskRead.on, personas: { open: org ? [] : (await openPersonas(ctx, p)).names, org: sprout.persona }, saved, ...(desk ? { desk } : {}) });
     const title = org ? 'Default preferences' : 'General';
-    return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: prefsSections({ org, sprout: sproutConfigured(ctx.config), packs: packs !== undefined }), view: { kind: 'prefs', ...view } }, desk);
+    return sendSettings(ctx, c, p, { title, on: { account: 'preferences' }, sections: prefsSections({ org, sprout: chatsOn(sprout), packs: packs !== undefined }), view: { kind: 'prefs', ...view } }, desk);
   });
 
   app.get('/settings/notifications', async (c) => {

@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { memoryBlobStore } from '../blob/blob.ts';
 import { HttpError } from '../http.ts';
-import { attachmentBlocks, forgetAttachments, holdsAttachments, keepAttachment, servedAs } from './attachments.ts';
+import { forgetAttachments, holdsAttachments, keepAttachment, servedAs } from './attachments.ts';
 import { attachmentKind } from './contract.ts';
-import { userMessage } from './inbox.ts';
 import { namedFile } from '../uploads.ts';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -40,26 +39,13 @@ describe('the files a person sends Sprout', () => {
     expect(text).toMatchObject({ name: 'notes.md', mimeType: 'text/plain' });
   });
 
-  test('reach the model as a picture, a document, and a text document, before the words', async () => {
+  test('are held only by the conversation they were sent in, and go when it does', async () => {
     const blob = memoryBlobStore();
-    const files = [await keepAttachment(blob, 'c1', 'shop.png', 'image/png', PNG), await keepAttachment(blob, 'c1', 'plan.pdf', 'application/pdf', PDF), await keepAttachment(blob, 'c1', 'notes.md', '', new TextEncoder().encode('# Orders'))];
+    const files = [await keepAttachment(blob, 'c1', 'shop.png', 'image/png', PNG), await keepAttachment(blob, 'c1', 'plan.pdf', 'application/pdf', PDF)];
     expect(await holdsAttachments(blob, 'c1', files)).toBe(true);
     expect(await holdsAttachments(blob, 'c2', files)).toBe(false);
-    const blocks = await attachmentBlocks(blob, 'c1', files);
-    const named = (f: { name: string; id: string }) => ({ type: 'text' as const, text: `(The person sent ${f.name}. To attach or save it, send chat:${f.id} as its data.)` });
-    expect(blocks).toEqual([
-      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: Buffer.from(PNG).toString('base64') } },
-      named(files[0]!),
-      { type: 'document', title: 'plan.pdf', source: { type: 'base64', media_type: 'application/pdf', data: Buffer.from(PDF).toString('base64') } },
-      named(files[1]!),
-      { type: 'document', title: 'notes.md', source: { type: 'text', media_type: 'text/plain', data: '# Orders' } },
-      named(files[2]!),
-    ]);
-    expect(userMessage('Compare them', blocks).message.content).toEqual([...blocks, { type: 'text', text: 'Compare them' }]);
-    expect(userMessage('', blocks).message.content).toEqual(blocks);
-    expect(userMessage('Words alone').message.content).toBe('Words alone');
     await forgetAttachments(blob, ['c1']);
-    expect(await attachmentBlocks(blob, 'c1', files.slice(0, 1))).toEqual([{ type: 'text', text: '(The file shop.png is no longer kept.)' }]);
+    expect(await holdsAttachments(blob, 'c1', files)).toBe(false);
   });
 
   test('named as chat:<id> by a write, are read only from the conversation the write comes from', async () => {

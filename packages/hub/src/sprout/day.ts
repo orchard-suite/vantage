@@ -24,7 +24,7 @@ export async function dayOfPerson(ctx: AppContext, userId: string, sent: string 
 }
 
 /** Today's conversation for the person, found or made now. */
-export async function today(ctx: AppContext, owner: Owner, model: string, zone: string | undefined, place: { readonly host?: string; readonly template?: string } = {}): Promise<{ readonly row: ConversationRow; readonly made: boolean }> {
+export async function today(ctx: AppContext, owner: Owner, model: string, zone: string | undefined, place: { readonly host: string; readonly template?: string }): Promise<{ readonly row: ConversationRow; readonly made: boolean }> {
   const day = await dayOfPerson(ctx, owner.userId, zone);
   return dayConversation(ctx.db, owner, model, day, dayTitle(day), place);
 }

@@ -304,7 +304,7 @@ async function seed(t: TestApp): Promise<void> {
   await seedJournal(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedShowcases(t, (h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);
   await seedConnectors(t, (h, m, path, b) => call(t, h, m, path, b), ada);
-  await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, 'Ada Example', spend);
+  await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, spend);
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
   await seedOrders((h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-orders'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key, done: keys[1]! }, 'comet');

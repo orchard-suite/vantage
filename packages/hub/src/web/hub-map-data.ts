@@ -14,7 +14,7 @@ import { orgPublications } from '../publishing/repo.ts';
 import { governance, type Governance } from '../governance/model.ts';
 import type { LoadView } from '../load/view.ts';
 import { loadCopy } from '../load/kept.ts';
-import { sproutConfigured } from '../sprout/credential.ts';
+import { chatsOn, sproutSettings } from '../sprout/settings.ts';
 import { acts } from '../models/agent-acts.ts';
 import { monthStart } from '../day.ts';
 import { actsByDay, ADMIN_ACTS, health, type Acts, type Health } from './hub-health.ts';
@@ -108,7 +108,7 @@ export async function hubFacts(ctx: AppContext, orgId: string, reader: string, s
     tokens: { total: tokens, forever, idle },
     jobs: { installs, failed: failedJobs },
     notices,
-    sprout: { on: sproutConfigured(ctx.config), people: sproutPeople },
+    sprout: { on: chatsOn(await sproutSettings(ctx.db, orgId)), people: sproutPeople },
     scopes: Object.fromEntries(scopeRows.map((r) => [r.kind, r.n])),
     workspaces: { total: spaces, loose },
     registries,

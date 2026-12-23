@@ -1,3 +1,4 @@
+import { SHARED_HOST } from './hosts.ts';
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -12,7 +13,7 @@ describe("Sprout's door into the hub", () => {
     const me = await t.bearer('author');
     const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
     const owner = { orgId: me.principal.orgId, userId: me.principal.userId };
-    const c = await createConversation(t.ctx.db, owner, '');
+    const c = await createConversation(t.ctx.db, owner, '', SHARED_HOST);
     const door = sproutDoor(t.ctx, (await sproutPrincipal(t.ctx.db, owner.userId, c.id))!, [], async () => 'never asked');
     const [client, server] = InMemoryTransport.createLinkedPair();
     await door.server.connect(server);

@@ -1,9 +1,11 @@
 /** Orders (VAN-5049): what a person asked for is kept on the hub, a plain check carries it, and it wakes the conversation that wrote it. */
+import { SHARED_HOST } from '../sprout/hosts.ts';
 import { describe, expect, test } from 'bun:test';
 import { world, type TestOptions } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createConversation } from '../sprout/store.ts';
+import { chatsOn, placeChats } from '../sprout/testing.ts';
 import { findItem } from './access.ts';
 import { itemTransaction } from './feed.ts';
 import { kindNamed } from './kinds.ts';
@@ -301,7 +303,7 @@ describe('an order wakes the conversation that wrote it', () => {
 
   test('a Sprout conversation takes the news as a message from the hub', async () => {
     const w = await seeded({ env: SPROUT });
-    const chat = await createConversation(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'claude-model');
+    const chat = await createConversation(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'claude-model', SHARED_HOST);
     await w.order({ ...w.p, conversation: chat.id }, [w.one]);
     await w.pass();
     const queued = await w.t.ctx.db.query<{ text: string; scheduled: boolean }>('select text, scheduled from sprout_queue where conversation_id = $1', [chat.id]);
@@ -310,8 +312,9 @@ describe('an order wakes the conversation that wrote it', () => {
   });
 
   test("once that conversation rolled into history, or when no conversation wrote the order, the news goes to the person's conversation of the day", async () => {
-    const w = await seeded({ env: SPROUT });
-    const chat = await createConversation(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'claude-model');
+    const w = await seeded(chatsOn({ env: SPROUT }));
+    await placeChats(w.t.ctx);
+    const chat = await createConversation(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'claude-model', SHARED_HOST);
     await w.t.ctx.db.query("update sprout_conversation_rows set day = '2026-01-02' where id = $1", [chat.id]);
     await w.order({ ...w.p, conversation: chat.id }, [w.one]);
     await w.pass();

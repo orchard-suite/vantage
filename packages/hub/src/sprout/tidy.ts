@@ -13,7 +13,7 @@
  *
  * A pinned conversation, one snoozed to come back, one at work or with a
  * message waiting, and one that holds an item's claim are left alone.
- * Every statement picks and marks in one go, so two copies of the engine
+ * Every statement picks and marks in one go, so two copies of the worker
  * never both act on a conversation.
  */
 import type { Db } from '../db/db.ts';

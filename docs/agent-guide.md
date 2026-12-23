@@ -6282,8 +6282,8 @@ Start card on the item it blocks, and the person decides with one press
 A run is one working session of one agent: on a laptop your session,
 however it reaches the hub and however often its connection drops, over
 plain HTTP the `X-Vantage-Run` header, else the MCP session the hub's
-door names each connection with as it starts. Sprout in the hub is one
-run for each conversation. A session is a run from
+door names each connection with as it starts. A Sprout conversation is
+one run, wherever its host runs it. A session is a run from
 its first moment, before it touches an item. Every item event an agent
 makes names its run; a person's own act names none. So a session's work
 reads as that session, never as the person, and two sessions read as two
@@ -6558,7 +6558,9 @@ same rows, so a chart and an insight never disagree.
 
 ### Shaping Sprout
 
-Sprout is the agent inside the hub. An estate shapes it in two ways:
+Sprout is the hub's assistant. Each conversation runs in a sandbox on
+the shared host, on the estate's agent template, or on a machine of its
+person's; the hub itself runs none. An estate shapes it in two ways:
 what it is told, and the skills it may load.
 
 #### Its instructions

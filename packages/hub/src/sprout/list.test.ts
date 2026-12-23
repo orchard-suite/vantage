@@ -1,19 +1,21 @@
 import { describe, expect, test } from 'bun:test';
+import { chatsOn, placeChats } from './testing.ts';
 import { createLive } from '../live.ts';
 import { bare } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { forkPath, SPROUT_API, SPROUT_SEARCH_API, type ConversationMatch, type ConversationSummary, type EventBody } from './contract.ts';
-import type { SproutEngine } from './engine.ts';
+import type { SproutChats } from './chats.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, listConversations, SPROUT_PERSON_PREFIX } from './store.ts';
 
 const ANA = { 'x-forwarded-user': 'ana@example.com' };
 const BEN = { 'x-forwarded-user': 'ben@example.com' };
 
-const idle: SproutEngine = { wake: async () => undefined, control: async () => undefined, start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
+const idle: SproutChats = { wake: async () => undefined, control: async () => undefined };
 
 async function hub() {
-  const t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
-  const app = createHubApp(t.ctx, { sprout: { engine: idle, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
+  const t = await bare(chatsOn({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } }));
+  await placeChats(t.ctx);
+  const app = createHubApp(t.ctx, { sprout: { chats: idle, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;
   const call = async <T = Record<string, unknown>>(as: Record<string, string>, path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: T }> => {
     const res = await app.request(path, { method, headers: { ...as, origin, 'content-type': 'application/json' }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
@@ -110,7 +112,7 @@ describe("a conversation's place in the list", () => {
     const h = await hub();
     const c = await h.start();
     await append(h.t.ctx.db, c.id, [{ kind: 'titled', title: 'Shop' }, ...answered('m1', 't1', 'The shop sells lanterns.')]);
-    await h.t.ctx.db.query("update sprout_conversations set session_id = 'harbor-session' where id = $1", [c.id]);
+    await h.t.ctx.db.query("update sprout_hosted set session = 'harbor-session' where conversation_id = $1", [c.id]);
     const fork = (await h.call<ConversationSummary>(ANA, forkPath(c.id), 'POST', { turn: 't1' })).body;
     expect(fork.forkedFrom).toBe(c.id);
     expect(fork.side).toBeUndefined();

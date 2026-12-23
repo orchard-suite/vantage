@@ -196,7 +196,7 @@ export type EventBody =
   | { readonly kind: 'task.started'; readonly task: string; readonly description: string; readonly call?: string; readonly background: boolean }
   | { readonly kind: 'task.ended'; readonly task: string; readonly status: 'completed' | 'failed' | 'stopped'; readonly summary: string }
   | { readonly kind: 'compacted'; readonly trigger: 'manual' | 'auto'; readonly before: number; readonly after?: number }
-  /** The engine copy that ran the turn stopped, or died, and another went on with it (VAN-5033 point 7). `stopping`: the copy was told to stop and handed the turn over, so Sprout goes on from where it was. `lost`: the copy died, so Sprout begins the answer again. */
+  /** In a chat from when the hub ran chats itself (VAN-5033, retired): the engine copy that ran the turn stopped, or died, and another went on with it (point 7). `stopping`: the copy was told to stop and handed the turn over, so Sprout goes on from where it was. `lost`: the copy died, so Sprout begins the answer again. */
   | { readonly kind: 'turn.moved'; readonly turn: string; readonly why: TurnMove }
   | {
       readonly kind: 'turn.ended';
@@ -262,7 +262,7 @@ export type Send =
   /** Every comment the person holds on a page (VAN-5068), as one message with their pictures; `note` goes before them. */
   | { readonly type: 'comments'; readonly page: string; readonly note?: string | undefined; readonly zone?: string | undefined }
   /** Stops the answer under way; `force` lets Claude Code go when a stop did not end it. */
-  | { readonly type: 'stop'; readonly force?: boolean | undefined }
+  | { readonly type: 'stop' }
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
   /** The person's click on a held act's card: Send lets that one act through, Cancel drops it. */
   | { readonly type: 'act'; readonly act: string; readonly send: boolean }
@@ -317,8 +317,8 @@ export interface ConversationSummary {
   readonly side?: true;
   /** Its person's conversation for this day (YYYY-MM-DD in their zone), where Sprout is their chief of staff; a one-off has none. */
   readonly day?: string;
-  /** The machine it runs on, by the name its person gave it (ORC-0077); one with none runs in the hub. */
-  readonly host?: string;
+  /** The machine it runs on, by the name its person gave it, or the shared host (ORC-0077). */
+  readonly host: string;
   /** The agent it runs in, as its host names it; one with none is Sprout's own. */
   readonly template?: string;
 }

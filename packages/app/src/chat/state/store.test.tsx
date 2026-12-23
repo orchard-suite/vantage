@@ -10,7 +10,7 @@ withDom();
 
 /** Longer than a frame: what a store was sent is published by then. */
 
-const summary = (over: Partial<ConversationSummary> = {}): ConversationSummary => ({ id: 'c1', title: 'The shop', state: 'done', model: 'harbor-large', createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z', seq: 0, ...over });
+const summary = (over: Partial<ConversationSummary> = {}): ConversationSummary => ({ id: 'c1', title: 'The shop', state: 'done', model: 'harbor-large', host: 'sandbox', createdAt: '2026-01-05T09:00:00.000Z', updatedAt: '2026-01-05T09:00:00.000Z', seq: 0, ...over });
 
 describe("a conversation's store", () => {
   test('listens only while read, tells its readers once a frame, and comes back from the place it holds', async () => {

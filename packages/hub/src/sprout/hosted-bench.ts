@@ -14,8 +14,7 @@ import { putSecret } from '../secrets.ts';
 import { world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
-import type { Control, SproutEngine } from './engine.ts';
-import { withHosts } from './hosted-engine.ts';
+import { hostedChats } from './chats.ts';
 import { commandsAfter } from './hosted.ts';
 import { sharedLine, type HostKey, type Line } from './hosts.ts';
 import { CONVERSATION_CHANNEL_PREFIX, eventsAfter, SPROUT_PERSON_PREFIX } from './store.ts';
@@ -32,13 +31,6 @@ type Headers = Record<string, string>;
 export interface Answer {
   readonly status: number;
   readonly body: Record<string, unknown>;
-}
-
-/** The hub's own engine, which only records what reaches it: a conversation on a machine never does. */
-function recorder(): SproutEngine & { readonly woken: string[]; readonly controls: { id: string; c: Control }[] } {
-  const woken: string[] = [];
-  const controls: { id: string; c: Control }[] = [];
-  return { woken, controls, wake: async (id) => void woken.push(id), control: async (id, c) => void controls.push({ id, c }), start: async () => undefined, stop: async () => undefined, size: () => 0, load: () => ({ working: 0, warm: 0, slots: 0 }) };
 }
 
 /** A machine's line to the hub, with a host at its end. */
@@ -155,9 +147,7 @@ const sharing = world(
 export async function hostBench(o: { readonly bare?: boolean; readonly shared?: boolean; readonly meter?: Meter } = {}) {
   // No model credential: a conversation on a machine needs none of the hub's.
   const t = await (o.bare ? bare : o.shared ? sharing : named)({ ...(o.meter ? { meter: o.meter } : {}), ...(o.shared ? { fetch: catalog } : {}) });
-  const inner = recorder();
-  const engine = withHosts(t.ctx, inner, { sweep: false });
-  const app = createHubApp(t.ctx, { sprout: { engine, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
+  const app = createHubApp(t.ctx, { sprout: { chats: hostedChats(t.ctx), conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX) } });
   const origin = originOf(t);
   const call = caller(app, origin);
   const { ids, orgId, runtime } = t.made;
@@ -273,5 +263,5 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
     (input, init) =>
       // The test hub signs a person in by its proxy's header, so the listener's token gives way to it.
       Promise.resolve(app.request(new URL(input).pathname, { ...init, headers: { ...Object.fromEntries([...new Headers(init?.headers)].filter(([k]) => k !== 'authorization')), ...as, origin } }));
-  return { t, orgId, inner, call, runtime, key, allow, name, open, say, events, when, said, kinds, waiting, ended, connect, close, fetchAs };
+  return { t, orgId, call, runtime, key, allow, name, open, say, events, when, said, kinds, waiting, ended, connect, close, fetchAs };
 }

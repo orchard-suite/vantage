@@ -10,10 +10,7 @@ import { setTimeZone } from './day.ts';
 import { setHubDay } from './db/hub-day.ts';
 import { createLogger, type Logger } from './log.ts';
 import { startTelemetry } from './telemetry.ts';
-import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeCards, observeOrders, observePlans, observeSpend, observeSproutMeasures, observeSprout } from './metrics.ts';
-import { line } from './sprout/slots.ts';
-import { createSproutEngine } from './sprout/engine.ts';
-import { withHosts } from './sprout/hosted-engine.ts';
+import { createHubMetrics, observeIndex, observeProcess, observeQueue, observeCards, observeOrders, observePlans, observeSpend, observeSproutMeasures } from './metrics.ts';
 import { sproutUpkeep } from './sprout/upkeep.ts';
 import { connectPostgres, type PoolOptions } from './db/postgres.ts';
 import { hubTotal, kindOf, PER_CORE, shareOf, type Role } from './db/shares.ts';
@@ -62,9 +59,8 @@ const HELP = `vantage-hub <command>
 
   web       Serve the hub (adds an in-process worker when WORKER_EMBEDDED=true; it
             stalls requests while it renders, so run worker beside it instead)
-  worker    Run the render, connector, publication, and maintenance worker
-  engine    Run Sprout's sessions: SPROUT_SLOTS of them at once, each a Claude
-            Code process (web runs them itself only when SPROUT_EMBEDDED=true)
+  worker    Run the render, connector, publication, and maintenance worker,
+            and Sprout's upkeep
   migrate   Apply pending database migrations and exit
   restore <dump>
             Load a nightly dump (.sql or .sql.gz) into an empty database, count
@@ -84,8 +80,18 @@ export interface HubContext extends AppContext {
   close(): Promise<void>;
 }
 
+/** Runs the worker, and what it keeps up for Sprout beside its jobs (sprout/upkeep.ts), until `stops` end them. */
+async function runWorker(ctx: AppContext, stops: (() => Promise<void>)[]): Promise<void> {
+  const worker = createWorker(ctx);
+  await worker.start();
+  stops.push(() => worker.stop());
+  const upkeep = sproutUpkeep(ctx);
+  await upkeep.start();
+  stops.push(() => upkeep.stop());
+}
+
 /** The commands that serve people, agents, and jobs: each statement and wait has its caller's limit. A command that runs once, such as a release's migrate, keeps its own. */
-const LIMITED: ReadonlySet<string> = new Set(['web', 'worker', 'engine']);
+const LIMITED: ReadonlySet<string> = new Set(['web', 'worker']);
 
 /** The limits of the work running now, by its kind; work of no kind, or one that waits on purpose, has the longest. */
 function limitsOf(config: Config): Pick<PoolOptions, 'limits' | 'backstopMs'> {
@@ -96,10 +102,10 @@ function limitsOf(config: Config): Pick<PoolOptions, 'limits' | 'backstopMs'> {
   return { backstopMs: longest.statementMs, limits: () => byArea.get(currentWork()?.area as (typeof AREAS)[number]) ?? longest };
 }
 
-/** The roles a serving command plays: a web that runs its worker or its engine itself plays theirs too. */
+/** The roles a serving command plays: a web that runs its worker itself plays its part too. */
 function rolesOf(config: Config, cmd: string): Role[] {
-  if (cmd === 'worker' || cmd === 'engine') return [cmd];
-  return ['web', ...(config.WORKER_EMBEDDED ? (['worker'] as const) : []), ...(config.SPROUT_EMBEDDED ? (['engine'] as const) : [])];
+  if (cmd === 'worker') return [cmd];
+  return ['web', ...(config.WORKER_EMBEDDED ? (['worker'] as const) : [])];
 }
 
 /** A serving command's share of the hub's connections, split among its kinds of caller; a command that runs once takes DB_POOL. */
@@ -220,7 +226,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   const ctx = await buildContext(config, log, cmd === 'restore' ? 'migrate' : cmd);
   // A process that serves or works says how it is each minute; what it noted is stored before it stops.
-  if (cmd === 'web' || cmd === 'worker' || cmd === 'engine') sampleProcess(ctx.load.ledger, cmd);
+  if (cmd === 'web' || cmd === 'worker') sampleProcess(ctx.load.ledger, cmd);
   // Run last to first: what a command adds stops before the context it works in closes.
   const stops: (() => Promise<void>)[] = [() => ctx.close()];
   const shutdown = async (signal: string): Promise<void> => {
@@ -283,21 +289,7 @@ export async function main(argv: string[]): Promise<number> {
       await syncBroker(ctx.db, config);
       await syncCatalogPush(ctx.db, config);
       await syncIndexPush(ctx.db, config);
-      const worker = createWorker(ctx);
-      await worker.start();
-      stops.push(() => worker.stop());
-      return await new Promise<number>(() => undefined);
-    }
-    case 'engine': {
-      // Sprout's sessions run here, apart from the pages people read (VAN-5033).
-      const engine = withHosts(ctx, createSproutEngine(ctx), { sweep: true });
-      observeSprout(engine.load, () => line(gaugeDb(ctx.db, ctx.load)));
-      await engine.start();
-      stops.push(() => engine.stop());
-      // A new version of the estate's instructions is checked, and its skills read, where Sprout runs (VAN-5042 points 14 and 16).
-      const checks = sproutUpkeep(ctx);
-      await checks.start();
-      stops.push(() => checks.stop());
+      await runWorker(ctx, stops);
       return await new Promise<number>(() => undefined);
     }
     case 'web': {
@@ -313,12 +305,8 @@ export async function main(argv: string[]): Promise<number> {
       log.info('hub.index', { target: config.INDEX_TARGET ?? null });
       const lifecycle: Lifecycle = { draining: false };
       const live = createLive(ctx.db, log);
-      // A web copy holds the engine's front; it runs sessions itself only where one process is the whole hub.
+      // Sprout's conversations run on their hosts: a web copy only hands each its messages, stops, and answers.
       const sprout = sproutParts(ctx);
-      if (config.SPROUT_EMBEDDED) observeSprout(sprout.engine.load, () => line(gaugeDb(ctx.db, ctx.load)));
-      await sprout.engine.start();
-      const checks = config.SPROUT_EMBEDDED ? sproutUpkeep(ctx) : undefined;
-      await checks?.start();
       // This release's browser files go where every copy reads them before this copy takes a request,
       // so no release takes an open page's code away, and no copy lacks a newer page's.
       try {
@@ -328,11 +316,7 @@ export async function main(argv: string[]): Promise<number> {
         log.warn('hub.release-files.failed', { error: err as Error });
       }
       const app = createHubApp(ctx, { oidc, live, lifecycle, sprout });
-      if (config.WORKER_EMBEDDED) {
-        const worker = createWorker(ctx);
-        await worker.start();
-        stops.push(() => worker.stop());
-      }
+      if (config.WORKER_EMBEDDED) await runWorker(ctx, stops);
       // A request body may be as large as the largest file an item takes, streamed (FILE_MAX).
       const server = Bun.serve({ port: config.PORT, fetch: app.fetch, idleTimeout: 0, maxRequestBodySize: FILE_MAX + 1024 ** 2 });
       // Drain: fail readiness so new requests go elsewhere, end the live streams so their
@@ -342,8 +326,6 @@ export async function main(argv: string[]): Promise<number> {
         log.info('hub.drain.start', { drainSeconds: config.DRAIN_SECONDS, graceSeconds: config.SHUTDOWN_GRACE_SECONDS });
         await sleep(config.DRAIN_SECONDS * 1000);
         const streams = live.closeAll() + sprout.conversations.closeAll() + sprout.lists.closeAll();
-        await sprout.engine.stop();
-        await checks?.stop();
         const finished = await Promise.race([server.stop(false).then(() => true), sleep(config.SHUTDOWN_GRACE_SECONDS * 1000).then(() => false)]);
         if (!finished) await server.stop(true);
         log.info('hub.drain.end', { streams, finished, pending: server.pendingRequests });

@@ -10,7 +10,6 @@ import type { AppContext } from '../context.ts';
 import { pickModel } from './model-pick.ts';
 import type { CommentRow } from '../comments.ts';
 import type { About } from './contract.ts';
-import { sproutConfigured } from './credential.ts';
 import { advance } from './hosted.ts';
 import { placeOfPerson } from './start.ts';
 import { append, createConversation, enqueue } from './store.ts';
@@ -47,19 +46,19 @@ export function commentAbout(c: Pick<CommentRow, 'id' | 'text' | 'reply_to' | 'v
  * Opens a conversation for the comment's author, where a conversation of
  * theirs that names no place runs (start.ts), and sends it the comment,
  * when the comment calls Sprout and a person wrote it. Answers the
- * conversation's id, or none: where Sprout runs nowhere for them, as in a
- * hub with no model and no sandbox for them, the comment stays as it is.
+ * conversation's id, or none: where Sprout has no place for them, the
+ * comment stays as it is.
  */
 export async function askSproutFromComment(ctx: AppContext, author: { readonly orgId: string; readonly userId: string; readonly agent?: string | undefined }, c: CommentRow, at: CommentPlace): Promise<string | undefined> {
   if (author.agent || !CALLS_SPROUT.test(c.text)) return undefined;
   const owner = { orgId: author.orgId, userId: author.userId };
   const found = await placeOfPerson(ctx, owner);
-  if (!found || (found.place.host === undefined && !sproutConfigured(ctx.config))) return undefined;
+  if (!found) return undefined;
   const { p, place } = found;
   const row = await createConversation(ctx.db, owner, (await pickModel(ctx, p, { template: place.template?.name })).model, place.host, place.template?.name);
   await append(ctx.db, row.id, [{ kind: 'about', about: commentAbout(c, at) }]);
   await enqueue(ctx.db, row.id, c.text);
-  // A host hears it now; the hub's own engine wakes on the message.
+  // Its host hears it now.
   await advance(ctx, row.id);
   ctx.log.info('sprout.comment.asked', { conversationId: row.id, commentId: c.id });
   return row.id;

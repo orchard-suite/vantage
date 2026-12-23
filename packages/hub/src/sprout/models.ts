@@ -50,7 +50,7 @@ export function claudeModels(ctx: AppContext): ListModels {
     async function* nothing(): AsyncGenerator<SDKUserMessage> {
       await held;
     }
-    const q = query({ prompt: nothing(), options: { tools: [], settingSources: [], cwd, env: processEnv(home, credentialEnv(ctx.config, key), process.env, ctx.config.SPROUT_CACHE) } });
+    const q = query({ prompt: nothing(), options: { tools: [], settingSources: [], cwd, env: processEnv(home, credentialEnv(ctx.config, key), process.env, '5m') } });
     try {
       return (await q.supportedModels()).map(sproutModelOf);
     } finally {

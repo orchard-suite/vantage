@@ -18,7 +18,7 @@ const NOW = Date.now();
 export const at = (minutesAgo: number): string => new Date(NOW - minutesAgo * 60_000).toISOString();
 export const ahead = (minutes: number): string => new Date(NOW + minutes * 60_000).toISOString();
 
-export const c = (id: string, title: string, over: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title, state: 'done', model: 'harbor-large', createdAt: at(600), updatedAt: at(60), seq: 0, ...over });
+export const c = (id: string, title: string, over: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title, state: 'done', model: 'harbor-large', host: 'sandbox', createdAt: at(600), updatedAt: at(60), seq: 0, ...over });
 
 export const LIST = [
   c('dock', 'Dock schedule', { pinnedAt: at(300) }),

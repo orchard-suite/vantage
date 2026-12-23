@@ -3,7 +3,7 @@
  * conversation so far (ORC-0063, Design): the hub's record is what a
  * session is rebuilt from, and the files its host kept, the agent's own
  * session among them, are a speed-up. A session the host let go, a
- * sandbox that was lost, a chat the hub's own engine began, and an agent
+ * sandbox that was lost, a chat the hub ran itself before it ran none, and an agent
  * that cannot read its old session all open a session that knows nothing;
  * its first message carries what was said before, as the person still
  * sees it. What a person went back past, and what came before they began

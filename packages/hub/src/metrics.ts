@@ -9,7 +9,6 @@ import { metrics, type Counter, type Histogram, type Meter } from '@opentelemetr
 import type { Db } from './db/db.ts';
 import { HUB_VERSION } from './version.ts';
 import { spendByPerson } from './revise/usage.ts';
-import type { Line } from './sprout/slots.ts';
 import { measureCounts } from './sprout/measures.ts';
 import { monthStart } from './day.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
@@ -45,20 +44,10 @@ export interface HubMetrics {
   readonly sproutCost: Counter;
   /** One per Sprout turn a limit cut short, by `limit` (steps, cost, allowance) (VAN-5033). */
   readonly sproutLimited: Counter;
-  /** One per Sprout turn that moved to another engine copy and went on, by `why` (stopping, lost) (VAN-5033 point 7). */
-  readonly sproutMoved: Counter;
   /** Conversations opened, by where from: a card's item, a job's run, or a new chat (VAN-5039). */
   readonly sproutOpened: Counter;
-  /** One per Sprout turn the stops and deaths of engine copies cut short. */
-  readonly sproutCut: Counter;
-  /** One per tool call a Sprout turn makes, by `outcome` (ok, error). */
-  readonly sproutTools: Counter;
   /** One per step of an act held for its person's Send, by `outcome` (held, sent, cancelled, failed) and `via` (hub, gate). */
   readonly sproutActs: Counter;
-  /** How long a message waited before a Sprout turn took it. */
-  readonly sproutQueueTime: Histogram;
-  /** How long a Sprout turn ran before its answer's first word. */
-  readonly sproutFirstWord: Histogram;
   /** How long a hosted conversation's opening ask waited for a ready host, by `host` (machine, shared) and `template`. */
   readonly sproutHostReady: Histogram;
   /** How long a hosted conversation's opening ask waited for the agent's first word, by `host` and `template`. */
@@ -181,13 +170,8 @@ export function createHubMetrics(meter: Meter = hubMeter()): HubMetrics {
     sproutTurnTime: meter.createHistogram('vantage.sprout.turn.duration', { unit: 's', description: 'How long a Sprout turn ran, by result.' }),
     sproutCost: meter.createCounter('vantage.sprout.cost', { unit: 'USD', description: "What Sprout's turns cost on the organization's model API, by model." }),
     sproutLimited: meter.createCounter('vantage.sprout.turns.limited', { description: 'Sprout turns a limit cut short, by the limit: steps, the cost of one turn, or what its person or the organization had left.' }),
-    sproutMoved: meter.createCounter('vantage.sprout.turns.moved', { description: 'Sprout turns that moved to another engine copy and went on, by why: stopping (their copy was told to stop and handed them over) or lost (their copy died, and the answer began again).' }),
-    sproutOpened: meter.createCounter('vantage.sprout.conversations.opened', { description: 'Sprout conversations opened, by where from: item (Ask on an Inbox card), step (the Sprout button of a step), run (Ask on a job run), start (Start on an item: its run), host (a chat on a machine its person named), shared (a chat on the shared host), day (the conversation for the day, at its first message), or new (a new chat).' }),
-    sproutCut: meter.createCounter('vantage.sprout.turns.cut', { description: 'Sprout turns cut short because engine copies stopped or died under them: they moved more times than a turn may, and ended as failed. A deploy leaves this at zero.' }),
-    sproutTools: meter.createCounter('vantage.sprout.tools', { description: 'Tool calls Sprout turns made, by result.' }),
+    sproutOpened: meter.createCounter('vantage.sprout.conversations.opened', { description: 'Sprout conversations opened, by where from: item (Ask on an Inbox card), step (the Sprout button of a step), run (Ask on a job run), start (Start on an item: its run), host (a chat on a machine its person named), shared (a new chat on the shared host), or day (the conversation for the day, at its first message).' }),
     sproutActs: meter.createCounter('vantage.sprout.acts', { description: "Acts Sprout made that waited for their person's Send, by result and by whose tool." }),
-    sproutQueueTime: meter.createHistogram('vantage.sprout.queue.time', { unit: 's', description: 'How long a message waited before a Sprout turn took it.' }),
-    sproutFirstWord: meter.createHistogram('vantage.sprout.first_word', { unit: 's', description: "How long a Sprout turn ran before its answer's first word." }),
     sproutHostReady: meter.createHistogram('vantage.sprout.host.ready', { unit: 's', description: "How long a hosted conversation's opening ask waited for a ready host, by kind of host and template.", advice: { explicitBucketBoundaries: START_SECONDS } }),
     sproutHostFirstWord: meter.createHistogram('vantage.sprout.host.first_word', { unit: 's', description: "How long a hosted conversation's opening ask waited for the agent's first word, by kind of host and template.", advice: { explicitBucketBoundaries: START_SECONDS } }),
     liveSessions: meter.createCounter('vantage.live.sessions', { description: "Live sessions the hub asked the runtime's gate for, by result." }),
@@ -292,15 +276,6 @@ export function observeQueue(db: Db, lanes: readonly Lane[], meter: Meter = hubM
   });
 }
 
-/** What one engine copy holds now. */
-export interface EngineLoad {
-  /** Sessions with a turn running. */
-  readonly working: number;
-  /** Sessions kept warm between turns. */
-  readonly warm: number;
-  readonly slots: number;
-}
-
 /**
  * Reports what each person spent on the model, in US dollars, at each
  * export: today and this month, by `user` (the person's id) and `span`.
@@ -398,36 +373,4 @@ export function observeSproutMeasures(db: Db, meter: Meter = hubMeter()): void {
       if (c.monthPeople) r.observe(cost, c.monthUsd / c.monthPeople, { org });
     }
   }, [people, turns, acts, cost]);
-}
-
-/**
- * Reports Sprout's engine at each export (VAN-5033 point 9): the sessions
- * this copy holds and its free slots, and the line every copy lets in
- * from, its depth and how long its oldest turn has waited.
- */
-export function observeSprout(load: () => EngineLoad, queue: () => Promise<Line>, meter: Meter = hubMeter()): void {
-  const sessions = meter.createObservableGauge('vantage.sprout.sessions', { description: 'Sprout sessions this engine copy holds, by state: working (a turn runs) or warm (kept between turns).' });
-  const free = meter.createObservableGauge('vantage.sprout.slots.free', { description: 'Slots this engine copy has free for a new session.' });
-  meter.addBatchObservableCallback(
-    (r) => {
-      const l = load();
-      r.observe(sessions, l.working, { state: 'working' });
-      r.observe(sessions, l.warm, { state: 'warm' });
-      r.observe(free, Math.max(0, l.slots - l.working - l.warm));
-    },
-    [sessions, free],
-  );
-  const depth = meter.createObservableGauge('vantage.sprout.queue.depth', { description: 'Sprout turns waiting to be let in: every slot is taken, or their person runs as many as one person may.' });
-  const wait = meter.createObservableGauge('vantage.sprout.queue.wait', { unit: 's', description: 'How long the oldest waiting Sprout turn has waited.' });
-  const orphans = meter.createObservableGauge('vantage.sprout.turns.orphaned', { description: 'Sprout turns no engine copy runs: their copy stopped or died, and none has taken them up yet. Above zero for more than a moment, a conversation reads as working with nobody working it.' });
-  meter.addBatchObservableCallback(
-    async (r) => {
-      const l = await queue().catch(() => undefined);
-      if (!l) return;
-      r.observe(depth, l.depth);
-      r.observe(wait, l.waitSeconds);
-      r.observe(orphans, l.orphans);
-    },
-    [depth, wait, orphans],
-  );
 }

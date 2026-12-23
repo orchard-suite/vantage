@@ -4,7 +4,7 @@ import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts
 import { adjacentAfterRemoval, deriveShelves, partitionList } from './sections.ts';
 
 const NOW = '2026-03-09T12:00:00.000Z';
-const conversation = (id: string, more: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: id, state: 'done', model: 'harbor-large', createdAt: '2026-03-09T10:00:00.000Z', updatedAt: '2026-03-09T10:00:00.000Z', seq: 1, ...more });
+const conversation = (id: string, more: Partial<ConversationSummary> = {}): ConversationSummary => ({ id, title: id, state: 'done', model: 'harbor-large', host: 'sandbox', createdAt: '2026-03-09T10:00:00.000Z', updatedAt: '2026-03-09T10:00:00.000Z', seq: 1, ...more });
 
 // The day is read in the hub's zone, which a frame test in the same process may have set to its reader's.
 beforeEach(() => setTimeZone('UTC'));

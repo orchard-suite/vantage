@@ -1,29 +1,14 @@
 {
   "kernel": {
-    "member": "1d8adcff3bfd92c4",
-    "admin": "bd1911dd2a3ac746",
-    "outside": "7d61548ba04f7db6",
-    "standing": "84377ed77b1c8946",
-    "layers": "09f4b9c30b36fc7d",
-    "chief": "9f44a994b573ed10",
-    "sandbox": "dab6910c67e52623",
-    "sandboxWeb": "b599952f002a24f0"
+    "member": "dab6910c67e52623",
+    "admin": "2fdd3fc33f4a5a84",
+    "web": "0a2dd243ad57e4b0",
+    "chief": "64244734638530a2"
   },
-  "claudeCode": [
-    "AskUserQuestion",
-    "ExitPlanMode",
-    "TodoWrite",
-    "Agent",
-    "Skill"
+  "web": [
+    "WebSearch",
+    "WebFetch"
   ],
-  "web": {
-    "tools": [
-      "WebSearch",
-      "WebFetch"
-    ],
-    "kernel": "276c75627050547b",
-    "note": "1b15d88c0a8b0a15"
-  },
   "front": {
     "vantage_find": "4d1027009340a67f",
     "vantage_outline": "dd4d4f2b93903c42",

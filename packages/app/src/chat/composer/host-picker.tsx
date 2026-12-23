@@ -1,17 +1,17 @@
 /**
- * Where a conversation runs (ORC-0077): as Sprout, the assistant every
- * person has, where the hub puts it; on a machine of the person's own, in
- * the agent that machine has and with their own sign-ins; or as an agent
- * template the person holds (point 13). The picker lists the templates
- * and machines, read from the hub once per page; with neither there is
- * nothing to pick, so it does not show. The box names a place only when
- * the person picked a machine of their own: Sprout's own place is never
- * named. A conversation keeps the place it began in: one on a machine
- * says which, and offers no other.
+ * Where a conversation runs (ORC-0077): in a sandbox on the shared host, as
+ * an agent template the person holds (point 13), or on a machine of the
+ * person's own, in the agent that machine has and with their own sign-ins.
+ * Vantage runs no chat of its own, so it is never a place to pick. The
+ * picker lists the templates and machines, read from the hub once per
+ * page; with neither there is nothing to pick, so it does not show. The box
+ * names a place only when it is a machine of the person's own. A
+ * conversation keeps the place it began in: one on a machine says which,
+ * and offers no other.
  */
 import { useEffect, useState } from 'react';
 import { SPROUT_HOSTS_API, type SproutHost, type SproutHosts, type SproutPlace, type SproutTemplate } from '../../../../hub/src/sprout/contract.ts';
-import { HUB_PLACE, placeCan, SHARED_PLACE, type Ability } from '../../../../hub/src/sprout/abilities.ts';
+import { placeCan, SHARED_PLACE, type Ability } from '../../../../hub/src/sprout/abilities.ts';
 import { get } from '../../lib/api.ts';
 import { Button } from '../ui/button.tsx';
 import { ChevronDownIcon } from '../ui/icons.tsx';
@@ -30,7 +30,7 @@ export function useSproutHosts(read: ReadHosts = readHosts): SproutHosts {
     let live = true;
     read().then(
       // An answer without the list is no list, as when the hub is older than hosts.
-      (l) => live && Array.isArray(l?.hosts) && setHosts({ hosts: l.hosts, ...(Array.isArray(l.templates) ? { templates: l.templates } : {}), ...(typeof l.says === 'string' ? { says: l.says } : {}), ...(Array.isArray(l.shared?.can) ? { shared: l.shared } : {}), ...(typeof l.default?.host === 'string' && l.default.host ? { default: l.default } : {}), ...(typeof l.background?.usd === 'number' && typeof l.background.steps === 'number' ? { background: l.background } : {}) }),
+      (l) => live && Array.isArray(l?.hosts) && setHosts({ hosts: l.hosts, ...(Array.isArray(l.templates) ? { templates: l.templates } : {}), ...(typeof l.says === 'string' ? { says: l.says } : {}), ...(Array.isArray(l.shared?.can) ? { shared: l.shared } : {}), ...(typeof l.default?.host === 'string' && l.default.host ? { default: l.default } : {}), ...(typeof l.off === 'string' ? { off: l.off } : {}), ...(typeof l.background?.usd === 'number' && typeof l.background.steps === 'number' ? { background: l.background } : {}) }),
       () => undefined,
     );
     return () => {
@@ -48,20 +48,18 @@ export interface HostPickerProps {
   readonly says?: string | undefined;
   /** What a conversation on the shared host can do, as it named it. */
   readonly shared?: { readonly can: readonly Ability[] } | undefined;
-  /** The machine the conversation runs on, or the shared host; empty runs in the hub. */
+  /** The machine the conversation runs on, or the shared host; empty for a new chat with no place yet. */
   readonly host: string;
-  /** Where a new chat runs when it names no place, when that is not the hub: the hub is then no place to pick. */
-  readonly standing?: SproutPlace | undefined;
   /** The agent the conversation runs in, as its host named it: its template. */
   readonly agent?: string | undefined;
   /** Picks where the new chat runs; absent once the conversation began, which keeps its place. */
   readonly onHost?: ((place: SproutPlace) => void) | undefined;
 }
 
-/** What the conversation's place can do, as the place named it: with no picker, it runs in the hub. */
-export const canHere = (picker: HostPickerProps | undefined): readonly Ability[] => (picker ? placeCan(picker, picker.host) : HUB_PLACE);
+/** What the conversation's place can do, as the place named it: nothing beyond the contract's verbs before the hub says where it runs. */
+export const canHere = (picker: HostPickerProps | undefined): readonly Ability[] => (picker ? placeCan(picker, picker.host) : []);
 
-/** Sprout's own entry in the list, wherever the hub runs it. */
+/** How the shared host reads, where no template of it is named. */
 export const SPROUT = 'Sprout';
 
 /** The shared host's name, as a conversation on it names its host. */
@@ -78,7 +76,7 @@ export const hostLabel = (machine: string, agent?: string): string => (machine =
 /** How a template reads in the list and on the picker. */
 const templateLabel = (t: SproutTemplate): string => t.title;
 
-export function HostPicker({ hosts, templates = [], says, host, agent, standing, onHost, hidden }: HostPickerProps & { readonly hidden: boolean }) {
+export function HostPicker({ hosts, templates = [], says, host, agent, onHost, hidden }: HostPickerProps & { readonly hidden: boolean }) {
   const [open, setOpen] = useState(false);
   const layer = useComposerMenuProps();
   if (!onHost) {
@@ -106,14 +104,6 @@ export function HostPicker({ hosts, templates = [], says, host, agent, standing,
           <MenuGroupLabel>Where it runs</MenuGroupLabel>
           {says ? <p className="max-w-64 px-2 pb-1 text-xs text-muted-foreground">{says}</p> : null}
           <MenuRadioGroup value={value} onValueChange={(next: unknown) => typeof next === 'string' && next !== value && pick(next)}>
-            {standing ? null : (
-              <MenuRadioItem value="">
-                <span className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate">{SPROUT}</span>
-                  <MenuRadioItemIndicator />
-                </span>
-              </MenuRadioItem>
-            )}
             {templates.map((t) => (
               <MenuRadioItem key={t.name} value={`${TEMPLATE_AT}${t.name}`}>
                 <span className="flex items-center gap-2">
