@@ -1,6 +1,6 @@
 ---
 name: vantage-work
-description: "Work a Vantage hub's tracked items as an agent: build what you were handed and name it in your commits, and the hub keeps the books. Use when handed an item, to pick one up, or when asked to file one."
+description: "Work a Vantage hub's items: build what you were handed and name it in your commits; the hub keeps the books. Use before you claim, start, or work any item, handed or picked up from the queue, and when asked to file one."
 ---
 
 # Work an item
