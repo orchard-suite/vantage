@@ -1,12 +1,16 @@
 /**
  * The worker loop: claim jobs up to the concurrency limit, run each inside
- * a span, record the outcome. Wakes on NOTIFY and polls on a timer so a
- * missed notification costs one interval, never a stuck queue. Renews the
- * lease on what it runs, takes back jobs whose worker died, and on stop
- * waits a grace period, then hands back what is still running. Schedules
- * the daily gc and purge jobs for every organization, and starts a new
- * drawing's redraw (release-redraw.ts). Every few seconds it ends the
- * claims of runs gone quiet and claims past their end (VAN-3080).
+ * a span, record the outcome. It rests until it is told a job is due, or
+ * until the next one it knows of is (VAN-3123 point 7): the minute's
+ * schedule, a queued job's time, a lease that lapses, and a slow safety
+ * pass, so a notice that never came costs a minute, never a stuck queue.
+ * Renews the lease on what it runs, takes back jobs whose worker died, and
+ * on stop waits a grace period, then hands back what is still running.
+ * Schedules the daily gc and purge jobs for every organization, and starts
+ * a new drawing's redraw (release-redraw.ts). While any run beats or any
+ * claim stands it ends the claims of runs gone quiet and claims past their
+ * end every few seconds (VAN-3080). The passes that follow the hub's
+ * changes run beside it (follow.ts).
  */
 import { endPlans } from '../tracking/plan-run.ts';
 import { sweepDrops } from '../tracking/step-secret.ts';
@@ -33,7 +37,7 @@ import { within } from '../load/work.ts';
 import { runCensus } from '../load/census.ts';
 import { DB_OWN_MS, readDbOwn } from '../load/db-own.ts';
 import { lanesOf, laneOf, takesOf } from './lanes.ts';
-import { claim, enqueue, fail, finish, JobLog, JOBS_CHANNEL, reclaimExpired, releaseJobs, renewLeases, type JobRow } from './jobs.ts';
+import { claim, enqueue, fail, finish, JobLog, JOBS_CHANNEL, nextDue, reclaimExpired, releaseJobs, renewLeases, type JobRow } from './jobs.ts';
 import { runRender } from './render.ts';
 import { dropFiles, runGc, runPurge } from './gc.ts';
 import { runIngestJob } from './ingest-run.ts';
@@ -50,8 +54,7 @@ import { RENDERER } from '../render/renderer.ts';
 import { endException } from '../standards/exception-write.ts';
 import { duePass, lastDuePass } from '../tracking/notify-items.ts';
 import { fileAsks } from '../tracking/checkpoint-ask.ts';
-import { PASS_SECONDS, runsPass } from '../tracking/liveness.ts';
-import { settleAsks, settledText } from '../tracking/ask-settle.ts';
+import { PASS_SECONDS, runsLive, runsPass } from '../tracking/liveness.ts';
 import { wakePass } from '../tracking/wake.ts';
 import { deliverOutbox } from '../events/outbox.ts';
 import { pushCatalog } from '../catalog/push.ts';
@@ -66,20 +69,22 @@ import { relayShipped } from '../tracking/register.ts';
 import { judgeChecks } from '../tracking/check-judge.ts';
 import { reworkKind, reworkUnheld } from '../tracking/worked.ts';
 import { settleInFlight } from '../tracking/in-flight.ts';
-import { FOLD_MS, foldPass } from '../models/model.ts';
-import { MODELS } from '../models/models.ts';
-import { COPY_MS, refreshCopies } from '../day/refresh.ts';
-import { SCORE_MS, scorePass } from '../friction/days.ts';
 import { stepPass } from '../tracking/step-wake.ts';
 import { keepRelease } from '../friction/releases.ts';
-import { buildDesks, markMoved, MARKS_MS } from '../models/desk.ts';
 import { makeMonths } from '../tracking/store.ts';
+import { WORK_CHANNEL, type Moved } from '../db/tell.ts';
+import { followers } from './follow.ts';
+import { Pass, realClock, type Clock } from './rest.ts';
 
 /** How often a worker makes the log's coming month pieces, and how far ahead (VAN-3122). */
 const MONTHS_EVERY_MS = 3_600_000;
-/** How often a worker brings every Inbox in line with what may wait on a person (ask-settle.ts). */
-const ASKS_EVERY_MS = 600_000;
 const MONTHS_AHEAD_DAYS = 62;
+/** The most the job loop rests: a job a write queued that no notice named waits no longer. */
+const JOBS_SAFETY_MS = 60_000;
+/** The least wait for a job the claim just missed: another worker's claim holds it. */
+const MISSED_MS = 100;
+/** The least time from a claim that found nothing to the next a write wakes: a trigger's job is due a few seconds after its write. */
+const WROTE_GAP_MS = 1_000;
 
 export interface Worker {
   readonly id: string;
@@ -89,11 +94,19 @@ export interface Worker {
   drain(): Promise<number>;
   start(): Promise<void>;
   stop(): Promise<void>;
+  /** Waits for what runs now: a test that moves the worker's clock by hand waits on it. */
+  idle(): Promise<void>;
+}
+
+export interface WorkerOptions {
+  /** The worker's clock; a test moves it by hand. */
+  readonly clock?: Clock;
 }
 
 const MAINTENANCE_HOURS = 24;
 
-export function createWorker(ctx: AppContext): Worker {
+export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker {
+  const clock = opts.clock ?? realClock;
   const id = `worker-${randomId(6)}`;
   // The lane this worker serves, its kinds and its slots (VAN-4002).
   const lanes = lanesOf(ctx.config);
@@ -101,93 +114,44 @@ export function createWorker(ctx: AppContext): Worker {
   const takes = takesOf(lanes, lane);
   const log = ctx.log.child({ worker: id, lane: lane.name });
   let running = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let unlisten: (() => Promise<void>) | undefined;
-  let wake: (() => void) | undefined;
-  let woken = false;
-  let busy: Promise<void> = Promise.resolve();
-  // The read models, the feed's teller first, apart from the job loop, so a page hears of a change within a second however long a job runs (VAN-3120, VAN-3123).
-  let folding: ReturnType<typeof setInterval> | undefined;
-  let folded: Promise<unknown> = Promise.resolve();
-  let foldFree = true;
+  const unlisten: (() => Promise<void>)[] = [];
   // Each pass of the worker's own is a named piece of work in the load ledger, so none of its time is counted under no name (VAN-3107).
   const named = <T>(name: string, fn: () => Promise<T>): Promise<T> => ctx.load.loop(name, fn);
-  const foldOnce = foldPass(ctx.db, MODELS, log, named);
-  const fold = (): void => {
-    if (!foldFree) return;
-    foldFree = false;
-    folded = foldOnce()
-      .catch((err: unknown) => log.warn('model.fold.pass_failed', { error: err as Error }))
-      .finally(() => (foldFree = true));
-  };
-  // The copy of each person's day is read again apart too, as each person through the gate (VAN-3192).
-  let copying: ReturnType<typeof setInterval> | undefined;
-  let copied: Promise<unknown> = Promise.resolve();
-  let copyFree = true;
-  const copy = (): void => {
-    if (!copyFree) return;
-    copyFree = false;
-    copied = named('day copies', () => refreshCopies(ctx))
-      .catch((err: unknown) => log.warn('day.copy.pass.failed', { error: err as Error }))
-      .finally(() => (copyFree = true));
-  };
-  // Each person's friction score from history is kept apart too (VAN-3196).
-  let scoring: ReturnType<typeof setInterval> | undefined;
-  let scored: Promise<unknown> = Promise.resolve();
-  let scoreFree = true;
-  const score = (): void => {
-    if (!scoreFree) return;
-    scoreFree = false;
-    scored = named('friction scores', () => scorePass(ctx.db, log))
-      .catch((err: unknown) => log.warn('friction.pass.failed', { error: err as Error }))
-      .finally(() => (scoreFree = true));
-  };
-  // The Desk's rows are built apart again, so a slow build never holds up the teller.
-  let building: ReturnType<typeof setInterval> | undefined;
-  let built: Promise<unknown> = Promise.resolve();
-  let buildFree = true;
-  let lastMarks = 0;
-  const build = (): void => {
-    if (!buildFree) return;
-    buildFree = false;
-    built = (async () => {
-      if (Date.now() - lastMarks >= MARKS_MS) {
-        lastMarks = Date.now();
-        await named('desk marks', () => markMoved(ctx.db));
-      }
-      await named('desk build', () => buildDesks(ctx, log));
-    })()
-      .catch((err: unknown) => log.warn('desk.build.pass_failed', { error: err as Error }))
-      .finally(() => (buildFree = true));
-  };
   const scheduler = createScheduler(ctx);
-  // When this worker last ended lost runs and lapsed claims; every worker runs the pass, and each claim is read again under its lock.
-  let lastPass = 0;
-  let lastMonths = 0;
-  let lastAsks = 0;
-  let lastOwn = 0;
-  const passRuns = async (): Promise<void> => {
-    if (Date.now() - lastPass < PASS_SECONDS * 1000) return;
-    lastPass = Date.now();
-    await named('runs', () => runsPass(ctx));
-    // A session that waited is named when its wait ends, and the item is held for it (ORC-1021).
-    await named('wakes', () => wakePass(ctx));
-    // Work an agent let go and a proposal it filed settle by the rules of what may wait on a person, within minutes.
-    if (Date.now() - lastAsks >= ASKS_EVERY_MS) {
-      lastAsks = Date.now();
-      const asks = await named('asks', () => settleAsks(ctx));
-      if (Object.values(asks).some((v) => v.acted || v.told)) log.info('asks.settled', { asks: settledText(asks) });
+  // Lost runs and lapsed claims: every worker runs the pass while any can come, and each claim is read again under its lock.
+  let runsAt: number | undefined = -Infinity;
+  let lastPass = -Infinity;
+  let lastMonths = -Infinity;
+  let lastOwn = -Infinity;
+  const PASS_MS = PASS_SECONDS * 1000;
+  /** What the feed or a run moved can start what the runs pass ends: it runs within its interval. */
+  const runsMoved = (): void => {
+    runsAt = Math.min(runsAt ?? Infinity, lastPass + PASS_MS);
+    jobs.soon(runsAt);
+  };
+  const follow = followers(ctx, clock, log, named, runsMoved);
+  /** The clock's own work of the job loop; answers when it is next due. */
+  const passRuns = async (): Promise<number> => {
+    if (runsAt !== undefined && clock.now() >= runsAt) {
+      lastPass = clock.now();
+      await named('runs', () => runsPass(ctx));
+      // A session that waited is named when its wait ends, and the item is held for it (ORC-1021).
+      await named('wakes', () => wakePass(ctx));
+      runsAt = (await named('runs', () => runsLive(ctx.db))) ? lastPass + PASS_MS : undefined;
     }
     // What the database itself spent on each statement, read from its own counters (VAN-3107).
-    if (Date.now() - lastOwn >= DB_OWN_MS) {
-      lastOwn = Date.now();
+    if (clock.now() - lastOwn >= DB_OWN_MS) {
+      lastOwn = clock.now();
       await named('db own', () => readDbOwn(ctx.db, ctx.load.ledger)).catch((err: unknown) => log.warn('load.db_own.failed', { error: err as Error }));
     }
     // The log's month pieces are made before they are needed, an hour at a time (VAN-3122).
-    if (Date.now() - lastMonths < MONTHS_EVERY_MS) return;
-    lastMonths = Date.now();
-    const made = await named('months', () => makeMonths(ctx.db, [new Date().toISOString(), new Date(Date.now() + MONTHS_AHEAD_DAYS * 86_400_000).toISOString()]));
-    if (made) log.info('events.months', { made });
+    if (clock.now() - lastMonths >= MONTHS_EVERY_MS) {
+      lastMonths = clock.now();
+      const at = clock.now();
+      const made = await named('months', () => makeMonths(ctx.db, [new Date(at).toISOString(), new Date(at + MONTHS_AHEAD_DAYS * 86_400_000).toISOString()]));
+      if (made) log.info('events.months', { made });
+    }
+    return Math.min(runsAt ?? Infinity, lastOwn + DB_OWN_MS, lastMonths + MONTHS_EVERY_MS);
   };
 
   /** Jobs whose lease this worker still keeps: claimed and not yet recorded. */
@@ -368,68 +332,85 @@ export function createWorker(ctx: AppContext): Worker {
   /** Jobs this worker is running now, by id. */
   const inFlight = new Map<string, Promise<void>>();
   const leaseMs = ctx.config.JOB_LEASE_SECONDS * 1000;
-  let lastReclaim = 0;
+  /** When a running job's lease next lapses, as the last look at the queue read it. */
+  let lapsesAt = -Infinity;
+  /** When the leases this worker keeps are next renewed. */
+  let renewAt = -Infinity;
+  /** When a claim last found nothing. */
+  let emptyAt = -Infinity;
 
-  const housekeep = async (): Promise<void> => {
+  const housekeep = async (): Promise<number> => {
     const ids = [...leased];
-    if (ids.length) {
+    const renew = ids.length > 0 && clock.now() >= renewAt;
+    if (renew) {
+      renewAt = clock.now() + leaseMs / 4;
       const renewed = await renewLeases(ctx.db, id, ids);
       // A job being recorded left the lease set before its finish ran, so only a job still running counts as lost.
       const lost = ids.filter((j) => !renewed.has(j) && leased.has(j));
       if (lost.length) log.warn('worker.lease.lost', { running: ids.length, lost });
       for (const j of lost) ctx.load.lease('lost', kinds.get(j) ?? 'unknown');
     }
-    if (Date.now() - lastReclaim < leaseMs / 4) return;
-    lastReclaim = Date.now();
-    for (const r of await reclaimExpired(ctx.db, ctx.config.JOB_LEASE_SECONDS)) {
-      log.warn('worker.reclaimed', { jobId: r.id, kind: r.kind, state: r.state, from: r.locked_by });
-      ctx.metrics.jobs.add(1, { task: r.kind, outcome: 'reclaimed' });
-      ctx.load.lease('reclaimed', r.kind);
+    // A worker that runs jobs takes back lapsed ones as it renews its own; one at rest, when the first lapses.
+    if (renew || clock.now() >= lapsesAt) {
+      lapsesAt = Infinity;
+      for (const r of await reclaimExpired(ctx.db, ctx.config.JOB_LEASE_SECONDS)) {
+        log.warn('worker.reclaimed', { jobId: r.id, kind: r.kind, state: r.state, from: r.locked_by });
+        ctx.metrics.jobs.add(1, { task: r.kind, outcome: 'reclaimed' });
+        ctx.load.lease('reclaimed', r.kind);
+      }
     }
+    return leased.size ? renewAt : Infinity;
   };
 
-  const wakeUp = (): void => {
-    // A wake that comes while the loop is busy is kept, so the loop goes round again instead of sleeping.
-    woken = true;
-    if (timer) clearTimeout(timer);
-    wake?.();
-  };
-
-  /** Claims jobs until the slots are full or the queue is empty. */
-  const fill = async (): Promise<void> => {
+  /** Claims jobs until the slots are full or the queue is empty; answers when the next job is due, when the queue was empty. */
+  const fill = async (): Promise<number> => {
     while (running && inFlight.size < lane.slots) {
       const job = await take();
-      if (!job) return;
+      if (!job) {
+        emptyAt = clock.now();
+        const due = await named('claim', () => nextDue(ctx.db, takes, ctx.config.JOB_LEASE_SECONDS));
+        const at = clock.now();
+        lapsesAt = due.lapsesIn === undefined ? Infinity : at + Math.max(0, due.lapsesIn);
+        return Math.min(due.queuedIn === undefined ? Infinity : at + Math.max(MISSED_MS, due.queuedIn), lapsesAt);
+      }
       const p = runJob(job).finally(() => {
         inFlight.delete(job.id);
-        wakeUp();
+        jobs.wake();
       });
       inFlight.set(job.id, p);
       log.debug('worker.slot', { jobId: job.id, kind: job.kind, running: inFlight.size, slots: lane.slots });
     }
+    return Infinity;
   };
 
-  const loop = async (): Promise<void> => {
-    while (running) {
-      try {
-        await named('schedule', () => scheduler.tick());
-        await passRuns();
-        await named('leases', housekeep);
-        await fill();
-      } catch (err) {
-        log.error('worker.loop.error', { error: err as Error });
-      }
-      if (!running) break;
-      // Sleep until a job is queued, a slot frees, or the poll interval passes; renew leases at least every quarter lease.
-      if (!woken) {
-        await new Promise<void>((resolve) => {
-          wake = resolve;
-          timer = setTimeout(resolve, Math.min(ctx.config.WORKER_POLL_SECONDS * 1000, leaseMs / 4));
-        });
-        wake = undefined;
-      }
-      woken = false;
-    }
+  // The job loop: the minute's schedule, the runs pass, the leases, then claims; it rests until the first of them is due again.
+  const jobs: Pass = new Pass({
+    clock,
+    gapMs: 0,
+    safetyMs: JOBS_SAFETY_MS,
+    failed: (err) => log.error('worker.loop.error', { error: err as Error }),
+    run: async () => {
+      await named('schedule', () => scheduler.tick(new Date(clock.now())));
+      const runs = await passRuns();
+      const leases = await named('leases', housekeep);
+      const queued = await fill();
+      const minute = (Math.floor(clock.now() / 60_000) + 1) * 60_000;
+      return Math.min(minute, runs, leases, queued);
+    },
+  });
+
+  /** A notice on the work channel: a write may have queued a job, a run moved, or a pass's sources did. */
+  const heard = (payload: string): void => {
+    const moved = payload as Moved;
+    if (moved === 'jobs') jobs.soon(Math.max(clock.now(), emptyAt + WROTE_GAP_MS));
+    else if (moved === 'runs') runsMoved();
+    else follow.heard(moved);
+  };
+  /** A subscription came back after a drop: every pass reads what it missed. */
+  const again = (): void => {
+    jobs.wake();
+    runsMoved();
+    follow.all();
   };
 
   return {
@@ -438,8 +419,8 @@ export function createWorker(ctx: AppContext): Worker {
     drain,
     async start() {
       running = true;
-      log.info('worker.start', { lane: lane.name, kinds: lane.kinds, slots: lane.slots, poll: ctx.config.WORKER_POLL_SECONDS, leaseSeconds: ctx.config.JOB_LEASE_SECONDS });
-      unlisten = await ctx.db.listen(JOBS_CHANNEL, wakeUp);
+      log.info('worker.start', { lane: lane.name, kinds: lane.kinds, slots: lane.slots, leaseSeconds: ctx.config.JOB_LEASE_SECONDS });
+      unlisten.push(await ctx.db.listen(JOBS_CHANNEL, () => jobs.wake(), again), await ctx.db.listen(WORK_CHANNEL, heard, again));
       await named('start', async () => {
       await scheduleMaintenance();
       // A hub with no census from the last day counts itself now, so the Health room never waits for the night (VAN-3107).
@@ -458,22 +439,13 @@ export function createWorker(ctx: AppContext): Worker {
         // An item an older release left under way, or not started with work landed, with nobody on it, moves now (VAN-3136, VAN-3164).
         await reworkUnheld(ctx);
       }).catch((err: unknown) => log.warn('worker.release-pass.failed', { error: err as Error }));
-      busy = loop();
-      folding = setInterval(fold, FOLD_MS);
-      building = setInterval(build, FOLD_MS);
-      copying = setInterval(copy, COPY_MS);
-      scoring = setInterval(score, SCORE_MS);
-      score();
+      jobs.start();
+      follow.start();
     },
+    idle: async () => void (await Promise.all([jobs.idle(), follow.idle(), ...inFlight.values()])),
     async stop() {
       running = false;
-      clearInterval(folding);
-      clearInterval(building);
-      clearInterval(copying);
-      clearInterval(scoring);
-      await Promise.all([folded, built, copied, scored]);
-      wakeUp();
-      await busy;
+      await Promise.all([jobs.stop(), follow.stop()]);
       const pending = [...inFlight.values()];
       if (pending.length) {
         log.info('worker.stop.waiting', { running: pending.length, graceSeconds: ctx.config.SHUTDOWN_GRACE_SECONDS });
@@ -486,7 +458,7 @@ export function createWorker(ctx: AppContext): Worker {
         const left = [...inFlight.keys()];
         if (left.length) log.warn('worker.stop.released', { jobs: left, released: await named('stop', () => releaseJobs(ctx.db, id, left)) });
       }
-      await unlisten?.();
+      await Promise.all(unlisten.map((un) => un()));
       log.info('worker.stop', {});
     },
   };

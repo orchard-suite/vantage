@@ -11,16 +11,22 @@
  *   took off with no write is told only when it stood before the rule's
  *   `since`, so work made after a rule was never a card and tells nothing.
  *
- * The hub runs it with its migrations, so a release that changes the rules
- * clears both hubs' piles as it starts, and the worker runs it on a timer,
- * so work an agent let go and a proposal it filed settle within minutes.
- * A second run finds nothing to do.
+ * The hub runs it whole with its migrations, so a release that changes the
+ * rules clears both hubs' piles as it starts. The worker reads the feed
+ * from a bookmark of its own (VAN-3123 point 7) and settles only the items
+ * a stretch moved and those beside them (its parent, its parts, and what
+ * links to it either way), so work an agent let go and a proposal it filed
+ * settle within a minute, and a quiet hub reads nothing. It runs whole
+ * once a day too, the net under what the feed cannot name. A second run
+ * finds nothing to do.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { ASK_RULES, ruleById, proposalDoes, type AskRule } from './ask-rules.ts';
-import { itemTransaction, lockItems } from './feed.ts';
+import { feedBound, itemTransaction, lockItems } from './feed.ts';
+import { STRETCH } from '../models/model.ts';
+import { LINK_RELS } from './link-shape.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { itemTurn } from './item-turn.ts';
 import { classOf, kindById, rootOf, stateOf, type KindDef } from './kinds.ts';
@@ -135,15 +141,16 @@ async function settleOne(ctx: AppContext, s0: ItemState, ruleId: string, ask: st
 }
 
 /**
- * Takes back from agents each open goal the hub handed them for a rule: a
- * goal goes on by the work toward it, and an agent never picks one up.
- * Answers how many it took back.
+ * Takes back from agents each open goal the hub handed them for a rule, of
+ * those named or of every one: a goal goes on by the work toward it, and
+ * an agent never picks one up. Answers how many it took back.
  */
-async function takeBackGoals(ctx: AppContext): Promise<number> {
+async function takeBackGoals(ctx: AppContext, ids: readonly string[] | undefined): Promise<number> {
   const rows = await ctx.db.query<{ id: string }>(
     `select i.id from items i join item_kinds k on k.id = i.kind_id
-      where i.class in ('not-started', 'in-progress') and i.delegated_by is not null and k.root = 'goal'
+      where i.class in ('not-started', 'in-progress') and i.delegated_by is not null and k.root = 'goal'${ids ? ' and i.id = any($1::text[])' : ''}
         and exists (select 1 from item_events e where e.item_id = i.id and e.type = 'delegated' and e.actor_kind = 'system' and e.answer like '%handed to its owner''s agents')`,
+    ids ? [ids] : [],
   );
   let n = 0;
   for (const { id } of rows) {
@@ -161,10 +168,54 @@ async function takeBackGoals(ctx: AppContext): Promise<number> {
 
 /** Runs the pass over every open item nobody works now. Answers, for each rule, what it settled and told. */
 export async function settleAsks(ctx: AppContext): Promise<Settled> {
+  return settleOpen(ctx, undefined);
+}
+
+/** The bookmark of the worker's pass: the feed position it has read to. */
+const ASKS_MARK = 'asks';
+
+/** The items a stretch of the feed moved, and those beside them whose turn reads them. */
+const BESIDE = `
+  with t as (select distinct item_id as id from item_events where position > $1 and position <= $2)
+  select id from t
+  union select p.parent_id from items p join t on p.id = t.id where p.parent_id is not null
+  union select c.id from items c join t on c.parent_id = t.id
+  union select l.item_id from item_links l join t on l.target = t.id and l.rel = any($3::text[])
+  union select l.target from item_links l join t on l.item_id = t.id`;
+
+/**
+ * The worker's pass: the items the feed moved since its bookmark, and
+ * those beside them. Only the worker that moves the bookmark from where it
+ * read it settles the stretch. Answers what it did and whether more of the
+ * feed waits, or nothing when no stretch was new.
+ */
+export async function settleMoved(ctx: AppContext): Promise<{ readonly settled: Settled; readonly more: boolean } | undefined> {
+  const db = ctx.db;
+  const mark = (await db.query<{ position: string }>('select position from feed_bookmarks where name = $1', [ASKS_MARK]))[0];
+  const bound = await feedBound(db);
+  // The first pass starts at the feed's end: the whole pass the hub runs as it starts read what came before.
+  if (!mark) {
+    await db.query('insert into feed_bookmarks (name, position, version) values ($1, $2, 0) on conflict do nothing', [ASKS_MARK, bound]);
+    return undefined;
+  }
+  const from = Number(mark.position);
+  const to = Math.min(bound, from + STRETCH);
+  if (to <= from) return undefined;
+  if (!(await db.query('update feed_bookmarks set position = $3 where name = $1 and position = $2 returning name', [ASKS_MARK, from, to])).length) return undefined;
+  const ids = (await db.query<{ id: string }>(BESIDE, [from, to, [...LINK_RELS]])).map((r) => r.id);
+  return { settled: await settleOpen(ctx, ids), more: to < bound };
+}
+
+/** Settles the open items nobody works now, of those named or of every one. */
+async function settleOpen(ctx: AppContext, ids: readonly string[] | undefined): Promise<Settled> {
   const out: Record<string, { acted: number; told: number }> = Object.fromEntries(ASK_RULES.map((r) => [r.id, { acted: 0, told: 0 }]));
-  const back = await takeBackGoals(ctx);
+  if (ids && !ids.length) return out;
+  const back = await takeBackGoals(ctx, ids);
   if (back) out['goals-taken-back'] = { acted: back, told: 0 };
-  const rows = await ctx.db.query<{ id: string }>("select id from items where class in ('not-started', 'in-progress') and (claim_until is null or claim_until < now()) order by org_id, id");
+  const rows = await ctx.db.query<{ id: string }>(
+    `select id from items where class in ('not-started', 'in-progress') and (claim_until is null or claim_until < now())${ids ? ' and id = any($1::text[])' : ''} order by org_id, id`,
+    ids ? [ids] : [],
+  );
   const kinds = new Map<string, KindDef | undefined>();
   for (let at = 0; at < rows.length; at += BATCH) {
     const states = await statesByIds(ctx.db, rows.slice(at, at + BATCH).map((r) => r.id));

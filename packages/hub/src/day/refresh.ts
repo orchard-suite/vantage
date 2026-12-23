@@ -10,15 +10,15 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { dayOf } from '../day.ts';
+import { dayOf, dayStart } from '../day.ts';
 import { HttpError } from '../http.ts';
 import { FRESH_MS, KEEP_DAYS, LOOKING_MS, WARM_DAYS, WARM_MS, keepCopy, keepFaces, keptFaces } from './copy.ts';
 import { photoIdsOf } from './activity.ts';
 import { PHOTOS_AT_ONCE, readPhotos } from './photos.ts';
 import { readLive, SOURCES, windowOf } from './read.ts';
 
-/** How often the worker passes. */
-export const COPY_MS = 15_000;
+/** The least time between two passes: the worker passes when a day is wanted, and when the next copy comes due (`copyDue`). */
+export const COPY_MS = 1_000;
 /** How many days one pass takes, and how many it reads at once. */
 const PER_PASS = 60;
 const AT_ONCE = 8;
@@ -70,6 +70,25 @@ export async function refreshCopies(ctx: AppContext): Promise<number> {
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, due.length) }, one));
   if (due.length) log.info('day.copy.read', { days: due.length });
   return due.length;
+}
+
+/**
+ * How long until the pass is next due with no notice, in milliseconds: a
+ * day someone looks at is a minute old, today's copy of a warm person is
+ * ten minutes old, a day a worker took and never read comes free, the
+ * hourly sweep, or the day turns and today's copies are made.
+ */
+export async function copyDue(ctx: AppContext, now = Date.now()): Promise<number> {
+  const free = '(taken_until is null or taken_until < now())';
+  const row = await ctx.db.query<{ wait: number | null }>(
+    `select (extract(epoch from least(
+       (select min(read_at) from day_copies where day = $1::date and ${free}) + make_interval(secs => $4),
+       (select min(read_at) from day_copies where wanted_at > now() - make_interval(secs => $2) and ${free}) + make_interval(secs => $3),
+       (select min(taken_until) from day_copies where taken_until > now())) - now()) * 1000)::float8 as wait`,
+    [dayOf(now), LOOKING_MS / 1000, FRESH_MS / 1000, WARM_MS / 1000],
+  );
+  const turns = dayStart(dayStart(now).getTime() + 36 * 3_600_000).getTime();
+  return Math.min(row[0]?.wait ?? Infinity, swept + SWEEP_MS - Date.now(), turns - now);
 }
 
 /** Reads the faces a day names that the copy lacks or read over a week ago. */

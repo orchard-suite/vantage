@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { migrate, MIGRATIONS_DIR } from './migrate.ts';
 import { silentLogger } from '../log.ts';
+import { bare } from '../testing.ts';
+import { QUEUES_JOBS } from './tell.ts';
 
 describe('db', () => {
   test('migrations apply once and the seed org exists', async () => {
@@ -17,6 +19,18 @@ describe('db', () => {
     const orgs = await db.query<{ id: string }>('select id from orgs');
     expect(orgs.map((o) => o.id)).toEqual(['default']);
     await db.close();
+  });
+
+  test('every table whose trigger queues a job wakes the job loop when it is written', async () => {
+    const { ctx } = await bare();
+    // A trigger that queues a job itself, or calls a function that does.
+    const rows = await ctx.db.query<{ name: string }>(
+      `with queues as (select proname from pg_proc where prosrc ilike '%insert into jobs%')
+       select distinct c.relname as name from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_proc p on p.oid = g.tgfoid
+        where not g.tgisinternal and not c.relispartition and exists (select 1 from queues q where p.proname = q.proname or p.prosrc ilike '%' || q.proname || '(%')
+        order by 1`,
+    );
+    expect(rows.map((r) => r.name)).toEqual([...QUEUES_JOBS].sort());
   });
 
   test('listen receives notify and transactions roll back on error', async () => {

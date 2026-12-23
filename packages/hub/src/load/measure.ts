@@ -41,8 +41,9 @@ export function measuredDb(db: Db, load: Load): Db {
       });
     },
     // A listener's handler is a piece of work of its own, named for its channel.
-    listen: (channel, handler) => d.listen(channel, (payload) => load.heard(channel, () => handler(payload))),
+    listen: (channel, handler, again) => d.listen(channel, (payload) => load.heard(channel, () => handler(payload)), again),
     notify: (channel, payload) => d.notify(channel, payload),
+    tell: (channel, payload) => d.tell(channel, payload),
     close: () => d.close(),
   });
   return wrap(db);

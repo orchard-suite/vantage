@@ -3986,11 +3986,27 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `item_event_ids`, a write's idempotency key and its answer in
   `item_event_keys`. A transfer that brings history with old times makes
   their months before it writes (VAN-3122). Facts are counted a day at a time, and a count of one day
-  waits only on another count of that day. An item write tells nobody: a
-  teller in each worker reads the feed every quarter second, and tells
-  each kind and each person a stretch of events concerns once, however
-  many events it holds. A bookmark that moves only from where it was read
+  waits only on another count of that day. An item write tells nobody
+  from inside itself: once it commits, the hub's database layer says on
+  the work channel that the feed moved, and a teller in each worker reads
+  the feed then, no closer than a quarter second apart, and tells each
+  kind and each person a stretch of events concerns once, however many
+  events it holds. A bookmark that moves only from where it was read
   lets one worker tell each stretch.
+- **Work that rests.** Every loop of the worker sleeps until something
+  it follows changed or its own next time comes (VAN-3123). A committed
+  write names, on the work channel, what moved: the feed, a job a
+  trigger may have queued, the Inbox's sources, a run, a journal turn,
+  a Desk or a day wanted. Each process says each of these at most once
+  a quarter second, and no write waits on it. The job loop sleeps
+  until a job is due, a lease renews or lapses, the next minute, or a
+  run it keeps an eye on; one worker takes each minute's schedule. The
+  Desk builder sleeps until a row is wanted or the earliest row's time
+  comes, and the day's copies until the first comes due. Each loop also
+  runs a slow pass of its own, so a notice that never came costs at
+  most that pass (a minute for the feed and the jobs), never a change.
+  A subscription that drops and comes back makes every loop look once.
+  A hub nobody uses asks its database almost nothing.
 - **Read models.** A page reads rows a worker wrote from the feed, and
   never counts (VAN-3123). A read model names the shape of its rows,
   folds one stretch of the feed into them in the transaction that moves

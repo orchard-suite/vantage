@@ -23,6 +23,7 @@ import { deskQueue } from '../desk/queue.ts';
 import { keepCards } from '../friction/cards.ts';
 import { CONCERNS } from '../tracking/concerns.ts';
 import { heldJson } from '../desk/held.ts';
+import { WORK_CHANNEL } from '../db/tell.ts';
 import { positionOf, type Model } from './model.ts';
 
 export const DESK_MODEL = 'desks';
@@ -31,7 +32,7 @@ export const DESK_MODEL = 'desks';
 const BUILD_BATCH = 8;
 /** A build a worker took and never finished is taken again after this long. */
 const LEASE_SECONDS = 60;
-/** How often a worker reads each organization's sources off the feed for a move. */
+/** The least time between two reads of each organization's sources off the feed for a move: a write to one tells the worker (db/tell.ts). */
 export const MARKS_MS = 5_000;
 
 /** The people a stretch can change the Desk of: those its events concern, and the members of a team they name. */
@@ -59,6 +60,7 @@ export const desks: Model = {
     // Rows of the old shape are thrown away, and each of those people is built again; a reader with none meanwhile reads the sources.
     await tx.query(`insert into desk_wanted (user_id, org_id) select user_id, org_id from desk_rows ${WANT}`);
     await tx.query('delete from desk_rows');
+    tx.tell(WORK_CHANNEL, 'wanted');
   },
 };
 
@@ -66,17 +68,20 @@ export const desks: Model = {
 export async function wantDesks(db: Db, orgId: string, userIds: readonly string[], own = false): Promise<void> {
   if (!userIds.length) return;
   await db.query(`insert into desk_wanted (user_id, org_id, own) select u, $1, $3 from unnest($2::text[]) u ${WANT}`, [orgId, [...new Set(userIds)], own]);
+  db.tell(WORK_CHANNEL, 'wanted');
 }
 
 /** Marks wanted every row that read one of these items: a change to them off the feed. */
 export async function wantReaders(db: Db, keys: readonly string[]): Promise<void> {
   if (!keys.length) return;
   await db.query(`insert into desk_wanted (user_id, org_id) select user_id, org_id from desk_rows where reads && $1::text[] ${WANT}`, [[...keys]]);
+  db.tell(WORK_CHANNEL, 'wanted');
 }
 
 /** Marks every row of an organization wanted: a change off the feed that any of them can show. */
 export async function wantOrgDesks(db: Db, orgId: string): Promise<void> {
   await db.query(`insert into desk_wanted (user_id, org_id) select user_id, org_id from desk_rows where org_id = $1 ${WANT}`, [orgId]);
+  db.tell(WORK_CHANNEL, 'wanted');
 }
 
 /** One mark for what an organization's Desks read off the feed: records, conflicts, approvals, access, and spaces. */
@@ -171,4 +176,12 @@ export async function buildDesks(ctx: AppContext, log?: Logger, batch = BUILD_BA
     }
   }
   return taken.length;
+}
+
+/** How long until the builder is next due with no notice, in milliseconds on the database's clock: a row's time comes, or a build a worker took and never finished lapses; nothing when no row is kept. */
+export async function deskDue(db: Db): Promise<number | undefined> {
+  const row = await db.query<{ wait: number | null }>(
+    `select (extract(epoch from least((select min(until) from desk_rows), (select min(taken) from desk_wanted) + interval '${LEASE_SECONDS} seconds') - now()) * 1000)::float8 as wait`,
+  );
+  return row[0]?.wait ?? undefined;
 }

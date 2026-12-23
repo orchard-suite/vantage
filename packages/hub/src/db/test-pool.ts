@@ -242,11 +242,14 @@ export class TestPool {
         exec: (text) => (lent ? db.exec(text) : gone()),
         transaction: (fn) => (lent ? db.transaction(fn) : gone()),
         notify: (channel, payload) => (lent ? db.notify(channel, payload) : gone()),
-        listen: async (channel, handler) => {
+        tell: (channel, payload) => {
+          if (lent) db.tell(channel, payload);
+        },
+        listen: async (channel, handler, again) => {
           if (!lent) return gone();
           const un = await db.listen(channel, (payload) => {
             if (lent) handler(payload);
-          });
+          }, again);
           heard.push(un);
           return un;
         },

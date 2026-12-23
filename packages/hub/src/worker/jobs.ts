@@ -217,7 +217,28 @@ export async function releaseJobs(db: Db, workerId: string, ids: readonly string
     select id from back union all select id from gone`,
     [workerId, ids],
   );
+  if (rows.length) await wakeWorkers(db);
   return rows.length;
+}
+
+/** How long until this worker next has a job to claim with no notice, in milliseconds on the database's clock; each is missing when none waits. */
+export interface Due {
+  /** The first queued job it takes whose time comes and whose twin does not run. */
+  readonly queuedIn?: number;
+  /** The first running job whose lease lapses. */
+  readonly lapsesIn?: number;
+}
+
+export async function nextDue(db: Db, takes: Takes, leaseSeconds: number): Promise<Due> {
+  const row = (
+    await db.query<{ queued: number | null; lapses: number | null }>(
+      `select (extract(epoch from (select min(q.run_at) from jobs q where q.state = 'queued' and (q.kind = any($1::text[])) <> $2
+                 and (q.dedupe_key is null or not exists (select 1 from jobs r where r.state = 'running' and r.dedupe_key = q.dedupe_key))) - now()) * 1000)::float8 as queued,
+              (extract(epoch from (select min(locked_at) from jobs where state = 'running') + make_interval(secs => $3) - now()) * 1000)::float8 as lapses`,
+      [takes.kinds, takes.except, leaseSeconds],
+    )
+  )[0];
+  return { ...(row?.queued != null ? { queuedIn: row.queued } : {}), ...(row?.lapses != null ? { lapsesIn: row.lapses } : {}) };
 }
 
 /**
@@ -240,11 +261,14 @@ export async function claim(db: Db, workerId: string, takes: Takes = EVERY_KIND)
 
 /** Marks the job done, if this worker still holds it; false when its lease was taken back. */
 export async function finish(db: Db, job: JobRow, lines: readonly JobLogLine[]): Promise<boolean> {
-  const rows = await db.query<{ id: string }>(
-    `with gone as (delete from jobs where id = $1 and state = 'running' and locked_by = $3 returning *)
-     ${kept('gone', "'done'", 'log || $2::jsonb')} returning id`,
-    [job.id, JSON.stringify(lines), job.locked_by],
+  // A twin queued while it ran waited for it, and no sleeping worker knows it can run now.
+  const rows = await db.query<{ id: string; twin: boolean }>(
+    `with gone as (delete from jobs where id = $1 and state = 'running' and locked_by = $3 returning *),
+       moved as (${kept('gone', "'done'", 'log || $2::jsonb')} returning id)
+     select id, exists (select 1 from jobs q where q.dedupe_key = $4 and q.state = 'queued') as twin from moved`,
+    [job.id, JSON.stringify(lines), job.locked_by, job.dedupe_key],
   );
+  if (rows[0]?.twin) await wakeWorkers(db);
   return rows.length > 0;
 }
 
@@ -265,6 +289,7 @@ export async function fail(db: Db, job: JobRow, error: string, lines: readonly J
         `update jobs set state = 'queued', locked_by = null, last_error = $2, log = log || $3::jsonb, run_at = now() + ($4 || ' seconds')::interval, updated_at = now() where id = $1 and state = 'running' and locked_by = $5 returning id`,
         [job.id, error, JSON.stringify(lines), String(delay), job.locked_by],
       );
+  if (rows.length && twin) await wakeWorkers(db);
   return rows.length ? state : 'running';
 }
 

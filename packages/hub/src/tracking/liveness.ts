@@ -39,7 +39,7 @@ export { LOST_SECONDS, RUN_GONE_SQL };
 
 /** How often the bridge beats. */
 export const BEAT_SECONDS = 15;
-/** How often the hub's pass looks for lost runs and lapsed claims. */
+/** How often the hub's pass looks for lost runs and lapsed claims while any can come (runsLive). */
 export const PASS_SECONDS = 15;
 
 /** Where the session stood when it last beat: its repository, branch, commit, and how many files were not committed. */
@@ -251,6 +251,19 @@ export async function endRun(ctx: AppContext, p: Principal): Promise<{ released:
   if (ended.length || released.length) await tellPerson(ctx.db, p.userId);
   ctx.log.info('run.ended', { run, how: 'exited', released: released.length });
   return { released };
+}
+
+/**
+ * Whether the runs pass can find anything the clock alone ends: a run that
+ * beats, a claim, a waiter, or a wake no listener picked up. With none,
+ * only a write starts one, and the worker rests until it hears of it.
+ */
+export async function runsLive(db: Db): Promise<boolean> {
+  const row = await db.query<{ live: boolean }>(
+    `select exists (select 1 from runs where beats and ended is null) or exists (select 1 from items where claim_user is not null)
+         or exists (select 1 from items where waiter is not null) or exists (select 1 from wake_outcomes where picked_at is null and outcome is null) as live`,
+  );
+  return row[0]?.live === true;
 }
 
 /**

@@ -10,8 +10,13 @@ export interface Db {
   exec(text: string): Promise<void>;
   /** Runs `fn` in one transaction; the Db it receives is bound to that transaction. */
   transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T>;
-  /** Subscribes to a NOTIFY channel; resolves to the unsubscribe function. */
-  listen(channel: string, handler: (payload: string) => void): Promise<() => Promise<void>>;
+  /**
+   * Subscribes to a NOTIFY channel; resolves to the unsubscribe function.
+   * A notice sent while the subscription was down is lost, so `again` is
+   * called each time it comes back after a drop, for the listener to
+   * read what it missed.
+   */
+  listen(channel: string, handler: (payload: string) => void, again?: () => void): Promise<() => Promise<void>>;
   /**
    * Tells the channel's listeners. Inside a transaction the notice waits
    * for the commit and goes out after it, with the transaction's other
@@ -20,6 +25,13 @@ export interface Db {
    * holds a lock across the whole server.
    */
   notify(channel: string, payload: string): Promise<void>;
+  /**
+   * Tells the channel's listeners that something moved (db/tell.ts): once
+   * the transaction commits, at most once in `TELL_MS` from this process,
+   * and the caller never waits. A write tells what its statements wrote
+   * by itself; this is for a change the tables cannot name.
+   */
+  tell(channel: string, payload?: string): void;
   close(): Promise<void>;
 }
 
