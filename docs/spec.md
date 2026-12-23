@@ -2963,6 +2963,21 @@ export interface IndexTarget {
   to forget. A job's conversation, or one past 20 cards, holds none: the
   hub answers 409 and the runtime drops the act. The agent hears how
   each ended with the person's next message.
+- The live card on the shared host (ORC-0085). A served tool whose
+  shelf entry names a card shows each call in a person's conversation
+  on the shared host as one card, in place of the call's row. The
+  runtime's gate tells the hub, off the call's path
+  (`POST /sprout/shared/{id}/tools/{call}/progress`, the runtime's agent
+  only): once how the card reads as the call begins, then each step its
+  product tells. The hub keeps each as a `tool.progress` event, so a page
+  opened later draws the same card. The card shows the tool, its state
+  (running, stopping, stopped, done, failed), why it was called, the
+  input as code, a timer against the agent's limit with a mark at the
+  product's own, each step with its time, and the newest first rows
+  with masked columns marked. Stop stops the answer. A call the turn's
+  stop ended reads Stopped. Done, it folds to one line of rows, masked
+  columns, and time. It is a step: each person's choice of what the chat
+  shows (VAN-5086) and a finished turn's fold apply to it.
 - Sprout's engine (VAN-5033). Sessions run in the engine: the `engine`
   command, the hub's image, a deployment of its own. A web copy holds no
   session, so a page never waits on one (`SPROUT_EMBEDDED` puts the

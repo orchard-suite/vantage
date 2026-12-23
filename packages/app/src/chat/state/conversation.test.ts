@@ -41,6 +41,21 @@ describe('a conversation folded from its events', () => {
     expect(c.seq).toBe(13);
   });
 
+  test("a slow call's card and steps reach its row whether the gate tells them before or after the engine starts the call", () => {
+    const card = { tool: 'ask-beacon', label: 'Ask Beacon', shows: 'select 1', as: 'sql' as const, limit: 120000, cap: 300000 };
+    const c = run([
+      { kind: 'turn.started', turn: 't1', model: 'harbor-large' },
+      { kind: 'tool.progress', call: 'c1', card },
+      { kind: 'tool.progress', call: 'c1', step: { message: 'Guard: allowed', tone: 'ok' } },
+      { kind: 'tool.started', turn: 't1', call: 'c1', name: 'mcp__ask-beacon__call', input: {} },
+      { kind: 'tool.progress', call: 'c1', step: { message: 'Page 1', rows: 2 } },
+    ]);
+    const tool = c.entries.find((e) => e.kind === 'tool');
+    expect(tool?.kind === 'tool' && tool.live?.card?.label).toBe('Ask Beacon');
+    expect(tool?.kind === 'tool' && tool.live?.steps.map((s) => s.message)).toEqual(['Guard: allowed', 'Page 1']);
+    expect(c.early).toEqual({});
+  });
+
   test('a turn that ends carries what it cost, and a failed one says why until the next turn', () => {
     const failed = run([
       { kind: 'turn.started', turn: 't1', model: 'harbor-large' },
