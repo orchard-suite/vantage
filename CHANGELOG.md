@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.164.0](https://github.com/orchard-suite/vantage/compare/v7.163.0...v7.164.0) (2026-12-23)
+
+### Features
+
+* **vantage:** size agent work on one time scale ([8aec6eb](https://github.com/orchard-suite/vantage/commit/8aec6eb09a39c0a38835e325f8720ca9b896e05a))
+
+### Bug Fixes
+
+* **vantage:** break the metrics import loop ([3dd8852](https://github.com/orchard-suite/vantage/commit/3dd8852eec2c1048098257b9c38e37f514754eed))
+
 ## [7.163.0](https://github.com/orchard-suite/vantage/compare/v7.162.1...v7.163.0) (2026-12-23)
 
 ### Features
