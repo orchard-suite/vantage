@@ -32,6 +32,19 @@ export function measuredDb(db: Db, load: Load): Db {
   return wrap(db);
 }
 
+/**
+ * The database as a gauge reads it (VAN-3107): each read is one pass of
+ * the loop `gauges`, so what the hub reads at every export of its metrics
+ * is never counted under no name.
+ */
+export function gaugeDb(db: Db, load: Load): Db {
+  return {
+    ...db,
+    query: <T extends object>(text: string, params?: readonly unknown[]) => load.loop('gauges', () => db.query<T>(text, params)),
+    transaction: (fn) => load.loop('gauges', () => db.transaction(fn)),
+  };
+}
+
 export function measuredBlob(blob: BlobStore, load: Load): BlobStore {
   const op = async <T>(operation: string, fn: () => Promise<T>, bytes: (out: T) => number): Promise<T> => {
     const started = performance.now();

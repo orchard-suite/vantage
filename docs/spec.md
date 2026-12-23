@@ -6593,7 +6593,9 @@ same anchors the page draws).
   Work the hub does on its own clock, or when the database says
   something changed, is a piece of work too, named for its loop or its
   channel, so no time is spent under no name; what still is shows as
-  its own check. Each piece of work's time is kept down to the
+  its own check. What a gauge reads at each export of the metrics is
+  the loop `gauges`, and a release's migrations and backfills are the
+  loop `migrate`. Each piece of work's time is kept down to the
   statement, by an id of the statement's text, and the ledger is added
   up by the day beside the hour. Everything counted is a check with one
   judge: a number at or past its budget is over budget, a number past

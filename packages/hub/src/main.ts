@@ -40,7 +40,7 @@ import { backfillTurnThings } from './sprout/turn-things.ts';
 import { retireNarrowing } from './access/retire.ts';
 import { createRenderPool } from './render/pool.ts';
 import { Load } from './load/load.ts';
-import { measuredBlob, measuredDb, measuredFetch, measuredRender, sampleProcess } from './load/measure.ts';
+import { gaugeDb, measuredBlob, measuredDb, measuredFetch, measuredRender, sampleProcess } from './load/measure.ts';
 import { waitedForPool } from './load/work.ts';
 import { openBlobStore } from './blob/index.ts';
 import { heldBlob } from './blob/held.ts';
@@ -102,13 +102,15 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   const connectors = defaultRegistry();
   const targets = defaultTargets();
   const indexTargets = defaultIndexTargets();
-  observeQueue(db, lanesOf(config));
-  observeModels(db);
-  observeSpend(db);
-  observeOrders(db);
-  observeCards(db);
-  observeSproutMeasures(db);
-  if (config.INDEX_TARGET) observeIndex(db);
+  // A gauge reads at every export of the metrics, with no request or job around it: its reads are the loop `gauges`.
+  const gauges = gaugeDb(db, load);
+  observeQueue(gauges, lanesOf(config));
+  observeModels(gauges);
+  observeSpend(gauges);
+  observeOrders(gauges);
+  observeCards(gauges);
+  observeSproutMeasures(gauges);
+  if (config.INDEX_TARGET) observeIndex(gauges);
   observeProcess();
   log.info('hub.plugins', { connectors: connectors.list().map((c) => c.id), targets: targets.list().map((t) => t.id), indexTargets: indexTargets.list().map((t) => t.id) });
   // Migrations draw nothing, so they start no threads.
@@ -126,31 +128,36 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   return { config, db, dbRead, blob, drop, log, tracer: telemetry.tracer, metrics: createHubMetrics(), load, connectors, targets, indexTargets, fetch: fetchImpl, render, ai: providerFromConfig(config, fetchImpl, log.child({ component: 'ai' })), issuerTokens, connectorTokens, close };
 }
 
-/** Applies the migrations and the backfills that follow them; what `migrate` runs, and a restore after it loads. */
-async function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise<{ applied: string[] }> {
-  const out = await migrate(ctx.db, log);
-  const active = await backfillActivity(ctx.db, log);
-  const refreshed = await refreshBindSources(ctx.db, log);
-  const cited = await backfillCitations(ctx);
-  const named = await backfillParts(ctx);
-  const read = await backfillTurnThings(ctx);
-  const relaid = await relayKinds(ctx.db, log);
-  const rebanded = await rebandSizes(ctx.db, log);
-  const graded = await backfillGrades(ctx.db);
-  const counted = await backfillLines(ctx.db);
-  const shared = await backfillShares(ctx.db);
-  const retired = await retirePersonLines(ctx.db);
-  const owned = await retireOwnerQuestions(ctx.db);
-  const carded = await retireStepTasks(ctx.db);
-  const tookOn = await takeOnFiled(ctx.db);
-  const asks = await settleAsks(ctx);
-  const settled = await settleSureConflicts(ctx);
-  const moot = await closeReplacedAll(ctx);
-  const narrowed = await retireNarrowing(ctx);
-  await setHubDay(ctx.db, config.TIME_ZONE);
-  await syncBroker(ctx.db, config);
-  process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, dated ${active} items by their last write, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, kept what ${read} old Sprout turns read and named, laid ${relaid} kinds over their bases again, sized ${rebanded} items on the scale of agent time, graded ${graded} done items, counted the open lines of ${counted} items, gave ${shared} goal links their child's weight as a share, asked ${retired} person lines as questions, retired ${narrowed.lifted + narrowed.moved} narrowings (${narrowed.moved} moved into areas${narrowed.left ? `, ${narrowed.left} left with nowhere to go` : ''}), took back ${owned} questions of who owns an item, moved ${carded} step tasks onto their work as cards, took on ${tookOn} items their own team filed, brought every Inbox in line with what may wait on a person (${settledText(asks)}), settled ${settled} conflicts an agent was sure of, closed ${moot} over a record that no longer stands\n`);
-  return out;
+/**
+ * Applies the migrations and the backfills that follow them; what `migrate` runs, and a restore after it loads.
+ * Its work is the loop `migrate`, so none of a release's start is counted under no name (VAN-3107).
+ */
+function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise<{ applied: string[] }> {
+  return ctx.load.loop('migrate', async () => {
+    const out = await migrate(ctx.db, log);
+    const active = await backfillActivity(ctx.db, log);
+    const refreshed = await refreshBindSources(ctx.db, log);
+    const cited = await backfillCitations(ctx);
+    const named = await backfillParts(ctx);
+    const read = await backfillTurnThings(ctx);
+    const relaid = await relayKinds(ctx.db, log);
+    const rebanded = await rebandSizes(ctx.db, log);
+    const graded = await backfillGrades(ctx.db);
+    const counted = await backfillLines(ctx.db);
+    const shared = await backfillShares(ctx.db);
+    const retired = await retirePersonLines(ctx.db);
+    const owned = await retireOwnerQuestions(ctx.db);
+    const carded = await retireStepTasks(ctx.db);
+    const tookOn = await takeOnFiled(ctx.db);
+    const asks = await settleAsks(ctx);
+    const settled = await settleSureConflicts(ctx);
+    const moot = await closeReplacedAll(ctx);
+    const narrowed = await retireNarrowing(ctx);
+    await setHubDay(ctx.db, config.TIME_ZONE);
+    await syncBroker(ctx.db, config);
+    process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, dated ${active} items by their last write, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, kept what ${read} old Sprout turns read and named, laid ${relaid} kinds over their bases again, sized ${rebanded} items on the scale of agent time, graded ${graded} done items, counted the open lines of ${counted} items, gave ${shared} goal links their child's weight as a share, asked ${retired} person lines as questions, retired ${narrowed.lifted + narrowed.moved} narrowings (${narrowed.moved} moved into areas${narrowed.left ? `, ${narrowed.left} left with nowhere to go` : ''}), took back ${owned} questions of who owns an item, moved ${carded} step tasks onto their work as cards, took on ${tookOn} items their own team filed, brought every Inbox in line with what may wait on a person (${settledText(asks)}), settled ${settled} conflicts an agent was sure of, closed ${moot} over a record that no longer stands\n`);
+    return out;
+  });
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -235,7 +242,7 @@ export async function main(argv: string[]): Promise<number> {
       const orgs = argv[1] ? [argv[1]] : (await ctx.db.query<{ id: string }>('select id from orgs order by id')).map((o) => o.id);
       let off = false;
       for (const orgId of orgs) {
-        const r = await reconcileIndex(ctx, orgId);
+        const r = await ctx.load.loop('index reconcile', () => reconcileIndex(ctx, orgId));
         off ||= r.status === 'off';
         const counts = (['documents', 'work'] as const).map((c) => `${c} vantage=${r.parity[c].vantage} ledger=${r.parity[c].ledger} held=${r.parity[c].held}`).join(', ');
         process.stdout.write(`${orgId}: ${r.status}; ${counts}; missing=${r.missing} gone=${r.gone} lost=${r.lost} unknown=${r.unknown} objectIdsFound=${r.found} membersFailed=${r.membersFailed}\n`);
@@ -255,7 +262,7 @@ export async function main(argv: string[]): Promise<number> {
     case 'engine': {
       // Sprout's sessions run here, apart from the pages people read (VAN-5033).
       const engine = withHosts(ctx, createSproutEngine(ctx), { sweep: true });
-      observeSprout(engine.load, () => line(ctx.db));
+      observeSprout(engine.load, () => line(gaugeDb(ctx.db, ctx.load)));
       await engine.start();
       stops.push(() => engine.stop());
       // A new version of the estate's instructions is checked, and its skills read, where Sprout runs (VAN-5042 points 14 and 16).
@@ -279,7 +286,7 @@ export async function main(argv: string[]): Promise<number> {
       const live = createLive(ctx.db, log);
       // A web copy holds the engine's front; it runs sessions itself only where one process is the whole hub.
       const sprout = sproutParts(ctx);
-      if (config.SPROUT_EMBEDDED) observeSprout(sprout.engine.load, () => line(ctx.db));
+      if (config.SPROUT_EMBEDDED) observeSprout(sprout.engine.load, () => line(gaugeDb(ctx.db, ctx.load)));
       await sprout.engine.start();
       const checks = config.SPROUT_EMBEDDED ? sproutUpkeep(ctx) : undefined;
       await checks?.start();
