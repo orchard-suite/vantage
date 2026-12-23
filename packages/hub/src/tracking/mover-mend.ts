@@ -123,7 +123,8 @@ async function mend(tx: Db, orgId: string, s: ItemState, fault: Fault): Promise<
   if (!kind) return undefined;
   const members = await membersOf(tx, orgId, kind.definition);
   const named = (x: ItemState) => namedBy(kind.definition, x, members);
-  if (fault === 'unowned' && !s.owner) return mendUnowned(tx, orgId, s, named);
+  // The fault was read before the lock: an item another pass gave an owner since has no fault left, and is never asked the orphan's question.
+  if (fault === 'unowned') return s.owner ? undefined : mendUnowned(tx, orgId, s, named);
   const told = await toldOf(tx, s);
   if (!told) return 'untold';
   await hubAsksOf(tx, orgId, s, [told], orphanQuestion(s.key), named);

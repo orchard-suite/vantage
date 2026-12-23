@@ -103,6 +103,10 @@ describe('who moves next', () => {
     expect(item.owner).toEqual({ kind: 'user', id: p.userId });
     expect(item.questions).toHaveLength(0);
     expect((await mendMovers(t.ctx, p.orgId, [item.id])).size).toBe(0);
+    // Two checks at once both read it as unowned; the second finds the owner the first gave, and asks nothing.
+    const twice = (await findItem(t.ctx, p, (await put(t.ctx, p, { kind: 'SB', title: 'Retire the old queue', owner: null }, 'u2')).key)).item;
+    await Promise.all([mendMovers(t.ctx, p.orgId, [twice.id]), mendMovers(t.ctx, p.orgId, [twice.id])]);
+    expect((await findItem(t.ctx, p, twice.key)).item.questions).toHaveLength(0);
   });
 
   test('a ticket a tracker mirrors is never asked who owns it, and an owner question left open on one is withdrawn', async () => {
