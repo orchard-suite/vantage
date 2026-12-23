@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.165.1](https://github.com/orchard-suite/vantage/compare/v7.165.0...v7.165.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** merge a size the read shows ([cbe0d52](https://github.com/orchard-suite/vantage/commit/cbe0d52210452a7080c93b21e7b4a600e97d3fea))
+
 ## [7.165.0](https://github.com/orchard-suite/vantage/compare/v7.164.0...v7.165.0) (2026-12-23)
 
 ### Features
