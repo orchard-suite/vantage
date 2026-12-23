@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.176.0](https://github.com/orchard-suite/vantage/compare/v7.175.2...v7.176.0) (2026-12-23)
+
+### Features
+
+* **vantage:** background turns in the sandbox ([881eb1a](https://github.com/orchard-suite/vantage/commit/881eb1afeca3d25e59086649883752e6cb9f60ac))
+
 ## [7.175.2](https://github.com/orchard-suite/vantage/compare/v7.175.1...v7.175.2) (2026-12-23)
 
 ### Bug Fixes
