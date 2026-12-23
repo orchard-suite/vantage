@@ -39,7 +39,7 @@ import { queueCensus } from '../worker/schedule.ts';
 import { loadView, windowOf } from '../load/view.ts';
 import { loadSignals } from '../load/signals.ts';
 import { tally } from '../load/checks.ts';
-import { flameBy, loadFlame } from '../load/flame.ts';
+import { countedSince, flameBy, fullestHour, loadFlame } from '../load/flame.ts';
 import { oneForm } from '../documents/one-form.ts';
 import { creditWork } from '../documents/credit.ts';
 import { NoticesSettingSchema, noticesSetting, setNoticesSetting } from '../notify/reach.ts';
@@ -277,7 +277,7 @@ export function adminRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const p = principal(c);
     const [{ checks, ...view }, models] = await Promise.all([loadView(ctx, p.orgId, windowOf(c.req.query('hours'))), lags(ctx.db, MODELS)]);
     const asked = Date.parse(c.req.query('hour') ?? '');
-    const hour = Number.isFinite(asked) ? new Date(Math.floor(asked / 3_600_000) * 3_600_000).toISOString() : (view.peak?.hour ?? new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString());
+    const hour = Number.isFinite(asked) ? new Date(Math.floor(asked / 3_600_000) * 3_600_000).toISOString() : (fullestHour(view, await countedSince(ctx)) ?? new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString());
     // Every check is in the Health room and in the `load` text; this answer holds how they stand and the ones not fine.
     return c.json({ view, checks: tally(checks), signals: loadSignals({ checks }), flame: await loadFlame(ctx, { ...view, checks }, flameBy(c.req.query('by')), hour), models });
   });

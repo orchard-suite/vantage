@@ -87,6 +87,25 @@ interface WorkSum {
 
 const pct = (part: number, of: number): number => (of ? Number(((part / of) * 100).toFixed(1)) : 0);
 
+/** When the hub first counted its work down to the statement, in milliseconds: hours before it have a bar and no blocks. Never, on a hub that has counted none. */
+export async function countedSince(ctx: Pick<AppContext, 'dbRead'>): Promise<number> {
+  const [first] = await ctx.dbRead.query<{ since: Date | null }>("select min(hour) as since from load_hours where kind = 'stack'");
+  return first?.since ? new Date(first.since).getTime() : Infinity;
+}
+
+/** The hour a reading opens on when none is asked for: the fullest of those counted down to the statement, else the fullest. */
+export function fullestHour(v: Pick<LoadView, 'hourly'>, since: number): string | undefined {
+  const full = (from: number): string | undefined => {
+    let best: { hour: string; ms: number } | undefined;
+    for (const h of v.hourly) {
+      const ms = AREAS.reduce((s, a) => s + h[a], 0);
+      if (Date.parse(h.hour) >= from && (!best || ms > best.ms)) best = { hour: h.hour, ms };
+    }
+    return best?.hour;
+  };
+  return full(since) ?? full(0);
+}
+
 /** The stacks of the hours from `hour`, as a tree an agent or a page can hold. */
 export async function loadFlame(ctx: Pick<AppContext, 'dbRead'>, v: Pick<LoadView, 'checks'>, by: FlameBy, hour: string, span = 1): Promise<Flame> {
   const hours = Array.from({ length: span }, (_, i) => new Date(Date.parse(hour) + i * 3_600_000));

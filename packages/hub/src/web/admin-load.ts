@@ -81,10 +81,11 @@ export function timeBars(v: LoadView, zone: string): TimeBar[] {
   return [...groups.values()].map((g) => ({ ...g, ms: AREAS.reduce((s, a) => s + g.areas[a], 0) }));
 }
 
-/** The bar a page opens on: the one asked for, else the fullest. */
-export function pickBar(bars: readonly TimeBar[], hour: string | undefined): TimeBar {
+/** The bar a page opens on: the one asked for, else the fullest of those with work counted down to the statement (`since`), else the fullest. */
+export function pickBar(bars: readonly TimeBar[], hour: string | undefined, since: number): TimeBar {
   const asked = hour ? bars.find((b) => Date.parse(b.hour) === Math.floor(Date.parse(hour) / HOUR_MS) * HOUR_MS) : undefined;
-  return asked ?? bars.reduce<TimeBar | undefined>((best, b) => (!best || b.ms > best.ms ? b : best), undefined) ?? { hour: new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS).toISOString(), span: 1, label: '', areas: noTime(), ms: 0 };
+  const fullest = (of: readonly TimeBar[]): TimeBar | undefined => of.reduce<TimeBar | undefined>((best, b) => (!best || b.ms > best.ms ? b : best), undefined);
+  return asked ?? fullest(bars.filter((b) => Date.parse(b.hour) + b.span * HOUR_MS > since)) ?? fullest(bars) ?? { hour: new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS).toISOString(), span: 1, label: '', areas: noTime(), ms: 0 };
 }
 
 function time(v: LoadView, zone: string, bars: readonly TimeBar[], flame: Flame): TimeModel {

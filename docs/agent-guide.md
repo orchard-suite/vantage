@@ -7081,7 +7081,8 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
 - `#flame` is the fullest hour's database time, by area (people,
   agents, taking in, jobs, loops, and work with no name), then by each
   kind of work, then by statement, each statement as the code sends it
-  with every value a parameter. A loop is work the hub does on its own
+  with every value a parameter. It is the fullest of the hours counted
+  down to the statement: hours from before a hub counted that have none. A loop is work the hub does on its own
   clock (`loop:<name>`) or when the database says something changed
   (`listen:<channel>`).
 - The time sections: `#routes` and `#agent-tools` (calls, p50, p95, p99,
