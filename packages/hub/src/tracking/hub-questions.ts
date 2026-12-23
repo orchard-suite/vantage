@@ -69,9 +69,16 @@ export function personLineQuestion(key: string, words: string): HubQuestion {
   };
 }
 
+/** The answer that starts a stopped item once more. */
+export const TRY_AGAIN = 'Try it again';
+/** The answer that takes a stopped item off its order, which finishes without it. */
+export const LET_GO = 'Let it go';
+
 /**
- * Whether to try again an item of an order whose run stopped more than once (VAN-5049). `goal` names it as a link.
- * `ends` says how each run ended, and `host` whether the hub has a machine to start the item on itself (VAN-3191).
+ * Whether to try again an item whose run stopped more than once (VAN-5041 point 11), asked on that item. `goal` names
+ * it as a link, and `order` the order that carries it, which goes on with its other items meanwhile. `ends` says how
+ * each run ended, and `host` whether the hub has a machine to start the item on itself (VAN-3191). The order check
+ * acts on the answer: one starts the item again, the other takes it off the order.
  */
 export function stoppedQuestion(order: string, goal: string, tries: number, ends: readonly string[] = [], host = true): HubQuestion {
   const how = ends.length ? `\n\n${ends.map((e) => `- ${e}`).join('\n')}` : ' Each time the agent stopped before the work was done.';
@@ -80,12 +87,12 @@ export function stoppedQuestion(order: string, goal: string, tries: number, ends
     text: `**Try ${goal} again, or let it go?** An agent started work on it ${tries} times and stopped each time.${how}`,
     shape: {
       header: 'Try again, or let it go?',
-      why: `${order} cannot move past this item until you say.`,
-      before: `${order} is a larger piece of work that includes this item. Agents started on the item ${tries} times and stopped each time, so the hub stopped starting it.`,
-      silent: `With no answer, the item is not started again, and ${order} waits on it.`,
+      why: 'No agent starts this item again until you say.',
+      before: `This item is one piece of ${order}. Agents stopped on it ${tries} times, so the hub starts it no more. The other pieces go on without waiting.`,
+      silent: `With no answer, the item is not started again, and ${order} stays open for it.`,
       choices: [
-        { label: 'Try it again', line: again, then: `The agent that runs ${order} reads your answer and starts the item again.` },
-        { label: 'Let it go', line: `The item is dropped, and ${order} is finished without it.`, then: `The agent that runs ${order} reads your answer and goes on with the rest.` },
+        { label: TRY_AGAIN, line: again, then: host ? 'The hub starts the item again at once.' : `The agent that runs ${order} reads your answer and starts the item again.` },
+        { label: LET_GO, line: `The item leaves ${order}, which is finished without it. The item itself stays open.`, then: `The hub takes the item off ${order} at once. No agent works on it until you start it again.` },
       ],
     },
   };

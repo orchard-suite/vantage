@@ -123,11 +123,11 @@ describe('the one order', () => {
     await w.rest(pick);
     const expected = [`${cache}:${list}`, `${ship}:${pick}`];
     expect(await w.answer()).toEqual(expected);
-    // An order of every part, linked out of order, starts the first in the one order.
+    // An order of every part, linked out of order, starts them all, the first in the one order first.
     const o = await w.order([labels, read, pick, list]);
     await w.pass();
     const told = (await w.t.ctx.db.query<{ news: string }>("select e.data ->> 'news' as news from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position", [o])).map((r) => r.news);
-    expect(told.at(-1)).toContain(`${list} (Cache the price list) is next`);
+    expect(told.at(-1)).toStartWith(`${list} (Cache the price list) starts`);
     for (const k of [read, pick, labels]) await put(w.t.ctx, w.p, { item: k, delegate: true }, `d-${k}`);
     // The board, as an agent and as a person reads it.
     const board = await kindOutline(w.t.ctx, w.p, 'PLAN', undefined);
@@ -168,11 +168,13 @@ describe('the one order', () => {
     expect(q.cards.map((c) => c.key)).toEqual([newer, old]);
   });
 
-  test('a move on the roadmap steers an order: B moved ahead of A starts first once the goal at work ships (VAN-5055)', async () => {
+  test('a move on the roadmap steers an order: of two goals a shipped goal frees, B moved ahead of A starts first (VAN-5055)', async () => {
     const w = await seeded();
     const work = await w.plan('Cache the price list');
     const a = await w.plan('Read prices through the cache');
     const b = await w.plan('Show prices on the board');
+    await link(w.t.ctx, w.p, a, { rel: 'waits-on', target: work }, 'wait-a');
+    await link(w.t.ctx, w.p, b, { rel: 'waits-on', target: work }, 'wait-b');
     const o = await w.order([work, a, b]);
     await w.pass();
     await hold(w.t.ctx, w.p, work, 'me', 'h-work');
@@ -180,8 +182,9 @@ describe('the one order', () => {
     await w.happen(work, { type: 'moved', from: 'building', to: 'shipped', class: 'done' });
     await w.pass();
     const told = (await w.t.ctx.db.query<{ news: string }>("select e.data ->> 'news' as news from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position", [o])).map((r) => r.news);
-    expect(told.at(-1)).toContain(`${b} (Show prices on the board) is next`);
-    expect(told.at(-1)).not.toContain(`${a} (Read prices through the cache) is next`);
+    const at = (key: string, title: string) => told.at(-1)!.indexOf(`${key} (${title}) starts`);
+    expect(at(b, 'Show prices on the board')).toBeGreaterThan(-1);
+    expect(at(a, 'Read prices through the cache')).toBeGreaterThan(at(b, 'Show prices on the board'));
   });
   test('open work no stream reaches shows in the program\'s next part, and an order that closes names it with the roadmap\'s next goal (VAN-5041)', async () => {
     const w = await seeded();

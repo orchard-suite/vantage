@@ -4569,8 +4569,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `columns: plan`), the Work list shows and groups by Plan, and an
   item's text says its place (`planned:`). Whether an item is ready for
   its approval reads `shape:` in its text, never `plan:`. Running a plan
-  opens one order that waits on it and carries its work builders take
-  in the plan's order, together, under the builder limit; people's own
+  opens one order that waits on it and carries its work builders take:
+  every piece that waits on nothing starts, first in the plan's order
+  as places open under the builder limit; people's own
   work in it is theirs. Work that joins a running plan joins its order,
   which stays open while the plan runs. Stopping the plan stops the
   order; closing it, by its owner or the day after its end, finishes
@@ -4612,8 +4613,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   list with its first order (a new item to `<space>/orders`), never up
   front as it gets Tasks and Work. Its goals are the items it
   waits on, in the order they were linked. Its labels: `seat` (an agent
-  template's name, or `machine` for the person's own machine), `together`
-  (`one at a time` or `together`), `from` (the hub stamps where it was
+  template's name, or `machine` for the person's own machine), `from` (the hub stamps where it was
   written: `sprout:<conversation>` or `run:<run>`), `move` (whose move it
   is: run, machine, person, proof, or held), and `tries`; the hub keeps the last
   three, and a writer's are dropped. With no owner named, the person who
@@ -4621,18 +4621,20 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (parked); only the hub finishes it, and its person stops or restarts it
   with a note. A plain check in the worker carries it: each item write
   queues an `order-pass` while an order is open, and the pass reads the
-  item events after its bookmark (`order_cursors`). It starts the next
-  goal as the order's person, delegating it to the seat's template or to
-  their own agents. A goal counts as under way only while it or a part
+  item events after its bookmark (`order_cursors`). It starts every
+  open goal that waits on nothing (VAN-3211), each with a builder of its
+  own, as the order's person, delegating it to the seat's template or to
+  their own agents; a goal that closes frees each goal that waited on
+  it, in the same pass, and no label on an order changes that. Two
+  items that would wait on each other are refused when the link is
+  written, with both named. A goal counts as under way only while it or a part
   of it is held, or the order started it after its last move and no run
   on it or a part let go since; its state and its delegation say nothing
   of that. Its `told` event names the goals it started. When a run lets
   go of a goal or a part with nobody left on it, the pass queues one
   `order-pass` for the order ten minutes on, which starts the goal again
   if nobody took it up. A question on a goal's part is the order's news
-  and its person's move, as one on the goal is. A goal whose stream is full does not start: the order
-  names what fills the stream under what waits on the person, and it is
-  their move. A goal past a fuse does not start (VAN-3200): steering's
+  and its person's move, as one on the goal is. A goal past a fuse does not start (VAN-3200): steering's
   `builders` on a scope above it, or the house's cap or its person's
   limit; the order's move is held, its line says why, and every pass
   carries a held order again, so it starts once the fuse lets go. A goal whose every wait is the hub's own (built, its
@@ -4643,8 +4645,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   nudged: the hub notes the goal to that run, which hears it if it beats
   again, and queues one `order-pass` for the order ten minutes on. If
   nothing holds the goal by then, or its run stopped (ended failed,
-  aborted, or over budget, or its claim lapsed), it starts once more, and
-  the second stop since a goal last closed asks the person, in a question that says how each run ended and, where the person named no machine as a host, that the hub had nowhere to start it (VAN-3191); a goal's question makes the order
+  aborted, or over budget, or its claim lapsed), it starts once more. Stops are counted for each goal
+  (`tries` holds them as `KEY:n`), so a goal's second stop asks the person on that goal, in a question that says how each run ended and, where the person named no machine as a host, that the hub had nowhere to start it (VAN-5041 point 11), and holds that goal alone: the order's other free goals start. `Try it again` starts it; `Let it go` takes it off the order and leaves it open. A goal's question makes the order
   the person's move; once every goal closed, the order is done. A pass
   speaks on four events only (a goal shipped, a run stopped for good, a
   question waits, the order is done), and when a worker on the person's

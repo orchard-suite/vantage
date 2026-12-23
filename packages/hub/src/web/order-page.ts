@@ -10,7 +10,6 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { cardOf, people } from '../tracking/read.ts';
-import { TOGETHER } from '../tracking/order.ts';
 import { ORDER_ITEMS } from '../tracking/order-items.ts';
 import { orderReach } from '../tracking/order-reach.ts';
 import { standsOf, type Stand } from '../tracking/order-stands.ts';
@@ -72,8 +71,6 @@ export interface OrderPage {
   readonly lanes: Readonly<Record<GoalLane, number>>;
   readonly lines: { readonly met: number; readonly total: number };
   readonly commits: { readonly landed: number; readonly released: number };
-  /** Its items run at once, not one at a time. */
-  readonly together: boolean;
 }
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -175,6 +172,5 @@ export async function orderPageOf(ctx: AppContext, p: Principal, f: Found, now: 
     lanes,
     lines: { met: goals.reduce((t, g) => t + g.met, 0), total: goals.reduce((t, g) => t + g.lines, 0) },
     commits: { landed: goals.reduce((t, g) => t + g.commits, 0), released: goals.reduce((t, g) => t + g.released, 0) },
-    together: item.labels['together'] === TOGETHER,
   };
 }

@@ -168,8 +168,8 @@ describe('a plan', () => {
     await pass();
     await pass();
     const [order, ...more] = await ordersOf(w.plan);
-    expect([more, order?.state, order?.labels['together']]).toEqual([[], 'open', 'together']);
-    // Built work starts, together, in the plan's order; a person's task waits for them.
+    expect([more, order?.state]).toEqual([[], 'open']);
+    // Built work starts, at once, in the plan's order; a person's task waits for them.
     expect(await handed([b, a, w.one])).toEqual([true, true, false]);
     const started = (await ctx.db.query<{ started: string[] }>("select e.data -> 'started' as started from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' and e.data ? 'started'", [order!.key])).flatMap((r) => r.started);
     const ids = await Promise.all([b, a].map(async (k) => (await findItem(ctx, w.p, k)).item.id));

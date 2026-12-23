@@ -70,7 +70,6 @@ function Flow({ p }: { readonly p: OrderPage }) {
       <span className="oc-end">You asked</span>
       {p.goals.map((g) => (
         <a key={g.key} className="oc-goal" data-lane={g.lane} href={g.url}>
-          <span className="oc-n">{p.together ? '' : g.n}</span>
           <span className="oc-gt">{g.title}</span>
           <span className="oc-gl">{g.line}</span>
           <span className="oc-gk">
@@ -186,7 +185,7 @@ export function OrderCase({ m, p }: { readonly m: ItemModel; readonly p: OrderPa
         {p.spans.length ? <OrderGraph p={p} waiting={p.at === 'open' ? quietWords : undefined} /> : <p className="oc-none">No agent has worked on it yet. The graph fills in as they do.</p>}
       </section>
       <Tiles p={p} />
-      <h3 className="oc-h">{p.together ? 'Its items, all at once' : 'How it runs, one item at a time'}</h3>
+      <h3 className="oc-h">Its items, all at once</h3>
       <Flow p={p} />
       <Steer m={m} p={p} />
       <details className="oc-log">

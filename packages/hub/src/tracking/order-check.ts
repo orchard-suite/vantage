@@ -5,14 +5,17 @@
  * its bookmark, and works out again each open order they touch: the order
  * itself, or an item it waits on. It has three rules.
  *
- * - Next: an item that closes starts the order's next item, in the order
- *   its items were linked; with `together`, every item that waits on
- *   nothing starts at once.
+ * - Next: every open item that waits on nothing starts, first in the order
+ *   its items were linked first, inside the two fuses. An item that closes
+ *   frees each item that waited only on it, in the same pass. Nothing on
+ *   an order sets what runs together (VAN-3211 points 7 to 10).
  * - Mend: an item whose run went quiet is nudged: a note to the run, which
  *   it hears if it beats again, and one look back at the order after
  *   `NUDGE_MINUTES`, queued by that event. An item whose run died, or did
- *   not come back from the nudge, starts again, once; a second stop since
- *   the last item closed asks the person on the order.
+ *   not come back from the nudge, starts again, once. Its second stop asks
+ *   the person on that item, and holds that item alone: the order's other
+ *   free items start (order-tries.ts). The answer starts it again, or
+ *   takes it off the order.
  * - Ask: an item's open question makes the order the person's move.
  *
  * The same pass reads who moves next on every open item its events touch
@@ -42,7 +45,6 @@ import { hubSession, type Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { enqueue, wakeWorkers } from '../worker/jobs.ts';
 import { personPrincipal } from '../models/desk.ts';
-import { hostsOf } from '../sprout/hosts.ts';
 import { startOnItem } from '../sprout/item-start.ts';
 import { feedBound, itemTransaction } from './feed.ts';
 import { append, HUB, stateById } from './store.ts';
@@ -50,12 +52,12 @@ import { kindById, type KindDef } from './kinds.ts';
 import { listOf } from './order-lists.ts';
 import { inOneOrder, placesIn, streamKinds, type Place } from './next.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { hubAsksOf } from './questions.ts';
-import { stoppedQuestion } from './hub-questions.ts';
-import { stopsOf } from './stop-words.ts';
+import { LET_GO, TRY_AGAIN } from './hub-questions.ts';
+import { TRIES, triesLabel, triesOf } from './order-tries.ts';
+import { askStopped, finish, letGo, machineOf, NUDGE_MINUTES, nudge } from './order-acts.ts';
 import { WAITS } from './facts.ts';
 import { put } from './write.ts';
-import { fromOf, MACHINE, seatOf, TOGETHER, type OrderMove, type OrderNews } from './order.ts';
+import { MACHINE, seatOf, type OrderMove, type OrderNews } from './order.ts';
 import { wakeHub, wakeSession } from './order-wake.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { mendMovers } from './mover-mend.ts';
@@ -64,17 +66,13 @@ import { carryWalkIn, isWalkIn } from './walk-in.ts';
 import { fusesFor } from './fuse.ts';
 import { CARRIES_TOUCHED, carriedPlan, endCarried, plansMoved } from './plan-run.ts';
 import { ORDER_ITEMS } from './order-items.ts';
-import type { Seat } from './wake-shape.ts';
 import { WAKE_HELD } from './wake-hold.ts';
 import { programAhead, type ProgramFacts } from '../program/facts.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 
 /** How many item events one pass reads. */
 const PASS_BATCH = 500;
-/** A run that stops this many times since its order's last item closed goes to the person. */
-export const TRIES = 2;
-/** How long a run that went quiet has to come back before its item starts again. */
-export const NUDGE_MINUTES = 10;
+export { NUDGE_MINUTES };
 /** Who the check's starts name beside the order's person. */
 export const ORDER_AGENT = { id: 'orders', label: 'Orders' } as const;
 
@@ -284,9 +282,13 @@ interface Carried {
   readonly nudge: { readonly goal: Goal; readonly position: string }[];
   /** Items a run let go of with nobody on them, each with the event: the order looks at them again once `NUDGE_MINUTES` pass. */
   readonly look: { readonly goal: Goal; readonly position: string }[];
-  readonly askTwice: Goal | undefined;
+  /** Items that stopped `TRIES` times in this pass: each is asked of the person, on the item. */
+  readonly ask: readonly Goal[];
+  /** Items the person let go, in answer to that question: each leaves the order. */
+  readonly drop: readonly Goal[];
   readonly move: OrderMove;
-  readonly tries: number;
+  /** Each item's stops, by key (order-tries.ts). */
+  readonly tries: ReadonlyMap<string, number>;
   readonly done: boolean;
   /** It has no items yet, and nothing changes. */
   readonly none?: true;
@@ -295,8 +297,8 @@ interface Carried {
 /**
  * Works out what one order needs from the events that touch it, with no
  * write: the news for its conversation, the items to start or start
- * again, whether an item stopped twice, whose move it is, its tries, and
- * whether it is done. `machine` is the host the hub starts an item on for
+ * again, the items that stopped twice, whose move it is, each item's
+ * tries, and whether it is done. `machine` is the host the hub starts an item on for
  * an order on its person's machine; with none, the conversation that wrote
  * it opens the worker.
  */
@@ -319,7 +321,10 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
   // An item held again, by its run come back or another, is not stopped; one its person paused is theirs to start again.
   const down = (g: Goal): boolean => !closed(g) && !g.busy && !g.paused;
   const letGo = new Map<string, { goal: Goal; position: string }>();
-  let tries = Number(order.labels['tries'] ?? 0) || 0;
+  const tries = triesOf(order.labels);
+  // What the person answered on an item that stopped twice: one starts it again, the other drops it.
+  const drop = new Map<string, Goal>();
+  const retry = new Map<string, Goal>();
   for (const e of events) {
     const d = e.data;
     // A part that ships is the item moving, and news the conversation hears, said once as an item is.
@@ -341,10 +346,14 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
     if (d.type === 'moved' && d.class === 'done' && !g.doneStates.includes(d.from)) {
       say('shipped', `${named(g)} is done.`);
       heard = true;
-      tries = 0;
+      tries.delete(g.key);
     } else if (d.type === 'moved' && d.class === 'parked') {
       say('next', `${named(g)} was dropped.`);
-      tries = 0;
+      tries.delete(g.key);
+    } else if (d.type === 'answered' && (tries.get(g.key) ?? 0) >= TRIES && (d.answer === TRY_AGAIN || d.answer === LET_GO)) {
+      tries.delete(g.key);
+      if (d.answer === LET_GO && !closed(g)) drop.set(g.id, g);
+      else if (down(g)) retry.set(g.id, g);
     } else if (d.type === 'asked') {
       say('waits', `${named(g)} asks you: ${d.text}`, g);
       heard = true;
@@ -365,13 +374,16 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
   const nudge = [...quiet.values()];
   for (const n of nudge) say('next', `The run on ${named(n.goal)} went quiet. It is nudged, and starts again in ${NUDGE_MINUTES} minutes unless it comes back.`, n.goal);
   // An order is written before its items are linked: with none yet, it waits for them.
-  if (!goals.length) return { log: [], parts, speaks: false, start: [], restart: [], nudge: [], look: [], askTwice: undefined, move: 'run', tries, done: false, none: true };
-  const open = goals.filter((g) => !closed(g));
+  if (!goals.length) return { log: [], parts, speaks: false, start: [], restart: [], nudge: [], look: [], ask: [], drop: [], move: 'run', tries, done: false, none: true };
+  // An item its person let go leaves the order in this pass: nothing starts on it.
+  const open = goals.filter((g) => !closed(g) && !drop.has(g.id));
+  for (const g of drop.values()) say('next', `You let ${named(g)} go, so it leaves the order.`, g);
   // An order that carries a running plan stays open while the plan runs: work that joins it starts (VAN-3211).
-  if (!open.length && order.carries) return { log: news, parts, speaks: news.length > 0, start: [], restart: [], nudge: [], look: [], askTwice: undefined, move: 'run', tries: 0, done: false };
+  if (!open.length && order.carries) return { log: news, parts, speaks: news.length > 0, start: [], restart: [], nudge: [], look: [], ask: [], drop: [...drop.values()], move: 'run', tries, done: false };
+  if (!open.length && drop.size) return { log: news, parts, speaks: false, start: [], restart: [], nudge: [], look: [], ask: [], drop: [...drop.values()], move: 'run', tries, done: false };
   if (!open.length) {
     say('shipped', 'Every item of the order is done.');
-    return { log: news, parts, speaks: true, start: [], restart: [], nudge: [], look: [], askTwice: undefined, move: 'person', tries: 0, done: true };
+    return { log: news, parts, speaks: true, start: [], restart: [], nudge: [], look: [], ask: [], drop: [], move: 'person', tries, done: true };
   }
   const seat = seatOf(order);
   // Where the hub starts an item: the template, or the person's machine it names; none when only the conversation that wrote the order can.
@@ -381,43 +393,48 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
   const holding: Goal[] = [];
   // With no machine to start on, a run on a person's machine starts again only through the conversation that wrote the order, which must hear of it.
   const waking: Goal[] = [];
-  let askTwice: Goal | undefined;
-  for (const g of stopped.values()) {
-    tries++;
-    if (tries >= TRIES) {
-      askTwice = g;
-      heard = true;
-      say('waits', `${named(g)} stopped ${tries} times. It waits on you: look at it, then say to try again or let it go.`, g);
-    } else if (g.fused) {
+  const ask: Goal[] = [];
+  // An item starts again where the hub can start it; a fuse holds it, and with no machine only the conversation that wrote the order can.
+  const again = (g: Goal, lead: string): void => {
+    if (g.fused) {
       holding.push(g);
-      say('next', `The run on ${named(g)} stopped. ${g.fused}.`, g);
+      say('next', `${lead}. ${g.fused}.`, g);
     } else if (where === undefined) {
       waking.push(g);
-      say('waits', `The run on ${named(g)} stopped. Wake the session that held it, or open a new worker on it.`, g);
+      say('waits', `${lead}. Wake the session that held it, or open a new worker on it.`, g);
     } else {
       restart.push(g);
-      say('next', `The run on ${named(g)} stopped, so it starts again on ${where}.`, g);
+      say('next', `${lead}, so it starts again on ${where}.`, g);
     }
+  };
+  for (const g of stopped.values()) {
+    if (drop.has(g.id)) continue;
+    const n = (tries.get(g.key) ?? 0) + 1;
+    tries.set(g.key, n);
+    if (n >= TRIES) {
+      ask.push(g);
+      heard = true;
+      say('waits', `${named(g)} stopped ${n} times. It waits on you: look at it, then say to try again or let it go.`, g);
+    } else again(g, `The run on ${named(g)} stopped`);
   }
+  for (const g of retry.values()) if (!stopped.has(g.id)) again(g, `You said to try ${named(g)} again`);
   // An item that waits moves only as what it waits on moves, read from the one fold (ORC-4026), whoever holds it: the session on it is its waiter.
   const working = open.filter((g) => !g.paused && !stopped.has(g.id) && !quiet.has(g.id) && (g.waits ? g.stands.some((x) => x.working) : started(g)));
   // Items take their turns in their program's lineup, so a move on the roadmap steers the order (VAN-5055).
-  const ready = inOneOrder(open.filter((g) => !g.paused && !started(g) && !g.waits && !g.asked && !onProof(g)), (g) => g.place);
-  const idle = !askTwice && !(working.length || restart.length || waking.length || nudge.length);
-  // Only the two fuses hold a start (VAN-3211): another builder on the same epic is a warning when its person starts it, never a wall here.
-  const together = order.labels['together'] === TOGETHER;
-  const turn = askTwice ? [] : together ? ready : idle ? ready.slice(0, 1) : [];
-  const start = turn.filter((g) => !g.fused);
-  for (const g of turn.filter((x) => x.fused)) {
+  const ready = inOneOrder(open.filter((g) => !g.paused && !started(g) && !g.waits && !g.asked && !onProof(g) && !retry.has(g.id)), (g) => g.place);
+  // Every free item starts (VAN-3211 point 10). Only the two fuses hold a start: an item that stopped holds itself and no other, and another builder on the same epic is a warning when its person starts it, never a wall here.
+  const start = ready.filter((g) => !g.fused);
+  for (const g of ready.filter((x) => x.fused)) {
     holding.push(g);
-    say('next', `${named(g)} is next. ${g.fused}.`, g);
+    say('next', `${named(g)} is free to start. ${g.fused}.`, g);
   }
   for (const g of start) {
-    const lead = g.lapsed ? `Nobody works on ${named(g)} since its last run let go, so it starts again` : `${named(g)} is next`;
-    say('next', where === undefined ? `${lead}. Open a worker on it on this machine.` : `${lead}, and it starts on ${where}.`, g);
+    const lead = g.lapsed ? `Nobody works on ${named(g)} since its last run let go, so it starts again` : `${named(g)} starts`;
+    say('next', where === undefined ? `${lead}. Open a worker on it on this machine.` : `${lead} on ${where}.`, g);
   }
   // Every open item the pass said nothing of says where it stands: who moves it, or who moves each item it waits on.
   const placed: { readonly whose: 'yours' | 'under-way' | 'others'; readonly line: string }[] = [];
+  const starting = new Set([...start, ...restart].map((g) => g.key));
   for (const g of open) {
     for (const x of g.parts) if (x.asked && !told.has(x.id)) placed.push({ whose: 'yours', line: `${named(x)}, a part of ${g.key}, waits on you: its page has the card.` });
     if (told.has(g.id)) continue;
@@ -425,10 +442,15 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
     else if (g.paused) placed.push({ whose: 'under-way', line: `${named(g)} is paused, and starts when you start it.` });
     else if (!working.includes(g) && !g.waits && !onProof(g)) placed.push({ whose: 'under-way', line: `${named(g)} waits its turn.` });
     else if (!g.stands.length) placed.push({ whose: 'others', line: `${named(g)} waits on work outside this order.` });
-    else for (const s of g.stands) placed.push({ whose: s.mine ? 'yours' : s.working || s.hub ? 'under-way' : 'others', line: `${named(g)} ${s.self ? s.said.self : `waits on ${s.link}, ${s.said.item}`}.` });
+    else
+      for (const s of g.stands) {
+        // An item this pass starts is under way, whoever moved it before.
+        if (!s.self && starting.has(s.key)) placed.push({ whose: 'under-way', line: `${named(g)} waits on ${s.link}, which starts now.` });
+        else placed.push({ whose: s.mine ? 'yours' : s.working || s.hub ? 'under-way' : 'others', line: `${named(g)} ${s.self ? s.said.self : `waits on ${s.link}, ${s.said.item}`}.` });
+      }
   }
   // An item that waits on its person makes the order theirs, as a question does (VAN-5049 point 12), so its card and its wake name the same mover.
-  const asking = askTwice !== undefined || open.some((g) => g.asked) || placed.some((x) => x.whose === 'yours');
+  const asking = ask.length > 0 || open.some((g) => g.asked) || placed.some((x) => x.whose === 'yours');
   const moving = working.length + start.length + restart.length + waking.length + nudge.length > 0;
   // With nothing under it moving, the order is its person's (VAN-5049 point 8), so what holds it is theirs to see.
   const stuck = !asking && !moving && !holding.length;
@@ -446,7 +468,7 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
   if (placed.some((x) => x.whose === 'yours' && !said.has(x.line))) heard = true;
   // The conversation hears only of the four events, and of a worker on its own machine only it can open or wake.
   const speaks = heard || (where === undefined && (start.length > 0 || waking.length > 0));
-  return { log: news, parts, speaks, start, restart, nudge, look, askTwice, move, tries, done: false };
+  return { log: news, parts, speaks, start, restart, nudge, look, ask, drop: [...drop.values()], move, tries, done: false };
 }
 
 /** What a program holds once an order closes: its next item, and each open item no initiative reaches; or that it holds nothing. */
@@ -513,9 +535,10 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
     const name = (x: ItemState) => namedBy(kind.definition, x, members);
     const labels: Record<string, LabelValue | null> = {};
     if (s.labels['move'] !== c.move) labels['move'] = c.move;
-    if (Number(s.labels['tries'] ?? 0) !== c.tries) labels['tries'] = c.tries;
+    const tries = triesLabel(c.tries);
+    if ((typeof s.labels['tries'] === 'string' ? s.labels['tries'] : null) !== tries && !(tries === null && s.labels['tries'] === undefined)) labels['tries'] = tries;
     if (Object.keys(labels).length) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'changed', labels }, actor: HUB, key: undefined, answer: `${s.key}: its move is ${c.move}'s`, named: name });
-    if (c.askTwice) s = await hubAsksOf(tx, orgId, s, s.owner ? [s.owner] : [], stoppedQuestion(named(s), named(c.askTwice), c.tries, await stopsOf(tx, c.askTwice.id, c.tries), seat !== MACHINE || machine !== undefined), name);
+    for (const g of c.ask) await askStopped(tx, orgId, s, g, c.tries.get(g.key) ?? TRIES, seat !== MACHINE || machine !== undefined);
     // A pass logs what it did: a line for each act, and none when it only found the order as it was.
     const acted = speaks || c.start.length + c.restart.length + c.nudge.length > 0 || Object.keys(labels).length > 0;
     if (c.log.length && acted) s = await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'told', news: c.log.join(' '), parts, ...(speaks ? {} : { quiet: true as const }), ...(c.start.length + c.restart.length ? { started: [...c.start, ...c.restart].map((g) => g.id) } : {}) }, actor: HUB, key: undefined, answer: speaks ? `${s.key}: told the conversation that wrote it what moved` : `${s.key}: carried`, named: name });
@@ -524,6 +547,7 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
     for (const n of c.nudge) await nudge(tx, orgId, s, n.goal, n.position);
     for (const l of c.look) await enqueue(tx, { orgId, kind: 'order-pass', payload: { order: s.id, look: l.goal.id }, runAt: new Date(Date.now() + NUDGE_MINUTES * 60_000), dedupeKey: `order-look:${l.goal.id}:${l.position}` });
   });
+  for (const g of c.drop) if (owner) await letGo(ctx, owner, order, g, Boolean(plan));
   if (c.log.length && speaks) await wakeHub(ctx, order, parts);
   ctx.log.info('order.carried', { order: order.key, move: c.move, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, done: c.done });
 }
@@ -542,23 +566,6 @@ async function fused(ctx: AppContext, orgId: string, order: ItemState, goals: re
   return goals.map((g) => (why.get(g.id) ? { ...g, fused: why.get(g.id)! } : g));
 }
 
-/**
- * Nudges the run of an item that went quiet: a note addressed to that run,
- * which it hears on its next beat, and one look back at the order once
- * `NUDGE_MINUTES` pass, queued by the event that said it went quiet.
- */
-async function nudge(tx: Db, orgId: string, order: ItemState, g: Goal, position: string): Promise<void> {
-  if (g.run) {
-    const goal = await stateById(tx, g.id, true);
-    const kind = goal && (await kindById(tx, goal.kindId));
-    if (goal && kind) {
-      const members = await membersOf(tx, orgId, kind.definition);
-      await append(tx, { orgId, itemId: goal.id, before: goal, data: { type: 'noted', text: `The order ${order.key} (${order.title}) waits on this. Carry on, or say what stops you.`, to: g.run }, actor: HUB, key: undefined, answer: `${goal.key}: nudged its run`, named: (x) => namedBy(kind.definition, x, members) });
-    }
-  }
-  await enqueue(tx, { orgId, kind: 'order-pass', payload: { order: order.id, goal: g.id }, runAt: new Date(Date.now() + NUDGE_MINUTES * 60_000), dedupeKey: `order-nudge:${g.id}:${position}` });
-}
-
 /** A run let go of an item a while ago: the order is worked out again, and starts it unless someone took it up. */
 export async function lookAgain(ctx: AppContext, orgId: string, orderId: string): Promise<void> {
   await carry(ctx, orgId, orderId, []);
@@ -567,20 +574,4 @@ export async function lookAgain(ctx: AppContext, orgId: string, orderId: string)
 /** A nudge ran out: the order is worked out again, and its item is stopped unless something holds it again. */
 export async function nudgeRanOut(ctx: AppContext, orgId: string, orderId: string, goalId: string): Promise<void> {
   await carry(ctx, orgId, orderId, [], new Set([goalId]));
-}
-
-/** Moves an order whose items all closed to its done state. */
-async function finish(tx: Db, orgId: string, s: ItemState, def: KindDef, name: (x: ItemState) => ReturnType<typeof namedBy>): Promise<void> {
-  const to = def.moves.find((m) => m.from === s.state && def.states.find((x) => x.id === m.to)?.class === 'done')?.to;
-  if (!to) return;
-  await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: 'done', note: 'Every item it waits on closed.' }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: every goal closed`, named: name });
-}
-
-/** The machine the hub starts an order's items on: the one its person wrote it on when they named that a host, else the first they named; none when they named none. */
-async function machineOf(ctx: AppContext, s: ItemState, p: Principal): Promise<string | undefined> {
-  const hosts = await hostsOf(ctx.db, { orgId: p.orgId, userId: p.userId });
-  if (!hosts.length) return undefined;
-  const from = fromOf(s.labels['from']);
-  const run = from && 'run' in from ? await maybe<{ seat: Seat | null }>(ctx.db, 'select seat from runs where org_id = $1 and id = $2', [s.orgId, from.run]) : undefined;
-  return (hosts.find((h) => h.machine === run?.seat?.machine) ?? hosts[0])!.machine;
 }

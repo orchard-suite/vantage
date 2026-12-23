@@ -67,7 +67,7 @@ async function seeded() {
 }
 
 describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-3165)', () => {
-  test('a goal paused nobody holds is not under way: beside a shipped goal, the planned goal starts', async () => {
+  test('a goal paused nobody holds is not under way: beside a shipped goal, it starts with the planned goal', async () => {
     const w = await seeded();
     const done = await w.plan('Cache the price list');
     await w.happen(done, { type: 'moved', from: 'planned', to: 'shipped', class: 'done' });
@@ -76,25 +76,26 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
     await w.rest(resting);
     const key = await w.order([done, planned, resting]);
     await w.pass();
-    expect((await w.item(planned)).delegate).toBeTruthy();
+    expect([Boolean((await w.item(planned)).delegate), Boolean((await w.item(resting)).delegate)]).toEqual([true, true]);
     expect((await w.item(key)).labels['move']).toBe('machine');
-    // The goal at rest waits its turn behind the one that starts.
-    expect((await w.told(key)).flatMap((x) => x.next)).toEqual([expect.stringContaining(`${planned} (Read prices through the cache) is next`), `${resting} (Retire the old API) waits its turn.`]);
+    // Neither waits on the other, so both start.
+    expect((await w.told(key)).flatMap((x) => x.next)).toEqual([expect.stringContaining(`${planned} (Read prices through the cache) starts`), expect.stringContaining(`${resting} (Retire the old API) starts`)]);
   });
 
-  test('a goal paused starts in its turn: when the goal before it ships, the order names it next, once, through its proof moving it, and says each part that ships', async () => {
+  test('a goal paused that waits starts when its blocker ships: the order names it next, once, through its proof moving it, and says each part that ships', async () => {
     const w = await seeded();
     const first = await w.plan('Cache the price list', await w.plan('Prices answer from a cache'));
     const resting = await w.plan('Retire the old API', await w.plan('The old API retires'));
     await w.rest(resting);
+    await link(w.t.ctx, w.p, resting, { rel: 'waits-on', target: first }, 'w-rest');
     const key = await w.order([first, resting]);
     await w.pass();
-    expect((await w.item(first)).delegate).toBeTruthy();
+    expect([Boolean((await w.item(first)).delegate), Boolean((await w.item(resting)).delegate)]).toEqual([true, false]);
     await w.happen(first, { type: 'moved', from: 'planned', to: 'shipped', class: 'done' });
     await w.pass();
     const after = (await w.told(key)).at(-1)!;
     expect(after.shipped).toEqual([`${first} (Cache the price list) is done.`]);
-    expect(after.next).toEqual([expect.stringContaining(`${resting} (Retire the old API) is next`)]);
+    expect(after.next).toEqual([expect.stringContaining(`${resting} (Retire the old API) starts`)]);
     expect((await w.item(key)).labels['move']).toBe('machine');
     // Started by the order, it is under way for it: a later pass starts it no more.
     await w.happen(resting, { type: 'noted', text: 'Reading the old API.' });
@@ -106,7 +107,7 @@ describe('an order goes on past goals paused, or says why not (VAN-3164, VAN-316
     await w.pass();
     await w.happen(part, { type: 'moved', from: 'planned', to: 'shipped', class: 'done' });
     await w.pass();
-    expect((await w.told(key)).flatMap((x) => x.next).filter((l) => l.includes(`${resting} (Retire the old API) is next`))).toHaveLength(1);
+    expect((await w.told(key)).flatMap((x) => x.next).filter((l) => l.includes(`${resting} (Retire the old API) starts`))).toHaveLength(1);
     expect((await w.told(key)).at(-1)!.shipped).toEqual([`${part} (Move the readers off the old API), a part of ${resting}, is done.`]);
   });
 
