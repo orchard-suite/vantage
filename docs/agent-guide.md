@@ -8977,7 +8977,7 @@ The recheck job judges approved work a change left stale, once for each change. 
 
 ### The planner job
 
-The planner job reads a plan's graph: it writes the waits a reader of the design would see when a draft gains work, each with one line of why, and says what holds a running plan that stopped moving. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/planner`.
+The planner job reads a plan's graph: it writes the waits a reader of the design would see when a draft gains work, each with one line of why. For a running plan that stopped moving it reads each held item and its design again, never a wait's why alone, and says what holds the plan: one proposal that takes away a wait that is no longer true, or the one question that would move it. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/planner`.
 
 ### The close-shipped job
 

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.186.1](https://github.com/orchard-suite/vantage/compare/v7.186.0...v7.186.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** read the design when a plan stops ([88319a5](https://github.com/orchard-suite/vantage/commit/88319a5dbc417c364b0b482185d99adbb8829a0e))
+
 ## [7.186.0](https://github.com/orchard-suite/vantage/compare/v7.185.0...v7.186.0) (2026-12-23)
 
 ### Features
