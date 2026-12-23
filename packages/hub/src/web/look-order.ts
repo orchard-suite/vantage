@@ -44,8 +44,6 @@ export const ORDER_CASE_CSS = `
 .oc-goal:hover{background:color-mix(in srgb,var(--lane) 18%,var(--raise))}
 .oc-goal:before,.oc-end:last-child:before{content:"";position:absolute;left:-26px;top:50%;width:26px;border-top:2px solid var(--line2)}
 .oc-end:last-child{position:relative}
-.oc-n:empty{display:none}
-.oc-n{position:absolute;top:-10px;left:14px;padding:4px 7px;border-radius:var(--r-pill);background:var(--lane);color:var(--on-accent);font:var(--w-strong) var(--fs-xs)/1 var(--font)}
 .oc-gt{font-weight:var(--w-medium);line-height:1.35;overflow-wrap:anywhere}
 .oc-gl{font-size:var(--fs-s);color:color-mix(in srgb,var(--lane) 50%,var(--ink))}
 .oc-gk{font-size:var(--fs-xs);color:var(--muted)}

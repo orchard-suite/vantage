@@ -66,6 +66,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     if (rel === 'toward' && !isMilestone(other.kind.definition) && !isGoal(other.kind.definition)) throw badRequest(`${other.item.key} is neither a milestone nor a goal; toward names an item of a kind built on base: milestone or base: goal`);
     if (rel === 'follows') refuseNotCarried(f.item, other);
     if (rel === 'part-of') await refuseLoop(ctx, f.item, other);
+    if (rel === 'waits-on') await refuseWaitLoop(ctx, f.item, other);
     if (rel === 'part-of') refuseNotPart(f.kind, other.kind, other.item.key);
     return other.item.id;
   }
@@ -154,6 +155,12 @@ export async function refuseContributor(db: Db, childWorkspaceId: string, parent
 export async function refuseLoop(ctx: AppContext, child: { readonly id: string; readonly key: string }, parent: Found): Promise<void> {
   const below = await ctx.db.query<{ id: string }>('with recursive t(id) as (select $1::text union select c.id from items c join t on c.parent_id = t.id) select id from t', [child.id]);
   if (below.some((r) => r.id === parent.item.id)) throw badRequest(`${parent.item.key} sits under ${child.key}; an item cannot be part of an item below it`);
+}
+
+/** Two items never wait on each other, straight or through others: neither could ever start (VAN-3211). */
+export async function refuseWaitLoop(ctx: AppContext, item: { readonly id: string; readonly key: string }, on: Found): Promise<void> {
+  const ahead = await ctx.db.query<{ id: string }>("with recursive t(id) as (select $1::text union select l.target from item_links l join t on l.item_id = t.id where l.rel = 'waits-on') select id from t", [on.item.id]);
+  if (ahead.some((r) => r.id === item.id)) throw badRequest(`${on.item.key} already waits on ${item.key}, so ${item.key} cannot wait on ${on.item.key}: neither could start. Take away the wait that is wrong first`);
 }
 
 /** A kept link target in the words people use: an item's key, workspace/document#id, a record's citation. */

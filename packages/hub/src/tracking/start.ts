@@ -34,7 +34,6 @@ import { standings, type Standing } from './budget.ts';
 import { itemTransaction } from './feed.ts';
 import { inPersonsConversation } from './filing.ts';
 import { buildersAtWork, buildersStanding } from './fuse.ts';
-import { TOGETHER } from './order.ts';
 import { fileOrder } from './order-file.ts';
 import { builderTakes, ORDER_ITEMS } from './order-items.ts';
 import { setList } from './order-lists.ts';
@@ -211,7 +210,7 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
       }
     });
   } else {
-    await fileOrder(ctx, p, s.workspaceId, { title: orderTitle(s.title), scope: s.scope, labels: { together: TOGETHER, ...(past ? { past: s.key } : {}) }, waits: [s.key] }, key ?? `start:${s.id}:${Date.now()}`);
+    await fileOrder(ctx, p, s.workspaceId, { title: orderTitle(s.title), scope: s.scope, labels: past ? { past: s.key } : {}, waits: [s.key] }, key ?? `start:${s.id}:${Date.now()}`);
   }
   const where = plan ? ` in ${plan.title}` : '';
   const line = a.queue ? `${s.key} is first in line${where}: ${a.queue.why.split('. ')[0]}, and it starts the moment that lets go` : `${s.key} starts now${where}${past ? ', past what it waits on' : ''}`;

@@ -30,7 +30,7 @@ export default {
     const f = await floor(hub, ada);
     const handed = { words: 'Work it.' };
     // This morning Ada ordered the saved card item's two last parts, run together on the builder.
-    const order = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/orders', text: '---\ntitle: Pay with a saved card\nlabels:\n  seat: builder\n  together: together\n---\nRemove a saved card, and charge one.\n' }], message: 'Ordered this morning' }));
+    const order = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/orders', text: '---\ntitle: Pay with a saved card\nlabels:\n  seat: builder\n---\nRemove a saved card, and charge one.\n' }], message: 'Ordered this morning' }));
     if (order !== ORDER) throw new Error(`the catch-up case names the order ${ORDER}, and the hub filed ${order}`);
     await act(ada, { item: order, link: { rel: 'waits-on', target: f.remove } }, { item: order, link: { rel: 'waits-on', target: f.charge } });
     // She handed out the search item and the two parts, and a run took each: the parts' runs work her order, and the search run's `handout` is an order of its own.

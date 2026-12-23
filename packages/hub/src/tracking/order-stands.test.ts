@@ -116,7 +116,7 @@ describe("an order's wake says where each open goal stands", () => {
     await w.pass();
     // The first goal is under way on the machine; nothing waits on its person.
     expect((await w.wake(key)).waits).toBe('Waits on you: nothing.');
-    expect((await w.wake(key)).next).toBe(`Next: ${first} (Pick the price source) is next. Open a worker on it on this machine. ${last} (Cache the prices) waits its turn.`);
+    expect((await w.wake(key)).next).toBe(`Next: ${first} (Pick the price source) starts. Open a worker on it on this machine. ${last} (Cache the prices) starts. Open a worker on it on this machine.`);
     await w.agree(key);
     await move(w.t.ctx, w.p, first, { to: 'done' }, 'd1');
     // Its person built the last goal themselves and holds it.
@@ -129,14 +129,14 @@ describe("an order's wake says where each open goal stands", () => {
     await w.agree(key);
   });
 
-  test('a goal that waits behind another in the order says it waits its turn, so Next is never empty while one is open', async () => {
+  test('two goals that wait on nothing both start, whatever their place in the order', async () => {
     const w = await seeded();
     const one = await w.task('Pick the price source');
     const two = await w.task('Show the prices');
     const key = await w.order([one, two]);
     await w.pass();
     const wake = await w.wake(key);
-    expect(wake.next).toBe(`Next: ${one} (Pick the price source) is next. Open a worker on it on this machine. ${two} (Show the prices) waits its turn.`);
+    expect(wake.next).toBe(`Next: ${one} (Pick the price source) starts. Open a worker on it on this machine. ${two} (Show the prices) starts. Open a worker on it on this machine.`);
     expect(wake.waits).toBe('Waits on you: nothing.');
     await w.agree(key);
   });

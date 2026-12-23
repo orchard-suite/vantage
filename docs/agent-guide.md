@@ -8169,9 +8169,10 @@ holds work or plans already gets none.
   so its history says who planned it and when, and undoing a run puts
   each item back.
 - Running a plan (its move `run`, from `draft` to `running`) opens one
-  order that waits on the plan, written as the person who ran it, with
-  `together: together`. The hub starts the plan's built work in the
-  plan's order, as many at once as the builder limit lets (VAN-3200).
+  order that waits on the plan, written as the person who ran it. The
+  hub starts every piece of the plan's built work that waits on
+  nothing, each with a builder of its own, first in the plan's order as
+  places open under the builder limit (VAN-3200).
   People's own work in it (a task, people's work, a follow-up, a
   request) waits for them: no builder takes it. Work that joins the
   running plan joins the order; while the plan runs, the order stays
@@ -8271,29 +8272,37 @@ it.
   they named, each a roadmap item. A plan that runs has its order
   already: the hub wrote it (guide#plans), so never write a second.
 - `seat` says where an item runs: an agent template's name, or `machine`
-  (the default) for a worker on the person's own machine. `together:
-  together` starts every item that waits on nothing at once; one at a
-  time is the default.
+  (the default) for a worker on the person's own machine.
+- Every item that waits on nothing starts at once, each with a builder
+  of its own, inside the two limits (VAN-3211). Nothing on an order
+  changes that. What must go first is a `waits-on` link from the later
+  item to the earlier one, never the place an item has in the order:
+  place only says which free item starts first when the builder limit
+  is full. Two items that would wait on each other are refused, with
+  both named.
 - The hub stamps `from` (the conversation or run that wrote it) and
   keeps `move` (whose move it is: `run`, `machine`, or `person`) and
   `tries`. Do not set them. Its card's `mover` reads `move`, so the
   order, its next turn, and its catalog row say the same (ORC-4026).
-- When an item closes, the hub starts the next, in its turn, whether it
-  is not started or paused. An item is under way only while someone
+- When an item closes, the hub starts each item that waited on it and
+  now waits on nothing, in the same pass, whether it is not started or
+  paused. An item is under way only while someone
   holds it or one of its parts, or the order started it and no run let
   go since: its state says nothing of that, so a paused item, or one its
   proof keeps in progress, that nobody holds is started by the order
   (VAN-3164). When a run lets go of an item or its part and nobody is
   left on it, the hub looks again ten minutes on, and starts it again if
   nobody took it up. A question on a part waits on the person as one on
-  the item does. When the next item's
-  epic is full, nothing starts: the order says which items fill the
-  epic under `Waits on you:`, and it is the person's move (VAN-3165).
+  the item does.
   An item that reaches done is said once, even when it moves from
   reported to shipped. A run that goes quiet is
   nudged with a note it hears on its next beat; if it does not come
-  back, or a run stops, the item starts once more, and a second stop
-  asks the person, with how each run ended (VAN-3191); an item's question makes
+  back, or a run stops, the item starts once more. Stops are counted
+  for each item (`tries` holds them), so an item's second stop asks
+  its person on that item, with how each run ended, and holds that item
+  alone: the order's other free items start and go on. Their answer is
+  `Try it again`, which starts it, or `Let it go`, which takes the item
+  off the order and leaves it open (VAN-5041). An item's question makes
   the order the person's move. When the last item closes, the order is
   done.
 - Each step the hub takes is a line in the order's history (a `told`
@@ -8309,9 +8318,9 @@ it.
   order is the person's and its items are theirs to see. While an item is
   open, `Next:` never says nothing starts: it names the items the order
   waits on to ship. In that turn, read the order and its items, act
-  on what is yours (on a machine, open the worker for the item that
-  is next, unless the news says it starts on a machine of the person's:
-  then the hub started it), and tell the person in a few lines what
+  on what is yours (on a machine, open a worker for each item the news
+  says starts, unless it says the item starts on a machine of the
+  person's: then the hub started it), and tell the person in a few lines what
   shipped and what waits on them. `Next:` is for you alone, to act on:
   say nothing to them about what runs next or what else is open, since
   they steer that on the hub (VAN-3186). When nothing shipped and
@@ -10344,10 +10353,10 @@ When they say "work the next thing", or name an item or several:
    its items run on, or `machine` for a worker on their own machine. Then
    a `waits-on` link from the order to each item, in their order:
    `{"item": "<ORDER>", "link": {"rel": "waits-on", "target": "<KEY>"}}`.
-   Items run at once only when they ask for it and share no item: label
-   it `together: together`.
-5. **Open a worker on the first item** (below). The hub starts each one
-   after it.
+   Every item that waits on nothing starts at once. When they say one
+   must go before another, link the later `waits-on` the earlier.
+5. **Open a worker on each item that waits on nothing** (below). The
+   hub starts each item they hold when it is free.
 6. **Tell them in two lines:** the order and the item, as links, and
    where its run can be watched.
 

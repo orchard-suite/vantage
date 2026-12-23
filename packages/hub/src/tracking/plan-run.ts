@@ -1,9 +1,10 @@
 /**
  * Running a plan (VAN-3211). Only a person runs a plan. When one does,
  * the hub opens one order that waits on the plan, in the plan's space or
- * its runner's own, with its items together: the order check carries the plan's
- * work that builders take, in the order the person gave, as many at once
- * as the builder limit lets (VAN-3200). People's own work in the plan
+ * its runner's own: the order check carries the plan's work that
+ * builders take, and starts every item of it that waits on nothing,
+ * first in the order the person gave as places open under the builder
+ * limit (VAN-3200). People's own work in the plan
  * waits for them. An item that joins the running plan joins the order;
  * one that leaves, leaves it.
  *
@@ -24,7 +25,6 @@ import { rankBetween } from './rank.ts';
 import { append, HUB, stateById } from './store.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { ORDER_ITEMS } from './order-items.ts';
-import { TOGETHER } from './order.ts';
 import { put } from './write.ts';
 import { fileOrder } from './order-file.ts';
 import type { EventData, ItemState } from './state.ts';
@@ -85,7 +85,7 @@ async function runPlan(ctx: AppContext, plan: ItemState, position: string): Prom
   const p = who ? await personPrincipal(ctx.db, who) : undefined;
   if (!p) return;
   try {
-    await fileOrder(ctx, p, plan.workspaceId, { title: plan.title, scope: plan.scope, labels: { together: TOGETHER }, waits: [plan.key] }, `plan-run:${plan.id}:${position}`);
+    await fileOrder(ctx, p, plan.workspaceId, { title: plan.title, scope: plan.scope, waits: [plan.key] }, `plan-run:${plan.id}:${position}`);
   } catch (err) {
     ctx.log.warn('plan.run.failed', { plan: plan.key, error: err as Error });
   }

@@ -22,7 +22,7 @@ export interface OrderMeasure {
 export async function orderMeasures(db: Db): Promise<OrderMeasure[]> {
   const rows = await db.query<{ org: string; move: string; open: string | number; tries: string | number; waited: string | number | null }>(
     `select o.org_id as org, coalesce(o.labels ->> 'move', 'none') as move, count(*) as open,
-            coalesce(sum(case when o.labels ->> 'tries' ~ '^[0-9]+$' then (o.labels ->> 'tries')::int end), 0) as tries,
+            coalesce(sum((select sum((regexp_match(t, ':([0-9]+)$'))[1]::int) from unnest(string_to_array(o.labels ->> 'tries', ',')) t)), 0) as tries,
             max(extract(epoch from now() - (select max(e.at) from item_events e where e.item_id = o.id and e.type = 'told'))) as waited
        from items o join item_kinds k on k.id = o.kind_id where ${OPEN_ORDER}
       group by o.org_id, coalesce(o.labels ->> 'move', 'none') order by 1, 2`,

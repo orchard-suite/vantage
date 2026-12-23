@@ -2,7 +2,7 @@
  * An order (VAN-5049): what a person asked to have done, kept on the hub
  * as an item of the shipped kind `order`. Its items are the ones it
  * waits on, in the order the links were made. The hub stamps where it was
- * written, and keeps whose move it is and how often its item was tried;
+ * written, and keeps whose move it is and how often each item was tried;
  * the check in order-check.ts carries it.
  */
 import type { Principal } from '../auth/principal.ts';
@@ -26,8 +26,6 @@ export function orderMoveOf(item: { readonly class: string; readonly labels: Rea
 export const MACHINE = 'machine';
 /** Where an order runs its items: the agent template its seat names, or its person's machine. */
 export const seatOf = (o: { readonly labels: Readonly<Record<string, LabelValue>> }): string => (typeof o.labels['seat'] === 'string' && o.labels['seat'].trim() ? o.labels['seat'].trim() : MACHINE);
-/** The value of `together` that runs every ready item at once. */
-export const TOGETHER = 'together';
 
 /** Where an order was written: a Sprout conversation in the hub, or an agent run on a person's machine. */
 export type OrderFrom = { readonly conversation: string } | { readonly run: string };

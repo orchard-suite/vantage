@@ -11,6 +11,8 @@ import { listsFor } from './projects.ts';
 import { commitItem } from '../text/items.ts';
 import { beat } from './liveness.ts';
 import { link, move, put } from './write.ts';
+import { answerQuestion } from './questions.ts';
+import { LET_GO, TRY_AGAIN } from './hub-questions.ts';
 import { append, HUB, stateById } from './store.ts';
 import { listenerBeat } from './wake.ts';
 import { NUDGE_MINUTES, nudgeRanOut, orderPass } from './order-check.ts';
@@ -65,7 +67,7 @@ describe('the order kind', () => {
     const w = await seeded();
     expect(await kindNamed(w.t.ctx.db, w.p.orgId, `${w.own.slug}/orders`)).toBeUndefined();
     // A label naming another conversation is never taken: the hub stamps the one that wrote it.
-    const key = await w.order(w.session, [w.one], { from: 'sprout:someone-else', move: 'person', tries: 4 });
+    const key = await w.order(w.session, [w.one], { from: 'sprout:someone-else', move: 'person', tries: 'ADA-1:4' });
     const o = await w.item(key);
     expect([o.labels, o.owner, o.state]).toEqual([{ from: 'run:run-a' }, { kind: 'user', id: w.p.userId }, 'open']);
     const list = (await kindNamed(w.t.ctx.db, w.p.orgId, `${w.own.slug}/orders`))!;
@@ -86,41 +88,48 @@ describe('the order kind', () => {
 });
 
 describe('the check carries an order', () => {
-  test('it starts one goal at a time in the order given, never repeats itself, and finishes the order when the last goal closes', async () => {
+  test('it starts every item that waits on nothing, starts a held item in the pass its blocker ships, never repeats itself, and finishes when the last item closes', async () => {
     const w = await seeded();
-    // Given in the reverse of the order they were filed.
-    const key = await w.order(w.session, [w.two, w.one]);
+    const task = async (title: string, key: string) => (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title, owner: 'me' }, key)).key;
+    const three = await task('Price the shipping', 'g3');
+    const four = await task('Weigh the parcels', 'g4');
+    const five = await task('Print the labels', 'g5');
+    await link(w.t.ctx, w.p, four, { rel: 'waits-on', target: w.one }, 'w4');
+    await link(w.t.ctx, w.p, five, { rel: 'waits-on', target: w.two }, 'w5');
+    // Two items that would wait on each other, straight or through a third, are refused with both named: neither could ever start.
+    await expect(link(w.t.ctx, w.p, w.one, { rel: 'waits-on', target: four }, 'loop')).rejects.toThrow(`${four} already waits on ${w.one}`);
+    const all = [w.two, w.one, three, four, five];
+    const handed = async () => Promise.all(all.map(async (k) => Boolean((await w.item(k)).delegate)));
+    // Five items, two of them waiting: three start, with no switch on the order.
+    const key = await w.order(w.session, all);
     await w.pass();
-    expect([Boolean((await w.item(w.two)).delegate), Boolean((await w.item(w.one)).delegate)]).toEqual([true, false]);
-    expect((await w.item(key)).labels['move']).toBe('machine');
+    expect(await handed()).toEqual([true, true, true, false, false]);
+    expect((await w.item(key)).labels).toEqual({ from: 'run:run-a', move: 'machine' });
     expect(await w.news(key)).toHaveLength(1);
     // Its own events, a rename, and a note tell the conversation nothing new.
     await put(w.t.ctx, w.p, { item: w.one, title: 'Cache the prices for a day' }, 'r1');
     await w.happen(w.one, { type: 'noted', text: 'Use the old colours.' });
     await w.pass();
     expect(await w.news(key)).toHaveLength(1);
+    // The blocker ships, and the item it held starts in the same pass; the other held item still waits.
     await move(w.t.ctx, w.p, w.two, { to: 'done' }, 'd2');
     await w.pass();
-    expect((await w.item(w.one)).delegate).toBeTruthy();
-    expect((await w.news(key)).at(-1)).toContain(`${w.one} (Cache the prices for a day) is next`);
-    await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd1');
+    expect(await handed()).toEqual([true, true, true, false, true]);
+    expect((await w.news(key)).at(-1)).toContain(`${five} (Print the labels) starts`);
+    for (const k of [w.one, three, five]) await move(w.t.ctx, w.p, k, { to: 'done' }, `d-${k}`);
+    await w.pass();
+    expect(await handed()).toEqual([true, true, true, true, true]);
+    await move(w.t.ctx, w.p, four, { to: 'done' }, 'd4');
     await w.pass();
     expect((await w.item(key)).state).toBe('done');
-    // Together starts every goal that waits on nothing.
-    const three = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Price the shipping', owner: 'me' }, 'g3')).key;
-    const four = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Weigh the parcels', owner: 'me' }, 'g4')).key;
-    await w.order(w.session, [three, four], { together: 'together' });
-    await w.pass();
-    expect([Boolean((await w.item(three)).delegate), Boolean((await w.item(four)).delegate)]).toEqual([true, true]);
   });
 
-  test('a run on the machine that stops wakes the conversation, and the next goal waits for it', async () => {
+  test('a run on the machine that stops wakes the conversation', async () => {
     const w = await seeded();
     const key = await w.order(w.session, [w.one, w.two]);
     await w.pass();
     await w.happen(w.one, { type: 'released', userId: w.p.userId, how: 'lapsed' });
     await w.pass();
-    expect((await w.item(w.two)).delegate).toBeFalsy();
     expect((await w.item(key)).labels['move']).toBe('machine');
     expect((await w.news(key)).at(-1)).toContain(`The run on ${w.one} (Cache the prices) stopped`);
     expect((await mine(w.t.ctx, w.p)).machine.rows.map((r) => r.key)).toEqual([key]);
@@ -128,6 +137,7 @@ describe('the check carries an order', () => {
 
   test('a person stops an order in words, and the check never starts its goals again', async () => {
     const w = await seeded();
+    await link(w.t.ctx, w.p, w.two, { rel: 'waits-on', target: w.one }, 'w2');
     const key = await w.order(w.session, [w.one, w.two]);
     await w.pass();
     await move(w.t.ctx, w.p, key, { to: 'stopped', note: 'The cache can wait a week.' }, 's1');
@@ -148,7 +158,7 @@ describe('the check carries an order', () => {
     expect(row?.fields).toMatchObject({ state: 'open', mover: 'machine', mover_id: 'ada@example.com' });
   });
 
-  test('mend: a goal on a template starts again once, quietly, and the second stop asks the person', async () => {
+  test('mend: a goal on a template starts again once, quietly, and its second stop asks the person on that goal', async () => {
     const w = await seeded();
     await createAgent(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, name: 'builder', client: 'vantage', host: null });
     const key = await w.order(w.session, [w.one], { seat: 'builder' });
@@ -156,16 +166,56 @@ describe('the check carries an order', () => {
     expect((await w.item(key)).labels['move']).toBe('run');
     await w.happen(w.one, { type: 'run-ended', run: 'sandbox-1', outcome: 'failed' });
     await w.pass();
-    expect((await w.item(key)).labels['tries']).toBe(1);
+    expect((await w.item(key)).labels['tries']).toBe(`${w.one}:1`);
     expect(await w.news(key)).toEqual([]);
     expect(await w.news(key, true)).toHaveLength(2);
     await w.happen(w.one, { type: 'released', userId: w.p.userId, how: 'lapsed' });
     await w.pass();
     const o = await w.item(key);
-    expect([o.labels['move'], o.labels['tries'], o.questions.length, (await w.news(key)).length]).toEqual(['person', 2, 1, 1]);
+    expect([o.labels['move'], o.labels['tries'], o.questions.length, (await w.item(w.one)).questions.length, (await w.news(key)).length]).toEqual(['person', `${w.one}:2`, 0, 1, 1]);
     await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd1');
     await w.pass();
     expect((await w.item(key)).state).toBe('done');
+  });
+
+  test('mend: a stop counts against its own item, so one that stops twice holds no other, and its person says to try it again or let it go', async () => {
+    const w = await seeded();
+    await createAgent(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, name: 'builder', client: 'vantage', host: null });
+    const key = await w.order(w.session, [w.one, w.two], { seat: 'builder' });
+    const fail = (k: string, run: string) => w.happen(k, { type: 'run-ended', run, outcome: 'failed' });
+    const asked = async () => Promise.all([w.one, w.two].map(async (k) => (await w.item(k)).questions.length));
+    /** The items the order's last pass started. */
+    const started = async () => (await w.t.ctx.db.query<{ started: string[] | null }>("select e.data -> 'started' as started from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position desc limit 1", [key]))[0]?.started ?? [];
+    await w.pass();
+    // Each stops once: two stops, and nobody is asked.
+    await fail(w.one, 's1');
+    await fail(w.two, 's2');
+    await w.pass();
+    expect([(await w.item(key)).labels['tries'], await asked()]).toEqual([`${w.one}:1,${w.two}:1`, [0, 0]]);
+    // One stops again: it is asked of its person, and a free item that joins still starts.
+    await fail(w.one, 's3');
+    const three = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Price the shipping', owner: 'me' }, 'g3')).key;
+    await link(w.t.ctx, w.session, key, { rel: 'waits-on', target: three }, 'l3');
+    await w.pass();
+    expect([await asked(), Boolean((await w.item(three)).delegate), (await w.item(key)).labels['move']]).toEqual([[1, 0], true, 'person']);
+    // Asked, it is not started again, however long it sits.
+    await w.t.ctx.db.query(`update item_events set at = at - make_interval(mins => ${NUDGE_MINUTES + 1}) where item_id = $1`, [(await w.item(w.one)).id]);
+    await w.happen(three, { type: 'noted', text: 'Reading the rates.' });
+    await w.pass();
+    expect(await started()).not.toContain((await w.item(w.one)).id);
+    // Try it again: its count ends, and it starts.
+    await answerQuestion(w.t.ctx, w.p, w.one, { option: TRY_AGAIN }, 'a1');
+    await w.pass();
+    expect([(await w.item(key)).labels['tries'], await started()]).toEqual([`${w.two}:1`, [(await w.item(w.one)).id]]);
+    // Let it go: it leaves the order, which goes on without it.
+    await fail(w.one, 's4');
+    await w.pass();
+    await fail(w.one, 's5');
+    await w.pass();
+    await answerQuestion(w.t.ctx, w.p, w.one, { option: LET_GO }, 'a2');
+    await w.pass();
+    const left = (await w.item(key)).links.filter((l) => l.rel === 'waits-on').map((l) => l.target);
+    expect([left.includes((await w.item(w.one)).id), left.length, (await w.item(key)).labels['tries']]).toEqual([false, 2, `${w.two}:1`]);
   });
 
   test('mend: a run that goes quiet is nudged, then its goal starts again, then the person is asked', async () => {
@@ -186,11 +236,11 @@ describe('the check carries an order', () => {
     expect(Number(job[0]!.wait)).toBeGreaterThan((NUDGE_MINUTES - 1) * 60);
     expect([(await w.item(key)).labels['move'], (await w.item(key)).labels['tries'] ?? 0]).toEqual(['run', 0]);
     await nudgeRanOut(w.t.ctx, w.p.orgId, job[0]!.payload.order, job[0]!.payload.goal);
-    expect((await w.item(key)).labels['tries']).toBe(1);
+    expect((await w.item(key)).labels['tries']).toBe(`${w.one}:1`);
     await w.happen(w.one, { type: 'run-ended', run: 'sandbox-2', outcome: 'failed' });
     await w.pass();
     const o = await w.item(key);
-    expect([o.labels['move'], o.labels['tries'], o.questions.length]).toEqual(['person', 2, 1]);
+    expect([o.labels['move'], o.labels['tries'], (await w.item(w.one)).questions.length]).toEqual(['person', `${w.one}:2`, 1]);
   });
 
   test('mend: a quiet run that comes back before its nudge runs out is never started twice', async () => {
@@ -256,7 +306,7 @@ describe('an order wakes the conversation that wrote it', () => {
     await w.pass();
     const queued = await w.t.ctx.db.query<{ text: string; scheduled: boolean }>('select text, scheduled from sprout_queue where conversation_id = $1', [chat.id]);
     expect(queued.map((q) => q.scheduled)).toEqual([true]);
-    expect(queued[0]!.text).toContain(`\nNext: ${w.one} (Cache the prices) is next.`);
+    expect(queued[0]!.text).toContain(`\nNext: ${w.one} (Cache the prices) starts.`);
   });
 
   test("once that conversation rolled into history, or when no conversation wrote the order, the news goes to the person's conversation of the day", async () => {
