@@ -49,16 +49,20 @@ export interface GoalsView {
   readonly years: readonly number[];
 }
 
-/** The years a workspace's goal kinds hold goals in: a goal's year, or each year its period reaches into. */
-async function goalYears(ctx: AppContext, workspaceId: string, kindIds: readonly string[]): Promise<number[]> {
-  const rows = await ctx.dbRead.query<{ y: number }>(
-    `select distinct y from items i, lateral (
-       select (i.labels ->> 'year')::int as y where jsonb_typeof(i.labels -> 'year') = 'number'
-       union select generate_series(left(i.labels ->> 'start', 4)::int, left(i.labels ->> 'end', 4)::int) where i.labels ? 'start' and i.labels ? 'end'
-     ) ys where i.workspace_id = $1 and i.kind_id = any($2::text[])`,
-    [workspaceId, [...kindIds]],
-  );
-  return rows.map((r) => Number(r.y));
+/** The years each workspace's own goal kinds hold goals in: a goal's year, or each year its period reaches into. */
+async function goalYears(ctx: AppContext, kindIds: readonly string[]): Promise<Map<string, number[]>> {
+  const rows = kindIds.length
+    ? await ctx.dbRead.query<{ ws: string; y: number }>(
+        `select distinct i.workspace_id as ws, y from items i, lateral (
+           select (i.labels ->> 'year')::int as y where jsonb_typeof(i.labels -> 'year') = 'number'
+           union select generate_series(left(i.labels ->> 'start', 4)::int, left(i.labels ->> 'end', 4)::int) where i.labels ? 'start' and i.labels ? 'end'
+         ) ys where i.kind_id = any($1::text[]) and exists (select 1 from item_kinds k where k.id = i.kind_id and k.workspace_id = i.workspace_id)`,
+        [[...kindIds]],
+      )
+    : [];
+  const out = new Map<string, number[]>();
+  for (const r of rows) out.set(r.ws, [...(out.get(r.ws) ?? []), Number(r.y)]);
+  return out;
 }
 
 /** The years to offer beside `year`: those that hold goals, and this year and next, in order. */
@@ -72,32 +76,77 @@ const heaviest = (a: { row: { key: string; weight?: number } }, b: { row: { key:
 export async function goalsView(ctx: AppContext, p: Principal, slug: string, year: number): Promise<GoalsView> {
   if (!Number.isInteger(year) || year < 2000 || year > 2100) throw badRequest('a year is four digits, 2000 to 2100');
   const ws = await goalsWorkspace(ctx, p, slug);
-  const person = ws.owner ? await personGoals(ctx, p, ws.owner, year, ws.managed) : undefined;
-  const kinds = (await kindsIn(ctx.db, p.orgId, [ws.id])).filter((k) => isGoal(k.definition));
-  if (!kinds.length) return { workspace: ws.slug, year, kinds: [], goals: [], total: 0, years: otherYears([], year), ...(person ? { person } : {}) };
-  const page = await find(ctx, p, { kinds: kinds.map((k) => k.address), workspaces: [ws.id], year, limit: VIEW_MAX });
-  // The page found what the reader may see; its goals' states and cards are read together, never one goal at a time.
-  const found = await itemsByKey(ctx.dbRead, p.orgId, page.rows.map((r) => r.key));
-  const states = new Map((await statesByIds(ctx.dbRead, [...new Set(found.values())])).map((s) => [s.id, s]));
+  return (await goalsViewsOf(ctx, p, [ws], year)).get(ws.id)!;
+}
+
+/** A workspace a goals view reads: `owner` is set for a personal workspace, `managed` when the reader reads it as its owner's manager. */
+export interface GoalsSpace {
+  readonly id: string;
+  readonly slug: string;
+  readonly owner?: string;
+  readonly managed: boolean;
+}
+
+/**
+ * Several workspaces' goals for one year, each as its own view, read
+ * together: their kinds, their goals, and each goal's card. While they fit
+ * in one view's page they are found once and shared out, in the order the
+ * page keeps.
+ */
+export async function goalsViewsOf(ctx: AppContext, p: Principal, spaces: readonly GoalsSpace[], year: number): Promise<Map<string, GoalsView>> {
+  const ids = [...new Set(spaces.map((w) => w.id))];
+  const [persons, allKinds] = await Promise.all([
+    Promise.all(spaces.map(async (w) => [w.id, w.owner ? await personGoals(ctx, p, w.owner, year, w.managed) : undefined] as const)).then((x) => new Map(x)),
+    ids.length ? kindsIn(ctx.db, p.orgId, ids) : Promise.resolve([]),
+  ]);
+  const kinds = allKinds.filter((k) => isGoal(k.definition));
+  const kindsOf = (id: string) => kinds.filter((k) => k.workspace_id === id);
+  const holding = spaces.filter((w) => kindsOf(w.id).length);
+  const query = (of: readonly GoalsSpace[]) => find(ctx, p, { kinds: [...new Set(of.flatMap((w) => kindsOf(w.id).map((k) => k.address)))], workspaces: of.map((w) => w.id), year, limit: VIEW_MAX });
+  const pages = new Map<string, { rows: Row[]; total: number }>();
+  if (holding.length) {
+    const all = await query(holding);
+    if (all.total <= VIEW_MAX || holding.length === 1) {
+      for (const w of holding) {
+        const rows = all.rows.filter((r) => r.workspace === w.slug);
+        pages.set(w.id, { rows, total: holding.length === 1 ? all.total : rows.length });
+      }
+    } else for (const [w, pg] of await Promise.all(holding.map(async (w) => [w, await query([w])] as const))) pages.set(w.id, pg);
+  }
+  // The pages found what the reader may see; their goals' states and cards are read together, never one goal at a time.
+  const keyed = [...pages.values()].flatMap((pg) => pg.rows.map((r) => r.key));
+  const [found, years] = await Promise.all([keyed.length ? itemsByKey(ctx.dbRead, p.orgId, keyed) : Promise.resolve(new Map<string, string>()), goalYears(ctx, kinds.map((k) => k.id))]);
+  const states = new Map((found.size ? await statesByIds(ctx.dbRead, [...new Set(found.values())]) : []).map((s) => [s.id, s]));
   const cards = await goalsOf(ctx, p, [...states.values()]);
-  const flat = page.rows.flatMap((r) => {
-    const item = states.get(found.get(r.key) ?? '');
-    if (!item) return [];
-    const parent = item.links.find((l) => l.rel === 'part-of')?.target;
-    const w = r.labels['weight'];
-    return [{ id: item.id, parent, row: { key: r.key, title: r.title, state: r.state, class: r.class, ...(r.owner ? { owner: r.owner } : {}), ...(typeof w === 'number' ? { weight: w } : {}), goal: cards.get(item.id)! } }];
-  });
-  const ids = new Set(flat.map((x) => x.id));
-  const outside = [...new Set(flat.flatMap((x) => (x.parent && !ids.has(x.parent) ? [x.parent] : [])))];
+  const flats = new Map(
+    [...pages].map(([id, pg]) => [
+      id,
+      pg.rows.flatMap((r) => {
+        const item = states.get(found.get(r.key) ?? '');
+        if (!item) return [];
+        const parent = item.links.find((l) => l.rel === 'part-of')?.target;
+        const w = r.labels['weight'];
+        return [{ id: item.id, parent, row: { key: r.key, title: r.title, state: r.state, class: r.class, ...(r.owner ? { owner: r.owner } : {}), ...(typeof w === 'number' ? { weight: w } : {}), goal: cards.get(item.id)! } }];
+      }),
+    ]),
+  );
+  const outside = [...new Set([...flats.values()].flatMap((flat) => { const here = new Set(flat.map((x) => x.id)); return flat.flatMap((x) => (x.parent && !here.has(x.parent) ? [x.parent] : [])); }))];
   const keys = new Map(outside.length ? (await ctx.dbRead.query<{ id: string; key: string }>('select id, key from items where id = any($1::text[])', [outside])).map((r) => [r.id, r.key]) : []);
-  const build = (parent: string | undefined): GoalRow[] =>
-    flat
-      .filter((x) => (parent === undefined ? !x.parent || !ids.has(x.parent) : x.parent === parent))
-      .sort(heaviest)
-      .map((x) => ({ ...x.row, ...(parent === undefined && x.parent ? { above: keys.get(x.parent) ?? 'another goal' } : {}), children: build(x.id) }));
-  const goals = build(undefined);
-  const years = otherYears(await goalYears(ctx, ws.id, kinds.map((k) => k.id)), year);
-  return { workspace: ws.slug, year, kinds: kinds.map((k) => ({ address: k.address, name: k.name })), goals, total: page.total, years, ...(person ? { person } : {}) };
+  return new Map(
+    spaces.map((ws) => {
+      const person = persons.get(ws.id);
+      const own = kindsOf(ws.id);
+      if (!own.length) return [ws.id, { workspace: ws.slug, year, kinds: [], goals: [], total: 0, years: otherYears([], year), ...(person ? { person } : {}) }];
+      const flat = flats.get(ws.id) ?? [];
+      const here = new Set(flat.map((x) => x.id));
+      const build = (parent: string | undefined): GoalRow[] =>
+        flat
+          .filter((x) => (parent === undefined ? !x.parent || !here.has(x.parent) : x.parent === parent))
+          .sort(heaviest)
+          .map((x) => ({ ...x.row, ...(parent === undefined && x.parent ? { above: keys.get(x.parent) ?? 'another goal' } : {}), children: build(x.id) }));
+      return [ws.id, { workspace: ws.slug, year, kinds: own.map((k) => ({ address: k.address, name: k.name })), goals: build(undefined), total: pages.get(ws.id)?.total ?? 0, years: otherYears(years.get(ws.id) ?? [], year), ...(person ? { person } : {}) }];
+    }),
+  );
 }
 
 /**
@@ -105,7 +154,7 @@ export async function goalsView(ctx: AppContext, p: Principal, slug: string, yea
  * report's personal workspace, which their manager reads for its goals
  * alone (VAN-3108). `owner` is set for a personal workspace.
  */
-async function goalsWorkspace(ctx: AppContext, p: Principal, slug: string): Promise<{ id: string; slug: string; owner?: string; managed: boolean }> {
+export async function goalsWorkspace(ctx: AppContext, p: Principal, slug: string): Promise<GoalsSpace> {
   try {
     const ws = await workspaceAt(ctx, p, slug, 'viewer');
     return { id: ws.id, slug: ws.slug, ...(ws.kind === 'personal' && ws.owner_user_id ? { owner: ws.owner_user_id } : {}), managed: false };
