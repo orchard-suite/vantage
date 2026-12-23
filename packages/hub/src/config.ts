@@ -12,6 +12,7 @@ import { CatalogAskSchema, CatalogPushSchema } from './catalog/setting.ts';
 import { JobRunnerSchema } from './jobs/runner.ts';
 import { LanesSchema } from './worker/lanes.ts';
 import { AREAS } from './load/work.ts';
+import { ROLES, type Role } from './db/shares.ts';
 import { vaultProblem } from './drop/azure.ts';
 import { PricesSchema } from './revise/prices.ts';
 import { CommandChecksSchema } from '@vantage/publish';
@@ -44,6 +45,23 @@ const byArea = (fallback: string) =>
       if (missing.length) c.addIssue({ code: 'custom', message: `no limit for ${missing.join(', ')}` });
       return out as Record<(typeof AREAS)[number], number>;
     });
+
+/** The most processes of each role the hub runs, as `web=6,worker=2,engine=2`: every role named once, at least one web. */
+const processes = z
+  .string()
+  .default('web=2,worker=2,engine=2')
+  .transform((v, c) => {
+    const out: Partial<Record<Role, number>> = {};
+    for (const pair of v.split(',').map((x) => x.trim()).filter(Boolean)) {
+      const [k, n] = pair.split('=').map((x) => x.trim());
+      const count = Number(n);
+      if (!(ROLES as readonly string[]).includes(k ?? '') || !Number.isInteger(count) || count < (k === 'web' ? 1 : 0)) c.addIssue({ code: 'custom', message: `${pair}: a role (${ROLES.join(', ')}) and a whole number of processes, at least one web` });
+      else out[k as Role] = count;
+    }
+    const missing = ROLES.filter((r) => out[r] === undefined);
+    if (missing.length) c.addIssue({ code: 'custom', message: `no count for ${missing.join(', ')}` });
+    return out as Record<Role, number>;
+  });
 
 /** An amount in US dollars, a cent or more. */
 const money = (fallback: number) => z.coerce.number().min(0.01).max(1_000_000).default(fallback);
@@ -172,8 +190,12 @@ export const ConfigSchema = z
     RENDER_QUEUE: int(1, 200),
     /** Days an entity or relation a source stopped reporting is remembered; past it, it is dropped. */
     OBSERVED_RETENTION_DAYS: int(1, 3),
-    /** Connections in the database pool of one process. */
+    /** Connections in the database pool of a command that runs once (migrate, restore, index-reconcile); a process that serves takes its share of DB_CORES. */
     DB_POOL: int(1, 10),
+    /** The database's cores: the whole hub's connections come from them, and each serving process takes its share (db/shares.ts). */
+    DB_CORES: int(1, 4),
+    /** The most processes of each role the hub runs, so each one's share is sized for the whole hub and the sum the database sees never grows when one is added. */
+    DB_PROCESSES: processes,
     /** How long a statement of each kind of work may run before the database stops it (VAN-3123 point 5); the longest is every session's own limit too. */
     DB_STATEMENT_LIMITS: byArea('people=5000,agents=10000,in=1000,jobs=60000,loops=30000'),
     /** How long each kind of work may wait for a free connection before it is told to try again. */

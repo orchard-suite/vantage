@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.183.1](https://github.com/orchard-suite/vantage/compare/v7.183.0...v7.183.1) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** split connections by kind of caller ([c85d8af](https://github.com/orchard-suite/vantage/commit/c85d8af5426dc045707ccee564b3a79d087c994f))
+
 ## [7.183.0](https://github.com/orchard-suite/vantage/compare/v7.182.1...v7.183.0) (2026-12-23)
 
 ### Features
