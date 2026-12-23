@@ -67,13 +67,13 @@ interface Row {
   head_version_id: string | null;
 }
 
-/** The tables the documents a reader sees are read from, with the access rules (VAN-2012). */
-const DOCUMENT_TABLES = [...ACCESS_TABLES, 'versions', 'users', 'artifacts', 'drift_reports', 'stars'];
+/** The tables the documents a reader sees are read from, beside the access rules' own (VAN-2012). */
+const DOCUMENT_TABLES = ['versions', 'users', 'artifacts', 'drift_reports', 'stars'];
 
 /** The documents a reader sees across their workspaces: one restricted away from them is left out (VAN-2012). */
 export async function homeDocuments(db: Db, workspaces: readonly AccessibleWorkspace[], reader: Pick<Principal, 'userId' | 'teamIds'> = { userId: '', teamIds: [] }, limit = 500): Promise<HomeDocument[]> {
   const key = `documents\n${reader.userId}\n${[...reader.teamIds].sort().join(',')}\n${limit}\n${workspaces.map((w) => w.id).sort().join(',')}`;
-  return [...(await once(key, DOCUMENT_TABLES, () => readDocuments(db, workspaces, reader, limit)))];
+  return [...(await once(key, [...ACCESS_TABLES, ...DOCUMENT_TABLES], () => readDocuments(db, workspaces, reader, limit)))];
 }
 
 async function readDocuments(db: Db, workspaces: readonly AccessibleWorkspace[], reader: Pick<Principal, 'userId' | 'teamIds'>, limit: number): Promise<HomeDocument[]> {
