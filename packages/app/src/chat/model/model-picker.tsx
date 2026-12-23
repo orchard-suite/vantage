@@ -18,6 +18,7 @@ import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { EFFORT_DESCRIPTIONS, EFFORT_LABELS, effortOn } from './effort.ts';
 import { rankModelPickerSearch } from './model-search.ts';
 import { modelOf } from './use-models.ts';
+import { SetChip } from '../composer/set-chip.tsx';
 
 export interface ModelPickerProps {
   /** What the hub offers; undefined while it is read. */
@@ -26,6 +27,8 @@ export interface ModelPickerProps {
   readonly model: string;
   readonly effort: Effort | undefined;
   readonly disabled?: boolean;
+  /** The conversation began on its model and level, and keeps them: they show, and nothing opens. */
+  readonly locked?: boolean;
   readonly onModel: (model: string) => void;
   readonly onEffort: (effort: Effort | null) => void;
   /** Opened from outside, as /model does. */
@@ -65,7 +68,7 @@ function EffortRow({ label, description, selected, tabStop, onPick }: { readonly
   return description ? <SharedTooltipTrigger render={row} label={description} side="right" /> : row;
 }
 
-export function ModelPicker({ models, model, effort, disabled, onModel, onEffort, open: openProp, onOpenChange }: ModelPickerProps) {
+export function ModelPicker({ models, model, effort, disabled, locked = false, onModel, onEffort, open: openProp, onOpenChange }: ModelPickerProps) {
   const [openOwn, setOpenOwn] = useState(false);
   const open = openProp ?? openOwn;
   const setOpen = (next: boolean): void => {
@@ -105,6 +108,7 @@ export function ModelPicker({ models, model, effort, disabled, onModel, onEffort
   };
 
   const label = level ? `${name}, ${EFFORT_LABELS[level]} thinking` : name;
+  if (locked) return <SetChip what="Model" label={name} detail={level ? `${EFFORT_LABELS[level]} thinking` : undefined} locked />;
   return (
     <Popover
       open={open}

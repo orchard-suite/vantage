@@ -2490,7 +2490,8 @@ export interface IndexTarget {
   chat that names no template stays in the hub as the assistant, which
   has no shell and no files, and where `hosts.shared` is on the box also
   offers each agent template the catalog lets its person hold, run on
-  the shared host in a sandbox of its own. A template its person does not
+  the shared host in a sandbox of its own, which the box lists by the
+  template's title alone. A template its person does not
   hold is refused, so a person with no coding template cannot have code
   written. A person holds a few conversations open on the shared host at
   once (`SPROUT_HOSTED_PER_PERSON`, ORC-0077 point 15): one that goes
@@ -2749,9 +2750,18 @@ export interface IndexTarget {
   sealed store under the name Sprout gave (`POST
   /api/sprout/<id>/secret`, signed in, never by token), the card says
   when it replaces a stored one, and Sprout and the conversation hold
-  only the name. The box under the conversation picks the model and how
-  hard it thinks, from the models Claude Code lists for the hub's
-  credential (`/api/sprout/models`, kept an hour). A conversation's model
+  only the name. The box under a new chat picks the model, with how hard
+  it thinks in the model's own menu, from the models Claude Code lists
+  for the hub's credential (`/api/sprout/models`, kept an hour), and the
+  persona, each with the person's default picked. The first message
+  starts the conversation with every pick in one call (`POST
+  /api/sprout` takes `model`, `effort`, and `persona`), and from then the
+  conversation keeps them: the box shows each one, locked, and says it
+  was set when the chat began, and a later pick is refused (409). A place
+  takes only the picks it runs (`sprout/place-picks.ts`): the hub and the
+  shared host take all three, and a person's own machine runs its agent's
+  own, so its box shows none. The box names where a conversation runs only
+  when its person picked a machine of their own. A conversation's model
   follows one order (ORC-0080 point 6, `sprout/model-pick.ts`): the model
   an admin locked for the person, else the one picked in the
   conversation, else the person's own default (`sprout.model`, on their

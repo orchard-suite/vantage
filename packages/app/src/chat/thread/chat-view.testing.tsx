@@ -9,8 +9,12 @@ import type {
   PageRef,
   Send,
   SproutAttachment,
+  SproutHosts,
   SproutModels,
+  SproutPersonas,
+  SproutPlace,
 } from "../../../../hub/src/sprout/contract.ts";
+import type { StartPicks } from "../../../../hub/src/sprout/place-picks.ts";
 import { fakeConversations } from "../testing/stream.ts";
 import { createDraftStore } from "../composer/draft-store.ts";
 import { createFreshSessionArms } from "../composer/fresh-session.ts";
@@ -60,12 +64,13 @@ export function hub(): Hub {
     pages,
     refuse: null,
     hold: null,
-    start: async (model?: string) => {
-      calls.push(model ? `start ${model}` : "start");
-      return summary({ id: `c${++made}` });
+    start: async (picks: StartPicks = {}, place?: SproutPlace) => {
+      calls.push(["start", picks.model, picks.effort, picks.persona && `as ${picks.persona}`, place?.host && `on ${place.host}`].filter(Boolean).join(" "));
+      // The hub answers the conversation as it began: on the picks its place took.
+      return summary({ id: `c${++made}`, ...(picks.model ? { model: picks.model } : {}), ...(picks.effort ? { effort: picks.effort } : {}), ...(picks.persona ? { persona: picks.persona } : {}), ...(place?.host ? { host: place.host } : {}) });
     },
-    today: async () => {
-      calls.push("today");
+    today: async (picks: StartPicks = {}) => {
+      calls.push(["today", picks.model, picks.effort, picks.persona && `as ${picks.persona}`].filter(Boolean).join(" "));
       return summary({ id: `c${++made}`, title: "Chief of staff, Monday, January 5", day: "2026-01-05" });
     },
     send: async (id: string, what: Send) => {
@@ -120,6 +125,8 @@ export function mount(
     summary?: ConversationSummary;
     configured?: boolean;
     models?: SproutModels;
+    personas?: SproutPersonas;
+    hosts?: SproutHosts;
     commands?: ChatShortcutCommands;
     addressOf?: (id: string) => string;
     sideChat?: SideChat;
@@ -174,6 +181,8 @@ export function mount(
           files={files}
           freshArms={freshArms}
           readModels={models ? async () => models : unread}
+          readPersonas={over.personas ? async () => over.personas! : () => new Promise(() => undefined)}
+          readHosts={over.hosts ? async () => over.hosts! : () => new Promise(() => undefined)}
           {...(over.commands ? { commands: over.commands } : {})}
           {...(over.addressOf ? { addressOf: over.addressOf } : {})}
           {...(over.sideChat ? { sideChat: over.sideChat } : {})}

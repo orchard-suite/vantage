@@ -16,6 +16,7 @@ import { HttpError } from '../http.ts';
 import type { SproutHost } from './contract.ts';
 import { sproutSettings } from './settings.ts';
 import type { Owner } from './store.ts';
+import { SHARED_PLACE } from './place-picks.ts';
 
 /** One person's machine. */
 export interface HostKey extends Owner {
@@ -23,7 +24,7 @@ export interface HostKey extends Owner {
 }
 
 /** The host a conversation names when it runs on the shared host, Graft, in a sandbox of its own. No machine takes this name. */
-export const SHARED_HOST = 'sandbox';
+export const SHARED_HOST = SHARED_PLACE;
 
 /** The shared host's line: every person's conversations on it, in one organization. */
 export interface SharedLine {

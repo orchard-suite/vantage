@@ -3,7 +3,9 @@
  * point 7). It lists the personas open to the person, read from the hub
  * once per page. A conversation that names none follows the person's
  * default, else the organization's, and the picker shows that one. With
- * only one persona open there is nothing to pick, so it does not show.
+ * only one persona open there is nothing to pick, so it shows that one
+ * alone. Once the conversation's first message went, it keeps its persona,
+ * which shows, locked.
  */
 import { useEffect, useState } from 'react';
 import { SPROUT_PERSONAS_API, type SproutPersonas } from '../../../../hub/src/sprout/contract.ts';
@@ -12,6 +14,7 @@ import { Button } from '../ui/button.tsx';
 import { ChevronDownIcon } from '../ui/icons.tsx';
 import { Menu, MenuGroup, MenuGroupLabel, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuRadioItemIndicator, MenuTrigger } from '../ui/menu.tsx';
 import { useComposerMenuProps } from './event-scope.ts';
+import { SetChip } from './set-chip.tsx';
 
 export type ReadPersonas = () => Promise<SproutPersonas>;
 
@@ -51,16 +54,21 @@ export interface PersonaPickerProps {
   /** The persona the conversation names; empty when it names none. */
   readonly persona: string;
   readonly onPersona: (persona: string) => void;
+  /** The conversation began following it, and keeps it: it shows, and nothing opens. */
+  readonly locked?: boolean;
 }
 
 /** The persona shown: the one the conversation names, else the one a new conversation follows. */
 export const shownPersona = (list: SproutPersonas | undefined, persona: string): string => persona || list?.follows || '';
 
-export function PersonaPicker({ list, persona, onPersona, hidden }: PersonaPickerProps & { readonly hidden: boolean }) {
+export function PersonaPicker({ list, persona, onPersona, locked = false, hidden }: PersonaPickerProps & { readonly hidden: boolean }) {
   const [open, setOpen] = useState(false);
   const layer = useComposerMenuProps();
-  if (!list || list.personas.length < 2) return null;
   const shown = shownPersona(list, persona);
+  // A conversation that began on a persona says which; with one persona open there is nothing to pick, so it shows alone.
+  if (locked && shown) return <SetChip what="Persona" label={shown} locked />;
+  if (!list || list.personas.length === 0 || locked) return null;
+  if (list.personas.length === 1) return <SetChip what="Persona" label={shown || list.personas[0]!} locked={false} />;
   return (
     <Menu open={open && !hidden} onOpenChange={setOpen}>
       <MenuTrigger render={<Button size="xs" variant="ghost-muted" aria-label={`Persona: ${shown || 'none'}`} data-chat-persona-picker />}>

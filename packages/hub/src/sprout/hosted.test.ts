@@ -405,8 +405,15 @@ describe('the shared host', () => {
     const text = (await h.call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
     await h.call(ANA, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace('shared: true', `shared: true\n  template: ${CODER}`) }] });
     expect((await h.call(BEN, SPROUT_API, 'POST', {})).body).toMatchObject({ host: 'sandbox', template: CODER });
-    // The new chat is told so before it starts: it picks no mode, level, or voice the hub would refuse on the sandbox.
     expect((await h.call(BEN, SPROUT_HOSTS_API)).body['default']).toEqual({ host: 'sandbox', template: CODER });
+    // A chat there starts on the model, level, and persona its person picked, which the runtime reads back, and keeps them once its first message went.
+    const picked = (await h.call(BEN, SPROUT_API, 'POST', { model: 'quay-fast', effort: 'high', persona: 'default' })).body as unknown as ConversationSummary;
+    expect(picked).toMatchObject({ host: 'sandbox', model: 'quay-fast', effort: 'high', persona: 'default' });
+    expect(await (await h.t.app.request(`/api/v1/sprout/shared/${picked.id}`, { headers: { ...h.runtime!, origin: new URL(h.t.ctx.config.PUBLIC_URL).origin } })).json()).toMatchObject({ model: 'quay-fast', effort: 'high' });
+    expect((await h.call(BEN, `${SPROUT_API}/${picked.id}/send`, 'POST', { type: 'effort', effort: 'low' })).status).toBe(200);
+    expect((await h.say(BEN, picked.id, ASKS.reply('FIG'))).status).toBe(202);
+    expect((await h.call(BEN, `${SPROUT_API}/${picked.id}/send`, 'POST', { type: 'model', model: 'harbor-large' })).status).toBe(409);
+    expect((await h.call(BEN, SPROUT_API, 'POST', { persona: 'nobody-here' })).status).toBe(400);
     await h.say(BEN, chat.id, ASKS.reply('FIG'));
     await h.say(ANA, run.id, 'Start on it.');
     expect(h.said(await h.when(chat.id, (e) => h.ended(e).length === 1))).toEqual(['FIG']);
@@ -415,7 +422,7 @@ describe('the shared host', () => {
     expect(line.down.filter((d) => d.do === 'start').map((d) => [d.conversation, 'person' in d ? d.person : ''])).toEqual(expect.arrayContaining([[chat.id, 'ben@example.com'], [run.id, 'ana@example.com']]));
     expect(h.inner.woken).toEqual([]);
     // Each turn counts against its person's allowance, as a turn the hub runs does.
-    expect((await h.t.ctx.db.query<{ conversation_id: string }>('select conversation_id from sprout_turns order by conversation_id')).map((r) => r.conversation_id).sort()).toEqual([chat.id, run.id].sort());
+    expect((await h.t.ctx.db.query<{ conversation_id: string }>('select conversation_id from sprout_turns order by conversation_id')).map((r) => r.conversation_id).sort()).toEqual([chat.id, picked.id, run.id].sort());
 
     // The runtime reads a person's own conversation back with the model it runs on now and its person's stack (ORC-0080).
     const [benRow] = await h.t.ctx.db.query<{ id: string }>("select id from users where email = 'ben@example.com'");
