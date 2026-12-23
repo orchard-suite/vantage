@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.161.23](https://github.com/orchard-suite/vantage/compare/v7.161.22...v7.161.23) (2026-12-23)
+
+### Bug Fixes
+
+* **vantage:** show a waiting card once per conversation ([a23f9c5](https://github.com/orchard-suite/vantage/commit/a23f9c558aad718ce3abaf33a60ee1347f91cfb8))
+
 ## [7.161.22](https://github.com/orchard-suite/vantage/compare/v7.161.21...v7.161.22) (2026-12-23)
 
 ### Bug Fixes
