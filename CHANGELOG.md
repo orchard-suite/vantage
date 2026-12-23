@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.178.0](https://github.com/orchard-suite/vantage/compare/v7.177.0...v7.178.0) (2026-12-23)
+
+### Features
+
+* **vantage:** take a host's batch by conversation ([b47ca26](https://github.com/orchard-suite/vantage/commit/b47ca2653e3cb6e755816f04538911a55f4c8b2e))
+
 ## [7.177.0](https://github.com/orchard-suite/vantage/compare/v7.176.1...v7.177.0) (2026-12-23)
 
 ### Features
