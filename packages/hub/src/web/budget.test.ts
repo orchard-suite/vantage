@@ -1,73 +1,166 @@
-import { expect, test } from 'bun:test';
-import { bare, SAMPLE_YAML, settleModels } from '../testing.ts';
-
 /**
- * Each page's statement budget (VAN-3123 point 6): how many statements one
- * request of the page may send. A page over its budget fails here; lower a
- * budget when a page needs fewer. The rail's Desk count reads the reader's
- * snoozes on every page, one statement (VAN-3141); the item page reads its own.
- * The frame reads which agent starts on each kind the reader writes, so New
- * offers a hand-over only where one will, one statement (VAN-5043).
- * The item page reads how the item weighs against its program's lines, one
- * statement (VAN-3151), and what Start offers its owner, one statement
- * (ORC-1025), and which open order holds it, one statement (VANW-2145).
- * An item not yet started reads its path (VAN-3182), since its card says
- * whether it can start (VAN-5017): the lines with a start limit, then its
- * items and their waits, a statement for each step outward. Work under way
- * with nothing before it reads none.
- * Today reads the dashboards its tabs name, its own and its spaces', one
- * statement (VAN-5058), and those a bundle shares with the reader from a
- * space they are not in, one more (VAN-5079); a space's page reads its own, for its tabs and
- * its Overview, one statement (VAN-5059 point 12). The frame reads what
- * applies to the reader, one statement, and the estate's words for empty
- * spots, which a page that reads no other organization setting pays for
- * with one more (VAN-5066). Every page reads which scopes the reader
- * stewards, so a steward reads the goals under them, one statement (VAN-5066).
- * An item's page reads which waiting decisions hold it, one statement (VAN-0025).
- * Every page reads the reader's Recent, one statement, and the page of a
- * work item, a record, or a document keeps the visit, one more (VAN-5075).
- * Every page reads which of the reader's journals have today's page, one
- * statement, and Today's journal reads the reader's day, one more (VAN-5080).
- * An item's page reads the conversations that work it now, one statement (VAN-5085).
- * A piece of work's page reads who asked for it, one statement (VAN-3211).
- * A space's Overview reads the edition of the standard that binds it, for
- * its library line, one statement (VAN-5059 point 12).
+ * Each surface's trips to the database (VAN-3123 point 6), at two sizes of
+ * data. A page or an agent's call is counted on a hub of 20 items, then
+ * again after 180 more: one that sends more at the larger reads row by
+ * row, and fails, however few it sent at the smaller. A count over its
+ * budget fails, and so does a statement sent twice with the same values.
+ * The count is the request's own, as the load ledger counts it, so the
+ * statements inside a transaction count too.
  */
-const BUDGETS: Record<string, number> = {
-  '/': 36,
-  '/w/beacon': 47,
-  '/w/beacon/work/BCN-1': 73,
-  '/w/beacon/work/BCN-2': 76,
-  '/w/beacon/beacon-map': 33,
-};
+import { expect, test } from 'bun:test';
+import { createAgent } from '../auth/agents.ts';
+import { createToken } from '../auth/tokens.ts';
+import { settleModels, SAMPLE_YAML, world, type TestApp } from '../testing.ts';
+import { currentWork, type Work } from '../load/work.ts';
+import { changeOf } from '../load/loader.ts';
+import { BUDGETS, GROWS, SURFACES, type Asked, type At } from './trip-budgets.ts';
+import { keepForecast } from '../forecast/plan.ts';
+import { createWorker } from '../worker/loop.ts';
 
-test('each page sends no more statements than its budget, and none twice', async () => {
-  const t = await bare();
+const KINDS = [
+  { space: 'beacon', yaml: 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item }\nviews: []\n' },
+  { space: 'beacon', yaml: 'title: Beacon bugs\nkind: { prefix: BUG, name: Beacon bugs, base: work-item }\nviews: []\n' },
+  { space: 'harbor', yaml: 'title: Harbor work\nkind: { prefix: HAR, name: Harbor work, base: work-item }\nviews: []\n' },
+];
+const PREFIXES = ['BCN', 'BUG', 'HAR'];
+const RECORD = { category: 1, deciders: ['ada@example.com'], title: 'Beacon keeps one map', context: 'Two maps drift.', decision: 'Beacon keeps one map.', consequences: 'One place to look.', alternatives: [], decidedOn: '2026-12-01' };
+const RUN = 'budget-run';
+const KEY = 'k'.repeat(43);
+
+/** Two spaces, three kinds, 20 items with a parent, a wait, and a note, a map, a record, a journal day, and Ada's agent with its session. */
+const hub = world(async (t) => {
   const ada = await t.bearer('ada', { admin: true });
   const send = (method: string, path: string, body: unknown) => t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...ada.headers }, body: JSON.stringify(body) });
-  await send('POST', '/workspaces', { name: 'Beacon' });
-  await send('POST', '/workspaces/beacon/documents', { name: 'Beacon roadmap kind', yaml: 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item }\nviews: []\n' });
-  for (let i = 0; i < 5; i++) await send('PUT', '/items', { kind: 'BCN', title: `Item ${i}`, owner: 'ada@example.com' });
-  // BCN-2 waits on BCN-3, so its page reads its path (VAN-3182).
+  for (const name of ['Beacon', 'Harbor']) await send('POST', '/workspaces', { name });
+  for (const k of KINDS) await send('POST', `/workspaces/${k.space}/documents`, { yaml: k.yaml });
+  for (let i = 0; i < 20; i++) await send('PUT', '/items', { kind: PREFIXES[i % 3], title: `Item ${i}`, owner: 'ada@example.com' });
+  await send('PUT', '/items', { item: 'BCN-2', parent: 'BCN-1' });
   await send('POST', '/items/BCN-2/links', { rel: 'waits-on', target: 'BCN-3' });
+  await send('POST', '/items/BCN-2/notes', { text: 'A note on the item.' });
   await send('POST', '/workspaces/beacon/documents', { name: 'Beacon map', yaml: SAMPLE_YAML });
   await send('POST', '/workspaces/beacon/registries', { prefix: 'BEA', name: 'Beacon decisions' });
-  // The first read of the Desk asks the worker for the reader's row.
-  await t.app.request('/', { headers: ada.headers });
-  await settleModels(t.ctx);
-  const db = t.ctx.db;
-  let sent: { text: string; params: string }[] = [];
-  const counted = { ...db, query: ((text: string, params?: readonly unknown[]) => (sent.push({ text, params: JSON.stringify(params ?? []) }), db.query(text, params))) as typeof db.query };
-  Object.assign(t.ctx, { db: counted, dbRead: counted });
-  const over: string[] = [];
-  for (const [path, budget] of Object.entries(BUDGETS)) {
-    sent = [];
-    const r = await t.app.request(path, { headers: ada.headers });
-    await r.text();
-    expect(r.status).toBe(200);
-    if (sent.length > budget) over.push(`${path}: ${sent.length} statements, budget ${budget}`);
-    const twice = [...new Set(sent.map((s) => `${s.text}\n${s.params}`))].length;
-    if (twice < sent.length) over.push(`${path}: ${sent.length - twice} statements sent again with the same values`);
+  await send('POST', '/registries/BEA/decisions', RECORD);
+  const day = new Date().toLocaleDateString('en-CA');
+  const journal = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string; kind?: string }[]).find((w) => !['beacon', 'harbor'].includes(w.slug))!.slug;
+  await send('PUT', `/workspaces/${journal}/journal/${day}`, { text: '## Morning\n\nA line.\n' });
+  const agent = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
+  const { plaintext } = await createToken(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, kind: 'personal', name: 'claude-code', agentId: agent.id });
+  const init = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'claude-code', version: '2.1.0' } } };
+  await t.app.request('/mcp', { method: 'POST', headers: { ...MCP, authorization: `Bearer ${plaintext}`, 'x-vantage-run': RUN, 'x-vantage-run-key': KEY }, body: JSON.stringify(init) });
+  return { headers: ada.headers, token: plaintext, journal, day, record: 'BEA-1001', orgId: ada.principal.orgId };
+});
+
+const MCP = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+
+/** Sends one surface's request as a browser, an agent, or a session's hook would. */
+function asker(t: TestApp, made: { headers: Record<string, string>; token: string }): (a: Asked) => Promise<Response> | Response {
+  let id = 1;
+  return (a) => {
+    if (a.tool) return t.app.request('/mcp', { method: 'POST', headers: { ...MCP, authorization: `Bearer ${made.token}` }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name: a.tool.name, arguments: a.tool.args } }) });
+    if (a.hook) return t.app.request(a.path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-vantage-run': RUN, authorization: `Bearer vrk_${KEY}` }, body: JSON.stringify(a.body) });
+    const who = a.agent ? { authorization: `Bearer ${made.token}` } : made.headers;
+    const sends = a.body === undefined ? {} : { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() };
+    return t.app.request(a.path, { method: a.method ?? 'GET', headers: { ...who, ...sends, ...(a.page ? { 'x-vantage-page': '1', accept: 'application/json' } : {}) }, ...(a.body === undefined ? {} : { body: JSON.stringify(a.body) }) });
+  };
+}
+
+interface Count {
+  readonly trips: number;
+  /** Statements sent again with the same values and no write between, the first of them. */
+  readonly twice: readonly string[];
+}
+
+/** Sends every surface once, as a busy hub has served each before: what each process holds is warm, and what each load writes is there. */
+async function warm(ask: (a: Asked) => Promise<Response> | Response, at: At): Promise<void> {
+  for (const s of SURFACES) await (await ask(s.ask(at))).text();
+}
+
+/** Counts each surface's trips, once each, as the ledger counts the request that carries it. */
+async function countAll(t: TestApp, ask: (a: Asked) => Promise<Response> | Response, at: At): Promise<Map<string, Count>> {
+  const out = new Map<string, Count>();
+  let last: Work | undefined;
+  const ended = t.ctx.load.endRequest.bind(t.ctx.load);
+  t.ctx.load.endRequest = (work, r) => ((last = work), ended(work, r));
+  // The same statement with the same values, seen through the database a request uses. A write starts afresh: what it changed is read again.
+  let sent: { work: Work | undefined; key: string }[] = [];
+  let writes = 0;
+  const { db, dbRead } = t.ctx;
+  const note = (text: string, params?: readonly unknown[]): void => {
+    if (changeOf(text)) writes++;
+    else sent.push({ work: currentWork(), key: `${writes}\n${text.replace(/\s+/g, ' ')} ${JSON.stringify(params ?? [])}` });
+  };
+  const seen = (d: typeof db): typeof db => ({ ...d, query: ((text: string, params?: readonly unknown[]) => (note(text, params), d.query(text, params))) as typeof d.query, transaction: (fn) => d.transaction((tx) => fn(seen(tx))) });
+  Object.assign(t.ctx, { db: seen(db), dbRead: seen(dbRead) });
+  try {
+    for (const s of SURFACES) {
+      last = undefined;
+      sent = [];
+      const r = await ask(s.ask(at));
+      const text = await r.text();
+      if (r.status >= 400 || /"isError":\s*true/.test(text)) throw new Error(`${s.id} answered ${r.status}: ${text.slice(0, 300)}`);
+      if (!last) throw new Error(`${s.id} was not counted as a request`);
+      const mine = sent.filter((x) => x.work === last).map((x) => x.key);
+      const twice = [...new Set(mine.filter((k, i) => mine.indexOf(k) !== i))].map((k) => k.slice(k.indexOf('\n') + 1, k.indexOf('\n') + 161));
+      out.set(s.id, { trips: (last as Work).trips, twice });
+    }
+  } finally {
+    Object.assign(t.ctx, { db, dbRead });
+    t.ctx.load.endRequest = ended;
   }
+  return out;
+}
+
+/** The hub as a busy one keeps it between loads: its documents drawn, its read models folded, and its forecast made. */
+async function settled(t: TestApp, orgId: string): Promise<void> {
+  await createWorker(t.ctx).drain();
+  await settleModels(t.ctx);
+  await keepForecast(t.ctx.db, orgId);
+}
+
+test('a surface over its budget, sending a statement twice, or sending more as data grows fails', async () => {
+  const t = await hub();
+  const ask = asker(t, t.made);
+  await warm(ask, t.made);
+  await settled(t, t.made.orgId);
+  const small = await countAll(t, ask, t.made);
+  // Ten times the items, and twice the spaces and kinds: a surface that reads one of them at a time sends more.
+  for (const name of ['Cedar', 'Delta']) await ask({ path: '/api/v1/workspaces', method: 'POST', body: { name } });
+  const more = ['CED', 'CDB', 'DEL', 'DLB'];
+  for (const [i, prefix] of more.entries()) await ask({ path: `/api/v1/workspaces/${i < 2 ? 'cedar' : 'delta'}/documents`, method: 'POST', body: { yaml: `title: ${prefix} work\nkind: { prefix: ${prefix}, name: ${prefix} work, base: work-item }\nviews: []\n` } });
+  const all = [...PREFIXES, ...more];
+  for (let i = 0; i < 180; i++) await ask({ path: '/api/v1/items', method: 'PUT', body: { kind: all[i % all.length], title: `Item ${20 + i}`, owner: 'ada@example.com' } });
+  await warm(ask, t.made);
+  await settled(t, t.made.orgId);
+  const large = await countAll(t, ask, t.made);
+  const over: string[] = [];
+  for (const s of SURFACES) {
+    const a = small.get(s.id)!;
+    const b = large.get(s.id)!;
+    const budget = BUDGETS[s.id];
+    if (budget === undefined) over.push(`${s.id}: no budget; it sent ${a.trips} at 20 items`);
+    else if (Math.max(a.trips, b.trips) > budget) over.push(`${s.id}: ${Math.max(a.trips, b.trips)} trips, budget ${budget}`);
+    else if (Math.max(a.trips, b.trips) < budget) over.push(`${s.id}: ${Math.max(a.trips, b.trips)} trips; lower its budget from ${budget}`);
+    for (const st of new Set([...a.twice, ...b.twice])) over.push(`${s.id}: sent twice with the same values: ${st}`);
+    const grows = b.trips > a.trips;
+    if (grows && !GROWS[s.id]) over.push(`${s.id}: ${a.trips} trips at 20 items, ${b.trips} at 200`);
+    if (!grows && GROWS[s.id]) over.push(`${s.id}: no longer grows; take it off the list`);
+  }
+  for (const id of [...Object.keys(BUDGETS), ...Object.keys(GROWS)]) if (!small.has(id)) over.push(`${id}: no such surface`);
   expect(over).toEqual([]);
+});
+
+/** Each budget in a version of the budgets file. */
+function budgetsIn(text: string): Map<string, number> {
+  const block = text.slice(text.indexOf('export const BUDGETS'), text.indexOf('};', text.indexOf('export const BUDGETS')));
+  return new Map([...block.matchAll(/^\s+'?([\w-]+)'?: (\d+),/gm)].map((m) => [m[1]!, Number(m[2])]));
+}
+
+test('a budget raised above the one on main fails', async () => {
+  const file = 'packages/hub/src/web/trip-budgets.ts';
+  const main = Bun.spawnSync(['git', 'show', `origin/main:${file}`], { cwd: `${import.meta.dir}/../../../..`, stderr: 'ignore' });
+  // A checkout with no main to compare with has nothing to hold its budgets to.
+  if (main.exitCode !== 0) return;
+  const was = budgetsIn(main.stdout.toString());
+  const now = budgetsIn(await Bun.file(`${import.meta.dir}/trip-budgets.ts`).text());
+  expect([...now].filter(([id, n]) => n > (was.get(id) ?? Infinity)).map(([id, n]) => `${id}: ${was.get(id)} on main, ${n} here`)).toEqual([]);
 });

@@ -23,6 +23,7 @@ import { dueStepChecks, keepStepAnswer } from './step-checks.ts';
 import { stepOfCheck } from './question-shape.ts';
 import { append, HUB, stateById } from './store.ts';
 import { rework, tellReworked } from './worked.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** The most calls one run is handed. */
 const CALLS_MAX = 200;
@@ -68,7 +69,7 @@ export function callOf(name: string, check: KindCheck, item: Pick<ItemState, 'ke
 /** The calls due on this connector's next run: every check that names it, for each open item standing where the check is read, and every open step whose check names it (VAN-3188). */
 export async function dueChecks(db: Db, source: SourceRow): Promise<CheckCall[]> {
   const kinds = await db.query<KindRow>("select * from item_kinds where org_id = $1 and definition ? 'checks'", [source.org_id]);
-  const space = (await maybe<{ slug: string }>(db, 'select slug from workspaces where id = $1', [source.workspace_id]))?.slug ?? '';
+  const space = (await workspaceById(db, source.workspace_id))?.slug ?? '';
   const calls: CheckCall[] = await dueStepChecks(db, source, space);
   for (const k of kinds) {
     for (const [name, check] of Object.entries(k.definition.checks ?? {})) {

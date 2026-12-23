@@ -122,7 +122,7 @@ export const refOf = (row: { prefix: string; number: number }): string => qualif
 export const stubOf = (row: PlacedRow): DecisionStub => ({ id: row.id, ref: refOf(row), title: row.title, status: row.status });
 
 export async function registryByPrefix(db: Db, orgId: string, prefix: string): Promise<RegistryRow | undefined> {
-  return maybe<RegistryRow>(db, 'select * from decision_registries where org_id = $1 and prefix = $2', [orgId, prefix.toUpperCase()]);
+  return once(`registry:prefix\n${orgId}\n${prefix.toUpperCase()}`, ['decision_registries'], () => maybe<RegistryRow>(db, 'select * from decision_registries where org_id = $1 and prefix = $2', [orgId, prefix.toUpperCase()]));
 }
 
 export async function registriesIn(db: Db, orgId: string, workspaceIds: readonly string[]): Promise<RegistryRow[]> {
@@ -171,9 +171,11 @@ export async function placedById(db: Db, orgId: string, id: string): Promise<Pla
 /** The records whose typed relations name any of `ids`: a refines or departs stance in their map. */
 export async function relatedTo(db: Db, orgId: string, ids: readonly string[]): Promise<PlacedRow[]> {
   if (!ids.length) return [];
-  return db.query<PlacedRow>(
-    `${PLACED} where d.org_id = $1 and exists (select 1 from jsonb_array_elements(d.inherits) e where e->>'line' = any($2::text[]) and e->>'stance' <> 'builds')`,
-    [orgId, [...ids]],
+  return once(`records:related\n${orgId}\n${[...ids].sort().join(',')}`, ['decisions', 'decision_registries'], () =>
+    db.query<PlacedRow>(
+      `${PLACED} where d.org_id = $1 and exists (select 1 from jsonb_array_elements(d.inherits) e where e->>'line' = any($2::text[]) and e->>'stance' <> 'builds')`,
+      [orgId, [...ids]],
+    ),
   );
 }
 
@@ -197,10 +199,10 @@ export interface AliasRow {
 /** The numbers each record held before it moved, oldest first. */
 export async function aliasesOf(db: Db, decisionIds: readonly string[]): Promise<AliasRow[]> {
   if (!decisionIds.length) return [];
-  return db.query<AliasRow>(
+  return once(`record-aliases\n${[...decisionIds].sort().join(',')}`, ['thing_aliases', 'decision_registries'], () => db.query<AliasRow>(
     "select a.thing_id as decision_id, a.home_id as registry_id, r.prefix, a.name::int as number from thing_aliases a join decision_registries r on r.id = a.home_id where a.kind = 'record' and a.thing_id = any($1::text[]) order by a.created_at, r.prefix, a.name::int",
     [[...decisionIds]],
-  );
+  ));
 }
 
 /** Moves a record to a new registry and number; the database keeps the old number as its alias (VAN-3045). */
@@ -320,7 +322,7 @@ export async function reindexAll(db: Db, ids: readonly string[]): Promise<void> 
 
 export async function linksOf(db: Db, decisionIds: readonly string[]): Promise<LinkRow[]> {
   if (!decisionIds.length) return [];
-  return db.query<LinkRow>('select decision_id, document_id, target_kind, target_id from decision_links where decision_id = any($1::text[]) order by document_id, target_kind, target_id', [[...decisionIds]]);
+  return once(`decision-links\n${[...decisionIds].sort().join(',')}`, ['decision_links'], () => db.query<LinkRow>('select decision_id, document_id, target_kind, target_id from decision_links where decision_id = any($1::text[]) order by document_id, target_kind, target_id', [[...decisionIds]]));
 }
 
 export async function linksToDocument(db: Db, documentId: string): Promise<LinkRow[]> {

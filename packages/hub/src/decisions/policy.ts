@@ -11,6 +11,8 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { lineage } from '../scopes/repo.ts';
 import type { FieldName, Policy, PolicyFields } from './policy-schema.ts';
+import { workspaceById } from '../workspace-by-id.ts';
+import { once } from '../load/loader.ts';
 
 /** A layer: `estate`, `kind:<scope kind>`, `scope:<id>`, or `workspace:<id>`. */
 export type Layer = 'estate' | `kind:${string}` | `scope:${string}` | `workspace:${string}`;
@@ -36,7 +38,7 @@ export interface Effective {
 }
 
 export async function policyRows(db: Db, orgId: string): Promise<PolicyRow[]> {
-  return db.query<PolicyRow>('select layer, policy, updated_by, updated_at from ruling_policies where org_id = $1 order by layer', [orgId]);
+  return once(`ruling-policies\n${orgId}`, ['ruling_policies'], () => db.query<PolicyRow>('select layer, policy, updated_by, updated_at from ruling_policies where org_id = $1 order by layer', [orgId]));
 }
 
 export async function layerPolicy(db: Db, orgId: string, layer: Layer): Promise<Policy | undefined> {
@@ -58,7 +60,7 @@ export async function setLayerPolicy(db: Db, orgId: string, layer: Layer, policy
 
 /** A workspace's layers, nearest first: the workspace, its owner scope and each scope above, the kind of its owner scope, the estate. */
 export async function chainOf(db: Db, orgId: string, workspaceId: string): Promise<Layer[]> {
-  const scope = (await maybe<{ scope: string | null }>(db, 'select scope from workspaces where id = $1', [workspaceId]))?.scope ?? null;
+  const scope = (await workspaceById(db, workspaceId))?.scope ?? null;
   const above = scope ? await lineage(db, orgId, scope) : [];
   const kind = above[0]?.kind;
   return [`workspace:${workspaceId}`, ...above.map((s): Layer => `scope:${s.id}`), ...(kind ? [`kind:${kind}` as Layer] : []), 'estate'];

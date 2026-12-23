@@ -179,11 +179,15 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
   const steps = await stepsIn(ctx.dbRead, states.map((s) => s.workspaceId));
   // The fold reads what every item needs in a few queries for them all, never a few for each.
   const reads = await allAtOnce(ctx, states);
+  // Every kind at once, so their reads go in one statement for them all.
+  const unread = [...new Set(states.map((s) => s.kindId))].filter((id) => !kinds.has(id));
+  await Promise.all(
+    unread.map(async (id) => {
+      const kind = await kindById(ctx.dbRead, id);
+      kinds.set(id, kind ? { kind, members: await membersOf(ctx.dbRead, p.orgId, kind.definition) } : undefined);
+    }),
+  );
   for (const item of states) {
-    if (!kinds.has(item.kindId)) {
-      const kind = await kindById(ctx.dbRead, item.kindId);
-      kinds.set(item.kindId, kind ? { kind, members: await membersOf(ctx.dbRead, p.orgId, kind.definition) } : undefined);
-    }
     const k = kinds.get(item.kindId);
     if (!k) continue;
     const def = k.kind.definition;

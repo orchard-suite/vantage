@@ -48,6 +48,8 @@ export interface Work {
   /** The organization the work is for, once known: budgets are an organization's. */
   org?: string;
   readonly parts: Record<Part, PartSum>;
+  /** Every statement it sent to the database, inside any part (VAN-3123 point 6): until statements share a trip, a trip is a statement. */
+  trips: number;
   /** What each part's time went to, by the part and the detail with a tab between, so the work's time reads down to the statement. */
   details?: Map<string, DetailSum>;
   /** Set once the work is counted. A part timed after that is not its own (a timer it armed, a stream it left open): it counts as work with no name, unless the work counts as it goes. */
@@ -78,7 +80,7 @@ const store = new AsyncLocalStorage<Frame>();
 
 export function newWork(name: string, area: Area, caller: string, source: string, onWrite?: Work['onWrite']): Work {
   const parts = Object.fromEntries(PARTS.map((p) => [p, { calls: 0, ms: 0, rows: 0 }])) as Record<Part, PartSum>;
-  return { name, area, caller, source, parts, ...(onWrite ? { onWrite } : {}) };
+  return { name, area, caller, source, parts, trips: 0, ...(onWrite ? { onWrite } : {}) };
 }
 
 export function within<T>(work: Work, fn: () => T): T {
@@ -87,6 +89,12 @@ export function within<T>(work: Work, fn: () => T): T {
 
 export function currentWork(): Work | undefined {
   return store.getStore()?.work;
+}
+
+/** The work running now sends a statement to the database: a search or a drawing that sends its own counts too. */
+export function trip(): void {
+  const work = store.getStore()?.work;
+  if (work && (!work.ended || work.live)) work.trips++;
 }
 
 /** A statement of the work running now waited this long for a database connection: that time is the pool's, not the database's. */

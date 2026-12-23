@@ -17,6 +17,7 @@ import { fileOrder } from './order-file.ts';
 import { runQuery } from './query-read.ts';
 import type { HandOut } from './handout.ts';
 import { ORDER_ITEMS } from './order-items.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** The most items the order written from a `handout` takes, as many as a `handout` names. */
 export const HANDOUT_GOALS = 50;
@@ -66,7 +67,7 @@ export async function orderHandout(ctx: AppContext, p: Principal, h: Pick<HandOu
   const bound = held.get(keys[0]!);
   if (bound && bound.owner === p.userId) return bound.key;
   const first = await findItem(ctx, p, keys[0]!);
-  const scope = first.item.scope ?? (await maybe<{ scope: string | null }>(ctx.db, 'select scope from workspaces where id = $1', [first.item.workspaceId]))?.scope ?? null;
+  const scope = first.item.scope ?? (await workspaceById(ctx.db, first.item.workspaceId))?.scope ?? null;
   const order = await fileOrder(ctx, p, first.item.workspaceId, { title: titleOf(h), scope, body: h.words, waits: keys.filter((k) => !held.has(k)) }, `${key}:order`);
   ctx.log.info('order.handed-out', { order, run: p.run ?? null, goals: keys.filter((k) => !held.has(k)).length, elsewhere: keys.filter((k) => held.has(k)) });
   return order;

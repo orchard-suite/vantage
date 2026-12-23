@@ -20,11 +20,12 @@ import { badRequest, type HttpError } from '../http.ts';
 import { personByAddress } from '../auth/people.ts';
 import { normalAddress } from '../auth/address.ts';
 import { stewardOf } from '../tracking/owner.ts';
+import { once } from '../load/loader.ts';
 
 /** The owner scope of a workspace; null when it belongs to the whole estate. */
 export async function workspaceScope(db: Db, workspaceId: string): Promise<string | null> {
   // An area sits under no scope: it is part of its space, and answers to the space's (VAN-2033).
-  return (await maybe<{ scope: string | null }>(db, 'select coalesce(w.scope, s.scope) as scope from workspaces w left join workspaces s on s.id = w.area_of where w.id = $1', [workspaceId]))?.scope ?? null;
+  return once(`workspace-scope\n${workspaceId}`, ['workspaces'], async () => (await maybe<{ scope: string | null }>(db, 'select coalesce(w.scope, s.scope) as scope from workspaces w left join workspaces s on s.id = w.area_of where w.id = $1', [workspaceId]))?.scope ?? null);
 }
 
 /** The person who holds a scope's authority, by an address of theirs; null when the scope's steward is no person. */

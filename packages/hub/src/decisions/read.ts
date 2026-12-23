@@ -30,6 +30,7 @@ import { suggestionsOf } from './suggest.ts';
 import { unprovenOf } from './parts.ts';
 import { openChallenges } from '../conflicts/challenge.ts';
 import type { Db } from '../db/db.ts';
+import { byIds } from '../load/loader.ts';
 
 export interface Reach {
   /** Workspace id to slug, for every workspace the reader may open. */
@@ -163,7 +164,7 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
   const links = await linksOf(ctx.db, rows.map((x) => x.id));
   const aliases = await aliasesOf(ctx.db, rows.map((x) => x.id));
   const accepters = new Map(
-    (await ctx.db.query<{ id: string; label: string }>('select id, coalesce(display_name, email, subject) as label from users where id = any($1::text[])', [[...new Set(rows.flatMap((x) => [x.accepted_by, x.promotion?.by, x.revision?.by]).filter((x): x is string => !!x))]])).map((u) => [u.id, u.label]),
+    (await byIds('user-shown', rows.flatMap((x) => [x.accepted_by, x.promotion?.by, x.revision?.by]).filter((x): x is string => !!x), ['users'], async (ids) => new Map((await ctx.db.query<{ id: string; label: string }>('select id, coalesce(display_name, email, subject) as label from users where id = any($1::text[])', [[...ids]])).map((u) => [u.id, u.label])))),
   );
   const promoted = [...new Set(rows.map((x) => x.promotion?.registry).filter((x): x is string => !!x))];
   const targets = new Map(promoted.length ? (await ctx.db.query<{ id: string; prefix: string }>('select id, prefix from decision_registries where id = any($1::text[])', [promoted])).map((g) => [g.id, g.prefix]) : []);

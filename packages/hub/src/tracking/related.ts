@@ -21,6 +21,7 @@ import { linkText } from './links.ts';
 import { isTicketTarget, ticketShown } from './tickets.ts';
 import { loadStored, type ImportMap } from '../documents/model.ts';
 import type { ItemState, LinkRel } from './state.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** How far up a parent chain is followed; a deeper one is cut at the top. */
 const CHAIN_MAX = 12;
@@ -227,7 +228,7 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 3);
   const [ws, chain, all, partsRead, incoming] = await Promise.all([
-    ctx.dbRead.query<{ slug: string }>('select slug from workspaces where id = $1', [item.workspaceId]),
+    workspaceById(ctx.dbRead, item.workspaceId),
     chainOf(ctx, reach, item),
     // Parts are every item linked part-of this one: a goal is part of several goals (VAN-3104), and work's one link is its parent.
     ctx.dbRead.query<{ n: number }>("select count(*)::int as n from item_links where rel = 'part-of' and target = $1", [item.id]),
@@ -270,7 +271,7 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
     }),
   ];
   return {
-    workspace: ws[0]?.slug ?? '',
+    workspace: ws?.slug ?? '',
     chain,
     parts: parts.slice(0, limit),
     partsTotal: rows.length,

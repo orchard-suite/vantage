@@ -4,9 +4,9 @@
  * ask once a request. Asks by id made in the same turn of the event loop
  * are gathered and sent as one statement for each kind. Each ask names the
  * tables it reads; a write the request makes to one of them forgets it, so
- * a read after a write reads again. A write whose tables cannot be told,
- * and the end of any transaction, forget everything. Outside a request,
- * every ask reads.
+ * a read after a write reads again, and a transaction that rolls back
+ * forgets them again, since what it wrote is gone. A write whose tables
+ * cannot be told forgets everything. Outside a request, every ask reads.
  */
 import { currentWork } from './work.ts';
 
@@ -93,13 +93,21 @@ export function writtenTables(text: string): ReadonlySet<string> | undefined {
   return tables.size ? tables : undefined;
 }
 
-/** Forgets the asks a statement could change; called for every statement the hub sends. */
-export function seen(text: string): void {
-  const loader = currentWork()?.loader;
-  if (loader && WRITES.test(text)) loader.forget(writtenTables(text));
+/** What a statement could change: nothing for a read, the tables it writes, or every ask when they cannot be told. */
+export type Change = ReadonlySet<string> | 'all' | undefined;
+
+export function changeOf(text: string): Change {
+  return WRITES.test(text) ? (writtenTables(text) ?? 'all') : undefined;
 }
 
-/** Forgets the request's kept reads: a transaction ended, and what it wrote is in, or is gone. */
-export function forgetAll(): void {
-  currentWork()?.loader?.forget();
+/** Forgets the asks a statement could change; called for every statement the hub sends. */
+export function seen(text: string): Change {
+  const change = changeOf(text);
+  if (change) forgetChange(change);
+  return change;
+}
+
+/** Forgets the asks a change could reach: a transaction rolled back, and what it wrote is gone. */
+export function forgetChange(change: Exclude<Change, undefined>): void {
+  currentWork()?.loader?.forget(change === 'all' ? undefined : change);
 }

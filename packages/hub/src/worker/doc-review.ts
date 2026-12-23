@@ -15,6 +15,7 @@ import type { DocumentRow, VersionRow } from '../documents/repo.ts';
 import { documentUrl } from '../decisions/backlinks.ts';
 import { notify } from '../notify/notify.ts';
 import { freshnessDays, observedForDocument, type RenderTrigger } from './artifacts.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** What wrote a review: the event whose draw did, or the net. */
 export type ReviewedBy = RenderTrigger | 'net';
@@ -91,7 +92,7 @@ export async function keepReview(ctx: AppContext, doc: DocumentRow, version: Pic
   const before = await writeReview(ctx.db, doc, looked, o.by);
   ctx.log.debug('review.kept', { documentId: doc.id, versionId: version.id, by: o.by, errors: looked.errors, score: looked.score, drift: looked.drift });
   if (!before || before.errors === looked.errors) return;
-  const ws = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [doc.workspace_id]);
+  const ws = await workspaceById(ctx.db, doc.workspace_id);
   const n = looked.errors;
   await notify(ctx, {
     orgId: doc.org_id,

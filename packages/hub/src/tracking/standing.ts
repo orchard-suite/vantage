@@ -13,6 +13,7 @@ import { ulid } from '../decisions/ulid.ts';
 import { lineage } from '../scopes/repo.ts';
 import { dayOf } from '../day.ts';
 import { toOutbox } from '../events/outbox.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** The acts VAN-2010 names, which a policy lists. Every other act an agent may only propose. */
 export const POLICY_ACTS = ['file', 'split', 'link', 'order', 'dates', 'horizon', 'triage', 'risk', 'status', 'ask', 'delegate', 'close', 'rule'] as const;
@@ -232,7 +233,7 @@ export function boundAgent(p: Pick<Principal, 'agent' | 'background'>): string |
  * the same one each time.
  */
 export async function covering(db: Db, agentId: string, at: Reached, today = dayOf()): Promise<Standing[]> {
-  const scope = at.scope ?? (await maybe<{ scope: string | null }>(db, 'select scope from workspaces where id = $1', [at.workspaceId]))?.scope ?? null;
+  const scope = at.scope ?? (await workspaceById(db, at.workspaceId))?.scope ?? null;
   const above = scope ? (await lineage(db, at.orgId, scope)).map((s) => s.id) : [];
   const rows = await db.query<Row>('select * from standing_delegations where org_id = $1 and agent_id = $2 and revoked_at is null and ends >= $3::date and (kind_id = $4 or scope = any($5::text[])) order by number', [at.orgId, agentId, today, at.kindId, above]);
   return rows.map(fromRow);
@@ -240,7 +241,7 @@ export async function covering(db: Db, agentId: string, at: Reached, today = day
 
 /** Whether any delegation in force gives some agent the item, over its kind or its scope: what lets a background run approve its design (VAN-3135). */
 export async function anyCovering(db: Db, at: Reached, today = dayOf()): Promise<boolean> {
-  const scope = at.scope ?? (await maybe<{ scope: string | null }>(db, 'select scope from workspaces where id = $1', [at.workspaceId]))?.scope ?? null;
+  const scope = at.scope ?? (await workspaceById(db, at.workspaceId))?.scope ?? null;
   const above = scope ? (await lineage(db, at.orgId, scope)).map((s) => s.id) : [];
   return !!(await maybe(db, 'select 1 as x from standing_delegations where org_id = $1 and revoked_at is null and ends >= $2::date and (kind_id = $3 or scope = any($4::text[])) limit 1', [at.orgId, today, at.kindId, above]));
 }

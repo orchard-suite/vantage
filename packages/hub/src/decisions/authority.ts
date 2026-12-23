@@ -27,6 +27,7 @@ import { personNamed } from './owner.ts';
 import { Policies, type Effective, type Layer } from './policy.ts';
 import type { PlacedRow } from './repo.ts';
 import { overrides } from '../roles.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export type Ruled = Pick<PlacedRow, 'id' | 'deciders' | 'workspace_id' | 'owner' | 'promotion' | 'status' | 'position'> & { readonly revision?: PlacedRow['revision'] };
 
@@ -107,7 +108,7 @@ class Names {
 
   steward(workspaceId: string): Promise<string[]> {
     return this.once(`steward:${workspaceId}`, async () => {
-      const scope = (await maybe<{ scope: string | null }>(this.db, 'select scope from workspaces where id = $1', [workspaceId]))?.scope;
+      const scope = (await workspaceById(this.db, workspaceId))?.scope;
       const s = scope ? await stewardOf(this.db, this.orgId, scope) : null;
       if (!s) return [];
       return s.kind === 'user' ? [s.id] : this.team(s.id);

@@ -60,6 +60,7 @@ import { planOfItem, type PlanReady } from './plan-ready.ts';
 import { planPlace, type PlanPlace } from './plans.ts';
 import { feedBound } from './feed.ts';
 import { releaseName } from './commit-target.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export interface Card {
   readonly key: string;
@@ -220,7 +221,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const span = await spanOf(ctx.db, item.id);
   const partDays = await partDaysOf(ctx.db, item.id);
   const delegated = await delegationText(ctx.db, item);
-  const scope = item.scope ?? (await maybe<{ scope: string | null }>(ctx.db, 'select scope from workspaces where id = $1', [item.workspaceId]))?.scope ?? null;
+  const scope = item.scope ?? (await workspaceById(ctx.db, item.workspaceId))?.scope ?? null;
   const forecast = await cardForecast(ctx, p, item, def);
   const unreadable = await unreadableLines(ctx.db, item);
   const related = await relatedOf(ctx, p, f, parts);

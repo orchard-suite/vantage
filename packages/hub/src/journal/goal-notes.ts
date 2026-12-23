@@ -16,6 +16,7 @@ import type { Principal } from '../auth/principal.ts';
 import { NOTE_MAX } from '../tracking/state.ts';
 import { note } from '../tracking/write.ts';
 import { dayText } from './store.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** The lines of a day that name a key, as written, with their bullets. */
 export function linesNaming(text: string, key: string): string {
@@ -56,7 +57,7 @@ export async function noteGoals(ctx: AppContext, p: Principal, ws: { readonly id
       )
     : [];
   if (!goals.length) return [];
-  const slug = (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [ws.id]))[0]?.slug ?? ws.id;
+  const slug = (await workspaceById(ctx.db, ws.id))?.slug ?? ws.id;
   const from = dayLink(ctx, slug, day);
   const noted: string[] = [];
   for (const g of goals) {

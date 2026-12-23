@@ -17,6 +17,7 @@ import { notifyBundle } from './notify.ts';
 import { sharedItems, type SharedItem } from './items.ts';
 import { DASHBOARDS } from '../dashboards/model.ts';
 import { SITE_VERBS, siteAct, type SiteActArgs } from './site-acts.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export const ACTS = ['list', 'show', 'save', 'add', 'remove', 'delete', 'edition', 'export', 'join', 'ask', 'follow', 'leave', ...SITE_VERBS] as const;
 export type Act = (typeof ACTS)[number];
@@ -130,16 +131,16 @@ async function addressOfMember(ctx: AppContext, r: MemberRow): Promise<string> {
     case 'bundle':
       return `bundle:${(await one<{ slug: string }>('select slug from bundles where id = $1', [r.target]))?.slug ?? r.target}`;
     case 'workspace':
-      return (await one<{ slug: string }>('select slug from workspaces where id = $1', [r.target]))?.slug ?? r.target;
+      return (await workspaceById(ctx.db, r.target))?.slug ?? r.target;
     case 'folder': {
-      const ws = await one<{ slug: string }>('select slug from workspaces where id = $1', [r.workspace_id]);
+      const ws = r.workspace_id ? await workspaceById(ctx.db, r.workspace_id) : undefined;
       const names = folderPaths(await foldersOf(ctx.db, r.workspace_id ?? '')).get(r.target) ?? ['?'];
       return `${ws?.slug ?? '?'} folder ${names.join(FOLDER_SEP)}`;
     }
     case 'document':
       return (await one<{ a: string }>("select w.slug || '/' || d.slug as a from documents d join workspaces w on w.id = d.workspace_id where d.id = $1", [r.target]))?.a ?? r.target;
     case 'dashboard':
-      return `${(await one<{ slug: string }>('select slug from workspaces where id = $1', [r.workspace_id]))?.slug ?? '?'}/${DASHBOARDS}/${r.target}`;
+      return `${(r.workspace_id ? await workspaceById(ctx.db, r.workspace_id) : undefined)?.slug ?? '?'}/${DASHBOARDS}/${r.target}`;
     case 'page':
       return (await one<{ a: string }>("select w.slug || '/' || d.slug || '/' || t.name as a from things t join documents d on d.id = t.home_id join workspaces w on w.id = d.workspace_id where t.id = $1", [r.target]))?.a ?? r.target;
   }

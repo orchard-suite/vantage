@@ -1,7 +1,7 @@
 /** Rows and reads for documents, versions, and artifacts. Writes live in save.ts. */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { once } from '../load/loader.ts';
+import { byId, byIds, once } from '../load/loader.ts';
 import type { BindDetail, ImportMap } from './model.ts';
 import type { DocumentForm } from './form.ts';
 import type { Attachment } from './assets.ts';
@@ -95,10 +95,14 @@ export async function documentsBySlug(db: Db, workspaceId: string, slugs: readon
   return new Map((await db.query<DocumentRow>(`${DOC} where workspace_id = $1 and slug = any($2::text[])`, [workspaceId, slugs])).map((d) => [d.slug, d]));
 }
 
-/** Versions by id, in one statement. */
+/** Versions by id, in one statement, each read once a request. */
 export async function versionsById(db: Db, ids: readonly string[]): Promise<Map<string, VersionRow>> {
   if (!ids.length) return new Map();
-  return new Map((await db.query<VersionRow>('select * from versions where id = any($1::text[])', [ids])).map((v) => [v.id, v]));
+  return byIds('version', ids, ['versions'], (some) => readVersions(db, some));
+}
+
+async function readVersions(db: Db, ids: readonly string[]): Promise<Map<string, VersionRow>> {
+  return new Map((await db.query<VersionRow>('select * from versions where id = any($1::text[])', [[...ids]])).map((v) => [v.id, v]));
 }
 
 export async function documentById(db: Db, id: string): Promise<DocumentRow | undefined> {
@@ -125,7 +129,8 @@ export async function documentsBindingAny(db: Db, workspaceId: string): Promise<
 }
 
 export async function versionById(db: Db, id: string): Promise<VersionRow | undefined> {
-  return maybe<VersionRow>(db, 'select * from versions where id = $1', [id]);
+  // A version is read once a request; the ids asked in one turn go in one statement.
+  return byId('version', id, ['versions'], (ids) => readVersions(db, ids));
 }
 
 export async function headVersion(db: Db, doc: DocumentRow): Promise<VersionRow | undefined> {

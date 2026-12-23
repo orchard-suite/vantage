@@ -36,6 +36,7 @@ import { maybe } from '../db/db.ts';
 import { addressHeld } from '../identity/things.ts';
 import { auditCrossing, mayGo, type AreaCrossing, type Leaving, type Mover } from '../areas/area.ts';
 import { relinkMoved, type Relinked } from './relink.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export interface MoveActor extends Mover {
   readonly orgId: string;
@@ -124,7 +125,7 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
   ctx.log.info('document.moved', { documentId: document.id, from: document.workspace_id, to: to.id, slug: document.slug, newSlug: slug, by: actor.userId });
   if (!across) return moved;
   // The links that named it, and its own to its old neighbours, follow it (VANW-910).
-  const was = (await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [document.workspace_id]))?.slug ?? '';
+  const was = (await workspaceById(ctx.db, document.workspace_id))?.slug ?? '';
   const relinked = await relinkMoved(ctx, actor, moved, { slug: document.slug, workspace: was }, { workspace: to.slug });
   return { ...moved, relinked };
 }

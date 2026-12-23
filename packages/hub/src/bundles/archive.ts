@@ -15,6 +15,7 @@ import { exportDocumentInto } from '../transfer.ts';
 import { documentsIn } from './contents.ts';
 import { editionOf } from './editions.ts';
 import type { BundleRow } from './repo.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 export interface BundleArchive {
   readonly zip: Uint8Array;
@@ -35,7 +36,7 @@ export async function archiveBundle(ctx: AppContext, p: Principal, b: BundleRow,
     const versionId = frozen ? frozen.versions[id]! : await passedVersion(ctx.db, doc.id, doc.head_version_id);
     const version = versionId ? await versionById(ctx.db, versionId) : undefined;
     if (!version) continue;
-    const ws = held.find((d) => d.id === id)?.workspace ?? (await ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [doc.workspace_id]))[0]?.slug ?? doc.workspace_id;
+    const ws = held.find((d) => d.id === id)?.workspace ?? (await workspaceById(ctx.db, doc.workspace_id))?.slug ?? doc.workspace_id;
     await exportDocumentInto(ctx, files, `${ws}/${doc.slug}`, version, await readerNarrowing(ctx.db, p, doc));
     carried.push({ address: `${ws}/${doc.slug}`, version: version.id });
   }

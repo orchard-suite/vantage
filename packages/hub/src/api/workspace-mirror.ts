@@ -16,6 +16,7 @@ import { MEMBERS_MAX, MemberSchema, setMembers } from '../workspace-members.ts';
 import { mirrorOfWorkspace, type MirrorRow } from '../sources/mirror.ts';
 import { wikiFacts } from '../sources/wiki-mirror.ts';
 import { owedFill } from '../sources/mirror-fill.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** A mirror as the API answers it; `withMapping` adds its mapping file, which only the mirror's own answer carries (VAN-3090). */
 export async function mirrorJson(ctx: AppContext, m: MirrorRow, withMapping = false): Promise<Record<string, unknown>> {
@@ -26,7 +27,7 @@ export async function mirrorJson(ctx: AppContext, m: MirrorRow, withMapping = fa
 /** What a workspace's answer says of its lock, its mirror, its sister, and the mirrors under it. */
 export async function mirrorFacts(ctx: AppContext, ws: AccessibleWorkspace): Promise<Record<string, unknown>> {
   const m = await mirrorOfWorkspace(ctx.db, ws.id);
-  const sister = ws.sister_id ? await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [ws.sister_id]) : undefined;
+  const sister = ws.sister_id ? await workspaceById(ctx.db, ws.sister_id) : undefined;
   const mirrors = await mirrorsOf(ctx, ws.id);
   const lock = workspaceLock(ws);
   return { readOnly: ws.read_only, ...(lock ? { lock } : {}), ...(m ? { mirror: { ...(await mirrorJson(ctx, m)), ...(m.tracker === 'confluence' ? { wiki: await wikiFacts(ctx.db, ws.id) } : {}) } } : {}), ...(sister ? { sister: sister.slug } : {}), ...(mirrors.length ? { mirrors } : {}) };

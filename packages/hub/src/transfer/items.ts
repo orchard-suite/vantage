@@ -13,6 +13,7 @@ import { keptLog, makeMonths, restore, type KeptEvent } from '../tracking/store.
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { HUB_DIR, idTaken, insertRow, rowsOf, toJson, type Json, type JsonRow, type KeptLine, type People } from './rows.ts';
 import { itemTransaction } from '../tracking/feed.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 const DIR = `${HUB_DIR}/items/`;
 
@@ -65,7 +66,7 @@ export async function exportItems(ctx: AppContext, orgId: string, workspaceId: s
 export async function importItems(ctx: AppContext, orgId: string, workspaceId: string, entries: Readonly<Record<string, Uint8Array>>, people: People): Promise<KeptLine[]> {
   const dec = new TextDecoder();
   const lines: KeptLine[] = [];
-  const home = await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [workspaceId]);
+  const home = await workspaceById(ctx.db, workspaceId);
   for (const path of Object.keys(entries).filter((k) => k.startsWith(DIR) && k.endsWith('/kind.json')).sort()) {
     const folder = path.slice(0, -'kind.json'.length);
     const kindFile = JSON.parse(dec.decode(entries[path]!)) as KindFile;

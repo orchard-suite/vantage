@@ -12,6 +12,7 @@ import { dayOf } from '../day.ts';
 import { refOf, type PlacedRow } from '../decisions/repo.ts';
 import type { ConflictPassage, ConflictPick, ConflictRow } from '../standards/repo.ts';
 import { swapsOf } from './swaps.ts';
+import { once } from '../load/loader.ts';
 
 /** A conflict that names one record is a challenge to it. */
 export const isChallenge = (c: Pick<ConflictRow, 'kind' | 'lines'>): boolean => c.kind === 'records' && c.lines.length === 1;
@@ -66,7 +67,7 @@ export interface OpenChallenge {
 export async function openChallenges(db: Db, orgId: string, ids: readonly string[]): Promise<Map<string, OpenChallenge[]>> {
   const out = new Map<string, OpenChallenge[]>();
   if (!ids.length) return out;
-  const rows = await db.query<ConflictRow>("select * from standard_conflicts where org_id = $1 and kind = 'records' and state = 'open' and pair = any($2::text[]) order by number", [orgId, [...ids]]);
+  const rows = await once(`open-challenges\n${orgId}\n${[...ids].sort().join(',')}`, ['standard_conflicts'], () => db.query<ConflictRow>("select * from standard_conflicts where org_id = $1 and kind = 'records' and state = 'open' and pair = any($2::text[]) order by number", [orgId, [...ids]]));
   for (const c of rows) {
     const pick = c.pick;
     if (!isChallenge(c) || !pick) continue;

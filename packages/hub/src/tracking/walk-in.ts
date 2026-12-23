@@ -23,6 +23,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { link } from './write.ts';
 import { claimedBy } from './fence.ts';
 import { ORDER_ITEMS } from './order-items.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** The label that marks an order a walk-in, and its value. */
 export const WALK_IN = 'walk_in';
@@ -91,7 +92,7 @@ export async function walkInOf(ctx: AppContext, p: Principal, f: Found, handedOu
   if (!p.agent || !p.run || handedOut || (root !== undefined && NOT_BUILT.has(root))) return { kind: 'ordered' };
   if (s.claim && claimedBy(s.claim, p)) return { kind: 'ordered' };
   const ordered = await maybe<{ key: string; state: string; class: string }>(ctx.db, ORDERED, [s.id]);
-  const scope = s.scope ?? (await maybe<{ scope: string | null }>(ctx.db, 'select scope from workspaces where id = $1', [s.workspaceId]))?.scope ?? null;
+  const scope = s.scope ?? (await workspaceById(ctx.db, s.workspaceId))?.scope ?? null;
   if (ordered?.class === 'in-progress') return { kind: 'ordered' };
   // A session walks in once: its next item outside any order joins the walk-in order it opened, open or held.
   const own = await maybe<{ key: string; class: string }>(ctx.db, `select o.key, o.class from items o where o.org_id = $1 and o.labels ->> 'from' = $2 and o.labels ->> '${WALK_IN}' = '${YES}' and (o.class = 'in-progress' or (o.class = 'not-started' and o.state = '${HELD}')) order by o.created_at desc limit 1`, [p.orgId, fromLabel(p)]);

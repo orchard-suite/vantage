@@ -21,6 +21,7 @@ import { indexWorkspaceItems } from '../tracking/store.ts';
 import { audit } from '../audit.ts';
 import { AREA_NAME } from './words.ts';
 import { areaDefinition, definitionText } from './definitions.ts';
+import { once } from '../load/loader.ts';
 
 /** What tells one area from another: its kind, and whose it is. */
 export interface AreaShape {
@@ -63,7 +64,7 @@ interface AreaRow {
 
 /** A person's area, live or archived; none when it was never turned on. */
 export async function areaOf(db: Db, orgId: string, userId: string): Promise<AreaRow | undefined> {
-  return maybe<AreaRow>(db, "select a.id, a.slug, a.disabled_at from workspaces a join workspaces p on p.id = a.area_of where p.org_id = $1 and p.owner_user_id = $2 and p.kind = 'personal' order by a.disabled_at nulls first limit 1", [orgId, userId]);
+  return once(`area-of\n${orgId}\n${userId}`, ['workspaces'], () => maybe<AreaRow>(db, "select a.id, a.slug, a.disabled_at from workspaces a join workspaces p on p.id = a.area_of where p.org_id = $1 and p.owner_user_id = $2 and p.kind = 'personal' order by a.disabled_at nulls first limit 1", [orgId, userId]));
 }
 
 /** Turns a person's area on or off. Call inside a transaction; the caller audits. */

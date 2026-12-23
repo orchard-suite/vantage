@@ -15,6 +15,7 @@ import { notifyPerson } from '../notify/notify.ts';
 import { placedByRef, refOf } from '../decisions/repo.ts';
 import { steeringOf, type ProgramLimits, type Rules } from './rules.ts';
 import { STEERING } from './text.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** A record's statuses that end a cap waiting on it. */
 const RETIRED = new Set(['deprecated', 'superseded', 'declined']);
@@ -40,7 +41,7 @@ export async function untilOf(ctx: AppContext, orgId: string, ref: string): Prom
   if (item) return { ref: item.key, title: item.title, url: `${base}/w/${item.slug}/work/${item.key}`, ended: item.class === 'done', workspaceId: item.workspace_id };
   const record = await placedByRef(ctx.db, orgId, key);
   if (!record) return undefined;
-  const slug = (await maybe<{ slug: string }>(ctx.db, 'select slug from workspaces where id = $1', [record.workspace_id]))?.slug ?? '';
+  const slug = (await workspaceById(ctx.db, record.workspace_id))?.slug ?? '';
   return { ref: refOf(record), title: record.title, url: `${base}/w/${slug}/decisions/${refOf(record)}`, ended: RETIRED.has(record.status), workspaceId: record.workspace_id };
 }
 

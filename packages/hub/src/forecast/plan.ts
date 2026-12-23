@@ -25,6 +25,7 @@ import { EVENT_AT, linesOf, stepTimes } from './steps.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { firstAt } from '../models/event-tallies.ts';
 import { enqueue } from '../worker/jobs.ts';
+import { once } from '../load/loader.ts';
 
 /** A wait on something outside the plan: a ticket in another tracker, a catalog run, or a record. */
 const OUTSIDE = /^(ticket|run|record):/;
@@ -200,7 +201,12 @@ export async function keepForecast(db: Db, orgId: string, now = new Date(), vers
  * none kept by this release computes it here, since a release may change
  * how forecasts are made.
  */
-export async function forecastOf(db: Db, orgId: string, now = new Date(), version = HUB_VERSION): Promise<Forecast> {
+export function forecastOf(db: Db, orgId: string, now = new Date(), version = HUB_VERSION): Promise<Forecast> {
+  // Asked once a request: a page and the parts it draws each ask for it.
+  return once(`forecast\n${orgId}\n${dayOf(now)}\n${version}`, ['forecasts', 'items', 'item_links', 'item_events'], () => readForecast(db, orgId, now, version));
+}
+
+async function readForecast(db: Db, orgId: string, now: Date, version: string): Promise<Forecast> {
   const day = dayOf(now);
   const position = await feedHead(db, orgId);
   const mine = memo.get(db) ?? memo.set(db, new Map()).get(db)!;

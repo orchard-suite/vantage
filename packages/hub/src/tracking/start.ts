@@ -44,6 +44,7 @@ import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { stateById } from './store.ts';
 import type { ItemState } from './state.ts';
 import { actorOf, put, repeat, type PutInput, type WriteAnswer } from './write.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** A call to the hub's own API, as a fix makes it. */
 export interface StartCall {
@@ -165,7 +166,7 @@ export async function startAnswer(ctx: AppContext, p: Principal, f: Found): Prom
 }
 
 async function slugOf(db: Db, workspaceId: string): Promise<string> {
-  return (await maybe<{ slug: string }>(db, 'select slug from workspaces where id = $1', [workspaceId]))?.slug ?? '';
+  return (await workspaceById(db, workspaceId))?.slug ?? '';
 }
 
 /** The refusal of a start with warnings open: each warning, its fixes, and the start that goes past them. */

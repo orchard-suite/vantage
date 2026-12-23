@@ -7,6 +7,7 @@
  */
 import type { RoadmapPulse } from '@vantage/layout';
 import type { Db } from '../db/db.ts';
+import { once } from '../load/loader.ts';
 
 /** The days the lifetime looks back over. */
 const CLOSED_DAYS = 28;
@@ -25,7 +26,11 @@ interface PulseRow {
 const LIVED = `i.class = 'done' and i.state_since >= now() - interval '${CLOSED_DAYS} days'`;
 
 /** The pulse of the kinds a roadmap draws. */
-export async function pulseOf(db: Db, orgId: string, kindIds: readonly string[]): Promise<RoadmapPulse | undefined> {
+export function pulseOf(db: Db, orgId: string, kindIds: readonly string[]): Promise<RoadmapPulse | undefined> {
+  return once(`pulse\n${orgId}\n${[...kindIds].sort().join(',')}`, ['items', 'item_rows'], () => readPulse(db, orgId, kindIds));
+}
+
+async function readPulse(db: Db, orgId: string, kindIds: readonly string[]): Promise<RoadmapPulse | undefined> {
   if (!kindIds.length) return undefined;
   const week = (n: number): string => `count(*) filter (where i.created_at >= now() - interval '${(n + 1) * 7} days' and i.created_at < now() - interval '${n * 7} days')`;
   const r = (

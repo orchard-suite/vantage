@@ -20,6 +20,7 @@ import { evidenceRows } from './work-evidence.ts';
 import { itemUrl } from './work-page.ts';
 import { dayOf, dayText } from '../day.ts';
 import { marksOf, quietMs, spansOf, workedMs, type OrderMark, type OrderSpan } from './order-activity.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** Who moves an item next, as the page sorts it: done, the reader's, the hub's once its proof arrives, an agent's now, or someone else's. */
 export type GoalLane = 'done' | 'yours' | 'proof' | 'working' | 'others';
@@ -137,7 +138,7 @@ export async function orderPageOf(ctx: AppContext, p: Principal, f: Found, now: 
   const ids = found.map((g) => g.item.id);
   const stands = await standsOf(ctx, item.orgId, p.userId, found.filter((g) => g.item.class !== 'done' && g.item.class !== 'parked').map((g) => g.item.id));
   const slugs = new Map<string, string>();
-  for (const g of found) if (!slugs.has(g.item.workspaceId)) slugs.set(g.item.workspaceId, (await ctx.dbRead.query<{ slug: string }>('select slug from workspaces where id = $1', [g.item.workspaceId]))[0]?.slug ?? '');
+  for (const g of found) if (!slugs.has(g.item.workspaceId)) slugs.set(g.item.workspaceId, (await workspaceById(ctx.dbRead, g.item.workspaceId))?.slug ?? '');
   const goals: OrderGoal[] = [];
   for (const [i, g] of found.entries()) {
     const card = await cardOf(ctx, p, g, 0);
