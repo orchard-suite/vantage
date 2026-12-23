@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [7.173.0](https://github.com/orchard-suite/vantage/compare/v7.172.0...v7.173.0) (2026-12-23)
+
+### Features
+
+* **vantage:** a host names what it can do ([45fc1ed](https://github.com/orchard-suite/vantage/commit/45fc1ed812428c485781bdf2508b36acb0bfc8cb))
+
 ## [7.172.0](https://github.com/orchard-suite/vantage/compare/v7.171.0...v7.172.0) (2026-12-23)
 
 ### Features
