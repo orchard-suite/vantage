@@ -17,6 +17,8 @@ export function frictionRoomText(m: FrictionRoomModel): string {
   const L: string[] = ['## Hub', '', `${m.lead} The last ${m.window} days, in ${m.zone}.`, ''];
   for (const t of m.tiles) L.push(`- ${t.n} ${t.what}${t.note ? ` (${t.note})` : ''}.`);
   L.push('', 'Tune these first:', '', ...(m.tune.length ? m.tune.map((t) => `- ${t.title} ${t.line}${actWords(t.act)}`) : ['Nothing stands out in these days.']));
+  L.push('', `Friction points, everyone's summed${m.points.some((p) => p.worse) ? '; worse than when named is marked' : ''}:`, '', '| Point | What it costs | Today | A day, last 7 days | Trend | Target | When named |', '|---|---|---|---|---|---|---|');
+  for (const p of m.points) L.push(`| ${p.slug} | ${p.costs} | ${p.today} | ${p.week} | ${p.worse ? 'worse than when named' : p.trend} | ${p.target} | ${p.start} on ${p.startDay} |`);
   L.push('', 'Each kind of card, and the setting that makes it:', '');
   if (m.kinds.length) {
     L.push('| Card | Group | Cards | People | Acted on | Middle wait | Setting |', '|---|---|---|---|---|---|---|');

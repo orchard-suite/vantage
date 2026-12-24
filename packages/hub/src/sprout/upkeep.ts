@@ -4,7 +4,8 @@
  * read of their Desk (desk-read-run.ts), the explanations of cards no
  * agent is there to write (explain-run.ts), the rewording of a hub's
  * titles while its admin has it on (desk/title-backlog.ts), the rewording
- * of what records' people said (decisions/said-words.ts), each person's
+ * of what records' people said (decisions/said-words.ts), the judge of
+ * friction points counted by judgment (friction/point-reads.ts), each person's
  * conversation list kept to what they use (tidy.ts), and, as hosts go
  * quiet, which conversations wait on one (hosted-away.ts). Each is safe
  * on every copy of the worker at once.
@@ -18,6 +19,7 @@ import { saidWords } from '../decisions/said-words.ts';
 import { tellAway } from './hosted-away.ts';
 import { tidyConversations } from './tidy.ts';
 import { forgetAttachments } from './attachments.ts';
+import { pointReads } from '../friction/point-reads.ts';
 
 /** How often a copy looks for conversations that wait on a host it has not heard from. */
 const AWAY_MS = 15_000;
@@ -47,6 +49,7 @@ export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
     explains(ctx),
     titleBacklog(ctx),
     saidWords(ctx),
+    pointReads(ctx),
     every(ctx, 'sprout away', AWAY_MS, async () => void (await tellAway(ctx))),
     every(ctx, 'sprout tidy', TIDY_MS, async () => {
       const done = await tidyConversations(ctx.db);

@@ -15,6 +15,7 @@ import type { Finders } from '../friction/finders.ts';
 import { groupOf, WINDOWS, type Group, type HubScore } from '../friction/hub.ts';
 import { actedShare, ENOUGH, waitWords, type KindLife } from '../friction/lives.ts';
 import { headlineOf, RATE_DAYS, realOf, SHOWN_DAYS, type Day, type Headline } from '../friction/read.ts';
+import type { PointRow } from '../friction/points.ts';
 
 /** What one press on a line does: turn a finder off or on, or open the page that holds the setting. */
 export type RoomAct = { readonly kind: 'finder'; readonly finder: string; readonly to: 'off' | 'on'; readonly label: string } | { readonly kind: 'link'; readonly href: string; readonly label: string };
@@ -64,6 +65,8 @@ export interface FrictionRoomModel {
   readonly tune: readonly RoomTune[];
   readonly kinds: readonly RoomKind[];
   readonly chart: FrictionChart;
+  /** Every friction point, summed across the hub or the team picked, beside its target; held to its start for the whole hub alone (VAN-3196). */
+  readonly points: readonly PointRow[];
   /** Null for a reader who may not see numbers about people (VAN-3094). */
   readonly persons: readonly { readonly name: string; readonly href: string; readonly teams: string; readonly real: number; readonly gate: number; readonly upkeep: number; readonly rate: string }[] | null;
   readonly finders: readonly RoomFinder[] | null;
@@ -228,7 +231,7 @@ function chart(s: HubScore): FrictionChart {
   };
 }
 
-export function frictionRoomModel(s: HubScore, finders: Finders | null, did: HubDid, o: RoomOpts): FrictionRoomModel {
+export function frictionRoomModel(s: HubScore, finders: Finders | null, did: HubDid, o: RoomOpts, points: readonly PointRow[]): FrictionRoomModel {
   const teamName = s.team ? s.teams.find((t) => t.id === s.team)?.name : undefined;
   return {
     lead: `What the hub and its agents cost ${plural(s.people, 'person', 'people')}${teamName ? ` in ${teamName}` : ''} in attention. Each person sees only their own.`,
@@ -242,6 +245,7 @@ export function frictionRoomModel(s: HubScore, finders: Finders | null, did: Hub
       .sort((a, b) => a.order - b.order || b.k.open - a.k.open)
       .map(({ k }) => ({ what: k.what, group: groupWords(k), open: k.open, people: k.people, acted: sharePct(actedShare(k)), wait: waitWords(k.wait), setting: settingOf(k, o) })),
     chart: chart(s),
+    points,
     persons: s.persons ? s.persons.map((p) => ({ name: p.name, href: personHref(p.userId), teams: p.teams.join(', '), real: p.real, gate: p.gate, upkeep: p.upkeep, rate: rate(p.chatRate) })) : null,
     finders: finders
       ? finders.map((f) => {

@@ -13,6 +13,7 @@ import { findersOf } from '../friction/finders.ts';
 import { hubScoreOf, WINDOWS } from '../friction/hub.ts';
 import { DEFAULT_WINDOW, frictionRoomModel, type FrictionRoomModel } from './friction-room.ts';
 import { spaceSettingsHref } from './settings-model.ts';
+import { pagePoints } from '../friction/point-text.ts';
 
 /** Whether the reader may see numbers about a person: a Platform admin or an org reader (VAN-3094). */
 export const readsPeople = (p: Principal): boolean => readsEstate(p);
@@ -31,5 +32,5 @@ export async function frictionRoomOf(ctx: AppContext, p: Principal, q: { readonl
     return slug ? `${spaceSettingsHref(slug)}#sp-steps` : undefined;
   };
   const did = await hubDid(ctx.dbRead, p.orgId, new Date(now.getTime() - window * 86_400_000));
-  return frictionRoomModel(score, await findersOf(ctx, p), did, { acts: can(p, 'friction', 'act'), stepsHref });
+  return frictionRoomModel(score, await findersOf(ctx, p), did, { acts: can(p, 'friction', 'act'), stepsHref }, await pagePoints(ctx, p.orgId, score.days, !score.team));
 }

@@ -4,7 +4,8 @@
  * and what shapes Sprout at `sprout`, `instructions`, and `skills`
  * (VAN-5042); and the time a person works (VAN-3095): the
  * organization's settings at `time` and a person's week at
- * `timesheet/<day>`. The write and the patch verbs both land here.
+ * `timesheet/<day>`; and a friction point at `friction/points/<slug>`
+ * (VAN-3196). The write and the patch verbs both land here.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -21,11 +22,12 @@ import { writeLoadBudgetsText } from '../load/text.ts';
 import { writeSproutThing } from '../sprout/text.ts';
 import { NEW, writeFileThing } from '../files/files.ts';
 import { writeNewFile } from '../files/make.ts';
+import { writePoint } from '../friction/point-text.ts';
 
 /** The addresses these writes take. */
-export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'hub-settings' | 'sprout' | 'file' }>;
+export type WorkAddress = Extract<Address, { readonly kind: 'routines' | 'routine' | 'budgets' | 'time' | 'timesheet' | 'load-budgets' | 'hub-settings' | 'sprout' | 'file' | 'friction-point' }>;
 
-export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'sprout' || a.kind === 'file';
+export const isWorkAddress = (a: Address): a is WorkAddress => a.kind === 'routines' || a.kind === 'routine' || a.kind === 'budgets' || a.kind === 'time' || a.kind === 'timesheet' || a.kind === 'load-budgets' || a.kind === 'hub-settings' || a.kind === 'sprout' || a.kind === 'file' || a.kind === 'friction-point';
 
 export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, text: string): Promise<ChangeResult> {
   if (a.kind === 'time') {
@@ -33,6 +35,8 @@ export async function commitWork(ctx: AppContext, p: Principal, a: WorkAddress, 
     return { address: TIME, status: r.status, version: r.version, message: r.message };
   }
   if (a.kind === 'sprout') return writeSproutThing(ctx, p, a.path, text);
+  // A friction point (VAN-3196): one write adds it, and the hub answers with today's number.
+  if (a.kind === 'friction-point') return writePoint(ctx, p, a.slug, text);
   if (a.kind === 'file') return a.id.startsWith(NEW) ? writeNewFile(ctx, p, a.id.slice(NEW.length), text) : writeFileThing(ctx, p, a.id, text);
   if (a.kind === 'timesheet') return writeTimesheet(ctx, p, a.period, a.person, text);
   if (a.kind === 'load-budgets') {

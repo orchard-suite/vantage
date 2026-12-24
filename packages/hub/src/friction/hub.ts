@@ -11,7 +11,7 @@ import { zoneOf } from '../jobs/fire.ts';
 import { CARD, partOf, REAL, type Need } from './cards.ts';
 import { MEASURE } from './days.ts';
 import { kindLives } from './lives.ts';
-import { daysOf, RATE_DAYS, releasesOf, SHOWN_DAYS, turnsOf, type KeptRow, type Score } from './read.ts';
+import { daysOf, RATE_DAYS, releasesOf, SHOWN_DAYS, turnsOf, type Day, type KeptRow, type Score } from './read.ts';
 
 /** One person's line: the cards that wait on them now, by group, and their questions in chat per 100 typed messages over the week. */
 export interface PersonLine {
@@ -92,17 +92,8 @@ const median = (xs: readonly number[]): number | null => {
   return s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2;
 };
 
-/** The hub's score, or one team's, over the days shown, in the reader's time zone. */
-export async function hubScoreOf(db: Db, orgId: string, reader: { readonly userId: string; readonly people: boolean }, opts: { readonly team?: string | undefined; readonly now?: Date; readonly window?: number } = {}): Promise<HubScore> {
-  const now = opts.now ?? new Date();
-  const window = opts.window ?? SHOWN_DAYS;
-  const shown = Math.max(window, COMPARE_DAYS);
-  const zone = await zoneOf(db, reader.userId);
-  const today = clockIn(zone, now).day;
-  const first = clockIn(zone, new Date(now.getTime() - (shown - 1) * 86_400_000)).day;
-  const teams = await db.query<{ id: string; name: string }>('select id, name from teams where org_id = $1 order by name', [orgId]);
-  const team = opts.team && teams.some((t) => t.id === opts.team) ? opts.team : null;
-  const users = team ? (await db.query<{ user_id: string }>('select user_id from team_members where org_id = $1 and team_id = $2', [orgId, team])).map((r) => r.user_id) : null;
+/** The days of many people's kept rows summed, from `first` through `today`: everyone's, or the users named. */
+export async function hubDaysOf(db: Db, orgId: string, users: readonly string[] | null, first: string, today: string): Promise<{ readonly days: Day[]; readonly held: ReturnType<typeof carried> }> {
   // The cards are read from before the first day, so a person whose Inbox was last built then still counts.
   const cards = await db.query<CardRow>(
     `select user_id, to_char(day, 'YYYY-MM-DD') as day, measure, part, n from person_days
@@ -114,10 +105,23 @@ export async function hubScoreOf(db: Db, orgId: string, reader: { readonly userI
       where org_id = $1 and measure <> $4 and day >= $3::date and ($2::text[] is null or user_id = any($2)) group by 1, 2, 3`,
     [orgId, users, first, CARD],
   );
-  const all = daysOf([], first, today).map((d) => d.day);
-  const held = carried(cards, all);
-  const days = daysOf([...held.rows, ...rest], first, today);
-  const releases = await releasesOf(db, zone, first);
+  const held = carried(cards, daysOf([], first, today).map((d) => d.day));
+  return { days: daysOf([...held.rows, ...rest], first, today), held };
+}
+
+/** The hub's score, or one team's, over the days shown, in the reader's time zone. */
+export async function hubScoreOf(db: Db, orgId: string, reader: { readonly userId: string; readonly people: boolean }, opts: { readonly team?: string | undefined; readonly now?: Date; readonly window?: number } = {}): Promise<HubScore> {
+  const now = opts.now ?? new Date();
+  const window = opts.window ?? SHOWN_DAYS;
+  const shown = Math.max(window, COMPARE_DAYS);
+  const zone = await zoneOf(db, reader.userId);
+  const today = clockIn(zone, now).day;
+  const first = clockIn(zone, new Date(now.getTime() - (shown - 1) * 86_400_000)).day;
+  const teams = await db.query<{ id: string; name: string }>('select id, name from teams where org_id = $1 order by name', [orgId]);
+  const team = opts.team && teams.some((t) => t.id === opts.team) ? opts.team : null;
+  const users = team ? (await db.query<{ user_id: string }>('select user_id from team_members where org_id = $1 and team_id = $2', [orgId, team])).map((r) => r.user_id) : null;
+  const { days, held } = await hubDaysOf(db, orgId, users, first, today);
+  const releases = await releasesOf(db, zone, first, { orgId });
   const from = new Date(now.getTime() - window * 86_400_000);
   const kinds = await kindLives(db, { orgId, ...(users ? { users } : {}) }, from, now);
   const waitRows = await db.query<{ need: Need; wait: number; open: boolean }>(

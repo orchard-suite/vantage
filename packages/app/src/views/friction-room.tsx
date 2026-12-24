@@ -15,7 +15,7 @@ import { Picker } from '../kit/picker.tsx';
 import { CallButton } from '../kit/settings.tsx';
 import { Chart } from '../widgets/chart.tsx';
 import { CHART_HEIGHT } from '../widgets/panel.tsx';
-import { FrictionBody } from './friction.tsx';
+import { FrictionBody, Points } from './friction.tsx';
 
 type Room = ViewOf<'admin-friction'>;
 
@@ -147,6 +147,7 @@ export function FrictionRoomView({ view: v }: { readonly view: Room }) {
           <p className="runs-empty">No cards counted yet: each card is followed from the next time its person's Inbox is built.</p>
         )}
       </Box>
+      <Points points={v.points} whose="Each number is everyone's summed; each person sees only their own." />
       <Box title={v.chart.title}>
         <Chart kind={v.chart.kind} data={v.chart.data} height={CHART_HEIGHT} label={v.chart.title} />
         {v.chart.turned.map((t) => (

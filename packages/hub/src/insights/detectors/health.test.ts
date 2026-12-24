@@ -9,7 +9,7 @@ import { nowUnordered } from './now-unordered.ts';
 import { seamlessRecord } from './seamless-record.ts';
 
 const HEALTHY: Health = { roadmaps: [], seamless: [] };
-const facts = (h: Partial<Health>): Facts => ({ today: '2026-12-08', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { ...HEALTHY, ...h }, grades: [] });
+const facts = (h: Partial<Health>): Facts => ({ today: '2026-12-08', ticketWaits: [], runs: [], spend: [], cameBack: [], waits: [], milestones: [], departures: [], lostStewards: [], stale: [], doubles: [], unused: [], sizes: [], estimates: [], cardMisses: [], health: { ...HEALTHY, ...h }, grades: [], frictionWorse: [] });
 const item = (key: string, x: Partial<RoadItem> = {}): RoadItem => ({ key, title: `${key} title`, horizon: 'now', rank: null, size: 'M', parent: 'PLAN-1', parts: 0, last: '2026-12-07', waitsOn: [], ...x });
 const wait = (key: string, x: Partial<WaitTarget> = {}): WaitTarget => ({ key, horizon: 'now', rank: null, sameKind: true, state: 'planned', parked: false, open: true, ...x });
 const road = (items: RoadItem[], x: Partial<Roadmap> = {}): Roadmap => ({ kind: 'shop/plan', name: 'Plan', scope: 'payments', horizons: ['now', 'next', 'later'], sized: true, outcomes: true, items, ...x });

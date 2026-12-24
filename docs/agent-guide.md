@@ -9921,9 +9921,60 @@ person reads their own, at `/friction` or `vantage_read friction`.
   them or their agents, and how many closed that same day; each
   upkeep finder's made, acted, dismissed, and ignored counts; and
   how their runs ended: finished, stopped, sent back, restarted.
-- A number turns the wrong way when the days after a release are
-  worse than the three days before it by more than a fifth. The
-  score names the release under that number.
+- A number turns the wrong way when the days after a release, or
+  after a change to the rules agents load from the hub (a layer of
+  instructions, or the person's own instructions and facts), are
+  worse than the three days before it by more than a fifth. The score
+  names the release or the change under that number, and both mark
+  the charts.
+
+Each named kind of friction is a friction point, in one list with the
+score's own numbers: `friction/points` lists them, and
+`friction/points/<slug>` is one, as YAML. Each says what it costs a
+person, how it is counted, which way is better, its target (none
+unless someone chose the gate), its number on the day it was named,
+the record or item that named it, and the item that fixes it. The
+page and `friction#points` show each with the person's own number
+today and its trend; the Friction room shows the hub's sum. A point
+the hub cannot count says why, and its days read as missing, never
+as zero. When the hub's last three whole days hold a point worse than
+its start, the steward of its scope (or the hub's, with no scope) gets
+one card that names it, and it ends once the point is back.
+
+**When a conversation names a friction, count it and add its point
+before the fix.** One `vantage_write` to `friction/points/<slug>`:
+
+```yaml
+costs: Steps handed to a person that a machine could have done
+counted:
+  from: judge        # or score, history, or not yet
+  of: steps          # steps, or questions agents asked
+  question: Could a computer carry out the act this step asks for?
+better: lower
+target: 0            # leave out unless someone chose the gate
+named by: SHOP-2001  # the record or item that named it
+fixed by: SHOP-14    # the item that fixes it, when there is one
+scope: program:shop  # whose steward answers for it; leave out for the hub
+start: {n: 29, of: 38, note: counted by hand}  # leave out to keep today's
+```
+
+- `from: score` counts a number the score keeps: `metric:` one of
+  its ten (`upkeep`, `gate`, `chatRate`, `itemRate`, `steps`,
+  `filed`, `sameDayShare`, `stopped`, `restarted`, `sentBack`), or
+  `measure:` a measure it keeps by day with an optional `part:` (the
+  write names them when one is wrong).
+- `from: history` counts item events by day: `event:` the type,
+  `where:` fields its data holds, and `whose:` `to` (asked of the
+  person) or `by` (made by them).
+- `from: judge` has the hub's own judge ask `question:` of each card,
+  once, on the hub's model credential; the number is the share it says
+  yes to. A hub with no model credential cannot count it, and says so.
+- `from: not yet` with `why:` adds a point nothing can count yet.
+
+The hub answers with today's number, and keeps the hub's as the start
+when the write gives none. Then fix the friction. Whoever added a
+point, or whoever acts in the Friction room, changes it. The points
+Vantage ships change only their target, scope, and fixed by.
 
 No upkeep cards, fewer gates, fewer questions, fewer steps, fewer
 items filed and closed the same day, and fewer stopped runs are

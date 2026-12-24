@@ -64,6 +64,8 @@ export function topicOf(a: Pick<Address, 'kind'> | undefined): Topic {
     case 'wakes':
       return 'whether-a-wake-landed';
     case 'friction':
+    case 'friction-points':
+    case 'friction-point':
       return 'your-friction-score';
     case 'glossary':
       return 'glossary';
