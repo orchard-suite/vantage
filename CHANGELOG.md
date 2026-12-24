@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.21.0](https://github.com/orchard-suite/vantage/compare/v8.20.1...v8.21.0) (2026-12-24)
+
+### Features
+
+* **vantage:** ask only for a presence or a yes ([c25fdc1](https://github.com/orchard-suite/vantage/commit/c25fdc12013c564ce399270dacf0f61abba499d4))
+* **vantage:** teach the four kinds of need ([41316ca](https://github.com/orchard-suite/vantage/commit/41316caf38f50fd2997548aa63f856702ed88dea))
+
 ## [8.20.1](https://github.com/orchard-suite/vantage/compare/v8.20.0...v8.20.1) (2026-12-24)
 
 ### Bug Fixes
