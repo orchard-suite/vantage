@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.17.2](https://github.com/orchard-suite/vantage/compare/v8.17.1...v8.17.2) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** eval runs clear holds and waste no time ([7fc3794](https://github.com/orchard-suite/vantage/commit/7fc37942a2e70ecda7f80b46ce6c07786e1453f5))
+
 ## [8.17.1](https://github.com/orchard-suite/vantage/compare/v8.17.0...v8.17.1) (2026-12-24)
 
 ### Bug Fixes
