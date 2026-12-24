@@ -60,7 +60,7 @@ function place(ref: string): { row: number; col: number } {
 
 const NUMBER = /^-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
 /** Words as their line shows them: marked when they would read as something else. */
-const words = (s: string): string => {
+export const words = (s: string): string => {
   const shown = s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n');
   return NUMBER.test(s) || /^(TRUE|FALSE)$/.test(s) || /^[='#]/.test(s) || s !== s.trim() || s === '' ? `'${shown}` : shown;
 };
