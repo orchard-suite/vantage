@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.2.0](https://github.com/orchard-suite/vantage/compare/v8.1.1...v8.2.0) (2026-12-24)
+
+### Features
+
+* **vantage:** hold the facts every request shares ([13462cf](https://github.com/orchard-suite/vantage/commit/13462cf1bf9544a1f3aadd65a5ae145e6ed9a6bc))
+
 ## [8.1.1](https://github.com/orchard-suite/vantage/compare/v8.1.0...v8.1.1) (2026-12-24)
 
 ### Bug Fixes
