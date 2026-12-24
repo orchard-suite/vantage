@@ -72,9 +72,11 @@ changed. File an item only when your person asks for one ("track this",
 `guide#writing-a-title` says, in the
 work type of the space that serves its program (`vantage_read
 scopes/<program>` names it), and stop. Set every label that fits, by
-its hint (`<type>#labels`). Put it under a parent only when it is a
-piece of that parent's change; a theme that cuts across work (speed,
-security, cost) is a label, never a parent kept open to file work under.
+its hint, and every tag its space keeps that fits (`<type>#labels`).
+Put it under a parent only when it is a piece of that parent's change; a
+concern that cuts across work (performance, security, cost) is a tag
+(`tags: [performance]`, guide#tags), never a label or a parent kept open
+to file work under.
 When you know one item must be done before another, link the later one
 to it in the same call, with why (`{"item": "SW-14", "link": {"rel":
 "waits-on", "target": "SW-12", "why": "The count shows whether this

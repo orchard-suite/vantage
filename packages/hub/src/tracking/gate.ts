@@ -11,7 +11,7 @@ import type { Role } from '../auth/principal.ts';
 import { dayOf } from '../day.ts';
 import { classOf, rootOf, stateOf, type KindDef } from './kinds.ts';
 import type { Ground } from './ground.ts';
-import { agentWorker, LIST_SEPARATOR, type EventData, type ItemState } from './state.ts';
+import { agentWorker, type EventData, type ItemState } from './state.ts';
 import type { Named } from './store.ts';
 import { isOwner } from './owner.ts';
 import { ACT_WORDS, DELEGATIONS, type PolicyAct, type Standing } from './standing.ts';
@@ -175,8 +175,7 @@ export const asksNote = (needs: readonly string[] | undefined): boolean => (need
 /** Whether a move is for people only on this item: always, or where one of its labels holds a value the move names ({ by: [talk] }). */
 export function peopleOnly(move: LifecycleMove, labels: Readonly<Record<string, unknown>>): boolean {
   if (typeof move.people !== 'object') return !!move.people;
-  // A tag set holds a value when any one of its values is it, as a query reads it.
-  return Object.entries(move.people).some(([label, values]) => labels[label] !== undefined && String(labels[label]).split(LIST_SEPARATOR).some((v) => values.includes(v)));
+  return Object.entries(move.people).some(([label, values]) => labels[label] !== undefined && values.includes(String(labels[label])));
 }
 
 /** One need as a refusal says it, and the line for a person. */

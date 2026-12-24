@@ -80,6 +80,10 @@ export interface FindQuery {
   readonly year?: number;
   /** A label set to anything (true) or not set (false). */
   readonly labelSet?: Readonly<Record<string, boolean>>;
+  /** Items carrying any of these tags (VAN-3219). */
+  readonly tags?: readonly string[];
+  /** Items with a tag (true), or with none (false). */
+  readonly tagged?: boolean;
   /** A parent's key, or `none` for items that are part of nothing. */
   readonly parent?: string;
   /** An epic's key, for every item below it at any depth and never the epic itself; `any` for work that is part of something; `none` for work in no epic: part of nothing, with no part of its own (VAN-3211). */
@@ -208,6 +212,8 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     where.push(`(i.labels ->> 'year' = $${n - 2} or (i.labels ->> 'start' <= $${n} and i.labels ->> 'end' >= $${n - 1}))`);
   }
   for (const [name, set] of Object.entries(q.labelSet ?? {})) where.push(`${set ? '' : 'not '}(i.labels ? '${labelName(name)}')`);
+  if (q.tags?.length) add((n) => `i.tags && $${n}::text[]`, [...q.tags]);
+  if (q.tagged !== undefined) where.push(q.tagged ? "i.tags <> '{}'" : "i.tags = '{}'");
   if (q.parent === 'none') where.push('i.parent_id is null');
   else if (q.parent) {
     const parent = await findItem(ctx, p, q.parent, reach);

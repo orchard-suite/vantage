@@ -3,6 +3,7 @@
  * moves, its timeline, and everything around it. item-model.ts lays it out
  * for the app, which draws it as a case file.
  */
+import type { SpaceTag } from '../tracking/tags.ts';
 import type { StartOffer } from '../sprout/item-start.ts';
 import type { BaseKind, KeyLinks } from '@vantage/model';
 import type { Snoozed } from '../desk/snooze.ts';
@@ -118,7 +119,9 @@ export interface ItemPageModel {
   /** Its kind names features and a domain (VAN-3211), and whether the reader may set them from the page. */
   readonly placed?: { readonly edit: boolean } | undefined;
   /** Its kind's choice labels, in the kind's order, for a reader who may set them from the page (priority, size, horizon). */
-  readonly choices?: readonly { readonly name: string; readonly title: string; readonly choices: readonly string[]; readonly many?: boolean; readonly hints?: Readonly<Record<string, string>> }[] | undefined;
+  readonly choices?: readonly { readonly name: string; readonly title: string; readonly choices: readonly string[]; readonly hints?: Readonly<Record<string, string>> }[] | undefined;
+  /** The tags its space keeps, each with when it applies (VAN-3219). */
+  readonly tags?: readonly SpaceTag[] | undefined;
   /** The reader's address, so the page names them as you. */
   readonly me?: string | undefined;
   /** It stands in its work type's inbox and was asked from outside the team: its card asks whether to do it (VAN-3214). */

@@ -13,7 +13,7 @@ import type { Load } from '../people/load.ts';
 const none: MineList = { rows: [], total: 0 };
 const load: Load = { userId: 'u', name: 'ada', email: null, open: 0, mirrored: 0, finished: 0, perWeek: 0, weeks: null, over: false, window: 1 };
 
-const row = (key: string, updated: string, extra: Partial<Row> = {}): Row => ({ key, title: `Title of ${key}`, state: 'doing', class: 'in-progress', kind: 'shop/work', kindName: 'Work', workspace: 'shop', holders: [], labels: {}, updated, created: updated, ...extra });
+const row = (key: string, updated: string, extra: Partial<Row> = {}): Row => ({ key, title: `Title of ${key}`, state: 'doing', class: 'in-progress', kind: 'shop/work', kindName: 'Work', workspace: 'shop', holders: [], labels: {}, tags: [], updated, created: updated, ...extra });
 
 function mine(over: Partial<Mine> & { readonly waitRows?: readonly Row[]; readonly why?: Record<string, string[]>; readonly approvals?: string[] } = {}): Mine {
   const { waitRows = [], why = {}, approvals = [], ...rest } = over;

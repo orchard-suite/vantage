@@ -80,9 +80,13 @@ that were made for the operator to confirm or overturn.
 - **Owner** (of an item): the system whose business the item is. It keeps
   the content; the hub keeps the item.
 - **Label**: a flat display value an owner publishes on its item. Shown,
-  sorted, and filtered, never understood. A choice may be a tag set of
-  several values, and a label and each choice may carry a hint that tells
-  a writer when it applies.
+  sorted, and filtered, never understood. A label holds one value, and a
+  label and each choice may carry a hint that tells a writer when it
+  applies.
+- **Tag**: a plain word an item carries, with no key or value, such as
+  `performance` (VAN-3219). Each space lists the tags its items may carry,
+  each with a hint, and refuses one it does not list. A concern that cuts
+  across work is a tag, found with `tag:`.
 - **Roadmap**: the items of the kind roadmap item in a workspace, and the
   views over them.
 - **Term**: one of the estate's own words, on a glossary page (a doc view

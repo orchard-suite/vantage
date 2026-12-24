@@ -12,7 +12,7 @@ import { tooLong } from '@vantage/model/too-long';
 import { badRequest } from '../http.ts';
 
 /** The fields a clause may name, each to one column or link of an item. */
-export const QUERY_FIELDS = ['kind', 'base', 'key', 'state', 'class', 'owner', 'holder', 'asker', 'ref', 'watcher', 'working', 'agent', 'scope', 'delegated', 'label', 'type', 'priority', 'parent', 'epic', 'plan', 'under', 'around', 'rests-on', 'link', 'proof', 'showcase', 'due', 'is', 'start', 'created', 'updated', 'moved', 'forecast', 'saved', 'workspace'] as const;
+export const QUERY_FIELDS = ['kind', 'base', 'key', 'state', 'class', 'owner', 'holder', 'asker', 'ref', 'watcher', 'working', 'agent', 'scope', 'delegated', 'label', 'tag', 'type', 'priority', 'parent', 'epic', 'plan', 'under', 'around', 'rests-on', 'link', 'proof', 'showcase', 'due', 'is', 'start', 'created', 'updated', 'moved', 'forecast', 'saved', 'workspace'] as const;
 export type QueryField = (typeof QUERY_FIELDS)[number];
 
 /** The words that shape the answer, not the set. */
@@ -20,7 +20,7 @@ export const ANSWER_FIELDS = ['sort', 'columns', 'limit', 'page', 'after'] as co
 type AnswerField = (typeof ANSWER_FIELDS)[number];
 
 /** What a command may change on each item it found. */
-export const CHANGE_FIELDS = ['move', 'note', 'label', 'owner', 'scope', 'parent', 'plan', 'delegate', 'watch', 'hold', 'release', 'discard', 'restore'] as const;
+export const CHANGE_FIELDS = ['move', 'note', 'label', 'tag', 'owner', 'scope', 'parent', 'plan', 'delegate', 'watch', 'hold', 'release', 'discard', 'restore'] as const;
 export type ChangeField = (typeof CHANGE_FIELDS)[number];
 
 export const SORTS = ['rank', 'plan', 'updated', 'created', 'age', 'key', 'forecast', 'lineup'] as const;

@@ -153,8 +153,8 @@ const epicOf = (r: ItemRow): string | undefined => (r.columns?.['epic'] && r.col
 const planOf = (r: ItemRow): string => (r.columns?.['plan'] && r.columns['plan'] !== 'none' ? r.columns['plan'] : '');
 const epicGroup = (r: ItemRow): string => epicOf(r) ?? (!parentOf(r) && r.columns?.['parts'] && r.columns['parts'] !== 'none' ? r.key : '');
 
-/** Every choice label a drop can set; a drop would replace a tag set whole, so a tag set groups by the values rows hold. */
-const choiceLabels = (k: KindDef | undefined) => labelsOf(k).filter((l) => l.type === 'choice' && l.choices?.length && !l.many);
+/** Every choice label a drop can set. */
+const choiceLabels = (k: KindDef | undefined) => labelsOf(k).filter((l) => l.type === 'choice' && l.choices?.length);
 
 /** The groupings a list of a kind can make, with the groups of each; counts by state come from the page's own count. */
 export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], opts: { readonly stateCounts?: Readonly<Record<string, number>>; readonly stateTotals?: Readonly<Record<string, number>>; readonly stateMore?: (state: string) => string; readonly weekNote?: string; /** The day grouping, which reads every row it holds (work-day.ts). */ readonly days?: Grouping; /** Each epic's and each plan's title by its key, for the groups of the Epic and Plan groupings. */ readonly titles?: ReadonlyMap<string, string>; /** The space's check level: a free lifecycle shows its review only where a check asks for one (VAN-3154). */ readonly check?: StepLevel<'check'>; /** The features and domains the rows name, read live from the catalog, where the list groups by them. */ readonly facts?: Facts; /** How many stand in each place for a person who wants to start work, and where the rest of each is, where the page counted them. */ readonly startCounts?: Readonly<Record<string, number>>; readonly startMore?: (stands: string) => string }): Grouping[] {
@@ -185,7 +185,7 @@ export function itemGroupings(k: KindDef | undefined, rows: readonly ItemRow[], 
   // Every other label groups by the values the rows hold, and the parent by its key (VAN-5044): any field the list reads groups it. Feature and domain group as one, Domain › Feature (VAN-3211).
   const placed = labelsOf(k).some((l) => l.name === 'feature');
   const open: Grouping[] = labelsOf(k)
-    .filter((l) => !(l.type === 'choice' && l.choices?.length && !l.many) && l.name !== 'due' && !(placed && SITED.has(l.name)))
+    .filter((l) => !(l.type === 'choice' && l.choices?.length) && l.name !== 'due' && !(placed && SITED.has(l.name)))
     .map((l) => ({ id: `l-${l.name}`, text: titleOf(l), groups: [...seen((r) => labelText(r.labels[l.name])), { id: '', text: `No ${titleOf(l).toLowerCase()}` }] }));
   const parents: Grouping = { id: 'parent', text: 'Parent', groups: [...seen((r) => parentOf(r) ?? ''), { id: '', text: 'No parent' }] };
   const kinds = seen((r) => r.kind).map((g): Group => ({ ...g, text: rows.find((r) => r.kind === g.id)?.kindName ?? g.text }));

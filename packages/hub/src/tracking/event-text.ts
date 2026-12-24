@@ -14,6 +14,7 @@ import { evidenceText } from './criteria.ts';
 import { wasRenewed, type Renewals } from './renewals.ts';
 import { tookText } from './took.ts';
 import { endedWords } from './waited-words.ts';
+import { taggedText } from './tags.ts';
 
 /** What a `masked` event says (VANW-909): the item is flagged until the values are rotated where they came from. */
 export const maskedWords = (count: number): string => `masked ${count === 1 ? 'a value' : `${count} values`} shaped like a secret that its source brought in; rotate ${count === 1 ? 'it' : 'them'} where ${count === 1 ? 'it' : 'they'} came from`;
@@ -147,6 +148,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return d.verdict === 'made' ? `made its showcase: ${line(d.sentence)}` : d.removed ? 'removed its showcase' : `gave it no showcase: ${line(d.reason)}`;
     case 'placed':
       return d.rank === null ? 'took it out of the list order' : 'moved it in the list';
+    case 'tagged':
+      return taggedText(d);
     case 'planned':
       return d.moved ? `moved it in ${d.named}` : d.was ? `moved it from ${d.was} to ${d.named}` : d.plan ? `put it in ${d.named}` : `took it out of ${d.named}`;
     case 'linked':

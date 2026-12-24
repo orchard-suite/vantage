@@ -87,6 +87,8 @@ export interface ItemState {
   readonly rank: string | null;
   /** The plan it is in and its place there, in the person's order (VAN-3211); null is the backlog. */
   readonly plan: InPlan | null;
+  /** Its tags (VAN-3219): plain words from its space's list, in the order the write gave them. */
+  readonly tags: readonly string[];
   readonly position: number;
   readonly events: number;
   readonly notes: number;
@@ -243,6 +245,8 @@ export type EventData =
   /** A verdict on a done item's showcase (VAN-3143): the page made for it, or that it gets none. */
   | ({ readonly type: 'showcased' } & ShowcaseVerdict)
   | { readonly type: 'placed'; readonly rank: string | null }
+  /** Its tags changed (VAN-3219): the whole set it holds now, and what was added and taken off. */
+  | { readonly type: 'tagged'; readonly tags: readonly string[]; readonly added?: readonly string[]; readonly removed?: readonly string[] }
   | { readonly type: 'planned'; readonly plan: InPlan | null; /** The plan joined, or the one left, by key and title as it stood. */ readonly named: string; /** The plan it left for this one. */ readonly was?: string; /** It only moved within the plan. */ readonly moved?: true; /** It joined at a place its writer named, which the hub's own ordering leaves alone (VAN-3211). */ readonly placed?: true }
   /** A goal's link up may carry its share of that parent (VAN-3104); linking the same target again with another share changes it. `why` is one line on a wait the hub or a planner worked out (VAN-3211). */
   | { readonly type: 'linked'; readonly rel: LinkRel; readonly target: string; readonly share?: number; readonly by?: WaitBy; readonly why?: string }
@@ -382,6 +386,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       watchers: [],
       rank: null,
       plan: null,
+      tags: [],
       labels: d.labels,
       revision: d.revision,
       bodyId: d.bodyId,
@@ -490,7 +495,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'restored':
       return { ...s, discarded: null };
     case 'erased':
-      return { ...s, title: ERASED, labels: {}, ref: null, revision: null, bodyId: null };
+      return { ...s, title: ERASED, labels: {}, tags: [], ref: null, revision: null, bodyId: null };
     case 'noted':
       return { ...s, notes: before.notes + 1 };
     case 'asked':
@@ -542,6 +547,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, rank: d.rank };
     case 'planned':
       return { ...s, plan: d.plan };
+    case 'tagged':
+      return { ...s, tags: d.tags };
     case 'linked': {
       const link: ItemLink = { rel: d.rel, target: d.target, ...(d.share !== undefined ? { share: d.share } : {}) };
       const at = before.links.findIndex((l) => l.rel === d.rel && l.target === d.target);

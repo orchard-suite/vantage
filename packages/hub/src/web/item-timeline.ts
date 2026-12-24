@@ -8,6 +8,7 @@
  * theirs, at the tracker's time, and the stream is in the order things
  * happened; the mirror's own writes read as the tracker.
  */
+import { taggedText } from '../tracking/tags.ts';
 import { TIME_SEEN, timeSeenBy } from '../tracking/time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
@@ -310,6 +311,9 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         break;
       case 'placed':
       case 'against':
+        break;
+      case 'tagged':
+        push(taggedText(d));
         break;
       case 'planned':
         if (!d.moved) push(d.was ? `moved it from ${d.was} to ${d.named}` : d.plan ? `put it in ${d.named}` : `took it out of ${d.named}`);

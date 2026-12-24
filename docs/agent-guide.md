@@ -3883,14 +3883,13 @@ kind:
   base: agentic-work          # a shipped kind, or another kind's address: its labels, roles, parts, and lifecycle
   labels:
     - { name: area, type: choice, choices: [api, web] }
-    - name: theme
+    - name: channel
       type: choice
-      many: true                # a tag set: any of its values, not one
-      hint: What the work serves across features. Set every one that fits.
-      choices: [speed, security, cost]
+      hint: Where the shopper meets the change.
+      choices: [store, app, mail]
       hints:
-        speed: Makes a page or a call answer sooner for a shopper.
-        security: Keeps a shopper's data or account safe.
+        store: The web store a shopper browses and buys in.
+        app: The phone app.
     - { name: points, type: number }
   roles:
     reviewer: [lead@example.com, team:platform]
@@ -3903,11 +3902,9 @@ views: []
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A type's labels and roles add to its base's;
   a label it names again takes the base label's place.
-- A choice with `many: true` is a tag set: an item holds any of its
-  values, written joined by `, ` (`theme: speed, cost`) or as a list,
-  kept once each in the type's order. `label: theme=speed` finds every
-  item that holds `speed`; an empty value clears it. A value never holds
-  a comma.
+- A label holds one value. A plain word an item carries, such as
+  `performance`, is a tag its space keeps, never a label
+  (guide#tags).
 - A label's `hint` (up to 160 characters) says what it is for, and a
   choice's `hints` (up to 120 each) say when each value applies. An
   agent meets them where it files: the type's outline and its blank
@@ -4678,9 +4675,9 @@ the item that replaced it.
 
 - `vantage_item` sets an item's `title`, `labels`, and `owner` in one
   action of their own: `{"item": "SW-12", "labels": {"size": "M"},
-  "owner": "me"}`. A label it does not name stays; `none` clears one. A
-  tag set is sent whole, its values joined: `{"theme": "speed, cost"}`.
-  The body changes by `vantage_patch`.
+  "owner": "me"}`. A label it does not name stays; `none` clears one.
+  Its tags are its text's `tags:` line (guide#tags). The body changes by
+  `vantage_patch`.
 - `vantage_outline SW` lists the type: its states with a live count, its
   moves, its labels, and its items in the type's order (`SW#doing` for one
   state, `SW#done` for one class). Every list, board, and outline of a
@@ -4887,14 +4884,16 @@ the item that replaced it.
   when your person tells you to (guide#delegations-and-proposals),
   written as `guide#writing-an-item` says: its top for any person, the
   worker's detail last. The type's outline ends with a blank one that
-  holds the type's labels, each with its hint (`<type>#labels` reads them
-  alone). Set every label that fits, by its hint.
+  holds the type's labels, each with its hint, and its space's tags
+  (`<type>#labels` reads them alone). Set every label and tag that fits,
+  by its hint.
 
   ```markdown
   ---
   title: Prices answer from a cache
   labels:
     area: api
+  tags: [performance]
   parent: SW-3
   ---
   Checkout reads prices from one cache, so it loads at once.
@@ -4906,10 +4905,10 @@ the item that replaced it.
   ```
 
 - Name a `parent` only when the new item is a piece of that parent's
-  change, so finishing it moves the parent toward done. A theme that cuts
-  across work (speed, security, cost) is a label, never a parent: work
-  that merely relates to an item is linked or labeled, not filed under
-  it. A parent ends when its change is done; it is never kept open as a
+  change, so finishing it moves the parent toward done. A concern that
+  cuts across work (performance, security, cost) is a tag, never a
+  parent (guide#tags): work that merely relates to an item is linked or
+  tagged, not filed under it. A parent ends when its change is done; it is never kept open as a
   place to file work.
 - The bullets under an item's `## Done when` are its criteria (VAN-0007).
   They stay text in the body; a wrapped line joins its bullet, and a
@@ -5138,6 +5137,42 @@ the item that replaced it.
   out of its state names may also work it: claim it, and finish the run.
   Nothing else.
 
+### Tags {#tags}
+
+A tag is a plain word an item carries, such as `performance` or
+`security` (VAN-3219). It has no key and no value, and an item carries
+any set of them. Use one for a concern that cuts across work, so the
+work on it is found in one search: never a parent item kept open to
+file it under, and never a label.
+
+- **The space keeps the list.** Each space names the tags its items may
+  carry, each with a hint that says when an item carries it.
+  `vantage_workspaces {"action": "tags", "slug": "shop"}` reads the list;
+  with `tags`, a lead of the space sets the whole list:
+  `{"action": "tags", "slug": "shop", "tags": [{"name": "performance",
+  "hint": "Makes a page or a call answer sooner."}]}`. `[]` clears it.
+  Over HTTP it is `PATCH /workspaces/shop` with `settings.tags`. A name is
+  one lower-case word, or words joined by dashes. An area keeps its
+  space's list.
+- **An item takes only a listed tag.** A tag its space does not list is
+  refused, and the refusal names the list. A tag taken off the list
+  stays on the items that carry it until each is changed.
+- **Where you meet them.** The space's outline names its tags, and
+  `<type>#labels`, the type's blank item, and the answer to a new item
+  list them with their hints. Set every tag that fits.
+- **Writing them.** An item's text carries `tags: [performance, cost]`
+  under its labels. The text is the whole item, so a write with no
+  `tags:` line, or `tags: []`, takes them all off; a patch changes only
+  what it swaps. Over HTTP, `PUT /items` with `tags`
+  sets the whole set. A command adds and removes:
+  `kind: SW price | tag: performance` adds one, `tag: -cost` takes one
+  off.
+- **Finding them.** `tag: performance` finds every item that carries it,
+  `tag: performance,security` any of them, `tag: *` any tag, and
+  `tag: none` no tag. The item's page shows its tags; a person who may
+  change it presses one to set it, and anyone else follows one to the
+  space's work with that tag.
+
 ### Queries
 
 One short text names any set of items (VAN-3042). Every list reads it:
@@ -5182,7 +5217,8 @@ them makes alternatives, and parentheses group them:
 | `agent` | `any`, `none`, or an agent's name: the items an agent works now under a live claim, or holds to resume |
 | `scope` | a scope, with every scope under it |
 | `delegated`, `proof` | `yes` or `no`; proof is parts or a link named as proof |
-| `label` | `name=value`, `name=*` for any value, `name=` for none; a tag set (guide#kinds-and-items), or a text label holding a list joined by `, `, matches any one value |
+| `label` | `name=value`, `name=*` for any value, `name=` for none; a text label holding a list joined by `, ` matches any one value |
+| `tag` | a tag (guide#tags), several joined by commas for any of them, `*` for any tag, or `none` |
 | `type`, `priority` | a value of that label (`type: bug`, `priority: high,highest`), `*` for any value, or `none` |
 | `parent` | an item's key, or `none` |
 | `epic` | an epic's key: the work in it, every item below it at any depth and never the epic itself; `*` for work in any epic; `none` for work in no epic, part of nothing and with no part of its own (VAN-3211) |
@@ -5256,7 +5292,7 @@ kind: SW state: open label: area=api sort: age
 ```
 
 A change is `move` (with `note`), `note`, `label: name=value` (`name=`
-clears it), `owner` (or `none`), `scope` (or `none`), `parent` (or
+clears it), `tag` (a word adds a tag, `-word` takes one off), `owner` (or `none`), `scope` (or `none`), `parent` (or
 `none`), `plan` (a plan's key or name, or `none`), `delegate` (`yes`, `no`, or an agent), `watch` (`yes` or `no`),
 `hold`, `release`, `discard` (with `note`), or `restore` (on a query
 with `is: discarded`). Each is its own event through the same gate as a

@@ -38,6 +38,8 @@ import { dependents, rework } from './worked.ts';
 import { takeOn } from './take-on.ts';
 import { placement, type Place, type Placement } from './rank.ts';
 import { planned } from './plans.ts';
+import { checkTags, spaceTags, tagEvent } from './tags.ts';
+import { ownership } from './ownership.ts';
 import { checkDates } from './dates.ts';
 import { checkLabels, goalLabels } from './labels.ts';
 import { afterWrite } from './write-after.ts';
@@ -207,6 +209,7 @@ export interface PutInput {
   /** Where it goes among the items of its kind in its horizon; with `plan`, where it goes in that plan. */
   readonly place?: Place | undefined;
   /** The plan it is in (VAN-3211), by key or name; null takes it out, to the backlog. */ readonly plan?: string | null | undefined;
+  /** Its tags (VAN-3219), the whole set, from its space's list; an empty list takes them all off. */ readonly tags?: readonly string[] | undefined;
   /** Who answers for it (VAN-3024): me, a person by email, or team:<slug>; null leaves it with nobody. A new item with none takes its scope's steward, then the person who asked for it, then its space's owner. */
   readonly owner?: string | null | undefined;
   /** The scope it serves, from the scope tree; null serves its workspace's. A new item with none serves its workspace's. */
@@ -289,7 +292,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     if (ws?.role !== 'author' && !isRequest(kind.definition)) throw forbidden(`a new ${kind.address} item needs the author role in the space that holds the kind`);
     if (!ws) await requireFiles(ctx.db, p, kind.workspace_id);
     // A label map with nothing in it sets nothing, as the text write sends for a request with no labels.
-    const set = (['labels', 'parent', 'place', 'plan', 'owner', 'scope', 'delegate', 'revision', 'waits'] as const).filter((k) => input[k] !== undefined && !(k === 'labels' && !Object.keys(input.labels!).length));
+    const set = (['labels', 'tags', 'parent', 'place', 'plan', 'owner', 'scope', 'delegate', 'revision', 'waits'] as const).filter((k) => input[k] !== undefined && !(k === 'labels' && !Object.keys(input.labels!).length));
     if (ws?.role !== 'author' && set.length) throw forbidden(`a ${kind.address} request is filed with its title and body; its ${set.join(', ')} are set in triage`);
   }
   if (!input.title?.trim()) throw badRequest('a new item needs a title');
@@ -311,6 +314,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, owner }, input.delegate) : null;
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
+  const tagged = input.tags ? tagEvent([], checkTags(await spaceTags(ctx.db, kind.workspace_id), input.tags, [])) : undefined;
   const id = randomId();
   const made = await commit({ ctx, p, key, ...(input.copied ? { brought: true as const } : {}) }, undefined, async (tx) => {
     const { series, number, key: itemKey } = await mint(tx, kind);
@@ -321,6 +325,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const events: { id: string; data: EventData }[] = [
       { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
+      ...(tagged ? [{ id, data: tagged }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
       ...waits.map((target) => ({ id, data: { type: 'linked' as const, rel: 'waits-on' as const, target } })),
       ...(placed ? placedEvents(id, placed) : []),
@@ -344,6 +349,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
   const members = await membersOf(ctx.db, p.orgId, def);
   const owner = input.owner === undefined ? undefined : input.owner === null ? null : input.owner === STEWARD ? await scopeSteward(ctx, p, f) : await ownerOf(ctx.db, p, input.owner);
   const scope = input.scope === undefined ? undefined : input.scope === null ? null : await checkScope(ctx.db, p.orgId, input.scope);
+  const tagList = input.tags ? await spaceTags(ctx.db, f.item.workspaceId) : undefined;
   let plan: string[] | undefined;
   if (isProposal(def) && (input.body !== undefined || input.edits)) {
     if (f.item.class !== 'not-started') throw badRequest(`${f.item.key} is ${f.item.state}; a decided proposal keeps its changes, so propose again`);
@@ -366,6 +372,8 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     }
     const events: Pending[] = [];
     if (Object.keys(set).length) events.push({ id: s.id, data: { type: 'changed', ...set } });
+    const tagged = tagList && tagEvent(s.tags, checkTags(tagList, input.tags, s.tags));
+    if (tagged) events.push({ id: s.id, data: tagged });
     if (plan && set.bodyId) events.push({ id: s.id, data: await against(tx, plan) });
     const who = ownership(s, owner, scope, input.delegate === undefined ? undefined : await delegationOf(tx, p, { key: s.key, owner: owner === undefined ? s.owner : owner }, input.delegate), onlyDelegates(input));
     events.push(...who.events);
@@ -382,38 +390,9 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     if (placed) events.push(...placedEvents(s.id, placed));
     else if (moved) events.push({ id: s.id, data: { type: 'placed', rank: null } });
     const inPlan = await planned(tx, ctx, p, def, s, input, events);
-    const what = [...Object.keys(set).map((k) => (k === 'bodyId' ? 'body' : k)), ...who.what, ...(parent !== undefined && parent !== oldParent ? ['parent'] : []), ...(placed ? [`placed ${placed.words}`] : []), ...inPlan];
+    const what = [...Object.keys(set).map((k) => (k === 'bodyId' ? 'body' : k)), ...(tagged ? ['tags'] : []), ...who.what, ...(parent !== undefined && parent !== oldParent ? ['parent'] : []), ...(placed ? [`placed ${placed.words}`] : []), ...inPlan];
     return { events, line: what.length ? `saved ${s.key} (${what.join(', ')})` : `unchanged: ${s.key}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
-}
-
-/**
- * The events a change to who answers for an item, who it is delegated to, and its scope makes; a new owner ends the old owner's delegation.
- * A write that only hands open work to the agent it is delegated to already, whose run took it and holds it no longer, is a new hand-over (`again`): its runtime hears of the item once more.
- */
-function ownership(s: ItemState, owner: ItemState['owner'] | undefined, scope: string | null | undefined, delegation: ItemState['delegate'] | undefined, again = false): { events: { id: string; data: EventData }[]; what: string[] } {
-  const events: { id: string; data: EventData }[] = [];
-  const what: string[] = [];
-  const same = <T,>(a: T, b: T): boolean => JSON.stringify(a) === JSON.stringify(b);
-  if (owner !== undefined && !same(owner, s.owner)) {
-    events.push({ id: s.id, data: { type: 'assigned', owner } });
-    what.push('owner');
-  }
-  const next = delegation !== undefined ? delegation : owner !== undefined && !same(owner, s.owner) ? null : s.delegate;
-  // An owner's `delegate: false` holds it back from their agents (VAN-3129), even with nothing delegated.
-  const hold = delegation === null && !s.heldBack;
-  if ((!same(next, s.delegate) && !(next && s.delegate && next.agentId === s.delegate.agentId && next.userId === s.delegate.userId)) || hold) {
-    events.push({ id: s.id, data: { type: 'delegated', to: next, ...(hold ? { held: true as const } : {}) } });
-    what.push(next ? 'delegated' : hold ? 'held back from agents' : 'delegation taken back');
-  } else if (again && delegation?.agentId && s.delegate?.agentId === delegation.agentId && !s.claim && s.class !== 'done' && s.class !== 'parked' && s.workedBy.includes(agentWorker(delegation.agentId))) {
-    events.push({ id: s.id, data: { type: 'delegated', to: delegation } });
-    what.push('handed to the same agent again: its run stopped, and nobody holds it');
-  }
-  if (scope !== undefined && scope !== s.scope) {
-    events.push({ id: s.id, data: { type: 'scoped', scope } });
-    what.push('scope');
-  }
-  return { events, what };
 }
 
 /** The plan a proposal is made against: each item it changes, at the position of its last event now. */
