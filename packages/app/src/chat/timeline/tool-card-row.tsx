@@ -43,7 +43,8 @@ export function ToolCardRow({ row }: { readonly row: TimelineRowOf<'tool-card'> 
   const state = toolCardState(entry, outcome, stopping);
   const running = state === 'running' || state === 'stopping';
   const now = useNow(running);
-  const began = Date.parse(entry.at);
+  // From when the gate began the call: a call that waited in line behind others has not run while it waited.
+  const began = Date.parse(live.began ?? entry.at);
   const lastStep = live.steps.at(-1);
   const ended = entry.ended ? Date.parse(entry.ended.at) : lastStep ? Date.parse(lastStep.at) : began;
   const ms = (running ? now : ended) - began;

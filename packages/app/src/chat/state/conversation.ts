@@ -41,6 +41,8 @@ export type EntryOf<K extends Entry['kind']> = Extract<Entry, { readonly kind: K
 /** A slow call's live card: how it reads, once the gate told it, and each step its product told, with when. */
 export interface ToolLive {
   readonly card?: ToolCard;
+  /** When the gate began the call, as it told the card: later than the call's start when the call waited in line behind others. */
+  readonly began?: string;
   readonly steps: readonly (ToolStep & { readonly at: string })[];
 }
 
@@ -211,7 +213,7 @@ export function fold(c: Conversation, e: ConversationEvent): Conversation {
       return { ...c, ...at, ...(live ? { early } : {}), entries: [...c.entries, { kind: 'tool', id: e.call, seq: e.seq, at: e.at, turn: e.turn, name: e.name, input: e.input, ...(e.parent ? { parent: e.parent } : {}), ...(live ? { live } : {}) }] };
     }
     case 'tool.progress': {
-      const told = (live: ToolLive | undefined): ToolLive => ({ ...(e.card ? { card: e.card } : live?.card ? { card: live.card } : {}), steps: e.step ? [...(live?.steps ?? []), { ...e.step, at: e.at }] : (live?.steps ?? []) });
+      const told = (live: ToolLive | undefined): ToolLive => ({ ...(e.card ? { card: e.card, began: e.at } : live?.card ? { card: live.card, ...(live.began ? { began: live.began } : {}) } : {}), steps: e.step ? [...(live?.steps ?? []), { ...e.step, at: e.at }] : (live?.steps ?? []) });
       const known = c.entries.some((x) => x.kind === 'tool' && x.id === e.call);
       if (!known) return { ...c, ...at, early: { ...c.early, [e.call]: told(c.early?.[e.call]) } };
       return { ...c, ...at, entries: swapLast(c.entries, (x) => x.kind === 'tool' && x.id === e.call, (x) => ({ ...(x as EntryOf<'tool'>), live: told((x as EntryOf<'tool'>).live) })) };
