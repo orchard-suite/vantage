@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.2.1](https://github.com/orchard-suite/vantage/compare/v8.2.0...v8.2.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** time a live card from when its call began ([cafb601](https://github.com/orchard-suite/vantage/commit/cafb601691a2344e17dbadb7407d8301f5027bbc))
+
 ## [8.2.0](https://github.com/orchard-suite/vantage/compare/v8.1.1...v8.2.0) (2026-12-24)
 
 ### Features
