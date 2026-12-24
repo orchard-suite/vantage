@@ -95,7 +95,7 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
   );
   const asked = await db.query<{ day: string; part: string; kind: string | null; n: number }>(
     `select ${DAY('p.at')} as day,
-            case when data->>'asks' in ('ruling', 'choice', 'yours') then data->>'asks' when data->>'step' = 'true' then 'yours'
+            case when data->>'asks' in ('ruling', 'choice', 'yours', 'yes') then data->>'asks' when data->>'step' = 'true' then 'yours'
                  when actor_kind = 'agent' then 'unsorted' when actor_kind in ('person', 'token') then 'person' else 'hub' end as part,
             case when data->>'step' = 'true' then coalesce(data->>'needs', 'unnamed') end as kind,
             count(*)::int as n

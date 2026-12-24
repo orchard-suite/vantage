@@ -40,7 +40,7 @@ async function world() {
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!.slug;
   expect((await t.json(`/api/v1/workspaces/${ws}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) })).status).toBe(201);
-  await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'p1');
+  await put(t.ctx, ada.principal, { kind: 'SW', title: 'Cache the prices', body: '## Done when\n- The build host builds.', owner: 'me' }, 'p1');
   const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
   const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
   const item = async () => (await findItem(t.ctx, ada.principal, 'ADA-1')).item;
@@ -132,8 +132,8 @@ describe('Explain on a card', () => {
     const { t, ada, agent, item, card, press, events, said, shown, write } = await world();
     const bob = await t.bearer('bob');
     const unseen = 'Only the cache host shows it.';
-    await fileStep(t.ctx, agent, 'ADA-1', { steps: [{ title: 'Add the cache key', needs: 'hands', unseen }, { title: 'Open the cache port', needs: 'hands', unseen }] }, 's1');
-    await fileStep(t.ctx, agent, 'ADA-1', { to: 'bob@example.com', steps: [{ title: 'Sign the cache order', needs: 'hands', unseen }] }, 's2');
+    await fileStep(t.ctx, agent, 'ADA-1', { steps: [{ title: 'Add the cache key', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen }, { title: 'Open the cache port', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen }] }, 's1');
+    await fileStep(t.ctx, agent, 'ADA-1', { to: 'bob@example.com', steps: [{ title: 'Sign the cache order', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen }] }, 's2');
     const titles = async () => (await item()).questions.map((q) => q.text);
 
     // Nobody who asked is there, so Sprout reads them. It says why one is needed. Of the other it may only say it looks unneeded: the step stays open.

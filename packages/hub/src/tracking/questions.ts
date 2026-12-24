@@ -7,7 +7,7 @@
  * the waiting fact read them there.
  */
 import { requireWholeGround } from './ruling-ground.ts';
-import { STEP_LINE_MAX, type GrantAct, type StepNeeds } from '@vantage/mcp';
+import { FIELDS_MAX, FIELDS_SEND, QuestionFieldsSchema, STEP_LINE_MAX, fieldValues, type GrantAct, type HeldStepNeeds, type QuestionField } from '@vantage/mcp';
 import { GRANT_WORDS } from '../grants/acts.ts';
 import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
@@ -19,7 +19,7 @@ import { rootOf, type KindDef } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { NOTE_MAX, QUESTION_MAX, type Choice, type EventData, type ItemState, type Owner, type Question, type QuestionShape } from './state.ts';
 import type { StartAsk } from './question-shape.ts';
-import { ASKS, headOf, STEP_FOUND, type Asks, type HubQuestion, type StepSaid } from './question-shape.ts';
+import { ASKS, headOf, STEP_FOUND, STEP_NOT_NEEDED, type Asks, type HubQuestion, type StepSaid } from './question-shape.ts';
 import { thingName } from './event-text.ts';
 import { findItem, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
@@ -56,7 +56,7 @@ export const HEADER_MAX = 40;
 export const LINE_MAX = 200;
 
 /** The shape a question takes (VAN-3142), as the refusals name it. */
-export const ASK_SHAPE = `header: the ask in at most ${HEADER_MAX} characters; why: one line of at most ${LINE_MAX} that says what the answer unblocks now; the question; then choices: [{label, line, pick?, because?}], 2 to ${OPTIONS_MAX}, each label one line of 1 to ${OPTION_MAX} characters and each line one line of 1 to ${LINE_MAX} that says what it does and costs, with exactly one pick (at least one with multi: true) whose because says in one line why you pick it; or words: true when the answer is a fact only the person holds (guide#agents-on-items, VAN-3147)`;
+export const ASK_SHAPE = `header: the ask in at most ${HEADER_MAX} characters; why: one line of at most ${LINE_MAX} that says what the answer unblocks now; the question; then choices: [{label, line, pick?, because?}], 2 to ${OPTIONS_MAX}, each label one line of 1 to ${OPTION_MAX} characters and each line one line of 1 to ${LINE_MAX} that says what it does and costs, with exactly one pick (at least one with multi: true) whose because says in one line why you pick it; or words: true when the answer is a fact only the person holds; or fields: [{name, label, kind?, optional?, hint?}], 1 to ${FIELDS_MAX}, with send: the button's words, when the fact is values the work writes somewhere (guide#agents-on-items, VAN-3147, ORC-2007)`;
 
 /** A choice as an asker sends it. */
 export interface ChoiceInput {
@@ -73,7 +73,11 @@ export interface AskShape {
   readonly choices?: readonly ChoiceInput[] | undefined;
   readonly multi?: boolean | undefined;
   readonly words?: boolean | undefined;
-  /** Which of the three things an agent may ask this is (VAN-3186): required of an agent. */
+  /** In place of choices and words: the values a fact only the person holds is given as (ORC-2007 point 3). Sending them is the yes. */
+  readonly fields?: readonly QuestionField[] | undefined;
+  /** With fields: the send button's words, which say what sending agrees to, such as "Save the recipients". */
+  readonly send?: string | undefined;
+  /** Which of the things an agent may ask this is (VAN-3186, ORC-2007): required of an agent. */
   readonly asks?: Asks | undefined;
   /** The ask rewords an open question in place (VAN-3147): true for the newest one the caller's side asked, or its id. */
   readonly reword?: string | true | undefined;
@@ -116,6 +120,8 @@ export interface QuestionCard {
   readonly text: string;
   readonly choices: readonly Choice[];
   readonly multi: boolean;
+  /** A question that asks for values (ORC-2007 point 3): the boxes the card draws above its send button. */
+  readonly fields?: readonly QuestionField[] | undefined;
   /** A step the person does: its one choice says they did it (VAN-3188). */
   readonly step?: true | undefined;
   /** On a step: every open step on the item that asks the reader, oldest first, each with its own button; the card is one for all of them. */
@@ -148,7 +154,9 @@ export interface StartCard extends StartAsk {
 export interface StepCard {
   readonly id: string;
   readonly text: string;
-  readonly needs?: StepNeeds | undefined;
+  readonly needs?: HeldStepNeeds | undefined;
+  /** Why no tool can do the act, on a step of the body, a sign-in, or another human. */
+  readonly because?: string | undefined;
   /** The act, with its words, when a person may grant it to their agents. */
   readonly act?: { readonly act: GrantAct; readonly words: string } | undefined;
   /** Why it came after the person did this run's earlier steps. */
@@ -167,7 +175,7 @@ export interface StepCard {
 
 /** The open steps on an item that ask this person, oldest first, as a step card lists them. */
 export function stepsFor(s: Pick<ItemState, 'questions'>, who: { readonly userId: string; readonly teamIds: readonly string[] }): StepCard[] {
-  return s.questions.filter((q) => q.step && asks(q, who)).map((q) => ({ id: q.id, text: q.text, ...(q.needs ? { needs: q.needs } : {}), ...(q.act ? { act: { act: q.act, words: GRANT_WORDS[q.act] } } : {}), ...(q.late ? { late: q.late } : {}), ...(q.unseen ? { unseen: q.unseen } : {}), ...(q.said ? { said: q.said } : {}), ...(q.agent ? {} : { byPerson: true as const }), ...(q.heard ? { heard: { at: q.heard.at, by: q.heard.by, thing: thingName(q.heard.thing) } } : {}) }));
+  return s.questions.filter((q) => q.step && asks(q, who)).map((q) => ({ id: q.id, text: q.text, ...(q.needs ? { needs: q.needs } : {}), ...(q.because ? { because: q.because } : {}), ...(q.act ? { act: { act: q.act, words: GRANT_WORDS[q.act] } } : {}), ...(q.late ? { late: q.late } : {}), ...(q.unseen ? { unseen: q.unseen } : {}), ...(q.said ? { said: q.said } : {}), ...(q.agent ? {} : { byPerson: true as const }), ...(q.heard ? { heard: { at: q.heard.at, by: q.heard.by, thing: thingName(q.heard.thing) } } : {}) }));
 }
 
 /** What a card shows of its Explain: the words and who wrote them, who is writing them now (the agent working the item, or Sprout), or that Sprout could not. */
@@ -209,8 +217,8 @@ export interface AskCard extends QuestionCard {
   readonly choices: readonly CardChoice[];
 }
 
-export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent' | 'step' | 'start'>>): QuestionCard {
-  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true, ...(q.step ? { step: true as const } : {}), ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}), ...(q.start ? { start: { ...q.start, templates: [] } } : {}) };
+export function cardOf(q: Pick<Question, 'id' | 'text'> & Partial<Pick<Question, 'header' | 'why' | 'choices' | 'multi' | 'options' | 'before' | 'silent' | 'step' | 'start' | 'fields'>>): QuestionCard {
+  return { id: q.id, header: q.header ?? 'Question', ...(q.why ? { why: q.why } : {}), text: q.text, choices: q.choices ?? (q.options ?? []).map((label) => ({ label, line: '' })), multi: q.multi === true, ...(q.fields?.length ? { fields: q.fields } : {}), ...(q.step ? { step: true as const } : {}), ...(q.before ? { before: q.before } : {}), ...(q.silent ? { silent: q.silent } : {}), ...(q.start ? { start: { ...q.start, templates: [] } } : {}) };
 }
 
 /** Two or more lines of the question that read as a list: choices named in its words. */
@@ -238,6 +246,16 @@ export function shapeOf(q: string, s: AskShape | undefined): QuestionShape {
   if (header.length > HEADER_MAX || header.includes('\n')) throw badRequest(header.length > HEADER_MAX ? tooLong('header', header.length, ASK_SHAPE) : ASK_SHAPE);
   const why = oneLine('why', s?.why, 'a question says why it is asked now, in one line (why): what the answer unblocks');
   const given = s?.choices ?? [];
+  if (s?.fields !== undefined) {
+    if (given.length || s.words || s.multi) throw badRequest(`fields go alone: no choices, words, or multi. Sending the values is the person's yes, and they may always answer in words instead. ${ASK_SHAPE}`);
+    const parsed = QuestionFieldsSchema.safeParse(s.fields);
+    if (!parsed.success) throw badRequest(`the fields are refused (${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}). ${ASK_SHAPE}`);
+    if (new Set(parsed.data.map((f) => f.name)).size !== parsed.data.length) throw badRequest('each field has a name of its own');
+    const send = s.send === undefined ? FIELDS_SEND : oneLine('send', s.send, 'send is the button\'s words, one line');
+    if (send.length > OPTION_MAX) throw badRequest(tooLong('send', send.length, ASK_SHAPE));
+    return { header, why, fields: parsed.data, choices: [{ label: send, line: 'Sends these values. This is your yes: the agent writes them where they belong.' }] };
+  }
+  if (s?.send !== undefined) throw badRequest(`send goes with fields. ${ASK_SHAPE}`);
   if (!given.length) {
     if (namesChoices(q)) throw badRequest(`the question lists choices in its words but sends none; send each as a choice with a label and a line. ${ASK_SHAPE}`);
     if (s?.multi) throw badRequest(`multi goes with choices. ${ASK_SHAPE}`);
@@ -262,14 +280,16 @@ export function shapeOf(q: string, s: AskShape | undefined): QuestionShape {
 }
 
 /** What an agent does in place of a question that is none of the three (VAN-3186): the refusal says the fix. */
-export const ASKS_RULE = 'An agent asks a person one of three things, named with asks (VAN-3186): "ruling" when the work clashes with a decision record or an item, which the question names by its key; "choice" between two answers that are each the best, sent as choices; "yours" for a fact only the person holds, answered in words. A step only the person can do with their own hands or sign-in is never a question: send it with task, as steps, each with its needs. Work the item cannot go on without, which another job owes, is never a question either: send it with work, as a Start card (guide#start-cards). Anything else is yours to settle, so ask nothing: leave to start, to go on, or to take the next part (go on); where an item is filed, which epic it serves, who owns it, or whether agents take it (pick, write your pick as a note on the item, and go on; the person moves it if it is wrong); and an answer with one clear pick (build your pick and note why)';
+export const ASKS_RULE = 'An agent asks a person one of four things, named with asks (VAN-3186, ORC-2007): "ruling" when the work clashes with a decision record or an item, which the question names by its key; "choice" between two answers that are each the best, sent as choices; "yours" for a fact only the person holds, answered in words, or in fields when the fact is values you will write somewhere (their answer is the yes, and you write the values); "yes" for an act you can do and a rule keeps the choice of for your person, when no Orrery action does it (with one, ask for the action\'s run, and its approval goes to them): name the act, what it changes, and its undo, with two choices, and do it yourself on their yes. A step only the person can do with their own body or sign-in is never a question: send it with task, as steps, each with its needs. Work the item cannot go on without, which another job owes, is never a question either: send it with work, as a Start card (guide#start-cards). Anything else is yours to settle, so ask nothing: leave to start, to go on, or to take the next part (go on); where an item is filed, which epic it serves, who owns it, or whether agents take it (pick, write your pick as a note on the item, and go on; the person moves it if it is wrong); and an answer with one clear pick (build your pick and note why)';
 
 /** An agent's question is one of the three (VAN-3186 point 3): it names which, a ruling names what it clashes with, and a choice sends its choices. */
 export function onlyThree(q: string, shape: AskShape | undefined): Asks {
   const asks = shape?.asks;
   if (!asks || !ASKS.includes(asks)) throw badRequest(ASKS_RULE);
+  if (shape?.fields !== undefined && asks !== 'yours') throw badRequest(`fields ask for a fact only the person holds: asks yours. ${ASKS_RULE}`);
   if (asks === 'ruling' && !keysIn(q, shape?.why ?? '').length) throw badRequest(`a ruling names the record or the item the work clashes with, by its key, in the question's words. ${ASKS_RULE}`);
   if (asks === 'choice' && !shape?.choices?.length) throw badRequest(`a choice sends the answers it is between, as choices. ${ASKS_RULE}`);
+  if (asks === 'yes' && !shape?.choices?.length) throw badRequest(`a yes sends two choices, such as the act itself and leaving it, your pick marked. ${ASKS_RULE}`);
   return asks;
 }
 
@@ -417,13 +437,14 @@ export function mayAnswer(f: { readonly item: Pick<ItemState, 'owner'>; readonly
  * question and moves nothing; the item's holder hears what was picked and
  * said, and a run that waits on it goes on.
  */
-export async function answerQuestion(ctx: AppContext, p: Principal, ref: string, input: { readonly option?: string | undefined; readonly options?: readonly string[] | undefined; readonly text?: string | undefined; readonly question?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
+export async function answerQuestion(ctx: AppContext, p: Principal, ref: string, input: { readonly option?: string | undefined; readonly options?: readonly string[] | undefined; readonly text?: string | undefined; readonly question?: string | undefined; readonly values?: Readonly<Record<string, string>> | undefined }, key: string | undefined): Promise<WriteAnswer> {
   if (isAgent(p) || p.module) throw forbidden('a person answers a question; an agent asks one');
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const words = input.text?.trim() || undefined;
+  const sentValues = input.values && Object.keys(input.values).length ? input.values : undefined;
   const picked = [...new Set(input.options ?? (input.option !== undefined ? [input.option] : []))];
-  if (!picked.length && !words) throw badRequest('an answer picks a choice offered (option; options when it lets you pick several), or says words (text), or both');
+  if (!picked.length && !words && !sentValues) throw badRequest('an answer picks a choice offered (option; options when it lets you pick several), or says words (text), or both');
   if (words && words.length > NOTE_MAX) throw badRequest(tooLong('answer', words.length, `an answer is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const f = await findItem(ctx, p, ref);
   requireNotManaged(f);
@@ -434,15 +455,26 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     const q = input.question ? s.questions.find((x) => x.id === input.question) : questionFor(s, p);
     if (!q) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`);
     if (!mayAnswer({ item: s, caller: f.caller }, q, p)) throw forbidden(`${s.key}'s question asks someone else; its owner, the people it asks, and the people who write its space answer it`);
-    const labels = cardOf(q).choices.map((c) => c.label);
-    if (picked.some((o) => !labels.includes(o))) throw badRequest(`${s.key}'s question offers ${labels.length ? labels.join(', ') : 'no choices to pick; answer it in words'}`);
-    if (picked.length > 1 && !q.multi) throw badRequest(`${s.key}'s question takes one choice`);
-    const chosen = picked.length ? (q.multi ? { picks: picked } : { answer: picked[0]! }) : {};
-    const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}) };
+    // Every step offers Not needed (VAN-3188 point 6), one asked before it did too.
+    const labels = [...new Set([...cardOf(q).choices.map((c) => c.label), ...(q.step ? [STEP_NOT_NEEDED] : [])])];
+    // Values sent are the yes of a question that asks for them: its one send choice, picked or not.
+    const send = q.fields?.length ? q.choices?.[0]?.label : undefined;
+    if (sentValues && !send) throw badRequest(`${s.key}'s question asks for no values; answer it with a choice or in words`);
+    const chose = sentValues && send && !picked.length ? [send] : picked;
+    if (chose.some((o) => !labels.includes(o))) throw badRequest(`${s.key}'s question offers ${labels.length ? labels.join(', ') : 'no choices to pick; answer it in words'}`);
+    if (chose.length > 1 && !q.multi) throw badRequest(`${s.key}'s question takes one choice`);
+    let values: Record<string, string> | undefined;
+    if (send && chose[0] === send) {
+      const got = fieldValues(q.fields ?? [], sentValues ?? {});
+      if ('faults' in got) throw badRequest(`${s.key}'s question needs its values: ${got.faults.join('; ')}. Or answer in words why you cannot give them`);
+      values = got.values;
+    }
+    const chosen = chose.length ? (q.multi ? { picks: chose } : { answer: chose[0]! }) : {};
+    const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...(values && Object.keys(values).length ? { values } : {}) };
     // The hub's own question of who owns the item acts on its answer: the person picked owns it (VAN-0014 point 4).
-    const owner = !s.owner && q.by === null && picked.length === 1 ? q.choices?.find((c) => c.label === picked[0])?.owner : undefined;
+    const owner = !s.owner && q.by === null && chose.length === 1 ? q.choices?.find((c) => c.label === chose[0])?.owner : undefined;
     const events: EventData[] = owner ? [data, { type: 'assigned', owner }] : [data];
-    return { events: events.map((d) => ({ id: s.id, data: d })), line: `${s.key} answered${picked.length ? `: ${picked.join(', ')}` : ''}${owner ? ', who owns it now' : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    return { events: events.map((d) => ({ id: s.id, data: d })), line: `${s.key} answered${chose.length ? `: ${chose.join(', ')}` : ''}${owner ? ', who owns it now' : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
 }
 

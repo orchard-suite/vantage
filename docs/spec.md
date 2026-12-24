@@ -1487,7 +1487,7 @@ export interface IndexTarget {
   back to, when an event or a save says the thing changed, and on a
   clock as the net, and ends a step it finds done, so nobody is asked whether
   they did what a machine can see; only a step the hub cannot see has
-  one act, I did it, and a note if they like. They sit
+  I did it, and a note if they like, and every step has Not needed. They sit
   beside their own tasks, each ended with Done; Decide: proposed
   records and conflicts they rule on; Upkeep: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
@@ -5685,12 +5685,20 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   words on purpose, when the answer is a fact only the person holds. A
   question with neither, with no pick, or with a pick that gives no
   reason is refused with the shape, and so is one that lists choices in
-  its words and sends none. An agent's question is one of three things,
-  which it names (VAN-3186): a ruling where the work clashes with a
-  record or an item it names, a choice between two answers that are each
-  the best, or a fact only the person holds. A step only the person can
-  do is the third thing an agent may bring, and it is never a question:
-  it is a step card (`task`), which says why it is theirs.
+  its words and sends none. An agent's question is one of four things,
+  which it names (VAN-3186, ORC-2007): a ruling where the work clashes
+  with a record or an item it names, a choice between two answers that
+  are each the best, a fact only the person holds (in words, or in
+  fields when it is values the agent writes, where sending the values
+  is the yes), or a yes to an act the agent can do that no Orrery action
+  does, with two choices. A yes to an act an action does is that
+  action's run, approved by its person. A presence only the person can
+  give (their body, their own sign-in or secret, another human, or an
+  act the hub keeps from agents) is never a question: it is a step card
+  (`task`), which says which presence and why, and names the open Done
+  when line it blocks. The hub refuses a step a machine can do, naming
+  the path, and every step ends with one press on Not needed, counted
+  as a miss against its writer.
   Any other is refused with what to do in its place: leave to go on is
   never asked, and where an item is filed is the agent's pick, noted on
   the item. What may wait on a person is one table of standing rules

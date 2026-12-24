@@ -23,7 +23,10 @@ import { askingSide } from './still-asked.ts';
 import { lookAtSteps, refuseCheck, type StepsLooked } from './step-checks.ts';
 import { refuseAsked } from './step-asked.ts';
 import { NO_DROP } from './step-secret.ts';
-import { GRANT_ACTS, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, StepWatchSchema, seenByHub, type GrantAct, type StepCheck, type StepNeeds } from '@vantage/mcp';
+import { GRANT_ACTS, NOT_A_STEP, PRESENCE_NEEDS, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, StepWatchSchema, seenByHub, type GrantAct, type StepCheck, type StepNeeds } from '@vantage/mcp';
+import { criteriaOf } from './criteria.ts';
+import { bodyOf } from './item-turn.ts';
+import { actionSteps } from './step-paths.ts';
 import { maybe } from '../db/db.ts';
 import { askedEvent, askedOf, plainQuestion, refuseRunQuestion, titled } from './questions.ts';
 import { WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from './state.ts';
@@ -41,11 +44,16 @@ export interface StepLine {
   readonly unseen?: string | undefined;
   /** With unseen: what the person will change, so a report that one changed shows on the row and wakes the run that waits. */
   readonly watch?: readonly string[] | undefined;
+  /** With needs body, sign-in, or human: why no tool can do the act. */
+  readonly because?: string | undefined;
+  /** The number of the item's open Done when line the step blocks. */
+  readonly blocks?: number | undefined;
 }
 
-/** One step the hub took: it always says why only the person can do it. */
+/** One step the hub took: it always says which presence it needs, and the line it blocks. */
 export interface CheckedStep extends StepLine {
   readonly needs: StepNeeds;
+  readonly blocks: number;
 }
 
 export interface StepInput {
@@ -68,11 +76,16 @@ export function stepsOf(input: StepInput): CheckedStep[] {
   return lines.map((l) => {
     const title = l.title.trim();
     if (!title || title.length > WRITTEN_TITLE_MAX) throw badRequest(title ? tooLong('step', title.length, WRITTEN_TITLE_RULE) : 'a step has words: what the person does, as its title');
-    if (!l.needs) throw badRequest(`the step "${title}" says why only the person can do it: needs ${STEP_NEEDS.join(', ')}`);
-    if (!STEP_NEEDS.includes(l.needs)) throw badRequest(`needs is one of ${STEP_NEEDS.join(', ')}`);
+    if (!l.needs) throw badRequest(`the step "${title}" says which presence only the person can give: needs ${STEP_NEEDS.join(', ')}. ${NOT_A_STEP}`);
+    if (!STEP_NEEDS.includes(l.needs)) throw badRequest(`needs is one of ${STEP_NEEDS.join(', ')}, on the step "${title}". ${NOT_A_STEP}`);
+    const because = l.because?.trim() || undefined;
+    if (PRESENCE_NEEDS.includes(l.needs) && !because) throw badRequest(`the step "${title}" needs ${l.needs}, so it says why no tool can do the act: because, in one line the person reads. ${NOT_A_STEP}`);
+    if (because && !PRESENCE_NEEDS.includes(l.needs)) throw badRequest(`because goes with needs ${PRESENCE_NEEDS.join(', ')}; the hub sees a secret or an act end on the card`);
+    if (because && (because.length > STEP_LINE_MAX || because.includes('\n'))) throw badRequest(`because is one line of at most ${STEP_LINE_MAX} characters, on the step "${title}"`);
+    if (l.blocks === undefined) throw badRequest(`the step "${title}" names the Done when line it blocks, by its number: blocks. A step that blocks none is never asked: leave it out, and say in your closing report it can be started later (VAN-3188 point 6)`);
     if (l.act && l.needs !== 'act') throw badRequest(`the step "${title}" names act ${l.act}, so its needs is act`);
     if (l.act && !GRANT_ACTS.includes(l.act)) throw badRequest(`act is one a person may grant their agents: ${GRANT_ACTS.join(', ')}`);
-    return { title, ...(l.body?.trim() ? { body: l.body.trim() } : {}), needs: l.needs, ...(l.act ? { act: l.act } : {}), ...provenBy(title, l) };
+    return { title, ...(l.body?.trim() ? { body: l.body.trim() } : {}), needs: l.needs, ...(l.act ? { act: l.act } : {}), ...(because ? { because } : {}), blocks: l.blocks, ...provenBy(title, l) };
   });
 }
 
@@ -129,6 +142,8 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
   const members = await membersOf(ctx.db, p.orgId, def);
   requireWorker(f, members);
   if (f.item.class === 'done') throw new HttpError(409, `${f.item.key} is done; hand the steps out on the work that goes on, or reopen it first`);
+  await refuseUnblocking(ctx, f.item, lines);
+  await refuseActionSteps(ctx, p, lines);
   const late = input.late?.trim() || undefined;
   // Words already on the card are not judged again: sent again, they only give the open step its proof, and bring nothing late.
   const onCard = new Set((f.item.questions ?? []).filter((q) => q.step).map((q) => q.text));
@@ -144,7 +159,7 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
         plainQuestion(words);
         refuseRunQuestion(words);
       }
-      return { line: l, words, ...(await titled(ctx, p, words, stepShape(f.item.key, { needs: l.needs, ...(l.act ? { act: l.act } : {}), ...(isLate && late ? { late } : {}), ...(l.check ? { check: l.check } : {}), ...(l.unseen ? { unseen: l.unseen } : {}), ...(l.watch ? { watch: l.watch } : {}) }))) };
+      return { line: l, words, ...(await titled(ctx, p, words, stepShape(f.item.key, { needs: l.needs, blocks: l.blocks, ...(l.because ? { because: l.because } : {}), ...(l.act ? { act: l.act } : {}), ...(isLate && late ? { late } : {}), ...(l.check ? { check: l.check } : {}), ...(l.unseen ? { unseen: l.unseen } : {}), ...(l.watch ? { watch: l.watch } : {}) }))) };
     }),
   );
   const written = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
@@ -174,6 +189,30 @@ export async function fileStep(ctx: AppContext, p: Principal, ref: string, input
     return { found: [], queued: 0 };
   });
   return looked.found.length ? { ...written, line: `${written.line}. The hub looked at once and found ${looked.found.length === 1 ? 'one' : looked.found.length} already done, so it never asks: ${looked.found.join(' ')}` } : written;
+}
+
+/**
+ * A step blocks an open Done when line of its item, named by its number
+ * (VAN-3188 point 6). Work the item does not need in order to be done is
+ * never a step: a step that names no line, or one already met, is refused.
+ */
+async function refuseUnblocking(ctx: AppContext, item: Parameters<typeof bodyOf>[1] & { readonly key: string; readonly ticks: Parameters<typeof criteriaOf>[1] }, lines: readonly CheckedStep[]): Promise<void> {
+  const list = criteriaOf(await bodyOf(ctx, item), item.ticks);
+  const open = list.filter((c) => !c.tick);
+  const named = open.length ? ` Its open lines: ${open.map((c) => `${c.n}. ${c.text}`).join('; ')}` : '';
+  for (const l of lines) {
+    const c = list.find((x) => x.n === l.blocks);
+    if (!list.length) throw badRequest(`${item.key} has no Done when line, so the step "${l.title}" blocks none of its checks. Write the line it blocks into the item's Done when first, or leave the step out and say in your closing report it can be started later (VAN-3188 point 6)`);
+    if (!c) throw badRequest(`${item.key} has no Done when line ${l.blocks}, on the step "${l.title}".${named}`);
+    if (c.tick) throw badRequest(`${item.key}'s Done when line ${l.blocks} is met already, so the step "${l.title}" blocks nothing: leave it out.${named}`);
+  }
+}
+
+/** A step whose act an action in the catalog does is an approval (ORC-2007): the refusal names the action to ask for in its place. */
+async function refuseActionSteps(ctx: AppContext, p: Principal, lines: readonly CheckedStep[]): Promise<void> {
+  const found = await actionSteps(ctx, p, lines.filter((l) => l.needs !== 'secret' && l.needs !== 'act'));
+  if (!found.length) return;
+  throw badRequest(`${found.map((x) => `the step "${x.title}" is an act Orrery's action "${x.action.title}" (${x.action.id}) does`).join('; ')}. A machine does it, so it is never a step (ORC-2007): ask for the action's run (Orrery's run_action), and its approval goes to your person, who presses Approve once, in Orrery or on the card Vantage's Inbox draws for it. Go on with your other work while it waits. Send as steps only what needs their body, their own sign-in or secret, or another human`);
 }
 
 /** Whether an open step already carries the proof a step sent again names. */

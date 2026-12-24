@@ -101,7 +101,7 @@ export function metricOf(m: Metric, d: Day): number | null {
 }
 
 /** The parts of questions on items an agent asked: what it named, or unsorted. A person's own question and one the hub asks itself are not an agent's. */
-const AGENT_PARTS: ReadonlySet<string> = new Set(['ruling', 'choice', 'yours', 'unsorted']);
+const AGENT_PARTS: ReadonlySet<string> = new Set(['ruling', 'choice', 'yours', 'yes', 'unsorted']);
 
 /** Questions on items agents asked. */
 export const agentAsked = (items: Readonly<Record<string, number>>): number => Object.entries(items).reduce((s, [k, n]) => (AGENT_PARTS.has(k) ? s + n : s), 0);

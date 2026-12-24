@@ -33,7 +33,7 @@ import { itemTransaction } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
 import { claimHolds } from './liveness.ts';
-import { headOf, STEP_DONE, STEP_FOUND } from './question-shape.ts';
+import { headOf, STEP_DONE, STEP_FOUND, STEP_NOT_NEEDED } from './question-shape.ts';
 import type { ItemState, Question } from './state.ts';
 import { lookAtSteps } from './step-checks.ts';
 import { append, HUB, stateById, type AppendInput } from './store.ts';
@@ -235,8 +235,8 @@ export async function stepNet(db: Db): Promise<void> {
   for (const o of await db.query<{ org_id: string }>(`select distinct org_id from items where ${ASKING} and ${READS.net}`)) await wantPass(db, o.org_id, 'net');
 }
 
-/** How a step ended, from the event that ended it: the hub saw it done, the side that asked tried it and saw it done, its person said so or said why not, or it was taken back. */
-const HOW = `case when e.type = 'withdrawn' then 'withdrawn' when e.data ->> 'answer' = '${STEP_FOUND}' then case when e.data ->> 'via' = 'agent' then 'tried' else 'found' end when e.data ->> 'answer' = '${STEP_DONE}' then 'did' else 'cannot' end`;
+/** How a step ended, from the event that ended it: the hub saw it done, the side that asked tried it and saw it done, its person said so, said it was not needed, or said why not, or it was taken back. */
+const HOW = `case when e.type = 'withdrawn' then 'withdrawn' when e.data ->> 'answer' = '${STEP_FOUND}' then case when e.data ->> 'via' = 'agent' then 'tried' else 'found' end when e.data ->> 'answer' = '${STEP_DONE}' then 'did' when e.data ->> 'answer' = '${STEP_NOT_NEEDED}' then 'not-needed' else 'cannot' end`;
 
 const SEEN = `e.type = 'answered' and e.data ->> 'answer' = '${STEP_FOUND}'`;
 
@@ -263,7 +263,7 @@ export const steps: Model = {
     if (heard?.n) hubMeter().createCounter('vantage.step.reports', { description: 'Reports the hub kept on a step it cannot read: a thing the step watches changed, its row says so, and the side that asked is told to try.' }).add(heard.n);
     const ends = await tx.query<{ position: string; how: string; via: string | null; woke: string | null }>(`${KEEP} and e.position > $1 and e.position <= $2 on conflict do nothing returning position, how, via, woke`, [from, to]);
     if (!ends.length) return;
-    const counter = hubMeter().createCounter('vantage.step.ends', { description: 'Steps that ended, by `how`: found (the hub saw it done), tried (the side that asked tried it and saw it done), did (its person said so), cannot (its person said why not), or withdrawn (the side that asked took it back). One seen done also says `via` (hub, catalog, connector, agent) and `woke`, what woke the look (event, saved, net, opened, asked, made, run).' });
+    const counter = hubMeter().createCounter('vantage.step.ends', { description: 'Steps that ended, by `how`: found (the hub saw it done), tried (the side that asked tried it and saw it done), did (its person said so), not-needed (its person ended it as not needed, a miss against whoever wrote it), cannot (its person said why not), or withdrawn (the side that asked took it back). One seen done also says `via` (hub, catalog, connector, agent) and `woke`, what woke the look (event, saved, net, opened, asked, made, run).' });
     for (const e of new Map(ends.map((x) => [x.position, x])).values()) counter.add(1, { how: e.how, ...(e.via ? { via: e.via } : {}), ...(e.woke ? { woke: e.woke } : {}) });
   },
   async rebuild(tx, at) {

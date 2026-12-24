@@ -18,6 +18,10 @@ import { pointsLines } from './point-text.ts';
 
 const sharePct = (x: number | null): string => (x === null ? 'too few to say' : `${Math.round(100 * x)}%`);
 
+
+/** What each kind of step needed of the person, in the score's words. */
+const STEP_NEED_WORDS: Readonly<Record<string, string>> = { body: 'your body, being there', 'sign-in': 'your own sign-in', secret: 'a secret only you hold', human: 'another person', act: 'an act the hub keeps for people', hands: 'hands (before ORC-2007)', unnamed: 'not named' };
+
 export const FRICTION_ADDRESS = 'friction';
 
 const NEED_WORDS = { ruling: 'a ruling', choice: 'a choice', step: 'a step only you can do', person: "a person's ask", unsorted: 'unsorted', gate: 'waits for your own move', upkeep: 'not yours to do' } as const;
@@ -50,17 +54,17 @@ export function frictionText(s: Score, f: Finders | null): string {
     L.push('', 'By kind, the cards that wait now and those that ended in these days:', '', '| Kind | Asks | Waiting | Ended | You or your agents ended | Middle wait |', '|---|---|---|---|---|---|');
     for (const k of s.kinds) L.push(`| ${k.what} | ${NEED_WORDS[k.need]} | ${k.open} | ${k.ended} | ${sharePct(actedShare(k))} | ${waitWords(k.wait)} |`);
   }
-  L.push('', '## Questions', '', '| Day | Typed | Chat asked | Turns that said | Agents on items | Ruling | Choice | Yours | Unsorted | Hub itself |', '|---|---|---|---|---|---|---|---|---|---|');
+  L.push('', '## Questions', '', '| Day | Typed | Chat asked | Turns that said | Agents on items | Ruling | Choice | Yours | Yes | Unsorted | Hub itself |', '|---|---|---|---|---|---|---|---|---|---|---|');
   for (const d of s.days) {
     const i = d.items;
-    if (d.typed || agentAsked(i) || i.hub) L.push(`| ${d.day} | ${d.typed} | ${d.chat?.asked ?? 'none'} | ${d.chat?.told ?? 0} | ${agentAsked(i)} | ${i.ruling ?? 0} | ${i.choice ?? 0} | ${i.yours ?? 0} | ${i.unsorted ?? 0} | ${i.hub ?? 0} |`);
+    if (d.typed || agentAsked(i) || i.hub) L.push(`| ${d.day} | ${d.typed} | ${d.chat?.asked ?? 'none'} | ${d.chat?.told ?? 0} | ${agentAsked(i)} | ${i.ruling ?? 0} | ${i.choice ?? 0} | ${i.yours ?? 0} | ${i.yes ?? 0} | ${i.unsorted ?? 0} | ${i.hub ?? 0} |`);
   }
-  L.push('', '## Steps', '');
+  L.push('', '## Steps by what they needed', '', 'A step is only for a presence (ORC-2007). Hands and not named are steps from before that rule, which may have been acts a machine could do.', '');
   const kinds = new Map<string, number>();
   for (const d of s.days) for (const [k, n] of Object.entries(d.steps)) kinds.set(k, (kinds.get(k) ?? 0) + n);
-  L.push(...(kinds.size ? [...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `- ${k === 'unnamed' ? 'not named' : k}: ${n}`) : ['None.']));
+  L.push(...(kinds.size ? [...kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `- ${STEP_NEED_WORDS[k] ?? k}: ${n}`) : ['None.']));
   const ended = (how: string): number => s.days.reduce((n, d) => n + (d.stepsEnded[how] ?? 0), 0);
-  L.push('', `How they ended: the hub found ${ended('found')} done, the agent that asked tried ${ended('tried')} and saw them done, you said you did ${ended('did')}, you said why you cannot for ${ended('cannot')}, and ${ended('withdrawn')} were taken back by who asked.`);
+  L.push('', `How they ended: the hub found ${ended('found')} done, the agent that asked tried ${ended('tried')} and saw them done, you said you did ${ended('did')}, you ended ${ended('not-needed')} as not needed, you said why you cannot for ${ended('cannot')}, and ${ended('withdrawn')} were taken back by who asked.`);
   const seen = new Map<string, number>();
   for (const d of s.days) for (const [k, n] of Object.entries(d.stepsSeen)) seen.set(k, (seen.get(k) ?? 0) + n);
   const by = (at: 0 | 1, words: Readonly<Record<string, string>>): string =>

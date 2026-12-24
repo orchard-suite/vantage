@@ -23,8 +23,11 @@ function heardAt(at: string): string {
   return /^\d{1,2}:/.test(said) ? `today at ${said}` : said;
 }
 
-/** Why only the person can do a step, as its row says it. */
-const NEEDS: Readonly<Record<NonNullable<StepCard['needs']>, string>> = { 'sign-in': 'Needs your sign-in', act: 'The hub keeps this act for people', secret: 'A secret only you hold', hands: 'Only your hands can do it' };
+/** Which presence a step needs, as its row says it. A step from before ORC-2007 may still say hands. */
+const NEEDS: Readonly<Record<NonNullable<StepCard['needs']>, string>> = { body: 'Needs you there', 'sign-in': 'Needs your own sign-in', secret: 'A secret only you hold', human: 'Needs another person', act: 'The hub keeps this act for people', hands: 'Only your hands can do it' };
+
+/** The way out every step offers (VAN-3188 point 6). */
+const NOT_NEEDED = 'Not needed';
 
 /** Where a step's typed secret is sent: beside where its answer goes. */
 const secretApi = (api: string): string => api.replace(/\/answer$/, '/secret');
@@ -161,6 +164,7 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
             {s.needs || s.late ? (
               <p className="iq-need">
                 {s.needs ? NEEDS[s.needs] : null}
+                {s.because ? `: ${s.because}` : null}
                 {s.late ? `${s.needs ? '. ' : ''}New since your last steps: ${s.late}` : null}
               </p>
             ) : null}
@@ -185,6 +189,9 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
                   Let my agents do this
                 </button>
               ) : null}
+              <button type="button" className="btn sm" disabled={w.busy} title="Ends this step with nothing done. The work goes on, and it counts against whoever asked for it." onClick={() => void answer(s, { option: NOT_NEEDED, ...(words ? { text: words } : {}) }, 'Ended as not needed. The work goes on.')}>
+                {NOT_NEEDED}
+              </button>
               <button type="button" className="btn sm" disabled={w.busy || !words} onClick={() => void answer(s, { text: words }, 'Sent why you cannot.')}>
                 I cannot
               </button>

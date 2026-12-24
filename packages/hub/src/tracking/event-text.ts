@@ -155,11 +155,12 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `linked ${relWords(d.rel)}${d.why ? `: ${line(d.why)}` : ''}`;
     case 'asked':
       return `asked: ${plainText(line(d.text))}${d.choices ? ` (${d.choices.map((c) => c.label).join(' / ')})` : d.options ? ` (${d.options.join(' / ')})` : ''}`;
-    case 'answered':
-      {
+    case 'answered': {
       const picked = d.answer ?? d.picks?.join(', ');
       if (picked === STEP_FOUND) return `found a step done${d.text ? `: ${line(d.text)}` : ''}`;
-      return `answered${picked !== undefined ? `: ${line(picked)}` : ''}${d.text ? `${picked !== undefined ? '.' : ':'} ${line(d.text)}` : ''}`;
+      // Values are what the asker writes where they belong (ORC-2007 point 3), so they read whole.
+      const values = d.values && Object.keys(d.values).length ? ` Values: ${Object.entries(d.values).map(([k, v]) => `${k}: ${v.replace(/\n/g, '; ')}`).join('. ')}.` : '';
+      return `answered${picked !== undefined ? `: ${line(picked)}` : ''}${d.text ? `${picked !== undefined ? '.' : ':'} ${line(d.text)}` : ''}${values && picked !== undefined && !d.text ? '.' : ''}${values}`;
     }
     case 'withdrawn':
       return `withdrew its question: ${line(d.note)}`;

@@ -127,7 +127,7 @@ export function FrictionBody({ f }: { readonly f: FrictionModel }) {
       ))}
       <div className="an-grid">
         <Rows title="Each kind of card" head={['Kind', 'Asks', 'Waiting', 'Ended', 'You or your agents ended', 'Middle wait']} rows={f.kinds.map((k) => [k.what, k.need, k.open, k.ended, k.acted, k.wait])} none="No cards counted yet." />
-        <Rows title="Steps by kind" head={['Kind', 'Steps']} rows={f.steps.map((s) => [s.kind, s.n])} none="No steps asked of you." />
+        <Rows title="Steps by what they needed" head={['Needed', 'Steps']} rows={f.steps.map((s) => [s.kind, s.n])} none="No steps asked of you." />
       </div>
       {f.finders ? (
         <Rows title="Upkeep finders" head={['Finder', 'Made', 'Acted', 'Dismissed', 'Ignored', 'Off']} rows={f.finders.map((x) => [x.about, x.made, x.acted, x.dismissed, x.ignored, x.off ?? 'no'])} none="No finder made a finding." />

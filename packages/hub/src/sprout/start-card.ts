@@ -33,6 +33,7 @@ export interface CardAnswer {
   readonly options?: readonly string[] | undefined;
   readonly text?: string | undefined;
   readonly question?: string | undefined;
+  readonly values?: Readonly<Record<string, string>> | undefined;
   readonly start?: StartInput | undefined;
 }
 

@@ -83,4 +83,23 @@ describe('ItemQuestion', () => {
     const writing = drawIn(<ItemQuestion card={{ ...explained, explained: { writing: 'agent' } }} />).container;
     expect(writing.querySelector('.iq-explained')!.textContent).toContain('The agent working on SW-1 is writing the explanation.');
   });
+
+  test('a question with fields is one card: send stays off until each needed box is filled, and one press sends the values and the yes together', async () => {
+    const real = globalThis.fetch;
+    const sent: unknown[] = [];
+    globalThis.fetch = (async (_url: string, init: RequestInit = {}) => (sent.push(JSON.parse(String(init.body))), new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }))) as typeof fetch;
+    try {
+      const asked: AskCard = { id: 'q2', header: 'Who owns the group?', text: '**Who owns the support group?**', multi: false, api: '/api/v1/items/SW-1/answer', fields: [{ name: 'owners', label: 'Owners', kind: 'lines' }, { name: 'note', label: 'Note', optional: true }], choices: [{ label: 'Make the group', line: 'Sends these values.' }] };
+      const { container } = drawIn(<ItemQuestion card={asked} onDone={() => undefined} />);
+      const send = (): HTMLButtonElement => [...container.querySelectorAll<HTMLButtonElement>('.iq-acts button')].find((b) => b.textContent === 'Make the group')!;
+      expect(container.querySelectorAll('.iq-field').length).toBe(2);
+      expect(send().disabled).toBe(true);
+      fireEvent.change(container.querySelector<HTMLTextAreaElement>('.iq-field textarea')!, { target: { value: 'one@example.com\ntwo@example.com' } });
+      expect(send().disabled).toBe(false);
+      fireEvent.click(send());
+      await waitFor(() => expect(sent).toEqual([{ question: 'q2', option: 'Make the group', values: { owners: 'one@example.com\ntwo@example.com' } }]));
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
 });
