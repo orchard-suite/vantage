@@ -5,8 +5,10 @@
  * Orchestrate, where orders live. Under them the year's goals in one line
  * that opens to every goal against pace. Then the work as one list with
  * the row every list shares, under the query bar, grouped by the lens the
- * reader keeps: by when, by whose move, or by program. Work in review
- * rises as one sentence with one act; Later says what its pile lacks.
+ * reader keeps: by when, by whose move, or by program. Picked rows raise
+ * the bar of acts every list shares: an owner, or a plan, new or open.
+ * Work in review rises as one sentence with one act; Later says what its
+ * pile lacks.
  */
 import { ControlLine, PageHeader } from '../kit/marks.tsx';
 import { Alert } from '../kit/alert.tsx';
@@ -23,7 +25,7 @@ import { Icon } from '../kit/icon.tsx';
 import { MenuButton, Segmented } from '../kit/controls.tsx';
 import { GoalBars } from '../widgets/instruments.tsx';
 import { ListEngine } from './list/engine.tsx';
-import { FilterBarView } from './work-bars.tsx';
+import { BulkBarView, FilterBarView } from './work-bars.tsx';
 import { orderAt } from './orders.tsx';
 
 /** The most orders the card lists; Orchestrate holds them all. */
@@ -100,13 +102,14 @@ function Cards({ c, orders }: { readonly c: MineCards; readonly orders: OrdersVi
   );
 }
 
-const NONE: ReadonlySet<string> = new Set();
 const LENS_LABEL = 'Lay out by, kept for you';
 
 export function MineView({ view: m }: { readonly view: ViewOf<'mine'> }) {
   const { refresh, say } = useActs();
   const [said, setSaid] = useState<string | null>(null);
-  const none = useCallback(() => undefined, []);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const pickRow = useCallback((key: string, on: boolean) => setPicked((s) => (on ? new Set([...s, key]) : new Set([...s].filter((k) => k !== key)))), []);
+  const clear = useCallback(() => setPicked(new Set()), []);
   const pick = (v: string): void => {
     const lens = MINE_LENSES.find((x) => x === v);
     if (!lens) return;
@@ -129,7 +132,8 @@ export function MineView({ view: m }: { readonly view: ViewOf<'mine'> }) {
         <FilterBarView key={m.filter.query} f={m.filter} />
       </ControlLine>
       {said ? <Alert live>{said}</Alert> : null}
-      <ListEngine src={m.list.source} d={m.list.display} picked={NONE} pick={none} clear={none} say={setSaid} />
+      <ListEngine src={m.list.source} d={m.list.display} picked={picked} pick={pickRow} clear={clear} say={setSaid} />
+      <BulkBarView b={m.bulk} picked={[...picked]} clear={clear} kindOf={() => undefined} />
     </div>
   );
 }

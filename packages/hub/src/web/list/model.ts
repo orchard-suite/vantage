@@ -119,6 +119,8 @@ export interface ListRow {
   readonly movable?: boolean;
   /** The reader may not open its page: the row opens no peek, and its key is words, not a link. */
   readonly closed?: boolean;
+  /** It is not an item (a document's upkeep, a challenge), so no act on picked rows reaches it: it draws no box where the list picks. */
+  readonly unpicked?: boolean;
 }
 
 /** One group a grouping makes: a column on a board, a section of a list. */

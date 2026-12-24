@@ -10,6 +10,7 @@
 import { MINE_LENSES, LENS_WORD, type MineLens } from '../prefs/mine.ts';
 import type { Display, DisplayOptions } from './list/display.ts';
 import type { Cell, Group, Grouping, ListRow, ListSource, Prop, SayPart } from './list/model.ts';
+import { ITEM_KEY } from '../tracking/access.ts';
 import { layOut, type MineColumn, type MineInput, type MineRow } from './mine-model.ts';
 
 /** How many held items each card counts, and how many in all, for its bar. */
@@ -58,6 +59,8 @@ function listRowOf(r: MineRow, groups: Record<string, string>): ListRow {
     line: r.state,
     cells: cellsOf(r),
     groups,
+    // An ask about a document or a challenge is no item, so the bar's acts never reach it.
+    ...(ITEM_KEY.test(r.key) ? {} : { unpicked: true }),
   };
 }
 
@@ -124,7 +127,7 @@ export function mineList(i: MineInput, lens: MineLens): MineList {
     fallback: { view: 'list', base: { group: 'when', order: 'mine', props: PROPS.map((p) => p.id), density: 'compact' } },
   };
   return {
-    source: { label: 'My work', rows: list, total: list.length, props: PROPS, groupings, options, author: false, pick: false, ranked: false, empty: { html: 'Nothing you hold matches.' } },
+    source: { label: 'My work', rows: list, total: list.length, props: PROPS, groupings, options, author: false, pick: true, ranked: false, empty: { html: 'Nothing you hold matches.' } },
     display: { view: 'list', group: lens, lanes: 'none', order: 'mine', props: PROPS.map((p) => p.id), density: 'compact' },
     cards: { move: move.size, coming: where('when', ['week', 'next']).filter((k) => !moving.has(k)).length, all: list.length },
   };

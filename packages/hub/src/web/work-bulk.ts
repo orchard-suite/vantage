@@ -133,18 +133,30 @@ export interface BulkBar {
   readonly byKind?: Readonly<Record<string, BulkBar>>;
   /** The open plans of the space the work may join, drafts first; absent where the rows are not work a plan holds (VAN-3211). */
   readonly plans?: readonly PlanChoice[];
+  /** The Plans list a new plan is made in, from the Plan menu, by its kind address and its space; absent where the reader may not make one there. */
+  readonly newPlan?: NewPlan;
   /** The kind's types (story, bug, task), from its `type` choice; absent where it has none. */
   readonly types?: readonly string[];
 }
 
+/** Where a new plan goes: a space's Plans list (VAN-3211), which its first plan makes. */
+export interface NewPlan {
+  readonly kind: string;
+  readonly slug: string;
+}
+
+/** A space's Plans list, for a new plan made from a selection. */
+export const plansOf = (slug: string): NewPlan => ({ kind: `${slug}/plans`, slug });
+
 /** The bar of acts on the selected rows: move, assign, delegate to agents, and set a label. It floats at the foot of the page while rows are selected. */
-export function bulkBar(k: KindRow, hand?: { readonly agent: string; readonly name: string }, plans: readonly PlanChoice[] = []): BulkBar {
+export function bulkBar(k: KindRow, hand?: { readonly agent: string; readonly name: string }, plans: readonly PlanChoice[] = [], newPlan?: NewPlan): BulkBar {
   const type = k.definition.labels.find((l) => l.name === 'type' && l.type === 'choice');
   const types = type?.choices ?? [];
-  const plannable = plans.length && !(NOT_WORK as readonly string[]).includes(rootOf(k.definition) ?? '');
+  // Work a plan may hold gets the Plan menu where a plan is open or one may be made.
+  const plannable = (plans.length || newPlan) && !(NOT_WORK as readonly string[]).includes(rootOf(k.definition) ?? '');
   return {
     ...(hand ? { hand } : {}),
-    ...(plannable ? { plans } : {}),
+    ...(plannable ? { plans, ...(newPlan ? { newPlan } : {}) } : {}),
     ...(types.length ? { types } : {}),
     states: k.definition.states.map((s) => ({ label: s.text, value: s.id })),
     // Type has its own menu, so the label menu leaves it out.
@@ -180,9 +192,13 @@ export const WORK_BULK_CSS = `
 .wb-pop .field{width:100%}
 .wb-to{display:flex;flex-wrap:wrap;gap:6px}
 .wb-st{color:var(--muted);font-size:var(--fs-xs)}
+.wb-new{display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.wb-dates{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.wb-dates .field{min-width:0;width:100%}
+.wb-dates label{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:var(--fs-xs)}
 .wb .select .menu{top:auto;bottom:calc(100% + 4px)}
 .wb-say{flex-basis:100%;margin:0;color:var(--muted);font-size:var(--fs-s);text-align:center}
 .wb-say:empty{display:none}
-.work-page:has(.wb:not([hidden])) .ls-at{padding-bottom:64px}
+.work-page:has(.wb:not([hidden])) .ls-at,.mw-page:has(.wb:not([hidden])) .ls-at{padding-bottom:64px}
 @media (max-width:640px){.wb{position:fixed;left:8px;right:8px;max-width:none;flex-wrap:nowrap;bottom:calc(72px + env(safe-area-inset-bottom))}.wb .pop-at>.btn{width:44px;height:44px;justify-content:center}.wb .pop-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.wb .pop{position:fixed;left:8px;right:8px;width:auto;transform:none;bottom:calc(136px + env(safe-area-inset-bottom))}}
 `;

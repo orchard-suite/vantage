@@ -47,6 +47,7 @@ export function usePeekRow(r: ListRow) {
 
 export function PickBox({ r }: { readonly r: ListRow }) {
   const l = useList();
+  if (r.unpicked) return null;
   return <input className="wb-pick" type="checkbox" checked={l.picked.has(r.key)} onChange={(e) => l.pick(r.key, e.target.checked)} aria-label={`Select ${r.key}`} />;
 }
 
@@ -319,7 +320,7 @@ export function ListRows() {
           return (
             <section key={p.group.id} className={`ls-group${u ? ' sub' : ''}${className}`} {...drop}>
               {u && parts[i - 1]?.group.under?.id !== u.id ? <UnderHead u={u} /> : null}
-              {g ? <GroupHead g={p.group} shown={p.rows.length} keys={p.rows.map((r) => r.key)} {...(fold ? { fold } : {})} /> : null}
+              {g ? <GroupHead g={p.group} shown={p.rows.length} keys={p.rows.flatMap((r) => (r.unpicked ? [] : [r.key]))} {...(fold ? { fold } : {})} /> : null}
               {open ? (
                 <>
                   <div className="ls-rows" role="list">

@@ -164,14 +164,15 @@ export interface PlanChoice {
   readonly state: 'draft' | 'running';
 }
 
-/** The open plans of a space the reader may see, for a menu that puts work in one. */
-export async function planChoices(ctx: AppContext, p: Principal, workspaceId: string): Promise<readonly PlanChoice[]> {
+/** The open plans the reader may see, for a menu that puts work in one: a space's, or those a person owns in any space. */
+export async function planChoices(ctx: AppContext, p: Principal, at: { readonly workspaceId: string } | { readonly owner: string }): Promise<readonly PlanChoice[]> {
   const vis = visibleWhere(await reachOf(ctx, p), 3);
+  const which = 'workspaceId' in at ? ['i.workspace_id = $2', at.workspaceId] : ["i.owner_kind = 'user' and i.owner_id = $2", at.owner];
   const rows = await ctx.dbRead.query<{ key: string; title: string; class: string }>(
     `select i.key, i.title, i.class from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and i.workspace_id = $2 and k.root = 'plan' and i.class in ('not-started', 'in-progress') and ${vis.sql}
+      where i.org_id = $1 and ${which[0]} and k.root = 'plan' and i.class in ('not-started', 'in-progress') and ${vis.sql}
       order by i.class = 'not-started' desc, coalesce(i.labels ->> 'start', ''), i.key limit 8`,
-    [p.orgId, workspaceId, ...vis.params],
+    [p.orgId, which[1], ...vis.params],
   );
   return rows.map((r) => ({ key: r.key, title: r.title, state: r.class === 'in-progress' ? 'running' : 'draft' }));
 }

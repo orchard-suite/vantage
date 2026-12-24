@@ -28,7 +28,8 @@ import { goalsOf } from '../widgets/read.ts';
 import { MINE } from './inbox-ahead.ts';
 import type { MineInput, MineModel } from './mine-model.ts';
 import { mineList } from './mine-list.ts';
-import { barAt } from './work-bulk.ts';
+import { barAt, plansOf, SHARED_ACTS, type BulkBar } from './work-bulk.ts';
+import { planChoices } from '../tracking/plans.ts';
 import { runQuery } from '../tracking/query-read.ts';
 import type { MineLens } from '../prefs/mine.ts';
 
@@ -68,7 +69,7 @@ async function narrowed(ctx: AppContext, p: Principal, ours: FindQuery, query: s
 export async function mineModel(ctx: AppContext, p: Principal, workspaces: readonly AccessibleWorkspace[], lens: MineLens, query?: string): Promise<MineModel> {
   const names = new Map(workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
   const ours: FindQuery = { any: [{ owner: 'me' }, { holder: 'me' }], open: true, not: [{ bases: [...NOT_WORK] }] };
-  const [{ desk, mine }, open, laterAll, goals, programOf, me, orders, only] = await Promise.all([
+  const [{ desk, mine }, open, laterAll, goals, programOf, me, orders, only, plans] = await Promise.all([
     deskOf(ctx, p, (s) => names.get(s) ?? s),
     find(ctx, p, { ...ours, limit: OPEN_ROWS }),
     // Later: not started, with no horizon that places it sooner.
@@ -78,6 +79,7 @@ export async function mineModel(ctx: AppContext, p: Principal, workspaces: reado
     addressesOf(ctx.dbRead, p.userId),
     ordersView(ctx, p, { person: true }),
     narrowed(ctx, p, ours, query),
+    planChoices(ctx, p, { owner: p.userId }),
   ]);
   const keep = <T extends { readonly key: string }>(rows: readonly T[]): T[] => (only.keys ? rows.filter((r) => only.keys!.has(r.key)) : [...rows]);
   const later = { rows: keep(laterAll.rows), total: only.keys ? keep(laterAll.rows).length : laterAll.total };
@@ -102,7 +104,10 @@ export async function mineModel(ctx: AppContext, p: Principal, workspaces: reado
   };
   ctx.log.debug('mine.render', { userId: p.userId, lens, open: open.total, later: later.total });
   const filter = barAt(MINE, {}, query, 'Add a filter: state:, size:, label:', [], { clear: query ? MINE : undefined, error: only.error });
-  return { lens, goals, orders, list: mineList(input, lens), filter };
+  // The rows span spaces and types, so the bar holds the acts every item shares (VAN-3211): a plan the reader owns, or a new one in their own space.
+  const own = workspaces.find((w) => w.kind === 'personal' && w.owner_user_id === p.userId);
+  const bulk: BulkBar = { ...SHARED_ACTS, plans, ...(own ? { newPlan: plansOf(own.slug) } : {}) };
+  return { lens, goals, orders, list: mineList(input, lens), filter, bulk };
 }
 
 export function mineRoutes(ctx: AppContext): Hono<HubEnv> {
