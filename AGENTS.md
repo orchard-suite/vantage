@@ -321,7 +321,14 @@ adds its case). A page is read as a phone's screen shows it: the hub is
 served to a headless Chromium, the app draws the page with its own
 styles, and only what that screen shows is read, with the line where its
 first screen ends (`scripts/cold/screen.ts`,
-`packages/app/src/testing/screen-text.ts`). One call judges it, by the one file that holds the cold reader's
+`packages/app/src/testing/screen-text.ts`). Playwright drives that
+browser from a Node process of its own (`scripts/cold/phone.ts`): under
+Bun its link to the browser now and then stops answering, so the machine
+that runs the evals needs `node` on its path. The judge answers each of
+the reader's points on its own, and the verdict follows from the points:
+a point fails only on words the page truly has, or a fact it says is
+missing, and a page's first screen is counted from the lines the judge
+names before its data (`packages/hub/src/desk/cold-judge.ts`). One call judges it, by the one file that holds the cold reader's
 instructions, `packages/hub/src/desk/cold-reader.md`, which Explain writes
 by too. An eval run calls them through `scripts/cold-eval.ts`, judged like
 any case, and picks them when the hub's code, the app's, or a case
