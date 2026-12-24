@@ -11,7 +11,9 @@ import { parseHeader } from './header.ts';
 import { badRequest } from '../http.ts';
 import type { Card } from '../tracking/read.ts';
 import { talkingText } from '../tracking/item-turn.ts';
-import type { LabelValue } from '../tracking/state.ts';
+import type { KindLabel } from '@vantage/model';
+import { LIST_SEPARATOR, type LabelValue } from '../tracking/state.ts';
+import { templateComments } from '../tracking/label-guide.ts';
 import { spanText } from '../tracking/dates.ts';
 import { dueText } from '../tracking/due.ts';
 import { rollupText } from '../tracking/milestone.ts';
@@ -149,11 +151,12 @@ export function itemText(c: Card, body: string, url?: string): string {
 export const WRITING_TOPIC = 'guide#writing-an-item';
 
 /** A blank item an agent fills in, for a kind's outline. Its body is the guide's to shape (`WRITING_TOPIC`). */
-export function itemTemplate(labels: readonly { readonly name: string; readonly type: string; readonly choices?: readonly string[] | undefined }[], hasBody: boolean): string {
+export function itemTemplate(labels: readonly KindLabel[], hasBody: boolean): string {
   const lines = ['---', 'title: What is true when it is done, as a short sentence'];
   if (labels.length) {
     lines.push('labels:');
-    for (const l of labels) lines.push(`  ${l.name}: ${l.type === 'choice' ? l.choices![0] : l.type === 'date' ? '2026-01-31' : l.type === 'text' ? 'a short value' : 1}`);
+    // A label the kind guides says above it what it is for and when each value applies.
+    for (const l of labels) lines.push(...templateComments(l), `  ${l.name}: ${l.type === 'choice' ? l.choices![0] : l.type === 'date' ? '2026-01-31' : l.type === 'text' ? 'a short value' : 1}`);
   }
   lines.push('---');
   if (hasBody) lines.push('', `One or two sentences: what changes, and for whom. Then the sections ${WRITING_TOPIC} names.`);
@@ -178,7 +181,11 @@ export function parseItemText(text: string): ItemFields {
   const owner = head['owner'] ?? head['assignee'];
   const labels = head['labels'] ?? {};
   if (typeof labels !== 'object' || Array.isArray(labels) || labels === null) throw badRequest('labels is a map of name to value');
-  for (const [k, v] of Object.entries(labels)) if (typeof v !== 'string' && typeof v !== 'number') throw badRequest(`label ${k} is a flat value; a nested value or a list is never a label`);
+  // A list is a tag set's values, kept joined as the item reads them back; its kind says whether the label takes several.
+  for (const [k, v] of Object.entries(labels)) {
+    if (Array.isArray(v) && v.every((x) => typeof x === 'string')) (labels as Record<string, unknown>)[k] = v.join(LIST_SEPARATOR);
+    else if (typeof v !== 'string' && typeof v !== 'number') throw badRequest(`label ${k} is a flat value, or a tag set's values as a list; a nested value is never a label`);
+  }
   const fixed = Object.fromEntries(Object.entries(head).filter(([k]) => k in FIXED));
   return {
     title: typeof head['title'] === 'string' ? head['title'] : head['title'] === undefined ? undefined : String(head['title']),

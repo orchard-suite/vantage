@@ -1,0 +1,96 @@
+/**
+ * What a kind's labels tell whoever sets them: each label's hint and each
+ * choice's, met where an agent files and changes items (the kind's
+ * outline and its blank item, a write's answer, a refusal), each inside
+ * a size limit that names the read for the rest (VAN-0002).
+ */
+import type { KindLabel } from '@vantage/model';
+import { LIST_SEPARATOR, type LabelValue } from './state.ts';
+
+/** The most a refusal spends on a label's values and their hints. */
+const REFUSAL_MAX = 700;
+/** The most a write's answer spends on the labels it set or left out. */
+const ANSWER_MAX = 400;
+/** The most the kind's `#labels` part answers. */
+const PART_MAX = 6_000;
+/** How much of a value's hint a write's answer echoes. */
+const ECHO_MAX = 60;
+
+/** Whether the kind says when a label, or any of its values, applies. */
+export const guided = (l: KindLabel): boolean => !!(l.hint || (l.hints && Object.keys(l.hints).length));
+
+/** What a label takes, in a few words: `choice: api, web`, `any of: performance, security`, `number from 1 to 5`. */
+export function labelShape(l: KindLabel): string {
+  if (l.type === 'choice') return `${l.many ? 'any of' : 'one of'}: ${(l.choices ?? []).join(', ')}`;
+  if (l.type === 'number' && (l.min !== undefined || l.max !== undefined)) return `number from ${l.min ?? 'any'} to ${l.max ?? 'any'}`;
+  return l.type;
+}
+
+const cut = (text: string, most: number): string => (text.length > most ? `${text.slice(0, most - 3).trimEnd()}...` : text);
+
+/** A label and what it is for, then each value that says when it applies, one to a line. */
+export function labelLines(l: KindLabel): string[] {
+  const values = (l.choices ?? []).filter((v) => l.hints?.[v]).map((v) => `  ${v}: ${l.hints![v]}`);
+  return [`${l.name} (${labelShape(l)})${l.hint ? `: ${l.hint}` : ''}`, ...values];
+}
+
+/** A kind's `#labels` part: every label, what it takes, and when it and each value apply; past its limit it names the type's own text. */
+export function labelsPart(at: string, kindAddress: string, labels: readonly KindLabel[]): string {
+  const head = `${at}#labels: what each label takes and when it applies. A theme that cuts across work (speed, security, cost) is a label, never a parent item (guide#kinds-and-items). A tag set is its values joined by ", ".`;
+  const lines: string[] = [head];
+  let size = head.length;
+  for (const [n, l] of labels.entries()) {
+    const block = labelLines(l).map((x) => `  ${x}`);
+    const more = block.join('\n').length + 1;
+    if (size + more > PART_MAX) {
+      lines.push(`  ${labels.length - n} more labels. more: vantage_read ${kindAddress}#kind.labels`);
+      break;
+    }
+    lines.push(...block);
+    size += more;
+  }
+  return lines.join('\n');
+}
+
+/** The values a refusal names, each with when it applies, inside the refusal's limit. */
+export function valuesWithHints(l: KindLabel): string {
+  const parts = (l.choices ?? []).map((v) => (l.hints?.[v] ? `${v} (${l.hints[v]})` : v));
+  const out: string[] = [];
+  let size = 0;
+  for (const [n, p] of parts.entries()) {
+    if (size + p.length > REFUSAL_MAX) {
+      out.push(`and ${parts.length - n} more: ${(l.choices ?? []).slice(n).join(', ')}`);
+      break;
+    }
+    out.push(p);
+    size += p.length + 2;
+  }
+  return out.join(', ');
+}
+
+/** The blank item's lines for one label: what it is for and when each value applies, as YAML comments above it. */
+export function templateComments(l: KindLabel): string[] {
+  if (!guided(l) && !l.many) return [];
+  const head = `  # ${l.name} (${labelShape(l)}${l.many ? `, joined by "${LIST_SEPARATOR}"` : ''})${l.hint ? `: ${l.hint}` : ''}`;
+  return [head, ...(l.choices ?? []).filter((v) => l.hints?.[v]).map((v) => `  #   ${v}: ${l.hints![v]}`)];
+}
+
+/**
+ * What a write's answer adds about the kind's guided labels: on a new item, the ones it left unset with what each
+ * takes; on any write, each value it set with the start of its hint, so a wrong pick shows at once. Empty when the
+ * kind guides no label.
+ */
+export function labelsAnswer(at: string, labels: readonly KindLabel[], set: Readonly<Record<string, LabelValue | null>>, made: boolean): string {
+  const guide = labels.filter(guided);
+  if (!guide.length) return '';
+  const echoes = guide.flatMap((l) => {
+    const v = set[l.name];
+    if (v === null || v === undefined) return [];
+    const said = String(v).split(LIST_SEPARATOR).map((x) => (l.hints?.[x] ? `${x} (${cut(l.hints[x], ECHO_MAX)})` : x));
+    return [`${l.name} ${said.join(', ')}`];
+  });
+  const unset = made ? guide.filter((l) => set[l.name] === undefined || set[l.name] === null).map((l) => `${l.name} (${labelShape(l)})`) : [];
+  const parts = [...(echoes.length ? [`labeled ${echoes.join('; ')}`] : []), ...(unset.length ? [`left unset: ${unset.join('; ')}`] : [])];
+  if (!parts.length) return '';
+  return `; ${cut(parts.join('; '), ANSWER_MAX)} (when each applies: vantage_outline ${at}#labels)`;
+}

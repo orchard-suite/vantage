@@ -1971,7 +1971,8 @@ A large piece of work with an end. It holds stories, bugs, and tasks,
 and it ships as one, at the top of a roadmap. A piece of work sits in at
 most one epic. Nobody types an epic's state: it is read from its work.
 An epic is never a slice of the product; that is a domain, and it lives
-in the catalog. Work under no epic shares one line of its own. A drawing
+in the catalog. Nor is it a theme with no end, such as speed or
+security; that is a label. Work under no epic shares one line of its own. A drawing
 gives each epic a row, its lane; a lane is never a thing that holds work.
 
 - **In files:** `roadmap-item`, and a roadmap's look `initiatives`; in
@@ -2007,7 +2008,9 @@ task, a risk, a goal.
 
 #### Part {#word-part}
 
-An item under another item.
+An item under another item: a piece of that item's change, so finishing
+it moves its parent toward done. Work that only shares a theme with an
+item is labeled, never put under it.
 
 #### Result {#word-result}
 
@@ -3880,6 +3883,14 @@ kind:
   base: agentic-work          # a shipped kind, or another kind's address: its labels, roles, parts, and lifecycle
   labels:
     - { name: area, type: choice, choices: [api, web] }
+    - name: theme
+      type: choice
+      many: true                # a tag set: any of its values, not one
+      hint: What the work serves across features. Set every one that fits.
+      choices: [speed, security, cost]
+      hints:
+        speed: Makes a page or a call answer sooner for a shopper.
+        security: Keeps a shopper's data or account safe.
     - { name: points, type: number }
   roles:
     reviewer: [lead@example.com, team:platform]
@@ -3892,6 +3903,18 @@ views: []
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A type's labels and roles add to its base's;
   a label it names again takes the base label's place.
+- A choice with `many: true` is a tag set: an item holds any of its
+  values, written joined by `, ` (`theme: speed, cost`) or as a list,
+  kept once each in the type's order. `label: theme=speed` finds every
+  item that holds `speed`; an empty value clears it. A value never holds
+  a comma.
+- A label's `hint` (up to 160 characters) says what it is for, and a
+  choice's `hints` (up to 120 each) say when each value applies. An
+  agent meets them where it files: the type's outline and its blank
+  item, `<type>#labels` for every label at once, the answer to a write,
+  and a refusal of a value the type does not take. Declare the
+  vocabulary a space's work is sorted by here, with a hint on each
+  value, so every writer labels alike.
 - `base` is a type the hub ships (`agentic-work`, `people-work`, `hybrid-work`, `work-item`,
   `roadmap-item`, `milestone`, `goal`, `proposal`, `risk`, `request`, or
   `insight`), or another type's address (`shop/shop-work`) in any
@@ -4655,7 +4678,8 @@ the item that replaced it.
 
 - `vantage_item` sets an item's `title`, `labels`, and `owner` in one
   action of their own: `{"item": "SW-12", "labels": {"size": "M"},
-  "owner": "me"}`. A label it does not name stays; `none` clears one.
+  "owner": "me"}`. A label it does not name stays; `none` clears one. A
+  tag set is sent whole, its values joined: `{"theme": "speed, cost"}`.
   The body changes by `vantage_patch`.
 - `vantage_outline SW` lists the type: its states with a live count, its
   moves, its labels, and its items in the type's order (`SW#doing` for one
@@ -4863,7 +4887,8 @@ the item that replaced it.
   when your person tells you to (guide#delegations-and-proposals),
   written as `guide#writing-an-item` says: its top for any person, the
   worker's detail last. The type's outline ends with a blank one that
-  holds the type's labels.
+  holds the type's labels, each with its hint (`<type>#labels` reads them
+  alone). Set every label that fits, by its hint.
 
   ```markdown
   ---
@@ -4880,6 +4905,12 @@ the item that replaced it.
   - A price change shows within a minute.
   ```
 
+- Name a `parent` only when the new item is a piece of that parent's
+  change, so finishing it moves the parent toward done. A theme that cuts
+  across work (speed, security, cost) is a label, never a parent: work
+  that merely relates to an item is linked or labeled, not filed under
+  it. A parent ends when its change is done; it is never kept open as a
+  place to file work.
 - The bullets under an item's `## Done when` are its criteria (VAN-0007).
   They stay text in the body; a wrapped line joins its bullet, and a
   nested bullet is a detail of it. A criterion is met when someone ticks
@@ -5151,7 +5182,7 @@ them makes alternatives, and parentheses group them:
 | `agent` | `any`, `none`, or an agent's name: the items an agent works now under a live claim, or holds to resume |
 | `scope` | a scope, with every scope under it |
 | `delegated`, `proof` | `yes` or `no`; proof is parts or a link named as proof |
-| `label` | `name=value`, `name=*` for any value, `name=` for none; a text label holding a list joined by `, ` matches any one value |
+| `label` | `name=value`, `name=*` for any value, `name=` for none; a tag set (guide#kinds-and-items), or a text label holding a list joined by `, `, matches any one value |
 | `type`, `priority` | a value of that label (`type: bug`, `priority: high,highest`), `*` for any value, or `none` |
 | `parent` | an item's key, or `none` |
 | `epic` | an epic's key: the work in it, every item below it at any depth and never the epic itself; `*` for work in any epic; `none` for work in no epic, part of nothing and with no part of its own (VAN-3211) |

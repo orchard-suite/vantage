@@ -55,6 +55,7 @@ import { frontierOf, frontierText } from '../tracking/frontier.ts';
 import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
 import { alignmentOn, alignmentText, declinesByLine, declinesText } from '../tracking/align.ts';
 import { sizesOf, sizesText } from '../tracking/sizes.ts';
+import { guided, labelsPart } from '../tracking/label-guide.ts';
 import { inFlightLines } from '../tracking/streams.ts';
 import { nextLines, programNext } from '../tracking/next.ts';
 import { restOf } from '../tracking/worked.ts';
@@ -211,7 +212,7 @@ function orderWords(def: KindDef): string {
 /** The parts of a kind's outline that list its items by their due date, for a kind that reads one. */
 const DUE_PARTS: Readonly<Record<string, DueFilter>> = { overdue: 'overdue', 'due-soon': 'soon' };
 
-/** A kind's outline: its states with live counts, its labels, how many are overdue and due soon, the facts the hub works out (VAN-3071), and its items as rows in the kind's order. A part names a state, a class, a fact (backlog, stale, quiet, blocked, orphan, unproven, freed), a label choice, or overdue or due-soon. */
+/** A kind's outline: its states with live counts, its labels, how many are overdue and due soon, the facts the hub works out (VAN-3071), and its items as rows in the kind's order. A part names a state, a class, a fact (backlog, stale, quiet, blocked, orphan, unproven, freed), a label choice, overdue or due-soon, or `labels` for when each label applies. */
 export async function kindOutline(ctx: AppContext, p: Principal, prefix: string, part: string | undefined): Promise<string> {
   const { kind, counts } = await describeKind(ctx, p, prefix);
   const def = kind.definition;
@@ -221,6 +222,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   const at = listAddress(kind.address);
   if (part === 'sizes') return sizesText(at, def, await sizesOf(ctx, p, kind));
   if (part === 'declines') return declinesText(at, await declinesByLine(ctx.dbRead, [kind.workspace_id], kind.id));
+  if (part === 'labels' && !def.states.some((s) => s.id === part)) return labelsPart(at, kind.address, def.labels);
   if (part === 'next-up') return [`${at}#next-up: each item free to start, by running epic, in the lineup (guide#the-one-order)`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now')].join('\n');
   const within = (await kindsFor(ctx, p)).filter((k) => k.id !== kind.id && takesPart(k, kind)).map((k) => listAddress(k.address));
   const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact; year?: number } = {};
@@ -252,7 +254,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         // Who checks is said only where a move is the check (VAN-3152); a kind with none moves by its own rules.
         ...(def.moves.some((m) => m.step === 'check') ? [stepsLine(levelOf('check', def.steps, (await stepsIn(ctx.db, [kind.workspace_id])).get(kind.workspace_id)))] : []),
         ...(gatesLine(def) ? [gatesLine(def)] : []),
-        ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}`] : []),
+        ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.many ? ', many' : ''}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}${def.labels.some(guided) ? `; when each applies: ${at}#labels` : ''}`] : []),
         ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),
         ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
         ...(within.length ? [`part of: ${within.join(', ')}`] : []),

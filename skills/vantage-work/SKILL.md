@@ -71,7 +71,10 @@ changed. File an item only when your person asks for one ("track this",
 "file it for later"): write it as `guide#writing-an-item` says, with a title as
 `guide#writing-a-title` says, in the
 work type of the space that serves its program (`vantage_read
-scopes/<program>` names it), and stop. Size it with your estimate in
+scopes/<program>` names it), and stop. Set every label that fits, by
+its hint (`<type>#labels`). Put it under a parent only when it is a
+piece of that parent's change; a theme that cuts across work (speed,
+security, cost) is a label, never a parent kept open to file work under. Size it with your estimate in
 agent minutes (`size: 40`): the hub sets its band, `XS` under 5 minutes,
 `S` 5 to 15, `M` 15 to 45, `L` 45 minutes to 2 hours, `XL` 2 to 6 hours.
 It refuses work over 6 hours: split that into parts (VAN-3174). File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).

@@ -1,17 +1,19 @@
 /**
  * Label values against their kind: a declared name, its type, a choice it
- * offers, a size it keeps. A goal's `current` is set only by a measure and
+ * offers (one, or a tag set of several), a size it keeps. A goal's `current` is set only by a measure and
  * its `attested` only by an attestation (VAN-3105),
  * and its `reads` names a counted fact in the form a measure reads
  * (VAN-3085).
  */
+import type { KindLabel } from '@vantage/model';
 import { tooLong } from '@vantage/model/too-long';
 import { badRequest } from '../http.ts';
 import { isGoal, parseReads } from './goal.ts';
 import { CONFIDENCE_LABELS } from './goal-owner.ts';
 import { onScale, type KindDef } from './kinds.ts';
 import { sizeValue } from './size-scale.ts';
-import { LABEL_TEXT_MAX, type LabelValue } from './state.ts';
+import { valuesWithHints } from './label-guide.ts';
+import { LABEL_TEXT_MAX, LIST_SEPARATOR, type LabelValue } from './state.ts';
 
 /** Checks label values against the kind: a declared name, its type, a choice it offers, a size it keeps. `null` removes one. */
 export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknown>>): Record<string, LabelValue | null> {
@@ -43,7 +45,11 @@ export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknow
           out[name] = sizeValue(value);
           break;
         }
-        if (typeof value !== 'string' || !l.choices!.includes(value)) throw badRequest(`label ${name} is one of ${l.choices!.join(', ')}`);
+        if (l.many) {
+          out[name] = tagSet(l, value);
+          break;
+        }
+        if (typeof value !== 'string' || !l.choices!.includes(value)) throw badRequest(`label ${name} is one of ${valuesWithHints(l)}`);
         out[name] = value;
         break;
       case 'text':
@@ -56,6 +62,19 @@ export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknow
     }
   }
   return out;
+}
+
+/**
+ * A tag set (a choice that is `many`) as the item keeps it: its values joined by `, `, in the kind's order, each once,
+ * so a query's `label: name=value` matches any one. It is written the same way, or as a list; an empty set clears it.
+ */
+function tagSet(l: KindLabel, value: unknown): string | null {
+  const given = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : undefined;
+  if (!given || given.some((v) => typeof v !== 'string')) throw badRequest(`label ${l.name} is a tag set: its values joined by "${LIST_SEPARATOR}", any of ${valuesWithHints(l)}`);
+  const values = new Set((given as string[]).map((v) => v.trim()).filter(Boolean));
+  const stray = [...values].filter((v) => !l.choices!.includes(v));
+  if (stray.length) throw badRequest(`label ${l.name} has no value ${stray.join(', ')}; it is a tag set of any of ${valuesWithHints(l)}`);
+  return values.size ? l.choices!.filter((c) => values.has(c)).join(LIST_SEPARATOR) : null;
 }
 
 /** What ends a text label cut to fit. */
