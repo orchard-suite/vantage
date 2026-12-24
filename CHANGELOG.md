@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.22.0](https://github.com/orchard-suite/vantage/compare/v8.21.0...v8.22.0) (2026-12-24)
+
+### Features
+
+* **vantage:** health on the overview's title line ([9856bf6](https://github.com/orchard-suite/vantage/commit/9856bf688ada4e2a6ce5abd54ca37db0c94d66a6))
+
 ## [8.21.0](https://github.com/orchard-suite/vantage/compare/v8.20.1...v8.21.0) (2026-12-24)
 
 ### Features
