@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.9.0](https://github.com/orchard-suite/vantage/compare/v8.8.1...v8.9.0) (2026-12-24)
+
+### Features
+
+* **vantage:** tell a person what sprout put away ([4b31841](https://github.com/orchard-suite/vantage/commit/4b318411957526ce838b306c8b008ae24f3cf0c6))
+
 ## [8.8.1](https://github.com/orchard-suite/vantage/compare/v8.8.0...v8.8.1) (2026-12-24)
 
 ### Bug Fixes
