@@ -107,8 +107,8 @@ export interface Held {
 export interface State {
   readonly passed?: string;
   readonly held?: Held;
-  /** The hub's own cases that stayed low, and the item proposed for them: they hold nothing agents load. */
-  readonly hub?: Omit<Held, 'commit'> & { readonly commit: string };
+  /** The hub's own cases that stayed low, and the item proposed for them: they hold nothing agents load. `named` is the cases that item names; one that falls later gets an item of its own. */
+  readonly hub?: Omit<Held, 'commit'> & { readonly commit: string; readonly named?: readonly string[] };
 }
 
 /** One run's bill: what it judged, how each case scored, and what it took. */
@@ -217,8 +217,13 @@ export async function runAfter(tree: string, commit: string, deps: Deps): Promis
   const hubLow = low.filter((v) => ofHub.has(v.name));
   // A hub case still low keeps its item; one judged again and passed leaves it; one not judged this time stays as it was.
   const stillLow = [...new Set([...(state.hub?.cases ?? []).filter((n) => !ofHub.has(n)), ...hubLow.map((v) => v.name)])];
-  const hubItemAt = hubLow.length ? (state.hub?.item ?? (await deps.file(hubItem(commit, hubLow, reportsOf(home, started).replace(homedir(), '~'))))) : state.hub?.item;
-  const hub = stillLow.length ? { hub: { commit: hubLow.length ? commit : state.hub!.commit, cases: stillLow, ...(hubItemAt ? { item: hubItemAt } : {}) } } : {};
+  // The kept item stands for the cases it names, so a case that falls after it was filed gets an item of its own rather than hiding under one already worked.
+  const named = state.hub?.named ?? state.hub?.cases ?? [];
+  const fresh = hubLow.filter((v) => !named.includes(v.name));
+  const filedNow = fresh.length ? await deps.file(hubItem(commit, fresh, reportsOf(home, started).replace(homedir(), '~'))) : undefined;
+  const hubItemAt = filedNow ?? state.hub?.item;
+  const nowNamed = filedNow ? fresh.map((v) => v.name) : named.filter((n) => stillLow.includes(n));
+  const hub = stillLow.length ? { hub: { commit: hubLow.length ? commit : state.hub!.commit, cases: stillLow, ...(hubItemAt ? { item: hubItemAt, named: nowNamed } : {}) } } : {};
   if (!failed.length) {
     writeState(home, { passed: commit, ...hub });
     return record({ picked: names, verdicts: result.verdicts, outcome: 'passed', usd: result.usd });
