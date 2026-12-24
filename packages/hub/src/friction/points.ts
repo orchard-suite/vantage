@@ -95,13 +95,13 @@ export const BUILTIN: readonly Omit<Point, 'builtin'>[] = [
   {
     slug: 'unheld-dependencies',
     costs: 'Work one item waited on that an agent said only in a conversation, so the hub did not hold it',
-    counted: { from: 'not yet', why: 'the worker does not yet count a wait between two items one run filed, linked after the turn that filed the later one ended' },
+    counted: { from: 'score', measure: MEASURE.lateWait },
     better: 'lower',
     target: null,
     namedBy: 'VAN-3218',
     fixedBy: null,
     scope: null,
-    start: { day: '2026-12-24', value: null, note: 'seen once by hand; a floor, since a dependency nobody wrote down leaves no trace' },
+    start: { day: '2026-12-24', value: null, note: 'a floor: a dependency nobody wrote down leaves no trace, and a wait counts as late only where the hub keeps the conversation\'s turns' },
   },
 ];
 

@@ -177,7 +177,7 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
     }
     await pending.flush(tx);
     // What the write left on a roadmap that wants a fix is told to its writer now, so no finding is left for later (VAN-3195).
-    const shape = await shapeLines(tx, c.p, appended, c.quiet || c.brought);
+    const shape = await shapeLines(tx, c.p, appended, c.quiet || c.brought, actorOf(c.p).run ?? undefined);
     // A worked item moves with its proof, in this same transaction: the item itself, its parent, and whatever names it as proof.
     const moved = await rework(tx, c.p.orgId, [...touched, ...(await dependents(tx, [...touched]))], appended);
     // An insight that an item came from, or that links what it became, is acted on (VAN-3032).

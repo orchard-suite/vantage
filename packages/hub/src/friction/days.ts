@@ -39,6 +39,8 @@ export const MEASURE = {
   sameDay: 'same-day',
   /** How the claims runs made for the person ended. */
   run: 'run',
+  /** Waits linked late (VAN-3218): a wait between two items one conversation filed, linked only after the person had spoken in it again. What had to be done first was not on the hub when the agent's turn ended. */
+  lateWait: 'late-wait',
   /** Each friction point counted from item history or by the judge, by its slug: the count, or the cards the judge said yes to. */
   point: 'point',
   /** Each judged point, by its slug: the cards the judge read. */
@@ -117,6 +119,18 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
       where org_id = $1 and user_id = $2 and sent_back is not null and coalesce(sent_back_at, last_at) >= $4 group by 1`,
     args,
   );
+  // A wait is late when both its items were filed by one conversation, and the person started a turn in it after the later one was filed and before the link. An item's first event is its filing.
+  const lateWaits = await db.query<{ day: string; n: number }>(
+    `select ${DAY('p.at')} as day, count(*)::int as n
+       from ${PERSON} p join item_events l using (position)
+       cross join lateral (select c.run, c.at from item_events c where c.org_id = l.org_id and c.item_id = l.item_id order by c.position limit 1) a
+       cross join lateral (select c.run, c.at from item_events c where c.org_id = l.org_id and c.item_id = l.data->>'target' order by c.position limit 1) b
+      where p.role = 'by' and p.type = 'linked' and p.at >= $4 and l.data->>'rel' = 'waits-on' and a.run is not null and a.run = b.run
+        and exists (select 1 from journal_turns t where t.org_id = $1 and t.user_id = $2 and t.conversation = a.run and not t.woken
+                     and t.started_at > greatest(a.at, b.at) and t.started_at <= l.at)
+      group by 1`,
+    args,
+  );
   // Each point counted from item history, and what the hub's judge read for the person (VAN-3196).
   const pointed: { day: string; part: string; n: number }[] = [];
   const history = await db.query<{ slug: string; counted: HistoryCount }>(`select slug, counted from friction_points where org_id = $1 and counted->>'from' = 'history'`, [orgId]);
@@ -154,6 +168,7 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
   for (const e of ended) out.push({ day: e.day, measure: MEASURE.run, part: e.part, n: e.n });
   for (const r of restarted) out.push({ day: r.day, measure: MEASURE.run, part: 'restarted', n: r.n });
   for (const s of sentBack) out.push({ day: s.day, measure: MEASURE.run, part: 'sent-back', n: s.n });
+  for (const w of lateWaits) out.push({ day: w.day, measure: MEASURE.lateWait, part: '', n: w.n });
   // Asked items by part come from one group that splits steps by kind, so their parts are summed again here.
   return merge(out);
 }

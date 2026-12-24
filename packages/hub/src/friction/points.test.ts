@@ -7,7 +7,7 @@ import { write } from '../text/change.ts';
 import { readThing } from '../text/things.ts';
 import { parseAddress } from '../text/address.ts';
 import { ask } from '../tracking/questions.ts';
-import { put } from '../tracking/write.ts';
+import { link, put } from '../tracking/write.ts';
 import type { JsonAsk } from '../writing/title-judge.ts';
 import { keepHistory } from './days.ts';
 import { readPoints } from './point-reads.ts';
@@ -56,6 +56,17 @@ describe('a friction point', () => {
     expect(await read(ada, 'region-asks')).toContain('today: 1 of 2');
     // Another person reads their own number, never ada's.
     expect(await read(ben, 'filed-by-me')).toContain('today: "0"');
+    // A wait between two items one conversation filed is late only when its person spoke there again before it was linked (VAN-3218).
+    const [count, chart, remind] = [await put(t.ctx, agent, { kind: 'SW', title: 'Count the carts', owner: 'me' }, 'p3'), await put(t.ctx, agent, { kind: 'SW', title: 'Chart the carts', owner: 'me' }, 'p4'), await put(t.ctx, agent, { kind: 'SW', title: 'Send the cart reminder', owner: 'me' }, 'p5')];
+    await link(t.ctx, agent, chart.key, { rel: 'waits-on', target: count.key }, 'w1');
+    await t.ctx.db.query(
+      `insert into journal_turns (id, org_id, user_id, workspace_id, source, conversation, started_at, ended_at, words, chars, woken, areas)
+       select 'turn-2', $1, $2, (select id from workspaces where org_id = $1 limit 1), 'laptop', 'run-1', max(at) + interval '1 microsecond', max(at) + interval '1 microsecond', '', 0, false, '{}' from item_events where org_id = $1`,
+      [ada.orgId, ada.userId],
+    );
+    await link(t.ctx, agent, remind.key, { rel: 'waits-on', target: count.key }, 'w2');
+    await keepHistory(t.ctx.db, ada.orgId, ada.userId, new Date(Date.now() - 86_400_000));
+    expect(await read(ada, 'unheld-dependencies')).toContain('today: "1"');
   });
 
   test('only its writer or a Friction room admin changes it, and a point Vantage ships keeps how it is counted', async () => {

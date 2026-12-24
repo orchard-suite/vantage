@@ -6439,6 +6439,19 @@ for it before or after: the journal keeps what happened, and git keeps
 what changed. An item is filed when a person asks for one ("track this",
 "file it for later"), as guide#writing-an-item says.
 
+**What comes first is a link.** An agent that knows one item must be
+done before another links the later one to it, with why, in the call
+that files it or the moment it learns it (VAN-3218): `{"item": "SW-14",
+"link": {"rel": "waits-on", "target": "SW-12", "why": "The count shows
+whether this worked"}}`. It never tells its person a sequence the hub
+does not hold. A conversation closes, and the item must say what comes
+before it to whoever opens it next: its card names the items it waits
+on, and `SW-14#path` puts them ahead. A write that files an item apart
+from another open item the same run filed (under another parent or
+none, with no link between them) names them in its answer and asks
+which comes first; where neither waits, nothing is owed. Parts of one
+parent are held by its lineup (guide#the-one-order).
+
 **Work taken from the queue** was handed to no session, so the run
 claims and starts the item in one call: the claim keeps two runs off one
 item. Stuck, it asks on the item, never in its reply alone. Where it

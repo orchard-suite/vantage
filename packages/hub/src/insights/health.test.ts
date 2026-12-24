@@ -5,6 +5,7 @@ import { link, move, put } from '../tracking/write.ts';
 import { healthFacts } from './health.ts';
 import { runDetectors } from './run.ts';
 import { findItem } from '../tracking/access.ts';
+import type { Principal } from '../auth/principal.ts';
 import { indexSeams } from '../conflicts/seams.ts';
 import { itemTransaction } from '../tracking/feed.ts';
 import { append, HUB, stateById } from '../tracking/store.ts';
@@ -69,6 +70,15 @@ describe('roadmap health facts', () => {
     expect(titles.some((x) => /waits on roadmap item ".*", which is dropped$/.test(x))).toBe(true);
     expect(titles.some((x) => /^Roadmap item ".*" is planned for now but has no size$/.test(x))).toBe(true);
     expect(titles).toContain('Roadmap has 3 items in now and no order');
+
+    // A run that files two separate items is asked which comes first, at the second write and never the first (VAN-3218).
+    const run: Principal = { ...p, surface: 'mcp', run: 'run-1' };
+    const counted = await put(t.ctx, run, { kind: 'RM', title: 'Count the refunds', owner: 'me', labels: { horizon: 'later' } }, 'apart-1');
+    const cut = await put(t.ctx, run, { kind: 'RM', title: 'Cut the refunds', owner: 'me', labels: { horizon: 'later' }, parent: outcome }, 'apart-2');
+    expect(counted.line).not.toContain('stands apart');
+    expect(cut.line).toContain(`${cut.key} stands apart from ${counted.key} (Count the refunds), which this run also filed`);
+    // A part of the same parent is held by its parent's lineup, and is asked nothing.
+    expect((await put(t.ctx, run, { kind: 'RM', title: 'Refund in one press', owner: 'me', labels: { horizon: 'later' }, parent: outcome }, 'apart-3')).line).not.toContain(`from ${cut.key}`);
   });
 
   test('an item its owner set aside asks nothing of the roadmap', async () => {
