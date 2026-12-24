@@ -54,6 +54,10 @@ describe('a conversation folded from its events', () => {
     expect(tool?.kind === 'tool' && tool.live?.card?.label).toBe('Ask Beacon');
     expect(tool?.kind === 'tool' && tool.live?.steps.map((s) => s.message)).toEqual(['Guard: allowed', 'Page 1']);
     expect(c.early).toEqual({});
+    // A call that waited in line is timed from when the gate began it, never from when the agent asked.
+    const queued = run([{ kind: 'tool.started', turn: 't1', call: 'c2', name: 'mcp__ask-beacon__call', input: {} }, { kind: 'tool.progress', call: 'c2', card }, { kind: 'tool.progress', call: 'c2', step: { message: 'Sent' } }], c);
+    const late = queued.entries.find((e) => e.kind === 'tool' && e.id === 'c2');
+    expect(late?.kind === 'tool' && late.live?.began).toBe(late?.kind === 'tool' && new Date(Date.parse(late.at) + 1000).toISOString());
   });
 
   test('a turn that ends carries what it cost, and a failed one says why until the next turn', () => {
