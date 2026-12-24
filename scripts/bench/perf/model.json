@@ -1,85 +1,84 @@
 {
- "made": "2026-12-23",
- "sources": [
-  {
-   "hours": 720,
-   "personHours": 329,
-   "agentHours": 483
-  },
-  {
-   "hours": 720,
-   "personHours": 324,
-   "agentHours": 483
-  }
- ],
+ "made": "2026-12-24",
+ "source": {
+  "hours": 720,
+  "personHours": 351,
+  "agentHours": 505
+ },
  "person": {
-  "perHour": 117,
-  "peakPerHour": 3433,
-  "burst": 29.3
+  "perHour": 139,
+  "peakPerHour": 1349,
+  "burst": 9.7
  },
  "agent": {
-  "perHour": 613,
-  "peakPerHour": 4903,
-  "burst": 8
+  "perHour": 61,
+  "peakPerHour": 923,
+  "burst": 15.2
  },
  "mix": {
   "today-open": 0,
-  "today": 0.2537,
-  "day": 0.0307,
-  "frame": 0.3182,
-  "inbox": 0.0486,
-  "mine": 0.0017,
-  "space": 0.0446,
+  "today": 0.4072,
+  "day": 0.0369,
+  "frame": 0.212,
+  "inbox": 0.0162,
+  "mine": 0.0005,
+  "space": 0.0632,
   "board": 0,
-  "journal": 0.0761,
+  "journal": 0.0704,
   "insights": 0,
-  "item": 0.0789,
-  "plan": 0.0018,
-  "schedule": 0.0261,
-  "goals": 0.0022,
-  "space-goals": 0.0006,
+  "item": 0.0432,
+  "plan": 0.0001,
+  "schedule": 0.0012,
+  "goals": 0.0037,
+  "space-goals": 0.0009,
   "floor": 0.0001,
   "program": 0,
-  "library": 0.0035,
-  "search": 0.0039,
-  "records": 0.0004,
-  "record": 0.0233,
-  "document": 0.0219,
-  "space-map": 0.0112,
-  "space-settings": 0.0019,
-  "hub": 0.0018,
-  "thumb": 0.0129,
-  "comments": 0.0205,
-  "item-history": 0.0105,
-  "note": 0.0051,
+  "library": 0.0058,
+  "search": 0.0064,
+  "records": 0.0007,
+  "record": 0.0144,
+  "document": 0.0288,
+  "space-map": 0.0174,
+  "space-settings": 0.0033,
+  "hub": 0.0014,
+  "health": 0.0025,
+  "thumb": 0.0158,
+  "comments": 0.0281,
+  "item-history": 0.0152,
+  "note": 0.0044,
   "redraw": 0,
-  "mcp-read": 0.0279,
-  "mcp-find": 0.0153,
-  "mcp-outline": 0.0084,
+  "api-load": 0.0002,
+  "mcp-read": 0.019,
+  "mcp-find": 0.0118,
+  "mcp-outline": 0.0057,
   "mcp-path": 0,
   "mcp-program": 0,
-  "mcp-queue": 0.0001,
-  "mcp-item": 0.0048,
+  "mcp-queue": 0,
+  "mcp-item": 0.0026,
   "mcp-record": 0,
-  "mcp-patch": 0.0116,
-  "api-mine": 0.0372,
-  "api-item-notes": 0.2079,
-  "api-item": 0.3319,
-  "api-text-read": 0.042,
-  "api-move": 0.0008,
-  "api-link": 0.0006,
-  "mcp-claim": 0.0048,
-  "api-order": 0.0023,
-  "api-text-list": 0.0103,
-  "session-beat": 0.1646,
-  "session-pulse": 0.0992,
-  "me-stack": 0.0023,
-  "mcp-read-journal": 0.0187,
-  "mcp-write-journal": 0.0037,
-  "mcp-read-page": 0.0034,
-  "mcp-write-page": 0.0015,
-  "mcp-validate": 0.0008,
+  "mcp-patch": 0.0052,
+  "api-mine": 0.0339,
+  "api-item-notes": 0.2464,
+  "api-item": 0.3466,
+  "api-text-read": 0.0209,
+  "api-move": 0.0006,
+  "api-link": 0.0002,
+  "mcp-claim": 0.0026,
+  "api-order": 0.0014,
+  "api-text-list": 0.0033,
+  "session-beat": 0.204,
+  "session-pulse": 0.0698,
+  "me-stack": 0.002,
+  "mcp-read-journal": 0.0138,
+  "mcp-write-journal": 0.0033,
+  "mcp-read-page": 0.0041,
+  "mcp-write-page": 0.0018,
+  "mcp-validate": 0.001,
   "api-changes": 0
+ },
+ "background": {
+  "jobsMsPerHour": 812424,
+  "loopsMsPerHour": 69007
  },
  "outside": {
   "gate": {
@@ -88,9 +87,12 @@
    "p99": 2500,
    "max": 60001
   },
-  "perDayRead": 108.3
+  "perDayRead": 120
  },
  "database": {
-  "tripMs": 1.13
- }
+  "tripMs": 0.77
+ },
+ "unseen": [
+  "api-link"
+ ]
 }

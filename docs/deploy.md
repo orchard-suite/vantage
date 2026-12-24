@@ -184,6 +184,15 @@ such a query first spends seconds on one that runs in milliseconds. A
 pooler in front of the database must pass `jit` through; one that refuses
 a startup parameter it does not know refuses the hub.
 
+The Health room splits each kind of work's database time into the
+database's own and the trips to it only where the server keeps its own
+statement counters. On a managed server, add `pg_stat_statements` to its
+preloaded libraries and its allowed extensions (on Azure, the server
+parameters `shared_preload_libraries` and `azure.extensions`), then run
+`create extension pg_stat_statements;` in the hub's database as an admin.
+Without it the room says the database keeps no counters, and every split
+reads unread.
+
 What grows and where it stops:
 
 - Observed items are one row each, keyed by source; a run writes only the

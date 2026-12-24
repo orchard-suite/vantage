@@ -64,8 +64,16 @@ interface Moved {
  * null when the database keeps no counters or another process is reading.
  */
 export async function readDbOwn(db: Db, ledger: Ledger): Promise<number | null> {
-  const [kept] = await db.query<{ on: boolean }>("select to_regclass('pg_stat_statements') is not null and coalesce(current_setting('shared_preload_libraries', true), '') like '%pg_stat_statements%' as on");
+  const [kept] = await db.query<{ on: boolean }>("select to_regclass('pg_stat_statements') is not null as on");
   if (!kept?.on) return null;
+  // Whether the library is loaded is asked of the view itself: a managed Postgres lets no ordinary role read shared_preload_libraries.
+  return countersOf(db, ledger).catch((err: unknown) => {
+    if (err instanceof Error && err.message.includes('shared_preload_libraries')) return null;
+    throw err;
+  });
+}
+
+function countersOf(db: Db, ledger: Ledger): Promise<number | null> {
   return db.transaction(async (tx) => {
     const [held] = await tx.query<{ held: boolean }>('select pg_try_advisory_xact_lock($1) as held', [LOCK]);
     if (!held?.held) return null;

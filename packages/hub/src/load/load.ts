@@ -96,8 +96,9 @@ export class Load {
     db: Db,
     private readonly log: Logger,
     metrics: LoadMetrics = createLoadMetrics(),
+    storeMs?: number,
   ) {
-    this.ledger = new Ledger(db, log);
+    this.ledger = new Ledger(db, log, storeMs);
     this.budgets = new Budgets(db, this.ledger, log);
     this.metrics = metrics;
   }
@@ -178,7 +179,7 @@ export class Load {
     this.ledger.note('loop', work.name, { calls: 1, ms: mine, time: mine, peak: mine, errors: failed ? 1 : 0 });
     this.ledger.note('area', 'loops', { calls: 1, ms: mine });
     this.ledger.note('part', `${work.name}\town`, { calls: 1, ms: own });
-    if (work.trips) this.ledger.note('trips', work.name, { calls: work.trips });
+    this.ledger.note('round-trips', work.name, { calls: 1, rows: work.trips });
     this.stack('loops', work.name, 'own', undefined, { calls: 1, ms: Math.max(0, own - steps), rows: 0 });
     this.metrics.part.record(own / 1000, { area: 'loops', part: 'own' });
     this.ledger.slow({ at: new Date(), kind: 'loop', name: work.name, caller: 'hub', ms: mine, ...(failed ? { status: 500 } : {}), parts: this.split(work, mine), statements: busiest(work) });
@@ -372,7 +373,7 @@ export class Load {
       this.metrics.part.record(s.ms / 1000, { area: work.area, part: p });
       rest(p, s);
     }
-    if (work.trips) this.ledger.note('trips', work.name, { calls: work.trips });
+    this.ledger.note('round-trips', work.name, { calls: 1, rows: work.trips });
     const db = work.parts.db;
     if (db.calls) this.ledger.note('pool', work.area, { calls: db.calls, ms: work.parts.pool.ms, extra: work.parts.pool.calls });
     // One `own` per piece of work, so its calls count the work.

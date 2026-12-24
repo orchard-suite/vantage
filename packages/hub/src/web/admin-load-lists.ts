@@ -75,7 +75,7 @@ const PART_WORDS: Record<Part | 'own', string> = { db: 'Database', pool: 'Waitin
 export function splitWords(s: SplitLine): string {
   const of = s.count || 1;
   const parts = ([...PARTS, 'own'] as const).filter((k) => s.parts[k]).sort((a, b) => s.parts[b] - s.parts[a]).map((k) => `${PART_WORDS[k].toLowerCase()} ${took(s.parts[k] / of)}`);
-  const trips = s.trips ? `; ${count(s.trips / of)} trips to the database${s.dbOwn === null ? '' : `, ${took(s.dbOwn / of)} in the database itself and ${took((s.rest ?? 0) / of)} the rest`}` : '';
+  const trips = s.tripPieces ? `; ${count(s.trips / s.tripPieces)} trips to the database${s.dbOwn === null ? '' : `, ${took(s.dbOwn / of)} in the database itself and ${took((s.rest ?? 0) / of)} the rest`}` : '';
   return `${took(s.ms / of)} each${parts.length ? `: ${parts.join(', ')}` : ''}${s.statements ? `; ${count(s.statements / of)} statements, ${count(s.rows / of)} rows` : ''}${trips}`;
 }
 

@@ -34,7 +34,10 @@
  * hub, so two runs read the same rows. The hub runs from this
  * checkout's code in the deployed shape (two web processes and a worker),
  * with the stand-in for mail and calendar beside it (outside.ts), so a
- * Timeline waits as a person's does. It loads the surfaces with 200
+ * Timeline waits as a person's does; the stand-in is the estate's catalog
+ * too, so the catalog push loads the database as it does on the busiest
+ * hub. A run of several levels ends with the hub's jobs and loops beside
+ * the busiest hub's. It loads the surfaces with 200
  * people and their agents (or each level `--people` names), prints each
  * against the bar, and prints last the one line a climb scores: the worst
  * p99, in ms.
@@ -71,7 +74,7 @@ import { totals, type Shape } from '../scenario/shape.ts';
 import { timePages } from './browser.ts';
 import { startHub, type BenchHub } from './hub-process.ts';
 import { manifestOf, type Manifest } from './perf/manifest.ts';
-import { runBench, subjects } from './perf/run.ts';
+import { runBench, STORE_MS, subjects } from './perf/run.ts';
 import { printTraces, traceSurfaces } from './perf/trace.ts';
 import { delayFor, startRelay, tripMs, type Relay } from './relay.ts';
 
@@ -274,7 +277,7 @@ async function main(): Promise<number> {
   relay = await startRelay(server, d.delayMs);
   log(`relay: ${d.delayMs} ms added to each trip; a trivial statement takes ${(await tripMs(relay.url)).toFixed(2)} ms through it, ${d.directMs.toFixed(2)} ms straight${Number.isNaN(d.busiestMs) ? '' : `, ${d.busiestMs} ms on the busiest hub`}`);
   const tracing = args.includes('--trace');
-  const hub = await startHub(relay.url, { ...ENV, ...(tracing ? { LOAD_TRACE: '1' } : {}), OUTSIDE_TOKEN, JOB_RUNNER: JSON.stringify({ events: `${outside}/v1/events`, token: 'env:OUTSIDE_TOKEN', gate: outside }) }, undefined, { webs: 2, database: RUN, files: FILES, straight: server });
+  const hub = await startHub(relay.url, { ...ENV, ...(tracing ? { LOAD_TRACE: '1' } : {}), OUTSIDE_TOKEN, LOAD_STORE_MS: String(STORE_MS), JOB_RUNNER: JSON.stringify({ events: `${outside}/v1/events`, token: 'env:OUTSIDE_TOKEN', gate: outside }), CATALOG_PUSH: JSON.stringify({ url: `${outside}/catalog`, token: 'env:OUTSIDE_TOKEN' }) }, undefined, { webs: 2, database: RUN, files: FILES, straight: server });
   hubs.push(hub);
   try {
     const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
@@ -299,10 +302,13 @@ async function main(): Promise<number> {
       only: args.includes('--only') ? opt('only', '').split(',') : undefined,
       statements: false,
       redrawsPerMinute: 1,
-      quick: true,
+      background: levels.length > 1,
       log,
     });
-    if (args.includes('--json')) writeFileSync(opt('json', 'speed.json'), JSON.stringify(result, null, 1));
+    // What the stand-in served: each Timeline's calls to mail and calendar, the waits it drew, and the catalog push's calls.
+    const seen = (await (await fetch(`${outside}/stats`)).json()) as { sessions: number; callsPerSession: { p50: number; p95: number; max: number }; waits: { n: number; p50: number; p95: number; p99: number; max: number }; catalog: number };
+    log(`the stand-in: ${seen.sessions} Timeline reads at ${seen.callsPerSession.p50} calls each (p95 ${seen.callsPerSession.p95}), waits p50/p95/p99 ${seen.waits.p50}/${seen.waits.p95}/${seen.waits.p99} ms, ${seen.catalog} catalog push calls`);
+    if (args.includes('--json')) writeFileSync(opt('json', 'speed.json'), JSON.stringify({ ...result, outside: seen }, null, 1));
     // A failed load is often a fast one, so a surface with a failed load counts at its slowest load.
     const worst = (t: (typeof result.timings)[number]): number => (t.errors > 0 ? t.max : t.p99);
     const failed = result.timings.filter((t) => t.errors > 0);

@@ -125,7 +125,7 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   if (LIMITED.has(cmd) && hubTotal(config.DB_CORES, config.DB_PROCESSES) > most) log.warn('db.shares.over', { cores: config.DB_CORES, processes: config.DB_PROCESSES, connections: hubTotal(config.DB_CORES, config.DB_PROCESSES), most });
   const primary = connectPostgres(config.DATABASE_URL, log, pool);
   // The ledger stores through the database as it is, so storing it is never counted as work (VAN-3107).
-  const load = new Load(primary, log);
+  const load = new Load(primary, log, undefined, config.LOAD_STORE_MS);
   const db = measuredDb(primary, load);
   // A command that runs once reads what it has just written, which a replica may not hold yet; it reads through the primary.
   const dbRead = config.DATABASE_READ_URL && !ONCE.has(cmd) ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, pool), load, true) : db;
