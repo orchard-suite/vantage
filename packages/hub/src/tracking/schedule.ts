@@ -131,16 +131,20 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   const visOrders = visibleWhere(reach, 2);
   const today = startOfToday();
   const [items, done, orders, kindRows, runs, limit] = await Promise.all([
+    // The open work, then its claims, waits, and what it frees, each read once for the whole set, never once an item.
     ctx.dbRead.query<ItemRead>(
-      `select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, i.labels ->> 'horizon' as horizon, i.parent_id,
-              w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
-              (select max(c.at) from item_events c where c.item_id = i.id and c.type = 'claimed') as claimed_at,
-              i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked,
-              (select array_agg(${WAIT_NAME}) from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT}) as waits,
-              (select count(*)::int from item_links l join items x on x.id = l.item_id join item_kinds xk on xk.id = x.kind_id
-                where l.target = i.id and l.rel = 'waits-on' and x.class in ('not-started', 'in-progress') and coalesce(xk.root, '') <> 'order') as frees
-         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
-        where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${WORK_ROOT} and ${vis.sql}`,
+      `with its as materialized (
+         select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, i.labels ->> 'horizon' as horizon, i.parent_id,
+                w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
+                i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked
+           from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+          where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${WORK_ROOT} and ${vis.sql}),
+       claims as (select c.item_id, max(c.at) as at from item_events c where c.item_id in (select id from its) and c.type = 'claimed' group by 1),
+       waits as (select l.item_id, array_agg(${WAIT_NAME}) as names from ${WAIT_LINKS} l where l.item_id in (select id from its) and ${OPEN_WAIT} group by 1),
+       frees as (select l.target, count(*)::int as n from item_links l join items x on x.id = l.item_id join item_kinds xk on xk.id = x.kind_id
+                  where l.target in (select id from its) and l.rel = 'waits-on' and x.class in ('not-started', 'in-progress') and coalesce(xk.root, '') <> 'order' group by 1)
+       select its.*, claims.at as claimed_at, waits.names as waits, coalesce(frees.n, 0) as frees
+         from its left join claims on claims.item_id = its.id left join waits on waits.item_id = its.id left join frees on frees.target = its.id`,
       [p.orgId, spaces, ...vis.params],
     ),
     ctx.dbRead.query<{ key: string; title: string; workspace: string; workspace_id: string; scope: string | null; run: string | null; release: string | null }>(

@@ -4046,7 +4046,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a page that shows where one item stands reads its row by its key.
   A query compiles to plain conditions where it can: a filter that must
   hold twice, or not one of none, is written as itself, so the space or
-  the keys it names stay conditions an index answers.
+  the keys it names stay conditions an index answers. The open work tree
+  a lineup, an item page, Orchestrate, and an agent's path and queue
+  draw comes from the kept items above each item by index, once a
+  request, with each kind from the facts every process holds; its waits,
+  and the schedule's claims, waits, and what each item frees, are read
+  once for the whole set, never once an item.
 - **One loader for each request.** Code asks a request's loader for a
   thing by its id, for the spaces the reader may open, and for the other
   reads many parts of a page share (VAN-3123). The loader answers each

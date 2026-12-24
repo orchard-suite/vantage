@@ -26,7 +26,9 @@ import type { Db } from '../db/db.ts';
 import type { AppContext } from '../context.ts';
 import { personLabels } from '../auth/people.ts';
 import { agentLabels } from '../auth/agents.ts';
-import { kindById, type KindDef } from './kinds.ts';
+import type { KindDef } from './kinds.ts';
+import { KEPT } from './item-facts.ts';
+import { once } from '../load/loader.ts';
 import { kinds } from '../shared/facts.ts';
 import { horizonOf } from './rank.ts';
 import { ASKED, DATE_WAIT } from './facts.ts';
@@ -108,18 +110,41 @@ export interface Node {
 
 /**
  * Every open item of these kinds' trees: each top of the kinds, and every
- * open part under one, of any kind. Their open waits are read once for the
- * whole tree, by `WAITS`'s rule, never once an item.
+ * open part under one, of any kind. The open items under the tops come by
+ * index from the kept items above each item (VAN-3123 point 1), a few more
+ * than the tree holds (an open part under a closed one), which `laidOut`
+ * leaves out; until the facts are first kept, the tree is walked. Their
+ * open waits are read and grouped once for the whole tree, by `WAITS`'s
+ * rule, never once an item.
  */
-const TREE = `with recursive t(id) as (
-    select i.id from items i where i.org_id = $1 and i.kind_id = any($2::text[]) and i.parent_id is null and i.class in ('not-started', 'in-progress')
-    union all select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress')),
-  open_waits as materialized (select l.item_id, ${WAIT_NAME} as name from ${WAIT_LINKS} l where l.item_id in (select id from t) and ${OPEN_WAIT})
-  select i.id, i.parent_id, i.key, i.title, i.state, i.class, i.kind_id, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
+const TREE = `with recursive tops(id) as (select i.id from items i where i.org_id = $1 and i.kind_id = any($2::text[]) and i.parent_id is null and i.class in ('not-started', 'in-progress')),
+  walked(id) as (select id from tops where not ${KEPT} union all select c.id from items c join walked on c.parent_id = walked.id where not ${KEPT} and c.class in ('not-started', 'in-progress')),
+  t(id) as (select id from tops union select id from walked
+    union select a.item_id from item_above a join items c on c.id = a.item_id where ${KEPT} and a.above_id in (select id from tops) and c.class in ('not-started', 'in-progress')),
+  open_waits as (select n.item_id, array_agg(n.name order by n.name) as names from (select l.item_id, ${WAIT_NAME} as name from ${WAIT_LINKS} l where l.item_id in (select id from t) and ${OPEN_WAIT}) n group by 1)
+  select i.id, i.parent_id, i.key, i.title, i.state, i.class, i.kind_id, ws.slug as workspace,
     i.labels ->> 'horizon' as horizon, i.rank, i.updated_at, exists (select 1 from items c where c.parent_id = i.id) as parts, i.holders,
-    case when i.claim_until > now() then i.claim_agent end as claim_agent, (${DATE_WAIT} or exists (select 1 from open_waits o where o.item_id = i.id)) as blocked, ${ASKED} as asked,
-    coalesce((select array_agg(o.name order by o.name) from open_waits o where o.item_id = i.id), '{}') as waits
-  from items i where i.id in (select id from t)`;
+    case when i.claim_until > now() then i.claim_agent end as claim_agent, (${DATE_WAIT} or ow.names is not null) as blocked, ${ASKED} as asked,
+    coalesce(ow.names, '{}') as waits
+  from items i left join workspaces ws on ws.id = i.workspace_id left join open_waits ow on ow.item_id = i.id where i.id in (select id from t)`;
+
+/** What the tree reads, so a request that wrote one of them reads it again. */
+const TREE_READS = ['items', 'item_rows', 'item_links', 'item_above', 'item_facts', 'workspaces'];
+
+/** The items the tree holds: each top, and each item whose parent it holds, so an open part under a closed one is left out. */
+function inTree(found: readonly Node[]): Node[] {
+  const byId = new Map(found.map((n) => [n.id, n]));
+  const memo = new Map<string, boolean>();
+  const holds = (n: Node, seen: Set<string>): boolean => {
+    const known = memo.get(n.id);
+    if (known !== undefined) return known;
+    const parent = n.parent_id ? byId.get(n.parent_id) : undefined;
+    const yes = !n.parent_id || (parent !== undefined && !seen.has(parent.id) && holds(parent, seen.add(n.id)));
+    memo.set(n.id, yes);
+    return yes;
+  };
+  return found.filter((n) => holds(n, new Set()));
+}
 
 /** Place: rank byte by byte, an item with none after the ranked; then newest first, then key, as every list shows them (rank.ts). */
 function byPlace(a: Node, b: Node): number {
@@ -138,9 +163,12 @@ export interface Laid {
 
 /** The initiatives of these kinds, in the lineup, each with its items laid out; the path to an item reads the same lines. */
 export async function laidOut(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ streams: Laid[]; defs: Map<string, KindDef | undefined>; nodes: Node[] }> {
-  const nodes = kindIds.length ? await db.query<Node>(TREE, [orgId, [...kindIds]]) : [];
-  const defs = new Map<string, KindDef | undefined>();
-  for (const k of new Set(nodes.map((n) => n.kind_id))) defs.set(k, (await kindById(db, k))?.definition);
+  const ids = [...new Set(kindIds)].sort();
+  // Read once a request: the item page and a roadmap drawn twice ask for the same tree.
+  const found = ids.length ? await once(`tree\n${orgId}\n${ids.join(',')}`, TREE_READS, () => db.query<Node>(TREE, [orgId, ids])) : [];
+  const nodes = inTree(found);
+  const held = await kinds(db, orgId);
+  const defs = new Map<string, KindDef | undefined>([...new Set(nodes.map((n) => n.kind_id))].map((k) => [k, held.byId.get(k)?.definition]));
   const horizon = (n: Node): number => {
     const def = defs.get(n.kind_id);
     const at = ((def && horizonOf(def)) ?? []).indexOf(n.horizon ?? '');
