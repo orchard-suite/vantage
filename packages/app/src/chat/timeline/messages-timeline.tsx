@@ -171,7 +171,7 @@ function content(row: TimelineRow, onToggleFold: OnToggleFold, conversationId: s
     case 'act':
       return <HeldActRow row={row} />;
     case 'tool-card':
-      return <ToolCardRow row={row} />;
+      return <ToolCardRow row={row} conversationId={conversationId} />;
     case 'turn-fold':
       return <TurnFoldRow row={row} onToggle={(turn) => onToggleFold(turn, row.id)} />;
     case 'attempt-fold':

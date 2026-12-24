@@ -67,7 +67,7 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
 
   return (
     <div className="fills">
-      <ToastProvider>
+      <ToastProvider active={id}>
         <div ref={size.rowRef} className="flex min-h-0 flex-1">
           {/* Hidden, never unmounted: the list's keys work while it is out of sight. */}
           <aside {...workspaceAreaProps('sidebar', 0, 'Conversations')} hidden={!shell.listOpen} className={cn('hidden w-64 shrink-0 outline-none', shell.listOpen && 'md:flex')}>

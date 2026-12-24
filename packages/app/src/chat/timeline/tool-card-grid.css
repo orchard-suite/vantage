@@ -1,0 +1,387 @@
+/*
+ * A live card's datasets (ORC-0085): one answer's rows in Orrery's grid, the
+ * workbook of every answer, and the drawer of every row. Every color,
+ * radius, shadow, and motion value is a token.
+ */
+
+/* An answer's rows as one dataset, in Orrery's grid. */
+.tc-ds {
+  --oui-chip-ink: 58%;
+  border-top: 1px solid var(--line);
+  background: var(--raise);
+}
+.tc-bd > .tc-ds {
+  border-top: 0;
+}
+.tc-rb > .tc-ds {
+  margin: 4px -12px 0 -42px;
+  border-bottom: 1px solid var(--line);
+}
+.tc-dsh {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-s);
+  color: var(--muted);
+  min-height: 36px;
+}
+.tc-dsh b {
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.tc-tools {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.tc-tb,
+.tc-btn {
+  text-decoration: none;
+}
+.tc-tb {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: var(--r-s);
+  color: var(--ink2);
+  font-size: var(--fs-s);
+  white-space: nowrap;
+}
+.tc-tb:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.tc-tb svg {
+  flex: none;
+  color: var(--muted);
+}
+.tc-tb[aria-expanded='true'] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.tc-tb[aria-expanded='true'] svg {
+  color: var(--accent-ink);
+}
+.tc-guard {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-s);
+  color: var(--muted);
+}
+.tc-guard svg {
+  flex: none;
+}
+.tc-rq {
+  padding: 10px 10px 10px 42px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--panel);
+}
+.tc-og {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.tc-og .oui-scroll {
+  border: 0;
+  border-radius: 0;
+}
+.tc-og .oui-td {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+.tc-og .oui-group .oui-td {
+  overflow: visible;
+}
+.tc-og .oui-head-title {
+  font-size: inherit;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+/* A header's words sit over its cells': the same padding, at the same edge. */
+.tc-og .tc-hp,
+.tc-og .tc-th.oui-head-button {
+  display: flex;
+  padding: 6px 10px;
+}
+.tc-og .oui-end .tc-hp {
+  justify-content: flex-end;
+}
+.tc-og .oui-td:first-child,
+.tc-og .oui-th:first-child > * {
+  padding-left: 12px;
+}
+.tc-og.tc-over::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 40px;
+  pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--raise));
+}
+.tc-og.tc-over.tc-end::after {
+  display: none;
+}
+.tc-og .tc-code-cell {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.tc-og .tc-nil {
+  color: var(--muted);
+  font-style: italic;
+}
+.tc-dsf {
+  border-top: 1px solid var(--line);
+  padding: 8px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: color-mix(in srgb, var(--sunken) 40%, var(--raise));
+  font-size: var(--fs-s);
+  color: var(--muted);
+}
+.tc-dsf b {
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.tc-sprt {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+.tc-spr {
+  display: grid;
+  grid-template-columns: minmax(64px, 96px) minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: center;
+  font-size: var(--fs-xs);
+}
+.tc-spr .tc-nm {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tc-keys {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: -2px;
+}
+.tc-keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.tc-keys i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.tc-keys em {
+  font-style: normal;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
+.tc-every {
+  font-size: var(--fs-xs);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.tc-every .tc-sep {
+  margin: 0 6px 0 0;
+}
+.tc-every b {
+  font-weight: 500;
+  color: var(--ink2);
+}
+
+/* One workbook for the whole run. */
+.tc-wb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px 10px 42px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-s);
+  color: var(--muted);
+}
+.tc-wb .tc-wbt {
+  flex-basis: 100%;
+}
+.tc-wb .tc-wbt b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.tc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--line2);
+  background: var(--raise);
+  color: var(--ink);
+  font-size: var(--fs-s);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tc-btn:hover {
+  background: var(--hover);
+}
+.tc-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.tc-btn.tc-pri {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.tc-btn svg {
+  flex: none;
+}
+.tc-btn.tc-ic {
+  padding: 0 8px;
+}
+.tc-said {
+  font-size: var(--fs-s);
+  color: var(--muted);
+}
+.tc-said a {
+  color: var(--accent-ink);
+}
+
+/* The drawer over the chat: every row of one answer. */
+.tc-drawer-back {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: var(--scrim);
+}
+.tc-drawer {
+  position: absolute;
+  inset: 0;
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  background: var(--panel);
+  color: var(--ink2);
+  font-size: var(--fs-m);
+  outline: none;
+}
+.tc-drh {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.tc-drh .tc-k {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tc-drh h4 {
+  margin: 0;
+  font-size: var(--fs-l);
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+  grid-column: 1;
+}
+.tc-drh .tc-x {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: start;
+  color: var(--muted);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-s);
+}
+.tc-drh .tc-x:hover {
+  background: var(--hover);
+}
+.tc-drh .tc-sub2 {
+  grid-column: 1 / 3;
+  font-size: var(--fs-s);
+  color: var(--muted);
+}
+.tc-dra {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+/* The rows fill the drawer's height, and its foot stays under them; a short drawer scrolls as a whole. */
+.tc-drb {
+  flex: 1 0 auto;
+  padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tc-drb .tc-ds {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ml);
+  overflow: hidden;
+}
+.tc-drb .tc-og {
+  flex: 1 1 0;
+  min-height: 280px;
+}
+.tc-th {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.oui-end .tc-th {
+  justify-content: flex-end;
+}
+.tc-th svg {
+  flex: none;
+}
+.tc-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -95,6 +95,8 @@ describe("Sprout's routes", () => {
       [`${SPROUT_API}/${c.id}/send`, 'POST', { type: 'send', text: 'hi' }],
       [`${SPROUT_API}/${c.id}/send`, 'POST', { type: 'stop' }],
       [`${SPROUT_API}/${c.id}/events`, 'GET', undefined],
+      [`${SPROUT_API}/${c.id}/rows.xlsx?call=toolu_1`, 'GET', undefined],
+      [`${SPROUT_API}/${c.id}/rows/save`, 'POST', { calls: ['toolu_1'] }],
       [`${SPROUT_API}/${c.id}`, 'DELETE', undefined],
     ] as const)
       expect([path, method, (await h.call(GRACE, path, method, body)).status]).toEqual([path, method, 404]);

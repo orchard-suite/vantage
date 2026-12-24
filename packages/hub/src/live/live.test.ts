@@ -10,6 +10,8 @@ import { personPrincipal } from '../models/desk.ts';
 import { keepAct, settleAct, untoldActs } from '../sprout/acts.ts';
 import { SPROUT_AGENT } from '../sprout/principal.ts';
 import { SHARED_HOST } from '../sprout/hosts.ts';
+import { rowsPath } from '../sprout/paths.ts';
+import { excelText } from '../../../office/src/xlsx.ts';
 import { append, createConversation, eventsAfter } from '../sprout/store.ts';
 import { checkTool } from './check.ts';
 import { HELD, type Hold, type Holding } from './held.ts';
@@ -340,6 +342,12 @@ describe("a person's live session", () => {
     expect((await tell(c.id, reader, { step: { message: 'Sent', preview: { columns: ['id'], rows: null } } })).status).toBe(400);
     expect((await tell(c.id, reader, { card })).status).toBe(200);
     expect((await tell(c.id, reader, { step: { message: 'First rows', rows: 2, masked: ['email'], preview: { columns: ['id', 'email'], rows: [[1, null]] } } })).status).toBe(200);
-    expect((await eventsAfter(t.ctx.db, c.id, 0, 100)).filter((e) => e.kind === 'tool.progress')).toMatchObject([{ call: 'toolu_1', card }, { call: 'toolu_1', step: { message: 'First rows', rows: 2 } }]);
+    // Every row the answer held is kept once, and its person takes them as an Excel file, a sheet named for what the call asked.
+    const result = { columns: ['id', 'email'], rows: [[1, null], ['007', 'cy@example.com']], more: true };
+    expect((await tell(c.id, reader, { result })).status).toBe(200);
+    expect((await eventsAfter(t.ctx.db, c.id, 0, 100)).filter((e) => e.kind === 'tool.progress')).toMatchObject([{ call: 'toolu_1', card }, { call: 'toolu_1', step: { message: 'First rows', rows: 2 } }, { call: 'toolu_1', result }]);
+    const file = await t.app.request(`${rowsPath(c.id, ['toolu_1'])}`, { headers: bob.headers });
+    expect([file.status, file.headers.get('content-disposition')]).toEqual([200, "attachment; filename*=UTF-8''Open%20orders.xlsx"]);
+    expect(excelText(new Uint8Array(await file.arrayBuffer())).text).toBe("## Open orders\nA1: id\nB1: email\nA2: 1\nA3: '007\nB3: cy@example.com");
   });
 });

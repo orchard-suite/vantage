@@ -16,3 +16,8 @@ export const transcriptPath = (conversationId: string): string => `${SPROUT_API}
 
 /** Where the cards a turn's things hold for the person are read, as they stand now (turn-things.ts). */
 export const cardsPath = (conversationId: string, turn: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/cards?turn=${encodeURIComponent(turn)}`;
+
+/** Where the rows a conversation's live cards answered are read as one Excel file, a sheet for each call named (ORC-0085). */
+export const rowsPath = (conversationId: string, calls: readonly string[]): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/rows.xlsx?${calls.map((c) => `call=${encodeURIComponent(c)}`).join('&')}`;
+/** Where that Excel file is saved into the person's own files. */
+export const rowsSavePath = (conversationId: string): string => `${SPROUT_API}/${encodeURIComponent(conversationId)}/rows/save`;
