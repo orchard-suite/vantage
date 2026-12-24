@@ -46,6 +46,7 @@ import { relatedOf, type Related } from './related.ts';
 import { mirrorFields, mirroredSource, type ItemSource, type MirrorFields } from './mirrored.ts';
 import type { Grade } from './grade.ts';
 import { hasFact } from './facts.ts';
+import { unmadeList } from './projects.ts';
 import { READINESS_SQL } from './item-facts.ts';
 import { releaseField, releaseOf, type releaseUnder, showcaseLine } from './showcase-rules.ts';
 import type { Shot } from './showcase-shape.ts';
@@ -548,7 +549,7 @@ export async function filesOf(ctx: AppContext, f: Found): Promise<{ id: string; 
 export async function describeKind(ctx: AppContext, p: Principal, prefix: string): Promise<{ kind: KindRow; counts: Record<string, number> }> {
   const kind = await kindNamed(ctx.db, p.orgId, prefix);
   const reach = await reachOf(ctx, p);
-  if (!kind) throw badRequest(`no kind ${prefix}`);
+  if (!kind) throw badRequest(unmadeList(prefix) ?? `no kind ${prefix}`);
   const counts = (await find(ctx, p, { kinds: [kind.address], countBy: 'state' }, reach)).counts ?? {};
   if (!reach.roles.has(kind.workspace_id) && !Object.keys(counts).length) throw badRequest(`no kind ${prefix}`);
   return { kind, counts };

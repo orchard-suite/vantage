@@ -4828,8 +4828,9 @@ the item that replaced it.
   waits on. Not shaped yet: parts short of the approval their type
   draws. Its head line counts each, and the work already held or stale.
   A plan's `SW-40#frontier` is its graph (VAN-3211): its work is the
-  items planned in it, in the plan's order. Now is what starts at once
-  when it runs, each with a builder of its own. Each wait says who set
+  items planned in it, in the plan's order, each with the epic it sits
+  in (`in SW-3`), whose design says what it needs. Now is what starts
+  at once when it runs, each with a builder of its own. Each wait says who set
   it when no person did (`the hub`, `an agent`) and its one line of
   why. A wait on open work outside the plan says so, with both fixes:
   add that work to the plan, or start past it. Two items that can
@@ -7384,7 +7385,9 @@ A change a background run may not make alone is a proposal, and so is a
 change a person puts before others to accept (their manager, a team),
 which you may draft for them: an item of a type built on the shipped
 `proposal` (`kind: { name: Proposals, base: proposal }`). Filing and changing one is always open to you, under any
-policy.
+policy. Write it to `<space>/work/proposals`: a space with none yet
+gets its Proposals list with the first one written there (VAN-3201),
+so an outline that finds no list is no reason to look elsewhere.
 
 - Its body holds the changes in a `proposal` block, with a reason and
   the addresses of the evidence:

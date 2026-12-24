@@ -25,7 +25,7 @@ import { UNCLAIMED, WAITS } from './facts.ts';
 import { linkText } from './links.ts';
 import { builderTakes } from './order-items.ts';
 import { isPlan } from './plans.ts';
-import { find, type Row } from './read.ts';
+import { find, FIND_LIMIT, type Row } from './read.ts';
 import { OPEN_WAIT, STALE, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 
 /** The most rows each list of a frontier shows; a longer one says how many it leaves out. */
@@ -50,7 +50,8 @@ const candidates = (plan: boolean): string => `${plan ? PLANNED : UNDER},
   tree as (select i.id from items i where i.id in (select id from t) and i.id <> $1 and i.class not in ('done', 'parked')),
   beyond as (select w.id from item_links l join items w on w.id = l.target where (l.item_id in (select id from tree) or l.item_id = $1) and l.rel = 'waits-on' and w.class not in ('done', 'parked') and w.id not in (select id from t))
   select i.id, i.key, k.root, i.id in (select id from tree) as inside, ${UNCLAIMED} as unclaimed, ${STALE} as stale, ${WAITS} as blocked, ${UNSHAPED} as unshaped, i.plan_rank as rank,
-    ${plan ? 'false' : "exists (select 1 from items c where c.parent_id = i.id and c.class not in ('done', 'parked'))"} as parent, ${OPEN_WAITS} as waits
+    ${plan ? 'false' : "exists (select 1 from items c where c.parent_id = i.id and c.class not in ('done', 'parked'))"} as parent, ${OPEN_WAITS} as waits,
+    ${plan ? '(select x.key from items x where x.id = i.parent_id)' : 'null'} as epic
   from items i join item_kinds k on k.id = i.kind_id where i.id in (select id from tree union select id from beyond)`;
 
 /** Each open wait an item wrote itself, with the newest event that set it: who, and the one line of why. */
@@ -75,11 +76,15 @@ interface Candidate {
   readonly unshaped: boolean;
   readonly parent: boolean;
   readonly waits: readonly string[];
+  /** In a plan: the key of the epic the item sits in, whose design says what it needs. */
+  readonly epic: string | null;
 }
 
 export interface FrontierRow {
   readonly row: Row;
   readonly url: string;
+  /** In a plan: the epic it sits in, when the reader may see it. */
+  readonly epic?: string;
 }
 
 /** One open wait, as the graph says it. */
@@ -129,7 +134,10 @@ export async function frontierOf(ctx: AppContext, p: Principal, f: Found, max: n
   // A plan reads in the order its person and the hub gave it; anything else by key.
   const inOrder = (a: Candidate, b: Candidate): number => (plan && a.rank !== b.rank ? (a.rank === null ? 1 : b.rank === null ? -1 : a.rank < b.rank ? -1 : 1) : byKey(a, b));
   const visible = all.filter((c) => seen.has(c.key)).sort(inOrder);
-  const at = (c: Candidate): FrontierRow => ({ row: seen.get(c.key)!, url: itemLink(ctx, seen.get(c.key)!.workspace, c.key) });
+  // An epic the reader may not see is left unnamed.
+  const named = [...new Set(visible.flatMap((c) => (c.epic ? [c.epic] : [])))];
+  const epics = new Set(named.length ? (await find(ctx, p, { keys: named, limit: FIND_LIMIT })).rows.map((r) => r.key) : []);
+  const at = (c: Candidate): FrontierRow => ({ row: seen.get(c.key)!, url: itemLink(ctx, seen.get(c.key)!.workspace, c.key), ...(c.epic && epics.has(c.epic) ? { epic: c.epic } : {}) });
   // An item frees another when it is that one's last open blocker.
   const frees = (key: string): number => visible.filter((c) => c.inside && c.waits.length === 1 && c.waits[0] === key).length;
   // A running plan starts every item of its own that waits on nothing and nobody holds, shaped or not; a tree offers what is ready to pick up.
@@ -206,7 +214,7 @@ function waitText(plan: string, item: string, w: WaitOn): string {
   return notes.length ? `${w.name} (${notes.join('; ')})` : w.name;
 }
 
-const line = (x: FrontierRow): string => `${x.row.key} ${x.row.title}; ${x.row.state}; owner ${x.row.owner ?? 'none'}; ${x.url}`;
+const line = (x: FrontierRow): string => `${x.row.key} ${x.row.title}; ${x.row.state}; owner ${x.row.owner ?? 'none'}${x.epic ? `; in ${x.epic}` : ''}; ${x.url}`;
 
 /** The `#frontier` read. */
 export function frontierText(f: Frontier): string {
