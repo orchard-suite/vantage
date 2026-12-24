@@ -147,3 +147,21 @@ export async function runKeyPrincipal(ctx: AppContext, req: Request): Promise<Pr
   // The person's own reach and no role above it: a key never carries an admin's or a reader's sight.
   return { userId: person.userId, orgId: person.orgId, subject: person.subject, teamIds: person.teamIds, surface: 'api', via: 'token', agent: { id: agent.id, label: agentLabel(agent) }, run };
 }
+
+/**
+ * Marks the session's run as one its instructions reached: the run the
+ * key speaks on, else the run a person's own sign-in names in its header.
+ * Only the caller's own run is marked; one the hub has not seen yet is
+ * kept now, for its first report to join. Answers the run, or undefined
+ * when the caller named none.
+ */
+export async function markStacked(ctx: AppContext, p: Principal, req: Request): Promise<string | undefined> {
+  const run = p.run ?? req.headers.get(RUN_HEADER)?.trim();
+  if (!run || !RUN.test(run)) return undefined;
+  await ctx.db.query(
+    `insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, stacked) values ($1, $2, $3, $4, now(), now(), 0, true)
+       on conflict (org_id, id) do update set stacked = true where runs.user_id is not distinct from excluded.user_id`,
+    [p.orgId, run, p.userId, p.agent?.id ?? null],
+  );
+  return run;
+}

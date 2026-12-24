@@ -6671,7 +6671,9 @@ persona, then their standing instructions). Each part carries its
 version, so a session can say which it ran.
 
 On a laptop, the plugin's session-start hook reads your stack from the
-hub you are signed in to, in two parts. The estate's layer and yours are
+hub your sessions reach, in two parts. It needs only a shell and `curl`:
+it signs in as your session's own connection does, so a laptop with
+nothing installed hears its instructions. The estate's layer and yours are
 alike for every session: they are the whole of your user memory file
 (`~/.claude/CLAUDE.md`), with the machine's facts the estate generates on
 top (the file `VANTAGE_MACHINE_FACTS` names). Nothing in it is written by
@@ -6692,8 +6694,7 @@ part too long for a hook to hand over (9,000 characters) is named by its
 path, to read whole. Then one line: the version, or how old the copy is
 when the hub does not answer. When it says your memory's part changed
 since the session loaded it, read that file: it replaces what was
-loaded. `vantage stack [--space <slug>] [--into <file>]` does the same by
-hand.
+loaded.
 
 #### Its model
 

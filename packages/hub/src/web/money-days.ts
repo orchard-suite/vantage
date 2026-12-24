@@ -110,7 +110,8 @@ export interface Line {
   /** What the person's machines sent Tally. */
   readonly mach: Map<string, number>;
   readonly rep: Map<string, number>;
-  readonly runs: Map<string, { runs: number; priced: number }>;
+  /** Each day's agent starts: how many, how many sent a cost, and how many started without their instructions. */
+  readonly runs: Map<string, { runs: number; priced: number; unstacked: number }>;
 }
 
 const sum = (m: ReadonlyMap<string, number>): number => [...m.values()].reduce((s, v) => s + v, 0);
@@ -151,7 +152,7 @@ export function linesOf(f: MoneyFacts, keys: readonly GatewayKey[], machines: re
     const l = line(d.person, byId.get(d.person)?.name ?? 'A person', d.person);
     const rep = read ? d.metered : d.usd;
     if (rep > 0) l.rep.set(d.day, rep);
-    if (d.runs) l.runs.set(d.day, { runs: d.runs, priced: d.priced });
+    if (d.runs) l.runs.set(d.day, { runs: d.runs, priced: d.priced, unstacked: d.unstacked });
   }
   const order = (a: Line, b: Line): number => usedOf(b) - usedOf(a) || machOf(b) - machOf(a) || repOf(b) - repOf(a) || a.name.localeCompare(b.name);
   return [...[...people.values()].sort(order), ...apps.sort(order)];
@@ -226,9 +227,9 @@ export function ranGrid(lines: readonly Line[], days: readonly string[]): Grid {
       name: l.name,
       total: whole(repOf(l)),
       cells: days.map((d) => {
-        const r = l.runs.get(d) ?? { runs: 0, priced: 0 };
+        const r = l.runs.get(d) ?? { runs: 0, priced: 0, unstacked: 0 };
         const rep = l.rep.get(d) ?? 0;
-        return { tone: rep > 0 ? 'rep' : r.runs ? 'ran' : '', title: r.runs || rep ? `${dayName(d)}: ${r.runs} agent ${r.runs === 1 ? 'start' : 'starts'}, ${r.priced} sent a cost${rep ? `, ${whole(rep)}` : ''}` : `${dayName(d)}: no agent work` };
+        return { tone: rep > 0 ? 'rep' : r.runs ? 'ran' : '', title: r.runs || rep ? `${dayName(d)}: ${r.runs} agent ${r.runs === 1 ? 'start' : 'starts'}, ${r.priced} sent a cost${r.unstacked ? `, ${r.unstacked} started without their instructions` : ''}${rep ? `, ${whole(rep)}` : ''}` : `${dayName(d)}: no agent work` };
       }),
     })),
     legend: [

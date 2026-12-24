@@ -6,9 +6,10 @@ export { beatNews, createBridge, createLocalDoor, DOOR_HEADER, handoutFrom, IMPO
 export { sessionRun } from './session-run.ts';
 export { checkout, copies, stampText, sync, type Copy, type TextApi } from './workcopy.ts';
 export { bindingOf, restOf, textApiOf, type Fetch, type Rest } from './hub-http.ts';
-export { intoOf, refreshStack, stackCachePath, stackInto } from './stack-copy.ts';
-export { age, cachedStandards, refreshStandard, staleCopies, standardCacheDir, standardCacheRoot, type StandardHub } from './standard-copy.ts';
-export { claimsLines } from './claims-line.ts';
+export { ownWords, stackLine, WHOLE_LEAD, type StackPartLine } from './stack-copy.ts';
+export { frame, framed, readFrames, writeFrames, type Frame } from './frames.ts';
+export { age, cachedStandards, staleCopies, standardCacheDir, standardCacheRoot, standardFolder, standardLine } from './standard-copy.ts';
+export { claimsLines, claimsRead, type ClaimRow } from './claims-line.ts';
 export { hubConfigPath, loginToHub, readHubLink, removeHubLink, writeHubLink, type DeviceStart, type HubLink, type LoginOptions } from './hub.ts';
 export { BUDGET } from './budget.ts';
 export { CORE, GROUPS, LAPTOP_CORE, READS, groupOf } from './catalog.ts';

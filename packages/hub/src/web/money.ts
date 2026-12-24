@@ -72,7 +72,8 @@ export interface MoneyModel extends MoneyHead {
   readonly hero: { readonly big: string; readonly lede: string; readonly lines: readonly HeroLine[] };
   readonly chart: Chart;
   readonly grid: Grid;
-  readonly notice?: Notice;
+  /** What the hub cannot count or its people miss, under the days: use never reported, cost never sent, sessions that started without their instructions. */
+  readonly notices: readonly Notice[];
   readonly limits: LimitsModel;
   readonly foot: string;
 }
@@ -134,6 +135,21 @@ function ranNotice(lines: readonly Line[]): Notice | undefined {
   return { bold: `${silent} of ${ran.length} ${people(ran.length)} ran agents and sent no cost.`, line: "Their agents' work reaches the hub, but its cost never arrives.", link: { label: 'How to fix it', href: CONNECT } };
 }
 
+/** Who ran agent sessions the plugin opened that never got their instructions: its start hook did not reach the hub. */
+function stackNotice(lines: readonly Line[]): Notice | undefined {
+  const ran = lines.filter((l) => !l.app && l.runs.size);
+  const bare = ran.filter((l) => [...l.runs.values()].some((r) => r.unstacked > 0));
+  if (!bare.length) return undefined;
+  const n = bare.reduce((s, l) => s + [...l.runs.values()].reduce((t, r) => t + r.unstacked, 0), 0);
+  return {
+    bold: `${bare.length} of ${ran.length} ${people(ran.length)} ran ${n === 1 ? 'a session' : `${n} sessions`} that started without their instructions.`,
+    line: `The plugin's start hook never reached the hub, so ${n === 1 ? 'it' : 'they'} worked without the estate's instructions or the person's own. Hover a day to see which.`,
+    link: { label: 'How to fix it', href: CONNECT },
+  };
+}
+
+const noticesOf = (...n: readonly (Notice | undefined)[]): Notice[] => n.filter((x): x is Notice => x !== undefined);
+
 function limitsOf(f: MoneyFacts): LimitsModel {
   const name = new Map(f.members.map((m) => [m.id, m.name]));
   const a = f.ai.org;
@@ -190,7 +206,7 @@ export function moneyModel(f: MoneyFacts): MoneyModel {
   if (g.state === 'read' && mc.state === 'failed') warns.push({ bold: "Tally's machine counts could not be read.", line: 'This page leaves out what machines sent until they are.', why: mc.error });
   if (g.state !== 'read') {
     const seen = lines.reduce((s, l) => s + repOf(l), 0);
-    const notice = ranNotice(lines);
+    const notices = noticesOf(ranNotice(lines), stackNotice(lines));
     return {
       ...head,
       warns,
@@ -201,7 +217,7 @@ export function moneyModel(f: MoneyFacts): MoneyModel {
       },
       chart: chartOf(lines, all, shown, false, now),
       grid: ranGrid(lines, shown),
-      ...(notice ? { notice } : {}),
+      notices,
       limits,
       foot: 'Reported is what agents sent the hub.',
     };
@@ -211,7 +227,7 @@ export function moneyModel(f: MoneyFacts): MoneyModel {
   const total = Math.round(used.reduce((s, v) => s + v, 0));
   const gap = total - Math.round(seen.reduce((s, l) => s + coveredOf(l), 0));
   const pace = now ? (total / shown.length) * all.length : 0;
-  const notice = gapNotice(seen);
+  const notices = noticesOf(gapNotice(seen), stackNotice(lines));
   const foot = `Used comes from the gateway, read ${age < 60_000 ? 'just now' : `${span(age)} ago`}.${three ? ' Machines is what their machines sent Tally.' : ''} Reported is what agents sent the hub.`;
   if (three) {
     // Three counts, each the truth for one thing (ORC-4016), never added.
@@ -232,7 +248,7 @@ export function moneyModel(f: MoneyFacts): MoneyModel {
       },
       chart: chartOf(seen, all, shown, true, now, true),
       grid: threeGrid(seen, shown, wholes(used)),
-      ...(notice ? { notice } : {}),
+      notices,
       limits,
       foot,
     };
@@ -247,7 +263,7 @@ export function moneyModel(f: MoneyFacts): MoneyModel {
     },
     chart: chartOf(seen, all, shown, true, now),
     grid: usedGrid(seen, shown, wholes(used)),
-    ...(notice ? { notice } : {}),
+    notices,
     limits,
     foot,
   };
@@ -269,7 +285,7 @@ export function moneyCsv(f: MoneyFacts): string {
   const g = f.gateway;
   const mc = f.machines;
   const lines = linesOf(f, g.state === 'read' ? g.keys : [], mc.state === 'read' ? mc.value : []);
-  const out = ['who,kind,day,used_usd,machines_usd,reported_usd,runs,runs_with_cost'];
+  const out = ['who,kind,day,used_usd,machines_usd,reported_usd,runs,runs_with_cost,runs_without_instructions'];
   for (const l of lines)
     for (const d of shown) {
       const used = l.used.get(d) ?? 0;
@@ -277,7 +293,7 @@ export function moneyCsv(f: MoneyFacts): string {
       const rep = l.rep.get(d) ?? 0;
       const r = l.runs.get(d);
       if (!used && !mach && !rep && !r) continue;
-      out.push([cell(l.name), l.app ? 'app' : 'person', d, g.state === 'read' ? used.toFixed(2) : '', mc.state === 'read' && !l.app ? mach.toFixed(2) : '', rep.toFixed(2), String(r?.runs ?? 0), String(r?.priced ?? 0)].join(','));
+      out.push([cell(l.name), l.app ? 'app' : 'person', d, g.state === 'read' ? used.toFixed(2) : '', mc.state === 'read' && !l.app ? mach.toFixed(2) : '', rep.toFixed(2), String(r?.runs ?? 0), String(r?.priced ?? 0), String(r?.unstacked ?? 0)].join(','));
     }
   return `${out.join('\n')}\n`;
 }

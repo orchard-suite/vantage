@@ -226,7 +226,9 @@ export function AdminMoney({ view: v }: { readonly view: ViewOf<'admin-money'> }
         <p className="mn-sub">{m.grid.sub}</p>
         <DayGrid g={m.grid} />
       </section>
-      {m.notice ? <Bad n={m.notice} /> : null}
+      {m.notices.map((n) => (
+        <Bad key={n.bold} n={n} />
+      ))}
       <section className="mn-sec" id="limits" aria-labelledby="mn-h-limits">
         <h2 id="mn-h-limits">Limits</h2>
         <MoneyLimits m={m.limits} />

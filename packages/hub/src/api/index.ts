@@ -48,6 +48,7 @@ import { goalRoutes } from './goals.ts';
 import { runRoutes } from './runs.ts';
 import { hostRoutes } from './hosts.ts';
 import { sessionRoutes } from './session.ts';
+import { sessionStartRoutes } from './session-start.ts';
 import { analyticsRoutes } from './analytics.ts';
 import { timeRoutes } from './time.ts';
 import { dayRoutes } from './day.ts';
@@ -138,6 +139,7 @@ export function apiRoutes(ctx: AppContext): Api {
   app.route('/', runRoutes(ctx, reg));
   app.route('/', hostRoutes(ctx, reg));
   app.route('/', sessionRoutes(ctx, reg));
+  app.route('/', sessionStartRoutes(ctx, reg));
   app.route('/', analyticsRoutes(ctx, reg));
   app.route('/', timeRoutes(ctx, reg));
   app.route('/', dayRoutes(ctx, reg));

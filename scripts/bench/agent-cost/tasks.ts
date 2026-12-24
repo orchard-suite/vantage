@@ -10,10 +10,10 @@
  * and a range and answers the lines numbered; an edit sends a path, the
  * old text, and the new text.
  */
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { BUDGET, bindingOf, copies, headings, refreshStandard, restOf, standardCacheDir, textApiOf } from '../../../packages/mcp/src/index.ts';
+import { dirname, join } from 'node:path';
+import { BUDGET, frame, headings, readFrames, standardCacheRoot } from '../../../packages/mcp/src/index.ts';
 import { testApp, type TestApp } from '../../../packages/hub/src/testing.ts';
 import { agent, laptop, type Agent, type Laptop } from '../../../packages/hub/src/mcp/testing.ts';
 
@@ -260,11 +260,15 @@ export async function fixture(): Promise<Fixture> {
     { path: 'mine/scratch.vantage.yaml', text: SCRATCH },
   ];
   const dir = mkdtempSync(join(tmpdir(), 'vantage-cost-'));
-  const link = { url: 'http://hub.test', token: me.token };
-  const rest = restOf(link, (input, init) => Promise.resolve(t.app.request(String(input).replace(link.url, ''), init)));
-  const env = { XDG_CACHE_HOME: dir };
-  const line = await refreshStandard({ url: link.url, api: textApiOf(rest), bindingOf: bindingOf(rest) }, ws, { env });
-  const copied = copies(standardCacheDir(link.url, ws, env))[0]!;
+  // The copy the session hook keeps, as the hub hands it over.
+  const hubUrl = 'http://hub.test';
+  const root = standardCacheRoot(hubUrl, { XDG_CACHE_HOME: dir });
+  const answer = readFrames(await (await t.app.request(`/api/v1/session/standard?workspace=${ws}&hub=${encodeURIComponent(hubUrl)}&dir=${encodeURIComponent(root)}`, { method: 'POST', headers: me.headers })).text());
+  const file = answer.find((f) => f.name.startsWith('file standard/'))!;
+  const copied = { path: join(root, frame(answer, 'folder').trim(), file.name.slice('file '.length)) };
+  mkdirSync(dirname(copied.path), { recursive: true });
+  writeFileSync(copied.path, file.text);
+  const line = frame(answer, 'line').trim();
   return { t, hub, hubHeaders: me.headers, laptop: lap, ws, yaml, page, deck, record, item, standard: built[2]!, standardVersion: built[1]!, scope, conflict, conflicts, exception, exceptions, shared, mine, dir, copy: { line, path: copied.path, text: readFileSync(copied.path, 'utf8') } };
 }
 
