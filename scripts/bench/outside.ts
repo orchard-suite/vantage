@@ -10,9 +10,15 @@
  *
  *   bun scripts/bench/outside.ts [--port 4900]
  *
- * The hub points at it with JOB_RUNNER (speed.ts). `GET /stats`
- * answers how many calls each session made and the waits drawn, for the
- * bench's result; `DELETE /stats` starts the count again.
+ * It is the estate's catalog too, under `/catalog`: the hub's catalog push
+ * (CATALOG_PUSH) sends it what it would send the real one, and it keeps
+ * nothing, so the push's reads load the bench's database as they load the
+ * busiest hub's.
+ *
+ * The hub points at it with JOB_RUNNER and CATALOG_PUSH (speed.ts). `GET
+ * /stats` answers how many calls each session made, the waits drawn, and
+ * the catalog's calls, for the bench's result; `DELETE /stats` starts the
+ * count again.
  */
 import { MODEL_FILE, type Model } from './perf/model.ts';
 import { readFileSync } from 'node:fs';
@@ -48,7 +54,8 @@ interface Session {
 }
 const sessions = new Map<string, Session>();
 const bySecret = new Map<string, Session>();
-const stats = { sessions: 0, calls: [] as number[], waits: [] as number[] };
+const stats = { sessions: 0, calls: [] as number[], waits: [] as number[], catalog: 0 };
+let runs = 0;
 
 /** How many mails, meetings, and chats a busy person's day holds: enough that one read makes the calls a read in real use makes. */
 const DAY = { came: 45, sent: 12, meetings: 7, chats: 14 } as const;
@@ -118,10 +125,19 @@ if (import.meta.main) {
           stats.sessions = 0;
           stats.calls = [];
           stats.waits = [];
+          stats.catalog = 0;
           return json({});
         }
         const calls = [...stats.calls, ...[...sessions.values()].map((x) => x.calls)];
-        return json({ gate, sessions: stats.sessions, callsPerSession: { p50: pct(calls, 0.5), p95: pct(calls, 0.95), max: Math.max(0, ...calls) }, waits: { n: stats.waits.length, p50: pct(stats.waits, 0.5), p95: pct(stats.waits, 0.95), p99: pct(stats.waits, 0.99), max: Math.max(0, ...stats.waits) } });
+        return json({ gate, sessions: stats.sessions, callsPerSession: { p50: pct(calls, 0.5), p95: pct(calls, 0.95), max: Math.max(0, ...calls) }, waits: { n: stats.waits.length, p50: pct(stats.waits, 0.5), p95: pct(stats.waits, 0.95), p99: pct(stats.waits, 0.99), max: Math.max(0, ...stats.waits) }, catalog: stats.catalog });
+      }
+      // The catalog: every push is taken, a run opens with an id, and nothing is kept.
+      if (url.pathname.startsWith('/catalog/')) {
+        if (TOKEN && auth !== `Bearer ${TOKEN}`) return json({ error: 'not the bench' }, 401);
+        stats.catalog++;
+        await req.arrayBuffer();
+        if (url.pathname === '/catalog/v1/ingest/runs' && req.method === 'POST') return json({ id: `run-${++runs}`, sightings: true });
+        return json({});
       }
       // The runtime's events port: a live session opens for anyone, and every other event is taken and dropped.
       if (url.pathname.startsWith('/v1/')) {

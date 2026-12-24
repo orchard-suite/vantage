@@ -4,8 +4,10 @@
  * who use the busiest hub, read from its own load ledger (VAN-3107). Each
  * surface's p50, p95, and p99 stand against the bar, and one request's
  * trips, the database's own time, and Vantage's own time against its
- * budgets (surface-budgets.ts). Nothing is copied and nothing is loaded:
- * it reads what real people's requests cost, as numbers.
+ * budgets (surface-budgets.ts), beside its statements and what they waited
+ * for a free connection. Nothing is copied and nothing is loaded: it reads
+ * what real people's requests cost, as numbers. It ends with the hub's time
+ * by kind of work, the jobs and loops people share the database with.
  *
  *   VANTAGE_SOURCE_TOKEN=<admin token> bun scripts/bench/witness.ts --hub https://hub.example.com [--hours 168] [--json out.json]
  *   bun scripts/bench/witness.ts --ledger ledger.json
@@ -35,7 +37,9 @@ interface Ledger {
     readonly hours: number;
     readonly routes: readonly Timed[];
     readonly tools: readonly Timed[];
-    readonly split: readonly { readonly work: string; readonly count: number; readonly parts: Readonly<Record<string, number>>; readonly trips: number; readonly dbOwn: number | null }[];
+    readonly split: readonly { readonly work: string; readonly count: number; readonly parts: Readonly<Record<string, number>>; readonly statements: number; readonly trips: number; readonly tripPieces?: number; readonly dbOwn: number | null }[];
+    /** The hub's time on each kind of work in the window, in ms: what its people and agents share the database with. */
+    readonly areas?: Readonly<Record<string, number>>;
   };
 }
 
@@ -45,8 +49,11 @@ export interface Witnessed {
   readonly p50: number;
   readonly p95: number;
   readonly p99: number;
-  /** One request's costs, the costliest of the surface's routes; null where the ledger split none of its requests. */
+  /** One request's costs, the costliest of the surface's routes; null where the ledger split none of its requests, or counted none of its trips. */
   readonly trips: number | null;
+  readonly statements: number | null;
+  /** What its statements waited for a free database connection, all of them added up. */
+  readonly poolMs: number | null;
   readonly dbOwn: number | null;
   readonly own: number | null;
   readonly over: readonly string[];
@@ -67,10 +74,12 @@ export function witness(l: Ledger): Witnessed[] {
     const worst = (k: 'p50' | 'p95' | 'p99'): number => Math.round(Math.max(...used.map((t) => t[k] ?? 0)));
     const per = s.routes.flatMap((r) => {
       const x = split.get(r);
-      return x && x.count > 0 ? [{ trips: x.trips / x.count, dbOwn: x.dbOwn === null ? null : x.dbOwn / x.count, own: (x.parts['own'] ?? 0) / x.count }] : [];
+      return x && x.count > 0 ? [{ trips: x.tripPieces ? x.trips / x.tripPieces : null, statements: x.statements / x.count, poolMs: (x.parts['pool'] ?? 0) / x.count, dbOwn: x.dbOwn === null ? null : x.dbOwn / x.count, own: (x.parts['own'] ?? 0) / x.count }] : [];
     });
     const most = (xs: readonly (number | null)[]): number | null => (xs.some((x) => x !== null) ? round(Math.max(...xs.flatMap((x) => (x === null ? [] : [x])))) : null);
     const trips = most(per.map((p) => p.trips));
+    const statements = most(per.map((p) => p.statements));
+    const poolMs = most(per.map((p) => p.poolMs));
     const dbOwn = most(per.map((p) => p.dbOwn));
     const own = most(per.map((p) => p.own));
     const b = BUDGETS[s.id] ?? { trips: Infinity, ...EVEN };
@@ -80,7 +89,7 @@ export function witness(l: Ledger): Witnessed[] {
       ...(dbOwn !== null && dbOwn > b.dbMs ? [`${dbOwn} ms in the database itself, over ${b.dbMs} ms`] : []),
       ...(own !== null && own > b.ownMs ? [`${own} ms of Vantage's own, over ${b.ownMs} ms`] : []),
     ];
-    out.push({ surface: s.id, calls: used.reduce((n, t) => n + t.calls, 0), p50: worst('p50'), p95: worst('p95'), p99: worst('p99'), trips, dbOwn, own, over });
+    out.push({ surface: s.id, calls: used.reduce((n, t) => n + t.calls, 0), p50: worst('p50'), p95: worst('p95'), p99: worst('p99'), trips, statements, poolMs, dbOwn, own, over });
   }
   return out.sort((a, b) => b.p99 - a.p99);
 }
@@ -101,7 +110,9 @@ if (import.meta.main) {
   }
   const seen = witness(ledger);
   console.log(`The last ${ledger.view.hours} hours, each surface people or agents used, slowest first:`);
-  for (const w of seen) console.log(`${w.surface}: ${w.calls} calls, p50 ${w.p50} ms, p95 ${w.p95} ms, p99 ${w.p99} ms; a request: ${w.trips ?? 'unread'} trips, ${w.dbOwn ?? 'unread'} ms in the database itself, ${w.own ?? 'unread'} ms of Vantage's own${w.over.length ? `\n  over: ${w.over.join('; ')}` : ''}`);
+  for (const w of seen) console.log(`${w.surface}: ${w.calls} calls, p50 ${w.p50} ms, p95 ${w.p95} ms, p99 ${w.p99} ms; a request: ${w.trips ?? 'unread'} trips, ${w.statements ?? 'unread'} statements, ${w.poolMs ?? 'unread'} ms its statements waited for a connection, ${w.dbOwn ?? 'unread'} ms in the database itself, ${w.own ?? 'unread'} ms of Vantage's own${w.over.length ? `\n  over: ${w.over.join('; ')}` : ''}`);
+  const areas = ledger.view.areas;
+  if (areas) console.log(`The hub's time by kind of work: ${Object.entries(areas).sort((a, b) => b[1] - a[1]).map(([k, ms]) => `${k} ${round(ms / 3_600_000)} h`).join(', ')}`);
   const unused = SURFACES.filter((s) => s.routes.length && !seen.some((w) => w.surface === s.id)).map((s) => s.id);
   if (unused.length) console.log(`Not used in the window: ${unused.join(', ')}`);
   if (opt('json')) writeFileSync(opt('json')!, JSON.stringify(seen, null, 1));

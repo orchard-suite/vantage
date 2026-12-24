@@ -34,8 +34,8 @@ export interface RunOptions {
   readonly statements: boolean;
   /** Bulk redraws a minute beside the people, at each level past 1. */
   readonly redrawsPerMinute: number;
-  /** Leaves out the hub's own split of each surface's time, and the minute's wait its ledger costs each level. */
-  readonly quick?: boolean;
+  /** Times the hub's jobs and loops from the first level of people at once to the run's end, beside the busiest hub's. */
+  readonly background?: boolean;
   readonly log: (line: string) => void;
 }
 
@@ -105,6 +105,8 @@ export interface RunResult {
   readonly subject: Subject;
   /** One trip with next to no work in it, as this hub measured it, beside the busiest hub's from the model; and whether the database's own time was counted. */
   readonly database: { readonly tripMs: number | null; readonly busiestMs: number | null; readonly counted: boolean };
+  /** The hub's jobs and loops over the run, in ms of their time an hour, beside the busiest hub's from the model. */
+  readonly background?: { readonly jobsMsPerHour: number; readonly loopsMsPerHour: number; readonly busiest: Model['background'] | null };
 }
 
 const pct = (xs: readonly number[], p: number): number => {
@@ -285,13 +287,32 @@ async function headOf(hub: string, lead: string): Promise<number> {
 }
 
 interface LedgerView {
-  view: { routes: { name: string; calls: number; p50: number | null; p95: number | null; p99: number | null }[]; tools: { name: string; calls: number; p50: number | null; p95: number | null; p99: number | null }[]; split: { work: string; count: number; ms: number; parts: Record<string, number>; statements: number; rows: number; trips: number; dbOwn: number | null }[]; database?: { counted: boolean; tripMs: number | null } };
+  view: { routes: { name: string; calls: number; p50: number | null; p95: number | null; p99: number | null }[]; tools: { name: string; calls: number; p50: number | null; p95: number | null; p99: number | null }[]; split: { work: string; count: number; ms: number; parts: Record<string, number>; statements: number; rows: number; trips: number; tripPieces: number; dbOwn: number | null }[]; hourly?: ({ hour: string } & Record<string, number>)[]; database?: { counted: boolean; tripMs: number | null } };
 }
 
 /** The hub's ledger, per route, summed: read before and after a level, the difference is that level's. */
-async function ledger(hub: BenchHub, lead: string): Promise<Map<string, { count: number; ms: number; parts: Record<string, number>; statements: number; rows: number; trips: number; dbOwn: number | null }>> {
-  const v = await as<LedgerView>(hub.url, lead, 'GET', '/admin/load?hours=24');
-  return new Map(v.view.split.map((s) => [s.work, { count: s.count, ms: s.ms, parts: s.parts, statements: s.statements, rows: s.rows, trips: s.trips ?? 0, dbOwn: s.dbOwn ?? null }]));
+/** How often the bench hub's processes store their ledgers (LOAD_STORE_MS), so a level reads its own counts. */
+export const STORE_MS = 1000;
+
+/**
+ * The bench hub's ledger as it stands now: each process has stored what it
+ * noted, and the Health room's kept copy is set aside, so the answer is
+ * worked out from the rows and never a copy a minute old.
+ */
+async function freshLoad(hub: BenchHub, lead: string): Promise<LedgerView> {
+  await sleep(STORE_MS * 2);
+  const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
+  try {
+    await db.exec("update load_copies set built_at = 'epoch'");
+  } finally {
+    await db.close();
+  }
+  return as<LedgerView>(hub.url, lead, 'GET', '/admin/load?hours=24');
+}
+
+async function ledger(hub: BenchHub, lead: string): Promise<Map<string, { count: number; ms: number; parts: Record<string, number>; statements: number; rows: number; trips: number; tripPieces: number; dbOwn: number | null }>> {
+  const v = await freshLoad(hub, lead);
+  return new Map(v.view.split.map((s) => [s.work, { count: s.count, ms: s.ms, parts: s.parts, statements: s.statements, rows: s.rows, trips: s.trips ?? 0, tripPieces: s.tripPieces ?? 0, dbOwn: s.dbOwn ?? null }]));
 }
 
 /**
@@ -321,7 +342,7 @@ function splitsOf(before: Awaited<ReturnType<typeof ledger>>, after: Awaited<Ret
     if (calls <= 0 || work.startsWith('job:') || work === 'background') continue;
     const per = (x: number, y = 0): number => Math.round(((x - y) / calls) * 10) / 10;
     const part = (k: string): number => per(a.parts[k] ?? 0, b?.parts[k] ?? 0);
-    out.push({ route: work, level, calls, ms: per(a.ms, b?.ms), db: part('db'), files: part('files'), outbound: part('outbound'), own: part('own'), statements: per(a.statements, b?.statements), rows: per(a.rows, b?.rows), trips: per(a.trips, b?.trips), dbOwn: a.dbOwn === null ? null : per(a.dbOwn, b?.dbOwn ?? 0) });
+    out.push({ route: work, level, calls, ms: per(a.ms, b?.ms), db: part('db'), files: part('files'), outbound: part('outbound'), own: part('own'), statements: per(a.statements, b?.statements), rows: per(a.rows, b?.rows), trips: Math.round(((a.trips - (b?.trips ?? 0)) / Math.max(1, a.tripPieces - (b?.tripPieces ?? 0))) * 10) / 10, dbOwn: a.dbOwn === null ? null : per(a.dbOwn, b?.dbOwn ?? 0) });
   }
   return out.sort((x, y) => y.ms - x.ms);
 }
@@ -346,6 +367,14 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   const statements: Statement[] = [];
   // Statements are read from the hub's own database.
   const pg = o.statements ? connectPostgres(server, silentLogger, { max: 1 }) : undefined;
+  // Background work is timed from the first level of people at once, past the hub's start-up passes, to the run's end;
+  // each area's time is summed over the hours since then, so an old hour leaving the window never moves it.
+  let started: { at: number; from: number; areas: Record<string, number> } | undefined;
+  const areasAt = async (from: number): Promise<Record<string, number>> => {
+    const out: Record<string, number> = {};
+    for (const h of (await freshLoad(hub, m.lead)).view.hourly ?? []) if (Date.parse(h.hour) >= from) for (const [k, v] of Object.entries(h)) if (typeof v === 'number') out[k] = (out[k] ?? 0) + v;
+    return out;
+  };
   try {
     for (const level of o.levels) {
       const before = await ledger(hub, m.lead);
@@ -362,17 +391,28 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
           o.log(`level 1: ${s.id} ${Math.round(pct(samples.get(`1\t${s.id}`)!.ms, 95))} ms p95`);
         }
       } else {
+        if (o.background && !started) {
+          const from = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+          started = { at: Date.now(), from, areas: await areasAt(from) };
+        }
         await atOnce(clients.slice(0, level), chosen, model, o.seconds, level, o.redrawsPerMinute, note, o.log);
       }
-      if (o.quick) continue;
-      // The ledger stores its counts once a minute.
-      await sleep(65_000);
       splits.push(...splitsOf(before, await ledger(hub, m.lead), level));
     }
   } finally {
     await pg?.close();
   }
-  const hubView = (await as<LedgerView>(hub.url, m.lead, 'GET', '/admin/load?hours=24')).view;
+  let background: RunResult['background'];
+  if (started) {
+    const s = started;
+    const ended = await areasAt(s.from);
+    const hours = (Date.now() - s.at) / 3_600_000;
+    const per = (k: string): number => Math.round(((ended[k] ?? 0) - (s.areas[k] ?? 0)) / hours);
+    background = { jobsMsPerHour: per('jobs'), loopsMsPerHour: per('loops'), busiest: model.background ?? null };
+    const b = model.background;
+    o.log(`background, over ${Math.round(hours * 60)} min: jobs ${background.jobsMsPerHour} ms and loops ${background.loopsMsPerHour} ms of their time an hour${b ? `; the busiest hub's, jobs ${b.jobsMsPerHour} ms and loops ${b.loopsMsPerHour} ms` : ''}`);
+  }
+  const hubView = (await freshLoad(hub, m.lead)).view;
   const hubTimings: HubTiming[] = chosen.flatMap((s) =>
     s.routes.flatMap((route) => {
       const r = route.startsWith('tool ') ? hubView.tools.find((t) => t.name === route.slice(5)) : hubView.routes.find((t) => t.name === route);
@@ -391,7 +431,7 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   over.push(...overBudgets(chosen, splits));
   printTable(timings, o.levels);
   printHub(hubTimings);
-  return { at: new Date().toISOString(), manifest: { scale: m.scale, counts: m.counts, built: m.built }, model, timings, splits, statements, hub: hubTimings, over, subject: people[0]!.subject, database: { tripMs: hubView.database?.tripMs ?? null, busiestMs: model.database?.tripMs ?? null, counted: hubView.database?.counted ?? false } };
+  return { at: new Date().toISOString(), manifest: { scale: m.scale, counts: m.counts, built: m.built }, model, timings, splits, statements, hub: hubTimings, over, subject: people[0]!.subject, database: { tripMs: hubView.database?.tripMs ?? null, busiestMs: model.database?.tripMs ?? null, counted: hubView.database?.counted ?? false }, ...(background ? { background } : {}) };
 }
 
 /** `level` people at once with their agents, the organization's pollers, and a prober over every surface. */
