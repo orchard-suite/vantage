@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.20.0](https://github.com/orchard-suite/vantage/compare/v8.19.0...v8.20.0) (2026-12-24)
+
+### Features
+
+* **vantage:** say what each row is and check plan picks ([ac266bc](https://github.com/orchard-suite/vantage/commit/ac266bcaada75092e4c666d7fafc5829e8b34df7))
+
 ## [8.19.0](https://github.com/orchard-suite/vantage/compare/v8.18.1...v8.19.0) (2026-12-24)
 
 ### Features
