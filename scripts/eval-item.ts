@@ -20,6 +20,9 @@ const short = (commit: string): string => commit.slice(0, 8);
  */
 export const HELD_TITLE = 'People using Vantage in Claude Code get its newest version again';
 
+/** What a held version holds up, the line its proposal leads the Inbox with until it is accepted. */
+export const HELD_HOLDS = 'every agent stays on an older plugin until this is fixed';
+
 /** The title of the item the hub's own low cases file: what is true for people when it is done. */
 export const HUB_TITLE = 'Every Vantage page tells a person back from a month away what waits on them';
 
@@ -63,6 +66,7 @@ export function heldItem(commit: string, base: string | undefined, changed: read
   return [
     '---',
     `title: "${title}"`,
+    `holds: ${HELD_HOLDS}`,
     'labels:',
     '  size: S',
     `  short: Evals fell at ${short(commit)}`,
@@ -99,16 +103,17 @@ export function heldItem(commit: string, base: string | undefined, changed: read
 /**
  * The proposal that carries an item to a roadmap: one change that creates
  * it, with the item's title, labels, and body, which the roadmap's owner
- * accepts in one press (guide#delegations-and-proposals).
+ * accepts in one press (guide#delegations-and-proposals). What the item
+ * says it holds up rides on the proposal, so the Inbox puts it first.
  */
 export function proposalOf(roadmap: string, item: string): string {
   const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(item);
   if (!m) throw new Error('a held item opens with its front matter');
-  const head = Bun.YAML.parse(m[1]!) as { title: string; labels: Record<string, string> };
+  const head = Bun.YAML.parse(m[1]!) as { title: string; holds?: string; labels: Record<string, string> };
   const body = m[2]!.trim();
   const reason = body.split('\n\n')[0]!;
   // JSON is YAML, and holds a body of many lines with nothing to escape by hand.
-  const block = JSON.stringify({ reason, changes: [{ id: 'a', do: 'create', kind: roadmap, title: head.title, labels: head.labels, body }] }, null, 2);
+  const block = JSON.stringify({ reason, ...(head.holds ? { holds: head.holds } : {}), changes: [{ id: 'a', do: 'create', kind: roadmap, title: head.title, labels: head.labels, body }] }, null, 2);
   return ['---', `title: ${JSON.stringify(head.title)}`, '---', reason, '', '```proposal', block, '```', ''].join('\n');
 }
 

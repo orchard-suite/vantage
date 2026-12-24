@@ -7390,7 +7390,11 @@ gets its Proposals list with the first one written there (VAN-3201),
 so an outline that finds no list is no reason to look elsewhere.
 
 - Its body holds the changes in a `proposal` block, with a reason and
-  the addresses of the evidence:
+  the addresses of the evidence. When work stays stuck until it is
+  accepted, `holds` says what, in one line of at most 200 characters
+  (`every agent stays on an older plugin until this is fixed`): the
+  Inbox shows that line on the row and puts it first in its lane.
+  Leave it out when nothing waits on the proposal:
 
   ````markdown
   ---

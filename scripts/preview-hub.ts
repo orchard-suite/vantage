@@ -219,6 +219,9 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon proposals kind', yaml: 'title: Beacon proposals\nkind: { prefix: BCNP, name: Beacon proposals, base: proposal }\nviews: []\n' });
   const plan = `Move the Desk work up and split it.\n\n\`\`\`proposal\nreason: ${keys[9]} is the next thing people meet, and it is too large for one pass.\nevidence: [${keys[9]}#history]\nchanges:\n  - { id: c1, do: horizon, item: ${keys[9]}, to: now }\n  - { id: c2, do: create, kind: BCN, title: The Desk groups what waits by what the reader must do, labels: { size: S, horizon: now } }\n  - { id: c3, do: create, kind: BCN, title: The review stage draws a proposal on what it changes, labels: { size: M, horizon: next } }\n  - { id: c4, do: label, item: ${keys[10]}, label: size, to: S }\n\`\`\`\n`;
   await call(t, sam.headers, 'PUT', '/items', { kind: 'BCNP', title: `Move ${keys[9]} to now and split it into parts`, owner: ada.email, body: plan });
+  // One that holds work up says so, and leads the Approve lane with its line (VANW-6609).
+  const held = `The beta group cannot start until the Desk has a sign-in page.\n\n\`\`\`proposal\nreason: The beta group waits on a page to sign in from.\nholds: the beta group cannot start until this is accepted\nchanges:\n  - { id: c1, do: create, kind: BCN, title: People sign in to the Desk beta from one page, labels: { size: S, horizon: now } }\n\`\`\`\n`;
+  await call(t, sam.headers, 'PUT', '/items', { kind: 'BCNP', title: 'People in the beta group can sign in to the Desk', owner: ada.email, body: held });
   // Work Sam asked for that Cy finished: it waits in review for Ada, who owns it, to approve.
   const asked = (await call(t, sam.headers, 'PUT', '/items', { kind: 'BCN', title: 'A key chip opens its hover card on focus', owner: ada.email, labels: { size: 'S', horizon: 'now' } })) as { key: string };
   await start(asked.key, cy);

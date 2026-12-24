@@ -35,6 +35,7 @@ import { NO_WEIGHT, type Weight } from './weight.ts';
 import { byAge, byWeight } from './order.ts';
 import { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 import { askLabels, packHref } from '../tracking/checkpoint-read.ts';
+import type { ProposalAsk } from '../tracking/proposal.ts';
 
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
@@ -84,6 +85,17 @@ export interface DeskRow {
   readonly records?: readonly string[];
   /** For a ruling: the work it holds until it is ruled, by key, which lifts it above every approval (VAN-0025). */
   readonly holds?: readonly string[];
+  /** How much it asks of the reader, when the hub can tell: one press, a pick, or a decision to think through. */
+  readonly effort?: Effort;
+  /** What stays stuck until the reader acts, in one line; a row that says so leads its lane. */
+  readonly holdsUp?: string;
+}
+
+/** How much a row asks: one press (an approval), a pick between choices, or thought (a ruling). */
+export interface Effort {
+  readonly kind: 'press' | 'pick' | 'thought';
+  /** What the act does or offers, as `adds 2 items` or `3 choices`; none when the row's own detail says it. */
+  readonly detail?: string;
 }
 
 /** A row before it is weighed. */
@@ -97,12 +109,16 @@ export interface Question {
   readonly working: boolean;
   /** It is a step the reader does, not words they say (VAN-3188). */
   readonly step?: true;
+  /** How many choices it offers; none when it asks for the reader's own words. */
+  readonly choices?: number;
 }
 
 export interface DeskInput {
   readonly mine: Mine;
   /** Keys among the items that wait on the reader whose kind is a proposal (VAN-3028). */
   readonly proposals: ReadonlySet<string>;
+  /** What each proposal asks of its approver, by key, for those whose block parses. */
+  readonly proposalAsks?: ReadonlyMap<string, ProposalAsk>;
   /** Keys among the items that wait on the reader whose kind is an insight (VAN-3032). */
   readonly insights: ReadonlySet<string>;
   /** Keys among the items that wait on the reader whose kind is a task: a thing they do (VAN-3139). */
@@ -301,7 +317,7 @@ export const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'ta
 export function deskQueue(i: DeskInput): Desk {
   const w = i.mine.waiting;
   const seen = new Set<string>();
-  const weigh = (r: Bare, by?: string): DeskRow => ({ ...r, weight: i.weights?.get(by ?? (ITEM_FORMS.has(r.form) ? r.key : '')) ?? NO_WEIGHT });
+  const weigh = (r: Bare, by?: string): DeskRow => ({ ...r, ...askOf(r, i), weight: i.weights?.get(by ?? (ITEM_FORMS.has(r.form) ? r.key : '')) ?? NO_WEIGHT });
   const once = (bare: readonly Bare[]): DeskRow[] =>
     bare.map((r) => weigh(r)).filter((r) => {
       const k = r.form === 'record' || r.form === 'batch' || r.form === 'conflict' || r.form === 'approval' || r.form === 'gate' || r.form === 'mention' ? r.id : r.key;
@@ -336,7 +352,7 @@ export function deskQueue(i: DeskInput): Desk {
   const holdsOf = (r: DeskRow): readonly string[] => [...new Set((r.form === 'batch' ? (r.records ?? []) : [r.form === 'conflict' ? r.id : r.key]).flatMap((ref) => i.holds?.get(ref) ?? []))];
   const rulings = decide.flatMap((r): DeskRow[] => {
     const holds = holdsOf(r);
-    return holds.length ? [{ ...r, lane: 'approve', holds }] : [];
+    return holds.length ? [{ ...r, lane: 'approve', holds, holdsUp: holds.length === 1 ? `${holds[0]} waits on this ruling` : `${holds.length} items wait on this ruling` }] : [];
   });
   const lifted = new Set(rulings.map((r) => r.id));
   decide.splice(0, decide.length, ...decide.filter((r) => !lifted.has(r.id)));
@@ -349,6 +365,36 @@ export function deskQueue(i: DeskInput): Desk {
   const starts = i.mine.start ?? { rows: [], total: 0 };
   const more = Math.max(0, w.records.total - w.records.rows.length) + Math.max(0, w.conflicts.total - w.conflicts.rows.length) + Math.max(0, w.total - w.rows.length) + Math.max(0, starts.total - starts.rows.length) + Math.max(0, (i.mine.elsewhere?.total ?? 0) - (i.mine.elsewhere?.rows.length ?? 0)) + Math.max(0, i.mine.stopped.total - i.mine.stopped.rows.length);
   return { rows, mentioned: [...mentions.filter((m) => m.plain), ...(w.conflicts.news ?? []).map(settledRow), ...(w.unasked ?? []).map((u) => unaskedRow(u, i.names))].map((m) => weigh(m)).sort(byAge), counts, more, waits: waitsOf(i.mine, i.names) };
+}
+
+const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/** How much a row asks of the reader and what it holds up, where the hub can tell (VANW-6609). */
+function askOf(r: Bare, i: DeskInput): Pick<DeskRow, 'effort' | 'holdsUp'> {
+  switch (r.form) {
+    case 'proposal': {
+      const a = i.proposalAsks?.get(r.key);
+      if (!a) return { effort: { kind: 'press' } };
+      const detail = a.adds === a.changes ? `adds ${plural(a.adds, 'item')}` : plural(a.changes, 'change');
+      return { effort: { kind: 'press', detail }, ...(a.holds ? { holdsUp: a.holds } : {}) };
+    }
+    case 'approval':
+    case 'gate':
+      return { effort: { kind: 'press' } };
+    case 'move':
+      return r.lane === 'approve' ? { effort: { kind: 'press' } } : {};
+    case 'question': {
+      const n = r.lane === 'answer' ? (i.questions?.get(r.key)?.choices ?? 0) : 0;
+      return n > 1 ? { effort: { kind: 'pick', detail: `${n} choices` } } : {};
+    }
+    case 'record':
+    case 'conflict':
+      return r.plain ? {} : { effort: { kind: 'thought', detail: 'a ruling' } };
+    case 'batch':
+      return { effort: { kind: 'thought', detail: plural(r.records?.length ?? 1, 'ruling') } };
+    default:
+      return {};
+  }
 }
 
 /** What the reader waits on, as the Desk's second list: each with who holds it, the longest wait first, as the fold named them. */

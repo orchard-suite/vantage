@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { Fault, type Judged } from './eval-gate.ts';
 import type { Case } from './eval-pick.ts';
 import { parseProposal } from '../packages/hub/src/tracking/proposal.ts';
-import { heldItem, HELD_TITLE, HUB_TITLE, proposalOf } from './eval-item.ts';
+import { HELD_HOLDS, heldItem, HELD_TITLE, HUB_TITLE, proposalOf } from './eval-item.ts';
 import { changedInputs, changedInTree, dayStart, due, promote, readState, runAfter, runTrees, BRANCH, DAY_STARTS, type Deps, type Repo, type RunRecord } from './eval-run.ts';
 
 let base: string;
@@ -301,11 +301,12 @@ describe('an eval run of main', () => {
     expect(text).toContain('short: Evals fell at 12345678');
   });
 
-  test('the proposal of a held item is one the hub reads, and creates the item whole', () => {
+  test('the proposal of a held item is one the hub reads, creates the item whole, and says what it holds up', () => {
     const failed = [{ name: 'a', score: 0.3, runs: 3, bar: 0.7, ok: false }];
     const item = heldItem('1234567890abcdef', undefined, ['skills/decide/SKILL.md'], failed, '~/reports');
     const block = parseProposal(proposalOf('shop/work/shop-roadmap', item));
     expect(block.changes).toEqual([{ id: 'a', do: 'create', kind: 'shop/work/shop-roadmap', title: HELD_TITLE, labels: { size: 'S', short: 'Evals fell at 12345678', horizon: 'next' }, body: item.slice(item.indexOf('---\n', 4) + 4).trim() }]);
+    expect(block.holds).toBe(HELD_HOLDS);
   });
 });
 

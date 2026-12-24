@@ -63,14 +63,20 @@ const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('query'), space: z.string().min(1), query: z.string().min(1).max(64), unshare: z.literal(true) }).strict(),
   z.object({ id: Id, do: z.literal('dashboard'), space: z.string().min(1), dashboard: z.string().min(1).max(64), remove: z.literal(true) }).strict(),
 ]);
-const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
+/** At most this long, the one line a proposal says it holds up: what stays stuck until it is accepted. */
+export const HOLDS_MAX = 200;
+
+const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), holds: z.string().trim().min(1).max(HOLDS_MAX, tooLongError('holds', `holds is one line of at most ${HOLDS_MAX} characters`)).optional(), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
 
 export type Change = z.infer<typeof ChangeSchema>;
 export type Block = z.infer<typeof BlockSchema>;
 
+/** A body's `proposal` block. */
+const BLOCK = /```proposal[^\n]*\n([\s\S]*?)\n```/;
+
 /** The changes a proposal's body holds, in its `proposal` block. */
 export function parseProposal(body: string): Block {
-  const m = /```proposal[^\n]*\n([\s\S]*?)\n```/.exec(body);
+  const m = BLOCK.exec(body);
   if (!m) throw badRequest('a proposal holds its changes in a ```proposal block: reason, evidence, and changes (guide#delegations-and-proposals)');
   let raw: unknown;
   try {
@@ -84,6 +90,28 @@ export function parseProposal(body: string): Block {
   const twice = ids.find((id, i) => ids.indexOf(id) !== i);
   if (twice) throw badRequest(`change id ${twice} is used twice; each change has its own`);
   return r.data;
+}
+
+/** What a proposal asks of the person who approves it: how many changes, how many of them add an item, and what it holds up. */
+export interface ProposalAsk {
+  readonly changes: number;
+  readonly adds: number;
+  readonly holds?: string;
+}
+
+/** A proposal's ask, read from its body; undefined for a body whose block does not parse, which its card explains when opened. */
+export function proposalAsk(body: string): ProposalAsk | undefined {
+  const m = BLOCK.exec(body);
+  if (!m) return undefined;
+  let raw: unknown;
+  try {
+    raw = parse(m[1]!);
+  } catch {
+    return undefined;
+  }
+  const r = BlockSchema.safeParse(raw);
+  if (!r.success) return undefined;
+  return { changes: r.data.changes.length, adds: r.data.changes.filter((c) => c.do === 'create').length, ...(r.data.holds ? { holds: r.data.holds } : {}) };
 }
 
 /** One change resolved against the plan now: the item it changes, or the kind a new item goes to. */

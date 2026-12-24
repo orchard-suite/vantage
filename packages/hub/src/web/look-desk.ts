@@ -98,6 +98,10 @@ export const DESK_CSS = `
 .dq-st{flex:none;font-weight:var(--w-medium)}
 .dq-st::before,.dq-d::before{content:"";display:inline-block;width:2px;height:2px;margin:0 6px 0 0;border-radius:50%;background:var(--faint);vertical-align:middle}
 .dq-d{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dq-eff{flex:none;padding:0 5px;border-radius:var(--r-xs);font:var(--w-strong) var(--fs-xs)/18px var(--font)}
+.dq-eff.e-press{background:var(--accent-soft);color:var(--accent-ink)}.dq-eff.e-pick{background:var(--sunken);color:var(--muted)}.dq-eff.e-thought{background:var(--warn-bg);color:var(--warn-ink)}
+.dq-ed{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.dq-hold{grid-column:2/4;justify-self:start;max-width:100%;margin-top:6px;padding:4px 7px;border-radius:var(--r-s);background:var(--warn-bg);box-shadow:inset 0 0 0 1px var(--warn-line);color:var(--warn-ink);font-size:var(--fs-s);overflow-wrap:anywhere}
 .dq-ask{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:var(--fs-s);color:var(--muted)}
 .dq-ask b{flex:none;font-weight:var(--w-medium);color:var(--ink2)}
 .dq-q{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
