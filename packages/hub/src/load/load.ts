@@ -315,6 +315,20 @@ export class Load {
     this.ledger.note('lease', `${what}\t${kind}`, { calls: 1 });
   }
 
+  /**
+   * One request's own measurement, for the speed bench's trace (LOAD_TRACE):
+   * its time, its trips, each part's time, and its statements, busiest first,
+   * as the code sends them, each value a `$n` parameter.
+   */
+  trace(work: Work, ms: number): RequestTrace {
+    const statements = [...(work.details ?? [])]
+      .filter(([key]) => key.startsWith('db\t'))
+      .sort((a, b) => b[1].ms - a[1].ms)
+      .slice(0, TRACE_STATEMENTS)
+      .map(([key, s]) => ({ sql: key.slice(3).replace(/\s+/g, ' ').trim().slice(0, SQL_MAX), calls: s.calls, ms: Math.round(s.ms * 10) / 10, rows: s.rows }));
+    return { ms: Math.round(ms * 10) / 10, trips: work.trips, parts: this.split(work, ms), statements };
+  }
+
   /** Each part's time, and what is left: the hub's own. */
   private split(work: Work, ms: number): Record<string, number> {
     const out: Record<string, number> = {};
@@ -371,9 +385,19 @@ export class Load {
 
 /** How many of a slow piece of work's statements it keeps, and how much of each one's text. */
 const BUSIEST = 5;
+/** The statements one traced request names; the rest count in its parts. */
+const TRACE_STATEMENTS = 15;
 const SQL_MAX = 400;
 
 /** A piece of work's statements that took longest, all their calls together: what a slow call is first read for. */
+/** One request's own measurement, as the speed bench's trace reads it. */
+export interface RequestTrace {
+  readonly ms: number;
+  readonly trips: number;
+  readonly parts: Readonly<Record<string, number>>;
+  readonly statements: readonly { readonly sql: string; readonly calls: number; readonly ms: number; readonly rows: number }[];
+}
+
 export function busiest(work: Work): SlowStatement[] {
   return [...(work.details ?? [])]
     .filter(([key]) => key.startsWith('db\t'))

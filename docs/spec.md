@@ -4064,7 +4064,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   with over 1% of people's or agents' load has three budgets in one
   file: its trips to the database, which only go down, the database's
   own time, and the hub's own time, each time starting at the even share
-  of the bar. The speed pass reads the two times. A test counts the trips
+  of the bar. The speed pass reads the two times. A hub started for the
+  bench's trace answers each request with its own measurement (its time,
+  trips, each part's time, and its busiest statements, each value a `$n`
+  parameter) in a header; a hub people use never sends it. A test counts the trips
   of each on a hub of 20 items and again on one of 200, with twice the spaces and
   kinds, and fails one that sends more than its budget, more at the
   larger size, or one statement twice with the same values and no write

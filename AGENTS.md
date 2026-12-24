@@ -153,12 +153,18 @@ better: every session pays for every test, on every landing.
 - A feature's build never measures speed (VAN-0020): no bench task, no
   bench run, no fill, no budget, and no speed line in its Done when. The
   bar is every surface's budget. Speed is a side lab. A speed fix is
-  climbed on your own machine: `bun scripts/bench/speed.ts [--only
-  <surfaces>]` loads made-up data the size of a busy hub with 200 people
+  worked on your own machine, on made-up data the size of a busy hub,
+  trace first: `bun scripts/bench/speed.ts --trace --only <surfaces>`
+  has one person load each surface and prints why it is slow (each
+  request's trips and parts, the database's own time, the costliest
+  statements, each budget it misses) in under a minute. Trace, change,
+  trace again until one person is inside every budget. Only then `bun
+  scripts/bench/speed.ts [--only <surfaces>]` loads them with 200 people
   and answers with one number, the worst p99, and the `speed` climb
   (`.climb/speed.json`, `SPEED_ONLY=<surfaces>`) scores every try with
   it. The twin is the witness, never where a fix is tried: its pass
-  (`analyze-performance`) runs when a person asks.
+  (`analyze-performance`) runs when a person asks, and builds nothing.
+  Each speed part is built by its own builder conversation.
 - Proof is not a kept test. While you build, prove the change any way
   that works: a script, a test you throw away, a picture, a run of the
   app. Say what you proved on the item. Keep a test only when it passes

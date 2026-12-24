@@ -4,6 +4,14 @@
  *
  *   bun scripts/bench/speed.ts [--only today,inbox] [--seconds 40] [--people 200]
  *     [--shape scripts/bench/perf/shape.json] [--json out.json] [--delay <ms>]
+ *   bun scripts/bench/speed.ts --trace --only board [--loads 5]
+ *
+ * `--trace` is the inner loop of a fix (perf/trace.ts): one person loads
+ * each surface named a few times, and it prints why each is slow (each
+ * request's trips and parts, the database's own time, the statements that
+ * cost most, and each budget it misses) in about half a minute. Trace,
+ * change, trace again; load 200 people only once one person is inside
+ * every budget.
  *
  * It starts a Postgres of its own in Docker, builds a hub of made-up data the size
  * of a busy one (perf/shape.json) the first time, and keeps it. Every run
@@ -43,6 +51,7 @@ import type { Shape } from '../scenario/shape.ts';
 import { startHub, type BenchHub } from './hub-process.ts';
 import { manifestOf, type Manifest } from './perf/manifest.ts';
 import { runBench } from './perf/run.ts';
+import { printTraces, traceSurfaces } from './perf/trace.ts';
 import { reachOutside } from './perf/step.ts';
 import { delayFor, startRelay, tripMs, type Relay } from './relay.ts';
 
@@ -205,11 +214,19 @@ async function main(): Promise<number> {
   const d = asked === undefined ? await delayFor(server) : { delayMs: asked, directMs: await tripMs(server), busiestMs: NaN };
   relay = await startRelay(server, d.delayMs);
   log(`relay: ${d.delayMs} ms added to each trip; a trivial statement takes ${(await tripMs(relay.url)).toFixed(2)} ms through it, ${d.directMs.toFixed(2)} ms straight${Number.isNaN(d.busiestMs) ? '' : `, ${d.busiestMs} ms on the busiest hub`}`);
-  const hub = await startHub(relay.url, { ...ENV, OUTSIDE_TOKEN, JOB_RUNNER: JSON.stringify({ events: `${outside}/v1/events`, token: 'env:OUTSIDE_TOKEN', gate: outside }) }, undefined, { webs: 2, database: RUN, files: FILES, straight: server });
+  const tracing = args.includes('--trace');
+  const hub = await startHub(relay.url, { ...ENV, ...(tracing ? { LOAD_TRACE: '1' } : {}), OUTSIDE_TOKEN, JOB_RUNNER: JSON.stringify({ events: `${outside}/v1/events`, token: 'env:OUTSIDE_TOKEN', gate: outside }) }, undefined, { webs: 2, database: RUN, files: FILES, straight: server });
   hubs.push(hub);
   try {
     const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
     await reachOutside(db, outside, log).finally(() => db.close());
+    if (tracing) {
+      const traces = await traceSurfaces(hub, server, kept.manifest, { only: args.includes('--only') ? opt('only', '').split(',') : undefined, loads: Number(opt('loads', '5')), log });
+      printTraces(traces);
+      if (args.includes('--json')) writeFileSync(opt('json', 'trace.json'), JSON.stringify(traces, null, 1));
+      console.log(JSON.stringify({ value: Math.max(...traces.map((t) => t.ms)), over: traces.reduce((n, t) => n + t.over.length, 0) }));
+      return 0;
+    }
     const result = await runBench(hub, server, kept.manifest, {
       levels: [people],
       seconds: Number(opt('seconds', '40')),

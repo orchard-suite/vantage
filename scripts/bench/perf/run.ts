@@ -25,6 +25,7 @@ import { RUN_HEADER } from '../../../packages/mcp/src/run-header.ts';
 import { budgetOf, BAR, type Budget } from './budgets.ts';
 import { BUDGETS, EVEN } from '../../../packages/hub/src/web/surface-budgets.ts';
 import { readFileSync } from 'node:fs';
+import type { RequestTrace } from '../../../packages/hub/src/load/load.ts';
 
 export interface RunOptions {
   readonly levels: readonly number[];
@@ -118,8 +119,10 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 const pause = (meanMs: number): number => -Math.log(1 - Math.random()) * meanMs;
 
 /** One person's doors: their browser (signed in by the proxy's headers) and their agent (their token). */
-class Client {
+export class Client {
   private id = 0;
+  /** Each answer's own measurement, kept while set: the hub sends one when it runs with LOAD_TRACE (scripts/bench/perf/trace.ts). */
+  traces: { readonly path: string; readonly trace: RequestTrace }[] | undefined;
   constructor(
     readonly subject: Subject,
     private readonly url: string,
@@ -141,6 +144,8 @@ class Client {
     try {
       const res = await fetch(`${this.url}${a.path}`, { method: a.method, headers, ...(body ? { body } : {}) });
       const text = await res.text();
+      const traced = res.headers.get('x-vantage-trace');
+      if (this.traces && traced) this.traces.push({ path: `${a.method} ${a.path.split('?')[0]}`, trace: JSON.parse(decodeURIComponent(traced)) as RequestTrace });
       if (res.status >= 400) return { error: `${res.status} ${a.method} ${a.path.split('?')[0]}: ${text.slice(0, 120)}` };
       if (a.tool && (/"isError":\s*true/.test(text) || /"error":\s*\{/.test(text))) return { error: `${a.tool.name} failed: ${text.slice(0, 160)}` };
       return { answer: answerOf(text) };
@@ -183,7 +188,7 @@ async function as<T>(hub: string, email: string, method: string, path: string, b
 }
 
 /** Finds what each person's loads act on: their own item and its space, a roadmap item, a document, and a record. */
-async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): Promise<{ subject: Subject; token: string; sessionToken: string }[]> {
+export async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): Promise<{ subject: Subject; token: string; sessionToken: string }[]> {
   const day = new Date().toLocaleDateString('en-CA');
   const lead = m.lead;
   const roadmaps = new Map<string, string>();
