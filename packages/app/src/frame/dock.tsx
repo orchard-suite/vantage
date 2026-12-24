@@ -12,7 +12,7 @@
  * dock waits for a person to open it. On a phone the dock is
  * a sheet over the page, above the tab bar (look-dock.ts).
  */
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ConversationSummary, PageRef } from '../../../hub/src/sprout/contract.ts';
 import { SHOW_TOOLS, SPROUT_API, SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
@@ -22,6 +22,7 @@ import { addressOf } from '../chat/list/conversation-list.tsx';
 import { useConversationList } from '../chat/list/use-list.ts';
 import { useConversation } from '../chat/state/store.ts';
 import { ChatView } from '../chat/thread/chat-view.tsx';
+import { useEdgeWidth, type EdgeWidthSpec } from '../chat/panel/use-panel-width.ts';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '../chat/ui/menu.tsx';
 import { ToastProvider } from '../chat/ui/toast.tsx';
 import { Icon } from '../kit/icon.tsx';
@@ -34,6 +35,48 @@ import type { GoPoints } from '../../../hub/src/go/acts.ts';
 import type { PageDecl } from './page-sprout.ts';
 import { FACE_SAYS, faceOf, SproutFace } from './sprout-face.tsx';
 import { NotSent } from './comments/not-sent.tsx';
+
+/**
+ * The dock's width on a wide screen: 400px at its narrowest, wider by a drag
+ * on its left edge, as wide as leaves the page beside it room. The browser
+ * keeps the width the person chose. A narrower dock is a closed one.
+ */
+const DOCK_MIN_WIDTH = 400;
+/** The narrowest the page beside the dock gets while the dock widens. */
+const DOCK_PAGE_MIN_WIDTH = 560;
+const DOCK_WIDTH: EdgeWidthSpec = {
+  key: 'sprout.dock-width',
+  min: DOCK_MIN_WIDTH,
+  initial: DOCK_MIN_WIDTH,
+  // The dock runs to the frame's right edge, so the cap is the room between the page's left edge and there.
+  maxOf: (_viewport, page) => {
+    const frame = page?.parentElement;
+    return page && frame ? Math.floor(frame.getBoundingClientRect().right - page.getBoundingClientRect().left) - DOCK_PAGE_MIN_WIDTH : Infinity;
+  },
+};
+
+/**
+ * The dock's frame: its width and the grip on its left edge. The chat is
+ * its children, so a drag draws the frame again and never the chat.
+ */
+function DockFrame({ at, face, resizable, onKeyDown, children }: { readonly at: RefObject<HTMLElement | null>; readonly face: string; readonly resizable: boolean; readonly onKeyDown: (e: KeyboardEvent<HTMLElement>) => void; readonly children: ReactNode }) {
+  const size = useEdgeWidth(DOCK_WIDTH);
+  const { rowRef } = size;
+  const ref = useCallback(
+    (el: HTMLElement | null) => {
+      at.current = el;
+      // The cap is measured from the page column the dock sits beside.
+      rowRef(el?.parentElement?.querySelector<HTMLElement>(':scope > .main') ?? null);
+    },
+    [at, rowRef],
+  );
+  return (
+    <aside ref={ref} className="sdock" aria-label="Sprout" data-face={face} onKeyDown={onKeyDown} style={resizable ? ({ '--dock-w': `${size.width}px` } as CSSProperties) : undefined}>
+      {resizable ? <div role="separator" aria-orientation="vertical" aria-label="Resize Sprout" aria-valuenow={size.width} aria-valuemin={DOCK_MIN_WIDTH} className="sdock-grip" {...size.handle} /> : null}
+      {children}
+    </aside>
+  );
+}
 
 /** How many of the person's conversations the dock's menu lists; the rest are on Sprout's page. */
 const RECENT = 8;
@@ -222,7 +265,7 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
 
   if (!state.open) return null;
   return (
-    <aside ref={at} className="sdock" aria-label="Sprout" data-face={face} onKeyDown={(e) => {
+    <DockFrame at={at} face={face} resizable={!inPane} onKeyDown={(e) => {
       if (!inPane && e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open],[role=menu]')) from.close();
     }}>
       <DockHeader conversation={forToday ? null : shown} today={today} title={title} face={face} onClose={() => from.close()} from={from} inPane={inPane} />
@@ -232,7 +275,7 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
           <ChatView conversationId={shown} summary={summary} configured={configured} embedded page={readPage} pointsNow={pointsNow} today={forToday} handIn={handIn && (handIn.to === 'today' ? forToday : state.conversation === NEW_CHAT) ? handIn : undefined} onHandedIn={(id) => from.answered(id)} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
         </ToastProvider>
       </div>
-    </aside>
+    </DockFrame>
   );
 }
 

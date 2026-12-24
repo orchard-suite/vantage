@@ -1,11 +1,21 @@
 // upstream: t3code thread.right-panel@6242f8283bcbffb3e0535547093687cd05c75127
 /**
- * The panel's width, from T3's preview panel size and resizable width: a
+ * A side panel's width, from T3's preview panel size and resizable width: a
  * drag on its left edge, kept between a floor and a cap that leaves the
- * chat room for its message box, and saved when the drag ends.
+ * page beside it room, and saved in the browser when the drag ends. The
+ * chat's own panel and Sprout's dock each pass their own limits.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { observeResize } from '../lib/observe-resize.ts';
+
+/** One panel's limits: where its width is kept, its floor, its width before any drag, and its cap. */
+export interface EdgeWidthSpec {
+  readonly key: string;
+  readonly min: number;
+  readonly initial: number;
+  /** The widest it may be, from the window's width and the element `rowRef` measures. */
+  readonly maxOf: (viewportWidth: number, row: HTMLElement | null) => number;
+}
 
 export const PANEL_WIDTH_STORAGE_KEY = 'sprout.panel-width';
 const PREVIEW_PANEL_MIN_WIDTH = 360;
@@ -21,23 +31,32 @@ export function getPreviewPanelMaxWidth(viewportWidth: number, containerWidth?: 
   return Math.max(PREVIEW_PANEL_MIN_WIDTH, Math.min(fractionCap, containerCap));
 }
 
-export function clampPanelWidth(width: number, maxWidth: number): number {
-  if (!Number.isFinite(width)) return PREVIEW_PANEL_DEFAULT_WIDTH;
-  return Math.max(PREVIEW_PANEL_MIN_WIDTH, Math.min(maxWidth, width));
+/** The chat's panel: the row it shares with the chat is what it measures. */
+const PREVIEW_PANEL: EdgeWidthSpec = {
+  key: PANEL_WIDTH_STORAGE_KEY,
+  min: PREVIEW_PANEL_MIN_WIDTH,
+  initial: PREVIEW_PANEL_DEFAULT_WIDTH,
+  maxOf: (viewportWidth, row) => getPreviewPanelMaxWidth(viewportWidth, row?.clientWidth),
+};
+
+export function clampWidth(width: number, spec: EdgeWidthSpec, maxWidth: number): number {
+  if (!Number.isFinite(width)) return spec.initial;
+  // Keep max >= min, so a window too narrow for the panel never saves a width under its floor.
+  return Math.max(spec.min, Math.min(Math.max(spec.min, maxWidth), width));
 }
 
-function readWidth(): number {
+function readWidth(spec: EdgeWidthSpec): number {
   try {
-    const raw = Number(localStorage.getItem(PANEL_WIDTH_STORAGE_KEY));
-    return raw > 0 ? raw : PREVIEW_PANEL_DEFAULT_WIDTH;
+    const raw = Number(localStorage.getItem(spec.key));
+    return raw > 0 ? raw : spec.initial;
   } catch {
-    return PREVIEW_PANEL_DEFAULT_WIDTH;
+    return spec.initial;
   }
 }
 
 export interface PanelWidth {
   readonly width: number;
-  /** Measures the row the panel shares with the chat. */
+  /** Takes the element the cap is measured from, and measures again when it resizes. */
   readonly rowRef: (row: HTMLElement | null) => void;
   readonly handle: {
     readonly onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -47,15 +66,15 @@ export interface PanelWidth {
   };
 }
 
-export function usePanelWidth(): PanelWidth {
-  const [saved, setSaved] = useState(readWidth);
+export function useEdgeWidth(spec: EdgeWidthSpec): PanelWidth {
+  const [saved, setSaved] = useState(() => readWidth(spec));
   const [row, setRow] = useState<HTMLElement | null>(null);
-  const [maxWidth, setMaxWidth] = useState(() => getPreviewPanelMaxWidth(typeof window === 'undefined' ? 1280 : window.innerWidth));
-  const drag = useRef<{ readonly startX: number; readonly startWidth: number; width: number } | null>(null);
+  const [maxWidth, setMaxWidth] = useState(() => spec.maxOf(typeof window === 'undefined' ? 1280 : window.innerWidth, null));
+  const drag = useRef<{ readonly startX: number; readonly startWidth: number; readonly max: number; width: number } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
 
   useEffect(() => {
-    const measure = () => setMaxWidth(getPreviewPanelMaxWidth(window.innerWidth, row?.clientWidth));
+    const measure = () => setMaxWidth(spec.maxOf(window.innerWidth, row));
     measure();
     window.addEventListener('resize', measure);
     const stop = row ? observeResize(row, measure) : undefined;
@@ -63,9 +82,9 @@ export function usePanelWidth(): PanelWidth {
       window.removeEventListener('resize', measure);
       stop?.();
     };
-  }, [row]);
+  }, [row, spec]);
 
-  const width = clampPanelWidth(dragging ?? saved, maxWidth);
+  const width = clampWidth(dragging ?? saved, spec, maxWidth);
   const end = (commit: boolean) => {
     const held = drag.current;
     drag.current = null;
@@ -73,7 +92,7 @@ export function usePanelWidth(): PanelWidth {
     if (!commit || held === null || held.width === held.startWidth) return;
     setSaved(held.width);
     try {
-      localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(held.width));
+      localStorage.setItem(spec.key, String(held.width));
     } catch {
       // Resizing remains usable for this visit when browser storage is unavailable.
     }
@@ -86,18 +105,25 @@ export function usePanelWidth(): PanelWidth {
         if (event.button !== 0) return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
-        drag.current = { startX: event.clientX, startWidth: width, width };
+        // Measured now, so a drag never runs past a cap that moved since the last measure.
+        const max = spec.maxOf(window.innerWidth, row);
+        setMaxWidth(max);
+        drag.current = { startX: event.clientX, startWidth: width, max, width };
         setDragging(width);
       },
       onPointerMove: (event) => {
         const held = drag.current;
         if (held === null) return;
         // The handle is on the panel's left edge, so moving left widens it.
-        held.width = clampPanelWidth(held.startWidth + held.startX - event.clientX, maxWidth);
+        held.width = clampWidth(held.startWidth + held.startX - event.clientX, spec, held.max);
         setDragging(held.width);
       },
       onPointerUp: () => end(true),
       onPointerCancel: () => end(false),
     },
   };
+}
+
+export function usePanelWidth(): PanelWidth {
+  return useEdgeWidth(PREVIEW_PANEL);
 }

@@ -1,6 +1,7 @@
 /**
  * Sprout's dock, pill, and face (VAN-5042, VAN-5025). On a wide screen the
- * dock is a column of the frame beside the page; at 1100px and below it
+ * dock is a column of the frame beside the page, 400px or as wide as the
+ * person dragged it; at 1100px and below it
  * lays over the page; on a phone it is a sheet over the page, above the tab
  * bar. The pill rides the foot of the page's content. The face moves once
  * when its state changes and then is still; with less motion asked for, it
@@ -9,9 +10,12 @@
  * any width.
  */
 export const DOCK_CSS = `
-.shell.dock-open{grid-template-columns:var(--rail) minmax(0,1fr) 400px}
-.shell.dock-open.panel-open{grid-template-columns:var(--rail) 256px minmax(0,1fr) 400px}
-.sdock{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;min-width:0;border-left:1px solid var(--line);background:var(--panel);z-index:36}
+.shell.dock-open{grid-template-columns:var(--rail) minmax(0,1fr) auto}
+.shell.dock-open.panel-open{grid-template-columns:var(--rail) 256px minmax(0,1fr) auto}
+.sdock{position:sticky;top:0;height:100vh;height:100dvh;width:var(--dock-w,400px);display:flex;flex-direction:column;min-width:0;border-left:1px solid var(--line);background:var(--panel);z-index:36}
+.sdock-grip{position:absolute;top:0;bottom:0;left:-4px;width:8px;z-index:2;cursor:col-resize;touch-action:none}
+.sdock-grip::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;background:transparent;transition:background var(--d-1) var(--ease)}
+.sdock-grip:hover::after,.sdock-grip:active::after{background:var(--accent)}
 .sdock-head{display:flex;align-items:center;gap:6px;min-height:48px;padding:6px 8px 6px 12px;border-bottom:1px solid var(--line)}
 .sdock-face{display:inline-grid;place-items:center;flex:none}
 .sdock-title{display:inline-flex;align-items:center;gap:4px;min-width:0;padding:4px 6px;margin-left:-2px;border:0;border-radius:var(--r-s);background:none;color:var(--muted);font:inherit;cursor:pointer}
@@ -48,6 +52,7 @@ body:has(.v-present) .shell.dock-open.panel-open{grid-template-columns:var(--rai
 @media (max-width:1100px){
 .shell.dock-open,.shell.dock-open.panel-open{grid-template-columns:var(--rail) minmax(0,1fr)}
 .sdock{position:fixed;right:0;top:0;bottom:0;width:min(400px,100vw);height:auto;box-shadow:var(--shadow3);z-index:46}
+.sdock-grip{display:none}
 }
 @media (max-width:640px){
 .shell.dock-open,.shell.dock-open.panel-open{grid-template-columns:minmax(0,1fr)}
