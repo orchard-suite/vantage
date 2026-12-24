@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.17.0](https://github.com/orchard-suite/vantage/compare/v8.16.2...v8.17.0) (2026-12-24)
+
+### Features
+
+* **vantage:** export the excel words marker ([90d6459](https://github.com/orchard-suite/vantage/commit/90d6459ad023ce25ce7681443bfa4a56c2bb9ca9))
+* **vantage:** add tone fills ([fe0adeb](https://github.com/orchard-suite/vantage/commit/fe0adebbffa43345b270abd9a90f6f83d3017190))
+* **vantage:** keep a live card's rows as excel ([fe93889](https://github.com/orchard-suite/vantage/commit/fe93889129d695fb54ac37f5b2f2099076bb3298))
+* **vantage:** one live card per run with datasets ([d3bb6c1](https://github.com/orchard-suite/vantage/commit/d3bb6c126f83baa1037fdd22811465d16f7851ba))
+
+### Bug Fixes
+
+* **vantage:** show toasts raised for the open chat ([d8a11ee](https://github.com/orchard-suite/vantage/commit/d8a11ee97d5364214cdec098da92afd0da2530e3))
+* **vantage:** give the turn fold a full tap target ([74737e8](https://github.com/orchard-suite/vantage/commit/74737e8d2ecc6e5c9e166c73b4216deccb6ac54c))
+
 ## [8.16.2](https://github.com/orchard-suite/vantage/compare/v8.16.1...v8.16.2) (2026-12-24)
 
 ### Bug Fixes
