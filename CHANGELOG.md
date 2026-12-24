@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.6.0](https://github.com/orchard-suite/vantage/compare/v8.5.0...v8.6.0) (2026-12-24)
+
+### Features
+
+* **vantage:** trace why a surface is slow ([a8a824c](https://github.com/orchard-suite/vantage/commit/a8a824c5cc7e83277f929a64abb8377c78a8746c))
+
 ## [8.5.0](https://github.com/orchard-suite/vantage/compare/v8.4.0...v8.5.0) (2026-12-24)
 
 ### Features
