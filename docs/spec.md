@@ -2965,19 +2965,33 @@ export interface IndexTarget {
   hub answers 409 and the runtime drops the act. The agent hears how
   each ended with the person's next message.
 - The live card on the shared host (ORC-0085). A served tool whose
-  shelf entry names a card shows each call in a person's conversation
-  on the shared host as one card, in place of the call's row. The
-  runtime's gate tells the hub, off the call's path
+  shelf entry names a card shows its calls in a person's conversation
+  on the shared host on one card, in place of the calls' rows: one card
+  for each run of one tool's calls made one after another in a turn, so
+  anything between two calls starts a new card. The runtime's gate tells
+  the hub, off the call's path
   (`POST /sprout/shared/{id}/tools/{call}/progress`, the runtime's agent
   only): once how the card reads as the call begins, then each step its
-  product tells. The hub keeps each as a `tool.progress` event, so a page
-  opened later draws the same card. The card shows the tool, its state
-  (running, stopping, stopped, done, failed), why it was called, the
-  input as code, a timer against the agent's limit with a mark at the
-  product's own, each step with its time, and the newest first rows
-  with masked columns marked. Stop stops the answer. A call the turn's
-  stop ended reads Stopped. Done, it folds to one line of rows, masked
-  columns, and time. It is a step: each person's choice of what the chat
+  product tells, then, where the shelf entry names where an answer's
+  rows sit, every row the answer held (at most 100 columns and 10,000
+  rows). The hub keeps each as a `tool.progress` event, so a page opened
+  later draws the same card. The card's header names the tool and marks
+  each call in order. While a call runs it stands in front: its time
+  against the product's limit until it passes, then the agent's, Stop, a
+  bar with the product's limit marked, how long is left, and the newest
+  step; the calls before it fold into one line. Once the run ended the
+  card folds to its header and opens to each answer's rows, in Orrery's
+  grid with the spread of each column of repeated values, the calls that
+  failed or were stopped folded into one line that says what they share,
+  and each call's query and steps behind a fold. An answer's Rows opens
+  every row in a drawer over the chat, to sort, group, copy as CSV,
+  download as Excel (`GET /api/sprout/conversations/{id}/rows.xlsx?call=`),
+  or save as Excel into the person's own files
+  (`POST /api/sprout/conversations/{id}/rows/save`); several answers go in
+  one file, a sheet each. The words name the product the shelf entry
+  names. A tool whose shelf entry names no rows shows the first rows its
+  steps carried. Stop stops the answer. A call the turn's stop ended
+  reads Stopped. It is a step: each person's choice of what the chat
   shows (VAN-5086) and a finished turn's fold apply to it.
 - A message waits in one line the hub keeps for its conversation: it is
   `taken` while its turn runs, with the turn's id, and `done` in the same
