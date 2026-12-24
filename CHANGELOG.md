@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.20.1](https://github.com/orchard-suite/vantage/compare/v8.20.0...v8.20.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** sprout evals act as sprout on hosts ([91b87e6](https://github.com/orchard-suite/vantage/commit/91b87e67dd3ff27d0df108e20747204010063657))
+* **vantage:** overview and work list in plain words ([34ec085](https://github.com/orchard-suite/vantage/commit/34ec085bd36d0dfa30ab68072d265d8b57d1602d))
+
 ## [8.20.0](https://github.com/orchard-suite/vantage/compare/v8.19.0...v8.20.0) (2026-12-24)
 
 ### Features
