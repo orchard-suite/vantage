@@ -40,14 +40,31 @@ export function sdkAsk(ctx: Pick<AppContext, 'config'>): ReadAsk {
     try {
       let out: ReadAnswer | undefined;
       const env = { ...processEnv(home, credentialEnv(ctx.config, key), process.env, '5m'), CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(req.maxTokens ?? READ_OUT_TOKENS) };
-      for await (const m of query({ prompt: req.prompt, options: { model: req.model, tools: [], settingSources: [], maxTurns: 1, cwd: home, env, systemPrompt: req.system } })) {
-        if (m.type !== 'result') continue;
-        if (m.subtype !== 'success') throw new Error(`the read ended with ${m.subtype}`);
-        const u = m.usage as Record<string, unknown>;
-        const usage: Counted = { input: num(u['input_tokens']), output: num(u['output_tokens']), cacheRead: num(u['cache_read_input_tokens']), cacheWrite: num(u['cache_creation_input_tokens']) };
-        out = { text: m.result, model: Object.keys(m.modelUsage ?? {})[0] ?? req.model, usage };
+      // A call stopped by its caller ends its process, and says what the process said last.
+      const abortController = new AbortController();
+      const said: string[] = [];
+      const stop = (): void => abortController.abort();
+      req.signal?.addEventListener('abort', stop, { once: true });
+      if (req.signal?.aborted) stop();
+      const stderr = (d: string): void => {
+        for (const l of d.split('\n')) if (l.trim()) said.push(l.slice(0, 300));
+        said.splice(0, Math.max(0, said.length - 5));
+      };
+      const stopped = (): Error => new Error(`the read was stopped${said.length ? `; it last said: ${said.join(' | ')}` : ', and it said nothing'}`);
+      try {
+        for await (const m of query({ prompt: req.prompt, options: { model: req.model, tools: [], settingSources: [], maxTurns: 1, cwd: home, env, systemPrompt: req.system, abortController, stderr } })) {
+          if (m.type !== 'result') continue;
+          if (m.subtype !== 'success') throw new Error(`the read ended with ${m.subtype}`);
+          const u = m.usage as Record<string, unknown>;
+          const usage: Counted = { input: num(u['input_tokens']), output: num(u['output_tokens']), cacheRead: num(u['cache_read_input_tokens']), cacheWrite: num(u['cache_creation_input_tokens']) };
+          out = { text: m.result, model: Object.keys(m.modelUsage ?? {})[0] ?? req.model, usage };
+        }
+      } catch (e) {
+        throw abortController.signal.aborted ? stopped() : e;
+      } finally {
+        req.signal?.removeEventListener('abort', stop);
       }
-      if (!out) throw new Error('the read gave no answer');
+      if (!out) throw abortController.signal.aborted ? stopped() : new Error('the read gave no answer');
       return out;
     } finally {
       rmSync(home, { recursive: true, force: true });
