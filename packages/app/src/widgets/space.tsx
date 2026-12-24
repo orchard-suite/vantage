@@ -128,12 +128,12 @@ export function HealthWidget({ data, size }: { readonly data: WidgetData['space-
         ) : null}
         {size === 'l' ? (
           <p className="ov-by">
-            {h.set ? `Set by ${nameOf(h.set.by)}, ${whenText(h.set.on)}${h.set.story ? '' : '; the story is drafted from the facts'}.` : h.from ? `Drafted from ${h.from}.` : 'Drafted from the facts.'}
+            {h.set ? `Set by ${nameOf(h.set.by)}, ${whenText(h.set.on)}${h.set.story ? '' : '; the hub wrote the story from the work'}.` : h.from ? `The hub wrote this from ${h.from}.` : 'The hub wrote this from the work.'}
             {h.edit && !editing ? (
               <>
                 {' '}
                 <button type="button" className="ov-link" onClick={() => setEditing(true)}>
-                  {h.set ? 'Change it' : 'Set the word yourself'}
+                  {h.set ? 'Change it' : 'Write your own'}
                 </button>
               </>
             ) : null}

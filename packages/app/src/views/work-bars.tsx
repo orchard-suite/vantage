@@ -210,7 +210,7 @@ export function FilterBarView({ f, count, after }: { readonly f: FilterBar; read
           ))}
           <label className="wq-in">
             <span className="sr-only">Query</span>
-            <input ref={input} className="field" id="wq" name="query" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={shown.length ? '' : f.hint} spellCheck={false} />
+            <input ref={input} className="field" id="wq" name="query" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={shown.length ? 'Search, or add a filter' : f.hint} aria-label="Search or filter the list" spellCheck={false} />
           </label>
           {count ? <span className="wq-n">{count}</span> : null}
           {f.clear ? (

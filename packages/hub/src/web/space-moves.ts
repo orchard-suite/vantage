@@ -164,7 +164,7 @@ function unstick(f: ProgramFacts, m: MovesIn): Move[] {
         lane: 'do',
         weight: 75,
         title: `${plural(waiting.length, 'order')} ${are(waiting.length, 'waits', 'wait')} on you or your machine`,
-        why: 'Each was handed out and holds until it is picked up.',
+        why: 'Each was handed out, and nothing moves on it until someone picks it up.',
         story: `${plural(waiting.length, 'order')} ${are(waiting.length, 'waits', 'wait')} on you`,
         lines: waiting.slice(0, MOVE_LINES).map((o) => ({ key: o.key, title: o.title, href: o.href })),
         total: waiting.length,
@@ -187,7 +187,7 @@ function unstick(f: ProgramFacts, m: MovesIn): Move[] {
   if (m.review)
     out.push(make({ id: 'review', lane: 'do', weight: 65, title: `${plural(m.review.n, 'item')} ${are(m.review.n, 'waits', 'wait')} in review`, why: 'Reviewed as one set, they move together.', story: `${plural(m.review.n, 'item')} ${are(m.review.n, 'waits', 'wait')} in review`, lines: m.review.keys.slice(0, MOVE_LINES).map((k) => ({ key: k, title: '' })), total: m.review.n, acts: [{ kind: 'sprout', label: `Review ${them(m.review.n)} with Sprout`, ask: m.review.ask }] }));
   if (f.waits.total)
-    out.push(make({ id: 'waits', lane: 'do', weight: 60, title: `${plural(f.waits.total, 'item')} ${are(f.waits.total, 'waits', 'wait')} on something else`, why: 'Each holds until what it waits on moves.', story: `${plural(f.waits.total, 'item')} ${are(f.waits.total, 'waits', 'wait')}`, lines: linesOf(f.waits.rows), total: f.waits.total, acts: see('See what they wait on', 'waits') }));
+    out.push(make({ id: 'waits', lane: 'do', weight: 60, title: `${plural(f.waits.total, 'item')} ${are(f.waits.total, 'waits', 'wait')} on something else`, why: 'Each stays put until what it waits on moves.', story: `${plural(f.waits.total, 'item')} ${are(f.waits.total, 'waits', 'wait')}`, lines: linesOf(f.waits.rows), total: f.waits.total, acts: see('See what they wait on', 'waits') }));
   if (f.aging.total) {
     const stale = f.aging.total;
     out.push(
@@ -244,7 +244,7 @@ function decide(m: MovesIn): Move[] {
     );
   }
   if (f?.asks.total)
-    out.push(make({ id: 'asks', lane: 'decide', weight: 65, title: `${plural(f.asks.total, 'question')} ${are(f.asks.total, 'waits', 'wait')} on an answer`, why: 'An agent or a person holds until it is answered.', story: `${plural(f.asks.total, 'question')} ${are(f.asks.total, 'waits', 'wait')}`, lines: linesOf(f.asks.rows, (r) => r.note?.replace(/:[\s\S]*$/, '')), total: f.asks.total, acts: [{ kind: 'link', label: 'Answer them', href: '/inbox?tab=answer' }] }));
+    out.push(make({ id: 'asks', lane: 'decide', weight: 65, title: `${plural(f.asks.total, 'question')} ${are(f.asks.total, 'waits', 'wait')} on an answer`, why: `The work ${f.asks.total === 1 ? 'it is' : 'they are'} on stops until someone answers.`, story: `${plural(f.asks.total, 'question')} ${are(f.asks.total, 'waits', 'wait')}`, lines: linesOf(f.asks.rows, (r) => r.note?.replace(/^[^:]*:\s*/, 'asks: ')), total: f.asks.total, acts: [{ kind: 'link', label: f.asks.total === 1 ? 'Answer it in the Inbox' : 'Answer them in the Inbox', href: '/inbox?tab=answer' }] }));
   const exposed = f?.risks.rows.filter((r) => (r.exposure ?? 0) >= HIGH_EXPOSURE) ?? [];
   if (exposed.length)
     out.push(make({ id: 'risks', lane: 'decide', weight: 62, title: `${plural(exposed.length, 'risk')} ${are(exposed.length)} highly exposed`, why: `Each scores ${HIGH_EXPOSURE} or more of 25.`, story: `${plural(exposed.length, 'risk')} ${are(exposed.length)} highly exposed`, lines: exposed.slice(0, MOVE_LINES).map((r) => ({ key: r.key, title: r.title, note: `exposure ${r.exposure}` })), acts: [{ kind: 'sprout', label: 'Plan a response with Sprout', ask: `These risks are highly exposed: ${keysText(exposed.map((r) => r.key))}. Help me decide how to answer each.` }] }));
@@ -300,7 +300,7 @@ function startActs(m: MovesIn): MoveAct[] {
     ...(m.holds.work ? [{ kind: 'create' as const, label: 'File work', form: 'item' as const }] : []),
     ...(m.holds.roadmap ? [{ kind: 'sprout' as const, label: 'Shape an epic with Sprout', ask: `Help me shape a new epic for ${m.name}: its goal, its parts, and its size.` }] : []),
     ...(m.holds.records ? [{ kind: 'create' as const, label: 'Write a decision', form: 'record' as const }] : []),
-    ...(m.holds.roadmap ? [{ kind: 'link' as const, label: 'Hand out the next item', href: '/orchestrate' }] : []),
+    ...(m.holds.roadmap ? [{ kind: 'link' as const, label: 'Hand out work in Orchestrate', href: '/orchestrate' }] : []),
     { kind: 'sprout', label: 'Write a doc with Sprout', ask: `Help me write a document for ${m.name}.` },
   ];
 }
