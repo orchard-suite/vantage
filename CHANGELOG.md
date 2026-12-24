@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.1.1](https://github.com/orchard-suite/vantage/compare/v8.1.0...v8.1.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** give the migrate test's chat a host ([58651c4](https://github.com/orchard-suite/vantage/commit/58651c4d77269225b18a1fccfba9e67abb5bf61c))
+
 ## [8.1.0](https://github.com/orchard-suite/vantage/compare/v8.0.0...v8.1.0) (2026-12-24)
 
 ### Features
