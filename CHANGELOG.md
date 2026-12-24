@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.10.0](https://github.com/orchard-suite/vantage/compare/v8.9.1...v8.10.0) (2026-12-24)
+
+### Features
+
+* **vantage:** trips per piece, pace, finer steps ([87b3a82](https://github.com/orchard-suite/vantage/commit/87b3a82a6e0ad401507a5d7de5275c9c660cd58a))
+* **vantage:** bench at work's pace and background ([a9d1232](https://github.com/orchard-suite/vantage/commit/a9d12323c11f2bd0c5bea8e940ecad026716a402))
+
+### Bug Fixes
+
+* **vantage:** read db counters on managed postgres ([f2365d7](https://github.com/orchard-suite/vantage/commit/f2365d7598ba819b8c74c169fc990c40cd9217f0))
+
 ## [8.9.1](https://github.com/orchard-suite/vantage/compare/v8.9.0...v8.9.1) (2026-12-24)
 
 ### Bug Fixes
