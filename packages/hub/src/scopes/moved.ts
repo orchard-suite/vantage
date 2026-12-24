@@ -57,6 +57,7 @@ export const PLACES: readonly Place[] = [
   { table: 'steering', column: 'scope', key: [] },
   { table: 'program_bookmarks', column: 'scope', key: ['user_id', 'agent_id'] },
   { table: 'status_watchers', column: 'scope', key: ['user_id'] },
+  { table: 'friction_points', column: 'scope' },
   { table: 'status_editions', column: 'scope', whole: true },
   { table: 'standard_editions', column: 'scope', whole: true, pair: true },
   { table: 'standard_exceptions', column: 'scope', pair: true },
