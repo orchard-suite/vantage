@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.1.0](https://github.com/orchard-suite/vantage/compare/v8.0.0...v8.1.0) (2026-12-24)
+
+### Features
+
+* **vantage:** keep each item's facts ([c2daa76](https://github.com/orchard-suite/vantage/commit/c2daa76c250db90d14265e90859e4a124b01290b))
+
+### Bug Fixes
+
+* **vantage:** give the seeded chats a host ([a9b5934](https://github.com/orchard-suite/vantage/commit/a9b593453c6f9d19794d4248e9de997df1939a92))
+
 ## [8.0.0](https://github.com/orchard-suite/vantage/compare/v7.187.2...v8.0.0) (2026-12-23)
 
 ### ⚠ BREAKING CHANGES
