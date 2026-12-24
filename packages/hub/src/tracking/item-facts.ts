@@ -36,7 +36,7 @@ const MARKS = 2_000;
 const DEPTH = 50;
 
 /** Whether the facts are kept at this shape, as SQL a statement works out once. */
-const KEPT = keptSql({ name: FACTS_MODEL, version: FACTS_VERSION });
+export const KEPT = keptSql({ name: FACTS_MODEL, version: FACTS_VERSION });
 
 /** The place of the item (aliased `a`) by the rule: its own scope, else its space's, else its native space's; with `program`, the program its space serves. */
 const ruleOf = (a: string, what: 'place' | 'program'): string =>
