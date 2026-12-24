@@ -6,7 +6,7 @@
  * what it is by its mark and one colored word, and why it sits where it
  * does. Pure, so the Inbox in the browser draws it.
  */
-import type { Desk, DeskRow } from '../desk/queue.ts';
+import type { Desk, DeskRow, Effort } from '../desk/queue.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
 import type { AdminAsk } from '../desk/admin-asks.ts';
 import type { FloorRun } from '../floor/read.ts';
@@ -82,7 +82,10 @@ export function foldAt(rows: readonly DeskRow[], lane: Lane): number {
 }
 
 /** What each lane's heading says of its order. */
-export const HINT: Record<Lane, string> = { approve: 'Waits on your yes', answer: 'First, the answer that frees the most work', do: 'By what finishing frees', decide: 'By what waits on it', start: 'Nobody is on these yet: start one, or hand it to your agents', check: 'By what it frees' };
+export const HINT: Record<Lane, string> = { approve: 'First, what holds up the most', answer: 'First, the answer that frees the most work', do: 'By what finishing frees', decide: 'By what waits on it', start: 'Nobody is on these yet: start one, or hand it to your agents', check: 'By what it frees' };
+
+/** How a row's effort reads: one press, a pick, or a decision to think through (VANW-6609). */
+export const EFFORT_WORD: Record<Effort['kind'], string> = { press: 'One press', pick: 'A pick', thought: 'Needs thought' };
 
 export type Glyph = 'approve' | 'waiting' | 'stopped' | 'decide' | 'review' | 'freed' | 'noticed' | 'mention' | 'task';
 export type Tone = 'amber' | 'red' | 'vio' | 'blue' | 'green' | 'slate';

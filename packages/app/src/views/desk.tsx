@@ -17,7 +17,7 @@ import type { DeskRow } from '../../../hub/src/desk/queue.ts';
 import type { UpkeepBatch } from '../../../hub/src/desk/upkeep.ts';
 import type { AdminAsk } from '../../../hub/src/desk/admin-asks.ts';
 import { LANES, LANE_WORD, type Lane } from '../../../hub/src/desk/words.ts';
-import { HINT, INBOX_VIEWS, deskHref, detailOf, foldAt, lookOf, rowsOf, withoutRows, type DeskModel, type InboxTab, type InboxView } from '../../../hub/src/web/desk-model.ts';
+import { EFFORT_WORD, HINT, INBOX_VIEWS, deskHref, detailOf, foldAt, lookOf, rowsOf, withoutRows, type DeskModel, type InboxTab, type InboxView } from '../../../hub/src/web/desk-model.ts';
 import { MINE } from '../../../hub/src/web/inbox-ahead.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -81,9 +81,10 @@ function Row({ r, here, open }: { readonly r: DeskRow; readonly here: Here; read
             ) : null}
           </>
         )}
-        <span className={`dq-st t-${look.tone}`}>{look.word}</span>
-        {detail ? <span className="dq-d">{detail}</span> : null}
+        {r.effort ? <span className={`dq-eff e-${r.effort.kind}`}>{EFFORT_WORD[r.effort.kind]}</span> : <span className={`dq-st t-${look.tone}`}>{look.word}</span>}
+        {(r.effort?.detail ?? detail) ? <span className={r.effort ? 'dq-ed' : 'dq-d'}>{r.effort?.detail ?? detail}</span> : null}
       </span>
+      {r.holdsUp ? <span className="dq-hold">Holds up: {r.holdsUp}</span> : null}
       {r.form === 'question' && r.asks ? (
         <span className="dq-ask">
           <AskerLine a={r.who} />

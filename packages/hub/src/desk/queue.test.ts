@@ -108,6 +108,13 @@ describe('the Inbox queue', () => {
     }
   });
 
+  test('a proposal that says what it holds up leads the approvals, above an older one that holds nothing (VANW-6609)', () => {
+    const m = mine({ waitRows: [row('SW-5', '2026-11-20T10:00:00Z', { class: 'not-started' }), row('SW-6', '2026-12-01T10:00:00Z', { class: 'not-started' })], why: { 'SW-5': ['approve'], 'SW-6': ['approve'] } });
+    const proposalAsks = new Map([['SW-5', { changes: 2, adds: 2 }], ['SW-6', { changes: 1, adds: 1, holds: 'every agent stays on an older plugin' }]]);
+    const d = deskQueue({ proposals: new Set(['SW-5', 'SW-6']), proposalAsks, insights: new Set<string>(), mentions: [], orphan: [], freed: [], mine: m, names: (s) => s });
+    expect(d.rows.map((r) => [r.key, r.effort?.detail, r.holdsUp])).toEqual([['SW-6', 'adds 1 item', 'every agent stays on an older plugin'], ['SW-5', 'adds 2 items', undefined]]);
+  });
+
   test('weighs an item by what it frees at any depth, each by how urgent it is, with the nearest milestone', () => {
     const at = (seed: string, id: string, depth: number, urgency: string | null) => ({ seed, id, depth, key: id, title: `Title of ${id}`, workspace: 'shop', urgency });
     const milestones = new Map([['B', { key: 'M-1', title: 'Launch', url: '/m1', date: '2026-12-20' }], ['C', { key: 'M-2', title: 'Beta', url: '/m2', date: '2026-12-10' }]]);
