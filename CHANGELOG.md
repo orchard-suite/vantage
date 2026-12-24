@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.17.1](https://github.com/orchard-suite/vantage/compare/v8.17.0...v8.17.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** show a stopped plan its epics and list ([37c7413](https://github.com/orchard-suite/vantage/commit/37c74139308d1fc5f060e57744e6147ac16b3a5e))
+
 ## [8.17.0](https://github.com/orchard-suite/vantage/compare/v8.16.2...v8.17.0) (2026-12-24)
 
 ### Features
