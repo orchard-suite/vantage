@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.12.0](https://github.com/orchard-suite/vantage/compare/v8.11.0...v8.12.0) (2026-12-24)
+
+### Features
+
+* **vantage:** start hooks need only sh and curl ([79949d1](https://github.com/orchard-suite/vantage/commit/79949d1070fa923e5ee33bafbecd1a3dc8cc5bf0))
+
 ## [8.11.0](https://github.com/orchard-suite/vantage/compare/v8.10.0...v8.11.0) (2026-12-24)
 
 ### Features
