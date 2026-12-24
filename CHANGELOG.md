@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.8.0](https://github.com/orchard-suite/vantage/compare/v8.7.0...v8.8.0) (2026-12-24)
+
+### Features
+
+* **vantage:** three speed tiers, each with its own hub ([907bb48](https://github.com/orchard-suite/vantage/commit/907bb487f8560d5428520cba81173c4defe0a62d))
+
 ## [8.7.0](https://github.com/orchard-suite/vantage/compare/v8.6.0...v8.7.0) (2026-12-24)
 
 ### Features
