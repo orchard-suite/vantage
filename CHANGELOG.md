@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.18.1](https://github.com/orchard-suite/vantage/compare/v8.18.0...v8.18.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** say what the guard's mask does ([aabef1d](https://github.com/orchard-suite/vantage/commit/aabef1ddf25a9856d21431265425f622da6aacca))
+
 ## [8.18.0](https://github.com/orchard-suite/vantage/compare/v8.17.2...v8.18.0) (2026-12-24)
 
 ### Features
