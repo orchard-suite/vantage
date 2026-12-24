@@ -318,7 +318,10 @@ word, the one item of step 3 is one proposal to `<space>/work/proposals`
    says what the decision means for the code. While the record is
    proposed, link an item that must not start before its ruling
    `waits-on` the record too (guide#waiting-on-a-record); never file a
-   task that asks its ruler to rule it.
+   task that asks its ruler to rule it. When the item must be done after
+   another item, link it `waits-on` that item in the same pass, with
+   why: what comes first lives on the hub, never only in what you tell
+   your person (VAN-3218).
 
 ## 6. Find and file conflicts
 
