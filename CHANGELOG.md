@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.7.0](https://github.com/orchard-suite/vantage/compare/v8.6.0...v8.7.0) (2026-12-24)
+
+### Features
+
+* **vantage:** measure speed here, drop the twin ([d70aec9](https://github.com/orchard-suite/vantage/commit/d70aec9e6f40687e943e48fb8a0d6704306130e6))
+
 ## [8.6.0](https://github.com/orchard-suite/vantage/compare/v8.5.0...v8.6.0) (2026-12-24)
 
 ### Features
