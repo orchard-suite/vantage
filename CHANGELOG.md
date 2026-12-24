@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.13.0](https://github.com/orchard-suite/vantage/compare/v8.12.1...v8.13.0) (2026-12-24)
+
+### Features
+
+* **vantage:** friction points ([984bac7](https://github.com/orchard-suite/vantage/commit/984bac715bd8b5da57937b85e47a471338da72a3))
+
+### Bug Fixes
+
+* **vantage:** cost test outlasts a busy machine ([869c13c](https://github.com/orchard-suite/vantage/commit/869c13c4c14d08a518b13588863e8e4d01bf1006))
+
 ## [8.12.1](https://github.com/orchard-suite/vantage/compare/v8.12.0...v8.12.1) (2026-12-24)
 
 ### Bug Fixes
