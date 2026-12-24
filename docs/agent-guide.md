@@ -5954,19 +5954,26 @@ note you may change has Edit or retract under it.
   the person who only asked for the work. The item stays where it is, reads
   `SW#waiting`, and leaves the queue until the person answers; the
   answer clears the question and nothing else.
-  An agent asks one of three things and names which with `asks`
-  (VAN-3186): `"ruling"`, where the work clashes with a decision record
+  An agent asks one of four things and names which with `asks`
+  (VAN-3186, ORC-2007): `"ruling"`, where the work clashes with a decision record
   or an item, named by its key in the question, beside every accepted
   record on the same ground: the records it relates to or supersedes,
   the records that name it as related, refine it, or depart from it, and
   theirs. The hub refuses a ruling that leaves one out,
   and names it, so read them all before you pick; `"choice"`, between two
   answers that are each the best, sent as choices; `"yours"`, a fact
-  only the person holds, answered in words. A step only the person can
-  do with their own hands or sign-in is never a question: send it with
-  `task`, as steps, each with its `needs` and how the hub can tell it is
-  done, so its card says why it is theirs and ends by itself where the
-  hub can see. The hub refuses any other question
+  only the person holds, answered in words, or in `fields` when the
+  fact is values you will write somewhere; `"yes"`, an act you can do
+  that a rule keeps the choice of for your person, when no Orrery action
+  does it: name the act, what it changes, and its undo, send two
+  choices, and do it yourself on their yes. With an action that does
+  it, ask for the action's run instead, and its approval goes to them
+  (guide#the-four-kinds-of-need). A presence only the person can give,
+  their body, their own sign-in or secret, or another human, is never a
+  question: send it with `task`, as steps, each with its `needs`, why
+  only they can give it, the Done when line it blocks, and how the hub
+  can tell it is done, so its card says why it is theirs and ends by
+  itself where the hub can see. The hub refuses any other question
   from an agent, and the refusal says what to do in its place. Leave to start, to go on,
   or to take the next part is never asked: go on. Where an item is
   filed, which epic it serves, who owns it, and whether agents
@@ -6006,6 +6013,19 @@ note you may change has Edit or retract under it.
     lets the person pick several, each pick with its because.
   - Or `"words": true` in place of choices, when the answer is a fact
     only the person holds, such as a name or a number.
+  - Or `fields` in place of choices and words, with `asks: "yours"`,
+    when the fact is values you will write somewhere, such as the
+    owners a group is made with (ORC-2007 point 3). Each field is
+    `{"name", "label", "kind"?, "optional"?, "hint"?}`: `name` is
+    lowercase (`owners`), `kind` is `text` (one line, the default),
+    `lines`, `number`, `email`, or `url`. Up to 8. The card draws a box
+    for each and one button, `send` (`Send` unless you name it, such as
+    `Make the group`). Sending the values is the yes: one press, never an
+    answer and then an approval. The hub checks each value against its
+    field and refuses the answer with the faults, so what you hear is
+    whole. You hear the values in the answer, each by its name, and you
+    write them where they belong. The person may always answer in words
+    instead, such as why they cannot give them.
 
   The hub names what a question names: each key in its words becomes
   `[KEY (Title)](url)`, and each key in its why and its choices reads
@@ -6102,17 +6122,28 @@ note you may change has Edit or retract under it.
   answer. With no run working the item, Sprout writes it from the card.
   Each press counts against whoever wrote the card: a card that needs
   explaining was written badly.
-- `{"item": "SW-12", "task": {"steps": [{"title": "Turn the checkout flag on in the ops console", "needs": "sign-in", "check": {"connector": "ops", "path": "/flags/checkout", "read": "$.enabled", "pass": ["true"], "found": "The checkout flag is on."}}, {"title": "Call the carrier about the late pallet", "needs": "hands", "unseen": "The call happens on your own phone."}, {"title": "Publish the status edition", "needs": "act", "act": "status"}]}}`
+- `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only them in, on their own phone.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in their closet.", "blocks": 1, "unseen": "Only the build host shows the disk."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "blocks": 3, "unseen": "The carrier answers them by mail."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
   hands a person every step only they can do, at once (VAN-3188). An
   ask is never an item: the steps are one card on the item they block,
   with a row and a button for each, and no item is filed for them. A
   question asks for words; a step asks for an act. Bring every step the
   job needs in the first call, before you build, so the person acts
-  once: up to 8 steps. Each says what it `needs`: `sign-in` (their own
-  account or a passkey), `hands` (an act in the world, such as a call),
-  `secret` (a password, a token, or a key only they hold; see below),
-  or `act`, an act the hub keeps from agents, named in `act` (`fold`,
-  `status`, `undo-run`, `run`, `job`). An `act` step's row offers
+  once: up to 8 steps. A step is only for a presence (ORC-2007), and
+  each says which in `needs`: `body` (they must be somewhere, or move
+  or touch something), `sign-in` (their own account or a passkey, where
+  no tool signs in as them), `secret` (a password, a token, or a key
+  only they hold; see below), `human` (another person must act, such as
+  a vendor or a carrier), or `act`, an act the hub keeps from agents,
+  named in `act` (`fold`, `status`, `undo-run`, `run`, `job`). A
+  `body`, `sign-in`, or `human` step says in `because`, one line, why
+  only they can give it; the card shows it. Every step names in
+  `blocks` the open line of the item's Done when it blocks, by its
+  number: the hub refuses a step on an item with no Done when, one that
+  names no line, or one whose line is met, and lists the open lines. An
+  act a machine can do is never a step: the hub refuses a step with no
+  presence, and a step whose act an Orrery action in your person's
+  catalog does, naming the action to ask for in its place
+  (guide#the-four-kinds-of-need). An `act` step's row offers
   Let my agents do this: one press grants the act once (see Acts
   granted once), and you take it from then. Each step also says how the
   hub can tell it is done, with `check`, or why no machine can, with
@@ -6120,8 +6151,11 @@ note you may change has Edit or retract under it.
   a step it finds done, so nobody is asked whether they did what a
   machine can see. The card goes to the person
   a question would ask (or `to`: an email, or `team:<slug>`), shows each
-  title in bold and its `body` under it, and has I cannot on each row,
-  with room for a note. A row the hub checks has Check again; a row it
+  title in bold and its `body` under it, and has I cannot and Not needed
+  on each row, with room for a note. Not needed ends the step with one
+  press and the work goes on: you hear it as an answer, go on without
+  it, and the friction score counts it as a miss against the step's
+  writer. A row the hub checks has Check again; a row it
   cannot see has I did it. The item stays in its state and
   waits on them, under Do in their Inbox and on its own page. Each
   step that ends clears its row, and you hear it as you hear any answer. When
@@ -6133,8 +6167,8 @@ note you may change has Edit or retract under it.
   Keep each title and body to 600 characters together, and put more in
   a note. The body says where to do the act and how, in steps a person
   can follow, and never says an agent closes it. A yes or a no, such as
-  leave to delete or to send, is words: ask it with choices, never a
-  step. A step is never a second ask for what the hub already asks: an
+  leave to delete or to send, is a question (`asks: "yes"`) or an
+  action's run, never a step. A step is never a second ask for what the hub already asks: an
   open conflict or challenge, and a record that waits for its ruling,
   are in their rulers' Inbox, each on a page with its own presses. A
   step that names an open one by `conflicts/<n>` is refused. So is a
@@ -6162,8 +6196,8 @@ note you may change has Edit or retract under it.
   the first read through: wait and try again. A secret that must last
   goes from there to where it lives, in the same turn; the hub takes
   its copy away when its time ends. A hub with no store refuses the
-  step and says so: hand the person a `sign-in` or `hands` step that
-  says where the secret goes.
+  step and says so: hand the person a `sign-in` step that says where
+  the secret goes.
 - No ask lives only in a conversation. A reply that ends "Keep this
   conversation open" while your run has no open card is sent back once
   at the stop: give every step a card with `task` first, then end with
@@ -6214,6 +6248,51 @@ note you may change has Edit or retract under it.
   under it), `delegated=true|false`, `due=soon|overdue`, `watcher=me`,
   `working=me` (your agents' live runs), and `open=true`. A row and a
   card carry `due: {date, overdue, soon}` for a type that reads it.
+
+### The four kinds of need
+
+Before you ask a person for anything, name what you need from them. It
+is one of four things, and each has one way to ask (ORC-2007). An
+agent does every act a computer can do: a rule keeps the person's
+choice, never their labor.
+
+| You need | How you ask | What the person does |
+|---|---|---|
+| Their yes to an act a machine can do | The Orrery action's run, which goes to them for approval; with no action, a question with `asks: "yes"` | Presses Approve once, in Orrery or on the card in their Inbox. You or the action do the act. |
+| A fact only they hold | A question with `asks: "yours"`: `fields` when you will write the values somewhere, else words | Fills the boxes and presses send. That press is the yes. You write the values. |
+| A presence only they can give | A step with `task`, its `needs` one of `body`, `sign-in`, `secret`, `human`, or `act` | Does the step. The hub ends it where it can see. |
+| Nothing | Nothing: build it | Nothing. |
+
+Good and bad:
+
+```text
+Bad:  step "Turn on the checkout flag in production" (needs sign-in)
+Good: run Orrery's "Turn on a feature flag" action for the checkout flag;
+      its approval goes to the person, who presses Approve once.
+
+Bad:  question "Who should own the support group?" in words, then
+      step "Create the group with those owners"
+Good: question with fields owners (lines) and contact (email), send
+      "Make the group"; on the answer, make the group with the values.
+
+Bad:  step "Restart the payments workload" (needs body)
+Good: the action that restarts a workload, run for approval.
+
+Bad:  step "Check that the page loads after the deploy"
+Good: load the page yourself: your own test is your proof, never a step.
+
+Good: step "Plug the new disk into the build host", needs body,
+      because "The build host is in their closet.", blocks 1.
+Good: step "Approve the payment in the bank's app", needs sign-in,
+      because "The bank lets only them in, on their own phone.".
+Good: step "Ask the carrier to resend the pallet", needs human,
+      because "Only the carrier can resend it.".
+```
+
+When no action does a yes-only act that recurs, the act is worth one:
+say so in your closing report, so the estate can add the action. The
+friction score shows steps by what they needed and how each ended, so
+a step a person ends as Not needed shows as a miss against its writer.
 
 ### A step proves itself
 
@@ -9968,8 +10047,11 @@ person reads their own, at `/friction` or `vantage_read friction`.
   a turn counts once the journal plugin says how many questions the
   agent asked in it (`asked` on the turn); until then the chat rate
   reads not counted, never none.
-- Steps asked of them, by what each needs (`sign-in`, `act`, or
-  `hands`; a step from before steps said reads not named); items filed each day, by
+- Steps asked of them, by what each needed (`body`, `sign-in`,
+  `secret`, `human`, or `act`; `hands` from before the presences were
+  named, and not named from before steps said), and how each ended,
+  `not-needed` among them, a miss against its writer; and a Yes column
+  beside the other kinds of question; items filed each day, by
   them or their agents, and how many closed that same day; each
   upkeep finder's made, acted, dismissed, and ignored counts; and
   how their runs ended: finished, stopped, sent back, restarted.

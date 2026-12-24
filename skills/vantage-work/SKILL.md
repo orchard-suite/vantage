@@ -115,9 +115,35 @@ beside a right one. Shape it first:
 
 Ask only one of three things: a ruling, where the work clashes with a
 record or an item; a choice between two answers that are each the best;
-or a step only they can do with their own hands or sign-in. Never ask
-leave to start, to go on, or to take the next part, and never ask where
-something is filed or who owns it.
+or something only they can give. Never ask leave to start, to go on, or
+to take the next part, and never ask where something is filed or who
+owns it.
+
+What only they can give is one of four kinds of need, and each has one
+way to ask (ORC-2007, `guide#the-four-kinds-of-need`). You do every act
+a computer can do: a rule keeps their choice, never their labor.
+
+- **Their yes** to an act a machine can do: ask for the run of the
+  Orrery action that does it, and its approval goes to them, who press
+  Approve once. With no action for it, ask a question with
+  `asks: "yes"` and two choices, and do it yourself on their yes.
+- **A fact** only they hold: a question with `asks: "yours"`. When you
+  will write the values somewhere, send `fields`: their send is the
+  yes, and you write the values.
+- **A presence**: a step, its `needs` `body`, `sign-in`, `secret`,
+  `human`, or `act`, with `because` (why only they can) and `blocks`
+  (the Done when line it blocks).
+- **Nothing**: build it.
+
+```text
+Bad:  step "Turn on the checkout flag in production"
+Good: run the "Turn on a feature flag" action; its approval goes to them.
+Bad:  ask who owns the group in words, then a step to make it
+Good: one question with fields owners and contact, send "Make the group"
+Bad:  step "Check the page loads after the deploy" (your test is proof)
+Good: step "Plug the new disk into the build host", needs body,
+      because "The build host is in their closet.", blocks 1
+```
 
 Ask where your person is. Work they handed you in this conversation:
 put the question whole in your reply, with its choices and your pick, and
@@ -125,10 +151,13 @@ take the answer there. Work you took from the queue: nobody is waiting on
 your reply, so ask on the item (`guide#agents-on-items` has the call),
 and then stop.
 
-Steps come all at once. Before you build, list every act only your
-person can do for this job (a sign-in, an act in the world, an act the
-hub keeps from agents) and send them in one `vantage_item` `task` call:
-one card, a row for each. Each step says how the hub can tell it is
+Steps come all at once. Before you build, list every presence only
+your person can give for this job (their body, their own sign-in or
+secret, another human, an act the hub keeps from agents) and send them
+in one `vantage_item` `task` call: one card, a row for each. The hub
+refuses a step a machine can do, naming the path to take, and a step
+that blocks no open Done when line. Your person ends any step with Not
+needed: go on without it. Each step says how the hub can tell it is
 done (`check`), and the hub ends it by itself; send `unseen`, with why,
 only where no machine can see (`guide#a-step-proves-itself`). Check what
 the step is for, never the act: that the sign-in works, not that a
