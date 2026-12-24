@@ -74,8 +74,6 @@ jobs:
           tag: ${{ inputs.tag }}
           image: ghcr.io/orchard-suite/vantage
           name: vantage
-          # The zip carries no checkout, so the commands its session hooks run come bundled as one file.
-          build: bun install --frozen-lockfile && bun build packages/cli/src/hook-commands.ts --target=bun --outfile=dist/plugin/vantage-hooks.js
           files: |
             .claude-plugin/icon.svg .claude-plugin/icon.svg
             skills skills
@@ -86,12 +84,12 @@ jobs:
             scripts/standard-check.sh scripts/standard-check.sh
             scripts/stack-check.sh scripts/stack-check.sh
             scripts/repo-enter.sh scripts/repo-enter.sh
-            dist/plugin/vantage-hooks.js scripts/vantage-hooks.js
             scripts/deck-route.sh scripts/deck-route.sh
             scripts/own-file.sh scripts/own-file.sh
             scripts/key-titles.sh scripts/key-titles.sh
             scripts/session.sh scripts/session.sh
             scripts/session-lib.sh scripts/session-lib.sh
+            scripts/hub-lib.sh scripts/hub-lib.sh
             scripts/listen.sh scripts/listen.sh
             scripts/paused.sh scripts/paused.sh
             scripts/spend.sh scripts/spend.sh

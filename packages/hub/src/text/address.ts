@@ -102,6 +102,9 @@ export type Address =
   | { readonly kind: 'wakes'; readonly part?: string }
   /** A person's own friction score (VAN-3196): cards, questions, steps, filing, finders, and runs by day. */
   | { readonly kind: 'friction'; readonly part?: string }
+  /** The friction points (VAN-3196): `friction/points` lists them, `friction/points/<slug>` is one, which a write adds or changes. */
+  | { readonly kind: 'friction-points' }
+  | { readonly kind: 'friction-point'; readonly slug: string }
   | { readonly kind: 'hub-settings'; readonly part?: string }
   /** The organization's time settings (VAN-3095): expected hours, categories, and each program's charge lines. */
   | { readonly kind: 'time'; readonly part?: string }
@@ -196,6 +199,8 @@ export function parseAddress(text: string | undefined): Address {
   if (head === 'hub') return { kind: 'hub', ...withPart };
   if (head === 'wakes') return { kind: 'wakes', ...withPart };
   if (head === 'friction') return { kind: 'friction', ...withPart };
+  if (head === 'friction/points') return { kind: 'friction-points' };
+  if (head.startsWith('friction/points/') && head.length > 'friction/points/'.length) return { kind: 'friction-point', slug: head.slice('friction/points/'.length) };
   if (head === LOAD_BUDGETS) return { kind: 'load-budgets', ...withPart };
   if (head.startsWith('load/')) {
     const hours = LOAD_WINDOWS[head.slice('load/'.length) as keyof typeof LOAD_WINDOWS];
@@ -357,6 +362,10 @@ export function thingAddress(a: Address): string {
       return 'wakes';
     case 'friction':
       return 'friction';
+    case 'friction-points':
+      return 'friction/points';
+    case 'friction-point':
+      return `friction/points/${a.slug}`;
     case 'hub-settings':
       return HUB_SETTINGS;
     case 'timesheet':

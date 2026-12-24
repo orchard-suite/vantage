@@ -53,6 +53,14 @@ async function above(ctx: AppContext, p: Principal): Promise<Above[]> {
   ];
 }
 
+/** Brings a person's own instruction file in, once, and keeps the act on their record: the route and the session-start hook both call it. */
+export async function importOwn(ctx: AppContext, p: Principal, text: string): Promise<Awaited<ReturnType<typeof importStanding>>> {
+  const done = await importStanding(ctx.db, p.userId, text);
+  if (done.kept !== 'already') await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'me.standing.import', surface: p.surface, target: `user:${p.userId}`, details: { kept: done.kept, version: done.version, size: done.size } });
+  ctx.log.info('me.standing.import', { userId: p.userId, kept: done.kept });
+  return done;
+}
+
 const ImportSchema = z.object({ text: z.string().min(1).max(IMPORT_MAX) }).strict();
 const DraftSchema = z.object({ draft: z.string().max(IMPORT_MAX) }).strict();
 
@@ -101,10 +109,7 @@ export function standingRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubE
   app.post('/me/standing/import', async (c) => {
     const p = person(principal(c));
     const { text } = await body(c, ImportSchema);
-    const done = await importStanding(ctx.db, p.userId, text);
-    if (done.kept !== 'already') await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'me.standing.import', surface: p.surface, target: `user:${p.userId}`, details: { kept: done.kept, version: done.version, size: done.size } });
-    ctx.log.info('me.standing.import', { userId: p.userId, kept: done.kept });
-    return c.json(done);
+    return c.json(await importOwn(ctx, p, text));
   });
 
   reg.add({ method: 'post', path: '/me/standing/suggest', summary: "Suggestions on a draft of the caller's standing instructions: the lines that repeat or clash with a layer above theirs, and a trimmed draft. It saves nothing, and is charged to the caller as one small ask of the model", tag: 'auth', body: { draft: 'the text to look at' }, responses: { '200': '{ repeats, clashes, trimmed }', '429': 'over a model limit' } });

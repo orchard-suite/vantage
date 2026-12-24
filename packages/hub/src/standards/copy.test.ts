@@ -1,10 +1,9 @@
-/** An agent reads the standard that binds its work from a copy on disk, checked by version and hash (VAN-5007). */
+/** An agent reads the standard that binds its work from a copy on disk, checked by version and hash (VAN-5007). The session hook's copy is proven in scripts/start-hooks.test.ts. */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stringify } from 'yaml';
-import { bindingOf, copies, refreshStandard, restOf, standardCacheDir, textApiOf, type StandardHub } from '@vantage/mcp';
 import { bare, type TestApp } from '../testing.ts';
 import { person, laptop, type Agent } from '../mcp/testing.ts';
 
@@ -34,18 +33,11 @@ workspaces:
 const RECORD = `---\n${stringify({ title: 'Orders go through one API', status: 'accepted', category: 1, decided: '2026-11-01', deciders: ['maintainers@example.com'], said: ['Decide it as written.'], position: { line: 'Only the Shop API writes orders.', binding: 'must', binds: ['systems'] } }, { lineWidth: 0 })}---\n\n## Context\n\nWhy.\n\n## Decision\n\nWhat.\n\n## Consequences\n\nWhat follows.\n`;
 
 const URL = 'http://hub.test';
-const DAY = 86_400_000;
 
 describe('the standard on disk', () => {
   let t: TestApp;
   let admin: Agent;
   let token = '';
-  const cache = mkdtempSync(join(tmpdir(), 'vantage-standard-'));
-  const env = { XDG_CACHE_HOME: cache };
-  const hubOf = (fail?: string): StandardHub => {
-    const rest = restOf({ url: URL, token }, (input, init) => (fail ? Promise.reject(new Error(fail)) : Promise.resolve(t.app.request(String(input).replace(URL, ''), init))));
-    return { url: URL, api: textApiOf(rest), bindingOf: bindingOf(rest) };
-  };
 
   beforeAll(async () => {
     t = await bare();
@@ -76,50 +68,5 @@ describe('the standard on disk', () => {
     // A checkout again puts the hub's word back.
     await lap.call('vantage_checkout', { address: 'standard/checkout', dir });
     expect(readFileSync(path, 'utf8')).toContain('Only the Shop API writes orders.');
-  });
-
-  test('the session line names how many lines bind, the copy, and the held check, and a refresh moves only the fetch time', async () => {
-    const now = new Date('2026-11-29T12:00:00Z');
-    const line = await refreshStandard(hubOf(), 'beacon', { env, now });
-    const path = join(standardCacheDir(URL, 'beacon', env), 'standard', 'checkout.md');
-    expect(line).toMatch(new RegExp(`^Vantage: 1 line of standard/checkout \\(edition 1\\) binds this repository; the copy is ${path}\\. Before a write, a plan, or a recommendation, vantage_read standard/checkout with held \\{ "standard/checkout": "1:[0-9a-f]{12}" \\}\\.$`));
-    expect(line).not.toContain('\n');
-    const before = readFileSync(path, 'utf8');
-    await refreshStandard(hubOf(), 'beacon', { env, now: new Date(now.getTime() + DAY) });
-    const after = readFileSync(path, 'utf8');
-    expect(after).toBe(before.replace('fetched: 2026-11-29T12:00:00Z', 'fetched: 2026-11-30T12:00:00Z'));
-    // Before a write the agent sends the version it holds; an unchanged edition answers one line.
-    const held = await admin.call('vantage_read', { addresses: ['standard/checkout'], held: { 'standard/checkout': copies(standardCacheDir(URL, 'beacon', env))[0]!.version } });
-    expect(held.trim().split('\n')).toHaveLength(1);
-    expect(held).toContain('unchanged');
-  });
-
-  test('a hub that does not answer leaves a copy that says how old it is, never current', async () => {
-    const line = await refreshStandard(hubOf('connect ECONNREFUSED'), 'beacon', { env, now: new Date('2026-12-03T13:00:00Z') });
-    expect(line).toContain('did not answer (connect ECONNREFUSED), so the copy of standard/checkout at ');
-    expect(line).toContain('is not confirmed current: it was fetched 3 days ago (edition 1, 1 line)');
-    expect(await refreshStandard(hubOf('connect ECONNREFUSED'), 'nowhere', { env })).toContain('no copy of the standard that binds this repository is on this machine yet');
-  });
-
-  test('a read through a laptop whose hub is gone names the age of the copy it holds', async () => {
-    const was = process.env['XDG_CACHE_HOME'];
-    process.env['XDG_CACHE_HOME'] = cache;
-    try {
-      const lap = await laptop(undefined, { url: URL, token });
-      const out = await lap.call('vantage_read', { addresses: ['standard/checkout'], held: { 'standard/checkout': '1:000000000000' } });
-      expect(out).toMatch(/your copy of standard\/checkout at \S+checkout\.md was fetched (just now|.* ago) and holds 1:[0-9a-f]{12}; it is not confirmed current/);
-    } finally {
-      if (was === undefined) delete process.env['XDG_CACHE_HOME'];
-      else process.env['XDG_CACHE_HOME'] = was;
-    }
-  });
-
-  test('a space bound by another scope keeps one copy, of its new standard', async () => {
-    await admin.call('vantage_patch', { edits: [{ address: 'scopes', old: '  beacon: checkout', new: '  beacon: payments' }] });
-    const line = await refreshStandard(hubOf(), 'beacon', { env });
-    expect(line).toContain('of standard/payments (edition');
-    const dir = standardCacheDir(URL, 'beacon', env);
-    expect(copies(dir).map((c) => c.address)).toEqual(['standard/payments']);
-    expect(existsSync(join(dir, 'standard', 'checkout.md'))).toBe(false);
   });
 });

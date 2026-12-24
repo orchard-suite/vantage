@@ -5,12 +5,11 @@
  * it, and the records it follows, so it never designs against a direction
  * another session already set. One bounded read, keyed on live claims.
  */
-import type { Rest } from './hub-http.ts';
 
 /** At most this many items are named; the rest are counted, with the read that lists them. */
 export const CLAIMS_MAX = 10;
 
-interface Row {
+export interface ClaimRow {
   readonly key: string;
   readonly title: string;
   readonly state: string;
@@ -22,13 +21,14 @@ interface Row {
 /** The query that names a kind's claimed open items. */
 export const claimedQuery = (kinds: readonly string[]): string => `kind: ${kinds.join(',')} state: open -holder: none`;
 
-/** The lines the hook says: none when nothing is claimed. */
-export async function claimsLines(rest: Rest, hub: string, kinds: readonly string[]): Promise<string[]> {
-  if (kinds.length === 0) return [];
+/** The whole read the hub runs for the hook: the claimed open items, newest first, with the records each follows. */
+export const claimsRead = (kinds: readonly string[]): string => `${claimedQuery(kinds)} sort: updated columns: decision limit: ${CLAIMS_MAX}`;
+
+/** The lines the hook says from that read: none when nothing is claimed or no kind is named. */
+export function claimsLines(hub: string, kinds: readonly string[], found: { readonly rows: readonly ClaimRow[]; readonly total: number }): string[] {
+  const { rows, total } = found;
+  if (kinds.length === 0 || rows.length === 0) return [];
   const query = claimedQuery(kinds);
-  const res = await rest('GET', `/items?query=${encodeURIComponent(`${query} sort: updated columns: decision limit: ${CLAIMS_MAX}`)}`);
-  const { rows, total } = (await res.json()) as { rows: Row[]; total: number };
-  if (rows.length === 0) return [];
   const base = hub.replace(/\/+$/, '');
   const out = [`In flight in ${kinds.join(', ')}: ${total} claimed. Read each one's records before you shape, plan, or build near it.`];
   for (const r of rows) {

@@ -20,8 +20,9 @@ import { seamlessRecord } from './seamless-record.ts';
 import { cardMisses } from './card-misses.ts';
 import { unusedSetup } from './unused-setup.ts';
 import { gradeLow } from './grade-low.ts';
+import { frictionWorse } from './friction-worse.ts';
 
-export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun, estimateHigh, waitOrder, waitBroken, nowUnready, nowUnordered, seamlessRecord, unusedSetup, cardMisses, gradeLow];
+export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise, cameBack, waitRise, milestoneLate, standardDeparture, stewardUnresolved, staleReference, doubleKind, sizeOverrun, estimateHigh, waitOrder, waitBroken, nowUnready, nowUnordered, seamlessRecord, unusedSetup, cardMisses, gradeLow, frictionWorse];
 
 /**
  * Detectors the hub no longer runs, each with why. A run ends every open

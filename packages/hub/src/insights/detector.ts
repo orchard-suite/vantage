@@ -13,6 +13,7 @@ import type { WriterMisses } from '../tracking/card-misses.ts';
 import type { Unused } from '../setup/readers.ts';
 import type { Rewording } from '../decisions/hub-wording.ts';
 import type { WordRead } from '../decisions/hub-reading.ts';
+import type { PointWorse } from '../friction/point-watch.ts';
 
 export type Severity = 'high' | 'medium' | 'low';
 
@@ -244,6 +245,8 @@ export interface Facts {
   readonly health: Health;
   /** Each job Vantage ships that a reviewer graded here lately. */
   readonly grades: readonly JobGrades[];
+  /** Each friction point the hub holds worse than the day it was named (VAN-3196). */
+  readonly frictionWorse: readonly PointWorse[];
 }
 
 export interface Detector {

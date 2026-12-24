@@ -14,7 +14,7 @@ const scratch = mkdtempSync(join(tmpdir(), 'vantage-session-'));
 /** The scripts as the released zip carries them: no CLI beside them. */
 const RELEASED = join(scratch, 'released', 'scripts');
 mkdirSync(RELEASED, { recursive: true });
-for (const f of ['session.sh', 'session-lib.sh', 'mcp-headers.sh', 'paused.sh', 'spend.sh']) cpSync(join(HERE, f), join(RELEASED, f));
+for (const f of ['session.sh', 'session-lib.sh', 'hub-lib.sh', 'mcp-headers.sh', 'paused.sh', 'spend.sh']) cpSync(join(HERE, f), join(RELEASED, f));
 
 interface Call {
   readonly path: string;

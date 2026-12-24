@@ -3078,12 +3078,17 @@ export interface IndexTarget {
   reads as none named. The shared host's back (`/api/v1/live`) hands a
   hosted conversation its stack and its model, which the runtime puts
   after its own instructions and records with each session. The plugin's
-  session-start hook (`scripts/stack-check.sh`, `vantage stack`) splits
+  session-start hook (`scripts/stack-check.sh`) reads it with a shell and
+  curl alone, from `POST /api/v1/session/stack`, which answers plain text
+  in named pieces (`packages/mcp/src/frames.ts`) and takes the session's
+  run key as well as a sign-in, so a laptop with nothing installed hears
+  it (VAN-3167). It splits
   it: the answer's `shared` part (estate and person) is the whole of the
   user memory file the runtime loads (`~/.claude/CLAUDE.md`), under the
   machine's facts the estate generates (`VANTAGE_MACHINE_FACTS`). Before
   the first whole write, the text the person wrote in the file (every
-  hub's marked block taken out) goes to `POST /me/standing/import`, once;
+  hub's marked block taken out) goes to the hub in that same call, once,
+  as `POST /me/standing/import` brings it;
   the hub keeps it as their standing instructions when they had none, else
   as their original, and the file stays untouched when the hub does not
   take it (VAN-5081). The plugin leaves the whole file read-only, and its
@@ -3754,8 +3759,8 @@ by hand, and published in editions (VAN-3018). The code is
   read-only file, `standard/<scope>.md`, its header stamped with the
   version held and the time it was fetched; a sync never sends it, and a
   checkout again only moves its fetch time when the edition is the same.
-  The plugin's session hook (`scripts/standard-check.sh`, through
-  `vantage standard --workspace <slug>`) resolves the repository to its
+  The plugin's session hook (`scripts/standard-check.sh`, with a shell
+  and curl alone, through `POST /api/v1/session/standard`) resolves the repository to its
   workspace and the workspace to the standard that binds it, refreshes
   the copy in the user's cache, and prints one line: how many lines bind,
   the file, and the `held` read to send before a write. When the hub does

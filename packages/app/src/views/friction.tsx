@@ -7,6 +7,7 @@
 import { PageHeader } from '../kit/marks.tsx';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { FrictionChart, FrictionModel } from '../../../hub/src/web/friction-page.ts';
+import type { PointRow } from '../../../hub/src/friction/points.ts';
 import { Chart } from '../widgets/chart.tsx';
 import { CHART_HEIGHT } from '../widgets/panel.tsx';
 
@@ -55,6 +56,54 @@ function Rows({ title, head, rows, none }: { readonly title: string; readonly he
   );
 }
 
+const TREND: Readonly<Record<PointRow['trend'], string>> = { better: 'Better', worse: 'Worse', same: 'No change', missing: 'Not enough days' };
+
+/** Every friction point (VAN-3196): its number today and over the week, how it moved, its target, and its number on the day it was named. */
+export function Points({ points, whose }: { readonly points: readonly PointRow[]; readonly whose: string }) {
+  return (
+    <section className="runs-box">
+      <h2>Friction points</h2>
+      <table className="run-items an-table">
+        <thead>
+          <tr>
+            <th>What it costs</th>
+            <th>Today</th>
+            <th>A day, last 7 days</th>
+            <th>Trend</th>
+            <th>Target</th>
+            <th>When named</th>
+          </tr>
+        </thead>
+        <tbody>
+          {points.map((p) => (
+            <tr key={p.slug}>
+              <td>
+                {p.costs}
+                <span className="fr-dim">
+                  {' '}
+                  · {p.slug}, named by {p.namedBy}
+                  {p.fixedBy ? `, fixed by ${p.fixedBy}` : ''}
+                </span>
+                {p.missing ? <span className="fr-dim"> · {p.missing}</span> : null}
+              </td>
+              <td>{p.today}</td>
+              <td>{p.week}</td>
+              <td {...(p.trend === 'worse' || p.worse ? { className: 'fr-bad' } : {})}>{p.worse ? 'Worse than when named' : TREND[p.trend]}</td>
+              <td>{p.target}</td>
+              <td>
+                {p.start} <span className="fr-dim">on {p.startDay}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="runs-note">
+        {whose} {points.some((p) => p.better === 'higher') ? 'Lower is better, except where a point says otherwise.' : 'Lower is better for each.'} A point with no number says why: missing is never zero.
+      </p>
+    </section>
+  );
+}
+
 export function FrictionBody({ f }: { readonly f: FrictionModel }) {
   const [cards, questions, ...rest] = f.charts;
   return (
@@ -72,6 +121,7 @@ export function FrictionBody({ f }: { readonly f: FrictionModel }) {
         {cards ? <Box c={cards} /> : null}
         {questions ? <Box c={questions} /> : null}
       </div>
+      <Points points={f.points} whose="Today and each day are yours; when named is the number the hub or its namer counted that day." />
       {rest.map((c) => (
         <Box key={c.title} c={c} />
       ))}
@@ -88,10 +138,10 @@ export function FrictionBody({ f }: { readonly f: FrictionModel }) {
         </section>
       )}
       <section className="runs-box">
-        <h2>Releases</h2>
-        <p className="runs-note">{f.releases.length ? f.releases.map((r) => `${r.version} on ${r.day}`).join(', ') : 'None kept in these days: the hub keeps its releases from the one this page shipped in.'}</p>
+        <h2>Releases and rule changes</h2>
+        <p className="runs-note">{f.releases.length ? f.releases.map((r) => `${r.version} on ${r.day}`).join(', ') : 'None kept in these days.'}</p>
         <p className="runs-note">
-          The last {f.days} days, in {f.zone}. A number turns the wrong way when the days after a release are worse than the three before it by more than a fifth.
+          The last {f.days} days, in {f.zone}. A number turns the wrong way when the days after a release, or after a change to the rules agents load, are worse than the three before it by more than a fifth.
         </p>
       </section>
     </>

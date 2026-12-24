@@ -10,6 +10,7 @@ import { eventKeys } from './event-keys.ts';
 import { agentActs } from './agent-acts.ts';
 import { eventTallies } from './event-tallies.ts';
 import { actorEvents } from './actor-events.ts';
+import { personEvents } from './person-events.ts';
 import { stageEntries } from './stage-entries.ts';
 import { steps } from '../tracking/step-wake.ts';
 import { itemFacts } from '../tracking/item-facts.ts';
@@ -18,7 +19,7 @@ import type { Db } from '../db/db.ts';
 import { hubMeter } from '../metrics.ts';
 import { lags, type Model } from './model.ts';
 
-export const MODELS: readonly Model[] = [teller, kindCounts, desks, insights, eventKeys, agentActs, eventTallies, actorEvents, stageEntries, steps, itemFacts];
+export const MODELS: readonly Model[] = [teller, kindCounts, desks, insights, eventKeys, agentActs, eventTallies, actorEvents, personEvents, stageEntries, steps, itemFacts];
 
 /** Reports each model's lag behind the feed, and the Desks that wait to be built, read at each export. */
 export function observeModels(db: Db, meter: Meter = hubMeter()): void {

@@ -8,11 +8,11 @@
 # (VAN-0022), and hears each one's rules as it enters, as a new session
 # there would. The repository's own AGENTS.md the runtime loads itself.
 # Silent for the session's own repository and space, for one already
-# said, outside a repository, and wherever the two checks are silent.
+# said, outside a repository, and wherever the two checks are silent. A
+# shell and its standard tools are all it needs (VAN-3167).
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/session-lib.sh"
-command -v bun >/dev/null 2>&1 || exit 0
 input="$(tr -d '\n\r')"
 at=""
 for key in file_path notebook_path path cwd; do
@@ -44,6 +44,9 @@ printf 'space:%s\n' "$space" >> "$state/entered"
 said="$(sh "$here/stack-check.sh" "$root"; sh "$here/standard-check.sh" "$root")"
 [ -n "$said" ] || exit 0
 case "$space" in registry\ *) inside="the space that holds the decision ${space}" ;; *) inside="the space $space" ;; esac
-SAID="You are now working in $root, in $inside. What binds your work there, as a session started there would hear it:
+said="You are now working in $root, in $inside. What binds your work there, as a session started there would hear it:
 
-$said" bun -e 'process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: process.env.SAID } }))'
+$said"
+# The words as one JSON string: backslashes, quotes, tabs, and returns escaped, lines joined by \n, other control characters dropped.
+json="$(printf '%s' "$said" | tr -d '\000-\010\013\014\016-\037' | awk 'BEGIN { ORS = "" } { gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); gsub(/\t/, "\\t"); gsub(/\r/, "\\r"); if (NR > 1) printf "\\n"; printf "%s", $0 }')"
+printf '{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"%s"}}' "$json"

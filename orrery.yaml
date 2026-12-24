@@ -343,8 +343,8 @@ features:
     - PUT /api/v1/standards
     - GET /api/v1/standards/:scope
     - POST /api/v1/standards/:scope/publish
+    - POST /api/v1/session/standard
     tools: [vantage_standard_publish]
-    commands: [vantage standard]
 - id: exceptions
   title: Exceptions
   domain: standards

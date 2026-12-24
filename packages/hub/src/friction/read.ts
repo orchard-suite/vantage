@@ -36,13 +36,18 @@ export interface Day {
   readonly filed: number;
   readonly sameDay: number;
   readonly runs: { readonly finished: number; readonly stopped: number; readonly restarted: number; readonly sentBack: number };
+  /** Every kept count of the day as `measure|part`, so a friction point reads any of them. */
+  readonly raw: Readonly<Record<string, number>>;
 }
 
-/** A release the hub ran, on the day its first process started, in the person's zone. */
+/** A mark on the charts: a release the hub ran, on the day its first process started, or a change to the rules agents load, on the day it was saved, in the reader's zone. */
 export interface Release {
+  /** The release, or the rules that changed and their version. */
   readonly version: string;
   readonly at: string;
   readonly day: string;
+  /** A release of the hub, or a change to the rules agents load; a release when absent. */
+  readonly kind?: 'release' | 'rules';
 }
 
 /** A number that turned the wrong way after a day's releases. */
@@ -192,14 +197,39 @@ export function daysOf(rows: readonly KeptRow[], first: string, today: string): 
       filed: sum(MEASURE.filed),
       sameDay: sum(MEASURE.sameDay),
       runs: { finished: sum(MEASURE.run, 'finished'), stopped: sum(MEASURE.run, 'stopped'), restarted: sum(MEASURE.run, 'restarted'), sentBack: sum(MEASURE.run, 'sent-back') },
+      raw: Object.fromEntries(rs.filter((r) => r.measure !== CARD).reduce((m, r) => m.set(`${r.measure}|${r.part}`, (m.get(`${r.measure}|${r.part}`) ?? 0) + Number(r.n)), new Map<string, number>())),
     };
   });
 }
 
-/** The hub's releases from `first` on, on the day each first ran, in a zone. */
-export async function releasesOf(db: Db, zone: string, first: string): Promise<Release[]> {
+/** The hub's releases from `first` on, on the day each first ran, and each change to the rules agents load on this hub, in a zone. */
+export async function releasesOf(db: Db, zone: string, first: string, rules?: { readonly orgId: string; readonly userId?: string }): Promise<Release[]> {
   const rel = await db.query<{ version: string; at: Date }>(`select version, at from hub_releases where at >= $1::date - 1 order by at`, [first]);
-  return rel.map((r) => ({ version: r.version, at: new Date(r.at).toISOString(), day: clockIn(zone, new Date(r.at)).day })).filter((r) => r.day >= first);
+  const marks: Release[] = rel.map((r) => ({ version: r.version, at: new Date(r.at).toISOString(), day: clockIn(zone, new Date(r.at)).day, kind: 'release' }));
+  if (rules) marks.push(...(await rulesOf(db, rules.orgId, first, rules.userId)).map((r) => ({ ...r, day: clockIn(zone, new Date(r.at)).day, kind: 'rules' as const })));
+  return marks.filter((r) => r.day >= first).sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/**
+ * Each saved change to the rules agents load from this hub: a layer of
+ * instructions (the estate's, a domain's, a persona's, a space's), and,
+ * for one person's own score, their own instructions and facts. Every
+ * version is kept where it is saved, so nothing is copied here.
+ */
+async function rulesOf(db: Db, orgId: string, first: string, userId?: string): Promise<{ version: string; at: string }[]> {
+  const layers = await db.query<{ name: string; version: number; at: Date }>(
+    `select case when l.domain is not null then 'the ' || l.domain || ' domain''s rules' when l.persona is not null then 'the ' || l.persona || ' persona''s rules'
+                 when l.workspace_id is not null then coalesce(w.name, w.slug) || '''s rules' else 'the estate''s rules' end as name, l.version, l.created_at as at
+       from sprout_layers l left join workspaces w on w.id = l.workspace_id where l.org_id = $1 and l.created_at >= $2::date - 1 order by l.created_at`,
+    [orgId, first],
+  );
+  const own = userId
+    ? await db.query<{ name: string; version: number; at: Date }>(
+        `select case when name = 'person.facts' then 'your facts' else 'your instructions' end as name, version, created_at as at from person_pref_versions where user_id = $1 and created_at >= $2::date - 1 order by created_at`,
+        [userId, first],
+      )
+    : [];
+  return [...layers, ...own].map((r) => ({ version: `${r.name}, version ${r.version}`, at: new Date(r.at).toISOString() }));
 }
 
 /** The person's score over the days shown, read from the rows kept. */
@@ -212,7 +242,7 @@ export async function scoreOf(db: Db, orgId: string, userId: string, now = new D
     [orgId, userId, first],
   );
   const days = daysOf(rows, first, today);
-  const releases = await releasesOf(db, zone, first);
+  const releases = await releasesOf(db, zone, first, { orgId, userId });
   const kinds = await kindLives(db, { orgId, users: [userId] }, new Date(now.getTime() - shown * 86_400_000), now);
   return { zone, today, days, releases, turned: turnsOf(days, releases, today), kinds };
 }
