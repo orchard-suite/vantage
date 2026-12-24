@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path';
 import { Fault, type Judged } from './eval-gate.ts';
 import type { Case } from './eval-pick.ts';
 import { parseProposal } from '../packages/hub/src/tracking/proposal.ts';
-import { changedInputs, changedInTree, heldItem, HELD_TITLE, HUB_TITLE, proposalOf, promote, readState, runAfter, runTrees, BRANCH, type Deps, type Repo, type RunRecord } from './eval-run.ts';
+import { heldItem, HELD_TITLE, HUB_TITLE, proposalOf } from './eval-item.ts';
+import { changedInputs, changedInTree, dayStart, due, promote, readState, runAfter, runTrees, BRANCH, DAY_STARTS, type Deps, type Repo, type RunRecord } from './eval-run.ts';
 
 let base: string;
 let work: string;
@@ -156,10 +157,11 @@ describe('an eval run of main', () => {
     // This machine starts from what agents load now.
     writeFileSync(join(m.deps.home, 'state.json'), JSON.stringify({ passed: before }));
     put('skills/decide/SKILL.md', '# Decide\n\nGuess who decided.\n');
+    put('skills/roadmap/SKILL.md', '# Roadmap\n\nSize, order, and name every outcome.\n');
     const commit = land('feat: guess');
     release('1.2.0');
     const run = await runAfter(work, commit, m.deps);
-    expect(run).toMatchObject({ outcome: 'held', picked: ['decide-asks-who'] });
+    expect(run).toMatchObject({ outcome: 'held', picked: ['decide-asks-who', 'roadmap-plans'] });
     expect(readState(m.deps.home)).toEqual({ passed: before, held: { commit, cases: ['decide-asks-who'], item: 'SHOPW-1' } });
     expect(promote(repo, before)).toBeUndefined();
     expect(evaluated()).toBe(held);
@@ -170,23 +172,42 @@ describe('an eval run of main', () => {
     // No dash a person would read as a pause: the item is text for people.
     expect(m.filed[0]).not.toMatch(new RegExp(`[${String.fromCharCode(0x2013, 0x2014)}]`));
 
-    // A later landing that leaves the inputs alone judges nothing, and files nothing more.
+    // A later landing that leaves the inputs alone judges nothing, files nothing more, and starts no run.
     put('docs/spec.md', 'A gap of 20.\n');
-    const later = await runAfter(work, land('fix: wider'), m.deps);
+    const wider = land('fix: wider');
+    expect(due(repo, m.deps.home, wider, new Date())).toBeUndefined();
+    const later = await runAfter(work, wider, m.deps);
     expect(later).toMatchObject({ outcome: 'held', picked: [], usd: 0 });
     expect(m.judgedCases.length).toBe(1);
     expect(m.filed.length).toBe(1);
 
-    // The fix is judged against the last commit that passed, and frees the branch.
+    // The fix is due at once, judges only the held case (the roadmap case passed where it fell), and frees the branch.
     const fixed = machine();
     writeFileSync(join(fixed.deps.home, 'state.json'), JSON.stringify(readState(m.deps.home)));
     put('skills/decide/SKILL.md', '# Decide\n\nAsk who decided, every time.\n');
     const fix = land('fix: ask');
     const released = release('1.2.1');
+    expect(due(repo, fixed.deps.home, fix, new Date())).toBe('a change landed since decide-asks-who fell');
     expect(await runAfter(work, fix, fixed.deps)).toMatchObject({ outcome: 'passed', base: before, picked: ['decide-asks-who'] });
     expect(readState(fixed.deps.home)).toEqual({ passed: fix });
     expect(promote(repo, fix)).toBe('v1.2.1');
     expect(evaluated()).toBe(released);
+  });
+
+  test('main is due once a day, from the hour a day of runs starts, and never again for a commit judged', async () => {
+    const m = machine();
+    const head = git('rev-parse', 'HEAD');
+    const morning = new Date(2031, 0, 2, DAY_STARTS, 30);
+    expect(dayStart(new Date(2031, 0, 2, DAY_STARTS - 1, 59))).toEqual(new Date(2031, 0, 1, DAY_STARTS));
+    expect(due(repo, m.deps.home, head, morning)).toBe('main is judged once a day');
+    writeFileSync(join(m.deps.home, 'state.json'), JSON.stringify({ passed: head }));
+    expect(due(repo, m.deps.home, head, morning)).toBeUndefined();
+    put('docs/spec.md', 'A gap of 24.\n');
+    const next = land('fix: a gap of 24');
+    mkdirSync(join(m.deps.home, 'runs'));
+    writeFileSync(join(m.deps.home, 'runs', 'a.json'), JSON.stringify({ by: 'main', at: new Date(2031, 0, 2, DAY_STARTS, 5).toISOString() }));
+    expect(due(repo, m.deps.home, next, morning)).toBeUndefined();
+    expect(due(repo, m.deps.home, next, new Date(2031, 0, 3, DAY_STARTS))).toBe('main is judged once a day');
   });
 
   test("a run's tree lives in the run's home, and a new run clears only trees whose run is gone", () => {

@@ -1,15 +1,16 @@
 /**
- * The daily eval run's schedule (VAN-5061). The evals judge main once a day,
- * whoever landed and however: the runner's machine keeps a schedule that
- * starts `eval-run.ts --main` from its checkout of Vantage. The run itself
+ * The eval run's schedule (VAN-5061). The evals judge main once a day,
+ * whoever landed and however, and again when a fix lands while a case holds:
+ * the runner's machine asks `eval-run.ts --main` each hour, from its checkout
+ * of Vantage, and that starts a run only when one is due. The run itself
  * exports main and judges it with main's own code.
  *
  *   bun scripts/eval-schedule.ts            install or refresh the schedule on this machine
  *   bun scripts/eval-schedule.ts --now      install it, and start a run now
  *   bun scripts/eval-schedule.ts --remove   take it off this machine
  *
- * It runs on macOS, through launchd. A day the machine sleeps through runs
- * when it wakes, and the next run covers all that landed since.
+ * It runs on macOS, through launchd. An hour the machine sleeps through
+ * runs when it wakes, and the next run covers all that landed since.
  */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -18,15 +19,15 @@ import { HOME } from './eval-run.ts';
 
 /** The schedule's name in launchd. */
 export const LABEL = 'org.orchard-suite.vantage.eval-run';
-/** The hour of the day, on the machine's clock, the run starts. */
-export const HOUR = 3;
+/** How often the schedule asks whether a run is due. */
+export const EVERY_SECONDS = 3600;
 
 /** Where the schedule's own words go, beside each run's log. */
 const logOf = (home: string): string => join(home, 'logs', 'schedule.log');
 
 const xml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** The launchd job that starts a run of main once a day, from a checkout, with the tools this shell finds. */
+/** The launchd job that asks each hour for a run of main, from a checkout, with the tools this shell finds. */
 export function plist(checkout: string, bun: string, path: string, home: string): string {
   const string = (s: string): string => `<string>${xml(s)}</string>`;
   return [
@@ -38,7 +39,7 @@ export function plist(checkout: string, bun: string, path: string, home: string)
     `  <key>ProgramArguments</key><array>${string(bun)}${string(join(checkout, 'scripts', 'eval-run.ts'))}${string('--main')}</array>`,
     `  <key>WorkingDirectory</key>${string(checkout)}`,
     `  <key>EnvironmentVariables</key><dict><key>PATH</key>${string(path)}</dict>`,
-    `  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>${HOUR}</integer><key>Minute</key><integer>0</integer></dict>`,
+    `  <key>StartInterval</key><integer>${EVERY_SECONDS}</integer>`,
     // The run goes on apart from the job that starts it.
     '  <key>AbandonProcessGroup</key><true/>',
     `  <key>StandardOutPath</key>${string(logOf(home))}`,
@@ -79,11 +80,11 @@ function main(argv: readonly string[]): number {
   writeFileSync(file, plist(checkout, process.execPath, process.env['PATH'] ?? '/usr/bin:/bin', HOME));
   const loaded = launchctl('bootstrap', domain, file);
   if (!loaded.ok || !existsSync(file)) throw new Error(`launchctl could not load ${file}: ${loaded.said}`);
-  console.log(`eval schedule: a run of main starts at ${HOUR}:00 each day, from ${checkout}; its words go to ${logOf(HOME)}`);
+  console.log(`eval schedule: each hour it asks for a run of main, from ${checkout}, and one starts when due: once a day, and when a fix lands while a case holds; its words go to ${logOf(HOME)}`);
   if (argv.includes('--now')) {
     const kicked = launchctl('kickstart', `${domain}/${LABEL}`);
     if (!kicked.ok) throw new Error(`launchctl could not start it: ${kicked.said}`);
-    console.log('eval schedule: a run started now');
+    console.log('eval schedule: asked now');
   }
   return 0;
 }

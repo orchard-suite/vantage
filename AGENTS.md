@@ -232,8 +232,15 @@ takes a release whose full test run failed. A landing calls no model (VAN-5047):
 agents load, never a landing, and they judge main once a day (VAN-5061),
 whoever landed and however. `make land` starts no eval run. The runner's
 machine keeps a schedule (`make eval-schedule`, `scripts/eval-schedule.ts`)
-that starts an eval run of main (`scripts/eval-run.ts --main`) each day,
-so a day's landings cost one run. The run judges main in a tree of its own, with main's own code, on
+that asks `scripts/eval-run.ts --main` each hour, and a run of main starts
+only when one is due: once a day, so a day's landings cost one run, and
+again when a change to what the plugin carries lands while a case holds.
+That run judges only the held cases and the cases changed since they
+fell, so a fix frees the branch within the hour, and nobody starts it.
+A builder never starts a run of main and never waits on one: nothing it
+ships waits on the evals, and `--main` starts nothing that is not due. A
+builder judges by hand only the case it writes or fixes, by name. The run
+keeps the machine awake while it works. The run judges main in a tree of its own, with main's own code, on
 the runner's Claude credential, which CI does not hold. It picks only the
 cases the change touches since the last commit that passed
 (`scripts/eval-pick.ts`): a changed case, the cases that load a changed
@@ -261,10 +268,12 @@ waits for the first to end. The judge (`scripts/eval-gate.ts`) fails a
 case only when it stays below its own recent scores (VAN-5014). A fault of
 the machinery (the Claude usage limit, a failed API or judge call, a
 hub the eval hub could not seed) is never a score: the run counts as none
-and its case runs again. A fault on that second look, or a suite cut
-short, stops the run before it judges a case; it keeps no score, moves
-nothing, and exits 75, and the next run judges the same change
-(`bun scripts/eval-run.ts --main` starts one). The judge keeps each
+and its case runs again. A fault of a plugin case on that second look, or
+a plugin suite cut short, stops the run before it judges a case; it keeps
+no score, moves nothing, and exits 75, and the next run judges the same
+change. A fault of the hub's own cases, even a crash of their whole suite,
+never stops the run: a case of theirs that finished no run is not judged.
+Every run keeps what it spent, a stopped one too. The judge keeps each
 case's scores on the runner's machine, in
 `~/.cache/vantage/eval-scores.json`, and never writes the
 tree; `evals/baseline.json` is only the seed for a case that file lacks. Every case in
