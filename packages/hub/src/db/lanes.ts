@@ -18,6 +18,9 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ReservedSql, Sql } from 'postgres';
 import { KINDS, type Kind, type Share } from './shares.ts';
 
+/** What a plain statement is sent on: the pool, a unit's lane, or a transaction's own connection. */
+export type Conn = Pick<Sql, 'unsafe'>;
+
 /** The most connections one unit of work holds at once. */
 export const PER_UNIT = 2;
 
@@ -188,7 +191,7 @@ export class Lanes {
   ) {}
 
   /** One plain statement of the unit, on its lane for this turn. */
-  async send<T>(key: object, fn: (sql: Sql) => Promise<T>, waitMs?: number): Promise<T> {
+  async send<T>(key: object, fn: (sql: Conn) => Promise<T>, waitMs?: number): Promise<T> {
     if (this.inTx.getStore() === key) return this.pool.run(() => fn(this.root), waitMs);
     const u = this.unit(key);
     const lane = this.laneFor(u, waitMs);

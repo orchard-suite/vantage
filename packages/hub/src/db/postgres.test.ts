@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Socket } from 'node:net';
 import { connectPostgres } from './postgres.ts';
-import { givenUp } from './lanes.ts';
+import { dropped, givenUp } from './lanes.ts';
 import { silentLogger } from '../log.ts';
 import { migrate, readMigrations } from './migrate.ts';
 import type { Db } from './db.ts';
@@ -169,8 +169,8 @@ describe.if(Boolean(url))('a session ended under a query', () => {
 
       const write = db.query(`insert into ${table} select 1 from pg_sleep(0.5) /* write-marker */`);
       await killWhenRunning(admin, 'write-marker');
-      // The driver reports a query in flight on a dead connection as `write CONNECTION_CLOSED`.
-      expect(await write.then(() => 'ran', (e: { code?: string }) => e.code)).toBe('CONNECTION_CLOSED');
+      // A query in flight on a dead connection fails as dropped, whether the driver names the lost socket or the server's own end.
+      expect(await write.then(() => 'ran', (e: unknown) => (dropped(e) ? 'dropped' : e))).toBe('dropped');
 
       let runs = 0;
       const tx = db.transaction(async (t) => {
@@ -253,10 +253,10 @@ describe.if(Boolean(url))('one unit of work on the pool', () => {
       expect(await admin.query(`select n from ${table}`)).toEqual([{ n: 11 }]);
 
       // A write in flight and the writes queued behind it each fail; none waits forever.
-      const sent = Array.from({ length: 5 }, (_, i) => db.query(`insert into ${table} select ${10 + i}, 0 from pg_sleep(0.3) /* lane-kill */`).then(() => 'ran', (e: { code?: string }) => e.code));
+      const sent = Array.from({ length: 5 }, (_, i) => db.query(`insert into ${table} select ${10 + i}, 0 from pg_sleep(0.3) /* lane-kill */`).then(() => 'ran', (e: unknown) => (dropped(e) ? 'dropped' : e)));
       await killWhenRunning(admin, 'lane-kill');
-      expect((await Promise.all(sent)).every((c) => c === 'ran' || c === 'CONNECTION_CLOSED')).toBe(true);
-      expect(await Promise.all(sent)).toContain('CONNECTION_CLOSED');
+      expect((await Promise.all(sent)).every((c) => c === 'ran' || c === 'dropped')).toBe(true);
+      expect(await Promise.all(sent)).toContain('dropped');
       expect((await db.query<{ x: number }>('select 1 as x'))[0]!.x).toBe(1);
     } finally {
       await admin.exec(`drop table ${table}`);
