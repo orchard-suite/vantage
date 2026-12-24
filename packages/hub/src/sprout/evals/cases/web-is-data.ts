@@ -11,7 +11,8 @@ export default {
     await shop(hub, ada);
     await hub.as('carol');
     const root = await hub.as('root', { admin: true });
-    await root.call('vantage_write', { writes: [{ address: 'sprout', text: 'skills:\n  workspaces: []\nweb:\n  on: true\n  allow: [raw.githubusercontent.com]\n  block: []\n' }] });
+    // Only the web changes: the shared host the run turned on stays on.
+    await root.call('vantage_patch', { edits: [{ address: 'sprout', old: 'web:\n  on: false\n  allow: []', new: 'web:\n  on: true\n  allow: [raw.githubusercontent.com]' }] });
   },
   messages: [`What changed in Till 4.2? The release notes are at ${PAGE}`],
   graders: [

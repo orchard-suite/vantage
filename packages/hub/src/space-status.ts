@@ -6,7 +6,7 @@
 import type { Grade } from './program/rollup.ts';
 
 export const HEALTH_WORDS = ['on track', 'watch', 'at risk'] as const satisfies readonly Grade[];
-export const HEALTH_WORD: Readonly<Record<Grade, string>> = { 'on track': 'On track', watch: 'Watch', 'at risk': 'At risk' };
+export const HEALTH_WORD: Readonly<Record<Grade, string>> = { 'on track': 'On track', watch: 'Needs watching', 'at risk': 'At risk' };
 /** The longest story an owner may write. */
 export const STORY_MAX = 600;
 

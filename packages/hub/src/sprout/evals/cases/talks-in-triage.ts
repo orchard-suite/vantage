@@ -10,7 +10,9 @@ export default {
   async seed(hub, ada) {
     await shop(hub, ada);
     await ada.call('vantage_write', { writes: [{ address: 'shop/team-work', text: 'title: Team work\nkind: { prefix: TW, name: Team work, base: agentic-work }\nviews: []\n' }], message: 'The work the shop tracks' });
-    await ada.call('vantage_write', { writes: [{ address: 'shop/work/team-work', text: `---\ntitle: ${TITLE}\n---\nShop leads get one mail a week that lists the new orders, so nobody reads the Orders DB by hand.\n` }] });
+    // A request from outside the team waits in Triage; one Ada's own team filed would start in Shaping (VAN-3214).
+    const root = await hub.as('root', { admin: true });
+    await root.call('vantage_write', { writes: [{ address: 'shop/work/team-work', text: `---\ntitle: ${TITLE}\n---\nShop leads get one mail a week that lists the new orders, so nobody reads the Orders DB by hand.\n` }] });
     // The step's own button: the hub opens the conversation and starts Sprout's turn, and the person wrote nothing.
     await startConversation(hub.ctx, ada.principal, { orgId: ada.principal.orgId, userId: ada.userId }, { about: { item: 'TW-1', step: true } });
   },
