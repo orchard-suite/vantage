@@ -73,15 +73,6 @@ export function connectPostgres(url: string, log: Logger, opts: PoolOptions = { 
   return wrap(sql, sql, log, { send, begin, limits: opts.limits ?? (() => undefined) }, teller);
 }
 
-/** How often a subscription checks that the driver still holds its channel. */
-const LISTEN_CHECK_MS = 10_000;
-
-/** Whether the driver holds a subscription to the channel: it drops one for good when the database is down as it subscribes again. */
-function holds(root: Sql, channel: string): boolean {
-  const channels = (root.listen as unknown as { channels?: Record<string, unknown> }).channels;
-  return !!channels && channel in channels;
-}
-
 /** Sends a plain statement on a connection the pool hands out: the unit's lane when one runs. */
 type Send = <T>(fn: (sql: Conn) => Promise<T>, waitMs?: number) => Promise<T>;
 /** Begins a transaction once its unit and the pool have room for it. */
@@ -176,8 +167,8 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, ways: Ways, tel
       }
     },
     listen: async (channel, handler, again) => {
-      // The driver keeps a failed subscription and fails every later one on that channel, so a
-      // start during a failover first waits, through a retried read, for the database to answer.
+      // A first subscription the database does not answer is refused, so a start during a
+      // failover first waits, through a retried read, for the database to answer.
       await db.query('select 1');
       let first = true;
       // The driver subscribes again after its connection drops; what was sent meanwhile is lost, so the listener reads it.
@@ -186,18 +177,10 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, ways: Ways, tel
         log.info('db.listen.again', { channel });
         again?.();
       };
-      const hear = (payload: string): void => handler(payload);
-      let req = await root.listen(channel, hear, back);
-      let on = true;
-      // A subscription the driver gave up on is made again, so a long failover never leaves a process deaf.
-      const check = setInterval(() => {
-        if (on && !holds(root, channel)) root.listen(channel, hear, back).then((r) => void (req = r), () => undefined);
-      }, LISTEN_CHECK_MS);
-      check.unref?.();
+      // The driver subscribes again until the database answers, however long it is down.
+      const req = await root.listen(channel, (payload: string) => handler(payload), back);
       log.debug('db.listen', { channel });
       return async () => {
-        on = false;
-        clearInterval(check);
         await req.unlisten();
         log.debug('db.unlisten', { channel });
       };
