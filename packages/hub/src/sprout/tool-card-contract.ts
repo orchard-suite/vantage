@@ -30,7 +30,7 @@ export type ToolStepTone = (typeof TOOL_STEP_TONES)[number];
 /** One cell of a step's preview. */
 export type ToolCell = string | number | boolean | null;
 
-/** One step a tool's product told while its call ran: a line of words, how far along it is, how it went, the rows so far, the columns it masked, and its first rows. */
+/** One step a tool's product told while its call ran: a line of words, how far along it is, how it went, the rows so far, the columns it reads through a mask that blanks a restricted value, and its first rows. */
 export interface ToolStep {
   readonly message: string;
   readonly progress?: number;
