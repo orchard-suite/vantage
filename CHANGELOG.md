@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.22.1](https://github.com/orchard-suite/vantage/compare/v8.22.0...v8.22.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** the cold reader judges point by point ([2b7a35c](https://github.com/orchard-suite/vantage/commit/2b7a35c4af7d2fbc1097d125d3150dfa303ea0fc))
+* **vantage:** a judge call past its deadline stops ([b62e714](https://github.com/orchard-suite/vantage/commit/b62e714a294898a52a533ae183bc8165181e19ac))
+* **vantage:** the cold reader's phone runs on node ([c9057a2](https://github.com/orchard-suite/vantage/commit/c9057a2aa4f5c6361a473c56055020235d990bf3))
+* **vantage:** a judge reply with no points shows whole ([5dddee7](https://github.com/orchard-suite/vantage/commit/5dddee784519597b3de6ae10952e773854768462))
+* **vantage:** the cold judge counts a page's top ([a0b067c](https://github.com/orchard-suite/vantage/commit/a0b067c3563759e900c80ebbacd2687df9596e49))
+
 ## [8.22.0](https://github.com/orchard-suite/vantage/compare/v8.21.0...v8.22.0) (2026-12-24)
 
 ### Features
