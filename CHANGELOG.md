@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.15.1](https://github.com/orchard-suite/vantage/compare/v8.15.0...v8.15.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** pulse test leaves the real fetch ([d02e7ed](https://github.com/orchard-suite/vantage/commit/d02e7eda9ceff01fe15278b0c96e20c02df9bd10))
+
 ## [8.15.0](https://github.com/orchard-suite/vantage/compare/v8.14.1...v8.15.0) (2026-12-24)
 
 ### Features
