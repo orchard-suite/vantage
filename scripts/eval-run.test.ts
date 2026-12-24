@@ -250,7 +250,7 @@ describe('an eval run of main', () => {
     const released = release('1.3.0');
     const run = await runAfter(work, commit, m.deps);
     expect(run).toMatchObject({ outcome: 'passed', picked: ['roadmap-plans', 'goals-page'] });
-    expect(readState(m.deps.home)).toEqual({ passed: commit, hub: { commit, cases: ['goals-page'], item: 'SHOPW-1' } });
+    expect(readState(m.deps.home)).toEqual({ passed: commit, hub: { commit, cases: ['goals-page'], item: 'SHOPW-1', named: ['goals-page'] } });
     expect(m.filed.length).toBe(1);
     expect(m.filed[0]).toContain(`title: "${HUB_TITLE}"`);
     // The hub refuses a title over 80 characters.
@@ -265,11 +265,25 @@ describe('an eval run of main', () => {
     const again = land('fix: goals words');
     expect(await runAfter(work, again, m.deps)).toMatchObject({ outcome: 'passed', picked: ['goals-page'] });
     expect(m.filed.length).toBe(1);
-    expect(readState(m.deps.home).hub).toEqual({ commit: again, cases: ['goals-page'], item: 'SHOPW-1' });
+    expect(readState(m.deps.home).hub).toEqual({ commit: again, cases: ['goals-page'], item: 'SHOPW-1', named: ['goals-page'] });
     // A release that changed only the hub's code is the plugin that passed: the branch moves to it.
     const hubOnly = release('1.3.1');
     expect(promote(repo, again)).toBe('v1.3.1');
     expect(evaluated()).toBe(hubOnly);
+
+    // Another page falls while the first item stands: it gets an item of its own, never hidden under one already worked.
+    const later = machine((name) => (name === 'goals-page' || name === 'inbox-page' ? 0.25 : 1));
+    writeFileSync(join(later.deps.home, 'state.json'), JSON.stringify(readState(m.deps.home)));
+    put('scripts/cold/cases/inbox-page.ts', 'export default {};\n');
+    put('packages/hub/src/web/goals.ts', 'export const words = "Your own goals";\n');
+    const fell = land('feat: an inbox page the cold reader reads');
+    await runAfter(work, fell, later.deps);
+    expect(later.filed.length).toBe(1);
+    expect(later.filed[0]).toContain('`inbox-page`');
+    expect(later.filed[0]).not.toContain('`goals-page`');
+    expect(readState(later.deps.home).hub).toMatchObject({ item: 'SHOPW-1', named: ['inbox-page'] });
+    rmSync(join(work, 'scripts/cold/cases/inbox-page.ts'));
+    land('chore: drop the inbox case');
 
     // Fixed, the page passes and its item is let go.
     const fixed = machine();
