@@ -79,6 +79,8 @@ export interface Tone {
   readonly bg: string;
   readonly ink: string;
   readonly line: string;
+  /** The tone as a small solid mark on the panel: one segment of a run's strip, the late part of a timer's bar. */
+  readonly fill: string;
 }
 
 export const LIGHT: Surfaces = {
@@ -107,9 +109,9 @@ export const LIGHT: Surfaces = {
   hi: '#b0356a',
   mark: '#b0356a',
   leaf: '#2f8a55',
-  warn: { bg: '#f7ecd4', ink: '#5e4208', line: '#e3cc98' },
-  bad: { bg: '#f8e3de', ink: '#7f2218', line: '#ebb4aa' },
-  ok: { bg: '#e2efe3', ink: '#1b5636', line: '#a9d3b4' },
+  warn: { bg: '#f7ecd4', ink: '#5e4208', line: '#e3cc98', fill: '#c9952e' },
+  bad: { bg: '#f8e3de', ink: '#7f2218', line: '#ebb4aa', fill: '#d0624f' },
+  ok: { bg: '#e2efe3', ink: '#1b5636', line: '#a9d3b4', fill: '#3f9a63' },
   lift: '0 1px 2px rgba(60,50,30,.05)',
   shadow1: '0 0 0 1px rgba(60,50,30,.07), 0 1px 2px rgba(60,50,30,.05)',
   shadow2: '0 0 0 1px rgba(60,50,30,.08), 0 4px 12px rgba(60,50,30,.06), 0 18px 40px -22px rgba(60,50,30,.25)',
@@ -148,9 +150,9 @@ export const DARK: Surfaces = {
   hi: '#f08cb6',
   mark: '#f08cb6',
   leaf: '#5fd08a',
-  warn: { bg: '#2b2213', ink: '#f2dcae', line: '#66502a' },
-  bad: { bg: '#311b19', ink: '#f6c9c2', line: '#7a3a33' },
-  ok: { bg: '#15261b', ink: '#bfe6cc', line: '#2f5c3e' },
+  warn: { bg: '#2b2213', ink: '#f2dcae', line: '#66502a', fill: '#d4a548' },
+  bad: { bg: '#311b19', ink: '#f6c9c2', line: '#7a3a33', fill: '#d2685a' },
+  ok: { bg: '#15261b', ink: '#bfe6cc', line: '#2f5c3e', fill: '#4fa673' },
   lift: '0 1px 0 rgba(255,255,255,.03)',
   shadow1: '0 0 0 1px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.4)',
   shadow2: '0 1px 0 rgba(255,255,255,.04) inset, 0 0 0 1px #26262a, 0 18px 40px -18px rgba(0,0,0,.6)',
@@ -280,9 +282,9 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
     `--ink:${s.ink}`, `--ink2:${s.ink2}`, `--muted:${s.muted}`, `--faint:${s.faint}`,
     `--line:${s.line}`, `--line2:${s.line2}`, `--grid:${s.grid}`,
     `--accent:${s.accent}`, `--mark:${s.mark}`, `--leaf:${s.leaf}`, `--accent-hover:${s.accentHover}`, `--accent-ink:${s.accentInk}`, `--accent-soft:${s.accentSoft}`, `--bar:${s.bar}`, `--bad-mark:${s.badMark}`, `--on-accent:${s.onAccent}`, `--hi:${s.hi}`,
-    `--warn-bg:${s.warn.bg}`, `--warn-ink:${s.warn.ink}`, `--warn-line:${s.warn.line}`,
-    `--bad-bg:${s.bad.bg}`, `--bad-ink:${s.bad.ink}`, `--bad-line:${s.bad.line}`,
-    `--ok-bg:${s.ok.bg}`, `--ok-ink:${s.ok.ink}`, `--ok-line:${s.ok.line}`,
+    `--warn-bg:${s.warn.bg}`, `--warn-ink:${s.warn.ink}`, `--warn-line:${s.warn.line}`, `--warn-fill:${s.warn.fill}`,
+    `--bad-bg:${s.bad.bg}`, `--bad-ink:${s.bad.ink}`, `--bad-line:${s.bad.line}`, `--bad-fill:${s.bad.fill}`,
+    `--ok-bg:${s.ok.bg}`, `--ok-ink:${s.ok.ink}`, `--ok-line:${s.ok.line}`, `--ok-fill:${s.ok.fill}`,
     `--lift:${s.lift}`, `--shadow:${s.shadow1}`, `--shadow2:${s.shadow2}`, `--shadow3:${s.shadow3}`, `--scrim:${s.scrim}`,
     ...Object.entries(s.severity).map(([k, v]) => `--sev-${k}:${v}`),
     ...Object.entries(s.lane).map(([k, v]) => `--lane-${k}:${v}`),
