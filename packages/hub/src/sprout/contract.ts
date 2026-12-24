@@ -280,6 +280,12 @@ export type Send =
   | { readonly type: 'effort'; readonly effort: Effort | null };
 
 /** A conversation as its list and its header show it. */
+/** Days a conversation nobody touched stays in its person's list before the hub settles it (VAN-5087). */
+export const SETTLE_AFTER_DAYS = 7;
+
+/** Why the hub settled a conversation by itself: nobody touched it for days, or its item's work finished. */
+export type SettledWhy = 'quiet' | 'finished';
+
 export interface ConversationSummary {
   readonly id: string;
   readonly title: string;
@@ -301,6 +307,8 @@ export interface ConversationSummary {
   /** Put away as done with; a new message brings it back, at `unsettledAt`. */
   readonly settledAt?: string;
   readonly unsettledAt?: string;
+  /** Why the hub settled it by itself (VAN-5087); none when its person did. */
+  readonly settledWhy?: SettledWhy;
   /** Out of the list until then, from when it was snoozed. */
   readonly snoozedUntil?: string;
   readonly snoozedAt?: string;

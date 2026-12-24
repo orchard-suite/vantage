@@ -11,6 +11,7 @@ import { cn } from '../ui/cn.ts';
 import { SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { findSearchTokenRanges, splitSearchText, type SearchRange } from './search.ts';
 import { snoozeWakeLabel } from './snooze.ts';
+import { SETTLED_WHY_LABEL } from './put-away.tsx';
 import { resolveStatusPill, type StatusPill } from './status.ts';
 
 const HOVER_CARD_CLASS_NAME = 'max-w-80 text-left whitespace-normal';
@@ -48,7 +49,7 @@ export function ConversationHoverCard({ conversation, from, now }: { readonly co
       {moved && moved !== started ? <span>Last message {moved}</span> : null}
       <span>{conversation.model}</span>
       {conversation.snoozedUntil ? <span>Snoozed, wakes in {snoozeWakeLabel(conversation.snoozedUntil, { now })}</span> : null}
-      {conversation.settledAt ? <span>Settled {dateTime(conversation.settledAt)}</span> : null}
+      {conversation.settledAt ? <span>{conversation.settledWhy ? `Put away by Sprout ${dateTime(conversation.settledAt)}: ${SETTLED_WHY_LABEL[conversation.settledWhy].toLowerCase()}` : `Settled ${dateTime(conversation.settledAt)}`}</span> : null}
       {from ? <span>Forked from {from}</span> : null}
     </HoverCard>
   );

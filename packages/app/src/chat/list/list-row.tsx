@@ -17,6 +17,7 @@ import { resolveSnoozePresets, SnoozeMenuItems } from './snooze-menu.tsx';
 import { isIndefiniteSnooze, isWokeUnseen, snoozeWakeLabel, wokeAt } from './snooze.ts';
 import { findSearchTokenRanges } from './search.ts';
 import { resolveStatusPill } from './status.ts';
+import { SETTLED_WHY_LABEL } from './put-away.tsx';
 
 /** What a row asks of the list. */
 export type RowAct =
@@ -164,6 +165,7 @@ export const ListRow = memo(function ListRow(props: RowProps) {
           </span>
         ) : null}
         {section === 'snoozed' && c.snoozedUntil ? <span className="shrink-0 text-muted text-xs tabular-nums [li:hover_&]:hidden [li:focus-within_&]:hidden">{isIndefiniteSnooze(c.snoozedUntil) ? '∞' : snoozeWakeLabel(c.snoozedUntil, { now })}</span> : null}
+        {section === 'settled' && c.settledWhy ? <span className="shrink-0 text-muted text-xs [li:hover_&]:hidden [li:focus-within_&]:hidden">{SETTLED_WHY_LABEL[c.settledWhy]}</span> : null}
         {section === 'pinned' ? <PinIcon aria-label="Pinned" className="size-3 shrink-0 text-muted [li:hover_&]:hidden [li:focus-within_&]:hidden" /> : null}
         {renaming ? null : (
           <span className="pointer-events-auto hidden shrink-0 items-center gap-0.5 [li:hover_&]:flex [li:focus-within_&]:flex">
