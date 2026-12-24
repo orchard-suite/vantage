@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.14.1](https://github.com/orchard-suite/vantage/compare/v8.14.0...v8.14.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** a moved scope moves its points ([481c580](https://github.com/orchard-suite/vantage/commit/481c580a5ead1f5aa68fc80d0e08ec482c64d15d))
+
 ## [8.14.0](https://github.com/orchard-suite/vantage/compare/v8.13.0...v8.14.0) (2026-12-24)
 
 ### Features
