@@ -1257,9 +1257,12 @@ nightly checks.
   their agents (`--people 1,10,200` for each level), with bulk redraws
   beside them, and keeps p50, p95, and p99 for each surface;
   `--browser` times every page whole in Chromium as one person, until
-  every panel holds its data, with the request that ended last; `--tier
-  10m` or `10x` builds the larger sizes (VAN-0016), measured only once 1x
-  meets every target.
+  every panel holds its data, with the request that ended last. `--tier`
+  picks one of three sizes (VAN-0016): `1x`, the shape as counted and the
+  default, `10m`, ten million events, and `10x`, ten times the shape; a
+  larger size is measured only once 1x meets every target, and there is no
+  100x. Each tier keeps its own made-up hub in the bench's Docker volume,
+  filled once, and every run starts from a fresh copy of it.
 - The witness is the busiest hub's own load ledger, read where it runs
   with an admin's key: `bun scripts/bench/witness.ts --hub <url>` puts
   each surface's p50, p95, and p99 for the people who used it in the

@@ -26,10 +26,12 @@
  * estate's own when the counts reader wrote one to
  * ~/.config/vantage/speed-shape.json (scripts/scenario/counts.ts, from the
  * busiest hub's census: counts and spreads, never a name), else the
- * made-up perf/shape.json; `--shape` names another. `--tier` builds it
- * at a larger size (VAN-0016): 10x is ten times the shape, 10m enough
- * times for ten million events. Every run starts from a fresh copy of the
- * kept hub, so two runs read the same rows. The hub runs from this
+ * made-up perf/shape.json; `--shape` names another. `--tier` picks the
+ * size, one of three (VAN-0016): 1x is the shape as counted and the
+ * default, 10m enough times it for ten million events, and 10x ten times
+ * it. Each tier keeps a hub of its own, so moving between tiers fills
+ * none again, and every run starts from a fresh copy of its tier's kept
+ * hub, so two runs read the same rows. The hub runs from this
  * checkout's code in the deployed shape (two web processes and a worker),
  * with the stand-in for mail and calendar beside it (outside.ts), so a
  * Timeline waits as a person's does. It loads the surfaces with 200
@@ -49,7 +51,7 @@
  *
  * A failed load is often a fast one, so a surface with a failed load
  * counts at its slowest load. Everything a run starts it stops, and one run
- * works on a machine at a time. A new shape or tier builds a new hub.
+ * works on a machine at a time. A new shape builds its tier's hub again.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -78,15 +80,23 @@ const opt = (name: string, fallback: string): string => (args.includes(`--${name
 const log = (line: string): void => console.error(`${new Date().toISOString().slice(11, 19)} ${line}`);
 
 const DIR = join(homedir(), '.cache', 'vantage', 'speed');
+/** The sizes a run measures (VAN-0016): the shape as counted, the ten million event goal, and ten times the shape. There is no 100x. */
+const TIERS = ['1x', '10m', '10x'] as const;
+type Tier = (typeof TIERS)[number];
+const TIER = opt('tier', '1x') as Tier;
+if (!TIERS.includes(TIER)) {
+  console.error(`--tier is one of ${TIERS.join(', ')}, not ${TIER} (VAN-0016)`);
+  process.exit(2);
+}
 /** The Postgres the hub is tested on (.github/workflows/test.yml), as a container and a volume of this name. */
 const IMAGE = 'postgres:17';
 const CONTAINER = 'vantage-speed-pg';
-const BUILT = join(DIR, 'built.json');
-/** The hub a run loads, and the copy it is made from again each run. */
+/** The hub a run loads, and the tier's kept copy it is made from again each run: rows, files, and what it was built from. */
 const RUN = 'vantage_speed';
-const KEPT = 'vantage_speed_kept';
 const FILES = join(DIR, 'files');
-const FILES_KEPT = join(DIR, 'files-kept');
+const KEPT = `vantage_speed_kept_${TIER}`;
+const FILES_KEPT = join(DIR, `files-kept-${TIER}`);
+const BUILT = join(DIR, `built-${TIER}.json`);
 /** The deployed shape (deploy/helm/vantage/values.yaml): two web processes and a worker, each with its share of the database's connections (db/shares.ts), on a database of the busiest hub's cores. */
 const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_CORES: String(DEPLOYED.dbCores), DB_PROCESSES: `web=${DEPLOYED.webs},worker=1` };
 /** Building and ripening the kept hub is not measured: the hub sizes its pools for this machine's cores, so setup runs as fast as it can. */
@@ -212,6 +222,8 @@ async function ripen(server: string): Promise<void> {
 async function fresh(server: string): Promise<void> {
   const admin = connectPostgres(server, silentLogger, { max: 1 });
   await admin.exec(`drop database if exists ${RUN} with (force)`);
+  // A stopped hub's sessions end a moment after its processes do, and a template copy refuses while one is left.
+  await admin.query('select pg_terminate_backend(pid, 10000) from pg_stat_activity where datname = $1', [KEPT]);
   await admin.exec(`create database ${RUN} template ${KEPT}`);
   await admin.close();
   const run = connectPostgres(Object.assign(new URL(server), { pathname: `/${RUN}` }).toString(), silentLogger, { max: 1 });
@@ -221,13 +233,11 @@ async function fresh(server: string): Promise<void> {
   cpSync(FILES_KEPT, FILES, { recursive: true });
 }
 
-/** How many times the shape a tier fills (VAN-0016): `<n>x` is n times it, `<n>m` enough times for n million events. */
-function scaleOf(shape: Shape, tier: string): number {
-  const times = /^(\d+)x$/.exec(tier);
-  if (times) return Math.max(1, Number(times[1]));
-  const million = /^(\d+)m$/.exec(tier);
-  if (million) return Math.max(1, Math.ceil((Number(million[1]) * 1e6) / Math.max(1, totals(shape).events)));
-  throw new Error(`a tier is <n>x or <n>m, not ${tier}`);
+/** How many times the shape a tier fills (VAN-0016). */
+function scaleOf(shape: Shape, tier: Tier): number {
+  if (tier === '1x') return 1;
+  if (tier === '10x') return 10;
+  return Math.max(1, Math.ceil(10e6 / Math.max(1, totals(shape).events)));
 }
 
 /** Switches the stand-in's template on, so each Timeline reads mail and calendar, and waits for the stand-in to answer. */
@@ -247,8 +257,8 @@ async function main(): Promise<number> {
   const shapeFile = args.includes('--shape') ? opt('shape', '') : existsSync(ESTATE_SHAPE) ? ESTATE_SHAPE : join(import.meta.dir, 'perf', 'shape.json');
   const shapeText = readFileSync(shapeFile, 'utf8');
   const shape = JSON.parse(shapeText) as Shape;
-  const scale = scaleOf(shape, opt('tier', '1x'));
-  log(`shape: ${shapeFile}, counted ${shape.counted}, at ${scale} times`);
+  const scale = scaleOf(shape, TIER);
+  log(`shape: ${shapeFile}, counted ${shape.counted}, tier ${TIER}, at ${scale} times`);
   const key = createHash('sha256').update(`${scale}\n${shapeText}`).digest('hex');
   const server = await postgres();
   const was = existsSync(BUILT) ? (JSON.parse(readFileSync(BUILT, 'utf8')) as Kept) : undefined;
