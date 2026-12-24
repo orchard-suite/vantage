@@ -30,6 +30,8 @@ import type { MineInput, MineModel } from './mine-model.ts';
 import { mineList } from './mine-list.ts';
 import { barAt, plansOf, SHARED_ACTS, type BulkBar } from './work-bulk.ts';
 import { planChoices } from '../tracking/plans.ts';
+import { rowFacts } from '../tracking/row-facts.ts';
+import { withFacts } from './list/row-flags.ts';
 import { runQuery } from '../tracking/query-read.ts';
 import type { MineLens } from '../prefs/mine.ts';
 
@@ -107,7 +109,10 @@ export async function mineModel(ctx: AppContext, p: Principal, workspaces: reado
   // The rows span spaces and types, so the bar holds the acts every item shares (VAN-3211): a plan the reader owns, or a new one in their own space.
   const own = workspaces.find((w) => w.kind === 'personal' && w.owner_user_id === p.userId);
   const bulk: BulkBar = { ...SHARED_ACTS, plans, ...(own ? { newPlan: plansOf(own.slug) } : {}) };
-  return { lens, goals, orders, list: mineList(input, lens), filter, bulk };
+  const list = mineList(input, lens);
+  // Each item's type and flag, and what the Plan menu asks about it (VAN-3211).
+  const facts = await rowFacts(ctx, p, list.source.rows.filter((r) => !r.unpicked).map((r) => r.key));
+  return { lens, goals, orders, list: { ...list, source: { ...list.source, rows: list.source.rows.map((r) => withFacts(r, facts.get(r.key))) } }, filter, bulk };
 }
 
 export function mineRoutes(ctx: AppContext): Hono<HubEnv> {

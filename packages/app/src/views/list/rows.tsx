@@ -8,7 +8,7 @@
  * properties fold under its title; L adds the labels on a third line.
  */
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
-import type { Group, GroupCard, GroupChip, ListRow } from '../../../../hub/src/web/list/model.ts';
+import type { Group, GroupCard, GroupChip, ListRow, RowFlag } from '../../../../hub/src/web/list/model.ts';
 import { grouped } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { useDismiss } from '../../kit/controls.tsx';
@@ -51,6 +51,16 @@ export function PickBox({ r }: { readonly r: ListRow }) {
   return <input className="wb-pick" type="checkbox" checked={l.picked.has(r.key)} onChange={(e) => l.pick(r.key, e.target.checked)} aria-label={`Select ${r.key}`} />;
 }
 
+/** What an item is, in a word: an epic, a story, a bug (VAN-3211). */
+const TypeChip = ({ t }: { readonly t: NonNullable<ListRow['type']> }) => <span className={`ls-ty ${t.tone}`}>{t.text}</span>;
+
+/** The one thing about an item that changes what a person does with it. */
+const FlagChip = ({ f }: { readonly f: RowFlag }) => (
+  <span className={`ls-fl ${f.kind}`} {...(f.title ? { title: f.title } : {})}>
+    {f.text}
+  </span>
+);
+
 /** The properties a row shows: the display's, less those the query already fixes. */
 const shownProps = (props: readonly string[], fixed: readonly string[] | undefined): readonly string[] => (fixed?.length ? props.filter((p) => !fixed.includes(p)) : props);
 
@@ -71,17 +81,24 @@ export function Row({ r, group }: { readonly r: ListRow; readonly group?: Group 
       <span className="ls-mark">
         <RowMark r={r} />
       </span>
-      <span className="ls-key">
-        <RowKey r={r} />
+      <span className="ls-kt">
+        <span className="ls-key">
+          <RowKey r={r} />
+        </span>
+        <span className="ls-type">{r.type ? <TypeChip t={r.type} /> : null}</span>
       </span>
       <span className="ls-title">
         <span className="ls-t">{r.title}</span>
+        {r.note ? <span className="ls-sub keep">{r.note}</span> : null}
         {r.sub ? <SubLine s={r.sub} /> : null}
       </span>
       <span className="ls-props">
         <span className="ls-kp">
           <RowKey r={r} />
+          {r.type ? <TypeChip t={r.type} /> : null}
         </span>
+        {/* The flag keeps its cell when empty, so a property never flows into its column. */}
+        <span className="ls-flag">{r.flag ? <FlagChip f={r.flag} /> : null}</span>
         {shownProps(l.d.props, l.src.fixed).filter((p) => p !== END).map((p) => {
           // A two-line row has room for a holder's name; a one-line row shows only the face.
           const c = (l.d.density === 'compact' ? r.brief?.[p] : r.cells[p]) ?? r.cells[p];

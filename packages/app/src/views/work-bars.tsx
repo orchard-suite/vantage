@@ -12,6 +12,8 @@
 import { WriteError } from '../kit/controls.tsx';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { BulkBar, FilterBar, NewPlan } from '../../../hub/src/web/work-bulk.ts';
+import type { ListRow } from '../../../hub/src/web/list/model.ts';
+import { PlanPop, type PlanDates } from './plan-pop.tsx';
 import type { WorkViews } from '../../../hub/src/web/work-saved.ts';
 import type { Facet } from '../../../hub/src/web/work-facets.ts';
 import type { BoardBar } from '../../../hub/src/web/work-board-views.ts';
@@ -276,40 +278,10 @@ export function BoardBarView({ b, say }: { readonly b: BoardBar; readonly say: (
 
 type BulkAct = 'move' | 'assign' | 'delegate' | 'label' | 'plan' | 'type';
 
-/** A sprint's dates, each a day or empty; a plan with neither is undated. */
-interface PlanDates {
-  readonly start: string;
-  readonly end: string;
-}
-
-/** Makes a plan from the selection: a name, and a start and an end for a sprint. */
-function NewPlanForm({ at, n, busy, make }: { readonly at: NewPlan; readonly n: number; readonly busy: boolean; readonly make: (title: string, dates: PlanDates) => void }) {
-  const [title, setTitle] = useState('');
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
-  return (
-    <div className="wb-new" role="group" aria-label={`New plan in ${at.slug}`}>
-      <input className="field" placeholder="New plan's name" aria-label="New plan's name" value={title} onChange={(e) => setTitle(e.target.value)} />
-      <div className="wb-dates">
-        <label>
-          Starts
-          <input className="field" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-        </label>
-        <label>
-          Ends
-          <input className="field" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
-        </label>
-      </div>
-      <button className="btn sm primary" type="button" disabled={busy || !title.trim()} onClick={() => make(title.trim(), { start, end })}>
-        {`Make it with ${n} ${n === 1 ? 'item' : 'items'}`}
-      </button>
-    </div>
-  );
-}
-
 /** The bar of acts on the picked rows: move, assign, delegate to agents, and set a label. It floats at the foot of the page while rows are picked. */
-export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: BulkBar; readonly picked: readonly string[]; readonly clear: () => void; readonly kindOf: (key: string) => string | undefined }) {
-  const kinds = new Set(picked.map(kindOf));
+export function BulkBarView({ b: all, picked, clear, rows }: { readonly b: BulkBar; readonly picked: readonly string[]; readonly clear: () => void; readonly rows: readonly ListRow[] }) {
+  const rowOf = (key: string): ListRow | undefined => rows.find((r) => r.key === key);
+  const kinds = new Set(picked.map((k) => rowOf(k)?.groups['kind']));
   const one = kinds.size === 1 ? [...kinds][0] : undefined;
   const b = (one && all.byKind?.[one]) || all;
   const { refresh } = useActs();
@@ -331,9 +303,9 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
     const n = Number(v);
     return send('PUT', '/api/v1/items', { item: key, labels: { [label]: v === '' ? null : b.numeric.includes(label) && !Number.isNaN(n) ? n : v } }, once());
   };
-  /** Acts on every picked row; answers whether every one landed. */
-  const run = async (act: BulkAct, to?: string): Promise<boolean> => {
-    if (!picked.length) return false;
+  /** Acts on every picked row, or on the keys given; answers whether every one landed. */
+  const run = async (act: BulkAct, to?: string, keys: readonly string[] = picked): Promise<boolean> => {
+    if (!keys.length) return false;
     if (act === 'label' && !label) {
       setSaid('Pick a label first.');
       return false;
@@ -341,7 +313,7 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
     setBusy(true);
     let landed = 0;
     const refused: string[] = [];
-    for (const key of picked) {
+    for (const key of keys) {
       try {
         await call(act, key, to);
         landed++;
@@ -350,7 +322,7 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
       }
     }
     setBusy(false);
-    setSaid(`${landed} of ${picked.length} landed${refused.length ? `. Refused: ${refused.join('; ')}` : '.'}`);
+    setSaid(`${landed} of ${keys.length} landed${refused.length ? `. Refused: ${refused.join('; ')}` : '.'}`);
     if (landed && !refused.length) {
       clear();
       await refresh();
@@ -358,7 +330,7 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
     return landed > 0 && !refused.length;
   };
   // A new plan is made in the space's Plans list, the picked work joins it, and the page goes to it, where it runs (VAN-3211).
-  const makePlan = async (at: NewPlan, title: string, dates: PlanDates): Promise<void> => {
+  const makePlan = async (at: NewPlan, title: string, dates: PlanDates, keys: readonly string[]): Promise<void> => {
     setBusy(true);
     let key: string;
     try {
@@ -369,7 +341,7 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
       return setSaid(e instanceof Error ? e.message : 'The plan was not made.');
     }
     // Every item in: go to the plan. A refusal stays on the bar, so it is read before the plan is opened.
-    if (await run('plan', key)) navigate(itemHref(at.slug, key));
+    if (await run('plan', key, keys)) navigate(itemHref(at.slug, key));
     else setSaid((said) => `Made ${key} (${title}). ${said}`);
   };
   return (
@@ -393,20 +365,7 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
       ) : null}
       {b.plans ? (
         <DisplayPop label="Plan" icon="calendar">
-          <div className="wb-pop">
-            {b.newPlan ? <NewPlanForm at={b.newPlan} n={picked.length} busy={busy} make={(title, dates) => void makePlan(b.newPlan!, title, dates)} /> : null}
-            <div className="wb-to">
-              {b.plans.map((x) => (
-                <button key={x.key} type="button" className="btn sm" disabled={busy} title={`${x.key}, ${x.state}`} onClick={() => void run('plan', x.key)}>
-                  {x.title}
-                  <span className="wb-st">{x.state}</span>
-                </button>
-              ))}
-              <button type="button" className="btn sm" disabled={busy} onClick={() => void run('plan', '')}>
-                No plan
-              </button>
-            </div>
-          </div>
+          <PlanPop b={b} picked={picked} rowOf={rowOf} busy={busy} add={(plan, keys) => void run('plan', plan, keys)} make={(at, title, dates, keys) => void makePlan(at, title, dates, keys)} out={() => void run('plan', '')} />
         </DisplayPop>
       ) : null}
       <DisplayPop label="Owner" icon="user">

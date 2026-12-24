@@ -133,7 +133,7 @@ export function MineView({ view: m }: { readonly view: ViewOf<'mine'> }) {
       </ControlLine>
       {said ? <Alert live>{said}</Alert> : null}
       <ListEngine src={m.list.source} d={m.list.display} picked={picked} pick={pickRow} clear={clear} say={setSaid} />
-      <BulkBarView b={m.bulk} picked={[...picked]} clear={clear} kindOf={() => undefined} />
+      <BulkBarView b={m.bulk} picked={[...picked]} clear={clear} rows={m.list.source.rows} />
     </div>
   );
 }

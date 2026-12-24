@@ -140,7 +140,7 @@ function WorkPage({ v }: { readonly v: ViewOf<'work'> }) {
           {w.tally?.line ? <p className="wk-say">{w.tally.text}</p> : null}
           {said ? <Alert live>{said}</Alert> : null}
           <Body w={w} picked={picked} pick={pick} clear={clear} say={setSaid} />
-          {w.bulk ? <BulkBarView b={w.bulk} picked={[...picked]} clear={clear} kindOf={(key) => w.list?.source.rows.find((r) => r.key === key)?.groups['kind']} /> : null}
+          {w.bulk ? <BulkBarView b={w.bulk} picked={[...picked]} clear={clear} rows={w.list?.source.rows ?? []} /> : null}
           <p className="none-here">
             To plan this work or hand it out:{' '}
             <a className="link" href={w.orchestrate.href}>

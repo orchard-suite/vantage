@@ -7,6 +7,7 @@
  * and behave the same whatever they hold. Every part is data, never HTML,
  * so the page in the browser draws it. Pure.
  */
+import type { RowFact } from '../../tracking/row-facts.ts';
 import type { RoadmapLook } from '@vantage/model';
 import type { ItemState } from '../../tracking/state.ts';
 import type { Prose } from '../desk-stage-model.ts';
@@ -121,6 +122,21 @@ export interface ListRow {
   readonly closed?: boolean;
   /** It is not an item (a document's upkeep, a challenge), so no act on picked rows reaches it: it draws no box where the list picks. */
   readonly unpicked?: boolean;
+  /** What the item is, in a word, as a chip after its key: an epic, a story, a bug (VAN-3211). */
+  readonly type?: RowFact['type'];
+  /** The one thing about it that changes what a person does with it: it is an epic, it sits in a plan, or someone is on it. */
+  readonly flag?: RowFlag;
+  /** A line under its title that every size shows: how many of an epic's parts are open. */
+  readonly note?: string;
+  /** What the Plan menu reads to ask about it before it writes: an epic's parts, the plan it sits in, a kind no plan holds. */
+  readonly fit?: Pick<RowFact, 'epic' | 'plan' | 'never'>;
+}
+
+/** A row's flag: its kind sets its color, its words say it. */
+export interface RowFlag {
+  readonly kind: 'epic' | 'planned' | 'busy';
+  readonly text: string;
+  readonly title?: string;
 }
 
 /** One group a grouping makes: a column on a board, a section of a list. */
@@ -266,7 +282,7 @@ export interface ListSource {
 }
 
 /** The cells a list row draws, each in the grid column of its own name (look.ts); each property shown then takes a column of its own after the title. */
-export const ROW_CELLS = ['pick', 'mark', 'key', 'title'] as const;
+export const ROW_CELLS = ['pick', 'mark', 'key', 'type', 'title', 'flag'] as const;
 
 /** The rows of each group of a grouping, in the grouping's order; a grouping of none is one group of all. */
 export function grouped(rows: readonly ListRow[], g: Grouping | undefined): { group: Group; rows: ListRow[] }[] {

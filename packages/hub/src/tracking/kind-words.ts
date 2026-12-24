@@ -18,3 +18,13 @@ export const kindWord = (name: string, job: BaseKind | undefined): string => (jo
 
 /** How one thing of a job reads, where its list's name is no plural of it: one follow-up on the Agent watchlist is an agent watch. */
 export const ONE_OF_JOB: Readonly<Partial<Record<BaseKind, { readonly one: string; readonly many: string }>>> = { 'follow-up': { one: 'Agent watch', many: 'Agent watches' } };
+
+/** What a kind reads as on a row and in a sentence: its job's word where it has one, else its own name. `common` marks a word a sentence writes in lower case; a kind's own name keeps its case. */
+export function kindWords(name: string, job: BaseKind | undefined): { readonly one: string; readonly many: string; readonly common?: true } {
+  const own = job ? ONE_OF_JOB[job] : undefined;
+  if (own) return { ...own, common: true };
+  const plural = job ? ONE_PER_SPACE[job] : undefined;
+  if (plural && plural.endsWith('s')) return { one: plural.slice(0, -1), many: plural, common: true };
+  if (/^work$/i.test(name)) return { one: 'Work item', many: 'Work items', common: true };
+  return { one: name, many: /s$/i.test(name) ? name : `${name}s` };
+}
