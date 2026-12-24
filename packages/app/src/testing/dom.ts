@@ -3,8 +3,11 @@
  * React DOM itself loads earlier, in `react-preload.ts`. Each file
  * calls `withDom()`, which puts the globals back before its tests when an
  * earlier file in the process took them away, and takes them away when the
- * file ends, so a hub test sharing the process never meets them. A module
- * runs once per process, so the hooks are bound per file by that call.
+ * file ends, so a hub test sharing the process never meets them. Taking
+ * them away puts back every global a test swapped, `fetch` too, so a file
+ * never puts one back itself once its tests are over: its copy may be the
+ * closed window's. A module runs once per process, so the hooks are bound
+ * per file by that call.
  * A file's toasts end with it too.
  */
 import { afterAll, afterEach, beforeAll } from 'bun:test';

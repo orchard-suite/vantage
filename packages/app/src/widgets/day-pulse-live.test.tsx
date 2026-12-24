@@ -58,7 +58,6 @@ const model: DayModel = {
   pulse: { bins: [[NOW - 2, 3, [0]]], sources: [SOURCE] },
 };
 
-const realFetch = globalThis.fetch;
 let reads = 0;
 beforeAll(() => {
   setSystemTime(new Date(now));
@@ -74,8 +73,8 @@ beforeAll(() => {
   }) as typeof fetch;
 });
 afterAll(() => {
+  // The window's own teardown puts the real fetch back; a copy kept from this file's load is that window's, closed by now.
   setSystemTime();
-  globalThis.fetch = realFetch;
 });
 
 describe("today's agents lane", () => {
