@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.16.1](https://github.com/orchard-suite/vantage/compare/v8.16.0...v8.16.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** read a space's tags from held spaces ([850e8d2](https://github.com/orchard-suite/vantage/commit/850e8d250e1b5cd306ca3b4e085ab1e9ec9bbefb))
+
 ## [8.16.0](https://github.com/orchard-suite/vantage/compare/v8.15.1...v8.16.0) (2026-12-24)
 
 ### Features
