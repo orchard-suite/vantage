@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.11.0](https://github.com/orchard-suite/vantage/compare/v8.10.0...v8.11.0) (2026-12-24)
+
+### Features
+
+* **vantage:** label hints, tag sets, parent rule ([0e8069b](https://github.com/orchard-suite/vantage/commit/0e8069babb1026b087d08cba3e5ed81c0a68cc4d))
+
 ## [8.10.0](https://github.com/orchard-suite/vantage/compare/v8.9.1...v8.10.0) (2026-12-24)
 
 ### Features
