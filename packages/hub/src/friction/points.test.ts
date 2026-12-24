@@ -9,7 +9,7 @@ import { parseAddress } from '../text/address.ts';
 import { ask } from '../tracking/questions.ts';
 import { link, put } from '../tracking/write.ts';
 import type { JsonAsk } from '../writing/title-judge.ts';
-import { keepHistory } from './days.ts';
+import { keepHistory, scorePass } from './days.ts';
 import { readPoints } from './point-reads.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
@@ -67,6 +67,19 @@ describe('a friction point', () => {
     await link(t.ctx, agent, remind.key, { rel: 'waits-on', target: count.key }, 'w2');
     await keepHistory(t.ctx.db, ada.orgId, ada.userId, new Date(Date.now() - 86_400_000));
     expect(await read(ada, 'unheld-dependencies')).toContain('today: "1"');
+    // A count added later reads its real number on the days before it, never zero: the pass works every kept day out again.
+    await scorePass(t.ctx.db);
+    await t.ctx.db.query(
+      `insert into journal_turns (id, org_id, user_id, workspace_id, source, conversation, started_at, ended_at, words, chars, woken, areas)
+       select 'turn-old', $1, $2, (select id from workspaces where org_id = $1 limit 1), 'laptop', 'old', now() - interval '10 days', now() - interval '10 days', '', 0, false, '{}'`,
+      [ada.orgId, ada.userId],
+    );
+    const before = async (): Promise<number> => (await t.ctx.db.query<{ n: number }>(`select coalesce(sum(n), 0)::int as n from person_days where user_id = $1 and measure = 'typed' and day < current_date - 5`, [ada.userId]))[0]!.n;
+    await scorePass(t.ctx.db);
+    expect(await before()).toBe(0);
+    await writePoint(ada, 'links-by-me', 'costs: Links a person makes\ncounted: { from: history, event: linked, whose: by }\nbetter: lower\nnamed by: SHOP-2001\n');
+    await scorePass(t.ctx.db);
+    expect(await before()).toBe(1);
   });
 
   test('only its writer or a Friction room admin changes it, and a point Vantage ships keeps how it is counted', async () => {

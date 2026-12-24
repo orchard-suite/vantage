@@ -2,9 +2,11 @@
  * A person's friction score from history (VAN-3196): every measure but the
  * day's cards, worked out for a stretch of days in the person's time zone
  * and kept in `person_days`, so the page and the text read rows and never
- * count (VAN-3123). A worker pass keeps today and yesterday, and the first
- * time it meets a person it works out the days it keeps.
+ * count (VAN-3123). A worker pass keeps today and yesterday, and works out
+ * every day it keeps the first time it meets a person, and again when what
+ * is counted changes.
  */
+import { createHash } from 'node:crypto';
 import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { zoneOf } from '../jobs/fire.ts';
@@ -46,6 +48,21 @@ export const MEASURE = {
   /** Each judged point, by its slug: the cards the judge read. */
   pointOf: 'point-of',
 } as const;
+
+/** The measure that says what a person's days were kept with: its part is the stamp of what was counted then. No point counts from it. */
+const KEPT = 'kept';
+
+/**
+ * What an organization's days count, as a stamp: every measure history
+ * gives, and each of its points counted from history. A person whose days
+ * were kept under another stamp is counted again from the first day kept,
+ * so a count that is new reads its real number on the days before it was
+ * added, never zero.
+ */
+export async function stampOf(db: Db, orgId: string): Promise<string> {
+  const points = await db.query<{ slug: string; counted: string }>(`select slug, counted::text as counted from friction_points where org_id = $1 and counted->>'from' = 'history' order by slug`, [orgId]);
+  return createHash('sha256').update(JSON.stringify([Object.values(MEASURE), points.map((r) => [r.slug, r.counted])])).digest('hex').slice(0, 12);
+}
 
 /** A point counted from item history (points.ts): the events of one type whose data holds each field named, asked of the person or made by them. */
 interface HistoryCount {
@@ -184,14 +201,15 @@ function merge(rows: readonly DayCount[]): DayCount[] {
   return [...by.values()];
 }
 
-/** Keeps a person's history counts from the day `from` falls in: those days' rows, every measure but the cards, are replaced. */
-export async function keepHistory(db: Db, orgId: string, userId: string, from: Date): Promise<number> {
+/** Keeps a person's history counts from the day `from` falls in: those days' rows, every measure but the cards, are replaced, and marked with the stamp of what was counted. */
+export async function keepHistory(db: Db, orgId: string, userId: string, from: Date, stamp?: string): Promise<number> {
   const zone = await zoneOf(db, userId);
   const day = clockIn(zone, from).day;
   const start = await db.query<{ at: Date }>(`select ($1::date::timestamp at time zone $2) as at`, [day, zone]);
   const counts = await historyCounts(db, orgId, userId, zone, start[0]!.at);
   await db.transaction(async (tx) => {
     await tx.query('delete from person_days where org_id = $1 and user_id = $2 and day >= $3 and measure <> $4', [orgId, userId, day, CARD]);
+    await tx.query('insert into person_days (org_id, user_id, day, measure, part, n) values ($1, $2, $3, $4, $5, 1)', [orgId, userId, day, KEPT, stamp ?? (await stampOf(tx, orgId))]);
     if (!counts.length) return;
     await tx.query(
       `insert into person_days (org_id, user_id, day, measure, part, n)
@@ -205,18 +223,21 @@ export async function keepHistory(db: Db, orgId: string, userId: string, from: D
 /**
  * One pass over the people the score is for: those who read their Inbox
  * or started a turn in the days kept. Each is kept from yesterday on; one
- * the score has never met is kept from the first day it keeps.
+ * the score has never met, or whose days were kept before what is counted
+ * changed, is kept from the first day it keeps.
  */
 export async function scorePass(db: Db, log?: Logger, now = Date.now()): Promise<number> {
-  const people = await db.query<{ org_id: string; user_id: string; met: boolean }>(
-    `select u.org_id, u.user_id, exists (select 1 from person_days d where d.user_id = u.user_id and d.measure <> $2) as met
+  const people = await db.query<{ org_id: string; user_id: string; kept: string | null }>(
+    `select u.org_id, u.user_id, (select d.part from person_days d where d.org_id = u.org_id and d.user_id = u.user_id and d.measure = $2 order by d.day desc limit 1) as kept
        from (select org_id, user_id from desk_rows union select org_id, user_id from journal_turns where started_at > now() - make_interval(days => $1)) u`,
-    [KEPT_DAYS, CARD],
+    [KEPT_DAYS, KEPT],
   );
+  const stamps = new Map<string, string>();
   for (const p of people) {
-    const from = new Date(now - (p.met ? 1 : KEPT_DAYS) * 86_400_000);
     try {
-      await keepHistory(db, p.org_id, p.user_id, from);
+      const stamp = stamps.get(p.org_id) ?? (await stampOf(db, p.org_id));
+      stamps.set(p.org_id, stamp);
+      await keepHistory(db, p.org_id, p.user_id, new Date(now - (p.kept === stamp ? 1 : KEPT_DAYS) * 86_400_000), stamp);
     } catch (err) {
       log?.warn('friction.keep.failed', { userId: p.user_id, error: err as Error });
     }
