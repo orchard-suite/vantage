@@ -61,7 +61,7 @@ async function sha256(path: string): Promise<string> {
  */
 export async function loadDump(url: string, path: string, log: Logger, password?: PasswordSource): Promise<Loaded> {
   const started = performance.now();
-  const sql = postgres(url, { max: 1, onnotice: () => undefined, ...(password ? { password } : {}) });
+  const sql = postgres(url, { max: 1, infer: true, onnotice: () => undefined, ...(password ? { password } : {}) });
   try {
     const held = (await sql<{ n: number }[]>`select count(*)::int as n from information_schema.tables where table_schema = 'public'`)[0]!.n;
     if (held) throw new Error(`the database already holds ${held} tables; a restore goes into an empty database`);

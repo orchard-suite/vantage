@@ -2,7 +2,7 @@
 import postgres, { type PendingQuery, type Row as DriverRow, type Sql, type TransactionSql } from 'postgres';
 import { Notices, type Db, type Row } from './db.ts';
 import { noticesOf, Teller, type Notice } from './tell.ts';
-import { dropped, Lanes, turns, type Split } from './lanes.ts';
+import { dropped, Lanes, turns, type Conn, type Split } from './lanes.ts';
 import type { Logger } from '../log.ts';
 
 /** A password asked for again each time a connection opens, for a credential that expires. */
@@ -39,6 +39,9 @@ export function connectPostgres(url: string, log: Logger, opts: PoolOptions = { 
     ...(opts.password ? { password: opts.password } : {}),
     // A failover leaves the old address dead for some seconds; give up on a connection fast and retry.
     connect_timeout: 5,
+    // Each parameter is typed from its JavaScript value, as the hub's statements were written for; left to
+    // the server, a parameter no column or cast types (`$1 is null`) is refused.
+    infer: true,
     // The hub's queries read few rows through many composed conditions. The planner prices such a query far above
     // what it does, and past a price Postgres compiles it first, which costs seconds where the query takes
     // milliseconds. So no session of the hub's compiles a query.
@@ -58,7 +61,7 @@ export function connectPostgres(url: string, log: Logger, opts: PoolOptions = { 
   const pool = turns(opts.max, opts.onWait, opts.split);
   const lanes = new Lanes(sql, pool);
   const unit = opts.unit;
-  const send: Send = <T>(fn: (s: Sql) => Promise<T>, waitMs?: number): Promise<T> => {
+  const send: Send = <T>(fn: (s: Conn) => Promise<T>, waitMs?: number): Promise<T> => {
     const key = unit?.();
     return key ? lanes.send(key, fn, waitMs) : pool.run(() => fn(sql), waitMs);
   };
@@ -80,7 +83,7 @@ function holds(root: Sql, channel: string): boolean {
 }
 
 /** Sends a plain statement on a connection the pool hands out: the unit's lane when one runs. */
-type Send = <T>(fn: (sql: Sql) => Promise<T>, waitMs?: number) => Promise<T>;
+type Send = <T>(fn: (sql: Conn) => Promise<T>, waitMs?: number) => Promise<T>;
 /** Begins a transaction once its unit and the pool have room for it. */
 type Begin = <T>(fn: () => Promise<T>, waitMs?: number) => Promise<T>;
 
@@ -111,7 +114,7 @@ function wrap(root: Sql, sql: Sql | TransactionSql, log: Logger, ways: Ways, tel
     else for (const [channel, payload] of notices) teller.tell(channel, payload);
   };
   // Inside a transaction its own connection is held already; waiting for another would wait on itself.
-  const send: Send = sql === root ? ways.send : (fn) => fn(sql as Sql);
+  const send: Send = sql === root ? ways.send : (fn) => fn(sql);
   const db: Db = {
     query: async <T extends object>(text: string, params: readonly unknown[] = []) => {
       // The driver crashes the process when asked to write on a connection it has closed.
@@ -226,7 +229,7 @@ export function bindable(param: unknown): unknown {
 }
 
 /** A committed transaction's notices; the write stands whether or not they go out, so a failure is only logged. */
-async function sendAfter(sql: Sql, notices: Notices, log: Logger): Promise<void> {
+async function sendAfter(sql: Conn, notices: Notices, log: Logger): Promise<void> {
   const n = notices.size;
   try {
     await notices.send((text, params) => sql.unsafe(text, params.map(bindable) as never[]));
