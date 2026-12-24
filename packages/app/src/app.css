@@ -22,6 +22,8 @@
 @import './chat/markdown/markdown.css';
 @import './chat/find/find.css';
 @import '@orchard-suite/ui/grid.css';
+@import './chat/timeline/tool-card.css';
+@import './chat/timeline/tool-card-grid.css';
 @import './chat/composer/composer.css';
 
 @theme inline {

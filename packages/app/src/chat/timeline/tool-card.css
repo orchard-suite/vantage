@@ -1,0 +1,462 @@
+/*
+ * A slow tool's live card (ORC-0085). One grid for every line: a 22px
+ * glyph column, an 8px gap, text at 42px. Every color, radius, shadow,
+ * and motion value is a token.
+ */
+
+.tc {
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--raise);
+  overflow: hidden;
+  box-shadow: var(--lift);
+  font-size: var(--fs-m);
+  color: var(--ink2);
+}
+.tc button {
+  text-align: left;
+  cursor: pointer;
+}
+.tc-hd {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  row-gap: 6px;
+  align-items: center;
+  width: 100%;
+  padding: 11px 12px;
+}
+.tc-hd:hover,
+.tc-cr:hover,
+.tc-grp:hover {
+  background: var(--hover);
+}
+.tc-tile {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-s);
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  color: var(--ink2);
+}
+.tc-lbl {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.tc-hr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-s);
+  white-space: nowrap;
+}
+.tc-sub {
+  grid-column: 2 / 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+  font-size: var(--fs-s);
+  color: var(--muted);
+}
+.tc-lone .tc-sub {
+  grid-column: 1 / 4;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 1px 8px;
+  align-items: start;
+}
+.tc-lone .tc-sub .tc-g {
+  margin-top: 2px;
+  justify-self: center;
+}
+.tc-lone .tc-sub .tc-mt {
+  grid-column: 2;
+}
+.tc-lone .tc-sub.tc-plain {
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: 30px;
+}
+.tc-sub .tc-q {
+  color: var(--ink);
+  font-size: var(--fs-m);
+}
+.tc-chev {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+  transition: transform var(--d-1) var(--ease);
+}
+[aria-expanded='true'] > .tc-chev,
+[aria-expanded='true'] > .tc-hr > .tc-chev {
+  transform: rotate(90deg);
+}
+
+/* The run at a glance: one segment per call, in order. */
+.tc-strip {
+  display: flex;
+  gap: 2px;
+  flex: 0 1 auto;
+  min-width: 40px;
+}
+.tc-strip i {
+  flex: 0 1 14px;
+  min-width: 3px;
+  height: 6px;
+  border-radius: var(--r-pill);
+}
+.tc-strip .done {
+  background: var(--ok-fill);
+}
+.tc-strip .failed {
+  background: var(--bad-fill);
+}
+.tc-strip .stopped,
+.tc-strip .stopping {
+  background: var(--warn-fill);
+}
+.tc-strip .running {
+  background: var(--accent);
+}
+.tc-ok {
+  color: var(--ok-ink);
+}
+.tc-bad {
+  color: var(--bad-ink);
+}
+.tc-warn {
+  color: var(--warn-ink);
+}
+.tc-run {
+  color: var(--accent-ink);
+}
+.tc-cnt {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tc-cnt span {
+  white-space: nowrap;
+}
+.tc-g {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: block;
+}
+.tc-sep {
+  margin: 0 6px;
+}
+
+/* The body. */
+.tc-bd {
+  border-top: 1px solid var(--line);
+}
+.tc-bd > * + *,
+.tc-nest > * + * {
+  border-top: 1px solid var(--line);
+}
+.tc-rb.tc-first {
+  padding-top: 12px;
+}
+.tc-cr,
+.tc-grp {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 16px;
+  gap: 2px 8px;
+  width: 100%;
+}
+.tc-cr {
+  align-items: start;
+  padding: 11px 12px 10px;
+  min-height: 32px;
+}
+.tc-cr .tc-g {
+  margin-top: 2px;
+  justify-self: center;
+}
+.tc-cr .tc-chev {
+  margin-top: 3px;
+}
+.tc-cr .tc-q {
+  color: var(--ink);
+  font-weight: 500;
+}
+.tc-mt {
+  grid-column: 2;
+  font-size: var(--fs-s);
+  color: var(--muted);
+}
+.tc-rb {
+  padding: 2px 12px 14px 42px;
+}
+.tc-nest {
+  background: color-mix(in srgb, var(--sunken) 50%, transparent);
+  border-top: 1px solid var(--line);
+}
+.tc-grp {
+  align-items: center;
+  padding: 9px 12px;
+  min-height: 40px;
+  font-size: var(--fs-s);
+  color: var(--muted);
+}
+.tc-grp > svg {
+  justify-self: center;
+}
+.tc-grp b {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+/* An outcome that is no rows: why it ended, with its query and steps a tap away. */
+.tc-why {
+  font-size: var(--fs-s);
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tc-lead {
+  color: var(--ink);
+}
+.tc-lead.tc-bad {
+  color: var(--bad-ink);
+}
+.tc-foldb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--ink2);
+  font-size: var(--fs-s);
+  align-self: flex-start;
+  padding: 0 6px 0 0;
+  margin-left: -30px;
+  border-radius: var(--r-s);
+}
+.tc-foldb .tc-chev {
+  width: 22px;
+  padding: 0 3px;
+}
+.tc-foldb:hover {
+  color: var(--ink);
+}
+.tc-steps {
+  list-style: none;
+  margin: 0 0 0 -30px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-s);
+}
+.tc-steps li {
+  display: grid;
+  grid-template-columns: 22px 36px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+}
+.tc-steps .tc-dot {
+  justify-self: center;
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok-fill);
+}
+.tc-steps .tc-dot.warn {
+  background: var(--warn-fill);
+}
+.tc-steps .tc-dot.fail {
+  background: var(--bad-fill);
+}
+.tc-steps .tc-at {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.tc-code .chat-markdown-codeblock-header {
+  display: none;
+}
+.tc-code .chat-markdown-codeblock {
+  margin: 0;
+}
+
+/* The call that runs, in front. */
+.tc-now {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 75%, transparent), transparent 90%);
+}
+.tc-now.tc-alone {
+  border-top: 1px solid var(--line);
+}
+.tc-nq {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  color: var(--ink);
+  font-weight: 500;
+}
+.tc-nq .tc-g {
+  margin-top: 2px;
+  justify-self: center;
+}
+.tc-nb {
+  padding-left: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tc-nc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tc-big {
+  font-size: var(--fs-3xl);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.tc-of {
+  color: var(--muted);
+  font-size: var(--fs-l);
+  white-space: nowrap;
+  align-self: flex-end;
+  padding-bottom: 2px;
+}
+.tc-spring {
+  flex: 1;
+}
+.tc-stop,
+.tc-stopping {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px 4px 11px;
+  min-height: 32px;
+  border-radius: var(--r-m);
+  font-size: var(--fs-m);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tc-stop {
+  border: 1px solid var(--bad-line);
+  background: var(--bad-bg);
+  color: var(--bad-ink);
+}
+.tc-stop:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.tc-stop i {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--r-2xs);
+  background: currentColor;
+}
+.tc-stopping {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.tc-bw {
+  position: relative;
+  margin-top: 2px;
+}
+.tc-trk {
+  position: relative;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.tc-past {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--warn-fill) 30%, transparent) 0 3px, transparent 3px 6px);
+}
+.tc-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+}
+.tc-fill.tc-late {
+  background: linear-gradient(90deg, var(--accent) 0, var(--accent) var(--cut), var(--warn-fill) var(--cut));
+}
+.tc-tick {
+  position: absolute;
+  top: -4px;
+  height: 14px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: var(--r-2xs);
+  background: var(--warn-fill);
+}
+.tc-axis {
+  position: relative;
+  height: 16px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.tc-axis span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+.tc-axis .tc-lim {
+  transform: translateX(-50%);
+  color: var(--warn-ink);
+}
+.tc-left {
+  font-size: var(--fs-s);
+  color: var(--muted);
+}
+.tc-left b {
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.tc-newest {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: var(--fs-s);
+  color: var(--ink2);
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--line2) 70%, transparent);
+}
+.tc-newest i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  transform: translateY(-1px);
+}
+.tc-newest i.warn {
+  background: var(--warn-fill);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn-fill) 25%, transparent);
+}
+

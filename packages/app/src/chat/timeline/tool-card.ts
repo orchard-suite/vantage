@@ -1,18 +1,22 @@
 /**
- * A slow tool's call on its live card (ORC-0085): how the card reads from
- * the call, what the runtime's gate told of it, and how its turn ended.
- * One card serves every tool whose shelf entry names one; none is drawn
- * for one tool alone. The drawing is tool-card-row.tsx.
+ * A slow tool's calls on their live card (ORC-0085): one card for a run of
+ * one tool's calls in a turn, how each call reads at a moment from what the
+ * runtime's gate told of it, and the words the card says of them. One card
+ * serves every tool whose shelf entry names one; none is drawn for one
+ * tool alone. The drawing is tool-card-row.tsx and the files beside it.
  */
-import type { ToolCell, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
+import type { ToolCard, ToolCell, ToolResult, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { Entry, EntryOf, ToolLive } from '../state/conversation.ts';
 
 export type ToolCardState = 'running' | 'stopping' | 'stopped' | 'done' | 'failed';
 
 export const TOOL_CARD_STATE_WORDS: Readonly<Record<ToolCardState, string>> = { running: 'Running', stopping: 'Stopping', stopped: 'Stopped', done: 'Done', failed: 'Failed' };
 
-/** Whether a call shows on a live card: the gate told how its card reads. */
-export const isCardCall = (entry: Entry | undefined): entry is EntryOf<'tool'> & { readonly live: ToolLive & { readonly card: NonNullable<ToolLive['card']> } } => entry?.kind === 'tool' && entry.live?.card !== undefined;
+/** A call that shows on a live card: the gate told how its card reads. */
+export type CardEntry = EntryOf<'tool'> & { readonly live: ToolLive & { readonly card: ToolCard } };
+
+/** Whether a call shows on a live card. */
+export const isCardCall = (entry: Entry | undefined): entry is CardEntry => entry?.kind === 'tool' && entry.live?.card !== undefined;
 
 /**
  * Where a call stands. A stop ends a call as a failure, so a call that
@@ -32,38 +36,133 @@ export function clock(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-/** The rows the call read so far, as its newest step that counts them says. */
-export const rowsSoFar = (live: ToolLive): number | undefined => live.steps.findLast((s) => s.rows !== undefined)?.rows;
+/** A count with its separators. */
+export const num = (n: number): string => n.toLocaleString('en-US');
 
-/** Every column a step said it masked, each once, in the order they came. */
-export const maskedColumns = (live: ToolLive): readonly string[] => [...new Set(live.steps.flatMap((s) => s.masked ?? []))];
-
-/** The newest preview of the first rows a step carried. */
-export const latestPreview = (live: ToolLive): { readonly columns: readonly string[]; readonly rows: readonly (readonly ToolCell[])[] } | undefined => live.steps.findLast((s) => s.preview !== undefined)?.preview;
-
-const count = (n: number, one: string, many: string): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
-
-/**
- * The card in one line, once the call ended: the rows it read and the
- * columns it masked, else its newest step, and how long it took.
- */
-export function toolCardSummary(entry: EntryOf<'tool'>, live: ToolLive, state: ToolCardState, ms: number): string {
-  const rows = rowsSoFar(live);
-  const masked = maskedColumns(live).length;
-  const facts: string[] = [];
-  if (state === 'done' && rows !== undefined) facts.push(count(rows, 'row', 'rows'));
-  else if (state === 'failed') facts.push(firstLine(entry.ended?.output) ?? live.steps.at(-1)?.message ?? 'The call failed');
-  else if (state === 'stopped') facts.push(`stopped after ${clock(ms)}`);
-  else {
-    const last = live.steps.at(-1)?.message;
-    if (last) facts.push(last);
-  }
-  if (masked > 0 && state === 'done') facts.push(count(masked, 'masked column', 'masked columns'));
-  if (state !== 'stopped') facts.push(clock(ms));
-  return facts.join(' · ');
+/** Rows as a dataset: its columns, each row's cells, and whether the product holds more than it answered. */
+export interface CallRows {
+  readonly columns: readonly string[];
+  readonly rows: readonly (readonly ToolCell[])[];
+  readonly more: boolean;
+  /** Every row the answer held, so they can be kept; a preview's rows are only the first the product showed. */
+  readonly whole: boolean;
+  /** How many rows the answer held, as its steps counted them, where that is more than these. */
+  readonly of?: number;
 }
 
+/** One call as its card reads it now. */
+export interface CallView {
+  readonly entry: CardEntry;
+  readonly card: ToolCard;
+  readonly state: ToolCardState;
+  /** How long it has run, or ran: from when the gate began it, since a call that waited in line has not run while it waited. */
+  readonly ms: number;
+  readonly steps: CardEntry['live']['steps'];
+  readonly masked: readonly string[];
+  /** A count against its total, when the product counts its work. */
+  readonly progress?: { readonly progress: number; readonly total: number };
+  readonly rows?: CallRows;
+  /** Why it failed, in one line. */
+  readonly error?: string;
+}
+
+const live = (s: ToolCardState): boolean => s === 'running' || s === 'stopping';
+export const isLive = (v: Pick<CallView, 'state'>): boolean => live(v.state);
+
+/** A call as its card reads it at `now`. */
+export function callView(entry: CardEntry, outcome: TurnOutcome | undefined, stopping: boolean, now: number): CallView {
+  const { card, steps, result } = entry.live;
+  const state = toolCardState(entry, outcome, stopping);
+  const began = Date.parse(entry.live.began ?? entry.at);
+  const last = steps.at(-1);
+  const end = entry.ended ? Date.parse(entry.ended.at) : last ? Date.parse(last.at) : began;
+  const counted = steps.findLast((s) => s.total !== undefined && s.progress !== undefined);
+  const masked = [...new Set(steps.flatMap((s) => s.masked ?? []))];
+  const rows = state === 'done' ? rowsOf(result, entry.live) : undefined;
+  const error = state === 'failed' ? (firstLine(entry.ended?.output) ?? steps.findLast((s) => s.tone === 'fail')?.message ?? 'The call failed.') : undefined;
+  return {
+    entry,
+    card,
+    state,
+    ms: (live(state) ? now : end) - began,
+    steps,
+    masked,
+    ...(counted?.total ? { progress: { progress: counted.progress ?? 0, total: counted.total } } : {}),
+    ...(rows ? { rows } : {}),
+    ...(error ? { error } : {}),
+  };
+}
+
+/** A call's rows: every row its answer held, where the gate told them, else the newest preview its steps carried. */
+function rowsOf(result: ToolResult | undefined, l: ToolLive): CallRows | undefined {
+  if (result && result.columns.length > 0) return { columns: result.columns, rows: result.rows, more: result.more, whole: true };
+  const preview = l.steps.findLast((s) => s.preview !== undefined)?.preview;
+  if (!preview || preview.columns.length === 0) return undefined;
+  const counted = l.steps.findLast((s) => s.rows !== undefined)?.rows;
+  return { columns: preview.columns, rows: preview.rows, more: false, whole: false, ...(counted !== undefined && counted > preview.rows.length ? { of: counted } : {}) };
+}
+
+/** The first line of an answer that says something, past its status line. */
 function firstLine(text: string | undefined): string | undefined {
   const line = text?.split('\n').find((l) => l.trim() !== '' && !/^\d{3}\s/.test(l.trim()))?.trim();
   return line ? (line.length > 160 ? `${line.slice(0, 159)}…` : line) : undefined;
 }
+
+/** The product as the card names it. */
+export const productOf = (card: ToolCard): string => card.product ?? 'the product';
+const productsOwn = (card: ToolCard): string => (card.product ? `${card.product}'s` : "the product's");
+
+/** What the clock races: the product's own limit until it passes, then the agent's; nothing for a call that counts its work. */
+export function raceOf(v: CallView): number {
+  if (v.progress) return 0;
+  return v.card.limit && v.ms < v.card.limit ? v.card.limit : (v.card.cap ?? 0);
+}
+
+/** How far round the running call's ring is drawn. */
+export const ringOf = (v: CallView): number => (raceOf(v) ? v.ms / raceOf(v) : v.progress ? v.progress.progress / v.progress.total : 0.15);
+
+/** Whether a failed call ran past its product's own limit. */
+export const pastLimit = (v: CallView): boolean => v.state === 'failed' && !!v.card.limit && v.ms >= v.card.limit;
+
+/** The one line under a call's question once it ended: its rows and time, why it failed, or that it was stopped. */
+export function metaWords(v: CallView): { readonly lead?: string; readonly tone?: 'bad' | 'warn'; readonly time: string } {
+  const time = clock(v.ms);
+  if (v.state === 'done') {
+    const count = v.rows?.whole ? v.rows.rows.length : v.rows?.of ?? v.steps.findLast((s) => s.rows !== undefined)?.rows;
+    return count !== undefined ? { lead: `${num(count)} rows`, time } : { time };
+  }
+  if (v.state === 'failed') return { lead: pastLimit(v) ? `Ran past the ${clock(v.card.limit ?? 0)} limit` : (v.error ?? 'Failed'), tone: 'bad', time };
+  return { lead: 'Stopped', tone: 'warn', time };
+}
+
+/** What every call that missed shares, said once: each ran past the product's limit, or each failed the same way. */
+export function sharedReason(missed: readonly CallView[]): string {
+  const failed = missed.filter((v) => v.state === 'failed');
+  if (failed.length !== missed.length || failed.length === 0) return '';
+  if (failed.every(pastLimit)) return `${failed.length === 1 ? 'It' : 'Each'} ran past ${productsOwn(failed[0]!.card)} ${clock(failed[0]!.card.limit ?? 0)} limit`;
+  return failed.every((v) => v.error === failed[0]!.error) ? (failed[0]!.error ?? '') : '';
+}
+
+/** How a run's calls ended, as counts in order. */
+export function countsOf(calls: readonly CallView[]): readonly { readonly n: number; readonly words: string; readonly tone: 'ok' | 'bad' | 'warn' }[] {
+  const n = (s: ToolCardState): number => calls.filter((v) => v.state === s).length;
+  return [
+    { n: n('done'), words: 'answered', tone: 'ok' as const },
+    { n: n('failed'), words: 'failed', tone: 'bad' as const },
+    { n: n('stopped'), words: 'stopped', tone: 'warn' as const },
+  ].filter((c) => c.n > 0);
+}
+
+/** The line under the running call's bar: how long before the product gives up, or before Sprout stops it. */
+export function leftWords(v: CallView): { readonly lead?: string; readonly strong?: string; readonly tail?: string; readonly warn?: string } {
+  const cap = v.card.cap ? ` Sprout stops at ${clock(v.card.cap)}.` : '';
+  if (v.state === 'stopping') return { tail: 'Stopping. The answer so far will be kept.' };
+  if (v.progress) return { strong: `${Math.round((v.progress.progress / v.progress.total) * 100)}%`, tail: ` done, ${clock(v.ms)} in.${cap}` };
+  const limit = v.card.limit;
+  if (limit && v.ms < limit) return { strong: clock(limit - v.ms), tail: ` before ${productOf(v.card)} gives up.${cap}` };
+  if (limit && v.card.cap) return { warn: `Past ${productsOwn(v.card)} ${clock(limit)} limit.`, lead: ' Sprout stops in ', strong: clock(v.card.cap - v.ms), tail: '.' };
+  return v.card.cap ? { tail: `Sprout stops at ${clock(v.card.cap)}.` } : {};
+}
+
+/** The fold that opens a call's query and steps, by what it holds. */
+export const howWords = (v: CallView): string => `${v.card.shows ? 'Query and ' : ''}${v.steps.length} ${v.steps.length === 1 ? 'step' : 'steps'}`;

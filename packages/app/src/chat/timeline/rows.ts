@@ -24,7 +24,7 @@ import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
 import { madeRowsOf, thingsRowsOf, type AsksRow, type MadeRow, type ReadRow } from './made.ts';
 import { linkEveryKey } from '../../../../hub/src/text/key-links.ts';
 import { awayCard, awayEnd } from './away.ts';
-import { isCardCall } from './tool-card.ts';
+import { isCardCall, type CardEntry } from './tool-card.ts';
 
 /** Where a message of the person's stands: in the conversation, or on its way to the hub. Messages that wait in the queue are the queue's to show. */
 export type Delivery = 'sent' | 'sending';
@@ -81,7 +81,8 @@ export type TimelineRow =
   /** What Sprout did before the hub lost its engine and Sprout began the answer again, folded. */
   | { readonly kind: 'attempt-fold'; readonly id: string; readonly attempt: string; readonly at: string; readonly label: string; readonly expanded: boolean }
   /** A slow tool's call on its live card (ORC-0085), with how its turn ended once it has. */
-  | { readonly kind: 'tool-card'; readonly id: string; readonly entry: EntryOf<'tool'> & { readonly live: NonNullable<EntryOf<'tool'>['live']> & { readonly card: NonNullable<NonNullable<EntryOf<'tool'>['live']>['card']> } }; readonly outcome?: TurnOutcome }
+  /** One tool's calls made one after another in a turn, on one live card (ORC-0085). */
+  | { readonly kind: 'tool-card'; readonly id: string; readonly entries: readonly CardEntry[]; readonly outcome?: TurnOutcome }
   /** An act held for the person's Send: its card, where the turn made it. */
   | { readonly kind: 'act'; readonly id: string; readonly entry: EntryOf<'act'> }
   | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
@@ -258,12 +259,17 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         if (!hidden) rows.push(shown);
         continue;
       }
-      // A slow call stands alone on its live card: a step, so a fold and the person's choice of steps hide it as any step.
+      // A slow tool's calls made one after another share one live card: a step, so a fold and the person's choice of steps hide it as any step. Anything between two calls starts a new card, so the one that runs stays at the bottom.
       if (isCardCall(entry)) {
+        const calls = [entry];
+        for (let next = entries[index + 1]; isCardCall(next) && next.live.card.tool === entry.live.card.tool && next.turn === entry.turn && foldOf.get(next.id) === hiddenBy && attemptOf.get(next.id) === attempt && !activeWork.entryIds.has(next.id); next = entries[index + 1]) {
+          calls.push(next);
+          index += 1;
+        }
         if (hidden || quiet(entry)) continue;
         const outcome = turns.get(entry.turn)?.ended?.outcome;
-        rows.push({ kind: 'tool-card', id: entry.id, entry, ...(outcome ? { outcome } : {}) });
-        if (entry.ended === undefined && entry.turn === active?.id) showsActivity = true;
+        rows.push({ kind: 'tool-card', id: entry.id, entries: calls, ...(outcome ? { outcome } : {}) });
+        if (entry.turn === active?.id && calls.some((call) => call.ended === undefined)) showsActivity = true;
         continue;
       }
       if (isSubagentCall(entry)) {
