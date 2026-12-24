@@ -6,6 +6,7 @@
  * marked sensitive (VAN-2012) never travels.
  */
 import type { AppContext } from '../context.ts';
+import { memberTeams } from '../auth/identity.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal, SystemRole } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
@@ -32,7 +33,7 @@ async function queriesFor(db: Db, p: Pick<Principal, 'userId' | 'teamIds'>): Pro
 async function asAdder(db: Db, m: QueryMember): Promise<Principal | undefined> {
   const u = await maybe<{ subject: string; system_role: SystemRole | null }>(db, 'select subject, system_role from users where id = $1 and disabled_at is null', [m.added_by]);
   if (!u) return undefined;
-  const teamIds = (await db.query<{ team_id: string }>('select team_id from team_members where user_id = $1', [m.added_by])).map((t) => t.team_id);
+  const teamIds = await memberTeams(db, m.added_by, m.org_id);
   return { userId: m.added_by, orgId: m.org_id, subject: u.subject, ...(u.system_role ? { system: u.system_role } : {}), teamIds, surface: 'system', via: 'none' };
 }
 

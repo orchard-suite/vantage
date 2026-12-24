@@ -32,6 +32,9 @@ import { inService, openToNamed } from '../in-service.ts';
 import { holds, levelOf } from '../scopes/level.ts';
 import { PIECES } from './showcase-rules.ts';
 import { isOwner, stewardsOf } from './owner.ts';
+import { scopesUnder } from '../scopes/repo.ts';
+import { heldSpacesOf } from '../workspace-by-id.ts';
+import { teams } from '../shared/facts.ts';
 
 /** `VAN-12`, the hub's key. */
 export const ITEM_KEY = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/;
@@ -84,8 +87,7 @@ async function stewardedBy(ctx: AppContext, p: Principal): Promise<string[]> {
     const led = [...(await stewardsOf(ctx.db, p.orgId))].filter(([, o]) => isOwner(o, p)).map(([id]) => id);
     if (!led.length) return [];
     // The tree is walked once a request, so a read of many goals matches each against a list.
-    const under = await ctx.db.query<{ id: string }>('with recursive under(id) as (select id from scopes where org_id = $1 and id = any($2::text[]) union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under', [p.orgId, led]);
-    return under.map((r) => r.id);
+    return scopesUnder(ctx.db, p.orgId, led);
   });
 }
 
@@ -232,12 +234,26 @@ export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: R
   // A workspace may turn self approval off (VAN-2031).
   // A move or state a job must be installed for is open only where one is installed and on (VAN-3134).
   // Who does each step there: a move marked with a step takes the gates its level asks for (VAN-3135).
-  const ws = await once(`item-space\n${item.workspaceId}`, ['workspaces', 'workspace_mirrors', 'job_installs'], () => maybe<{ on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean; jobs: JobAct[] | null; steps: unknown }>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, jsonb_build_object('steps', settings->'steps') as steps, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live, (select array_agg(distinct j.trigger->>'on') from job_installs j where j.workspace_id = w.id and j.removed_at is null and j.on_by is not null and j.trigger->>'on' = any($2::text[])) as jobs from workspaces w where id = $1", [item.workspaceId, JOB_ACTS]));
+  const ws = await itemSpace(ctx, item.workspaceId);
   const selfOff = ws?.on === false;
   const jobs = ws?.jobs ?? [];
   const steps = spaceSteps(ws?.steps);
   const locked = ws && workspaceLock(ws) !== undefined && p.mirror?.workspaceId !== ws.id ? await lockedItemText(ctx.db, ws, item) : undefined;
   return { item, kind, caller: { userId: p.userId, teamIds: p.teamIds, ...(readsEstate(p) ? { estate: true as const } : {}), role: role ?? (managed || bundled || pieced ? 'viewer' : undefined), agent: isAgent(p), ...(p.agent ? { agentId: p.agent.id } : {}), ...(selfOff ? { selfApproveOff: true as const } : {}), ...(p.background ? { background: true as const } : {}), ...(standing ? { standing } : {}), ...(forOwner ? { forOwner } : {}), ...(p.token?.kind === 'automation' ? { automation: true as const } : {}), ...(installsReach(p) ? { job: true as const } : {}), ...(jobs.length ? { jobs } : {}), ...(steps ? { steps } : {}) }, ...(app ? { app: true as const } : {}), ...(locked ? { locked } : {}), ...(managed ? { managed: true as const } : {}), ...(bundled ? { bundled: true as const } : {}) };
+}
+
+type ItemSpace = { on: boolean | null; id: string; slug: string; read_only: boolean; disabled_at: Date | null; mirror_live: boolean; jobs: JobAct[] | null; steps: unknown };
+
+/** What an item's space says of the moves on it: its own settings and lock from the held spaces (VAN-3123 point 4), and the jobs installed and on there. */
+async function itemSpace(ctx: AppContext, workspaceId: string): Promise<ItemSpace | undefined> {
+  const held = await heldSpacesOf(ctx.db, workspaceId);
+  const w = held?.byId.get(workspaceId);
+  if (!held || !w) {
+    return once(`item-space\n${workspaceId}`, ['workspaces', 'workspace_mirrors', 'job_installs'], () => maybe<ItemSpace>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, jsonb_build_object('steps', settings->'steps') as steps, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live, (select array_agg(distinct j.trigger->>'on') from job_installs j where j.workspace_id = w.id and j.removed_at is null and j.on_by is not null and j.trigger->>'on' = any($2::text[])) as jobs from workspaces w where id = $1", [workspaceId, JOB_ACTS]));
+  }
+  const jobs = await once(`item-space-jobs\n${workspaceId}`, ['job_installs'], async () => (await maybe<{ jobs: JobAct[] | null }>(ctx.db, "select array_agg(distinct j.trigger->>'on') as jobs from job_installs j where j.workspace_id = $1 and j.removed_at is null and j.on_by is not null and j.trigger->>'on' = any($2::text[])", [workspaceId, JOB_ACTS]))?.jobs ?? null);
+  const self = (w.settings['approvals'] as Record<string, unknown> | undefined)?.['self_approve'];
+  return { on: self === undefined || self === null ? null : String(self) !== 'false', steps: { steps: w.settings['steps'] ?? null }, id: w.id, slug: w.slug, read_only: w.read_only, disabled_at: w.disabled_at, mirror_live: held.mirrored.has(w.id), jobs };
 }
 
 /** Whether a delegation that gives the agent the item was granted by its owner: the person, or one in the owning team. */
@@ -246,7 +262,8 @@ async function grantedByOwner(ctx: AppContext, item: ItemState, covers: readonly
   if (!owner || !covers.length) return undefined;
   const grantors = covers.map((s) => s.grantedBy);
   if (owner.kind === 'user') return grantors.includes(owner.id) ? true : undefined;
-  return (await maybe(ctx.db, 'select 1 as x from team_members where team_id = $1 and user_id = any($2::text[]) limit 1', [owner.id, grantors])) ? true : undefined;
+  const ofPerson = (await teams(ctx.db, item.orgId)).ofPerson;
+  return grantors.some((g) => ofPerson.get(g)?.includes(owner.id)) ? true : undefined;
 }
 
 /** Throws 403 unless the caller writes the item's workspace: being named grants moves, and no other write. */

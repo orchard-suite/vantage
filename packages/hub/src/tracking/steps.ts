@@ -10,8 +10,8 @@
  * the Desk, and every notice read one move.
  */
 import { STEP_LEVELS, STEPS, StepLevelsSchema, type JobAct, type LifecycleMove, type Step, type StepLevel, type StepLevels } from '@vantage/model';
+import { workspaceById } from '../workspace-by-id.ts';
 import type { Db } from '../db/db.ts';
-import { byIds } from '../load/loader.ts';
 
 /** Some steps' levels, as a space's settings or a kind's block names them. */
 export type SomeLevels = { readonly [S in Step]?: StepLevel<S> | undefined };
@@ -119,14 +119,11 @@ export function stepsText(levels: StepLevels, jobs: readonly JobAct[]): string[]
 
 /** The levels each of these spaces sets, by workspace id; a space that sets none is left out. */
 export async function stepsIn(db: Db, workspaceIds: readonly string[]): Promise<Map<string, SomeLevels>> {
-  // Each space's levels are read once a request, however many parts of a page ask.
-  return byIds('space-steps', workspaceIds, ['workspaces'], async (ids) => {
-    const out = new Map<string, SomeLevels>();
-    const rows = await db.query<{ id: string; settings: unknown }>("select id, jsonb_build_object('steps', settings->'steps') as settings from workspaces where id = any($1::text[]) and settings ? 'steps'", [[...ids]]);
-    for (const r of rows) {
-      const s = spaceSteps(r.settings);
-      if (s) out.set(r.id, s);
-    }
-    return out;
-  });
+  // Each space comes from what its process holds, or is read once a request.
+  const out = new Map<string, SomeLevels>();
+  for (const w of await Promise.all([...new Set(workspaceIds)].map((id) => workspaceById(db, id)))) {
+    const s = w && 'steps' in w.settings ? spaceSteps({ steps: w.settings['steps'] }) : undefined;
+    if (w && s) out.set(w.id, s);
+  }
+  return out;
 }

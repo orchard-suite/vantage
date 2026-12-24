@@ -7,11 +7,12 @@
  * checked where a person signs in: here for the front door, at the OIDC
  * callback for an issuer.
  */
-import type { Db } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
 import type { Config } from '../config.ts';
 import type { Logger } from '../log.ts';
 import type { Surface } from '../audit.ts';
-import { accountAddress, ensureUser, memberTeams, userById, type Identity, type SignIn, type UserRow } from './identity.ts';
+import { accountAddress, ensureUser, memberTeams, type Identity, type SignIn, type UserRow } from './identity.ts';
+import { carriedNumbers, fresh, numbersColumn, sharedAt } from '../shared/held.ts';
 import { carriedSession, openSession, readCookie, SESSION_COOKIE, type Session } from './session.ts';
 import { resolveToken } from './tokens.ts';
 import { decodeJwt } from 'jose';
@@ -116,19 +117,28 @@ async function signIn(db: Db, config: Config, log: Logger, req: Request, surface
   return {};
 }
 
+/** The person a session or a hub token names, with the request's shared numbers read in the same statement (VAN-3123 point 4). */
+async function signedInUser(db: Db, id: string): Promise<UserRow | undefined> {
+  const row = await maybe<UserRow & { shared_numbers: Record<string, number | string> }>(db, `select u.*, ${numbersColumn('u.org_id')} from users u where u.id = $1`, [id]);
+  if (!row) return undefined;
+  const { shared_numbers, ...user } = row;
+  await carriedNumbers(db, user.org_id, shared_numbers);
+  return user;
+}
+
 /** The person a session names, signed in through the browser, from the cookie or a pane's header alike. */
 async function sessionSignIn(db: Db, log: Logger, session: Session | undefined, carrier: 'cookie' | 'pane'): Promise<Authenticated> {
   if (!session) {
     log.debug('auth.session.rejected', { reason: 'sealed session did not open', carrier });
     return {};
   }
-  const user = await userById(db, session.userId);
+  const user = await signedInUser(db, session.userId);
   if (!user || user.disabled_at) {
     log.debug('auth.session.rejected', { reason: 'user missing or disabled', carrier });
     return {};
   }
   log.debug('auth.session', { userId: user.id, carrier });
-  return { csrf: session.csrf, principal: { userId: user.id, orgId: user.org_id, subject: user.subject, ...systemOf(user), teamIds: await memberTeams(db, user.id), surface: 'browser', via: 'session', ...pick(user) } };
+  return { csrf: session.csrf, principal: { userId: user.id, orgId: user.org_id, subject: user.subject, ...systemOf(user), teamIds: await memberTeams(db, user.id, user.org_id), surface: 'browser', via: 'session', ...pick(user) } };
 }
 
 /** Whether a JWT is an app's own token (no delegated scope), which only a connector presents. Routing only; the verifier checks the signature. */
@@ -207,23 +217,24 @@ async function clientAgent(db: Db, config: Config, user: UserRow, signIn: SignIn
 
 /**
  * The person a front door names, from memory when the same sign-in (subject,
- * email, name, groups) was seen in the last IDENTITY_TTL_MS: every request
- * carries the headers, and making sure of the user and its teams is a
- * transaction of several queries on the primary. A change an admin makes
- * (disabling, making admin) reaches a cached sign-in within the TTL.
+ * email, name, groups) was seen while the organization's people and teams
+ * stood still (shared/held.ts): every request carries the headers, and
+ * making sure of the user and its teams is a transaction of several queries
+ * on the primary. A change an admin makes (disabling, making admin) moves
+ * the people's number, so the next request makes sure again.
  */
-const IDENTITY_TTL_MS = 30_000;
-const identities = new WeakMap<Db, Map<string, { at: number; identity: Identity }>>();
+const identities = new WeakMap<Db, Map<string, { at: readonly number[]; identity: Identity }>>();
 
 async function knownUser(db: Db, log: Logger, orgId: string, signIn: SignIn): Promise<Identity> {
   let cache = identities.get(db);
   if (!cache) identities.set(db, (cache = new Map()));
   const key = JSON.stringify([orgId, signIn.subject, signIn.person ?? null, signIn.email ?? null, signIn.addresses ?? null, signIn.name ?? null, signIn.groups ?? null]);
+  const at = await sharedAt(db, orgId, ['people', 'teams']);
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < IDENTITY_TTL_MS) return hit.identity;
+  if (hit && at && fresh(hit.at, at)) return hit.identity;
   const identity = await ensureUser(db, log, orgId, signIn);
   if (cache.size > 10_000) cache.clear();
-  cache.set(key, { at: Date.now(), identity });
+  if (at) cache.set(key, { at, identity });
   return identity;
 }
 
@@ -241,7 +252,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
     log.debug('auth.bearer.rejected', { reason: 'unknown, revoked, or expired' });
     return {};
   }
-  const user = token.user_id ? await userById(db, token.user_id) : undefined;
+  const user = token.user_id ? await signedInUser(db, token.user_id) : undefined;
   if (!user || user.disabled_at) {
     log.debug('auth.bearer.rejected', { reason: 'user missing or disabled', tokenId: token.id });
     return {};
@@ -279,7 +290,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
       orgId: token.org_id,
       subject: user.subject,
       ...(token.kind === 'personal' ? systemOf(user) : {}),
-      teamIds: await memberTeams(db, user.id),
+      teamIds: await memberTeams(db, user.id, token.org_id),
       surface: surface === 'browser' ? 'api' : surface,
       via: 'token',
       token: { id: token.id, kind: token.kind, scope },

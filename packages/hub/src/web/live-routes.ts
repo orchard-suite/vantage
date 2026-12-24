@@ -16,7 +16,7 @@ import { resolveFile, type ResolvedDocument } from './resolve.ts';
 import { createRateLimiter } from '../ratelimit.ts';
 import { HttpError } from '../http.ts';
 import { body } from '../api/common.ts';
-import { BeatSchema, forReader, nameCache, PRESENCE_CHANNEL_PREFIX, publishBeat, stamp, type Reader, type Speaker } from '../presence.ts';
+import { BeatSchema, forReader, PRESENCE_CHANNEL_PREFIX, publishBeat, speakerName, stamp, type Reader, type Speaker } from '../presence.ts';
 import { GUEST_LIMIT } from './pages.ts';
 import { reachOf } from '../tracking/access.ts';
 import { kindNamed } from '../tracking/kinds.ts';
@@ -33,7 +33,6 @@ export function liveRoutes(ctx: AppContext, live: Live, presence: Live, kinds: L
   const guestLimiter = createRateLimiter(GUEST_LIMIT.requests, GUEST_LIMIT.windowMs);
   const guestBeats = createRateLimiter(GUEST_BEAT_LIMIT.requests, GUEST_BEAT_LIMIT.windowMs);
   const sessions = createRateLimiter(BEAT_LIMIT.requests, BEAT_LIMIT.windowMs);
-  const names = nameCache(ctx.db);
 
   const events = async (c: Context<HubEnv>, file: string | undefined): Promise<Response> => {
     const resolved = await resolveFile(ctx, c, file, guestLimiter, { recordGuestOpen: false });
@@ -140,7 +139,7 @@ export function liveRoutes(ctx: AppContext, live: Live, presence: Live, kinds: L
       ctx.log.warn('presence.limited', fields);
       throw new HttpError(429, 'too many presence beats');
     }
-    const who = await speaker(c, resolved, names);
+    const who = await speaker(ctx, c, resolved);
     const bytes = await publishBeat(ctx.db, channelName(PRESENCE_CHANNEL_PREFIX, resolved.document.id), stamp(input, who));
     if (bytes < 0) {
       ctx.metrics.presenceBeats.add(1, { outcome: 'too_large' });
@@ -166,10 +165,10 @@ function readerOf(c: Context<HubEnv>, resolved: ResolvedDocument): Reader {
   return { userId: c.get('principal')?.userId ?? null, guest: false };
 }
 
-async function speaker(c: Context<HubEnv>, resolved: ResolvedDocument, names: ReturnType<typeof nameCache>): Promise<Speaker> {
+async function speaker(ctx: AppContext, c: Context<HubEnv>, resolved: ResolvedDocument): Promise<Speaker> {
   const p = c.get('principal');
   if (resolved.guest || !p) return { userId: null, name: 'Guest', named: true, guest: true };
-  const { name, named } = await names(p.userId, p.subject);
+  const { name, named } = await speakerName(ctx.db, p.orgId, p.userId, p.subject);
   return { userId: p.userId, name, named, guest: false };
 }
 

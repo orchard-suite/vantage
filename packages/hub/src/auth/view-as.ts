@@ -74,7 +74,7 @@ export async function viewedPrincipal(db: Db, real: Principal, userId: string): 
     subject: user.subject,
     ...(user.system_role ? { system: user.system_role } : {}),
     ...(user.is_reader ? { reader: true as const } : {}),
-    teamIds: await memberTeams(db, user.id),
+    teamIds: await memberTeams(db, user.id, user.org_id),
     surface: real.surface,
     via: real.via,
     // The admin keeps their own look.

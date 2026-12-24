@@ -21,7 +21,8 @@ import { indexWorkspaceItems } from '../tracking/store.ts';
 import { audit } from '../audit.ts';
 import { AREA_NAME } from './words.ts';
 import { areaDefinition, definitionText } from './definitions.ts';
-import { once } from '../load/loader.ts';
+import { spaces } from '../shared/facts.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 
 /** What tells one area from another: its kind, and whose it is. */
 export interface AreaShape {
@@ -64,7 +65,12 @@ interface AreaRow {
 
 /** A person's area, live or archived; none when it was never turned on. */
 export async function areaOf(db: Db, orgId: string, userId: string): Promise<AreaRow | undefined> {
-  return once(`area-of\n${orgId}\n${userId}`, ['workspaces'], () => maybe<AreaRow>(db, "select a.id, a.slug, a.disabled_at from workspaces a join workspaces p on p.id = a.area_of where p.org_id = $1 and p.owner_user_id = $2 and p.kind = 'personal' order by a.disabled_at nulls first limit 1", [orgId, userId]));
+  const held = await spaces(db, orgId);
+  const own = new Set(held.rows.filter((w) => w.kind === 'personal' && w.owner_user_id === userId).map((w) => w.id));
+  // A live one first.
+  const areas = held.rows.filter((a) => a.area_of !== null && own.has(a.area_of)).sort((a, b) => Number(a.disabled_at !== null) - Number(b.disabled_at !== null));
+  const a = areas[0];
+  return a ? { id: a.id, slug: a.slug, disabled_at: a.disabled_at } : undefined;
 }
 
 /** Turns a person's area on or off. Call inside a transaction; the caller audits. */
@@ -162,7 +168,7 @@ export type Placer = Pick<Mover, 'as' | 'carried'>;
  */
 export async function mayPlace(db: Db, orgId: string, placer: Placer, what: string, workspaceId: string): Promise<AreaCrossing | undefined> {
   if (placer.carried) return undefined;
-  const to = await maybe<Entering>(db, 'select id, slug, kind, level, area_name, owner_user_id from workspaces where id = $1', [workspaceId]);
+  const to = await workspaceById(db, workspaceId);
   return to && spaceArea(to) ? { way: 'in', areaId: to.id, area: to.slug, what, as: await kindIn(db, orgId, placer, what, to) } : undefined;
 }
 
@@ -180,9 +186,7 @@ async function kindIn(db: Db, orgId: string, actor: Placer, what: string, to: En
 /** A move between two workspaces by id, judged as mayGo judges it; answers the crossing to audit once the move is made. */
 export async function crossing(db: Db, orgId: string, mover: Mover, what: string, fromId: string, toId: string): Promise<AreaCrossing | undefined> {
   if (fromId === toId) return undefined;
-  const rows = await db.query<Leaving & Entering>('select id, slug, kind, level, area_of, area_name, owner_user_id, steward_user_id from workspaces where id = any($1::text[])', [[fromId, toId]]);
-  const from = rows.find((r) => r.id === fromId);
-  const to = rows.find((r) => r.id === toId);
+  const [from, to] = await Promise.all([workspaceById(db, fromId), workspaceById(db, toId)]);
   return from && to ? mayGo(db, orgId, mover, what, from, to) : undefined;
 }
 

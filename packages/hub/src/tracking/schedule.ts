@@ -12,7 +12,7 @@ import type { StateClass } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
-import { rootOf, type KindDef, type KindRow } from './kinds.ts';
+import { kindsIn, rootOf, type KindDef, type KindRow } from './kinds.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { placesIn, streamKinds } from './next.ts';
@@ -159,7 +159,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
         where i.org_id = $1 and i.class = 'in-progress' and k.root = 'order' and ${visOrders.sql}`,
       [p.orgId, ...visOrders.params],
     ),
-    ctx.dbRead.query<KindRow>('select * from item_kinds where org_id = $1 and workspace_id = any($2::text[])', [p.orgId, spaces]),
+    kindsIn(ctx.dbRead, p.orgId, spaces),
     floorRuns(ctx, p, { since: today }),
     limitOf(ctx, p.orgId),
   ]);

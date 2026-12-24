@@ -11,6 +11,7 @@
 import { z } from 'zod';
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
+import { shared } from '../shared/held.ts';
 import type { Surface } from '../audit.ts';
 import { TopicGrantSchema, TopicName, type TopicGrant } from './topics.ts';
 
@@ -107,8 +108,9 @@ export async function governanceEvents(db: Db, orgId: string): Promise<Governanc
   return rows.map((r) => ({ seq: Number(r.seq), batch: r.batch, at: r.at, by: r.by, surface: r.surface, change: r.change, ...(r.undoes ? { undoes: r.undoes } : {}) }));
 }
 
-export async function governanceState(db: Db, orgId: string): Promise<GovernanceState> {
-  return fold(await governanceEvents(db, orgId));
+/** The governance the hub keeps over the tree, folded from its events; held while the tree stands still (VAN-3123 point 4). */
+export function governanceState(db: Db, orgId: string): Promise<GovernanceState> {
+  return shared(db, orgId, ['scopes'], 'governance', async () => fold(await governanceEvents(db, orgId)));
 }
 
 /** Appends one batch of changes, and answers its id. */

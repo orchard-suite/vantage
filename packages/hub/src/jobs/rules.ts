@@ -10,6 +10,7 @@
  * a setting once and a space's own choice is seen, never drifted into.
  */
 import { z } from 'zod';
+import { memberTeams } from '../auth/identity.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal, SystemRole } from '../auth/principal.ts';
 import type { WorkspaceRow } from '../authz.ts';
@@ -60,7 +61,7 @@ export async function liveRules(db: AppContext['db'], orgId: string): Promise<Ru
 async function maker(db: AppContext['db'], orgId: string, userId: string): Promise<Principal | undefined> {
   const u = await maybe<{ subject: string; system_role: SystemRole | null }>(db, 'select subject, system_role from users where id = $1 and org_id = $2 and disabled_at is null', [userId, orgId]);
   if (u?.system_role !== 'platform') return undefined;
-  const teamIds = (await db.query<{ team_id: string }>('select team_id from team_members where user_id = $1', [userId])).map((t) => t.team_id);
+  const teamIds = await memberTeams(db, userId, orgId);
   return { userId, orgId, subject: u.subject, system: 'platform', teamIds, surface: 'system', via: 'none' };
 }
 

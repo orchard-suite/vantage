@@ -17,6 +17,7 @@ import { depthFirst, listScopes } from '../scopes/repo.ts';
 import { scopeSetting } from '../scopes/setting.ts';
 import { standardSetting, type StandardSetting } from '../standards/setting.ts';
 import { findingsOf, type Finding } from './findings.ts';
+import { labelOf, people, spaces } from '../shared/facts.ts';
 
 export interface LayerView {
   readonly layer: Layer;
@@ -86,7 +87,7 @@ const CHANGES_SHOWN = 30;
 
 /** Every person's address, by id, for the page to name rulers. */
 async function addresses(db: Db, orgId: string): Promise<Map<string, string>> {
-  return new Map((await db.query<{ id: string; label: string }>('select id, coalesce(lower(email), display_name, subject) as label from users where org_id = $1', [orgId])).map((u) => [u.id, u.label]));
+  return new Map([...(await people(db, orgId)).byId.values()].map((u) => [u.id, labelOf(u)]));
 }
 
 export async function governance(db: Db, orgId: string, now = Date.now()): Promise<Governance> {
@@ -97,11 +98,10 @@ export async function governance(db: Db, orgId: string, now = Date.now()): Promi
   const tree = depthFirst(await listScopes(db, orgId, (await scopeSetting(db, orgId)).source));
   const depthOf = new Map<string, number>();
   for (const s of tree) depthOf.set(s.id, s.parent && depthOf.has(s.parent) ? depthOf.get(s.parent)! + 1 : 0);
-  const ws = await db.query<{ id: string; slug: string; name: string; scope: string | null; owner: string | null }>(
-    `select w.id, w.slug, w.name, w.scope, coalesce(lower(u.email), u.display_name, u.subject) as owner from workspaces w left join users u on u.id = w.owner_user_id
-      where w.org_id = $1 and w.kind = 'team' and w.disabled_at is null order by w.name`,
-    [orgId],
-  );
+  // The live team spaces, in name order as the database sorts them.
+  const ws = (await spaces(db, orgId)).rows
+    .filter((w) => w.kind === 'team' && !w.disabled_at)
+    .map((w) => ({ id: w.id, slug: w.slug, name: w.name, scope: w.scope, owner: w.owner_user_id ? (names.get(w.owner_user_id) ?? null) : null }));
   const regs = await db.query<{ workspace_id: string; prefix: string }>('select workspace_id, prefix from decision_registries where org_id = $1 order by prefix', [orgId]);
   const layerOf = (layer: Layer, name: string, kind: LayerView['kind'], depth: number, key: string, chain: readonly Layer[]): LayerView => {
     const r = by.get(layer);
@@ -121,16 +121,18 @@ export async function governance(db: Db, orgId: string, now = Date.now()): Promi
 
   // Who rules a new record in each workspace that keeps records.
   const keeping = ws.filter((w) => regs.some((r) => r.workspace_id === w.id));
-  const probe = async (w: (typeof ws)[number], position: boolean): Promise<Ruled> => ({
+  // One owner for each space serves both of its probes.
+  const owners = await Promise.all(keeping.map(async (w) => scopeOwner(db, orgId, await workspaceScope(db, w.id))));
+  const probe = (w: (typeof ws)[number], owner: string | null, position: boolean): Ruled => ({
     id: `${position ? 'line' : 'plain'}:${w.id}`,
     deciders: [],
     workspace_id: w.id,
-    owner: await scopeOwner(db, orgId, await workspaceScope(db, w.id)),
+    owner,
     promotion: null,
     status: 'proposed',
     position: position ? { line: 'probe', binding: 'must', binds: ['people'], reach: { below: true, facets: [], paths: [] }, enforced_by: [], checked_by: [], locked: false } : null,
   });
-  const probes = [...(await Promise.all(keeping.map((w) => probe(w, false)))), ...(await Promise.all(keeping.map((w) => probe(w, true))))];
+  const probes = [...keeping.map((w, i) => probe(w, owners[i]!, false)), ...keeping.map((w, i) => probe(w, owners[i]!, true))];
   const authority = await authorityOf(db, orgId, probes);
   const label = (ids: readonly string[]): string[] => ids.map((id) => names.get(id) ?? id).sort();
   const workspaces: WorkspaceRule[] = [];

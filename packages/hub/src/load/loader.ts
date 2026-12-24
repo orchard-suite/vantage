@@ -18,6 +18,8 @@ interface Kept {
 export class Loader {
   private readonly kept = new Map<string, Kept>();
   private readonly waiting = new Map<string, { readonly ids: Set<string>; readonly answer: Promise<ReadonlyMap<string, unknown>> }>();
+  /** The tables the request wrote, or every table when a write's could not be told. */
+  private written: Set<string> | 'all' = new Set();
 
   /** The answer to one ask, read the first time it is asked in this request. */
   once<T>(key: string, reads: readonly string[], read: () => Promise<T>): Promise<T> {
@@ -51,12 +53,20 @@ export class Loader {
 
   /** Forgets the asks that read any of these tables; with none named, every ask. */
   forget(tables?: ReadonlySet<string>): void {
+    if (!tables) this.written = 'all';
+    else if (this.written !== 'all') for (const t of tables) this.written.add(t);
     if (!tables) {
       this.kept.clear();
       this.waiting.clear();
       return;
     }
     for (const [key, kept] of this.kept) if (kept.reads.some((t) => tables.has(t))) this.kept.delete(key);
+  }
+
+  /** Whether the request wrote any of these tables, even in a transaction that rolled back. */
+  wrote(tables: readonly string[]): boolean {
+    const w = this.written;
+    return w === 'all' || tables.some((t) => w.has(t));
   }
 }
 

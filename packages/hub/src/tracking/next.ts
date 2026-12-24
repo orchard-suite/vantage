@@ -26,7 +26,8 @@ import type { Db } from '../db/db.ts';
 import type { AppContext } from '../context.ts';
 import { personLabels } from '../auth/people.ts';
 import { agentLabels } from '../auth/agents.ts';
-import { kindById, LINES_UP, type KindDef } from './kinds.ts';
+import { kindById, type KindDef } from './kinds.ts';
+import { kinds } from '../shared/facts.ts';
 import { horizonOf } from './rank.ts';
 import { ASKED, DATE_WAIT } from './facts.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
@@ -261,7 +262,8 @@ export interface Place {
 
 /** The kinds of an organization whose items line up as epics and their parts (VAN-3211). */
 export async function streamKinds(db: Db, orgId: string): Promise<string[]> {
-  return (await db.query<{ id: string }>(`select k.id from item_kinds k where k.org_id = $1 and ${LINES_UP} order by k.address`, [orgId])).map((r) => r.id);
+  // As LINES_UP reads the kind's stored root.
+  return (await kinds(db, orgId)).rows.filter((k) => (k.definition.root ?? k.definition.base) === 'roadmap-item').map((k) => k.id);
 }
 
 /**

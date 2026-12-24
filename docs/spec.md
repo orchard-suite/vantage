@@ -4052,7 +4052,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   of each on a hub of 20 items and again on one of 200, with twice the spaces and
   kinds, and fails one that sends more than its budget, more at the
   larger size, or one statement twice with the same values and no write
-  between.
+  between, or a statement that reads only the facts every process holds.
+- **Facts every process holds.** The facts nearly every request reads
+  (the kinds, the scope tree and its governance, the spaces, the teams
+  and who is in each, the people and their addresses, and the grants)
+  are held by each process, for each organization (VAN-3123 point 4).
+  Each set has a number in the database that a trigger moves in the
+  writer's own transaction, and only when a row really changes. A
+  request reads its organization's numbers once, in the statement that
+  reads its signed-in person where it has one, else in one statement of
+  their own, and uses what the process holds when it was read at those numbers or
+  later; else it reads the set again and holds that. So a change one
+  process makes holds on every process at its next request, with no
+  notice to miss. A request that wrote one of a set's tables reads that
+  set itself until it ends, and work that is no request reads every
+  time. A read copy of the database keeps its own numbers. A front
+  door's sign-in is made sure of again when the people's or the teams'
+  number moves, never on a timer. No notice loads a set early: these
+  sets change a few times a day, the first request after a change reads
+  each moved set once, and a listener every process must keep would add
+  a way to fail without changing any answer.
 - **A request holds two connections.** One piece of work (a request, a
   job, a pass) holds at most two of its process's connections to each
   database at once, its transaction counted among them, so a page that

@@ -6,6 +6,8 @@
  * person's row the user's. The first person in an organization becomes
  * its Platform admin (VAN-2034).
  */
+import { people, requestOrg, teams } from '../shared/facts.ts';
+import { currentWork } from '../load/work.ts';
 import { queueRules } from '../jobs/rule-queue.ts';
 import { queueLists } from '../tracking/projects.ts';
 import { renameFor } from '../tracking/roster.ts';
@@ -257,7 +259,10 @@ async function createPersonalWorkspace(tx: Db, orgId: string, user: UserRow, log
   log.info('identity.workspace.personal.created', { userId: user.id, workspaceId: id, slug: s });
 }
 
-export async function memberTeams(db: Db, userId: string): Promise<string[]> {
+/** The teams a person is in. In a request, of their organization or of the request's when it holds them, from the teams the process holds (VAN-3123 point 4); other work reads the person's own rows. */
+export async function memberTeams(db: Db, userId: string, orgId?: string): Promise<string[]> {
+  const org = orgId ?? requestOrg();
+  if (org && currentWork()?.loader && (orgId || (await people(db, org)).byId.has(userId))) return [...((await teams(db, org)).ofPerson.get(userId) ?? [])];
   return (await db.query<{ team_id: string }>('select team_id from team_members where user_id = $1', [userId])).map((r) => r.team_id);
 }
 

@@ -17,8 +17,12 @@ import { agentLabels, agentLabel } from '../auth/agents.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { liveMirrors } from './mirrored.ts';
 import type { Delegation, ItemState, Owner } from './state.ts';
-import { addressesIn, peopleByAddress, personByAddress } from '../auth/people.ts';
+import { addressesIn, personByAddress } from '../auth/people.ts';
 import { scopeNow } from '../scopes/now.ts';
+import { currentWork } from '../load/work.ts';
+import { people, spaces, teams } from '../shared/facts.ts';
+import { shared } from '../shared/held.ts';
+import { scopeRows } from '../scopes/repo.ts';
 
 /** The owner a caller names: `me`, a person by email, or `team:<slug>`. */
 export async function ownerOf(db: Db, p: Principal, who: string): Promise<Owner> {
@@ -49,20 +53,18 @@ async function namedOwner(db: Db, orgId: string, name: string): Promise<Owner | 
 export async function teamsNamed(db: Db, orgId: string, name: string): Promise<string[]> {
   const slug = name.trim().replace(/^team:/, '');
   if (!slug) return [];
-  const own = await maybe<{ id: string }>(db, 'select id from teams where org_id = $1 and slug = $2', [orgId, slug]);
-  if (own) return [own.id];
-  const rows = await db.query<{ id: string }>(
-    "select distinct t.id from scopes s join teams t on t.org_id = s.org_id and t.external_group = any(s.groups) where s.org_id = $1 and (s.id = $2 or (s.kind = 'team' and split_part(s.id, ':', 2) = $3)) order by t.id",
-    [orgId, `team:${slug}`, slug],
-  );
-  return rows.map((r) => r.id);
+  const t = await teams(db, orgId);
+  const own = t.bySlug.get(slug);
+  if (own) return [own];
+  const groups = new Set((await scopeRows(db, orgId)).filter((s) => s.id === `team:${slug}` || (s.kind === 'team' && s.id.split(':')[1] === slug)).flatMap((s) => s.groups ?? []));
+  return [...t.byId.values()].filter((x) => x.externalGroup !== null && groups.has(x.externalGroup)).map((x) => x.id).sort();
 }
 
 /** A scope the tree has, or a refusal that names where the tree is read. */
 export async function checkScope(db: Db, orgId: string, scope: string): Promise<string> {
-  const row = await maybe<{ id: string }>(db, 'select id from scopes where org_id = $1 and id = $2', [orgId, await scopeNow(db, orgId, scope)]);
-  if (!row) throw badRequest(`no scope ${scope} in the scope tree; vantage_outline scopes lists them`);
-  return row.id;
+  const id = await scopeNow(db, orgId, scope);
+  if (!(await scopeRows(db, orgId)).some((s) => s.id === id)) throw badRequest(`no scope ${scope} in the scope tree; vantage_outline scopes lists them`);
+  return id;
 }
 
 /**
@@ -78,43 +80,43 @@ export async function stewardOf(db: Db, orgId: string, scope: string): Promise<O
   return (await stewardsOf(db, orgId, [scope])).get(scope) ?? null;
 }
 
-/** Each scope's steward as stewardOf answers it, read in three statements however many scopes there are; every scope when none are named. */
+/** Each scope's steward as stewardOf answers it, worked out once for the whole tree while the scopes, the teams, and the people stand still; every scope when none are named. */
 export async function stewardsOf(db: Db, orgId: string, scopes?: readonly string[]): Promise<Map<string, Owner | null>> {
-  const rows = await db.query<{ id: string; steward: string | null; steward_addresses: string[] }>('select id, steward, steward_addresses from scopes where org_id = $1', [orgId]);
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  const names = rows.flatMap((r) => (r.steward ? [r.steward] : []));
-  const teamSlugs = [...new Set(names.filter((n) => n.startsWith('team:')).map((n) => n.slice(5)))];
-  const teams = teamSlugs.length ? new Map((await db.query<{ id: string; slug: string }>('select id, slug from teams where org_id = $1 and slug = any($2::text[])', [orgId, teamSlugs])).map((t) => [t.slug, t.id])) : new Map<string, string>();
-  const people = await peopleByAddress(db, orgId, [...names.filter((n) => !n.startsWith('team:')), ...rows.flatMap((r) => r.steward_addresses)]);
-  const person = (raw: string): string | undefined => {
-    const a = addressesIn([raw])[0];
-    return a ? people.get(a) : undefined;
-  };
-  const named = (name: string): Owner | undefined => {
-    if (name.startsWith('team:')) {
-      const id = teams.get(name.slice(5));
-      return id ? { kind: 'team', id } : undefined;
-    }
-    const id = person(name);
-    return id ? { kind: 'user', id } : undefined;
-  };
-  const resolve = (scope: string): Owner | null => {
-    const seen = new Set<string>();
-    for (let at: string | undefined = scope; at && !seen.has(at) && seen.size < 10; ) {
-      seen.add(at);
-      const row = byId.get(at);
-      if (!row?.steward) return null;
-      const found = named(row.steward);
-      if (found) return found;
-      for (const address of row.steward_addresses) {
-        const id = person(address);
-        if (id) return { kind: 'user', id };
+  const all = await shared(db, orgId, ['scopes', 'teams', 'people'], 'stewards', async () => {
+    const [rows, t, folk] = await Promise.all([scopeRows(db, orgId), teams(db, orgId), people(db, orgId)]);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const person = (raw: string): string | undefined => {
+      const a = addressesIn([raw])[0];
+      const id = a ? folk.byAddress.get(a) : undefined;
+      return id && folk.byId.get(id)?.disabled === false ? id : undefined;
+    };
+    const named = (name: string): Owner | undefined => {
+      if (name.startsWith('team:')) {
+        const id = t.bySlug.get(name.slice(5));
+        return id ? { kind: 'team', id } : undefined;
       }
-      at = byId.has(row.steward) ? row.steward : undefined;
-    }
-    return null;
-  };
-  return new Map((scopes ?? rows.map((r) => r.id)).map((s) => [s, resolve(s)]));
+      const id = person(name);
+      return id ? { kind: 'user', id } : undefined;
+    };
+    const resolve = (scope: string): Owner | null => {
+      const seen = new Set<string>();
+      for (let at: string | undefined = scope; at && !seen.has(at) && seen.size < 10; ) {
+        seen.add(at);
+        const row = byId.get(at);
+        if (!row?.steward) return null;
+        const found = named(row.steward);
+        if (found) return found;
+        for (const address of row.stewardAddresses ?? []) {
+          const id = person(address);
+          if (id) return { kind: 'user', id };
+        }
+        at = byId.has(row.steward) ? row.steward : undefined;
+      }
+      return null;
+    };
+    return new Map(rows.map((r) => [r.id, resolve(r.id)]));
+  });
+  return new Map((scopes ?? [...all.keys()]).map((s) => [s, all.get(s) ?? null]));
 }
 
 /** Where a new item sits and who answers for it when the caller names neither. */
@@ -144,7 +146,7 @@ export const RULE_WORDS: Readonly<Record<OwnerRule, string>> = { steward: "its s
  * when one asked.
  */
 export async function defaultsFor(db: Db, orgId: string, workspaceId: string, scope: string | null, asker?: string | null): Promise<Defaults> {
-  const ws = await maybe<{ scope: string | null; kind: string; owner_user_id: string | null }>(db, 'select scope, kind, owner_user_id from workspaces where id = $1', [workspaceId]);
+  const ws = (await spaces(db, orgId)).byId.get(workspaceId) ?? (await maybe<{ scope: string | null; kind: string; owner_user_id: string | null }>(db, 'select scope, kind, owner_user_id from workspaces where id = $1', [workspaceId]));
   // A person's own space answers to its person: a new item there with no owner is theirs (VANW-913).
   const person: Owner | null = ws && ownSpace(ws) && ws.owner_user_id ? { kind: 'user', id: ws.owner_user_id } : null;
   const at = scope ?? ws?.scope ?? null;
@@ -185,10 +187,15 @@ export async function delegationOf(db: Db, p: Principal, item: Pick<ItemState, '
 /** Each owner's label: a person's email, or `team:<slug>`. */
 export async function ownerLabels(db: Db, owners: readonly (Owner | null)[]): Promise<Map<string, string>> {
   const users = [...new Set(owners.filter((o): o is Owner => o?.kind === 'user').map((o) => o.id))];
-  const teams = [...new Set(owners.filter((o): o is Owner => o?.kind === 'team').map((o) => o.id))];
+  const ids = [...new Set(owners.filter((o): o is Owner => o?.kind === 'team').map((o) => o.id))];
   const out = new Map<string, string>();
   if (users.length) for (const [id, label] of await personLabels(db, users)) out.set(`user:${id}`, label);
-  if (teams.length) for (const r of await db.query<{ id: string; slug: string }>('select id, slug from teams where id = any($1::text[])', [teams])) out.set(`team:${r.id}`, `team:${r.slug}`);
+  if (!ids.length) return out;
+  const org = currentWork()?.org;
+  const held = org ? (await teams(db, org)).byId : undefined;
+  const rest = ids.filter((id) => !held?.has(id));
+  for (const id of ids) if (held?.has(id)) out.set(`team:${id}`, `team:${held.get(id)!.slug}`);
+  if (rest.length) for (const r of await db.query<{ id: string; slug: string }>('select id, slug from teams where id = any($1::text[])', [rest])) out.set(`team:${r.id}`, `team:${r.slug}`);
   return out;
 }
 

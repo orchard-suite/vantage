@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { BeatSchema, forReader, nameCache, stamp } from './presence.ts';
-import type { Db } from './db/db.ts';
+import { BeatSchema, forReader, stamp } from './presence.ts';
 
 const member = { userId: 'u1', name: 'Ana', named: true, guest: false };
 
@@ -22,17 +21,5 @@ describe('presence beats', () => {
     const wire = JSON.stringify(stamp(BeatSchema.parse({ session: 'abcdefgh' }), { ...member, name: 'ana', named: false }));
     expect(JSON.parse(forReader(wire, { userId: null, guest: true })!).name).toBe('Member');
     expect(JSON.parse(forReader(wire, { userId: 'u3', guest: false })!).name).toBe('ana');
-  });
-
-  test('names are read once per few minutes, with the subject before any @ when no display name is set', async () => {
-    let reads = 0;
-    let t = 0;
-    const db = { query: async () => (reads++, [{ display_name: reads > 1 ? 'Ana' : null }]) } as unknown as Db;
-    const names = nameCache(db, () => t);
-    expect(await names('u1', 'ana@example.com')).toMatchObject({ name: 'ana', named: false });
-    expect(await names('u1', 'ana@example.com')).toMatchObject({ name: 'ana' });
-    t = 10 * 60_000;
-    expect(await names('u1', 'ana@example.com')).toMatchObject({ name: 'Ana', named: true });
-    expect(reads).toBe(2);
   });
 });

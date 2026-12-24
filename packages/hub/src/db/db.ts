@@ -33,6 +33,8 @@ export interface Db {
    */
   tell(channel: string, payload?: string): void;
   close(): Promise<void>;
+  /** It reads a copy of the database that may lag the main one; a transaction's is its database's. */
+  readonly copy?: boolean;
 }
 
 /** The notices a transaction made, each channel and payload once, in the order first made. */

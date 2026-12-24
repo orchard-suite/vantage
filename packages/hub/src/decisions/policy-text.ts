@@ -28,6 +28,8 @@ import { lineage } from '../scopes/repo.ts';
 import { boundAgent } from '../tracking/standing.ts';
 import { personNamed, scopeOwner, workspaceScope } from './owner.ts';
 import { authorityOf } from './authority.ts';
+import { workspaceById } from '../workspace-by-id.ts';
+import { labelOf, people } from '../shared/facts.ts';
 import { chainOf, heldChain, policyRows, setLayerPolicy, type Layer } from './policy.ts';
 import { PolicySchema, type Policy } from './policy-schema.ts';
 import { whoOf } from './write.ts';
@@ -174,7 +176,7 @@ async function mayChange(db: Db, p: Principal, layer: Layer, k: Known, held: Map
     if (!(await actsFor(db, p, k.scopes.get(layer.slice(6))?.steward ?? undefined))) throw forbidden(`only the steward of ${layer.slice(6)} or an admin sets its policy`);
     return;
   }
-  const owner = await maybe<{ owner_user_id: string | null }>(db, 'select owner_user_id from workspaces where id = $1', [layer.slice(10)]);
+  const owner = await workspaceById(db, layer.slice(10));
   if (owner?.owner_user_id !== p.userId) throw forbidden(`only the owner of ${k.byId.get(layer.slice(10))} or an admin sets its policy`);
 }
 
@@ -194,7 +196,7 @@ async function rulersByWorkspace(db: Db, orgId: string): Promise<Map<string, Set
     regs.map(async (r, i) => ({ id: `preview-${i}`, deciders: [], workspace_id: r.workspace_id, owner: await scopeOwner(db, orgId, await workspaceScope(db, r.workspace_id)), promotion: null, status: 'proposed' as const, position: null })),
   );
   const authority = await authorityOf(db, orgId, rows);
-  const labels = new Map((await db.query<{ id: string; label: string }>('select id, coalesce(lower(email), display_name, subject) as label from users where org_id = $1', [orgId])).map((u) => [u.id, u.label]));
+  const labels = new Map([...(await people(db, orgId)).byId.values()].map((u) => [u.id, labelOf(u)]));
   return new Map(regs.map((r, i) => [r.slug, new Set((authority.get(`preview-${i}`)?.rulers ?? []).map((id) => labels.get(id) ?? id))]));
 }
 

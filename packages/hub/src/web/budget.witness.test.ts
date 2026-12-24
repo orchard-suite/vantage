@@ -18,7 +18,8 @@ import { createToken } from '../auth/tokens.ts';
 import { settleModels, SAMPLE_YAML, world, type TestApp } from '../testing.ts';
 import { currentWork, type Work } from '../load/work.ts';
 import { changeOf } from '../load/loader.ts';
-import { BUDGETS, GROWS, SURFACES, type Asked, type At } from './surface-budgets.ts';
+import { BUDGETS, GROWS, READS_SHARED, SURFACES, type Asked, type At } from './surface-budgets.ts';
+import { loadingHeld, SETS } from '../shared/held.ts';
 import { keepForecast } from '../forecast/plan.ts';
 import { createWorker } from '../worker/loop.ts';
 
@@ -73,6 +74,17 @@ interface Count {
   readonly trips: number;
   /** Statements sent again with the same values and no write between, the first of them. */
   readonly twice: readonly string[];
+  /** Statements that read only facts every process holds (shared/held.ts), the first of each. */
+  readonly shared: readonly string[];
+}
+
+/** The tables of the facts a request reads from what its process holds; people are read through them too, but a person's own row is read by key on purpose. */
+const HELD = new Set<string>([...SETS.kinds, ...SETS.scopes, ...SETS.spaces, ...SETS.teams, ...SETS.access]);
+
+/** Whether a statement reads only held tables: every table after a from or a join is one. */
+function readsOnlyHeld(text: string): boolean {
+  const tables = [...text.matchAll(/\b(?:from|join)\s+([a-z_][a-z0-9_]*)\b(?!\s*\()/gi)].map((m) => m[1]!.toLowerCase());
+  return tables.length > 0 && tables.every((t) => HELD.has(t));
 }
 
 /** Sends every surface once, as a busy hub has served each before: what each process holds is warm, and what each load writes is there. */
@@ -87,14 +99,15 @@ async function countAll(t: TestApp, ask: (a: Asked) => Promise<Response> | Respo
   const ended = t.ctx.load.endRequest.bind(t.ctx.load);
   t.ctx.load.endRequest = (work, r) => ((last = work), ended(work, r));
   // The same statement with the same values, seen through the database a request uses. A write starts afresh: what it changed is read again.
-  let sent: { work: Work | undefined; key: string }[] = [];
+  let sent: { work: Work | undefined; key: string; text: string; own: boolean }[] = [];
   let writes = 0;
   const { db, dbRead } = t.ctx;
-  const note = (text: string, params?: readonly unknown[]): void => {
+  // A statement inside a transaction, or one that fills what the process holds, may read a held fact: a write reads what it changes where it changes it.
+  const note = (text: string, params: readonly unknown[] | undefined, inTx: boolean): void => {
     if (changeOf(text)) writes++;
-    else sent.push({ work: currentWork(), key: `${writes}\n${text.replace(/\s+/g, ' ')} ${JSON.stringify(params ?? [])}` });
+    else sent.push({ work: currentWork(), key: `${writes}\n${text.replace(/\s+/g, ' ')} ${JSON.stringify(params ?? [])}`, text: text.replace(/\s+/g, ' '), own: inTx || loadingHeld() });
   };
-  const seen = (d: typeof db): typeof db => ({ ...d, query: ((text: string, params?: readonly unknown[]) => (note(text, params), d.query(text, params))) as typeof d.query, transaction: (fn) => d.transaction((tx) => fn(seen(tx))) });
+  const seen = (d: typeof db, inTx = false): typeof db => ({ ...d, query: ((text: string, params?: readonly unknown[]) => (note(text, params, inTx), d.query(text, params))) as typeof d.query, transaction: (fn) => d.transaction((tx) => fn(seen(tx, true))) });
   Object.assign(t.ctx, { db: seen(db), dbRead: seen(dbRead) });
   try {
     for (const s of SURFACES) {
@@ -106,7 +119,8 @@ async function countAll(t: TestApp, ask: (a: Asked) => Promise<Response> | Respo
       if (!last) throw new Error(`${s.id} was not counted as a request`);
       const mine = sent.filter((x) => x.work === last).map((x) => x.key);
       const twice = [...new Set(mine.filter((k, i) => mine.indexOf(k) !== i))].map((k) => k.slice(k.indexOf('\n') + 1, k.indexOf('\n') + 161));
-      out.set(s.id, { trips: (last as Work).trips, twice });
+      const shared = [...new Set(sent.filter((x) => x.work === last && !x.own && readsOnlyHeld(x.text)).map((x) => x.text.slice(0, 160)))];
+      out.set(s.id, { trips: (last as Work).trips, twice, shared });
     }
   } finally {
     Object.assign(t.ctx, { db, dbRead });
@@ -149,8 +163,11 @@ test('a surface over its budget, sending a statement twice, or sending more as d
     const grows = b.trips > a.trips;
     if (grows && !GROWS[s.id]) over.push(`${s.id}: ${a.trips} trips at 20 items, ${b.trips} at 200`);
     if (!grows && GROWS[s.id]) over.push(`${s.id}: no longer grows; take it off the list`);
+    const shared = [...new Set([...a.shared, ...b.shared])];
+    if (shared.length && !READS_SHARED[s.id]) for (const st of shared) over.push(`${s.id}: reads what every process holds: ${st}`);
+    if (!shared.length && READS_SHARED[s.id]) over.push(`${s.id}: reads nothing every process holds; take it off the list`);
   }
-  for (const id of [...Object.keys(BUDGETS), ...Object.keys(GROWS)]) if (!small.has(id)) over.push(`${id}: no such surface`);
+  for (const id of [...Object.keys(BUDGETS), ...Object.keys(GROWS), ...Object.keys(READS_SHARED)]) if (!small.has(id)) over.push(`${id}: no such surface`);
   expect(over).toEqual([]);
 }, 120_000);
 

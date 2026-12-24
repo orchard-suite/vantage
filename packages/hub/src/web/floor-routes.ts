@@ -8,6 +8,7 @@
  * place, with the same narrowing.
  */
 import { Hono } from 'hono';
+import { kindsIn } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -175,7 +176,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
       for (const s of tree) depth.set(s.id, s.parent && depth.has(s.parent) ? depth.get(s.parent)! + 1 : 0);
       const scopes: Reach[] = await Promise.all(tree.map(async (s) => ({ value: s.id, name: s.name, note: `${s.kind}${s.steward ? `, lead ${s.steward}` : ''}`, depth: depth.get(s.id) ?? 0, ruleLocked: rule(await scopeChain(ctx, p.orgId, s.id)) !== null })));
       const authored = (await accessibleWorkspaces(ctx.db, p)).filter((x) => x.role === 'author');
-      const kindRows = authored.length ? await ctx.dbRead.query<{ address: string; name: string; workspace_id: string }>("select address, name, workspace_id from item_kinds where org_id = $1 and workspace_id = any($2::text[]) and coalesce(root, '') <> 'order' order by address limit 40", [p.orgId, authored.map((x) => x.id)]) : [];
+      const kindRows = authored.length ? (await kindsIn(ctx.dbRead, p.orgId, authored.map((x) => x.id))).filter((k) => (k.definition.root ?? k.definition.base) !== 'order').slice(0, 40) : [];
       const kinds: Reach[] = await Promise.all(kindRows.map(async (k) => ({ value: k.address, name: `${k.name} (${k.address})`, note: authored.find((x) => x.id === k.workspace_id)?.name ?? '', depth: 0, ruleLocked: rule(await chainOf(ctx.dbRead, p.orgId, k.workspace_id)) !== null })));
       input = { agent: w.card, scopes, kinds, today: dayOf() };
     } else {

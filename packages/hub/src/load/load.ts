@@ -6,6 +6,7 @@
  * notes work. Each timing goes to the hourly ledger and, by the minute, to
  * the metrics (VAN-6005).
  */
+import type { Holding } from '../shared/held.ts';
 import { Loader } from './loader.ts';
 import { reasonOf } from './refusals.ts';
 import type { Db } from '../db/db.ts';
@@ -87,6 +88,8 @@ export class Load {
   readonly budgets: Budgets;
   private readonly metrics: LoadMetrics;
   private readonly channels = new Set<string>();
+  /** The facts every request shares, as this process holds them (shared/held.ts). */
+  readonly holding: Holding = new Map();
 
   /** `db` is the database as it is before it is measured, so storing the ledger is never counted in it. */
   constructor(
@@ -185,6 +188,7 @@ export class Load {
   request(): Work {
     const work = newWork('request', 'people', 'anonymous', 'people', this.onWrite);
     work.loader = new Loader();
+    work.holding = this.holding;
     return work;
   }
 

@@ -11,7 +11,8 @@
  * goes down: a surface that needs fewer fails until its budget is lowered,
  * and one raised above main's fails. A surface that sends more as data
  * grows is on `GROWS` with the part that fixes it; nothing is added there,
- * and each part takes its own surface off.
+ * and each part takes its own surface off. A statement that reads only the
+ * facts every process holds fails the same way, with `READS_SHARED`.
  *
  * The two times are read by the speed pass (`scripts/bench/perf/run.ts`)
  * from the hub's own ledger, at one person: the database's own time from
@@ -106,32 +107,40 @@ const at = (trips: number): Budgets => ({ trips, ...EVEN });
 
 /** Each surface's budgets. */
 export const BUDGETS: Readonly<Record<string, Budgets>> = {
-  today: at(15),
-  day: at(6),
-  frame: at(8),
-  inbox: at(33),
-  space: at(11),
-  journal: at(12),
-  item: at(50),
-  schedule: at(26),
-  record: at(23),
-  document: at(11),
-  thumb: at(10),
-  'space-map': at(25),
-  comments: at(4),
-  'item-history': at(14),
-  'mcp-read': at(36),
-  'mcp-find': at(48),
-  'mcp-patch': at(43),
-  'mcp-read-journal': at(7),
-  'api-mine': at(6),
-  'api-item-notes': at(14),
-  'api-item': at(28),
-  'api-text-read': at(30),
-  'api-text-list': at(26),
+  today: at(12),
+  day: at(4),
+  frame: at(5),
+  inbox: at(22),
+  space: at(9),
+  journal: at(5),
+  item: at(41),
+  schedule: at(15),
+  record: at(18),
+  document: at(8),
+  thumb: at(7),
+  'space-map': at(18),
+  comments: at(3),
+  'item-history': at(9),
+  'mcp-read': at(30),
+  'mcp-find': at(40),
+  'mcp-patch': at(39),
+  'mcp-read-journal': at(4),
+  'api-mine': at(5),
+  'api-item-notes': at(9),
+  'api-item': at(22),
+  'api-text-read': at(24),
+  'api-text-list': at(22),
   'session-beat': at(12),
   'session-pulse': at(5),
 };
 
 /** The surfaces that send more as data grows today, each with the part that fixes it. None does. */
 export const GROWS: Readonly<Record<string, string>> = {};
+
+/**
+ * The surfaces that still read a fact every process holds (the kinds, the
+ * scope tree, the spaces, the teams, and the grants, shared/held.ts) from
+ * the database, each with the part that fixes it. Nothing is added here,
+ * and each part takes its own surface off.
+ */
+export const READS_SHARED: Readonly<Record<string, string>> = {};

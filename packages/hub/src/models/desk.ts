@@ -114,7 +114,7 @@ export async function markMoved(db: Db): Promise<void> {
 export async function personPrincipal(db: Db, userId: string): Promise<Principal | undefined> {
   const user = await userById(db, userId);
   if (!user || user.disabled_at) return undefined;
-  return { userId: user.id, orgId: user.org_id, subject: user.subject, ...(user.system_role ? { system: user.system_role } : {}), ...(user.is_reader ? { reader: true as const } : {}), teamIds: await memberTeams(db, user.id), surface: 'worker', via: 'session' };
+  return { userId: user.id, orgId: user.org_id, subject: user.subject, ...(user.system_role ? { system: user.system_role } : {}), ...(user.is_reader ? { reader: true as const } : {}), teamIds: await memberTeams(db, user.id, user.org_id), surface: 'worker', via: 'session' };
 }
 
 /** When the row next changes with no event to tell of it: a mention on it ages off, or the day turns. */

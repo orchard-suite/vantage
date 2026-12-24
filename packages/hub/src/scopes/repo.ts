@@ -4,7 +4,7 @@
  * workspace that named a deleted scope belongs to the whole estate again.
  */
 import { queueRules } from '../jobs/rule-queue.ts';
-import { once } from '../load/loader.ts';
+import { shared } from '../shared/held.ts';
 import type { Db } from '../db/db.ts';
 import { stewardPeople } from '../auth/identity.ts';
 import { silentLogger, type Logger } from '../log.ts';
@@ -85,11 +85,21 @@ export function sortedTopics(t: Readonly<Record<string, TopicGrant>>): Record<st
   return Object.fromEntries(Object.keys(t).sort().map((k) => [k, { ...(t[k]!.owner !== undefined ? { owner: t[k]!.owner } : {}), ...(t[k]!.workspace !== undefined ? { workspace: t[k]!.workspace } : {}), ...(t[k]!.steward !== undefined ? { steward: t[k]!.steward } : {}), ...(t[k]!.name !== undefined ? { name: t[k]!.name } : {}), ...(t[k]!.applies !== undefined ? { applies: t[k]!.applies } : {}) }]));
 }
 
-/** The tree of one origin, parents before children, then by name, with the governance the hub keeps for each scope laid over it (VAN-3091); read once a request. */
+/** A scope as the tree's rows hold it, with the origin that wrote it. */
+export type ScopeOfOrigin = Scope & { readonly origin: ScopeOrigin };
+
+/** Every scope of every origin, by name, as its rows hold it; held while the tree stands still (VAN-3123 point 4). */
+export function scopeRows(db: Db, orgId: string): Promise<readonly ScopeOfOrigin[]> {
+  return shared(db, orgId, ['scopes'], 'scope-rows', async () =>
+    (await db.query<ScopeRow & { origin: ScopeOrigin }>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets, groups, serves, origin from scopes where org_id = $1 order by name, id', [orgId])).map((r) => ({ ...fromRow(r), origin: r.origin })),
+  );
+}
+
+/** The tree of one origin, parents before children, then by name, with the governance the hub keeps for each scope laid over it (VAN-3091). */
 export async function listScopes(db: Db, orgId: string, origin: ScopeOrigin): Promise<Scope[]> {
-  const tree = await once(`scopes\n${orgId}\n${origin}`, ['scopes', 'governance_events'], async () => {
-    const [rows, g] = await Promise.all([db.query<ScopeRow>('select id, name, kind, parent, steward, steward_addresses, facets, url, profile, refused_facets, groups, serves from scopes where org_id = $1 and origin = $2 order by name, id', [orgId, origin]), governanceState(db, orgId)]);
-    return depthFirst(rows.map((r) => withGovernance(fromRow(r), g)));
+  const tree = await shared(db, orgId, ['scopes'], `scopes:${origin}`, async () => {
+    const [rows, g] = await Promise.all([scopeRows(db, orgId), governanceState(db, orgId)]);
+    return depthFirst(rows.filter((r) => r.origin === origin).map(({ origin: _, ...r }) => withGovernance(r, g)));
   });
   return [...tree];
 }
@@ -188,16 +198,36 @@ export async function setWorkspaceScope(db: Db, orgId: string, workspaceId: stri
 
 /** A scope and the scopes above it, nearest first: what a workspace in it inherits from. */
 export async function lineage(db: Db, orgId: string, id: string): Promise<Scope[]> {
-  const g = await governanceState(db, orgId);
-  const all = new Map((await db.query<ScopeRow>('select id, name, kind, parent, steward, facets, url, profile, groups, serves from scopes where org_id = $1', [orgId])).map((r) => [r.id, withGovernance(fromRow(r), g)]));
+  const all = await shared(db, orgId, ['scopes'], 'scope-tree', async () => {
+    const [rows, g] = await Promise.all([scopeRows(db, orgId), governanceState(db, orgId)]);
+    return new Map(rows.map(({ origin: _, ...r }) => [r.id, withGovernance(r, g)]));
+  });
   const out: Scope[] = [];
   for (let at = all.get(id); at && !out.some((s) => s.id === at!.id); at = at.parent ? all.get(at.parent) : undefined) out.push(at);
   return out;
 }
 
+/** Each named scope the tree holds, with every scope under it, from the held tree. */
+export async function scopesUnder(db: Db, orgId: string, roots: readonly string[]): Promise<string[]> {
+  if (!roots.length) return [];
+  const rows = await scopeRows(db, orgId);
+  const kids = new Map<string, string[]>();
+  for (const r of rows) if (r.parent) kids.set(r.parent, [...(kids.get(r.parent) ?? []), r.id]);
+  const held = new Set(rows.map((r) => r.id));
+  const out = new Set<string>();
+  const walk = (id: string): void => {
+    if (out.has(id)) return;
+    out.add(id);
+    for (const k of kids.get(id) ?? []) walk(k);
+  };
+  for (const r of roots) if (held.has(r)) walk(r);
+  return [...out];
+}
+
 /** A scope's name and kind from the tree, for words a person reads; undefined for one the tree does not hold. */
 export async function scopeNamed(db: Db, orgId: string, id: string): Promise<{ readonly name: string; readonly kind: string } | undefined> {
-  return (await db.query<{ name: string; kind: string }>('select name, kind from scopes where org_id = $1 and id = $2', [orgId, id]))[0];
+  const s = (await scopeRows(db, orgId)).find((r) => r.id === id);
+  return s ? { name: s.name, kind: s.kind } : undefined;
 }
 
 /** A scope as a person says it: "Payments, a team". */

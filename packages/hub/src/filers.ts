@@ -9,6 +9,7 @@
  * which a space gets with its first request kind.
  */
 import type { Principal } from './auth/principal.ts';
+import { memberTeams } from './auth/identity.ts';
 import { scopeReaches } from './auth/principal.ts';
 import { randomId } from './crypto.ts';
 import { maybe, type Db } from './db/db.ts';
@@ -52,7 +53,7 @@ export const openDoor = (db: Db, orgId: string, workspaceId: string): Promise<vo
 /** How a person stands in a space, from its owner, its grants, and its filers. */
 export async function standingIn(db: Db, space: Space, userId: string, teamIds?: readonly string[]): Promise<AskerStanding> {
   if (space.owner_user_id === userId) return 'member';
-  const params = [space.id, space.org_id, userId, [...(teamIds ?? (await db.query<{ team_id: string }>('select team_id from team_members where user_id = $1', [userId])).map((r) => r.team_id))]];
+  const params = [space.id, space.org_id, userId, [...(teamIds ?? (await memberTeams(db, userId, space.org_id)))]];
   if (await maybe(db, `select 1 as x from grants where workspace_id = $1 and ${SUBJECT} limit 1`, params)) return 'member';
   return (await maybe(db, `select 1 as x from filers where workspace_id = $1 and ${SUBJECT} limit 1`, params)) ? 'filer' : 'neither';
 }

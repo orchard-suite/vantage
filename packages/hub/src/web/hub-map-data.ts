@@ -19,6 +19,8 @@ import { acts } from '../models/agent-acts.ts';
 import { monthStart } from '../day.ts';
 import { actsByDay, ADMIN_ACTS, health, type Acts, type Health } from './hub-health.ts';
 import { MACHINE, peopleActs, type PersonAct } from './changes-data.ts';
+import { people, spaces } from '../shared/facts.ts';
+import { scopeRows } from '../scopes/repo.ts';
 
 /** A connector whose last run failed. */
 export interface FailedConnector {
@@ -60,34 +62,52 @@ const CHANGES_SHOWN = 8;
 
 const one = async (q: Promise<readonly { readonly n: number }[]>): Promise<number> => (await q)[0]?.n ?? 0;
 
-export async function hubFacts(ctx: AppContext, orgId: string, reader: string, seesAreas: boolean, now = new Date()): Promise<HubFacts> {
+/** Who reads the facts: the whole Control room, or the Inbox's Admin lane, which reads only what can make a need. */
+export type FactsFor = 'map' | 'needs';
+
+const NO_ACTS: Acts = { days: [], imports: 0, apps: 0, hub: 0, since: null };
+
+export async function hubFacts(ctx: AppContext, orgId: string, reader: string, seesAreas: boolean, now = new Date(), wants: FactsFor = 'map'): Promise<HubFacts> {
   const db = ctx.dbRead;
   const week = new Date(now.getTime() - WEEK);
-  const [h, load, actsDays, conns, pubs, g] = await Promise.all([health(db), loadCopy(ctx, orgId, 24).then((c) => c.view), actsByDay(db, orgId, now), orgConnectors(db, orgId), orgPublications(db, orgId), governance(db, orgId, now.getTime())]);
-  const [agents, people, pending, stranded, tokens, forever, idle, installs, failedJobs, notices, sproutPeople, scopeRows, spaces, loose, registries, unpriced, budgetRows, changes, machines] = await Promise.all([
-    one(db.query('select count(*)::int as n from agents where org_id = $1 and revoked_at is null', [orgId])),
-    one(db.query('select count(*)::int as n from users where org_id = $1 and disabled_at is null', [orgId])),
-    one(db.query('select count(*)::int as n from users where org_id = $1 and disabled_at is null and pending_since is not null', [orgId])),
-    one(db.query("select count(*)::int as n from workspaces w join users u on u.id = w.owner_user_id where w.org_id = $1 and w.kind = 'personal' and w.disabled_at is null and u.disabled_at is not null", [orgId])),
-    one(db.query('select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and (expires_at is null or expires_at > now())', [orgId])),
+  const map = wants === 'map';
+  // A count only the map shows; the needs read none of them.
+  const count = (sql: string, params: readonly unknown[]): Promise<number> => (map ? one(db.query(sql, params)) : Promise.resolve(0));
+  const [h, load, actsDays, conns, pubs, g, folk, held, tree] = await Promise.all([
+    health(db),
+    loadCopy(ctx, orgId, 24).then((c) => c.view),
+    map ? actsByDay(db, orgId, now) : NO_ACTS,
+    orgConnectors(db, orgId),
+    orgPublications(db, orgId),
+    governance(db, orgId, now.getTime()),
+    people(db, orgId),
+    spaces(db, orgId),
+    scopeRows(db, orgId),
+  ]);
+  const live = held.rows.filter((w) => !w.disabled_at);
+  const here = [...folk.byId.values()].filter((u) => !u.disabled);
+  // A live personal space whose owner can no longer sign in.
+  const stranded = live.filter((w) => w.kind === 'personal' && w.owner_user_id && folk.byId.get(w.owner_user_id)?.disabled).length;
+  const scopeKinds: Record<string, number> = {};
+  for (const s of tree) scopeKinds[s.kind] = (scopeKinds[s.kind] ?? 0) + 1;
+  const [agents, tokens, forever, idle, installs, failedJobs, notices, sproutPeople, registries, unpriced, budgetSet, changes, machines] = await Promise.all([
+    count('select count(*)::int as n from agents where org_id = $1 and revoked_at is null', [orgId]),
+    count('select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and (expires_at is null or expires_at > now())', [orgId]),
     one(db.query('select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and expires_at is null', [orgId])),
-    one(db.query("select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and (expires_at is null or expires_at > now()) and (last_used_at is null or last_used_at < now() - interval '30 days')", [orgId])),
-    one(db.query('select count(*)::int as n from job_installs where org_id = $1', [orgId])),
-    one(db.query("select count(*)::int as n from job_history where org_id = $1 and state = 'failed' and updated_at >= $2", [orgId, week])),
-    one(db.query('select count(*)::int as n from notifications where org_id = $1 and created_at >= $2', [orgId, week])),
-    one(db.query('select count(distinct user_id)::int as n from sprout_conversations where org_id = $1 and updated_at >= $2', [orgId, monthStart(now)])),
-    db.query<{ kind: string; n: number }>('select kind, count(*)::int as n from scopes where org_id = $1 group by kind', [orgId]),
-    one(db.query('select count(*)::int as n from workspaces where org_id = $1 and disabled_at is null', [orgId])),
-    one(db.query("select count(*)::int as n from workspaces where org_id = $1 and disabled_at is null and scope is null and kind <> 'personal'", [orgId])),
-    one(db.query('select count(*)::int as n from decision_registries where org_id = $1', [orgId])),
+    count("select count(*)::int as n from tokens where org_id = $1 and revoked_at is null and (expires_at is null or expires_at > now()) and (last_used_at is null or last_used_at < now() - interval '30 days')", [orgId]),
+    count('select count(*)::int as n from job_installs where org_id = $1', [orgId]),
+    count("select count(*)::int as n from job_history where org_id = $1 and state = 'failed' and updated_at >= $2", [orgId, week]),
+    count('select count(*)::int as n from notifications where org_id = $1 and created_at >= $2', [orgId, week]),
+    count('select count(distinct user_id)::int as n from sprout_conversations where org_id = $1 and updated_at >= $2', [orgId, monthStart(now)]),
+    count('select count(*)::int as n from decision_registries where org_id = $1', [orgId]),
     one(db.query(`select count(*)::int as n from ${acts('$1')} a where a.type = 'ran' and not a.priced and a.at >= $2`, [orgId, monthStart(now)])),
-    db.query<{ n: number }>('select (select count(*) from budgets where org_id = $1)::int + (select count(*) from outcome_budgets where org_id = $1)::int + (select count(*) from job_installs where org_id = $1 and budget is not null)::int as n', [orgId]),
-    peopleActs(db, orgId, { reader, seesAreas, since: week, whats: ADMIN_ACTS, limit: CHANGES_SHOWN }),
-    one(db.query(`select count(*)::int as n from audit a where a.org_id = $1 and a.at >= $2 and ${MACHINE}`, [orgId, week])),
+    count('select (select count(*) from budgets where org_id = $1)::int + (select count(*) from outcome_budgets where org_id = $1)::int + (select count(*) from job_installs where org_id = $1 and budget is not null)::int as n', [orgId]),
+    map ? peopleActs(db, orgId, { reader, seesAreas, since: week, whats: ADMIN_ACTS, limit: CHANGES_SHOWN }) : { acts: [], more: false },
+    count(`select count(*)::int as n from audit a where a.org_id = $1 and a.at >= $2 and ${MACHINE}`, [orgId, week]),
   ]);
   const byKind: Record<string, number> = {};
   for (const c of conns) byKind[c.connector] = (byKind[c.connector] ?? 0) + 1;
-  const live = conns.filter((c) => c.workspace_live);
+  const running = conns.filter((c) => c.workspace_live);
   return {
     at: now,
     health: h,
@@ -96,23 +116,23 @@ export async function hubFacts(ctx: AppContext, orgId: string, reader: string, s
     connectors: {
       total: conns.length,
       byKind,
-      failed: live
+      failed: running
         .filter((c) => c.last_run?.status === 'failed')
         .map((c) => ({ id: c.id, name: c.name, connector: c.connector, workspace: c.workspace_name, slug: c.workspace_slug, at: c.last_run!.at, error: c.last_run!.error ?? null }))
         .sort((a, b) => a.at.localeCompare(b.at)),
-      waiting: live.filter((c) => c.approval === 'pending').length,
+      waiting: running.filter((c) => c.approval === 'pending').length,
     },
     publications: { total: pubs.length, failed: pubs.filter((x) => x.last_run?.status === 'failed').length, waiting: pubs.filter((x) => x.approval === 'pending').length },
     agents,
-    people: { total: people, pending, stranded },
+    people: { total: here.length, pending: here.filter((u) => u.pending).length, stranded },
     tokens: { total: tokens, forever, idle },
     jobs: { installs, failed: failedJobs },
     notices,
     sprout: { on: chatsOn(await sproutSettings(ctx.db, orgId)), people: sproutPeople },
-    scopes: Object.fromEntries(scopeRows.map((r) => [r.kind, r.n])),
-    workspaces: { total: spaces, loose },
+    scopes: scopeKinds,
+    workspaces: { total: live.length, loose: live.filter((w) => !w.scope && w.kind !== 'personal').length },
     registries,
-    budgets: { set: budgetRows[0]?.n ?? 0, unpriced },
+    budgets: { set: budgetSet, unpriced },
     governance: g,
     changes: { people: changes.acts, machines },
   };

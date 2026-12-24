@@ -8,6 +8,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Principal } from '../auth/principal.ts';
 import type { Loader } from './loader.ts';
+import type { Holding } from '../shared/held.ts';
 
 /** The kinds of work the hub's time is split into; `loops` is the hub's own passes (a timer, a listener, a start-up pass), and `idle` is time spent waiting on purpose (a long poll, a live stream), never counted as the hub's. */
 export type Area = 'people' | 'agents' | 'in' | 'jobs' | 'loops' | 'idle';
@@ -60,6 +61,8 @@ export interface Work {
   nested?: number;
   /** The request's loader (loader.ts): each read it asks for once. A job has none, so a long job reads afresh. */
   loader?: Loader;
+  /** The facts every request shares, as its process holds them (shared/held.ts); a request's alone. */
+  holding?: Holding;
   /** The newest feed position the caller is known to have written: what their browser said they wrote, raised by each event this work writes. A read model a read uses waits for it (VAN-3123). */
   wrote?: number;
   /** Each item the work wrote an event to, and the feed position of its last: a save works their kept facts out before it answers (tracking/item-facts.ts). */

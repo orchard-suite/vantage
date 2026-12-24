@@ -8,8 +8,8 @@
  * program whose tree holds its scope (its own, else its workspace's).
  */
 import { z } from 'zod';
+import { scopeRows } from '../scopes/repo.ts';
 import type { Db } from '../db/db.ts';
-import { once } from '../load/loader.ts';
 
 /** The most items one lineup holds. */
 export const LINEUP_MAX = 500;
@@ -85,8 +85,8 @@ export async function parentsOf(db: Db, orgId: string): Promise<Map<string, stri
 }
 
 export async function treeOf(db: Db, orgId: string): Promise<Tree> {
-  const rows = await once(`scope-tree\n${orgId}`, ['scopes'], () => db.query<{ id: string; parent: string | null; kind: string }>('select id, parent, kind from scopes where org_id = $1', [orgId]));
-  return { parents: new Map(rows.map((r) => [r.id, r.parent])), kinds: new Map(rows.map((r) => [r.id, r.kind])) };
+  const rows = await scopeRows(db, orgId);
+  return { parents: new Map(rows.map((r) => [r.id, r.parent ?? null])), kinds: new Map(rows.map((r) => [r.id, r.kind])) };
 }
 
 /** The kind that marks a program in the tree. */

@@ -16,7 +16,6 @@
  * where the policy keeps agents out.
  */
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
 import { peopleByAddress } from '../auth/people.ts';
 import { normalAddress } from '../auth/address.ts';
@@ -117,7 +116,7 @@ class Names {
 
   owner(workspaceId: string): Promise<string[]> {
     return this.once(`owner:${workspaceId}`, async () => {
-      const id = (await maybe<{ owner_user_id: string | null }>(this.db, 'select owner_user_id from workspaces where id = $1', [workspaceId]))?.owner_user_id;
+      const id = (await workspaceById(this.db, workspaceId))?.owner_user_id;
       return id ? [id] : [];
     });
   }
