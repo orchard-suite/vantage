@@ -219,6 +219,21 @@ export async function bringOver(ctx: AppContext): Promise<number> {
   return rows.length;
 }
 
+/** The lists of a job the hub makes with their first item (VAN-3201): each one's base and name. */
+const JOB_LISTS = { orders: ['order', ORDER_LIST], plans: ['plan', PLAN_LIST], proposals: ['proposal', PROPOSAL_LIST] } as const;
+
+/** The space and the list a name like `<space>/proposals` or `<space>/work/proposals` names, when it names one of those lists. */
+function jobListNamed(name: string): { space: string; list: keyof typeof JOB_LISTS } | null {
+  const m = /^([a-z0-9][a-z0-9-]*)\/(?:work\/)?(orders|proposals|plans)$/.exec(name.trim());
+  return m ? { space: m[1]!, list: m[2] as keyof typeof JOB_LISTS } : null;
+}
+
+/** Why a read of such a list finds no kind before its first item: the hub makes it then, so the reader writes there. */
+export function unmadeList(name: string): string | undefined {
+  const job = jobListNamed(name);
+  return job ? `${job.space} keeps no ${JOB_LISTS[job.list][1]} list yet: the hub makes it with the first item written to ${job.space}/work/${job.list}, so write that item there (VAN-3201)` : undefined;
+}
+
 /**
  * The kind a new item is filed to: the kind the name names, or, for
  * `<space>/orders`, `<space>/proposals`, or `<space>/plans` in a personal
@@ -229,17 +244,17 @@ export async function bringOver(ctx: AppContext): Promise<number> {
  */
 export async function kindToFile(ctx: AppContext, p: Principal, name: string): Promise<KindRow | undefined> {
   const named = await kindNamed(ctx.db, p.orgId, name);
-  const m = named || p.module ? null : /^([a-z0-9][a-z0-9-]*)\/(?:work\/)?(orders|proposals|plans)$/.exec(name.trim());
-  if (!m) return named;
-  const [base, title] = m[2] === 'orders' ? (['order', ORDER_LIST] as const) : m[2] === 'plans' ? (['plan', PLAN_LIST] as const) : (['proposal', PROPOSAL_LIST] as const);
-  const space = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === m[1] && w.role === 'author');
+  const job = named || p.module ? null : jobListNamed(name);
+  if (!job) return named;
+  const [base, title] = JOB_LISTS[job.list];
+  const space = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === job.space && w.role === 'author');
   if (!space) return undefined;
   return ctx.db.transaction(async (tx) => {
     const ws = await maybe<{ id: string; org_id: string; slug: string }>(tx, 'select id, org_id, slug from workspaces where id = $1 and kind = any($2::text[]) and disabled_at is null for update', [space.id, LISTED]);
     if (!ws) return undefined;
     const kept = (await kindsIn(tx, ws.org_id, [ws.id])).find((k) => rootOf(k.definition) === base);
     if (kept) return kept;
-    const kind = await registerBuiltin(tx, ws, base, m[2]!, title);
+    const kind = await registerBuiltin(tx, ws, base, job.list, title);
     if (kind) ctx.log.info('project.space-list', { workspaceId: ws.id, base, address: kind.address });
     return kind;
   });
