@@ -1,18 +1,30 @@
 /**
  * The words a step and a grant share between the agent door and the hub.
- * Why only the person can do a step: their own sign-in, passkey, or
- * account in another system; an act the hub keeps for people; a secret
- * only they hold, which they type on the card and no agent ever sends; or
- * anything else only their hands do. And the acts a person may grant their agents
- * once, which a step of `needs: act` names so its card offers the grant.
+ * A step is only for a presence (ORC-2007, VAN-3188): the person's own
+ * body, their own sign-in or passkey, a secret only they hold (typed on
+ * the card, never sent by an agent), or another human. An act the hub
+ * keeps for people is a step too, since its card grants it. An act a
+ * machine can do that needs only a yes is an approval, and a fact the
+ * person holds is a question with fields; neither is ever a step. And the
+ * acts a person may grant their agents once, which a step of `needs: act`
+ * names so its card offers the grant.
  * And how the hub can tell a step is done by itself (VAN-3188): a step
  * names one place to look and what done reads as there, or says why no
  * machine can see it.
  */
 import { z } from 'zod';
 
-export const STEP_NEEDS = ['sign-in', 'act', 'secret', 'hands'] as const;
+export const STEP_NEEDS = ['body', 'sign-in', 'secret', 'human', 'act'] as const;
 export type StepNeeds = (typeof STEP_NEEDS)[number];
+
+/** A need a step kept before ORC-2007 took the catch-all away: an old step still reads, and none is filed with it. */
+export type HeldStepNeeds = StepNeeds | 'hands';
+
+/** The needs that say why no tool can do the act, so a step of one says why in a line. */
+export const PRESENCE_NEEDS: readonly StepNeeds[] = ['body', 'sign-in', 'human'];
+
+/** Where each kind of need goes when it is not a presence (ORC-2007): what a refusal names. */
+export const NOT_A_STEP = 'A step is only for a presence: the person\'s body, their own sign-in or passkey, a secret only they hold, or another human (ORC-2007). An act a machine can do that needs only their yes is an approval: ask for the run of the Orrery action that does it, and its approval goes to them; with no action for it, ask them a yes or no question (asks yes) and do it yourself on their yes. A fact only they hold, such as names a setting needs, is a question with fields (ask with fields): their answer is the yes, and you write the values. Your own test of what you built is your proof, never a step. Work the item does not need is never asked';
 
 export const GRANT_ACTS = ['fold', 'status', 'undo-run', 'run', 'job', 'reorganize'] as const;
 export type GrantAct = (typeof GRANT_ACTS)[number];
@@ -71,4 +83,4 @@ export const StepCheckSchema = z
 export type StepCheck = z.output<typeof StepCheckSchema>;
 
 /** The step needs the hub sees end by itself, so they carry no check: a secret is typed on the card, and an act a person grants is granted there. */
-export const seenByHub = (s: { readonly needs?: StepNeeds | undefined; readonly act?: GrantAct | undefined }): boolean => s.needs === 'secret' || (s.needs === 'act' && s.act !== undefined);
+export const seenByHub = (s: { readonly needs?: HeldStepNeeds | undefined; readonly act?: GrantAct | undefined }): boolean => s.needs === 'secret' || (s.needs === 'act' && s.act !== undefined);

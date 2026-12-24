@@ -72,14 +72,21 @@ describe("the hub's task", () => {
   };
 
   test('takes each shape the guide documents', () => {
-    const check = { connector: 'ops', path: '/flags/checkout', read: '$.enabled', pass: ['true'], found: 'The checkout flag is on.' };
-    expect(refusals({ steps: [{ title: 'Turn the checkout flag on in the ops console', needs: 'sign-in', check }, { title: 'Publish the status edition', needs: 'act', act: 'status' }] })).toEqual([]);
-    expect(refusals({ steps: [{ title: 'Accept the record', needs: 'act', check: { hub: 'SHOP-2001#status', has: 'accepted', found: 'The record is accepted.' } }] })).toEqual([]);
-    expect(refusals({ steps: [{ title: 'Plug in the key', body: 'The one in the top drawer', needs: 'hands', unseen: 'The key is in a drawer.' }], to: 'team:ops', late: 'The key was found only after the first step' })).toEqual([]);
+    const check = { connector: 'ops', path: '/signed-in', read: '$.signedIn', pass: ['true'], found: 'The console knows the person.' };
+    expect(refusals({ steps: [{ title: 'Sign in to the ops console once', needs: 'sign-in', because: 'The console takes only its own passkey.', blocks: 1, check }, { title: 'Publish the status edition', needs: 'act', act: 'status', blocks: 2 }] })).toEqual([]);
+    expect(refusals({ steps: [{ title: 'Accept the record', needs: 'act', blocks: 1, check: { hub: 'SHOP-2001#status', has: 'accepted', found: 'The record is accepted.' } }] })).toEqual([]);
+    expect(refusals({ steps: [{ title: 'Plug in the key', body: 'The one in the top drawer', needs: 'body', because: 'The key is a device in a drawer.', blocks: 1, unseen: 'The key is in a drawer.' }], to: 'team:ops', late: 'The key was found only after the first step' })).toEqual([]);
+  });
+
+  test('refuses a step of the old catch-all need, and names the path an act or a fact takes instead (ORC-2007)', () => {
+    const said = refusals({ steps: [{ title: 'Turn the checkout flag on', needs: 'hands', blocks: 1, unseen: 'Only the console shows it.' }] });
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain('ask for the run of the Orrery action');
+    expect(said[0]).toContain('a question with fields');
   });
 
   test('refuses a wrong shape once, naming every fault and the shape that passes', () => {
-    for (const wrong of [{ title: 'Plug in the key', body: 'How' }, { steps: [{ title: 'Plug in the key', body: 'How' }] }, { title: 'Plug in the key', steps: [{ title: 'Plug in the key', needs: 'hands' }] }]) {
+    for (const wrong of [{ title: 'Plug in the key', body: 'How' }, { steps: [{ title: 'Plug in the key', body: 'How' }] }, { title: 'Plug in the key', steps: [{ title: 'Plug in the key', needs: 'body' }] }]) {
       const said = refusals(wrong);
       expect(said).toHaveLength(1);
       expect(said[0]).toContain(TASK_SHAPE);

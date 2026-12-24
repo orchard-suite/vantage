@@ -56,6 +56,7 @@ import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { StepList } from './item-steps.tsx';
 import { ItemStartCard } from './item-start-card.tsx';
+import { FieldsQuestion } from './item-fields.tsx';
 
 /** How often the card asks whether its explanation is written, and how many times before it stops asking. */
 const LOOK_MS = 2_000;
@@ -83,6 +84,7 @@ type QuestionProps = { readonly card: AskCard; readonly onDone?: (said: string) 
 
 /** A question on an item, or a Start card, which asks for a press that starts new work rather than an answer. */
 export function ItemQuestion(props: QuestionProps) {
+  if (props.card.fields?.length) return <FieldsQuestion card={props.card} fields={props.card.fields} onDone={props.onDone} />;
   return props.card.start ? <ItemStartCard card={props.card} start={props.card.start} onDone={props.onDone} /> : <AskQuestion {...props} />;
 }
 

@@ -5,7 +5,7 @@
  * hub writes itself also says what led to it, what each answer starts, and
  * what stays stuck with no answer (VAN-0014): the hub holds those facts.
  */
-import type { GrantAct, StepCheck, StepNeeds } from '@vantage/mcp';
+import type { GrantAct, HeldStepNeeds, QuestionField, StepCheck, StepNeeds } from '@vantage/mcp';
 
 /** One choice a question offers (VAN-3142): its label, a line that says what it does and costs, and whether it is the asker's pick. */
 export interface Choice {
@@ -21,12 +21,14 @@ export interface Choice {
 }
 
 /**
- * The three things an agent may ask a person (VAN-3186 point 3): a ruling
- * where the work clashes with a record, a choice between two answers that
- * are each the best, or a step only the person can do. Leave to start or
- * go on, and where a thing is filed, are the agent's to settle.
+ * The things an agent may ask a person (VAN-3186 point 3, ORC-2007): a
+ * ruling where the work clashes with a record, a choice between two answers
+ * that are each the best, a fact only the person holds (yours, in words or
+ * fields), or their yes to an act the agent can do and a rule keeps the
+ * choice of for them, with no action to ask a run of (yes). Leave to start
+ * or go on, and where a thing is filed, are the agent's to settle.
  */
-export const ASKS = ['ruling', 'choice', 'yours'] as const;
+export const ASKS = ['ruling', 'choice', 'yours', 'yes'] as const;
 export type Asks = (typeof ASKS)[number];
 
 /**
@@ -58,8 +60,14 @@ export interface QuestionShape {
   readonly words?: true;
   /** It is a step the person does (VAN-3188): its one choice says they did it, and words say why they cannot. */
   readonly step?: true;
-  /** On a step: why only the person can do it. */
-  readonly needs?: StepNeeds;
+  /** On a step: which presence it needs. A step from before ORC-2007 may still say hands. */
+  readonly needs?: HeldStepNeeds;
+  /** On a step of the body, a sign-in, or another human: why no tool can do the act. */
+  readonly because?: string;
+  /** On a step: the Done when line it blocks, by its number. */
+  readonly blocks?: number;
+  /** A question that asks for values (ORC-2007 point 3): the fields its one card takes. Sending them is the yes. */
+  readonly fields?: readonly QuestionField[];
   /** On a step that is an act the hub keeps for people: the act, when a person may grant it to their agents, so its card offers the grant. */
   readonly act?: GrantAct;
   /** On a step a run asks after its person already did an earlier step it asked on the item: why it was not known at the start. */
@@ -82,6 +90,9 @@ export interface QuestionShape {
 
 /** The one choice a step offers: the person did it. */
 export const STEP_DONE = 'I did it';
+
+/** The way out every step offers (VAN-3188 point 6): the person ends it with no act, the work goes on, and it counts against whoever wrote it. */
+export const STEP_NOT_NEEDED = 'Not needed';
 
 /** The answer the hub gives a step its check passed: nobody pressed anything. */
 export const STEP_FOUND = 'The hub found it done';
@@ -118,7 +129,7 @@ export const stepCheckName = (questionId: string): string => `${STEP_CHECK}${que
 export const stepOfCheck = (name: string): string | undefined => (name.startsWith(STEP_CHECK) ? name.slice(STEP_CHECK.length) : undefined);
 
 /** The shape of a step a person does for the item (VAN-3188): a card on the work it blocks, ended by its one choice. */
-export const stepShape = (key: string, s: { readonly needs?: StepNeeds; readonly act?: GrantAct; readonly late?: string; readonly check?: StepCheck; readonly unseen?: string; readonly watch?: readonly string[] } = {}): QuestionShape => ({ header: 'A step for you', why: `${key} goes on when you have done this.`, choices: [{ label: STEP_DONE, line: 'It is done. What waits on it goes on.' }], asks: 'yours', step: true, ...(s.needs ? { needs: s.needs } : {}), ...(s.act ? { act: s.act } : {}), ...(s.late ? { late: s.late } : {}), ...(s.check ? { check: s.check } : {}), ...(s.unseen ? { unseen: s.unseen } : {}), ...(s.watch?.length ? { watch: s.watch } : {}) });
+export const stepShape = (key: string, s: { readonly needs?: StepNeeds; readonly act?: GrantAct; readonly late?: string; readonly check?: StepCheck; readonly unseen?: string; readonly watch?: readonly string[]; readonly because?: string; readonly blocks?: number } = {}): QuestionShape => ({ header: 'A step for you', why: `${key} goes on when you have done this.`, choices: [{ label: STEP_DONE, line: 'It is done. What waits on it goes on.' }, { label: STEP_NOT_NEEDED, line: 'Ends it with nothing done. The work goes on, and it counts against whoever asked.' }], asks: 'yours', step: true, ...(s.needs ? { needs: s.needs } : {}), ...(s.act ? { act: s.act } : {}), ...(s.late ? { late: s.late } : {}), ...(s.check ? { check: s.check } : {}), ...(s.unseen ? { unseen: s.unseen } : {}), ...(s.watch?.length ? { watch: s.watch } : {}), ...(s.because ? { because: s.because } : {}), ...(s.blocks ? { blocks: s.blocks } : {}) });
 
 /** A choice of a question the hub writes: it always says what picking it starts. */
 export type HubChoice = Choice & { readonly then: string };
@@ -140,7 +151,7 @@ export interface HubQuestion {
 }
 
 /** The shape's fields an event carries, with none it leaves out. */
-export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.start ? { start: d.start } : {}) });
+export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.start ? { start: d.start } : {}) });
 
 /** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
 export function questionLine(q: QuestionShape & { readonly text: string; readonly options?: readonly string[] }): string {

@@ -71,7 +71,7 @@ async function seeded() {
 describe('a stage names a check, and its answer walks the item (VAN-3063)', () => {
   test('an item reported done is handed to the check, a pass moves it on, and every answer is an event with what it read', async () => {
     const { t, me, push, answer, served, state } = await seeded();
-    await put(t.ctx, me.principal, { kind: 'QA', title: 'Checkout takes a gift card' }, 'r1');
+    await put(t.ctx, me.principal, { kind: 'QA', title: 'Checkout takes a gift card', body: '## Done when\n- The build host builds.' }, 'r1');
     await push('a', '2026-11-01T10:00:00Z');
     // Nothing waits on the check while the work is not done.
     expect(await served()).toEqual([]);
@@ -100,7 +100,7 @@ describe('a stage names a check, and its answer walks the item (VAN-3063)', () =
 
   test('an answer for an item or a check the hub does not have is the run\'s warning, and changes nothing', async () => {
     const { t, me, answer } = await seeded();
-    await put(t.ctx, me.principal, { kind: 'QA', title: 'Refunds go back to the card' }, 'r1');
+    await put(t.ctx, me.principal, { kind: 'QA', title: 'Refunds go back to the card', body: '## Done when\n- The build host builds.' }, 'r1');
     expect(await answer(true, 'passed', 'AUTH-9')).toContain('check signoff answered for AUTH-9, which no item is');
     expect(await answer(true, 'passed', 'AUTH-1', 'smoke')).toContain('check smoke answered for AUTH-1, whose kind declares no such check');
     expect((await t.ctx.db.query("select 1 from item_events where type = 'checked'")).length).toBe(0);
@@ -111,8 +111,8 @@ describe('a stage names a check, and its answer walks the item (VAN-3063)', () =
 describe('a step names a check, and the connector it names ends it (VAN-3188)', () => {
   test('an open step is handed to its connector on every run, a pass ends it as the hub, and an answer that says the same again is kept once', async () => {
     const { t, me, answer, served } = await seeded();
-    await put(t.ctx, me.principal, { kind: 'QA', title: 'Checkout takes a gift card', owner: 'me' }, 'r1');
-    await fileStep(t.ctx, me.principal, 'AUTH-1', { steps: [{ title: 'Turn the checkout flag on in the ops console', needs: 'sign-in', check: { connector: 'qa', path: '/flags/checkout', read: '$.enabled', pass: ['true'], found: 'The checkout flag is on.' } }] }, 's1');
+    await put(t.ctx, me.principal, { kind: 'QA', title: 'Checkout takes a gift card', body: '## Done when\n- The build host builds.', owner: 'me' }, 'r1');
+    await fileStep(t.ctx, me.principal, 'AUTH-1', { steps: [{ title: 'Turn the checkout flag on in the ops console', needs: 'sign-in', because: 'No tool signs in there as them.', blocks: 1, check: { connector: 'qa', path: '/flags/checkout', read: '$.enabled', pass: ['true'], found: 'The checkout flag is on.' } }] }, 's1');
     const open = async () => (await findItem(t.ctx, me.principal, 'AUTH-1')).item.questions;
     const name = `step:${(await open())[0]!.id}`;
     expect(await served()).toEqual([{ item: 'AUTH-1', check: name, path: '/flags/checkout', method: 'GET', read: '$.enabled', pass: ['true'], timeout: 10 }]);

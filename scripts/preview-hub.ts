@@ -146,7 +146,7 @@ async function seed(t: TestApp): Promise<void> {
   for (const [i, title] of TITLES.entries()) {
     // The three that will ask Ada a question are hers.
     const owner = i >= 24 && i < 27 ? ada : owners[i % owners.length]!;
-    const r = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title, owner: owner.email, labels: { size: ['S', 'M', 'L', 'XL'][i % 4], horizon: ['now', 'next', 'later'][i % 3] } })) as { key: string };
+    const r = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title, owner: owner.email, ...(i === 4 ? { body: '## Done when\n- The build host draws the diagrams.' } : {}), labels: { size: ['S', 'M', 'L', 'XL'][i % 4], horizon: ['now', 'next', 'later'][i % 3] } })) as { key: string };
     keys.push(r.key);
   }
   // A kind of delivery parts under the roadmap's items, so the tree and the parts counts have something to show.
@@ -168,7 +168,7 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, holders[0]!.headers, 'POST', `/items/${keys[24]}/move`, { ask: `**${questions[0]}**`, header: 'Keep the old lines?', why: 'The handover is half done, and the next step differs for each answer.', asks: 'choice', choices: [{ label: 'Keep them', line: 'The team sees the old lines until it writes its own.', pick: true, because: 'A page with no lines reads as broken.' }, { label: 'Drop them', line: 'The topic starts empty for the new team.' }, { label: 'Keep them a month', line: 'The old lines show for 30 days, then go.' }] });
   for (let i = 25; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24], header: 'A question for you', why: 'The work waits on the answer.', words: true, asks: 'yours' });
   // A step only Ada can do, as a card on the work it blocks (VAN-3188).
-  await fileStep(t.ctx, ada.principal, keys[4]!, { steps: [{ title: 'Sign in to the diagram store on the build host', body: 'Open the build host, run the sign-in command, and finish the prompt in your browser.', needs: 'sign-in', unseen: 'Only the build host knows who is signed in.' }] }, crypto.randomUUID());
+  await fileStep(t.ctx, ada.principal, keys[4]!, { steps: [{ title: 'Sign in to the diagram store on the build host', body: 'Open the build host, run the sign-in command, and finish the prompt in your browser.', needs: 'sign-in', because: 'No tool signs in there as them.', blocks: 1, unseen: 'Only the build host knows who is signed in.' }] }, crypto.randomUUID());
   for (let i = 27; i < 32; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'done' });
   for (let i = 32; i < 34; i++) await call(t, ada.headers, 'POST', `/items/${keys[i]}/move`, { to: 'dropped', note: 'Folded into a larger item.' });
   for (const k of partKeys.slice(0, 3)) await start(k, ada);

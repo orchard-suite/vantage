@@ -8,6 +8,7 @@
  * person only when the agent asks them to act, by a move that waits on them
  * or a question (VAN-3137).
  */
+import { valuesLine } from '@vantage/mcp';
 import { BUILT_IN_ROLES, type JobAct } from '@vantage/model';
 import { rootOf, stateOf, takesBack, type KindDef } from './kinds.ts';
 import { jobHere, movesOnFirst, namesWork, personBarred, shapedMoves, type Members } from './gate.ts';
@@ -271,7 +272,7 @@ function eventNotices(input: NoticeInput): Notice[] {
     case 'answered': {
       // An answer tells whoever asked, the item's holders, and its watchers, so the work goes on.
       const q = before?.questions.find((x) => x.id === data.asked);
-      const said = [data.answer ?? data.picks?.join(', '), data.text].filter(Boolean).join(': ');
+      const said = [data.answer ?? data.picks?.join(', '), data.text, data.values ? valuesLine(q?.fields, data.values) : undefined].filter(Boolean).join(': ');
       out.push({ kind: 'answered', to: [...(q?.by ? [q.by] : []), ...after.holders, ...(after.claim ? [after.claim.userId] : []), ...after.watchers], title: data.answer === STEP_FOUND ? `The hub found a step done on ${k}: ${title}` : `${by} answered on ${k}: ${title}`, text: clip(data.answer === STEP_FOUND ? (data.text ?? STEP_FOUND) : said || 'The question on it is answered.') });
       if (data.text) mention(data.text);
       break;

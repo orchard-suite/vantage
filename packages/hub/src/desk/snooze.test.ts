@@ -88,7 +88,7 @@ describe('snooze', () => {
 
   test('a question to the person and a task given to them wake it early; a note does not', async () => {
     const { t, ada, session, desk, snoozed } = await seeded();
-    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', owner: 'me' }, 'p2');
+    await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', body: '## Done when\n- The build host builds.', owner: 'me' }, 'p2');
     await claim(t.ctx, session, 'ADA-2', undefined, 'c1');
     await snooze(t.ctx, ada.principal, 'ADA-2', 'Next week');
     await t.json('/api/v1/items/ADA-2/notes', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ text: 'Halfway there.' }) });
@@ -98,7 +98,7 @@ describe('snooze', () => {
     expect(await desk()).toContain('ADA-2');
     await t.json('/api/v1/items/ADA-2/withdraw', { method: 'POST', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ note: 'Settled.' }) });
     await snooze(t.ctx, ada.principal, 'ADA-2', 'Next week');
-    await fileStep(t.ctx, session, 'ADA-2', { steps: [{ title: 'Swap the disk', needs: 'hands', unseen: 'The disk is in the rack.' }] }, 's1');
+    await fileStep(t.ctx, session, 'ADA-2', { steps: [{ title: 'Swap the disk', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen: 'The disk is in the rack.' }] }, 's1');
     expect(await snoozed()).toEqual([]);
   });
 

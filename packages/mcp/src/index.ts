@@ -23,4 +23,5 @@ export { WORKSPACE_ICONS, iconFormatOf, type IconFormat } from './icon-tool.ts';
 export * from './import-answer.ts';
 export { leftReason, type LeftAnswer } from './left.ts';
 export { APPS, machineName, seatOf, type App, type Seat } from './seat.ts';
-export { GRANT_ACTS, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, StepWatchSchema, seenByHub, type GrantAct, type StepCheck, type StepNeeds } from './steps.ts';
+export { GRANT_ACTS, NOT_A_STEP, PRESENCE_NEEDS, STEP_LINE_MAX, STEP_NEEDS, STEPS_MAX, StepCheckSchema, StepWatchSchema, seenByHub, type GrantAct, type HeldStepNeeds, type StepCheck, type StepNeeds } from './steps.ts';
+export { FIELD_KINDS, FIELDS_MAX, FIELDS_SEND, FIELD_VALUE_MAX, QuestionFieldSchema, QuestionFieldsSchema, fieldValues, valuesLine, type FieldKind, type QuestionField } from './ask-fields.ts';

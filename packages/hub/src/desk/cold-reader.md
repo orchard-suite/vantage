@@ -77,6 +77,13 @@ A choice whose effect is not said fails point 3 even when its label
 seems plain. A question with an empty box
 where its answers could be listed (people, items, dates, yes or no)
 fails point 5: the reader cannot know what a typed word would do.
+A step that hands the reader an act a computer can do fails, however
+clear it is: turning a setting or a flag on in a console, restarting
+something, running a command, or copying values from one place to
+another. A step is only for what the reader alone can give: their body,
+their own sign-in or secret, or another human (ORC-2007). Name the act:
+it should have reached them as one press, an approval of the run that
+does it, or a question whose answer is the values.
 
 ## Judging a page
 

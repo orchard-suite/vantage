@@ -40,6 +40,8 @@ export function needOf(row: Pick<DeskRow, 'form' | 'who' | 'lane'>, q?: Pick<Ite
       if (q?.asks === 'ruling') return 'ruling';
       if (q?.asks === 'choice') return 'choice';
       if (q?.asks === 'yours' || q?.step) return 'step';
+      // A yes is an OK a rule keeps for the person, the act itself the agent's (ORC-2007).
+      if (q?.asks === 'yes') return 'gate';
       return row.who.kind === 'person' ? 'person' : q && !q.asks && row.who.kind === 'agent' ? 'unsorted' : 'gate';
     case 'task':
       return 'step';

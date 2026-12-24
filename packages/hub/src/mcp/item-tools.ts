@@ -3,6 +3,8 @@
  * action commits alone through the tracking verbs every door calls, with a
  * key the door makes when the caller brings none, and answers one line.
  */
+import type { QuestionField } from '@vantage/mcp';
+import type { Asks } from '../tracking/question-shape.ts';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { snooze, unsnooze } from '../desk/snooze.ts';
 import { ITEM, LEASE, QUEUE, WORK_IMPORT, importText } from '@vantage/mcp';
@@ -89,7 +91,9 @@ interface Action {
   readonly choices?: { readonly label: string; readonly line: string; readonly pick?: boolean | undefined; readonly because?: string | undefined }[] | undefined;
   readonly multi?: boolean | undefined;
   readonly words?: boolean | undefined;
-  readonly asks?: 'ruling' | 'choice' | 'yours' | undefined;
+  readonly fields?: readonly QuestionField[] | undefined;
+  readonly send?: string | undefined;
+  readonly asks?: Asks | undefined;
   readonly reword?: string | true | undefined;
   readonly explain?: boolean | string | undefined;
   readonly withdraw?: { readonly note: string; readonly question?: string | undefined; readonly done?: boolean | undefined } | undefined;
@@ -242,7 +246,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
       return finish(ctx, p, a.item, { move: f.move, run: { summary: f.summary, proof: f.proof ?? [], ...(f.handoff !== undefined ? { handoff: f.handoff } : {}), ...(f.seconds !== undefined ? { seconds: f.seconds } : {}), ...(cost ? { cost } : {}) } }, key);
     }
     case 'ask':
-      return ask(ctx, p, a.item, a.ask!, key, { header: a.header, why: a.why, choices: a.choices, multi: a.multi, words: a.words, asks: a.asks, reword: a.reword, explain: a.explain, work: a.work });
+      return ask(ctx, p, a.item, a.ask!, key, { header: a.header, why: a.why, choices: a.choices, multi: a.multi, words: a.words, fields: a.fields, send: a.send, asks: a.asks, reword: a.reword, explain: a.explain, work: a.work });
     case 'withdraw':
       return withdrawQuestion(ctx, p, a.item, a.withdraw!, key);
     case 'task':

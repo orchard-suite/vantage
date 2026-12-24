@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { needOf } from './cards.ts';
 import { fateOf } from './lives.ts';
 import { metricOf, turnsOf, type Day } from './read.ts';
+import { frictionText } from './text.ts';
 
 const day = (d: string, filed: number, sameDay = 0): Day => ({ day: d, cards: null, typed: 0, chat: null, items: {}, steps: {}, stepsEnded: {}, stepsSeen: {}, filed, sameDay, runs: { finished: 0, stopped: 0, restarted: 0, sentBack: 0 }, raw: {} });
 const days = [day('2026-12-10', 30), day('2026-12-11', 30), day('2026-12-12', 30), day('2026-12-13', 30), day('2026-12-14', 60), day('2026-12-15', 60), day('2026-12-16', 1)];
@@ -21,8 +22,8 @@ describe('a number that turns the wrong way after a release', () => {
 
 describe('what a card asks', () => {
   test('a question follows the asks its agent named, and an old one from an agent is unsorted, never a gate', () => {
-    const q = (asks?: 'ruling' | 'choice' | 'yours', step?: boolean) => needOf({ form: 'question', lane: 'answer', who: { kind: 'agent', name: 'shop-agent', live: true } }, { ...(asks ? { asks } : {}), ...(step ? { step } : {}) });
-    expect([q('ruling'), q('choice'), q('yours'), q(undefined, true), q()]).toEqual(['ruling', 'choice', 'step', 'step', 'unsorted']);
+    const q = (asks?: 'ruling' | 'choice' | 'yours' | 'yes', step?: boolean) => needOf({ form: 'question', lane: 'answer', who: { kind: 'agent', name: 'shop-agent', live: true } }, { ...(asks ? { asks } : {}), ...(step ? { step } : {}) });
+    expect([q('ruling'), q('choice'), q('yours'), q(undefined, true), q(), q('yes')]).toEqual(['ruling', 'choice', 'step', 'step', 'unsorted', 'gate']);
   });
 });
 
@@ -37,6 +38,14 @@ test("a card's ending is its person's only when they or their own agent made it,
     { fate: 'hub', how: 'moved' },
     { fate: 'hub', how: 'moved' },
   ]);
+});
+
+test('steps show by what they needed, and one ended as not needed counts as a miss', () => {
+  const s: Parameters<typeof frictionText>[0] = { zone: 'UTC', today: '2026-12-16', releases: [], turned: [], kinds: [], days: [{ ...day('2026-12-15', 0), steps: { body: 2, 'sign-in': 1, hands: 1 }, stepsEnded: { did: 1, 'not-needed': 2 } }] };
+  const text = frictionText(s, null);
+  expect(text).toContain('## Steps by what they needed');
+  expect(text).toContain('- your body, being there: 2\n- your own sign-in: 1\n- hands (before ORC-2007): 1');
+  expect(text).toContain('you ended 2 as not needed');
 });
 
 test("questions the hub asks itself stay out of the agents' rate", () => {
