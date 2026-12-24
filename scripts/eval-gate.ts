@@ -9,9 +9,13 @@
  * A fault of the machinery is never a score. A run stopped by the Claude
  * usage limit, an overloaded or failed API call, a process that could not
  * start, a hub the eval hub could not seed, or a grader whose judge call
- * threw counts as none, and its case runs again. A fault on that
- * second look, or a suite cut short, stops the judge before it judges
- * anything: no case fails and no score is kept.
+ * threw counts as none, and its case runs again. A fault of a plugin
+ * case on that second look, or a plugin suite cut short, stops the judge
+ * before it judges anything: no case fails and no score is kept. A case of
+ * the hub's own (Sprout's, the cold reader's) holds nothing agents load, so
+ * its fault never stops the judge, even a crash of its whole suite: a case
+ * of its that finished no run is not judged, and the rest are. A judge that
+ * stops still says what its runs cost.
  *
  * Two suites, and no stand-in hub in either. Each run of a case in evals/
  * gets a real hub of its own from the eval hub (scripts/eval-hub.ts), which
@@ -145,8 +149,8 @@ export function cutShort(result: Aggregate): string | undefined {
  * through `again`, and its new runs join the ones that finished; with no
  * `again`, or a fault on that second look, the gate stops. A case `spared`
  * names, one of the hub's own that holds no plugin version (VAN-5047), never
- * stops it: it is judged on the runs it finished, none when it finished
- * none, and so stays low and files its own work.
+ * stops it: it is judged on the runs it finished, and one that finished
+ * none is not judged at all, since a fault is never a score.
  */
 export function settle(outcomes: readonly Outcome[], again?: (name: string) => Outcome, spared: (name: string) => boolean = () => false): CaseRuns[] {
   const runs = outcomes.flatMap((o) => o.runs);
@@ -156,12 +160,12 @@ export function settle(outcomes: readonly Outcome[], again?: (name: string) => O
   if (!again) {
     const hard = faults.filter((f) => !spared(f.name));
     if (hard.length) throw new Fault(hard.map((f) => `${f.name} ${f.why}`));
-    console.log(`\neval gate: the machinery broke a run of ${names.join(', ')} again; the hub's own cases hold nothing agents load, so ${names.length === 1 ? 'it is' : 'they are'} judged on the runs ${names.length === 1 ? 'it' : 'they'} finished\n`);
-    return [...runs, ...names.filter((n) => !runs.some((r) => r.name === n)).map((name) => ({ name, scores: [] }))];
+    console.log(`\neval gate: the machinery broke a run of ${names.join(', ')} again; the hub's own cases hold nothing agents load, so ${names.length === 1 ? 'it is' : 'they are'} judged on the runs ${names.length === 1 ? 'it' : 'they'} finished, and one that finished none is not judged\n`);
+    return runs.filter((r) => r.scores.length || !names.includes(r.name));
   }
   console.log(`\neval gate: the machinery broke a run of ${names.join(', ')}; it counts as none, and ${names.length === 1 ? 'that case runs' : 'those cases run'} ${RUNS} more times\n`);
   const later = settle(names.map(again), undefined, spared);
-  return [...pooled(runs, later), ...later.filter((l) => !runs.some((r) => r.name === l.name))];
+  return [...pooled(runs, later), ...later.filter((l) => !runs.some((r) => r.name === l.name))].filter((r) => r.scores.length || !names.includes(r.name) || !spared(r.name));
 }
 
 /** The score a case must reach: its baseline less the margin, never under the floor; the floor alone for a case with no scores yet. */
@@ -217,9 +221,12 @@ export function ownScores(): Baseline | undefined {
   }
 }
 
-/** A fault of the machinery: the gate stops on it without judging a case. */
+/** A fault of the machinery: the gate stops on it without judging a case, and says what the runs before it cost. */
 export class Fault extends Error {
-  constructor(readonly faults: readonly string[]) {
+  constructor(
+    readonly faults: readonly string[],
+    readonly usd = 0,
+  ) {
     super(faults.join('; '));
   }
 }
@@ -364,9 +371,9 @@ function evaluate(tree: string, suite: Suite, only?: string): Outcome {
     }
     const result = JSON.parse(text) as Aggregate;
     const short = cutShort(result);
-    if (short) throw new Fault([short]);
+    if (short) throw new Fault([short], costOf(result));
     // A run whose hub went away mid-way scores low for no fault of its skill, so nothing it scored is kept.
-    if (suite.ready && !answers(`http://127.0.0.1:${env[EVAL_HUB_PORT_ENV]}${suite.ready}`)) throw new Fault([`what runs beside the ${suite.dir} run (${suite.beside?.join(' ')}) stopped before the run ended`]);
+    if (suite.ready && !answers(`http://127.0.0.1:${env[EVAL_HUB_PORT_ENV]}${suite.ready}`)) throw new Fault([`what runs beside the ${suite.dir} run (${suite.beside?.join(' ')}) stopped before the run ended`], costOf(result));
     const lost = suite.lost ? (JSON.parse(Bun.spawnSync(['curl', '-s', `http://127.0.0.1:${env[EVAL_HUB_PORT_ENV]}${suite.lost}`]).stdout.toString()) as RunFault[]) : [];
     // A run that lost its hub scored low for no fault of its skill, and nothing says which run it was: none of its case's scores is kept.
     const runs = runsOf(result).map((c) => (lost.some((l) => l.name === c.name) ? { ...c, scores: [] } : c));
@@ -407,10 +414,33 @@ export interface Judged {
 export function judged(tree: string, takes: readonly Take[], baseline: Baseline): Judged {
   let usd = 0;
   const run = (suite: Suite, only?: string): Outcome => {
-    const outcome = evaluate(tree, suite, only);
-    usd += outcome.usd ?? 0;
-    return outcome;
+    try {
+      const outcome = evaluate(tree, suite, only);
+      usd += outcome.usd ?? 0;
+      return outcome;
+    } catch (e) {
+      if (!(e instanceof Fault)) throw e;
+      usd += e.usd;
+      if (suite.runner === 'harness') throw new Fault(e.faults, usd);
+      // A suite of the hub's own that crashed whole holds nothing agents load: each case it was to judge counts the crash as a broken run.
+      const names = only ? [only] : ownCases(tree, suite);
+      return { runs: [], faults: names.map((name) => ({ name, why: e.faults.join('; ') })) };
+    }
   };
+  try {
+    return judgedBy(tree, takes, baseline, run, () => usd);
+  } catch (e) {
+    if (e instanceof Fault && e.usd < usd) throw new Fault(e.faults, usd);
+    throw e;
+  }
+}
+
+/** The cases of a suite of the hub's own, one file each. */
+function ownCases(tree: string, suite: Suite): string[] {
+  return readdirSync(join(tree, suite.dir)).filter((f) => f.endsWith('.ts') && f !== 'index.ts' && !f.endsWith('.test.ts')).map((f) => f.slice(0, -3));
+}
+
+function judgedBy(tree: string, takes: readonly Take[], baseline: Baseline, run: (suite: Suite, only?: string) => Outcome, spent: () => number): Judged {
   const again = (name: string): Outcome => run(suiteOf(tree, name), name);
   const outcomes = takes.flatMap((take) => {
     if (!take.cases) return [run(take.suite)];
@@ -424,7 +454,7 @@ export function judged(tree: string, takes: readonly Take[], baseline: Baseline)
   const low = judge(first, baseline).filter((v) => !v.ok).map((v) => v.name);
   if (low.length) console.log(`\neval gate: ${low.join(', ')} scored under its bar; running ${low.length === 1 ? 'it' : 'them'} ${RUNS} more times\n`);
   const verdicts = judge(low.length ? pooled(first, settle(low.map(again), undefined, spared)) : first, baseline);
-  return { verdicts, usd };
+  return { verdicts, usd: spent() };
 }
 
 /** Copies a tree's reports into a folder a person can open. */

@@ -11,10 +11,12 @@ check:
 # The evals judge the plugin agents load, and never a landing (VAN-5047,
 # VAN-5061): they call a model with the runner's own Claude credential,
 # which CI does not hold, and a landing calls no model. Once a day the
-# runner's machine judges main as it stands, whoever landed and however
-# (`make eval-schedule` installs that schedule, scripts/eval-schedule.ts);
-# `make evals` judges this checkout by hand, and moves nothing. Both go
-# through scripts/eval-run.ts.
+# runner's machine judges main as it stands, whoever landed and however,
+# and again within the hour when a fix lands while a case holds, judging
+# only the held cases and what changed since (`make eval-schedule`
+# installs that schedule, scripts/eval-schedule.ts). A builder never
+# starts or waits on a run of main. `make evals` judges this checkout by
+# hand, and moves nothing. Both go through scripts/eval-run.ts.
 #
 # A run judges only the cases a change touches (scripts/eval-pick.ts): a
 # changed case, the cases that load a changed skill, the cases whose seed
@@ -34,9 +36,9 @@ check:
 # again before it fails it (VAN-5014). On a pass it keeps the scores on this
 # machine, outside the tree; evals/baseline.json seeds a case this machine
 # has no scores for. A run the machinery broke (a usage limit, a failed
-# judge call, a hub that could not be seeded) counts as none and its case runs again; a fault on that second
-# look, or a suite cut short, stops the run before it judges a case, with
-# exit 75. One run works on a machine at a time: a second waits for the
+# judge call, a hub that could not be seeded) counts as none and its case runs again; a plugin case's fault on that second
+# look, or a plugin suite cut short, stops the run before it judges a case, with
+# exit 75. A fault of the hub's own cases never stops it, and every run keeps what it spent. One run works on a machine at a time: a second waits for the
 # first to end, so no case is scored under another run's load.
 #
 # A pass moves the branch `evaluated`, which agents load, to the newest
@@ -47,8 +49,8 @@ check:
 evals:
 	@bun scripts/eval-run.ts $(CASES)
 
-# The daily eval run of main, on the runner's machine (VAN-5061).
-# `make eval-schedule NOW=1` also starts a run now.
+# The eval run's schedule on the runner's machine, which asks each hour for a run of main that is due (VAN-5061).
+# `make eval-schedule NOW=1` also asks now.
 eval-schedule:
 	@bun scripts/eval-schedule.ts $(if $(NOW),--now)
 

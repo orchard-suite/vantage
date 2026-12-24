@@ -2,14 +2,19 @@
  * An eval run (VAN-5047, VAN-5061). The evals judge the plugin agents load,
  * once a day on main, and never as part of a landing.
  *
- *   bun scripts/eval-run.ts --main              start a run of main as it stands, and return at once; the daily schedule runs this
+ *   bun scripts/eval-run.ts --main              start a run of main when one is due, and return at once; the schedule runs this each hour
  *   bun scripts/eval-run.ts --after <commit> <git dir>   that run, in a tree of the commit it judges
  *   bun scripts/eval-run.ts [--all] [case ...]  by hand: judge what this tree changed; it moves nothing
  *
  * A run judges main with main's own code: the checkout that starts it only
  * exports the tree and starts the run in it. Whoever landed, and however,
  * the next run judges all that landed since the last pass, once
- * (eval-schedule.ts installs the schedule). The run waits
+ * (eval-schedule.ts installs the schedule). A run of main is due once a
+ * day, and again whenever a change to what the plugin carries lands while
+ * a case holds: that run judges only the held cases and what changed since
+ * they fell, so a fix frees the branch within the hour, with nobody
+ * starting it. A run that is not due starts nothing, so nobody waits on a
+ * run they started by hand. A run keeps the machine awake. The run waits
  * for its turn (one judge works on a machine at a time), reads which eval
  * inputs changed since the last commit that passed, and picks the cases
  * that change touches (eval-pick.ts). Nothing picked passes with no model
@@ -18,7 +23,7 @@
  * proposes one work item to the roadmap vantage.yaml names: the run works
  * by itself, so the hub takes its work only as a proposal (VAN-3201). A fault of the machinery
  * changes nothing: the run exits 75, and the next run judges the same
- * change. A case of the hub's own (its pages, Sprout) that stays low holds
+ * change, and the run keeps what it spent. A case of the hub's own (its pages, Sprout) that stays low holds
  * nothing agents load, since the plugin carries none of it: it proposes
  * one work item of its own, kept while it stays low, and `passed` moves.
  *
@@ -38,11 +43,11 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { build, Fault, FAULT_EXIT, historyOf, judged, keepReports, oneAtATime, ownScores, recorded, SCORES, suiteIn, table, treeCopy, type Baseline, type Judged, type Take, type Verdict } from './eval-gate.ts';
 import { casesIn, hubOnly, isInput, judgesPlugin, pick, INPUTS, MANIFEST, type Case } from './eval-pick.ts';
+import { BRANCH, fileItem, heldItem, hubItem } from './eval-item.ts';
 
 /** What a run of main passes its tree, so a run an older checkout's landing starts is told apart and judges nothing (VAN-5061). */
 export const OF_MAIN = 'of-main';
-/** The branch agents load the plugin from. */
-export const BRANCH = 'evaluated';
+export { BRANCH };
 /** How long a run that passed waits for the release that carries it, and how often it looks. */
 const RELEASE_WAIT_MS = 15 * 60_000;
 const RELEASE_POLL_MS = 30_000;
@@ -112,7 +117,7 @@ export interface RunRecord {
   /** `main`: a run of main, as the daily schedule starts one. */
   readonly by: 'main' | 'hand';
   readonly commit: string;
-  /** The commit the change was read against; none on a machine's first run, which judges every case. */
+  /** The commit that last passed; none on a machine's first run, which judges every case. After a hold, `changed` is read against the held commit. */
   readonly base?: string;
   readonly changed: readonly string[];
   readonly picked: readonly string[];
@@ -162,89 +167,6 @@ export interface Deps {
   readonly now?: () => Date;
 }
 
-/**
- * The held item's title: what is true when it is done, and for whom, in
- * words a person new to the program reads at once. The cases' names and
- * scores are in its body: a title made of them is refused by the hub.
- */
-export const HELD_TITLE = 'People using Vantage in Claude Code get its newest version again';
-
-/** The title of the item the hub's own low cases file: what is true for people when it is done. */
-export const HUB_TITLE = 'Every Vantage page tells a person back from a month away what waits on them';
-
-/** The work item the hub's own low cases file: what fell, and what done looks like. It holds no plugin version. */
-export function hubItem(commit: string, failed: readonly Verdict[], reports: string): string {
-  return [
-    '---',
-    `title: "${HUB_TITLE}"`,
-    'labels:',
-    '  size: S',
-    `  short: Hub cases fell at ${short(commit)}`,
-    '  horizon: next',
-    '---',
-    `An eval run of main found ${failed.length === 1 ? 'a case' : `${failed.length} cases`} of the hub's own below ${failed.length === 1 ? 'its' : 'their'} bar. The plugin agents load carries none of what ${failed.length === 1 ? 'it reads' : 'they read'}, so ${failed.length === 1 ? 'it holds' : 'they hold'} no version: the hub's pages or Sprout fall short of VAN-0014 until this is fixed.`,
-    '',
-    '## Why',
-    '',
-    `The run judged commit \`${short(commit)}\`. Each case here stayed low after a second look:`,
-    '',
-    ...failed.map((v) => `- \`${v.name}\` scored ${v.score === undefined ? 'nothing' : v.score.toFixed(2)} over ${v.runs} ${v.runs === 1 ? 'run' : 'runs'}. Its bar is ${v.bar.toFixed(2)}.`),
-    '',
-    `The reports of the run are on the machine that ran it, in \`${reports}\`.`,
-    '',
-    '## Done when',
-    '',
-    '- Each case named above scores at or over its bar on an eval run.',
-    '',
-    '## For the agent',
-    '',
-    '- VAN-0014 says what a page owes its reader; VAN-5047 says a hub case holds no plugin version.',
-    '- `bun scripts/eval-run.ts <case>` judges one case by hand.',
-    '',
-  ].join('\n');
-}
-
-/** The work item a held version files: what fell, at which change, and what done looks like. */
-export function heldItem(commit: string, base: string | undefined, changed: readonly string[], failed: readonly Verdict[], reports: string): string {
-  const names = failed.map((v) => v.name);
-  const title = HELD_TITLE;
-  const listed = changed.slice(0, 20).map((p) => `- \`${p}\``);
-  return [
-    '---',
-    `title: "${title}"`,
-    'labels:',
-    '  size: S',
-    `  short: Evals fell at ${short(commit)}`,
-    '  horizon: next',
-    '---',
-    `An eval run of main found ${names.length === 1 ? 'a case' : `${names.length} cases`} below ${names.length === 1 ? 'its' : 'their'} own recent scores. Agents stay on the last plugin version that passed until this is fixed.`,
-    '',
-    '## Why',
-    '',
-    `The run judged commit \`${short(commit)}\`${base ? ` against \`${short(base)}\`, the last commit that passed` : ''}. Each case here stayed low after a second look:`,
-    '',
-    ...failed.map((v) => `- \`${v.name}\` scored ${v.score === undefined ? 'nothing' : v.score.toFixed(2)} over ${v.runs} ${v.runs === 1 ? 'run' : 'runs'}. Its bar is ${v.bar.toFixed(2)}.`),
-    '',
-    'The eval inputs that changed:',
-    '',
-    ...(listed.length ? listed : ['- Every input: this was the first run on its machine.']),
-    ...(changed.length > listed.length ? [`- And ${changed.length - listed.length} more.`] : []),
-    '',
-    `The reports of the run are on the machine that ran it, in \`${reports}\`.`,
-    '',
-    '## Done when',
-    '',
-    '- Each case named above scores at or over its bar on an eval run.',
-    `- The branch \`${BRANCH}\` moves past \`${short(commit)}\`.`,
-    '',
-    '## For the agent',
-    '',
-    '- VAN-5047 and VAN-5061 say how an eval run holds a version; VAN-5014 says how a case is judged.',
-    '- `bun scripts/eval-run.ts <case>` judges one case by hand.',
-    '',
-  ].join('\n');
-}
-
 /** Whether one commit is another, or came before it. */
 function within(repo: Repo, commit: string, later: string | undefined): boolean {
   return later !== undefined && spawnGit(repo, ['merge-base', '--is-ancestor', commit, later]).exitCode === 0;
@@ -261,7 +183,9 @@ export async function runAfter(tree: string, commit: string, deps: Deps): Promis
   const state = readState(home);
   if (within(repo, commit, state.passed) || within(repo, commit, state.held?.commit)) return undefined;
   const started = now();
-  const changed = state.passed ? changedInputs(repo, state.passed, commit) : [];
+  // After a hold, only what changed since the cases fell is new: every other case passed there, on the inputs it has now.
+  const since = state.held?.commit ?? state.passed;
+  const changed = since ? changedInputs(repo, since, commit) : [];
   const all = casesIn(tree);
   const record = (rest: Pick<RunRecord, 'picked' | 'verdicts' | 'outcome' | 'usd'> & { readonly faults?: readonly string[] }): RunRecord => {
     const kept: RunRecord = { at: started.toISOString(), by: 'main', commit, ...(state.passed ? { base: state.passed } : {}), changed, ...rest, seconds: Math.round((now().getTime() - started.getTime()) / 1000) };
@@ -271,7 +195,8 @@ export async function runAfter(tree: string, commit: string, deps: Deps): Promis
   // What held still holds while the inputs stand as they did when the case fell: no run judges the same change twice.
   // Only a change to what the plugin carries can free it: a change the hub's own suites alone read waits until it is.
   if (state.held && !pluginInputs(repo, state.held.commit, commit).length) return record({ picked: [], verdicts: [], outcome: 'held', usd: 0 });
-  const picked = state.passed ? pick(changed, all) : all;
+  const touched = state.passed ? pick(changed, all) : all;
+  const picked = state.held ? all.filter((c) => state.held!.cases.includes(c.name) || touched.includes(c)) : touched;
   const hubKept = state.hub ? { hub: state.hub } : {};
   if (!picked.length) {
     writeState(home, { passed: commit, ...hubKept });
@@ -283,9 +208,10 @@ export async function runAfter(tree: string, commit: string, deps: Deps): Promis
     result = deps.judge(tree, picked, reportsOf(home, started));
   } catch (e) {
     if (!(e instanceof Fault)) throw e;
-    return record({ picked: names, verdicts: [], outcome: 'fault', faults: e.faults, usd: 0 });
+    return record({ picked: names, verdicts: [], outcome: 'fault', faults: e.faults, usd: e.usd });
   }
-  const ofHub = new Set(picked.filter((c) => !judgesPlugin(c)).map((c) => c.name));
+  // A hub case the machinery kept from finishing a run has no verdict, and stays as it was.
+  const ofHub = new Set(picked.filter((c) => !judgesPlugin(c) && result.verdicts.some((v) => v.name === c.name)).map((c) => c.name));
   const low = result.verdicts.filter((v) => !v.ok);
   const failed = low.filter((v) => !ofHub.has(v.name));
   const hubLow = low.filter((v) => ofHub.has(v.name));
@@ -370,9 +296,10 @@ export function start(repo: Repo, commit: string, home: string): string {
   const log = join(home, 'logs', `${stamp(new Date())}-${short(commit)}.log`);
   mkdirSync(dirname(log), { recursive: true });
   const out = openSync(log, 'a');
-  // The tree is bare: it gets its packages before the run's own code loads.
-  const run = spawn('sh', ['-c', 'bun install --frozen-lockfile && exec bun scripts/eval-run.ts --after "$0" "$1" "$2"', commit, repo.dir, OF_MAIN], { cwd: tree, detached: true, stdio: ['ignore', out, out] });
-  // The shell becomes the run (exec), so its process is the run's for as long as the tree is in use.
+  // The tree is bare: it gets its packages before the run's own code loads. The machine stays awake while it works:
+  // a laptop that slept mid-run once stretched a run to six hours and threw its work away.
+  const run = spawn('caffeinate', ['-i', 'sh', '-c', 'bun install --frozen-lockfile && exec bun scripts/eval-run.ts --after "$0" "$1" "$2"', commit, repo.dir, OF_MAIN], { cwd: tree, detached: true, stdio: ['ignore', out, out] });
+  // caffeinate lives as long as the run it starts, so its process is the run's for as long as the tree is in use.
   if (run.pid) writeFileSync(join(tree, RUN_PID), String(run.pid));
   run.unref();
   return log;
@@ -402,41 +329,6 @@ function judgeTree(tree: string, picked: readonly Case[], reports: string): Judg
   } finally {
     keepReports(tree, reports);
   }
-}
-
-/**
- * The proposal that carries an item to a roadmap: one change that creates
- * it, with the item's title, labels, and body, which the roadmap's owner
- * accepts in one press (guide#delegations-and-proposals).
- */
-export function proposalOf(roadmap: string, item: string): string {
-  const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(item);
-  if (!m) throw new Error('a held item opens with its front matter');
-  const head = Bun.YAML.parse(m[1]!) as { title: string; labels: Record<string, string> };
-  const body = m[2]!.trim();
-  const reason = body.split('\n\n')[0]!;
-  // JSON is YAML, and holds a body of many lines with nothing to escape by hand.
-  const block = JSON.stringify({ reason, changes: [{ id: 'a', do: 'create', kind: roadmap, title: head.title, labels: head.labels, body }] }, null, 2);
-  return ['---', `title: ${JSON.stringify(head.title)}`, '---', reason, '', '```proposal', block, '```', ''].join('\n');
-}
-
-/** Proposes a work item to the roadmap the tree's vantage.yaml names, in its space's proposals, through the hub this machine is signed in to. */
-async function fileItem(tree: string, text: string): Promise<string | undefined> {
-  const { readHubLink } = await import('../packages/mcp/src/hub.ts');
-  const { restOf, textApiOf } = await import('../packages/mcp/src/hub-http.ts');
-  const { RUN_HEADER } = await import('../packages/mcp/src/bridge.ts');
-  const roadmap = /^roadmap:\s*(\S+)/m.exec(readFileSync(join(tree, 'vantage.yaml'), 'utf8'))?.[1];
-  const link = readHubLink();
-  if (!roadmap || !link) {
-    console.log('eval run: no hub is linked here, so no work item was proposed');
-    return undefined;
-  }
-  const address = `${roadmap.split("/")[0]}/work/proposals`;
-  // A run of its own: with none, every script on this machine's sign-in shares one run, and carries whatever mark another left on it.
-  const run = { [RUN_HEADER]: `eval-run:${Date.now()}` };
-  const [result] = await textApiOf(restOf(link, globalThis.fetch, run)).write({ writes: [{ address, text: proposalOf(roadmap, text) }] });
-  console.log(`eval run: ${result?.status ?? 'no answer'} ${result?.address ?? ''} ${result?.message ?? ''}`);
-  return result?.status === 'created' || result?.status === 'saved' ? result.address : undefined;
 }
 
 const say = (record: RunRecord): string =>
@@ -514,12 +406,60 @@ function fromLanding(gitDir: string): number {
   return 0;
 }
 
-/** Starts a run of main as it stands now, and returns: what the daily schedule runs. */
+/** The hour of the day, on the machine's clock, a day of runs starts: main is judged once a day after it. */
+export const DAY_STARTS = 3;
+
+/** The start of the day of runs a time falls in, on the machine's clock. */
+export function dayStart(at: Date): Date {
+  const start = new Date(at);
+  start.setHours(DAY_STARTS, 0, 0, 0);
+  if (start > at) start.setDate(start.getDate() - 1);
+  return start;
+}
+
+/** When this machine last judged main, from its runs' records. */
+function lastRunOfMain(home: string): Date | undefined {
+  const dir = join(home, 'runs');
+  if (!existsSync(dir)) return undefined;
+  const ats = readdirSync(dir).flatMap((f) => {
+    try {
+      const r = JSON.parse(readFileSync(join(dir, f), 'utf8')) as RunRecord;
+      return r.by === 'main' ? [Date.parse(r.at)] : [];
+    } catch {
+      return [];
+    }
+  });
+  return ats.length ? new Date(Math.max(...ats)) : undefined;
+}
+
+/**
+ * Why a run of a commit of main is due, or nothing when none is (VAN-5061):
+ * once a day, and whenever a change to what the plugin carries lands while
+ * a case holds. A commit judged already is never due.
+ */
+export function due(repo: Repo, home: string, head: string, now: Date): string | undefined {
+  const state = readState(home);
+  if (within(repo, head, state.passed) || within(repo, head, state.held?.commit)) return undefined;
+  if (state.held) return pluginInputs(repo, state.held.commit, head).length ? `a change landed since ${state.held.cases.join(', ')} fell` : undefined;
+  const last = lastRunOfMain(home);
+  return !last || last < dayStart(now) ? 'main is judged once a day' : undefined;
+}
+
+/** Starts a run of main when one is due, and returns at once: what the schedule runs each hour. */
 function ofMain(root: string): number {
   const repo: Repo = { dir: git({ dir: root, remote: 'origin' }, 'rev-parse', '--path-format=absolute', '--git-common-dir'), remote: 'origin' };
+  if (readdirSync(runTrees(HOME)).length) {
+    console.log('evals: a run of main is under way; nothing waits on it, and a landing or a release never does');
+    return 0;
+  }
   fetch(repo);
   const commit = mainOf(repo);
-  console.log(`evals: a run of ${short(commit)} started (VAN-5061). Its log is ${start(repo, commit, HOME)}`);
+  const why = due(repo, HOME, commit, new Date());
+  if (!why) {
+    console.log(`evals: no run is due at ${short(commit)}. Main is judged once a day, and again when a fix lands while a case holds; a landing and a release never wait on it`);
+    return 0;
+  }
+  console.log(`evals: a run of ${short(commit)} started, since ${why} (VAN-5061). Nothing waits on it: a landing and a release never do. Its log is ${start(repo, commit, HOME)}`);
   return 0;
 }
 
