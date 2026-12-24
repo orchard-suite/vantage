@@ -9,8 +9,7 @@
  */
 import { readFileSync } from 'node:fs';
 import type { Socket, TCPSocketListener } from 'bun';
-import { databasePassword } from '../../packages/hub/src/db/auth.ts';
-import { connectPostgres, type PasswordSource } from '../../packages/hub/src/db/postgres.ts';
+import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
 import { MODEL_FILE, type Model } from './perf/model.ts';
 
@@ -136,8 +135,8 @@ export async function startRelay(server: string, delayMs: number, port = 0, host
 }
 
 /** The median time of a trivial statement on `server`, sent one at a time on one connection, in ms. */
-export async function tripMs(server: string, n = 200, password?: PasswordSource): Promise<number> {
-  const db = connectPostgres(server, silentLogger, { max: 1, ...(password ? { password } : {}) });
+export async function tripMs(server: string, n = 200): Promise<number> {
+  const db = connectPostgres(server, silentLogger, { max: 1 });
   try {
     for (let i = 0; i < 20; i++) await db.query('select $1::int as x', [i]);
     const times: number[] = [];
@@ -166,33 +165,14 @@ export function busiestTripMs(): number {
  * takes through a relay that adds nothing, since the relay's own hop
  * costs a little too. Answers the straight time and the busiest beside it.
  */
-export async function delayFor(server: string, password?: PasswordSource): Promise<{ readonly delayMs: number; readonly directMs: number; readonly busiestMs: number }> {
+export async function delayFor(server: string): Promise<{ readonly delayMs: number; readonly directMs: number; readonly busiestMs: number }> {
   const busiestMs = busiestTripMs();
-  const directMs = await tripMs(server, 200, password);
+  const directMs = await tripMs(server);
   const bare = await startRelay(server, 0);
   try {
-    const hopMs = await tripMs(bare.url, 200, password);
+    const hopMs = await tripMs(bare.url);
     return { delayMs: Math.max(0, Math.round((busiestMs - hopMs) * 100) / 100), directMs, busiestMs };
   } finally {
     bare.stop();
   }
-}
-
-/**
- * On a perf twin, in front of its copy's Postgres:
- *   bun scripts/bench/relay.ts --to <host:port> --port 6432 [--delay <ms>]
- * With no `--delay` it measures the copy and adds what the busiest hub's trip takes past it.
- */
-if (import.meta.main) {
-  const args = process.argv.slice(2);
-  const opt = (name: string): string | undefined => (args.includes(`--${name}`) ? args[args.indexOf(`--${name}`) + 1] : undefined);
-  const to = opt('to');
-  if (!to) throw new Error('give --to <host:port>');
-  const server = `postgres://${process.env['VANTAGE_USER'] ?? 'postgres'}@${to}/${process.env['VANTAGE_DATABASE'] ?? 'postgres'}?sslmode=${process.env['DATABASE_AUTH'] === 'azure' ? 'require' : 'disable'}`;
-  const password = await databasePassword({ DATABASE_AUTH: process.env['DATABASE_AUTH'] === 'azure' ? 'azure' : 'password' });
-  const asked = opt('delay');
-  const d = asked === undefined ? await delayFor(server, password) : { delayMs: Number(asked), directMs: await tripMs(server, 200, password), busiestMs: busiestTripMs() };
-  const relay = await startRelay(server, d.delayMs, Number(opt('port') ?? '6432'), '0.0.0.0');
-  const through = await tripMs(relay.url, 200, password);
-  console.log(`relay: ${to} on ${new URL(relay.url).port}; a trivial statement takes ${d.directMs.toFixed(2)} ms straight, ${through.toFixed(2)} ms through the relay with ${d.delayMs} ms added; the busiest hub's takes ${d.busiestMs} ms`);
 }

@@ -28,7 +28,7 @@ spec:
             - name: POD_NAMESPACE
               valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
             - { name: PUBLIC_URL, value: "http://vantage-web:4848" }
-            # Twins and test environments have no front door: a person is who the request headers say.
+            # Test environments have no front door: a person is who the request headers say.
             # Nothing outside the environment reaches the hub, and it reaches nothing outside: no
             # notifications, broker, catalog, index, or model are set.
             - { name: AUTH_MODE, value: proxy }
@@ -50,7 +50,7 @@ spec:
             - name: POD_NAMESPACE
               valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
             - { name: PUBLIC_URL, value: "http://vantage-web:4848" }
-            # Twins and test environments have no front door: a person is who the request headers say.
+            # Test environments have no front door: a person is who the request headers say.
             # Nothing outside the environment reaches the hub, and it reaches nothing outside: no
             # notifications, broker, catalog, index, or model are set.
             - { name: AUTH_MODE, value: proxy }

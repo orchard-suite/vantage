@@ -44,10 +44,6 @@ export interface Built {
 export interface FillOptions {
   /** The people's mail domain. */
   readonly domain?: string;
-  /** Capital letters in every key, slug, and program the fill makes, so a hub that already holds data (a twin) holds none of them. */
-  readonly mark?: string;
-  /** How many people earlier fills of this hub made: this fill's are numbered after them. Its lead stays person-1. */
-  readonly first?: number;
   /** Whether a hub may read the feed while the fill writes it, so the fill marks where its events start; true unless no hub runs, as in a test on one connection. */
   readonly live?: boolean;
   readonly log?: (line: string) => void;
@@ -63,16 +59,12 @@ export const letters = (n: number): string => (n <= 26 ? String.fromCharCode(64 
 export async function fillScenario(db: Db, shape: Shape, scale: number, o: FillOptions = {}): Promise<Built> {
   const started = performance.now();
   const domain = o.domain ?? 'example.com';
-  const mark = o.mark ?? '';
-  if (!/^[A-Z]{0,4}$/.test(mark)) throw new Error(`a mark is up to four capital letters, not ${mark}`);
-  const tag = mark ? `${mark.toLowerCase()}-` : '';
   const log = o.log ?? (() => {});
-  const first = o.first ?? 0;
   const lead = `person-1@${domain}`;
   const org = (await db.query<{ org_id: string }>('select org_id from users where lower(email) = $1', [lead]))[0]?.org_id ?? 'default';
   const size = Math.max(1, shape.people);
   const replicas = Array.from({ length: scale }, (_, r) => r);
-  const emails = replicas.flatMap((r) => Array.from({ length: size }, (_, p) => `person-${first + r * size + p + 1}@${domain}`));
+  const emails = replicas.flatMap((r) => Array.from({ length: size }, (_, p) => `person-${r * size + p + 1}@${domain}`));
   const byEmail = await people(db, org, [lead, ...emails.filter((e) => e !== lead)]);
   const person = (e: string): Person => byEmail.get(e)!;
   const membersOf = (r: number): Person[] => emails.slice(r * size, (r + 1) * size).map(person);
@@ -80,7 +72,7 @@ export async function fillScenario(db: Db, shape: Shape, scale: number, o: FillO
 
   // Space j of replica r is the shape's space j.
   const places = replicas.flatMap((r) => shape.spaces.map((s, j) => ({ r, s, n: r * shape.spaces.length + j, j })));
-  const names: SpaceName[] = places.map((p) => ({ name: `Space ${p.r + 1}.${p.j + 1}`, slug: `space-${tag}${p.r + 1}-${p.j + 1}`, program: `program-${tag}${p.r + 1}-${p.j + 1}`, work: `W${mark}${letters(p.n + 27)}`, road: `P${mark}${letters(p.n + 27)}`, registry: `R${mark}${letters(p.n + 27)}`, items: p.s.items }));
+  const names: SpaceName[] = places.map((p) => ({ name: `Space ${p.r + 1}.${p.j + 1}`, slug: `space-${p.r + 1}-${p.j + 1}`, program: `program-${p.r + 1}-${p.j + 1}`, work: `W${letters(p.n + 27)}`, road: `P${letters(p.n + 27)}`, registry: `R${letters(p.n + 27)}`, items: p.s.items }));
   const spaces = await teamSpaces(db, org, person(lead), names, (n) => membersOf(places[n]!.r));
   log(`fill: ${spaces.length} workspaces with their kinds, registries, and programs`);
 
@@ -104,7 +96,7 @@ export async function fillScenario(db: Db, shape: Shape, scale: number, o: FillO
   for (const [k, p] of places.entries()) {
     const members = spaces[k]!.members;
     for (let i = 0; i < p.s.documents; i++) {
-      docs.push({ workspaceId: spaces[k]!.id, slug: `service-${tag}${p.n}-${i}`, yaml: documentText(p.n * 10007 + i, i % 3 === 0 ? shape.textBytes * 2 : 0), author: members[i % members.length]!.id, at: filedAt(i, p.s.documents, now) });
+      docs.push({ workspaceId: spaces[k]!.id, slug: `service-${p.n}-${i}`, yaml: documentText(p.n * 10007 + i, i % 3 === 0 ? shape.textBytes * 2 : 0), author: members[i % members.length]!.id, at: filedAt(i, p.s.documents, now) });
       homes.push(k);
     }
   }
@@ -130,10 +122,9 @@ export async function fillScenario(db: Db, shape: Shape, scale: number, o: FillO
   await db.exec('analyze');
   log(`fill: read models built and tables analyzed`);
 
-  // The busiest first: each replica's people in the order of how many items they own.
-  const owned = new Array<number>(size).fill(0);
-  for (const s of shape.spaces) for (let i = 0; i < s.items; i++) owned[(i * 7) % size] = (owned[(i * 7) % size] ?? 0) + 1;
-  const busiest = replicas.flatMap((r) => emails.slice(r * size, (r + 1) * size).map((e, p) => ({ e, w: owned[p] ?? 0 }))).sort((a, b) => b.w - a.w).map((x) => x.e);
+  // The busiest first: the people in the order of how many items they hold.
+  const owned = new Map((await db.query<{ id: string; n: number }>("select owner_id as id, count(*)::int as n from item_rows where owner_kind = 'user' group by owner_id")).map((r) => [r.id, r.n]));
+  const busiest = emails.map((e) => ({ e, w: owned.get(person(e).id) ?? 0 })).sort((a, b) => b.w - a.w).map((x) => x.e);
   return {
     lead,
     people: busiest,

@@ -1229,64 +1229,43 @@ nightly checks.
   the documents' renders and each space's lists queued for the worker. It
   fills the database of a hub that runs (`--database-url`), or starts one
   on a database of its own (`--server`, `--database`) and stops it once
-  every document is drawn. `scripts/bench/perf.ts build` fills a bench hub
-  with it, and a twin's step fills the twin with it. Ten million events
-  fill in about six minutes on one laptop: two for the items and their
-  events, the rest building the read models again.
-- A load test runs against a twin, never against a hub people use: item
-  events and old months are kept forever (VAN-3006, VAN-3122), so a test
-  cannot write into a live hub. A twin is a dev environment of the hub
-  (DEV-3003): the same chart and images, on the same kind of servers,
-  with a database server of its own restored from production's backups
-  when it is made, under one approval, and a file store of its own. Its
-  hub signs people in from the proxy's headers (`AUTH_MODE=proxy`) and is
-  reached only through a port forward from the machine that runs the
-  bench, so the bench can be its made-up people. The repository's
-  `dev.yaml` makes one: `dev deploy perf` restores the copy, deploys the
-  hub's web and worker on it from plain manifests (`deploy/dev/hub`, since
-  dev deploys no Helm), and runs one step of the bench beside them as a
-  job (`deploy/dev/bench`). The bench measures in stages (VAN-0018): 1x,
-  the 10M goal (about ten million events), and 10x, each at 1, 10, and
-  200 people. Nothing above 1x is measured until 1x meets every target. A step makes the crew the bench acts as (twenty made-up
-  people with the share of the hub they own), fills the twin to its next
-  stage, or measures the stage it holds. Where it stands lives in the
-  twin's own database, in the `bench` schema, beside production's shape,
-  counted once before the bench wrote anything, so a fill never counts
-  its own padding. `bun scripts/bench/twin.ts --env <twin> [--until 1x]`
-  drives the steps from a machine that reaches the controller: it deploys
-  each step, reads its result from the bench's log, saves the twin at
-  each stage it fills to (`dev env save <stage>`, DEV-3005), and writes
-  each measured stage's run to `out/bench`. A later test starts from a
-  saved stage with `dev env reset <stage>` and one more step. Between
-  sprints `dev env park` stops the twin and its copy server, and `dev env
-  wake` starts them. A fill that stops part way leaves the twin between
-  two sizes, and the next step refuses until it is reset. The twin's hub
-  sets nothing that reaches outside (notifications, broker, catalog,
-  index, model), and its keys are its own, so credentials stored in the
-  copy stay sealed. Its runtime and gate are the bench's stand-in
-  (`scripts/bench/outside.ts`, `deploy/dev/twin`): each person's Timeline
-  reads a made-up day of mail, meetings, and chats there, each call
+  every document is drawn. The speed bench fills its own hub with it. Ten
+  million events fill in about six minutes on one laptop: two for the
+  items and their events, the rest building the read models again. A
+  census also keeps how uneven its hub is, as numbers: how long items'
+  histories run, how many items each person holds, how many parts a
+  parent item has, how deep an item sits under its parents, and how long
+  bodies are, each at its tenth, half, ninetieth and ninety-ninth share
+  and its largest. A shape carries them, and a fill makes its hub as
+  uneven, around the shape's own totals.
+- Speed is measured on one machine, never on a hub people use and never
+  on a copy of one (VAN-0012, VAN-0020): item events and old months are
+  kept forever (VAN-3006, VAN-3122), so a test cannot write into a live
+  hub, and a hub's data stays in its own estate. `bun
+  scripts/bench/speed.ts` starts a Postgres of its own in Docker, held to
+  the busiest hub's database cores, builds a hub of made-up data to the
+  estate's shape (the counts reader writes it to
+  `~/.config/vantage/speed-shape.json`), and runs the hub from the
+  checkout in the deployed shape: two web processes and a worker, each
+  with its share of the connections. A relay holds each trip to the
+  database as long as one takes on the busiest hub, and the stand-in for
+  the runtime and its gate (`scripts/bench/outside.ts`) gives each
+  person's Timeline a made-up day of mail, meetings, and chats, each call
   waiting as long as production's gate calls do (the load model's
-  `outside`, from `model.ts --gate <host>`), so a measure times what a
-  person waits on outside the hub too. After each measure, `twin.ts`
-  times every page whole in a browser as one person on the idle twin
-  (`scripts/bench/browser.ts`): until every panel holds its data, with
-  the request that ended last. A step by hand, from anywhere that reaches the twin:
-
-  ```sh
-  bun scripts/bench/perf.ts step --hub http://localhost:8080 \
-    --database-url postgres://...twin... [--stages 1x,10m,10x] \
-    [--levels 1,10,200] [--seconds 60] [--redraws 1] [--json step.json]
-  ```
-
-  A measure drives page loads, reads, writes, patches, and agents' tools
-  at each level of people, with `--redraws` bulk redraws a minute beside
-  them (a new space icon re-renders every document in the space), and
-  keeps p50, p95, and p99 for each surface, then the hub's own timings of
-  the same routes from its ledger: on a twin nobody else uses, the two
-  measure the same loads, from outside and from inside. A level with
-  more people than the crew has each of them work in several sessions at
-  once. `perf.ts drop` refuses a twin; dev removes it, with its database.
+  `outside`, from `model.ts --gate <host>`). `--trace` loads one person
+  and says why each surface is slow; a plain run loads 200 people and
+  their agents (`--people 1,10,200` for each level), with bulk redraws
+  beside them, and keeps p50, p95, and p99 for each surface;
+  `--browser` times every page whole in Chromium as one person, until
+  every panel holds its data, with the request that ended last; `--tier
+  10m` or `10x` builds the larger sizes (VAN-0016), measured only once 1x
+  meets every target.
+- The witness is the busiest hub's own load ledger, read where it runs
+  with an admin's key: `bun scripts/bench/witness.ts --hub <url>` puts
+  each surface's p50, p95, and p99 for the people who used it in the
+  window beside the bar, and one request's trips, the database's own
+  time, and Vantage's own time beside its budgets. It loads nothing and
+  copies nothing.
 - `scripts/bench/access.ts` times the check that hides restricted,
   unbundled, and sensitive documents (VAN-2012, VAN-3049) at the three
   sizes of ORC-1009 (`--size small|medium|large`). It seeds an

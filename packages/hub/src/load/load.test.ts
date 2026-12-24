@@ -147,6 +147,8 @@ describe('the load ledger', () => {
     const v = await loadView(t.ctx, admin.principal.orgId, 168);
     expect(v.census?.database).toBeGreaterThan(0);
     expect(v.census?.tables.some((x) => x.name === 'item_events')).toBe(true);
+    // The speed bench builds its made-up hub as uneven as these (census.ts SPREADS): a guard that refuses one of their reads leaves the bench even.
+    expect(Object.keys(v.census?.spreads ?? {}).sort()).toEqual(['events-per-item', 'items-per-owner']);
     const shop = v.census?.spaces.find((s) => s.slug === 'shop');
     expect(shop?.items).toBe(2);
     expect(shop?.source).toBe('Native');

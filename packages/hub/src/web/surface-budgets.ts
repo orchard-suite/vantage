@@ -84,10 +84,10 @@ export const SURFACES: readonly CountedSurface[] = [
   { id: 'session-pulse', ask: () => ({ path: '/api/v1/session/pulse', method: 'POST', hook: true, body: { seconds: [[Math.floor(Date.now() / 1000), 3]] } }) },
 ];
 
-/** The requests a second the bar holds at 200 people, and the cores each side has to answer them. */
+/** The requests a second the bar holds at 200 people. */
 const RATE = 456;
-const DB_CORES = 4;
-const WEBS = 2;
+/** The busiest hub as it is deployed: its database's cores and its web processes. The speed bench runs its own to this shape. */
+export const DEPLOYED = { dbCores: 4, webs: 2 } as const;
 const share = (cores: number): number => Math.round(((cores * 1000) / RATE) * 10) / 10;
 
 /** A surface's three budgets for one load. */
@@ -101,7 +101,7 @@ export interface Budgets {
 }
 
 /** The even share of the bar, each surface's two times unless it sets its own lower. */
-export const EVEN: Omit<Budgets, 'trips'> = { dbMs: share(DB_CORES), ownMs: share(WEBS) };
+export const EVEN: Omit<Budgets, 'trips'> = { dbMs: share(DEPLOYED.dbCores), ownMs: share(DEPLOYED.webs) };
 
 const at = (trips: number): Budgets => ({ trips, ...EVEN });
 

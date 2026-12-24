@@ -1,16 +1,16 @@
 #!/usr/bin/env bun
 /**
- * A stand-in for the runtime and its gate on a perf twin, so a load test
+ * A stand-in for the runtime and its gate beside the speed bench's hub, so a load test
  * times what a person waits on outside the hub too: their mail, calendar,
  * and chats, read live through the gate (VAN-3157). It opens a live
  * session for anyone, and answers each Graph read with a made-up day
  * after a wait drawn from production's own gate timings (the load model's
- * `outside`), so the twin's Timeline waits as long per call as the hub in
- * real use does, while it reaches nothing outside the environment.
+ * `outside`), so the bench's Timeline waits as long per call as the hub in
+ * real use does, while it reaches nothing outside this machine.
  *
  *   bun scripts/bench/outside.ts [--port 4900]
  *
- * The hub points at it with JOB_RUNNER (deploy/dev/twin). `GET /stats`
+ * The hub points at it with JOB_RUNNER (speed.ts). `GET /stats`
  * answers how many calls each session made and the waits drawn, for the
  * bench's result; `DELETE /stats` starts the count again.
  */

@@ -11,11 +11,10 @@
  * After each level the hub's own ledger (VAN-3107) says where each route's
  * time went: the database, files, calls out, or its own code, and how many
  * statements one request sent. At the end the hub's own timings of the
- * same routes stand beside the bench's: on a twin nobody else uses, the
+ * same routes stand beside the bench's: on a hub nobody else uses, the
  * two measure the same loads, from outside and from inside.
  */
 import type { BenchHub } from '../hub-process.ts';
-import { databasePassword } from '../../../packages/hub/src/db/auth.ts';
 import { connectPostgres } from '../../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../../packages/hub/src/log.ts';
 import type { Manifest } from './manifest.ts';
@@ -33,8 +32,6 @@ export interface RunOptions {
   readonly only?: readonly string[] | undefined;
   /** Keep the busiest statements of each surface at level 1, from pg_stat_statements. */
   readonly statements: boolean;
-  /** How the bench signs in to the database it reads statements from: a twin's takes an Azure token. */
-  readonly databaseAuth?: 'azure' | 'password';
   /** Bulk redraws a minute beside the people, at each level past 1. */
   readonly redrawsPerMinute: number;
   /** Leaves out the hub's own split of each surface's time, and the minute's wait its ledger costs each level. */
@@ -334,7 +331,7 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   const chosen = SURFACES.filter((s) => !o.only || o.only.includes(s.id));
   const most = Math.max(...o.levels);
   o.log(`run: finding what ${most} people work on`);
-  // A hub with fewer made-up people than a level (a twin's crew at its smallest size) has each of them work in several sessions at once.
+  // A hub with fewer made-up people than a level has each of them work in several sessions at once.
   const pool = Array.from({ length: Math.max(most, 20) }, (_, i) => m.people[i % m.people.length]!);
   const people = await subjects(hub, m, pool);
   const clients = people.map((p, i) => new Client(p.subject, hub.urls[i % hub.urls.length]!, hub.url, p.token, p.sessionToken));
@@ -347,8 +344,8 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   };
   const splits: Split[] = [];
   const statements: Statement[] = [];
-  // Statements are read from the hub's own database, which a twin's bench reaches only when it is given its address.
-  const pg = o.statements ? connectPostgres(server, silentLogger, { max: 1, password: await databasePassword({ DATABASE_AUTH: o.databaseAuth ?? 'password' }) }) : undefined;
+  // Statements are read from the hub's own database.
+  const pg = o.statements ? connectPostgres(server, silentLogger, { max: 1 }) : undefined;
   try {
     for (const level of o.levels) {
       const before = await ledger(hub, m.lead);

@@ -8,9 +8,9 @@
  *   bun scripts/bench/perf/model.ts --ledger work.json [--ledger home.json] [--gate <host>] [--out scripts/bench/perf/model.json]
  *
  * `--gate` names the runtime's gate as the first ledger's calls out name it:
- * its timings become the model's `outside`, the wait a twin's stand-in
+ * its timings become the model's `outside`, the wait the bench's stand-in
  * (scripts/bench/outside.ts) gives each read of a person's mail and
- * calendar, since a twin has no live accounts.
+ * calendar, since the bench's hub has no live accounts.
  *
  * Each ledger is the answer of `GET /api/v1/admin/load?hours=720`. Writes
  * the model and prints what changed from the one it replaces.

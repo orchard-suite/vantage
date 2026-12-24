@@ -1,4 +1,4 @@
-# The hub's address inside its environment. No host: a twin is reached only from inside.
+# The hub's address inside its environment. No host: it is reached only from inside.
 apiVersion: v1
 kind: Service
 metadata:

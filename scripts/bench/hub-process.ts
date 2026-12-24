@@ -59,7 +59,7 @@ export interface HubOptions {
   readonly database?: string;
   /** Where a named database's files and logs are kept, in place of the machine's temporary folder. */
   readonly files?: string;
-  /** The server the hub migrates on when `serverUrl` is a relay in front of it, so only its work pays the relay's delay, as on a twin. */
+  /** The server the hub migrates on when `serverUrl` is a relay in front of it, so only its work pays the relay's delay. */
   readonly straight?: string;
 }
 
@@ -110,7 +110,15 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
   const worker = spawn('worker', { OTEL_EXPORTER_OTLP_ENDPOINT: `http://127.0.0.1:${otlp.port}`, OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json' });
   const url = base['PUBLIC_URL']!;
   const urls = ports.map((p) => `http://127.0.0.1:${p}`);
-  for (const [i, u] of urls.entries()) await ready(u, webs[i]!, dir);
+  try {
+    for (const [i, u] of urls.entries()) await ready(u, webs[i]!, dir);
+  } catch (err) {
+    // A hub that never became ready is no one's to stop: left running, it holds the database a later run copies.
+    for (const p of [worker, ...webs]) p.kill('SIGKILL');
+    await otlp.stop(true);
+    await admin.close();
+    throw err;
+  }
   return {
     url,
     urls,
@@ -132,17 +140,6 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
       for (const web of webs) web.kill('SIGKILL');
     },
   };
-}
-
-/**
- * A hub that runs somewhere else, such as a twin (DEV-3003): the bench
- * sends to its address and starts and stops nothing. The twin must sign
- * people in by the proxy's headers (AUTH_MODE=proxy), reached only from
- * the machine that runs the bench, so the bench can be its made-up people.
- */
-export function remoteHub(url: string, databaseUrl = ''): BenchHub {
-  const at = url.replace(/\/$/, '');
-  return { url: at, urls: [at], databaseUrl, env: {}, logs: '', stop: async () => new Map(), kill: () => undefined };
 }
 
 function collect(into: Map<string, Histogram>, body: OtlpBody): void {
