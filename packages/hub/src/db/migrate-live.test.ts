@@ -92,7 +92,7 @@ describe.if(Boolean(url))('the migrate command', () => {
       await migrate(db, silentLogger);
       // An ended Sprout turn that names a key and has not kept its things: the backfill resolves the key through the read pool.
       await db.query("insert into users (id, org_id, subject, email, display_name) values ('u', 'default', 'u', 'user@example.com', 'A user')");
-      await db.query("insert into sprout_conversation_rows (id, org_id, user_id, seq) values ('c', 'default', 'u', 2)");
+      await db.query("insert into sprout_conversation_rows (id, org_id, user_id, seq, host) values ('c', 'default', 'u', 2, 'sandbox')");
       await db.query(`insert into sprout_events (conversation_id, seq, at, body) values ('c', 1, now(), '{"kind":"text","turn":"t","block":0,"delta":"See SHOP-1."}'), ('c', 2, now(), '{"kind":"turn.ended","turn":"t"}')`);
       const run = Bun.spawn([process.execPath, new URL('../main.ts', import.meta.url).pathname, 'migrate'], {
         env: {
