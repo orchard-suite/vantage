@@ -12,8 +12,9 @@
  * A fault of the machinery (no credential, a call that failed, a judge
  * with no verdict, a world that would not seed) is reported as a fault,
  * never as a score. So is a step that never ends: a page the browser never
- * draws, or a browser that died under it, faults its case at a deadline
- * rather than hold the whole eval run open.
+ * draws, a browser that died under it, or a judge call that never answers
+ * faults its case at a deadline rather than hold the whole eval run open,
+ * and a judge call past its deadline is stopped.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -59,8 +60,9 @@ interface Run {
 /** A run's score: whether the judge's verdict is the one the case expects. */
 export const scoreOf = (c: Pick<ColdCase, 'expect'>, pass: boolean): number => (pass === (c.expect !== 'fail') ? 1 : 0);
 
-/** What the judge reads for a case: its card or page, from the eval world on a hub in memory of its own. */type ReadUsage = Awaited<ReturnType<ReadAsk>>['usage'];
+type ReadUsage = Awaited<ReturnType<ReadAsk>>['usage'];
 
+/** What the judge reads for a case: its card or page, from the eval world on a hub in memory of its own. */
 async function textOf(c: ColdCase): Promise<string> {
   const world = await within(READ_DEADLINE_MS, 'making the eval world', coldWorld());
   try {
@@ -73,11 +75,17 @@ async function textOf(c: ColdCase): Promise<string> {
 
 /** One call of the judge on a case's text. */
 async function judgeOnce(c: ColdCase, text: string, ask: ReadAsk, cost: (model: string, usage: ReadUsage) => number): Promise<Run> {
+  // A call past its deadline is stopped, its process with it, and the fault says what it said last.
+  const late = new AbortController();
+  const timer = setTimeout(() => late.abort(), JUDGE_DEADLINE_MS);
   try {
-    const verdict = await within(JUDGE_DEADLINE_MS, 'the judge call', coldJudge(ask, JUDGE_MODEL, c.what, text));
+    const verdict = await coldJudge(ask, JUDGE_MODEL, c.what, text, late.signal);
     return { score: scoreOf(c, verdict.pass), usd: cost(verdict.answer.model, verdict.answer.usage), why: `${verdict.pass ? 'PASS' : 'FAIL'}: ${verdict.why}` };
   } catch (e) {
-    return { fault: e instanceof Error ? e.message : String(e) };
+    const why = e instanceof Error ? e.message : String(e);
+    return { fault: late.signal.aborted ? `the judge call did not end within ${JUDGE_DEADLINE_MS / 1000} s: ${why}` : why };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

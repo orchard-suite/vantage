@@ -52,8 +52,8 @@ export interface ReadAnswer {
   readonly model: string;
   readonly usage: Counted;
 }
-/** One answer of a model; `maxTokens` caps its answer, else the read's own cap holds. */
-export type ReadAsk = (req: { readonly model: string; readonly system: string; readonly prompt: string; readonly maxTokens?: number }) => Promise<ReadAnswer>;
+/** One answer of a model; `maxTokens` caps its answer, else the read's own cap holds, and `signal` stops the call. */
+export type ReadAsk = (req: { readonly model: string; readonly system: string; readonly prompt: string; readonly maxTokens?: number; readonly signal?: AbortSignal }) => Promise<ReadAnswer>;
 
 const said = (a: Asker): string => (a.kind === 'hub' ? 'the hub' : a.kind === 'agent' ? `the agent ${a.name}` : a.name);
 const oneLine = (s: string): string => s.replace(/\s+/g, ' ').trim();

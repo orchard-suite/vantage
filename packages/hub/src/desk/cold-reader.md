@@ -76,7 +76,9 @@ that the choice is lost in it. Name the lines the reader could skip.
 A choice whose effect is not said fails point 3 even when its label
 seems plain. A question with an empty box
 where its answers could be listed (people, items, dates, yes or no)
-fails point 5: the reader cannot know what a typed word would do.
+fails point 5: the reader cannot know what a typed word would do. A box
+beside the listed choices, for an answer none of them fits, is not such
+a box: words are one of the card's ways to answer (VAN-0014 point 6).
 A step that hands the reader an act a computer can do fails, however
 clear it is: turning a setting or a flag on in a console, restarting
 something, running a command, or copying values from one place to
@@ -87,9 +89,9 @@ does it, or a question whose answer is the values.
 
 ## Judging a page
 
-A page is more than one card: an item's page, the Inbox, Today. Read it
-as this reader would: once, top to bottom, with nothing else open. The
-reader must be able to:
+A page is more than one card: an item's page, the Inbox, Today, a list.
+Read it as this reader would: once, top to bottom, with nothing else
+open. The reader must be able to:
 
 1. Say what the page is for.
 2. Say what on it waits on them, and what each of those asks.
@@ -97,38 +99,66 @@ reader must be able to:
 4. Do all three without being stopped by a word: a word from the list
    above, or a label or a count they must read to do them, left
    unexplained.
-5. Reach the page's data in its first screen (VAN-5067 point 1). The
+5. Reach the page's data in its first screen (VAN-5067 point 2). The
    data is what the page is for: its cards, rows, goals, or text. Before
    it come only the title line, one line of facts under the title, and
    one line of controls: tabs, filters, and saved views share that line
-   or sit in a menu. A paragraph that explains the page, a second strip
-   of counts, or a second row of filters before the data fails this
+   or sit in a menu. A paragraph that explains the page, a second line
+   of counts, or a second line of controls before the data fails this
    point; quote it. An alert about the reader's own next step may stand
    above the data.
 
-- Pass: the reader could do all five. Each card on the page that asks
-  them something must also pass as a card.
-- Fail: name each one the reader could not do, and quote the words that
-  stopped them, or say what is missing.
+Then each card on the page that asks the reader something must also
+pass as a card, as the page shows it.
 
 The page comes to you as a phone's screen shows it: its words top to
 bottom, the words that sit side by side on the screen as one line, and
-`--- the first screen ends here ---` where the screen's first view ends.
-The first line is the screen's top bar, and the line just above the mark
-is the bar of places along its foot, the same on every page, whose
-counts are what waits for the reader there. What the screen hides is not
-in it. `[Words]` is a button, `[Label:
-choice]` is a picker showing its choice, `(box: words)` is a box to type
-in, `(folded shut)` is a part the reader has not opened, and a line that
-ends with a colon names the part under it. A line that says something is still being read is the
-page loading, never a fault. A place or a button the reader knows by
-name, as above, needs no explaining. A label or a count beside the
-path, which the reader could skip and still act, never fails the page:
-name it as one that could be plainer, and pass.
+`--- the first screen ends here ---` where the screen's first view ends,
+when the page is longer than one screen. The first line is the screen's
+top bar, and the last line of the first screen is the bar of places
+along its foot, the same on every page, whose counts are what waits for
+the reader there. Neither bar is part of the page: never count, quote,
+or judge either. What the screen hides is not in it. `[Words]` is a
+button, `[Label: choice]` is a picker showing its choice, `(box: words)`
+is a box to type in, `(folded shut)` is a part the reader has not
+opened, and a line that ends with a colon names the part under it. A
+line that says something is still being read or drawn is the page
+loading, never a fault. A place or a button the reader knows by name, as
+above, needs no explaining. The names of other buttons and tabs are part
+of the page: one the reader could not guess the effect of fails point 3.
 
-A page with nothing waiting passes when it says so plainly. The names of
-buttons and tabs are part of the page: one the reader could not guess
-the effect of fails point 3.
+These settle what each point holds, so the same page is judged the same
+way every time:
+
+- Only point 5 is about the first screen. Points 1 to 4 read the whole
+  page.
+- Point 5 counts lines as the screen shows them. A line of facts or of
+  controls that the phone wraps onto a second line is two lines.
+- A label or a count inside a line the page may have before its data
+  (in the line of facts, on a tab, on a button) never fails point 4 or
+  5 when the reader could skip it and still act: name it as one that
+  could be plainer.
+- On a list of work, the one sentence that sums up its items above the
+  rows ("1 can start now. None is blocked. 1 is in progress.") is the
+  page's data, never a line of counts before it (VAN-5073).
+- On an item's page, everything that says what the item is (the item it
+  is part of, its title, its key and kind, its state and the steps of
+  its flow) is the page's data, and so is its question (VAN-0014 point
+  8). Its question card is short there: it asks in one sentence, shows
+  the choices as buttons, and what led here, why now, what each choice
+  does beyond its line, and what no answer does sit one press away on
+  the card (VAN-0014 point 12). One press away meets points 2, 3, and 4
+  of the card.
+- The Inbox, Today, and an item's page are where a question is asked
+  (VAN-5039). On any other page, a row that waits on the reader meets
+  point 2 when it says so and names its item: the reader opens it to
+  read the question. A page with no row that waits on the reader has
+  nothing waiting, and needs no line to say so; the Inbox or Today with
+  nothing waiting passes when it says so plainly.
+
+- Pass: the reader could do all five, and each card that asks passes.
+- Fail: name each one the reader could not do, and quote the words that
+  stopped them, or say what is missing.
 
 ## Judging a title
 
