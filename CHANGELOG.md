@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.22.3](https://github.com/orchard-suite/vantage/compare/v8.22.2...v8.22.3) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** file an item for a newly low page ([0313411](https://github.com/orchard-suite/vantage/commit/03134116e5c0da965188d9a0a39532186b25b1ac))
+
 ## [8.22.2](https://github.com/orchard-suite/vantage/compare/v8.22.1...v8.22.2) (2026-12-24)
 
 ### Bug Fixes
