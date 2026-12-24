@@ -1,6 +1,6 @@
 /** The ledger's arithmetic, and that two flushes of one hour add up in one row (VAN-3107). */
 import { describe, expect, test } from 'bun:test';
-import { BOUNDS, HOUR_MS, Ledger, PENDING_MAX, bucketOf, quantile } from './ledger.ts';
+import { BOUNDS, HOUR_MS, Ledger, PENDING_MAX, addInto, bucketOf, quantile, type Sum } from './ledger.ts';
 import type { Db } from '../db/db.ts';
 import { createLogger, type LogFields } from '../log.ts';
 import { newWork, timed, within } from './work.ts';
@@ -32,6 +32,21 @@ describe('buckets and quantiles', () => {
     expect(quantile(b, 0.999, 40_000)).toBe(40_000);
     expect(quantile(b, 0.5, 2)).toBe(2);
     expect(quantile([], 0.5, 0)).toBeNull();
+  });
+
+  test('past a second a quantile reads the finer steps, counts each timing once, and reads coarse where a row lacks them', () => {
+    const sum = (): Sum => ({ calls: 0, ms: 0, rows: 0, bytes: 0, errors: 0, extra: 0, peak: 0, buckets: [] });
+    const fine = sum();
+    for (const t of [...Array(90).fill(3), ...Array(9).fill(11_000), 26_000]) addInto(fine, { time: t, peak: t });
+    expect(quantile(fine.buckets, 0.5, fine.peak)).toBe(5);
+    expect(quantile(fine.buckets, 0.95, fine.peak)).toBe(12_500);
+    expect(quantile(fine.buckets, 0.999, fine.peak)).toBe(26_000);
+    // A process from before the finer steps adds its timings coarse: that bucket no longer adds up in fine ones, so it reads coarse.
+    const mixed = sum();
+    addInto(mixed, fine);
+    mixed.buckets[bucketOf(11_000)]! += 1;
+    mixed.peak = 40_000;
+    expect(quantile(mixed.buckets, 0.95, mixed.peak)).toBe(30_000);
   });
 });
 

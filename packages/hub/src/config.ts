@@ -152,6 +152,8 @@ export const ConfigSchema = z
     WORKER_EMBEDDED: bool.default(false),
     /** Each answer carries its own measurement in `x-vantage-trace`: its time, trips, parts, and statements. Only the speed bench's trace turns it on; never a hub people use. */
     LOAD_TRACE: bool.default(false),
+    /** How often each process stores what its load ledger noted, in milliseconds. The speed bench stores each second, so a level reads its own counts; a hub people use keeps the minute. */
+    LOAD_STORE_MS: int(100, 60_000),
     PORT: int(1, 4848),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
     FRESHNESS_DAYS: int(1, 7),

@@ -15,6 +15,7 @@ import type { Check } from './checks.ts';
 import { checksOf } from './check-families.ts';
 import { loadHistory } from './view-days.ts';
 import { dbOwnOf } from './db-own.ts';
+import { heaviestOf, type Heaviest } from './heaviest.ts';
 import { STACK_WORK } from './load.ts';
 import { shareOf, type Share } from '../db/shares.ts';
 import { lags, type Lag } from '../models/model.ts';
@@ -74,8 +75,10 @@ export interface SplitLine {
   readonly parts: Readonly<Record<Part | 'own', number>>;
   readonly statements: number;
   readonly rows: number;
-  /** Trips to the database its pieces made. */
+  /** Trips to the database made by the pieces whose trips were counted. */
   readonly trips: number;
+  /** The pieces whose trips were counted: `trips / tripPieces` is one piece's, in any window. */
+  readonly tripPieces: number;
   /** The part of its database time the database itself spent (db-own.ts); null where its counters say nothing of it. */
   readonly dbOwn: number | null;
   /** The rest of its time: everything but the database's own. */
@@ -148,6 +151,8 @@ export interface LoadView {
   readonly tools: readonly Timed[];
   readonly refusals: readonly RefusalLine[];
   readonly callers: readonly CallerLine[];
+  /** How hard the heaviest person and their agents worked, as numbers only (heaviest.ts). */
+  readonly heaviest: Heaviest | null;
   readonly split: readonly SplitLine[];
   readonly slow: readonly SlowLine[];
   readonly jobs: readonly JobLine[];
@@ -233,7 +238,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
   const db = ctx.dbRead;
   const since = new Date((Math.floor(Date.now() / HOUR_MS) - hours + 1) * HOUR_MS);
   const days = wholeDays(since);
-  const [sums, buckets, byHour, slow, queue, running, procDays, budgets, census, history, models, waiting] = await Promise.all([
+  const [sums, buckets, byHour, slow, queue, running, procDays, budgets, census, history, models, waiting, heaviest] = await Promise.all([
     db.query<SumRow>(
       `select kind, name, sum(calls)::float8 as calls, sum(ms)::float8 as ms, sum(rows)::float8 as rows, sum(bytes)::float8 as bytes, sum(errors)::float8 as errors, sum(extra)::float8 as extra, max(peak)::float8 as peak
          from ${windowRows('kind, name, calls, ms, rows, bytes, errors, extra, peak')} w group by kind, name order by sum(ms) desc, name`,
@@ -256,6 +261,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     // Loaded when asked: the models reach the Inbox, whose own reads reach this view.
     import('../models/models.ts').then(({ MODELS }) => lags(ctx.db, MODELS)),
     factsWaiting(ctx.db),
+    heaviestOf(db, since),
   ]);
   const b = new Map(buckets.map((r) => [`${r.kind}\t${r.name}`, r.b.map(Number)]));
   const rows = sums.map((r) => ({ ...r, calls: Number(r.calls), ms: Number(r.ms), rows: Number(r.rows), bytes: Number(r.bytes), errors: Number(r.errors), extra: Number(r.extra), peak: Number(r.peak) }));
@@ -308,11 +314,11 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     }
     splits.set(work, s);
   }
-  const tripsOf = new Map(of('trips').map((r) => [r.name, r.calls]));
+  const tripsOf = new Map(of('round-trips').map((r) => [r.name, { trips: r.rows, pieces: r.calls }]));
   const split = [...splits]
     .map(([work, s]) => {
       const own = owned.works.get(work.slice(0, STACK_WORK))?.own ?? null;
-      return { work, count: s.count, ms: s.ms, parts: s.parts, statements: s.statements, rows: s.rows, trips: tripsOf.get(work) ?? 0, dbOwn: own, rest: own === null ? null : Math.max(0, s.ms - own) };
+      return { work, count: s.count, ms: s.ms, parts: s.parts, statements: s.statements, rows: s.rows, trips: tripsOf.get(work)?.trips ?? 0, tripPieces: tripsOf.get(work)?.pieces ?? 0, dbOwn: own, rest: own === null ? null : Math.max(0, s.ms - own) };
     })
     .sort((x, y) => y.ms - x.ms);
 
@@ -366,6 +372,7 @@ export async function loadView(ctx: AppContext, orgId: string, hours: Window): P
     tools: timed('tool'),
     refusals: refusalsOf(of('tool'), of('refusal')),
     callers,
+    heaviest,
     split,
     slow: slow.map((s) => ({ at: new Date(s.at).toISOString(), kind: s.kind, name: s.name, caller: names.of(s.caller), ms: Math.round(Number(s.ms)), status: s.status, parts: s.parts, statements: s.statements })),
     jobs,

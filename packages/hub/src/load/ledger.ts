@@ -13,7 +13,8 @@ import { ownKey } from './db-own.ts';
 /**
  * What is counted, and what each number means for it. `ms` is time spent,
  * `calls` how many, `peak` the largest single value, and `buckets` single
- * timings by BOUNDS, for every kind that times one thing at a time.
+ * timings by BOUNDS, then again by FINE past a second, for every kind that
+ * times one thing at a time.
  * - `area`, by people, agents, in, jobs, or loops: the hub's time on each kind of work.
  * - `route`, by `METHOD /route`: `bytes` answered, `errors` 5xx answers, `extra` 4xx answers.
  * - `tool`, by agent tool: `bytes` characters answered, `errors` calls that failed.
@@ -31,11 +32,11 @@ import { ownKey } from './db-own.ts';
  * - `stack`, by area, the work's name, its part, and a detail, a tab between each: `calls`, `ms`, and `rows`. The detail is a statement's id under `db` (its text is in `load_statements`), a host under `outbound`, an operation under `files`, a kind under `render`, a named step under `own`, and nothing for the part's time no detail holds. The area is `none` for work with no name.
  * - `pool`, by area: `calls` statements sent, `ms` their wait for a free database connection, `extra` how many waited.
  * - `stopped`, by area: `calls` statements the database stopped at their limit, `extra` waits for a connection refused at theirs (VAN-3123 point 5).
- * - `trips`, by the work's name: `calls` trips to the database its pieces made: what a piece sends side by side, in one turn of the event loop, is one trip.
+ * - `round-trips`, by the work's name: `calls` pieces that ended, and `rows` the trips to the database they made: what a piece sends side by side, in one turn of the event loop, is one trip. A piece that made none counts too, so `rows / calls` is a piece's trips in any window.
  * - `dbown`, by the id a stack row names a statement by (db-own.ts): `calls` and `ms` the database itself spent on it, from its own counters.
  * - `process`, by role and instance, a tab between: `calls` samples, `ms` CPU time, `rows` the memory of every sample added (so `rows / calls` is the mean), `peak` the most memory, `extra` the container's memory limit.
  */
-export type LoadKind = 'area' | 'route' | 'tool' | 'refusal' | 'caller' | 'caller-route' | 'part' | 'job' | 'wait' | 'lease' | 'outbound' | 'files' | 'write' | 'process' | 'loop' | 'stack' | 'pool' | 'stopped' | 'trips' | 'dbown';
+export type LoadKind = 'area' | 'route' | 'tool' | 'refusal' | 'caller' | 'caller-route' | 'part' | 'job' | 'wait' | 'lease' | 'outbound' | 'files' | 'write' | 'process' | 'loop' | 'stack' | 'pool' | 'stopped' | 'round-trips' | 'dbown';
 
 export interface LoadNote {
   readonly calls?: number;
@@ -52,6 +53,17 @@ export interface LoadNote {
 
 /** The upper bound of each timing bucket, in ms; one more bucket holds what is longer. */
 export const BOUNDS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000, 30_000, 60_000, 300_000, 1_800_000] as const;
+/**
+ * Finer bounds past a second, where the bar is judged: a timing over FINE_FROM
+ * is counted again in these, kept after BOUNDS's buckets in the same array, so
+ * a fix that takes a p99 from 25 s to 12 s reads as that. Every bound of
+ * BOUNDS past FINE_FROM is one of these, so each coarse bucket is a run of
+ * fine ones; a row a process without them wrote has none, and reads coarse.
+ */
+export const FINE = [1250, 1500, 1750, 2000, 2500, 3000, 3500, 4000, 5000, 6000, 7000, 8000, 10_000, 12_500, 15_000, 20_000, 25_000, 30_000, 40_000, 50_000, 60_000, 90_000, 120_000, 180_000, 300_000, 600_000, 1_800_000] as const;
+const FINE_FROM = 1000;
+/** Where the fine buckets start in a row's array: after BOUNDS's, and the one for what is longer. */
+export const FINE_AT = BOUNDS.length + 1;
 
 export interface Sum {
   calls: number;
@@ -83,7 +95,7 @@ export interface SlowStatement {
   readonly ms: number;
 }
 
-/** How long a process notes before what it noted is stored. */
+/** How long a process notes before what it noted is stored, unless its hub says otherwise (LOAD_STORE_MS). */
 const STORE_EVERY = 60_000;
 export const HOUR_MS = 3_600_000;
 /** A name is cut to this, so one caller cannot store an endless key. */
@@ -205,21 +217,50 @@ export function bucketOf(ms: number): number {
   return i < 0 ? BOUNDS.length : i;
 }
 
+/** The fine bucket a timing past a second falls in, as its place in a row's array; null for a timing inside a second. */
+export function fineOf(ms: number): number | null {
+  if (ms <= FINE_FROM) return null;
+  const i = FINE.findIndex((b) => ms <= b);
+  return FINE_AT + (i < 0 ? FINE.length : i);
+}
+
 /**
  * The timing below which a share `q` of the counted timings fell, as the
- * upper bound of its bucket, never past the longest seen. Null when none
- * was counted.
+ * upper bound of its bucket, never past the longest seen. Past a second it
+ * is the fine bucket's bound, when the fine buckets hold every timing of the
+ * coarse bucket it falls in. Null when none was counted.
  */
 export function quantile(buckets: readonly number[], q: number, peak: number): number | null {
-  const n = buckets.reduce((s, b) => s + b, 0);
+  const coarse = buckets.slice(0, FINE_AT);
+  const n = coarse.reduce((s, b) => s + b, 0);
   if (!n) return null;
   const rank = Math.ceil(q * n);
   let seen = 0;
-  for (let i = 0; i < buckets.length; i++) {
-    seen += buckets[i] ?? 0;
-    if (seen >= rank) return Math.min(BOUNDS[i] ?? peak, peak);
+  for (let i = 0; i < coarse.length; i++) {
+    const here = coarse[i] ?? 0;
+    if (seen + here < rank) {
+      seen += here;
+      continue;
+    }
+    return Math.min(fineWithin(buckets, i, rank - seen) ?? BOUNDS[i] ?? peak, peak);
   }
   return peak;
+}
+
+/** The fine bound the `nth` timing of coarse bucket `i` falls under, or null when the fine buckets do not hold all of that bucket. */
+function fineWithin(buckets: readonly number[], i: number, nth: number): number | null {
+  const lower = BOUNDS[i - 1] ?? 0;
+  if (lower < FINE_FROM) return null;
+  const upper = BOUNDS[i] ?? Infinity;
+  const places = [...FINE.keys()].filter((j) => FINE[j]! > lower && FINE[j]! <= upper);
+  if (upper === Infinity) places.push(FINE.length);
+  if (places.reduce((s, j) => s + (buckets[FINE_AT + j] ?? 0), 0) !== (buckets[i] ?? 0)) return null;
+  let seen = 0;
+  for (const j of places) {
+    seen += buckets[FINE_AT + j] ?? 0;
+    if (seen >= nth) return FINE[j] ?? null;
+  }
+  return null;
 }
 
 export function addInto(into: Sum, add: LoadNote | Sum): void {
@@ -232,9 +273,11 @@ export function addInto(into: Sum, add: LoadNote | Sum): void {
   into.peak = Math.max(into.peak, add.peak ?? 0);
   if ('buckets' in add) add.buckets.forEach((b, i) => (into.buckets[i] = (into.buckets[i] ?? 0) + b));
   if ('time' in add && add.time !== undefined) {
-    const i = bucketOf(add.time);
-    while (into.buckets.length <= i) into.buckets.push(0);
-    into.buckets[i]! += 1;
+    const fine = fineOf(add.time);
+    for (const i of fine === null ? [bucketOf(add.time)] : [bucketOf(add.time), fine]) {
+      while (into.buckets.length <= i) into.buckets.push(0);
+      into.buckets[i]! += 1;
+    }
   }
 }
 
@@ -254,6 +297,7 @@ export class Ledger {
   constructor(
     private readonly db: Db,
     private readonly log: Logger,
+    private readonly storeEvery = STORE_EVERY,
   ) {}
 
   /** Adds to what the hub did this hour. */
@@ -298,7 +342,7 @@ export class Ledger {
 
   private arm(): void {
     if (this.timer) return;
-    this.timer = setTimeout(() => void this.flush(), STORE_EVERY);
+    this.timer = setTimeout(() => void this.flush(), this.storeEvery);
     (this.timer as { unref?: () => void }).unref?.();
   }
 
