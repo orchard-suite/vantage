@@ -12,7 +12,9 @@ import { saveDocument } from '../documents/save.ts';
 import { listsFor } from './projects.ts';
 import { link, move, note, put } from './write.ts';
 import { follow } from '../models/model.ts';
-import { factsPass, itemFacts, savedFacts, workOut } from './item-facts.ts';
+import { FACTS_MODEL, factsPass, itemFacts, savedFacts, workOut } from './item-facts.ts';
+import { READINESS } from './facts.ts';
+import { find } from './read.ts';
 import { newWork, within } from '../load/work.ts';
 
 const SHOP = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item, parts: [SW] }\nviews: []\n';
@@ -95,6 +97,12 @@ describe('kept item facts', () => {
     const { kept, fresh } = await keptAndFresh(t.ctx.db);
     expect(kept).toEqual(fresh);
     expect((kept[0] as unknown[]).length).toBeGreaterThan(8);
+    // A list narrowed to where items stand finds the same items from the kept facts as by the rule.
+    const stands = async (): Promise<string[][]> => Promise.all(READINESS.map(async (r) => (await find(t.ctx, ada, { readiness: [r], limit: 100 })).rows.map((x) => x.key).sort()));
+    const byFacts = await stands();
+    await t.ctx.db.query('delete from feed_bookmarks where name = $1', [FACTS_MODEL]);
+    expect(await stands()).toEqual(byFacts);
+    expect(byFacts.flat().length).toBeGreaterThan(8);
   });
 
   test('a save sees its own change at once, before the pass, and an older result never replaces a newer one', async () => {

@@ -169,14 +169,10 @@ export type Readiness = (typeof READINESS)[number];
 /** Whether a word names where an item stands. */
 export const isReadiness = (v: string): v is Readiness => (READINESS as readonly string[]).includes(v);
 
-/** Where the item (aliased `i`, its kind `k`) stands, as one word. The list's start grouping, its counts, and an item's own page read this one rule. */
-export const READINESS_SQL = `(case when i.class = 'done' then 'done' when i.class = 'parked' or ${marked('aside')} then 'aside' when ${INCOMING} then 'incoming'
+/** Where the item (aliased `i`, its kind `k`) stands, as one word: the rule its kept facts are worked out by (item-facts.ts), which every page reads as `READINESS_SQL`. */
+export const READINESS_RULE = `(case when i.class = 'done' then 'done' when i.class = 'parked' or ${marked('aside')} then 'aside' when ${INCOMING} then 'incoming'
   when (i.class = 'in-progress' and not ${marked('rest')}) or not ${UNCLAIMED} or ${IN_LINE} then 'moving' when ${WAITS} or ${ASKED} or ${UNAPPROVED} then 'blocked' else 'ready' end)`;
 
-/** Where one item stands now, read the way a list reads it. */
-export async function readinessOf(db: Db, itemId: string): Promise<Readiness | undefined> {
-  return (await db.query<{ r: Readiness }>(`select ${READINESS_SQL} as r from items i join item_kinds k on k.id = i.kind_id where i.id = $1`, [itemId]))[0]?.r;
-}
 
 /** The condition a list of items (aliased `i`, its kind `k`) adds to hold only the items with a fact. */
 export function factWhere(fact: Fact): string {

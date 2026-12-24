@@ -43,7 +43,7 @@ import { barredApprovals, evidenceRows } from './work-evidence.ts';
 import { outcomeOf } from '../desk/other-end.ts';
 import { shippedState } from '../desk/panel.ts';
 import { isOwner } from '../tracking/owner.ts';
-import { readinessOf } from '../tracking/facts.ts';
+import { readinessOf } from '../tracking/item-facts.ts';
 import { flowHref } from './flow-page.ts';
 import { bodyOf, cardOf, find, people } from '../tracking/read.ts';
 import { removableFiles } from '../tracking/detach.ts';
