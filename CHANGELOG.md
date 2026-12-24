@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.19.0](https://github.com/orchard-suite/vantage/compare/v8.18.1...v8.19.0) (2026-12-24)
+
+### Features
+
+* **vantage:** say what each inbox ask takes ([68030fe](https://github.com/orchard-suite/vantage/commit/68030feb6b3e88818095afb1cf8fc9120f168040))
+
 ## [8.18.1](https://github.com/orchard-suite/vantage/compare/v8.18.0...v8.18.1) (2026-12-24)
 
 ### Bug Fixes
