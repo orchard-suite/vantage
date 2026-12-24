@@ -7,6 +7,8 @@
  * SSE id it reconnects with, or `after`), then each new one as it is written.
  */
 import { turnCards } from './turn-things.ts';
+import { callRows, ROWS_CALLS, rowsWorkbook, saveRows } from './tool-rows.ts';
+import { OFFICE_TYPES } from '../files/store.ts';
 import { heldTemplate, usableTemplates } from '../catalog/templates.ts';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -120,6 +122,7 @@ function needs(s: Send): Ability | undefined {
 const ForkSchema = z.object({ turn: z.string().min(1).max(100), side: z.boolean().optional() });
 const DeleteSchema = z.object({ ids: z.array(z.string().min(1).max(100)).max(500).optional() });
 const RetentionSchema = z.object({ days: z.number().int().min(1).max(3650) });
+const RowsCalls = z.array(z.string().min(1).max(200)).min(1).max(ROWS_CALLS);
 
 /** The caller as the owner of conversations: a person acting as themself, never an admin viewing as them. */
 function owner(c: Context<HubEnv>): Owner {
@@ -339,6 +342,23 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
         'cache-control': 'private, max-age=31536000, immutable',
       },
     });
+  });
+
+  // The rows a conversation's live cards answered, as one Excel file, a sheet for each call named (ORC-0085), to download or to save into the person's own files.
+  app.get(`${SPROUT_API}/:id/rows.xlsx`, async (c) => {
+    const { row } = await joinedConversation(ctx, person(c), c.req.param('id'));
+    const { name, bytes } = rowsWorkbook(await callRows(ctx.db, row.id, RowsCalls.parse(c.req.queries('call') ?? [])), row.title);
+    return new Response(bytes.slice(), {
+      headers: { 'content-type': OFFICE_TYPES.excel.type, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' },
+    });
+  });
+  app.post(`${SPROUT_API}/:id/rows/save`, async (c) => {
+    const p = person(c);
+    const { row } = await joinedConversation(ctx, p, c.req.param('id'));
+    const { calls } = await body(c, z.strictObject({ calls: RowsCalls }));
+    const { name, bytes } = rowsWorkbook(await callRows(ctx.db, row.id, calls), row.title);
+    const file = await saveRows(ctx, p, name, bytes);
+    return c.json({ name: file.name, ...(file.open ? { open: file.open } : {}) });
   });
 
   // A page Sprout drew, from the call that drew it, under its own policy: sandboxed, and reaching nothing outside itself.

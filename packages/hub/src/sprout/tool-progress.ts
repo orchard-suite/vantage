@@ -1,9 +1,10 @@
 /**
  * A slow tool's call on a live card (ORC-0085). The runtime's gate tells
  * the hub that a carded call of a conversation on the shared host began,
- * with how its card reads, and then each step its product tells. Each is
- * kept as the conversation's own `tool.progress` event, so a page opened
- * later draws the same card. The chat draws it in place of the call's row.
+ * with how its card reads, then each step its product tells, then every
+ * row its answer held. Each is kept as the conversation's own
+ * `tool.progress` event, so a page opened later draws the same card and
+ * its rows can be kept (tool-rows.ts).
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -27,6 +28,7 @@ export const ToolCardSchema = z.strictObject({
   as: z.enum(TOOL_CARD_LANGUAGES).exactOptional(),
   limit: z.number().int().positive().max(86_400_000).exactOptional(),
   cap: z.number().int().positive().max(86_400_000).exactOptional(),
+  product: z.string().min(1).max(120).exactOptional(),
 });
 
 export const ToolStepSchema = z.strictObject({
@@ -39,8 +41,18 @@ export const ToolStepSchema = z.strictObject({
   preview: z.strictObject({ columns: z.array(words(400)).min(1).max(20), rows: z.array(z.array(cell).max(20)).max(10) }).exactOptional(),
 });
 
-/** One fact of a carded call: that it began, with its card, or one step. */
-export const ToolProgressSchema = z.union([z.strictObject({ card: ToolCardSchema }), z.strictObject({ step: ToolStepSchema })]);
+/** The most rows, and columns, one answer keeps: the gate tells no more. */
+export const RESULT_ROWS = 10_000;
+export const RESULT_COLUMNS = 100;
+
+export const ToolResultSchema = z.strictObject({
+  columns: z.array(words(400)).min(1).max(RESULT_COLUMNS),
+  rows: z.array(z.array(z.union([z.string().max(4000), z.number().finite(), z.boolean(), z.null()])).max(RESULT_COLUMNS)).max(RESULT_ROWS),
+  more: z.boolean(),
+});
+
+/** One fact of a carded call: that it began, with its card, one step, or every row its answer held. */
+export const ToolProgressSchema = z.union([z.strictObject({ card: ToolCardSchema }), z.strictObject({ step: ToolStepSchema }), z.strictObject({ result: ToolResultSchema })]);
 
 /**
  * Keeps one fact of a carded call of a person's own conversation on the
@@ -52,7 +64,7 @@ export async function toolProgress(ctx: AppContext, p: Principal, id: string, ca
   const c = await maybe<{ host: string | null }>(ctx.db, 'select host from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
   if (!c) throw notFound(`conversation ${id}`);
   if (c.host !== SHARED_HOST) throw new HttpError(409, 'the conversation no longer runs on the shared host');
-  const body: EventBody = 'card' in fact ? { kind: 'tool.progress', call, card: fact.card } : { kind: 'tool.progress', call, step: fact.step };
+  const body: EventBody = 'card' in fact ? { kind: 'tool.progress', call, card: fact.card } : 'step' in fact ? { kind: 'tool.progress', call, step: fact.step } : { kind: 'tool.progress', call, result: fact.result };
   // A step is no news to the conversation's list: it neither moves the conversation up nor says it changed.
   const [kept] = await append(ctx.db, id, [body], { quiet: true });
   return { seq: kept?.seq ?? 0 };

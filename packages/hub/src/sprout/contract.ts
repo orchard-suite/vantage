@@ -5,12 +5,12 @@
  * every event after the last one it holds, then the live ones, so nothing is doubled or lost.
  */
 import { isPageRef, type PageRef } from './page-ref.ts';
-import { isToolCard, isToolStep, type ToolCard, type ToolStep } from './tool-card-contract.ts';
+import { isToolCard, isToolResult, isToolStep, type ToolCard, type ToolResult, type ToolStep } from './tool-card-contract.ts';
 import type { SproutAttachment } from './attachment-kinds.ts';
 import { isTurnThings, type Source, type TurnLink } from './turn-things-shape.ts';
 
 export type { Source, TurnLink } from './turn-things-shape.ts';
-export { attachmentPath, cardsPath, forkPath, pagePath, SPROUT_API, transcriptPath } from './paths.ts';
+export { attachmentPath, cardsPath, forkPath, pagePath, rowsPath, rowsSavePath, SPROUT_API, transcriptPath } from './paths.ts';
 import { readPoints, type GoPoints } from '../go/acts.ts';
 
 /** Where a conversation stands, as its list shows it (VAN-5027). */
@@ -181,7 +181,7 @@ export type EventBody =
    * A fact of a slow tool's call that shows on a live card (ORC-0085), told by the runtime's gate: once with `card`, how the card reads, as the call begins,
    * then once with each `step` its product tells as it works. It may come before the call's `tool.started`.
    */
-  | { readonly kind: 'tool.progress'; readonly call: string; readonly card?: ToolCard; readonly step?: ToolStep }
+  | { readonly kind: 'tool.progress'; readonly call: string; readonly card?: ToolCard; readonly step?: ToolStep; readonly result?: ToolResult }
   /** A tool's end; `images` names the pictures it returned, kept as files of the conversation. */
   | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] }
   | { readonly kind: 'ask'; readonly ask: string; readonly turn: string; readonly body: Ask }
@@ -512,7 +512,7 @@ function bodyFits(o: Fields): boolean {
     case 'tool.started':
       return str(o, 'turn') && str(o, 'call') && str(o, 'name') && 'input' in o && optStr(o, 'parent');
     case 'tool.progress':
-      return str(o, 'call') && (o['card'] === undefined || isToolCard(o['card'])) && (o['step'] === undefined || isToolStep(o['step']));
+      return str(o, 'call') && (o['card'] === undefined || isToolCard(o['card'])) && (o['step'] === undefined || isToolStep(o['step'])) && (o['result'] === undefined || isToolResult(o['result']));
     case 'tool.ended':
       return str(o, 'call') && str(o, 'output') && typeof o['error'] === 'boolean' && (o['images'] === undefined || strings(o['images']));
     case 'ask':
