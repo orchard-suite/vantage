@@ -49,6 +49,7 @@ export const PLACES: readonly Place[] = [
   { table: 'workspaces', column: 'program' },
   { table: 'item_rows', column: 'scope', events: 'item' },
   { table: 'time_log', column: 'scope' },
+  { table: 'friction_points', column: 'scope' },
   { table: 'work_facts', column: 'scope' },
   { table: 'standing_delegations', column: 'scope', events: 'delegation' },
   { table: 'standing_runs', column: 'scope_id', key: ['user_id'] },
