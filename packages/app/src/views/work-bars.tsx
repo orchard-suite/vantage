@@ -11,13 +11,14 @@
  */
 import { WriteError } from '../kit/controls.tsx';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type { BulkBar, FilterBar } from '../../../hub/src/web/work-bulk.ts';
+import type { BulkBar, FilterBar, NewPlan } from '../../../hub/src/web/work-bulk.ts';
 import type { WorkViews } from '../../../hub/src/web/work-saved.ts';
 import type { Facet } from '../../../hub/src/web/work-facets.ts';
 import type { BoardBar } from '../../../hub/src/web/work-board-views.ts';
 import { DisplayPop, MenuButton } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { send } from '../lib/api.ts';
+import { itemHref } from '../../../hub/src/web/item-href.ts';
 import { useActs } from '../lib/acts.tsx';
 import { here, navigate } from '../lib/router.ts';
 import { MarkView } from './list/cells.tsx';
@@ -275,6 +276,37 @@ export function BoardBarView({ b, say }: { readonly b: BoardBar; readonly say: (
 
 type BulkAct = 'move' | 'assign' | 'delegate' | 'label' | 'plan' | 'type';
 
+/** A sprint's dates, each a day or empty; a plan with neither is undated. */
+interface PlanDates {
+  readonly start: string;
+  readonly end: string;
+}
+
+/** Makes a plan from the selection: a name, and a start and an end for a sprint. */
+function NewPlanForm({ at, n, busy, make }: { readonly at: NewPlan; readonly n: number; readonly busy: boolean; readonly make: (title: string, dates: PlanDates) => void }) {
+  const [title, setTitle] = useState('');
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  return (
+    <div className="wb-new" role="group" aria-label={`New plan in ${at.slug}`}>
+      <input className="field" placeholder="New plan's name" aria-label="New plan's name" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <div className="wb-dates">
+        <label>
+          Starts
+          <input className="field" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+        </label>
+        <label>
+          Ends
+          <input className="field" type="date" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} />
+        </label>
+      </div>
+      <button className="btn sm primary" type="button" disabled={busy || !title.trim()} onClick={() => make(title.trim(), { start, end })}>
+        {`Make it with ${n} ${n === 1 ? 'item' : 'items'}`}
+      </button>
+    </div>
+  );
+}
+
 /** The bar of acts on the picked rows: move, assign, delegate to agents, and set a label. It floats at the foot of the page while rows are picked. */
 export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: BulkBar; readonly picked: readonly string[]; readonly clear: () => void; readonly kindOf: (key: string) => string | undefined }) {
   const kinds = new Set(picked.map(kindOf));
@@ -299,9 +331,13 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
     const n = Number(v);
     return send('PUT', '/api/v1/items', { item: key, labels: { [label]: v === '' ? null : b.numeric.includes(label) && !Number.isNaN(n) ? n : v } }, once());
   };
-  const run = async (act: BulkAct, to?: string): Promise<void> => {
-    if (!picked.length) return;
-    if (act === 'label' && !label) return setSaid('Pick a label first.');
+  /** Acts on every picked row; answers whether every one landed. */
+  const run = async (act: BulkAct, to?: string): Promise<boolean> => {
+    if (!picked.length) return false;
+    if (act === 'label' && !label) {
+      setSaid('Pick a label first.');
+      return false;
+    }
     setBusy(true);
     let landed = 0;
     const refused: string[] = [];
@@ -319,6 +355,22 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
       clear();
       await refresh();
     }
+    return landed > 0 && !refused.length;
+  };
+  // A new plan is made in the space's Plans list, the picked work joins it, and the page goes to it, where it runs (VAN-3211).
+  const makePlan = async (at: NewPlan, title: string, dates: PlanDates): Promise<void> => {
+    setBusy(true);
+    let key: string;
+    try {
+      const labels = { ...(dates.start ? { start: dates.start } : {}), ...(dates.end ? { end: dates.end } : {}) };
+      key = (await send<{ key: string }>('PUT', '/api/v1/items', { kind: at.kind, title, owner: 'me', ...(Object.keys(labels).length ? { labels } : {}) }, once())).key;
+    } catch (e) {
+      setBusy(false);
+      return setSaid(e instanceof Error ? e.message : 'The plan was not made.');
+    }
+    // Every item in: go to the plan. A refusal stays on the bar, so it is read before the plan is opened.
+    if (await run('plan', key)) navigate(itemHref(at.slug, key));
+    else setSaid((said) => `Made ${key} (${title}). ${said}`);
   };
   return (
     <form className="wb" aria-label="Act on the selected items" hidden={!picked.length} onSubmit={(e) => e.preventDefault()}>
@@ -339,9 +391,10 @@ export function BulkBarView({ b: all, picked, clear, kindOf }: { readonly b: Bul
           </div>
         </DisplayPop>
       ) : null}
-      {b.plans?.length ? (
+      {b.plans ? (
         <DisplayPop label="Plan" icon="calendar">
           <div className="wb-pop">
+            {b.newPlan ? <NewPlanForm at={b.newPlan} n={picked.length} busy={busy} make={(title, dates) => void makePlan(b.newPlan!, title, dates)} /> : null}
             <div className="wb-to">
               {b.plans.map((x) => (
                 <button key={x.key} type="button" className="btn sm" disabled={busy} title={`${x.key}, ${x.state}`} onClick={() => void run('plan', x.key)}>

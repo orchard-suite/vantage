@@ -4655,6 +4655,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hand; a closed plan takes none; an agent working by itself changes no
   plan. An item is put in a plan through the put verb (`plan`, with
   `place`), the item tool, its text (`plan:`), or a command (`| plan:`).
+  In a browser, rows picked on any list, My work's too, join a plan
+  from the bar's Plan menu: one that is open, or a new one made there in
+  the space's Plans list (My work's in the reader's own space), with a
+  name and, for a sprint, its dates; the page then opens the plan, where
+  it runs. A row that is no item draws no box.
   The query reads a plan's work in its order (`plan:`, `sort: plan`,
   `columns: plan`), the Work list shows and groups by Plan, and an
   item's text says its place (`planned:`). Whether an item is ready for

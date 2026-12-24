@@ -13,7 +13,7 @@ import { itemUrl } from './work-views.ts';
 import { plural } from './library.ts';
 import { jobOf } from '../tracking/kinds.ts';
 import type { ItemState } from '../tracking/state.ts';
-import { bulkBar, filterBar, SHARED_ACTS, type BulkBar, type FilterBar, type WorkFilters } from './work-bulk.ts';
+import { bulkBar, filterBar, SHARED_ACTS, type BulkBar, type FilterBar, type NewPlan, type WorkFilters } from './work-bulk.ts';
 import type { PlanChoice } from '../tracking/plans.ts';
 import { facetsOf, type Facet, type FacetCounts } from './work-facets.ts';
 import { kindWords } from './work-day.ts';
@@ -83,6 +83,8 @@ export interface WorkTabModel {
   readonly author: boolean;
   /** The open plans of the space, for the bar's Plan menu. */
   readonly plans?: readonly PlanChoice[];
+  /** The space's Plans list, where the Plan menu makes a new plan; absent where the reader may not write the space. */
+  readonly newPlan?: NewPlan;
   /** For each kind the rows hold, by its address, the agent that starts on an item handed to agents; a kind no delegation covers is absent (VAN-5043). */
   readonly starts?: Readonly<Record<string, { readonly agent: string; readonly name: string }>>;
   readonly filters: WorkFilters;
@@ -204,11 +206,11 @@ export function workView(ws: AccessibleWorkspace, m: WorkTabModel): WorkView {
   const board = m.boardViews && d.view === 'board' ? boardBar(m.boardViews, (k) => viewHref(ws, undefined, 'board', { query: m.filters.query, ...k }), { query: allOf(m.boardViews.active?.query, m.filters.query), lanes: d.lanes, props: d.props, order: d.order }) : undefined;
   // Across kinds Assign is shared, and Plan where every kind is work; picked rows all of one kind get that kind's acts.
   const byKind = (): BulkBar => {
-    const bars = m.kinds.filter((k) => src.rows.some((r) => r.groups['kind'] === k.address)).map((k) => [k.address, bulkBar(k, m.starts?.[k.address], m.plans)] as const);
-    const plans = bars.length && bars.every(([, b]) => b.plans) ? m.plans : undefined;
-    return { ...SHARED_ACTS, ...(plans ? { plans } : {}), byKind: Object.fromEntries(bars) };
+    const bars = m.kinds.filter((k) => src.rows.some((r) => r.groups['kind'] === k.address)).map((k) => [k.address, bulkBar(k, m.starts?.[k.address], m.plans, m.newPlan)] as const);
+    const plannable = bars.length && bars.every(([, b]) => b.plans);
+    return { ...SHARED_ACTS, ...(plannable ? { plans: m.plans ?? [], ...(m.newPlan ? { newPlan: m.newPlan } : {}) } : {}), byKind: Object.fromEntries(bars) };
   };
-  const bulk = src.pick && (d.view === 'list' || d.view === 'board' || isMounted(d.view)) ? (cur ? bulkBar(cur, m.starts?.[cur.address], m.plans) : byKind()) : undefined;
+  const bulk = src.pick && (d.view === 'list' || d.view === 'board' || isMounted(d.view)) ? (cur ? bulkBar(cur, m.starts?.[cur.address], m.plans, m.newPlan) : byKind()) : undefined;
   const lifecycle = cur && m.author ? `/w/${encodeURIComponent(ws.slug)}/flow/${encodeURIComponent(cur.address.slice(cur.address.indexOf('/') + 1))}` : undefined;
   return {
     ...base,

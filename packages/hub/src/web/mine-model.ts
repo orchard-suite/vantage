@@ -9,7 +9,7 @@
  */
 import type { OrdersView } from './orders-model.ts';
 import type { MineList } from './mine-list.ts';
-import type { FilterBar } from './work-bulk.ts';
+import type { BulkBar, FilterBar } from './work-bulk.ts';
 import type { DeskRow } from '../desk/queue.ts';
 import type { Row } from '../tracking/read.ts';
 import type { TodayGoals } from './today-model.ts';
@@ -85,6 +85,8 @@ export interface MineModel {
   readonly list: MineList;
   /** The query bar over the list: an item query that narrows it. */
   readonly filter: FilterBar;
+  /** The bar of acts on picked rows: Owner, and Plan with the reader's own open plans and a new one in their space. */
+  readonly bulk: BulkBar;
 }
 
 /** What My work reads: the reader's asks and upkeep, their agents' work, and their open work with Later's pile. */

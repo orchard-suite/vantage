@@ -241,7 +241,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
   const author = f.caller.role === 'author' && !f.locked && !p.module;
   const own = ownerId === p.userId;
   const plans = await stripOf(ctx, p, f, today);
-  const menu = (await planChoices(ctx, p, item.workspaceId)).map((c) => ({ title: c.title, state: c.state }));
+  const menu = (await planChoices(ctx, p, { workspaceId: item.workspaceId })).map((c) => ({ title: c.title, state: c.state }));
   const [adds] = await ctx.dbRead.query<{ address: string }>(
     `select k.address from item_kinds k where k.org_id = $1 and k.workspace_id = $2 and coalesce(k.root, '') <> all($3::text[]) order by k.root = 'agentic-work' desc nulls last, k.address limit 1`,
     [p.orgId, item.workspaceId, [...NOT_WORK, 'task', 'people-work', 'follow-up', 'request', 'unknown']],
