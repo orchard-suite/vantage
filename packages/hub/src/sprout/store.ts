@@ -11,7 +11,7 @@ import { channelName, keepable, maybe } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { NOT_HELD, type Hold } from './records.ts';
 import { HttpError } from '../http.ts';
-import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type Background } from './contract.ts';
+import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type Background, type SettledWhy } from './contract.ts';
 import type { GoPoints } from '../go/acts.ts';
 import { tellItemPeople, type Works } from './on-item.ts';
 
@@ -52,6 +52,8 @@ export interface ConversationRow {
   readonly active_key: string | null;
   readonly settled_at: Date | null;
   readonly unsettled_at: Date | null;
+  /** Why the hub settled it by itself (VAN-5087); none when its person did. */
+  readonly settled_why: SettledWhy | null;
   readonly snoozed_until: Date | null;
   readonly snoozed_at: Date | null;
   readonly visited_at: Date | null;
@@ -73,6 +75,7 @@ export function summaryOf(r: ConversationRow): ConversationSummary {
     activeKey: r.active_key ?? undefined,
     settledAt: iso(r.settled_at),
     unsettledAt: iso(r.unsettled_at),
+    settledWhy: r.settled_at ? (r.settled_why ?? undefined) : undefined,
     snoozedUntil: iso(r.snoozed_until),
     snoozedAt: iso(r.snoozed_at),
     visitedAt: iso(r.visited_at),
@@ -164,7 +167,7 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
   // The times the list reads. A message brings a settled conversation back, from the time it came back.
   const times = new Set<string>();
   for (const b of bodies) {
-    if (b.kind === 'sent' || b.kind === 'queued') times.add(', sent_at = now(), unsettled_at = case when settled_at is null then unsettled_at else now() end, settled_at = null');
+    if (b.kind === 'sent' || b.kind === 'queued') times.add(', sent_at = now(), unsettled_at = case when settled_at is null then unsettled_at else now() end, settled_at = null, settled_why = null');
     else if (b.kind === 'turn.ended') times.add(', ended_at = now()');
     else if (b.kind === 'state') times.add(', state_at = now()');
   }

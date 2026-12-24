@@ -26,6 +26,7 @@ import { searchList } from './search.ts';
 import { selection, useSelection } from './selection.ts';
 import { CustomSnoozeDialog } from './snooze-menu.tsx';
 import { UndoNotice } from './undo-notice.tsx';
+import { PutAwayNotice } from './put-away.tsx';
 import { undoStore, useConversationList, useListActions } from './use-list.ts';
 import { NotificationMenu } from '../notify/notification-menu.tsx';
 import { useListClock, useVisitTracking } from './use-list-clock.ts';
@@ -333,6 +334,7 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
             </>
           )}
         </div>
+        <PutAwayNotice settled={list.settled} onBringBack={(ids) => void act(ids, { kind: 'unsettle' })} />
         <UndoNotice store={undoStore} />
       </nav>
       <ListMenu at={menu} onClose={() => setMenu(null)} onAct={act} onRename={setRenaming} />

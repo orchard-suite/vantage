@@ -103,9 +103,12 @@ export function applyChange<T extends ConversationSummary>(c: T, change: Convers
   if (change.pinKey !== undefined) next['pinKey'] = change.pinKey;
   if (change.activeKey === null) drop('activeKey');
   else if (change.activeKey !== undefined) next['activeKey'] = change.activeKey;
-  if (change.settled === true) next['settledAt'] = now;
+  if (change.settled === true) {
+    next['settledAt'] = now;
+    drop('settledWhy');
+  }
   if (change.settled === false && c.settledAt !== undefined) {
-    drop('settledAt');
+    drop('settledAt', 'settledWhy');
     next['unsettledAt'] = now;
   }
   if (change.snoozedUntil === null) drop('snoozedUntil', 'snoozedAt');

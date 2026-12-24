@@ -8,8 +8,11 @@
  *   rest, is settled at once and deleted a day later. The day lets its
  *   person read the last answer. Once its person writes to it after the
  *   work ended, it is theirs again and only the quiet rule below takes it.
- * - Any conversation nobody wrote to or read for `SETTLE_AFTER_DAYS` is
- *   settled. A new message brings it back.
+ * - Any conversation nobody wrote to, read, or brought back for
+ *   `SETTLE_AFTER_DAYS` is settled. A new message brings it back.
+ *
+ * Each settle says why (`settled_why`), so the person's list can tell them
+ * which conversations the hub put away and offer them back.
  *
  * A pinned conversation, one snoozed to come back, one at work or with a
  * message waiting, and one that holds an item's claim are left alone.
@@ -22,9 +25,8 @@ import { hubSession } from '../auth/principal.ts';
 import { SPROUT_AGENT } from './agent.ts';
 import { tellItemPeople } from './on-item.ts';
 import { removeConversations, SPROUT_PERSON_PREFIX } from './store.ts';
+import { SETTLE_AFTER_DAYS } from './contract.ts';
 
-/** Days a conversation nobody touched stays in its person's list before the hub settles it. */
-export const SETTLE_AFTER_DAYS = 7;
 /** Hours a finished item conversation stays, settled, before the hub deletes it. */
 export const FINISHED_KEPT_HOURS = 24;
 
@@ -50,9 +52,9 @@ export interface Tidied {
 export async function tidyConversations(db: Db): Promise<Tidied> {
   return db.transaction(async (tx) => {
     const settled = await tx.query<{ id: string; user_id: string; works: string | null }>(
-      `update sprout_conversations c set settled_at = now()
+      `update sprout_conversations c set settled_at = now(), settled_why = case when c.works is not null and ${FINISHED} then 'finished' else 'quiet' end
         where c.settled_at is null and ${AT_REST}
-          and ((c.works is not null and ${FINISHED}) or greatest(c.updated_at, c.visited_at) < now() - make_interval(days => $2))
+          and ((c.works is not null and ${FINISHED}) or greatest(c.updated_at, c.visited_at, c.unsettled_at) < now() - make_interval(days => $2))
         returning c.id, c.user_id, c.works`,
       [CLAIMS, SETTLE_AFTER_DAYS],
     );

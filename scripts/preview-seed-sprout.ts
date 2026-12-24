@@ -6,7 +6,7 @@
  * that waits on Ada, so its answer, its sources, and the record's card all
  * show under the fold. Each turn is written as its host tells it, through
  * the hub's own writers, on the shared host. Beside it, yesterday's in her
- * history and a one-off.
+ * history, a one-off, and two quiet ones the hub put away.
  */
 import { clockIn } from '../packages/hub/src/day.ts';
 import { dayTitle } from '../packages/hub/src/sprout/day.ts';
@@ -18,6 +18,7 @@ import { keepTurnThings } from '../packages/hub/src/sprout/turn-things.ts';
 import { recordTurn } from '../packages/hub/src/sprout/usage.ts';
 import { keepSkillUse } from '../packages/hub/src/sprout/skills/store.ts';
 import { keepPersona } from '../packages/hub/src/sprout/personas.ts';
+import { tidyConversations } from '../packages/hub/src/sprout/tidy.ts';
 import { personaLayer, saveLayer } from '../packages/hub/src/sprout/layers.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 
@@ -82,6 +83,12 @@ export async function seedSprout(t: TestApp, owner: Owner, record: string): Prom
   await dayConversation(ctx.db, owner, '', yesterday, dayTitle(yesterday), place);
   const once = await createConversation(ctx.db, owner, '', SHARED_HOST);
   await ctx.db.query("update sprout_conversations set title = 'Price list page for the shop' where id = $1", [once.id]);
+  // Two nobody touched for a while, which the hub puts away by itself (VAN-5087), so the list's notice and labels show.
+  for (const title of ['Sizes for the winter boxes', 'Supplier call notes']) {
+    const quiet = await createConversation(ctx.db, owner, '', SHARED_HOST);
+    await ctx.db.query("update sprout_conversation_rows set title = $2, created_at = now() - interval '9 days', updated_at = now() - interval '9 days' where id = $1", [quiet.id, title]);
+  }
+  await tidyConversations(ctx.db);
   const { row: created } = await dayConversation(ctx.db, owner, '', today, dayTitle(today), place);
   for (const [i, text] of ASKS.entries()) {
     const turn = `trn_seed_${i + 1}`;

@@ -47,6 +47,7 @@ export const OWN: readonly OwnFeature[] = [
   { id: 'own.host', name: "A chat runs on a machine of its person's own, says where it runs, and says when it waits on the machine", record: 'ORC-0077', ours: ['packages/app/src/chat/composer/host-picker.tsx', 'packages/app/src/chat/timeline/status-line.logic.ts'] },
   { id: 'own.tool-card', name: 'A slow tool shows its query, a timer, and its steps on a live card while it runs', record: 'ORC-0085', ours: ['packages/app/src/chat/timeline/tool-card-row.tsx', 'packages/app/src/chat/timeline/tool-card.ts', 'packages/hub/src/sprout/tool-progress.ts'] },
   { id: 'own.face', name: "Sprout's face, one drawing for each state", record: 'VAN-5025', ours: ['packages/app/src/frame/sprout-face.tsx'] },
+  { id: 'own.tidy', name: 'The hub puts away chats nobody touched for a week, says so once with Undo, and labels each one it put away', record: 'VAN-5087', ours: ['packages/hub/src/sprout/tidy.ts', 'packages/app/src/chat/list/put-away.tsx'] },
 ];
 
 export type OwnState = 'have' | 'missing' | 'undecided';
