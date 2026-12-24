@@ -14,7 +14,6 @@ import { evidenceText } from './criteria.ts';
 import { wasRenewed, type Renewals } from './renewals.ts';
 import { tookText } from './took.ts';
 import { endedWords } from './waited-words.ts';
-import { taggedText } from './tags.ts';
 
 /** What a `masked` event says (VANW-909): the item is flagged until the values are rotated where they came from. */
 export const maskedWords = (count: number): string => `masked ${count === 1 ? 'a value' : `${count} values`} shaped like a secret that its source brought in; rotate ${count === 1 ? 'it' : 'them'} where ${count === 1 ? 'it' : 'they'} came from`;
@@ -222,4 +221,10 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `proposed a change to the plan, covering ${n} item${n === 1 ? '' : 's'}`;
     }
   }
+}
+
+/** What a tag change did, in a few words, for a history line. */
+export function taggedText(d: Extract<EventData, { type: 'tagged' }>): string {
+  const parts = [...(d.added?.length ? [`tagged it ${d.added.join(', ')}`] : []), ...(d.removed?.length ? [`took the tag${d.removed.length === 1 ? '' : 's'} ${d.removed.join(', ')} off`] : [])];
+  return parts.join(' and ');
 }

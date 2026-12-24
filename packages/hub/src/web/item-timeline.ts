@@ -8,14 +8,13 @@
  * theirs, at the tracker's time, and the stream is in the order things
  * happened; the mirror's own writes read as the tracker.
  */
-import { taggedText } from '../tracking/tags.ts';
 import { TIME_SEEN, timeSeenBy } from '../tracking/time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Found } from '../tracking/access.ts';
 import { mayChangeNote, type NoteChanger } from '../tracking/note-fix.ts';
 import { STEP_FOUND } from '../tracking/question-shape.ts';
 import { NEXT_ROUND, type EventData, type LabelValue, type LinkRel, type Owner, type Said } from '../tracking/state.ts';
-import { DONE, RELEASED, RUN_ACTED, RUN_ENDED, maskedWords } from '../tracking/event-text.ts';
+import { DONE, RELEASED, RUN_ACTED, RUN_ENDED, maskedWords, taggedText } from '../tracking/event-text.ts';
 import { people } from '../tracking/read.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { ownerKey, ownerLabels } from '../tracking/owner.ts';

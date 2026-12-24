@@ -6,7 +6,8 @@
  * An area keeps its space's list.
  */
 import { z } from 'zod';
-import { maybe, type Db } from '../db/db.ts';
+import type { Db } from '../db/db.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 import { badRequest } from '../http.ts';
 import type { EventData } from './state.ts';
 
@@ -35,8 +36,9 @@ export type SpaceTag = z.output<typeof SpaceTagSchema>;
 
 /** The tags a space keeps, in its order; an area keeps its space's. */
 export async function spaceTags(db: Db, workspaceId: string): Promise<SpaceTag[]> {
-  const r = await maybe<{ tags: unknown }>(db, "select coalesce(s.settings, w.settings) -> 'tags' as tags from workspaces w left join workspaces s on s.id = w.area_of where w.id = $1", [workspaceId]);
-  const parsed = SpaceTagsSchema.safeParse(r?.tags ?? []);
+  const ws = await workspaceById(db, workspaceId);
+  const space = ws?.area_of ? await workspaceById(db, ws.area_of) : ws;
+  const parsed = SpaceTagsSchema.safeParse(space?.settings['tags'] ?? []);
   return parsed.success ? parsed.data : [];
 }
 
@@ -83,12 +85,6 @@ export function tagEvent(before: readonly string[], after: readonly string[]): E
   const removed = before.filter((t) => !after.includes(t));
   if (!added.length && !removed.length) return undefined;
   return { type: 'tagged', tags: [...after], ...(added.length ? { added } : {}), ...(removed.length ? { removed } : {}) };
-}
-
-/** What a tag change did, in a few words, for a history line. */
-export function taggedText(d: Extract<EventData, { type: 'tagged' }>): string {
-  const parts = [...(d.added?.length ? [`tagged it ${d.added.join(', ')}`] : []), ...(d.removed?.length ? [`took the tag${d.removed.length === 1 ? '' : 's'} ${d.removed.join(', ')} off`] : [])];
-  return parts.join(' and ');
 }
 
 /** Sets a space's whole list of tags. The caller checked that it leads the space. */
