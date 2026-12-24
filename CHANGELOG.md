@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.3.0](https://github.com/orchard-suite/vantage/compare/v8.2.1...v8.3.0) (2026-12-24)
+
+### Features
+
+* **vantage:** read scope trees from held facts ([4caf28b](https://github.com/orchard-suite/vantage/commit/4caf28b4f9232e243b2bbcc06673e1ab133ff8bc))
+
 ## [8.2.1](https://github.com/orchard-suite/vantage/compare/v8.2.0...v8.2.1) (2026-12-24)
 
 ### Bug Fixes
