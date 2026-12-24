@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.12.1](https://github.com/orchard-suite/vantage/compare/v8.12.0...v8.12.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** read a copy's age on linux too ([5bea5d1](https://github.com/orchard-suite/vantage/commit/5bea5d1c343c179ec79218015784bc824644eb24))
+
 ## [8.12.0](https://github.com/orchard-suite/vantage/compare/v8.11.0...v8.12.0) (2026-12-24)
 
 ### Features
