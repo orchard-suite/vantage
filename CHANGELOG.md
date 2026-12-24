@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.14.0](https://github.com/orchard-suite/vantage/compare/v8.13.0...v8.14.0) (2026-12-24)
+
+### Features
+
+* **vantage:** drag sprout's dock wider and keep it ([68fbf32](https://github.com/orchard-suite/vantage/commit/68fbf3263cc2371744cc54e053913c43335e2510))
+
 ## [8.13.0](https://github.com/orchard-suite/vantage/compare/v8.12.1...v8.13.0) (2026-12-24)
 
 ### Features
