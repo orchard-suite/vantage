@@ -13,7 +13,7 @@ import { HttpError, badRequest } from '../http.ts';
 import { requireDecision } from '../decisions/read.ts';
 import { blended, findItem, visibleWhere, type Reach } from './access.ts';
 import { planNamed } from './plans.ts';
-import { checkScope, ownerOf, scopeSql } from './owner.ts';
+import { checkScope, ownerOf, scopeArgs, scopeSql, scopeTree } from './owner.ts';
 import { dueWhere, type DueFilter } from './due.ts';
 import { instantOf } from '../day.ts';
 import { factWhere, READINESS_SQL, type Fact, type Readiness } from './facts.ts';
@@ -190,8 +190,9 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     }
   }
   if (q.scope) {
-    params.push(await checkScope(ctx.db, p.orgId, q.scope));
-    where.push(scopeSql(1, params.length));
+    const n = params.length + 1;
+    params.push(...scopeArgs(await scopeTree(ctx.db, p.orgId, await checkScope(ctx.db, p.orgId, q.scope))));
+    where.push(scopeSql(1, n));
   }
   if (q.delegated !== undefined) where.push(q.delegated ? 'i.delegated_by is not null' : 'i.delegated_by is null');
   const labelName = (name: string): string => {

@@ -23,6 +23,8 @@ import type { AppContext } from '../context.ts';
 import type { LabelValue, LinkRel } from '../tracking/state.ts';
 import { inService } from '../in-service.ts';
 import { acts } from '../models/agent-acts.ts';
+import { scopeTree } from '../tracking/owner.ts';
+import { underSql } from '../tracking/item-facts.ts';
 
 export const FACT_KINDS = ['shipped', 'started', 'slipped', 'forecast', 'milestone', 'risk', 'realized', 'decision', 'ask', 'spend'] as const;
 export type FactKind = (typeof FACT_KINDS)[number];
@@ -38,9 +40,8 @@ export interface Fact {
 
 const ROOT = "coalesce(k.root, '')";
 const WORK = `${ROOT} <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
-/** The scope and every scope under it, as SQL over `$1` (the organization) and `$2` (the scope). */
-const UNDER = 'with recursive under(id) as (select id from scopes where org_id = $1 and id = $2 union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under';
-const IN_SCOPE = `coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) in (${UNDER}) and ${inService('i.workspace_id')}`;
+/** An item (aliased `i`) in the scope's tree, by its kept facts, over `$1` (the organization) and `$2` (the tree's scopes). */
+const IN_SCOPE = `${underSql('$1', '$2::text[]')} and ${inService('i.workspace_id')}`;
 
 interface Row {
   readonly id: string;
@@ -68,7 +69,8 @@ async function proofOf(db: Db, r: Row, def: KindDef | undefined): Promise<string
 export async function fillFacts(ctx: AppContext, orgId: string, scope: string, since: Date | null, until: Date): Promise<Fact[]> {
   const db = ctx.db;
   const from = since ?? new Date(until.getTime() - 30 * 86_400_000);
-  const p = [orgId, scope, from, until];
+  const under = (await scopeTree(db, orgId, scope)).under;
+  const p = [orgId, under, from, until];
   const doneIn = "(select max(e.at) from item_events e where e.item_id = i.id and e.type in ('created', 'moved') and e.data ->> 'class' = 'done' and e.at > $3 and e.at <= $4)";
   const out: Fact[] = [];
   const defs = new Map<string, KindDef | undefined>();
@@ -98,7 +100,7 @@ export async function fillFacts(ctx: AppContext, orgId: string, scope: string, s
     if (end && f && f.p85 > end) out.push({ id: `forecast:${r.key}`, kind: 'forecast', line: `${r.key} ${t(r.title)} ends ${end} by its plan; its forecast is 85% by ${f.p85}`, address: `${r.key}#forecast` });
   }
 
-  const milestones = await db.query<Row>(`select i.id, i.key, i.title, i.kind_id, i.labels, null::timestamptz as at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${ROOT} = 'milestone' and ${IN_SCOPE} order by i.key`, [orgId, scope]);
+  const milestones = await db.query<Row>(`select i.id, i.key, i.title, i.kind_id, i.labels, null::timestamptz as at from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${ROOT} = 'milestone' and ${IN_SCOPE} order by i.key`, [orgId, under]);
   for (const m of milestones) {
     const f = fc.milestones[m.id];
     const r = await rollupOf(db, m, f?.p50 && f.p85 ? { p50: f.p50, p85: f.p85 } : undefined);
@@ -119,8 +121,8 @@ export async function fillFacts(ctx: AppContext, orgId: string, scope: string, s
 
   const decisions = await db.query<{ prefix: string; number: number; title: string; decided_on: string }>(
     `select g.prefix, d.number, d.title, d.decided_on from decisions d join decision_registries g on g.id = d.registry_id join workspaces w on w.id = g.workspace_id
-      where d.org_id = $1 and d.status = 'accepted' and w.disabled_at is null and w.scope in (${UNDER}) and d.decided_on > $3 and d.decided_on <= $4 order by d.decided_on, g.prefix, d.number`,
-    [orgId, scope, dayOf(from), today],
+      where d.org_id = $1 and d.status = 'accepted' and w.disabled_at is null and w.scope = any($2::text[]) and d.decided_on > $3 and d.decided_on <= $4 order by d.decided_on, g.prefix, d.number`,
+    [orgId, under, dayOf(from), today],
   );
   for (const d of decisions) {
     const ref = `${d.prefix}-${String(d.number).padStart(4, '0')}`;
@@ -132,7 +134,7 @@ export async function fillFacts(ctx: AppContext, orgId: string, scope: string, s
        from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and ${IN_SCOPE}
         and ((i.class = 'not-started' and ${ROOT} = 'proposal') or ${ASKED})
       order by i.key`,
-    [orgId, scope],
+    [orgId, under],
   );
   for (const r of asks) out.push({ id: `ask:${r.key}`, kind: 'ask', line: r.root === 'proposal' ? `${r.key} ${t(r.title)} waits for its owner to accept or decline it` : `${r.key} ${t(r.title)} waits for an answer${r.question ? `: ${clip(r.question, 160)}` : ''}`, address: r.root === 'proposal' ? `${r.key}#diff` : `${r.key}#notes` });
 

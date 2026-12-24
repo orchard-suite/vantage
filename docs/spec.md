@@ -4035,7 +4035,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   team) leaves a mark in the same transaction, and the facts pass works
   out the rows that read it; it also works out each row whose claim ran
   out or whose start day came, and rests until the next. The Health room
-  shows how far they are behind, and how many marks wait.
+  shows how far they are behind, and how many marks wait. A read of the
+  items under a scope and every scope under it takes the scope's tree
+  from the facts every process holds and the items from the kept facts,
+  looked up as one set; until the model is first built at its version,
+  the same read works each item's place out by the rule, so a hub never
+  answers from a table not filled yet.
 - **One loader for each request.** Code asks a request's loader for a
   thing by its id, for the spaces the reader may open, and for the other
   reads many parts of a page share (VAN-3123). The loader answers each

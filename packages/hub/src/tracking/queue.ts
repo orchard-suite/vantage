@@ -16,7 +16,7 @@ import { builtOn, lastWord } from './built-on.ts';
 import { climb, climbReach } from './climb.ts';
 import { ASKED, STARTED, WAITS, factWhere } from './facts.ts';
 import { STALE } from './sql-rules.ts';
-import { boundAgent, coveredSql } from './standing.ts';
+import { boundAgent, coveredScopes, coveredSql } from './standing.ts';
 import { reachOf, withinWhere } from './access.ts';
 import { clockOf, dayOf } from '../day.ts';
 import { inService } from '../in-service.ts';
@@ -138,8 +138,11 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
   const within = withinWhere(await reachOf(ctx, p), params.length + 1);
   params.push(...within.params);
   // A standing delegation offers its items to a background run alone (VAN-2020).
-  params.push(boundAgent(p) ?? '');
-  const covered = `\n        or ($${params.length} <> '' and ${coveredSql(1, params.length, 6)})`;
+  const bound = boundAgent(p) ?? '';
+  params.push(bound);
+  const agentAt = params.length;
+  params.push(await coveredScopes(ctx.db, p.orgId, bound, params[5] as string));
+  const covered = `\n        or ($${agentAt} <> '' and ${coveredSql(1, agentAt, 6, params.length)})`;
   const full = await fullStarts(ctx, p.orgId);
   params.push(full);
   const limited = `(i.kind_id || ':' || i.state) = any($${params.length}::text[])`;

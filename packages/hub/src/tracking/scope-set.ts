@@ -2,7 +2,7 @@
  * Items read for several scopes at once, each counted under every scope it
  * belongs to, so a read of a department and every scope under it costs the
  * statements of one. Belonging is `scopeSql`'s rule (owner.ts), worked out
- * here from the organization's scopes and spaces, read once, into a map
+ * here from the organization's held scopes and spaces into a map
  * from an item's key to the scopes it counts under: `s:<scope>` for an item
  * that names its scope, `w:<space>` for one that names none, and
  * `p:<space>` for one that names a scope in a space that serves a program
@@ -14,6 +14,9 @@ import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere, type Reach } from './access.ts';
+import { scopeRows } from '../scopes/repo.ts';
+import { spaces as heldSpaces } from '../shared/facts.ts';
+import { underSql } from './item-facts.ts';
 
 /** The keys an item matches, each beside the scope it then counts under. */
 export interface ScopeSet {
@@ -59,17 +62,15 @@ export function scopeSet(db: Db, orgId: string, scopes: readonly string[], own =
 
 /** The keys for several reads at once, each counted under its own label, so a tree read whole and its own work cost one pass. */
 export async function scopeSetOf(db: Db, orgId: string, reads: readonly ScopeRead[]): Promise<ScopeSet> {
-  const [tree, spaces] = await Promise.all([
-    db.query<{ id: string; parent: string | null }>('select id, parent from scopes where org_id = $1', [orgId]),
-    db.query<SpacePlace>(
-      `select w.id, coalesce(w.scope, s.scope) as place, coalesce(w.program, s.program) as program, coalesce(w.program, s.program, w.scope, s.scope) as keeps,
-              case when w.disabled_at is null then coalesce(w.program, w.scope) end as serves
-         from workspaces w left join workspaces s on s.id = w.sister_id where w.org_id = $1`,
-      [orgId],
-    ),
-  ]);
+  const [tree, held] = await Promise.all([scopeRows(db, orgId), heldSpaces(db, orgId)]);
+  const spaces: SpacePlace[] = held.rows.map((w) => {
+    const s = w.sister_id !== null ? held.byId.get(w.sister_id) : undefined;
+    const program = w.program ?? s?.program ?? null;
+    const place = w.scope ?? s?.scope ?? null;
+    return { id: w.id, place, program, keeps: program ?? place, serves: w.disabled_at === null ? (w.program ?? w.scope) : null };
+  });
   const children = new Map<string, string[]>();
-  for (const s of tree) if (s.parent !== null) children.set(s.parent, [...(children.get(s.parent) ?? []), s.id]);
+  for (const s of tree) if (s.parent) children.set(s.parent, [...(children.get(s.parent) ?? []), s.id]);
   const known = new Set(tree.map((s) => s.id));
   const below = (from: readonly string[]): Set<string> => {
     const out = new Set<string>();
@@ -132,7 +133,7 @@ export interface SetRead {
   readonly set: ScopeSet;
   /** The organization and what the caller may see, over `i`. */
   readonly sql: string;
-  /** The organization, the set's map and homes (`SET_JOIN`), then the visibility's. */
+  /** The organization, the set's map and homes (`SET_JOIN`), the visibility's, then the scopes and programs the item facts narrow to. */
   readonly params: readonly unknown[];
   /** The next free parameter. */
   readonly next: number;
@@ -146,7 +147,11 @@ export function setRead(ctx: AppContext, p: Principal, scopes: readonly string[]
 export async function setReadOf(ctx: AppContext, p: Principal, reads: readonly ScopeRead[]): Promise<SetRead> {
   const [reach, set] = await Promise.all([reachOf(ctx, p), scopeSetOf(ctx.dbRead, p.orgId, reads)]);
   const vis = visibleWhere(reach, 4);
-  return { orgId: p.orgId, reach, set, sql: `i.org_id = $1 and ${vis.sql}`, params: [p.orgId, JSON.stringify(set.map), JSON.stringify(set.homes), ...vis.params], next: 4 + vis.params.length };
+  const at = 4 + vis.params.length;
+  const facts = underSql('$1', `$${at}::text[]`, `$${at + 1}::text[]`);
+  const homes = [...new Set(Object.values(set.homes).flat())];
+  const programs = [...new Set(reads.map((r) => r.scope))];
+  return { orgId: p.orgId, reach, set, sql: `i.org_id = $1 and ${vis.sql} and ${facts}`, params: [p.orgId, JSON.stringify(set.map), JSON.stringify(set.homes), ...vis.params, homes, programs], next: at + 2 };
 }
 
 export interface SetPage<T> {

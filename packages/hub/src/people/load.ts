@@ -11,6 +11,8 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { inService } from '../in-service.ts';
+import { scopeTree } from '../tracking/owner.ts';
+import { underSql } from '../tracking/item-facts.ts';
 
 /** The fewest open items that can be too many. */
 export const LOAD_MIN = 8;
@@ -50,8 +52,6 @@ export interface LoadWhere {
   readonly scope?: string;
 }
 
-const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
-
 /** The weeks pace is measured over: the window, or since the organization's oldest item finished or was opened, if that is later. */
 async function windowWeeks(db: Db, orgId: string, now: Date): Promise<number> {
   const first = await maybe<{ at: Date | null }>(db, 'select least(min(i.state_since), min(i.created_at)) as at from items i where i.org_id = $1', [orgId]);
@@ -73,8 +73,8 @@ export async function loadsOf(db: Db, orgId: string, now: Date, where: LoadWhere
     narrow += ` and i.workspace_id = any($${params.length}::text[])`;
   }
   if (where.scope) {
-    params.push(where.scope);
-    narrow += ` and ${SCOPE} in (with recursive under(id) as (select id from scopes where org_id = $1 and id = $${params.length} union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under)`;
+    params.push([...(await scopeTree(db, orgId, where.scope)).under]);
+    narrow += ` and ${underSql('$1', `$${params.length}::text[]`)}`;
   }
   const rows = await db.query<{ user_id: string; name: string | null; email: string | null; open: number; mirrored: number; finished: number }>(
     `select i.owner_id as user_id, u.display_name as name, u.email,

@@ -49,6 +49,8 @@ export interface Zoom {
   readonly workspaces: readonly string[];
   /** For a scope: the facts of items under it. */
   readonly scope?: string;
+  /** For a scope: it and every scope under it, from the held tree. */
+  readonly under?: readonly string[];
 }
 
 /** A zoom by its address: `~`, `estate`, a workspace slug, or a scope id, resolved as runs resolve it; always inside what the reader may open. */
@@ -62,7 +64,7 @@ export async function zoomOf(ctx: AppContext, p: Principal, id: string): Promise
   if (where.kind === 'mine') return { id, kind: 'mine', name: where.name, workspaces: where.workspaceIds };
   const open = (await accessibleWorkspaces(ctx.db, p)).map((w) => w.id);
   if (where.kind === 'estate') return { id, kind: 'estate', name: where.name, workspaces: open };
-  return { id, kind: 'scope', name: where.name, workspaces: open, scope: where.id };
+  return { id, kind: 'scope', name: where.name, workspaces: open, scope: where.id, under: where.tree.under };
 }
 
 /** The seven days read, from their first, and whether only the reader's own facts count. */
@@ -216,9 +218,8 @@ export function factsWhere(p: Pick<Principal, 'orgId' | 'userId'>, z: Zoom, l: P
   // A person's hours read on their timesheet, and by person only behind the analytics grant (VAN-3094); these counts leave them out.
   let sql = `f.org_id = $${next} and f.workspace_id = any($${next + 1}::text[]) and f.fact <> 'time'`;
   if (z.scope) {
-    params.push(z.scope);
-    const n = next + params.length - 1;
-    sql += ` and f.scope in (with recursive under(id) as (select id from scopes where org_id = $${next} and id = $${n} union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $${next}) select id from under)`;
+    params.push([...(z.under ?? [])]);
+    sql += ` and f.scope = any($${next + params.length - 1}::text[])`;
   }
   if (l.mine) {
     params.push(p.userId);

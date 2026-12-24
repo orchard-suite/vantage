@@ -15,7 +15,7 @@ import { spentByRun } from '../tracking/spend.ts';
 import { hubNamed, type Principal } from '../auth/principal.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { blended, reachOf, visibleWhere } from '../tracking/access.ts';
-import { scopeSql } from '../tracking/owner.ts';
+import { scopeArgs, scopeSql, scopeTree, type ScopeTree } from '../tracking/owner.ts';
 import { eventWhat } from '../tracking/event-text.ts';
 import { RUN_GONE_SQL } from '../tracking/liveness.ts';
 import { runName } from '../tracking/runs.ts';
@@ -158,11 +158,11 @@ async function floorReach(ctx: AppContext, p: Principal, f: FloorFilter) {
 }
 
 /** The conditions on a run `r` that the filter names and the reader may see, its values pushed onto `params` after `$1` (the org) and `$2` (since). */
-function runMatch(f: FloorFilter, reach: Awaited<ReturnType<typeof floorReach>>, params: unknown[], reader: string): string {
+function runMatch(f: FloorFilter, reach: Awaited<ReturnType<typeof floorReach>>, params: unknown[], reader: string, tree?: ScopeTree): string {
   const at = (v: unknown): string => `$${params.push(v)}`;
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
-  const where = [vis.sql, ...(f.scope ? [scopeSql(1, params.push(f.scope))] : []), ...(f.workspace ? [`i.workspace_id = ${at(f.workspace)}`] : []), ...(f.item ? [`i.id = ${at(f.item)}`] : [])].join(' and ');
+  const where = [vis.sql, ...(tree ? [scopeSql(1, params.push(...scopeArgs(tree)) - 1)] : []), ...(f.workspace ? [`i.workspace_id = ${at(f.workspace)}`] : []), ...(f.item ? [`i.id = ${at(f.item)}`] : [])].join(' and ');
   const acted = (more = ''): string => `exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where}${more})`;
   // A session is a run on a list once it claimed an item there; a job no person started is listed where it acted.
   const listed = f.conversations ? `(${acted()}${f.scope || f.workspace || f.item ? '' : ` or r.user_id = ${at(reader)}`})` : acted(" and (r.background is not null or e.type = 'claimed')");
@@ -178,7 +178,7 @@ const HISTORY_RUNS = 5000;
 /** The estate's days on which a run the reader may see was at work, oldest first: each day from its start to when it was last heard. */
 export async function floorDays(ctx: AppContext, p: Principal, f: FloorFilter = {}): Promise<string[]> {
   const params: unknown[] = [p.orgId, new Date(Date.now() - FLOOR_HISTORY_DAYS * DAY)];
-  const match = runMatch(f, await floorReach(ctx, p, f), params, p.userId);
+  const match = runMatch(f, await floorReach(ctx, p, f), params, p.userId, f.scope ? await scopeTree(ctx.db, p.orgId, f.scope) : undefined);
   const rows = await ctx.dbRead.query<{ started_at: Date; heard: Date }>(
     `select r.started_at, greatest(r.seen_at, r.last_at) as heard from runs r where ${match} and greatest(r.seen_at, r.last_at) >= $2 order by r.started_at desc limit ${HISTORY_RUNS}`,
     params,
@@ -198,7 +198,7 @@ export const nextDay = (day: string): string => new Date(Date.parse(`${day}T00:0
 export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = {}): Promise<FloorRun[]> {
   const params: unknown[] = [p.orgId, f.since ?? new Date(Date.now() - FLOOR_DAYS * DAY)];
   const reach = await floorReach(ctx, p, f);
-  const match = runMatch(f, reach, params, p.userId);
+  const match = runMatch(f, reach, params, p.userId, f.scope ? await scopeTree(ctx.db, p.orgId, f.scope) : undefined);
   const runs = await ctx.dbRead.query<RunRow>(
     `select r.id, r.user_id, r.agent_id, r.started_at, r.last_at, greatest(r.seen_at, r.last_at) as heard, r.beats, ${RUN_GONE_SQL} as gone, r.ended_at, r.handout, r.resumed_at, r.turn, r.turn_at, r.title, r.background
        from runs r where ${match}

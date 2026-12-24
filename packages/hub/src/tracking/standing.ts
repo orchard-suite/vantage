@@ -10,10 +10,11 @@ import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
-import { lineage } from '../scopes/repo.ts';
+import { lineage, scopesUnder } from '../scopes/repo.ts';
 import { dayOf } from '../day.ts';
 import { toOutbox } from '../events/outbox.ts';
 import { workspaceById } from '../workspace-by-id.ts';
+import { underSql } from './item-facts.ts';
 
 /** The acts VAN-2010 names, which a policy lists. Every other act an agent may only propose. */
 export const POLICY_ACTS = ['file', 'split', 'link', 'order', 'dates', 'horizon', 'triage', 'risk', 'status', 'ask', 'delegate', 'close', 'rule'] as const;
@@ -246,15 +247,23 @@ export async function anyCovering(db: Db, at: Reached, today = dayOf()): Promise
   return !!(await maybe(db, 'select 1 as x from standing_delegations where org_id = $1 and revoked_at is null and ends >= $2::date and (kind_id = $3 or scope = any($4::text[])) limit 1', [at.orgId, today, at.kindId, above]));
 }
 
+/** Every scope a delegation in force gives this agent, with every scope under each, from the held tree. */
+export async function coveredScopes(db: Db, orgId: string, agentId: string, day: string): Promise<string[]> {
+  if (!agentId) return [];
+  const rows = await db.query<{ scope: string }>('select distinct scope from standing_delegations where org_id = $1 and agent_id = $2 and revoked_at is null and ends >= $3::date and scope is not null', [orgId, agentId, day]);
+  return scopesUnder(db, orgId, rows.map((r) => r.scope));
+}
+
 /**
  * The condition a list of items (aliased `i`) adds to hold the items a
- * delegation in force gives this agent. `org`, `agent`, and `day` are the
- * parameters that hold the organization, the agent's id, and today.
+ * delegation in force gives this agent: one over the item's kind, or one
+ * over a scope its kept facts place it under. `org`, `agent`, `day`, and
+ * `scopes` are the parameters that hold the organization, the agent's id,
+ * today, and what `coveredScopes` answers.
  */
-export function coveredSql(org: number, agent: number, day: number): string {
-  const scopeOf = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
-  return `exists (select 1 from standing_delegations sd where sd.org_id = $${org} and sd.agent_id = $${agent} and sd.revoked_at is null and sd.ends >= $${day}::date
-    and (sd.kind_id = i.kind_id or sd.scope in (with recursive up(id, parent) as (select id, parent from scopes where org_id = $${org} and id = ${scopeOf} union select s.id, s.parent from scopes s join up u on s.id = u.parent where s.org_id = $${org}) select id from up)))`;
+export function coveredSql(org: number, agent: number, day: number, scopes: number): string {
+  return `(exists (select 1 from standing_delegations sd where sd.org_id = $${org} and sd.agent_id = $${agent} and sd.revoked_at is null and sd.ends >= $${day}::date and sd.kind_id = i.kind_id)
+    or ${underSql(`$${org}`, `$${scopes}::text[]`)})`;
 }
 
 /**

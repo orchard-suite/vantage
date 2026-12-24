@@ -18,12 +18,14 @@
  * wins a tie and nothing old lands on something newer.
  */
 import type { Db } from '../db/db.ts';
-import type { Model } from '../models/model.ts';
+import { keptSql, type Model } from '../models/model.ts';
 import { feedBound } from './feed.ts';
 import { DATE_WAIT, READINESS_SQL } from './facts.ts';
 import { ORDER_ITEMS, ordersHolding } from './order-items.ts';
 
 export const FACTS_MODEL = 'item-facts';
+/** The shape the rows are kept in; a change works every row out again. */
+const FACTS_VERSION = 1;
 /** The rows a save works out itself before it answers; past this, its own items, and the pass the rest. */
 export const SAVE_ROWS = 50;
 /** Items worked out in one statement. */
@@ -32,6 +34,33 @@ const CHUNK = 1_000;
 const MARKS = 2_000;
 /** The most levels walked up from an item: past any real tree, so a loop of links ends. */
 const DEPTH = 50;
+
+/** Whether the facts are kept at this shape, as SQL a statement works out once. */
+const KEPT = keptSql({ name: FACTS_MODEL, version: FACTS_VERSION });
+
+/** The place of the item (aliased `a`) by the rule: its own scope, else its space's, else its native space's; with `program`, the program its space serves. */
+const ruleOf = (a: string, what: 'place' | 'program'): string =>
+  what === 'place'
+    ? `coalesce(${a}.scope, (select coalesce(uw.scope, us.scope) from workspaces uw left join workspaces us on us.id = uw.sister_id where uw.id = ${a}.workspace_id))`
+    : `(select coalesce(uw.program, us.program) from workspaces uw left join workspaces us on us.id = uw.sister_id where uw.id = ${a}.workspace_id)`;
+
+/**
+ * Whether the item (aliased `a`) of organization `org` falls under one of
+ * the scopes `scopes`, or its space serves one of the programs `programs`
+ * (each SQL that gives a text array, the same for every row). The items
+ * that do are read once by index from the kept facts and looked up as a
+ * set; until the facts are first kept at this shape, each item's place is
+ * worked out by the rule. The test sits in a `case`, so the planner keeps
+ * the set a lookup and never joins it row by row on a guess.
+ */
+export function underSql(org: string, scopes: string, programs?: string, a = 'i'): string {
+  const facts = programs ? `(uf.scope = any(${scopes}) or uf.program = any(${programs}))` : `uf.scope = any(${scopes})`;
+  const rule = programs ? `(${ruleOf(a, 'place')} = any(${scopes}) or ${ruleOf(a, 'program')} = any(${programs}))` : `${ruleOf(a, 'place')} = any(${scopes})`;
+  return `(case when ${KEPT} then ${a}.id in (select uf.item_id from item_facts uf where uf.org_id = ${org} and ${facts}) else coalesce(${rule}, false) end)`;
+}
+
+/** The scope the item (aliased `a`) falls under, from its kept facts by its key, else by the rule; for a test against another row's scope. */
+export const placeSql = (a = 'i'): string => `coalesce((select pf.scope from item_facts pf where pf.item_id = ${a}.id and ${KEPT}), ${ruleOf(a, 'place')})`;
 
 /** Who writes: the pass at or below its position, a save only below its own. */
 type Writer = 'pass' | 'save';
@@ -141,7 +170,7 @@ export async function reaching(db: Db, items: readonly string[], marks: readonly
 /** The read model: each stretch of the feed works out the rows that read what it touched. */
 export const itemFacts: Model = {
   name: FACTS_MODEL,
-  version: 1,
+  version: FACTS_VERSION,
   async fold(tx, from, to) {
     const touched = await tx.query<{ item_id: string }>('select distinct item_id from item_events where position > $1 and position <= $2', [from, to]);
     if (!touched.length) return;
