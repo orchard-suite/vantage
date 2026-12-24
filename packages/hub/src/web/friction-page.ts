@@ -9,6 +9,7 @@ import type { Need } from '../friction/cards.ts';
 import type { Finders } from '../friction/finders.ts';
 import { agentAsked, headlineOf, METRICS, RATE_DAYS, type Day, type Metric, type Release, type Score } from '../friction/read.ts';
 import { actedShare, waitWords } from '../friction/lives.ts';
+import type { PointRow } from '../friction/points.ts';
 
 export interface FrictionTile {
   readonly n: string;
@@ -35,6 +36,8 @@ export interface FrictionModel {
   /** Null when the finders could not be read. */
   readonly finders: readonly { readonly about: string; readonly made: number; readonly acted: number; readonly dismissed: number; readonly ignored: number; readonly off: string | null }[] | null;
   readonly releases: readonly { readonly version: string; readonly day: string }[];
+  /** Every friction point, with the person's own numbers beside its target and its start (VAN-3196). */
+  readonly points: readonly PointRow[];
   readonly zone: string;
   readonly days: number;
 }
@@ -135,7 +138,7 @@ function charts(s: Score): FrictionChart[] {
   ];
 }
 
-export function frictionModel(s: Score, finders: Finders | null): FrictionModel {
+export function frictionModel(s: Score, finders: Finders | null, points: readonly PointRow[]): FrictionModel {
   const steps = new Map<string, number>();
   for (const d of s.days) for (const [k, n] of Object.entries(d.steps)) steps.set(k, (steps.get(k) ?? 0) + n);
   return {
@@ -145,6 +148,7 @@ export function frictionModel(s: Score, finders: Finders | null): FrictionModel 
     steps: [...steps].sort((a, b) => b[1] - a[1]).map(([kind, n]) => ({ kind: stepWords(kind), n })),
     finders: finders ? finders.map((f) => ({ about: f.about === 'retired' ? f.id : f.about, made: f.made, acted: f.acted, dismissed: f.dismissed, ignored: f.ignored, off: f.off ? (f.off.reason.startsWith('Retired') ? 'retired' : 'turned off') : null })) : null,
     releases: s.releases.map((r) => ({ version: r.version, day: short(r.day) })),
+    points,
     zone: s.zone,
     days: s.days.length,
   };

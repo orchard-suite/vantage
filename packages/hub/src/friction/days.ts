@@ -10,6 +10,7 @@ import type { Logger } from '../log.ts';
 import { zoneOf } from '../jobs/fire.ts';
 import { clockIn } from '../day.ts';
 import { CARD } from './cards.ts';
+import { personRows } from '../models/person-events.ts';
 
 /** How many days of score the hub keeps. */
 export const KEPT_DAYS = 90;
@@ -38,7 +39,19 @@ export const MEASURE = {
   sameDay: 'same-day',
   /** How the claims runs made for the person ended. */
   run: 'run',
+  /** Each friction point counted from item history or by the judge, by its slug: the count, or the cards the judge said yes to. */
+  point: 'point',
+  /** Each judged point, by its slug: the cards the judge read. */
+  pointOf: 'point-of',
 } as const;
+
+/** A point counted from item history (points.ts): the events of one type whose data holds each field named, asked of the person or made by them. */
+interface HistoryCount {
+  readonly from: 'history';
+  readonly event: string;
+  readonly where?: Readonly<Record<string, string>>;
+  readonly whose: 'to' | 'by';
+}
 
 /** A kept count: one day, one measure, one part. */
 export interface DayCount {
@@ -47,6 +60,9 @@ export interface DayCount {
   readonly part: string;
   readonly n: number;
 }
+
+/** The person's events, found by the read model and read from the log by position (VAN-3122). */
+const PERSON = personRows('$1', '$2');
 
 const DAY = (col: string): string => `to_char((${col} at time zone $3)::date, 'YYYY-MM-DD')`;
 
@@ -59,12 +75,12 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
     args,
   );
   const asked = await db.query<{ day: string; part: string; kind: string | null; n: number }>(
-    `select ${DAY('at')} as day,
+    `select ${DAY('p.at')} as day,
             case when data->>'asks' in ('ruling', 'choice', 'yours') then data->>'asks' when data->>'step' = 'true' then 'yours'
                  when actor_kind = 'agent' then 'unsorted' when actor_kind in ('person', 'token') then 'person' else 'hub' end as part,
             case when data->>'step' = 'true' then coalesce(data->>'needs', 'unnamed') end as kind,
             count(*)::int as n
-       from item_events where org_id = $1 and type = 'asked' and at >= $4 and data->'to' @> jsonb_build_array(jsonb_build_object('kind', 'user', 'id', $2::text))
+       from ${PERSON} p join item_events e using (position) where p.role = 'to' and p.type = 'asked' and p.at >= $4
       group by 1, 2, 3`,
     args,
   );
@@ -74,25 +90,25 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
   const filed = await db.query<{ day: string; part: string; n: number; same: number }>(
     `select ${DAY('e.at')} as day, coalesce(k.root, 'item') as part, count(*)::int as n,
             count(*) filter (where i.class = 'done' and (i.state_since at time zone $3)::date = (e.at at time zone $3)::date)::int as same
-       from item_events e join item_rows i on i.id = e.item_id join item_kinds k on k.id = e.kind_id
-      where e.org_id = $1 and e.type = 'created' and e.actor_id = $2 and e.at >= $4
+       from ${PERSON} p join item_events e using (position) join item_rows i on i.id = e.item_id join item_kinds k on k.id = e.kind_id
+      where p.role = 'by' and p.type = 'created' and p.at >= $4
       group by 1, 2`,
     args,
   );
   // A run's claim ends by itself, or a person stops it; a person letting go of their own hold is no run.
   const ended = await db.query<{ day: string; part: string; n: number }>(
-    `select ${DAY('at')} as day, case when data->>'how' = 'finished' then 'finished' else 'stopped' end as part, count(*)::int as n
-       from item_events where org_id = $1 and type = 'released' and data->>'userId' = $2 and at >= $4 and (actor_kind not in ('person', 'token') or data->>'how' = 'stopped')
+    `select ${DAY('p.at')} as day, case when data->>'how' = 'finished' then 'finished' else 'stopped' end as part, count(*)::int as n
+       from ${PERSON} p join item_events e using (position) where p.role = 'for' and p.type = 'released' and p.at >= $4 and (actor_kind not in ('person', 'token') or data->>'how' = 'stopped')
       group by 1, 2`,
     args,
   );
   // A claim is a restart when the item's claim before it was another run's, and ended unfinished.
   const restarted = await db.query<{ day: string; n: number }>(
     `select ${DAY('c.at')} as day, count(*)::int as n
-       from item_events c
+       from ${PERSON} pc join item_events c using (position)
        cross join lateral (select r.data->>'how' as how from item_events r where r.org_id = c.org_id and r.item_id = c.item_id and r.type = 'released' and r.position < c.position order by r.position desc limit 1) r
        cross join lateral (select p.data->>'run' as run from item_events p where p.org_id = c.org_id and p.item_id = c.item_id and p.type = 'claimed' and p.position < c.position order by p.position desc limit 1) p
-      where c.org_id = $1 and c.type = 'claimed' and c.data->>'userId' = $2 and c.at >= $4 and r.how is distinct from 'finished' and p.run is distinct from c.data->>'run'
+      where pc.role = 'for' and pc.type = 'claimed' and pc.at >= $4 and r.how is distinct from 'finished' and p.run is distinct from c.data->>'run'
       group by 1`,
     args,
   );
@@ -101,7 +117,24 @@ export async function historyCounts(db: Db, orgId: string, userId: string, zone:
       where org_id = $1 and user_id = $2 and sent_back is not null and coalesce(sent_back_at, last_at) >= $4 group by 1`,
     args,
   );
+  // Each point counted from item history, and what the hub's judge read for the person (VAN-3196).
+  const pointed: { day: string; part: string; n: number }[] = [];
+  const history = await db.query<{ slug: string; counted: HistoryCount }>(`select slug, counted from friction_points where org_id = $1 and counted->>'from' = 'history'`, [orgId]);
+  for (const h of history) {
+    const rows = await db.query<{ day: string; n: number }>(
+      `select ${DAY('p.at')} as day, count(*)::int as n from ${PERSON} p join item_events e using (position)
+        where p.role = $7 and p.type = $5 and p.at >= $4 and not exists (select 1 from jsonb_each_text($6::jsonb) w where data->>w.key is distinct from w.value) group by 1`,
+      [...args, h.counted.event, JSON.stringify(h.counted.where ?? {}), h.counted.whose === 'by' ? 'by' : 'to'],
+    );
+    for (const r of rows) pointed.push({ day: r.day, part: h.slug, n: r.n });
+  }
+  const judged = await db.query<{ day: string; part: string; yes: number; n: number }>(
+    `select ${DAY('asked_at')} as day, slug as part, count(*) filter (where yes)::int as yes, count(*)::int as n from point_reads where org_id = $1 and user_id = $2 and asked_at >= $4 group by 1, 2`,
+    args,
+  );
   const out: DayCount[] = [];
+  for (const p of pointed) out.push({ day: p.day, measure: MEASURE.point, part: p.part, n: p.n });
+  for (const j of judged) out.push({ day: j.day, measure: MEASURE.point, part: j.part, n: j.yes }, { day: j.day, measure: MEASURE.pointOf, part: j.part, n: j.n });
   for (const t of turns) {
     out.push({ day: t.day, measure: MEASURE.typed, part: '', n: t.typed });
     if (t.told) out.push({ day: t.day, measure: MEASURE.told, part: '', n: t.told }, { day: t.day, measure: MEASURE.asked, part: 'chat', n: t.asked });

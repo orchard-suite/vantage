@@ -3,7 +3,7 @@
  * numbers first, then a section for each measure by day
  * (`friction#cards`, `friction#questions`, `friction#steps`,
  * `friction#filed`, `friction#finders`, `friction#runs`,
- * `friction#releases`). A person reads their own score (VAN-3088). A
+ * `friction#releases`, `friction#points`). A person reads their own score (VAN-3088). A
  * reader of the Friction room gets the hub's score under it, as
  * `friction#hub`, which the caller hands in as text.
  */
@@ -14,6 +14,7 @@ import { NEEDS } from './cards.ts';
 import { agentAsked, headlineOf, METRICS, RATE_DAYS, scoreOf, type Score } from './read.ts';
 import { findersOf, type Finders } from './finders.ts';
 import { actedShare, waitWords } from './lives.ts';
+import { pointsLines } from './point-text.ts';
 
 const sharePct = (x: number | null): string => (x === null ? 'too few to say' : `${Math.round(100 * x)}%`);
 
@@ -41,7 +42,7 @@ export function frictionText(s: Score, f: Finders | null): string {
   );
   if (s.turned.length) {
     L.push('', '## Turned the wrong way', '');
-    for (const t of s.turned) L.push(`- ${METRICS[t.metric].words}: ${t.before.toFixed(2)} a day before ${t.day}, ${t.after.toFixed(2)} after, when ${t.versions.join(', ')} shipped.`);
+    for (const t of s.turned) L.push(`- ${METRICS[t.metric].words}: ${t.before.toFixed(2)} a day before ${t.day}, ${t.after.toFixed(2)} after ${t.versions.join(', ')}.`);
   }
   L.push('', '## Cards', '', '| Day | ' + NEEDS.map((n) => NEED_WORDS[n]).join(' | ') + ' |', '|---|' + NEEDS.map(() => '---').join('|') + '|');
   for (const d of s.days) if (d.cards) L.push(`| ${d.day} | ${NEEDS.map((n) => d.cards![n]).join(' | ')} |`);
@@ -83,12 +84,13 @@ export function frictionText(s: Score, f: Finders | null): string {
     const r = d.runs;
     if (r.finished + r.stopped + r.sentBack + r.restarted) L.push(`| ${d.day} | ${r.finished} | ${r.stopped} | ${r.sentBack} | ${r.restarted} |`);
   }
-  L.push('', '## Releases', '', ...(s.releases.length ? s.releases.map((r) => `- ${r.version} on ${r.day}`) : ['None kept in these days.']));
+  L.push('', '## Releases', '', 'Each release of the hub, and each change to the rules agents load from it.', '', ...(s.releases.length ? s.releases.map((r) => `- ${r.version} on ${r.day}`) : ['None kept in these days.']));
   return `${L.join('\n')}\n`;
 }
 
 export async function frictionThing(ctx: AppContext, p: Principal, hub?: string): Promise<{ address: string; version: string; text: string }> {
-  const text = `${frictionText(await scoreOf(ctx.dbRead, p.orgId, p.userId), await findersOf(ctx, p))}${hub ? `\n${hub}` : ''}`;
+  const points = ['', '## Points', '', `Every named kind of friction (VAN-3196): yours today and how it moved, beside its target and its number when named. Read one at friction/points/<slug>; a write there adds one.`, '', ...(await pointsLines(ctx, p))];
+  const text = `${frictionText(await scoreOf(ctx.dbRead, p.orgId, p.userId), await findersOf(ctx, p))}${points.join('\n')}\n${hub ? `\n${hub}` : ''}`;
   return { address: FRICTION_ADDRESS, version: (await sha256(text)).slice(0, 16), text };
 }
 
@@ -98,7 +100,8 @@ export async function frictionOutline(ctx: AppContext, p: Principal, hub = false
   return [
     `${FRICTION_ADDRESS}  your friction score, the last ${s.days.length} days: ${h.cards ? `${h.cards.real} cards truly need you, ${h.cards.gate} wait for your own move, ${h.cards.upkeep} not yours to do` : 'no cards counted today'}; vantage_read ${FRICTION_ADDRESS}#<section>`,
     ...(s.turned.length ? [`${FRICTION_ADDRESS}#turned-the-wrong-way  ${s.turned.length}`] : []),
-    ...['cards', 'questions', 'steps', 'filed', 'finders', 'runs', 'releases'].map((x) => `${FRICTION_ADDRESS}#${x}`),
+    ...['cards', 'questions', 'steps', 'filed', 'finders', 'runs', 'releases', 'points'].map((x) => `${FRICTION_ADDRESS}#${x}`),
+    `${FRICTION_ADDRESS}/points  every friction point; ${FRICTION_ADDRESS}/points/<slug> reads one, and a write there adds one`,
     ...(hub ? [`${FRICTION_ADDRESS}#hub  the whole hub's score, what to tune first, and what the hub did by itself`] : []),
   ];
 }

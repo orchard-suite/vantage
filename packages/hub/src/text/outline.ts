@@ -54,6 +54,7 @@ import { hubSettingsThing } from '../hub-settings-text.ts';
 import { hubOutline } from '../web/hub-text.ts';
 import { wakesOutline } from '../tracking/wakes-text.ts';
 import { frictionOutline } from '../friction/text.ts';
+import { pointsLines, pointThing } from '../friction/point-text.ts';
 import { can } from '../roles.ts';
 import { conflictsOutline, conflictThing } from '../standards/conflicts.ts';
 import { exceptionsOutline } from '../standards/exception-text.ts';
@@ -337,6 +338,10 @@ export async function outline(ctx: AppContext, p: Principal, given: Address): Pr
       return fit(await wakesOutline(ctx, p), 'vantage_read wakes#<section>');
     case 'friction':
       return fit(await frictionOutline(ctx, p, can(p, 'friction', 'read')), 'vantage_read friction#<section>');
+    case 'friction-points':
+      return fit(await pointsLines(ctx, p), 'vantage_read friction/points/<slug>');
+    case 'friction-point':
+      return fit((await pointThing(ctx, p, a.slug)).text.trimEnd().split('\n'), `vantage_read friction/points/${a.slug}`);
     case 'hub-settings':
       return fit((await hubSettingsThing(ctx, p)).text.trimEnd().split('\n'), `vantage_read ${HUB_SETTINGS}`);
     case 'timesheet': {

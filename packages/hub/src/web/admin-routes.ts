@@ -77,6 +77,7 @@ import { emptyChanges } from '../widgets/empty-settings.ts';
 import { followsDeployment, hubPolicy } from '../hub-settings.ts';
 import { frictionRoomOf, readsPeople } from './friction-room-data.ts';
 import { frictionModel } from './friction-page.ts';
+import { pagePoints } from '../friction/point-text.ts';
 import { scoreOf } from '../friction/read.ts';
 import { findersOf } from '../friction/finders.ts';
 
@@ -268,7 +269,8 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!readsPeople(p)) throw forbidden('numbers about a person open to a Platform admin or an org reader');
     const who = (await ctx.dbRead.query<{ id: string; name: string }>("select id, coalesce(nullif(display_name, ''), email, subject) as name from users where org_id = $1 and id = $2", [p.orgId, c.req.param('id')]))[0];
     if (!who) throw notFound('nobody here has that id');
-    const friction = frictionModel(await scoreOf(ctx.dbRead, p.orgId, who.id), await findersOf(ctx, p));
+    const s = await scoreOf(ctx.dbRead, p.orgId, who.id);
+    const friction = frictionModel(s, await findersOf(ctx, p), await pagePoints(ctx, p.orgId, s.days, false));
     return sendAdmin(ctx, c, p, 'friction', who.name, { kind: 'admin-friction-person', name: who.name, friction }, [{ label: who.name }]);
   });
 

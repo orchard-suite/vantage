@@ -24,7 +24,8 @@ test('a test file made slow on purpose is over the limit, and a quick one beside
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+  // The child's own timeout bounds it; this one only outlasts that on a busy machine.
+}, 300_000);
 
 test('work done on a slow core costs what it would on a fast one, and a fast core earns no discount', () => {
   expect(scaled(6_000_000, [300, 310, 2_000], 300)).toBeCloseTo(6 * (300 / 310));

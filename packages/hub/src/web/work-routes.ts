@@ -36,6 +36,7 @@ import { claimHolds } from '../tracking/liveness.ts';
 import { scoreOf } from '../friction/read.ts';
 import { findersOf } from '../friction/finders.ts';
 import { frictionModel } from './friction-page.ts';
+import { pagePoints } from '../friction/point-text.ts';
 import { lastWord } from '../tracking/built-on.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
 import { asksNote, isInbox, membersOf, openMoves } from '../tracking/gate.ts';
@@ -222,7 +223,8 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/friction', async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    const friction = frictionModel(await scoreOf(ctx.dbRead, p.orgId, p.userId), await findersOf(ctx, p));
+    const s = await scoreOf(ctx.dbRead, p.orgId, p.userId);
+    const friction = frictionModel(s, await findersOf(ctx, p), await pagePoints(ctx, p.orgId, s.days, false));
     return sendPage(ctx, c, { title: 'friction', place: { kind: 'analytics' }, crumbs: [{ label: 'Friction' }], view: { kind: 'friction', friction } });
   });
 
