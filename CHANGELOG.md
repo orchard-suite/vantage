@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.16.2](https://github.com/orchard-suite/vantage/compare/v8.16.1...v8.16.2) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** a new count reaches earlier days ([9f6f404](https://github.com/orchard-suite/vantage/commit/9f6f404bc06762ea07fbbcd18e500f979d2050a5))
+
 ## [8.16.1](https://github.com/orchard-suite/vantage/compare/v8.16.0...v8.16.1) (2026-12-24)
 
 ### Bug Fixes
