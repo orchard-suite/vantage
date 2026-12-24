@@ -316,7 +316,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       flowUrl: ws ? flowHref(ws.slug, f.kind.address) : undefined,
       // A goal takes a goal of any kind as a part (VAN-3085); its own kind is the one to offer.
       placed: def.labels.some((l) => l.name === 'feature') ? { edit: f.caller.role === 'author' && !card.mirrored } : undefined,
-      choices: f.caller.role === 'author' && !card.mirrored ? def.labels.flatMap((l) => (l.type === 'choice' && l.choices?.length ? [{ name: l.name, title: l.title ?? l.name, choices: l.choices }] : [])) : undefined,
+      choices: f.caller.role === 'author' && !card.mirrored ? def.labels.flatMap((l) => (l.type === 'choice' && l.choices?.length ? [{ name: l.name, title: l.title ?? l.name, choices: l.choices, ...(l.many ? { many: true } : {}), ...(l.hints ? { hints: l.hints } : {}) }] : [])) : undefined,
       partKinds: card.goal ? [f.kind.address, ...f.kind.definition.parts] : f.kind.definition.parts,
       // An outcome being charted waits on its unknowns before it has parts; its frontier starts with them.
       frontier: (card.related.partsTotal || f.item.links.some((l) => l.rel === 'waits-on')) && !card.goal ? await frontierOf(ctx, p, f) : undefined,

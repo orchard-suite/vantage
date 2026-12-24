@@ -208,7 +208,11 @@ Write only after the person says yes, and only what they agreed to. File, promot
   plain line, at most 80 characters, that a newcomer understands at once,
   `guide#writing-a-title`),
   `labels`, `parent` (the item it is part of), and the epic as its
-  body. Many items at once, where `vantage_checkout` is among your tools: check out the list
+  body. Set every label the type declares that fits, by its hint
+  (`<type>#labels`). Name a parent only when the item is a piece of that
+  parent's change, so finishing it moves the parent toward done. A theme
+  that cuts across work (speed, security, cost) is a label, never a
+  parent kept open to file work under. Many items at once, where `vantage_checkout` is among your tools: check out the list
   and write files under `work/<space>/<kind>/`, then `vantage_sync`.
 - A change: `vantage_patch` the title, a label, or the body.
 - A change of shape, in one act each (`guide#working-with-items`): a

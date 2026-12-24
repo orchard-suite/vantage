@@ -77,16 +77,42 @@ const NONE_TEXT: Readonly<Record<string, string>> = { horizon: 'No time yet', si
 function ChoiceFact({ item, c }: { readonly item: string; readonly c: ItemModel['choices'][number] }) {
   const w = useWrite();
   const label = CHOICE_TEXT[c.name] ?? `${c.title.charAt(0).toUpperCase()}${c.title.slice(1)}`;
+  if (c.many) return <TagsFact item={item} c={c} label={label} />;
   return (
     <Fact label={label}>
       <select className="field it-choice" aria-label={label} value={c.value ?? ''} disabled={w.busy} onChange={(e) => void w.run('PUT', '/api/v1/items', { item, labels: { [c.name]: e.target.value || null } })}>
         <option value="">{NONE_TEXT[c.name] ?? `No ${label.toLowerCase()}`}</option>
         {c.options.map((o) => (
-          <option key={o} value={o}>
+          <option key={o} value={o} title={c.hints?.[o]}>
             {`${o.charAt(0).toUpperCase()}${o.slice(1)}`}
           </option>
         ))}
       </select>
+      <WriteError text={w.error} />
+    </Fact>
+  );
+}
+
+/** What joins a tag set's values, as the hub keeps them. */
+const TAG_JOIN = ', ';
+
+/** A tag set (a choice that holds several): each value a toggle, pressed when the item holds it, its hint on hover; a press sends the whole set. */
+function TagsFact({ item, c, label }: { readonly item: string; readonly c: ItemModel['choices'][number]; readonly label: string }) {
+  const w = useWrite();
+  const held = new Set((c.value ?? '').split(TAG_JOIN).filter(Boolean));
+  const flip = (o: string): void => {
+    const next = c.options.filter((x) => (x === o ? !held.has(x) : held.has(x)));
+    void w.run('PUT', '/api/v1/items', { item, labels: { [c.name]: next.length ? next.join(TAG_JOIN) : null } });
+  };
+  return (
+    <Fact label={label}>
+      <div className="whoseg" role="group" aria-label={label}>
+        {c.options.map((o) => (
+          <button key={o} type="button" aria-pressed={held.has(o)} title={c.hints?.[o]} disabled={w.busy} onClick={() => flip(o)}>
+            {`${o.charAt(0).toUpperCase()}${o.slice(1)}`}
+          </button>
+        ))}
+      </div>
       <WriteError text={w.error} />
     </Fact>
   );
