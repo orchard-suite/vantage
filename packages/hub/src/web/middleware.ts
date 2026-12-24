@@ -62,6 +62,7 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
         ctx.load.endRequest(work, { method: c.req.method, route, path: c.req.path, status: c.res.status, ms, bytes: Number(c.res.headers.get('content-length') ?? 0) || 0 });
         c.res = ctx.load.sent(c.res, work, c.req.method, route);
         c.res.headers.set('x-request-id', requestId);
+        if (ctx.config.LOAD_TRACE) c.res.headers.set('x-vantage-trace', encodeURIComponent(JSON.stringify(ctx.load.trace(work, ms))));
         const p = c.get('principal');
         // A browser that wrote carries the position on to its next page.
         if (work.wrote && work.wrote > told && p && (p.via === 'session' || p.via === 'proxy')) c.res.headers.append('set-cookie', cookieHeader(WROTE_COOKIE, String(work.wrote), { maxAge: WROTE_SECONDS, secure: ctx.config.PUBLIC_URL.startsWith('https://') }));

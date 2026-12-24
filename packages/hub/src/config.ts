@@ -150,6 +150,8 @@ export const ConfigSchema = z
     /** How long a typed secret is kept before the hub takes it away, in minutes. */
     SECRET_DROP_MINUTES: int(5, 60),
     WORKER_EMBEDDED: bool.default(false),
+    /** Each answer carries its own measurement in `x-vantage-trace`: its time, trips, parts, and statements. Only the speed bench's trace turns it on; never a hub people use. */
+    LOAD_TRACE: bool.default(false),
     PORT: int(1, 4848),
     LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
     FRESHNESS_DAYS: int(1, 7),
