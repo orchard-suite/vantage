@@ -9,7 +9,7 @@
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ViewTab } from '../../../hub/src/web/view-tabs.ts';
 import { ViewTabs } from '../kit/view-tabs.tsx';
-import { Scopes, SpaceAbove, SpaceBadges, SpaceHeader } from './space-head.tsx';
+import { Scopes, SpaceAbout, SpaceAbove, SpaceBadges, SpaceHeader } from './space-head.tsx';
 import { DashboardView } from './dashboard.tsx';
 import { NewDashboard } from './home-tabs.tsx';
 
@@ -39,7 +39,8 @@ export function RoomView({ view: m }: { readonly view: Room }) {
         bar={<SpaceTabs m={m} />}
         gone={`/w/${encodeURIComponent(h.slug)}`}
         hidden={m.hidden}
-        head={({ actions, help, mode, line }) => <SpaceHeader h={h} sub={[h.where ?? '', <SpaceBadges key="b" h={h} />]} actions={actions} mode={mode} {...(line ? { line } : {})} {...(help ? { help } : {})} />}
+        // The Overview's first screen is its data (VAN-5067): where the space sits and who can see it read under About this page, and only a pill that warns stays on the title.
+        head={({ actions, help, mode, line }) => <SpaceHeader h={h} sub={h.pills.some((p) => p.warn) || h.mirror || h.under || h.copies.length ? [<SpaceBadges key="b" h={h} quiet />] : []} actions={actions} mode={mode} {...(line ? { line } : {})} help={<SpaceAbout h={h} help={help} />} />}
       />
       {h.scopes.length ? (
         <section className="room-about" aria-label="About this space">
