@@ -3,6 +3,7 @@
  * is the first rung of the climb: an agent reads an outline, then asks for
  * the one part it needs.
  */
+import { spaceTags, tagNames } from '../tracking/tags.ts';
 import { goalsPlaceLines } from './goals-place-text.ts';
 import { levelsOf, spaceSteps, stepsText } from '../tracking/steps.ts';
 import { gatesLine } from '../tracking/gates.ts';
@@ -161,7 +162,7 @@ async function workspace(ctx: AppContext, p: Principal, slug: string, from?: num
   const scope = await scopeLines(ctx, p.orgId, ws);
   // Who does each step of its work, one kind of setting (VAN-3134, VAN-3135).
   const steps = stepsText(levelsOf(undefined, spaceSteps(ws.settings)), (await jobActsIn(ctx.db, [ws.id])).get(ws.id) ?? []);
-  const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(await profileLines(ctx.db, ws)), ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)']), `who does each step: ${steps.join('; ')} (its owner sets plan and check in its settings; a kind may turn one up)`];
+  const lines = [`${ws.slug}: ${ws.name} (${ws.kind}, you are ${ws.role}), ${n(docs.length)} document${docs.length === 1 ? '' : 's'}`, ...(await profileLines(ctx.db, ws)), ...(scope.length ? scope : ['scope: none, so the whole estate (vantage_outline scopes)']), `who does each step: ${steps.join('; ')} (its owner sets plan and check in its settings; a kind may turn one up)`, tagNames(await spaceTags(ctx.db, ws.area_of ?? ws.id), ws.slug)];
   const tail: string[] = [];
   if (keepsJournal(ws)) tail.push(`  ${ws.slug}/${JOURNAL}  the journal, ${plural(await countDays(ctx, ws.id), 'day')} written (outline it for its days)`);
   for (const r of registries) tail.push(`  registry ${r.prefix}  ${r.name}  ${n(await countDecisions(ctx.db, [r.id]))} records`);

@@ -362,12 +362,9 @@ function checkKind(def: KindDef): void {
     if (l.type === 'choice' && !l.choices?.length) throw badRequest(`label ${l.name} is a choice and names no choices`);
     if (l.type !== 'choice' && l.choices) throw badRequest(`label ${l.name} is a ${l.type}; only a choice names choices`);
     if (l.type !== 'number' && (l.min !== undefined || l.max !== undefined)) throw badRequest(`label ${l.name} is a ${l.type}; only a number has a min and a max`);
-    if (l.type !== 'choice' && (l.many !== undefined || l.hints)) throw badRequest(`label ${l.name} is a ${l.type}; only a choice is many or names a hint for each value`);
+    if (l.type !== 'choice' && l.hints) throw badRequest(`label ${l.name} is a ${l.type}; only a choice names a hint for each value`);
     const stray = Object.keys(l.hints ?? {}).filter((v) => !l.choices?.includes(v));
     if (stray.length) throw badRequest(`label ${l.name} names hints for ${stray.join(', ')}, which are not its choices (${l.choices?.join(', ')})`);
-    // A tag set is its values joined by `, `, as a query and the item's text read it, so a value never holds a comma.
-    const commas = l.many ? (l.choices ?? []).filter((v) => v.includes(',')) : [];
-    if (commas.length) throw badRequest(`label ${l.name} is many, and a value of a tag set holds no comma: ${commas.join('; ')}`);
   }
   if (labels.size !== def.labels.length) throw badRequest(`kind ${def.name} names a label twice`);
   for (const m of def.moves) {

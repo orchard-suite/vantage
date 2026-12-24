@@ -23,7 +23,7 @@ views:
 /** An item a person asked for and owns, which their agent filed and moved to Shaping. */
 const asked: ItemState = {
   id: 'i1', orgId: 'o', kindId: 'k', workspaceId: 'w', series: 's', number: 1, key: 'GW-1', ref: null, title: 'Set up the repository', state: 'shaping', class: 'not-started',
-  askerId: 'ada', askerAgent: 'agent-1', submitted: null, enteredFrom: 'triage', failed: null, holders: [], labels: {}, revision: null, bodyId: null, links: [], claim: null, resume: null, waiter: null, answer: null, showcase: null, owner: { kind: 'user', id: 'ada' }, delegate: null, heldBack: false, live: null, scope: null, workedBy: [], workedIn: {}, watchers: [], rank: null, plan: null, position: 1, events: 1, notes: 0, files: 0, runs: 0,
+  askerId: 'ada', askerAgent: 'agent-1', submitted: null, enteredFrom: 'triage', failed: null, holders: [], labels: {}, revision: null, bodyId: null, links: [], claim: null, resume: null, waiter: null, answer: null, showcase: null, owner: { kind: 'user', id: 'ada' }, delegate: null, heldBack: false, live: null, scope: null, workedBy: [], workedIn: {}, watchers: [], rank: null, plan: null, tags: [], position: 1, events: 1, notes: 0, files: 0, runs: 0,
   stateSince: '2026-01-01T00:00:00.000Z', began: null, attested: null, grade: null, discarded: null, footing: null, ticks: [], questions: [], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', trackedAt: null, activeAt: '2026-01-01T00:00:00.000Z',
 };
 const ada = { userId: 'ada', teamIds: [] };

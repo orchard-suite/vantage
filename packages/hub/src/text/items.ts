@@ -56,6 +56,7 @@ import { criteriaOf, criteriaText } from '../tracking/criteria.ts';
 import { alignmentOn, alignmentText, declinesByLine, declinesText } from '../tracking/align.ts';
 import { sizesOf, sizesText } from '../tracking/sizes.ts';
 import { guided, labelsPart } from '../tracking/label-guide.ts';
+import { spaceTags } from '../tracking/tags.ts';
 import { inFlightLines } from '../tracking/streams.ts';
 import { nextLines, programNext } from '../tracking/next.ts';
 import { restOf } from '../tracking/worked.ts';
@@ -202,7 +203,7 @@ async function footingPart(ctx: AppContext, p: Principal, item: ItemState): Prom
   return [head, 'moved since:', ...m.moved.map((x) => `  ${x.name} ${x.change}${x.url ? ` ${x.url}` : ''}`), ...(m.hidden ? [`  ${m.hidden} more where you cannot open`] : []), ...diffs.map((d) => `\n${d}`)].join('\n');
 }
 
-export const rowLine = (ctx: Pick<AppContext, 'config'>, r: Row): string => `  ${titledLink(r.key, r.title, itemLink(ctx, r.workspace, r.key))}  ${r.state}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : r.grade ? `  done, ${r.grade}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
+export const rowLine = (ctx: Pick<AppContext, 'config'>, r: Row): string => `  ${titledLink(r.key, r.title, itemLink(ctx, r.workspace, r.key))}  ${r.state}${r.owner ? `  owner ${r.owner}` : ''}${r.holders.length ? `  held by ${r.holders.join(', ')}` : ''}${r.run ? `  working: ${r.run}` : ''}${r.proofAt ? `  proof ${r.proofAt}` : ''}${r.attested ? `  ${attestedText(r.attested)}` : r.grade ? `  done, ${r.grade}` : ''}${Object.keys(r.labels).length ? `  ${Object.entries(r.labels).map(([k, v]) => `${k}=${v}`).join(' ')}` : ''}${r.tags.length ? `  tags ${r.tags.join(', ')}` : ''}${r.span ? `  span ${r.span.start ?? '?'}..${r.span.end ?? '?'}` : ''}${r.due?.overdue ? '  OVERDUE' : r.due?.soon ? '  due soon' : ''}${r.exposure !== undefined ? `  exposure ${r.exposure}` : ''}`;
 
 /** The order a kind's rows come in, in words, as `find` sorts one kind. */
 function orderWords(def: KindDef): string {
@@ -222,7 +223,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   const at = listAddress(kind.address);
   if (part === 'sizes') return sizesText(at, def, await sizesOf(ctx, p, kind));
   if (part === 'declines') return declinesText(at, await declinesByLine(ctx.dbRead, [kind.workspace_id], kind.id));
-  if (part === 'labels' && !def.states.some((s) => s.id === part)) return labelsPart(at, kind.address, def.labels);
+  if (part === 'labels' && !def.states.some((s) => s.id === part)) return labelsPart(at, kind.address, def.labels, await spaceTags(ctx.db, kind.workspace_id));
   if (part === 'next-up') return [`${at}#next-up: each item free to start, by running epic, in the lineup (guide#the-one-order)`, ...nextLines(ctx, await programNext(ctx.dbRead, p.orgId, [kind.id]), '  nothing may start now')].join('\n');
   const within = (await kindsFor(ctx, p)).filter((k) => k.id !== kind.id && takesPart(k, kind)).map((k) => listAddress(k.address));
   const filter: { state?: string; class?: (typeof def.states)[number]['class']; labels?: Record<string, string>; due?: DueFilter; fact?: Fact; year?: number } = {};
@@ -254,7 +255,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
         // Who checks is said only where a move is the check (VAN-3152); a kind with none moves by its own rules.
         ...(def.moves.some((m) => m.step === 'check') ? [stepsLine(levelOf('check', def.steps, (await stepsIn(ctx.db, [kind.workspace_id])).get(kind.workspace_id)))] : []),
         ...(gatesLine(def) ? [gatesLine(def)] : []),
-        ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.many ? ', many' : ''}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}${def.labels.some(guided) ? `; when each applies: ${at}#labels` : ''}`] : []),
+        ...(def.labels.length ? [`labels: ${def.labels.map((l) => `${l.name} (${l.type}${l.choices ? `: ${l.choices.join(', ')}` : ''})`).join(', ')}${def.labels.some(guided) ? `; when each applies: ${at}#labels` : ''}`] : []),
         ...(Object.keys(def.roles).length ? [`roles: ${Object.entries(def.roles).map(([r, w]) => `${r} = ${w.join(', ')}`).join('; ')}`] : []),
         ...(def.parts.length ? [`parts may be: ${def.parts.join(', ')}`] : []),
         ...(within.length ? [`part of: ${within.join(', ')}`] : []),
@@ -286,7 +287,7 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
   const page = await findItems(ctx, p, { kinds: [kind.address], ...filter, limit: 40 });
   lines.push('', `items${part ? ` in ${part}` : ''}, ${orderWords(def)} (${n(page.total)}):`, ...page.rows.map((r) => rowLine(ctx, r)));
   if (page.total > page.rows.length) lines.push(`  ${n(page.total - page.rows.length)} more. more: vantage_outline ${at}#<state>, or vantage_find with in: ${at}`);
-  if (!part) lines.push('', `A new item: vantage_write to ${at} with this text, filled in${def.owner ? '' : ` as ${WRITING_TOPIC} says (read it once a session)`}:`, itemTemplate(def.labels, !def.owner));
+  if (!part) lines.push('', `A new item: vantage_write to ${at} with this text, filled in${def.owner ? '' : ` as ${WRITING_TOPIC} says (read it once a session)`}:`, itemTemplate(def.labels, !def.owner, await spaceTags(ctx.db, kind.workspace_id)));
   return lines.join('\n');
 }
 
@@ -414,7 +415,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
     if (touches) throw badRequest('a new item makes no approved work stale; touches goes on a change to an item that work rests on');
     const kind = await kindToFile(ctx, p, target.prefix);
     if (!kind) throw new HttpError(404, `no kind ${target.prefix}; ${await listsHere(ctx, p, target.prefix)}`);
-    const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.parent ? { parent: next.parent } : {}), ...(next.plan && next.plan !== 'none' ? { plan: next.plan } : {}), ...(next.owner ? { owner: next.owner === 'none' ? null : next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
+    const r = await put(ctx, p, { kind: kind.address, ...(next.title !== undefined ? { title: next.title } : {}), labels: next.labels, ...(next.tags.length ? { tags: next.tags } : {}), ...(next.parent ? { parent: next.parent } : {}), ...(next.plan && next.plan !== 'none' ? { plan: next.plan } : {}), ...(next.owner ? { owner: next.owner === 'none' ? null : next.owner } : {}), ...(next.scope ? { scope: next.scope } : {}), ...(kind.definition.owner ? {} : { body: next.body }) }, key);
     const v = await itemThing(ctx, p, r.key);
     const title = next.title?.trim();
     const message = v.link && title ? r.line.replace(`${r.key}: ${title}`, titledLink(r.key, title, v.link)) : r.line;
@@ -443,6 +444,7 @@ export async function commitItem(ctx: AppContext, p: Principal, target: { create
       item: current.address,
       ...(next.title !== undefined && next.title !== before.title ? { title: next.title } : {}),
       labels,
+      ...(next.tags.join() !== before.tags.join() ? { tags: next.tags } : {}),
       ...(next.parent !== undefined && next.parent !== before.parent ? { parent: next.parent } : {}),
       ...(next.plan !== before.plan ? { plan: next.plan === undefined || next.plan === 'none' ? null : next.plan } : {}),
       ...(next.owner !== before.owner ? { owner: next.owner === undefined || next.owner === 'none' ? null : next.owner } : {}),

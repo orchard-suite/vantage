@@ -12,7 +12,6 @@ kind:
   labels:
     - { name: area, type: choice, choices: [api, web] }
     - { name: size, type: choice, choices: [S, M, L] }
-    - { name: theme, type: choice, many: true, choices: [speed, security, cost], hints: { speed: Makes a page or a call answer sooner. } }
   parts: [SW]
 views: []
 `;
@@ -131,17 +130,32 @@ describe('the item query', () => {
     expect(await keys('ref: OPS-*')).toEqual(['AUTH-4']);
   });
 
-  test('a tag set is kept once each in its kind order, found by any one value, and a value it lacks or a second value on a single choice is refused', async () => {
+  test('a tag its space does not list is refused, a tag is found by tag:, kept in the list order, and set by text, PUT, and a command (VAN-3219)', async () => {
     const { t, me, hub, keys } = await seeded();
-    const put = (item: string, labels: Record<string, unknown>, key: string) => t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': key }, body: JSON.stringify({ item, labels }) });
-    expect((await put('AUTH-1', { theme: 'security, speed, security' }, 't1')).status).toBeLessThan(300);
-    // The item's text form takes a list, and keeps it joined as it reads back.
-    await hub.call('vantage_patch', { edits: [{ address: 'AUTH-3', old: '  area: api\n', new: '  area: api\n  theme: [cost, speed]\n' }] });
-    expect(await hub.call('vantage_read', { addresses: ['AUTH-1', 'AUTH-3'] })).toMatch(/theme: speed, security[\s\S]*theme: speed, cost/);
-    expect([await keys('label: theme=security'), await keys('label: theme=speed'), await keys('kind: SW label: theme=')]).toEqual([['AUTH-1'], ['AUTH-1', 'AUTH-3'], ['AUTH-2']]);
-    expect([(await put('AUTH-1', { theme: 'speed, fast' }, 't2')).status, (await put('AUTH-1', { area: 'api, web' }, 't3')).status]).toEqual([400, 400]);
-    expect((await put('AUTH-1', { theme: '' }, 't4')).status).toBeLessThan(300);
-    expect(await keys('label: theme=*')).toEqual(['AUTH-3']);
+    const list = [
+      { name: 'performance', hint: 'Makes a page or a call answer sooner.' },
+      { name: 'security', hint: 'Keeps a shopper safe.' },
+    ];
+    const set = await hub.call('vantage_workspaces', { action: 'tags', slug: '~', tags: list });
+    expect(set).toMatch(/tags it keeps: performance \(.*; security/);
+    const slug = set.split(' ')[0]!;
+    const put = (item: string, tags: string[], key: string) => t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': key }, body: JSON.stringify({ item, tags }) });
+    expect((await put('AUTH-1', ['Security', 'performance', 'security'], 't1')).status).toBeLessThan(300);
+    const refused = await put('AUTH-1', ['fast'], 't2');
+    expect([refused.status, JSON.stringify(refused.body)]).toEqual([400, expect.stringContaining('performance')]);
+    await hub.call('vantage_patch', { edits: [{ address: 'AUTH-3', old: '  area: api\n', new: '  area: api\ntags: [security]\n' }] });
+    expect(await hub.call('vantage_read', { addresses: ['AUTH-1', 'AUTH-3'] })).toMatch(/tags:\s*(\[|- )performance, security|tags:\n\s*- performance\n\s*- security/);
+    expect([await keys('tag: security'), await keys('tag: performance'), await keys('kind: SW tag: none'), await keys('tag: *')]).toEqual([['AUTH-1', 'AUTH-3'], ['AUTH-1'], ['AUTH-2'], ['AUTH-1', 'AUTH-3']]);
+    // A command adds one tag and takes another off, each item its own event.
+    const cmd = (command: string) => hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ command }] } });
+    await cmd('key: AUTH-3 | tag: performance');
+    await cmd('key: AUTH-1 | tag: -security');
+    expect([await keys('tag: performance'), await keys('tag: security')]).toEqual([['AUTH-1', 'AUTH-3'], ['AUTH-3']]);
+    // A tag taken off the list stays on the items that carry it, and a change that keeps it is not refused.
+    expect((await t.json(`/api/v1/workspaces/${slug}`, { method: 'PATCH', headers: me.headers, body: JSON.stringify({ settings: { tags: [list[1]] } }) })).status).toBeLessThan(300);
+    expect((await put('AUTH-3', ['performance', 'security'], 't3')).status).toBeLessThan(300);
+    expect((await put('AUTH-2', ['performance'], 't4')).status).toBe(400);
+    expect(await keys('tag: performance')).toEqual(['AUTH-1', 'AUTH-3']);
   });
   test('answers a page with its total and the query that reads the next, and the columns it asks for', async () => {
     const { ask } = await seeded();

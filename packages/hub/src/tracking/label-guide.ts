@@ -1,11 +1,13 @@
 /**
- * What a kind's labels tell whoever sets them: each label's hint and each
- * choice's, met where an agent files and changes items (the kind's
- * outline and its blank item, a write's answer, a refusal), each inside
- * a size limit that names the read for the rest (VAN-0002).
+ * What a kind's labels and its space's tags tell whoever sets them: each
+ * label's hint and each choice's, and each tag's (VAN-3219), met where an
+ * agent files and changes items (the kind's outline and its blank item, a
+ * write's answer, a refusal), each inside a size limit that names the read
+ * for the rest (VAN-0002).
  */
 import type { KindLabel } from '@vantage/model';
-import { LIST_SEPARATOR, type LabelValue } from './state.ts';
+import type { LabelValue } from './state.ts';
+import { TAGS_TOPIC, tagsText, type SpaceTag } from './tags.ts';
 
 /** The most a refusal spends on a label's values and their hints. */
 const REFUSAL_MAX = 700;
@@ -19,9 +21,9 @@ const ECHO_MAX = 60;
 /** Whether the kind says when a label, or any of its values, applies. */
 export const guided = (l: KindLabel): boolean => !!(l.hint || (l.hints && Object.keys(l.hints).length));
 
-/** What a label takes, in a few words: `choice: api, web`, `any of: performance, security`, `number from 1 to 5`. */
+/** What a label takes, in a few words: `one of: api, web`, `number from 1 to 5`. */
 export function labelShape(l: KindLabel): string {
-  if (l.type === 'choice') return `${l.many ? 'any of' : 'one of'}: ${(l.choices ?? []).join(', ')}`;
+  if (l.type === 'choice') return `one of: ${(l.choices ?? []).join(', ')}`;
   if (l.type === 'number' && (l.min !== undefined || l.max !== undefined)) return `number from ${l.min ?? 'any'} to ${l.max ?? 'any'}`;
   return l.type;
 }
@@ -34,11 +36,12 @@ export function labelLines(l: KindLabel): string[] {
   return [`${l.name} (${labelShape(l)})${l.hint ? `: ${l.hint}` : ''}`, ...values];
 }
 
-/** A kind's `#labels` part: every label, what it takes, and when it and each value apply; past its limit it names the type's own text. */
-export function labelsPart(at: string, kindAddress: string, labels: readonly KindLabel[]): string {
-  const head = `${at}#labels: what each label takes and when it applies. A theme that cuts across work (speed, security, cost) is a label, never a parent item (guide#kinds-and-items). A tag set is its values joined by ", ".`;
-  const lines: string[] = [head];
-  let size = head.length;
+/** A kind's `#labels` part: the tags its space keeps, then every label, what it takes, and when it and each value apply; past its limit it names the type's own text. */
+export function labelsPart(at: string, kindAddress: string, labels: readonly KindLabel[], tags: readonly SpaceTag[]): string {
+  const head = `${at}#labels: the tags its space keeps and when each applies, then what each label takes. A concern that cuts across work (speed, security, cost) is a tag, never a label or a parent item (${TAGS_TOPIC}).`;
+  const tagLines = tags.length ? ['  tags, any that fit (tags: [a, b]):', ...tags.map((t) => `    ${t.name}: ${t.hint}`)] : [`  tags: none kept yet; a lead of the space lists them (${TAGS_TOPIC})`];
+  const lines: string[] = [head, ...tagLines];
+  let size = lines.join('\n').length;
   for (const [n, l] of labels.entries()) {
     const block = labelLines(l).map((x) => `  ${x}`);
     const more = block.join('\n').length + 1;
@@ -70,8 +73,8 @@ export function valuesWithHints(l: KindLabel): string {
 
 /** The blank item's lines for one label: what it is for and when each value applies, as YAML comments above it. */
 export function templateComments(l: KindLabel): string[] {
-  if (!guided(l) && !l.many) return [];
-  const head = `  # ${l.name} (${labelShape(l)}${l.many ? `, joined by "${LIST_SEPARATOR}"` : ''})${l.hint ? `: ${l.hint}` : ''}`;
+  if (!guided(l)) return [];
+  const head = `  # ${l.name} (${labelShape(l)})${l.hint ? `: ${l.hint}` : ''}`;
   return [head, ...(l.choices ?? []).filter((v) => l.hints?.[v]).map((v) => `  #   ${v}: ${l.hints![v]}`)];
 }
 
@@ -86,11 +89,23 @@ export function labelsAnswer(at: string, labels: readonly KindLabel[], set: Read
   const echoes = guide.flatMap((l) => {
     const v = set[l.name];
     if (v === null || v === undefined) return [];
-    const said = String(v).split(LIST_SEPARATOR).map((x) => (l.hints?.[x] ? `${x} (${cut(l.hints[x], ECHO_MAX)})` : x));
-    return [`${l.name} ${said.join(', ')}`];
+    const x = String(v);
+    return [`${l.name} ${l.hints?.[x] ? `${x} (${cut(l.hints[x], ECHO_MAX)})` : x}`];
   });
   const unset = made ? guide.filter((l) => set[l.name] === undefined || set[l.name] === null).map((l) => `${l.name} (${labelShape(l)})`) : [];
   const parts = [...(echoes.length ? [`labeled ${echoes.join('; ')}`] : []), ...(unset.length ? [`left unset: ${unset.join('; ')}`] : [])];
   if (!parts.length) return '';
   return `; ${cut(parts.join('; '), ANSWER_MAX)} (when each applies: vantage_outline ${at}#labels)`;
+}
+
+/** The blank item's tags line, with the space's tags and when each applies as YAML comments above it; none when it keeps none. */
+export function templateTags(tags: readonly SpaceTag[]): string[] {
+  if (!tags.length) return [];
+  return [`# tags: any that fit, from its space's list (${TAGS_TOPIC}); a concern is a tag, never a parent`, ...tags.map((t) => `#   ${t.name}: ${t.hint}`), 'tags: []'];
+}
+
+/** What a new item's answer adds when its space keeps tags and it carries none: the list, inside the answer's limit. */
+export function tagsAnswer(at: string, tags: readonly SpaceTag[], held: readonly string[]): string {
+  if (!tags.length || held.length) return '';
+  return `; no tags, and its space keeps ${cut(tagsText(tags), ANSWER_MAX)} (set any that fit with tags: [a, b]; vantage_outline ${at}#labels)`;
 }

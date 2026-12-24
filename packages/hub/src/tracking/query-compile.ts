@@ -103,9 +103,15 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       if (!(SHOWCASE_STATES as readonly string[]).includes(state)) throw badRequest(`showcase: is ${SHOWCASE_STATES.join(', ')}: a done item owed its page, with its page, or ruled to get none`);
       return { showcase: state as ShowcaseState };
     }
+    // A tag is a plain word the item carries (VAN-3219): any of the words named, any tag at all, or none.
+    case 'tag': {
+      const words = list(v.toLowerCase());
+      if (words.length === 1 && (words[0] === '*' || words[0] === 'none')) return { tagged: words[0] === '*' };
+      return { tags: words };
+    }
     case 'label': {
       const at = v.indexOf('=');
-      if (at < 1) throw badRequest('label: is name=value, name=* for any value, or name= for none');
+      if (at < 1) throw badRequest(`label: is name=value, name=* for any value, or name= for none; a plain word an item carries is a tag: tag: ${v.toLowerCase() || 'performance'}`);
       const name = v.slice(0, at);
       const value = v.slice(at + 1);
       if (value === '*') return { labelSet: { [name]: true } };

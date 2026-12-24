@@ -1,11 +1,9 @@
 /**
- * The page of one tracked item as the app draws it (VAN-5017): the case
- * file item-page.ts drew, laid out as data. What it is part of, its
- * header, its one card (item-acts.ts) with the moves the gate opens to
- * the reader, its live run, what the work is, its
- * parts and links, its activity, and its properties in a side column.
- * Words a helper the browser cannot run would say come laid out here; keys
- * in prose come as links the hub rendered.
+ * The page of one tracked item as the app draws it (VAN-5017): the case file item-page.ts drew, laid out
+ * as data. What it is part of, its header, its one card (item-acts.ts) with the moves the gate opens to the
+ * reader, its live run, what the work is, its parts and links, its activity, and its properties in a side
+ * column. Words a helper the browser cannot run would say come laid out here; keys in prose come as links
+ * the hub rendered.
  */
 import { stateWords } from '../tracking/event-text.ts';
 import type { StartOffer } from '../sprout/item-start.ts';
@@ -179,7 +177,8 @@ export interface ItemModel {
   /** Where it sits in the product (VAN-3211): the features and the domain it names, by name, and whether the reader may change them; absent where its kind names none. */
   readonly place?: { readonly sited?: Sited; readonly edit: boolean };
   /** Its kind's choice labels the reader may set from the page, each with its value now. */
-  readonly choices: readonly { readonly name: string; readonly title: string; readonly value?: string; readonly options: readonly string[]; readonly many?: boolean; readonly hints?: Readonly<Record<string, string>> }[];
+  readonly choices: readonly { readonly name: string; readonly title: string; readonly value?: string; readonly options: readonly string[]; readonly hints?: Readonly<Record<string, string>> }[];
+  /** Its tags (VAN-3219): those it holds, its space's list with when each applies, and whether the reader may set them. */ readonly tags: { readonly held: readonly string[]; readonly options: readonly { readonly name: string; readonly hint: string }[]; readonly edit: boolean };
   /** The day it starts and the day it is due (VAN-3140), and whether the reader may set them. */
   readonly days: { readonly start?: string; readonly due?: string; readonly edit: boolean };
   /** Whether the reader may name its owner (`PUT /items` with `owner`) and who works on it (`POST /items/<key>/hold` with `person`) from the page (VANW-913). */
@@ -510,7 +509,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(size ? { size } : {}),
     // A goal's confidence is its owner's word, said in its Goal section; a field cannot set it.
     ...(m.placed ? { place: { ...(c.sited ? { sited: c.sited } : {}), edit: m.placed.edit } } : {}),
-    choices: (m.choices ?? []).filter((l) => !(c.goal && (CONFIDENCE_LABELS as readonly string[]).includes(l.name))).map((l) => ({ name: l.name, title: l.title, options: l.choices, ...(l.many ? { many: true } : {}), ...(l.hints ? { hints: l.hints } : {}), ...(label(l.name) ? { value: label(l.name)! } : {}) })),
+    choices: (m.choices ?? []).filter((l) => !(c.goal && (CONFIDENCE_LABELS as readonly string[]).includes(l.name))).map((l) => ({ name: l.name, title: l.title, options: l.choices, ...(l.hints ? { hints: l.hints } : {}), ...(label(l.name) ? { value: label(l.name)! } : {}) })),
+    tags: { held: c.tags, options: m.tags ?? [], edit: !!m.choices },
     days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: m.author && !c.mirrored },
     assign: { owner: m.author && !c.mirrored, hold: m.author && !c.mirrored && c.class !== 'done' },
     ...(m.stops ? { stops: m.stops } : {}),

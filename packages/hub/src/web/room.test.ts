@@ -8,7 +8,7 @@ import type { FloorRun } from '../floor/read.ts';
 import type { GoalsView } from '../tracking/goals-view.ts';
 import type { Row } from '../tracking/read.ts';
 
-const row = (key: string, over: Partial<Row> = {}): Row => ({ key, title: `Work ${key}`, state: 'Building', class: 'in-progress', kind: 'shop/work', kindName: 'Work', workspace: 'shop', holders: [], labels: {}, updated: '2026-11-30', created: '2026-11-30', ...over });
+const row = (key: string, over: Partial<Row> = {}): Row => ({ key, title: `Work ${key}`, state: 'Building', class: 'in-progress', kind: 'shop/work', kindName: 'Work', workspace: 'shop', holders: [], labels: {}, tags: [], updated: '2026-11-30', created: '2026-11-30', ...over });
 const run = (id: string, over: Partial<FloorRun> = {}): FloorRun => ({ id, name: id, agent: { id: 'a1', name: 'shop', host: 'laptop', client: 'claude-code' }, person: { id: 'u1', name: 'Avery Example' }, state: 'working', live: true, item: { key: 'SHOP-1', workspace: 'shop', title: 'Ship it', state: 'building', class: 'in-progress' }, claimed: true, items: 1, last: null, started: '2026-12-01T09:00:00Z', heard: '2026-12-01T10:00:00Z', ended: null, stop: null, spend: null, asks: null, summary: 'Shipped the cache.', resumed: false, waits: null, job: null, left: [], ...over });
 
 describe("the Overview's model (VAN-5044)", () => {

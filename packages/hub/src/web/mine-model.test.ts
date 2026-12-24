@@ -5,7 +5,7 @@ import type { Row } from '../tracking/read.ts';
 import { layOut, type MineInput } from './mine-model.ts';
 import { mineList } from './mine-list.ts';
 
-const item = (key: string, cls: Row['class'], extra: Partial<Row> = {}): Row => ({ key, kind: 'shop/sw', kindName: 'Shop work', title: `Item ${key}`, state: cls === 'in-progress' ? 'Building' : 'Ready', class: cls, workspace: 'shop', holders: [], labels: {}, updated: '2026-12-01', created: '2026-12-01', ...extra });
+const item = (key: string, cls: Row['class'], extra: Partial<Row> = {}): Row => ({ key, kind: 'shop/sw', kindName: 'Shop work', title: `Item ${key}`, state: cls === 'in-progress' ? 'Building' : 'Ready', class: cls, workspace: 'shop', holders: [], labels: {}, tags: [], updated: '2026-12-01', created: '2026-12-01', ...extra });
 const ask = (key: string): DeskRow => ({ id: `a-${key}`, lane: 'answer', form: 'question', key, keyHref: '/', title: `Ask ${key}`, what: 'question', who: { kind: 'hub' }, where: 'Shop', at: '2026-12-01', href: '/', weight: NO_WEIGHT });
 const freed = (key: string): DeskRow => ({ ...ask(key), id: `f-${key}`, lane: 'check', form: 'freed', weight: { ...NO_WEIGHT, frees: 2 } });
 

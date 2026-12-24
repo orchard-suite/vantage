@@ -77,7 +77,6 @@ const NONE_TEXT: Readonly<Record<string, string>> = { horizon: 'No time yet', si
 function ChoiceFact({ item, c }: { readonly item: string; readonly c: ItemModel['choices'][number] }) {
   const w = useWrite();
   const label = CHOICE_TEXT[c.name] ?? `${c.title.charAt(0).toUpperCase()}${c.title.slice(1)}`;
-  if (c.many) return <TagsFact item={item} c={c} label={label} />;
   return (
     <Fact label={label}>
       <select className="field it-choice" aria-label={label} value={c.value ?? ''} disabled={w.busy} onChange={(e) => void w.run('PUT', '/api/v1/items', { item, labels: { [c.name]: e.target.value || null } })}>
@@ -93,23 +92,38 @@ function ChoiceFact({ item, c }: { readonly item: string; readonly c: ItemModel[
   );
 }
 
-/** What joins a tag set's values, as the hub keeps them. */
-const TAG_JOIN = ', ';
+/** Where the space's work is listed by one tag: its Work tab with the query `tag: <word>`. */
+const tagHref = (m: ItemModel, tag: string): string | undefined => (m.href?.includes('/work/') ? `${m.href.slice(0, m.href.indexOf('/work/'))}?tab=work&query=${encodeURIComponent(`tag: ${tag}`)}` : undefined);
 
-/** A tag set (a choice that holds several): each value a toggle, pressed when the item holds it, its hint on hover; a press sends the whole set. */
-function TagsFact({ item, c, label }: { readonly item: string; readonly c: ItemModel['choices'][number]; readonly label: string }) {
+/**
+ * Its tags (VAN-3219). A reader who may set them sees each tag its space keeps as a toggle, pressed when the item
+ * carries it, with its hint on hover; a press sends the whole set. Anyone else sees the tags it carries, each a link
+ * to the space's work with that tag. Nothing shows where it carries none and none may be set.
+ */
+function TagsFact({ m }: { readonly m: ItemModel }) {
   const w = useWrite();
-  const held = new Set((c.value ?? '').split(TAG_JOIN).filter(Boolean));
-  const flip = (o: string): void => {
-    const next = c.options.filter((x) => (x === o ? !held.has(x) : held.has(x)));
-    void w.run('PUT', '/api/v1/items', { item, labels: { [c.name]: next.length ? next.join(TAG_JOIN) : null } });
-  };
+  const t = m.tags;
+  const offered = [...t.options.map((o) => o.name), ...t.held.filter((h) => !t.options.some((o) => o.name === h))];
+  if (!(t.edit && offered.length) && !t.held.length) return null;
+  if (!t.edit) {
+    return (
+      <Fact label="Tags">
+        {t.held.map((h, n) => (
+          <span key={h}>
+            {n ? ', ' : ''}
+            {tagHref(m, h) ? <a href={tagHref(m, h)}>{h}</a> : h}
+          </span>
+        ))}
+      </Fact>
+    );
+  }
+  const flip = (tag: string): void => void w.run('PUT', '/api/v1/items', { item: m.key, tags: t.held.includes(tag) ? t.held.filter((h) => h !== tag) : [...t.held, tag] });
   return (
-    <Fact label={label}>
-      <div className="whoseg" role="group" aria-label={label}>
-        {c.options.map((o) => (
-          <button key={o} type="button" aria-pressed={held.has(o)} title={c.hints?.[o]} disabled={w.busy} onClick={() => flip(o)}>
-            {`${o.charAt(0).toUpperCase()}${o.slice(1)}`}
+    <Fact label="Tags">
+      <div className="whoseg" role="group" aria-label="Tags">
+        {offered.map((o) => (
+          <button key={o} type="button" aria-pressed={t.held.includes(o)} title={t.options.find((x) => x.name === o)?.hint} disabled={w.busy} onClick={() => flip(o)}>
+            {o}
           </button>
         ))}
       </div>
@@ -296,6 +310,7 @@ export function Rail({ m }: { readonly m: ItemModel }) {
         <HoldersFact m={m} />
         {ended ? null : planned}
         {size ? <ChoiceFact item={m.key} c={size} /> : <Fact label="Size">{m.size ?? <span className="none">Not sized</span>}</Fact>}
+        <TagsFact m={m} />
         <Fact label={m.when.label}>{m.when.text}</Fact>
         {ended && m.proof ? (
           <Fact label="Proof">

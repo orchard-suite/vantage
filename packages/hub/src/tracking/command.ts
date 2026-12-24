@@ -20,6 +20,7 @@ import { queryText, type ChangeClause } from './query.ts';
 import { hold, link, move, note, put, release, watch, type WriteAnswer } from './write.ts';
 import { linkText } from './links.ts';
 import { discard, restore } from './discard.ts';
+import { tagsAfter } from './tags.ts';
 
 /** The most items one command changes; past it, the answer names the command that reads on. */
 export const COMMAND_PAGE = 50;
@@ -82,6 +83,11 @@ async function apply(ctx: AppContext, p: Principal, key: string, c: ChangeClause
       const l = f.kind.definition.labels.find((x) => x.name === name);
       const value = raw === '' ? null : l && (l.type === 'number' || l.type === 'money') && !Number.isNaN(Number(raw)) ? Number(raw) : raw;
       return put(ctx, p, { item: key, labels: { [name]: value } }, idem);
+    }
+    case 'tag': {
+      // A word adds a tag and a word after a dash takes one off; the item keeps the rest (VAN-3219).
+      const f = await findItem(ctx, p, key);
+      return put(ctx, p, { item: key, tags: tagsAfter(f.item.tags, c.value) }, idem);
     }
     case 'owner':
       return put(ctx, p, { item: key, owner: c.value === 'none' ? null : c.value }, idem);

@@ -153,6 +153,7 @@
       "ref",
       "title",
       "labels",
+      "tags",
       "revision",
       "body",
       "edits",
