@@ -250,7 +250,7 @@ export function Dataset({ v, inline }: { readonly v: CallView & { readonly rows:
       </div>
       {v.masked.length ? (
         <div className="tc-guard">
-          {ICON.shield}The guard hid {v.masked.join(' and ')}
+          {ICON.shield}The guard reads {v.masked.join(' and ')} through its mask: a restricted value shows empty
         </div>
       ) : null}
       {query ? (
