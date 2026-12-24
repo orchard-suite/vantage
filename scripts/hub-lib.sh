@@ -123,7 +123,9 @@ vantage_host() {
 
 # How long ago a file was written, in the largest whole unit.
 vantage_age() {
-  v_at="$(stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0)"
+  # GNU stat first: on Linux, BSD's -f asks for the file system and still succeeds.
+  v_at="$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null)"
+  case "$v_at" in '' | *[!0-9]*) v_at="$(date +%s)" ;; esac
   v_min=$((($(date +%s) - v_at) / 60))
   [ "$v_min" -ge 0 ] || v_min=0
   if [ "$v_min" -lt 1 ]; then printf 'just now'; return; fi
