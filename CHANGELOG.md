@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.18.0](https://github.com/orchard-suite/vantage/compare/v8.17.2...v8.18.0) (2026-12-24)
+
+### Features
+
+* **vantage:** make a plan from picked rows ([6392398](https://github.com/orchard-suite/vantage/commit/63923981c4006099c90b0faf6f19a966b5a14275))
+
 ## [8.17.2](https://github.com/orchard-suite/vantage/compare/v8.17.1...v8.17.2) (2026-12-24)
 
 ### Bug Fixes
