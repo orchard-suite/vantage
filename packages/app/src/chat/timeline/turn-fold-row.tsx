@@ -17,7 +17,7 @@ export function TurnFoldRow({ row, onToggle }: { readonly row: TimelineRowOf<'tu
           aria-expanded={row.expanded}
           data-scroll-anchor-ignore
           onClick={() => onToggle(row.turn)}
-          className="flex cursor-pointer select-none items-center gap-1 rounded-s border-0 bg-transparent px-1 py-0 font-sans text-m text-muted leading-relaxed tabular-nums transition-colors hover:text-ink"
+          className="flex min-h-6 cursor-pointer select-none items-center gap-1 rounded-s border-0 bg-transparent px-1 py-0 font-sans text-m text-muted leading-relaxed tabular-nums transition-colors hover:text-ink"
         >
           <span>{row.label}</span>
           {row.expanded ? <ChevronDownIcon className="size-3.5" /> : <ChevronRightIcon className="size-3.5" />}
