@@ -26,6 +26,7 @@ import { keepAct, TOO_MANY } from '../act-store.ts';
 import { credentialEnv, processEnv } from '../credential.ts';
 import type { SharedBack } from '../shared-back.ts';
 import { holdShared, shareHost } from '../shared-runtime.ts';
+import { sproutPrincipal } from '../principal.ts';
 import { append } from '../store.ts';
 
 /** Where the hub's tools are served for the runner, by conversation, and the name Sprout knows them by. */
@@ -104,7 +105,10 @@ export async function serveHub(make: (url: string) => Promise<AppContext>): Prom
       const res = await fetch(`${url}/api/v1/sprout/shared/${encodeURIComponent(conversation)}`, { headers: { authorization: `Bearer ${runtime}` } });
       if (!res.ok) throw new Error(`the conversation did not read back: ${res.status} ${await res.text()}`);
       const back = (await res.json()) as SharedBack;
-      at!.people.set(conversation, p);
+      // The hub's tools act as the person with Sprout named beside them, as every conversation's calls do (VAN-2009).
+      const sprout = await sproutPrincipal(ctx.db, p.userId, conversation);
+      if (!sprout) throw new Error(`the person of conversation ${conversation} is gone`);
+      at!.people.set(conversation, sprout);
       // What Graft hands a sandbox's runner: the chat that draws the conversation, then its person's stack.
       const home = mkdtempSync(join(tmpdir(), 'sprout-eval-'));
       const instructions = [back.chat, back.stack?.text].map((t) => t?.trim()).filter(Boolean).join('\n\n');
