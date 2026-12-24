@@ -27,7 +27,8 @@ import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
-import { SpaceHere } from '../widgets/space.tsx';
+import { HealthLine, SpaceHere } from '../widgets/space.tsx';
+import { StartApart } from '../widgets/space-moves.tsx';
 import { Gallery, type Pick } from '../widgets/gallery.tsx';
 import { PanelBuilder, type Draft } from '../widgets/panel-builder.tsx';
 import { HomeSwitch, hideTabs } from './home-tabs.tsx';
@@ -66,9 +67,17 @@ export function DashboardPage({ view }: { readonly view: ViewOf<'dashboard'> }) 
  * once it is deleted; `hidden` is what the reader keeps off their home.
  * `head` draws the page's header with the tab row and the controls on its
  * title line, where the dashboard is a tab of a space's page, which has
- * its own header; else the dashboard's name is the header.
+ * its own header: Customize sits on the title itself, and an Overview that
+ * holds how the space is going leads with its word and first sentence
+ * (VAN-5067); else the dashboard's name is the header.
  */
-export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly board: DashboardBoard; readonly bar: ReactNode; readonly gone: string; readonly hidden: readonly string[]; readonly head?: (actions: ReactNode, help: string | undefined) => ReactNode }) {
+export interface SpaceHead {
+  readonly actions: ReactNode;
+  readonly help: string | undefined;
+  readonly mode: ReactNode;
+  readonly line: ReactNode | undefined;
+}
+export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly board: DashboardBoard; readonly bar: ReactNode; readonly gone: string; readonly hidden: readonly string[]; readonly head?: (h: SpaceHead) => ReactNode }) {
   const { refresh, say } = useActs();
   const overview = b.overview === true;
   const inSpace = head !== undefined;
@@ -168,6 +177,15 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
       <input className="field" name="name" defaultValue={b.name} maxLength={120} aria-label="Dashboard name" required />
     </form>
   ) : undefined;
+  const customize = b.canEdit ? (
+    <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={() => (setEditing((x) => !x), setAdding(false))}>
+      <Icon name={editing ? 'check' : 'pencil'} size={13} />
+      {editing ? 'Done' : 'Customize'}
+    </button>
+  ) : null;
+  const health = overview ? slots.find((w) => w.kind === 'space-health') : undefined;
+  const healthData = health?.kind === 'space-health' && 'data' in health && health.data && !isUnread(health.data) && health.data.space.slug === b.workspace ? health.data.health : undefined;
+  const apart = new Set(slots.flatMap((w) => (w.kind === 'space-start' && 'data' in w && w.data && !isUnread(w.data) ? [w.data.space.slug] : [])));
   const actions = (
     <>
     {b.canEdit && editing ? (
@@ -186,10 +204,7 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
     ) : null}
     {b.canEdit && inSpace && b.space && !editing ? <ShareDashboard workspace={b.workspace} slug={b.slug} space={b.space} /> : null}
     {b.canEdit ? (
-      <button type="button" className={`btn${editing ? ' primary' : ''}`} aria-pressed={editing} onClick={() => (setEditing((x) => !x), setAdding(false))}>
-        <Icon name={editing ? 'check' : 'pencil'} size={13} />
-        {editing ? 'Done' : 'Customize'}
-      </button>
+      inSpace ? null : customize
     ) : (
       <>
         <button type="button" className="btn" onClick={copy}>
@@ -210,13 +225,19 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
   return (
     <div className={`db-page${editing ? ' editing' : ''}${dropping ? ' dropping' : ''}${inSpace ? ' in-space' : ''}`}>
       {/* A space's page holds its tabs on its title line with the rest of its controls (VAN-5067: one line of controls). */}
-      {head ? head(
-          <>
-            {bar}
-            {actions}
-          </>,
-          from,
-        ) : null}
+      {head
+        ? head({
+            actions: (
+              <>
+                {bar}
+                {actions}
+              </>
+            ),
+            help: from,
+            mode: customize,
+            line: healthData ? <HealthLine h={healthData} /> : undefined,
+          })
+        : null}
       {head ? null : <PageHeader lead={bar} title={b.name} {...(name ? { editor: name } : {})} {...(from ? { help: from } : {})} actions={actions} />}
       {(head && name) || b.filters ? (
         <div className="db-head">
@@ -238,6 +259,7 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
       ) : null}
       {slots.length ? (
         <SpaceHere.Provider value={b.workspace}>
+        <StartApart.Provider value={apart}>
         <div className="db-board" ref={grid}>
           <Board
             board={b.ref}
@@ -261,6 +283,7 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
             }}
           />
         </div>
+        </StartApart.Provider>
         </SpaceHere.Provider>
       ) : (
         <div className="db-empty">

@@ -47,7 +47,7 @@ import { Mini } from './mini.tsx';
 export const SpaceHere = createContext<string | undefined>(undefined);
 
 /** How many of a list each size shows before the rest is a press away. */
-const KEEP: Readonly<Record<SpaceKind, number>> = { 'space-health': 0, 'space-moves': 0, 'space-pulse': 0, 'space-under': 0, 'space-work': 0, 'space-goals': 4, 'space-incoming': 6, 'space-decided': 4, 'space-lead': 0, 'space-next': 5, 'space-agents': 4, 'space-orders': 3, 'space-docs': 4 };
+const KEEP: Readonly<Record<SpaceKind, number>> = { 'space-health': 0, 'space-moves': 0, 'space-pulse': 0, 'space-under': 0, 'space-work': 0, 'space-goals': 4, 'space-incoming': 6, 'space-decided': 4, 'space-lead': 0, 'space-next': 5, 'space-agents': 4, 'space-orders': 3, 'space-docs': 4, 'space-start': 0 };
 /** How many rows a small card shows. */
 const SMALL = 3;
 const keep = (kind: SpaceKind, size: WidgetSize, all: number): number => (size === 'l' ? all : size === 's' ? SMALL : KEEP[kind]);
@@ -98,6 +98,37 @@ function HealthForm({ h, slug, done }: { readonly h: OverviewHealth; readonly sl
         </button>
       </div>
     </form>
+  );
+}
+
+/** The story's first sentence, its links kept: the words up to its first full stop. */
+function firstSentence(story: OverviewHealth['story']): OverviewHealth['story'] {
+  const out: OverviewHealth['story'][number][] = [];
+  for (const p of story) {
+    const end = /\.(\s|$)/.exec(p.text);
+    if (!end) {
+      out.push(p);
+      continue;
+    }
+    out.push({ ...p, text: p.text.slice(0, end.index + 1) });
+    break;
+  }
+  return out;
+}
+
+/** How it is going, as the one line of facts under a space's title: its word and its story's first sentence (VAN-5067). */
+export function HealthLine({ h }: { readonly h: OverviewHealth }) {
+  const said = firstSentence(h.story);
+  if (!h.word && !said.length) return null;
+  return (
+    <p className="ov-line">
+      {h.word ? (
+        <span className="ov-chip" data-tone={TONE[h.word]}>
+          {HEALTH_WORD[h.word]}
+        </span>
+      ) : null}
+      {said.map((p, i) => (p.href ? <a key={i} href={p.href}>{p.text}</a> : <span key={i}>{p.text}</span>))}
+    </p>
   );
 }
 

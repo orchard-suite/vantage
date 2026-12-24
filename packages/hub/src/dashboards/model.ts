@@ -57,10 +57,12 @@ export const OVERVIEW_NAME = 'Overview';
 
 /**
  * The hub's layout of a space's Overview until its owner changes it
- * (VAN-5059 point 12): how it is going and its next moves in the main
- * column, which the moves lead, and beside them its two weeks, its
- * lineup, its goals, what it decided, the scopes under it, and its
- * library, each read from the page it links to. A space that holds no
+ * (VAN-5059 point 12): its next moves in the main column, and beside
+ * them its two weeks, its lineup, its goals, what it decided, the scopes
+ * under it, and its library, each read from the page it links to; then,
+ * under both, how it is going in full and the ways to start something
+ * new (VAN-5067: the page's header carries the health word and its first
+ * sentence). A space that holds no
  * work of its own shows, where its lineup would be, the work on its lineup that
  * other spaces hold when its own runs in another tracker, then the
  * scopes under it.
@@ -69,7 +71,6 @@ export function overviewLayout(holds: { readonly goals: boolean; readonly work: 
   const w = (kind: SpaceKind, size: WidgetSize, title?: string): DashboardWidget => ({ kind, size, ...(title ? { title } : {}) });
   const under = w('space-under', 's');
   return [
-    w('space-health', 'l'),
     w('space-moves', 'l'),
     w('space-pulse', 's'),
     ...(holds.work ? [w('space-next', 's', 'Lineup')] : [w('space-next', 's'), under]),
@@ -77,6 +78,8 @@ export function overviewLayout(holds: { readonly goals: boolean; readonly work: 
     w('space-decided', 's'),
     ...(holds.work ? [under] : []),
     w('space-docs', 's', 'Library'),
+    w('space-health', 'l'),
+    w('space-start', 'l'),
   ];
 }
 

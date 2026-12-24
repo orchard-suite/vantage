@@ -19,6 +19,7 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .pmain{display:flex;flex-direction:column;gap:4px;min-width:0}
 .pabove{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:22px;color:var(--muted);font-size:var(--fs-s)}
 .ptitle{display:flex;align-items:center;gap:6px;min-width:0}
+.pmode{margin-left:auto;flex:none;display:flex;gap:8px}
 .phead h1{margin:0;min-width:0;font:400 var(--fs-3xl)/1.1 var(--display);letter-spacing:-.01em;overflow-wrap:anywhere}
 .ptitle>form{flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .ptitle>form .field{flex:1 1 240px;min-width:0;max-width:none;font:400 var(--fs-2xl)/1.2 var(--display)}

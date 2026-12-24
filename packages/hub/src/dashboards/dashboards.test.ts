@@ -120,7 +120,7 @@ describe('dashboards', () => {
     const { t, ada, pat } = await seeded();
     await send(t, 'POST', '/api/v1/dashboards', ada, { name: 'Ops', workspace: 'shop' });
     const hub = (await pageModel(t, '/w/shop', pat, 'room')).view.board;
-    expect([hub.overview, hub.hub, hub.canEdit, hub.widgets.map((w) => w.kind)]).toEqual([true, true, false, ['space-health', 'space-moves', 'space-pulse', 'space-next', 'space-under', 'space-decided', 'space-docs']]);
+    expect([hub.overview, hub.hub, hub.canEdit, hub.widgets.map((w) => w.kind)]).toEqual([true, true, false, ['space-moves', 'space-pulse', 'space-next', 'space-under', 'space-decided', 'space-docs', 'space-health', 'space-start']]);
     // A new dashboard named Overview never takes the Overview's slug.
     expect((await send(t, 'POST', '/api/v1/dashboards', ada, { name: 'Overview', workspace: 'shop' })).body['slug']).toBe('overview-2');
     const saved = await send(t, 'PUT', '/api/v1/dashboards/shop/overview', ada, { name: 'Renamed', widgets: [{ kind: 'space-docs', size: 'm' }, { kind: 'space-health', size: 'l', ref: 'shop' }], version: hub.version });

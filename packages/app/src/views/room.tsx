@@ -39,7 +39,7 @@ export function RoomView({ view: m }: { readonly view: Room }) {
         bar={<SpaceTabs m={m} />}
         gone={`/w/${encodeURIComponent(h.slug)}`}
         hidden={m.hidden}
-        head={(actions, help) => <SpaceHeader h={h} sub={[h.where ?? '', <SpaceBadges key="b" h={h} />]} actions={actions} {...(help ? { help } : {})} />}
+        head={({ actions, help, mode, line }) => <SpaceHeader h={h} sub={[h.where ?? '', <SpaceBadges key="b" h={h} />]} actions={actions} mode={mode} {...(line ? { line } : {})} {...(help ? { help } : {})} />}
       />
       {h.scopes.length ? (
         <section className="room-about" aria-label="About this space">

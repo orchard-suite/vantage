@@ -2591,11 +2591,14 @@ side; each edition opens in Orrery, read as the person by name), and
 `action` (an Orrery self-service action's id), and `actions`, the
 list of every Orrery action the person may run. A space's parts are
 kinds too, the parts of its Overview: `space-health` (the word, the
-story, and the reasons as chips), `space-moves` (large only: the move to
+story, and the reasons as chips; on a space's Overview its word and first
+sentence also stand as one line under the page's title), `space-moves` (large only: the move to
 make first, then what to unstick, decide, and tidy, each with the items
-it names and its acts, then the ways to start something new; a space
+it names and its acts, then the ways to start something new unless the
+dashboard holds `space-start`; a space
 with spaces under it lists only its own work's moves, and says where
-theirs are),
+theirs are), `space-start` (large only: the ways to start something new
+here, on their own),
 `space-pulse` (its numbers, chosen by what the space is: its last two
 weeks when it holds items of its own or has no areas under it, its
 tracker's work by step when live copies carry its work and it holds no
@@ -2611,7 +2614,10 @@ lineup by horizon, or the work on its lineup other spaces hold when its
 own runs in another tracker), `space-agents`, and `space-docs` (small, its library
 in one line). A group holding `space-moves` draws as two columns: the
 moves and every full-width widget wide, the rest in a column beside
-them. Each small
+them; the full-width widgets after the last one beside them run under
+both columns, at the foot of the page. The hub lays a space's Overview
+out as the moves, its numbers, its lineup, Decided lately, and Library,
+then How it is going in full and Start something new at the foot. Each small
 card reads the page it links to. Each shows the space its `ref` names by
 slug, or with no `ref` the space whose dashboard holds it. Orrery is read as the
 person through the catalog. Only a person runs an action, from its Run

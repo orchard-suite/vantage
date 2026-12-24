@@ -25,7 +25,7 @@ export const SIZE_WORD: Readonly<Record<WidgetSize, string>> = { s: 'Small', m: 
 /** The kinds Today shows, in the order it reads them within a column. */
 export const TODAY_KINDS = ['day', 'asks', 'sprout', 'journal', 'agents', 'delivered', 'goals', 'upkeep', 'shipped', 'programs'] as const;
 /** The parts of a space's Overview, in the order the hub lays them out. */
-export const SPACE_KINDS = ['space-health', 'space-moves', 'space-pulse', 'space-work', 'space-orders', 'space-goals', 'space-incoming', 'space-decided', 'space-lead', 'space-next', 'space-under', 'space-agents', 'space-docs'] as const;
+export const SPACE_KINDS = ['space-health', 'space-moves', 'space-pulse', 'space-work', 'space-orders', 'space-goals', 'space-incoming', 'space-decided', 'space-lead', 'space-next', 'space-under', 'space-agents', 'space-docs', 'space-start'] as const;
 /** Every kind: Today's, then those only a dashboard holds. */
 export const WIDGET_KINDS = [...TODAY_KINDS, 'runs', 'panel', 'section', 'item', 'program', 'orrery', 'report', 'action', 'actions', 'analytics', ...SPACE_KINDS] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
@@ -124,6 +124,7 @@ export const WIDGETS: Readonly<Record<WidgetKind, WidgetInfo>> = {
   'space-next': { name: 'Next', need: 'always', icon: 'list', sizes: ['s', 'm', 'l'], shows: { s: 'The lineup: each epic Now and Next, and how many have no horizon', m: 'The first 5 waiting to be picked up, in order, and the work stuck in review', l: 'Every item waiting to be picked up, in order, and the work stuck in review' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
   'space-agents': { name: 'Agents on it', need: 'always', icon: 'bot', sizes: ['m', 'l'], shows: { m: 'The 4 newest agent runs on its work since last night', l: 'Every agent run on its work since last night' }, spans: { m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
   'space-orders': { name: 'In motion', need: 'always', icon: 'send', sizes: ['s', 'm', 'l'], shows: { s: 'The 3 newest orders on its work, each with where it stands', m: 'The 3 newest orders on its work, with whose move it is', l: 'Every open order on its work, with whose move it is' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
+  'space-start': { name: 'Start something new', need: 'always', icon: 'plus', sizes: ['l'], shows: { l: 'The ways to start something new here: file work, shape an epic, write a decision or a doc' }, spans: { l: 12 }, ref: 'space', here: true, shelf: 'space' },
   'space-docs': { name: 'Docs', need: 'always', icon: 'page', sizes: ['s', 'm', 'l'], shows: { s: 'How many docs and records it keeps, and its standard', m: 'Its 4 newest documents', l: 'Its 6 newest documents, side by side' }, spans: { s: 4, m: 6, l: 12 }, ref: 'space', here: true, shelf: 'space' },
 };
 

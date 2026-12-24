@@ -27,7 +27,7 @@ import { scopeName } from '../standards/model.ts';
 import { acts } from '../models/agent-acts.ts';
 import { ASKED, factWhere } from '../tracking/facts.ts';
 import { clip } from '../tracking/notices.ts';
-import { questionLine } from '../tracking/question-shape.ts';
+import { questionLine, questionShort } from '../tracking/question-shape.ts';
 import type { Question } from '../tracking/state.ts';
 import { budgetOf, moneyOf, moneyText } from '../money/outcome.ts';
 import { LINES_UP, type KindDef } from '../tracking/kinds.ts';
@@ -62,6 +62,8 @@ export interface ItemLine {
   readonly note?: string;
   /** The slug of the space that holds it, for its link. */
   readonly workspace?: string;
+  /** The question it asks, in a few words, where one waits. */
+  readonly asks?: string;
 }
 
 export interface RoadmapHorizon {
@@ -338,7 +340,7 @@ async function asks(ctx: AppContext, w: Where, today: string): Promise<Each<Page
   const review = "(i.kind_id, i.state) in (select rk.id, m ->> 'from' from item_kinds rk cross join jsonb_array_elements(rk.definition -> 'moves') m where rk.org_id = $1 and (coalesce((m ->> 'approval')::boolean, false) or coalesce((m ->> 'independent')::boolean, false)))";
   const pages = await page(ctx, w, `${ROOT} not in ('proposal', 'request') and i.class <> 'done' and (${question} or ${review})`, 'i.state_since, i.key', `${BASIC}, i.state_since, ${question} as question, (i.questions -> 0 ->> 'at')::timestamptz as asked_at, i.questions -> 0 as asked`);
   // The oldest open question is said whole, so a reader tells its person what is asked without opening the item.
-  return lines(pages, (x) => line(x, `${x['question'] ? 'a question' : 'a review'} waiting ${days(x['question'] ? x['asked_at'] : x['state_since'], today)} days${x['question'] && x['asked'] ? `: ${clip(questionLine(x['asked'] as Question), 240)}` : ''}`));
+  return lines(pages, (x) => ({ ...line(x, `${x['question'] ? 'a question' : 'a review'} waiting ${days(x['question'] ? x['asked_at'] : x['state_since'], today)} days${x['question'] && x['asked'] ? `: ${clip(questionLine(x['asked'] as Question), 240)}` : ''}`), ...(x['question'] && x['asked'] ? { asks: clip(questionShort(x['asked'] as Question), 160) } : {}) }));
 }
 
 async function proposals(ctx: AppContext, w: Where, today: string): Promise<Each<Page<ItemLine>>> {

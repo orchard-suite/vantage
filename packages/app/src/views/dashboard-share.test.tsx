@@ -32,7 +32,7 @@ describe("sharing a space's dashboard", () => {
     }) as typeof fetch;
     const v = drawIn(
       <ActsContext.Provider value={acts()}>
-        <DashboardView board={board({})} bar={null} gone="/" hidden={[]} head={(actions) => <div>{actions}</div>} />
+        <DashboardView board={board({})} bar={null} gone="/" hidden={[]} head={({ actions }) => <div>{actions}</div>} />
       </ActsContext.Provider>,
     );
     const menu = v.container.querySelector<HTMLDetailsElement>('details.hb-new')!;

@@ -2,11 +2,12 @@
  * A space's next moves (VAN-5059 point 12; the hub's `web/space-moves.ts`
  * ranks them): the one to do first as a card with its items and its acts,
  * then what to unstick, decide, and tidy in batches, each a sentence with
- * the items it names and its acts, then the ways to start something new.
+ * the items it names and its acts, then the ways to start something new,
+ * unless the board holds those as a part of their own (`StartWidget`).
  * A start goes through the item's own start ask (VAN-3211), one item at a
  * time; a question hands Sprout's open conversation the words to send.
  */
-import { useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { StartAnswer } from '../../../hub/src/tracking/start.ts';
 import type { Move, MoveAct, MoveLine } from '../../../hub/src/web/space-moves.ts';
 import { LANES, type Lane } from '../../../hub/src/web/space-moves.ts';
@@ -20,6 +21,9 @@ import { KeyChip } from '../kit/marks.tsx';
 import { readStart, runFix, StartAsk } from '../views/start-ask.tsx';
 import { Missing } from './pinned.tsx';
 import { SpaceHere } from './space.tsx';
+
+/** The spaces whose ways to start something new the board shows as a part of their own, at its foot. */
+export const StartApart = createContext<ReadonlySet<string>>(new Set());
 
 const LANE_WORD: Readonly<Record<Lane, string>> = { do: 'Unstick', decide: 'Decide', tidy: 'Tidy, in batches' };
 const HANDS = "Puts the words in Sprout's open conversation, for you to send.";
@@ -168,6 +172,7 @@ function Row({ m, slug }: { readonly m: Move; readonly slug: string }) {
 
 export function MovesWidget({ data }: { readonly data: WidgetData['space-moves'] }) {
   const here = useContext(SpaceHere);
+  const apart = useContext(StartApart);
   if (isUnread(data)) return <Missing kind="space-moves" size="l" icon="flag" why={data.missing} />;
   const v = data.moves;
   const slug = data.space.slug;
@@ -190,12 +195,26 @@ export function MovesWidget({ data }: { readonly data: WidgetData['space-moves']
         ) : null,
       )}
       {v.own ? <p className="mv-own">{v.own}</p> : null}
-      {v.start.length ? (
+      {v.start.length && !apart.has(slug) ? (
         <section className="mv-sec" aria-label="Start something new">
           <h3>Start something new</h3>
           <Acts acts={v.start} slug={slug} />
         </section>
       ) : null}
+    </section>
+  );
+}
+
+/** The ways to start something new in a space, as a part of their own. */
+export function StartWidget({ data }: { readonly data: WidgetData['space-start'] }) {
+  const here = useContext(SpaceHere);
+  if (isUnread(data)) return <Missing kind="space-start" size="l" icon="plus" why={data.missing} />;
+  if (!data.start.length) return null;
+  const named = here !== data.space.slug;
+  return (
+    <section className="wg wg-sp wg-space-start mv-sec" aria-label={named ? `Start something new, ${data.space.name}` : 'Start something new'}>
+      <h3>{named ? `Start something new: ${data.space.name}` : 'Start something new'}</h3>
+      <Acts acts={data.start} slug={data.space.slug} />
     </section>
   );
 }

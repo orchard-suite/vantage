@@ -19,7 +19,7 @@ import { ActionWidget, ActionsWidget } from './orrery-actions.tsx';
 import { ReportWidget } from './orrery-report.tsx';
 import { TileWidget } from './analytics-tile.tsx';
 import { AgentsPart, DecidedWidget, DocsWidget, IncomingWidget, LeadWidget, GoalsPart, HealthWidget, NextWidget, OrdersWidget, WorkWidget } from './space.tsx';
-import { MovesWidget } from './space-moves.tsx';
+import { MovesWidget, StartWidget } from './space-moves.tsx';
 import { DecidedSide, GoalsSide, LibrarySide, LineupSide, PulseWidget, UnderWidget } from './space-side.tsx';
 import { isUnread } from '../../../hub/src/web/today-model.ts';
 
@@ -46,6 +46,7 @@ export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   actions: (p) => <ActionsWidget {...p} />,
   'space-health': (p) => <HealthWidget {...p} />,
   'space-moves': (p) => <MovesWidget data={p.data} />,
+  'space-start': (p) => <StartWidget data={p.data} />,
   'space-pulse': (p) => <PulseWidget data={p.data} />,
   'space-under': (p) => <UnderWidget data={p.data} />,
   'space-work': (p) => <WorkWidget {...p} />,

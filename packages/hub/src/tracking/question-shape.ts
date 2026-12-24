@@ -154,6 +154,15 @@ export interface HubQuestion {
 export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.start ? { start: d.start } : {}) });
 
 /** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
+/** A question in a few words, for a line that points at its card: its first sentence, its choices, and the asker's pick. */
+export function questionShort(q: QuestionShape & { readonly text: string; readonly options?: readonly string[] }): string {
+  const first = (q.text.split('\n').find((l) => l.trim()) ?? '').replace(/\*\*/g, '').trim();
+  const asks = /^[\s\S]*?[?.](?=\s|$)/.exec(first)?.[0] ?? first;
+  const labels = q.choices?.map((c) => c.label) ?? q.options ?? [];
+  const pick = q.choices?.find((c) => c.pick);
+  return `${asks}${labels.length ? ` (${labels.join(' / ')})` : ''}${pick ? `; pick: ${pick.label}` : ''}`;
+}
+
 export function questionLine(q: QuestionShape & { readonly text: string; readonly options?: readonly string[] }): string {
   const asks = (q.text.split('\n').find((l) => l.trim()) ?? '').replace(/\*\*/g, '').trim();
   const labels = q.choices?.map((c) => c.label) ?? q.options ?? [];
