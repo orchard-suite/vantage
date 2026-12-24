@@ -5,7 +5,10 @@
  * a year of work would. An item's row is the hub's own fold of its events,
  * written with its body, its links, and who it names, as a restore leaves
  * them; nothing is sent to the outbox or the routines, since history
- * arriving is no change.
+ * arriving is no change. A shape with spreads makes the hub as uneven as
+ * the one it was counted from (spread.ts): how long each item's history
+ * runs, who holds it, which parent it is part of, how deep it sits, and
+ * how long its body and notes are, each around the shape's own totals.
  */
 import type { Db } from '../../packages/hub/src/db/db.ts';
 import { randomId } from '../../packages/hub/src/crypto.ts';
@@ -20,7 +23,8 @@ import { ITEM_COLUMNS, makeMonths, rowOf, searchSql } from '../../packages/hub/s
 import type { Space } from './fill-spaces.ts';
 import { filedAt, lifeOf, paths, type ItemPlan, type Planned } from './life.ts';
 import { chunks, inTurn, insert, type Row } from './rows.ts';
-import type { Shape, SpaceShape } from './shape.ts';
+import type { Shape, SpaceShape, Spreads } from './shape.ts';
+import { meanOf, pick, shareOf, valueAt, weightsOf } from './spread.ts';
 import { body, title } from './text.ts';
 
 /** How many items one transaction writes, with all their events. */
@@ -34,8 +38,17 @@ const GROUP_EVENTS = 20_000_000;
 /** Nobody is named by a role: the made-up kinds have no roster. */
 const NO_MEMBERS: Members = new Map();
 
-/** How many events item `i` of a space is given: the space's mean, spread from half to one and a half times it. */
-export const eventsFor = (space: SpaceShape, i: number): number => (space.items ? Math.round((space.events / space.items) * (0.5 + ((i * 37) % 101) / 100)) : 0);
+/** Salts that keep each measure's draw for one item apart from the others'. */
+const SALT = { events: 1, owner: 2, parent: 3, depth: 4, text: 5 } as const;
+
+/** How many events item `i` of a space is given: the space's mean, as uneven as the spread, or from half to one and a half times it with none. */
+export function eventsFor(space: SpaceShape, i: number, spreads?: Spreads): number {
+  if (!space.items) return 0;
+  const mean = space.events / space.items;
+  const s = spreads?.eventsPerItem;
+  if (!s || meanOf(s) <= 0) return Math.round(mean * (0.5 + ((i * 37) % 101) / 100));
+  return Math.max(1, Math.round((valueAt(s, shareOf(i, SALT.events)) * mean) / meanOf(s)));
+}
 
 /** A team space and the counts it is filled to. */
 export interface SpaceFill {
@@ -53,6 +66,11 @@ interface SpacePlan {
   readonly roads: number;
   readonly linkShare: number;
   readonly members: readonly string[];
+  /** Each member's share of the items they hold, as uneven as the spread; even with none. */
+  readonly holds: readonly number[];
+  /** Each item's parent, by its place in the space, or -1; and how deep it sits under roadmap items. */
+  readonly parents: Int32Array;
+  readonly levels: Uint8Array;
   readonly reach: { readonly work: ReturnType<typeof paths>; readonly road: ReturnType<typeof paths> };
 }
 
@@ -68,27 +86,60 @@ interface Planning {
 function spacePlan(f: SpaceFill, shape: Shape, totalItems: number): SpacePlan {
   const s = f.shape;
   const roads = Math.max(s.items ? 1 : 0, Math.round(s.items / 10));
+  const linkShare = Math.min(1, (shape.links * (s.items / totalItems)) / Math.max(1, s.items - roads));
+  const members = f.space.members.map((p) => p.id);
+  const sp = shape.spreads;
+  const { parents, levels } = treeOf(s.items, roads, linkShare, sp);
   return {
     f,
     ids: Array.from({ length: s.items }, () => randomId()),
     bodies: Array.from({ length: s.items }, () => randomId()),
     roads,
-    linkShare: Math.min(1, (shape.links * (s.items / totalItems)) / Math.max(1, s.items - roads)),
-    members: f.space.members.map((p) => p.id),
+    linkShare,
+    members,
+    holds: sp?.itemsPerOwner ? weightsOf(sp.itemsPerOwner, members.length) : [],
+    parents,
+    levels,
     reach: { work: paths(f.space.work.def), road: paths(f.space.road.def) },
   };
+}
+
+/**
+ * Which item each work item is part of. The share the shape's links give
+ * have a parent; with spreads, a roadmap item takes parts as unevenly as
+ * the hub's parents do, and a part sits as deep as the hub's items do,
+ * under a work item one level up.
+ */
+function treeOf(items: number, roads: number, linkShare: number, sp: Spreads | undefined): { parents: Int32Array; levels: Uint8Array } {
+  const parents = new Int32Array(items).fill(-1);
+  const levels = new Uint8Array(items);
+  const byLevel: number[][] = [Array.from({ length: roads }, (_, i) => i)];
+  const roadWeights = sp?.partsPerParent ? weightsOf(sp.partsPerParent, roads) : [];
+  for (let i = roads; i < items; i++) {
+    if (!roads || (i * 13) % 100 >= linkShare * 100) continue;
+    let level = sp?.depth ? Math.max(1, Math.round(valueAt(sp.depth, shareOf(i, SALT.depth)))) : 1;
+    while (level > 1 && !byLevel[level - 1]?.length) level--;
+    const under = byLevel[level - 1]!;
+    const u = shareOf(i, SALT.parent);
+    parents[i] = level === 1 ? (roadWeights.length ? pick(roadWeights, u) : i % roads) : under[Math.floor(u * under.length)]!;
+    levels[i] = level;
+    (byLevel[level] ??= []).push(i);
+  }
+  return { parents, levels };
 }
 
 /** Item `i` of a space, with its text at `textBytes`. */
 function planOf(sp: SpacePlan, i: number, shape: Shape, now: number, textBytes: number): Planning {
   const { space, shape: s, n } = sp.f;
   const owner = (k: number): string => sp.members[(k * 7) % sp.members.length]!;
+  const holder = sp.holds.length ? sp.members[pick(sp.holds, shareOf(n * 100003 + i, SALT.owner))]! : owner(i);
+  const textScale = shape.spreads?.bodyBytes && meanOf(shape.spreads.bodyBytes) > 0 ? valueAt(shape.spreads.bodyBytes, shareOf(n * 100003 + i, SALT.text)) / meanOf(shape.spreads.bodyBytes) : 1;
   const road = i < sp.roads;
   const kind = road ? space.road : space.work;
-  const text = body(i, shape.textBytes);
+  const text = body(i, Math.round(shape.textBytes * textScale));
   const labels: Record<string, LabelValue> = Object.fromEntries(Object.entries(checkLabels(kind.def, {})).filter((e): e is [string, LabelValue] => e[1] !== null));
   landsIn(kind.def, labels, text, false);
-  const parent = !road && sp.roads && (i * 13) % 100 < sp.linkShare * 100 ? sp.ids[i % sp.roads] : undefined;
+  const parent = sp.parents[i]! >= 0 ? sp.ids[sp.parents[i]!] : undefined;
   const plan: ItemPlan = {
     i,
     key: `${space.work.prefix}-${i + 1}`,
@@ -102,14 +153,14 @@ function planOf(sp: SpacePlan, i: number, shape: Shape, now: number, textBytes: 
     body: text,
     labels,
     askerId: owner(i + 3),
-    ownerId: owner(i),
+    ownerId: holder,
     members: sp.members,
-    want: eventsFor(s, i),
+    want: eventsFor(s, i, shape.spreads),
     ...(parent ? { parent } : {}),
     filed: filedAt(i, s.items, now),
     now,
     noteShare: shape.noteShare,
-    textBytes,
+    textBytes: Math.round(textBytes * textScale),
   };
   return { id: sp.ids[i]!, plan, def: kind.def, reach: road ? sp.reach.road : sp.reach.work };
 }
@@ -180,10 +231,11 @@ async function fillGroup(db: Db, org: string, spaces: readonly SpacePlan[], shap
   const positions = await draw(db, at.length);
   if (at.length) await makeMonths(db, [new Date(at[order[0]!]!).toISOString(), new Date(at[order[at.length - 1]!]!).toISOString()]);
   let done = 0;
-  // Roadmap items go in first, so the work that is part of one finds it there.
-  const ordinals = Array.from({ length: count }, (_, k) => k);
-  const isRoad = (k: number): boolean => indexOf[k]! < spaces[spaceOf[k]!]!.roads;
-  for (const run of [ordinals.filter(isRoad), ordinals.filter((k) => !isRoad(k))]) await inTurn(chunks(run, ITEMS_AT_ONCE), WRITERS, async (batch) => {
+  // Each level goes in before the one under it, so an item that is part of another finds it there.
+  const levelOf = (k: number): number => spaces[spaceOf[k]!]!.levels[indexOf[k]!]!;
+  const runs: number[][] = [];
+  for (let k = 0; k < count; k++) (runs[levelOf(k)] ??= []).push(k);
+  for (const run of runs.filter((r) => r?.length)) await inTurn(chunks(run, ITEMS_AT_ONCE), WRITERS, async (batch) => {
     const rows = { bodies: [] as Row[], items: [] as Row[], events: [] as Row[], ids: [] as Row[], links: [] as Row[], named: [] as Row[] };
     for (const k of batch) {
       const p = plan(k, shape.textBytes);

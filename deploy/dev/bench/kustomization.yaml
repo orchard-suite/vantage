@@ -1,7 +1,0 @@
-# The load test of a perf twin (dev.yaml's perf profile).
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources: [job.yaml, outside.yaml]
-configMapGenerator:
-  - name: vantage-bench
-    files: [bench.sh]

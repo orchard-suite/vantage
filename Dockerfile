@@ -11,10 +11,6 @@ COPY examples ./examples
 RUN bun install --frozen-lockfile
 RUN bun run build
 
-# A perf twin's load test (dev.yaml, deploy/dev/bench): the build with the bench and the scenario script.
-FROM build AS bench
-COPY scripts ./scripts
-
 FROM --platform=linux/amd64 oven/bun:1.4.4
 WORKDIR /app
 ENV NODE_ENV=production

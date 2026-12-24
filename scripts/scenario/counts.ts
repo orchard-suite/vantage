@@ -2,7 +2,8 @@
 /**
  * The counts reader (DEV-3004): reads a hub's newest census, as an admin's
  * personal token, and writes its shape: counts only, no name, no record.
- * The scenario script builds to it.
+ * The scenario script builds to it. With no `--out` it writes the shape the
+ * speed bench builds to (~/.config/vantage/speed-shape.json).
  *
  *   VANTAGE_SOURCE_TOKEN=<admin token> bun scripts/scenario/counts.ts \
  *     --hub https://hub.example.com [--out shape.json]
@@ -10,7 +11,9 @@
  * A hub that has not counted yet answers no census: an admin starts one
  * with `POST /api/v1/admin/load/census`, and it is ready in a minute.
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { shapeOf, totals, type Census } from './shape.ts';
 
 const args = process.argv.slice(2);
@@ -30,8 +33,8 @@ const census = ((await res.json()) as { view: { census: Census | null } }).view.
 if (!census) throw new Error('the hub has not counted yet: POST /api/v1/admin/load/census as an admin, then run this again');
 const shape = shapeOf(census);
 const text = JSON.stringify(shape, null, 1);
-const out = opt('out');
-if (out) writeFileSync(out, `${text}\n`);
-else console.log(text);
+const out = opt('out') ?? join(homedir(), '.config', 'vantage', 'speed-shape.json');
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, `${text}\n`);
 const t = totals(shape);
-console.error(`counted ${shape.counted}: ${t.people} people, ${t.workspaces} workspaces, ${t.items} items, ${t.events} events, ${t.documents} documents, ${t.records} records, ${t.comments} comments`);
+console.error(`${out}: counted ${shape.counted}${shape.spreads ? ', with its spreads' : ', with no spreads yet'}: ${t.people} people, ${t.workspaces} workspaces, ${t.items} items, ${t.events} events, ${t.documents} documents, ${t.records} records, ${t.comments} comments`);

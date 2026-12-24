@@ -2,8 +2,10 @@
  * The shape of a hub in real use (DEV-3004): how much it holds, as numbers
  * only, taken from its census (VAN-3107), which counts from Postgres's own
  * statistics and reads no record. A shape keeps no name: a workspace is a
- * line of counts, busiest first, and nothing in it says whose.
+ * line of counts, busiest first, and nothing in it says whose. Its spreads
+ * say how uneven the hub is, as numbers too.
  */
+import type { Spread } from '../../packages/hub/src/load/census.ts';
 
 /** The part of a census (`GET /api/v1/admin/load`, `view.census`) a shape is read from. */
 export interface Census {
@@ -11,7 +13,27 @@ export interface Census {
   readonly tables: readonly { readonly name: string; readonly rows: number; readonly bytes: number }[];
   readonly spaces: readonly { readonly items: number; readonly events: number; readonly eventBytes: number; readonly documents: number }[];
   readonly eventTypes: readonly { readonly type: string; readonly count: number; readonly bytes: number }[];
+  /** How uneven the hub is, by measure; a census from before spreads has none. */
+  readonly spreads?: Readonly<Record<string, Spread>>;
 }
+
+/** How uneven the hub is, each a spread the census counted (census.ts SPREADS). */
+export interface Spreads {
+  readonly eventsPerItem?: Spread;
+  readonly itemsPerOwner?: Spread;
+  readonly partsPerParent?: Spread;
+  readonly depth?: Spread;
+  readonly bodyBytes?: Spread;
+}
+
+/** Each spread the shape keeps, by the census's name for it. */
+const SPREAD_NAMES: Readonly<Record<keyof Spreads, string>> = {
+  eventsPerItem: 'events-per-item',
+  itemsPerOwner: 'items-per-owner',
+  partsPerParent: 'parts-per-parent',
+  depth: 'depth',
+  bodyBytes: 'body-bytes',
+};
 
 /** One workspace's counts. */
 export interface SpaceShape {
@@ -34,6 +56,8 @@ export interface Shape {
   readonly textBytes: number;
   /** The share of events that are notes; the rest of an item's history is moves and watches. */
   readonly noteShare: number;
+  /** How uneven the hub is; a shape without them spreads everything evenly around its means. */
+  readonly spreads?: Spreads;
 }
 
 const rowsOf = (c: Census, table: string): number => Math.round(c.tables.find((t) => t.name === table)?.rows ?? 0);
@@ -48,6 +72,11 @@ export function shapeOf(c: Census): Shape {
   const eventBytes = c.spaces.reduce((n, s) => n + s.eventBytes, 0);
   const notes = c.eventTypes.find((t) => t.type === 'noted')?.count ?? 0;
   const typed = c.eventTypes.reduce((n, t) => n + t.count, 0);
+  const spread = (name: string): Spread | undefined => {
+    const s = c.spreads?.[name];
+    return s ? { p10: s.p10, p50: s.p50, p90: s.p90, p99: s.p99, max: s.max } : undefined;
+  };
+  const spreads = Object.fromEntries(Object.entries(SPREAD_NAMES).flatMap(([key, name]) => (spread(name) ? [[key, spread(name)]] : [])));
   return {
     counted: c.day,
     people: rowsOf(c, 'users'),
@@ -57,6 +86,7 @@ export function shapeOf(c: Census): Shape {
     links: rowsOf(c, 'item_links'),
     textBytes: events ? Math.round(eventBytes / events) : 0,
     noteShare: typed ? Math.round((notes / typed) * 1000) / 1000 : 0,
+    ...(Object.keys(spreads).length ? { spreads } : {}),
   };
 }
 

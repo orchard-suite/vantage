@@ -12,6 +12,7 @@ test("a census's workspace names never reach its shape", () => {
       { slug: 'secret-c', name: 'Secret C', id: 'id-c', items: 500, events: 9_000, eventBytes: 4_550_000, documents: 40 },
     ],
     eventTypes: [{ type: 'noted', count: 2_000, bytes: 1 }],
+    spreads: { 'events-per-item': { p10: 2, p50: 8, p90: 40, p99: 300, max: 2_000, slug: 'secret-d' } },
   };
   const shape = shapeOf(census satisfies Census);
   expect(JSON.stringify(shape)).not.toMatch(/ecret|id-/);

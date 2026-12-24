@@ -7,6 +7,7 @@
  */
 import type { AppContext } from '../context.ts';
 import { DISK_PARTS, type DiskPart } from '../web/admin-data.ts';
+import type { Spread } from './census.ts';
 
 export interface TableLine {
   readonly name: string;
@@ -74,6 +75,8 @@ export interface CensusView {
   /** What the hub names on the file store, over every workspace. */
   readonly named: number;
   readonly cleanup: readonly CleanupLine[];
+  /** How uneven the hub is, by measure (census.ts SPREADS); a census from before spreads has none. */
+  readonly spreads: Readonly<Record<string, Spread>>;
 }
 
 interface Row {
@@ -163,10 +166,21 @@ export async function censusView(ctx: AppContext, orgId: string): Promise<Census
     store: store ? { used: store.bytes, size: store.extra } : null,
     named,
     cleanup: cleanupOf(ctx, lines, tables, jobs, store ? store.bytes : null, named, mirrorTypes),
+    spreads: spreadsOf(now),
   };
 }
 
 const n = (v: number) => Math.round(v).toLocaleString('en-US');
+
+/** The census's spreads, by measure: its rows name each `<measure>\t<quantile>`. */
+function spreadsOf(rows: readonly Row[]): Record<string, Spread> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const r of rows.filter((x) => x.kind === 'spread')) {
+    const [measure, q] = r.name.split('\t');
+    if (measure && q) (out[measure] ??= {})[q] = r.count;
+  }
+  return Object.fromEntries(Object.entries(out).map(([m, q]) => [m, { p10: q['p10'] ?? 0, p50: q['p50'] ?? 0, p90: q['p90'] ?? 0, p99: q['p99'] ?? 0, max: q['max'] ?? 0 }]));
+}
 
 /** What could be let go, each with what it would free and how. */
 function cleanupOf(ctx: AppContext, spaces: readonly SpaceLine[], tables: readonly TableLine[], jobs: CensusView['jobs'], used: number | null, named: number, mirrorTypes: Map<string, Row>): CleanupLine[] {

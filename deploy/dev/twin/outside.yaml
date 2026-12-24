@@ -1,7 +1,0 @@
-# The runtime and gate the twin's hub reaches: the bench's stand-in, inside the environment.
-- op: add
-  path: /spec/template/spec/containers/0/env/-
-  value: { name: JOB_RUNNER, value: '{"events":"http://vantage-outside:4900/v1/events","token":"env:OUTSIDE_TOKEN","gate":"http://vantage-outside:4900"}' }
-- op: add
-  path: /spec/template/spec/containers/0/env/-
-  value: { name: OUTSIDE_TOKEN, value: bench-outside-stand-in }

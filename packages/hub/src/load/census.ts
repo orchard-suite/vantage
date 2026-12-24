@@ -13,6 +13,7 @@
  * - `events-day` and `items-day`, by day (YYYY-MM-DD) of the last 30: `count` written that day.
  * - `jobs`, by state: `count`, `bytes` of their payloads and logs, `extra` the oldest one's age in days.
  * - `file-store`, `disk`: `bytes` the file store's disk says it uses, `extra` its size, when the store is a disk the hub can ask.
+ * - `spread`, by measure and quantile (`events-per-item\tp90`), a tab between: `count` the value at that quantile, so a made-up hub can be as uneven as this one (SPREADS).
  */
 import { statfs } from 'node:fs/promises';
 import type { AppContext } from '../context.ts';
@@ -41,6 +42,43 @@ async function storeDisk(ctx: AppContext): Promise<CensusRow[]> {
 
 const n = (v: unknown): number => Number(v ?? 0);
 
+/** Where a measure stands across what it measures: a tenth of them at or below `p10`, and so on to the largest. */
+export interface Spread {
+  readonly p10: number;
+  readonly p50: number;
+  readonly p90: number;
+  readonly p99: number;
+  readonly max: number;
+}
+
+/** The quantiles a spread keeps, beside its largest. */
+const QUANTILES = ['p10', 'p50', 'p90', 'p99'] as const;
+
+/**
+ * How uneven the hub is, each measure as one value per thing it measures:
+ * how long items' histories run, how many items each person holds, how
+ * many parts a parent item has, how deep an item sits under its parents,
+ * and how long items' bodies are. Each counts and reads no text.
+ */
+export const SPREADS: Readonly<Record<string, string>> = {
+  'events-per-item': 'select events as v from items',
+  'items-per-owner': "select count(*) as v from items where owner_kind = 'user' and owner_id is not null group by owner_id",
+  'parts-per-parent': 'select count(*) as v from items where parent_id is not null group by parent_id',
+  depth: 'with recursive d(id, depth) as (select id, 0 from items where parent_id is null union all select i.id, d.depth + 1 from items i join d on i.parent_id = d.id where d.depth < 12) select depth as v from d where depth > 0',
+  'body-bytes': 'select pg_column_size(text) as v from item_bodies',
+};
+
+async function spreads(ctx: AppContext): Promise<CensusRow[]> {
+  const rows: CensusRow[] = [];
+  for (const [measure, sql] of Object.entries(SPREADS)) {
+    const [r] = await ctx.db.query<{ q: number[] | null; top: unknown }>(`select percentile_disc(array[0.1, 0.5, 0.9, 0.99]) within group (order by v) as q, max(v) as top from (${sql}) s`);
+    if (!r?.q) continue;
+    QUANTILES.forEach((q, i) => rows.push({ kind: 'spread', name: `${measure}\t${q}`, count: n(r.q![i]) }));
+    rows.push({ kind: 'spread', name: `${measure}\tmax`, count: n(r.top) });
+  }
+  return rows;
+}
+
 /** The log's tallies (VAN-3123) with each one's kind, so a count by space reads the kind's space. */
 const TALLIES = `${tallies()} t join item_kinds k on k.id = t.kind_id`;
 
@@ -67,6 +105,7 @@ export async function countHub(ctx: AppContext): Promise<CensusRow[]> {
     for (const w of fp.workspaces) for (const part of DISK_PARTS) if (w.disk[part]) rows.push({ kind: 'disk', name: `${w.id}\t${part}`, bytes: w.disk[part] });
   }
   rows.push(...(await storeDisk(ctx)));
+  rows.push(...(await spreads(ctx)));
   return rows;
 }
 

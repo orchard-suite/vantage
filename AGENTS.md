@@ -162,8 +162,10 @@ better: every session pays for every test, on every landing.
   scripts/bench/speed.ts [--only <surfaces>]` loads them with 200 people
   and answers with one number, the worst p99, and the `speed` climb
   (`.climb/speed.json`, `SPEED_ONLY=<surfaces>`) scores every try with
-  it. The twin is the witness, never where a fix is tried: its pass
-  (`analyze-performance`) runs when a person asks, and builds nothing.
+  it. Speed is measured only on your own machine, never on a copy of a
+  hub in use. The witness is the busiest hub's own load ledger (`bun
+  scripts/bench/witness.ts`), and the speed pass (`analyze-performance`)
+  runs when a person asks, and builds nothing.
   Each speed part is built by its own builder conversation.
 - Proof is not a kept test. While you build, prove the change any way
   that works: a script, a test you throw away, a picture, a run of the
