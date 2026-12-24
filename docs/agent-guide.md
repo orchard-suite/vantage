@@ -10021,7 +10021,9 @@ start: {n: 29, of: 38, note: counted by hand}  # leave out to keep today's
 - `from: not yet` with `why:` adds a point nothing can count yet.
 
 The hub answers with today's number, and keeps the hub's as the start
-when the write gives none. Then fix the friction. Whoever added a
+when the write gives none. A point counted from history has every day
+the hub keeps worked out again on the worker's next pass, so its earlier
+days hold their real numbers, never zero. Then fix the friction. Whoever added a
 point, or whoever acts in the Friction room, changes it. The points
 Vantage ships change only their target, scope, and fixed by.
 
