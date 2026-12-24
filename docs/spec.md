@@ -4040,7 +4040,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   from the facts every process holds and the items from the kept facts,
   looked up as one set; until the model is first built at its version,
   the same read works each item's place out by the rule, so a hub never
-  answers from a table not filled yet.
+  answers from a table not filled yet. Where an item stands is read from
+  its kept facts the same way: a list narrowed to ready, blocked, or
+  moving work reads the items that stand there by index, as one set, and
+  a page that shows where one item stands reads its row by its key.
+  A query compiles to plain conditions where it can: a filter that must
+  hold twice, or not one of none, is written as itself, so the space or
+  the keys it names stay conditions an index answers.
 - **One loader for each request.** Code asks a request's loader for a
   thing by its id, for the spaces the reader may open, and for the other
   reads many parts of a page share (VAN-3123). The loader answers each

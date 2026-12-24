@@ -9,7 +9,8 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
-import { ASKED, DATE_WAIT, READINESS_SQL, UNAPPROVED, waitsSql, type Readiness } from './facts.ts';
+import { ASKED, DATE_WAIT, UNAPPROVED, waitsSql, type Readiness } from './facts.ts';
+import { READINESS_SQL } from './item-facts.ts';
 import { OFF_THE_LIST } from '../web/off-the-list.ts';
 import { handsOut, ordersHolding } from './order-items.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
@@ -88,7 +89,7 @@ export async function startRows(ctx: AppContext, p: Principal, keys: readonly st
     ? await ctx.dbRead.query<{ item_id: string; key: string; title: string; workspace: string }>(
         `select m.id as item_id, i.key, i.title, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace
            from items m join lateral (select o.* from items o where o.id in ${ordersHolding('m.id')} order by o.created_at desc limit 1) i on true
-          where m.id = any($1::text[]) and (${vis.sql})`,
+          where m.id = any($1::text[]) and coalesce((select f.held from item_facts f where f.item_id = m.id), true) and (${vis.sql})`,
         [moving, ...vis.params],
       )
     : [];

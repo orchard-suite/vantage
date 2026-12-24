@@ -16,7 +16,8 @@ import { planNamed } from './plans.ts';
 import { checkScope, ownerOf, scopeArgs, scopeSql, scopeTree } from './owner.ts';
 import { dueWhere, type DueFilter } from './due.ts';
 import { instantOf } from '../day.ts';
-import { factWhere, READINESS_SQL, type Fact, type Readiness } from './facts.ts';
+import { factWhere, type Fact, type Readiness } from './facts.ts';
+import { readinessIn } from './item-facts.ts';
 import { showcaseWhere, type ShowcaseState } from './showcase-rules.ts';
 import { dayOf } from '../day.ts';
 import { LIST_SEPARATOR, type ItemState, type LinkRel } from './state.ts';
@@ -259,26 +260,35 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     where.push(d.sql);
   }
   if (q.fact) where.push(factWhere(q.fact));
-  if (q.readiness?.length) add((n) => `${READINESS_SQL} = any($${n}::text[])`, [...q.readiness]);
+  if (q.readiness?.length) add((n) => readinessIn('$1', `$${n}::text[]`), [...q.readiness]);
   if (q.involves) {
     params.push([...q.involves.users], [...q.involves.teams]);
     const [u, t] = [params.length - 1, params.length];
     where.push(`((i.owner_kind = 'user' and i.owner_id = any($${u}::text[])) or (i.owner_kind = 'team' and i.owner_id = any($${t}::text[])) or i.holders ?| $${u}::text[] or i.asker_id = any($${u}::text[]))`);
   }
-  if (q.any?.length) {
-    const subs: string[] = [];
-    for (const n of q.any) {
-      const sub = await conditions(ctx, p, n, reach, params);
-      subs.push(sub.length ? `coalesce((${sub.join(' and ')}), false)` : 'true');
-    }
-    where.push(`(${subs.join(' or ')})`);
-  }
+  if (q.any?.length) where.push(await anyOf(ctx, p, q.any, reach, params));
   // A clause that does not hold, null included: a missing label is not the label.
   for (const n of q.not ?? []) {
-    const sub = await conditions(ctx, p, n, reach, params);
-    if (sub.length) where.push(`not coalesce((${sub.join(' and ')}), false)`);
+    // Not (none of these) is one of them, and not (not this) is this: written plainly, so a space or a key it names stays a condition an index answers.
+    const twice = Object.keys(n).length === 1 ? n.not : undefined;
+    if (twice?.length === 1) where.push(...(await conditions(ctx, p, twice[0]!, reach, params)));
+    else if (twice?.length) where.push(await anyOf(ctx, p, twice, reach, params));
+    else {
+      const sub = await conditions(ctx, p, n, reach, params);
+      if (sub.length) where.push(`not coalesce((${sub.join(' and ')}), false)`);
+    }
   }
   return where;
+}
+
+/** One of these filters holds. */
+async function anyOf(ctx: AppContext, p: Principal, any: readonly FindQuery[], reach: Reach, params: unknown[]): Promise<string> {
+  const subs: string[] = [];
+  for (const n of any) {
+    const sub = await conditions(ctx, p, n, reach, params);
+    subs.push(sub.length ? `coalesce((${sub.join(' and ')}), false)` : 'true');
+  }
+  return `(${subs.join(' or ')})`;
 }
 
 /**

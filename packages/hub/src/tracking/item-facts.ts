@@ -4,9 +4,9 @@
  * stands for a person who wants to start work. They are worked out once,
  * when what they read changes, and every page reads them.
  *
- * `workOut` is the one function that writes them, from the same rules the
- * pages read today (`READINESS_SQL`, `ordersHolding`), so a kept row and a
- * row worked out from nothing never differ. The read model works them out
+ * `workOut` is the one function that writes them, from the rules a row
+ * worked out from nothing reads (`READINESS_RULE`, `ordersHolding`), so the
+ * two never differ. The read model works them out
  * in the feed's order, one worker at a time: it is the authority. A save
  * works out the rows it reaches itself before it answers, so a person sees
  * their own change at once; and a change that is no event on the feed (a
@@ -20,7 +20,7 @@
 import type { Db } from '../db/db.ts';
 import { keptSql, type Model } from '../models/model.ts';
 import { feedBound } from './feed.ts';
-import { DATE_WAIT, READINESS_SQL } from './facts.ts';
+import { DATE_WAIT, READINESS_RULE, type Readiness } from './facts.ts';
 import { ORDER_ITEMS, ordersHolding } from './order-items.ts';
 
 export const FACTS_MODEL = 'item-facts';
@@ -62,12 +62,36 @@ export function underSql(org: string, scopes: string, programs?: string, a = 'i'
 /** The scope the item (aliased `a`) falls under, from its kept facts by its key, else by the rule; for a test against another row's scope. */
 export const placeSql = (a = 'i'): string => `coalesce((select pf.scope from item_facts pf where pf.item_id = ${a}.id and ${KEPT}), ${ruleOf(a, 'place')})`;
 
+/**
+ * Where the item (aliased `i`, its kind `k`) stands, as one word, from its
+ * kept facts by its key (VAN-5084). The list's start grouping, its counts,
+ * its filter, and an item's own page read this one column. An item with no
+ * kept row yet (made a moment ago off a request, or before the facts are
+ * first kept) is worked out by the rule itself.
+ */
+export const READINESS_SQL = `coalesce((select rf.ready from item_facts rf where rf.item_id = i.id and ${KEPT}), ${READINESS_RULE})`;
+
+/**
+ * Whether the item (aliased `i`, its kind `k`) of organization `org` stands
+ * in one of `stands` (SQL that gives a text array, the same for every row).
+ * The items that do are read once by index from the kept facts and looked
+ * up as a set, never one item at a time; until the facts are first kept at
+ * this shape, each item is worked out by the rule.
+ */
+export const readinessIn = (org: string, stands: string): string =>
+  `(case when ${KEPT} then i.id in (select rf.item_id from item_facts rf where rf.org_id = ${org} and rf.ready = any(${stands})) else ${READINESS_RULE} = any(${stands}) end)`;
+
+/** Where one item stands now, read the way a list reads it. */
+export async function readinessOf(db: Db, itemId: string): Promise<Readiness | undefined> {
+  return (await db.query<{ r: Readiness }>(`select ${READINESS_SQL} as r from items i join item_kinds k on k.id = i.kind_id where i.id = $1`, [itemId]))[0]?.r;
+}
+
 /** Who writes: the pass at or below its position, a save only below its own. */
 type Writer = 'pass' | 'save';
 
 /** Each item's facts, from the rules a page reads, for the items in `free`. */
 const FRESH = `select i.id as item_id, i.org_id, coalesce(i.scope, w.scope, s.scope) as scope, coalesce(w.program, s.program) as program,
-    exists ${ordersHolding('i.id')} as held, ${READINESS_SQL} as ready,
+    exists ${ordersHolding('i.id')} as held, ${READINESS_RULE} as ready,
     least(case when i.claim_until > now() then i.claim_until end, case when ${DATE_WAIT} then hub_day_starts(i.labels ->> 'start') end) as due_at
   from items i join item_kinds k on k.id = i.kind_id left join workspaces w on w.id = i.workspace_id left join workspaces s on s.id = w.sister_id
   where i.id in (select item_id from free)`;
