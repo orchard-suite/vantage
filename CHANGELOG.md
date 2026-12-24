@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.8.1](https://github.com/orchard-suite/vantage/compare/v8.8.0...v8.8.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** postgres 4, where reserve never hangs ([12593f5](https://github.com/orchard-suite/vantage/commit/12593f5edd661b8ea38f39e44769ff62f5858d0c))
+
 ## [8.8.0](https://github.com/orchard-suite/vantage/compare/v8.7.0...v8.8.0) (2026-12-24)
 
 ### Features
