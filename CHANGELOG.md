@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.5.0](https://github.com/orchard-suite/vantage/compare/v8.4.0...v8.5.0) (2026-12-24)
+
+### Features
+
+* **vantage:** read the work tree from kept facts ([8f0dc86](https://github.com/orchard-suite/vantage/commit/8f0dc86836f4a74e5afc03242bffedfe14e59090))
+
 ## [8.4.0](https://github.com/orchard-suite/vantage/compare/v8.3.0...v8.4.0) (2026-12-24)
 
 ### Features
