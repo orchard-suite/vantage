@@ -5,11 +5,13 @@
  * gateway counts. Each report adds what its run spent since the
  * run's most before it; a run that sent no report adds the cost its
  * finishes carried, on their day. And how many agent runs each person
- * started each day, and how many of them sent a cost at all.
+ * started each day, how many of them sent a cost at all, and how many the
+ * plugin opened that never got their instructions (POST /session/stack).
  */
 import type { Db } from '../db/db.ts';
 import { acts } from '../models/agent-acts.ts';
 import { LIVE_CURRENCY } from '../tracking/budget.ts';
+import { CONNECTION_RUN } from '../auth/principal.ts';
 
 /** One person's day: what their runs reported, and the runs they started. */
 export interface PersonDay {
@@ -22,6 +24,8 @@ export interface PersonDay {
   readonly runs: number;
   /** Runs started that day that sent a cost. */
   readonly priced: number;
+  /** Runs started that day that the plugin opened (their connection sent a run key) and that never asked for their instructions. */
+  readonly unstacked: number;
 }
 
 /** Every person's days from `from` until `until`, in the zone `tz`. */
@@ -50,21 +54,22 @@ export async function personDays(db: Db, orgId: string, from: Date, until: Date,
         group by 1, 2`,
       params,
     ),
-    db.query<{ person: string; day: string; runs: number; priced: number }>(
+    db.query<{ person: string; day: string; runs: number; priced: number; unstacked: number }>(
       `with priced as (select distinct a.run from ${acts('$1')} a where a.type = 'ran' and a.priced and a.at >= $2)
        select r.user_id as person, to_char(r.started_at at time zone $4, 'YYYY-MM-DD') as day, count(*)::int as runs,
-              count(*) filter (where exists (select 1 from run_spend x where x.org_id = $1 and x.run = r.id) or r.id in (select run from priced))::int as priced
+              count(*) filter (where exists (select 1 from run_spend x where x.org_id = $1 and x.run = r.id) or r.id in (select run from priced))::int as priced,
+              count(*) filter (where r.stacked = false and r.key_hash is not null and r.background is null and r.id not like '${CONNECTION_RUN}%')::int as unstacked
          from runs r
         where r.org_id = $1 and r.agent_id is not null and r.user_id is not null and r.started_at >= $2 and r.started_at < $3
         group by 1, 2`,
       params,
     ),
   ]);
-  const out = new Map<string, { person: string; day: string; usd: number; metered: number; runs: number; priced: number }>();
+  const out = new Map<string, { person: string; day: string; usd: number; metered: number; runs: number; priced: number; unstacked: number }>();
   const at = (person: string, day: string) => {
     const k = `${person} ${day}`;
     let d = out.get(k);
-    if (!d) out.set(k, (d = { person, day, usd: 0, metered: 0, runs: 0, priced: 0 }));
+    if (!d) out.set(k, (d = { person, day, usd: 0, metered: 0, runs: 0, priced: 0, unstacked: 0 }));
     return d;
   };
   for (const r of reported) Object.assign(at(r.person, r.day), { usd: Number(r.usd), metered: Number(r.metered) });
@@ -73,6 +78,6 @@ export async function personDays(db: Db, orgId: string, from: Date, until: Date,
     d.usd += Number(r.usd);
     d.metered += Number(r.usd);
   }
-  for (const r of runs) Object.assign(at(r.person, r.day), { runs: r.runs, priced: r.priced });
+  for (const r of runs) Object.assign(at(r.person, r.day), { runs: r.runs, priced: r.priced, unstacked: r.unstacked });
   return [...out.values()].sort((a, b) => a.person.localeCompare(b.person) || a.day.localeCompare(b.day));
 }

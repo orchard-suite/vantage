@@ -27,6 +27,7 @@
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/session-lib.sh"
+. "$here/hub-lib.sh"
 file="${XDG_CONFIG_HOME:-$HOME/.config}/vantage/hub.json"
 server="${CLAUDE_CODE_MCP_SERVER_URL:-}"
 token=""
@@ -42,13 +43,7 @@ fi
 # goes to a hub it was not made for.
 if [ -z "$token" ] && [ -n "$server" ]; then
   origin="${server%/}"
-  origin="${origin%/mcp}"
-  for tender in "$(command -v tender 2>/dev/null || true)" /usr/local/bin/tender "$HOME/.local/bin/tender"; do
-    [ -n "$tender" ] && [ -x "$tender" ] || continue
-    token=$("$tender" token "$origin" 2>/dev/null) || token=""
-    break
-  done
-  case "$token" in *[!A-Za-z0-9._-]*) token="" ;; esac
+  token="$(vantage_tender "${origin%/mcp}")"
 fi
 run=""
 key=""

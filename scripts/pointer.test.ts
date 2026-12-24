@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { writeFrames } from '../packages/mcp/src/frames.ts';
 
 // The pointer resolver and the session hook are shell scripts the plugin
 // ships; these run them against throwaway repositories.
@@ -105,58 +106,56 @@ describe('session hook', () => {
   });
 });
 
+// A stand-in hub: each start hook's call is answered in named pieces, its line naming what the hook asked for.
+const asked: string[] = [];
+const standIn = Bun.serve({
+  port: 0,
+  fetch(req) {
+    const url = new URL(req.url);
+    const what = ['space', 'registry', 'workspace'].filter((k) => url.searchParams.get(k)).map((k) => `--${k} ${url.searchParams.get(k)}`).join(' ');
+    asked.push(`${url.pathname} ${what}`);
+    if (url.pathname === '/api/v1/session/stack') return new Response(writeFrames([{ name: 'shared', text: '' }, { name: 'session', text: '' }, { name: 'line', text: `stack ${what}`.trim() }, { name: 'brought', text: 'none' }, { name: 'space', text: url.searchParams.get('space') ?? '' }]));
+    if (url.pathname === '/api/v1/session/standard') return new Response(writeFrames([{ name: 'folder', text: 'here' }, { name: 'line', text: `standard ${what}` }]));
+    return new Response('', { status: 404 });
+  },
+});
+const STAND_IN = `http://localhost:${standIn.port}`;
+/** A shipped script, run as the host runs it, while the stand-in hub answers. */
+async function shell(script: string, environment: Record<string, string>, input?: string): Promise<string> {
+  const p = Bun.spawn(['sh', join(SCRIPTS, script)], { env: environment, stdin: input === undefined ? 'ignore' : new TextEncoder().encode(input), stdout: 'pipe', stderr: 'ignore' });
+  const out = await new Response(p.stdout).text();
+  await p.exited;
+  return out;
+}
+afterAll(() => void standIn.stop(true));
+/** An estate whose repositories map to the stand-in hub, which the machine signs in to. */
+const standInEstate = join(scratch, 'stand-in.yaml');
+writeFileSync(standInEstate, ESTATE.replaceAll('https://vantage.example.com', STAND_IN));
+const signedIn = (extra: Record<string, string> = {}): Record<string, string> => ({ VANTAGE_HUB_URL: STAND_IN, VANTAGE_HUB_TOKEN: 'x', VANTAGE_REPOS_CONFIG: standInEstate, XDG_CACHE_HOME: join(scratch, 'stand-in-cache'), ...extra });
+
 describe('standard hook', () => {
-  const standardHook = (dir: string, extra: Record<string, string> = {}): string => Bun.spawnSync(['sh', join(SCRIPTS, 'standard-check.sh')], { env: env({ CLAUDE_PROJECT_DIR: dir, ...extra }) }).stdout.toString().trim();
+  const standardHook = async (dir: string, extra: Record<string, string> = {}): Promise<string> => (await shell('standard-check.sh', env({ CLAUDE_PROJECT_DIR: dir, ...extra }))).trim();
 
-  test('is silent outside a mapped repository, and when this machine is signed in to no hub or another one', () => {
-    expect(standardHook(join(scratch))).toBe('');
-    expect(standardHook(repo('git@github.com:acme/app.git'))).toBe('');
-    expect(standardHook(repo('git@github.com:acme/app.git', 'document: app\n'))).toBe('');
+  test('is silent outside a mapped repository, and when this machine is signed in to no hub or another one', async () => {
+    expect(await standardHook(join(scratch))).toBe('');
+    expect(await standardHook(repo('git@github.com:acme/app.git'))).toBe('');
+    expect(await standardHook(repo('git@github.com:acme/app.git', 'document: app\n'))).toBe('');
     const mapped = repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n');
-    expect(standardHook(mapped)).toBe('');
-    expect(standardHook(mapped, { VANTAGE_HUB_URL: 'https://other.example.org', VANTAGE_HUB_TOKEN: 'x' })).toBe('');
+    expect(await standardHook(mapped)).toBe('');
+    expect(await standardHook(mapped, { VANTAGE_HUB_URL: 'https://other.example.org', VANTAGE_HUB_TOKEN: 'x' })).toBe('');
   });
 
-  test('installs the plugin\'s packages first when they are not there yet, so the first session after an update speaks too', () => {
-    const plugin = join(scratch, 'plugin');
-    mkdirSync(join(plugin, 'scripts'), { recursive: true });
-    for (const f of ['standard-check.sh', 'pointer.sh']) copyFileSync(join(SCRIPTS, f), join(plugin, 'scripts', f));
-    mkdirSync(join(plugin, 'packages', 'cli', 'src'), { recursive: true });
-    writeFileSync(join(plugin, 'packages', 'cli', 'src', 'main.ts'), '');
-    // A stand-in bun: it records each call, makes node_modules on install, and answers the standard command with one line.
-    const bin = join(scratch, 'bin');
-    mkdirSync(bin, { recursive: true });
-    const calls = join(scratch, 'bun-calls');
-    writeFileSync(join(bin, 'bun'), `#!/bin/sh\necho "$*" >> "${calls}"\nif [ "$1" = install ]; then mkdir -p node_modules; exit 0; fi\necho "Vantage: one line"\n`);
-    chmodSync(join(bin, 'bun'), 0o755);
+  test('asks the hub for the mapped space with nothing installed, and says its line', async () => {
     const mapped = repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n');
-    const out = Bun.spawnSync(['sh', join(plugin, 'scripts', 'standard-check.sh')], { env: env({ CLAUDE_PROJECT_DIR: mapped, PATH: `${bin}:${process.env['PATH'] ?? ''}` }) }).stdout.toString().trim();
-    expect(out).toBe('Vantage: one line');
-    expect(existsSync(join(plugin, 'node_modules'))).toBe(true);
-    expect(readFileSync(calls, 'utf8').split('\n')[0]).toBe('install --frozen-lockfile');
+    // Only a shell and its standard tools: no bun, no node.
+    expect(await standardHook(mapped, signedIn({ PATH: '/usr/bin:/bin' }))).toBe('standard --workspace tools');
   });
 
-  test('is silent and runs nothing in an install with no CLI beside it, as from the published zip', () => {
-    const plugin = join(scratch, 'zip-plugin');
-    mkdirSync(join(plugin, 'scripts'), { recursive: true });
-    for (const f of ['standard-check.sh', 'pointer.sh']) copyFileSync(join(SCRIPTS, f), join(plugin, 'scripts', f));
-    const bin = join(scratch, 'zip-bin');
-    mkdirSync(bin, { recursive: true });
-    const calls = join(scratch, 'zip-bun-calls');
-    writeFileSync(join(bin, 'bun'), `#!/bin/sh\necho "$*" >> "${calls}"\necho "Vantage: one line"\n`);
-    chmodSync(join(bin, 'bun'), 0o755);
-    const mapped = repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n');
-    const run = Bun.spawnSync(['sh', join(plugin, 'scripts', 'standard-check.sh')], { env: env({ CLAUDE_PROJECT_DIR: mapped, PATH: `${bin}:${process.env['PATH'] ?? ''}` }) });
-    expect(run.exitCode).toBe(0);
-    expect(run.stdout.toString().trim()).toBe('');
-    expect(existsSync(calls)).toBe(false);
-  });
-
-  test('says in one line that the mapped hub did not answer and no copy is here yet', () => {
+  test('says in one line that the mapped hub did not answer and no copy is here yet', async () => {
     const local = join(scratch, 'local.yaml');
     writeFileSync(local, '- match: github.com/acme-tools/*\n  hub: http://127.0.0.1:9\n  workspace: tools\n');
     const mapped = repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n');
-    const out = standardHook(mapped, { VANTAGE_HUB_URL: 'http://127.0.0.1:9', VANTAGE_HUB_TOKEN: 'x', VANTAGE_REPOS_CONFIG: local, XDG_CACHE_HOME: join(scratch, 'cache') });
+    const out = await standardHook(mapped, { VANTAGE_HUB_URL: 'http://127.0.0.1:9', VANTAGE_HUB_TOKEN: 'x', VANTAGE_REPOS_CONFIG: local, XDG_CACHE_HOME: join(scratch, 'cache') });
     expect(out).toStartWith('Vantage: the hub at http://127.0.0.1:9 did not answer');
     expect(out).toContain('no copy of the standard that binds this repository is on this machine yet');
     expect(out.split('\n')).toHaveLength(1);
@@ -164,59 +163,34 @@ describe('standard hook', () => {
 });
 
 describe('stack hook', () => {
-  test('reads the stack in any folder, and for the mapped space inside a mapped repository', () => {
-    const plugin = join(scratch, 'stack-plugin');
-    mkdirSync(join(plugin, 'scripts'), { recursive: true });
-    mkdirSync(join(plugin, 'node_modules'), { recursive: true });
-    for (const f of ['stack-check.sh', 'pointer.sh']) copyFileSync(join(SCRIPTS, f), join(plugin, 'scripts', f));
-    mkdirSync(join(plugin, 'packages', 'cli', 'src'), { recursive: true });
-    writeFileSync(join(plugin, 'packages', 'cli', 'src', 'main.ts'), '');
-    const bin = join(scratch, 'stack-bin');
-    mkdirSync(bin, { recursive: true });
-    writeFileSync(join(bin, 'bun'), '#!/bin/sh\nshift\necho "$*"\n');
-    chmodSync(join(bin, 'bun'), 0o755);
-    const run = (dir: string): string => Bun.spawnSync(['sh', join(plugin, 'scripts', 'stack-check.sh')], { env: env({ CLAUDE_PROJECT_DIR: dir, PATH: `${bin}:${process.env['PATH'] ?? ''}` }) }).stdout.toString().trim();
-    expect(run(scratch)).toBe('stack');
-    expect(run(repo('git@github.com:acme/app.git'))).toBe('stack');
-    expect(run(repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n'))).toBe('stack --hub https://vantage.example.com --space tools');
+  test('reads the stack in any folder, and for the mapped space inside a mapped repository', async () => {
+    const run = async (dir: string): Promise<string> => (await shell('stack-check.sh', env(signedIn({ CLAUDE_PROJECT_DIR: dir, PATH: '/usr/bin:/bin', VANTAGE_STACK_INTO: join(scratch, 'memory.md') })))).trim();
+    expect(await run(scratch)).toBe('stack');
+    expect(await run(repo('git@github.com:acme/app.git'))).toBe('stack');
+    expect(await run(repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n'))).toBe('stack --space tools');
   });
 });
 
 describe('repository entry hook', () => {
-  test('says once what binds a repository of another space the session enters, and nothing for its own', () => {
-    const plugin = join(scratch, 'enter-plugin');
-    mkdirSync(join(plugin, 'scripts'), { recursive: true });
-    mkdirSync(join(plugin, 'node_modules'), { recursive: true });
-    for (const f of ['repo-enter.sh', 'stack-check.sh', 'standard-check.sh', 'pointer.sh', 'session-lib.sh']) copyFileSync(join(SCRIPTS, f), join(plugin, 'scripts', f));
-    mkdirSync(join(plugin, 'packages', 'cli', 'src'), { recursive: true });
-    writeFileSync(join(plugin, 'packages', 'cli', 'src', 'main.ts'), '');
-    // A stand-in bun: the two checks echo what they were asked, and a script it runs goes to the real one.
-    const bin = join(scratch, 'enter-bin');
-    mkdirSync(bin, { recursive: true });
-    writeFileSync(join(bin, 'bun'), `#!/bin/sh\nif [ "$1" = -e ]; then exec "${process.execPath}" "$@"; fi\nshift\necho "$*"\n`);
-    chmodSync(join(bin, 'bun'), 0o755);
+  test('says once what binds a repository of another space the session enters, and nothing for its own', async () => {
     const own = repo('git@github.com:acme-tools/widgets.git', 'document: widgets\n');
     const other = repo('git@github.com:acme-tools/special.git', 'document: special\n');
     const sibling = repo('git@github.com:acme-tools/gadgets.git', 'document: gadgets\n');
     writeFileSync(join(other, 'AGENTS.md'), '');
-    const enter = (input: object): string =>
-      Bun.spawnSync(['sh', join(plugin, 'scripts', 'repo-enter.sh')], {
-        stdin: new TextEncoder().encode(JSON.stringify(input)),
-        env: env({ CLAUDE_PROJECT_DIR: own, CLAUDE_PID: String(process.pid), XDG_STATE_HOME: join(scratch, 'enter-state'), PATH: `${bin}:${process.env['PATH'] ?? ''}` }),
-      }).stdout.toString();
-    expect(enter({ tool_name: 'Read', tool_input: { file_path: join(own, 'vantage.yaml') }, cwd: own })).toBe('');
+    const enter = (input: object): Promise<string> => shell('repo-enter.sh', env(signedIn({ CLAUDE_PROJECT_DIR: own, CLAUDE_PID: String(process.pid), XDG_STATE_HOME: join(scratch, 'enter-state'), PATH: '/usr/bin:/bin', VANTAGE_STACK_INTO: join(scratch, 'memory.md') })), JSON.stringify(input));
+    expect(await enter({ tool_name: 'Read', tool_input: { file_path: join(own, 'vantage.yaml') }, cwd: own })).toBe('');
     // A repository of the session's own space was said at its start.
-    expect(enter({ tool_name: 'Read', tool_input: { file_path: join(sibling, 'vantage.yaml') }, cwd: own })).toBe('');
-    const said = JSON.parse(enter({ tool_name: 'Edit', tool_input: { file_path: join(other, 'AGENTS.md') }, cwd: own })) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
+    expect(await enter({ tool_name: 'Read', tool_input: { file_path: join(sibling, 'vantage.yaml') }, cwd: own })).toBe('');
+    const said = JSON.parse(await enter({ tool_name: 'Edit', tool_input: { file_path: join(other, 'AGENTS.md') }, cwd: own })) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
     expect(said.hookSpecificOutput.hookEventName).toBe('PostToolUse');
     expect(said.hookSpecificOutput.additionalContext).toMatch(/^You are now working in \S+repo-\d+, in the space special\./);
-    expect(said.hookSpecificOutput.additionalContext).toContain('stack --hub https://vantage.example.com --space special');
-    expect(said.hookSpecificOutput.additionalContext).toContain('standard --hub https://vantage.example.com --workspace special');
+    expect(said.hookSpecificOutput.additionalContext).toContain('stack --space special');
+    expect(said.hookSpecificOutput.additionalContext).toContain('standard --workspace special');
     // Once a session: the next call there, by a shell in its folder, says nothing.
-    expect(enter({ tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: other })).toBe('');
-    // No map places it, as in a sandbox: the hub answers the space of the registry it names, or it stays silent.
+    expect(await enter({ tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: other })).toBe('');
+    // No map places it, as in a sandbox: the hub answers the space of the registry it names.
     const unmapped = repo('git@github.com:acme/app.git', 'decisions: APP\n');
-    const placed = (JSON.parse(enter({ tool_name: 'Read', tool_input: { file_path: join(unmapped, 'vantage.yaml') }, cwd: own })) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext;
+    const placed = (JSON.parse(await enter({ tool_name: 'Read', tool_input: { file_path: join(unmapped, 'vantage.yaml') }, cwd: own })) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext;
     expect(placed).toContain('in the space that holds the decision registry APP.');
     expect(placed).toContain('stack --registry APP');
     expect(placed).toContain('standard --registry APP');

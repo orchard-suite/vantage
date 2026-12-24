@@ -71,8 +71,14 @@ describe('plugin zip', () => {
     expect([...files.keys()]).toEqual(expect.arrayContaining(['hooks/hooks.json', '.mcp.json', '.claude-plugin/plugin.json']));
   });
 
-  test('carries the commands its session hooks run, bundled, since it carries no checkout', () => {
-    expect(files.has('scripts/vantage-hooks.js')).toBe(true);
+  test("its hooks need only a shell: none it runs, nor any script one sources, calls bun or node (VAN-3167)", () => {
+    // Only an eval run sets EVAL_REPLY, and its hook stays quiet everywhere else.
+    const evalOnly = new Set(['scripts/eval-reply.sh']);
+    const hooks = readFileSync(join(ROOT, 'hooks', 'hooks.json'), 'utf8');
+    const run = new Set([...hooks.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/(scripts\/[\w-]+\.sh)/g)].map((m) => m[1]!).filter((f) => !evalOnly.has(f)));
+    for (const f of [...run]) for (const m of readFileSync(files.get(f)!, 'utf8').matchAll(/(?:^|\s)\.\s+"\$here\/([\w-]+\.sh)"/gm)) run.add(`scripts/${m[1]}`);
+    const calling = [...run].filter((f) => /(?:^|[\s;&|(`$])(?:bun|node)\s/m.test(readFileSync(files.get(f)!, 'utf8').replace(/^\s*#.*$/gm, '')));
+    expect(calling).toEqual([]);
   });
 
   test('carries every path its shipped files name', () => {
