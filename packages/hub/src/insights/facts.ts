@@ -26,6 +26,7 @@ import { inService } from '../in-service.ts';
 import { ITEM_TIME_SQL, SIZE_DAYS } from '../tracking/sizes.ts';
 import { healthFacts } from './health.ts';
 import { writerMisses } from '../tracking/card-misses.ts';
+import { placeSql } from '../tracking/item-facts.ts';
 
 const SCOPE = 'coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id))';
 /** The item (aliased `i`) is not one of the hub's own insight cards: a card about a scope is never that scope's work. */
@@ -61,7 +62,7 @@ async function lostStewards(db: Db, orgId: string): Promise<LostSteward[]> {
   const rows = await db.query<{ id: string; name: string; parent: string | null; steward: string | null; workspaces: string[] | null; ownerless: number; names_scope: boolean }>(
     `select s.id, s.name, s.parent, s.steward,
             (select array_agg(w.slug order by w.slug) from workspaces w where w.org_id = s.org_id and w.scope = s.id and w.disabled_at is null) as workspaces,
-            (select count(*)::int from items i where i.org_id = s.org_id and ${SCOPE} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null and ${NOT_INSIGHT} and ${inService('i.workspace_id')}) as ownerless,
+            (select count(*)::int from items i where i.org_id = s.org_id and ${placeSql()} = s.id and i.class in ('not-started', 'in-progress') and i.owner_id is null and ${NOT_INSIGHT} and ${inService('i.workspace_id')}) as ownerless,
             exists (select 1 from scopes t where t.org_id = s.org_id and t.id = s.steward) as names_scope
        from scopes s where s.org_id = $1
         and not (s.parent is null and s.steward is null)

@@ -35,6 +35,9 @@ import { join } from 'node:path';
 import type { Subprocess } from 'bun';
 import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
+import { lags } from '../../packages/hub/src/models/model.ts';
+import { MODELS } from '../../packages/hub/src/models/models.ts';
+import { factsWaiting } from '../../packages/hub/src/tracking/item-facts.ts';
 import { FILL_POOL, fillScenario, settled } from '../scenario/fill.ts';
 import type { Shape } from '../scenario/shape.ts';
 import { startHub, type BenchHub } from './hub-process.ts';
@@ -147,6 +150,31 @@ async function holds(server: string): Promise<boolean> {
   return rows[0]!.n > 0;
 }
 
+/**
+ * Brings the kept hub to this code: its migrations run, and every read model
+ * is built at its version and caught up with the feed, with no facts left to
+ * work out. A run copies it, so no run measures a model's first build. When
+ * the kept hub is already there, this costs one start of the hub.
+ */
+async function ripen(server: string): Promise<void> {
+  const hub = await startHub(server, ENV, undefined, { webs: 2, database: KEPT, files: FILES_KEPT });
+  const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
+  try {
+    for (let n = 0; ; n++) {
+      const marks = new Map((await db.query<{ name: string; version: number }>('select name, version from feed_bookmarks')).map((r) => [r.name, Number(r.version)]));
+      const built = MODELS.every((m) => marks.get(m.name) === m.version);
+      const behind = built ? (await lags(db, MODELS)).reduce((sum, l) => sum + l.behind, 0) : undefined;
+      const waiting = built ? (await factsWaiting(db)).marks : undefined;
+      if (behind === 0 && waiting === 0) return;
+      if (n % 30 === 0) log(built ? `kept: read models ${behind} positions behind, ${waiting} facts marks waiting` : 'kept: building the read models this code keeps');
+      await Bun.sleep(1_000);
+    }
+  } finally {
+    await db.close();
+    await hub.stop();
+  }
+}
+
 /** Puts the run's hub back to the kept one, rows and files. */
 async function fresh(server: string): Promise<void> {
   const admin = connectPostgres(server, silentLogger, { max: 1 });
@@ -167,6 +195,7 @@ async function main(): Promise<number> {
   const server = await postgres();
   const was = existsSync(BUILT) ? (JSON.parse(readFileSync(BUILT, 'utf8')) as Kept) : undefined;
   const kept = was?.key === key && existsSync(FILES_KEPT) && (await holds(server)) ? was : await build(server, JSON.parse(shapeText) as Shape, key);
+  await ripen(server);
   await fresh(server);
 
   const outsidePort = await freePort();

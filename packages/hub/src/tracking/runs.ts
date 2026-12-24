@@ -20,7 +20,7 @@ import { HttpError, badRequest, forbidden } from '../http.ts';
 import { dayOf, instantOf } from '../day.ts';
 import { accessibleWorkspaces, memberWorkspaces, readerOf, readsEstate } from '../authz.ts';
 import { reachOf, visibleWhere } from './access.ts';
-import { scopeSql } from './owner.ts';
+import { scopeArgs, scopeSql, scopeTree, type ScopeTree } from './owner.ts';
 import { ASKED, WAITS } from './facts.ts';
 import { parseReleaseTarget } from './commit-target.ts';
 import type { EventData, RunRecord } from './state.ts';
@@ -97,7 +97,7 @@ export const ESTATE = 'estate';
  * estate. The estate adds no condition past what the caller may see.
  */
 export type Where =
-  | { readonly kind: 'scope'; readonly id: string; readonly name: string }
+  | { readonly kind: 'scope'; readonly id: string; readonly name: string; readonly tree: ScopeTree }
   | { readonly kind: 'workspace'; readonly id: string; readonly slug: string; readonly name: string }
   | { readonly kind: 'mine'; readonly id: typeof MY_WORKSPACES; readonly name: string; readonly workspaceIds: readonly string[] }
   | { readonly kind: 'estate'; readonly id: typeof ESTATE; readonly name: string };
@@ -115,14 +115,14 @@ export async function whereOf(ctx: AppContext, p: Principal, text: string): Prom
   const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === text);
   if (ws) return { kind: 'workspace', id: ws.id, slug: ws.slug, name: ws.name };
   const s = (await scopeRows(ctx.db, p.orgId)).find((r) => r.id === text);
-  if (s) return { kind: 'scope', id: s.id, name: s.name };
+  if (s) return { kind: 'scope', id: s.id, name: s.name, tree: await scopeTree(ctx.db, p.orgId, s.id) };
   throw new HttpError(404, `${text} is neither a scope nor a space you can read; runs/<scope> takes a scope id (vantage_outline scopes) or a space slug, runs/${MY_WORKSPACES} reads every space you may open`);
 }
 
 /** The condition a where puts on items (aliased `i`), with the parameters it appends from `$n`. */
 function whereSql(w: Where, org: number, n: number): { sql: string; params: unknown[] } {
   if (w.kind === 'workspace') return { sql: `i.workspace_id = $${n}`, params: [w.id] };
-  if (w.kind === 'scope') return { sql: scopeSql(org, n), params: [w.id] };
+  if (w.kind === 'scope') return { sql: scopeSql(org, n), params: scopeArgs(w.tree) };
   if (w.kind === 'mine') return { sql: `i.workspace_id = any($${n}::text[])`, params: [[...w.workspaceIds]] };
   return { sql: 'true', params: [] };
 }

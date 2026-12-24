@@ -23,6 +23,7 @@ import { currentWork } from '../load/work.ts';
 import { people, spaces, teams } from '../shared/facts.ts';
 import { shared } from '../shared/held.ts';
 import { scopeRows } from '../scopes/repo.ts';
+import { underSql } from './item-facts.ts';
 
 /** The owner a caller names: `me`, a person by email, or `team:<slug>`. */
 export async function ownerOf(db: Db, p: Principal, who: string): Promise<Owner> {
@@ -213,42 +214,57 @@ export async function delegationText(db: Db, item: Pick<ItemState, 'owner' | 'de
 }
 
 /**
- * The condition a list of items (aliased `i`) adds to hold the items in a
- * scope and every scope under it; an item that names none serves its
- * workspace's owner. A space's items also serve the program it names, and
- * that program alone, never its ancestors (VAN-3017). A mirror that names
- * neither serves those of the native space it sits under (VAN-3076), so a
- * program counts the work it keeps in another tracker. `n` is the
- * parameter that holds the scope's id, `org` the one that holds the
- * organization. With `own`, it holds only the work the scope keeps itself:
- * an item belongs where it names, else to what its space serves, and the
- * work of a scope under it that a space of its own keeps is left to that
- * space.
- *
- * The spaces that serve a scope are read once, as a set, and each item is
- * matched against it: a space's place is the same for every item in it, so
- * it is never worked out item by item.
+ * A scope's tree as a list of items reads it, from the facts every process
+ * holds (VAN-3123 point 4): the scope and every scope under it, and the
+ * scopes under it whose work a space of their own keeps (each scope a live
+ * space serves, by its program, else its scope, and every scope under
+ * one). A scope the tree does not hold has no scopes, and only the spaces
+ * that name it as their program serve it.
  */
-export function scopeSql(org: number, n: number, own = false): string {
-  const spaces = (cond: string): string => `(select w.id from workspaces w left join workspaces s on s.id = w.sister_id where w.org_id = $${org} and ${cond})`;
-  const under = `(with recursive under(id) as (select id from scopes where org_id = $${org} and id = $${n} union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $${org}) select id from under)`;
-  const tree = `(coalesce(i.scope in ${under}, i.workspace_id in ${spaces(`coalesce(w.scope, s.scope) in ${under}`)}) or i.workspace_id in ${spaces(`coalesce(w.program, s.program) = $${n}`)})`;
-  if (!own) return tree;
-  const kept = `(${KEPT_BELOW(org, n)})`;
-  return `(${tree} and not coalesce(i.scope in ${kept}, i.workspace_id in ${spaces(`coalesce(w.program, s.program, w.scope, s.scope) in ${kept}`)}))`;
+export interface ScopeTree {
+  readonly id: string;
+  readonly under: readonly string[];
+  readonly kept: readonly string[];
+}
+
+/** The tree of scope `id`, worked out once a request from the held scopes and spaces. */
+export async function scopeTree(db: Db, orgId: string, id: string): Promise<ScopeTree> {
+  const [rows, s] = await Promise.all([scopeRows(db, orgId), spaces(db, orgId)]);
+  const kids = new Map<string, string[]>();
+  for (const r of rows) if (r.parent) kids.set(r.parent, [...(kids.get(r.parent) ?? []), r.id]);
+  const below = (from: string, into: Set<string>): Set<string> => {
+    for (const k of kids.get(from) ?? []) if (!into.has(k)) below(k, into.add(k));
+    return into;
+  };
+  const under = rows.some((r) => r.id === id) ? [...below(id, new Set([id]))] : [];
+  const served = new Set(s.rows.filter((w) => w.disabled_at === null).flatMap((w) => (w.program ?? w.scope) !== null ? [(w.program ?? w.scope)!] : []));
+  const kept = new Set<string>();
+  for (const t of below(id, new Set())) if (served.has(t) && !kept.has(t)) below(t, kept.add(t));
+  return { id, under, kept: [...kept] };
+}
+
+/** The values the condition of `scopeSql` reads, in its order: the tree's scopes, the scope, and with own the scopes kept below. */
+export const scopeArgs = (t: ScopeTree, own = false): unknown[] => (own ? [[...t.under], t.id, [...t.kept]] : [[...t.under], t.id]);
+
+/** Whether a space under the scope keeps work of its own, so the scope's own work is less than its tree's. */
+export async function keepsBelow(db: Db, orgId: string, scope: string): Promise<boolean> {
+  return (await scopeTree(db, orgId, scope)).kept.length > 0;
 }
 
 /**
- * The scopes under scope `$n` whose work a space of their own keeps: each
- * scope a live space serves (its program, else its scope), and every scope
- * under one. A read of `$n` alone leaves their work to those spaces.
+ * The condition a list of items (aliased `i`) adds to hold the items in a
+ * scope and every scope under it, read from each item's kept facts
+ * (VAN-3123 point 1) by index: an item belongs to its own scope, else its
+ * space's, else the native space's a mirror sits under (VAN-3076). A
+ * space's items also serve the program it names, and that program alone,
+ * never its ancestors (VAN-3017). `org` is the parameter that holds the
+ * organization, and from `n` the values `scopeArgs` gives, in its order.
+ * With `own`, it holds only the work the scope keeps itself: the work of
+ * a scope under it that a space of its own keeps is left to that space.
  */
-const KEPT_BELOW = (org: number, n: number): string =>
-  `with recursive tree(id) as (select id from scopes where org_id = $${org} and parent = $${n} union select s.id from scopes s join tree t on s.parent = t.id where s.org_id = $${org}),
-     kept(id) as (select t.id from tree t where exists (select 1 from workspaces w where w.org_id = $${org} and w.disabled_at is null and coalesce(w.program, w.scope) = t.id) union select s.id from scopes s join kept k on s.parent = k.id where s.org_id = $${org})
-   select id from kept`;
-
-/** Whether a space under scope `n` keeps work of its own, so the scope's own work is less than its tree's. */
-export async function keepsBelow(db: Db, orgId: string, scope: string): Promise<boolean> {
-  return (await db.query<{ x: number }>(`select 1 as x from (${KEPT_BELOW(1, 2)}) b limit 1`, [orgId, scope])).length > 0;
+export function scopeSql(org: number, n: number, own = false): string {
+  const tree = underSql(`$${org}`, `$${n}::text[]`, `array[$${n + 1}::text]`);
+  if (!own) return tree;
+  const keeps = `coalesce(i.scope, (select coalesce(w.program, s.program, w.scope, s.scope) from workspaces w left join workspaces s on s.id = w.sister_id where w.id = i.workspace_id))`;
+  return `(${tree} and not coalesce(${keeps} = any($${n + 2}::text[]), false))`;
 }

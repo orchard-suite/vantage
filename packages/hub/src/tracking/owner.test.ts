@@ -1,6 +1,6 @@
 /** A work item has one owner who answers for it and delegates it to agents, sits in a scope, and is reviewed by someone who did not work it (VAN-3024). */
 import { describe, expect, test } from 'bun:test';
-import { world } from '../testing.ts';
+import { settleModels, world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -134,6 +134,9 @@ describe('owner, delegation, and scope', () => {
     expect(await keys({ scope: 'checkout' })).toEqual(['ADA-2']);
     expect(await keys({ delegated: true })).toEqual(['ADA-2']);
     expect(await keys({ delegated: false })).toEqual(['ADA-1', 'ADA-3']);
+    // Once the item facts are kept, a scope read takes them by index in place of the rule, and answers the same.
+    await settleModels(t.ctx);
+    expect([await keys({ scope: 'payments' }), await keys({ scope: 'checkout' })]).toEqual([['ADA-1', 'ADA-2'], ['ADA-2']]);
     const http = await t.json('/api/v1/items?kind=SW&scope=payments&delegated=true', { headers: bob.headers });
     expect((http.body['rows'] as { key: string; owner?: string }[]).map((r) => [r.key, r.owner])).toEqual([['ADA-2', 'ada@example.com']]);
     expect((await t.json('/api/v1/items?kind=SW&scope=marketing', { headers: bob.headers })).status).toBe(400);

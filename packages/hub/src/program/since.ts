@@ -15,7 +15,7 @@ import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { dayOf } from '../day.ts';
 import { reachOf, visibleWhere } from '../tracking/access.ts';
-import { scopeSql } from '../tracking/owner.ts';
+import { scopeArgs, scopeSql, scopeTree } from '../tracking/owner.ts';
 import type { EventData } from '../tracking/state.ts';
 import { clip } from '../tracking/notices.ts';
 import { feedHead } from '../tracking/feed.ts';
@@ -57,17 +57,13 @@ interface Changed {
 
 /** The item events after `from` and up to `head`, in the scope's tree the caller may see, oldest first. */
 async function changedAfter(ctx: AppContext, p: Principal, scope: string, from: { position: number } | { at: Date }, limit: number, head: number): Promise<Changed[]> {
-  const vis = visibleWhere(await reachOf(ctx, p), 6);
-  const after = 'position' in from ? 'e.position > $3' : 'e.at > $3';
+  const vis = visibleWhere(await reachOf(ctx, p), 5);
+  const after = 'position' in from ? 'e.position > $2' : 'e.at > $2';
   return ctx.dbRead.query<Changed>(
-    `select e.position, i.key, i.title, i.state, e.data from item_events e join items i on i.id = e.item_id where e.org_id = $1 and ${after} and e.position <= $5 and ${scopeSql(1, 2)} and ${TIME_SEEN('e', 4)} and ${vis.sql} order by e.position limit ${limit}`,
-    [p.orgId, scope, 'position' in from ? from.position : from.at, await timeSeenBy(ctx.dbRead, readerOf(p)), head, ...vis.params],
+    `select e.position, i.key, i.title, i.state, e.data from item_events e cross join lateral (select * from items i where i.id = e.item_id offset 0) i where e.org_id = $1 and ${after} and e.position <= $4 and ${scopeSql(1, 5 + vis.params.length)} and ${TIME_SEEN('e', 3)} and ${vis.sql} order by e.position limit ${limit}`,
+    [p.orgId, 'position' in from ? from.position : from.at, await timeSeenBy(ctx.dbRead, readerOf(p)), head, ...vis.params, ...scopeArgs(await scopeTree(ctx.db, p.orgId, scope))],
   );
 }
-
-
-/** The scope and every scope beneath it; `$1` holds the organization and `$2` the scope. */
-const UNDER = 'with recursive under(id) as (select id from scopes where org_id = $1 and id = $2 union select s.id from scopes s join under u on s.parent = u.id where s.org_id = $1) select id from under';
 
 interface RecordRow {
   readonly prefix: string;
@@ -82,8 +78,8 @@ async function recordsAfter(ctx: AppContext, p: Principal, scope: string, since:
   const open = (await accessibleWorkspaces(ctx.db, p)).map((w) => w.id);
   return ctx.dbRead.query<RecordRow>(
     `select r.prefix, d.number, d.title, d.status, d.updated_at from decisions d join decision_registries r on r.id = d.registry_id join workspaces w on w.id = r.workspace_id
-      where d.org_id = $1 and d.updated_at > $3 and w.id = any($4::text[]) and w.scope in (${UNDER}) order by d.updated_at limit ${SINCE_ITEMS + 1}`,
-    [p.orgId, scope, since, open],
+      where d.org_id = $1 and d.updated_at > $3 and w.id = any($4::text[]) and w.scope = any($2::text[]) order by d.updated_at limit ${SINCE_ITEMS + 1}`,
+    [p.orgId, (await scopeTree(ctx.db, p.orgId, scope)).under, since, open],
   );
 }
 
@@ -136,7 +132,7 @@ export async function readSince(ctx: AppContext, p: Principal, scope: string, no
   for (const [key, x] of items.slice(0, SINCE_ITEMS)) lines.push(`- ${key} ${clip(x.title, 80)} (now ${x.state}): ${clip(x.said.join(', '), 120)}`);
   if (items.length > SINCE_ITEMS) lines.push(`${items.length - SINCE_ITEMS} more items changed. more: vantage_read <KEY>#history for one of them`);
   const from = mark?.readAt ?? new Date(now.getTime() - FIRST_LOOK_DAYS * 86_400_000);
-  const editions = await ctx.dbRead.query<{ scope: string; number: number; published_at: Date }>(`select scope, number, published_at from status_editions where org_id = $1 and state = 'published' and published_at > $3 and scope in (${UNDER}) order by published_at`, [p.orgId, scope, from]);
+  const editions = await ctx.dbRead.query<{ scope: string; number: number; published_at: Date }>(`select scope, number, published_at from status_editions where org_id = $1 and state = 'published' and published_at > $3 and scope = any($2::text[]) order by published_at`, [p.orgId, (await scopeTree(ctx.db, p.orgId, scope)).under, from]);
   for (const e of editions) lines.push(`- status/${e.scope}@${e.number} published ${dayOf(e.published_at)}`);
   const records = await recordsAfter(ctx, p, scope, from);
   for (const d of records.slice(0, SINCE_ITEMS)) lines.push(`- record ${qualifiedRef(d.prefix, d.number)} ${clip(d.title, 80)} (now ${d.status}): written or changed ${dayOf(d.updated_at)}. more: vantage_read ${qualifiedRef(d.prefix, d.number)}#decision`);
