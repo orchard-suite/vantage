@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.22.2](https://github.com/orchard-suite/vantage/compare/v8.22.1...v8.22.2) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** match the overview's approved head ([9ca02e7](https://github.com/orchard-suite/vantage/commit/9ca02e7faafe05bc89b1c04f54f61082ec926544))
+
 ## [8.22.1](https://github.com/orchard-suite/vantage/compare/v8.22.0...v8.22.1) (2026-12-24)
 
 ### Bug Fixes
