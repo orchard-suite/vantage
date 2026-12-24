@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.15.0](https://github.com/orchard-suite/vantage/compare/v8.14.1...v8.15.0) (2026-12-24)
+
+### Features
+
+* **vantage:** ask what comes first at filing ([82a6451](https://github.com/orchard-suite/vantage/commit/82a6451cb098d4965bd0e96fdfdbbb8e0ba5cc66))
+* **vantage:** count waits linked late ([72e7229](https://github.com/orchard-suite/vantage/commit/72e722978d7c597805c56d38e2d753a5ed7f90eb))
+
+### Bug Fixes
+
+* **vantage:** a friction point follows its scope ([5d7285e](https://github.com/orchard-suite/vantage/commit/5d7285eaf7de3d2e1ac4afd71974e9f7aa0c1f27))
+
 ## [8.14.1](https://github.com/orchard-suite/vantage/compare/v8.14.0...v8.14.1) (2026-12-24)
 
 ### Bug Fixes
