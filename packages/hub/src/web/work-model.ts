@@ -48,6 +48,8 @@ import { OFF_THE_LIST } from './off-the-list.ts';
 import type { WorkTabModel } from './work-page.ts';
 import { isMounted, isView, MOUNTED, resolveDisplay, VIEW_TEXT, type Display, type ViewId } from './list/display.ts';
 import type { ListSource } from './list/model.ts';
+import { rowFacts } from '../tracking/row-facts.ts';
+import { withFacts } from './list/row-flags.ts';
 import { placeShaped, readsWork, itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
 import { startRows, type StartRow } from '../tracking/start-rows.ts';
 import { READINESS } from '../tracking/facts.ts';
@@ -246,7 +248,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     }
   }
   const keys = rows.map((r) => r.key);
-  const [cols, forecasts, work, stands] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'plan', 'parts', 'waits-on', 'moved']), forecastsFor(ctx, p, keys), behind ? workBehind(ctx, p, keys) : new Map(), display.group === 'start' || display.props.includes('next') ? startRows(ctx, p, keys) : new Map<string, StartRow>()]);
+  const [cols, forecasts, work, stands, rowFlags] = await Promise.all([columnsFor(ctx, p, keys, ['parent', 'epic', 'plan', 'parts', 'waits-on', 'moved']), forecastsFor(ctx, p, keys), behind ? workBehind(ctx, p, keys) : new Map(), display.group === 'start' || display.props.includes('next') ? startRows(ctx, p, keys) : new Map<string, StartRow>(), rowFacts(ctx, p, keys)]);
   // The runs at work on these items, read as the Floor reads them, for each row's step and spend.
   const working = new Map<string, NonNullable<ItemRow['working']>>();
   if (rows.some((r) => r.run)) {
@@ -305,7 +307,7 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
   const drawn: ListSource = {
     label: current ? `Views of ${current.address}` : sq ? `Views of ${sq.name}` : 'Views of the work',
     rows: folded.rows.map((r) => {
-      const row = itemRowOf(def, r, listed, today, facts);
+      const row = withFacts(itemRowOf(def, r, listed, today, facts), rowFlags.get(r.key));
       const by = row.cells['asker'];
       return by?.kind === 'person' ? { ...row, cells: { ...row.cells, asker: { ...by, href: askerHref(by.who), ...(by.who === me ? { you: true as const } : {}) } } } : row;
     }),

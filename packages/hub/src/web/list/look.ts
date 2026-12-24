@@ -27,7 +27,7 @@ export const LIST_CSS = `
 .bd-over{box-shadow:inset 0 0 0 1px var(--bad-line)}
 .ls{min-width:0}
 .ls-at{container:ls/inline-size;min-width:0}
-.ls-list{display:grid;grid-template-columns:[pick] auto [mark] auto [key] max-content [title] minmax(0,1fr) var(--ls-props,);border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow:clip}
+.ls-list{display:grid;grid-template-columns:[pick] auto [mark] auto [key] max-content [type] auto [title] minmax(0,1fr) [flag] auto var(--ls-props,);border:1px solid var(--line);border-radius:var(--r-l);background:var(--panel);overflow:clip}
 .ls-group,.ls-rows{grid-column:1/-1;display:grid;grid-template-columns:subgrid}
 .ls-group+.ls-group{border-top:1px solid var(--line)}
 .ls-gh{grid-column:1/-1;position:sticky;top:var(--topbar);z-index:2;display:flex;flex-direction:column;gap:3px;padding:10px 14px 9px;border-bottom:1px solid var(--line);background:var(--sunken);font-size:var(--fs-s)}
@@ -75,7 +75,20 @@ export const LIST_CSS = `
 .ls-row.quiet .ls-t{color:var(--muted)}
 .ls-pick{grid-column:pick;padding-right:10px;display:flex;align-items:center}
 .ls-mark{grid-column:mark;display:flex;align-items:center;height:20px;padding-right:10px}
+.ls-kt{display:contents}
 .ls-key{grid-column:key;padding-right:12px;line-height:20px}
+.ls-type{grid-column:type;display:flex;align-items:center;padding-right:12px}
+.ls-type:empty{padding:0}
+.ls-flag{grid-column:flag;display:flex;align-items:center;min-width:0}
+.ls-flag:not(:empty){padding-left:16px}
+.ls-ty{display:flex;flex:1;align-items:center;justify-content:center;height:20px;padding:0 7px;border-radius:var(--r-xs);background:var(--hover);color:var(--ink2);font-size:var(--fs-xs);font-weight:var(--w-strong);white-space:nowrap}
+.ls-ty.epic{background:color-mix(in srgb,var(--path-violet) 16%,transparent);color:var(--path-violet)}
+.ls-ty.story{background:var(--accent-soft);color:var(--accent-ink)}
+.ls-ty.bug{background:var(--bad-bg);color:var(--bad-ink)}
+.ls-fl{display:inline-block;max-width:min(260px,100%);height:20px;padding:0 8px;border-radius:var(--r-pill);font-size:var(--fs-xs);line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ls-fl.epic{background:color-mix(in srgb,var(--path-violet) 16%,transparent);color:var(--path-violet)}
+.ls-fl.planned{background:var(--warn-bg);color:var(--warn-ink)}
+.ls-fl.busy{background:var(--accent-soft);color:var(--accent-ink)}
 .ls-title{grid-column:title;display:flex;flex-direction:column;gap:2px;min-width:0}
 .ls-t{line-height:20px;overflow-wrap:anywhere;color:var(--ink)}
 .ls-sub{color:var(--muted);font-size:var(--fs-s)}
@@ -83,14 +96,16 @@ export const LIST_CSS = `
 .ls-p{display:flex;align-items:center;min-height:20px;padding-left:16px;white-space:nowrap;color:var(--muted);font-size:var(--fs-s)}
 .ls-p[data-p=age]{justify-content:flex-end}
 .ls-kp{display:none}
-.ls.compact .ls-sub{display:none}
+.ls.compact .ls-sub:not(.keep){display:none}
 .ls-list:is(.comfortable,.roomy){grid-template-columns:[pick] auto [mark] auto [title] minmax(0,1fr)}
-.ls-list:is(.comfortable,.roomy) .ls-key{display:none}
+.ls-list:is(.comfortable,.roomy) :is(.ls-key,.ls-type){display:none}
+.ls-kp{gap:6px}
+.ls-kp .ls-ty{flex:none}
 .ls-list:is(.comfortable,.roomy) .ls-kp{display:flex}
 .ls-list:is(.comfortable,.roomy) .ls-row{align-items:start;padding-top:10px;padding-bottom:10px}
 .ls-list:is(.comfortable,.roomy) .ls-props{grid-column:title;grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px}
 /* Dots part the facts on a wide M row; folded narrow, a wrapped line would start on one. */
-@container ls (min-width:781px){.ls-list:is(.comfortable,.roomy) .ls-props>:not(:empty)~:not(:empty):not(.ls-kp+*):not([data-p=holder]):not([data-p=owner])::before{content:"·";margin-right:8px;color:var(--faint)}.ls-list:is(.comfortable,.roomy) .ls-props>:not(:empty)~[data-p=holder]:not(:empty)::before{content:"·";margin-right:8px;color:var(--faint)}}
+@container ls (min-width:781px){.ls-list:is(.comfortable,.roomy) .ls-props>:not(:empty)~:not(:empty):not(.ls-kp+*):not(.ls-kp+.ls-flag:empty+*):not([data-p=holder]):not([data-p=owner])::before{content:"·";margin-right:8px;color:var(--faint)}.ls-list:is(.comfortable,.roomy) .ls-props>:not(:empty)~[data-p=holder]:not(:empty)::before{content:"·";margin-right:8px;color:var(--faint)}}
 /* L adds the item's labels and parent on a line of their own. */
 .ls-labels{grid-column:title;grid-row:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:var(--fs-s)}
 .ls-list:is(.comfortable,.roomy) .ls-p,.ls-list:is(.comfortable,.roomy) .ls-kp{padding:0}
@@ -98,29 +113,40 @@ export const LIST_CSS = `
 .ls-list:is(.comfortable,.roomy) .ls-p:empty{display:none}
 @container ls (max-width:780px){
 .ls-list{grid-template-columns:[pick] auto [mark] auto [title] minmax(0,1fr)}
-.ls-key{display:none}
+.ls-key,.ls-type{display:none}
 .ls-kp{display:flex}
 .ls-row{align-items:start;padding-top:10px;padding-bottom:10px}
 .ls-props{grid-column:title;grid-row:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:4px}
 .ls-p{padding:0}
-.ls-p:empty{display:none}
+.ls-p:empty,.ls-flag:empty{display:none}
+.ls-flag:not(:empty){padding:0}
 }
 /* A list with a next step keeps it at the row's end at every width (VAN-5084). The key keeps its column down to a phone, where it sits on a line above the title. */
 .ls-end{grid-column:end;grid-row:1;align-self:center;justify-content:flex-end}
 .ls-list.has-end .ls-row{align-items:center}
 .ls-list.has-end:is(.comfortable,.roomy){grid-template-columns:[pick] auto [mark] auto [title] minmax(0,1fr) [end] auto}
 @container ls (max-width:780px){
-.ls-list.has-end{grid-template-columns:[pick] auto [mark] auto [key] max-content [title] minmax(0,1fr) [end] auto}
+.ls-list.has-end{grid-template-columns:[pick] auto [mark] auto [key] max-content [type] auto [title] minmax(0,1fr) [end] auto}
 .ls-list.has-end .ls-key{display:block}
+.ls-list.has-end .ls-type{display:flex}
 .ls-list.has-end .ls-kp{display:none}
-.ls-list.has-end .ls-props:not(:has(.ls-p:not(:empty))){display:none}
+.ls-list.has-end .ls-props:not(:has(.ls-p:not(:empty),.ls-fl)){display:none}
 .ls-list.has-end .ls-end{padding-left:12px}
 }
 @container ls (max-width:640px){
 .ls-list.has-end{grid-template-columns:[pick] auto [mark] auto [title] minmax(0,1fr) [end] auto}
-.ls-list.has-end .ls-key{grid-column:mark/-1;grid-row:1;padding:0 0 2px}
+.ls-list.has-end .ls-kt{display:flex;align-items:center;gap:6px;grid-column:mark/-1;grid-row:1;padding:0 0 2px}
+.ls-list.has-end .ls-kt>*{padding:0}
+.ls-list.has-end .ls-kt .ls-ty{flex:none}
+/* A row that says what it is puts its key and type on a line over its title, its flag and facts under it. */
+.ls-list:not(.has-end) .ls-row:has(.ls-ty) .ls-kt{display:flex;align-items:center;gap:6px;grid-column:title;grid-row:1;padding-bottom:2px}
+.ls-list:not(.has-end) .ls-row:has(.ls-ty) .ls-kt>*{display:flex;padding:0}
+.ls-list:not(.has-end) .ls-row:has(.ls-ty) .ls-kt .ls-ty{flex:none}
+.ls-list:not(.has-end) .ls-row:has(.ls-ty) .ls-kp{display:none}
+.ls-list:not(.has-end) .ls-row:has(.ls-ty) .ls-title{grid-row:2}
+.ls-list:not(.has-end) .ls-row:has(.ls-ty) .ls-props{grid-row:3}
 .ls-list.has-end :is(.ls-pick,.ls-mark,.ls-title,.ls-end){grid-row:2}
-.ls-list.has-end .ls-props{grid-row:3}
+.ls-list.has-end .ls-props{grid-row:3;grid-column:title/-1}
 .ls-list.has-end .ls-frees{display:none}
 .ls-list.has-end .ls-row:has(.ls-next>a.btn) .ls-end{grid-column:title/-1;grid-row:3;justify-content:flex-start;margin-top:6px;padding-left:0}
 .ls-list.has-end .ls-row:has(.ls-next>a.btn) .ls-props{grid-row:4}
@@ -231,7 +257,7 @@ button.tr-tog:hover{background:var(--hover);color:var(--ink)}
 .bd-card:hover .wb-pick,.bd-card:focus-within .wb-pick,.wb-pick:checked,.picking .wb-pick{opacity:1}
 @media (hover:none){.bd-card .wb-pick{opacity:1}}
 /* A phone acts on one row at a time, from its peek: a box too small to tap only crowds the title. */
-@container main (max-width:640px){.ls-pick,.ls-gt>.wb-pick,.bd-card .wb-pick,.tb-key .wb-pick{display:none}.tr-tog{width:24px;height:24px}.ls a.key{min-width:24px}}
+@container main (max-width:640px){.bd-card .wb-pick,.tb-key .wb-pick,.ls-list.has-end :is(.ls-pick,.ls-gt>.wb-pick){display:none}.ls-pick .wb-pick,.ls-gt>.wb-pick{width:18px;height:18px}.tr-tog{width:24px;height:24px}.ls a.key{min-width:24px}}
 .run-line{display:inline-flex;flex-wrap:wrap;gap:2px 10px}
 .live-line::before{content:"";display:inline-block;width:6px;height:6px;border-radius:var(--r-pill);background:var(--path-emerald);margin-right:6px;vertical-align:middle}
 .bd-l1 .ring{width:14px;height:14px}
@@ -258,7 +284,7 @@ button.tr-tog:hover{background:var(--hover);color:var(--ink)}
 .bd-cell:empty{min-height:40px}
 .bd-cell:empty::after{content:"Nothing here.";color:var(--muted);font-size:var(--fs-s);padding:2px 4px}
 .ls.compact .bd-card{padding:7px 10px;gap:4px}
-.ls.compact .ls-sub{display:none}
+.ls.compact .ls-sub:not(.keep){display:none}
 .disp{min-width:0}
 .pop .pr{display:flex;align-items:center;gap:10px;padding:7px 14px}
 .pop .pr>span:first-child{color:var(--muted);min-width:92px}

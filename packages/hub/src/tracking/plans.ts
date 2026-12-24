@@ -162,17 +162,26 @@ export interface PlanChoice {
   readonly key: string;
   readonly title: string;
   readonly state: 'draft' | 'running';
+  /** How many items it holds now. */
+  readonly items: number;
+  /** A sprint's days, where it has them. */
+  readonly start?: string;
+  readonly end?: string;
+  /** A running plan takes work only from its owner's own hand: whether that is the reader. */
+  readonly yours: boolean;
 }
 
 /** The open plans the reader may see, for a menu that puts work in one: a space's, or those a person owns in any space. */
 export async function planChoices(ctx: AppContext, p: Principal, at: { readonly workspaceId: string } | { readonly owner: string }): Promise<readonly PlanChoice[]> {
   const vis = visibleWhere(await reachOf(ctx, p), 3);
   const which = 'workspaceId' in at ? ['i.workspace_id = $2', at.workspaceId] : ["i.owner_kind = 'user' and i.owner_id = $2", at.owner];
-  const rows = await ctx.dbRead.query<{ key: string; title: string; class: string }>(
-    `select i.key, i.title, i.class from items i join item_kinds k on k.id = i.kind_id
+  const rows = await ctx.dbRead.query<{ key: string; title: string; class: string; items: number; start: string | null; end: string | null; yours: boolean }>(
+    `select i.key, i.title, i.class, (select count(*)::int from items x where x.plan_id = i.id) as items, i.labels ->> 'start' as start, i.labels ->> 'end' as end,
+            (i.owner_kind = 'user' and i.owner_id = $${vis.params.length + 3}) as yours
+       from items i join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and ${which[0]} and k.root = 'plan' and i.class in ('not-started', 'in-progress') and ${vis.sql}
       order by i.class = 'not-started' desc, coalesce(i.labels ->> 'start', ''), i.key limit 8`,
-    [p.orgId, which[1], ...vis.params],
+    [p.orgId, which[1], ...vis.params, p.userId],
   );
-  return rows.map((r) => ({ key: r.key, title: r.title, state: r.class === 'in-progress' ? 'running' : 'draft' }));
+  return rows.map((r) => ({ key: r.key, title: r.title, state: r.class === 'in-progress' ? 'running' : 'draft', items: r.items, ...(r.start ? { start: r.start } : {}), ...(r.end ? { end: r.end } : {}), yours: r.yours }));
 }

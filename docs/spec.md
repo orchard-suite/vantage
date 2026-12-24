@@ -4659,7 +4659,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   from the bar's Plan menu: one that is open, or a new one made there in
   the space's Plans list (My work's in the reader's own space), with a
   name and, for a sprint, its dates; the page then opens the plan, where
-  it runs. A row that is no item draws no box.
+  it runs. A row that is no item draws no box. Before the menu writes
+  anything it asks about each pick a plan cannot simply take: an epic
+  (add its open parts that sit in no plan, or leave it out), an item
+  already in a plan (leave it there, or move it here), and a kind no plan
+  holds (it stays out); every count and button says what will be sent, so
+  nothing it sends is refused. Every list row says what the item is in a
+  word after its key (Epic, Story, Bug, Task, or its kind's word) and
+  carries one flag where it changes what a person does: an epic, the plan
+  it sits in with its place, or someone or an agent on it now.
   The query reads a plan's work in its order (`plan:`, `sort: plan`,
   `columns: plan`), the Work list shows and groups by Plan, and an
   item's text says its place (`planned:`). Whether an item is ready for

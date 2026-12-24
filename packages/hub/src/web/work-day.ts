@@ -7,7 +7,9 @@
  * Pure.
  */
 import type { BaseKind } from '@vantage/model';
-import { ONE_OF_JOB, ONE_PER_SPACE } from '../tracking/kind-words.ts';
+import { kindWords } from '../tracking/kind-words.ts';
+
+export { kindWords };
 import { nameOf } from './people.ts';
 import type { Group, Grouping, SayPart } from './list/model.ts';
 
@@ -28,15 +30,6 @@ export function dayText(day: string, today: string): string {
 /** The date under a day's name, for Today and Yesterday: Wed Dec 16. */
 export const dateOf = (day: string, today: string): string | undefined => (day === today || day === shift(today, -1) ? dayText(day, '0000-01-01').replace(/ \d{4}$/, '') : undefined);
 
-/** What a kind reads as on a row and in a sentence: its job's word where it has one, else its own name. `common` marks a word a sentence writes in lower case; a kind's own name keeps its case. */
-export function kindWords(name: string, job: BaseKind | undefined): { readonly one: string; readonly many: string; readonly common?: true } {
-  const own = job ? ONE_OF_JOB[job] : undefined;
-  if (own) return { ...own, common: true };
-  const plural = job ? ONE_PER_SPACE[job] : undefined;
-  if (plural && plural.endsWith('s')) return { one: plural.slice(0, -1), many: plural, common: true };
-  if (/^work$/i.test(name)) return { one: 'Work item', many: 'Work items', common: true };
-  return { one: name, many: /s$/i.test(name) ? name : `${name}s` };
-}
 
 /** What the day sentence reads of one row: when it was filed, by whom, its kind, and the agent that holds it, if one does. */
 export interface DayRow {

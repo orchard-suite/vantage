@@ -23,6 +23,7 @@ import { orderPageOf } from '../web/order-page.ts';
 import { planPageOf } from '../web/plan-page.ts';
 import { startingPlans } from './space-plans.ts';
 import { runAction } from '../mcp/item-tools.ts';
+import { rowFacts } from './row-facts.ts';
 
 /** Work builders take, in a list of its own. */
 const BUILT = 'title: Built work\nkind: { prefix: BW, name: Built work, base: agentic-work, parts: [BW] }\nviews: []\n';
@@ -111,6 +112,10 @@ describe('a plan', () => {
     await put(w.t.ctx, w.p, { item: w.four, parent: w.three }, 'part');
     expect(await w.refusal(put(w.t.ctx, w.p, { item: w.three, plan: w.plan }, 'e1'))).toContain(`an epic is never in a plan: its work is (VAN-3211). Add its work: {"command": "parent: ${w.three} state: open | plan: ${w.plan}"}`);
     expect((await put(w.t.ctx, w.p, { item: w.four, plan: w.plan }, 'e2')).status).toBe('done');
+    // The Plan menu reads the same rule before it writes: an epic offers only its parts in no plan, so it never sends what the hub refuses.
+    const facts = await rowFacts(w.t.ctx, w.p, [w.three, w.four]);
+    expect(facts.get(w.three)).toMatchObject({ type: { text: 'Epic' }, epic: { free: [], planned: 1 } });
+    expect(facts.get(w.four)?.plan).toMatchObject({ key: w.plan, place: 2, of: 2, state: 'draft' });
     // The item tool takes the same change, with its place.
     const hub = await agent(w.t, w.ada.headers);
     expect(await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: w.four, plan: w.plan, place: 'first' }, { item: w.one, plan: 'none' }] } })).toContain('out of');
