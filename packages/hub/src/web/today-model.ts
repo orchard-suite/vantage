@@ -260,6 +260,7 @@ export interface WidgetData {
   readonly 'space-agents': SpacePart<'hasWork', 'agents'> | Unread;
   readonly 'space-orders': SpacePart<'orders'> | Unread;
   readonly 'space-docs': SpacePart<'docs' | 'docsTotal' | 'library'> | Unread;
+  readonly 'space-start': (SpacePart<never> & Pick<SpaceFacts['moves'], 'start'>) | Unread;
   /** A panel's source read as the person and shaped by its view (VAN-5072). */
   readonly panel: PanelData | Unread;
   /** A section is only its heading, which its slot carries. */

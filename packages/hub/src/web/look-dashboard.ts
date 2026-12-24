@@ -43,6 +43,7 @@ export const DASHBOARD_CSS = `
 .db-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px 40px;align-items:start}
 .db-main,.db-side{display:flex;flex-direction:column;min-width:0}
 .db-main{gap:20px}
+.db-foot{grid-column:1/-1;display:flex;flex-direction:column;gap:20px;min-width:0;padding-top:20px;border-top:1px solid var(--line)}
 .db-cols .wg-ins{padding:0;border-radius:0;background:none;box-shadow:none}
 .db-page:not(.editing) .db-main .wg-sp>.wg-h{display:none}
 .db-side .db-in>.wg{padding:14px 0;border-top:1px solid var(--line)}

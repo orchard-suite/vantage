@@ -218,6 +218,8 @@ export function PageHeader({
   above,
   sub,
   help,
+  mode,
+  line,
   actions,
   waits,
 }: {
@@ -232,6 +234,10 @@ export function PageHeader({
   readonly sub?: readonly ReactNode[];
   /** What the page is for and how it works, opened on demand. */
   readonly help?: ReactNode;
+  /** A mode's control, such as Customize, on the title line itself (VAN-5067). */
+  readonly mode?: ReactNode;
+  /** The one line of facts the page leads with, under its title. */
+  readonly line?: ReactNode;
   readonly actions?: ReactNode;
   /** What on the page waits on the reader, or that nothing does (waits.ts). */
   readonly waits?: Waits;
@@ -245,7 +251,9 @@ export function PageHeader({
         <div className="ptitle">
           {editor ?? <h1 {...(titleId ? { id: titleId } : {})}>{title}</h1>}
           {help && !editor ? <HelpPop>{help}</HelpPop> : null}
+          {mode ? <div className="pmode">{mode}</div> : null}
         </div>
+        {line ?? null}
         {parts.length ? (
           <div className="psub">
             {parts.map((s, i) => (

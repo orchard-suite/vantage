@@ -56,6 +56,7 @@ export const WIDGET_EMPTY: Readonly<Record<WidgetKind, EmptyWords>> = {
   'space-health': { what: 'How this space is going, in a word and a few lines.', start: 'Its owner writes it, or the hub drafts it from the work.', failed: again('How it is going') },
   'space-moves': { what: 'What to do first here, then what to unstick, decide, and tidy, each with the act that does it.', start: 'Shows once this space holds work, records, or goals.', failed: again('Next moves') },
   'space-pulse': { what: 'Its last two weeks in numbers: shipped, how long work takes, what is building, filed, and decided.', start: 'Shows once work here moves.', failed: again('Two weeks') },
+  'space-start': { what: 'The ways to start something new here.', start: 'Shows once this space holds work, records, or a roadmap.', failed: again('Start something new') },
   'space-under': { what: 'The departments and programs under this one, the worst first, each in a word.', start: 'Shows once a scope sits under the one this space serves.', failed: again('Under it') },
   'space-work': { what: 'The work in this space, by where it stands.', start: 'Shows once someone adds work here.', failed: again('Its work') },
   'space-goals': { what: "This space's goals for the year, each against its pace.", start: 'Shows once someone sets a goal here.', failed: again('Its goals') },

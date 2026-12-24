@@ -15,6 +15,11 @@ export const ROOM_CSS = `
 .db-page.in-space .db-from{order:0;flex:1 1 auto;flex-basis:auto;min-width:0}
 @container main (max-width:720px){.db-page.in-space .db-head{flex-wrap:wrap}}
 .room-about{padding-top:8px;border-top:1px solid var(--line)}
+.ov-line{margin:2px 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:var(--fs-m);line-height:1.45;color:var(--ink)}
+.ov-line a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
+.ov-chip{padding:1px 8px;border-radius:var(--r-xs);font-weight:var(--w-medium);color:var(--ink);background:color-mix(in srgb,var(--health-ok) 22%,var(--panel))}
+.ov-chip[data-tone=warn]{background:color-mix(in srgb,var(--health-risk) 26%,var(--panel))}
+.ov-chip[data-tone=bad]{background:color-mix(in srgb,var(--health-off) 22%,var(--panel))}
 .ov-health{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px;align-items:baseline}
 .ov-word{display:inline-flex;align-items:center;gap:8px;font:400 30px/1 var(--display);white-space:nowrap;color:var(--ink)}
 .ov-word::before{content:"";width:10px;height:10px;border-radius:var(--r-2xs);transform:rotate(45deg);background:currentColor}

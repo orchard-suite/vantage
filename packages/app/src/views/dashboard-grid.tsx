@@ -4,7 +4,8 @@
  * tight (`board-pack.ts`). A board that holds a widget that leads, as a
  * space's next moves do, sets it and each widget as wide as the board in a
  * main column, and the rest in a column beside it, as Today sets the asks
- * beside its instruments. A section is a heading across the page that
+ * beside its instruments; a wide widget after every one beside sits under
+ * both columns. A section is a heading across the page that
  * starts a board of its own under it, and folds it away; the fold is the
  * reader's, kept on this device. While the dashboard is customized, each
  * widget wears its controls, and its corner sizes it by dragging.
@@ -88,10 +89,15 @@ function Cells({ cells, slots, cell }: { readonly cells: readonly number[]; read
     return (w.kind !== 'panel' && WIDGETS[w.kind].lead === true) || slotSpan(w) === 12;
   };
   if (!cells.some((i) => slots[i]!.kind !== 'panel' && WIDGETS[slots[i]!.kind].lead)) return <div className="db-grid">{cells.map((i) => cell(i))}</div>;
+  // A wide widget placed after every one of the column beside sits under both columns, so it comes after them on a phone too.
+  const lastSide = cells.reduce((at, i, n) => (main(i) ? at : n), -1);
+  const foot = lastSide < 0 ? [] : cells.slice(lastSide + 1);
+  const cols = cells.slice(0, cells.length - foot.length);
   return (
     <div className="db-cols">
-      <div className="db-main">{cells.filter(main).map((i) => cell(i, false))}</div>
-      <div className="db-side">{cells.filter((i) => !main(i)).map((i) => cell(i, false))}</div>
+      <div className="db-main">{cols.filter(main).map((i) => cell(i, false))}</div>
+      <div className="db-side">{cols.filter((i) => !main(i)).map((i) => cell(i, false))}</div>
+      {foot.length ? <div className="db-foot">{foot.map((i) => cell(i, false))}</div> : null}
     </div>
   );
 }
