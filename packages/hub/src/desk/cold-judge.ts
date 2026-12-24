@@ -133,7 +133,8 @@ export async function coldJudge(ask: ReadAsk, model: string, what: Judged, text:
     // Not JSON, or a page with no lines named before its data: no points, which throws below.
     points = [];
   }
-  if (new Set(points.map((p) => p.n)).size < 6) throw new Error(`the judge gave no verdict on every point: ${answer.text.slice(-200)}`);
+  // The whole reply goes in the fault, so a person can read a reply the points could not be read from.
+  if (new Set(points.map((p) => p.n)).size < 6) throw new Error(`the judge gave no verdict on every point: ${JSON.stringify(answer.text)}`);
   return { ...verdictOfPoints(what, text, points), answer };
 }
 
@@ -167,6 +168,6 @@ export async function titleJudge(ask: ReadAsk, model: string, titles: readonly T
     if (!r || typeof r.pass !== 'boolean') return undefined;
     return r.pass ? { pass: true, why: 'PASS' } : { pass: false, why: typeof r.why === 'string' ? r.why : 'FAIL', rewrite: typeof r.title === 'string' ? r.title : undefined };
   });
-  if (verdicts.some((v) => !v)) throw new Error(`the judge did not judge every title: ${answer.text.slice(-200)}`);
+  if (verdicts.some((v) => !v)) throw new Error(`the judge did not judge every title: ${answer.text.slice(-200)}`, { cause: answer.text });
   return { verdicts: verdicts as TitleVerdict[], answer };
 }
