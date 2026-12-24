@@ -95,11 +95,11 @@ function Copies({ copies }: { readonly copies: readonly Copy[] }) {
   );
 }
 
-/** The pills, then a copy's source and the space it sits under, then the copies under it. */
-export function SpaceBadges({ h }: { readonly h: SpaceHead }) {
+/** The pills, then a copy's source and the space it sits under, then the copies under it; `quiet` keeps only the pills that warn, as the Overview's first screen does (VAN-5067). */
+export function SpaceBadges({ h, quiet }: { readonly h: SpaceHead; readonly quiet?: boolean }) {
   return (
     <>
-      {h.pills.map((p) => (
+      {h.pills.filter((p) => !quiet || p.warn).map((p) => (
         <span key={p.word} className={`pill${p.warn ? ' warn' : ''}`} {...(p.title ? { title: p.title } : {})}>
           {p.word}
         </span>
@@ -123,8 +123,21 @@ export function SpaceBadges({ h }: { readonly h: SpaceHead }) {
   );
 }
 
+/** Where a space sits and who can see it, as the Overview's About this page says it, above the page's own help. */
+export function SpaceAbout({ h, help }: { readonly h: SpaceHead; readonly help?: string | undefined }) {
+  const said = [h.where, ...h.pills.filter((p) => !p.warn).map((p) => p.title ?? p.word)].filter((x): x is string => !!x);
+  return (
+    <>
+      {said.map((x) => (
+        <p key={x}>{x}</p>
+      ))}
+      {help ? <p>{help}</p> : null}
+    </>
+  );
+}
+
 /** A space's header: its tile, name, and the lines under it. */
-export function SpaceHeader({ h, sub, actions, help, mode, line }: { readonly h: SpaceHead; readonly sub: readonly ReactNode[]; readonly actions?: ReactNode; readonly help?: string; readonly mode?: ReactNode; readonly line?: ReactNode }) {
+export function SpaceHeader({ h, sub, actions, help, mode, line }: { readonly h: SpaceHead; readonly sub: readonly ReactNode[]; readonly actions?: ReactNode; readonly help?: ReactNode; readonly mode?: ReactNode; readonly line?: ReactNode }) {
   return <PageHeader tile={{ form: 'space', name: h.name, slug: h.slug }} title={h.name} sub={sub} {...(actions ? { actions } : {})} {...(help ? { help } : {})} {...(mode ? { mode } : {})} {...(line ? { line } : {})} />;
 }
 
