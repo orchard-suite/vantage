@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.9.1](https://github.com/orchard-suite/vantage/compare/v8.9.0...v8.9.1) (2026-12-24)
+
+### Bug Fixes
+
+* **vantage:** drop the listen watchdog postgres 4 needs not ([704ac6e](https://github.com/orchard-suite/vantage/commit/704ac6e48a1e7e94fd673e98e6753ee5002a0ab8))
+
 ## [8.9.0](https://github.com/orchard-suite/vantage/compare/v8.8.1...v8.9.0) (2026-12-24)
 
 ### Features
