@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { firstScreenPoint, verdictOfPoints } from '../packages/hub/src/desk/cold-judge.ts';
+import { firstScreenPoint, objectsIn, verdictOfPoints } from '../packages/hub/src/desk/cold-judge.ts';
 import { within } from './cold-eval.ts';
 
 // A step of the cold reader that never ends faults its case at a deadline, never holding the eval run open.
@@ -27,5 +27,9 @@ describe('the cold reader verdict', () => {
     const before = [{ line: 'Goals', is: 'title' }, { line: '0 goals for 2026', is: 'facts' }, { line: '[Whose goals Commerce] 2025 2026', is: 'controls' }] as const;
     expect(firstScreenPoint(page, before).met).toBe(true);
     expect(firstScreenPoint(page, [...before, { line: '[All goals] (box: Add a filter)', is: 'controls' }])).toEqual({ n: 5, met: false, words: ['[All goals] (box: Add a filter)'] });
+  });
+
+  test('a judge that corrects itself is read by its last answer', () => {
+    expect(objectsIn('{"points": [{"n": 1}]} Wait, I left one out: {"points": [{"n": 1}, {"n": "2 {"}]}').at(-1)).toEqual({ points: [{ n: 1 }, { n: '2 {' }] });
   });
 });
