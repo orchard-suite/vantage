@@ -4744,8 +4744,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   refused (403).
   A plan's zoom (`web/sprint-page.ts`) stands its work in five groups
   read by the same rule as Orchestrate's counts
-  (`tracking/plan-measures.ts`): needs you, building, ready, waiting,
-  shipped. A draft is its planning board, a running plan its console,
+  (`tracking/plan-measures.ts`): needs you (the reader's own move, an
+  answer, a review, or an approval, by the fold the Inbox reads),
+  building (a builder or a person on it), ready (nothing holds it and
+  nobody is on it, paused included), waiting (on other work or on
+  someone else's answer), and shipped. A draft is its planning board, a running plan its console,
   each row with the one act that moves it (Answer, Open run, Start). Its
   forecast warns and never holds: the likely day its open work ends at
   the plan's pace, its longest line of waits inside it, and the

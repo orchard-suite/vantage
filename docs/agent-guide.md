@@ -8476,8 +8476,9 @@ holds work or plans already gets none.
   running]`. Only a person stops a plan or starts it again; an agent
   working by itself is refused (403).
 - A plan's page stands its work in five groups, by the rule
-  Orchestrate counts with: needs you, building, ready, waiting,
-  shipped. Its forecast warns and never holds a start: the likely day
+  Orchestrate counts with: needs you (the reader's own move: an
+  answer, a review, an approval), building, ready, waiting (on other
+  work or on someone else's answer), and shipped. Its forecast warns and never holds a start: the likely day
   its open work ends at the plan's pace, its longest line of waits,
   and the questions it likely asks. A closed plan shows its review,
   read from history: what it held when it started, what joined and
