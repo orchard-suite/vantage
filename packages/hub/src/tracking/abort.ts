@@ -7,15 +7,19 @@
  * A person's abort is also a pause (VAN-3211): every open order that
  * carries the item holds it until they start it again, written before
  * the abort so the order never starts it again in between.
+ * An abort of a running sprint is its Stop (plan-stop.ts): every open item
+ * of it pauses, and each run on one is aborted with the same why.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
-import { findItem, requireAuthor } from './access.ts';
+import { findItem, requireAuthor, type Found } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { claimHolds, holderLabel } from './liveness.ts';
 import { NOTE_MAX } from './state.ts';
 import { pauseInOrders } from './start.ts';
+import { isPlan } from './plans.ts';
+import { pausePlan } from './plan-stop.ts';
 import { actorOf, commit, repeat, type WriteAnswer } from './write.ts';
 
 export async function abort(ctx: AppContext, p: Principal, ref: string, why: string, key: string | undefined): Promise<WriteAnswer> {
@@ -25,6 +29,7 @@ export async function abort(ctx: AppContext, p: Principal, ref: string, why: str
   if (!note) throw badRequest('an abort says why: send the reason as its text');
   if (note.length > NOTE_MAX) throw badRequest(`why is at most ${NOTE_MAX} characters`);
   const f = await findItem(ctx, p, ref);
+  if (isPlan(f.kind.definition)) return stopPlan(ctx, p, f, note, key);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const named = (x: Parameters<typeof namedBy>[1]) => namedBy(f.kind.definition, x, members);
   const open = f.item.class !== 'done' && f.item.class !== 'parked';
@@ -37,4 +42,17 @@ export async function abort(ctx: AppContext, p: Principal, ref: string, why: str
     if (c.userId !== p.userId) requireAuthor(f);
     return { events: [{ id: s.id, data: { type: 'released', userId: c.userId, how: 'stopped', run: c.run, note } }], line: `${s.key}: the run of ${await holderLabel(tx, c)} is aborted, and the item is free.${held}`, key: s.key, named };
   });
+}
+
+/** A running sprint's Stop: it pauses all its open work, and aborts each builder's run on it. */
+async function stopPlan(ctx: AppContext, p: Principal, f: Found, note: string, key: string | undefined): Promise<WriteAnswer> {
+  requireAuthor(f);
+  const { open, claimed } = await pausePlan(ctx, p, f, true);
+  let stopped = 0;
+  for (const k of claimed) {
+    const a = await abort(ctx, p, k, note, key ? `${key}:${k}` : undefined).catch((err: unknown) => (ctx.log.info('plan.stop.abort', { item: k, error: err as Error }), undefined));
+    if (a?.status === 'done') stopped++;
+  }
+  const builders = stopped ? `${stopped === 1 ? 'One builder stopped' : `${stopped} builders stopped`}, its work so far kept. ` : '';
+  return { status: 'done', line: `${f.item.key} (${f.item.title}) is stopped. ${builders}Its ${open} open ${open === 1 ? 'item is' : 'items are'} paused, and start again when you start the sprint again.`, key: f.item.key };
 }

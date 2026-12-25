@@ -19,7 +19,9 @@
  * no builder holds, and its order starts it. A start of anything else opens
  * an order for it alone. Either way the order is told what the person
  * said (order-lists.ts): started past its wait, or no longer paused. A
- * person's abort pauses it in every open order that carries it.
+ * person's abort pauses it in every open order that carries it. A start of
+ * a running sprint is its Start again: every open item of it is no longer
+ * paused (plan-stop.ts).
  */
 import { orderTitle } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
@@ -29,7 +31,9 @@ import { maybe } from '../db/db.ts';
 import { badRequest, HttpError } from '../http.ts';
 import { money } from '../web/spend-words.ts';
 import { itemUrl } from '../web/work-views.ts';
-import { findItem, type Found } from './access.ts';
+import { findItem, requireAuthor, type Found } from './access.ts';
+import { isPlan } from './plans.ts';
+import { pausePlan } from './plan-stop.ts';
 import { standings, type Standing } from './budget.ts';
 import { itemTransaction } from './feed.ts';
 import { inPersonsConversation } from './filing.ts';
@@ -184,6 +188,11 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
+  if (isPlan(f.kind.definition)) {
+    requireAuthor(f);
+    const { open } = await pausePlan(ctx, p, f, false);
+    return { status: 'done', line: `${f.item.key} (${f.item.title}) starts again: its ${open} open ${open === 1 ? 'item' : 'items'} are no longer paused, and each starts in the sprint's order as builders free`, key: f.item.key };
+  }
   const a = await startAnswer(ctx, p, f);
   const s = f.item;
   if (!a.can) return { status: 'unchanged', line: `unchanged: ${a.not}`, key: s.key };

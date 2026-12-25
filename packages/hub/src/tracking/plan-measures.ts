@@ -33,19 +33,25 @@ const HELD_OUTSIDE = `(${DATE_WAIT} or exists (select 1 from ${WAIT_LINKS} l whe
 
 const count = (n: string | number | null): number => Number(n ?? 0);
 
+/** Each open item a builder takes in the plans `plans` picks (aliased `p`), with where it stands: one rule for every count of stands. */
+const standsOf = (plans: string): string => `select id, key, org_id,
+       case when working then 'working' when asked then 'asked' when blocked and outside then 'held_outside' when blocked then 'held_plan' when unclaimed then 'free' else 'quiet' end as stands
+  from (select i.id, i.key, i.org_id, ${ASKED} as asked, ${UNCLAIMED} as unclaimed, ${WAITS} as blocked, ${HELD_OUTSIDE} as outside,
+               exists (select 1 from item_links ol join items o on o.id = ol.item_id join item_kinds ok on ok.id = o.kind_id join items g on g.id = i.id
+                        where ol.rel = 'waits-on' and ol.target = p.id and ok.root = 'order' and o.class = 'in-progress' and ${AT_WORK}) as working
+          from items i join item_kinds k on k.id = i.kind_id join items p on p.id = i.plan_id join item_kinds pk on pk.id = p.kind_id
+         where pk.root = 'plan' and ${plans} and i.class not in ('done', 'parked')
+           and coalesce(k.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]::text[])) x`;
+
+/** Where each open item a builder takes in one plan stands, by its key, by the same rule the telemetry counts with. */
+export async function planGroups(db: Db, planId: string): Promise<Map<string, PlanStand>> {
+  const rows = await db.query<{ key: string; stands: PlanStand }>(`select key, stands from (${standsOf('p.id = $1')}) s`, [planId]);
+  return new Map(rows.map((r) => [r.key, r.stands]));
+}
+
 /** The measures behind the plan telemetry, one row for each organization with an open plan. */
 export async function planMeasures(db: Db): Promise<PlanMeasure[]> {
-  const stands = await db.query<{ org: string; stands: PlanStand; n: string | number }>(
-    `with open as (select i.org_id, ${ASKED} as asked, ${UNCLAIMED} as unclaimed, ${WAITS} as blocked, ${HELD_OUTSIDE} as outside,
-            exists (select 1 from item_links ol join items o on o.id = ol.item_id join item_kinds ok on ok.id = o.kind_id join items g on g.id = i.id
-                     where ol.rel = 'waits-on' and ol.target = p.id and ok.root = 'order' and o.class = 'in-progress' and ${AT_WORK}) as working
-       from items i join item_kinds k on k.id = i.kind_id join items p on p.id = i.plan_id join item_kinds pk on pk.id = p.kind_id
-      where pk.root = 'plan' and p.class = 'in-progress' and i.class not in ('done', 'parked')
-        and coalesce(k.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]::text[]))
-     select org_id as org, count(*) as n,
-            case when working then 'working' when asked then 'asked' when blocked and outside then 'held_outside' when blocked then 'held_plan' when unclaimed then 'free' else 'quiet' end as stands
-       from open group by 1, 3`,
-  );
+  const stands = await db.query<{ org: string; stands: PlanStand; n: string | number }>(`select org_id as org, count(*) as n, stands from (${standsOf("p.class = 'in-progress'")}) s group by 1, 3`);
   // Each wait the hub wrote counts once, however often it wrote it: kept while no one took it away.
   const waits = await db.query<{ org: string; kept: string | number; removed: string | number }>(
     `with wrote as (select distinct i.org_id, h.item_id, h.data ->> 'target' as target
