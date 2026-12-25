@@ -104,7 +104,13 @@ export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
     if (!ws) throw new HttpError(404, `no space ${c.req.param('workspace')} that you may see`);
     const asked = modeOf(c.req.query('mode'));
     // A person's own space has their own, on the rail.
-    if (isMine(ws, p.userId)) return c.redirect(mapHref(undefined, asked));
+    if (isMine(ws, p.userId)) {
+      // The zoom, the look, and the stop asked for come along.
+      const q = new URL(c.req.url).searchParams;
+      q.delete('mode');
+      const to = mapHref(undefined, asked);
+      return c.redirect(q.size ? `${to}${to.includes('?') ? '&' : '?'}${q.toString()}` : to);
+    }
     if (ws.kind === 'personal') throw new HttpError(404, "a person's Orchestrate is their own");
     if (ws.kind === 'area') throw new HttpError(404, 'an area has no Orchestrate of its own; open its space');
     const name = spaceName(ws, p.userId);

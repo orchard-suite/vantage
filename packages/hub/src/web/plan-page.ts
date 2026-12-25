@@ -77,6 +77,8 @@ export interface PlanPageModel {
   readonly moves: readonly PlanMove[];
   /** The plan's item page, where its name, goal, dates, and cadence are edited. */
   readonly edit: string;
+  /** Orchestrate zoomed to it: the board its move sheet reads, so Stop, Swap, and Shelf ask the same way from either page. */
+  readonly board: string;
   /** Its graph in one line: how many start at once, how many wait, and how many of those on work outside it. */
   readonly graph?: string;
   /** The reader may have it worked out again: the hub's pass, and the planner job's read. */
@@ -268,6 +270,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     ...(author && state !== 'closed' ? { again: true as const } : {}),
     moves,
     edit: `${itemUrl(space.slug, item.key)}?as=item`,
+    board: `/w/${encodeURIComponent(space.slug)}/orchestrate?at=${encodeURIComponent(item.key)}`,
     ...(adds ? { adds: adds.address } : {}),
     fills: author && (state === 'draft' || (state === 'running' && own)),
     backlog: { total: count?.n ?? 0, rows: await rowsOf(ctx, p, backlog, backlogNeeds) },
