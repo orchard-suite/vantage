@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.23.1](https://github.com/orchard-suite/vantage/compare/v8.23.0...v8.23.1) (2026-12-25)
+
+### Bug Fixes
+
+* **vantage:** needs you is the reader's own move ([b908d5a](https://github.com/orchard-suite/vantage/commit/b908d5a101e1171c6bc931f01667109fa4bf03bd))
+
 ## [8.23.0](https://github.com/orchard-suite/vantage/compare/v8.22.3...v8.23.0) (2026-12-25)
 
 ### Features
