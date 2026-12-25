@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.26.2](https://github.com/orchard-suite/vantage/compare/v8.26.1...v8.26.2) (2026-12-25)
+
+### Bug Fixes
+
+* **vantage:** a machine's chat reads the page too ([4c49933](https://github.com/orchard-suite/vantage/commit/4c499335bb467d5bd7d6fda759fb26372e077216))
+* **vantage:** a step says how, and its card shows it ([c580dc1](https://github.com/orchard-suite/vantage/commit/c580dc135a5b35cedf3e44329c720ce12677f388))
+
 ## [8.26.1](https://github.com/orchard-suite/vantage/compare/v8.26.0...v8.26.1) (2026-12-25)
 
 ### Bug Fixes
