@@ -122,7 +122,7 @@ function Fold({ b, f, depth }: { readonly b: Board; readonly f: ZoomFold; readon
           const n = g === 'shipped' ? c.shipped : c[g];
           return (
             <span key={g} className={`ct${n ? '' : ' z'}`} style={{ '--c': color(g) } as React.CSSProperties} title={GROUP_WORD[g]}>
-              {n === undefined ? '–' : n || '·'}
+              {n === undefined ? '-' : n || '·'}
             </span>
           );
         })}

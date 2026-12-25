@@ -20,7 +20,7 @@ export function Cts({ c }: { readonly c: Counts }) {
         const n = g === 'shipped' ? c.shipped : c[g];
         return (
           <span key={g} className={`ct${n ? '' : ' z'}`} style={{ '--c': color(g) } as React.CSSProperties} title={GROUP_WORD[g]}>
-            {n === undefined ? '–' : n || '·'}
+            {n === undefined ? '-' : n || '·'}
           </span>
         );
       })}
@@ -156,7 +156,7 @@ export function EpicLine({ b, e, program }: { readonly b: Board; readonly e: Epi
   );
   return (
     <div className="oz-el">
-      <span className={`num${e.ord ? '' : ' off'}`}>{e.ord ?? '–'}</span>
+      <span className={`num${e.ord ? '' : ' off'}`}>{e.ord ?? '-'}</span>
       <a className="nm" href={hrefTo(b.m, { at: e.stream.key })}>
         {e.stream.short ?? e.stream.title}
         {program ? <small>{e.program.name}</small> : null}
