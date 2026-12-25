@@ -19,6 +19,9 @@ import { likelyDay, questionsLikely, workdays, type Fit } from '../tracking/plan
 import { planReview, type PlanReview, type ReviewWork } from '../tracking/plan-review.ts';
 import { nextDates, nextName } from '../tracking/plan-run.ts';
 import { itemUrl } from './work-views.ts';
+import { asksOf, waitingOnMe } from '../tracking/mine.ts';
+import { questionFor } from '../tracking/questions.ts';
+import type { Question } from '../tracking/state.ts';
 import { listOf } from '../tracking/order-lists.ts';
 import { NOT_BUILDERS } from '../tracking/order-items.ts';
 import { OPEN_ORDER } from '../tracking/order-measures.ts';
@@ -91,7 +94,10 @@ export interface SprintSource {
 /** A label's text, trimmed; none when it is empty or no text. */
 const label = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const nameOf = (w: Who | undefined): string | undefined => (w === undefined ? undefined : typeof w === 'string' ? w : w.name);
-const STAND_GROUP: Readonly<Record<PlanStand, WorkGroup>> = { working: 'building', asked: 'you', held_outside: 'waiting', held_plan: 'waiting', free: 'ready', quiet: 'building' };
+/** The most of the reader's own moves read for one sprint. */
+const YOURS_MAX = 500;
+
+const STAND_GROUP: Readonly<Record<PlanStand, WorkGroup>> = { working: 'building', asked: 'waiting', held_outside: 'waiting', held_plan: 'waiting', free: 'ready', quiet: 'building' };
 
 /** The most items in one line of waits among the open rows, each counted once: a row that waits on nothing is a line of one. */
 export function longestLine(rows: readonly PlanRow[]): number {
@@ -122,8 +128,11 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
     : [];
   const paused = order ? listOf(order.labels, 'paused') : new Set<string>();
   const keys = src.map((s) => s.row.key);
-  const extra = await ctx.dbRead.query<{ key: string; asks: string | null; claimed: string | null; epic: string | null }>(
-    `select i.key, i.questions -> 0 ->> 'text' as asks, (select e.title from items e where e.id = i.parent_id) as epic,
+  // Needs you is the reader's own move, by the one fold that says who moves next: the same the Inbox and Orchestrate read.
+  const mine = state === 'closed' ? undefined : await waitingOnMe(ctx, p, YOURS_MAX);
+  const yours = new Set(mine ? asksOf(mine) : []);
+  const extra = await ctx.dbRead.query<{ key: string; questions: Question[]; claimed: string | null; epic: string | null }>(
+    `select i.key, i.questions, (select e.title from items e where e.id = i.parent_id) as epic,
             (select max(e.at)::text from item_events e where e.type = 'claimed' and e.item_id = i.id) as claimed
        from items i where i.org_id = $1 and i.key = any($2::text[])`,
     [p.orgId, keys],
@@ -147,11 +156,17 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
       continue;
     }
     const stand = own ? undefined : stands.get(r.key);
-    const group: WorkGroup = own
-      ? x?.asks ? 'you' : r.starts === 'waits' ? 'waiting' : s.ownerUser === p.userId ? 'you' : s.class === 'in-progress' ? 'building' : 'ready'
-      : stand ? STAND_GROUP[stand] : 'ready';
+    const asked = (x?.questions ?? []).length > 0;
+    const group: WorkGroup = yours.has(r.key)
+      ? 'you'
+      : own
+        ? r.starts === 'waits' || asked ? 'waiting' : s.class === 'in-progress' ? 'building' : 'ready'
+        : stand ? STAND_GROUP[stand] : 'ready';
     if (group === 'you') {
-      rows.push({ ...r, group, note: x?.asks ? `Asks: ${x.asks}` : 'Yours to do', act: x?.asks ? 'answer' : 'open' });
+      const why = mine?.why[r.key] ?? [];
+      const q = x && why.includes('answer its question') ? questionFor(x, p) : undefined;
+      const note = q ? `Asks: ${q.text}` : mine?.approvals.includes(r.key) ? 'Waits on your approval' : why.length ? `Your move: ${why.join(', ')}` : 'Your move';
+      rows.push({ ...r, group, note, act: q ? 'answer' : 'open' });
     } else if (group === 'building') {
       if (own) rows.push({ ...r, group, note: `${nameOf(r.owner) ?? 'Someone'} has it`, act: 'open' });
       else {
@@ -160,7 +175,8 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
         rows.push({ ...r, group, note: stand === 'quiet' ? `Builder ${builder} · quiet, nobody at it now` : `Builder ${builder}${since ? ` · on it ${minutesText(since)}` : ''}`, act: 'open' });
       }
     } else if (group === 'waiting') {
-      rows.push({ ...r, group, note: waits.length ? `Waits on ${waits.slice(0, 3).join(', ')}${waits.length > 3 ? ` and ${waits.length - 3} more` : ''}` : 'Waits on its start day' });
+      const note = waits.length ? `Waits on ${waits.slice(0, 3).join(', ')}${waits.length > 3 ? ` and ${waits.length - 3} more` : ''}` : asked ? 'Waits on an answer from someone else' : 'Waits on its start day';
+      rows.push({ ...r, group, note });
     } else {
       const isPaused = paused.has(r.key);
       const note = isPaused ? 'Paused: starts when you start it' : own ? (r.owner ? `${nameOf(r.owner)}'s` : 'Nobody has it') : freeLine;
