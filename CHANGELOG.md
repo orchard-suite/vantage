@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.27.1](https://github.com/orchard-suite/vantage/compare/v8.27.0...v8.27.1) (2026-12-25)
+
+### Bug Fixes
+
+* **vantage:** a space's own kind names first ([47c8bfc](https://github.com/orchard-suite/vantage/commit/47c8bfce6f6d2b724b62fce2c1a24c1116f50d36))
+
 ## [8.27.0](https://github.com/orchard-suite/vantage/compare/v8.26.2...v8.27.0) (2026-12-25)
 
 ### Features
