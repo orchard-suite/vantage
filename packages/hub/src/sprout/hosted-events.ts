@@ -16,7 +16,7 @@ import { servedAs } from './attachments.ts';
 import type { EventBody } from './contract.ts';
 import { sharedFilePath } from './hosted-words.ts';
 
-type Shows = Extract<HostEvent, { kind: 'tool.started' | 'tool.ended' | 'todos' | 'suggestion' | 'task.started' | 'task.ended' | 'compacted' | 'limits' }>;
+export type Shows = Extract<HostEvent, { kind: 'tool.started' | 'tool.ended' | 'todos' | 'suggestion' | 'task.started' | 'task.ended' | 'compacted' | 'limits' }>;
 
 const SHOWS: ReadonlySet<string> = new Set<Shows['kind']>(['tool.started', 'tool.ended', 'todos', 'suggestion', 'task.started', 'task.ended', 'compacted', 'limits']);
 
