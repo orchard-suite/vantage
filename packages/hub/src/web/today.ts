@@ -16,6 +16,7 @@ import { agentsToday, goalsToday, memo, programsToday, readSlot, shippedToday, t
 import { spaceName } from './library.ts';
 import { homeTabs } from '../dashboards/tabs.ts';
 import type { TodayModel } from './today-model.ts';
+import { todaySprints } from './sprint-lines.ts';
 
 export interface TodayRead {
   readonly workspaces: readonly AccessibleWorkspace[];
@@ -31,8 +32,8 @@ export async function todayModel(ctx: AppContext, p: Principal, i: TodayRead): P
   const inbox = Promise.resolve({ desk, mine });
   const env: WidgetEnv = { ctx, p, inbox: () => inbox, day: dayOf(), once: memo() };
   const picks = todayPicks(i.widgets, facts);
-  const [widgets, goals, shipped, agents, programs, tabs] = await Promise.all([Promise.all(picks.map((k) => readSlot(env, k))), goalsToday(env), shippedToday(env), agentsToday(env), programsToday(env), homeTabs(ctx, p, i.workspaces, i.hiddenTabs)]);
+  const [widgets, goals, shipped, agents, programs, tabs, sprints] = await Promise.all([Promise.all(picks.map((k) => readSlot(env, k))), goalsToday(env), shippedToday(env), agentsToday(env), programsToday(env), homeTabs(ctx, p, i.workspaces, i.hiddenTabs), todaySprints(ctx, p, (s) => names.get(s) ?? s, env.day)]);
   const counts = { asks: desk.counts.all, upkeep: desk.counts.check, shipped: shipped.length, behind: goals.rows.filter((g) => g.behind).length, goals: goals.rows.length, stopped: agents.failed + agents.stopped, risk: programs.filter((x) => x.grade !== 'on track').length };
   ctx.log.debug('today.render', { userId: p.userId, asks: counts.asks, widgets: widgets.length, goals: counts.goals, shipped: counts.shipped });
-  return { at: new Date().toISOString(), counts, widgets, hidden: i.widgets.hidden, notYet: notYet(i.widgets, facts), shown: i.widgets.shown, tabs };
+  return { at: new Date().toISOString(), counts, widgets, hidden: i.widgets.hidden, notYet: notYet(i.widgets, facts), shown: i.widgets.shown, tabs, ...(sprints ? { sprints } : {}) };
 }

@@ -39,7 +39,7 @@ import { actorOf, repeat, type WriteAnswer } from './write.ts';
 import { queuePlanLook } from '../jobs/plan-queue.ts';
 
 const OPEN = "not in ('done', 'parked')";
-const PRIORITIES = ['highest', 'high', 'medium', 'low', 'lowest'];
+export const PRIORITIES = ['highest', 'high', 'medium', 'low', 'lowest'];
 /** Where work with no priority sorts: with medium. */
 const NO_PRIORITY = 2;
 

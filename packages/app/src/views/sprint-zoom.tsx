@@ -3,9 +3,9 @@
  * sprint-page.ts read it): its header, then the face its state draws in
  * place. A draft is its planning board, a running sprint its console in
  * the five groups, a closed one its review. Orchestrate mounts it under
- * its level lines; the page's own tray is the page's. A Stop or a Swap
- * asks first on a sheet: the page hands `ask` to open its own move sheet in
- * its tray, which also shelves a draft, else it draws under the header.
+ * its level lines; the page's own tray is the page's. A Stop, a Swap, or
+ * a draft's Shelf asks first on Orchestrate's one move sheet: Orchestrate
+ * draws it in its tray's place, and the sprint's own page under the header.
  */
 import { useState, type ReactNode } from "react";
 import type { ViewOf } from "../../../hub/src/web/views.ts";
@@ -14,31 +14,31 @@ import { WriteError } from "../kit/controls.tsx";
 import { dock } from "../frame/dock-store.ts";
 import { GroupBar } from "./work-groups.tsx";
 import { SprintBoard, addFieldId } from "./sprint-board.tsx";
-import {
-  SprintConsole,
-  SprintSheet,
-  type SheetKind,
-} from "./sprint-console.tsx";
+import { SprintConsole } from "./sprint-console.tsx";
+import { SheetAt } from "./orchestrate-sheet.tsx";
+import type { SheetAsk } from "./orchestrate-acts.tsx";
 import { SprintReview } from "./sprint-review.tsx";
 
 type Plan = ViewOf<"plan">;
 
-/** The page's own move sheet, opened for this sprint: its Stop, its Swap, or a draft's Shelf. */
-export type AskSheet = (kind: SheetKind | "shelf") => void;
+type SheetKind = SheetAsk["kind"];
+
+/** The move sheet, opened for this sprint: its Stop, its Swap, or a draft's Shelf. */
+export type AskSheet = (kind: SheetKind) => void;
 
 function Head({
   m,
   sheet,
-  shelf,
 }: {
   readonly m: Plan;
-  readonly sheet: (k: SheetKind) => void;
-  readonly shelf?: (() => void) | undefined;
+  readonly sheet: AskSheet;
 }) {
   const w = useWrite();
+  const [hid, setHid] = useState(false);
   const s = m.sprint;
   const h = s.head;
   const r = s.review;
+  const warn = m.state === "draft" && !hid ? s.shippedAsDraft : undefined;
   const tag =
     m.state === "draft"
       ? "draft"
@@ -51,11 +51,13 @@ function Head({
     m.space,
     m.dates,
     m.state === "running" ? h.day : undefined,
-    r ? `closed ${r.closed}${r.byHub ? " by the hub" : ""}` : undefined,
+    r ? `closed ${r.closed}${r.byHub ? " by the hub" : r.byYou ? " by you" : ""}` : undefined,
   ]
     .filter(Boolean)
     .join(" · ");
-  const fc = r
+  const fc = r?.never
+    ? "It never ran: nothing was promised, so nothing counts as shipped by it"
+    : r
     ? [
         r.lastShipped
           ? `last item shipped ${r.lastShipped}`
@@ -103,9 +105,9 @@ function Head({
           Draft it with Sprout
         </button>,
       );
-    if (shelf && m.moves.includes("close"))
+    if (m.moves.includes("close"))
       acts.push(
-        <button key="shelf" type="button" className="btn" onClick={shelf}>
+        <button key="shelf" type="button" className="btn" onClick={() => sheet("shelf")}>
           Shelf
         </button>,
       );
@@ -183,8 +185,13 @@ function Head({
       {fc && !h.stopped ? <div className="fc">{fc}</div> : null}
       {r ? (
         <div className="sz-nums">
-          {(
-            [
+          {(r.never
+            ? ([
+                [0, "promised at the start"],
+                [r.shipped, "shipped outside it, while a draft"],
+                [r.work.length - r.shipped, "still in progress, outside any sprint"],
+              ] as const)
+            : ([
               [r.promised, "promised at the start"],
               [r.added, "added"],
               [r.removed, "removed"],
@@ -193,7 +200,7 @@ function Head({
                 r.moved,
                 r.next ? `moved to ${r.next}` : "moved to the next sprint",
               ],
-            ] as const
+            ] as const)
           ).map(([n, t]) => (
             <div key={t}>
               <b>{n}</b>
@@ -204,6 +211,32 @@ function Head({
       ) : (
         <GroupBar counts={h.counts} />
       )}
+      {warn ? (
+        <div className="sz-warn" role="status">
+          <span>
+            <b>
+              {warn.shipped} of {warn.of} shipped
+            </b>{" "}
+            while a draft. {warn.left}
+          </span>
+          <span className="sp" />
+          {m.moves.includes("close") ? (
+            <button
+              type="button"
+              className="btn sm"
+              disabled={w.busy}
+              onClick={() =>
+                void w.run("POST", `/api/v1/items/${encodeURIComponent(m.key)}/move`, { to: "closed" })
+              }
+            >
+              Close it
+            </button>
+          ) : null}
+          <button type="button" className="sz-x" aria-label="Hide this" onClick={() => setHid(true)}>
+            ✕
+          </button>
+        </div>
+      ) : null}
       {m.goal && m.state === "draft" ? (
         <div className="goal">Goal: {m.goal}</div>
       ) : null}
@@ -213,21 +246,21 @@ function Head({
   );
 }
 
-/** The sprint's zoom: what Orchestrate mounts for a plan, below its level lines. */
+/** The sprint's zoom: what Orchestrate mounts for a plan, below its level lines, with its sheet in the tray's place. */
 export function SprintZoom({
   plan: m,
   ask,
+  sheet,
 }: {
   readonly plan: Plan;
-  readonly ask?: AskSheet;
+  readonly ask: AskSheet;
+  /** The move sheet, when the page draws it under the header. */
+  readonly sheet?: ReactNode;
 }) {
-  const [inline, setInline] = useState<SheetKind | null>(null);
-  const close = (): void => setInline(null);
-  const sheet = (k: SheetKind): void => (ask ? ask(k) : setInline(k));
   return (
     <div className="sz">
-      <Head m={m} sheet={sheet} shelf={ask ? () => ask("shelf") : undefined} />
-      {inline ? <SprintSheet m={m} kind={inline} close={close} /> : null}
+      <Head m={m} sheet={ask} />
+      {sheet}
       {m.state === "draft" ? (
         <SprintBoard m={m} />
       ) : m.state === "running" ? (
@@ -239,7 +272,14 @@ export function SprintZoom({
   );
 }
 
-/** A plan's page outside Orchestrate draws the same zoom. */
+/** A plan's page outside Orchestrate draws the same zoom, and Orchestrate's one move sheet under its header. */
 export function SprintPage({ view }: { readonly view: Plan }) {
-  return <SprintZoom plan={view} />;
+  const [kind, setKind] = useState<SheetKind | null>(null);
+  return (
+    <SprintZoom
+      plan={view}
+      ask={setKind}
+      sheet={kind ? <SheetAt key={kind} board={view.board} ask={{ kind, on: "sprint", key: view.key }} close={() => setKind(null)} /> : null}
+    />
+  );
 }

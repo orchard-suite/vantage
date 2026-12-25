@@ -37,6 +37,8 @@ export const LIST_CSS = `
 .ls-gh .ring,.bd-h .ring{width:14px;height:14px}
 .ls-say-d{margin:0;color:var(--muted);line-height:1.45;text-wrap:pretty}
 .ls-ga{margin-left:auto;color:var(--accent-ink);font-size:var(--fs-s)}
+.ls-go{font-size:var(--fs-s);color:var(--accent-ink);text-decoration:none;white-space:nowrap}.ls-ga+.ls-go{margin-left:0}.ls-gt>.ls-go:not(.ls-ga+.ls-go){margin-left:auto}
+.ls-gt b.you{color:var(--group-you)}
 .ls-lbl{font:var(--w-strong) var(--fs-xs) var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
 .ls-lbl.leaf{color:var(--leaf)}
 .ls-gu{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:10px 14px;background:var(--sunken);border-bottom:1px solid var(--line)}
@@ -168,6 +170,7 @@ export const LIST_CSS = `
 .wk-say{margin:0;color:var(--ink2)}
 .ls-more{grid-column:1/-1;display:block;padding:9px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-s);text-align:center;text-decoration:none}
 .ls-more:hover{background:var(--hover);color:var(--ink)}
+.ls-cap{width:100%;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:var(--fs-s);text-align:left;cursor:pointer}
 .ls-add{grid-column:1/-1;justify-self:start;display:flex;align-items:center;gap:6px;margin:4px 8px 8px;color:var(--muted)}
 .peek-b .nw-acts{counter-reset:mv}
 .peek-b .nw-acts>button:not([disabled]){counter-increment:mv}

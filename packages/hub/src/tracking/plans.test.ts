@@ -14,6 +14,7 @@ import { move, put } from './write.ts';
 import { orderPass } from './order-check.ts';
 import { endPlans } from './plan-run.ts';
 import { hubOrder, ranksFor, type Ranked } from './plan-graph.ts';
+import { planReview } from './plan-review.ts';
 import { planMeasures } from './plan-measures.ts';
 import { buildersAtWork } from './fuse.ts';
 import { link } from './link-write.ts';
@@ -276,6 +277,23 @@ describe('a plan', () => {
     await move(ctx, w.p, next, { to: 'running' }, 'run-3');
     await pass();
     expect((await ordersOf(next)).map((o) => o.state).sort()).toEqual(['open', 'stopped']);
+  });
+
+  test('a draft closed without running leaves its work in progress outside any sprint, hands on what never started, and its review says it never ran', async () => {
+    const w = await seeded();
+    const ctx = w.t.ctx;
+    const next = (await put(ctx, w.p, { kind: `${w.own.slug}/plans`, title: 'Sprint 2' }, 'plan-2')).key;
+    for (const k of [w.one, w.two, w.three]) await put(ctx, w.p, { item: k, plan: w.plan }, `in-${k}`);
+    await move(ctx, w.p, w.one, { to: 'doing' }, 'start-one');
+    await move(ctx, w.p, w.three, { to: 'done' }, 'done-three');
+    await move(ctx, w.p, w.plan, { to: 'closed' }, 'close');
+    await orderPass(ctx, w.p.orgId);
+    expect(await ctx.db.query('select plan_id, class from items where key = $1', [w.one])).toEqual([{ plan_id: null, class: 'in-progress' }]);
+    expect(await w.inPlan(next)).toEqual([w.two]);
+    const id = (await findItem(ctx, w.p, w.plan)).item.id;
+    const review = await planReview(ctx.db, id);
+    const keyOf = new Map(await Promise.all([w.one, w.three].map(async (k) => [(await findItem(ctx, w.p, k)).item.id, k] as const)));
+    expect([review?.never, review?.promised, review?.work.map((x) => [keyOf.get(x.id), x.outcome])]).toEqual([true, 0, [[w.one, 'open'], [w.three, 'shipped']]]);
   });
 
   test('a sprint closes itself the day after its end, and its cadence makes the next sprint, dated after it, with what was left', async () => {

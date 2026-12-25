@@ -59,7 +59,7 @@ function part<K extends SpaceKind>(slice: (r: SpaceRead) => Exclude<WidgetData[K
 }
 
 export const SPACE_READS: { readonly [K in SpaceKind]: Read<K> } = {
-  'space-health': part(({ space, facts }) => ({ space, health: facts.health })),
+  'space-health': part(({ space, facts }) => ({ space, health: facts.health, ...(facts.sprints ? { sprints: facts.sprints } : {}) })),
   'space-moves': part(({ space, facts }) => ({ space, moves: facts.moves })),
   'space-pulse': part(({ space, facts }) => ({ space, pulse: facts.pulse })),
   'space-under': part(({ space, facts }) => ({ space, ...(facts.under ? { under: facts.under } : {}) })),
@@ -68,7 +68,7 @@ export const SPACE_READS: { readonly [K in SpaceKind]: Read<K> } = {
   'space-decided': part(({ space, facts: { room } }) => ({ space, room: { decided: room.decided, decidedTotal: room.decidedTotal, accepted: room.accepted, proposed: room.proposed, ruling: room.ruling, latest: room.latest } })),
   'space-incoming': part(({ space, facts: { room } }) => ({ space, room: { incoming: room.incoming, incomingTotal: room.incomingTotal } })),
   'space-lead': part(({ space, facts: { room } }) => ({ space, room: room.lead ? { lead: room.lead } : {} })),
-  'space-next': part(({ space, facts: { room, hasWork, lineup, elsewhere } }) => ({ space, hasWork, ...(lineup ? { lineup } : {}), ...(elsewhere ? { elsewhere } : {}), room: { next: room.next, nextTotal: room.nextTotal, ordered: room.ordered, ...(room.review ? { review: room.review } : {}) } })),
+  'space-next': part(({ space, facts: { room, hasWork, lineup, sprintLineup, elsewhere } }) => ({ space, hasWork, ...(lineup ? { lineup } : {}), ...(sprintLineup ? { sprintLineup } : {}), ...(elsewhere ? { elsewhere } : {}), room: { next: room.next, nextTotal: room.nextTotal, ordered: room.ordered, ...(room.review ? { review: room.review } : {}) } })),
   'space-agents': part(({ space, facts: { room, hasWork } }) => ({ space, hasWork, room: { agents: room.agents } })),
   'space-orders': part(({ space, facts }) => ({ space, orders: facts.orders })),
   'space-start': part(({ space, facts }) => ({ space, start: facts.moves.start })),

@@ -10,14 +10,14 @@
  * its day comes or its item ends, and its owner starts it.
  */
 import { WriteError } from '../kit/controls.tsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ScheduleCard, ScheduleProgram } from '@vantage/layout';
 import { cardGroup } from '@vantage/layout/groups';
 import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
-import { send } from '../lib/api.ts';
-import { moveBy, shelve, useSheet, useSteps, type SheetAsk } from './orchestrate-acts.tsx';
+import { fetchPage, send } from '../lib/api.ts';
+import { moveBy, SheetContext, shelve, useSheet, useSteps, type SheetAsk } from './orchestrate-acts.tsx';
 import { bringBack } from './orchestrate-tray.tsx';
-import { and, byLineup, cardOf, dayWords, draftsOf, epicsIn, sprintCards, type Board } from './orchestrate-model.ts';
+import { and, boardOf, byLineup, cardOf, dayWords, draftsOf, epicsIn, sprintCards, type Board } from './orchestrate-model.ts';
 
 const enc = encodeURIComponent;
 const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -352,6 +352,45 @@ export function Sheet({ b }: { readonly b: Board }) {
           Cancel
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The same sheet from a page outside Orchestrate, such as a sprint's own
+ * page: it reads Orchestrate zoomed to the thing, the board the sheet
+ * works from, so a Stop, a Swap, or a Shelf asks and acts the same way
+ * whichever page it was pressed on.
+ */
+export function SheetAt({ board, ask, close }: { readonly board: string; readonly ask: SheetAsk; readonly close: () => void }) {
+  const [b, setB] = useState<Board | 'none' | null>(null);
+  useEffect(() => {
+    const c = new AbortController();
+    setB(null);
+    fetchPage(board, c.signal)
+      .then((f) => setB(f.kind === 'page' && f.model.view.kind === 'map' ? boardOf(f.model.view.zoom) : 'none'))
+      .catch(() => void (c.signal.aborted || setB('none')));
+    return () => c.abort();
+  }, [board]);
+  return (
+    <div className="sz-ask">
+      {b === null ? (
+        <p className="muted">Reading what it would stop…</p>
+      ) : b === 'none' ? (
+        <div className="oz-sheet">
+          <h3>The sheet could not be read</h3>
+          <p>Open it from Orchestrate, or try again.</p>
+          <div className="go">
+            <button type="button" className="btn quiet" onClick={close}>
+              Close
+            </button>
+          </div>
+        </div>
+      ) : (
+        <SheetContext.Provider value={{ ask, open: (a) => void (a ? undefined : close()) }}>
+          <Sheet b={b} />
+        </SheetContext.Provider>
+      )}
     </div>
   );
 }

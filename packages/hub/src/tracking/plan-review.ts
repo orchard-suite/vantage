@@ -27,6 +27,8 @@ export interface PlanReview {
   /** The questions its work asked while it ran, and the day its last item shipped. */
   readonly asked: number;
   readonly lastShipped?: string;
+  /** It closed without ever running: it promised nothing, so what shipped is listed as shipped outside it, never its own. */
+  readonly never?: true;
   /** Each piece of work it held while it ran, with how it ended: what moved on first, then what was taken out, dropped, left open, and shipped, the added first in each, then in the order each joined. */
   readonly work: readonly ReviewWork[];
 }
@@ -75,13 +77,13 @@ export function covered(spans: readonly (readonly [number, number])[], from: num
   return sum;
 }
 
-/** The review of a plan that ran; none for a plan that never started. A plan still running is read up to now. */
+/** The review of a plan that ran, or of one that closed without running; none for a draft. A plan still running is read up to now. */
 export async function planReview(db: Db, planId: string): Promise<PlanReview | undefined> {
   const moves = await db.query<Ev>(`select item_id, position::text, type, to_json(at) #>> '{}' as at, data from item_events where item_id = $1 and type = 'moved' order by position`, [planId]);
   const start = moves.find((m) => m.data['class'] === 'in-progress');
-  if (!start) return undefined;
-  const last = moves[moves.length - 1]!;
-  const close = last.data['class'] === 'done' || last.data['class'] === 'parked' ? last : undefined;
+  const last = moves[moves.length - 1];
+  const close = last && (last.data['class'] === 'done' || last.data['class'] === 'parked') ? last : undefined;
+  if (!start) return close ? neverRan(db, planId, close) : undefined;
   // The work it could have held while it ran: what it holds now, and what a plan move since its start touched, read by position (VAN-3122). A move out names the plan by key.
   const [plan] = await db.query<{ key: string; org_id: string }>('select key, org_id from items where id = $1', [planId]);
   if (!plan) return undefined;
@@ -178,4 +180,21 @@ export async function planReview(db: Db, planId: string): Promise<PlanReview | u
     ...(lastShipped ? { lastShipped } : {}),
     work: [...work].sort((x, y) => RANK[x.outcome] + (x.added ? 0 : 0.5) - (RANK[y.outcome] + (y.added ? 0 : 0.5)) || (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)).map(({ at: _, ...w }) => w),
   };
+}
+
+/**
+ * A plan that closed without running: the work it held when it closed, each item shipped outside it or left in
+ * progress. What it holds now is what shipped; what was open left it at the close, read by position (VAN-3122).
+ */
+async function neverRan(db: Db, planId: string, close: Ev): Promise<PlanReview | undefined> {
+  const [plan] = await db.query<{ key: string; org_id: string }>('select key, org_id from items where id = $1', [planId]);
+  if (!plan) return undefined;
+  const rows = await db.query<{ id: string; class: string }>(
+    `select i.id, i.class from items i where i.plan_id = $1
+     union select i.id, i.class from item_events e join items i on i.id = e.item_id
+      where e.position > $2 and e.org_id = $3 and e.type = 'planned' and e.data -> 'plan' = 'null'::jsonb and e.data ->> 'named' like $4`,
+    [planId, close.position, plan.org_id, `${plan.key} (%`],
+  );
+  const work = rows.filter((r) => r.class !== 'parked').map((r): ReviewWork => ({ id: r.id, outcome: r.class === 'done' ? 'shipped' : 'open' }));
+  return { promised: 0, added: 0, removed: 0, shipped: work.filter((w) => w.outcome === 'shipped').length, moved: 0, asked: 0, never: true, work: work.sort((a, b) => RANK[a.outcome] - RANK[b.outcome]) };
 }

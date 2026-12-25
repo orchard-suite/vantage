@@ -77,6 +77,8 @@ export interface PlanPageModel {
   readonly moves: readonly PlanMove[];
   /** The plan's item page, where its name, goal, dates, and cadence are edited. */
   readonly edit: string;
+  /** Orchestrate zoomed to it: the board its move sheet reads, so Stop, Swap, and Shelf ask the same way from either page. */
+  readonly board: string;
   /** Its graph in one line: how many start at once, how many wait, and how many of those on work outside it. */
   readonly graph?: string;
   /** The reader may have it worked out again: the hub's pass, and the planner job's read. */
@@ -217,8 +219,8 @@ async function graphOf(ctx: AppContext, p: Principal, f: Found, state: PlanState
   };
 }
 
-/** The plan page's model, for an item of a plan kind. */
-export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space: { readonly slug: string; readonly name: string }, today: string = dayOf()): Promise<PlanPageModel> {
+/** A plan's own rows, its fit, its graph, and the sprint its zoom draws: what its page and its one line on Today and an Overview read alike. */
+export async function sprintRead(ctx: AppContext, p: Principal, f: Found, today: string = dayOf()) {
   const { item } = f;
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 3);
@@ -228,6 +230,18 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
   const start = label(item.labels['start']);
   const end = label(item.labels['end']);
   const fit = await fitOf(ctx, p, { scope: item.scope, ...(start ? { start } : {}), ...(end ? { end } : {}) }, open.map((o) => fitItem(o.r)), today, open.map((o) => o.need));
+  const state = stateOf(item.class);
+  const graph = await graphOf(ctx, p, f, state, await rowsOf(ctx, p, rows, needs));
+  const sprint = await sprintFacts(ctx, p, item, f.kind.address, state, rows.map((r, i) => ({ row: graph.rows[i]!, root: r.root, class: r.class, ownerUser: r.owner_user, ...(label(r.labels['size']) ? { size: label(r.labels['size'])! } : {}) })), fit, today);
+  return { reach, rows, fit, state, graph, sprint };
+}
+
+/** The plan page's model, for an item of a plan kind. */
+export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space: { readonly slug: string; readonly name: string }, today: string = dayOf()): Promise<PlanPageModel> {
+  const { item } = f;
+  const { reach, rows, fit, state, graph, sprint } = await sprintRead(ctx, p, f, today);
+  const start = label(item.labels['start']);
+  const end = label(item.labels['end']);
   const vb = visibleWhere(reach, 4);
   const excluded = [...NOT_WORK];
   const backlogWhere = `i.org_id = $1 and i.workspace_id = $2 and i.plan_id is null and i.class in ('not-started', 'in-progress') and coalesce(k.root, '') <> all($3::text[])
@@ -240,7 +254,6 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
   const ownerId = item.owner?.kind === 'user' ? item.owner.id : null;
   const ownerName = ownerId ? (await people(ctx, [ownerId])).get(ownerId) : undefined;
   const moves = await movesOn(ctx, p, f);
-  const state = stateOf(item.class);
   const author = f.caller.role === 'author' && !f.locked && !p.module;
   const own = ownerId === p.userId;
   const plans = await stripOf(ctx, p, f, today);
@@ -251,8 +264,6 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
   );
   const cadence = label(item.labels['cadence']);
   const goal = label(item.labels['goal']);
-  const graph = await graphOf(ctx, p, f, state, await rowsOf(ctx, p, rows, needs));
-  const sprint = await sprintFacts(ctx, p, item, f.kind.address, state, rows.map((r, i) => ({ row: graph.rows[i]!, root: r.root, class: r.class, ownerUser: r.owner_user, ...(label(r.labels['size']) ? { size: label(r.labels['size'])! } : {}) })), fit, today);
   return {
     key: item.key,
     title: item.title,
@@ -268,6 +279,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     ...(author && state !== 'closed' ? { again: true as const } : {}),
     moves,
     edit: `${itemUrl(space.slug, item.key)}?as=item`,
+    board: `/w/${encodeURIComponent(space.slug)}/orchestrate?at=${encodeURIComponent(item.key)}`,
     ...(adds ? { adds: adds.address } : {}),
     fills: author && (state === 'draft' || (state === 'running' && own)),
     backlog: { total: count?.n ?? 0, rows: await rowsOf(ctx, p, backlog, backlogNeeds) },

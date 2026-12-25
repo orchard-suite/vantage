@@ -63,6 +63,12 @@ export function CellView({ c }: { readonly c: Cell }) {
       );
     case 'nobody':
       return <Nobody />;
+    case 'act':
+      return (
+        <a className={`btn sm${c.primary ? ' primary' : ''}`} href={c.href}>
+          {c.text}
+        </a>
+      );
     case 'face':
       return <MarkView m={c.mark} />;
     case 'pill':

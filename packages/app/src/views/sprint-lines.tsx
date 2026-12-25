@@ -1,0 +1,58 @@
+/**
+ * A running sprint in one line (VAN-3211), on Today and a space's
+ * Overview: its name, its space and day, a bar of its five groups, how
+ * many need the reader, and its likely day, opening the sprint. More than
+ * a few fold to Orchestrate. When nothing runs, Today's one quiet line
+ * names the reader's drafts that should have started, and opens
+ * Orchestrate's Plan tray where Start sprint is.
+ */
+import type { SprintLines } from '../../../hub/src/web/sprint-lines.ts';
+import { GROUP_ORDER } from './work-groups.tsx';
+
+function Mini({ counts }: { readonly counts: SprintLines['lines'][number]['counts'] }) {
+  return (
+    <span className="spl-mini" aria-hidden="true">
+      {GROUP_ORDER.map((g) => (counts[g] ? <span key={g} style={{ flex: counts[g], background: `var(--group-${g})` }} /> : null))}
+    </span>
+  );
+}
+
+export function SprintLinesView({ s }: { readonly s: SprintLines }) {
+  if (s.waiting) {
+    const n = s.waiting.names.length;
+    return (
+      <div className="spl">
+        <a className="spl-l" href={s.waiting.href}>
+          <b>{n === 1 ? '1 sprint waits to start' : `${n} sprints wait to start`}</b>
+          <span className="muted">{s.waiting.names.join(' · ')}</span>
+          <span className="go">Orchestrate ›</span>
+        </a>
+      </div>
+    );
+  }
+  return (
+    <div className="spl">
+      {s.lines.map((l) => (
+        <a key={l.key} className="spl-l" href={l.href}>
+          <span className="nm">{l.title}</span>
+          <span className="muted">{[l.space, l.day].filter(Boolean).join(' · ')}</span>
+          <Mini counts={l.counts} />
+          {l.counts.you ? (
+            <span className="lead">
+              <b>{l.counts.you}</b> needs you
+            </span>
+          ) : (
+            <span className="muted">nothing needs you</span>
+          )}
+          {l.likely ? <span>{l.likely}</span> : null}
+          <span className="go">Open ›</span>
+        </a>
+      ))}
+      {s.more ? (
+        <a className="spl-more" href={s.orchestrate}>
+          and {s.more} more in Orchestrate
+        </a>
+      ) : null}
+    </div>
+  );
+}

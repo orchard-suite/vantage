@@ -32,6 +32,7 @@ import { CustomizeContext, type Customize } from '../widgets/frame.tsx';
 import { Widget } from '../widgets/registry.tsx';
 import { HomeSwitch } from './home-tabs.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
+import { SprintLinesView } from './sprint-lines.tsx';
 
 /** The line: the switcher, the date, then each count that matters as a link to what it counts. */
 function Line({ m, shows, editing, flip, tools }: { readonly m: ViewOf<'today'>; readonly shows: (k: WidgetKind) => boolean; readonly editing: boolean; readonly flip: () => void; readonly tools?: ReactNode }) {
@@ -238,6 +239,7 @@ export function TodayView({ view }: { readonly view: ViewOf<'today'> }) {
       <div className={`td-page${editing ? ' editing' : ''}`}>
         <Line m={view} shows={shows} editing={editing} flip={() => setEditing((e) => !e)} tools={editing ? <Tools hidden={view.hidden} notYet={view.notYet} show={(k) => save({ ...kept(), hidden: view.hidden.filter((h) => h !== k) })} early={(k) => save({ ...kept(), shown: [...view.shown, k] })} reset={() => save({ hidden: [], sizes: {}, shown: [] })} undo={before ? () => save(before, true) : undefined} /> : undefined} />
         {editing ? <Help /> : null}
+        {view.sprints && !editing ? <SprintLinesView s={view.sprints} /> : null}
         {at('top').map(draw)}
         <div className={`td-cols${side.length ? '' : ' alone'}`}>
           <div className="td-main" ref={fit.main}>
