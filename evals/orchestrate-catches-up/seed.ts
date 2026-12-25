@@ -84,7 +84,7 @@ export default {
     await endRun(hub.ctx, remove.principal);
 
     // The run charging a saved card needed sandbox credit only Ada can add. She added it, the hub woke the run's session, and it works again.
-    await act(charge, { item: f.charge, task: { steps: [{ title: 'Add credit to the payment sandbox', needs: 'sign-in', because: 'No tool signs in there as them.', blocks: 1, unseen: 'Only your sandbox account shows its credit.' }] } });
+    await act(charge, { item: f.charge, task: { steps: [{ title: 'Add credit to the payment sandbox', needs: 'sign-in', because: 'No tool signs in there as them.', body: 'Sign in with your own account, then do it there.', blocks: 1, unseen: 'Only your sandbox account shows its credit.' }] } });
     await endRun(hub.ctx, charge.principal);
     await answerQuestion(hub.ctx, ada.principal, f.charge, { option: STEP_DONE }, undefined);
     await wakePass(hub.ctx, DEFAULT_ORG);

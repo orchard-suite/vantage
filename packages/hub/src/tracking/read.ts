@@ -53,7 +53,7 @@ import type { Shot } from './showcase-shape.ts';
 import { orderOf } from './list-order.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { eventWhat } from './event-text.ts';
-import { actingText, bodyOf, itemTurn, moverLine, people, type Talking, type Working } from './item-turn.ts';
+import { actingText, askText, bodyOf, itemTurn, moverLine, people, type Talking, type Working } from './item-turn.ts';
 export { actingText, bodyOf, people, type Working } from './item-turn.ts';
 import { suggestedOf } from './suggest.ts';
 import { alignedLine, alignmentOn, type Alignment } from './align.ts';
@@ -137,6 +137,7 @@ export interface Card {
   readonly claim?: string;
   /** For an open item: whose move it is now (VAN-3129). */
   readonly turn?: string;
+  /** For an open item: each question and step that waits on a person, whole (askText). */ readonly asks?: readonly string[];
   /** Who moves next, by the one fold, and since when (ORC-4026), as a line and as the fold names it. */
   readonly mover?: string;
   readonly moving?: Mover;
@@ -286,6 +287,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(item.failed ? { failed: item.failed } : {}),
     ...claim, ...talking,
     ...(turn ? { turn: turn.text, mover: await moverLine(ctx, turn.mover), moving: turn.mover } : {}),
+    ...(item.class !== 'done' && item.questions.length ? { asks: item.questions.map(askText) } : {}),
     ...(await suggestedOf(ctx.dbRead, item)),
     ...alignedLine(item.key, known ? known.alignment : await alignmentOn(ctx.dbRead, item)),
     ...(await resumeOf(ctx, item)),

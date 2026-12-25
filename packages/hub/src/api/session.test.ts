@@ -96,7 +96,7 @@ describe('a session reports its own run', () => {
     expect(String(stop.body['reason'])).toContain('task and steps');
     // Sent back once: the turn a hook already sent back ends.
     expect((await hook('stop', 'session-1', KEY, { keepOpen: true, again: true })).body).toEqual({});
-    await fileStep(t.ctx, run('session-1'), 'ADA-1', { steps: [{ title: 'Sign in to the payment sandbox', needs: 'sign-in', because: 'No tool signs in there as them.', blocks: 1, unseen: 'Only the sandbox knows who is signed in.' }] }, 's1');
+    await fileStep(t.ctx, run('session-1'), 'ADA-1', { steps: [{ title: 'Sign in to the payment sandbox', needs: 'sign-in', because: 'No tool signs in there as them.', body: 'Sign in with your own account, then do it there.', blocks: 1, unseen: 'Only the sandbox knows who is signed in.' }] }, 's1');
     expect((await hook('stop', 'session-1', KEY, { keepOpen: true })).body).toEqual({});
   });
 

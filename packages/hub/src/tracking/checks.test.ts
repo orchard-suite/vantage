@@ -112,7 +112,7 @@ describe('a step names a check, and the connector it names ends it (VAN-3188)', 
   test('an open step is handed to its connector on every run, a pass ends it as the hub, and an answer that says the same again is kept once', async () => {
     const { t, me, answer, served } = await seeded();
     await put(t.ctx, me.principal, { kind: 'QA', title: 'Checkout takes a gift card', body: '## Done when\n- The build host builds.', owner: 'me' }, 'r1');
-    await fileStep(t.ctx, me.principal, 'AUTH-1', { steps: [{ title: 'Turn the checkout flag on in the ops console', needs: 'sign-in', because: 'No tool signs in there as them.', blocks: 1, check: { connector: 'qa', path: '/flags/checkout', read: '$.enabled', pass: ['true'], found: 'The checkout flag is on.' } }] }, 's1');
+    await fileStep(t.ctx, me.principal, 'AUTH-1', { steps: [{ title: 'Turn the checkout flag on in the ops console', needs: 'sign-in', because: 'No tool signs in there as them.', body: 'Sign in with your own account, then do it there.', blocks: 1, check: { connector: 'qa', path: '/flags/checkout', read: '$.enabled', pass: ['true'], found: 'The checkout flag is on.' } }] }, 's1');
     const open = async () => (await findItem(t.ctx, me.principal, 'AUTH-1')).item.questions;
     const name = `step:${(await open())[0]!.id}`;
     expect(await served()).toEqual([{ item: 'AUTH-1', check: name, path: '/flags/checkout', method: 'GET', read: '$.enabled', pass: ['true'], timeout: 10 }]);

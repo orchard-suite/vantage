@@ -3,6 +3,7 @@
  * holds, and claims it, and its Done when. The card and the Desk both ask
  * here, so the two never disagree on whose turn it is (VANR-398).
  */
+import type { QuestionShape } from './question-shape.ts';
 import { oneByOne, type TurnReads } from './turn-reads.ts';
 import type { AppContext } from '../context.ts';
 import { personLabels } from '../auth/people.ts';
@@ -133,4 +134,16 @@ export async function moverLine(ctx: AppContext, m: Mover): Promise<string> {
   const name = (await ownerLabels(ctx.db, [owner])).get(ownerKey(owner)) ?? (kind === 'team' ? 'a team' : 'a person');
   if (m.kind === 'queue') return kind === 'team' ? `queue: team ${name}, ${since}` : `queue: the agents acting for ${name}, ${since}`;
   return `${m.kind === 'machine' ? `machine of ${name}` : `person ${name}`}, ${since}`;
+}
+
+
+/**
+ * An open question or step as an agent reads it on the item's card: what it
+ * is, its heading, and its words whole, with the choices it offers. The
+ * card is where an agent learns what the item waits on its person for, so
+ * it can explain the ask without the page.
+ */
+export function askText(q: QuestionShape & { readonly text: string; readonly options?: readonly string[] }): string {
+  const choices = q.step ? [] : (q.choices?.map((c) => c.label) ?? q.options ?? []);
+  return `${q.step ? 'step' : 'question'}${q.header ? ` "${q.header}"` : ''}: ${q.text}${choices.length ? `\nchoices: ${choices.join('; ')}` : ''}`;
 }

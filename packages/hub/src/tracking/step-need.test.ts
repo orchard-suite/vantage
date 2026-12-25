@@ -22,7 +22,7 @@ import { actionFor } from './step-paths.ts';
 const KINDS = ['title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n'];
 const DONE_WHEN = '## Done when\n- The build host builds.\n- The flag is on in production.';
 const UNSEEN = 'Only the build host shows it.';
-const BODY = { needs: 'body' as const, because: 'Only a person at the build host can do it.', unseen: UNSEEN };
+const BODY = { needs: 'body' as const, because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', unseen: UNSEEN };
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask', web: 'https://orrery.example.com' };
 const CATALOG = [{ match: '/v1/actions?', json: { actions: [{ id: 'flag-set', title: 'Turn on a feature flag', group: 'Settings', lastRun: null }, { id: 'restart', title: 'Restart a workload', lastRun: null }] } }];
