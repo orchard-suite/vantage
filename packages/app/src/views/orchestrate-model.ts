@@ -226,8 +226,8 @@ export function marksOf(b: Board, e: Epic): readonly ('at' | 'nx' | 'pz' | 'wt' 
 
 export type { Counts, Group, OpenGroup };
 
-/** The address of a zoom of this page, keeping its mode and look; a stop goes along only when asked. */
-export function hrefTo(m: Pick<OrchestrateZoom, 'base' | 'mode' | 'look'>, to: { readonly at?: string; readonly look?: OrchestrateZoom['look']; readonly stop?: Stop }): string {
+/** The address of a zoom of this page, keeping its mode and look; a stop and a map's lens go along only when asked. */
+export function hrefTo(m: Pick<OrchestrateZoom, 'base' | 'mode' | 'look'>, to: { readonly at?: string; readonly look?: OrchestrateZoom['look']; readonly stop?: Stop; readonly lens?: OrchestrateZoom['lens'] }): string {
   const q = new URLSearchParams();
   const space = m.base.startsWith('/w/');
   if (m.mode !== (space ? 'ours' : 'mine')) q.set('mode', m.mode);
@@ -235,6 +235,7 @@ export function hrefTo(m: Pick<OrchestrateZoom, 'base' | 'mode' | 'look'>, to: {
   const look = to.look ?? m.look;
   if (look !== 'epics') q.set('look', look);
   if (to.stop) q.set('stop', to.stop);
+  if (to.lens && to.lens !== 'state') q.set('lens', to.lens);
   return q.size ? `${m.base}?${q.toString()}` : m.base;
 }
 

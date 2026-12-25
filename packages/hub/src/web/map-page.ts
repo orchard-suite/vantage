@@ -81,7 +81,8 @@ const askOf = (q: (k: string) => string | undefined): ZoomAsk => {
   const at = q('at');
   const look = q('look');
   const stop = q('stop');
-  return { ...(at ? { at } : {}), ...(look ? { look } : {}), ...(stop ? { stop } : {}) };
+  const lens = q('lens');
+  return { ...(at ? { at } : {}), ...(look ? { look } : {}), ...(stop ? { stop } : {}), ...(lens ? { lens } : {}) };
 };
 
 export function mapRoutes(ctx: AppContext): Hono<HubEnv> {

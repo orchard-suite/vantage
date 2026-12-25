@@ -46,7 +46,7 @@ export interface SchedulePlace {
 }
 
 /** The kinds whose items are work a builder takes: not an order, a plan, a person's task, a goal, a date, or a card the hub raised. */
-const WORK_ROOT = "coalesce(k.root, '') not in ('order', 'plan', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk')";
+export const WORK_ROOT = "coalesce(k.root, '') not in ('order', 'plan', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk')";
 
 /** The time a size's likely and late finish take when nothing of it was measured. */
 const DRAWN_AT = { likely: 45, late: 90 } as const;

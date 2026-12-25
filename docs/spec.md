@@ -3834,7 +3834,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   with what waits there (`stop=`): Take in, Shape, Line up, Plan, Run,
   Prove, Review, and Shelf. The stop in view fills a tray beside the
   board. A sprint zooms to its own face, its planning board, console, or
-  review. Stop, Swap, and Shelf open a sheet in the tray's place that
+  review. At the zoom of every program the Epics look opens with a map:
+  each program a region, each epic and each section of its work in no
+  epic a tile sized by its open parts, colored by one of four lenses
+  (`lens=`): state, days sitting since a part shipped, the share blocked,
+  and friction, the snags of the last 30 days the worker keeps per top
+  epic each day. Stop, Swap, and Shelf open a sheet in the tray's place that
   says what stops, what is kept, what starts, the builder limits, and
   where the work goes before anything moves; a Stop is a pause, and a
   sprint stopped stays running with its work paused. Gaps

@@ -73,6 +73,11 @@ export interface Surfaces {
   readonly run: Readonly<Record<'work' | 'wait' | 'waitDeep' | 'stop' | 'done', string>>;
   /** The five groups a sprint, an epic, or a program counts its work in, as each group's dot and its share of the bar (VAN-3211). */
   readonly group: Readonly<Record<WorkGroup, string>>;
+  /** A map tile with nothing to flag, and the ink on a tile a lens colors (VAN-3180 point 10). */
+  readonly tile: string;
+  readonly onFill: string;
+  /** The stripes over a map tile: thin where a lens has nothing to say, wide on work in no epic. */
+  readonly stripe: string;
 }
 
 /** Where a piece of work stands for the person who steers it: it needs them, a builder has it, it can start, it waits, or it shipped. */
@@ -128,6 +133,9 @@ export const LIGHT: Surfaces = {
   health: { ok: '#23733f', risk: '#8a5d00', off: '#b3352b' },
   run: { work: '#2f9e6a', wait: '#d6912a', waitDeep: '#a86d16', stop: '#d64545', done: '#9aa0ab' },
   group: { you: '#b0356a', building: '#23733f', ready: '#8a5d00', waiting: '#b3352b', shipped: '#65706a' },
+  tile: '#e6e1d5',
+  onFill: '#ffffff',
+  stripe: '#3c321e2e',
 };
 
 export const DARK: Surfaces = {
@@ -170,6 +178,9 @@ export const DARK: Surfaces = {
   health: { ok: '#6fcf8e', risk: '#e8b04a', off: '#f07067' },
   run: { work: '#4cc38a', wait: '#e5a84b', waitDeep: '#b9842f', stop: '#e86a6a', done: '#6f7480' },
   group: { you: '#f08cb6', building: '#6fcf8e', ready: '#e8b04a', waiting: '#f07067', shipped: '#7d8a82' },
+  tile: '#2b2d33',
+  onFill: '#141210',
+  stripe: '#00000038',
 };
 
 /** The path and family stroke colors the chrome reuses for chips, badges, and diff stories. */
@@ -298,6 +309,7 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
     ...Object.entries(s.group).map(([k, v]) => `--group-${k}:${v}`),
     ...Object.entries(s.change).map(([k, v]) => `--${k}:${v}`),
     ...Object.entries(s.health).map(([k, v]) => `--health-${k}:${v}`),
+    `--tile:${s.tile}`, `--on-fill:${s.onFill}`, `--stripe:${s.stripe}`,
     ...Object.entries(s.run).map(([k, v]) => `--run-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}:${v}`),
     ...Object.entries(paths).map(([k, v]) => `--path-${k}:${v}`),
     ...Object.entries(code).map(([k, v]) => `--code-${k}:${v}`),

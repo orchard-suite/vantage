@@ -42,3 +42,6 @@ export const personRows = (org: string, user: string): string => rowsWhere(org, 
 
 /** Every question and step asked of a person by name, in one organization, as a table. */
 export const askedRows = (org: string): string => rowsWhere(org, `role = 'to' and type = 'asked'`);
+
+/** Every claim and release a run made for a person, in one organization, as a table. */
+export const runRows = (org: string): string => rowsWhere(org, `role = 'for' and type in ('claimed', 'released')`);
