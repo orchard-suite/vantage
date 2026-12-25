@@ -45,7 +45,7 @@ export function SprintReview({ m }: { readonly m: Plan }) {
             </div>
           </>
         ) : (
-          <span className="wkg-none">No run reported its time, and nothing waited, so there is no split to show.</span>
+          <span className="wkg-none">No builder reported its time, and nothing waited, so there is no split to show.</span>
         )}
       </div>
       <section className="wkg-grp" style={{ ['--c' as string]: 'var(--group-shipped)' }} aria-label="The work">
