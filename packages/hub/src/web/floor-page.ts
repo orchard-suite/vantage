@@ -145,7 +145,7 @@ const spacePage = (at: FloorAt): boolean => at.path.startsWith('/w/');
 
 /** Builders' address on Orchestrate with one filter of the day changed; an empty value drops it. */
 export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'group' | 'at'> & { readonly dayKey?: string; readonly todayKey?: string }, change: Partial<Record<'owner' | 'scope' | 'space' | 'group' | 'day', string>>): string {
-  const next = { ...v.at.keep, roadmap: 'schedule', owner: v.owner, scope: v.scope, space: spacePage(v.at) ? '' : v.space, group: v.group === 'none' ? '' : v.group, day: v.dayKey && v.dayKey !== v.todayKey ? v.dayKey : '', ...change };
+  const next = { ...v.at.keep, look: 'builders', owner: v.owner, scope: v.scope, space: spacePage(v.at) ? '' : v.space, group: v.group === 'none' ? '' : v.group, day: v.dayKey && v.dayKey !== v.todayKey ? v.dayKey : '', ...change };
   const q = Object.entries(next).filter(([, x]) => x).map(([k, x]) => `${k}=${encodeURIComponent(x)}`).join('&');
   return `${v.at.path}?${q}`;
 }

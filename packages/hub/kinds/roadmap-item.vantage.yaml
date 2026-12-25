@@ -15,6 +15,8 @@ kind:
     - { name: promised, type: date, title: Promised by }
     - { name: start, type: date, title: Starts }
     - { name: end, type: date, title: Ends }
+    # When work set aside comes back (Orchestrate's Shelf): owner, a day as YYYY-MM-DD, or the key of an item whose end brings it back. The hub moves it back to where it was and starts nothing.
+    - { name: shelf, type: text, title: Off the shelf when }
   lifecycle: lifecycle
 views:
   - id: lifecycle
@@ -26,7 +28,7 @@ views:
       - { id: planned, text: Planned, class: not-started }
       - { id: building, text: Building, class: in-progress, description: 'Someone is on it now: a person holds it, a run claims it, or a part of it is under way (VAN-3136). When nobody is, it rests' }
       - { id: resting, text: 'Started, at rest', class: in-progress, rest: true, description: 'Started, and nobody is on it now (VAN-3164): it keeps its progress and still counts in its stream until it ships, drops, or its owner sets it aside' }
-      - { id: aside, text: Set aside, class: not-started, aside: true, description: 'Started once, and its owner set it aside: it keeps its progress and no longer counts in its stream' }
+      - { id: aside, text: Set aside, class: not-started, aside: true, description: 'On the shelf: its owner set it aside, and it keeps its place and progress. It counts in no stream, and comes back to the state it left when its shelf label says, by its own owner, a day, or an item that ends. Coming back starts nothing' }
       - { id: reported, text: Reported done, class: done, description: 'Done on the word of the person or agent who reported it (attested, VAN-3079). Proof it names certifies it: once every piece is done, it moves to Shipped' }
       - { id: shipped, text: Shipped, class: done, description: Every piece of its proof says done }
       - { id: dropped, text: Dropped, class: parked }
@@ -37,7 +39,10 @@ views:
       - { from: building, to: resting, label: work stops, who: [proof] }
       - { from: resting, to: building, label: work resumes, who: [proof] }
       - { from: resting, to: shipped, label: proof lands, who: [proof] }
+      - { from: planned, to: aside, label: set aside, who: [author], needs: [note] }
       - { from: resting, to: aside, label: set aside, who: [author], needs: [note] }
+      - { from: aside, to: planned, label: bring back, who: [author] }
+      - { from: aside, to: resting, label: bring back, who: [author] }
       - { from: aside, to: building, label: work starts, who: [proof] }
       - { from: aside, to: shipped, label: proof lands, who: [proof] }
       - { from: planned, to: reported, label: report done, who: [author], needs: [note] }

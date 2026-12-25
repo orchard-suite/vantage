@@ -11,7 +11,8 @@
 import { valuesLine } from '@vantage/mcp';
 import { BUILT_IN_ROLES, type JobAct } from '@vantage/model';
 import { rootOf, stateOf, takesBack, type KindDef } from './kinds.ts';
-import { jobHere, movesOnFirst, namesWork, personBarred, shapedMoves, type Members } from './gate.ts';
+import { jobHere, namesWork, personBarred, shapedMoves, type Members } from './gate.ts';
+import { movesOnFirst } from './triage-states.ts';
 import type { SomeLevels } from './steps.ts';
 import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';
@@ -293,7 +294,9 @@ function eventNotices(input: NoticeInput): Notice[] {
         const proofOf = /\(([^)]*)\)$/.exec(data.note ?? '');
         // Work that stops goes back, or rests, quietly: the run's end already told its owner of work left open (VAN-3136, VAN-3164).
         // A proposal the hub closed is told by its own news, never as work that shipped.
-        if (rootOf(def) !== 'proposal' && ((after.class !== 'not-started' && !stateOf(def, data.to)?.rest) || before?.class === 'done')) out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: reopened ? `${k} reopened: ${title}` : after.class === 'done' ? `${k} shipped: ${title}` : `${k} moved to ${into}: ${title}`, text: clip(`${reopened ? 'Some of its work is open again, so Vantage' : 'Vantage'} moved it from ${stateOf(def, data.from)?.text ?? data.from} to ${into}${proofOf ? `. Based on: ${proofOf[1]}` : ''}.`) });
+        // Work that came off the shelf is news to its people: the hub brought it back, and nothing started it (VAN-3180).
+        if (stateOf(def, data.from)?.aside) out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: `${k} came off the shelf: ${title}`, text: clip(data.note ?? `Vantage moved it back to ${into}.`) });
+        else if (rootOf(def) !== 'proposal' && ((after.class !== 'not-started' && !stateOf(def, data.to)?.rest) || before?.class === 'done')) out.push({ kind: 'proof', to: [...ownerPeople(after.owner, teams), ...after.holders, ...after.watchers].filter((u) => !told.has(u)), title: reopened ? `${k} reopened: ${title}` : after.class === 'done' ? `${k} shipped: ${title}` : `${k} moved to ${into}: ${title}`, text: clip(`${reopened ? 'Some of its work is open again, so Vantage' : 'Vantage'} moved it from ${stateOf(def, data.from)?.text ?? data.from} to ${into}${proofOf ? `. Based on: ${proofOf[1]}` : ''}.`) });
         out.push(...waits);
       } else out.push(...waiting('moved it to', data.note));
       // One notice to a person: whoever a waiting move already told hears no second one.

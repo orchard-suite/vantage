@@ -7,7 +7,7 @@ type Headers = Record<string, string>;
 const titles = (w: WorkView): string[] => (w.list?.source.rows ?? []).map((r) => r.title);
 
 const KIND = 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: work-item, labels: [{ name: size, type: choice, choices: [S, M, L] }] }\nviews: []\n';
-const ALL_STATES = { columns: [{ name: 'To do', states: ['open'] }, { name: 'Working', states: ['doing', 'review'] }, { name: 'Set aside', states: ['dropped'] }, { name: 'Done', states: ['done'] }] };
+const ALL_STATES = { columns: [{ name: 'To do', states: ['open', 'aside'] }, { name: 'Working', states: ['doing', 'review'] }, { name: 'Set aside', states: ['dropped'] }, { name: 'Done', states: ['done'] }] };
 
 /** Ada writes the Shop space; Grace reads it. Two items, one Grace's. */
 const shop = world(async (t) => {
@@ -65,13 +65,13 @@ describe("a space's one board and its shared views (VAN-3101)", () => {
     const opened = await page(t, ada);
     expect(opened.board?.label).toBe('View: To do, in progress, done');
     expect(opened.board?.remove).toBeUndefined();
-    expect(cols(opened)).toEqual([['To do', ''], ['In progress', 'Holds Doing, In review'], ['Done', 'Finished this week'], ['Set aside', '']]);
+    expect(cols(opened)).toEqual([['To do', 'Holds Open, Set aside'], ['In progress', 'Holds Doing, In review'], ['Done', 'Finished this week'], ['Set aside', '']]);
     const key = opened.list!.source.rows.find((r) => r.title === 'Checkout is fast')!.key;
     for (const to of ['doing', 'review', 'done']) await t.json(`/api/v1/items/${key}/move`, { method: 'POST', headers: { ...ada, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ to }) });
     const done = (w: WorkView) => w.list!.source.rows.filter((r) => r.groups['state'] === w.list!.source.groupings.find((g) => g.id === 'state')!.groups.find((g) => g.text === 'Done')!.id).map((r) => r.title);
     expect(done(await page(t, ada))).toEqual(['Checkout is fast']);
     // A team changes what Done holds by saving the shipped view with its own done query.
-    expect((await view(t, ada, 'to-do-in-progress-done', { name: 'To do, in progress, done', columns: [{ name: 'To do', states: ['open'] }, { name: 'In progress', states: ['doing', 'review'] }, { name: 'Done', states: ['done'] }, { name: 'Set aside', states: ['dropped'] }], done: 'moved: 2000-01-01..2000-01-02' })).status).toBe(200);
+    expect((await view(t, ada, 'to-do-in-progress-done', { name: 'To do, in progress, done', columns: [{ name: 'To do', states: ['open', 'aside'] }, { name: 'In progress', states: ['doing', 'review'] }, { name: 'Done', states: ['done'] }, { name: 'Set aside', states: ['dropped'] }], done: 'moved: 2000-01-01..2000-01-02' })).status).toBe(200);
     const changed = await page(t, ada);
     expect(cols(changed)?.find((c) => c[0] === 'Done')?.[1]).toBe('Holds moved: 2000-01-01..2000-01-02');
     expect(done(changed)).toEqual([]);

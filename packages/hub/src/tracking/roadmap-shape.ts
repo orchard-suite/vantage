@@ -20,7 +20,7 @@
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
-import { awaitsTriage } from './gate.ts';
+import { awaitsTriage } from './triage-states.ts';
 import { kindById, type KindDef } from './kinds.ts';
 import { horizonOf } from './rank.ts';
 import type { EventData, ItemState } from './state.ts';

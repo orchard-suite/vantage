@@ -9,9 +9,10 @@
  * Arrow keys move, Enter opens, and Tab turns the chosen result into a
  * filter on the list; Enter with nothing chosen opens the full search.
  * Text that reads as a query takes the words every list bar takes: it lists
- * the items the query names, Cmd Enter starts the chosen one on
- * Orchestrate's order sheet, Tab puts the query on the list, and Go to
- * opens Orchestrate with it as the filter.
+ * the items the query names, Cmd Enter opens Orchestrate zoomed to the
+ * chosen one, where it starts, and Tab puts the query on the list. Above
+ * Work, the themes the words name (an epic, a tag, a sprint) each open
+ * where that theme's work is (VAN-3180).
  */
 import { ADMIN_LINKS, CONTROL_ROOM } from '../../../hub/src/web/settings-model.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -93,13 +94,19 @@ const WORK: readonly Found[] = ['items'];
 const RECORDS: readonly Found[] = ['records'];
 const DOCS: readonly Found[] = ['docs'];
 const GO: readonly Found[] = ['spaces', 'people'];
+/** The themes work gathers under, each opening Orchestrate where it is (VAN-3180). */
+const THEMES: readonly (readonly [Found, string])[] = [
+  ['epics', 'Epic'],
+  ['tags', 'Tag'],
+  ['sprints', 'Sprint'],
+];
 
 /** The commands whose words hold what was typed. */
 /** Admin's pages, for a reader who opens Admin: the Control room and each room by name (VAN-5075 point 6). */
 const ADMIN_COMMANDS: readonly Command[] = [{ label: `Open the ${CONTROL_ROOM.label}`, icon: CONTROL_ROOM.icon, href: CONTROL_ROOM.href }, ...ADMIN_LINKS.map(([, label, icon, href]): Command => ({ label: `Open Admin: ${label}`, icon, href }))];
 
-/** Orchestrate across every program the reader may see, with a find or a start the page opens on. */
-const orchestrateWith = (key: 'find' | 'start', value: string): string => `${RAIL.orchestrate}?${new URLSearchParams({ mode: 'everything', [key]: value }).toString()}`;
+/** Orchestrate across every program the reader may see, zoomed to one item, where it starts. */
+const orchestrateAt = (key: string): string => `${RAIL.orchestrate}?${new URLSearchParams({ mode: 'everything', at: key }).toString()}`;
 
 /** A kind's name for many of it, as the head over a query's items says it. */
 const many = (n: number, kind: string | undefined): string => {
@@ -228,6 +235,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       );
     for (const h of asked.rows) parts.push(hitRow(h, true));
   }
+  for (const [k, name] of THEMES) group(k, name, hits([k]));
   group('work', 'Work', hits(WORK));
   group('records', 'Records', hits(RECORDS));
   group('docs', 'Docs', hits(DOCS));
@@ -267,7 +275,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
         ),
       );
   }
-  const cmds = querying ? [{ label: 'Orchestrate, with this filter', icon: 'road' as const, href: orchestrateWith('find', q) }] : commandsFor(q, admin);
+  const cmds = querying ? [] : commandsFor(q, admin);
   const go = hits(GO);
   if (go.length || cmds.length) {
     head('go', 'Go to');
@@ -288,7 +296,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
         ),
       );
   }
-  if (answer && answer.q === q && !asked && !hits([...WORK, ...DOCS, ...GO]).length && !cmds.length && !mine.length)
+  if (answer && answer.q === q && !asked && !hits([...WORK, ...DOCS, ...GO, ...THEMES.map(([k]) => k)]).length && !cmds.length && !mine.length)
     parts.push(
       <p key="none" className="none">
         Nothing you can open matches. Press Enter to search everything.
@@ -324,12 +332,12 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       onClose();
       navigate(filterHref(list, clause));
     } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-      // Start, on Orchestrate's order sheet, for a query's item a builder may still take.
+      // Start, on Orchestrate zoomed to the item, for a query's item a builder may still take.
       const r = rows[sel];
       if (!r || !('hit' in r) || !r.asked || !startable(r.hit) || !r.hit.key) return;
       e.preventDefault();
       onClose();
-      navigate(orchestrateWith('start', r.hit.key));
+      navigate(orchestrateAt(r.hit.key));
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const r = rows[sel];

@@ -13,6 +13,7 @@
  * changes run beside it (follow.ts).
  */
 import { endPlans } from '../tracking/plan-run.ts';
+import { returnShelved, SHELF_MS } from '../tracking/shelf.ts';
 import { sweepDrops } from '../tracking/step-secret.ts';
 import { switchNet } from '../live/switches.ts';
 import { runBundleNotices } from '../bundles/notify.ts';
@@ -125,6 +126,7 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
   let lastPass = -Infinity;
   let lastMonths = -Infinity;
   let lastOwn = -Infinity;
+  let lastShelf = -Infinity;
   const PASS_MS = PASS_SECONDS * 1000;
   /** What the feed or a run moved can start what the runs pass ends: it runs within its interval. */
   const runsMoved = (): void => {
@@ -153,7 +155,12 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
       const made = await named('months', () => makeMonths(ctx.db, [new Date(at).toISOString(), new Date(at + MONTHS_AHEAD_DAYS * 86_400_000).toISOString()]));
       if (made) log.info('events.months', { made });
     }
-    return Math.min(runsAt ?? Infinity, lastOwn + DB_OWN_MS, lastMonths + MONTHS_EVERY_MS);
+    // Work set aside comes back when its day comes or its item ends (VAN-3180).
+    if (clock.now() - lastShelf >= SHELF_MS) {
+      lastShelf = clock.now();
+      await named('shelf', () => returnShelved(ctx)).catch((err: unknown) => log.warn('shelf.failed', { error: err as Error }));
+    }
+    return Math.min(runsAt ?? Infinity, lastOwn + DB_OWN_MS, lastMonths + MONTHS_EVERY_MS, lastShelf + SHELF_MS);
   };
 
   /** Jobs whose lease this worker still keeps: claimed and not yet recorded. */

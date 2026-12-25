@@ -50,4 +50,4 @@ export function spendOf(runs: readonly Pick<FloorRun, 'spend'>[]): { amount: num
 }
 
 /** Where the day's runs live: Orchestrate's Builders, a person's own or a space's (VAN-5059 point 4). */
-export const buildersHref = (space?: string): string => `${space ? `/w/${encodeURIComponent(space)}/orchestrate` : '/orchestrate'}?roadmap=schedule`;
+export const buildersHref = (space?: string): string => `${space ? `/w/${encodeURIComponent(space)}/orchestrate` : '/orchestrate'}?look=builders`;

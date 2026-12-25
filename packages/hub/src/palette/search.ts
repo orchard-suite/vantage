@@ -29,6 +29,7 @@ import type { DocumentForm } from '../documents/form.ts';
 import type { StateClass } from '@vantage/model';
 import { accessView, documentShown } from '../access/narrowing.ts';
 import { can } from '../roles.ts';
+import { reachOf, visibleWhere } from '../tracking/access.ts';
 
 /** How many of each kind one answer holds; the full search page has the rest. */
 export const PALETTE_EACH = 5;
@@ -72,6 +73,10 @@ export interface PaletteAnswer {
   readonly records: readonly PaletteHit[];
   readonly docs: readonly PaletteHit[];
   readonly people: readonly PaletteHit[];
+  /** The themes work gathers under (VAN-3180): epics, sprints, and tags, each opening Orchestrate where it is. */
+  readonly epics: readonly PaletteHit[];
+  readonly sprints: readonly PaletteHit[];
+  readonly tags: readonly PaletteHit[];
 }
 
 /** The mark each form of document wears in the palette and on the search page. */
@@ -102,7 +107,7 @@ async function queryHits(ctx: AppContext, p: Principal, text: string, each: numb
 /** What `typed` finds, `each` of every kind at most: a few for the palette, more for the search page. */
 export async function paletteSearch(ctx: AppContext, p: Principal, typed: string, each: number = PALETTE_EACH): Promise<PaletteAnswer> {
   const q = typed.trim().slice(0, 100);
-  const empty: PaletteAnswer = { q, spaces: [], items: [], records: [], docs: [], people: [] };
+  const empty: PaletteAnswer = { q, spaces: [], items: [], records: [], docs: [], people: [], epics: [], sprints: [], tags: [] };
   if (!q) return empty;
   const workspaces = await memberWorkspaces(ctx.dbRead, p);
   const names = new Map(workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
@@ -118,7 +123,7 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     .slice(0, each)
     .map((w) => ({ title: names.get(w.slug)!, href: `/w/${encodeURIComponent(w.slug)}`, filter: `workspace: ${w.slug}`, mark: { space: w.slug, letter: names.get(w.slug)!.replace(/[^\p{L}\p{N}]/gu, '').charAt(0).toUpperCase(), fam: familyFor(w.slug) } }));
 
-  const [items, records, docs, people] = await Promise.all([
+  const [items, records, docs, people, themes] = await Promise.all([
     find(ctx, p, { typed: q, limit: each, sort: { by: 'updated', desc: true } }).then((r) => r.rows),
     ids.length
       ? ctx.dbRead.query<{ prefix: string; number: number; title: string; status: string; wslug: string }>(
@@ -143,6 +148,7 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
         order by coalesce(u.display_name, u.email) limit $3`,
       [p.orgId, like, each],
     ),
+    themesOf(ctx, p, ids, like, starts, each, names),
   ]);
 
   return {
@@ -151,10 +157,54 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
     items: await itemHits(ctx, p, items, ids, names),
     records: records.map((r) => ({ key: refOf(r), title: r.title, href: recordUrl(r.wslug, refOf(r)), where: names.get(r.wslug) ?? r.wslug, filter: `rests-on: ${refOf(r)}`, mark: { seal: r.status } })),
     docs: docs.map((d) => ({ title: d.name, href: `/w/${encodeURIComponent(d.wslug)}/${encodeURIComponent(d.slug)}`, where: names.get(d.wslug) ?? d.wslug, mark: { icon: PALETTE_ICON[d.form ?? 'diagram'] } })),
+    ...themes,
     // A person's own page is the admin's; anyone else searches for what names them.
     people: people.map((u) => {
       const name = u.name || u.email || 'Someone';
       return { title: name, href: can(p, 'people', 'read') ? `/admin/people/${encodeURIComponent(u.id)}` : `/search?q=${encodeURIComponent(name)}`, ...(u.email ? { filter: `owner: ${u.email}` } : {}), mark: { person: whoOf(u.email, name) } };
     }),
+  };
+}
+
+/** Where Orchestrate opens on one epic or sprint, across everything the reader may see. */
+const zoomTo = (key: string): string => `/orchestrate?mode=everything&at=${encodeURIComponent(key)}`;
+
+const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/** The epics, sprints, and tags whose names hold what was typed, each with where it stands. */
+async function themesOf(ctx: AppContext, p: Principal, ids: readonly string[], like: string, starts: string, each: number, names: ReadonlyMap<string, string>): Promise<Pick<PaletteAnswer, 'epics' | 'sprints' | 'tags'>> {
+  if (!ids.length) return { epics: [], sprints: [], tags: [] };
+  const vis = visibleWhere(await reachOf(ctx, p), 6);
+  const args = [p.orgId, [...ids], like, starts, each, ...vis.params];
+  const [epics, sprints, tags] = await Promise.all([
+    ctx.dbRead.query<{ key: string; title: string; short: string | null; class: StateClass; workspace: string; n: string | number; done: string | number }>(
+      `select i.key, i.title, i.labels ->> 'short' as short, i.class, w.slug as workspace,
+              (select count(*) from items x where x.parent_id = i.id) as n, (select count(*) from items x where x.parent_id = i.id and x.class = 'done') as done
+         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+        where i.org_id = $1 and i.workspace_id = any($2::text[]) and k.root = 'roadmap-item' and i.parent_id is null and i.class <> 'parked'
+          and (i.title ilike $3 or i.labels ->> 'short' ilike $3 or i.key ilike $4) and ${vis.sql}
+        order by (i.class = 'done'), (i.title ilike $4 or i.labels ->> 'short' ilike $4) desc, i.updated_at desc limit $5`,
+      args,
+    ),
+    ctx.dbRead.query<{ key: string; title: string; class: StateClass; state: string; workspace: string; start: string | null; end: string | null; n: string | number }>(
+      `select i.key, i.title, i.class, i.state, w.slug as workspace, i.labels ->> 'start' as start, i.labels ->> 'end' as end, (select count(*) from items x where x.plan_id = i.id) as n
+         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+        where i.org_id = $1 and i.workspace_id = any($2::text[]) and k.root = 'plan' and i.class <> 'parked' and (i.title ilike $3 or i.key ilike $4) and ${vis.sql}
+        order by (i.class = 'done'), i.labels ->> 'end' desc nulls last limit $5`,
+      args,
+    ),
+    ctx.dbRead.query<{ tag: string; n: string | number }>(
+      `select t as tag, count(*) as n from items i cross join unnest(i.tags) t
+        where i.org_id = $1 and i.workspace_id = any($2::text[]) and t ilike $3 and ${vis.sql}
+        group by t order by (t ilike $4) desc, count(*) desc limit $5`,
+      args,
+    ),
+  ]);
+  const where = (slug: string): string => names.get(slug) ?? slug;
+  const word = (r: { class: StateClass }): string => (r.class === 'done' ? 'closed' : r.class === 'in-progress' ? 'running' : 'draft');
+  return {
+    epics: epics.map((r) => ({ key: r.key, title: r.short ?? r.title, href: zoomTo(r.key), where: `${where(r.workspace)} · ${Number(r.done)} of ${plural(Number(r.n), 'part')} shipped`, filter: `under: ${r.key}`, mark: { ring: r.class } })),
+    sprints: sprints.map((r) => ({ key: r.key, title: r.title, href: zoomTo(r.key), where: `${where(r.workspace)} · ${word(r)} · ${plural(Number(r.n), 'item')}`, filter: `plan: ${r.key}`, mark: { ring: r.class } })),
+    tags: tags.map((r) => ({ title: r.tag, href: `/search?q=${encodeURIComponent(`tag: ${r.tag}`)}`, where: `On ${plural(Number(r.n), 'item')}`, filter: `tag: ${r.tag}`, mark: { icon: 'layers' } })),
   };
 }

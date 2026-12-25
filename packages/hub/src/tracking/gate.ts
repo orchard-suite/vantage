@@ -19,6 +19,7 @@ import { peopleByAddress } from '../auth/people.ts';
 import { levelsOf, openAtCheck, shapeMove, type ShapedMove, type SomeLevels } from './steps.ts';
 import { normalAddress } from '../auth/address.ts';
 import { closeOnProof, isProofClose } from './proof-close.ts';
+import { isInbox, isTriageMove } from './triage-states.ts';
 
 /** What the gate knows of the caller. */
 export interface Caller {
@@ -143,6 +144,10 @@ export interface MoveOption {
   /** For agents only (VAN-3063): a person never makes it. */
   readonly agents: boolean;
   readonly independent: boolean;
+  /** The class of the state it goes to, so a reader finds the move that finishes it or parks it. */
+  readonly toClass?: ItemState['class'];
+  /** It goes to the state the kind keeps work set aside in (the shelf). */
+  readonly aside?: true;
 }
 
 export interface Given {
@@ -341,11 +346,26 @@ export function worksBy(def: KindDef, item: ItemState, caller: Caller, members: 
   return def.moves.some((m) => m.from === item.state && (m.who ?? []).some((w) => !BUILT_IN_ROLES.includes(w) && holds(w, item, caller, members)));
 }
 
-const option = (def: KindDef, m: LifecycleMove, item: ItemState, needs: readonly string[]): MoveOption => ({ to: m.to, toText: stateOf(def, m.to)?.text ?? m.to, label: m.label ?? `to ${m.to}`, needs: [...needs], approval: !!m.approval, people: peopleOnly(m, item.labels), agents: !!m.agents, independent: !!m.independent });
+const option = (def: KindDef, m: LifecycleMove, item: ItemState, needs: readonly string[]): MoveOption => {
+  const to = stateOf(def, m.to);
+  return { to: m.to, toText: to?.text ?? m.to, label: m.label ?? `to ${m.to}`, needs: [...needs], approval: !!m.approval, people: peopleOnly(m, item.labels), agents: !!m.agents, independent: !!m.independent, ...(to ? { toClass: to.class } : {}), ...(to?.aside ? { aside: true as const } : {}) };
+};
+
+/**
+ * Work set aside goes back only to the state it left (VAN-3180): a person's
+ * move off the shelf skips no gate, so ready work set aside from triage
+ * never comes back ready. Proof's own moves, and a shelf with no way back
+ * to where the item was, keep every way out.
+ */
+function offShelf(def: KindDef, move: LifecycleMove, item: ItemState): boolean {
+  if (!stateOf(def, move.from)?.aside || (move.who ?? []).includes('proof')) return true;
+  const back = item.enteredFrom;
+  return !back || back === move.to || !def.moves.some((m) => m.from === move.from && m.to === back);
+}
 
 /** The moves open to this caller from where the item stands. */
 export function openMoves(def: KindDef, item: ItemState, caller: Caller, members: Members): MoveOption[] {
-  return shapedMoves(def, caller).filter((m) => m.from === item.state && mayMake(m, item, caller, members)).map((m) => option(def, m, item, needsOf(def, m, item, caller, members)));
+  return shapedMoves(def, caller).filter((m) => m.from === item.state && mayMake(m, item, caller, members) && offShelf(def, m, item)).map((m) => option(def, m, item, needsOf(def, m, item, caller, members)));
 }
 
 /** How a move reads in one line: `finish → done`, with what it needs. */
@@ -365,6 +385,7 @@ export function checkMove(def: KindDef, item: ItemState, to: string, caller: Cal
   // Finished work closes on its proof from any open state, where no drawn move reaches done and proof is the check here (VAN-3212).
   const move = drawn.find((m) => mayMake(m, item, caller, members)) ?? drawn[0] ?? (levelsOf(def.steps, caller.steps).check === 'proof' ? closeOnProof(def, item, to) : undefined);
   if (!move) return refuse(`the lifecycle draws no move from ${item.state} to ${to}`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);
+  if (!offShelf(def, move, item)) return refuse(`${item.key} was set aside from ${item.enteredFrom}, and work set aside goes back only to the state it left`, `It goes back to ${stateOf(def, item.enteredFrom ?? '')?.text ?? item.enteredFrom}, where it was.`);
   if (!jobHere(move, caller)) return refuse(`the lifecycle draws no move from ${item.state} to ${to} in this space: it is for a ${move.job} agent installed here, and none is (VAN-3134)`, `It can't go from ${stateOf(def, item.state)?.text ?? item.state} to ${target.text}.`);
   if (isProofClose(move) && caller.job) return refuse(`a job never closes ${item.key}; its holder, its owner, or an author closes it on its proof`, "You can't make this move.");
   if (move.step === 'check' && (move.who ?? []).includes('proof')) return refuse(`${move.label ?? 'this move'} is the check, and here proof makes it (VAN-3135): the hub passes ${item.key} once every line of its Done when is ticked with its evidence, the commits that name it landed, and their pipeline is green. Tick each line with its evidence; nobody presses it`, 'Its proof passes it once every line is ticked.');
@@ -460,40 +481,6 @@ export function kindAct(def: KindDef): Act | undefined {
     default:
       return undefined;
   }
-}
-
-/**
- * Whether a state is the kind's inbox (VAN-3071): the start state, not
- * started, with a move on to another state that is not started yet, so
- * what arrives there is sorted before anyone plans or builds it.
- */
-export function isInbox(def: KindDef, state: string): boolean {
-  const start = def.states[0];
-  return start?.id === state && start.class === 'not-started' && def.moves.some((m) => m.from === state && classOf(def, m.to) === 'not-started');
-}
-
-/**
- * Whether an item waits on triage: it sits in its kind's start state, not
- * started, and moving it on is the triage act (VAN-3029, VAN-3071). A kind
- * that marks its triage `job: triage` says where the agent sits itself
- * (VAN-3134): its start state is a person's to work, and never this.
- */
-export function awaitsTriage(def: KindDef, state: string): boolean {
-  if (def.moves.some((m) => m.job) || def.states.some((s) => s.job)) return false;
-  const start = def.states[0];
-  return start?.id === state && start.class === 'not-started' && (kindAct(def) === 'triage' || isInbox(def, state));
-}
-
-/** Moves in the order a person meets them: a move on leads, and a move that parks the item (a duplicate, a decline) follows. */
-export function movesOnFirst<M extends { readonly to: string }>(def: KindDef, moves: readonly M[]): M[] {
-  const parks = (m: M): number => (classOf(def, m.to) === 'parked' ? 1 : 0);
-  return [...moves].sort((a, b) => parks(a) - parks(b));
-}
-
-/** Whether a move is triage itself: out of the triage state, into work not yet parked or done. */
-export function isTriageMove(def: KindDef, move: { readonly from: string; readonly to: string }): boolean {
-  const to = classOf(def, move.to);
-  return awaitsTriage(def, move.from) && (to === 'not-started' || to === 'in-progress');
 }
 
 /**

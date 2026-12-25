@@ -1919,20 +1919,21 @@ What a person owns, holds, or asked for, and what is coming.
 
 #### Orchestrate {#word-orchestrate}
 
-The page with every program's roadmap, where a person runs the work:
-its epics in order with the orders in motion, its builders, and
-its timeline.
+The one page where a person runs the work: every program down to one
+item, each piece in the five groups, the loop's stops with what waits
+at each, its builders, and its timeline.
 
-- **In files:** `/orchestrate`, `#orchestrate`, `/map`
+- **In files:** `/orchestrate`, `/orchestrate?at=<program or key>`,
+  `#orchestrate`, `/map`
 
 #### Agents {#word-agents}
 
 Every agent run: what each one did today and what stopped. It has no
-place of its own (VANW-1516). The day is Today at the top of Builders on
-Orchestrate, a stopped run is also an ask in its person's Inbox, and the
-list of agents is under Settings.
+place of its own (VANW-1516). The day is Today under the builders'
+slots on Orchestrate's Builders look, a stopped run is also an ask in
+its person's Inbox, and the list of agents is under Settings.
 
-- **In files:** `/orchestrate?roadmap=schedule`, `/orchestrate/today`,
+- **In files:** `/orchestrate?look=builders`, `/orchestrate/today`,
   `/settings/agents`; the old `/floor` and `/agents` lead there
 
 #### Library {#word-library}
@@ -2067,7 +2068,8 @@ or run that takes it picks it up.
 
 #### Set aside {#word-set-aside}
 
-Taken out of its epic's line by its owner, without finishing.
+On the shelf: its owner set it aside without finishing, and it comes
+back to where it was when its `shelf` label says.
 
 ### Agents
 
@@ -4192,8 +4194,16 @@ views:
 - `rest: true` marks the one `in-progress` state where started work
   nobody is on waits (VAN-3164); a proof move into it fires when the
   item's holder lets go. `aside: true` marks the one `not-started`
-  state where work its owner set aside waits: it keeps its progress,
-  and no roadmap finding asks anything of it.
+  state where work its owner set aside waits, the shelf: it keeps its
+  progress, and no roadmap finding asks anything of it. A person's move
+  off the shelf goes only back to the state the item left, so it skips
+  no gate; the shipped work types, roadmap items, and plans each have
+  one, as `aside`, with a `set aside` move (a note) and a `bring back`
+  move. The `shelf` label says what brings it back: `owner` (only its
+  owner), a day (`2027-01-15`), or an item's key, whose end brings it
+  back. Every 5 minutes the hub brings back what is due: it takes the
+  label off, moves the item back to where it was, starts nothing, and
+  tells its people that it came off the shelf.
   `start_limit` and `now_limit` are retired (VAN-3211): a type that
   still has them is read, and neither holds anything back. Only builders
   at once and spend hold a start.
@@ -5184,8 +5194,7 @@ file it under, and never a label.
 
 One short text names any set of items (VAN-3042). Every list reads it:
 `vantage_outline`, the find verb over HTTP, the Work tab's bar, a roadmap
-view, Orchestrate's find (`/orchestrate?find=<query>`), the palette, and a
-command. `/orchestrate?start=<key>` opens that item's order sheet. It compiles to the hub's one filter, so it never
+view, the palette, and a command. It compiles to the hub's one filter, so it never
 answers an item its reader may not see. The Library's bar
 (`/library?query=<query>`) reads the same words as a document has them:
 `space:`, `kind:` (`diagram`, `pages`, `deck`, `roadmap`, `style`,
@@ -6518,10 +6527,10 @@ runs.
 - Over HTTP the same answers are `GET /api/v1/runs/<scope>?w=day:2026-11-29`
   (`w=mine,day:2026-11-29` for their own) and `GET /api/v1/runs/<run>`,
   and a person sees them in Today at the top of Builders on Orchestrate
-  (`/orchestrate?roadmap=schedule`): today as one timeline, a
+  (`/orchestrate?look=builders`, under the builders' slots): today as one timeline, a
   lane per run with a bar for each item it held and its state (working,
   waits, idle when open with no item, stopped, done; a run that let go of its item where proof, a wait, or a person moves it next is done, not stopped), a mark for each note, link, or move it made, and the jobs no person started apart. A session has a lane only once it claimed an item (VAN-3169): one that claimed nothing is a conversation, kept as a run and shown in Today to nobody. The page has Steer, Stop, Resume, and Restart on the
-  lane; any day that is over at `/orchestrate?roadmap=schedule&day=2026-11-29`; runs that stopped on an earlier day under Earlier runs; a run that stopped before it finished as an Inbox ask with Start it again; each run's
+  lane; any day that is over at `/orchestrate?look=builders&day=2026-11-29`; runs that stopped on an earlier day under Earlier runs; a run that stopped before it finished as an Inbox ask with Start it again; each run's
   page at `/runs/<run>`, every agent at `/settings/agents`, and each agent's at `/agents/<agent>`.
 
 ### The hub keeps the books
@@ -10160,7 +10169,7 @@ everyone else reads sums.
 ### Orchestrate
 
 A roadmap belongs to a scope, and a person is a scope (VAN-3126). Its
-page, Orchestrate (VAN-3180), is one timeline with a lane per program: an item falls in the
+page, Orchestrate (VAN-3180), has a lane per program: an item falls in the
 nearest `program` scope at or above its own scope (else its
 space's), else the program its space serves, else its
 space. A person's has three modes, and a space's two:
@@ -10205,46 +10214,71 @@ A personal space's Orchestrate is its person's own; nobody else reads it.
 answers the same rows as the roadmap surface draws them, with each
 lane's counts and the keys that wait on the reader.
 
-Orchestrate opens on Plan when a plan runs (VAN-3211): one strip names
-the plan, its day, what shipped, and whether it fits; one line names
-each builder the limit counts and the two hard limits; then the plan's
-work in its order, each row with its stage, who has it now, and one
-act: Pause what builds (a person's abort, which pauses it), Start what
-waits (the start answer, above), Done on the reader's own work. One
-fold under it opens every order outside the plan. `?plan=<key>` picks
-another running plan. With no plan running it opens on Epics, with its
-orders in motion above it: each open order that moves, with its act on
-the row (Answer when it asks the reader, Pause while an agent builds it,
-Open otherwise), and one fold for the orders that are paused or closed.
-Its Order act opens a sheet that picks an epic and then orders it
-whole, as Start on a line does. Builders and Timeline give the roadmap the whole frame: one thin
-bar above names it and switches its mode and look, and on Timeline one
-thin bar below holds the navigator, Not dated, Gaps, and Layers. On the hub a person's is Orchestrate on the
-rail, at `/orchestrate`; a space's is its Orchestrate line in the Spaces
-panel, at `/w/<space>/orchestrate`, and a space's roadmap types leave its
-Boards for that line. An old `/map` address opens the same page. Far out each lane is a place (`byPlace` in the answer), its top
-items as bars; a lane opens to its epics, and an epic to its path.
-Link a person to `/orchestrate?mode=everything&lane=<lane>` to open one lane.
+On the hub a person's is Orchestrate on the rail, at `/orchestrate`; a
+space's is its Orchestrate line in the Spaces panel, at
+`/w/<space>/orchestrate`, and a space's roadmap types leave its Boards
+for that line. An old `/map` address opens the same page.
 
-The timeline draws layers over its bars, each one a reader turns on or
-off under Layers, kept in their browser: wait lines, milestones, agents
-at work (a still mark on the bar an agent holds), waits on you (a flag on
-work that waits on the reader to answer or approve), done history (each
-finished bar with a dot for how sure it is: proven, approved, or
-attested), and gaps.
+The page is one picture that zooms (VAN-3180): all programs, one
+program, one epic or sprint, one item. The address carries the zoom as
+`at` (a program's lane id, or an item's key), the look as `look`
+(`epics`, the default, `builders`, or `timeline`), and the loop's stop
+in view as `stop`. Every level above the zoom stays as one line with
+its counts, so one press zooms out. Every piece of work stands in one
+of five groups, each with its own color, and each line counts them:
+
+- **You**: it waits on the reader, to answer, approve, or do.
+- **Building**: a builder or a person is on it now.
+- **Ready**: nothing is in its way, and nobody is on it.
+- **Waiting**: it waits on other work, and says which.
+- **Shipped**: it is done.
+
+An epic, a sprint, or an item says in a few words where it stands and
+what it waits on. Under the header one sentence says where the whole
+zoom stands. The header holds the three looks and the loop's stops, each
+with how many wait there: Take in (requests not answered), Shape
+(proposals), Line up (the lineup of the highest scope that steers, by
+drag), Plan (draft sprints), Run (gates and nudges), Prove (shipped work
+nobody has looked at, and work done on a word), Review (closed sprints),
+and Shelf (everything set aside, each with what brings it back). The
+stop in view fills the tray beside the board; it opens on Line up, on
+Run at an item or a running sprint, and on Plan at a draft sprint.
+
+Each zoom has its acts: Start, Put after, This first, Add to a sprint,
+Shelf, and Swap on an item; Stop once it is started. Stop, Swap, and
+Shelf open a sheet in the tray's place that says, before anything moves,
+what stops, what is kept, what starts, what the builder limits become,
+and where it goes: paused, or on the shelf until a day, until something
+ships, or until its owner brings it back. A Stop is a pause: an item
+stopped pauses in every order that carries it, an epic's own order
+stops, and a sprint stopped stays running with its work paused until a
+person starts it again. A sprint zooms to its own face, as its page
+draws it: its planning board while a draft, its console while it runs,
+its review once it closes. Builders draws each program's builder slots,
+what each runs now and next, its free slot, and its two limits, over the
+day of runs. Timeline draws each epic as a bar of the agent time it
+likely takes if it started now.
+
+The palette finds a theme in one step: an epic (by its title, short
+name, or key, with how many of its parts shipped), a sprint (running,
+draft, or closed, with its items), or a tag (with how many items carry
+it). An epic or a sprint opens Orchestrate zoomed to it, and a tag
+opens the search for it. Link a person to
+`/orchestrate?mode=everything&at=<key>` to open one epic, sprint, or
+item, or `at=<lane>` for one program.
 
 Gaps are the holes in a plan, worked out from what the hub holds. An
 item carries its own in `gaps`: `no-parts` (an open epic with no
 parts), `undated` (open work with no plan and no forecast, which sits in
 the tray), and `wait-unheld` (it waits on open work nobody holds, owns,
-or has claimed); the bar gets a ring and its title says which. The
+or has claimed). The
 plan's own are the answer's `gaps`, each with a `kind`, a `key`, and
 `why`: `milestone-late` (its path lands after its date),
 `decision-owes` (an accepted record in the plan's spaces whose Decision
 says what it means for the code, and that no item links), `quiet-program`
 (a lane with open work and no change in 14 days), and `goal-unmoved` (an
 open goal no open work moves, by `toward` or as a part). They are listed
-under Gaps, a menu in the bar below the lanes, and in the page's text after its lanes. An item's facts
+in the page's text after its lanes. An item's facts
 (`stale`, `quiet`, `blocked`, `unproven`) read in `facts`, the same as
 the facts a query filters on. File the work a gap names, or link it, and
 the gap goes.
@@ -10858,7 +10892,7 @@ and let the rest go, and take the delegation back
 the client's own tool to finish the piece it is on, put its state on the
 hub, and stop; then take the item's delegation back. Never end its
 process. A run the hub shows stops at once from Builders on Orchestrate
-(`/orchestrate?roadmap=schedule`);
+(`/orchestrate?look=builders`);
 give the person that link when it must stop now.
 
 **When an item ships**, trust the hub over any report: the item's state,

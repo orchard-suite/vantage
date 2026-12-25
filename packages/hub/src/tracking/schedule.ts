@@ -120,6 +120,7 @@ interface ItemRead {
   readonly asked: boolean;
   readonly waits: string[] | null;
   readonly frees: number;
+  readonly plan: string | null;
 }
 
 /** The schedule of these places for one reader. */
@@ -136,7 +137,10 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
       `with its as materialized (
          select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, i.labels ->> 'horizon' as horizon, i.parent_id,
                 w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
-                i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked
+                i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked,
+                (with recursive up(id, parent_id, plan_id, d) as (select i.id, i.parent_id, i.plan_id, 0
+                   union all select x.id, x.parent_id, x.plan_id, up.d + 1 from items x join up on x.id = up.parent_id where up.plan_id is null and up.d < 8)
+                 select pk.key from up join items pk on pk.id = up.plan_id limit 1) as plan
            from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
           where i.org_id = $1 and i.workspace_id = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${WORK_ROOT} and ${vis.sql}),
        claims as (select c.item_id, max(c.at) as at from item_events c where c.item_id in (select id from its) and c.type = 'claimed' group by 1),
@@ -234,6 +238,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
         ...(i.claim_run ? { claimRun: i.claim_run } : {}),
         ...(i.claimed_at ? { claimedAt: new Date(i.claimed_at).toISOString() } : {}),
         held: i.held,
+        ...(i.plan ? { plan: i.plan } : {}),
         time: timeOf(sized.get(i.kind_id) ?? [], i.size ?? undefined),
       };
     });

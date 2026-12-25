@@ -7,7 +7,8 @@ import { createAgent } from '../auth/agents.ts';
 import { HttpError } from '../http.ts';
 import { kindOutline } from '../text/items.ts';
 import { findItem } from './access.ts';
-import { actsOf, isInbox } from './gate.ts';
+import { actsOf } from './gate.ts';
+import { isInbox } from './triage-states.ts';
 import { kindOf, shippedDef } from './kinds.ts';
 import { find, history } from './read.ts';
 import { claim } from './work.ts';
@@ -32,9 +33,10 @@ function drawn(edit: (line: string) => string | null = (l) => l): string {
 
 describe('the shipped base for agentic engineering', () => {
   test('draws triage through done, with the gates and proof moves the workflow needs', () => {
-    expect(base.states.map((s) => `${s.id}:${s.class}`)).toEqual(['triage:not-started', 'shaping:not-started', 'ready:not-started', 'building:in-progress', 'verifying:in-progress', 'shipping:in-progress', 'releasing:in-progress', 'done:done', 'declined:parked', 'duplicate:parked']);
+    expect(base.states.map((s) => `${s.id}:${s.class}`)).toEqual(['triage:not-started', 'shaping:not-started', 'ready:not-started', 'building:in-progress', 'verifying:in-progress', 'shipping:in-progress', 'releasing:in-progress', 'done:done', 'declined:parked', 'duplicate:parked', 'aside:not-started']);
     const into = (to: string) => base.moves.filter((m) => m.to === to);
-    expect(into('ready').filter((m) => !(m.who ?? []).includes('proof')).every((m) => m.approval && m.step === 'plan' && !m.people && m.self_approve === undefined)).toBe(true);
+    // Off the shelf, the gate sends work back only to the state it left, so bringing it back to Ready skips no approval.
+    expect(into('ready').filter((m) => !(m.who ?? []).includes('proof') && m.from !== 'aside').every((m) => m.approval && m.step === 'plan' && !m.people && m.self_approve === undefined)).toBe(true);
     // Building nobody is on goes back to Ready by proof (VAN-3136).
     expect(into('ready').filter((m) => (m.who ?? []).includes('proof')).map((m) => `${m.from}:${m.label}`)).toEqual(['building:work stops']);
     // The check is a step its space sets, proof by default, and nobody asks for it with a line unticked (VAN-3135).
@@ -45,7 +47,7 @@ describe('the shipped base for agentic engineering', () => {
     expect(base.binding).toBe(true);
     expect(base.staleDays).toBe(14);
     expect(base.root).toBe('work-item');
-    expect(base.labels.map((l) => l.name)).toEqual(['type', 'feature', 'domain', 'due', 'size', 'priority', 'start', 'horizon']);
+    expect(base.labels.map((l) => l.name)).toEqual(['type', 'feature', 'domain', 'due', 'size', 'priority', 'shelf', 'start', 'horizon']);
     expect(isInbox(base, 'triage')).toBe(true);
   });
 

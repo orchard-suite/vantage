@@ -23,6 +23,7 @@ views:
       - { id: review, text: In review, class: in-progress, description: 'Shown only where the space has an agent or a person check: Done is reached from here, by approve' }
       - { id: done, text: Done, class: done }
       - { id: canceled, text: Canceled, class: parked, description: 'Not doing it. A duplicate is canceled with a duplicates link' }
+      - { id: aside, text: Set aside, class: not-started, aside: true, description: 'On the shelf: its owner set it aside, and it keeps its place and progress. It counts in no stream, and comes back to the state it left when its shelf label says, by its own owner, a day, or an item that ends. Coming back starts nothing' }
     moves:
       # Every other pair is a free move, for anyone who writes the space (VAN-3154).
       - { from: in-progress, to: review, label: ask for review }

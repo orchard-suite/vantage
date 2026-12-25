@@ -4,8 +4,8 @@
  * place. A draft is its planning board, a running sprint its console in
  * the five groups, a closed one its review. Orchestrate mounts it under
  * its level lines; the page's own tray is the page's. A Stop or a Swap
- * asks first on a sheet: the page hands `onSheet` to draw it in its tray,
- * else it draws under the header.
+ * asks first on a sheet: the page hands `ask` to open its own move sheet in
+ * its tray, which also shelves a draft, else it draws under the header.
  */
 import { useState, type ReactNode } from "react";
 import type { ViewOf } from "../../../hub/src/web/views.ts";
@@ -23,15 +23,17 @@ import { SprintReview } from "./sprint-review.tsx";
 
 type Plan = ViewOf<"plan">;
 
-/** Where the page draws a sheet: its tray. Null takes the sheet away. */
-export type OnSheet = (sheet: ReactNode | null) => void;
+/** The page's own move sheet, opened for this sprint: its Stop, its Swap, or a draft's Shelf. */
+export type AskSheet = (kind: SheetKind | "shelf") => void;
 
 function Head({
   m,
   sheet,
+  shelf,
 }: {
   readonly m: Plan;
   readonly sheet: (k: SheetKind) => void;
+  readonly shelf?: (() => void) | undefined;
 }) {
   const w = useWrite();
   const s = m.sprint;
@@ -99,6 +101,12 @@ function Head({
           }
         >
           Draft it with Sprout
+        </button>,
+      );
+    if (shelf && m.moves.includes("close"))
+      acts.push(
+        <button key="shelf" type="button" className="btn" onClick={shelf}>
+          Shelf
         </button>,
       );
   } else if (m.state === "running") {
@@ -208,20 +216,17 @@ function Head({
 /** The sprint's zoom: what Orchestrate mounts for a plan, below its level lines. */
 export function SprintZoom({
   plan: m,
-  onSheet,
+  ask,
 }: {
   readonly plan: Plan;
-  readonly onSheet?: OnSheet;
+  readonly ask?: AskSheet;
 }) {
   const [inline, setInline] = useState<SheetKind | null>(null);
-  const close = (): void => (onSheet ? onSheet(null) : setInline(null));
-  const sheet = (k: SheetKind): void =>
-    onSheet
-      ? onSheet(<SprintSheet m={m} kind={k} close={close} />)
-      : setInline(k);
+  const close = (): void => setInline(null);
+  const sheet = (k: SheetKind): void => (ask ? ask(k) : setInline(k));
   return (
     <div className="sz">
-      <Head m={m} sheet={sheet} />
+      <Head m={m} sheet={sheet} shelf={ask ? () => ask("shelf") : undefined} />
       {inline ? <SprintSheet m={m} kind={inline} close={close} /> : null}
       {m.state === "draft" ? (
         <SprintBoard m={m} />

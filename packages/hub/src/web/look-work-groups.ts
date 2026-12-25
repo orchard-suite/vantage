@@ -46,5 +46,7 @@ export const WORK_GROUPS_CSS = `
 @media (max-width:720px){
  .wkg-il{grid-template-columns:minmax(0,1fr) auto auto}
  .wkg-il.no-act{grid-template-columns:minmax(0,1fr) auto}
+ .wkg-il a.nm{display:inline-block;padding-block:4px}
+ .wkg-loose input{min-height:28px}
 }
 `;
