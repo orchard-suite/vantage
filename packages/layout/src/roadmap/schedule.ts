@@ -77,6 +77,8 @@ export interface ScheduleCard {
   readonly live?: ScheduleLive;
   /** A person or a run holds it, with no builder at work on it here. */
   readonly held?: true;
+  /** The sprint it is planned in, by key: its own plan, or the plan of the item it is a part of (VAN-3131). */
+  readonly plan?: string;
 }
 
 /** One item a lane or a program finished today, and the release that carries it. */
