@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.25.0](https://github.com/orchard-suite/vantage/compare/v8.24.1...v8.25.0) (2026-12-25)
+
+### Features
+
+* **vantage:** a map of all work heads Orchestrate ([c2bc4ea](https://github.com/orchard-suite/vantage/commit/c2bc4ea6faa90b9124d7b539c158498bed2b265e))
+
 ## [8.24.1](https://github.com/orchard-suite/vantage/compare/v8.24.0...v8.24.1) (2026-12-25)
 
 ### Bug Fixes
