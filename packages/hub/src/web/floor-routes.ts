@@ -140,7 +140,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     const q = new URL(c.req.url).searchParams;
     const space = q.get('space');
     q.delete('space');
-    q.set('roadmap', 'schedule');
+    q.set('look', 'builders');
     return c.redirect(`${space ? `/w/${encodeURIComponent(space)}/orchestrate` : '/orchestrate'}?${q}`, 301);
   });
 

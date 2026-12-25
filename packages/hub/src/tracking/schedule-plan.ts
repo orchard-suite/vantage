@@ -45,6 +45,8 @@ export interface PlanItem {
   /** Someone holds it by hand. */
   readonly held: boolean;
   readonly time: ScheduleTime;
+  /** The sprint it is planned in, by key. */
+  readonly plan?: string;
 }
 
 /** A run of the program at work now. */
@@ -266,6 +268,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
       ...(says.length ? { says } : {}),
       ...(inLane.has(i.key) ? { lane: inLane.get(i.key)! } : {}),
       ...(l ? { live: l } : (i.held || i.claimRun) ? { held: true as const } : {}),
+      ...(i.plan ? { plan: i.plan } : {}),
     };
   };
   const shown = [...new Set([...leaves.slice(0, PROGRAM_ITEMS).map((i) => i.key), ...inLane.keys()])];

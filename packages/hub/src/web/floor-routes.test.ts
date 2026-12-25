@@ -73,9 +73,9 @@ describe("Builders' Today", () => {
   test('an old Agents address opens Builders on Orchestrate, with the same narrowing', async () => {
     const t = await shop();
     const at = async (path: string) => (await t.app.request(path, { headers: t.made.ada })).headers.get('location');
-    expect(await at('/floor?owner=me')).toBe('/orchestrate?owner=me&roadmap=schedule');
-    expect(await at('/floor?space=shop&day=2026-01-02')).toBe('/w/shop/orchestrate?day=2026-01-02&roadmap=schedule');
+    expect(await at('/floor?owner=me')).toBe('/orchestrate?owner=me&look=builders');
+    expect(await at('/floor?space=shop&day=2026-01-02')).toBe('/w/shop/orchestrate?day=2026-01-02&look=builders');
     // The day's own links stay on the page they sit on.
-    expect((await today(t, t.made.ada, 'at=/orchestrate&mode=ours')).groups[1]?.href).toBe('/orchestrate?mode=ours&roadmap=schedule&group=program');
+    expect((await today(t, t.made.ada, 'at=/orchestrate&mode=ours')).groups[1]?.href).toBe('/orchestrate?mode=ours&look=builders&group=program');
   });
 });
