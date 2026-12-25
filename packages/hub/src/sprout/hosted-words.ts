@@ -6,10 +6,10 @@
  * it to a session new to the conversation; how each card it left ended since
  * (GRF-2014); the person's words, with what they quoted bound to its
  * comment and what a door handed in after them; then, for a resumed turn,
- * what the turn cut short had done. On the shared host the day where the
- * person is and the page they are on head the words, as Sprout's words
- * have always been; a person's own machine tells its agent the time
- * itself. The files the person sent go beside the words, by their path at
+ * what the turn cut short had done. The page the person is on heads the
+ * words on every host, and the day where they are on the shared host; a
+ * person's own machine tells its agent the time itself. A host that cannot
+ * put a question to its person has its agent told to ask in words. The files the person sent go beside the words, by their path at
  * the hub, and what the turn may take goes with them.
  */
 import type { HostFile, TurnLimits } from '@vantage/host/contract';
@@ -21,6 +21,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import { allowance, left } from '../revise/limits.ts';
 import { aboutText, openedFrom, untoldAbout } from './about.ts';
 import { untoldActs } from './act-store.ts';
+import { cannotAt } from './hosts.ts';
 import type { Background, PageRef, SproutAttachment } from './contract.ts';
 import { titleFrom, withPlace, zoneOf } from './instructions.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
@@ -74,9 +75,11 @@ export async function wordsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: Hand
   const said = m.resumes ? resumeText(words, await turnSoFar(tx, at.id, m.resumes)) : words;
   const text = [past ?? '', about ? aboutText(about) : '', told ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
-  if (!shared || at.job_run !== null) return text;
+  if (at.job_run !== null) return text;
+  const inWords = (await cannotAt(tx, at)).includes('answer');
+  if (!shared) return withPlace(text, { page: m.page, acts: false, inWords });
   const zone = zoneOf((await readPrefs(tx, at.user_id))['time.zone'], ctx.config.TIME_ZONE, m.zone);
-  return withPlace(text, new Date(), zone, m.page);
+  return withPlace(text, { day: { at: new Date(), zone }, page: m.page, inWords });
 }
 
 /** The files a message carries, as its host fetches them from the hub. */

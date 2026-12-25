@@ -94,6 +94,15 @@ export async function sharedCan(db: Db, orgId: string): Promise<Ability[]> {
   return carried((await maybe<{ can: string[] }>(db, 'select can from sprout_shared_hosts where org_id = $1', [orgId]))?.can ?? []);
 }
 
+/** The verbs a conversation's host said it cannot do, by its last hello, and any it refused since as a verb it lacks. */
+export async function cannotAt(db: Db, at: { readonly org_id: string; readonly user_id: string; readonly host: string }): Promise<readonly string[]> {
+  const r =
+    at.host === SHARED_HOST
+      ? await maybe<{ cannot: string[] }>(db, 'select cannot from sprout_shared_hosts where org_id = $1', [at.org_id])
+      : await maybe<{ cannot: string[] }>(db, 'select cannot from sprout_hosts where org_id = $1 and user_id = $2 and machine = $3', [at.org_id, at.user_id, at.host]);
+  return r?.cannot ?? [];
+}
+
 /** What a conversation of a person's on `host` can do: what its host's last hello named and the hub carries. */
 export async function canAt(db: Db, owner: Owner, host: string): Promise<readonly Ability[]> {
   if (host === SHARED_HOST) return sharedCan(db, owner.orgId);

@@ -91,6 +91,7 @@ const FIXED: Readonly<Record<string, string>> = {
   money: "an epic's money is the hub's: its budget is a line of budgets (- epic <key>: 40000 USD), and its spend is read from logged hours at the time settings' rate and from its runs' costs",
   suggested: 'a suggestion is proposed with vantage_item {"actions":[{"item":"<key>","suggest":{"move":"triage","values":{"label:size":"small"},"why":{"label:size":"..."}}}]}; it changes nothing, and the move takes its values',
   alignment: 'an alignment is written with vantage_item {"actions":[{"item":"<key>","align":{"verdict":"fits","brief":"..."}}]} (guide#alignment); it changes nothing, and stands until the title or body changes',
+  asks: 'an open question is answered by its person on the item; your side takes one back with vantage_item {"actions":[{"item":"<key>","withdraw":{"note":"why"}}]}, or rewords it with ask and reword',
   'next turn': "the next turn is the hub's, worked out from who holds it, the approval or question it waits on, its waits, its open lines, and whether it is delegated (VAN-3129); claim it, link a wait, delegate it, or change its Done when to move it",
   mover: "who moves next is the hub's, folded from its next turn and what it holds (ORC-4026): a run, a person's machine, a person, or a queue, since when; nobody is a fault the check that carries orders mends or raises. Act on the item to change it",
   forecast: "a forecast is the hub's, from measured flow and the waits; it never sets an item's dates. vantage_read <key>#forecast says why",
@@ -118,6 +119,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.claim ? { claim: c.claim } : {}),
     ...(c.talking ? { conversation: talkingText(c.talking, c.stateText) } : {}),
     ...(c.turn ? { 'next turn': c.turn } : {}),
+    ...(c.asks ? { asks: [...c.asks] } : {}),
     ...(c.mover ? { mover: c.mover } : {}),
     ...(c.suggested ? { suggested: c.suggested } : {}),
     ...(c.aligned ? { alignment: c.aligned } : {}),
@@ -206,7 +208,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'mover', 'suggested', 'alignment', 'shape', 'planned']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {

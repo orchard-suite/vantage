@@ -80,6 +80,7 @@ export function stepsOf(input: StepInput): CheckedStep[] {
     if (!STEP_NEEDS.includes(l.needs)) throw badRequest(`needs is one of ${STEP_NEEDS.join(', ')}, on the step "${title}". ${NOT_A_STEP}`);
     const because = l.because?.trim() || undefined;
     if (PRESENCE_NEEDS.includes(l.needs) && !because) throw badRequest(`the step "${title}" needs ${l.needs}, so it says why no tool can do the act: because, in one line the person reads. ${NOT_A_STEP}`);
+    if (PRESENCE_NEEDS.includes(l.needs) && !l.body?.trim()) throw badRequest(`the step "${title}" needs ${l.needs}, so it says where to do the act and how, in steps the person follows: body. The title is only the card's heading, and a person opens the card cold (VAN-3147)`);
     if (because && !PRESENCE_NEEDS.includes(l.needs)) throw badRequest(`because goes with needs ${PRESENCE_NEEDS.join(', ')}; the hub sees a secret or an act end on the card`);
     if (because && (because.length > STEP_LINE_MAX || because.includes('\n'))) throw badRequest(`because is one line of at most ${STEP_LINE_MAX} characters, on the step "${title}"`);
     if (l.blocks === undefined) throw badRequest(`the step "${title}" names the Done when line it blocks, by its number: blocks. A step that blocks none is never asked: leave it out, and say in your closing report it can be started later (VAN-3188 point 6)`);

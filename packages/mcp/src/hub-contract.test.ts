@@ -73,7 +73,7 @@ describe("the hub's task", () => {
 
   test('takes each shape the guide documents', () => {
     const check = { connector: 'ops', path: '/signed-in', read: '$.signedIn', pass: ['true'], found: 'The console knows the person.' };
-    expect(refusals({ steps: [{ title: 'Sign in to the ops console once', needs: 'sign-in', because: 'The console takes only its own passkey.', blocks: 1, check }, { title: 'Publish the status edition', needs: 'act', act: 'status', blocks: 2 }] })).toEqual([]);
+    expect(refusals({ steps: [{ title: 'Sign in to the ops console once', needs: 'sign-in', because: 'The console takes only its own passkey.', body: 'Open the ops console and sign in with your passkey.', blocks: 1, check }, { title: 'Publish the status edition', needs: 'act', act: 'status', blocks: 2 }] })).toEqual([]);
     expect(refusals({ steps: [{ title: 'Accept the record', needs: 'act', blocks: 1, check: { hub: 'SHOP-2001#status', has: 'accepted', found: 'The record is accepted.' } }] })).toEqual([]);
     expect(refusals({ steps: [{ title: 'Plug in the key', body: 'The one in the top drawer', needs: 'body', because: 'The key is a device in a drawer.', blocks: 1, unseen: 'The key is in a drawer.' }], to: 'team:ops', late: 'The key was found only after the first step' })).toEqual([]);
   });

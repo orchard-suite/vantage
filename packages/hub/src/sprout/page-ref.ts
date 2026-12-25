@@ -57,10 +57,10 @@ const thingWords = (t: PageThing): string => `${t.kind} "${t.title}"${t.address 
 const actWords = (a: PageAct): string => `${a.act}: ${a.says}${a.targets?.length ? ` [${a.targets.map((t) => JSON.stringify(t)).join(', ')}]` : ''}`;
 
 /** The page as Sprout reads it, at the head of a message. */
-export function pageLine(page: PageRef): string {
+export function pageLine(page: PageRef, acts = true): string {
   const lines = [`[On the page "${page.title}" (${page.href})]`];
   if (page.things?.length) lines.push(`[On it: ${page.things.map(thingWords).join('; ')}]`);
   if (page.selected) lines.push(`[Selected: ${JSON.stringify(page.selected)}]`);
-  if (page.acts?.length) lines.push(`[show_on_page acts here: ${page.acts.map(actWords).join('; ')}]`);
+  if (acts && page.acts?.length) lines.push(`[show_on_page acts here: ${page.acts.map(actWords).join('; ')}]`);
   return lines.join('\n');
 }

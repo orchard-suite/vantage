@@ -212,7 +212,10 @@ to its answer, `allow` takes or turns down a plan, and `note` is the
 person's own words beside it. The turn goes on with the answer. A turn
 that is stopped, or ends, while it waits lets the question go. A host
 that cannot put a question to its person says it `cannot` answer, and its
-agent asks in words.
+agent asks in words: the hub heads each message it sends such a host
+with a line that tells the agent so, since its person reads the
+conversation in Vantage and a question left in the host's own window
+waits where they never look.
 
 ## A secret for the agent
 

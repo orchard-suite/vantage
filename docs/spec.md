@@ -3049,7 +3049,11 @@ export interface IndexTarget {
   address, and whether they are an admin or a member), and they stay the
   same for the session's life. Each message the person writes carries
   the day and time where they are, with the zone by name, then the page
-  they are on, so a session open for days still knows the day. The zone
+  they are on, so a session open for days still knows the day. A
+  conversation on the person's own machine gets the page without the day,
+  which its agent tells itself, and without the page's acts, which only
+  the shared host's tool takes. On a host that cannot relay a question,
+  each message also tells the agent to ask in words. The zone
   follows the person's time preference: the hub's, a named one, or their
   device's, which the chat sends with each message (`zone`; one the hub
   does not know is left out, never refused). The instructions say that

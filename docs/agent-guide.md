@@ -6137,7 +6137,7 @@ note you may change has Edit or retract under it.
   answer. With no run working the item, Sprout writes it from the card.
   Each press counts against whoever wrote the card: a card that needs
   explaining was written badly.
-- `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only them in, on their own phone.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in their closet.", "blocks": 1, "unseen": "Only the build host shows the disk."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "blocks": 3, "unseen": "The carrier answers them by mail."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
+- `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only them in, on their own phone.", "body": "Open the bank's app, go to Payments, and approve the newest one.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in their closet.", "body": "Shut the host down, plug the disk into its free bay, and start it again.", "blocks": 1, "unseen": "Only the build host shows the disk."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "body": "Write to the carrier's desk and ask them to resend pallet 4.", "blocks": 3, "unseen": "The carrier answers them by mail."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
   hands a person every step only they can do, at once (VAN-3188). An
   ask is never an item: the steps are one card on the item they block,
   with a row and a button for each, and no item is filed for them. A
@@ -6151,7 +6151,10 @@ note you may change has Edit or retract under it.
   a vendor or a carrier), or `act`, an act the hub keeps from agents,
   named in `act` (`fold`, `status`, `undo-run`, `run`, `job`). A
   `body`, `sign-in`, or `human` step says in `because`, one line, why
-  only they can give it; the card shows it. Every step names in
+  only they can give it; the card shows it. It says in `body` where to
+  do the act and how, since its person opens the card cold: the hub
+  refuses one with no body, and a step asked again carries its body
+  again. Every step names in
   `blocks` the open line of the item's Done when it blocks, by its
   number: the hub refuses a step on an item with no Done when, one that
   names no line, or one whose line is met, and lists the open lines. An

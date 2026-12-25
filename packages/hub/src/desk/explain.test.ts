@@ -132,8 +132,8 @@ describe('Explain on a card', () => {
     const { t, ada, agent, item, card, press, events, said, shown, write } = await world();
     const bob = await t.bearer('bob');
     const unseen = 'Only the cache host shows it.';
-    await fileStep(t.ctx, agent, 'ADA-1', { steps: [{ title: 'Add the cache key', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen }, { title: 'Open the cache port', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen }] }, 's1');
-    await fileStep(t.ctx, agent, 'ADA-1', { to: 'bob@example.com', steps: [{ title: 'Sign the cache order', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen }] }, 's2');
+    await fileStep(t.ctx, agent, 'ADA-1', { steps: [{ title: 'Add the cache key', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen }, { title: 'Open the cache port', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen }] }, 's1');
+    await fileStep(t.ctx, agent, 'ADA-1', { to: 'bob@example.com', steps: [{ title: 'Sign the cache order', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen }] }, 's2');
     const titles = async () => (await item()).questions.map((q) => q.text);
 
     // Nobody who asked is there, so Sprout reads them. It says why one is needed. Of the other it may only say it looks unneeded: the step stays open.
@@ -141,7 +141,7 @@ describe('Explain on a card', () => {
     expect((await press(id, 'e1')).body).toMatchObject({ writing: 'sprout', steps: { done: false } });
     said.text = '[{"step": 1, "needed": true, "why": "The cache cannot start without its key."}, {"step": 2, "needed": false, "why": "The port was opened when the host was set up."}]';
     expect(await write()).toBe(1);
-    expect(await titles()).toEqual(['**Add the cache key**', '**Open the cache port**', '**Sign the cache order**']);
+    expect(await titles()).toEqual(['**Add the cache key**\n\nAt the build host, by hand.', '**Open the cache port**\n\nAt the build host, by hand.', '**Sign the cache order**\n\nAt the build host, by hand.']);
     const after = await card();
     expect(after.steps?.map((s) => s.said)).toEqual([{ text: 'The cache cannot start without its key.', by: 'sprout' }, { text: 'The port was opened when the host was set up.', by: 'sprout', doubt: true }]);
     expect(after.explained?.steps).toMatchObject({ head: 'Explained by Sprout', done: true });

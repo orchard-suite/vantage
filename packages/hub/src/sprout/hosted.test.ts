@@ -10,6 +10,7 @@ import { sendFires } from '../jobs/runner.ts';
 import { sharedLineLive } from '../jobs/conversation.ts';
 import { RUN_RESUMED, RUN_STARTED } from './about.ts';
 import { tellAway } from './hosted-away.ts';
+import { ASK_IN_WORDS } from './instructions.ts';
 import { until } from './testing.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
@@ -62,20 +63,23 @@ describe('a conversation on a machine of its person', () => {
     expect(await h.t.ctx.db.query('select id from sprout_host_commands')).toEqual([]);
   });
 
-  test("an item sent to a machine opens there under the item's key and title, and its agent reads the item before the person's words", async () => {
+  test("an item sent to a machine opens there under the item's key and title, its agent reads the item before the person's words, and each message names the page it was sent from", async () => {
     const h = await hub();
-    const line = h.connect(ANA);
+    // A host that cannot relay a question has its agent told to ask in words, or its question waits where the person never looks.
+    const line = h.connect(ANA, { cannot: ['answer'] });
     const c = await h.open(ANA, MACHINE, { about: { item: ITEM.key } });
     expect(c).toMatchObject({ host: MACHINE, title: `${ITEM.key}: ${ITEM.title}` });
     await h.say(ANA, c.id, 'Start on it.');
     await h.when(c.id, (e) => h.ended(e).length === 1);
-    await h.say(ANA, c.id, ASKS.reply('PEAR'));
+    // The page goes to a person's own machine too, without the acts only the shared host's tool takes.
+    const page = { href: '/w/x/work/X-1', title: 'X-1 Berths', things: [{ kind: 'item', title: 'Berths', address: 'X-1' }], acts: [{ act: 'go', says: 'scroll to a heading', targets: ['Why'] }] };
+    await h.say(ANA, c.id, ASKS.reply('PEAR'), { page });
     expect(h.said(await h.when(c.id, (e) => h.ended(e).length === 2))[1]).toBe('PEAR');
     const [start, first, second] = line.down;
     expect(start).toMatchObject({ do: 'start', name: `${ITEM.key}: ${ITEM.title}` });
     // The item goes to the agent once, with the first words; the next message is the person's alone.
-    expect(first?.do === 'send' && first.words.startsWith(`[Opened from ${ITEM.key}: ${ITEM.title}]`) && first.words.endsWith('Start on it.')).toBe(true);
-    expect(second).toMatchObject({ do: 'send', words: ASKS.reply('PEAR') });
+    expect(first?.do === 'send' && first.words.startsWith(`${ASK_IN_WORDS}\n\n[Opened from ${ITEM.key}: ${ITEM.title}]`) && first.words.endsWith('Start on it.')).toBe(true);
+    expect(second).toMatchObject({ do: 'send', words: `[On the page "X-1 Berths" (/w/x/work/X-1)]\n[On it: item "Berths" (X-1)]\n${ASK_IN_WORDS}\n\n${ASKS.reply('PEAR')}` });
   });
 
   test("the listener's carrier holds the machine's line over the hub's API, and a runner that ends is started again", async () => {
