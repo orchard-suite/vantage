@@ -26,6 +26,7 @@ import { planPageOf, type PlanPageModel } from './plan-page.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { spaceName } from './library.ts';
 import { dayOf } from '../day.ts';
+import { LENSES, terrainOf, type Lens, type ZoomTerrain } from './orchestrate-terrain.ts';
 
 export const ZOOMS = ['all', 'program', 'epic', 'sprint', 'item'] as const;
 export type Zoom = (typeof ZOOMS)[number];
@@ -91,6 +92,10 @@ export interface OrchestrateZoom {
   readonly mode: MapMode;
   readonly look: Look;
   readonly stop: Stop;
+  /** How the map colors its tiles: state, sitting, blocked, or friction (VAN-3180 point 10). */
+  readonly lens: Lens;
+  /** What the map reads beside the schedule; only every program's Epics look draws it. */
+  readonly terrain?: ZoomTerrain;
   /** The page's own path, which every zoom's address starts from. */
   readonly base: string;
   /** The place in view, from the program zoom in. */
@@ -130,6 +135,7 @@ export interface ZoomAsk {
   readonly at?: string;
   readonly look?: string;
   readonly stop?: string;
+  readonly lens?: string;
 }
 
 const KEY = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
@@ -186,6 +192,7 @@ async function hrefsOf(ctx: AppContext, orgId: string, keys: readonly string[]):
 /** The page model of one zoom of Orchestrate, for a person's own (`slug` their space) or a space's. */
 export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: string, base: string, mode: MapMode, ask: ZoomAsk): Promise<OrchestrateZoom> {
   const look: Look = (LOOKS as readonly string[]).includes(ask.look ?? '') ? (ask.look as Look) : 'epics';
+  const lens: Lens = (LENSES as readonly string[]).includes(ask.lens ?? '') ? (ask.lens as Lens) : 'state';
   const { person, places } = await mapPlaces(ctx, p, slug, mode);
   const [schedule, facts, house, goals, steering, tree, scopes] = await Promise.all([
     scheduleOf(ctx, p, places, { person }),
@@ -312,7 +319,7 @@ export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: strin
   const foldOf = Object.fromEntries(chains.flatMap((c) => (c.up.length && c.up.at(-1) !== root ? [[c.id, c.up.at(-1)!]] : [])));
   const steer = top?.scope ?? lane ?? root;
   const started = schedule.programs.flatMap((x) => [...x.streams.map((st) => st.key), ...Object.values(x.cards).filter((c) => c.live || c.class === 'in-progress').map((c) => c.key)]);
-  const orders = await ownOrders(ctx, p, [...new Set(started)].slice(0, 500));
+  const [orders, terrain] = await Promise.all([ownOrders(ctx, p, [...new Set(started)].slice(0, 500)), zoom === 'all' && look === 'epics' ? terrainOf(ctx, p, places, schedule) : undefined]);
 
   return {
     zoom,
@@ -320,6 +327,8 @@ export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: strin
     mode,
     look,
     stop,
+    lens,
+    ...(terrain ? { terrain } : {}),
     base,
     ...(lane ? { lane } : {}),
     ...(epic ? { epic } : {}),

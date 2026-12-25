@@ -4,7 +4,8 @@
  * names it, switches its three looks (Epics, Builders, Timeline), and
  * carries the loop's stops, each with what waits there. Under it: where
  * the zoom sits, what it draws (Mine, Ours, Everything), the goals, and
- * one sentence of where it stands. The board holds the zoom, with each
+ * one sentence of where it stands. At the zoom of every program the Epics
+ * look opens with a map of all the work. The board holds the zoom, with each
  * level above it as one line; the tray beside it holds the stop in view,
  * and the move sheet takes the tray's place. A person's own Orchestrate
  * that cannot hold anything yet says what it holds.
@@ -20,6 +21,7 @@ import { Key } from './orchestrate-lines.tsx';
 import { BuildersDay, BuildersLook, TimelineLook } from './orchestrate-looks.tsx';
 import { boardOf, hrefTo, loopCounts, sentenceOf, type Board } from './orchestrate-model.ts';
 import { Sheet } from './orchestrate-sheet.tsx';
+import { Terrain } from './orchestrate-terrain.tsx';
 import { Tray } from './orchestrate-tray.tsx';
 
 const LOOK_WORD = { epics: 'Epics', builders: 'Builders', timeline: 'Timeline' } as const;
@@ -139,6 +141,7 @@ export function MapView({ view: m }: { readonly view: ViewOf<'map'> }) {
             <div className="oz-say">{sentenceOf(b)}</div>
             <div className="oz-cmd">
               <section className="oz-board" aria-label="The board">
+                {z.look === 'epics' && z.terrain ? <Terrain b={b} t={z.terrain} /> : null}
                 <Key />
                 {z.look === 'epics' ? (
                   <Body b={b} />

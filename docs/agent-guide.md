@@ -10261,6 +10261,28 @@ what each runs now and next, its free slot, and its two limits, over the
 day of runs. Timeline draws each epic as a bar of the agent time it
 likely takes if it started now.
 
+At the zoom of every program, the Epics look opens with a map of all
+the work. Each program, or space that serves none, is a region, and
+each epic a tile sized by its open parts. Its work in no epic is a
+striped tile too: one per section where its items carry the `section`
+label (the six biggest, then the rest as one), else one. Spaces that
+serve no program and hold under 10 open items fold into one region.
+The shape never moves; the lens (`lens=`) only colors it:
+
+- **State** (the default): the five groups.
+- **Sitting**: days since a part last shipped, calm under 3, amber to
+  14, red past it; work in no epic counts its last item shipped in 90
+  days.
+- **Blocked**: the share of open parts that wait on other work, amber
+  under a third, red from a third.
+- **Friction**: snags in the last 30 days, amber from 2, red from 5. A
+  snag is a question or a step asked on an item, a run's claim that
+  ended unfinished, or a run sent back. The worker counts them each day
+  against the item's top epic, and the map reads those counts.
+
+A tile's tip holds every lens's facts, and pressing it zooms in: an
+epic to itself, work in no epic to its program.
+
 The palette finds a theme in one step: an epic (by its title, short
 name, or key, with how many of its parts shipped), a sprint (running,
 draft, or closed, with its items), or a tag (with how many items carry
