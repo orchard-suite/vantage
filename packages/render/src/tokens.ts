@@ -127,7 +127,7 @@ export const LIGHT: Surfaces = {
   change: { add: '#23733f', chg: '#8a5d00', del: '#b3352b', rep: '#963c7f' },
   health: { ok: '#23733f', risk: '#8a5d00', off: '#b3352b' },
   run: { work: '#2f9e6a', wait: '#d6912a', waitDeep: '#a86d16', stop: '#d64545', done: '#9aa0ab' },
-  group: { you: '#b0356a', building: '#23733f', ready: '#8a5d00', waiting: '#b3352b', shipped: '#7a857e' },
+  group: { you: '#b0356a', building: '#23733f', ready: '#8a5d00', waiting: '#b3352b', shipped: '#65706a' },
 };
 
 export const DARK: Surfaces = {
