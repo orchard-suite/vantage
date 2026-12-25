@@ -30,7 +30,6 @@ import { Create, type CreateAs, type CreateOpen } from './frame/create.tsx';
 import { PinDialog, type PinWhat } from './widgets/pin.tsx';
 import { HoverCards } from './kit/hover-card.tsx';
 import { PageView, viewKey } from './views/index.tsx';
-import { ORDER_EVENT } from '../../viewer/src/roadmap/events.ts';
 import { declare } from './frame/page-sprout.ts';
 import { PageCite, usePageQuoteReveal } from './frame/page-cite.tsx';
 import { bare as commentPageOf, useCommentLayer } from './frame/comments/model.ts';
@@ -210,7 +209,6 @@ export function App() {
     (a: string): void => {
       const [verb, what, where] = a.split(':');
       if (verb === 'create') setCreate({ form: (what || 'item') as CreateAs, ...(where ? { space: where } : {}) });
-      else if (verb === 'order') dispatchEvent(new Event(ORDER_EVENT));
       else if (verb === 'pin' && (what === 'item' || what === 'program') && where) setPin({ kind: what, ref: decodeURIComponent(where) });
       else if (verb === 'star' && what) {
         const on = !model?.actions?.find((x) => x.act === a)?.pressed;
