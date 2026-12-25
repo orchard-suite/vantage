@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.26.1](https://github.com/orchard-suite/vantage/compare/v8.26.0...v8.26.1) (2026-12-25)
+
+### Bug Fixes
+
+* **vantage:** the draft warning is the one alert ([95b8451](https://github.com/orchard-suite/vantage/commit/95b84512d60992fe3484365640046f99ccaa9635))
+
 ## [8.26.0](https://github.com/orchard-suite/vantage/compare/v8.25.0...v8.26.0) (2026-12-25)
 
 ### Features
