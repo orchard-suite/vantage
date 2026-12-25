@@ -15,7 +15,7 @@ afterEach(async () => {
 const TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 /** A hub with one machine named, and the host on it played by the test. */
-async function byHand() {
+async function byHand(cannot: readonly string[] = []) {
   const h = (bench = await hostBench());
   const up = (...frames: object[]) => h.call(ANA, `/api/v1/hosts/${MACHINE}/frames`, 'POST', { lines: frames.map((f) => JSON.stringify(f)) });
   /** The oldest command of a verb the host has yet to answer. */
@@ -26,7 +26,7 @@ async function byHand() {
   const ok = (row: { id: string }, more: object = {}) => ({ re: `hc_${row.id}`, ok: true, ...more });
   const no = (row: { id: string }, why: string) => ({ re: `hc_${row.id}`, ok: false, why, says: `The host says ${why}.` });
   const verbs = async (): Promise<string[]> => (await h.waiting(ANA)).map((x) => x.command.do);
-  expect((await up({ hello: 1, agent: 'scripted', person: 'ana@example.com' })).status).toBe(200);
+  expect((await up({ hello: 1, agent: 'scripted', person: 'ana@example.com', ...(cannot.length ? { cannot } : {}) })).status).toBe(200);
   const c = await h.open(ANA);
   const event = (n: number, e: object) => ({ conversation: c.id, n, event: e });
   const started = (n: number, turn: string, message = '') => event(n, { kind: 'turn.started', turn, message, model: 'scripted' });
@@ -44,6 +44,19 @@ async function byHand() {
 }
 
 describe("the hub's side of the host contract", () => {
+  test("a host that cannot relay a question leaves it in its own window: the card is drawn from its call, and the answer stops the turn and goes as the next message", async () => {
+    const b = await byHand(['answer']);
+    const turn = await b.begin('Which do I pick?');
+    const questions = [{ question: 'Which do you pick?', header: 'Pick', options: [{ label: 'FIG', description: '' }, { label: 'LIME', description: '' }], multiSelect: false }];
+    await b.up(b.started(1, turn), b.event(2, { kind: 'tool.started', turn, call: 'ask_1', name: 'AskUserQuestion', input: { questions } }));
+    const asked = await until(() => b.h.events(b.c.id), (e) => e.some((x) => x.kind === 'ask'));
+    expect(asked.slice(-2)).toMatchObject([{ kind: 'ask', ask: 'ask_1', body: { kind: 'question', questions } }, { kind: 'state', state: 'waiting' }]);
+    expect((await b.h.call(ANA, `/api/sprout/conversations/${b.c.id}/send`, 'POST', { type: 'answer', ask: 'ask_1', answer: { answers: { 'Which do you pick?': 'LIME' }, note: 'The green one.' } })).status).toBe(202);
+    await b.up(b.ok(await b.next('interrupt')), b.event(3, { kind: 'turn.ended', turn, outcome: 'stopped', model: 'scripted', tokens: TOKENS, costUsd: 0, ms: 1 }));
+    const send = (await b.next('send')) as { command: { words?: string } };
+    expect(send.command.words).toContain('- Which do you pick? LIME\n\nThe green one.');
+  });
+
   test('a send the host refuses as busy waits, and goes again when the turn the agent began itself ends', async () => {
     const b = await byHand();
     await b.h.say(ANA, b.c.id, 'first');

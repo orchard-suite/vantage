@@ -25,7 +25,8 @@ import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
 import { titleFrom } from './instructions.ts';
 import { quotesToPlainText } from './quotes.ts';
-import { append, appendIn, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
+import { append, appendIn, enqueue, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
+import { answerWords, askOfCall } from './hosted-asks.ts';
 import { awayTurn, HANDED, handed, handedOf, hostName, type Handed } from './hosted-words.ts';
 import { recordHostedTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
 import { noteSkillUse } from './skills/uses.ts';
@@ -315,10 +316,12 @@ export async function answerHosted(ctx: AppContext, conversationId: string, ask:
   await ctx.db.transaction(async (tx) => {
     const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
     if (!at || at.state !== 'open' || at.turn === null) return;
-    if (!(await waitingAsk(tx, conversationId, ask))) return;
-    // A secret's answer says only whether it was stored: its value went to the sealed store, never to the host.
+    const waits = await waitingAsk(tx, conversationId, ask);
+    if (!waits) return;
     const { answers, allow, saved, note } = answer;
-    await put(tx, at, { do: 'answer', conversation: conversationId, call: ask, answer: { ...(answers ? { answers } : {}), ...(allow !== undefined ? { allow } : {}), ...(saved !== undefined ? { saved } : {}), ...(note ? { note } : {}) } });
+    // A host that cannot take an answer takes it as the next message once its question's turn is stopped (hosted-asks.ts); a secret's answer says only whether it was stored.
+    if ((await cannotAt(tx, at)).includes('answer')) await enqueue(tx, conversationId, answerWords(waits, answer)).then(() => put(tx, at, { do: 'interrupt', conversation: conversationId }));
+    else await put(tx, at, { do: 'answer', conversation: conversationId, call: ask, answer: { ...(answers ? { answers } : {}), ...(allow !== undefined ? { allow } : {}), ...(saved !== undefined ? { saved } : {}), ...(note ? { note } : {}) } });
     await appendIn(tx, conversationId, [{ kind: 'ask.answered', ask, answer }, { kind: 'state', state: 'working' }]);
   });
 }
@@ -420,6 +423,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
       bodies = [];
     };
     let place = at.n;
+    let relays: boolean | undefined;
     for (const f of frames) {
       // Events count only while the conversation is open: one that comes after the hub stopped it is of a session the hub let go.
       if (at.state !== 'open') break;
@@ -439,6 +443,9 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
       }
       if (onlyShows(e)) {
         bodies.push(bodyOf(at.id, e));
+        // A host that cannot relay a question leaves it in its own window: its card is drawn from the call (hosted-asks.ts).
+        const asks = askOfCall(e);
+        if (asks.length && !(relays ??= !(await cannotAt(tx, at)).includes('answer'))) bodies.push(...asks);
         continue;
       }
       switch (e.kind) {

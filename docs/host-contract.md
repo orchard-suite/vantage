@@ -215,7 +215,11 @@ that cannot put a question to its person says it `cannot` answer, and its
 agent asks in words: the hub heads each message it sends such a host
 with a line that tells the agent so, since its person reads the
 conversation in Vantage and a question left in the host's own window
-waits where they never look.
+waits where they never look. When its agent calls its question tool anyway, and
+the host passes the call on as `tool.started` (Claude Code's
+`AskUserQuestion` or `ExitPlanMode`), the hub draws the same card from the
+call, and carries the person's answer the one way such a host takes it: it
+interrupts the turn and sends the answer as the person's next message.
 
 ## A secret for the agent
 

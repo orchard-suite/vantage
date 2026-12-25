@@ -340,7 +340,8 @@ export function frameId(line: string): string {
 
 const isQuestion = (v: unknown): boolean =>
   isObject(v) && filled(v, 'question') && str(v, 'header') && typeof v['multiSelect'] === 'boolean' && Array.isArray(v['options']) && v['options'].every((x) => isObject(x) && str(x, 'label') && str(x, 'description'));
-const isAsk = (v: unknown): boolean =>
+/** A question, a plan, or a secret an agent waits on its person for, as `asked` carries it. */
+export const isAsk = (v: unknown): boolean =>
   isObject(v) &&
   ((v['kind'] === 'question' && Array.isArray(v['questions']) && v['questions'].length > 0 && v['questions'].every(isQuestion)) || (v['kind'] === 'plan' && str(v, 'plan')) || (v['kind'] === 'secret' && filled(v, 'name') && filled(v, 'label') && str(v, 'reason')));
 const isAnswer = (v: unknown): boolean =>
