@@ -19,6 +19,7 @@ import { planChoices, planName } from '../tracking/plans.ts';
 import { timeSetting } from '../time/settings.ts';
 import { calendarDay, dayOf } from '../day.ts';
 import { itemUrl } from './work-views.ts';
+import { sprintFacts, type SprintFacts } from './sprint-page.ts';
 
 /** The most backlog cards the page draws; the count says how many more there are. */
 export const BACKLOG_SHOWN = 30;
@@ -88,6 +89,8 @@ export interface PlanPageModel {
   readonly plans: readonly PlanCard[];
   /** The open plans of its list, for the picture of the Plan menu. */
   readonly menu: readonly { readonly title: string; readonly state: PlanState }[];
+  /** The sprint as its zoom draws it: its header's facts, its rows by group, and its review once closed (sprint-page.ts). */
+  readonly sprint: SprintFacts;
 }
 
 export const stateOf = (cls: string): PlanState => (cls === 'in-progress' ? 'running' : cls === 'done' || cls === 'parked' ? 'closed' : 'draft');
@@ -249,6 +252,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
   const cadence = label(item.labels['cadence']);
   const goal = label(item.labels['goal']);
   const graph = await graphOf(ctx, p, f, state, await rowsOf(ctx, p, rows, needs));
+  const sprint = await sprintFacts(ctx, p, item, f.kind.address, state, rows.map((r, i) => ({ row: graph.rows[i]!, root: r.root, class: r.class, ownerUser: r.owner_user, ...(label(r.labels['size']) ? { size: label(r.labels['size'])! } : {}) })), fit, today);
   return {
     key: item.key,
     title: item.title,
@@ -269,5 +273,6 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     backlog: { total: count?.n ?? 0, rows: await rowsOf(ctx, p, backlog, backlogNeeds) },
     plans,
     menu,
+    sprint,
   };
 }

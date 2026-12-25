@@ -1,0 +1,233 @@
+/**
+ * A sprint as its zoom of Orchestrate draws it (VAN-3211): its header's
+ * facts (its day, its forecast, and its work counted in the five groups)
+ * and each row's group, with the one line and the one act it carries. A
+ * builder's work stands where plan-measures.ts puts it, by the rule the
+ * telemetry counts with; a person's own work stands by whom it waits on.
+ * The forecast warns and never stops anyone: its likely day and its
+ * questions are measured (plan-fit.ts), never guessed, and say so until
+ * they can be.
+ */
+import { minutesText } from '@vantage/layout';
+import type { WorkGroup } from '@vantage/render';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import type { ItemState } from '../tracking/state.ts';
+import type { Who } from '../auth/address.ts';
+import { planGroups, type PlanStand } from '../tracking/plan-measures.ts';
+import { likelyDay, questionsLikely, workdays, type Fit } from '../tracking/plan-fit.ts';
+import { planReview, type PlanReview, type ReviewWork } from '../tracking/plan-review.ts';
+import { nextDates, nextName } from '../tracking/plan-run.ts';
+import { itemUrl } from './work-views.ts';
+import { listOf } from '../tracking/order-lists.ts';
+import { NOT_BUILDERS } from '../tracking/order-items.ts';
+import { OPEN_ORDER } from '../tracking/order-measures.ts';
+import { timeSetting } from '../time/settings.ts';
+import { calendarDay, dayOf } from '../day.ts';
+import type { PlanRow, PlanState } from './plan-page.ts';
+
+export type { WorkGroup };
+export const WORK_GROUPS: readonly WorkGroup[] = ['you', 'building', 'ready', 'waiting', 'shipped'];
+
+/** A row of the sprint, in its group, with its line and its act. */
+export interface SprintRow extends PlanRow {
+  readonly group: WorkGroup;
+  /** Its size as written, S to XL: a row shows the size, and the measured hours go into the likely day once. */
+  readonly tee?: string;
+  /** The epic it is a part of, by name. */
+  readonly epic?: string;
+  readonly note?: string;
+  /** Answer and Open go to the item's page; Start starts it (tracking/start.ts). */
+  readonly act?: 'answer' | 'open' | 'start';
+}
+
+export interface SprintHead {
+  /** Day 3 of 12, while it runs. */
+  readonly day?: string;
+  /** Its likely day, its longest line of waits, and the questions it likely asks, each a phrase. */
+  readonly forecast: readonly string[];
+  readonly counts: Readonly<Record<WorkGroup, number>>;
+  /** It runs with every open builder's item paused and nobody at work: its Stop. */
+  readonly stopped?: true;
+}
+
+/** What a Stop or a Swap of the sprint stops and keeps, for the sheet that asks first. */
+export interface SprintStop {
+  readonly building: readonly string[];
+  readonly open: number;
+  readonly shipped: number;
+  readonly asks: readonly string[];
+}
+
+/** A closed sprint's review as its face draws it (plan-review.ts). */
+export interface SprintReview extends Omit<PlanReview, 'work' | 'lastShipped'> {
+  /** The day it closed, as a person reads it, and whether the hub closed it when its end day passed. */
+  readonly closed: string;
+  readonly byHub?: true;
+  readonly lastShipped?: string;
+  readonly work: readonly { readonly key: string; readonly title: string; readonly url: string; readonly outcome: ReviewWork['outcome']; readonly added?: true }[];
+}
+
+export interface SprintFacts {
+  readonly head: SprintHead;
+  readonly rows: readonly SprintRow[];
+  readonly stop?: SprintStop;
+  /** The drafts of its list a Swap may start in its place. */
+  readonly swaps: readonly { readonly key: string; readonly title: string }[];
+  readonly review?: SprintReview;
+  /** The put that makes the next sprint like it: its list, its next name, its dates, its cadence, and its goal. */
+  readonly like?: { readonly kind: string; readonly title: string; readonly labels: Readonly<Record<string, string>> };
+}
+
+/** A plan's row as this read needs it: the page's row with what the hub keeps beside it. */
+export interface SprintSource {
+  readonly row: PlanRow;
+  readonly root: string | null;
+  readonly class: string;
+  readonly ownerUser: string | null;
+  readonly size?: string;
+}
+
+/** A label's text, trimmed; none when it is empty or no text. */
+const label = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+const nameOf = (w: Who | undefined): string | undefined => (w === undefined ? undefined : typeof w === 'string' ? w : w.name);
+const STAND_GROUP: Readonly<Record<PlanStand, WorkGroup>> = { working: 'building', asked: 'you', held_outside: 'waiting', held_plan: 'waiting', free: 'ready', quiet: 'building' };
+
+/** The most items in one line of waits among the open rows, each counted once: a row that waits on nothing is a line of one. */
+export function longestLine(rows: readonly PlanRow[]): number {
+  const open = new Map(rows.filter((r) => !r.done).map((r) => [r.key, r]));
+  const memo = new Map<string, number>();
+  const depth = (key: string, seen: Set<string>): number => {
+    const known = memo.get(key);
+    if (known !== undefined) return known;
+    if (seen.has(key)) return 0;
+    seen.add(key);
+    const on = (open.get(key)?.waits ?? []).filter((w) => !w.outside && open.has(w.name));
+    const d = 1 + Math.max(0, ...on.map((w) => depth(w.name, seen)));
+    seen.delete(key);
+    memo.set(key, d);
+    return d;
+  };
+  return Math.max(0, ...[...open.keys()].map((k) => depth(k, new Set())));
+}
+
+/** The sprint's header facts, its rows by group, and, once closed, its review. */
+export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState, kind: string, state: PlanState, src: readonly SprintSource[], fit: Fit, today: string): Promise<SprintFacts> {
+  const stands = state === 'closed' ? new Map<string, PlanStand>() : await planGroups(ctx.dbRead, plan.id);
+  const [order] = state === 'running'
+    ? await ctx.dbRead.query<{ labels: Record<string, string> }>(
+        `select o.labels from items o join item_kinds k on k.id = o.kind_id join item_links l on l.item_id = o.id where l.target = $1 and l.rel = 'waits-on' and ${OPEN_ORDER} order by o.created_at desc limit 1`,
+        [plan.id],
+      )
+    : [];
+  const paused = order ? listOf(order.labels, 'paused') : new Set<string>();
+  const keys = src.map((s) => s.row.key);
+  const extra = await ctx.dbRead.query<{ key: string; asks: string | null; claimed: string | null; epic: string | null }>(
+    `select i.key, i.questions -> 0 ->> 'text' as asks, (select e.title from items e where e.id = i.parent_id) as epic,
+            (select max(e.at)::text from item_events e where e.type = 'claimed' and e.item_id = i.id) as claimed
+       from items i where i.org_id = $1 and i.key = any($2::text[])`,
+    [p.orgId, keys],
+  );
+  const by = new Map(extra.map((x) => [x.key, x]));
+  const frees = new Map<string, string[]>();
+  for (const s of src) for (const w of s.row.waits ?? []) if (!w.outside) frees.set(w.name, [...(frees.get(w.name) ?? []), s.row.title]);
+  const now = Date.now();
+  let builder = 0;
+  const rows: SprintRow[] = [];
+  for (const s of src) {
+    const x = by.get(s.row.key);
+    const r: PlanRow & Pick<SprintRow, 'tee' | 'epic'> = { ...s.row, ...(s.size ? { tee: s.size } : {}), ...(x?.epic ? { epic: x.epic } : {}) };
+    const own = (NOT_BUILDERS as readonly string[]).includes(s.root ?? '');
+    const waits = (r.waits ?? []).map((w) => w.title ?? w.name);
+    const freed = frees.get(r.key) ?? [];
+    const freeLine = freed.length ? `Frees ${freed[0]}${freed.length > 1 ? ` and ${freed.length - 1} more` : ''}` : undefined;
+    if (s.class === 'parked') continue;
+    if (s.class === 'done') {
+      rows.push({ ...r, group: 'shipped' });
+      continue;
+    }
+    const stand = own ? undefined : stands.get(r.key);
+    const group: WorkGroup = own
+      ? x?.asks ? 'you' : r.starts === 'waits' ? 'waiting' : s.ownerUser === p.userId ? 'you' : s.class === 'in-progress' ? 'building' : 'ready'
+      : stand ? STAND_GROUP[stand] : 'ready';
+    if (group === 'you') {
+      rows.push({ ...r, group, note: x?.asks ? `Asks: ${x.asks}` : 'Yours to do', act: x?.asks ? 'answer' : 'open' });
+    } else if (group === 'building') {
+      if (own) rows.push({ ...r, group, note: `${nameOf(r.owner) ?? 'Someone'} has it`, act: 'open' });
+      else {
+        builder++;
+        const since = x?.claimed ? Math.max(1, (now - Date.parse(x.claimed)) / 60_000) : undefined;
+        rows.push({ ...r, group, note: stand === 'quiet' ? `Builder ${builder} · quiet, nobody at it now` : `Builder ${builder}${since ? ` · on it ${minutesText(since)}` : ''}`, act: 'open' });
+      }
+    } else if (group === 'waiting') {
+      rows.push({ ...r, group, note: waits.length ? `Waits on ${waits.slice(0, 3).join(', ')}${waits.length > 3 ? ` and ${waits.length - 3} more` : ''}` : 'Waits on its start day' });
+    } else {
+      const isPaused = paused.has(r.key);
+      const note = isPaused ? 'Paused: starts when you start it' : own ? (r.owner ? `${nameOf(r.owner)}'s` : 'Nobody has it') : freeLine;
+      rows.push({ ...r, group, ...(note ? { note } : {}), ...(state === 'running' && (!own || isPaused) ? { act: 'start' as const } : {}) });
+    }
+  }
+  const counts = Object.fromEntries(WORK_GROUPS.map((g) => [g, rows.filter((r) => r.group === g).length])) as Record<WorkGroup, number>;
+  const setting = await timeSetting(ctx.dbRead, p.orgId);
+  const start = label(plan.labels['start']);
+  const end = label(plan.labels['end']);
+  const day = state === 'running' && start && end && start <= today ? `Day ${Math.max(1, workdays(setting, start, today).length)} of ${workdays(setting, start, end).length}` : undefined;
+  const forecast: string[] = [];
+  if (state !== 'closed') {
+    const likely = likelyDay(setting, fit, state === 'draft' && start && start > today ? start : today);
+    const when = state === 'draft' ? (start && start > today ? ` if started ${calendarDay(start, today)}` : ' if started today') : '';
+    forecast.push(likely ? `Likely done ${calendarDay(likely, today)}${when}` : fit.unsized + fit.unmeasured ? 'No likely day yet: its sizes are not measured' : 'No likely day yet: the builders’ pace is not measured');
+    const line = longestLine(src.map((s) => s.row));
+    forecast.push(line > 1 ? `its longest line of waits is ${line} items` : 'nothing in it waits on other work in it');
+    const builders = src.filter((s) => s.class !== 'done' && s.class !== 'parked' && !(NOT_BUILDERS as readonly string[]).includes(s.root ?? '')).length;
+    const q = await questionsLikely(ctx, p.orgId, builders);
+    if (q !== undefined) forecast.push(q ? `likely to ask you ${q}${state === 'running' ? ' more' : ''} ${q === 1 ? 'question' : 'questions'}` : 'no questions likely');
+  }
+  const open = rows.filter((r) => r.group !== 'shipped');
+  const pausable = open.filter((r) => r.act === 'start' || r.group === 'building');
+  const stopped = state === 'running' && counts.building === 0 && pausable.length > 0 && pausable.every((r) => paused.has(r.key));
+  const swaps = state === 'closed' ? [] : await ctx.dbRead.query<{ key: string; title: string }>(
+    `select i.key, i.title from items i where i.kind_id = $1 and i.workspace_id = $2 and i.id <> $3 and i.class = 'not-started' order by i.labels ->> 'start' nulls last, i.created_at limit 6`,
+    [plan.kindId, plan.workspaceId, plan.id],
+  );
+  const read = state === 'closed' ? await planReview(ctx.dbRead, plan.id) : undefined;
+  const review = read ? await reviewOf(ctx, plan, read, today) : undefined;
+  const goal = label(plan.labels['goal']);
+  const cadence = label(plan.labels['cadence']);
+  const like = state === 'closed' ? { kind, title: nextName(plan.title), labels: { ...nextDates(plan.labels, today), ...(cadence ? { cadence } : {}), ...(goal ? { goal } : {}) } } : undefined;
+  return {
+    head: { ...(day ? { day } : {}), forecast, counts, ...(stopped ? { stopped: true as const } : {}) },
+    rows,
+    ...(state === 'running'
+      ? { stop: { building: rows.filter((r) => r.group === 'building').map((r) => r.title), open: open.length, shipped: counts.shipped, asks: rows.filter((r) => r.act === 'answer').map((r) => r.title) } }
+      : {}),
+    swaps,
+    ...(review ? { review } : {}),
+    ...(like ? { like } : {}),
+  };
+}
+
+/** The review's work by key, title, and address, with the day it closed and who closed it. */
+async function reviewOf(ctx: AppContext, plan: ItemState, r: PlanReview, today: string): Promise<SprintReview> {
+  const items = await ctx.dbRead.query<{ id: string; key: string; title: string; workspace: string }>(
+    'select i.id, i.key, i.title, w.slug as workspace from items i join workspaces w on w.id = i.workspace_id where i.id = any($1::text[])',
+    [r.work.map((w) => w.id)],
+  );
+  const by = new Map(items.map((i) => [i.id, i]));
+  const [closed] = await ctx.dbRead.query<{ at: string; hub: boolean }>(
+    `select to_json(at) #>> '{}' as at, actor_kind = 'system' as hub from item_events where item_id = $1 and type = 'moved' order by position desc limit 1`,
+    [plan.id],
+  );
+  const { work, lastShipped, ...rest } = r;
+  return {
+    ...rest,
+    closed: calendarDay(dayOf(closed?.at ?? plan.stateSince), today),
+    ...(closed?.hub ? { byHub: true as const } : {}),
+    ...(lastShipped ? { lastShipped: calendarDay(dayOf(lastShipped), today) } : {}),
+    work: work.flatMap((w) => {
+      const i = by.get(w.id);
+      return i ? [{ key: i.key, title: i.title, url: itemUrl(i.workspace, i.key), outcome: w.outcome, ...(w.added ? { added: true as const } : {}) }] : [];
+    }),
+  };
+}
+
