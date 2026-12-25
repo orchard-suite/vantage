@@ -11,6 +11,7 @@ import { useState, type ReactNode } from "react";
 import type { ViewOf } from "../../../hub/src/web/views.ts";
 import { useWrite } from "../lib/write.ts";
 import { WriteError } from "../kit/controls.tsx";
+import { Alert } from "../kit/alert.tsx";
 import { dock } from "../frame/dock-store.ts";
 import { GroupBar } from "./work-groups.tsx";
 import { SprintBoard, addFieldId } from "./sprint-board.tsx";
@@ -34,11 +35,10 @@ function Head({
   readonly sheet: AskSheet;
 }) {
   const w = useWrite();
-  const [hid, setHid] = useState(false);
   const s = m.sprint;
   const h = s.head;
   const r = s.review;
-  const warn = m.state === "draft" && !hid ? s.shippedAsDraft : undefined;
+  const warn = m.state === "draft" ? s.shippedAsDraft : undefined;
   const tag =
     m.state === "draft"
       ? "draft"
@@ -212,30 +212,28 @@ function Head({
         <GroupBar counts={h.counts} />
       )}
       {warn ? (
-        <div className="sz-warn" role="status">
-          <span>
-            <b>
-              {warn.shipped} of {warn.of} shipped
-            </b>{" "}
-            while a draft. {warn.left}
-          </span>
-          <span className="sp" />
-          {m.moves.includes("close") ? (
-            <button
-              type="button"
-              className="btn sm"
-              disabled={w.busy}
-              onClick={() =>
-                void w.run("POST", `/api/v1/items/${encodeURIComponent(m.key)}/move`, { to: "closed" })
-              }
-            >
-              Close it
-            </button>
-          ) : null}
-          <button type="button" className="sz-x" aria-label="Hide this" onClick={() => setHid(true)}>
-            ✕
-          </button>
-        </div>
+        <Alert
+          tone="warn"
+          act={
+            m.moves.includes("close") ? (
+              <button
+                type="button"
+                className="btn sm"
+                disabled={w.busy}
+                onClick={() =>
+                  void w.run("POST", `/api/v1/items/${encodeURIComponent(m.key)}/move`, { to: "closed" })
+                }
+              >
+                Close it
+              </button>
+            ) : undefined
+          }
+        >
+          <b>
+            {warn.shipped} of {warn.of} shipped
+          </b>{" "}
+          while a draft. {warn.left}
+        </Alert>
       ) : null}
       {m.goal && m.state === "draft" ? (
         <div className="goal">Goal: {m.goal}</div>
