@@ -505,10 +505,23 @@ export function roleWords(def: Pick<KindDef, 'base' | 'drawnIn'> | undefined): {
   return def && onPeopleWork(def) ? { owner: 'Assignee', asker: 'Reporter' } : { owner: 'Owner', asker: 'Asker' };
 }
 
-/** A list the hub ships (VAN-3144), as it enforces it: the shipped kind under the list's own name. */
-export function builtinDef(base: BaseKind, name: string): KindDef {
+/**
+ * The kinds whose items may be parts of a kind's items, with the kind's
+ * own where its items line up as epics and their parts: an epic is an item
+ * of the roadmap kind with parts of the same kind (VAN-3211), so a roadmap
+ * kind whose file forgets to list itself still takes them.
+ */
+export function partsOf(def: Pick<KindDef, 'base' | 'root'>, selfId: string, ids: Iterable<string>): string[] {
+  const out = new Set(ids);
+  if (linesUp(def)) out.add(selfId);
+  return [...out];
+}
+
+/** A list the hub ships (VAN-3144), as it enforces it: the shipped kind under the list's own name, its parts read for the kind of that id. */
+export function builtinDef(base: BaseKind, name: string, id?: string): KindDef {
   const shipped = shippedDef(base);
-  const def: KindDef = { ...shipped, name, base, root: shipped.root ?? base, partIds: [], drawnIn: { view: shipped.drawnIn.view, shipped: base } };
+  const root = shipped.root ?? base;
+  const def: KindDef = { ...shipped, name, base, root, partIds: id ? partsOf({ base, root }, id, []) : [], drawnIn: { view: shipped.drawnIn.view, shipped: base } };
   // A built-in kind of agent work sizes on the scale as a kind built on its base does (VAN-3174).
   return onScale(def) ? { ...def, labels: withScale(def.labels) } : def;
 }

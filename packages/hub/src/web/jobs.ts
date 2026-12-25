@@ -150,6 +150,8 @@ export interface JobsRule {
   readonly guidance: string;
   /** For a triage template: how its installs weigh a request from outside the space's team. */
   readonly outside?: 'strict' | 'open';
+  /** Each install it makes is turned on as it is made. */
+  readonly on: boolean;
   /** The spaces that set their own value of a setting, and which. */
   readonly differs: readonly string[];
 }
@@ -204,7 +206,7 @@ export function adminJobsPage(d: AdminJobsData, tab: JobsTab = 'installs', into?
             rules: d.rules.map((r) => {
               const made = d.installs.filter((i) => i.rule === r.id);
               const triage = (r.settings.trigger?.on ?? made[0]?.trigger.on) === 'triage';
-              return { id: r.id, template: r.template, fit: fitWords(r.fit), since: r.madeAt.slice(0, 10), acts: r.settings.acts ?? 'suggest', guidance: r.settings.guidance ?? '', ...(triage ? { outside: r.settings.outside ?? 'strict' } : {}), differs: made.filter((i) => i.differs.length).map((i) => `${names.get(i.workspace) ?? i.workspace}: its own ${i.differs.join(', ')}`) };
+              return { id: r.id, template: r.template, fit: fitWords(r.fit), since: r.madeAt.slice(0, 10), on: r.on, acts: r.settings.acts ?? 'suggest', guidance: r.settings.guidance ?? '', ...(triage ? { outside: r.settings.outside ?? 'strict' } : {}), differs: made.filter((i) => i.differs.length).map((i) => `${names.get(i.workspace) ?? i.workspace}: its own ${i.differs.join(', ')}`) };
             }),
           },
         }

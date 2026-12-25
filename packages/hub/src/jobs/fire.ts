@@ -13,7 +13,7 @@
  * keeps why. What a fire sends is its own outbox (runner.ts).
  */
 import { itemsWithJob, jobOfState, namesJob, sendToJob } from './triage.ts';
-import { kindById, kindIds, type KindDef } from '../tracking/kinds.ts';
+import { isShipped, kindById, kindIds, type KindDef } from '../tracking/kinds.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -177,7 +177,7 @@ export async function jobPass(ctx: AppContext, orgId: string, now = new Date()):
     };
     for (const i of installs) {
       const own = new Set(await templateAgents(ctx.db, orgId, i.template));
-      const wanted = i.trigger.on === 'item' && i.trigger.kinds?.length ? await kindIds(ctx.db, orgId, i.trigger.kinds, await slugOf(ctx.db, i.workspaceId)) : undefined;
+      const wanted = i.trigger.on === 'item' && i.trigger.kinds?.length ? await triggerKinds(ctx.db, orgId, i.trigger.kinds, i.workspaceId) : undefined;
       const mine = events.filter((e) => e.workspace_id === i.workspaceId && !(e.agent_id && own.has(e.agent_id)));
       const hits = i.trigger.on === 'triage' ? await triageHits(ctx, orgId, i, mine, defOf) : mine.filter((e) => matchesItem(i.trigger, e.type, e.kind_id, wanted));
       const people = i.mode === 'workspace' ? (hits.length && isOn(i) ? [null] : []) : [...new Set(hits.map((e) => e.actor_id).filter((u): u is string => !!u && isOn(i, u)))];
@@ -225,6 +225,21 @@ async function fromOutside(db: Db, itemId: string): Promise<boolean> {
 /** Whether an event is one the trigger names; `kinds` is the trigger's kinds by id, when it names any. */
 function matchesItem(t: JobTrigger, type: string, kindId: string, kinds: readonly string[] | undefined): boolean {
   return t.on === 'item' && t.events.includes(type as never) && (!kinds || kinds.includes(kindId));
+}
+
+/**
+ * The kinds a trigger names, by id. A name is a kind of the install's
+ * space by its slug, address, or prefix, or a shipped kind (`roadmap-item`,
+ * `insight`), which names every kind of the space built on it, so a job
+ * Vantage ships fires on a space's roadmap from the day its roadmap type is
+ * made, whatever the space calls it.
+ */
+async function triggerKinds(db: Db, orgId: string, names: readonly string[], workspaceId: string): Promise<string[]> {
+  // An install keeps a kind's name in upper case, as a prefix is written.
+  const based = names.map((n) => n.toLowerCase()).filter(isShipped);
+  const built = based.length ? (await db.query<{ id: string }>('select id from item_kinds where org_id = $1 and workspace_id = $2 and root = any($3::text[])', [orgId, workspaceId, based])).map((r) => r.id) : [];
+  const own = await kindIds(db, orgId, names.filter((n) => !isShipped(n.toLowerCase())), await slugOf(db, workspaceId));
+  return [...new Set([...built, ...own])];
 }
 
 const slugOf = async (db: Db, workspaceId: string): Promise<string | undefined> => (await workspaceById(db, workspaceId))?.slug;
@@ -326,7 +341,7 @@ export async function workSince(ctx: AppContext, i: Install, person: string | nu
   const own = await templateAgents(ctx.db, i.orgId, i.template);
   const t = i.trigger;
   const types = t.on === 'item' ? [...t.events] : null;
-  const kinds = t.on === 'item' && t.kinds?.length ? await kindIds(ctx.db, i.orgId, t.kinds, await slugOf(ctx.db, i.workspaceId)) : null;
+  const kinds = t.on === 'item' && t.kinds?.length ? await triggerKinds(ctx.db, i.orgId, t.kinds, i.workspaceId) : null;
   const items = await ctx.db.query<{ n: number; first: string | null }>(
     `select count(*)::int as n, min(i.key) as first
        from items i join item_kinds k on k.id = i.kind_id cross join lateral (select * from item_events x where x.item_id = i.id and x.at > $3) e

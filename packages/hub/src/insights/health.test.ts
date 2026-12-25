@@ -11,7 +11,7 @@ import { itemTransaction } from '../tracking/feed.ts';
 import { append, HUB, stateById } from '../tracking/store.ts';
 
 const KINDS = [
-  'title: Roadmap\nkind: { prefix: RM, name: Roadmap, base: roadmap-item, parts: [RM], labels: [{ name: size, type: choice, choices: [S, M, L, XL] }] }\nviews: []\n',
+  'title: Roadmap\nkind: { prefix: RM, name: Roadmap, base: roadmap-item, labels: [{ name: size, type: choice, choices: [S, M, L, XL] }] }\nviews: []\n',
   'title: Insights\nkind: { prefix: INS, name: Insights, base: insight }\nviews: []\n',
 ];
 const BASE = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [] };
@@ -40,7 +40,10 @@ describe('roadmap health facts', () => {
     const { t, p, ws } = await seeded();
     let n = 0;
     const item = async (title: string, labels: Record<string, string>, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'RM', title, owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels, ...(parent ? { parent } : {}) }, `p${n++}`)).key;
-    const outcome = await item('Shoppers pay in one step', { horizon: 'now', size: 'L' });
+    // A roadmap kind takes its own items as parts though its file names none, and the first item is told it sits under no epic though no neighbour has one.
+    const first = await put(t.ctx, p, { kind: 'RM', title: 'Shoppers pay in one step', owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels: { horizon: 'now', size: 'L' } }, `p${n++}`);
+    expect(first.line).toContain(`Fix now: ${first.key} sits under no epic, and no Roadmap item has parts yet`);
+    const outcome = first.key;
     const form = await item('One-step form', { horizon: 'now', size: 'M' }, outcome);
     const cache = await item('Cache the prices', { horizon: 'later', size: 'S' }, outcome);
     const refund = await put(t.ctx, p, { kind: 'RM', title: 'Refund page', owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels: { horizon: 'now' } }, 'loose');
@@ -79,6 +82,11 @@ describe('roadmap health facts', () => {
     expect(cut.line).toContain(`${cut.key} stands apart from ${counted.key} (Count the refunds), which this run also filed`);
     // A part of the same parent is held by its parent's lineup, and is asked nothing.
     expect((await put(t.ctx, run, { kind: 'RM', title: 'Refund in one press', owner: 'me', labels: { horizon: 'later' }, parent: outcome }, 'apart-3')).line).not.toContain(`from ${cut.key}`);
+
+    // An epic reported done with parts still open says so, naming them, and lands (VAN-3195).
+    const reported = await move(t.ctx, p, outcome, { to: 'reported', note: 'The form ships.' }, 'm2');
+    expect(reported.line).toContain(`${outcome} is done with parts still open: `);
+    expect(reported.line).toContain(`${form} (One-step form)`);
   });
 
   test('an item its owner set aside asks nothing of the roadmap', async () => {

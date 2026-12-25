@@ -103,7 +103,7 @@ describe('New project', () => {
     expect(space).toBe('store-opening');
     const outcomes = (await kindNamed(t.ctx.db, ada.principal.orgId, 'store-opening/store-opening'))!;
     expect(outcomes.definition.parts).toEqual(['store-opening-tasks']);
-    expect(outcomes.definition.partIds).toEqual([(await kindNamed(t.ctx.db, ada.principal.orgId, 'store-opening/store-opening-tasks'))!.id]);
+    expect(outcomes.definition.partIds).toEqual([(await kindNamed(t.ctx.db, ada.principal.orgId, 'store-opening/store-opening-tasks'))!.id, outcomes.id]);
     await send('PUT', '/api/v1/items', { kind: 'store-opening/store-opening', title: 'The store opens on the first of the month', owner: 'me' }, 'o1');
     // The outcome and the task under it share the space's code and its one counter.
     expect((await send('PUT', '/api/v1/items', { kind: 'store-opening/store-opening-tasks', title: 'Sign the lease', owner: 'me', parent: 'SO-1' }, 't1')).body['key']).toBe('SO-2');
