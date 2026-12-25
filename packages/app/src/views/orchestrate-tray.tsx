@@ -15,7 +15,7 @@ import { send } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
 import { AfterPick, GateBtn, moveBy, SheetBtn, SprintPick, StartSprintBtn, StepsBtn, useSteps } from './orchestrate-acts.tsx';
 import { Waits } from './orchestrate-lines.tsx';
-import { byLineup, dayWords, daysOf, draftsOf, epicsIn, sprintsOf, type Board, type Epic } from './orchestrate-model.ts';
+import { asksOf, byLineup, dayWords, daysOf, draftsOf, epicsIn, sprintsOf, type Board, type Epic } from './orchestrate-model.ts';
 
 const enc = encodeURIComponent;
 
@@ -295,7 +295,8 @@ const ACT_WORD: Readonly<Record<string, string>> = { answer: 'question', review:
 
 function Run({ b }: { readonly b: Board }) {
   const moves = b.m.schedule.moves;
-  const gates = moves.filter((x) => x.act !== 'nudge');
+  const gates = asksOf(moves);
+  const starts = moves.filter((x) => x.act === 'start');
   const nudges = moves.filter((x) => x.act === 'nudge');
   return (
     <>
@@ -306,6 +307,11 @@ function Run({ b }: { readonly b: Board }) {
       {gates.map((x, i) => (
         <Tr key={`${x.key}-${x.act}`} t={x.title} sub={ACT_WORD[x.act]} f={x.says} fcls="you" on={i === 0}>
           <GateBtn move={x} primary={i === 0} />
+        </Tr>
+      ))}
+      {starts.map((x) => (
+        <Tr key={`${x.key}-start`} t={x.title} sub={ACT_WORD.start} f={x.says}>
+          <GateBtn move={x} primary={false} />
         </Tr>
       ))}
       {nudges.map((x) => (

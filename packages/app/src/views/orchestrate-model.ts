@@ -7,7 +7,7 @@
  */
 import type { OrchestrateZoom, Stop, ZoomLane } from '../../../hub/src/web/orchestrate-zoom.ts';
 import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
-import type { ScheduleCard, ScheduleProgram } from '@vantage/layout';
+import type { ScheduleCard, ScheduleMove, ScheduleProgram } from '@vantage/layout';
 import { cardGroup, countOf, epicStand, minutesText, sumOf, waitsOutside, yourKeys, type Counts, type EpicStand, type Group, type OpenGroup } from '@vantage/layout/groups';
 
 export { minutesText };
@@ -140,12 +140,15 @@ export const and = (w: readonly string[]): string => (w.length < 2 ? (w[0] ?? ''
 const SMALL = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 /** A count that starts a sentence. */
 export const Num = (n: number): string => SMALL[n] ?? String(n);
+/** The reader's own moves, as the Inbox counts them: a builder that looks stuck, or work that waits only for a start, is no ask of theirs. */
+export const asksOf = (moves: readonly ScheduleMove[]): ScheduleMove[] => moves.filter((x) => x.act !== 'nudge' && x.act !== 'start');
+
 const things = (n: number): string => `${Num(n)} thing${n === 1 ? '' : 's'} wait${n === 1 ? 's' : ''} on you.`;
 
 /** The one sentence under the crumb: where this zoom stands, and what waits on the reader. */
 export function sentenceOf(b: Board): string {
   const m = b.m;
-  const moves = m.schedule.moves.filter((x) => x.act !== 'nudge');
+  const moves = asksOf(m.schedule.moves);
   if (m.zoom === 'all') {
     const run = runningOf(b).length;
     const building = b.epics.filter((e) => e.group === 'building').length;
@@ -203,7 +206,7 @@ export function cardOf(b: Board, key: string): ScheduleCard | undefined {
 export function loopCounts(b: Board): Partial<Record<Stop, number>> {
   const m = b.m;
   const drafts = draftsOf(b, m.lane).length;
-  const moves = m.schedule.moves.filter((x) => x.act !== 'nudge').length;
+  const moves = asksOf(m.schedule.moves).length;
   const out: Partial<Record<Stop, number>> = {};
   if (m.trays.takein.total) out.takein = m.trays.takein.total;
   if (m.trays.shape.total) out.shape = m.trays.shape.total;
