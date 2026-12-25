@@ -10235,10 +10235,12 @@ of five groups, each with its own color, and each line counts them:
 
 An epic, a sprint, or an item says in a few words where it stands and
 what it waits on. Under the header one sentence says where the whole
-zoom stands. The header holds the three looks and the loop's stops, each
+zoom stands, counting what waits on the reader as the Inbox does: a
+question, a review, an approval, a ruling, or an apply, never a start. The header holds the three looks and the loop's stops, each
 with how many wait there: Take in (requests not answered), Shape
 (proposals), Line up (the lineup of the highest scope that steers, by
-drag), Plan (draft sprints), Run (gates and nudges), Prove (shipped work
+drag), Plan (draft sprints), Run (the reader's own asks, then work that
+waits only for a start, then builders that look stuck), Prove (shipped work
 nobody has looked at, and work done on a word), Review (closed sprints),
 and Shelf (everything set aside, each with what brings it back). The
 stop in view fills the tray beside the board; it opens on Line up, on
