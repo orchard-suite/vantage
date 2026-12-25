@@ -229,17 +229,22 @@ function matchesItem(t: JobTrigger, type: string, kindId: string, kinds: readonl
 
 /**
  * The kinds a trigger names, by id. A name is a kind of the install's
- * space by its slug, address, or prefix, or a shipped kind (`roadmap-item`,
- * `insight`), which names every kind of the space built on it, so a job
- * Vantage ships fires on a space's roadmap from the day its roadmap type is
- * made, whatever the space calls it.
+ * space by its slug, address, or prefix; one that names none there and is
+ * a shipped kind (`roadmap-item`, `insight`) names every kind of the space
+ * built on it, so a job Vantage ships fires on a space's roadmap from the
+ * day its roadmap type is made, whatever the space calls it.
  */
 async function triggerKinds(db: Db, orgId: string, names: readonly string[], workspaceId: string): Promise<string[]> {
-  // An install keeps a kind's name in upper case, as a prefix is written.
-  const based = names.map((n) => n.toLowerCase()).filter(isShipped);
-  const built = based.length ? (await db.query<{ id: string }>('select id from item_kinds where org_id = $1 and workspace_id = $2 and root = any($3::text[])', [orgId, workspaceId, based])).map((r) => r.id) : [];
-  const own = await kindIds(db, orgId, names.filter((n) => !isShipped(n.toLowerCase())), await slugOf(db, workspaceId));
-  return [...new Set([...built, ...own])];
+  const home = await slugOf(db, workspaceId);
+  const out = new Set<string>();
+  for (const n of names) {
+    const own = await kindIds(db, orgId, [n], home);
+    // An install keeps a kind's name in upper case, as a prefix is written.
+    const base = n.toLowerCase();
+    const built = !own.length && isShipped(base) ? (await db.query<{ id: string }>('select id from item_kinds where org_id = $1 and workspace_id = $2 and root = $3', [orgId, workspaceId, base])).map((r) => r.id) : [];
+    for (const id of [...own, ...built]) out.add(id);
+  }
+  return [...out];
 }
 
 const slugOf = async (db: Db, workspaceId: string): Promise<string | undefined> => (await workspaceById(db, workspaceId))?.slug;
