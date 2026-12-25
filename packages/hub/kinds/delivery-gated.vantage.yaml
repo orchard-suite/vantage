@@ -33,6 +33,7 @@ views:
           - { branch: 'release/*' }
           - { deployment: production }
       - { id: dropped, text: Dropped, class: parked }
+      - { id: aside, text: Set aside, class: not-started, aside: true, description: 'On the shelf: its owner set it aside, and it keeps its place and progress. It counts in no stream, and comes back to the state it left when its shelf label says, by its own owner, a day, or an item that ends. Coming back starts nothing' }
     moves:
       - { from: planned, to: building, label: work starts, who: [proof] }
       - { from: building, to: planned, label: work stops, who: [proof] }
@@ -46,3 +47,5 @@ views:
       - { from: planned, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: building, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: dropped, to: planned, label: restore, who: [author], needs: [note] }
+      - { from: planned, to: aside, label: set aside, who: [author], needs: [note] }
+      - { from: aside, to: planned, label: bring back, who: [author] }

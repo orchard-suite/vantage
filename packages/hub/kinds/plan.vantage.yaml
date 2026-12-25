@@ -9,6 +9,8 @@ kind:
     - { name: start, type: date, title: Starts }
     - { name: end, type: date, title: Ends }
     - { name: cadence, type: choice, title: Cadence, choices: [weekly, every two weeks, monthly] }
+    # When work set aside comes back (Orchestrate's Shelf): owner, a day as YYYY-MM-DD, or the key of an item whose end brings it back. The hub moves it back to where it was and starts nothing.
+    - { name: shelf, type: text, title: Off the shelf when }
   lifecycle: lifecycle
 views:
   - id: lifecycle
@@ -20,9 +22,12 @@ views:
       - { id: draft, text: Draft, class: not-started, sprout: Draft it with Sprout, guide: 'guide#drafting-a-plan', description: "Being filled; nothing in it starts. A planner agent drafts its work from the goal as a proposal its owner accepts; it adds no work and starts nothing" }
       - { id: running, text: Running, class: in-progress, description: "Its owner said it runs; from here only its owner adds work to it" }
       - { id: closed, text: Closed, class: done, description: "Its end came, or its owner closed it; its history stays" }
+      - { id: aside, text: Set aside, class: not-started, aside: true, description: 'On the shelf: its owner set the draft aside, with its work and order. It comes back a draft when its shelf label says, by its own owner, a day, or an item that ends. A running sprint stops first' }
     moves:
       - { from: draft, to: running, label: run, who: [owner, people] }
       - { from: running, to: draft, label: stop, who: [owner, people], needs: [note] }
       - { from: running, to: closed, label: close, who: [owner, people] }
       - { from: draft, to: closed, label: close, who: [owner, people] }
       - { from: closed, to: draft, label: reopen, who: [owner, people], needs: [note] }
+      - { from: draft, to: aside, label: set aside, who: [owner, people], needs: [note] }
+      - { from: aside, to: draft, label: bring back, who: [owner, people] }

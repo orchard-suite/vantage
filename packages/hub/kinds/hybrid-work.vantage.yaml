@@ -38,6 +38,7 @@ views:
           - { release: '**', undeployed: true }
       - { id: declined, text: Declined, class: parked }
       - { id: duplicate, text: Duplicate, class: parked }
+      - { id: aside, text: Set aside, class: not-started, aside: true, optional: true, description: 'On the shelf: its owner set it aside, and it keeps its place and progress. It counts in no stream, and comes back to the state it left when its shelf label says, by its own owner, a day, or an item that ends. Coming back starts nothing' }
     moves:
       - { from: triage, to: ready, label: accept, who: [owner, people] }
       - { from: triage, to: declined, label: decline, who: [owner, people], needs: [note] }
@@ -56,3 +57,7 @@ views:
       - { from: done, to: building, label: reopen, who: [author, owner, people], needs: [note] }
       - { from: declined, to: triage, label: restore, who: [owner], needs: [note] }
       - { from: duplicate, to: triage, label: restore, who: [owner], needs: [note] }
+      - { from: triage, to: aside, label: set aside, who: [author], needs: [note] }
+      - { from: ready, to: aside, label: set aside, who: [author], needs: [note] }
+      - { from: aside, to: triage, label: bring back, who: [author] }
+      - { from: aside, to: ready, label: bring back, who: [author] }

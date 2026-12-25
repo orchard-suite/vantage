@@ -376,3 +376,13 @@ describe('finished work closes on its proof, whatever steps it skipped', () => {
     expect(other.ok ? 'moved' : other.reason).toContain('the lifecycle draws no move from doing to done');
   });
 });
+
+describe('the shelf (VAN-3180)', () => {
+  test('work set aside comes back only to the state it left, so triage set aside never comes back ready past its approval', () => {
+    const agentic = builtinDef('agentic-work', 'Agent work');
+    const fromTriage = item({ key: 'AG-1', state: 'aside', class: 'not-started', enteredFrom: 'triage' });
+    expect(checkMove(agentic, fromTriage, 'ready', person, new Map(), { ground }).ok).toBe(false);
+    expect(checkMove(agentic, fromTriage, 'triage', person, new Map(), { ground }).ok).toBe(true);
+    expect(openMoves(agentic, fromTriage, person, new Map()).map((m) => m.to)).toEqual(['triage']);
+  });
+});

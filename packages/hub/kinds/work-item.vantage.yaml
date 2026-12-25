@@ -13,6 +13,8 @@ kind:
     - { name: due, type: date, title: Due }
     - { name: size, type: choice, title: Size, choices: [small, medium, large] }
     - { name: priority, type: choice, title: Priority, choices: [highest, high, medium, low, lowest] }
+    # When work set aside comes back (Orchestrate's Shelf): owner, a day as YYYY-MM-DD, or the key of an item whose end brings it back. The hub moves it back to where it was and starts nothing.
+    - { name: shelf, type: text, title: Off the shelf when }
   lifecycle: lifecycle
   # A question is a fact on the item, never a state (VAN-3137): an item that waited here goes back to the state it was asked in (Doing when that is gone), its question still open.
   restate: { waiting: doing }
@@ -28,6 +30,7 @@ views:
       - { id: review, text: In review, class: in-progress }
       - { id: done, text: Done, class: done }
       - { id: dropped, text: Dropped, class: parked }
+      - { id: aside, text: Set aside, class: not-started, aside: true, description: 'On the shelf: its owner set it aside, and it keeps its place and progress. It counts in no stream, and comes back to the state it left when its shelf label says, by its own owner, a day, or an item that ends. Coming back starts nothing' }
     moves:
       - { from: open, to: doing, label: start, who: [author] }
       - { from: doing, to: open, label: work stops, who: [proof] }
@@ -39,3 +42,5 @@ views:
       - { from: doing, to: done, label: finish, who: [holder] }
       - { from: open, to: dropped, label: drop, who: [author], needs: [note] }
       - { from: done, to: doing, label: reopen, who: [author], needs: [note] }
+      - { from: open, to: aside, label: set aside, who: [author], needs: [note] }
+      - { from: aside, to: open, label: bring back, who: [author] }

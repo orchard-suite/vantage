@@ -36,7 +36,8 @@ export function kindDiff(base: Pick<KindDef, 'states' | 'moves' | 'labels'>, def
       const b = theirs.get(s.id);
       return b && b.text !== s.text ? [{ id: s.id, from: b.text, to: s.text }] : [];
     }),
-    left: base.states.filter((s) => !ours.has(s.id)).map((s) => ({ id: s.id, text: s.text })),
+    // The base's shelf is no stage of the work: a kind that leaves it out loses no step (VAN-3180).
+    left: base.states.filter((s) => !ours.has(s.id) && !s.aside).map((s) => ({ id: s.id, text: s.text })),
     narrowed,
     fields: def.labels.filter((l) => !base.labels.some((b) => b.name === l.name)).map((l) => l.name),
   };
