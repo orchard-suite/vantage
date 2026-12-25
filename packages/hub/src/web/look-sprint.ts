@@ -17,6 +17,11 @@ export const SPRINT_CSS = `
 .sz-nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .sz-nums b{display:block;font:400 30px/1 var(--display);color:var(--ink)}
 .sz-nums span{font-size:12.5px;color:var(--muted)}
+.sz-warn{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:7px 10px;border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--r-m);font-size:var(--fs-m)}
+.sz-warn b{font-weight:var(--w-strong)}
+.sz-warn>span:first-child{flex:1 1 360px;min-width:0}.sz-warn .sp{display:none}.sz-warn>.btn,.sz-warn>.sp+.sz-x{margin-left:auto}.sz-warn .btn,.sz-x{flex:none}
+.sz-x{background:none;border:0;color:inherit;cursor:pointer;padding:2px 4px;font:inherit}
+.sz-right{font-weight:400;color:var(--faint);font-size:var(--fs-s)}
 .sz-ask{padding:12px;border-top:1px solid var(--line)}
 .sz-blk{padding:10px 12px;border-top:1px solid var(--line);display:grid;gap:8px}
 .sz-blk h4{margin:0;font-size:12.5px;color:var(--muted);font-weight:var(--w-strong)}

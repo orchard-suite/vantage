@@ -112,13 +112,32 @@ export function nextDates(labels: Readonly<Record<string, unknown>>, today: stri
   return { start: from, end: addDays(from, span) };
 }
 
-/** Moves a closed plan's unfinished work to the next plan, first and in its order, or out of plans when there is none. */
+/**
+ * Moves a closed plan's unfinished work to the next plan, first and in its order, or out of plans when there is none.
+ * A plan that never ran started none of its work: what is in progress was started by hand outside it, on its own go,
+ * so it leaves plans and stays in progress, never carried into a sprint it was not started in.
+ */
 async function carryOver(ctx: AppContext, orgId: string, plan: ItemState, position: string): Promise<void> {
-  const left = await ctx.db.query<{ id: string }>("select id from items where plan_id = $1 and class not in ('done', 'parked') order by plan_rank, key", [plan.id]);
+  const ran = await maybe(ctx.db, "select 1 as x from item_events where item_id = $1 and type = 'moved' and data ->> 'class' = 'in-progress' limit 1", [plan.id]);
+  const all = await ctx.db.query<{ id: string; class: string }>("select id, class from items where plan_id = $1 and class not in ('done', 'parked') order by plan_rank, key", [plan.id]);
+  const own = ran ? [] : all.filter((r) => r.class === 'in-progress');
+  const left = all.filter((r) => !own.includes(r));
   const next = await nextPlan(ctx, plan, position, left.length > 0);
+  const named = `${plan.key} (${plan.title})`;
+  if (own.length)
+    await itemTransaction(ctx.db, async (tx) => {
+      await lockItems(tx, [plan.id, ...own.map((r) => r.id)]);
+      for (const r of own) {
+        const s = await stateById(tx, r.id, true);
+        if (!s || s.plan?.id !== plan.id) continue;
+        const kind = await kindById(tx, s.kindId);
+        if (!kind) continue;
+        const members = await membersOf(tx, orgId, kind.definition);
+        await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'planned', plan: null, named }, actor: HUB, key: undefined, answer: `${s.key}: out of ${named}, which closed without running; it stays in progress outside any sprint`, named: (x) => namedBy(kind.definition, x, members) });
+      }
+    });
   if (!left.length) return;
   const nextState = next ? await stateById(ctx.db, next) : undefined;
-  const named = `${plan.key} (${plan.title})`;
   const to = nextState ? `${nextState.key} (${nextState.title})` : undefined;
   await itemTransaction(ctx.db, async (tx) => {
     await lockItems(tx, [plan.id, ...(next ? [next] : []), ...left.map((r) => r.id)]);

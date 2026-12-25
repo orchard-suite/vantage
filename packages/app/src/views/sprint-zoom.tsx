@@ -34,9 +34,11 @@ function Head({
   readonly sheet: AskSheet;
 }) {
   const w = useWrite();
+  const [hid, setHid] = useState(false);
   const s = m.sprint;
   const h = s.head;
   const r = s.review;
+  const warn = m.state === "draft" && !hid ? s.shippedAsDraft : undefined;
   const tag =
     m.state === "draft"
       ? "draft"
@@ -49,11 +51,13 @@ function Head({
     m.space,
     m.dates,
     m.state === "running" ? h.day : undefined,
-    r ? `closed ${r.closed}${r.byHub ? " by the hub" : ""}` : undefined,
+    r ? `closed ${r.closed}${r.byHub ? " by the hub" : r.byYou ? " by you" : ""}` : undefined,
   ]
     .filter(Boolean)
     .join(" · ");
-  const fc = r
+  const fc = r?.never
+    ? "It never ran: nothing was promised, so nothing counts as shipped by it"
+    : r
     ? [
         r.lastShipped
           ? `last item shipped ${r.lastShipped}`
@@ -181,8 +185,13 @@ function Head({
       {fc && !h.stopped ? <div className="fc">{fc}</div> : null}
       {r ? (
         <div className="sz-nums">
-          {(
-            [
+          {(r.never
+            ? ([
+                [0, "promised at the start"],
+                [r.shipped, "shipped outside it, while a draft"],
+                [r.work.length - r.shipped, "still in progress, outside any sprint"],
+              ] as const)
+            : ([
               [r.promised, "promised at the start"],
               [r.added, "added"],
               [r.removed, "removed"],
@@ -191,7 +200,7 @@ function Head({
                 r.moved,
                 r.next ? `moved to ${r.next}` : "moved to the next sprint",
               ],
-            ] as const
+            ] as const)
           ).map(([n, t]) => (
             <div key={t}>
               <b>{n}</b>
@@ -202,6 +211,32 @@ function Head({
       ) : (
         <GroupBar counts={h.counts} />
       )}
+      {warn ? (
+        <div className="sz-warn" role="status">
+          <span>
+            <b>
+              {warn.shipped} of {warn.of} shipped
+            </b>{" "}
+            while a draft. {warn.left}
+          </span>
+          <span className="sp" />
+          {m.moves.includes("close") ? (
+            <button
+              type="button"
+              className="btn sm"
+              disabled={w.busy}
+              onClick={() =>
+                void w.run("POST", `/api/v1/items/${encodeURIComponent(m.key)}/move`, { to: "closed" })
+              }
+            >
+              Close it
+            </button>
+          ) : null}
+          <button type="button" className="sz-x" aria-label="Hide this" onClick={() => setHid(true)}>
+            ✕
+          </button>
+        </div>
+      ) : null}
       {m.goal && m.state === "draft" ? (
         <div className="goal">Goal: {m.goal}</div>
       ) : null}

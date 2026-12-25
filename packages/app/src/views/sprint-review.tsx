@@ -3,7 +3,9 @@
  * Its five numbers sit in the header; here, where its time went (built,
  * waiting on an answer, waiting on other work) and its work by how each
  * piece ended: what moved to the next sprint and what was taken out first,
- * then what was added, then the rest of what shipped, folded.
+ * then what was added, then the rest of what shipped, folded. A sprint
+ * that never ran promised nothing: its work shows as still in progress or
+ * shipped outside it, never as its own, with no time to split.
  */
 import { useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -23,6 +25,7 @@ export function SprintReview({ m }: { readonly m: Plan }) {
   const [all, setAll] = useState(false);
   const r = m.sprint.review;
   if (!r) return <div className="sz-blk"><span className="wkg-none">It closed without ever running, so it has nothing to review.</span></div>;
+  if (r.never) return <NeverRan r={r} />;
   const parts = r.time ? ([['building', 'Built', r.time.built], ['you', 'Waiting on you', r.time.answer], ['waiting', 'Waiting on other work', r.time.other]] as const) : [];
   const shown = all ? r.work : r.work.slice(0, SHOWN);
   const rest = r.work.length - shown.length;
@@ -75,6 +78,45 @@ export function SprintReview({ m }: { readonly m: Plan }) {
           </button>
         ) : null}
       </section>
+    </>
+  );
+}
+
+/** A sprint closed without running: what was still in progress, then what shipped outside it while it was a draft. */
+function NeverRan({ r }: { readonly r: NonNullable<Plan['sprint']['review']> }) {
+  const [all, setAll] = useState(false);
+  const open = r.work.filter((x) => x.outcome !== 'shipped');
+  const shipped = r.work.filter((x) => x.outcome === 'shipped');
+  const shown = all ? shipped : shipped.slice(0, SHOWN - 1);
+  const group = (c: string, name: string, n: number, right: string, rows: typeof r.work, word: string, line: string) => (
+    <section className="wkg-grp" style={{ ['--c' as string]: `var(--group-${c})` }} aria-label={name}>
+      <h3>
+        <span className="wkg-dot" />
+        {name} <span className="kc">{n}</span>
+        <span className="sp" />
+        <span className="sz-right">{right}</span>
+      </h3>
+      {rows.map((x) => (
+        <div key={x.key} className="wkg-il no-act">
+          <span>
+            <span className="sz-oc" style={{ color: `var(--group-${c === 'waiting' ? 'building' : c})` }}>{word}</span>
+            <a className="nm" href={x.url}>{x.title}</a>
+          </span>
+          <span />
+          <span className="m">{`${x.key} · ${x.shipped ? `shipped ${x.shipped}, ${line}` : line}`}</span>
+        </div>
+      ))}
+    </section>
+  );
+  return (
+    <>
+      {open.length ? group('waiting', 'Still in progress', open.length, 'outside any sprint now', open, 'Moved on', 'started by hand') : null}
+      {shipped.length ? group('shipped', 'Shipped outside it', shipped.length, 'while this sprint was a draft, never its own', shown, 'Shipped', 'started by hand') : null}
+      {shipped.length > shown.length ? (
+        <button type="button" className="wkg-more" onClick={() => setAll(true)}>
+          {shipped.length - shown.length} more
+        </button>
+      ) : null}
     </>
   );
 }
