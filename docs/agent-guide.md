@@ -8467,6 +8467,22 @@ holds work or plans already gets none.
   goal; else the oldest draft in the same list; else out of every plan.
   Each move is a `planned` event on the item, so its history says where
   it went.
+- A person's `abort` of a running plan is its Stop: every open item
+  of it pauses in the orders that carry it, each run on one is aborted
+  with its work so far kept, and the plan stays running with nobody on
+  it. `{"item": "PLAN-4", "start": true}` starts it again: every pause
+  is taken away, and each free item starts in the plan's order as
+  builders free. A Swap is the batch `[abort PLAN-4, move PLAN-5 to
+  running]`. Only a person stops a plan or starts it again; an agent
+  working by itself is refused (403).
+- A plan's page stands its work in five groups, by the rule
+  Orchestrate counts with: needs you, building, ready, waiting,
+  shipped. Its forecast warns and never holds a start: the likely day
+  its open work ends at the plan's pace, its longest line of waits,
+  and the questions it likely asks. A closed plan shows its review,
+  read from history: what it held when it started, what joined and
+  left while it ran, what shipped, what moved on, and where its time
+  went.
 - A plan's page is its work, not its fields: `/w/<space>/work/PLAN-4`
   shows its rows in order beside its space's backlog, the fit line, and
   the space's draft, running, and closed plans side by side.
