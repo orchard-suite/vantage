@@ -55,10 +55,36 @@ export function PulseWidget({ data }: { readonly data: WidgetData['space-pulse']
   );
 }
 
-/** Its lineup: each horizon's open epics in the order they are worked, then how many have none. */
+/** Its lineup: from its sprints while it has any open (VAN-3211), else each horizon's open epics in the order they are worked, then how many have none. */
 export function LineupSide({ data }: { readonly data: Ok<'space-next'> }) {
   if (data.elsewhere) return <ElsewhereSide data={data} e={data.elsewhere} />;
   if (!data.hasWork) return null;
+  // A space with open sprints reads its lineup from them: each heading names the sprint its rows come from.
+  if (data.sprintLineup)
+    return (
+      <Part kind="space-next" size="s" space={data.space} more={{ href: `${data.space.href}/orchestrate`, text: 'Orchestrate' }}>
+        {data.sprintLineup.map((b) => (
+          <div key={b.head} className="sd-hz">
+            <p className="sd-hn">{b.head}</p>
+            {b.rows.length ? (
+              <ul className="sd-rows">
+                {b.rows.map((x) => (
+                  <li key={x.key}>
+                    <KeyChip k={x.key} href={x.href} />
+                    <span>{x.title}</span>
+                    <span className="sd-s" {...(x.you ? { style: { color: 'var(--group-you)' } } : {})}>
+                      {x.says}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <None>Nothing here yet.</None>
+            )}
+          </div>
+        ))}
+      </Part>
+    );
   const all = data.lineup ?? [];
   const placed = all.filter((h) => h.horizon !== 'none' && h.open.length);
   const none = all.find((h) => h.horizon === 'none');

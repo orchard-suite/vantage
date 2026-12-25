@@ -36,6 +36,7 @@ import { ShareDashboard } from './dashboard-share.tsx';
 import { usePacking } from './board-pack.ts';
 import { Board } from './dashboard-grid.tsx';
 import { FilterBar } from './dashboard-bar.tsx';
+import { SprintLinesView } from './sprint-lines.tsx';
 
 /** Whether a dashboard holds a pick already; it may hold any number of panels and sections. */
 const same = (a: Pick, b: Pick): boolean => a.kind !== 'panel' && a.kind !== 'section' && a.kind === b.kind && (a.ref ?? '') === (b.ref ?? '');
@@ -184,7 +185,8 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
     </button>
   ) : null;
   const health = overview ? slots.find((w) => w.kind === 'space-health') : undefined;
-  const healthData = health?.kind === 'space-health' && 'data' in health && health.data && !isUnread(health.data) && health.data.space.slug === b.workspace ? health.data.health : undefined;
+  const healthRead = health?.kind === 'space-health' && 'data' in health && health.data && !isUnread(health.data) && health.data.space.slug === b.workspace ? health.data : undefined;
+  const healthData = healthRead?.health;
   const apart = new Set(slots.flatMap((w) => (w.kind === 'space-start' && 'data' in w && w.data && !isUnread(w.data) ? [w.data.space.slug] : [])));
   const actions = (
     <>
@@ -238,6 +240,7 @@ export function DashboardView({ board: b, bar, gone, hidden, head }: { readonly 
             line: healthData ? <HealthLine h={healthData} /> : undefined,
           })
         : null}
+      {head && healthRead?.sprints && !editing ? <SprintLinesView s={healthRead.sprints} /> : null}
       {head ? null : <PageHeader lead={bar} title={b.name} {...(name ? { editor: name } : {})} {...(from ? { help: from } : {})} actions={actions} />}
       {(head && name) || b.filters ? (
         <div className="db-head">

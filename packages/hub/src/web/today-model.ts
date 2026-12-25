@@ -22,6 +22,7 @@ import type { PanelData, PanelStat } from '../widgets/panel/frame.ts';
 import type { AnTile } from './analytics-page.ts';
 import type { PanelSpec } from '../widgets/panel/spec.ts';
 import type { Width } from '../widgets/panel/names.ts';
+import type { SprintLines } from './sprint-lines.ts';
 
 /** The days left from a day (`YYYY-MM-DD`) to the end of a year, that day not counted; the day's own year by default. */
 export const daysLeftIn = (day: string, year = Number(day.slice(0, 4))): number => Math.max(0, Math.round((Date.UTC(year + 1, 0, 1) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000) - 1);
@@ -247,7 +248,7 @@ export interface WidgetData {
   readonly report: OrreryReport | Unread;
   readonly analytics: AnalyticsTile | Unread;
   readonly actions: OrreryActions | Unread;
-  readonly 'space-health': SpacePart<'health'> | Unread;
+  readonly 'space-health': (SpacePart<'health'> & Partial<Pick<SpaceFacts, 'sprints'>>) | Unread;
   readonly 'space-moves': SpacePart<'moves'> | Unread;
   readonly 'space-pulse': SpacePart<'pulse'> | Unread;
   readonly 'space-under': (SpacePart<never> & Partial<Pick<SpaceFacts, 'under'>>) | Unread;
@@ -256,7 +257,7 @@ export interface WidgetData {
   readonly 'space-decided': SpacePart<never, 'decided' | 'decidedTotal' | 'accepted' | 'proposed' | 'ruling' | 'latest'> | Unread;
   readonly 'space-incoming': SpacePart<never, 'incoming' | 'incomingTotal'> | Unread;
   readonly 'space-lead': SpacePart<never, 'lead'> | Unread;
-  readonly 'space-next': (SpacePart<'hasWork', 'next' | 'nextTotal' | 'ordered' | 'review'> & Partial<Pick<SpaceFacts, 'lineup' | 'elsewhere'>>) | Unread;
+  readonly 'space-next': (SpacePart<'hasWork', 'next' | 'nextTotal' | 'ordered' | 'review'> & Partial<Pick<SpaceFacts, 'lineup' | 'sprintLineup' | 'elsewhere'>>) | Unread;
   readonly 'space-agents': SpacePart<'hasWork', 'agents'> | Unread;
   readonly 'space-orders': SpacePart<'orders'> | Unread;
   readonly 'space-docs': SpacePart<'docs' | 'docsTotal' | 'library'> | Unread;
@@ -301,6 +302,8 @@ export interface TodayModel {
   readonly shown: readonly TodayKind[];
   /** The dashboards beside Today, the reader's own then those shared with them. */
   readonly tabs: HomeTabs;
+  /** Each running sprint the reader owns or has work in, one line each; or, when none runs, their drafts dated to start by today (VAN-3211). */
+  readonly sprints?: SprintLines;
 }
 
 /** The asks a Today model's asks widget holds; none when it is hidden. */

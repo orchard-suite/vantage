@@ -7,6 +7,16 @@
  * rules come last, so they win.
  */
 export const WORK_GROUPS_CSS = `
+.spl{display:grid;gap:6px;margin:0 0 12px}
+.spl-l{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:9px 12px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--raise);font-size:var(--fs-m);color:var(--ink2);text-decoration:none}
+.spl-l:hover{border-color:var(--line);background:var(--hover)}
+.spl-l .nm,.spl-l>b{color:var(--ink);font-weight:var(--w-strong)}
+.spl-l .lead{color:var(--group-you)}
+.spl-l .lead b{color:inherit;font-weight:var(--w-strong)}
+.spl-l .go{margin-left:auto;color:var(--accent-ink)}
+.spl-mini{display:flex;gap:2px;width:72px;height:6px;border-radius:var(--r-xs);overflow:hidden}
+.spl-mini span{display:block}
+.spl-more{font-size:var(--fs-s);color:var(--muted)}
 .wkg-stk{display:flex;gap:2px;height:8px;border-radius:var(--r-xs);overflow:hidden}
 .wkg-stk span{display:block}
 .wkg-gs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:var(--fs-m);color:var(--ink2)}
@@ -44,6 +54,7 @@ export const WORK_GROUPS_CSS = `
 .wkg-tag{font-size:var(--fs-s);padding:0 6px;border-radius:var(--r-xs);border:1px solid var(--line2);color:var(--ink2);white-space:nowrap}
 .wkg-tag.run{border-color:var(--group-building);color:var(--group-building)}
 @media (max-width:720px){
+ .spl-l .go{margin-left:0}
  .wkg-il{grid-template-columns:minmax(0,1fr) auto auto}
  .wkg-il.no-act{grid-template-columns:minmax(0,1fr) auto}
  .wkg-il a.nm{display:inline-block;padding-block:4px}
