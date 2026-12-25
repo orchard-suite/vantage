@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.27.2](https://github.com/orchard-suite/vantage/compare/v8.27.1...v8.27.2) (2026-12-25)
+
+### Bug Fixes
+
+* **vantage:** draw a machine's question as its card ([42c94c0](https://github.com/orchard-suite/vantage/commit/42c94c0e46975b5bec63ce98b9dfd4ec515cad46))
+
 ## [8.27.1](https://github.com/orchard-suite/vantage/compare/v8.27.0...v8.27.1) (2026-12-25)
 
 ### Bug Fixes
