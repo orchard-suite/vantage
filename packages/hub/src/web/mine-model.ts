@@ -3,7 +3,9 @@
  * out in columns by a lens each person keeps (`mine.lens`). By when: Now,
  * This week, Next, and Later, from each item's state and its horizon. By
  * whose move: the reader's, their agents', someone else's, and nobody's
- * yet. By program: a column for each program the work serves. Work that
+ * yet. By when, each running sprint the reader has work in leads Now as a
+ * group of its own, its asks of the reader first, and each draft is a
+ * group under Next (VAN-3211), so an item shows once, where it moves. By program: a column for each program the work serves. Work that
  * sits in review rises as one cluster, and Later says what its pile
  * lacks. Pure, so the page in the browser draws it.
  */
@@ -14,6 +16,8 @@ import type { DeskRow } from '../desk/queue.ts';
 import type { Row } from '../tracking/read.ts';
 import type { TodayGoals } from './today-model.ts';
 import { lookOf } from './desk-model.ts';
+import type { MineSprint } from './sprint-lines.ts';
+import { PRIORITIES } from '../tracking/plan-graph.ts';
 
 import type { MineLens } from '../prefs/mine.ts';
 
@@ -35,12 +39,30 @@ export interface MineRow {
   /** The agent on it, or else the first person who holds it. */
   readonly agent?: string;
   readonly holder?: string;
+  /** The one act it asks of the reader, in place of its state: Answer, Approve. */
+  readonly act?: { readonly text: string; readonly href: string; readonly primary?: true };
 }
 
 export interface MineGroup {
   readonly title: string;
   readonly n: number;
   readonly rows: readonly MineRow[];
+  /** Where a column that splits (By when's Now and Next) draws its groups as groups of their own: each needs an id, and may say more at its head. */
+  readonly id?: string;
+  /** A sprint's facts in a line, or what the group holds. */
+  readonly note?: string;
+  /** How many of it need the reader. */
+  readonly aside?: string;
+  /** The page it stands for: the sprint, or Orchestrate. */
+  readonly open?: { readonly text: string; readonly href: string };
+  readonly cap?: { readonly n: number; readonly text: string };
+  /** Its head says no count: its note says how many. */
+  readonly bare?: true;
+  readonly tone?: 'you';
+  /** Its head shows with no rows: a draft whose work is all elsewhere. */
+  readonly kept?: true;
+  /** Its work in review, risen as one sentence. */
+  readonly cluster?: MineCluster;
 }
 
 /** Work that sits in review, risen as one: how many, which, and the one act that reviews them. */
@@ -74,6 +96,8 @@ export interface MineColumn {
   readonly groups: readonly MineGroup[];
   readonly cluster?: MineCluster;
   readonly pile?: MinePile;
+  /** Its groups draw as groups of their own under the column's heading. */
+  readonly split?: true;
 }
 
 export interface MineModel {
@@ -103,6 +127,10 @@ export interface MineInput {
   /** The program a workspace's work serves, by its slug, as a person reads it. */
   readonly programOf: (workspace: string) => string;
   readonly pile: Omit<MinePile, 'ask' | 'rows'>;
+  /** The running and draft sprints the reader owns or has open work in (sprint-lines.ts `mineSprints`). */
+  readonly sprints: readonly MineSprint[];
+  /** Orchestrate, where work started by hand is seen and steered. */
+  readonly orchestrate: string;
 }
 
 const href = (r: Row): string => `/w/${encodeURIComponent(r.workspace)}/work/${encodeURIComponent(r.key)}`;
@@ -165,25 +193,84 @@ function clusterOf(rows: readonly MineRow[], take: Taker): MineCluster | undefin
   return { n: rows.length, keys, rows, ask: `Review these ${rows.length} items with me as a set: ${keys.join(', ')}. What does each need to pass?` };
 }
 
-/** By when: Now (asks, agents, work in flight), This week (freed, stopped, due, ready now), Next, and Later. */
+/** The order a sprint's rows lead in: the reader's move first, then work moving, then work that waits, then work ready to start. */
+const RANK: Readonly<Record<string, number>> = { you: 0, building: 1, waiting: 2, ready: 3 };
+const GROUP_WORD: Readonly<Record<string, string>> = { you: 'needs you', building: 'building', waiting: 'waiting', ready: 'ready' };
+/** How many rows a group of Now lists before the rest fold. */
+const SHOWN = 3;
+const DRAFT_SHOWN = 2;
+
+/** A count of rows by their group, in words: 3 building, 1 waiting. */
+function byGroup(rows: readonly { readonly group: string }[]): string {
+  const n = new Map<string, number>();
+  for (const r of rows) n.set(r.group, (n.get(r.group) ?? 0) + 1);
+  return [...n].sort((a, b) => (RANK[a[0]] ?? 9) - (RANK[b[0]] ?? 9)).map(([g, k]) => `${k} ${GROUP_WORD[g] ?? g}`).join(', ');
+}
+
+const priorityOf = (r: Row): number => {
+  const i = PRIORITIES.indexOf(String(r.labels['priority'] ?? '') as (typeof PRIORITIES)[number]);
+  return i < 0 ? PRIORITIES.length : i;
+};
+
+/**
+ * By when: Now (each running sprint the reader has work in, then their asks
+ * outside a sprint, then work started outside one), This week (freed,
+ * stopped, due, ready now), Next (each draft sprint, then work up next in
+ * none), and Later (the backlog, by priority). Sprints take their work
+ * first, so an item shows in the sprint that holds it.
+ */
 function byWhen(i: MineInput): MineColumn[] {
   const take = taker();
   const running = new Set(i.running.map((r) => r.key));
+  const openBy = new Map(i.open.map((r) => [r.key, r]));
+  const askBy = new Map(i.asks.map((r) => [r.key, r]));
+  const agentBy = new Map(i.running.map((r) => [r.key, r]));
+  const held = (key: string): boolean => openBy.has(key) || askBy.has(key) || agentBy.has(key);
+  const agentRow = (r: Row): MineRow => rowOf(r, i, 'agent', r.agent ? `${r.agent} working` : 'agent working');
+  /** A sprint's row as My work draws it: the reader's own row where they hold it, with the act a question of theirs asks. */
+  const sprintRow = (s: MineSprint, r: MineSprint['rows'][number], state?: string): MineRow => {
+    const ask = askBy.get(r.key);
+    const agent = agentBy.get(r.key);
+    const own = openBy.get(r.key);
+    const base: MineRow = ask ? askOf(ask) : agent ? agentRow(agent) : own ? rowOf(own, i) : { key: r.key, title: r.title, href: r.href, where: s.facts.split(' · ')[0] ?? '', state: r.note ?? GROUP_WORD[r.group] ?? r.group, cls: 'in-progress', ...(r.size ? { size: r.size } : {}) };
+    const act = r.group !== 'you' ? undefined : r.act === 'answer' ? { text: 'Answer', href: base.href, primary: true as const } : /approv/i.test(r.note ?? '') ? { text: 'Approve', href: base.href } : undefined;
+    return { ...base, ...(state ? { state } : {}), ...(r.group === 'you' ? { tone: 'ask' as const } : {}), ...(act ? { act } : {}) };
+  };
+  const live = i.sprints.filter((s) => s.state === 'running');
+  const sprints: MineGroup[] = live.flatMap((s) => {
+    const mine = s.rows.filter((r) => r.group === 'you' || held(r.key)).sort((a, b) => (RANK[a.group] ?? 9) - (RANK[b.group] ?? 9));
+    const rows = take(mine.map((r) => sprintRow(s, r)));
+    if (!rows.length) return [];
+    const groupOf = new Map(mine.map((r) => [r.key, r.group]));
+    const rest = rows.slice(SHOWN).map((r) => ({ group: groupOf.get(r.key) ?? '' }));
+    return [{ id: `now:${s.key}`, title: s.title, n: rows.length, rows, note: s.facts, open: { text: 'Open sprint ›', href: s.href }, bare: true as const, ...(s.you ? { aside: `${s.you} needs you` } : {}), ...(rest.length ? { cap: { n: SHOWN, text: `${rest.length} more of yours in this sprint · ${byGroup(rest)}` } } : {}) }];
+  });
   const flight = i.open.filter((r) => r.class === 'in-progress' && !running.has(r.key));
-  // Review first: work in review rises as one cluster even where it also asks the reader.
+  // Review rises as one cluster, on the work started outside a sprint; a sprint already took its own.
   const cluster = clusterOf(flight.filter((r) => REVIEW.test(r.state)).map((r) => rowOf(r, i, 'review')), take);
-  const asks = group('Needs you', take(i.asks.map(askOf)));
-  const agents = group('Your agents', take(i.running.map((r) => rowOf(r, i, 'agent', r.agent ? `${r.agent} working` : 'agent working'))));
-  const now = [...asks, ...agents, ...group('In flight', take(flight.map((r) => rowOf(r, i, REVIEW.test(r.state) ? 'review' : undefined))))];
+  const asks = take(i.asks.map(askOf));
+  const started = [...(cluster?.rows ?? []), ...take(i.running.map(agentRow)), ...take(flight.map((r) => rowOf(r, i, REVIEW.test(r.state) ? 'review' : undefined)))];
+  const capped = (rows: readonly MineRow[], n: number, words: (rest: number) => string) => (rows.length > n ? { cap: { n, text: words(rows.length - n) } } : {});
+  const now: MineGroup[] = [
+    ...sprints,
+    ...(asks.length ? [{ id: 'now:yours', title: 'Your move', n: asks.length, rows: asks, tone: 'you' as const, ...(live.length ? { note: 'outside a sprint' } : {}), ...capped(asks, SHOWN, (n) => `${n} more`) }] : []),
+    ...(started.length ? [{ id: 'now:started', title: 'Started outside a sprint', n: started.length, rows: started, note: 'started by hand', open: { text: 'Orchestrate ›', href: i.orchestrate }, ...(cluster ? { cluster } : {}), ...capped(started, DRAFT_SHOWN, (n) => `${n} more`) }] : []),
+  ];
+  // Drafts take their work before This week does: dated work in no sprint is This week's, and work in a draft is the draft's.
+  const drafts: MineGroup[] = i.sprints.filter((s) => s.state === 'draft' && s.held > 0).map((s) => {
+    const rows = take(s.rows.flatMap((r, at) => (openBy.has(r.key) ? [sprintRow(s, r, String(at + 1))] : [])));
+    return { id: `next:${s.key}`, title: s.title, n: rows.length, rows, note: s.facts, open: { text: 'Open sprint ›', href: s.href }, bare: true as const, kept: true as const, ...capped(rows, DRAFT_SHOWN, (n) => `${n} more, in the sprint's lineup`) };
+  });
   const notStarted = i.open.filter((r) => r.class === 'not-started');
   const week = [...group('Freed this week', take(i.freed.map(freedOf))), ...group('Stopped before it finished', take(i.stopped.map((r) => rowOf(r, i, 'stopped', r.agent ? `${r.agent} stopped` : 'stopped')))), ...group('Due soon', take(i.due.map((r) => rowOf(r, i, undefined, r.due?.overdue ? 'overdue' : 'due soon')))), ...group('Ready now', take(notStarted.filter((r) => horizonOf(r) === 'now').map((r) => rowOf(r, i))))];
-  const next = group('Next', take(notStarted.filter((r) => horizonOf(r) === 'next').map((r) => rowOf(r, i))));
-  const later = take(notStarted.map((r) => rowOf(r, i)));
+  const upNext = take(notStarted.filter((r) => horizonOf(r) === 'next').map((r) => rowOf(r, i)));
+  const next: MineGroup[] = [...drafts, ...(upNext.length ? [{ id: 'next:none', title: 'In no sprint', n: upNext.length, rows: upNext, note: 'up next' }] : [])];
+  const later = take([...notStarted].sort((a, b) => priorityOf(a) - priorityOf(b)).map((r) => rowOf(r, i)));
   return [
-    { id: 'now', title: 'Now', n: count(now, cluster), hint: 'needs you, or moving', groups: now, ...(cluster ? { cluster } : {}) },
-    { id: 'week', title: 'This week', n: count(week), hint: 'ready to start', groups: week },
-    { id: 'next', title: 'Next', n: count(next), hint: 'up next', groups: next },
-    { id: 'later', title: 'Later', n: i.pile.total, hint: 'not started', groups: [], pile: pileOf(i, later) },
+    { id: 'now', title: 'Now', n: count(now), hint: live.length ? 'your move, or moving · running sprints first' : 'your move, or moving', groups: now, split: true },
+    { id: 'week', title: 'This week', n: count(week), hint: 'dated work in no sprint', groups: week },
+    { id: 'next', title: 'Next', n: count(next), hint: 'each draft sprint, one group', groups: next, split: true },
+    { id: 'later', title: 'Later', n: i.pile.total, hint: 'the backlog, by priority', groups: [], pile: pileOf(i, later) },
   ];
 }
 

@@ -201,7 +201,7 @@ function GroupName({ g }: { readonly g: Group }) {
   const id = useId();
   const at = useRef<HTMLSpanElement>(null);
   useDismiss(open, () => setOpen(false), at);
-  if (!g.card) return <b>{g.text}</b>;
+  if (!g.card) return <b className={g.tone === 'you' ? 'you' : undefined}>{g.text}</b>;
   return (
     <span className="pop-at ls-gn" ref={at}>
       <button type="button" className="ls-gb" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
@@ -218,6 +218,7 @@ function UnderHead({ u }: { readonly u: NonNullable<Group['under']> }) {
     <div className="ls-gu">
       {u.label ? <span className="ls-lbl leaf">{u.label}</span> : null}
       <b>{u.text}</b>
+      {u.count !== undefined ? <span className="n">{u.count}</span> : null}
       {u.note ? <span className="muted">{u.note}</span> : null}
     </div>
   );
@@ -246,6 +247,11 @@ export function GroupHead({ g, shown, inline, keys, fold }: { readonly g: Group;
       {n > shown && !shut ? <span className="muted">{shown} shown</span> : null}
       {shut ? <span className="muted">Folded. Press to open.</span> : g.note ? <span className="muted">{g.note}</span> : null}
       {g.aside ? <span className="ls-ga">{g.aside}</span> : null}
+      {g.open ? (
+        <a className="ls-go" href={g.open.href}>
+          {g.open.text}
+        </a>
+      ) : null}
     </>
   );
   if (inline) return <span className="ls-gh">{body}</span>;
@@ -316,6 +322,8 @@ export function ListRows() {
   const parts = grouped(l.src.rows, g).filter((p) => p.rows.length || (g && (p.group.count || p.group.kept)));
   // A folded group shows its head alone until a press opens it, for this visit.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  // A capped group lists its first rows until a press shows the rest, for this visit.
+  const [uncapped, setUncapped] = useState<ReadonlySet<string>>(new Set());
   const end = l.d.props.includes(END);
   const n = shownProps(l.d.props, l.src.fixed).filter((p) => p !== END).length;
   return (
@@ -334,6 +342,8 @@ export function ListRows() {
           const u = p.group.under;
           const open = !p.group.folded || opened.has(p.group.id);
           const fold = p.group.folded ? { open, press: () => setOpened((was) => new Set(open ? [...was].filter((x) => x !== p.group.id) : [...was, p.group.id])) } : undefined;
+          const cap = p.group.cap && !uncapped.has(p.group.id) && p.rows.length > p.group.cap.n ? p.group.cap : undefined;
+          const rows = cap ? p.rows.slice(0, cap.n) : p.rows;
           return (
             <section key={p.group.id} className={`ls-group${u ? ' sub' : ''}${className}`} {...drop}>
               {u && parts[i - 1]?.group.under?.id !== u.id ? <UnderHead u={u} /> : null}
@@ -341,10 +351,15 @@ export function ListRows() {
               {open ? (
                 <>
                   <div className="ls-rows" role="list">
-                    {p.rows.map((r) => (
+                    {rows.map((r) => (
                       <Row key={r.key} r={r} group={p.group} />
                     ))}
                   </div>
+                  {cap ? (
+                    <button type="button" className="ls-more ls-cap" aria-expanded={false} onClick={() => setUncapped((was) => new Set([...was, p.group.id]))}>
+                      ▸ {cap.text}
+                    </button>
+                  ) : null}
                   <More g={p.group} shown={p.rows.length} />
                   <AddRow g={g ? p.group : undefined} />
                 </>

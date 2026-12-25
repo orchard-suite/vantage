@@ -52,7 +52,9 @@ export type Cell =
    */
   | { readonly kind: 'next'; readonly start?: { readonly key: string; readonly api: string }; readonly frees?: number; readonly after?: readonly { readonly text: string; readonly href?: string; readonly title?: string }[]; readonly day?: string; readonly on?: Mark; readonly talk?: string; /** It is in line in an open order: the order's page. */ readonly line?: { readonly href: string; readonly title: string } }
   /** A goal's progress (VAN-5054): one bar in two shades, attributed then attested, in its status's color, with a tick where its own pace stands; `past` is its measure, when it has gone past its target: the share it reached, over 1, and in words. */
-  | { readonly kind: 'progress'; readonly parts: Parts; readonly pace?: PaceMark; readonly label: string; readonly past?: Past };
+  | { readonly kind: 'progress'; readonly parts: Parts; readonly pace?: PaceMark; readonly label: string; readonly past?: Past }
+  /** The one act a row asks of the reader, as a button that opens where it is done: Answer, Approve. */
+  | { readonly kind: 'act'; readonly text: string; readonly href: string; readonly primary?: true };
 
 /** A group's color, from the path palette: one a status never uses. */
 export const HUES = ['blue', 'violet', 'teal', 'pink', 'slate'] as const;
@@ -167,7 +169,13 @@ export interface Group {
   /** A small word before its name, in capitals: Feature. */
   readonly label?: string;
   /** The heading it sits under with the groups beside it, drawn once above the first of them: a domain over its features (VAN-3211). */
-  readonly under?: { readonly id: string; readonly text: string; readonly label?: string; readonly note?: string };
+  readonly under?: { readonly id: string; readonly text: string; readonly label?: string; readonly note?: string; readonly count?: number };
+  /** A link at its head's right, to the page the group stands for: Open sprint. */
+  readonly open?: { readonly text: string; readonly href: string };
+  /** Its name in the color of the reader's own move. */
+  readonly tone?: 'you';
+  /** It lists its first rows, and folds the rest under a press that says what they are. */
+  readonly cap?: { readonly n: number; readonly text: string };
   /** A pill beside its name: a feature's status. */
   readonly chip?: GroupChip;
   /** Its head draws no count: its note says how many. */

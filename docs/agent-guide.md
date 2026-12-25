@@ -8475,7 +8475,10 @@ holds work or plans already gets none.
   `every two weeks`, or `monthly`) makes, dated after it, with the same
   goal; else the oldest draft in the same list; else out of every plan.
   Each move is a `planned` event on the item, so its history says where
-  it went.
+  it went. A draft closed without ever running started none of its
+  work: what is in progress in it was started by hand, so it leaves
+  every plan and stays in progress, never carried into a sprint it was
+  not started in. Only what never started goes on.
 - A person's `abort` of a running plan is its Stop: every open item
   of it pauses in the orders that carry it, each run on one is aborted
   with its work so far kept, and the plan stays running with nobody on
@@ -8492,7 +8495,25 @@ holds work or plans already gets none.
   and the questions it likely asks. A closed plan shows its review,
   read from history: what it held when it started, what joined and
   left while it ran, what shipped, what moved on, and where its time
-  went.
+  went. A plan that closed without running promised nothing: its review
+  says it never ran, and lists its work as still in progress outside
+  any sprint and as shipped outside it, never as its own. A draft
+  whose work shipped while it never ran says so on one line, with what
+  Close it does to what is left. The page's Stop, Swap, and Shelf ask
+  first on the same sheet Orchestrate shows.
+- A running sprint is one line on Today (each the reader owns or has
+  open work in, three at most, the rest in Orchestrate) and on its
+  space's Overview: its name, space, day, a bar of its five groups, how
+  many need the reader, and its likely day. When none runs and the
+  reader owns drafts dated to start by today, Today says how many wait
+  to start. A space's lineup card reads its sprints: Now is the running
+  sprint's work, Next the first draft's, Later the backlog by priority.
+- My work's By when lens leads Now with each running sprint the reader
+  has work in, its asks of the reader first with their act (Answer,
+  Approve), then their asks outside a sprint, then work started by
+  hand outside one. Next is each draft sprint, one group each, then
+  work up next in no sprint. An item shows once, in the sprint that
+  holds it.
 - A plan's page is its work, not its fields: `/w/<space>/work/PLAN-4`
   shows its rows in order beside its space's backlog, the fit line, and
   the space's draft, running, and closed plans side by side.

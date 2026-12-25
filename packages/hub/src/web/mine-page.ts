@@ -2,7 +2,7 @@
  * My work (`/mine`, VAN-5044 point 4): the reader's work from now to
  * later. It reads the reader's asks and upkeep from their Inbox, their
  * agents' work, the open items they own or hold, Later's pile with what
- * its newest lack, and their goals for the year; mine-model.ts lays it
+ * its newest lack, their sprints, and their goals for the year; mine-model.ts lays it
  * out by the lens they keep. `/work`, the old address, opens it.
  */
 import { isAsk } from '../desk/words.ts';
@@ -28,6 +28,7 @@ import { goalsOf } from '../widgets/read.ts';
 import { MINE } from './inbox-ahead.ts';
 import type { MineInput, MineModel } from './mine-model.ts';
 import { mineList } from './mine-list.ts';
+import { mineSprints } from './sprint-lines.ts';
 import { barAt, plansOf, SHARED_ACTS, type BulkBar } from './work-bulk.ts';
 import { planChoices } from '../tracking/plans.ts';
 import { rowFacts } from '../tracking/row-facts.ts';
@@ -71,7 +72,7 @@ async function narrowed(ctx: AppContext, p: Principal, ours: FindQuery, query: s
 export async function mineModel(ctx: AppContext, p: Principal, workspaces: readonly AccessibleWorkspace[], lens: MineLens, query?: string): Promise<MineModel> {
   const names = new Map(workspaces.map((w) => [w.slug, spaceName(w, p.userId)]));
   const ours: FindQuery = { any: [{ owner: 'me' }, { holder: 'me' }], open: true, not: [{ bases: [...NOT_WORK] }] };
-  const [{ desk, mine }, open, laterAll, goals, programOf, me, orders, only, plans] = await Promise.all([
+  const [{ desk, mine }, open, laterAll, goals, programOf, me, orders, only, plans, sprints] = await Promise.all([
     deskOf(ctx, p, (s) => names.get(s) ?? s),
     find(ctx, p, { ...ours, limit: OPEN_ROWS }),
     // Later: not started, with no horizon that places it sooner.
@@ -82,6 +83,7 @@ export async function mineModel(ctx: AppContext, p: Principal, workspaces: reado
     ordersView(ctx, p, { person: true }),
     narrowed(ctx, p, ours, query),
     planChoices(ctx, p, { owner: p.userId }),
+    mineSprints(ctx, p, (s) => names.get(s) ?? s),
   ]);
   const keep = <T extends { readonly key: string }>(rows: readonly T[]): T[] => (only.keys ? rows.filter((r) => only.keys!.has(r.key)) : [...rows]);
   const later = { rows: keep(laterAll.rows), total: only.keys ? keep(laterAll.rows).length : laterAll.total };
@@ -96,6 +98,8 @@ export async function mineModel(ctx: AppContext, p: Principal, workspaces: reado
     open: keep(open.rows),
     me,
     programOf,
+    sprints,
+    orchestrate: '/orchestrate',
     pile: {
       total: later.total,
       sample: later.rows.length,

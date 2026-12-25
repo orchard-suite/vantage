@@ -1463,9 +1463,12 @@ export interface IndexTarget {
   counted, that opens to every goal against pace. Then the work as one
   list with the row every list shares, under the query bar every list
   has (an item query that narrows it), grouped by a lens kept for each
-  person (`mine.lens`): by when (Now: their asks, their agents, and work
-  in flight; This week: freed, stopped, due soon, and ready now; Next:
-  the horizon next; Later: the rest not started), by whose move (theirs,
+  person (`mine.lens`): by when (Now: each running sprint they have work
+  in, its asks of them first with their act, then their asks outside a
+  sprint, then work started by hand outside one; This week: freed,
+  stopped, due soon, and ready now; Next: each draft sprint, one group
+  each, then the horizon next in no sprint; Later: the rest not started,
+  by priority), by whose move (theirs,
   their agents', someone else's, nobody's yet), or by program. Each item
   shows once, and a row opens in the peek: an ask opens what it is about,
   with its question. Two or more items in review rise as one sentence on
@@ -4727,7 +4730,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   order; closing it, by its owner or the day after its end, finishes
   the order and moves its unfinished work, first and in its order, to
   the plan its cadence makes (`weekly`, `every two weeks`, `monthly`),
-  else the oldest draft in the same list, else out of every plan.
+  else the oldest draft in the same list, else out of every plan. A
+  draft that closes without ever running carries none of its work in
+  progress: that was started by hand, so it leaves every plan and stays
+  in progress; only what never started goes on.
   A plan opens on its work: its rows in order, dragged into place, beside
   its space's backlog; a fit line of its sized work against the
   builders' measured pace and its people's free hours; and the space's
@@ -4782,7 +4788,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   (`tracking/plan-review.ts`), read from history alone: the work it held
   the moment it started is its promise, then what joined and left while
   it ran, what shipped, what moved on, and where its time went (built,
-  waiting on an answer, waiting on other work).
+  waiting on an answer, waiting on other work). A plan that closed
+  without running promised nothing: its review says it never ran and
+  lists its work as still in progress outside any sprint and as shipped
+  outside it. A draft whose work shipped while it never ran says so on
+  one line, with what Close it does to what is left. The plan page's
+  Stop, Swap, and Shelf ask first on Orchestrate's own sheet, read from
+  Orchestrate zoomed to the plan.
+  A running sprint is one line on Today (each the reader owns or has
+  open work in, three at most, the rest folded to Orchestrate) and on
+  its space's Overview, read from the same zoom (`web/sprint-lines.ts`):
+  name, space, day, a bar of the five groups, how many need the reader,
+  and its likely day. When none runs and the reader owns drafts dated
+  to start by today, Today says how many wait to start, linking
+  Orchestrate's Plan tray. A space's lineup card reads its sprints when
+  one is open: Now is the running sprint's work, Next the first draft's,
+  Later the backlog by priority, each heading naming its sprint.
   Orchestrate zoomed to a running plan draws its console: its day, what
   shipped, its fit, each builder the limit counts, and its work in
   order, each row with its stage, who has it, and one act.
