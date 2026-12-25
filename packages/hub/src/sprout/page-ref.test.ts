@@ -22,7 +22,7 @@ describe('the page a message carries', () => {
       '[Selected: "berth four"]',
       '[show_on_page acts here: go: scroll to a heading ["Done when"]; mark: light a passage, by its exact words]',
     ]);
-    expect(withPlace('What is left?', new Date('2026-12-09T15:00:00Z'), 'America/Chicago', ITEM)).toMatch(/\[Selected: "berth four"\]\n\[show_on_page[^\n]*\]\n\nWhat is left\?$/);
+    expect(withPlace('What is left?', { day: { at: new Date('2026-12-09T15:00:00Z'), zone: 'America/Chicago' }, page: ITEM })).toMatch(/\[Selected: "berth four"\]\n\[show_on_page[^\n]*\]\n\nWhat is left\?$/);
     // A bare page reads as it always did.
     expect(pageLine({ href: '/', title: 'Inbox' })).toBe('[On the page "Inbox" (/)]');
   });

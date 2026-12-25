@@ -35,7 +35,7 @@ describe('the day a message is written on', () => {
   });
 
   test('comes first, then the page, then the words', () => {
-    expect(withPlace('Draw the shop', AT, 'America/Chicago', { href: '/w/shop', title: 'Shop' })).toBe('[Sunday, December 6, 2026, 7:52 AM CST (America/Chicago)]\n[On the page "Shop" (/w/shop)]\n\nDraw the shop');
-    expect(withPlace('Draw the shop', AT, 'America/Chicago', null)).toBe('[Sunday, December 6, 2026, 7:52 AM CST (America/Chicago)]\n\nDraw the shop');
+    expect(withPlace('Draw the shop', { day: { at: AT, zone: 'America/Chicago' }, page: { href: '/w/shop', title: 'Shop' } })).toBe('[Sunday, December 6, 2026, 7:52 AM CST (America/Chicago)]\n[On the page "Shop" (/w/shop)]\n\nDraw the shop');
+    expect(withPlace('Draw the shop', { day: { at: AT, zone: 'America/Chicago' }, page: null })).toBe('[Sunday, December 6, 2026, 7:52 AM CST (America/Chicago)]\n\nDraw the shop');
   });
 });

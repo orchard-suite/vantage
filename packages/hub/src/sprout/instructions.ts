@@ -151,9 +151,24 @@ export function zoneOf(pref: string, hub: string, sent: string | null | undefine
   return pref;
 }
 
-/** The person's words as Sprout reads them: the day where they are, then the page they are on, then what they wrote. */
-export function withPlace(text: string, at: Date, zone: string, page: PageRef | null | undefined): string {
-  return `[${dayLine(at, zone)}]\n${page ? `${pageLine(page)}\n` : ''}\n${text}`;
+/** Told to an agent whose host cannot put its question tool's card in front of its person (docs/host-contract.md, A question for the person). */
+export const ASK_IN_WORDS = '[Your person reads this conversation in Vantage, where your question tool never reaches them: ask in words, then end your turn]';
+
+/** Where the person is as a message reaches its agent: the day where they are, the page they are on, and whether they can answer its question tool. */
+export interface Place {
+  /** On the shared host; a person's own machine tells its agent the time itself. */
+  readonly day?: { readonly at: Date; readonly zone: string };
+  readonly page?: PageRef | null;
+  /** The page's acts are Sprout's own tool, served on the shared host alone. */
+  readonly acts?: boolean;
+  /** The host cannot relay a question (it named `cannot: answer`). */
+  readonly inWords?: boolean;
+}
+
+/** The person's words as their agent reads them: where they are, then what they wrote. */
+export function withPlace(text: string, place: Place): string {
+  const head = [place.day ? `[${dayLine(place.day.at, place.day.zone)}]` : '', place.page ? pageLine(place.page, place.acts ?? true) : '', place.inWords ? ASK_IN_WORDS : ''].filter((x) => x);
+  return head.length ? `${head.join('\n')}\n\n${text}` : text;
 }
 
 /** A conversation's first title: the start of its first message, on one line. */

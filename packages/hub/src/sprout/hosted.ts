@@ -20,7 +20,7 @@ import { channelName, keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
-import { canAt, personOf, SHARED_HOST, sharedLine, type Line } from './hosts.ts';
+import { canAt, cannotAt, personOf, SHARED_HOST, sharedLine, type Line } from './hosts.ts';
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
 import { titleFrom } from './instructions.ts';
@@ -207,11 +207,7 @@ async function untime(tx: Db, at: Hosted): Promise<void> {
 
 /** Whether the conversation's host takes a steer: its hello never said it cannot, and it never refused one as a verb it lacks. */
 async function steers(tx: Db, at: Hosted): Promise<boolean> {
-  const r =
-    at.host === SHARED_HOST
-      ? await maybe<{ cannot: string[] }>(tx, 'select cannot from sprout_shared_hosts where org_id = $1', [at.org_id])
-      : await maybe<{ cannot: string[] }>(tx, 'select cannot from sprout_hosts where org_id = $1 and user_id = $2 and machine = $3', [at.org_id, at.user_id, at.host]);
-  return !(r?.cannot ?? []).includes('steer');
+  return !(await cannotAt(tx, at)).includes('steer');
 }
 
 /**
