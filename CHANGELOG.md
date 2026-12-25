@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.24.0](https://github.com/orchard-suite/vantage/compare/v8.23.1...v8.24.0) (2026-12-25)
+
+### Features
+
+* **vantage:** five groups of work, in layout ([f269ea8](https://github.com/orchard-suite/vantage/commit/f269ea8aad7c9d29d0085d6e50589297a2406691))
+* **vantage:** a shelf on every work kind ([3a78e7d](https://github.com/orchard-suite/vantage/commit/3a78e7dc5676193ec31525da61c9848a52292c45))
+* **vantage:** orchestrate zooms, in the hub ([f03376b](https://github.com/orchard-suite/vantage/commit/f03376b27990329fa721052b9b535bb0476808f8))
+* **vantage:** orchestrate zooms, in the app ([f186317](https://github.com/orchard-suite/vantage/commit/f18631742fb9affd7ffa4e7355f9c847cb8d2610))
+
+### Bug Fixes
+
+* **vantage:** shipped color reads on white ([45f9848](https://github.com/orchard-suite/vantage/commit/45f9848182646a3f4e3a99741f5f35df6526473f))
+* **vantage:** no en dash for a count not known ([66603eb](https://github.com/orchard-suite/vantage/commit/66603eb2a6e02b99c388b14c18a9bd4b6b83358a))
+
 ## [8.23.1](https://github.com/orchard-suite/vantage/compare/v8.23.0...v8.23.1) (2026-12-25)
 
 ### Bug Fixes
