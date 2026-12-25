@@ -369,7 +369,7 @@ export function AdminJobsView({
                     <div className="st-td">
                       <span className="st-who">
                         <b>{r.template}</b>
-                        <small>Into {r.fit}, now and as each is made.</small>
+                        <small>Into {r.fit}, now and as each is made{r.on ? ', each turned on' : ''}.</small>
                         <small>Since {r.since}.</small>
                         {r.differs.map((d) => (
                           <small key={d}>{d}, apart from this rule.</small>

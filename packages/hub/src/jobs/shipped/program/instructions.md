@@ -3,25 +3,28 @@
 The program job runs a program for its owner (VAN-3067): a space
 job (guide#jobs) that sorts each new roadmap item and works each new
 insight, so nobody sorts the roadmap by hand. Its trigger is
-`{"on": "item", "events": ["created"], "types": [<the roadmap kind>,
-<the insight kind>]}`, so it starts within minutes of a new one. It acts as its template's own
-agent, in its install's space alone.
+`{"on": "item", "events": ["created"], "kinds": ["roadmap-item",
+"insight"]}`: a shipped kind names every kind of the space built on it,
+so it starts within minutes of a new one, from the day the space's
+roadmap type is made. It acts as its template's own agent, in its
+install's space alone.
 
-It works under a standing delegation its owner grants its agent over the
-program (guide#delegations-and-proposals): what the policy lists it does
-alone, and every other change it proposes for the owner to accept in one
-act. With no delegation over the program, it changes nothing: it ends
-with a summary that says the owner must grant one. A sensible policy is
-`[file, split, link, order, ask]`. A size is the job's to set under any
-policy, and no person approves one (VAN-3186).
+Where its owner grants its agent a standing delegation over the program
+(guide#delegations-and-proposals), what the policy lists it does alone,
+and every other change it proposes for the owner to accept in one act.
+With no delegation, its install stands in for one (VAN-3082): with acts
+`do` it places, links, sizes, and orders alone, and with acts `suggest`
+it proposes every change. A size is the job's to set either way, and no
+person approves one (VAN-3186).
 
 **What it does:**
 
 1. Read its install (`installs/<id>`): `guidance` weighs over these instructions.
    Find its delegation (`vantage_outline delegations`, then
    `delegations/<n>`): it names the program's scope by its id, such as
-   `program:shop`, and its policy. Use that id wherever these instructions say
-   `<scope>`; the space's slug is no scope.
+   `program:shop`, and its policy. With none, the scope is the program
+   its space serves (`scopes`). Use that id wherever these instructions
+   say `<scope>`; the space's slug is no scope.
 2. Read what changed: `program/<scope>#since`. It names each new item
    and insight since the job last looked, and moves only its own
    bookmark. A first read looks back 7 days and comes in pages: work

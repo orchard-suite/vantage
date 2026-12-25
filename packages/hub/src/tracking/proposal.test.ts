@@ -87,7 +87,7 @@ describe('proposals', () => {
     await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: proposal(CHANGES) }, 'p1');
     expect((await refusal(runAction(t.ctx, bot, { item: 'ADA-5', accept: true }))).message).toContain('an agent never accepts a proposal');
     const done = await runAction(t.ctx, ada.principal, { item: 'ADA-5', accept: ['c1', 'c2', 'c3'] });
-    expect(done.line).toBe('ADA-5 accepted 3 of 6 changes (c1, c2, c3); each landed as its own event naming ADA-5, and made ADA-6. Fix now: ADA-3 is in now with no size, and Shop plan items are sized: set its size (XS, S, M, L, XL) so the forecast counts it.');
+    expect(done.line).toBe('ADA-5 accepted 3 of 6 changes (c1, c2, c3); each landed as its own event naming ADA-5, and made ADA-6. Fix now: ADA-3 is in now with no size, and Shop plan items are sized: set its size (XS, S, M, L, XL) so the forecast counts it; ADA-6 sits under no epic, and no Shop plan item has parts yet. Put it under the larger piece of work it serves with parent, making that item first when there is none, or leave it at the top when it is that larger piece itself (VAN-3186).');
     expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon']).toBe('now');
     expect((await findItem(t.ctx, ada.principal, 'ADA-2')).item.labels['end']).toBe('2026-12-20');
     expect((await findItem(t.ctx, ada.principal, 'ADA-4')).item.state).toBe('planned');

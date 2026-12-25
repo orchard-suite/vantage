@@ -3905,6 +3905,10 @@ kind:
 views: []
 ```
 
+- A type built on `roadmap-item` takes its own items as parts whether
+  or not `parts` names it: an epic is a roadmap item with parts of the
+  same type (VAN-3211). `parts` adds the other types it takes.
+
 - A label is `text`, `number`, `money`, `date`, or `choice`. A number
   may name a `min` and a `max`, and a value outside them is refused. Labels are
   flat values the hub shows, sorts, and filters; a nested value or a
@@ -7931,7 +7935,9 @@ Templates by type of space (VAN-3112):
 - `POST /api/v1/jobs/rules` with `{template, fit}` installs it, off, into
   every space of that type now and into each one made or changed to
   fit later. It takes an install's `acts`, `model`, `budget`, `guidance`,
-  and `trigger` too, and every install it makes holds them. `DELETE
+  and `trigger` too, and every install it makes holds them. With
+  `on: true`, each space job it installs is turned on as the rule's
+  maker, so a space made later runs it with nobody switching it. `DELETE
   /api/v1/jobs/rules/<id>` takes the rule away with the installs it made.
 - A rule is how an estate sets a job once for every space (VAN-3210).
   `PATCH /api/v1/jobs/rules/<id>` with any of `acts`, `budget`,
@@ -8023,7 +8029,10 @@ never fires a run (ORC-4007):
   `waiting`, how many turns wait.
 - `{"on": "item", "events": ["created", "moved"], "kinds": ["SW"]}`, a
   space job's default: item events in the space, 5 minutes after
-  the last one, never on the job's own changes.
+  the last one, never on the job's own changes. A kind is a type of
+  the space by its prefix, slug, or address, or a type the hub ships
+  (`roadmap-item`, `insight`), which names every type of the space
+  built on it, however the space names it and from the day it is made.
 - `{"on": "triage", "itself": true}`, for a space job: the install
   is the space's triage agent (VAN-3134). It fires 5 minutes after a
   request moves into `triaging`, and its check fires it while any wait
@@ -9401,7 +9410,7 @@ The triage job works each request sent to the space: duplicates, a question for 
 
 ### The program job
 
-The program job sorts each new roadmap item and works each new insight for a program's owner. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/program`.
+The program job sorts each new roadmap item and works each new insight for a program's owner. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/program`. A rule with fit `program` and `on: true` gives every program's space one, running from the day its roadmap type is made.
 
 ### The program week job
 
@@ -10545,9 +10554,13 @@ views: []
     it: fix the roadmap, and the hub dismisses the card with that reason.
 - **A fault is told at the write, not found later** (VAN-3195). Filing
   never blocks (VAN-3186), so a write lands, and its answer ends with
-  `Fix now:` and the fix, when it files an item under no epic
-  where the type's other items sit under one (it names the epics
-  to pick from; leave it flat when none fits), sizes an item XL with no
+  `Fix now:` and the fix, when it files a roadmap item under no epic,
+  whatever the type's other items hold (it names the epics to pick
+  from, or says to make the larger piece first when there is none;
+  leave it at the top when it is an epic of its own), reports an epic
+  done or drops it while parts of it are still open (it names each
+  open part: finish or drop it, or move it under the epic that carries
+  it on), sizes an item XL with no
   parts (file its parts under it), or puts an item in now with no size
   where the type is sized (set its size). Make the fix in your next
   call. No card is filed for any of them.

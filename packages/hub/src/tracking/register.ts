@@ -17,7 +17,7 @@ import { randomId } from '../crypto.ts';
 import { badRequest } from '../http.ts';
 import type { Logger } from '../log.ts';
 import { closedByAccept, settleAccepted } from './request-work.ts';
-import { builtinDef, classOf, isShipped, jobOf, kindNamed, kindOf, rootOf, shippedDef, type KindDef, type KindRow } from './kinds.ts';
+import { builtinDef, classOf, isShipped, jobOf, kindNamed, kindOf, partsOf, rootOf, shippedDef, type KindDef, type KindRow } from './kinds.ts';
 import { ONE_PER_SPACE } from './kind-words.ts';
 import { checkTiers } from './tiers.ts';
 import { legacyCode } from './codes.ts';
@@ -107,13 +107,13 @@ async function resolved(tx: Db, orgId: string, self: Pick<KindRow, 'id' | 'addre
     }
   }
   const { baseId: _was, ...rest } = def;
-  return { ...rest, partIds: [...ids], ...(base ? { baseId: base.id } : {}) };
+  return { ...rest, partIds: partsOf(def, self.id, ids), ...(base ? { baseId: base.id } : {}) };
 }
 
-/** Fills in the parts a kind named before the hub had them, once a kind is saved at a new address. */
+/** Fills in the parts a kind named before the hub had them, once a kind is saved at a new address. A roadmap kind's own id counts for none of them: it takes its own items whatever its file names. */
 async function resolveWaiting(tx: Db, orgId: string): Promise<void> {
   const rows = await tx.query<KindRow & { yaml: string }>(
-    "select k.*, v.yaml from item_kinds k join documents d on d.id = k.document_id join versions v on v.id = d.head_version_id where k.org_id = $1 and jsonb_array_length(coalesce(k.definition -> 'parts', '[]'::jsonb)) > jsonb_array_length(coalesce(k.definition -> 'partIds', '[]'::jsonb))",
+    "select k.*, v.yaml from item_kinds k join documents d on d.id = k.document_id join versions v on v.id = d.head_version_id where k.org_id = $1 and jsonb_array_length(coalesce(k.definition -> 'parts', '[]'::jsonb)) > jsonb_array_length(coalesce(k.definition -> 'partIds', '[]'::jsonb)) - (case when coalesce(k.definition -> 'partIds', '[]'::jsonb) ? k.id then 1 else 0 end)",
     [orgId],
   );
   for (const r of rows) {
@@ -350,7 +350,7 @@ export async function registerBuiltin(tx: Db, ws: { readonly id: string; readonl
   const address = `${ws.slug}/${slug}`;
   if (await maybe(tx, 'select 1 as x from item_kinds where org_id = $1 and address = $2', [ws.org_id, address])) return undefined;
   const id = randomId();
-  const def = builtinDef(base, name);
+  const def = builtinDef(base, name, id);
   await tx.query("insert into item_kinds (id, org_id, workspace_id, builtin, address, name, definition, version_id) values ($1, $2, $3, $4, $5, $6, $7, '')", [id, ws.org_id, ws.id, base, address, name, JSON.stringify(def)]);
   return { id, org_id: ws.org_id, workspace_id: ws.id, document_id: null, address, name, definition: def, version_id: '', series_id: null, builtin: base };
 }
@@ -389,7 +389,7 @@ export async function relayKinds(db: Db, log: Logger): Promise<number> {
   const lay = (r: Row): KindDef => {
     const done = laid.get(r.id);
     if (done) return done;
-    if (r.builtin) return builtinDef(r.builtin, r.name);
+    if (r.builtin) return builtinDef(r.builtin, r.name, r.id);
     if (!r.definition.base) return r.definition;
     if (open.has(r.id)) throw new Error(`a loop of bases through ${r.address}`);
     open.add(r.id);
@@ -407,7 +407,7 @@ export async function relayKinds(db: Db, log: Logger): Promise<number> {
         if (k) ids.add(k.id);
       }
       const { baseId: _was, ...rest } = built;
-      const def: KindDef = { ...rest, partIds: [...ids], ...(up ? { baseId: up.id } : {}) };
+      const def: KindDef = { ...rest, partIds: partsOf(built, r.id, ids), ...(up ? { baseId: up.id } : {}) };
       laid.set(r.id, def);
       return def;
     } finally {

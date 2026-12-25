@@ -82,7 +82,8 @@ describe('job templates by kind of space', () => {
     expect((await refusal(makeRule(t.ctx, ada.principal, { template: 'day-brief', fit: 'personal', trigger: { on: 'journal' } }))).message).toContain('takes no trigger');
     expect(await t.ctx.db.query('select 1 from job_rules')).toHaveLength(0);
 
-    const { rule, applied } = await makeRule(t.ctx, ada.principal, { template: 'tidy-up', fit: 'team', trigger: { on: 'showcase' }, budget: { amount: 40, per: '7d' } });
+    // A rule that says on turns each space job on as its maker, so a space made later runs it with nobody switching it (VANW-6777).
+    const { rule, applied } = await makeRule(t.ctx, ada.principal, { template: 'tidy-up', fit: 'team', trigger: { on: 'showcase' }, budget: { amount: 40, per: '7d' }, on: true });
     expect(applied.some((a) => a.workspace === 'shop-floor' && a.install)).toBe(true);
     const made = await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Back office', slug: 'back-office' }) });
     expect(made.status).toBe(201);
@@ -90,7 +91,7 @@ describe('job templates by kind of space', () => {
     await applyRules(t.ctx, ada.principal.orgId, later);
     const installs = (await liveInstalls(t.ctx.db, ada.principal.orgId)).filter((i) => i.rule === rule.id);
     expect(installs.map((i) => i.workspaceId)).toContain(later);
-    for (const i of installs) expect(i).toMatchObject({ trigger: { on: 'showcase' }, budget: { amount: 40, per: '7d' } });
+    for (const i of installs) expect(i).toMatchObject({ trigger: { on: 'showcase' }, budget: { amount: 40, per: '7d' }, onBy: ada.principal.userId });
   });
 
   test('each person picks when their briefing runs, and it fires at each time they picked', async () => {

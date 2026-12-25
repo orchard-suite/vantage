@@ -1,8 +1,10 @@
 /**
  * Installs by kind of space (VAN-3112). An admin installs a template into
  * every workspace of a kind with a rule: it installs into each such
- * workspace now, off, and into each one made or changed to fit later,
- * each with the rule's settings and on its trigger.
+ * workspace now, and into each one made or changed to fit later, each
+ * with the rule's settings and on its trigger. Each starts off, unless
+ * the rule says `on`: then the rule's maker turns each space job on as it
+ * is made, as they could by hand (VANW-6777).
  * Taking the rule away removes the installs it made; an install an admin
  * made by hand stays. A change to the rule reaches each install it made
  * that still holds the rule's old value; one its space changed keeps its
@@ -17,7 +19,7 @@ import type { WorkspaceRow } from '../authz.ts';
 import { maybe } from '../db/db.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { badRequest, conflict, forbidden, notFound } from '../http.ts';
-import { changeInstall, installInto, outsideFits, removeInstall, SettingsSchema, templateOf, triggerOf, type SettingsInput } from './install-write.ts';
+import { changeInstall, installInto, outsideFits, removeInstall, SettingsSchema, switchInstall, templateOf, triggerOf, type SettingsInput } from './install-write.ts';
 import { liveInstalls } from './install.ts';
 import { FOLLOWED, reads, ruleValue, same, type Followed } from './rule-follow.ts';
 import { isFit, workspaceFits, type Fit } from './fit.ts';
@@ -25,7 +27,7 @@ import { jobTemplate, type JobTemplate } from './templates.ts';
 import { treeOf } from '../steering/rules.ts';
 import { can } from '../roles.ts';
 
-export const RuleSchema = SettingsSchema.extend({ template: z.string().min(1), fit: z.string().min(1).max(120) }).strict();
+export const RuleSchema = SettingsSchema.extend({ template: z.string().min(1), fit: z.string().min(1).max(120), on: z.boolean().optional() }).strict();
 export type RuleInput = z.output<typeof RuleSchema>;
 
 export const RuleChangeSchema = SettingsSchema.pick({ acts: true, budget: true, guidance: true, outside: true }).strict();
@@ -37,6 +39,8 @@ export interface Rule {
   readonly template: string;
   readonly fit: Fit;
   readonly settings: SettingsInput;
+  /** Each install it makes is turned on as its maker, so the job runs in a new space with nobody switching it (VANW-6777). */
+  readonly on: boolean;
   readonly madeBy: string;
   readonly madeAt: string;
 }
@@ -46,11 +50,12 @@ interface RuleRow {
   readonly template: string;
   readonly fit: string;
   readonly settings: SettingsInput;
+  readonly turns_on: boolean;
   readonly made_by: string;
   readonly made_at: Date;
 }
 
-const fromRow = (r: RuleRow): Rule => ({ id: r.id, template: r.template, fit: r.fit as Fit, settings: r.settings, madeBy: r.made_by, madeAt: new Date(r.made_at).toISOString() });
+const fromRow = (r: RuleRow): Rule => ({ id: r.id, template: r.template, fit: r.fit as Fit, settings: r.settings, on: r.turns_on, madeBy: r.made_by, madeAt: new Date(r.made_at).toISOString() });
 
 /** The rules in force in an organization. */
 export async function liveRules(db: AppContext['db'], orgId: string): Promise<Rule[]> {
@@ -77,7 +82,9 @@ async function applyTo(ctx: AppContext, p: Principal, rule: Rule, template: JobT
   const there = await maybe<{ id: string }>(ctx.db, 'select id from job_installs where workspace_id = $1 and template = $2 and removed_at is null', [ws.id, rule.template]);
   if (there) return { workspace: ws.slug, skipped: `already installed as ${there.id}` };
   try {
-    return { workspace: ws.slug, install: (await installInto(ctx, p, ws, template, rule.settings, { rule: rule.id })).id };
+    const made = await installInto(ctx, p, ws, template, rule.settings, { rule: rule.id });
+    if (rule.on && made.mode === 'workspace') await switchInstall(ctx, p, made.id, true);
+    return { workspace: ws.slug, install: made.id };
   } catch (err) {
     ctx.log.warn('jobs.rule.skipped', { rule: rule.id, workspace: ws.slug, why: (err as Error).message });
     return { workspace: ws.slug, skipped: (err as Error).message };
@@ -94,10 +101,10 @@ export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput):
   if (template.fits.length && !template.fits.includes(fit)) throw badRequest(`${template.name} fits ${template.fits.join(', ')}, not ${fit}`);
   // A trigger the template cannot take is refused here, once, and never skipped workspace by workspace.
   outsideFits(input.outside, triggerOf(input.trigger, template), template.name);
-  const { template: _t, fit: _f, ...settings } = input;
+  const { template: _t, fit: _f, on, ...settings } = input;
   const id = `rule_${ulid().toLowerCase()}`;
   try {
-    await ctx.db.query('insert into job_rules (id, org_id, template, fit, settings, made_by) values ($1, $2, $3, $4, $5, $6)', [id, p.orgId, template.name, fit, JSON.stringify(settings), p.userId]);
+    await ctx.db.query('insert into job_rules (id, org_id, template, fit, settings, turns_on, made_by) values ($1, $2, $3, $4, $5, $6, $7)', [id, p.orgId, template.name, fit, JSON.stringify(settings), on === true, p.userId]);
   } catch (err) {
     if ((err as { code?: string }).code === '23505') throw conflict(`${template.name} is already installed into every ${fit} space`);
     throw err;

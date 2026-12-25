@@ -1,7 +1,7 @@
 name: program
-version: 1
+version: 2
 runs: workspace
-trigger: { on: item, events: [created] }
+trigger: { on: item, events: [created], kinds: [roadmap-item, insight] }
 budget: { run: 1, window: 30, per: 7d }
 lives: 20m
 tools: { hub: plan }

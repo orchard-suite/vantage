@@ -6,7 +6,7 @@ import { workOutAgain } from '../tracking/plan-graph.ts';
 import { planLook } from './plan-look.ts';
 import type { PlanLookJob } from './plan-queue.ts';
 import { jobsWorld, ran, RUNNER } from './fixture.ts';
-import { installJob, putJobSettings, switchInstall } from './install-write.ts';
+import { changeInstall, installJob, putJobSettings, switchInstall } from './install-write.ts';
 import { check, fireInstall, jobPass, journalSaved, JOB_FIRED, JOURNAL_QUIET_MINUTES, scheduleDue } from './fire.ts';
 import { sendFires } from './runner.ts';
 import { runNow } from './run-now.ts';
@@ -107,6 +107,10 @@ describe('firing jobs', () => {
     expect((await fires())[0]!.event['data']).not.toHaveProperty('person');
     expect(fired.run).toBeDefined();
     expect(await check(t.ctx, queued!.payload, org)).toMatchObject({ skipped: expect.stringContaining('nothing changed') });
+    // A trigger that names a shipped kind fires on every kind of the space built on it, whatever the space calls it (VANW-6777).
+    await changeInstall(t.ctx, ada.principal, tidy.id, { trigger: { on: 'item', events: ['created'], kinds: ['work-item'] } });
+    await put(t.ctx, bob.principal, { kind: 'SW', title: 'Mop the aisle', owner: 'me' }, 'w3');
+    expect(await jobPass(t.ctx, org)).toMatchObject({ checks: 1 });
   });
 
   test('a schedule fires only when something changed since the last run; a clock alone starts nothing', async () => {
