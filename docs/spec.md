@@ -1079,13 +1079,15 @@ export interface IndexTarget {
   space: platform`) takes the words every list bar takes (VAN-3042): the
   palette lists the items it names under how many there are, in the
   kind's name when they share one, and says why when the hub cannot read
-  it. Enter opens the chosen item; Cmd Enter starts it on Orchestrate's
-  order sheet (an epic whole, a part from the top of its
-  epic); Tab puts the whole query on the list on the page; and Go
-  to opens Orchestrate with the query as its filter. Orchestrate's find
-  takes the same words: plain words match a key or a title, and a query
-  narrows the looks to the items it names. Its address keeps the find as
-  `find=`, and `start=<key>` opens that item's order sheet once.
+  it. Enter opens the chosen item; Cmd Enter opens Orchestrate zoomed to
+  it, where it starts; and Tab puts the whole query on the list on the
+  page. Above Work the palette lists the themes the words name, so a
+  theme's work is found in one step (VAN-3180): an epic (by title, short
+  name, or key, with its parts shipped of the total), a sprint (running,
+  draft, or closed, with its items), and a tag (with how many items carry
+  it). An epic or a sprint opens Orchestrate zoomed to it
+  (`/orchestrate?mode=everything&at=<key>`), and a tag opens the search
+  for it.
 - The Library (`/library`) is one list of every document the person may
   open and the records decided lately: shared documents that changed
   today, then the records accepted lately (newest decision first), then
@@ -3813,22 +3815,45 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   they may see. A space's Ours is all the work that serves it, at every
   level, under its scope (else the space alone), never its members' work
   elsewhere, and its Everything the plan under its scope. A plan draws
-  top outcomes first and every level once a lane opens. The page opens
-  on Epics, with the orders in motion above it, each with its act,
-  and an Order act that picks an epic and orders it whole. Finished work
+  top outcomes first and every level once a lane opens. Finished work
   stays 90 days behind today. A person's is their own: Orchestrate on the
   rail (`/orchestrate`). A space's is its Orchestrate line in the
   Spaces panel (`/w/<space>/orchestrate`), above its Work line, whose
-  count its roadmap kinds leave. An old `/map` address opens the same page. Far out a lane is a program, its top outcomes as bars; a
-  lane opens to its outcomes, and an outcome to its path. Wait lines,
-  milestones, agents at work, what waits on the reader, done history
-  with each item's grade, and gaps are layers a reader toggles. Gaps
+  count its roadmap kinds leave. An old `/map` address opens the same page.
+  The page is one picture that zooms: all programs, one program, one
+  epic or sprint, one item, with every level above the zoom kept as one
+  line of counts that zooms back out (`at=<lane or key>`). Every piece
+  of work stands in one of five groups, each counted on every line: it
+  waits on the reader, it is building, it is ready, it waits on other
+  work (and says which), or it shipped. Each epic, sprint, and item says
+  in a few words where it stands and what it waits on, and one sentence
+  under the header says where the whole zoom stands. The header holds
+  three looks (`look=epics`, the default; `builders`, each program's
+  builder slots over the day of runs; and `timeline`, each epic as a bar
+  of the agent time it likely takes from now) and the loop's stops, each
+  with what waits there (`stop=`): Take in, Shape, Line up, Plan, Run,
+  Prove, Review, and Shelf. The stop in view fills a tray beside the
+  board. A sprint zooms to its own face, its planning board, console, or
+  review. Stop, Swap, and Shelf open a sheet in the tray's place that
+  says what stops, what is kept, what starts, the builder limits, and
+  where the work goes before anything moves; a Stop is a pause, and a
+  sprint stopped stays running with its work paused. Gaps
   are worked out, never stored: an outcome with no parts, open work with
   no date or forecast, a wait on work nobody holds, a milestone its path
   passes, an accepted decision that owes work no item carries, a program
   quiet for 14 days, and a goal no open work moves. Each item reads its
   facts (stale, quiet, blocked, awaits proof) from the same facts a query
   filters on.
+- **The shelf** (VAN-3180). Every shipped work type, roadmap items, and
+  plans have one `aside` state, Set aside, with a `set aside` move that
+  takes a note and a `bring back` move. The `shelf` label says what
+  brings the work back: `owner`, a day, or an item's key. Every 5
+  minutes the hub brings back what is due (`tracking/shelf.ts`): it
+  takes the label off, moves the item back to the state it left, starts
+  nothing, and tells its people it came off the shelf. A person's move
+  off the shelf goes only back to the state the item left, so the shelf
+  never skips a gate (`offShelf` in `tracking/gate.ts`). A move into the
+  shelf makes no inbox of the state it leaves.
 - **A workspace's roadmap.** A workspace with work has its roadmap
   always, with no document to make: its Work tab opens on every kind it
   defines, the top items with their parts, levels joined by `part-of`, the
@@ -4758,9 +4783,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the moment it started is its promise, then what joined and left while
   it ran, what shipped, what moved on, and where its time went (built,
   waiting on an answer, waiting on other work).
-  Orchestrate opens on the running plan: its day, what shipped, its
-  fit, each builder the limit counts, and its work in order, each row
-  with its stage, who has it, and one act (Pause, Start, Done).
+  Orchestrate zoomed to a running plan draws its console: its day, what
+  shipped, its fit, each builder the limit counts, and its work in
+  order, each row with its stage, who has it, and one act.
 - **Orders.** What a person asks to have done is an order (VAN-5049):
   an item of the shipped base `order`, in a space's Orders list. Only the
   hub and agents file orders, so a personal or team space gets its Orders
@@ -5148,8 +5173,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   shows a kind's items, live and never stored, as a page of its own, not
   a picture on the diagram canvas, with native scrolling under a bar
   pinned on top: the look switch, the filters, what waits on the reader,
-  how fresh it is, and a help button with how to read the look; on a
-  page with a bar of its own (Orchestrate), they join that bar as one row. Its
+  how fresh it is, and a help button with how to read the look. Its
   looks are Builders, Epics, and Timeline (VAN-3180). It
   opens on Builders, the schedule (VAN-3166): each program's builder slots as
   lanes, from its stream limit and the freeze (steering's `cap`, its
@@ -5177,9 +5201,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Work starts at the top of its chain (VAN-5063): a part with an open
   part of its epic before it, dropped on a free slot, opens the
   order sheet to start the epic from the top, never an order for
-  the part alone. On a phone Orchestrate scrolls as one page, and the
-  order sheet rises over the foot of the screen, above the tab bar, so
-  Start works there as it does on a desk. Epics is each program's epics as rows in
+  the part alone. Epics is each program's epics as rows in
   the order they run, grouped by program or by horizon, each its
   standing in a word, its parts done of the total, what it waits on
   outside, and its parts as a chain of chips (its newest shipped, then
@@ -5219,8 +5241,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   land, travelled up to the first not done, to the day it lands. Each
   item carries a short name the bars show, which agents fill in. A
   roadmap kind's Work tab draws its items as a list and links to the
-  space's Orchestrate, the one page that draws Plan, Builders, Epics,
-  and Timeline, so no second page plans the same items (VAN-3168, VAN-3180). A document that defines a kind
+  space's Orchestrate, the one page that plans, runs, and reviews the
+  same items, so no second page plans them (VAN-3168, VAN-3180). A document that defines a kind
   and has no views gets one, an open roadmap redraws when the kind's
   items move, and an export draws it as a picture (VAN-3036). The hub works out each
   item's state from its proof and shows the proof's age; no surface takes
@@ -5330,9 +5352,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the reader may open, so a run that worked nothing they may open is not
   listed.
 - **The Floor and agents as members (VAN-5017).** The agents' day is
-  Today at the top of Builders on Orchestrate (`/orchestrate?roadmap=schedule`,
-  VANW-1516; the page reads it at `/orchestrate/today` only while Builders
-  shows), and the old Agents addresses (`/floor`, VAN-5044, VANW-1357) lead
+  Today under the builders' slots on Orchestrate's Builders look
+  (`/orchestrate?look=builders`, VANW-1516; the page reads it at
+  `/orchestrate/today` only while Builders shows), and the old Agents addresses (`/floor`, VAN-5044, VANW-1357) lead
   there with the same narrowing: one line of how many runs work now,
   wait on the reader, wait on someone else, and stopped, and how many ran
   today, each count in its state's color; then the day, midnight to
