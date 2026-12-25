@@ -71,7 +71,12 @@ export interface Surfaces {
   readonly health: Readonly<Record<'ok' | 'risk' | 'off', string>>;
   /** An agent run's state on the Agents day, as its bar and dot: working, waiting on its person (striped with `waitDeep`), stopped, and done. */
   readonly run: Readonly<Record<'work' | 'wait' | 'waitDeep' | 'stop' | 'done', string>>;
+  /** The five groups a sprint, an epic, or a program counts its work in, as each group's dot and its share of the bar (VAN-3211). */
+  readonly group: Readonly<Record<WorkGroup, string>>;
 }
+
+/** Where a piece of work stands for the person who steers it: it needs them, a builder has it, it can start, it waits, or it shipped. */
+export type WorkGroup = 'you' | 'building' | 'ready' | 'waiting' | 'shipped';
 
 export type Lane = 'approve' | 'answer' | 'decide' | 'do' | 'tidy';
 
@@ -122,6 +127,7 @@ export const LIGHT: Surfaces = {
   change: { add: '#23733f', chg: '#8a5d00', del: '#b3352b', rep: '#963c7f' },
   health: { ok: '#23733f', risk: '#8a5d00', off: '#b3352b' },
   run: { work: '#2f9e6a', wait: '#d6912a', waitDeep: '#a86d16', stop: '#d64545', done: '#9aa0ab' },
+  group: { you: '#b0356a', building: '#23733f', ready: '#8a5d00', waiting: '#b3352b', shipped: '#7a857e' },
 };
 
 export const DARK: Surfaces = {
@@ -163,6 +169,7 @@ export const DARK: Surfaces = {
   change: { add: '#6fcf8e', chg: '#e8b04a', del: '#f07067', rep: '#e98fd0' },
   health: { ok: '#6fcf8e', risk: '#e8b04a', off: '#f07067' },
   run: { work: '#4cc38a', wait: '#e5a84b', waitDeep: '#b9842f', stop: '#e86a6a', done: '#6f7480' },
+  group: { you: '#f08cb6', building: '#6fcf8e', ready: '#e8b04a', waiting: '#f07067', shipped: '#7d8a82' },
 };
 
 /** The path and family stroke colors the chrome reuses for chips, badges, and diff stories. */
@@ -288,6 +295,7 @@ function declarations(s: Surfaces, paths: Record<string, string>, brand: 'light'
     `--lift:${s.lift}`, `--shadow:${s.shadow1}`, `--shadow2:${s.shadow2}`, `--shadow3:${s.shadow3}`, `--scrim:${s.scrim}`,
     ...Object.entries(s.severity).map(([k, v]) => `--sev-${k}:${v}`),
     ...Object.entries(s.lane).map(([k, v]) => `--lane-${k}:${v}`),
+    ...Object.entries(s.group).map(([k, v]) => `--group-${k}:${v}`),
     ...Object.entries(s.change).map(([k, v]) => `--${k}:${v}`),
     ...Object.entries(s.health).map(([k, v]) => `--health-${k}:${v}`),
     ...Object.entries(s.run).map(([k, v]) => `--run-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}:${v}`),

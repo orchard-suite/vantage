@@ -4735,6 +4735,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hold a start, and then it waits first in line. An agent working by
   itself never starts past a warning. A person's abort pauses the item
   in every open order carrying it (`paused`) until they start it.
+  A person's abort of a running plan is its Stop: every open item of it
+  pauses in each open order carrying it, each run on one is aborted with
+  its work so far kept, and the plan stays running with nobody on it; a
+  start of the plan is Start again, which takes every pause away. A
+  Swap is a Stop of one plan and a run of a draft, in one batch. Only a
+  person stops or starts a plan again; an agent working by itself is
+  refused (403).
+  A plan's zoom (`web/sprint-page.ts`) stands its work in five groups
+  read by the same rule as Orchestrate's counts
+  (`tracking/plan-measures.ts`): needs you, building, ready, waiting,
+  shipped. A draft is its planning board, a running plan its console,
+  each row with the one act that moves it (Answer, Open run, Start). Its
+  forecast warns and never holds: the likely day its open work ends at
+  the plan's pace, its longest line of waits inside it, and the
+  questions it likely asks, at the rate the last quarter's finished
+  builder work asked. A closed plan is its review
+  (`tracking/plan-review.ts`), read from history alone: the work it held
+  the moment it started is its promise, then what joined and left while
+  it ran, what shipped, what moved on, and where its time went (built,
+  waiting on an answer, waiting on other work).
   Orchestrate opens on the running plan: its day, what shipped, its
   fit, each builder the limit counts, and its work in order, each row
   with its stage, who has it, and one act (Pause, Start, Done).

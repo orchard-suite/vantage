@@ -26,7 +26,7 @@ import { QueryView } from './query.tsx';
 import { RequestView } from './request.tsx';
 import { ApprovalView } from './approval.tsx';
 import { PartsView } from './parts.tsx';
-import { PlanView } from './plan.tsx';
+import { SprintPage } from './sprint-zoom.tsx';
 import { MapView } from './map.tsx';
 import { GoalsView } from './goals.tsx';
 import { GoalPackView } from './goal-pack.tsx';
@@ -100,7 +100,7 @@ const VIEWS: Views = {
   request: RequestView,
   approval: ApprovalView,
   parts: PartsView,
-  plan: PlanView,
+  plan: SprintPage,
   map: MapView,
   goals: GoalsView,
   'goal-pack': GoalPackView,

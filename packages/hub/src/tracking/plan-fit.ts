@@ -42,6 +42,8 @@ export interface Fit {
   readonly people?: number;
   readonly builders?: { readonly hours: number; readonly limit?: number };
   readonly days?: number;
+  /** Hours of work a workday gives: the builders' pace, with the people's free hours when the plan has an end. */
+  readonly pace?: number;
   /** Open items with no size, and with a size not yet measured. */
   readonly unsized: number;
   readonly unmeasured: number;
@@ -75,10 +77,7 @@ export async function fitOf(ctx: AppContext, p: Principal, plan: { readonly scop
   const each = needs ?? (await needsOf(ctx, p, items));
   const need = each.reduce<number>((t, n) => t + (n ?? 0), 0);
   const counts = { unsized: each.filter((n) => n === null).length, unmeasured: each.filter((n) => n === undefined).length };
-  if (!plan.end || plan.end < today) return { need, ...counts };
   const setting = await timeSetting(ctx.dbRead, p.orgId);
-  const from = plan.start && plan.start > today ? plan.start : today;
-  const days = workdays(setting, from, plan.end);
   const paceFrom = addDays(today, -PACE_DAYS);
   const [ran] = await ctx.dbRead.query<{ seconds: number | null }>(
     `select sum((e.data -> 'run' ->> 'seconds')::float8) as seconds from item_events e join items i on i.id = e.item_id
@@ -87,6 +86,9 @@ export async function fitOf(ctx: AppContext, p: Principal, plan: { readonly scop
   );
   const paceDays = workdays(setting, paceFrom, today).length;
   const perDay = paceDays ? Number(ran?.seconds ?? 0) / 3600 / paceDays : 0;
+  if (!plan.end || plan.end < today) return { need, ...(perDay > 0 ? { pace: perDay } : {}), ...counts };
+  const from = plan.start && plan.start > today ? plan.start : today;
+  const days = workdays(setting, from, plan.end);
   const limit = await buildersLimit(ctx.dbRead, p.orgId, plan.scope);
   const builders = { hours: perDay * days.length, ...(limit !== undefined ? { limit } : {}) };
   const owners = [...new Set(items.filter((i) => people(i.root) && i.ownerUser).map((i) => i.ownerUser!))];
@@ -95,7 +97,8 @@ export async function fitOf(ctx: AppContext, p: Principal, plan: { readonly scop
     const planned = await plannedOf(ctx.dbRead, p.orgId, u, from, addDays(plan.end, 1));
     for (const d of days) free += Math.max(0, expectedOn(setting, d) - planned.filter((x) => x.day === d).reduce((t, x) => t + x.hours, 0));
   }
-  return { need, have: free + builders.hours, ...(owners.length ? { people: free } : {}), builders, days: days.length, ...counts };
+  const pace = days.length ? perDay + free / days.length : perDay;
+  return { need, have: free + builders.hours, ...(owners.length ? { people: free } : {}), builders, days: days.length, ...(pace > 0 ? { pace } : {}), ...counts };
 }
 
 /** Hours to the half hour, as a person says them: 25½, ½, 3. */
@@ -128,4 +131,24 @@ export async function planFit(ctx: AppContext, p: Principal, plan: Pick<ItemStat
   const start = text(plan.labels['start']);
   const end = text(plan.labels['end']);
   return fitOf(ctx, p, { scope: plan.scope, ...(start ? { start } : {}), ...(end ? { end } : {}) }, rows.map((r) => ({ kindId: r.kind_id, root: r.root, size: r.size, ownerUser: r.owner_user })), today);
+}
+
+/** The day the open work likely ends if it goes on from `from` at the plan's pace: none until its work and its pace are measured. */
+export function likelyDay(s: TimeSetting, f: Fit, from: string): string | undefined {
+  if (!f.pace || f.need <= 0) return undefined;
+  let left = Math.max(1, Math.ceil(f.need / f.pace - 1e-9));
+  for (let d = from, n = 0; n < 400; d = addDays(d, 1), n++) if (expectedOn(s, d) > 0 && --left === 0) return d;
+  return undefined;
+}
+
+/** How many questions to people the work of `open` items a builder takes likely asks: the rate the organization's finished work of the last quarter asked at, once enough of it finished. */
+export async function questionsLikely(ctx: AppContext, orgId: string, open: number): Promise<number | undefined> {
+  const [r] = await ctx.dbRead.query<{ items: number; asked: number }>(
+    `with done as (select i.id from items i join item_kinds k on k.id = i.kind_id
+       where i.org_id = $1 and i.class = 'done' and i.state_since > now() - interval '90 days' and coalesce(k.root, '') <> all($2::text[]))
+     select (select count(*)::int from done) as items, (select count(*)::int from item_events e where e.item_id in (select id from done) and e.type = 'asked') as asked`,
+    [orgId, [...NOT_BUILDERS]],
+  );
+  if (!r || r.items < SIZE_SAMPLE) return undefined;
+  return Math.round((r.asked / r.items) * open);
 }

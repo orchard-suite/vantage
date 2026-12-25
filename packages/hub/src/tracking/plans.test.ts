@@ -263,6 +263,10 @@ describe('a plan', () => {
     await pass();
     expect((await ordersOf(w.plan))[0]?.state).toBe('done');
     expect([await w.inPlan(w.plan), await w.inPlan(next)]).toEqual([[b, a], [w.one, c, w.four]]);
+    // Its review is read from the history: three promised at the start, one added while it ran, two dropped, and two handed on, in the order that matters.
+    const review = (await planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: 'Own' })).sprint.review!;
+    expect([review.promised, review.added, review.removed, review.shipped, review.moved, review.next]).toEqual([3, 1, 0, 0, 2, 'Sprint 2']);
+    expect(review.work.map((x) => [x.key, x.outcome, x.added ?? false])).toEqual([[c, 'moved', true], [w.one, 'moved', false], [b, 'dropped', false], [a, 'dropped', false]]);
     // A plan stopped back to a draft stops its order; running it again opens a new one.
     await move(ctx, w.p, next, { to: 'running' }, 'run-2');
     await pass();
@@ -333,6 +337,13 @@ describe('a plan', () => {
     await startItem(ctx, w.p, later, false, 's3');
     await pass();
     expect(await started()).toEqual([later, waits].sort());
+    // A sprint's Stop pauses all its open work and keeps it running; only a person's Start again frees it, never an agent's alone.
+    const paused = async (): Promise<string> => (await ctx.db.query<{ p: string | null }>("select o.labels ->> 'paused' as p from items o join item_links l on l.item_id = o.id join items p on p.id = l.target where p.key = $1 and l.rel = 'waits-on' and o.class = 'in-progress'", [w.plan]))[0]?.p ?? '';
+    expect((await abort(ctx, w.p, w.plan, 'The store map comes first.', 'stop-plan')).line).toContain('is stopped');
+    expect([(await findItem(ctx, w.p, w.plan)).item.class, (await paused()).split(',').sort()]).toEqual(['in-progress', [later, waits].sort()]);
+    expect(await w.refusal(startItem(ctx, alone, w.plan, false, 'a2'))).toContain('only a person stops a sprint or starts it again');
+    expect((await startItem(ctx, w.p, w.plan, false, 'again')).line).toContain('starts again');
+    expect(await paused()).toBe('');
     // Two builders are at work, and work that waits on one of them is held by the plan itself.
     const held = (await put(ctx, w.p, { kind: 'BW', title: 'Seat the floor', owner: 'me' }, 'bw-held')).key;
     await link(ctx, w.p, held, { rel: 'waits-on', target: later }, 'wait-held');
