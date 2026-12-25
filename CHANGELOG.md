@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.27.0](https://github.com/orchard-suite/vantage/compare/v8.26.2...v8.27.0) (2026-12-25)
+
+### Features
+
+* **vantage:** every roadmap item finds its epic ([ebbdcfe](https://github.com/orchard-suite/vantage/commit/ebbdcfe9a0b3ca72816d422e41b011a100b03399))
+
 ## [8.26.2](https://github.com/orchard-suite/vantage/compare/v8.26.1...v8.26.2) (2026-12-25)
 
 ### Bug Fixes
