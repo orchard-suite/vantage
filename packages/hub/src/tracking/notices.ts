@@ -11,7 +11,8 @@
 import { valuesLine } from '@vantage/mcp';
 import { BUILT_IN_ROLES, type JobAct } from '@vantage/model';
 import { rootOf, stateOf, takesBack, type KindDef } from './kinds.ts';
-import { jobHere, movesOnFirst, namesWork, personBarred, shapedMoves, type Members } from './gate.ts';
+import { jobHere, namesWork, personBarred, shapedMoves, type Members } from './gate.ts';
+import { movesOnFirst } from './triage-states.ts';
 import type { SomeLevels } from './steps.ts';
 import { dueOf } from './due.ts';
 import type { EventData, ItemState, Owner } from './state.ts';

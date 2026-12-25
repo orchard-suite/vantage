@@ -23,7 +23,8 @@ import { startCardOf } from '../sprout/start-card.ts';
 import { askCard } from '../decisions/ask.ts';
 import { askedOf, cardOf, questionFor, stepsFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { foundSteps, stepLooks } from '../tracking/step-checks.ts';
-import { asksNote, isTriageMove, membersOf, movesOnFirst, openMoves, type MoveOption } from '../tracking/gate.ts';
+import { asksNote, membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
+import { isTriageMove, movesOnFirst } from '../tracking/triage-states.ts';
 import { parseProposal, resolveProposal, staleKeys, againstOf } from '../tracking/proposal.ts';
 import { changeCard, type ChangeCard } from '../tracking/proposal-card.ts';
 
