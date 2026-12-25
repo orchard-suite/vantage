@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.26.0](https://github.com/orchard-suite/vantage/compare/v8.25.0...v8.26.0) (2026-12-25)
+
+### Features
+
+* **vantage:** one move sheet on the plan page too ([6f73c5f](https://github.com/orchard-suite/vantage/commit/6f73c5f090490f5b3f4bb1165a9d3d72e24cd7f7))
+* **vantage:** a draft that never ran says so ([3a8a69d](https://github.com/orchard-suite/vantage/commit/3a8a69d417f3b2ed7e1534c8fe9c99343273ba81))
+* **vantage:** one line per running sprint ([677acd9](https://github.com/orchard-suite/vantage/commit/677acd9c87b93d0f40fc984dd245cadb4984f74b))
+* **vantage:** my work groups by sprint ([1ea9374](https://github.com/orchard-suite/vantage/commit/1ea9374c3facd44ede4fa27fb847ee0fffab5da1))
+
 ## [8.25.0](https://github.com/orchard-suite/vantage/compare/v8.24.1...v8.25.0) (2026-12-25)
 
 ### Features
