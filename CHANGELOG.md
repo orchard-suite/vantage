@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.23.0](https://github.com/orchard-suite/vantage/compare/v8.22.3...v8.23.0) (2026-12-25)
+
+### Features
+
+* **vantage:** add the five work group colors ([dc44337](https://github.com/orchard-suite/vantage/commit/dc44337b3f88b7506a394153ec5cbe4ca8df2308))
+* **vantage:** stop, start again, and review a sprint ([406d4e0](https://github.com/orchard-suite/vantage/commit/406d4e0fa7330f25a235ffb706090ab30a2a4ebf))
+* **vantage:** read a plan's sprint zoom ([c40e5fd](https://github.com/orchard-suite/vantage/commit/c40e5fdcf601a84a896da9e147fe0d1f24aa6f41))
+* **vantage:** draw the sprint zoom ([713d876](https://github.com/orchard-suite/vantage/commit/713d87677884e767ee4addb29012c2dfe2ffda81))
+
+### Bug Fixes
+
+* **vantage:** say builder in the sprint review ([02c0c2c](https://github.com/orchard-suite/vantage/commit/02c0c2c0d642d84ff7bd5190c4e22b7d38c3b5bd))
+
 ## [8.22.3](https://github.com/orchard-suite/vantage/compare/v8.22.2...v8.22.3) (2026-12-24)
 
 ### Bug Fixes
