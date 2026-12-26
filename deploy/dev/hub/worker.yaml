@@ -22,7 +22,7 @@ spec:
       containers:
         - name: worker
           image: vantage
-          command: ["/start/start.sh"]
+          command: ["/dev-start.sh"]
           args: ["worker"]
           env:
             - name: POD_NAMESPACE
@@ -41,5 +41,5 @@ spec:
           resources:
             requests: { cpu: 250m, memory: 512Mi }
             limits: { cpu: "2", memory: 2Gi }
-          volumeMounts: [{ name: tmp, mountPath: /tmp }, { name: start, mountPath: /start }]
-      volumes: [{ name: tmp, emptyDir: {} }, { name: start, configMap: { name: vantage-start, defaultMode: 0555 } }]
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]

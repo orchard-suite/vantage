@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
-import { bare } from '../../packages/hub/src/testing.ts';
-import { fold, type ItemState } from '../../packages/hub/src/tracking/state.ts';
-import { logOf, stateById } from '../../packages/hub/src/tracking/store.ts';
+import { bare } from '../testing.ts';
+import { fold, type ItemState } from '../tracking/state.ts';
+import { logOf, stateById } from '../tracking/store.ts';
 import { fillScenario } from './fill.ts';
 import type { Shape } from './shape.ts';
 

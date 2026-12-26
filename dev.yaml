@@ -1,10 +1,15 @@
 # The hub in a cluster environment, through dev. This file names no estate:
 # each estate's machines say which controller runs `vantage`'s environments.
 #
-#   dev deploy cluster       the hub in your own environment, on an empty database
+#   dev deploy cluster       the hub in your own environment, with the scenario's data
 #
 # No environment has a host: the hub signs people in from the proxy's headers,
 # so it is reached only from inside its environment (docs/deploy.md).
+#
+# Every environment opens with the same made-up data (DEV-3004): dev builds
+# one template database with the hub's scenario command, and clones it for
+# each new environment. A change to the scenario or to the migrations builds
+# the template again; an environment made before keeps its own data.
 controller:
   project: vantage
 
@@ -16,11 +21,28 @@ services:
         image: vantage
       manifests: [deploy/dev/hub]
       needs:
-        - { kind: postgres, name: vantage }
+        - kind: postgres
+          name: vantage
+          template:
+            task: scenario
+            from: [packages/hub/src/scenario, packages/hub/migrations]
         - { kind: object-store, name: files }
+
+tasks:
+  scenario:
+    description: Migrates the template database and fills it with the scenario's made-up data
+    service: hub
+    command: ["/dev-start.sh"]
+    args: ["scenario"]
+    env:
+      # The template is no environment, so its keys come from this name; it holds no secret.
+      POD_NAMESPACE: template
+      PUBLIC_URL: http://vantage-web:4848
+      AUTH_MODE: proxy
+      LOG_LEVEL: info
 
 profiles:
   cluster:
-    description: The hub on an empty database of its own
+    description: The hub on its own database, cloned from the scenario's template
     services:
       hub: {}

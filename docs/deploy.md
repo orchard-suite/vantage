@@ -337,6 +337,24 @@ it then serves the hub's tools beside the local ones. Any other MCP client
 connects to `/mcp` with a bearer token from `POST /api/v1/tokens
 {"name":"agent"}`. The hub never runs a model.
 
+`bun packages/hub/src/main.ts scenario` in place of `migrate` migrates an
+empty database and fills it with the scenario's made-up data (DEV-3004):
+six people, three spaces with a year of work, documents, records, and
+comments, with `person-1@example.com` as the admin. `--shape <file>` builds
+to a census's shape (`scripts/scenario/counts.ts`), and `--scale <n>` times
+it. It refuses a database that already holds an item.
+
+### A test environment
+
+`dev.yaml` runs the hub in an environment of a dev cluster: `dev deploy
+cluster`. dev carves the environment its own database and file store, and
+the pods start through `deploy/dev/hub/start.sh`, which the image carries
+as `/dev-start.sh`. The database is a clone of one template, which dev
+builds with the `scenario` command and builds again when the scenario or
+a migration changes, so every new environment opens with the same data.
+The worker of each environment draws its documents into its own file
+store. An environment made before a change keeps its own data.
+
 ## Keeping a hub inside the organization
 
 A hub only an organization's own people use sets four things. In the
@@ -1220,11 +1238,12 @@ nightly checks.
   the release's. A shared runner's speed swings from run to run, so a fixed
   limit in seconds would judge the machine, not the change. A speed target
   is measured on data the shape and size of real use, not on CI.
-- `scripts/scenario/` is the hub's scenario script (DEV-3004). `counts.ts`
+- `packages/hub/src/scenario/` is the hub's scenario (DEV-3004), run as
+  the hub's `scenario` command or as `scripts/scenario/scenario.ts`. `counts.ts`
   reads a hub's newest census as an admin and writes its shape: people,
   each workspace's items, events, and documents, records, comments, links,
   how large an event's text is, and how many events are notes. It is
-  counts only; no name or record crosses. `scenario.ts` fills a shape,
+  counts only; no name or record crosses. The scenario fills a shape,
   times a scale, straight into a hub's database in bulk, never one call at
   a time through the API, in every environment and every load test:
   people, workspaces with a work kind and a roadmap kind, items with a

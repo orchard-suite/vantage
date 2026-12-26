@@ -6,11 +6,11 @@
  * Pure: the same inputs give the same events, so two fills of one shape
  * hold the same history.
  */
-import type { KindDef } from '../../packages/hub/src/tracking/kinds.ts';
-import { checkMoveFrom } from '../../packages/hub/src/tracking/proof-check.ts';
-import type { EventData, LabelValue } from '../../packages/hub/src/tracking/state.ts';
-import type { ActorKind } from '../../packages/hub/src/tracking/store.ts';
-import { stopsIn } from '../../packages/hub/src/tracking/worked.ts';
+import type { KindDef } from '../tracking/kinds.ts';
+import { checkMoveFrom } from '../tracking/proof-check.ts';
+import type { EventData, LabelValue } from '../tracking/state.ts';
+import type { ActorKind } from '../tracking/store.ts';
+import { stopsIn } from '../tracking/worked.ts';
 import { prose } from './text.ts';
 
 type Move = KindDef['moves'][number];

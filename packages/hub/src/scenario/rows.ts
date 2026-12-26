@@ -4,7 +4,7 @@
  * migration that changes a column is met at once. A json column's value
  * is passed as text, as the hub passes it.
  */
-import type { Db } from '../../packages/hub/src/db/db.ts';
+import type { Db } from '../db/db.ts';
 
 export type Row = Readonly<Record<string, unknown>>;
 

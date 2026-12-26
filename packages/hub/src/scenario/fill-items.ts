@@ -10,16 +10,16 @@
  * runs, who holds it, which parent it is part of, how deep it sits, and
  * how long its body and notes are, each around the shape's own totals.
  */
-import type { Db } from '../../packages/hub/src/db/db.ts';
-import { randomId } from '../../packages/hub/src/crypto.ts';
-import { ulid } from '../../packages/hub/src/decisions/ulid.ts';
-import { namedBy, type Members } from '../../packages/hub/src/tracking/gate.ts';
-import type { KindDef } from '../../packages/hub/src/tracking/kinds.ts';
-import { checkLabels } from '../../packages/hub/src/tracking/labels.ts';
-import { landsIn } from '../../packages/hub/src/tracking/now-gate.ts';
-import { fold, type ItemState, type LabelValue } from '../../packages/hub/src/tracking/state.ts';
-import { openIn } from '../../packages/hub/src/tracking/open-lines.ts';
-import { ITEM_COLUMNS, makeMonths, rowOf, searchSql } from '../../packages/hub/src/tracking/store.ts';
+import type { Db } from '../db/db.ts';
+import { randomId } from '../crypto.ts';
+import { ulid } from '../decisions/ulid.ts';
+import { namedBy, type Members } from '../tracking/gate.ts';
+import type { KindDef } from '../tracking/kinds.ts';
+import { checkLabels } from '../tracking/labels.ts';
+import { landsIn } from '../tracking/now-gate.ts';
+import { fold, type ItemState, type LabelValue } from '../tracking/state.ts';
+import { openIn } from '../tracking/open-lines.ts';
+import { ITEM_COLUMNS, makeMonths, rowOf, searchSql } from '../tracking/store.ts';
 import type { Space } from './fill-spaces.ts';
 import { filedAt, lifeOf, paths, type ItemPlan, type Planned } from './life.ts';
 import { chunks, inTurn, insert, type Row } from './rows.ts';

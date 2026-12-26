@@ -21,7 +21,9 @@ COPY --from=build /app/docs ./docs
 COPY --from=build /app/examples ./examples
 COPY --from=build /app/skills ./skills
 COPY deploy/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh && mkdir -p /data/blobs && chown -R bun:bun /data
+# How a dev cluster environment starts a command, its pods and its template task alike (dev.yaml).
+COPY deploy/dev/hub/start.sh /dev-start.sh
+RUN chmod +x /entrypoint.sh /dev-start.sh && mkdir -p /data/blobs && chown -R bun:bun /data
 USER bun
 EXPOSE 4848
 ENTRYPOINT ["/entrypoint.sh"]

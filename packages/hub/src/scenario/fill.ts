@@ -14,10 +14,10 @@
  * them whole, and the read models are built again from the feed once
  * they are in.
  */
-import type { Db } from '../../packages/hub/src/db/db.ts';
-import { wantDesks } from '../../packages/hub/src/models/desk.ts';
-import { MODELS } from '../../packages/hub/src/models/models.ts';
-import { feedBound, openWrite } from '../../packages/hub/src/tracking/feed.ts';
+import type { Db } from '../db/db.ts';
+import { wantDesks } from '../models/desk.ts';
+import { MODELS } from '../models/models.ts';
+import { feedBound, openWrite } from '../tracking/feed.ts';
 import { writeComments, writeDocuments, writeRecords, type NewComment, type NewDocument, type WrittenDocument } from './fill-docs.ts';
 import { fillItems, type SpaceFill } from './fill-items.ts';
 import { people, teamSpaces, type Person, type SpaceName } from './fill-spaces.ts';
@@ -74,7 +74,7 @@ export async function fillScenario(db: Db, shape: Shape, scale: number, o: FillO
   const places = replicas.flatMap((r) => shape.spaces.map((s, j) => ({ r, s, n: r * shape.spaces.length + j, j })));
   const names: SpaceName[] = places.map((p) => ({ name: `Space ${p.r + 1}.${p.j + 1}`, slug: `space-${p.r + 1}-${p.j + 1}`, program: `program-${p.r + 1}-${p.j + 1}`, work: `W${letters(p.n + 27)}`, road: `P${letters(p.n + 27)}`, registry: `R${letters(p.n + 27)}`, items: p.s.items }));
   const spaces = await teamSpaces(db, org, person(lead), names, (n) => membersOf(places[n]!.r));
-  log(`fill: ${spaces.length} workspaces with their kinds, registries, and programs`);
+  log(`fill: ${spaces.length} spaces with their kinds, registries, and programs`);
 
   // The events go in under one mark on the feed, so a hub that runs reads none of them until all are in.
   const fills: SpaceFill[] = places.map((p, k) => ({ space: spaces[k]!, shape: p.s, n: p.n }));
