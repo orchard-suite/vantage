@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.28.0](https://github.com/orchard-suite/vantage/compare/v8.27.5...v8.28.0) (2026-12-26)
+
+### Features
+
+* **vantage:** say the hub's part of each wait ([1e06a6b](https://github.com/orchard-suite/vantage/commit/1e06a6b55963d9eb10af9e7d97e7cc7a65ecefd2))
+* **vantage:** split each wait into wire and ours ([ee341b3](https://github.com/orchard-suite/vantage/commit/ee341b34b36a9a4deb6cb10d510e853bf589fbd2))
+
+### Bug Fixes
+
+* **vantage:** count the hub's own time truly ([42375a3](https://github.com/orchard-suite/vantage/commit/42375a3bc6ca14f0fcd5ed1227b7d15c38106a95))
+
 ## [8.27.5](https://github.com/orchard-suite/vantage/compare/v8.27.4...v8.27.5) (2026-12-26)
 
 ### Bug Fixes
