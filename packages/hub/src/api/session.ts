@@ -18,7 +18,7 @@ import { HttpError } from '../http.ts';
 import type { Principal } from '../auth/principal.ts';
 import { runKeyOf, runKeyPrincipal, tieRunKey } from '../tracking/run-key.ts';
 import { beat, COMMITS_MAX, endRun, nameRun, openRun, reportCommits, sendsBack } from '../tracking/liveness.ts';
-import { setTurn } from '../tracking/rest.ts';
+import { pauseTurn, setTurn } from '../tracking/rest.ts';
 import { leftOf } from '../tracking/left.ts';
 import { askOnlyHere } from '../tracking/ask-home.ts';
 import { reportSpend, SpendSchema } from '../tracking/spend.ts';
@@ -26,7 +26,7 @@ import { BeatBody } from './runs.ts';
 import { keepPulse, pulseTeller } from '../day/pulse.ts';
 import { minuteOf } from '../day/pulse-model.ts';
 
-const TurnBody = z.object({ turn: z.enum(['agent', 'person']) }).strict();
+const TurnBody = z.object({ turn: z.enum(['agent', 'person', 'paused']) }).strict();
 const NameBody = z.object({ title: z.string().min(1).max(4000) }).strict();
 const CommitsBody = z.object({ shas: z.array(z.string().regex(/^[0-9a-fA-F]{7,40}$/)).min(1).max(COMMITS_MAX) }).strict();
 const OpenedBody = z.object({ at: z.string().datetime() }).strict();
@@ -65,10 +65,11 @@ export function sessionRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     const said = beatNews({ ...rest, ...(resumed ? { resumed } : {}) });
     return c.json({ ...answer, ...(said ? { said } : {}) });
   });
-  reg.add({ method: 'post', path: '/session/turn', summary: `Whose turn the session is on: agent while it works, person once it waits for them. ${who}`, tag: 'floor', auth: 'none', body: { turn: 'agent | person' }, responses: { '200': '{ turn }' } });
+  reg.add({ method: 'post', path: '/session/turn', summary: `Whose turn the session is on: agent while it works, person once it waits for them. paused is a turn that ended with work of its own still running: the session stays the agent's, and lets go of each item it waits on, so a wake reaches it. ${who}`, tag: 'floor', auth: 'none', body: { turn: 'agent | person | paused' }, responses: { '200': '{ turn }' } });
   app.post('/session/turn', async (c) => {
     const p = await session(c);
-    return c.json(await setTurn(ctx, p, p.run, (await body(c, TurnBody)).turn));
+    const { turn } = await body(c, TurnBody);
+    return c.json(turn === 'paused' ? await pauseTurn(ctx, p, p.run) : await setTurn(ctx, p, p.run, turn));
   });
   reg.add({ method: 'post', path: '/session/name', summary: `Names the session's run by the first prompt its person typed: the first line, cut short. The first name holds, and only the run's person is shown it. ${who}`, tag: 'floor', auth: 'none', body: { title: 'the prompt' }, responses: { '200': '{ title }' } });
   app.post('/session/name', async (c) => {
