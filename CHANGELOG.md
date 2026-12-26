@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.34.0](https://github.com/orchard-suite/vantage/compare/v8.33.0...v8.34.0) (2026-12-26)
+
+### Features
+
+* **vantage:** keep each item's program parts ([1af71a1](https://github.com/orchard-suite/vantage/commit/1af71a1e8104e6c539b83350ced9751db9e35d4a))
+
+### Bug Fixes
+
+* **vantage:** read a part's candidates first ([adf474f](https://github.com/orchard-suite/vantage/commit/adf474f1b1fd1118aef3ead22611896de00c26c7))
+* **vantage:** look one id up without a whole set ([ff6b099](https://github.com/orchard-suite/vantage/commit/ff6b09984150cc9215a4fafb65e648fb1ebb6d00))
+
 ## [8.33.0](https://github.com/orchard-suite/vantage/compare/v8.32.5...v8.33.0) (2026-12-26)
 
 ### Features
