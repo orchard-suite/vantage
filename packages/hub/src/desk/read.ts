@@ -6,7 +6,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { mine, type Mine } from '../tracking/mine.ts';
+import { ASKS_PAGE, mine, type Mine } from '../tracking/mine.ts';
 import { find, people, type Row } from '../tracking/read.ts';
 import { rootOf, type KindDef } from '../tracking/kinds.ts';
 import { isOrder, orderMoveOf } from '../tracking/order.ts';
@@ -158,7 +158,7 @@ async function holdingRulings(ctx: AppContext, p: Principal, m: Mine): Promise<M
 
 /** What the reader's Desk is folded from, with the work it reads. With elsewhere false, only what the hub holds. */
 export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly elsewhere?: boolean } = {}): Promise<{ parts: DeskParts; mine: Mine }> {
-  const m = await mine(ctx, p, undefined, opts);
+  const m = await mine(ctx, p, undefined, { ...opts, asks: ASKS_PAGE });
   const [{ proposals, insights, tasks, proposalAsks }, mentions, orphan, freed, gates] = await Promise.all([
     formKeys(ctx, p.orgId, m.waiting.rows.map((r) => r.key)),
     unansweredMentions(ctx, p),

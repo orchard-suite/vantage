@@ -109,6 +109,9 @@ export async function unaskedOf(ctx: AppContext, p: Principal, limit: number): P
 /** The most rows each list answers; its total says how many more there are. */
 export const MINE_PAGE = 20;
 
+/** The most asks the Inbox reads of each kind: every one a person has, not a page of them, since the badge counts them. */
+export const ASKS_PAGE = 100;
+
 /** The most rows a list of what waits on a person keeps. */
 const WAIT_SCAN = 200;
 /** The most rows the list of what a person waits on keeps. */
@@ -241,9 +244,10 @@ async function insightGroups(ctx: AppContext, p: Principal, keys: readonly strin
   return [...by.values()].flatMap((g) => (row.has(g.keys[0]!) ? [{ workspace: g.workspace, detector: g.detector, total: g.keys.length, first: row.get(g.keys[0]!)!, keys: g.keys }] : []));
 }
 
-/** The person's own work, each list a page of rows and its total. With elsewhere false, only what the hub holds, without the approvals of other systems. */
-export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opts: { readonly elsewhere?: boolean } = {}): Promise<Mine> {
+/** The person's own work, each list a page of rows and its total; `asks` is the page of what waits on them. With elsewhere false, only what the hub holds, without the approvals of other systems. */
+export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opts: { readonly elsewhere?: boolean; readonly asks?: number } = {}): Promise<Mine> {
   const page = { limit };
+  const asks = opts.asks ?? limit;
   // The approvals of other systems, as last read (VAN-5013).
   const asked = opts.elsewhere === false ? Promise.resolve(undefined) : waitingElsewhere(ctx, p);
   const list = async (rows: { rows: Row[]; total: number }): Promise<MineList> => ({ rows: rows.rows, total: rows.total });
@@ -262,12 +266,12 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
     const read = await find(ctx, p, { keys: [...keys], limit: Math.min(keys.length, 100) });
     return { rows: [...read.rows].sort((a, b) => at.get(a.key)! - at.get(b.key)!).slice(0, n), total: Math.max(read.total, keys.length) };
   };
-  const waitRows = await inOrder(askKeys, limit);
+  const waitRows = await inOrder(askKeys, asks);
   const start = await inOrder(w.start, limit);
   const heldPage = w.held.slice(0, WAITS_PAGE);
   const waits = { ...(await inOrder(heldPage.map((h) => h.key), WAITS_PAGE)), total: w.held.length, holders: await holdersOf(ctx, p.userId, heldPage) };
-  const records = await recordsWaitingOn(ctx, p, limit);
-  const conflicts = { ...(await conflictsWaitingOn(ctx, p, limit)), news: await conflictsSettledAlone(ctx, p) };
+  const records = await recordsWaitingOn(ctx, p, asks);
+  const conflicts = { ...(await conflictsWaitingOn(ctx, p, asks)), news: await conflictsSettledAlone(ctx, p) };
   const unasked = await unaskedOf(ctx, p, WAIT_SCAN);
   const waiting = { rows: waitRows.rows, total: askKeys.length, why: w.why, approvals: w.approvals, records, conflicts, insights: await insightGroups(ctx, p, w.insights), ...(unasked.length ? { unasked } : {}) };
   const watched = await list(await find(ctx, p, { watcher: 'me', ...page }));
@@ -291,6 +295,13 @@ function elsewhereText(e: Elsewhere | undefined): string[] {
   const head = `Approvals that wait on you in other systems (${e.total}); only your person decides one, in the Inbox or at its link:`;
   if (e.error) return [head, `  unknown: ${e.error}`];
   return [head, ...(e.rows.length ? e.rows.map((a) => `  ${a.source}  ${a.title}${a.requester ? `  asked by ${a.requester}` : ''}${a.url ? `  ${a.url}` : ''}`) : ['  none'])];
+}
+
+/** The person's work with only the first `limit` of each kind of ask, each total as it was: a list answers a page where the Inbox reads them all. */
+export function asksPage(m: Mine, limit: number): Mine {
+  const { waiting: w } = m;
+  const cut = <L extends { readonly rows: readonly unknown[] }>(l: L): L => ({ ...l, rows: l.rows.slice(0, limit) });
+  return { ...m, waiting: { ...cut(w), records: cut(w.records), conflicts: cut(w.conflicts) } };
 }
 
 /** The person's own work as text, for an agent: each list with its total, and the read that goes on. `root` makes a record's link absolute. */

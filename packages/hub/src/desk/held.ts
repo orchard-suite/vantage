@@ -8,7 +8,7 @@
 import { once } from '../load/loader.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { mine, MINE_PAGE, type Mine } from '../tracking/mine.ts';
+import { asksPage, mine, MINE_PAGE, type Mine } from '../tracking/mine.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
 import type { MentionItem } from '../mentions.ts';
 import type { Weight } from './weight.ts';
@@ -147,5 +147,5 @@ export async function openWork(ctx: AppContext, p: Principal, limit = MINE_PAGE)
   const held = limit === MINE_PAGE ? await heldDesk(ctx, p) : undefined;
   if (!held) return snoozeMine(ctx, p, await mine(ctx, p, limit));
   const elsewhere = await waitingElsewhere(ctx, p);
-  return snoozeMine(ctx, p, elsewhere ? { ...held.mine, elsewhere } : held.mine, held.parts);
+  return asksPage(await snoozeMine(ctx, p, elsewhere ? { ...held.mine, elsewhere } : held.mine, held.parts), limit);
 }
