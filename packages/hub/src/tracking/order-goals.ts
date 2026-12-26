@@ -46,9 +46,9 @@ export interface Goal {
   readonly broke?: string;
   /** The order started it once, and a run on it or a part of it let go since. */
   readonly lapsed: boolean;
-  /** The order started it, and a run on it or a part of it let go less than `NUDGE_MINUTES` ago: the next run may be taking it up. A builder whose turn ended (`rested`) settles at once: nothing else is on its way. */
+  /** The order started it, and a run on it or a part of it let go less than `NUDGE_MINUTES` ago: the next run may be taking it up. A builder whose turn ended, or whose machine cut it off (`rested`, `restarted`), settles at once: nothing else is on its way. */
   readonly settling: boolean;
-  /** How many times the order started it since the work last gained something: a line met, a link such as new code, an answer, a wait that ended, a move, or its person's press on Start. */
+  /** How many times the order started it since the work last gained something (a line met, a link such as new code, an answer, a wait that ended, a move, or its person's press on Start), less each start its machine cut off by starting again. */
   readonly tries: number;
   /** The session that waited on it resumes it (ORC-1021): it is still its waiter, or a wake holds it for that session. */
   readonly resumes: boolean;
@@ -95,8 +95,10 @@ export async function goalsOf(ctx: AppContext, db: Db, order: Pick<ItemState, 'i
     `select i.id, i.key, i.title, i.class, i.kind_id, i.state, i.org_id, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
             coalesce(s.at > greatest(coalesce((select max(m.position) from item_events m where m.item_id = i.id and m.type = 'moved' and m.actor_kind <> 'system'), 0), coalesce(g.at, 0), coalesce(v.at, 0)) and (not $2::boolean or s.time > now() - make_interval(mins => ${NUDGE_MINUTES}) or ${START_LIVE}), false) as ordered,
             coalesce(s.at < g.at, false) as lapsed,
-            coalesce(s.at < g.at and g.at > coalesce(v.at, 0) and g.how is distinct from 'rested' and g.time > now() - make_interval(mins => ${NUDGE_MINUTES}), false) as settling,
-            (select count(*)::int from item_events t where t.item_id = $1 and t.type = 'told' and t.data -> 'started' ? i.id and t.position > greatest(coalesce(gain.at, 0), coalesce(case when v.failed is null then v.at end, 0))) as tries,
+            coalesce(s.at < g.at and g.at > coalesce(v.at, 0) and coalesce(g.how, '') not in ('rested', 'restarted') and g.time > now() - make_interval(mins => ${NUDGE_MINUTES}), false) as settling,
+            -- A start its machine cut off by starting again is the machine's, so it is no try.
+            greatest(0, (select count(*)::int from item_events t where t.item_id = $1 and t.type = 'told' and t.data -> 'started' ? i.id and t.position > greatest(coalesce(gain.at, 0), coalesce(case when v.failed is null then v.at end, 0)))
+                      - (select count(*)::int from item_events r where r.item_id = i.id and r.type = 'released' and r.data ->> 'how' = 'restarted' and r.position > greatest(coalesce(gain.at, 0), coalesce(case when v.failed is null then v.at end, 0)))) as tries,
             case when v.at > greatest(coalesce(s.at, 0), coalesce(g.at, 0)) then v.failed end as broke,
             (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'key', p.key, 'title', p.title,
                        'held', p.class <> 'done' and (p.holders <> '[]'::jsonb or (p.claim_until is not null and p.claim_until > now())),

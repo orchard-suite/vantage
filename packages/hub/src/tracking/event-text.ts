@@ -45,6 +45,7 @@ export const RELEASED: Readonly<Record<ReleaseHow, string>> = {
   lapsed: 'stopped: it timed out',
   stopped: 'stopped the agent',
   rested: 'stopped working on it: its turn ended',
+  restarted: 'stopped working on it: its machine started again',
 };
 
 /** How each way an item became done reads (VAN-3079). */

@@ -303,6 +303,10 @@ named `hold`.
   `error` when work it left going was cut off with it.
 - The host does not close a session as idle while such work runs, up to a
   limit of its own.
+- A host that starts again while a builder works cuts it off. That is the
+  machine's doing, never the item's: the hub lets go of the item, starts
+  the builder again, and does not count that start among the item's
+  tries. Only an item's own stops send it to its person.
 
 A send with `hold: true` keeps the conversation in its person's list on
 the host, where the host has such a list, even while it rests: the hub

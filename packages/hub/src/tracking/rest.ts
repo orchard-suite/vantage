@@ -3,7 +3,9 @@
  * on an item (works `start`) holds it while a turn of it runs, or while
  * work that turn left running goes on. When the turn ends with neither, the
  * builder rests: the hub lets go of the item for it, as `rested`, with why
- * when its host said why. So the item never says a builder works it when
+ * when its host said why. A builder its machine cut off by starting again
+ * is let go of as `restarted`: the order starts it again, and never counts
+ * that start against the item. So the item never says a builder works it when
  * none does, and whatever moves the item next moves at once:
  *
  * - its Done when is met: the item closed, and nothing is left to let go;
@@ -22,7 +24,7 @@ import { SPROUT_AGENT } from '../sprout/agent.ts';
 import { itemTransaction } from './feed.ts';
 import { appendOn, claimHolds, tellPerson } from './liveness.ts';
 import type { Appended } from './notify-items.ts';
-import type { EventData } from './state.ts';
+import type { EventData, ReleaseHow } from './state.ts';
 import { HUB, stateById } from './store.ts';
 import { tellReworked } from './worked.ts';
 
@@ -34,7 +36,7 @@ const oneLine = (text: string): string => {
 };
 
 /** The builder in this conversation rests: its item is let go of, unless a turn goes on there or another run took the item. Nothing for a conversation no Start opened. */
-export async function rest(ctx: AppContext, conversationId: string, why?: string): Promise<void> {
+export async function rest(ctx: AppContext, conversationId: string, why?: string, how: Extract<ReleaseHow, 'rested' | 'restarted'> = 'rested'): Promise<void> {
   const c = await maybe<{ org_id: string; item_id: string; user_id: string; state: string; run: string | null }>(
     ctx.db,
     `select c.org_id, c.item_id, c.user_id, c.state, (select r.id from runs r where r.org_id = c.org_id and r.user_id = c.user_id and coalesce(r.seat ->> 'thread', r.seat ->> 'session') = h.session order by r.started_at desc limit 1) as run
@@ -47,7 +49,7 @@ export async function rest(ctx: AppContext, conversationId: string, why?: string
   // The run its session is, and the one Sprout claims under for a conversation of its own (VAN-2009).
   const runs = [...(c.run ? [c.run] : []), hubSession(SPROUT_AGENT.id, conversationId)];
   const told: Appended[] = [];
-  const release: EventData = { type: 'released', userId: c.user_id, how: 'rested', ...(why ? { note: oneLine(why) } : {}) };
+  const release: EventData = { type: 'released', userId: c.user_id, how, ...(why ? { note: oneLine(why) } : {}) };
   const rested = await itemTransaction(ctx.db, async (tx) => {
     const s = await stateById(tx, c.item_id, true);
     if (!s || s.class === 'done' || s.class === 'parked') return false;
@@ -63,7 +65,7 @@ export async function rest(ctx: AppContext, conversationId: string, why?: string
           order by e.position desc limit 1`,
         [c.item_id, conversationId],
       );
-      if (last?.how === 'rested' || (!last && c.state === 'failed')) return false;
+      if (last?.how === 'rested' || last?.how === 'restarted' || (!last && c.state === 'failed')) return false;
     }
     return !!(await appendOn(tx, c.org_id, s.id, HUB, () => [release], (x) => `${x.key} is let go of: its builder's turn ended`, told));
   });

@@ -166,8 +166,8 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
 const failedLine = (g: Pick<Goal, 'key' | 'title'>, why: string): string => `${named(g)} could not start: ${why}. Press Start to try it again.`;
 /** A run that ended this way left its work undone. */
 const STOPPED_RUN = new Set(['failed', 'aborted', 'budget']);
-/** A claim that ended this way left its work undone: its run is gone, or its builder's turn ended (rest.ts). A run that went quiet (`lost`) is nudged first, and one its person's own session let go of settles for `NUDGE_MINUTES`. */
-const STOPPED_CLAIM = new Set(['lapsed', 'rested']);
+/** A claim that ended this way left its work undone: its run is gone, its builder's turn ended, or its machine cut it off by starting again (rest.ts). A run that went quiet (`lost`) is nudged first, and one its person's own session let go of settles for `NUDGE_MINUTES`. */
+const STOPPED_CLAIM = new Set(['lapsed', 'rested', 'restarted']);
 
 /** What the check found on one order in one pass. */
 interface Carried {

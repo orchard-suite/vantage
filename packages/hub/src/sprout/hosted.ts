@@ -549,7 +549,7 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
   });
   ctx.log.info('sprout.host.hello', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, agent: hello.agent, contract: hello.hello, ...(hello.hello === HOST_CONTRACT ? {} : { speaks: HOST_CONTRACT }), can: hello.can ?? [], conversations: ids.length, held: kept.length });
   // A builder the restart cut off lets go of its item, unless a message took it up again.
-  for (const id of ids) await advance(ctx, id).then(() => rest(ctx, id, `${key.userId === undefined ? 'the shared host' : `the runner on ${key.machine}`} started again while it worked`));
+  for (const id of ids) await advance(ctx, id).then(() => rest(ctx, id, `${key.userId === undefined ? 'the shared host' : `the runner on ${key.machine}`} started again while it worked`, 'restarted'));
 }
 
 /** The machine's line carried something the hub kept: it is here, and each conversation that said it waits on the machine says it no longer does. */
