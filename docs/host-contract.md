@@ -54,6 +54,7 @@ A host names what it can do beyond those verbs with `can`, by name:
 | `secrets` | The agent asks its person for a secret on a card. |
 | `model`, `effort`, `persona` | The picks a conversation takes before its first message. |
 | `worktree` | A start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone. |
+| `hold` | A conversation stays in its person's list until the hub settles it, and a turn's end says whether work it left goes on (see An item's builder). |
 
 `{"hello": 1, "agent": "claude-code", "person": "", "can": ["model", "effort", "persona"]}`.
 A host that names nothing does the verbs alone, and still runs a
@@ -90,11 +91,12 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 |---|---|---|
 | `start` | `person`, `name`, `template`, `repository` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
 | `resume` | `person`, `name`, `session`, `template`, `from`, `repository` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
-| `send` | `turn`, `message`, `words`, `files`, `limits`, `away` | Hands the agent one message, with the files it carries, to a host that named `files`, what its turn may take, to one that named `limits`, and `away: true` for a turn in the background, to one that named `background`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
+| `send` | `turn`, `message`, `words`, `files`, `limits`, `away`, `hold` | Hands the agent one message, with the files it carries, to a host that named `files`, what its turn may take, to one that named `limits`, `away: true` for a turn in the background, to one that named `background`, and `hold: true` for an item's builder, to one that named `hold`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
 | `answer` | `call`, `answer` | The person's answer to the question the agent asked in `call` (an `asked` event). The turn goes on with it. |
 | `interrupt` | | Stops the turn under way. The session stays open. |
 | `stream` | `after` | Sends again every event after place `after`, then goes on live. |
+| `settle` | | To a host that named `hold`: the hub is through with a conversation it held, until it sends to it again. The conversation need not be open. |
 | `stop` | | Ends the session's process and closes the conversation. What the host keeps of the session stays, for a resume. |
 
 `template`, on a shared host alone, is the agent template the conversation
@@ -174,7 +176,7 @@ host drops, it sends `stream` with that place and takes what it missed.
 | `tool.ended` | `call`, `output`, `error`, `pictures` | The call ended. `output` is text, cut where it is very long. `pictures` are those the tool handed the agent, each a file at the hub (see No bytes on the line). |
 | `todos` | `turn`, `todos` | The agent's list of what it is doing. |
 | `asked` | `turn`, `call`, `ask` | The agent waits on its person, in the tool call `call`: `ask` is `{"kind": "question", "questions": [...]}`, each with `question`, `header`, `options` (each a `label` and a `description`), and `multiSelect`; or `{"kind": "plan", "plan": "..."}`; or, from a host that named `secrets`, `{"kind": "secret", "name": "...", "label": "...", "reason": "..."}` (see A secret for the agent). |
-| `turn.ended` | `turn`, `outcome`, `model`, `tokens`, `costUsd`, `ms`, `error`, `point`, `limit`, `resumable` | The turn ended: `done`, `stopped` by an interrupt or a stop, or `failed` with `error`. `point` is where the session stood after it, `limit` (`cost` or `steps`) the limit that stopped it, and `resumable` a turn the host cut short, which its person may go on with. |
+| `turn.ended` | `turn`, `outcome`, `model`, `tokens`, `costUsd`, `ms`, `error`, `point`, `limit`, `resumable`, `running` | The turn ended: `done`, `stopped` by an interrupt or a stop, or `failed` with `error`. `point` is where the session stood after it, `limit` (`cost` or `steps`) the limit that stopped it, `resumable` a turn the host cut short, which its person may go on with, and `running`, from a host that named `hold`, that a command or a subagent the agent left going still runs. |
 | `suggestion` | `turn`, `text` | What the person might say next, after the turn ended. |
 | `task.started` | `task`, `description`, `call`, `background` | The agent set work going in a subagent or in the background. |
 | `task.ended` | `task`, `status`, `summary` | That work ended: `completed`, `failed`, or `stopped`. |
@@ -281,6 +283,32 @@ what it did and what it needs, and shows as a `tool.started` and a
 into it: a message the person sends meanwhile waits for the next turn.
 When it ends, the hub stops the conversation, so its process goes, and
 the next message opens it again in its session.
+
+## An item's builder
+
+A builder is a conversation the hub started on an item. Its turn is its
+hold on the item, so the hub must know three things a host alone sees,
+and tells it one thing a host cannot know. They go only to a host that
+named `hold`.
+
+- A turn that ends while a command or a subagent it left going still
+  runs says `running: true`. The builder is at work: the hub leaves the
+  item with it. The agent's own turn follows when that work ends, or the
+  session ends.
+- A turn that ends without it is the end of the builder's part for now.
+  The hub lets go of the item, and starts the builder again in the same
+  conversation, unless the item is done, waits on something, or asks its
+  person.
+- A session that ends, however it ends, says so with `session.ended`, and
+  `error` when work it left going was cut off with it.
+- The host does not close a session as idle while such work runs, up to a
+  limit of its own.
+
+A send with `hold: true` keeps the conversation in its person's list on
+the host, where the host has such a list, even while it rests: the hub
+may wake it at any moment. `settle` ends that: the item closed, waits, or
+asks, and the host may put the conversation away as it does any other
+that rests. The next send with `hold` brings it back.
 
 ## What a host keeps
 

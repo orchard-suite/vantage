@@ -62,7 +62,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
   // A message in the person's own mail or Teams is read as them before it is proof (VAN-3207).
   if (isMessageTarget(t)) return messageTarget(ctx, p, f, rel, t);
   if (isTicketTarget(t)) return ticketTarget(ctx, p, f.item.workspaceId, rel, t);
-  if (isRunTarget(t)) return runTarget(ctx.config, rel, t);
+  if (isRunTarget(t)) return runTarget(ctx, p, rel, t);
   // A wait on a ruling names the proposed record itself (VAN-3156).
   if (rel === 'waits-on' && (await namesRecord(ctx.db, p.orgId, t))) return recordWaitTarget(ctx, p, t);
   if (ITEM_RELS.includes(rel)) {

@@ -12,7 +12,7 @@ import { spendByPerson } from './revise/usage.ts';
 import { measureCounts } from './sprout/measures.ts';
 import { monthStart } from './day.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
-import { orderMeasures } from './tracking/order-measures.ts';
+import { idleMeasures, orderMeasures } from './tracking/order-measures.ts';
 import { cardMeasures, MISSES } from './tracking/card-misses.ts';
 import { PLAN_STANDS, planMeasures, runMeasures } from './tracking/plan-measures.ts';
 
@@ -296,14 +296,20 @@ export function observeSpend(db: Db, meter: Meter = hubMeter()): void {
 export function observeOrders(db: Db, meter: Meter = hubMeter()): void {
   const open = meter.createObservableGauge('vantage.orders.open', { description: "Open orders by organization and whose move it is: run, machine, person, or none." });
   const tries = meter.createObservableGauge('vantage.orders.tries', { description: 'Tries the open orders count since each one\'s last item closed, by organization and whose move it is.' });
+  const idle = meter.createObservableGauge('vantage.orders.idle', { description: 'Items an open order started that no agent is on, that wait on nothing and ask nobody, by organization. It is none unless the check that carries orders is at fault.' });
   const waited = meter.createObservableGauge('vantage.orders.machine_wait', { unit: 's', description: "The longest an open order has waited on a person's machine since the hub last told it what moved, by organization." });
   meter.addBatchObservableCallback(async (r) => {
+    const orgs = new Set<string>();
     for (const m of (await orderMeasures(db).catch(() => undefined)) ?? []) {
+      orgs.add(m.org);
       r.observe(open, m.open, { org: m.org, move: m.move });
       r.observe(tries, m.tries, { org: m.org, move: m.move });
       if (m.move === 'machine') r.observe(waited, m.waitedSeconds, { org: m.org });
     }
-  }, [open, tries, waited]);
+    // Every organization with an order open says its count, so none is a zero and never a gap.
+    const idles = new Map(((await idleMeasures(db).catch(() => undefined)) ?? []).map((m) => [m.org, m.items]));
+    for (const org of orgs) r.observe(idle, idles.get(org) ?? 0, { org });
+  }, [open, tries, waited, idle]);
 }
 
 /**

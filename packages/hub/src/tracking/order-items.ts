@@ -43,6 +43,14 @@ export const ORDER_ITEMS = `(select l.item_id as order_id, l.target as item_id, 
 export const NUDGE_MINUTES = 10;
 
 /**
+ * SQL for whether a conversation a Start opened on the item (aliased `i`)
+ * is live: a turn runs there or waits on its person, or a message waits to
+ * begin one, on a machine that sleeps too. One that rests is not.
+ */
+export const START_LIVE = `exists (select 1 from sprout_conversations lc where lc.org_id = i.org_id and lc.item_id = i.id and lc.works = 'start' and lc.settled_at is null
+  and (lc.state in ('working', 'waiting') or exists (select 1 from sprout_queue lq where lq.conversation_id = lc.id and lq.state in ('queued', 'taken'))))`;
+
+/**
  * SQL for whether a builder is at the item (aliased `g`) of the open order
  * (aliased `o`): no question is open on it, and a live agent claim holds
  * it or a part of it, or its order started it in the last `NUDGE_MINUTES`

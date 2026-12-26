@@ -12,6 +12,7 @@ const ENDING: Readonly<Record<string, string>> = {
   declined: 'was declined',
   cancelled: 'was cancelled',
   returned: 'was sent back',
+  unseen: 'can no longer be read there, so nothing will say when it ends',
   accepted: 'was accepted',
   deprecated: 'was deprecated',
   superseded: 'was superseded',

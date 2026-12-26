@@ -11,7 +11,7 @@ import type { AppContext } from '../context.ts';
 import { badRequest, conflict, HttpError } from '../http.ts';
 import type { Db } from '../db/db.ts';
 import type { Usable } from '../catalog/templates.ts';
-import { openingOf, RUN_RESUMED, RUN_STARTED, STEP_OPENED } from './about.ts';
+import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
 import { onItem } from './on-item.ts';
 import type { AboutRef, Effort, EventBody } from './contract.ts';
 import { advance } from './hosted.ts';
@@ -20,6 +20,8 @@ import { readPrefs } from '../prefs/repo.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { heldTemplate } from '../catalog/templates.ts';
 import { pickModel } from './model-pick.ts';
+import { carryOnWords } from './carry-on.ts';
+import type { ItemState } from '../tracking/state.ts';
 import { openPersonas } from './persona-follow.ts';
 import { picksFor, type StartPicks } from './abilities.ts';
 import { sproutSettings } from './settings.ts';
@@ -180,11 +182,12 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
 
 /**
  * Wakes a run that rests between its turns (VAN-5085): the hub sends its
- * next message, as it sent its first, and its host hears it now. The item
+ * next message, as it sent its first, with why it stopped and what is
+ * left (carry-on.ts), and its host hears it now. The item
  * keeps its one run, so a start of work under way never opens a second.
  */
-export async function carryOn(ctx: AppContext, o: Owner, id: string): Promise<ConversationRow> {
-  await enqueue(ctx.db, id, RUN_RESUMED, { scheduled: true });
+export async function carryOn(ctx: AppContext, o: Owner, id: string, item: ItemState): Promise<ConversationRow> {
+  await enqueue(ctx.db, id, await carryOnWords(ctx, item), { scheduled: true });
   const row = await ownConversation(ctx.db, o, id);
   await advance(ctx, id);
   return row;

@@ -7,7 +7,6 @@
  * open again until someone ticks it as it says now.
  */
 import { dayOf } from '../day.ts';
-import { badRequest } from '../http.ts';
 import type { EventData, ItemState, RunEnd } from './state.ts';
 
 /** The most criteria an item reads; a longer list is a plan, and its lines past this are parts to make. */
@@ -62,13 +61,6 @@ export function personLine(text: string): { readonly words: string; readonly who
   return { words: text.slice(m[0].length).trim() || text, ...(m[1] ? { who: m[1].toLowerCase() } : {}) };
 }
 
-/** Refuses a body that adds a line marked for a person's tick (VAN-3138), naming the places a person's part goes instead (VAN-3188). */
-export function refusePersonLines(key: string, before: string, next: string): void {
-  const had = new Set(criteriaLines(before));
-  const added = criteriaLines(next).filter((l) => personLine(l) && !had.has(l));
-  if (added.length) throw badRequest(`${key}: a Done when line is met by proof, never by a person's tick (VAN-3138); "${added[0]}" is refused. Where a person must decide or tell you a fact, ask them a question on the item (ask); where a person must do a step, hand it to them as a step on the item (task): a card on the item with no item of its own; where a run in another system must be approved, link the item waits-on run:<catalog>#<id> (guide#waiting-on-a-run); where a proposed record must be ruled, link the item waits-on the record (guide#waiting-on-a-record); where a person must judge the work, the space's check level says so (guide#who-does-each-step)`);
-}
-
 /** Whether a tick proves its line: a picture line only by a picture. */
 export const proves = (text: string, tick: Tick): boolean => lineHow(text).how !== 'picture' || 'picture' in tick.evidence;
 
@@ -108,6 +100,17 @@ function bulletRanges(lines: readonly string[]): { readonly end: number; readonl
     else open = false;
   }
   return { end, bullets };
+}
+
+/** Each criterion with the exact checks nested under it, as one text: all its builder must show. */
+export function criteriaChecks(body: string): { readonly text: string; readonly whole: string }[] {
+  const lines = body.split('\n');
+  const bullets = (bulletRanges(lines)?.bullets ?? []).filter((x) => criterionText(lines[x.start]!.slice(2)));
+  return criteriaLines(body).map((text, i) => {
+    const under = lines.slice(bullets[i]!.start + 1, bullets[i]!.end);
+    const nested = under.findIndex((l) => /^\s+([-*]|\d+\.) /.test(l));
+    return { text, whole: [text, ...(nested < 0 ? [] : under.slice(nested).map((l) => criterionText(l.trim().replace(/^([-*]|\d+\.) /, ''))))].join('\n') };
+  });
 }
 
 /** A body with the `n`th criterion of its Done when list taken out, with its wrapped lines and details. */

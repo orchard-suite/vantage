@@ -13,6 +13,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { overrides } from '../roles.ts';
+import { maybe } from '../db/db.ts';
 import { badRequest, forbidden } from '../http.ts';
 import { usableTemplates, type Usable } from '../catalog/templates.ts';
 import { findItem, type Found } from '../tracking/access.ts';
@@ -116,7 +117,16 @@ export async function startOffer(ctx: AppContext, p: Principal, f: Found): Promi
 
 /** The run of this item its person started, while it is the item's run (VAN-5085): a second press answers it, or wakes it where it rests, and never starts another. */
 async function working(ctx: AppContext, o: Owner, itemId: string): Promise<OnItem | undefined> {
-  return (await onItem(ctx.db, o.orgId, itemId)).find((c) => c.userId === o.userId && c.works === 'start');
+  const on = (await onItem(ctx.db, o.orgId, itemId)).find((c) => c.userId === o.userId && c.works === 'start');
+  if (on) return on;
+  // One whose turn was cut off after it worked knows what it did: it goes on in its own conversation. One that failed before it did a thing is no run, and the start opens a new one.
+  const cut = await maybe<{ id: string; created_at: Date }>(
+    ctx.db,
+    `select c.id, c.created_at from sprout_conversations c where c.org_id = $1 and c.item_id = $2 and c.user_id = $3 and c.works = 'start' and c.settled_at is null and c.state = 'failed'
+        and exists (select 1 from sprout_events e where e.conversation_id = c.id and e.body ->> 'kind' = 'tool.started') order by c.created_at desc limit 1`,
+    [o.orgId, itemId, o.userId],
+  );
+  return cut ? { id: cut.id, itemId, userId: o.userId, works: 'start', state: 'failed', since: new Date(cut.created_at).toISOString() } : undefined;
 }
 
 /** The reader's run of the item, if it has one: Explain asks its agent (ORC-0077 point 12). */
@@ -141,7 +151,7 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   const running = await working(ctx, o, f.item.id);
   if (running) {
     const rests = running.state === 'done' || running.state === 'failed';
-    const row = rests ? await carryOn(ctx, o, running.id) : await ownConversation(ctx.db, o, running.id);
+    const row = rests ? await carryOn(ctx, o, running.id, f.item) : await ownConversation(ctx.db, o, running.id);
     if (rests) ctx.log.info('sprout.item.resumed', { item: f.item.key, conversationId: row.id });
     return { row, started: false, ...(rests ? { resumed: true as const } : {}), line: `${f.item.key} ${rests ? 'carries on' : 'runs already'} in ${row.title || row.id}` };
   }

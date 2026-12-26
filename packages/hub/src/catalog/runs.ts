@@ -14,7 +14,9 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest } from '../http.ts';
+import { personOf } from '../standards/steward.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { catalogCall } from './ask.ts';
 import { catalogAsk } from './setting.ts';
@@ -55,12 +57,19 @@ export const RUN_ASK: WaitAsk = {
   agents: 'Find why in the system the run called (its logs, its correlation id), and fix what you can. Ask the owner only for a decision that is theirs, with your pick (VAN-3162).',
 };
 
-/** The kept form of a run a caller names; only an item's wait may name one, and only on a hub that reads a catalog. */
-export function runTarget(config: { readonly CATALOG_ASK?: string | undefined }, rel: LinkRel, target: string): string {
+/** The kept form of a run a caller names; only an item's wait may name one, and only one the catalog shows its caller: the hub reads it as them, and never hears the end of one it cannot read. */
+export async function runTarget(ctx: AppContext, p: Principal, rel: LinkRel, target: string): Promise<string> {
   if (rel !== 'waits-on') throw badRequest(`a run in the catalog is only ever waited on; a ${rel} link names something else (guide#waiting-on-a-run)`);
-  if (!catalogAsk(config)) throw badRequest('this hub reads no catalog, so an item cannot wait on a run there (CATALOG_ASK)');
+  const setting = catalogAsk(ctx.config);
+  if (!setting) throw badRequest('this hub reads no catalog, so an item cannot wait on a run there (CATALOG_ASK)');
   const m = RUN.exec(target.trim());
   if (!m) throw badRequest('a run is run:<catalog>#<id>, such as run:orrery#635b22f5194e: the id its page or infra apply names (guide#waiting-on-a-run)');
+  const person = await personOf(ctx.db, p);
+  await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/action-runs/${encodeURIComponent(m[2]!)}?for=${encodeURIComponent(person)}`).catch((err: unknown) => {
+    if (err instanceof HttpError && err.status === 404) throw badRequest(`the catalog shows you no run ${m[2]}, so the hub would never hear it end: name a run you can open in it (guide#waiting-on-a-run)`);
+    // A catalog that did not answer says nothing of the run: the hub reads it again on its net.
+    ctx.log.warn('catalog.run.unchecked', { run: m[2]!, error: (err as Error).message });
+  });
   return `run:${m[1]}#${m[2]}`;
 }
 
@@ -154,7 +163,12 @@ export async function readRun(ctx: AppContext, orgId: string, runId: string, cau
       `insert into catalog_runs (org_id, run_id, error) values ($1, $2, $3) on conflict (org_id, run_id) do update set error = excluded.error, read_at = now()`,
       [orgId, runId, error],
     );
-    return NOTHING;
+    // Not there on two reads: no event will ever end it, so the wait ends here, and what follows is work or a question like any end that went wrong.
+    if (!(err instanceof HttpError && err.status === 404 && cause === 'net' && kept?.error)) return NOTHING;
+    await ctx.db.query("update catalog_runs set state = 'unseen', reason = error, ended_at = now() where org_id = $1 and run_id = $2", [orgId, runId]);
+    for (const w of items) await tellWaiting(ctx, orgId, w.id, { type: 'waited', target: w.target, state: 'unseen', well: false, reason: error }, RUN_ASK);
+    await wakePass(ctx, orgId);
+    return { ended: true, missed: false, items: items.length };
   }
   const ended = ENDED.has(run.state);
   const title = run.entityTitle ? `${run.action} on ${run.entityTitle}` : run.action || null;

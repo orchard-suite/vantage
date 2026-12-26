@@ -1,0 +1,81 @@
+/**
+ * A builder's turn is its hold on the item. The conversation a Start opened
+ * on an item (works `start`) holds it while a turn of it runs, or while
+ * work that turn left running goes on. When the turn ends with neither, the
+ * builder rests: the hub lets go of the item for it, as `rested`, with why
+ * when its host said why. So the item never says a builder works it when
+ * none does, and whatever moves the item next moves at once:
+ *
+ * - its Done when is met: the item closed, and nothing is left to let go;
+ * - it asked its person, or it waits on a thing the hub sees: the same
+ *   conversation is woken once that ends (wake-hosted.ts);
+ * - anything else is a stop: the order check starts it again in the same
+ *   conversation, told why and what is left, and after `TRIES` starts with
+ *   nothing gained it asks the person (order-check.ts).
+ *
+ * The next turn takes the item back (`claimStarted`).
+ */
+import type { AppContext } from '../context.ts';
+import { maybe } from '../db/db.ts';
+import { hubSession } from '../auth/principal.ts';
+import { SPROUT_AGENT } from '../sprout/agent.ts';
+import { itemTransaction } from './feed.ts';
+import { appendOn, claimHolds, tellPerson } from './liveness.ts';
+import type { Appended } from './notify-items.ts';
+import type { EventData } from './state.ts';
+import { HUB, stateById } from './store.ts';
+import { tellReworked } from './worked.ts';
+
+/** The longest reason a rest keeps: one line of what the host said. */
+const WHY_MAX = 300;
+const oneLine = (text: string): string => {
+  const line = text.trim().split('\n')[0]!.trim();
+  return line.length > WHY_MAX ? `${line.slice(0, WHY_MAX - 1).trimEnd()}…` : line;
+};
+
+/** The builder in this conversation rests: its item is let go of, unless a turn goes on there or another run took the item. Nothing for a conversation no Start opened. */
+export async function rest(ctx: AppContext, conversationId: string, why?: string): Promise<void> {
+  const c = await maybe<{ org_id: string; item_id: string; user_id: string; state: string; run: string | null }>(
+    ctx.db,
+    `select c.org_id, c.item_id, c.user_id, c.state, (select r.id from runs r where r.org_id = c.org_id and r.user_id = c.user_id and coalesce(r.seat ->> 'thread', r.seat ->> 'session') = h.session order by r.started_at desc limit 1) as run
+       from sprout_conversations c join sprout_hosted h on h.conversation_id = c.id
+      where c.id = $1 and c.works = 'start' and c.item_id is not null and c.settled_at is null and h.turn is null and h.held is null and c.state in ('done', 'failed')
+        and not exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken'))`,
+    [conversationId],
+  );
+  if (!c) return;
+  // The run its session is, and the one Sprout claims under for a conversation of its own (VAN-2009).
+  const runs = [...(c.run ? [c.run] : []), hubSession(SPROUT_AGENT.id, conversationId)];
+  const told: Appended[] = [];
+  const release: EventData = { type: 'released', userId: c.user_id, how: 'rested', ...(why ? { note: oneLine(why) } : {}) };
+  const rested = await itemTransaction(ctx.db, async (tx) => {
+    const s = await stateById(tx, c.item_id, true);
+    if (!s || s.class === 'done' || s.class === 'parked') return false;
+    const mine = s.claim !== null && runs.includes(s.claim.run);
+    if (!mine) {
+      if (s.holders.length || (s.claim && (await claimHolds(tx, c.org_id, s.claim)))) return false;
+      // What became of its start: nothing took the item up, or a run let go of it. A start that failed before anything took it up says so itself (starting.ts), and a rest is said once.
+      const last = await maybe<{ type: string; how: string | null }>(
+        tx,
+        `select e.type, e.data ->> 'how' as how from item_events e
+          where e.item_id = $1 and e.type in ('claimed', 'released', 'run-ended')
+            and e.at > coalesce((select max(t.at) from item_events t join item_links l on l.item_id = t.item_id and l.rel = 'waits-on' and l.target = $1 where t.type = 'told' and t.data -> 'started' ? $1), (select created_at from sprout_conversations where id = $2))
+          order by e.position desc limit 1`,
+        [c.item_id, conversationId],
+      );
+      if (last?.how === 'rested' || (!last && c.state === 'failed')) return false;
+    }
+    return !!(await appendOn(tx, c.org_id, s.id, HUB, () => [release], (x) => `${x.key} is let go of: its builder's turn ended`, told));
+  });
+  // What else its run took up, such as a part, is let go of with it.
+  const others = await ctx.db.query<{ id: string }>('select id from items where org_id = $1 and claim_run = any($2::text[]) and claim_until > now() order by key', [c.org_id, runs]);
+  for (const o of others) {
+    await itemTransaction(ctx.db, async (tx) => {
+      const s = await stateById(tx, o.id, true);
+      if (s?.claim && runs.includes(s.claim.run)) await appendOn(tx, c.org_id, s.id, HUB, () => [release], (x) => `${x.key} is let go of: its builder's turn ended`, told);
+    });
+  }
+  await tellReworked(ctx, told);
+  if (rested || others.length) await tellPerson(ctx.db, c.user_id);
+  ctx.log.info('item.rested', { conversationId, rested });
+}

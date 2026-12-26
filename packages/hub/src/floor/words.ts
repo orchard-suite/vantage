@@ -31,10 +31,10 @@ export function runStatus(r: FloorRun, reader: string): { readonly text: string;
 }
 
 /** How a run that did not finish ended, in the words a person reads. */
-export const STOP_WORD: Readonly<Record<NonNullable<FloorRun['stop']>['how'], string>> = { stopped: 'stopped', exited: 'closed', lost: 'not responding', lapsed: 'timed out' };
+export const STOP_WORD: Readonly<Record<NonNullable<FloorRun['stop']>['how'], string>> = { stopped: 'stopped', exited: 'closed', lost: 'not responding', lapsed: 'timed out', rested: 'ended its turn' };
 
 /** Where a run stands, or how it ended, as one word to count runs by. */
-export const ENDED_WORD: Readonly<Record<string, string>> = { working: 'Working', finished: 'Finished', released: 'Finished', stopped: 'Stopped', exited: 'Closed', lost: 'Not responding', lapsed: 'Timed out' };
+export const ENDED_WORD: Readonly<Record<string, string>> = { working: 'Working', finished: 'Finished', released: 'Finished', stopped: 'Stopped', exited: 'Closed', lost: 'Not responding', lapsed: 'Timed out', rested: 'Ended its turn' };
 
 /** A run that holds work but waits on a person: its question, or its turn ended and its session sits at the prompt. */
 export const waitsOnPerson = (r: Pick<FloorRun, 'state' | 'asks' | 'waits'>): boolean => r.state === 'working' && !!(r.asks || r.waits);

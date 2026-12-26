@@ -223,7 +223,7 @@ describe('a session reports its own run', () => {
     const [a, b] = await t.ctx.db.query<{ id: string }>("select id from items where title in ('Cache the prices', 'Read through the cache') order by title");
     const started = async (item: string, session: string | null) => {
       const c = await createConversation(t.ctx.db, principal, 'claude-opus-5-5', 'laptop-1', undefined, undefined, { id: item, works: 'start' });
-      if (session) await t.ctx.db.query("update sprout_hosted set state = 'open', session = $2 where conversation_id = $1", [c.id, session]);
+      if (session) await t.ctx.db.query("update sprout_hosted set state = 'open', session = $2, turn = 'trn_1' where conversation_id = $1", [c.id, session]);
       return c;
     };
     const beat = (run: string, thread: string) => t.json('/api/v1/session/beat', { method: 'POST', headers: { ...signed, 'content-type': 'application/json', 'x-vantage-run': run }, body: JSON.stringify({ seat: { machine: 'laptop-1', app: 't3', thread, session: run } }) });
@@ -239,7 +239,7 @@ describe('a session reports its own run', () => {
     const c = await started(b!.id, null);
     await beat('session-2', 'thread-2');
     expect(await holder(b!.id)).toBeNull();
-    await t.ctx.db.query("update sprout_hosted set state = 'open', session = 'thread-2' where conversation_id = $1", [c.id]);
+    await t.ctx.db.query("update sprout_hosted set state = 'open', session = 'thread-2', turn = 'trn_2' where conversation_id = $1", [c.id]);
     await claimStarted(t.ctx, principal.orgId, 'thread-2');
     expect(await holder(b!.id)).toBe('session-2');
   });

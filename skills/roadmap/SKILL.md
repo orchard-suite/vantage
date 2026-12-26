@@ -108,7 +108,9 @@ Each step is a proposal the person can change, never a silent choice.
    `guide#writing-a-title` says (a newcomer reads it once and knows what
    is true when it is done): an opening that
    says what changes and for whom, why, then Done when in plain lines
-   with each exact check nested under its line.
+   with each exact check nested under its line. Each line is one its
+   builder can prove by working, never by waiting for days or for people
+   (`guide#prove-it-now`).
 3. **Argue against the plan.** Reread it as a contrarian. Merge near
    duplicates. Cut scope the epic does not need. Name an item larger
    than its epic. Flag one that boils the ocean. An item is

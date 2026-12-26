@@ -5,6 +5,8 @@ import { put } from '../tracking/write.ts';
 import { read } from '../text/read.ts';
 import type { ModelProvider } from '../revise/provider.ts';
 import { writeTitleJudge } from './title-judge.ts';
+import { waitsOnDays } from '../tracking/prove-now.ts';
+import { aboutOf } from '../sprout/about.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -101,6 +103,44 @@ describe('the writing rules on a write (VAN-3150)', () => {
     expect((await put(ctx, agent, { kind: 'SW', title: 'Shoppers see prices at once' }, 'j3')).status).toBe('done');
     pass = undefined;
     expect((await put(ctx, agent, { kind: 'SW', title: 'Shoppers see the cart total at once' }, 'j4')).status).toBe('done');
+  });
+
+  test("a line of Done when its builder cannot prove now is refused: one that plainly waits for days whoever writes it, and an agent's the model reads so, with a line that proves the same; what the product itself waits passes (VAN-3131)", async () => {
+    const { t, p } = await world();
+    const agent = { ...p, surface: 'mcp' as const };
+    const body = (line: string, under = ''): string => `Prices show at once.\n\n## Done when\n\n- ${line}\n${under}`;
+    const waits = ['Refusals stay near zero for a week of normal filing.', '(live) The reports show a week of real use.', 'Refused writes fall below 10 in 100 over a week on the busy hub.', 'It has run for three nights in a row.', "A week after release, the log's size is measured.", 'Nothing reads the old table for 30 days, and then it is dropped.'];
+    for (const w of waits) expect([w, waitsOnDays(w)]).toEqual([w, true]);
+    const fine = ['A page unread for 30 days is archived.', 'The last 30 days of logs name no reader of the old table.', 'The runs tab draws lanes per run over a day or a week.', 'A measure with no source for a day shows as missing, never zero.', 'Each person shows asks opened and the median time to answer over 7 days.', 'A price change shows within a minute.', 'The Done column is in-progress work over a sprint.'];
+    for (const f of fine) expect([f, waitsOnDays(f)]).toEqual([f, false]);
+    await expect(put(t.ctx, p, { kind: 'SW', title: 'Prices show at once', body: body(waits[0]!) }, 'w1')).rejects.toThrow(/never by waiting for days to pass.*do it .*replay it .*repeat it .*look back/);
+    await expect(put(t.ctx, p, { kind: 'SW', title: 'Prices show at once', body: body('No index is unused.', '  - The count of each, over a week after release.\n') }, 'w2')).rejects.toThrow('"No index is unused." is refused');
+    // A line an item already holds never stops a write to the rest of it.
+    const kept = await put(t.ctx, p, { kind: 'SW', title: 'Prices show at once', body: body(waits[0]!), copied: true }, 'w3');
+    expect((await put(t.ctx, p, { item: kept.key, edits: [{ old: 'Prices show at once.', new: 'Shoppers see prices at once.' }] }, 'w4')).status).toBe('done');
+    const read: string[] = [];
+    const ai: ModelProvider = {
+      defaultModel: 'claude-haiku-5-5',
+      models: async () => ['claude-haiku-5-5'],
+      ask: async (r) => {
+        const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
+        if (!('checks' in (r.tool!.schema['properties'] as object))) return { input: { verdicts: [{ n: 1, means: 'Prices show', pass: true, unclear: [] }] }, usage };
+        read.push(r.prompt);
+        return { input: { checks: [{ n: 1, now: !r.prompt.includes('Dealers have used'), why: 'waits for dealers to come', instead: 'A scripted dealer checks out.' }] }, usage };
+      },
+    };
+    const ctx = { ...t.ctx, ai };
+    await writeTitleJudge(ctx, p, { on: true }, 'api');
+    const people = 'Dealers have used the new checkout with no complaint.';
+    await expect(put(ctx, agent, { kind: 'SW', title: 'Prices show at once', body: body(people) }, 'w5')).rejects.toThrow('waits for dealers to come. One that proves the same: "A scripted dealer checks out."');
+    expect((await put(ctx, agent, { kind: 'SW', title: 'Prices show at once', body: body('A price change shows within a minute.') }, 'w6')).status).toBe('done');
+    // A person's line is never refused on a model's word: its builder hears of it as it starts, and rewords it first.
+    const before = read.length;
+    const person = await put(ctx, p, { kind: 'SW', title: 'Prices show at once', body: body(people) }, 'w7');
+    expect(read.length).toBe(before);
+    const opened = await aboutOf(ctx, p, { item: person.key!, start: true });
+    expect(opened.text).toContain(`## Reword these lines first`);
+    expect(opened.text).toContain(`- "${people}" (waits for dealers to come). Such as: "A scripted dealer checks out."`);
   });
 
   test('a Platform admin sets the rules and goes back to the defaults; nobody else may', async () => {

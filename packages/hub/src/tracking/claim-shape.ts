@@ -14,9 +14,10 @@ export interface Claim {
 /**
  * How a claim ended (VAN-3080): the run finished or let go; its session
  * exited; its beats stopped; it ran past its end with no bridge to beat; a
- * person stopped it.
+ * person stopped it; or the turn of the builder a Start opened ended with
+ * nothing of its own still running (rest.ts), so its conversation rests.
  */
-export const RELEASE_HOWS = ['finished', 'released', 'exited', 'lost', 'lapsed', 'stopped'] as const;
+export const RELEASE_HOWS = ['finished', 'released', 'exited', 'lost', 'lapsed', 'stopped', 'rested'] as const;
 export type ReleaseHow = (typeof RELEASE_HOWS)[number];
 
 /** The ends that leave work unfinished, after which the same agent may resume first. */

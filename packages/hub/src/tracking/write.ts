@@ -58,10 +58,10 @@ import { holderLabel, releaseHow } from './liveness.ts';
 import { claimedBy, fence } from './fence.ts';
 import { withFreed } from './freed.ts';
 import { itemTransaction } from './feed.ts';
-import { refusePersonLines } from './criteria.ts';
 import { editBody } from './body.ts';
 import { readsHard } from '../writing/on-write.ts';
 import { keepTitles } from '../writing/title.ts';
+import { provable } from '../writing/prove-judge.ts';
 import { refuseAgentFiling } from './filing.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
@@ -299,7 +299,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const def = kind.definition;
   if (input.body !== undefined && def.owner) throw badRequest(`${kind.address} items are kept by ${def.owner}; the hub holds no body for them, only their state`);
   if (input.edits) throw badRequest('a new item has no body to edit; send its body');
-  if (input.body !== undefined) refusePersonLines(`a new ${kind.address} item`, '', input.body);
+  if (input.body !== undefined && !input.copied) await provable(ctx, p, `a new ${kind.address} item`, '', input.body);
   const labels = Object.fromEntries(Object.entries(checkLabels(def, input.labels ?? {})).filter((e): e is [string, LabelValue] => e[1] !== null));
   goalLabels(def, `a new ${kind.address} item`, labels);
   orderLabels(def, p, labels);
@@ -344,6 +344,10 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
   const def = f.kind.definition;
   if ((input.body !== undefined || input.edits) && def.owner) throw badRequest(`${f.item.key} is kept by ${def.owner}; the hub holds no body for it`);
   if (input.body !== undefined && input.edits) throw badRequest('send the body or edits to it, not both');
+  if (!input.copied && (input.body !== undefined || input.edits)) {
+    const now = (await bodyOf(ctx, f.item)) ?? '';
+    await provable(ctx, p, f.item.key, now, input.edits ? editBody(f.item.key, now, input.edits) : input.body!);
+  }
   const labels = checkLabels(def, input.labels ?? {});
   const parent = input.parent !== undefined ? await parentLink(ctx, p, f.kind, input.parent, f.item.workspaceId, f.item) : undefined;
   const members = await membersOf(ctx.db, p.orgId, def);
@@ -367,7 +371,6 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     if (input.body !== undefined || input.edits) {
       const current = (s.bodyId ? (await maybe<{ text: string }>(tx, 'select text from item_bodies where id = $1', [s.bodyId]))?.text : undefined) ?? '';
       const next = input.edits ? editBody(s.key, current, input.edits) : input.body!;
-      refusePersonLines(s.key, current, next);
       if (current !== next) set.bodyId = await saveBody(tx, p.orgId, s.id, next);
     }
     const events: Pending[] = [];

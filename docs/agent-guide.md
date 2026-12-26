@@ -5639,6 +5639,37 @@ Finance gets March's sales, one tab a store, by April 3.
 - The March workbook is in the reports folder, one tab a store.
 ````
 
+### Prove it now
+
+A line of Done when says what its builder does and what it then sees
+(VAN-3131). A builder never waits for days to pass, for a schedule to
+come round, or for people to happen by. A later day may start work (a
+`start` day); it never proves it. Prove a line one of four ways:
+
+- **Do it.** Make the event, and run the job by hand. "A sorting run by
+  hand files the made-up request in the right place."
+- **Replay it.** Run what already happened through the change. "Last
+  month's 400 refused writes, sent again, land but for 12."
+- **Repeat it.** As many times as makes you sure, now. "The test passes
+  200 runs one after the other."
+- **Look back.** Read what already happened. "The last 30 days of logs
+  name no reader of the old table."
+
+Time the product itself waits is proven with its clock moved on: "A page
+unread for 30 days is archived" is a good line, since its test sets the
+clock.
+
+- A line that plainly waits ("for a week of real use", "a week after
+  release", "three nights in a row") is refused as it is saved, whoever
+  writes it, with the four ways.
+- A line an agent writes is also read for what it means by the writing
+  model, where the title judge is on. One only days or other people can
+  meet is refused, with why and a line that proves the same.
+- A line written before, or by a person, is read as its builder starts:
+  the builder is told which lines nobody can prove now, and rewords each
+  one before it builds, with a note that says what changed.
+- A number worth an eye after release is no line, and holds no item open.
+
 ### Showcases
 
 A showcase is one page that shows off finished work to the engineers
@@ -6506,10 +6537,8 @@ runs.
   else note why on the piece and name it in your reply. A session reads the same answer as text at
   `runs/this#left` (`this` is its own run, whatever it is called), and
   reads it before its closing reply: the hook runs after the reply is on
-  screen, so what it sends back lands under it. A line of Done when that
-  only a later day can meet becomes a part with a `start` day
-  (`promote`), so the item closes on what is met and the part waits on
-  its day. A piece becomes a person's turn when you ask on it
+  screen, so what it sends back lands under it. Nothing you were handed waits for
+  a later day to be proven (guide#prove-it-now). A piece becomes a person's turn when you ask on it
   (any type, any state), or link it waits-on the catalog run they
   decide.
 - On a laptop, whoever starts a session can hand it out instead:
@@ -8666,15 +8695,26 @@ it.
   holds it or one of its parts, or the order started it and no run let
   go since: its state says nothing of that, so a paused item, or one its
   proof keeps in progress, that nobody holds is started by the order
-  (VAN-3164). When a run lets go of an item or its part and nobody is
-  left on it, the hub looks again ten minutes on, and starts it again if
-  nobody took it up. A question on a part waits on the person as one on
+  (VAN-3164). A builder's turn ends one of four ways, and each is
+  saved on the item (VAN-3131): it finished; it waits on something the
+  hub can see (`waits-on`), and the same builder is woken when that
+  ends; it asked the person on the item; or it was cut off. A turn that
+  ends any other way is a stop, `rested` in the item's history with why:
+  the hub lets go of the item for it and starts it again in the same
+  conversation, with why it stopped and the lines of Done when still
+  open. A command of the builder's that still runs in the background is
+  work, not a stop, until it ends or its time limit does. A question
+  asked only in the conversation is a stop too. The hub looks at every
+  open order each five minutes as well, so a stop no event told it of is
+  found. A question on a part waits on the person as one on
   the item does.
   An item that reaches done is said once, even when it moves from
   reported to shipped. A run that goes quiet is
   nudged with a note it hears on its next beat; if it does not come
   back, or a run stops, the item starts once more. Stops are counted
-  for each item (`tries` holds them), so an item's second stop asks
+  for each item since it last gained something (`tries` holds them): a
+  line met, a commit, or its person's answer begins the count again, so
+  long work never runs out of tries. An item's second stop with nothing gained asks
   its person on that item, with how each run ended, and holds that item
   alone: the order's other free items start and go on. Their answer is
   `Try it again`, which starts it, or `Let it go`, which takes the item
@@ -9994,6 +10034,10 @@ decide the run once, where it is (ORC-1019).
   your pick. On an item no agent works, the hub asks its owner what
   follows, in plain words: what the run asked for, the catalog's words
   as its own, and that no agent has looked.
+- The hub must be able to read the run as you do. A link to a run the
+  catalog does not answer for is refused, and a wait on one it can no
+  longer read ends as `unseen`, with a note to go on without it, so
+  nothing waits on what nobody can see.
 - A hub with no catalog (`CATALOG_ASK`) refuses the link.
 
 ### Waiting on a record

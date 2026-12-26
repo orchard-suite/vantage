@@ -96,7 +96,7 @@ export async function runBeats(db: Db, orgId: string, run: string): Promise<bool
  * in `told` for the caller to tell once its transaction commits; answers
  * the state after the events, or undefined when nothing changed.
  */
-async function appendOn(tx: Db, orgId: string, itemId: string, actor: Actor, make: (s: ItemState) => EventData[], answer: (s: ItemState) => string, told: Appended[]): Promise<{ before: ItemState; after: ItemState } | undefined> {
+export async function appendOn(tx: Db, orgId: string, itemId: string, actor: Actor, make: (s: ItemState) => EventData[], answer: (s: ItemState) => string, told: Appended[]): Promise<{ before: ItemState; after: ItemState } | undefined> {
   const before = await stateById(tx, itemId, true);
   if (!before) return undefined;
   const events = make(before);
@@ -150,7 +150,7 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
   if (row.was) await takeBack(ctx, p, run, back, taken);
   // The session a host opened for a Start shows up: its run holds the item from now (VAN-5085).
   const sat = seat?.thread ?? seat?.session;
-  if (sat && sat !== row.sat) await claimStarted(ctx, p.orgId, sat);
+  if (sat && (sat !== row.sat || row.was)) await claimStarted(ctx, p.orgId, sat);
   const news = newsFrom(row.news);
   return { back, taken, ...(news.heard.length ? { heard: news.heard } : {}), ...(news.done.length ? { done: news.done } : {}), ...(news.stopped.length ? { stopped: news.stopped } : {}), ...(news.resumed ? { resumed: news.resumed } : {}) };
 }
@@ -159,17 +159,20 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
  * Claims the item a host conversation was started on (works `start`) for
  * the run its session opened, when nobody holds it (VAN-5085, VAN-3136).
  * The builder never claims what its person handed it, so without this its
- * item would stand as nobody's until its first commit. Called when the
- * session first beats and when the host names the session, whichever
- * comes last, so the order of the two never matters.
+ * item would stand as nobody's until its first commit. It claims only while
+ * a turn of the conversation runs: one that rests holds nothing (rest.ts),
+ * and an item that waits has nothing to work. Called as a turn starts, and
+ * when the session first beats or beats again after its process ended,
+ * whichever comes last, so the order of the two never matters.
  */
 export async function claimStarted(ctx: AppContext, orgId: string, session: string): Promise<void> {
   const r = await maybe<{ item_id: string; run: string; user_id: string; agent_id: string | null }>(
     ctx.db,
     `select c.item_id, r.id as run, r.user_id, r.agent_id
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
+       join items i on i.id = c.item_id
        join runs r on r.org_id = c.org_id and r.user_id = c.user_id and coalesce(r.seat ->> 'thread', r.seat ->> 'session') = h.session
-      where h.session = $2 and c.org_id = $1 and c.works = 'start' and c.item_id is not null and c.settled_at is null and c.state <> 'failed' and not ${RUN_GONE_SQL}
+      where h.session = $2 and h.turn is not null and not ${WAITS} and c.org_id = $1 and c.works = 'start' and c.item_id is not null and c.settled_at is null and c.state <> 'failed' and not ${RUN_GONE_SQL}
       order by r.started_at desc limit 1`,
     [orgId, session],
   );
@@ -353,7 +356,7 @@ async function endClaims(ctx: AppContext, orgId: string, where: string, params: 
 }
 
 /** Tells a person's open pages that a run of theirs started, ended, or came back. */
-async function tellPerson(db: Db, userId: string): Promise<void> {
+export async function tellPerson(db: Db, userId: string): Promise<void> {
   await db.notify(channelName(PERSON_CHANNEL_PREFIX, userId), '{"runs":true}');
 }
 

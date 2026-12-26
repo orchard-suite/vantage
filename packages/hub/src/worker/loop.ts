@@ -20,7 +20,7 @@ import { runBundleNotices } from '../bundles/notify.ts';
 import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
-import { lookAgain, nudgeRanOut, orderPass, startFailed } from '../tracking/order-check.ts';
+import { lookAgain, nudgeRanOut, orderNet, orderPass, startFailed } from '../tracking/order-check.ts';
 import { liftEnded } from '../steering/lift.ts';
 import { stalePass } from '../jobs/stale.ts';
 import { planLook } from '../jobs/plan-look.ts';
@@ -218,10 +218,11 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'routines') return typeof job.payload['routine'] === 'string' ? fireScheduled(ctx, job.payload['routine'], String(job.payload['minute'])) : fireRoutines(ctx, job.org_id);
     // Installed jobs (ORC-0062): a pass over the item events, one install's check (a burst, a quiet journal day, or a schedule's minute), and sending what fired.
     if (job.kind === 'job-pass') return jobPass(ctx, job.org_id);
-    // Orders (VAN-5049): a pass over the item events carries each open order they touch, one nudge of a quiet run ran out, one look at an item a run let go of, or a start whose conversation failed.
+    // Orders (VAN-5049): a pass over the item events carries each open order they touch, one nudge of a quiet run ran out, one look at an item a run let go of, a start whose conversation failed, or the net that works out every open order.
     if (job.kind === 'order-pass') {
       const order = job.payload['order'];
       if (typeof job.payload['failed'] === 'string') return startFailed(ctx, job.org_id, job.payload['failed']);
+      if (job.payload['net'] === true) return orderNet(ctx, job.org_id);
       if (typeof order !== 'string') return orderPass(ctx, job.org_id);
       return typeof job.payload['look'] === 'string' ? lookAgain(ctx, job.org_id, order) : nudgeRanOut(ctx, job.org_id, order, String(job.payload['goal']));
     }

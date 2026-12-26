@@ -33,6 +33,7 @@ import { waitingOrgs } from '../catalog/runs.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { switchedOrgs } from '../live/switches.ts';
 import { stepNet } from '../tracking/step-wake.ts';
+import { orderOrgs } from '../tracking/order-check.ts';
 import { askWholePush } from '../catalog/push.ts';
 
 /** How often the net under the broker's outbox runs. */
@@ -112,6 +113,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.config.CATALOG_ASK) for (const orgId of await switchedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'tool-switches', payload: {}, dedupeKey: `tool-switches:${orgId}` });
   // A typed secret whose time has ended is taken away within the minute (VAN-2044).
   if (ctx.drop) for (const orgId of await dueDropOrgs(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'secret-sweep', payload: {}, dedupeKey: `secret-sweep:${orgId}` });
+  // The net under the order check: every open order is worked out again, so a start nothing took up is tried again.
+  if (cronMatches(NET_CRON, at)) for (const orgId of await orderOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'order-pass', payload: { net: true }, dedupeKey: `order-net:${orgId}` });
   // The net under a step's check (VAN-3188): each step that looks at this hub is looked at again, for the change nothing told of.
   if (cronMatches(NET_CRON, at)) await stepNet(ctx.db);
   // A routine on a schedule fires once in its minute (VAN-3054); the net every few minutes reads any item events a pass missed.

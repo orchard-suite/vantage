@@ -103,11 +103,11 @@ export class ReferenceHost {
       let live = true;
       // A steer waits for the agent's next step, as a real agent reads one between its steps.
       let steered: { readonly message: string; readonly words: string } | undefined;
-      const end = (outcome: 'done' | 'stopped'): void => {
+      const end = (outcome: 'done' | 'stopped', running = false): void => {
         live = false;
         at.halt = at.turn = at.steer = at.asking = undefined;
         if (steered) emit(c.conversation, at, { kind: 'steered', message: steered.message, taken: false });
-        emit(c.conversation, at, { kind: 'turn.ended', turn: c.turn, outcome, model: 'scripted', tokens: NO_TOKENS, costUsd: 0, ms: Date.now() - started });
+        emit(c.conversation, at, { kind: 'turn.ended', turn: c.turn, outcome, model: 'scripted', tokens: NO_TOKENS, costUsd: 0, ms: Date.now() - started, ...(running && this.o.can?.includes('hold') ? { running: true as const } : {}) });
       };
       const say = (words: string): void => {
         const half = Math.ceil(words.length / 2);
@@ -168,7 +168,7 @@ export class ReferenceHost {
           say('STARTED');
           const word = script.later;
           later(this.o.laterMs ?? LATER_SECONDS * 1000, () => wake(c.conversation, at, word));
-          return end('done');
+          return end('done', true);
         }
         if (next > script.count) return end('done');
         const last = Math.min(script.count, next + LINES_PER_PIECE - 1);
@@ -191,6 +191,7 @@ export class ReferenceHost {
         open.set(c.conversation, { kept, n: 0, log: [], live: true, took: new Set() });
         return out({ re: c.id, ok: true, session: kept.session, at: 0 });
       }
+      if (c.do === 'settle') return this.o.can?.includes('hold') ? out({ re: c.id, ok: true }) : refuse(c.id, 'bad-frame', 'This host keeps no conversation in view for the hub.');
       if (!at) return refuse(c.id, 'no-conversation', 'That conversation is not open on this host.');
       if (c.do === 'send') {
         if (at.took.has(c.turn) && this.o.flaw !== 'runs-a-turn-twice') return out({ re: c.id, ok: true });

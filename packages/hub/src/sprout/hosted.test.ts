@@ -307,7 +307,7 @@ describe('whose machine it is', () => {
     // Its turn ended, and it is still the item's run: a second press wakes it where it rests with the hub's own message, and never starts another beside it.
     expect((await h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: MACHINE })).body).toMatchObject({ started: false, resumed: true, conversation: { id: run.id } });
     const woken = await h.when(run.id, (e) => h.ended(e).length === 2);
-    expect(woken.flatMap((x) => (x.kind === 'queued' ? [x.text] : []))).toEqual([RUN_STARTED, RUN_RESUMED]);
+    expect(woken.flatMap((x) => (x.kind === 'queued' ? [x.text] : []))).toEqual([RUN_STARTED, expect.stringContaining(RUN_RESUMED)]);
     expect((await h.call(BEN, `${SPROUT_API}/${run.id}`)).status).toBe(404);
     expect((await h.say(BEN, run.id, 'Ship it.')).status).toBe(404);
     const ben = (await h.call(BEN, '/api/v1/me')).body['userId'] as string;

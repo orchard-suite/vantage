@@ -2580,7 +2580,15 @@ export interface IndexTarget {
   agent's work shows as it comes.
   A runner that starts again holds nothing open: a turn that was under
   way reads as failed, and the next message resumes the session the
-  runner kept. With the setting off no machine is named or listed, no
+  runner kept. A builder a Start opened never rests by itself
+  (VAN-3131): when its turn ends and its item is neither done, waiting,
+  nor asking, the hub lets go of the item for it (`rested`, with why)
+  and starts it again in the same conversation, told why it stopped and
+  which lines are open (`tracking/rest.ts`, `sprout/carry-on.ts`). A
+  host that names `hold` keeps a builder's conversation until the hub
+  says `settle`, which it says once the item is done, waiting, or asking
+  (`sprout/put-away.ts`), and says with a turn's end whether a command
+  of the agent's still runs. With the setting off no machine is named or listed, no
   message goes to one, and a machine's line is refused; what was said
   stays readable.
 - Sprout (ORC-0063, VAN-5027): each person talks to an agent the hub
@@ -4891,7 +4899,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   again, and queues one `order-pass` for the order ten minutes on. If
   nothing holds the goal by then, or its run stopped (ended failed,
   aborted, or over budget, or its claim lapsed), it starts once more. Stops are counted for each goal
-  (`tries` holds them as `KEY:n`), so a goal's second stop asks the person on that goal, in a question that says how each run ended and, where the person named no machine as a host, that the hub had nowhere to start it (VAN-5041 point 11), and holds that goal alone: the order's other free goals start. `Try it again` starts it; `Let it go` takes it off the order and leaves it open. A goal's question makes the order
+  since it last gained a met line, a commit, or an answer (`tries` holds them as `KEY:n`), so a goal's second stop with nothing gained asks the person on that goal, in a question that says how each run ended and, where the person named no machine as a host, that the hub had nowhere to start it (VAN-5041 point 11), and holds that goal alone: the order's other free goals start. `Try it again` starts it; `Let it go` takes it off the order and leaves it open. A goal's question makes the order
   the person's move; once every goal closed, the order is done. A pass
   speaks on four events only (a goal shipped, a run stopped for good, a
   question waits, the order is done), and when a worker on the person's

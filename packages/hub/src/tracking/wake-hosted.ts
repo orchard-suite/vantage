@@ -1,11 +1,11 @@
 /**
- * A wake for a conversation that runs in the sandbox (ORC-1021). A
- * listener resumes a session on its person's machine; nothing listens in
- * the shared host, where a conversation turns only on a message in its
- * queue. So when an item a sandbox conversation started on wakes, such as
- * one whose Start card's work is done, the hub sends that conversation the
- * words a listener would have resumed its session with, and keeps the wake
- * as landed.
+ * A wake for a conversation the hub opened (ORC-1021). A listener resumes
+ * a session its person opened themself; a conversation of the hub's turns
+ * on a message in its queue, in the sandbox and on a machine alike. So when
+ * an item wakes whose waiter is the session of a conversation a Start
+ * opened, the hub sends that conversation the words a listener would have
+ * resumed its session with, and keeps the wake as landed: the same chat
+ * opens again, wherever it was put away.
  */
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
@@ -26,18 +26,21 @@ export interface MadeWake {
   readonly until: string;
 }
 
-/** Sends the wake to the waiter's newest sandbox conversation on the item, if it has one; answers whether it did. */
+/** Sends the wake to the conversation a Start opened on the item: the one whose session waited, on any host, or the newest in the sandbox. Answers whether there is one. */
 export async function wakeHosted(ctx: AppContext, w: MadeWake): Promise<boolean> {
   const c = await maybe<{ id: string }>(
     ctx.db,
-    `select id from sprout_conversations where org_id = $1 and item_id = $2 and user_id = $3 and host = $4 and works = 'start' order by created_at desc limit 1`,
-    [w.orgId, w.itemId, w.userId, SHARED_HOST],
+    `select c.id from sprout_conversations c join sprout_hosted h on h.conversation_id = c.id
+      where c.org_id = $1 and c.item_id = $2 and c.user_id = $3 and c.works = 'start'
+        and (c.host = $4 or h.session = (select coalesce(r.seat ->> 'thread', r.seat ->> 'session') from runs r where r.org_id = $1 and r.id = $5))
+      order by c.created_at desc limit 1`,
+    [w.orgId, w.itemId, w.userId, SHARED_HOST, w.run],
   );
   if (!c) return false;
   await enqueue(ctx.db, c.id, wakeMessage({ item: w.key, title: w.title }), { scheduled: true });
-  // The sandbox hears it now: nothing else there turns the conversation until its next event.
+  // Its host hears it now: nothing else there turns the conversation until its next event.
   await advance(ctx, c.id);
-  await reportWake(ctx.db, { orgId: w.orgId, userId: w.userId }, wakeId({ item: w.key, run: w.run, until: w.until }), 'landed', 'the hub sent it to its conversation in the sandbox');
+  await reportWake(ctx.db, { orgId: w.orgId, userId: w.userId }, wakeId({ item: w.key, run: w.run, until: w.until }), 'landed', 'the hub sent it to the conversation it opened for the work');
   ctx.log.info('item.woke-hosted', { item: w.key, conversationId: c.id });
   return true;
 }
