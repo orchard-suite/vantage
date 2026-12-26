@@ -1,6 +1,6 @@
 /**
- * The Inbox's layout (VAN-5044, VAN-5045). The head and the line of what is
- * ahead run the full width; under them the tabs and the list sit beside the
+ * The Inbox's layout (VAN-5044, VAN-5045). The head is one line across the
+ * full width; under it the tabs and the list sit beside the
  * open card, each scrolling on its own. Focus puts the card first with the
  * list under it, and List shows the list alone. With too little room every
  * view shows as Focus, so a phone opens on the card. A link on the card
@@ -12,13 +12,10 @@ export const INBOX_CSS = `
 .wrap:has(>.inbox){max-width:none;padding:0;gap:0;flex:1 1 0;min-height:0}
 .inbox{display:flex;flex-direction:column;height:100%;min-height:0}
 .inbox>.phead{flex:none;padding:16px clamp(16px,3vw,28px) 14px}
-.ib-ahead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 20px;font-size:var(--fs-s)}
-.ib-al{font:var(--w-medium) var(--fs-xs)/1 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.ib-ahead a{display:inline-flex;align-items:baseline;gap:5px;min-height:24px;color:var(--muted);text-decoration:none}
-.ib-ahead a:hover span{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
-.ib-ahead b{font-weight:var(--w-strong);color:var(--ink);font-variant-numeric:tabular-nums}
-.ib-ahead a.over b{color:var(--warn-ink)}
-.ib-ahead a.ib-more{display:none;color:var(--ink2)}
+.ib-head{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap}
+.ib-all{display:inline-flex;align-items:center;gap:6px;min-height:24px;color:var(--ink2);font-size:13.5px;text-decoration:none;white-space:nowrap}.ib-all b{color:var(--ink);font-weight:var(--w-strong);font-variant-numeric:tabular-nums}.ib-all:hover{color:var(--accent-ink)}
+.ib-adl{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 12px 2px;padding:9px 12px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn-ink);font-size:var(--fs-m);line-height:1.4;text-decoration:none}.ib-adl.bad{background:var(--bad-bg);color:var(--bad-ink)}.ib-adl b{font-weight:var(--w-strong)}
+.ib-go{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 /* The list's column is as wide as its tabs need, from 420px up to a share of the page that leaves the card its room. */
 .ib-split{flex:1 1 0;min-height:0;display:grid;grid-template-columns:fit-content(clamp(420px,52cqw,600px)) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"tabs pane" "list pane"}
 /* The tabs are one line that scrolls sideways (VAN-5067). While a tab is off screen the line fades at its right edge. The fade is the line's own right padding, so it adds no width. */
@@ -73,11 +70,8 @@ export const INBOX_CSS = `
 .inbox>.phead .ib-views{display:none}
 }
 @container main (max-width:599px){
-.ib-ahead{gap:0 14px}
-.ib-ahead a:nth-of-type(n+3){display:none}
-.ib-ahead a.ib-more{display:inline-flex}
-.ib-ahead a,.ib-tabs a{min-height:44px;align-items:center}
-.ib-tabs a{padding-bottom:0}
+.ib-tabs a{min-height:44px;align-items:center;padding-bottom:0}
+.ib-all,.ib-adl{min-height:44px;box-sizing:border-box}
 .ib-batch>.btn{min-height:44px}
 .dq-gh a{display:inline-flex;align-items:center;min-height:44px}
 }

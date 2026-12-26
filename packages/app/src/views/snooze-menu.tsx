@@ -8,11 +8,18 @@ import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 
+/** What a snooze did, as the line above the next card says it. */
+export const snoozedUntil = (until: string): string => `Snoozed: out of your Inbox until ${until.charAt(0).toLowerCase()}${until.slice(1)}.`;
+
 /** The choices themselves: the space's own, and a picked day. A menu holds them, here or on an item's card. */
-export function SnoozeChoices({ item, choices, onDone }: { readonly item: string; readonly choices: readonly string[]; readonly onDone?: (until: string) => void }) {
+export function SnoozeChoices({ items, choices, onDone }: { /** What to snooze: one item, or every item of a stack. */ readonly items: readonly string[]; readonly choices: readonly string[]; readonly onDone?: (until: string) => void }) {
   const w = useWrite();
-  const api = `/api/v1/items/${encodeURIComponent(item)}/hold`;
-  const take = (snooze: string): void => void w.run('POST', api, { snooze }).then((ok) => ok && onDone?.(snooze));
+  const take = (snooze: string): void =>
+    void (async () => {
+      // The page is read again once, after the last of them.
+      for (const [i, item] of items.entries()) if (!(await w.run('POST', `/api/v1/items/${encodeURIComponent(item)}/hold`, { snooze }, i < items.length - 1 ? () => undefined : undefined))) return;
+      onDone?.(snooze);
+    })();
   const pick = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
     const day = String(new FormData(e.currentTarget).get('day') ?? '');
@@ -38,7 +45,7 @@ export function SnoozeChoices({ item, choices, onDone }: { readonly item: string
   );
 }
 
-export function SnoozeMenu({ item, choices, onDone }: { readonly item: string; readonly choices: readonly string[]; readonly onDone?: (until: string) => void }) {
+export function SnoozeMenu({ items, choices, onDone }: { readonly items: readonly string[]; readonly choices: readonly string[]; readonly onDone?: (until: string) => void }) {
   const [open, setOpen] = useState(false);
   const done = (until: string): void => {
     setOpen(false);
@@ -51,7 +58,7 @@ export function SnoozeMenu({ item, choices, onDone }: { readonly item: string; r
         <span className="lbl">Snooze</span>
       </summary>
       <div className="menu" role="menu">
-        <SnoozeChoices item={item} choices={choices} onDone={done} />
+        <SnoozeChoices items={items} choices={choices} onDone={done} />
       </div>
     </details>
   );

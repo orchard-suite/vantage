@@ -19,7 +19,7 @@ import { dayOf, dayStart } from '../day.ts';
 import { agentLabel } from '../auth/agents.ts';
 import { floorRuns, type FloorRun } from '../floor/read.ts';
 import { goalsView, type GoalsView } from '../tracking/goals-view.ts';
-import { REVIEW } from './mine-model.ts';
+import { REVIEW } from './orchestrate-work-model.ts';
 import { runQuery } from '../tracking/query-read.ts';
 import { ruleableIds } from '../decisions/rule.ts';
 import { INCOMING } from './work-saved.ts';

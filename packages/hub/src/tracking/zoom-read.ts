@@ -8,7 +8,8 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
-import { WORK_ROOT, type SchedulePlace } from './schedule.ts';
+import { WORK_ROOT } from './open-rows.ts';
+import type { SchedulePlace } from './schedule.ts';
 import { itemUrl } from '../web/work-views.ts';
 
 /** Days of finished epics a place counts as shipped, as the map keeps them (MAP_DAYS). */

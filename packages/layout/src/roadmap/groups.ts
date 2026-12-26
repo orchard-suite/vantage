@@ -28,8 +28,8 @@ export type Counts = { readonly [G in OpenGroup]: number } & { readonly shipped?
 
 export const NO_COUNTS: Counts = { you: 0, building: 0, ready: 0, waiting: 0 };
 
-/** The keys whose next move is the reader's. A builder that looks stuck is the reader's to look at, never a gate of the item's. */
-export const yourKeys = (d: ScheduleData): ReadonlySet<string> => new Set(d.moves.filter((m) => m.act !== 'nudge').map((m) => m.key));
+/** The keys that ask the reader for something, as their Inbox counts them. A builder that looks stuck is theirs to look at, and work that waits only for a start is ready: neither is an ask. */
+export const yourKeys = (d: ScheduleData): ReadonlySet<string> => new Set(d.moves.filter((m) => m.act !== 'nudge' && m.act !== 'start').map((m) => m.key));
 
 /** A start with no builder at it yet, as a row of any list says it: its group, its line, and the one act on it. */
 export function startRow(s: Starting, waits: boolean): { readonly group: 'building' | 'waiting' | 'ready'; readonly note: string; readonly act: 'stop' | 'start' } {
@@ -38,7 +38,7 @@ export function startRow(s: Starting, waits: boolean): { readonly group: 'buildi
 }
 
 /** Where one open part stands for its reader. */
-export function cardGroup(c: ScheduleCard, yours: ReadonlySet<string>): OpenGroup {
+export function cardGroup(c: Pick<ScheduleCard, 'key' | 'starting' | 'waitsOn' | 'live' | 'held' | 'says'>, yours: ReadonlySet<string>): OpenGroup {
   // A start already pressed is no longer the reader's to press, whatever the item waited on before it.
   if (c.starting) return startRow(c.starting, c.waitsOn.length > 0).group;
   if (yours.has(c.key)) return 'you';

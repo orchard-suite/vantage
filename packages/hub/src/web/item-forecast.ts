@@ -13,7 +13,7 @@ import type { Prose } from './desk-stage-model.ts';
 import { keyedHtml } from './decisions-page.ts';
 import { named } from './marks.ts';
 import { escapeHtml } from './html.ts';
-import { REVIEW } from './mine-model.ts';
+import { REVIEW } from './orchestrate-work-model.ts';
 
 /** The forecast as the page draws it. */
 export interface ItemForecast {

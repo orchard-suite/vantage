@@ -12,6 +12,8 @@ import type { AskCard } from '../tracking/questions.ts';
 import type { FixAlso, FixCard, FixPart } from './conflict-fix.ts';
 import type { Asker, DeskRow, RowForm } from '../desk/queue.ts';
 import { withCriterion, type Criterion } from '../tracking/criteria.ts';
+import type { Lane } from '../desk/words.ts';
+import type { StackWords } from '../desk/stack.ts';
 import type { PageNeed } from '../desk/needs.ts';
 import type { Gate } from '../desk/gates.ts';
 import type { Repeat } from '../desk/repeats.ts';
@@ -89,8 +91,16 @@ export type StageCore =
   | { readonly form: 'mention'; readonly row: DeskRow; readonly mention: { readonly text: string; readonly documentName: string; readonly link: string }; readonly acts: readonly Act[] }
   | ({ readonly form: 'check'; readonly row: DeskRow; readonly item: ItemView; readonly run: { readonly summary: string; readonly proof: readonly string[] } | null; readonly proof: readonly string[]; readonly acts: readonly Act[] } & Ends);
 
+/** One question asked of three or more items (VAN-5044): each item with its own answer, and one act that answers for them all. */
+export interface StackView extends StackWords {
+  readonly id: string;
+  readonly lane: Lane;
+  readonly who: Asker;
+  readonly items: readonly { readonly row: string; readonly key: string; readonly title: string; readonly href: string; readonly meta?: string; readonly question: string }[];
+}
+
 /** The stage for an open row, where it sits in its list; or the line that says nothing is open, or that the row stopped waiting. */
-export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number; /** For a row about one item: the snooze choices of its workspace (VAN-3141). */ readonly snooze?: readonly string[] } | { readonly empty: true; readonly gone: boolean };
+export type StageAt = { readonly stage: StageView; readonly at: number; readonly of: number; /** For a row about one item: the snooze choices of its workspace (VAN-3141). */ readonly snooze?: readonly string[] } | { readonly stack: StackView; /** The places its items take in the list, first to last. */ readonly at: number; readonly to: number; readonly of: number; /** The snooze choices every workspace of its items offers. */ readonly snooze: readonly string[] } | { readonly empty: true; readonly gone: boolean };
 
 /** A move in the Inbox: the row it opens and that row's card, which take their place in the page the reader holds. */
 export interface DeskCard {

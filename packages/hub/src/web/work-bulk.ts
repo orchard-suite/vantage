@@ -229,6 +229,6 @@ export const WORK_BULK_CSS = `
 }
 .wb-say{flex-basis:100%;margin:0;color:var(--muted);font-size:var(--fs-s);text-align:center}
 .wb-say:empty{display:none}
-.work-page:has(.wb:not([hidden])) .ls-at,.mw-page:has(.wb:not([hidden])) .ls-at{padding-bottom:64px}
+.work-page:has(.wb:not([hidden])) .ls-at{padding-bottom:64px}
 @media (max-width:640px){.wb{position:fixed;left:8px;right:8px;max-width:none;flex-wrap:nowrap;bottom:calc(72px + env(safe-area-inset-bottom))}.wb .pop-at>.btn{width:44px;height:44px;justify-content:center}.wb .pop-l{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.wb .pop{position:fixed;left:8px;right:8px;width:auto;transform:none;bottom:calc(136px + env(safe-area-inset-bottom))}}
 `;

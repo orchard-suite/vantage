@@ -4,8 +4,8 @@
  * line in the Spaces panel. It is one page that zooms: all programs, one
  * program, an epic or a sprint, one item, kept in the address as `at`. A
  * person's switches between Mine, Ours, and Everything, a space's between
- * Ours and Everything, and each between the three looks, Epics, Builders,
- * and Timeline. The loop's stops pick what its one tray holds. The old /map
+ * Ours and Everything, and each between the four looks, Epics, Builders,
+ * Timeline, and List. The loop's stops pick what its one tray holds. The old /map
  * addresses open the same pages.
  */
 import { Hono } from 'hono';
@@ -16,7 +16,8 @@ import { accessibleWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { sendPage } from './app-page.ts';
 import { isMine, spaceName } from './library.ts';
 import { mapModeOf, type MapMode } from '../tracking/scope-map.ts';
-import { orchestrateZoom, type OrchestrateZoom, type ZoomAsk } from './orchestrate-zoom.ts';
+import { WORK_LIST } from './orchestrate-work-model.ts';
+import { orchestrateZoom, type OrchestratePage, type ZoomAsk } from './orchestrate-zoom.ts';
 
 export type MapPageMode = MapMode;
 
@@ -28,7 +29,7 @@ export interface MapModel {
   /** One line under the title: what the mode on draws. */
   readonly about: string;
   /** The zoom in view and everything it draws. */
-  readonly zoom: OrchestrateZoom;
+  readonly zoom: OrchestratePage;
 }
 
 /** Where Orchestrate lives: the reader's own at /orchestrate, a space's under it. */
@@ -52,7 +53,7 @@ const ABOUT: Record<'person' | 'space', Partial<Record<MapPageMode, string>>> = 
 const MODE_WORD: Record<MapPageMode, string> = { mine: 'Mine', ours: 'Ours', everything: 'Everything' };
 
 /** The page around a zoom: its title and its modes, each keeping the zoom in view. A space has no Mine: its Mine is its Ours. */
-export function mapModel(ws: AccessibleWorkspace, person: boolean, mode: MapPageMode, title: string, zoom: OrchestrateZoom): MapModel {
+export function mapModel(ws: AccessibleWorkspace, person: boolean, mode: MapPageMode, title: string, zoom: OrchestratePage): MapModel {
   const whose = person ? 'person' : 'space';
   const at = person ? undefined : ws;
   const ids: readonly MapPageMode[] = person ? ['mine', 'ours', 'everything'] : ['ours', 'everything'];
@@ -67,13 +68,15 @@ export function mapModel(ws: AccessibleWorkspace, person: boolean, mode: MapPage
 
 const modeOf = mapModeOf;
 
-/** A mode's address with the zoom and the look in view kept. */
-function keepZoom(href: string, z: Pick<OrchestrateZoom, 'at' | 'look'>): string {
+/** A mode's address with the zoom, the look, what it shows, and the filter kept. */
+function keepZoom(href: string, z: Pick<OrchestratePage, 'at' | 'look' | 'lens' | 'work'>): string {
   const [path, query] = href.split('?');
   const q = new URLSearchParams(query);
   if (z.at) q.set('at', z.at);
-  if (z.look !== 'epics') q.set('look', z.look);
-  return q.size ? `${path}?${q.toString()}` : path!;
+  q.set('look', z.look);
+  if (z.lens !== 'everything') q.set('lens', z.lens);
+  if (z.work.filter) q.set('query', z.work.filter.query);
+  return `${path}?${q.toString()}`;
 }
 
 /** What the address asks of the zoom. */
@@ -82,7 +85,8 @@ const askOf = (q: (k: string) => string | undefined): ZoomAsk => {
   const look = q('look');
   const stop = q('stop');
   const lens = q('lens');
-  return { ...(at ? { at } : {}), ...(look ? { look } : {}), ...(stop ? { stop } : {}), ...(lens ? { lens } : {}) };
+  const query = q('query');
+  return { ...(at ? { at } : {}), ...(look ? { look } : {}), ...(stop ? { stop } : {}), ...(lens ? { lens } : {}), ...(query ? { query } : {}) };
 };
 
 export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
@@ -125,6 +129,14 @@ export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
   const moved = (c: { req: { url: string } }, to: string): string => `${to}${new URL(c.req.url).search}`;
   app.get('/map', (c) => c.redirect(moved(c, '/orchestrate'), 301));
   app.get('/w/:workspace/map', (c) => c.redirect(moved(c, `/w/${encodeURIComponent(c.req.param('workspace'))}/orchestrate`), 301));
+
+  // The old addresses of a person's own work open the List, keeping its filter.
+  for (const old of ['/mine', '/work']) {
+    app.get(old, (c) => {
+      const query = c.req.query('query')?.trim();
+      return c.redirect(`${WORK_LIST}${query ? `&query=${encodeURIComponent(query)}` : ''}`, 301);
+    });
+  }
 
   return app;
 }

@@ -11,17 +11,16 @@
  */
 import { WriteError } from '../kit/controls.tsx';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
-import type { BulkBar, FilterBar, NewPlan } from '../../../hub/src/web/work-bulk.ts';
+import type { BulkBar, FilterBar } from '../../../hub/src/web/work-bulk.ts';
 import type { ListRow } from '../../../hub/src/web/list/model.ts';
-import { PlanPop, type PlanDates } from './plan-pop.tsx';
+import { itemCalls, useBulk } from './bulk-acts.ts';
+import { PlanPop } from './plan-pop.tsx';
 import type { WorkViews } from '../../../hub/src/web/work-saved.ts';
 import type { Facet } from '../../../hub/src/web/work-facets.ts';
 import type { BoardBar } from '../../../hub/src/web/work-board-views.ts';
 import { DisplayPop, MenuButton } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { send } from '../lib/api.ts';
-import { itemHref } from '../../../hub/src/web/item-href.ts';
-import { useActs } from '../lib/acts.tsx';
 import { here, navigate } from '../lib/router.ts';
 import { MarkView } from './list/cells.tsx';
 import { useListFilter } from '../frame/list-filter.ts';
@@ -163,8 +162,8 @@ export function Facets({ facets }: { readonly facets: readonly Facet[] }) {
   );
 }
 
-/** The query in force as chips, each removed by its ×, or taken back into the input by a click to change it; the input adds to them. At the right, how many the list holds. */
-export function FilterBarView({ f, count, after }: { readonly f: FilterBar; readonly count?: string; readonly after?: ReactNode }) {
+/** The query in force as chips, each removed by its ×, or taken back into the input by a click to change it; the input adds to them. At the right, how many the list holds. `focus` when a press opened the bar, so what the reader types next goes into it. */
+export function FilterBarView({ f, count, after, focus }: { readonly f: FilterBar; readonly count?: string; readonly after?: ReactNode; readonly focus?: boolean }) {
   // The palette's Tab narrows this list (VAN-5044).
   useListFilter(f);
   const [chips, setChips] = useState<readonly string[]>(f.tokens.map((t) => t.text));
@@ -210,7 +209,7 @@ export function FilterBarView({ f, count, after }: { readonly f: FilterBar; read
           ))}
           <label className="wq-in">
             <span className="sr-only">Query</span>
-            <input ref={input} className="field" id="wq" name="query" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={shown.length ? 'Search, or add a filter' : f.hint} aria-label="Search or filter the list" spellCheck={false} />
+            <input ref={input} autoFocus={focus} className="field" id="wq" name="query" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={shown.length ? 'Search, or add a filter' : f.hint} aria-label="Search or filter the list" spellCheck={false} />
           </label>
           {count ? <span className="wq-n">{count}</span> : null}
           {f.clear ? (
@@ -276,74 +275,18 @@ export function BoardBarView({ b, say }: { readonly b: BoardBar; readonly say: (
   );
 }
 
-type BulkAct = 'move' | 'assign' | 'delegate' | 'label' | 'plan' | 'type';
-
 /** The bar of acts on the picked rows: move, assign, delegate to agents, and set a label. It floats at the foot of the page while rows are picked. */
 export function BulkBarView({ b: all, picked, clear, rows }: { readonly b: BulkBar; readonly picked: readonly string[]; readonly clear: () => void; readonly rows: readonly ListRow[] }) {
   const rowOf = (key: string): ListRow | undefined => rows.find((r) => r.key === key);
   const kinds = new Set(picked.map((k) => rowOf(k)?.groups['kind']));
   const one = kinds.size === 1 ? [...kinds][0] : undefined;
   const b = (one && all.byKind?.[one]) || all;
-  const { refresh } = useActs();
   const [note, setNote] = useState('');
   const [owner, setOwner] = useState('');
   const [label, setLabel] = useState('');
   const [value, setValue] = useState('');
-  const [said, setSaid] = useState('');
-  const [busy, setBusy] = useState(false);
-  const once = (): Record<string, string> => ({ 'idempotency-key': crypto.randomUUID() });
-  const call = (act: BulkAct, key: string, to?: string): Promise<unknown> => {
-    if (act === 'move') return send('POST', `/api/v1/items/${encodeURIComponent(key)}/move`, { to, ...(note.trim() ? { note: note.trim() } : {}) }, once());
-    if (act === 'assign') return send('PUT', '/api/v1/items', { item: key, owner: owner.trim() || null }, once());
-    if (act === 'delegate') return send('PUT', '/api/v1/items', { item: key, delegate: b.hand?.agent ?? true }, once());
-    // A plan's key, or none: out of the plan it is in (VAN-3211).
-    if (act === 'plan') return send('PUT', '/api/v1/items', { item: key, plan: to || null }, once());
-    if (act === 'type') return send('PUT', '/api/v1/items', { item: key, labels: { type: to } }, once());
-    const v = value.trim();
-    const n = Number(v);
-    return send('PUT', '/api/v1/items', { item: key, labels: { [label]: v === '' ? null : b.numeric.includes(label) && !Number.isNaN(n) ? n : v } }, once());
-  };
-  /** Acts on every picked row, or on the keys given; answers whether every one landed. */
-  const run = async (act: BulkAct, to?: string, keys: readonly string[] = picked): Promise<boolean> => {
-    if (!keys.length) return false;
-    if (act === 'label' && !label) {
-      setSaid('Pick a label first.');
-      return false;
-    }
-    setBusy(true);
-    let landed = 0;
-    const refused: string[] = [];
-    for (const key of keys) {
-      try {
-        await call(act, key, to);
-        landed++;
-      } catch (e) {
-        refused.push(`${key}: ${e instanceof Error ? e.message : 'refused'}`);
-      }
-    }
-    setBusy(false);
-    setSaid(`${landed} of ${keys.length} landed${refused.length ? `. Refused: ${refused.join('; ')}` : '.'}`);
-    if (landed && !refused.length) {
-      clear();
-      await refresh();
-    }
-    return landed > 0 && !refused.length;
-  };
-  // A new plan is made in the space's Plans list, the picked work joins it, and the page goes to it, where it runs (VAN-3211).
-  const makePlan = async (at: NewPlan, title: string, dates: PlanDates, keys: readonly string[]): Promise<void> => {
-    setBusy(true);
-    let key: string;
-    try {
-      const labels = { ...(dates.start ? { start: dates.start } : {}), ...(dates.end ? { end: dates.end } : {}) };
-      key = (await send<{ key: string }>('PUT', '/api/v1/items', { kind: at.kind, title, owner: 'me', ...(Object.keys(labels).length ? { labels } : {}) }, once())).key;
-    } catch (e) {
-      setBusy(false);
-      return setSaid(e instanceof Error ? e.message : 'The plan was not made.');
-    }
-    // Every item in: go to the plan. A refusal stays on the bar, so it is read before the plan is opened.
-    if (await run('plan', key, keys)) navigate(itemHref(at.slug, key));
-    else setSaid((said) => `Made ${key} (${title}). ${said}`);
-  };
+  const { busy, said, say, each, makePlan } = useBulk(clear);
+  const setLabels = (): void => (label ? void each(picked, (k) => itemCalls.label(k, label, value, b.numeric)) : say('Pick a label first.'));
   return (
     <form className="wb" aria-label="Act on the selected items" hidden={!picked.length} onSubmit={(e) => e.preventDefault()}>
       <b className="wb-n" aria-live="polite">
@@ -355,7 +298,7 @@ export function BulkBarView({ b: all, picked, clear, rows }: { readonly b: BulkB
             <input className="field" placeholder="Note, if the move needs one" aria-label="Note for the move" value={note} onChange={(e) => setNote(e.target.value)} />
             <div className="wb-to">
               {b.states.map((x) => (
-                <button key={x.value} type="button" className="btn sm" disabled={busy} onClick={() => void run('move', x.value)}>
+                <button key={x.value} type="button" className="btn sm" disabled={busy} onClick={() => void each(picked, (k) => itemCalls.move(k, x.value, note))}>
                   {x.label}
                 </button>
               ))}
@@ -365,13 +308,13 @@ export function BulkBarView({ b: all, picked, clear, rows }: { readonly b: BulkB
       ) : null}
       {b.plans ? (
         <DisplayPop label="Plan" icon="calendar">
-          <PlanPop b={b} picked={picked} rowOf={rowOf} busy={busy} add={(plan, keys) => void run('plan', plan, keys)} make={(at, title, dates, keys) => void makePlan(at, title, dates, keys)} out={() => void run('plan', '')} />
+          <PlanPop b={b} picked={picked} rowOf={rowOf} busy={busy} add={(plan, keys) => void each(keys, (k) => itemCalls.plan(k, plan))} make={(at, title, dates, keys) => void makePlan(at, title, dates, keys)} out={() => void each(picked, (k) => itemCalls.plan(k, ''))} />
         </DisplayPop>
       ) : null}
       <DisplayPop label="Owner" icon="user">
         <div className="wb-pop">
           <input className="field" placeholder="me, an email, or team:slug" aria-label="New owner" value={owner} onChange={(e) => setOwner(e.target.value)} />
-          <button className="btn sm primary" type="button" disabled={busy} onClick={() => void run('assign')}>
+          <button className="btn sm primary" type="button" disabled={busy} onClick={() => void each(picked, (k) => itemCalls.assign(k, owner))}>
             Assign
           </button>
         </div>
@@ -381,7 +324,7 @@ export function BulkBarView({ b: all, picked, clear, rows }: { readonly b: BulkB
           <div className="wb-pop">
             <div className="wb-to">
               {b.types.map((t) => (
-                <button key={t} type="button" className="btn sm" disabled={busy} onClick={() => void run('type', t)}>
+                <button key={t} type="button" className="btn sm" disabled={busy} onClick={() => void each(picked, (k) => itemCalls.type(k, t))}>
                   {t.charAt(0).toUpperCase() + t.slice(1)}
                 </button>
               ))}
@@ -394,14 +337,14 @@ export function BulkBarView({ b: all, picked, clear, rows }: { readonly b: BulkB
           <div className="wb-pop">
             <MenuButton label="Label" ariaLabel="Label to set" items={b.labels.map((l) => ({ ...l, checked: l.value === label }))} onPick={setLabel} />
             <input className="field" placeholder="Value, empty to clear" aria-label="Label value" value={value} onChange={(e) => setValue(e.target.value)} />
-            <button className="btn sm primary" type="button" disabled={busy} onClick={() => void run('label')}>
+            <button className="btn sm primary" type="button" disabled={busy} onClick={setLabels}>
               Set
             </button>
           </div>
         </DisplayPop>
       ) : null}
       {b.hand ? (
-        <button className="btn sm" type="button" disabled={busy} title={`${b.hand.name} picks them up and starts`} onClick={() => void run('delegate')}>
+        <button className="btn sm" type="button" disabled={busy} title={`${b.hand.name} picks them up and starts`} onClick={() => void each(picked, (k) => itemCalls.delegate(k, b.hand?.agent ?? true))}>
           <Icon name="bot" size={14} />
           Hand to an agent
         </button>

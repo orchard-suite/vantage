@@ -1,37 +1,45 @@
 /**
- * Orchestrate (VAN-3126, VAN-3180, VAN-0032): one page that zooms, from
- * every program down to one item, for a person or a space. The header
- * names it, switches its three looks (Epics, Builders, Timeline), and
- * carries the loop's stops, each with what waits there. Under it: where
- * the zoom sits, what it draws (Mine, Ours, Everything), the goals, and
- * one sentence of where it stands. At the zoom of every program the Epics
- * look opens with a map of all the work. The board holds the zoom, with each
- * level above it as one line; the tray beside it holds the stop in view,
- * and the move sheet takes the tray's place. A person's own Orchestrate
- * that cannot hold anything yet says what it holds.
+ * Orchestrate (VAN-3126, VAN-3180, VAN-0032, VAN-5044 point 4): one page
+ * that zooms, from every program down to one item, for a person or a
+ * space, with four looks: the map and its epics, the builders, the
+ * timeline, and every open item as a list. The map and the List slice the
+ * same rows by the same controls, so a pick, a hidden tile, a zoom, and a
+ * filter carry between them. The head draws at once; the board, which the
+ * lines under the map need, follows. Beside them one panel holds what the
+ * picks would do, the lineup, or the stop of the loop in view, and the
+ * move sheet takes its place. A person who leads no program and has no
+ * agent reads their own work alone.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
+import type { OrchestrateHead, OrchestratePage } from '../../../hub/src/web/orchestrate-zoom.ts';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { PageHeader } from '../kit/marks.tsx';
 import { useFrame } from '../lib/frame.ts';
+import { useHere } from '../lib/router.ts';
 import { SheetContext, type SheetAsk } from './orchestrate-acts.tsx';
 import { AllLine, LaneLine, SprintLine, ZoomAll, ZoomEpic, ZoomItem, ZoomProgram, ZoomSprint } from './orchestrate-board.tsx';
+import { useKeep, WorkControls } from './orchestrate-controls.tsx';
+import { fieldOf, groupIn, inPlace, isPart, pickOf, regionsOf, rowsIn, type Cell, type Place } from './orchestrate-field.ts';
+import { headAt, useBoard } from './orchestrate-head.ts';
 import { Key } from './orchestrate-lines.tsx';
+import { WorkList } from './orchestrate-list.tsx';
 import { BuildersDay, BuildersLook, TimelineLook } from './orchestrate-looks.tsx';
-import { boardOf, hrefTo, loopCounts, sentenceOf, type Board } from './orchestrate-model.ts';
+import { WorkMap } from './orchestrate-map.tsx';
+import { boardOf, headline, hrefTo, loopCounts, sentenceOf, type Board } from './orchestrate-model.ts';
+import { LineupPanel, PicksPanel } from './orchestrate-panel.tsx';
 import { Sheet } from './orchestrate-sheet.tsx';
-import { Terrain } from './orchestrate-terrain.tsx';
 import { Tray } from './orchestrate-tray.tsx';
+import { useVisit } from './orchestrate-visit.ts';
 
-const LOOK_WORD = { epics: 'Epics', builders: 'Builders', timeline: 'Timeline' } as const;
+const LOOK_WORD = { epics: 'Epics', builders: 'Builders', timeline: 'Timeline', list: 'List' } as const;
 const STOP_WORD = { takein: 'Take in', shape: 'Shape', lineup: 'Line up', plan: 'Plan', run: 'Run', prove: 'Prove', review: 'Review', shelf: 'Shelf' } as const;
 const LOOP = ['takein', 'shape', 'lineup', 'plan', 'run', 'prove', 'review'] as const;
 
-function Loop({ b, sheet }: { readonly b: Board; readonly sheet: boolean }) {
-  const n = loopCounts(b);
+function Loop({ m, on }: { readonly m: OrchestrateHead; /** The stop whose tray is in view. */ readonly on: boolean }) {
+  const n = loopCounts(m);
   const stop = (k: keyof typeof STOP_WORD, cls = '') => (
-    <a key={k} className={cls || undefined} href={hrefTo(b.m, { ...(b.m.at ? { at: b.m.at } : {}), stop: k })} title={n[k] ? `${n[k]} wait here` : undefined} {...(b.m.stop === k && !sheet ? { 'aria-current': 'page' as const } : {})}>
+    <a key={k} className={cls || undefined} href={hrefTo(m, { ...(m.at ? { at: m.at } : {}), stop: k })} title={n[k] ? `${n[k]} wait here` : undefined} {...(m.stop === k && on ? { 'aria-current': 'page' as const } : {})}>
       {STOP_WORD[k]}
       {n[k] ? <b>{n[k]}</b> : null}
     </a>
@@ -45,13 +53,12 @@ function Loop({ b, sheet }: { readonly b: Board; readonly sheet: boolean }) {
   );
 }
 
-function Goals({ b }: { readonly b: Board }) {
-  const g = b.m.goals;
+function Goals({ goals }: { readonly goals: OrchestrateHead['goals'] }) {
   return (
     <span className="oz-goals">
       <span className="faint">Goals</span>
-      {g.length ? (
-        g.map((x) => (
+      {goals.length ? (
+        goals.map((x) => (
           <a key={x.key} className="gc" href={x.href}>
             {x.title}
           </a>
@@ -63,6 +70,23 @@ function Goals({ b }: { readonly b: Board }) {
             Set goals
           </a>
         </>
+      )}
+    </span>
+  );
+}
+
+function Crumbs({ crumbs }: { readonly crumbs: OrchestrateHead['crumbs'] }) {
+  return (
+    <span className="oz-crumb">
+      {crumbs.map((c, i) =>
+        i === crumbs.length - 1 ? (
+          <b key={i}>{c.label}</b>
+        ) : (
+          <span key={i} className="oz-crumb">
+            {c.href ? <a href={c.href}>{c.label}</a> : c.label}
+            <span className="faint">›</span>
+          </span>
+        ),
       )}
     </span>
   );
@@ -83,84 +107,120 @@ function Above({ b }: { readonly b: Board }) {
 
 const ZOOM_BODY = { all: ZoomAll, program: ZoomProgram, epic: ZoomEpic, sprint: ZoomSprint, item: ZoomItem } as const;
 
-export function MapView({ view: m }: { readonly view: ViewOf<'map'> }) {
-  const z = m.zoom;
-  const b = useMemo(() => boardOf(z), [z]);
+/** What the schedule says of the zoom: its epics or items by group, the builders, or the timeline. */
+function BoardOf({ m, b, error }: { readonly m: OrchestratePage; readonly b: Board | undefined; readonly error: string | undefined }) {
+  if (!b) return <p className="om-wait">{error ? `The lines under the map could not be read. ${error}` : 'Reading who works on what…'}</p>;
+  const Body = ZOOM_BODY[m.zoom];
+  return (
+    <section className="oz-board" aria-label="The board">
+      <Key />
+      {m.look === 'epics' ? (
+        <Body b={b} />
+      ) : (
+        <>
+          {m.work.yours ? null : <Above b={b} />}
+          {m.look === 'builders' ? <BuildersLook b={b} /> : <TimelineLook b={b} />}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The stop's tray gives way to picks made after it opened, and comes back with the next stop asked for. */
+function usePicksWin(m: OrchestratePage, picks: ReadonlySet<string>): boolean {
+  const opened = useRef({ stop: '', picks });
+  const stop = m.stopped ? `${m.stop} ${m.at ?? ''} ${m.look}` : '';
+  if (opened.current.stop !== stop) opened.current = { stop, picks };
+  return picks.size > 0 && (!m.stopped || picks !== opened.current.picks);
+}
+
+export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
+  const f = useMemo(() => fieldOf(view.zoom), [view.zoom]);
+  const here = useHere();
+  const m = useMemo(() => headAt(view.zoom, f, here), [view.zoom, f, here]);
+  const { prefs } = useFrame().shell;
+  const v = useVisit();
+  const keep = useKeep();
   const [ask, open] = useState<SheetAsk | null>(null);
-  // A new zoom, look, or stop puts the tray back.
-  useEffect(() => open(null), [z.at, z.look, z.stop, z.mode]);
-  const { facts } = useFrame().shell;
-  // A person who leads no program and has no agent reads what their own Orchestrate holds and how it fills; Everything still draws (VAN-5066).
-  const fresh = m.whose === 'person' && !facts.programs && !facts.agents && z.mode === 'mine';
-  const Body = ZOOM_BODY[z.zoom];
+  // A new zoom, look, or stop puts the panel back.
+  useEffect(() => open(null), [m.at, m.look, m.stop, m.mode]);
+
+  const yours = m.work.yours === true;
+  const place: Place = useMemo(() => ({ zoom: m.zoom, ...(m.at ? { at: m.at } : {}), ...(m.lane ? { lane: m.lane } : {}) }), [m.zoom, m.at, m.lane]);
+  const deep = m.zoom === 'sprint' || m.zoom === 'item';
+  const look = m.look === 'list' ? 'list' : m.look === 'epics' && !deep ? 'map' : undefined;
+  const { board, error } = useBoard(m, look !== 'list');
+  const b = useMemo(() => (board ? boardOf({ ...m, ...board }) : undefined), [m, board]);
+
+  const by = groupIn(place, look === 'list' ? (v.group.list ?? prefs['orchestrate.list']) : (v.group.map ?? prefs['orchestrate.map']));
+  const rows = useMemo(() => (look ? rowsIn(f, place, v, look) : []), [f, place, v, look]);
+  const regions = useMemo(() => (look === 'map' ? regionsOf(f, place, rows, by) : []), [f, place, rows, by, look]);
+  const zoomTo = (at: string): string => hrefTo(m, { at });
+  const tileHref = (c: Cell): string => (isPart(c) ? (c.row.off ? c.row.href : zoomTo(c.key)) : !c.loose ? zoomTo(c.key) : c.rows[0]?.lane && m.at !== c.rows[0].lane ? zoomTo(c.rows[0].lane) : hrefTo(m, { ...(m.at ? { at: m.at } : {}), look: 'list' }));
+
+  const picksWin = usePicksWin(m, v.picks);
+  const picked = !!look && picksWin && pickOf(f, v.picks).rows.length > 0;
+  const tray = !yours && (m.stopped || !look);
+  const none = m.zoom === 'all' && !m.work.filter && !m.work.rows.length;
+  const inView = useMemo(() => m.work.rows.filter(inPlace(place)), [m.work.rows, place]);
+  const say = deep && b ? sentenceOf(b) : headline(m, inView);
+
+  const side = ask && b ? <Sheet b={b} /> : picked ? <PicksPanel m={m} f={f} picks={v.picks} /> : tray ? b ? <Tray b={b} /> : null : yours ? null : <LineupPanel m={m} f={f} />;
+  const sheet = ask && b;
   return (
     <SheetContext.Provider value={{ ask, open }}>
-      <div className="oz">
+      <div className={`oz${yours ? ' few' : ''}`}>
         <PageHeader
           tile={{ form: 'icon', icon: 'road' }}
-          title={m.title}
-          help={m.about}
+          title={view.title}
+          help={view.about}
           mode={
             <nav className="oz-looks" aria-label="Looks">
-              {(['epics', 'builders', 'timeline'] as const).map((l) => (
-                <a key={l} href={hrefTo(z, { ...(z.at ? { at: z.at } : {}), look: l })} {...(z.look === l ? { 'aria-current': 'page' as const } : {})}>
+              {m.looks.map((l) => (
+                <a key={l} href={hrefTo(m, { ...(m.at ? { at: m.at } : {}), look: l })} onClick={() => keep('orchestrate.look', l)} {...(m.look === l ? { 'aria-current': 'page' as const } : {})}>
                   {LOOK_WORD[l]}
                 </a>
               ))}
             </nav>
           }
-          actions={<Loop b={b} sheet={!!ask} />}
+          actions={yours ? undefined : <Loop m={m} on={tray && !sheet && !picked} />}
         />
         <div className="oz-sub">
-          <span className="oz-crumb">
-            {z.crumbs.map((c, i) =>
-              i === z.crumbs.length - 1 ? (
-                <b key={i}>{c.label}</b>
-              ) : (
-                <span key={i} className="oz-crumb">
-                  {c.href ? <a href={c.href}>{c.label}</a> : c.label}
-                  <span className="faint">›</span>
-                </span>
-              ),
-            )}
-          </span>
-          <span className="oz-seg" role="group" aria-label="What Orchestrate draws">
-            {m.modes.map((o) => (
-              <a key={o.id} href={o.href} {...(o.on ? { 'aria-current': 'page' as const } : {})}>
-                {o.text}
-              </a>
-            ))}
-          </span>
-          <span className="sp" />
-          <Goals b={b} />
+          <Crumbs crumbs={m.crumbs} />
+          {yours ? null : (
+            <>
+              <span className="oz-seg" role="group" aria-label="What Orchestrate draws">
+                {view.modes.map((o) => (
+                  <a key={o.id} href={hrefTo({ ...m, mode: o.id }, { ...(m.at ? { at: m.at } : {}) })} {...(o.on ? { 'aria-current': 'page' as const } : {})}>
+                    {o.text}
+                  </a>
+                ))}
+              </span>
+              <span className="sp" />
+              {m.zoom === 'all' ? <Goals goals={m.goals} /> : null}
+            </>
+          )}
         </div>
-        {fresh ? (
+        {none && yours ? (
+          <EmptyState spot="mine" size="l" />
+        ) : none && !m.sprints.length && m.lanes.every((l) => !l.shipped) ? (
           <EmptyState spot="orchestrate" size="l" />
         ) : (
           <>
-            <div className="oz-say">{sentenceOf(b)}</div>
+            <div className="oz-say">{say}</div>
             <div className="oz-cmd">
-              <section className="oz-board" aria-label="The board">
-                {z.look === 'epics' && z.terrain ? <Terrain b={b} t={z.terrain} /> : null}
-                <Key />
-                {z.look === 'epics' ? (
-                  <Body b={b} />
-                ) : (
-                  <>
-                    <Above b={b} />
-                    {z.look === 'builders' ? (
-                      <BuildersLook b={b} />
-                    ) : (
-                      <TimelineLook b={b} />
-                    )}
-                  </>
-                )}
-              </section>
-              <aside className={`oz-tray${ask || new URL(location.href).searchParams.has('stop') ? ' first' : ''}`} aria-label={ask ? 'Move sheet' : STOP_WORD[z.stop]}>
-                {ask ? <Sheet b={b} /> : <Tray b={b} />}
-              </aside>
+              <div className="om-main">
+                {look ? <WorkControls m={m} f={f} p={place} look={look} by={by} v={v} /> : null}
+                {look === 'map' ? <WorkMap f={f} regions={regions} by={by} lens={m.lens} deep={m.zoom === 'epic'} picks={v.picks} zoomTo={zoomTo} tileHref={tileHref} /> : null}
+                {look === 'list' ? <WorkList f={f} p={place} rows={rows} by={by} lens={m.lens} v={v} yours={yours} zoomTo={zoomTo} /> : <BoardOf m={m} b={b} error={error} />}
+              </div>
+              {side ? (
+                <aside className={sheet || (tray && !picked) ? `oz-tray${sheet || m.stopped ? ' first' : ''}` : `om-tray${picked ? '' : ' idle'}`} aria-label={sheet ? 'Move sheet' : picked ? 'What starting them would do' : tray ? STOP_WORD[m.stop] : 'Lineup'}>
+                  {side}
+                </aside>
+              ) : null}
             </div>
-            {z.look === 'builders' ? (
+            {m.look === 'builders' ? (
               <section className="oz-day" aria-label="The day of runs">
                 <BuildersDay />
               </section>

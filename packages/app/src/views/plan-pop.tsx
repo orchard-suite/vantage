@@ -10,13 +10,19 @@
  */
 import { useState } from 'react';
 import type { BulkBar, NewPlan } from '../../../hub/src/web/work-bulk.ts';
-import type { ListRow } from '../../../hub/src/web/list/model.ts';
+import type { RowFact } from '../../../hub/src/tracking/row-facts.ts';
 import type { PlanChoice } from '../../../hub/src/tracking/plans.ts';
 
 /** A sprint's dates, each a day or empty; a plan with neither is undated. */
 export interface PlanDates {
   readonly start: string;
   readonly end: string;
+}
+
+/** A pick as the menu checks it: its key, and what keeps a plan from simply taking it. Its place in the plan it is in is said where it is known. */
+export interface PlanPick {
+  readonly key: string;
+  readonly fit?: Pick<RowFact, 'epic' | 'never'> & { readonly plan?: Pick<NonNullable<RowFact['plan']>, 'title' | 'state'> & Partial<Pick<NonNullable<RowFact['plan']>, 'place' | 'of'>> };
 }
 
 /** What the menu does with a pick it asks about: put it (or an epic's parts) in, or leave it as it is. */
@@ -33,12 +39,12 @@ function planLine(x: PlanChoice): string {
 }
 
 /** The picks the menu asks about, and what each sends by default. */
-function defaults(rows: readonly ListRow[]): Record<string, Choice> {
+function defaults(rows: readonly PlanPick[]): Record<string, Choice> {
   return Object.fromEntries(rows.flatMap((r) => (r.fit?.epic ? [[r.key, r.fit.epic.free.length ? 'in' : 'out']] : r.fit?.plan ? [[r.key, 'out']] : [])));
 }
 
 /** The keys a plan gets from the picks as chosen: an epic's free parts in its place, a planned item only when moved, a kind no plan holds never. */
-function planKeys(picked: readonly string[], rowOf: (key: string) => ListRow | undefined, chosen: Readonly<Record<string, Choice>>): string[] {
+function planKeys(picked: readonly string[], rowOf: (key: string) => PlanPick | undefined, chosen: Readonly<Record<string, Choice>>): string[] {
   const keys = picked.flatMap((k) => {
     const f = rowOf(k)?.fit;
     if (f?.never) return [];
@@ -63,7 +69,7 @@ function Seg({ value, set, opts }: { readonly value: Choice; readonly set: (c: C
 }
 
 /** One pick the menu asks about: what it is, what joining would do, and the choice. */
-function Ask({ r, value, set }: { readonly r: ListRow; readonly value: Choice; readonly set: (c: Choice) => void }) {
+function Ask({ r, value, set }: { readonly r: PlanPick; readonly value: Choice; readonly set: (c: Choice) => void }) {
   const f = r.fit!;
   if (f.never)
     return (
@@ -94,7 +100,7 @@ function Ask({ r, value, set }: { readonly r: ListRow; readonly value: Choice; r
       <p>
         <span className="wpc-long">
           <b>{`${r.key} is in ${pl.title}`}</b>
-          {` (${pl.place} of ${pl.of}, ${pl.state}). Adding it here takes it out of that plan.`}
+          {` (${pl.place ? `${pl.place} of ${pl.of}, ` : ''}${pl.state}). Adding it here takes it out of that plan.`}
         </span>
         <span className="wpc-short">
           <b>{`${r.key} is in ${pl.title}.`}</b> Adding it here takes it out.
@@ -131,7 +137,7 @@ function NewPlanForm({ at, n, busy, make }: { readonly at: NewPlan; readonly n: 
 }
 
 /** The Plan menu's body: the check, the open plans, a new plan, and the way out of any plan. */
-export function PlanPop({ b, picked, rowOf, busy, add, make, out }: { readonly b: BulkBar; readonly picked: readonly string[]; readonly rowOf: (key: string) => ListRow | undefined; readonly busy: boolean; readonly add: (plan: string, keys: readonly string[]) => void; readonly make: (at: NewPlan, title: string, dates: PlanDates, keys: readonly string[]) => void; readonly out: () => void }) {
+export function PlanPop({ b, picked, rowOf, busy, add, make, out }: { readonly b: BulkBar; readonly picked: readonly string[]; readonly rowOf: (key: string) => PlanPick | undefined; readonly busy: boolean; readonly add: (plan: string, keys: readonly string[]) => void; readonly make: (at: NewPlan, title: string, dates: PlanDates, keys: readonly string[]) => void; readonly out: () => void }) {
   const asked = picked.flatMap((k) => {
     const r = rowOf(k);
     return r?.fit ? [r] : [];

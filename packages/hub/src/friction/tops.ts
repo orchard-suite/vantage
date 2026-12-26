@@ -1,7 +1,7 @@
 /**
- * Friction on a piece of work (VAN-3180): the snags on each top item and
- * every item under it, by day in the hub's zone, kept in `top_days` so
- * Orchestrate's map reads rows and never counts (VAN-3123). A snag is a
+ * Friction on a piece of work (VAN-3180): the snags on each item, by day in
+ * the hub's zone, kept in `top_days` so Orchestrate's map and its List read
+ * rows and never count events (VAN-3123). A tile adds up its items' rows. A snag is a
  * question or a step asked on an item, a run's claim that ended unfinished,
  * or a run sent back. A pass keeps today and yesterday; an organization
  * with no days kept is kept from the first day the map shows.
@@ -15,7 +15,7 @@ import { noProving } from '../proving/org.ts';
 /** How many days of snags the map adds up. */
 export const TOP_DAYS = 30;
 
-/** Each top item's snags on each day from `from` on: the item itself, or the highest item above it. The events are found in the read model of people's events and read from the log by position (VAN-3122). */
+/** Each item's snags on each day from `from` on. The events are found in the read model of people's events and read from the log by position (VAN-3122). */
 async function snagsFrom(db: Db, orgId: string, from: Date): Promise<{ item_id: string; day: string; n: number }[]> {
   return db.query(
     `with asked as (select distinct position from ${askedRows('$1')} a where a.at >= $2),
@@ -30,8 +30,7 @@ async function snagsFrom(db: Db, orgId: string, from: Date): Promise<{ item_id: 
        select distinct on (r.id, e.item_id) e.item_id, coalesce(r.sent_back_at, r.last_at)
          from ran e join runs r on r.org_id = e.org_id and r.id = e.run
         where e.type = 'claimed' and r.sent_back is not null and coalesce(r.sent_back_at, r.last_at) >= $2)
-     select coalesce((select a.above_id from item_above a where a.item_id = s.item_id order by a.depth desc limit 1), s.item_id) as item_id,
-            to_char((s.at at time zone $3)::date, 'YYYY-MM-DD') as day, count(*)::int as n
+     select s.item_id, to_char((s.at at time zone $3)::date, 'YYYY-MM-DD') as day, count(*)::int as n
        from snag s group by 1, 2`,
     [orgId, from, timeZone()],
   );

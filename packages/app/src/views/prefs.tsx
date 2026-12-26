@@ -7,7 +7,7 @@
  * what everyone who never chose follows. Where the hub runs Sprout, the
  * reader writes the standing instructions their own Sprout follows, and
  * picks how Sprout's chat draws a conversation. Where
- * the reader starts, the Inbox, Today, and My work come first
+ * the reader starts, the Inbox, Today, and Orchestrate come first
  * (prefs-home.tsx).
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -25,7 +25,7 @@ import { StandingRow } from './prefs-standing.tsx';
 import { ModelRow, Tools } from './prefs-holds.tsx';
 import { Mark, Pick, Radios, useSaver, type Choice, type Saver } from './prefs-kit.tsx';
 import { CHAT_FOLDS_WORDS, CHAT_TOOLS_WORDS } from '../../../hub/src/sprout/chat-view.ts';
-import { Inbox, MineLens, Start, TodayWidgetsPref } from './prefs-home.tsx';
+import { Inbox, OrchestratePref, Start, TodayWidgetsPref } from './prefs-home.tsx';
 import { wearTheme } from '../frame/rail.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { useWrite, type Write } from '../lib/write.ts';
@@ -414,7 +414,7 @@ export function PrefsView({ view: m }: { readonly view: Prefs }) {
       <Start m={m} s={s} />
       <Inbox m={m} s={s} />
       <TodayWidgetsPref m={m} s={s} />
-      <MineLens m={m} s={s} />
+      <OrchestratePref m={m} s={s} />
       <Appearance m={m} s={s} w={w} />
       <Dates m={m} s={s} />
       <Keys m={m} s={s} />

@@ -10,10 +10,6 @@
  * A space's lineup card reads its sprints too: Now is the running
  * sprint's work, Next the first draft's, Later the backlog by priority,
  * each heading naming the sprint its rows come from.
- *
- * My work reads the same sprints (VAN-3211): each running one is a group
- * under Now, and each draft a group under Next, so an item shows once,
- * in the sprint that holds it.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -23,7 +19,7 @@ import { PRIORITIES } from '../tracking/plan-graph.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
 import { dayOf } from '../day.ts';
 import { itemUrl } from './work-views.ts';
-import { datesText, sprintRead } from './plan-page.ts';
+import { sprintRead } from './plan-page.ts';
 import type { SprintRow, WorkGroup } from './sprint-page.ts';
 
 /** How many running sprints Today and an Overview draw before the rest fold to Orchestrate. */
@@ -71,20 +67,6 @@ export interface LineupBand {
 
 /** A space's lineup from its sprints; absent while the space has no open sprint, when the card keeps its epics by horizon. */
 export type SprintLineup = readonly LineupBand[];
-
-/** A sprint as My work groups it: its facts in a line, and its open work by key, each with its group, its act, and its line. */
-export interface MineSprint {
-  readonly key: string;
-  readonly title: string;
-  readonly href: string;
-  readonly state: 'running' | 'draft';
-  /** Shop · Day 4 of 7 · Likely done Dec 26; or draft · Dec 23 to Jan 6 · 11 items · 9 start at once. */
-  readonly facts: string;
-  readonly you: number;
-  /** Every item it holds, shipped too: a sprint that holds none is a list of nothing yet, and My work leaves it out. */
-  readonly held: number;
-  readonly rows: readonly { readonly key: string; readonly title: string; readonly href: string; readonly group: WorkGroup; readonly act?: SprintRow['act']; readonly note?: string; readonly size?: string }[];
-}
 
 const PLAN = `from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where i.org_id = $1 and k.root = 'plan' and not ${ASIDE}`;
 const SAYS: Readonly<Record<WorkGroup, string>> = { you: 'needs you', building: 'building', ready: 'ready', waiting: 'waiting', shipped: 'shipped' };
@@ -164,46 +146,4 @@ export async function spaceSprints(ctx: AppContext, p: Principal, ws: { readonly
   );
   bands.push({ head: 'Later · the backlog, by priority', rows: later.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.slug, r.key), says: r.priority ?? 'no priority' })) });
   return { ...(running.length ? { lines: { lines, more: running.length - lines.length, orchestrate: `/w/${encodeURIComponent(ws.slug)}/orchestrate` } } : {}), lineup: bands };
-}
-
-/** The sprints My work groups by: each running or draft sprint the reader owns or has open work in, running first, each by its end day. */
-export async function mineSprints(ctx: AppContext, p: Principal, name: (slug: string) => string, today: string = dayOf()): Promise<MineSprint[]> {
-  const reach = await reachOf(ctx, p);
-  const vis = visibleWhere(reach, 3);
-  const plans = await ctx.dbRead.query<{ key: string; slug: string; class: string; start: string | null; end: string | null }>(
-    `select i.key, w.slug as slug, i.class, i.labels ->> 'start' as start, i.labels ->> 'end' as end ${PLAN} and i.class in ('in-progress', 'not-started') and ${vis.sql}
-        and ((i.owner_kind = 'user' and i.owner_id = $2)
-          or exists (select 1 from items x where x.plan_id = i.id and x.owner_kind = 'user' and x.owner_id = $2 and x.class not in ('done', 'parked')))
-      order by i.class = 'in-progress' desc, i.labels ->> 'end' nulls last, i.key`,
-    [p.orgId, p.userId, ...vis.params],
-  );
-  const out: MineSprint[] = [];
-  for (const x of plans) {
-    const f = await findItem(ctx, p, x.key, reach);
-    const read = await sprintRead(ctx, p, f, today);
-    const h = read.sprint.head;
-    const open = read.sprint.rows.filter((r) => r.group !== 'shipped');
-    const running = x.class === 'in-progress';
-    const facts = running
-      ? [name(x.slug), h.day, h.forecast[0]].filter(Boolean).join(' · ')
-      : (() => {
-          const cls = new Map(read.rows.map((r) => [r.key, r.class]));
-          const started = open.filter((r) => cls.get(r.key) === 'in-progress').length;
-          const shipped = h.counts.shipped;
-          const count = started && started === open.length ? `${open.length} open, already started` : `${open.length} ${open.length === 1 ? 'item' : 'items'}${started ? ` · ${started} already started` : ''}`;
-          const first = !started && read.graph.line ? read.graph.line.split(' · ')[0] : undefined;
-          return ['draft', x.start && x.end ? datesText(x.start, x.end, today) : 'no dates', count, first, shipped ? `${shipped} shipped without it` : undefined].filter(Boolean).join(' · ');
-        })();
-    out.push({
-      key: x.key,
-      title: f.item.title,
-      href: itemUrl(x.slug, x.key),
-      state: running ? 'running' : 'draft',
-      facts,
-      you: h.counts.you,
-      held: read.sprint.rows.length,
-      rows: open.map((r) => ({ key: r.key, title: r.title, href: r.url, group: r.group, ...(r.act ? { act: r.act } : {}), ...(r.note ? { note: r.note } : {}), ...(r.tee ? { size: r.tee } : {}) })),
-    });
-  }
-  return out;
 }

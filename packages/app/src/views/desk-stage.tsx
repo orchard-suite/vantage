@@ -17,7 +17,7 @@ import { WriteError } from '../kit/controls.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { typing } from '../lib/keys.ts';
-import { SnoozeMenu } from './snooze-menu.tsx';
+import { SnoozeMenu, snoozedUntil } from './snooze-menu.tsx';
 import { SproutPickLine } from './desk-sprout-pick.tsx';
 import { ItemQuestion } from './item-question.tsx';
 import { useEffect, useRef, useState } from 'react';
@@ -31,6 +31,7 @@ import { dock } from '../frame/dock-store.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Ago, AskerLine, DeskGlyph } from './desk-marks.tsx';
+import { StackCard } from './desk-stack.tsx';
 import { ItemFolds, StageBody } from './desk-stage-body.tsx';
 import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
 import { NeedFields, NeedLines, ready, SuggestionLines, suggestedNote, suggestedValues, WaitLines } from './desk-stage-needs.tsx';
@@ -271,7 +272,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
             <span className="lbl">{box.asks ? box.label : 'Add a note'}</span>
           </button>
         ) : null}
-        {snooze ? <SnoozeMenu item={r.key} choices={snooze} onDone={(until) => onDone(said(`Snoozed: out of your Inbox until ${until.charAt(0).toLowerCase()}${until.slice(1)}.`))} /> : null}
+        {snooze ? <SnoozeMenu items={[r.key]} choices={snooze} onDone={(until) => onDone(said(snoozedUntil(until)))} /> : null}
         {'end' in s && !(next.first && s.step) ? <AskButton about={{ item: r.key }} step={s.step} small /> : null}
         <a className="btn ghost sm" href={r.href}>
           <Icon name="out" size={13} />
@@ -312,7 +313,8 @@ function EffectsFold({ s }: { readonly s: Extract<StageView, { readonly end: unk
 export interface Said {
   readonly text: string;
   readonly href?: string;
-  readonly key: string;
+  /** The one item it was about; none when it answered for several. */
+  readonly key?: string;
   readonly keyHref?: string;
 }
 
@@ -322,7 +324,7 @@ export function SaidLine({ said, onClose }: { readonly said: Said; readonly onCl
     <p className="sg-said-line" role="status">
       <Icon name="check" size={14} />
       <span>
-        <KeyChip k={said.key} {...(said.keyHref ? { href: said.keyHref } : {})} /> {said.text}
+        {said.key ? <KeyChip k={said.key} {...(said.keyHref ? { href: said.keyHref } : {})} /> : null} {said.text}
         {said.href ? (
           <>
             {' '}
@@ -344,8 +346,9 @@ const EMPTY_ASK = 'Nothing waits on me. What should I work on next?';
 const EMPTY_SAYS = "Puts the question in Sprout's open conversation, for you to send.";
 
 /** The card for the open row, or the line that says all is clear, or that the row stopped waiting. */
-export function DeskStage({ at, onDone }: { readonly at: StageAt; readonly onDone: (said: Said) => void }) {
+export function DeskStage({ at, onDone, onEach, onOpen }: { readonly at: StageAt; readonly onDone: (said: Said) => void; /** One item of a stack was answered: its row leaves, and the card stays. */ readonly onEach: (row: string) => void; /** One item of a stack opens on a card of its own. */ readonly onOpen: (row: string) => void }) {
   if ('empty' in at) return <Clear gone={at.gone === true} />;
+  if ('stack' in at) return <StackCard key={at.stack.id} s={at.stack} at={at.at} to={at.to} of={at.of} snooze={at.snooze} onDone={onDone} onEach={onEach} onOpen={onOpen} />;
   return <Stage key={at.stage.row.id} s={at.stage} at={at.at} of={at.of} snooze={at.snooze} onDone={onDone} />;
 }
 

@@ -15,7 +15,8 @@ import { OPEN_ORDER } from '../tracking/order-measures.ts';
 import { isProposal, proposalAsk, type ProposalAsk } from '../tracking/proposal.ts';
 import { isInsight } from '../insights/insight.ts';
 import { listMentions, type MentionItem } from '../mentions.ts';
-import { deskQueue, type Desk, type DeskInput, type Question } from './queue.ts';
+import { deskQueue, firstWords, type Desk, type DeskInput, type PlanFacts, type Question } from './queue.ts';
+import { headOf } from '../tracking/question-shape.ts';
 import { weighRows } from './weight.ts';
 import { snoozeMine, snoozeParts } from './snoozed-view.ts';
 import { agentLabels } from '../auth/agents.ts';
@@ -27,26 +28,39 @@ import { placesIn, programNext, streamKinds } from '../tracking/next.ts';
 /** How long a mention stays on the Desk unanswered. */
 export const MENTION_DAYS = 7;
 
+/** The longest a step's title reads on its row. */
+const HEAD_MAX = 120;
+
 /** The most rows each check list reads. */
 const CHECK_PAGE = 20;
 
-/** The keys among these whose kind is a proposal, an insight, or a task, and what each proposal asks of its approver. */
-async function formKeys(ctx: AppContext, orgId: string, keys: readonly string[]): Promise<{ proposals: Set<string>; insights: Set<string>; tasks: Set<string>; proposalAsks: Map<string, ProposalAsk> }> {
+/** The keys among these whose kind is a proposal, an insight, or a task, and what each proposal asks of its approver, and the sprints among them with their days and what shipped. */
+async function formKeys(ctx: AppContext, orgId: string, keys: readonly string[]): Promise<{ proposals: Set<string>; insights: Set<string>; tasks: Set<string>; proposalAsks: Map<string, ProposalAsk>; plans: Map<string, PlanFacts> }> {
   const proposals = new Set<string>();
   const insights = new Set<string>();
   const tasks = new Set<string>();
+  const sprints: string[] = [];
   const rows = keys.length ? await ctx.dbRead.query<{ key: string; definition: KindDef }>('select i.key, k.definition from item_rows i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])', [orgId, [...keys]]) : [];
   for (const r of rows) {
     if (isProposal(r.definition)) proposals.add(r.key);
     else if (isInsight(r.definition)) insights.add(r.key);
     else if (rootOf(r.definition) === 'task') tasks.add(r.key);
+    else if (rootOf(r.definition) === 'plan') sprints.push(r.key);
   }
   const bodies = proposals.size ? await ctx.dbRead.query<{ key: string; text: string }>('select i.key, b.text from item_rows i join item_bodies b on b.id = i.body_id where i.org_id = $1 and i.key = any($2::text[])', [orgId, [...proposals]]) : [];
   const proposalAsks = new Map(bodies.flatMap((b) => {
     const a = proposalAsk(b.text);
     return a ? [[b.key, a] as const] : [];
   }));
-  return { proposals, insights, tasks, proposalAsks };
+  const planned = sprints.length
+    ? await ctx.dbRead.query<{ key: string; start: string | null; end: string | null; items: number; shipped: number }>(
+        `select i.key, i.labels ->> 'start' as start, i.labels ->> 'end' as end, count(x.id)::int as items, count(x.id) filter (where x.class = 'done')::int as shipped
+           from item_rows i left join items x on x.plan_id = i.id where i.org_id = $1 and i.key = any($2::text[]) group by i.id, i.key, i.labels`,
+        [orgId, sprints],
+      )
+    : [];
+  const plans = new Map(planned.map((r) => [r.key, { ...(r.start ? { start: r.start } : {}), ...(r.end ? { end: r.end } : {}), items: r.items, shipped: r.shipped }]));
+  return { proposals, insights, tasks, proposalAsks, plans };
 }
 
 /**
@@ -121,7 +135,9 @@ export async function questionsOf(ctx: AppContext, p: Pick<Principal, 'orgId' | 
     const person = q.by ? persons.get(q.by) : undefined;
     const by: Question['by'] = agent ? { kind: 'agent', name: agent, live: working } : person ? { kind: 'person', name: person } : { kind: 'hub' };
     const choices = q.choices?.length ?? q.options?.length ?? 0;
-    out.set(key, { text: q.text, by, working, ...(q.step ? { step: true as const } : {}), ...(choices ? { choices } : {}) });
+    const head = q.step ? firstWords(headOf(q.text), HEAD_MAX) : q.header;
+    const labels = q.multi ? undefined : (q.choices?.map((c) => c.label) ?? q.options);
+    out.set(key, { text: q.text, by, working, ...(q.step ? { step: true as const } : {}), ...(choices ? { choices } : {}), ...(head ? { head } : {}), ...(labels?.length ? { labels } : {}) });
   }
   return out;
 }
@@ -159,7 +175,7 @@ async function holdingRulings(ctx: AppContext, p: Principal, m: Mine): Promise<M
 /** What the reader's Desk is folded from, with the work it reads. With elsewhere false, only what the hub holds. */
 export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly elsewhere?: boolean } = {}): Promise<{ parts: DeskParts; mine: Mine }> {
   const m = await mine(ctx, p, undefined, { ...opts, asks: ASKS_PAGE });
-  const [{ proposals, insights, tasks, proposalAsks }, mentions, orphan, freed, gates] = await Promise.all([
+  const [{ proposals, insights, tasks, proposalAsks, plans }, mentions, orphan, freed, gates] = await Promise.all([
     formKeys(ctx, p.orgId, m.waiting.rows.map((r) => r.key)),
     unansweredMentions(ctx, p),
     find(ctx, p, { owner: 'me', fact: 'orphan', limit: CHECK_PAGE }),
@@ -169,7 +185,7 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
   const keys = [...new Set([...m.waiting.rows, ...m.start.rows, ...orphan.rows, ...freed, ...m.stopped.rows, ...m.due.rows, ...m.waiting.insights.map((g) => g.first)].map((r) => r.key))];
   const [weights, questions, stepped, carried, held] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), steppedOrders(ctx, p, [...m.waiting.rows, ...m.stopped.rows], m.waiting.rows), carriedGoals(ctx, p, m.stopped.rows), holdingRulings(ctx, p, m)]);
-  return { parts: { proposals, proposalAsks, insights, tasks, stepped, carried, mentions, orphan: orphan.rows, freed, weights, questions, gates, holds: held }, mine: m };
+  return { parts: { proposals, proposalAsks, insights, tasks, stepped, carried, mentions, orphan: orphan.rows, freed, weights, questions, plans, gates, holds: held }, mine: m };
 }
 
 /** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */

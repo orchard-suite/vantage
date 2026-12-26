@@ -10,7 +10,8 @@ import { link, move, put } from './write.ts';
 import { claim } from './work.ts';
 import { planProgram, type PlanItem, type PlanRun } from './schedule-plan.ts';
 import { builderCount, runOf, type ScheduleData, type Starting } from '@vantage/layout';
-import { withStarts } from '../../../app/src/lib/started.ts';
+import type { OrchestratePage } from '../web/orchestrate-zoom.ts';
+import { orchestrateWith } from '../../../app/src/lib/started.ts';
 
 const NOW = Date.parse('2026-12-01T12:00:00.000Z');
 const ago = (m: number): string => new Date(NOW - m * 60_000).toISOString();
@@ -107,12 +108,15 @@ describe('the plan of one program', () => {
     const after = planProgram({ ...base, items: items.map((i) => (i.key === 'SW-2' ? { ...i, starting, startedIn: 'o1' } : i)), orders });
     const drawn = (p: typeof before): unknown => [p.lanes.map((l) => [l.id, l.kind, l.cards, l.starting?.on]), p.cards['SW-2']!.starting, p.cards['SW-2']!.lane, builderCount({ programs: [p] } as unknown as ScheduleData).working, p.folded];
     expect(drawn(after)).toEqual([[['run:r1', 'order', ['SW-1'], undefined], ['start:SW-2', 'order', ['SW-2'], 'laptop-1'], ['slot:0', 'free', [], undefined]], starting, 'start:SW-2', 2, false]);
-    const board = withStarts({ schedule: { programs: [before] } as unknown as ScheduleData, house: { at: 1, of: 3 } }, { 'SW-2': starting });
-    expect([drawn(board.schedule.programs[0]!), board.house.at]).toEqual([drawn(after), 2]);
+    const page = { work: { rows: [{ key: 'SW-2', state: 'ready', freed: true }] }, board: { schedule: { programs: [before] } }, house: { at: 1, of: 3 } } as unknown as OrchestratePage;
+    const board = orchestrateWith(page, { 'SW-2': starting });
+    // The map's tile and the List's row take the press with the schedule, and the house counts the builder.
+    expect([drawn(board.board!.schedule.programs[0]!), board.house.at, board.work.rows[0]!.state, board.work.rows[0]!.freed]).toEqual([drawn(after), 2, 'building', undefined]);
     // One in line opens no lane and takes no slot.
     const line: Starting = { step: 'line', why: 'builders', place: 1 };
-    const held = withStarts({ schedule: { programs: [before] } as unknown as ScheduleData, house: { at: 1, of: 3 } }, { 'SW-2': line });
-    expect([held.schedule.programs[0]!.lanes, held.house.at, held.schedule.programs[0]!.cards['SW-2']!.starting]).toEqual([before.lanes, 1, line]);
+    const held = orchestrateWith(page, { 'SW-2': line });
+    const p = held.board!.schedule.programs[0]!;
+    expect([p.lanes, held.house.at, p.cards['SW-2']!.starting, held.work.rows[0]!.state]).toEqual([before.lanes, 1, line, 'waiting']);
   });
 
   test('a program with no builder folds, and its slots up to its cap stand free', () => {

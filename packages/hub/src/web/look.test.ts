@@ -136,6 +136,15 @@ function secondLines(sheets: readonly [string, string][]): string[] {
 }
 
 describe('the hub sheet', () => {
+  test('a brace too many drops the rule after it, with no error to see', () => {
+    const over = allSheets().flatMap(([f, css]) => {
+      let depth = 0;
+      for (const ch of css) if (ch === '{') depth++; else if (ch === '}' && --depth < 0) return [f];
+      return depth ? [f] : [];
+    });
+    expect(over).toEqual([]);
+  });
+
   test('never adds another file\'s part name to a part', () => {
     const bare = new Map<string, string>();
     const adds: [string, string, string][] = [];

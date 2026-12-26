@@ -1,4 +1,4 @@
-/** The Desk is two lists from the one fold its card reads (ORC-4026 point 6, VANR-398): the reader's move, and what they wait on with who holds it. */
+/** The Desk is read from the one fold an item's card reads (ORC-4026 point 6, VANR-398): what is the reader's move there is their move here. */
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { findItem } from '../tracking/access.ts';
@@ -28,7 +28,7 @@ const shop = world(async (t) => {
 });
 
 describe("the Inbox and an item's next turn", () => {
-  test("the Inbox holds an item on the reader's move exactly when the card's fold names them, and lists the rest as waits with who holds each", async () => {
+  test("the Inbox holds an item on the reader's move exactly when the card's fold names them", async () => {
     const t = await shop();
     const { ada } = t.made;
     const { desk, mine } = await readDesk(t.ctx, ada, (s) => s);
@@ -42,10 +42,6 @@ describe("the Inbox and an item's next turn", () => {
     // Approved work nobody holds is the reader's to start: their move, though no ask, so the badge leaves it out.
     expect(desk.rows.filter((r) => r.key.startsWith('ADA-')).map((r) => [r.key, r.lane])).toEqual([['ADA-1', 'start']]);
     expect(desk.counts).toMatchObject({ all: 0, start: 1 });
-    expect(desk.waits?.rows.map((r) => [r.key, r.holder.name, r.holder.line]).sort()).toEqual([
-      ['ADA-2', 'the hub', 'the items it waits on: ADA-1'],
-      ['ADA-3', 'your agents', 'the agents it is delegated to, to start it'],
-    ]);
     // It offers its start, never a reshape.
     expect(mine.waiting.why['ADA-1']).toEqual([START_IT]);
     const stage = await stageOf(t.ctx, ada, desk.rows.find((r) => r.key === 'ADA-1')!, mine, []);

@@ -15,8 +15,12 @@ import { spaceName } from './library.ts';
 import { unansweredMentions } from '../desk/read.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, LANES, type Desk, type DeskRow, type Lane } from '../desk/queue.ts';
+import { isAsk } from '../desk/words.ts';
 import { upkeepBatches } from '../desk/upkeep.ts';
-import { aheadOf } from './inbox-ahead.ts';
+import { lineId, linesOf, lineSize, type Line } from '../desk/stack.ts';
+import { stackView } from './desk-stack.ts';
+import { WORK_LIST } from './orchestrate-work-model.ts';
+import { openWork } from './orchestrate-work.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
 import { stageOf } from '../desk/stage.ts';
 import { sproutPickOf } from '../sprout/desk-read.ts';
@@ -39,9 +43,12 @@ export function tabOf(asked: string | undefined): { readonly tab: InboxTab; read
   if (tab) return { tab };
   if (asked === 'mentioned') return { tab: 'updates' };
   if (asked === 'check') return { tab: 'upkeep' };
-  const lane = LANES.find((l) => l === asked);
+  const lane = LANES.find((l) => l === asked && isAsk(l));
   return lane ? { tab: 'needs', lane } : { tab: 'needs' };
 }
+
+/** An old Inbox address of work that asks nothing (what to start, what the reader waits on): the List holds it now. */
+export const leftInbox = (tab: string | undefined, lane: string | undefined): boolean => tab === 'waits' || tab === 'start' || lane === 'start';
 
 /** How long a notice stays on the Desk. */
 const TOLD_DAYS = 7;
@@ -70,16 +77,29 @@ export function toldOf(rows: readonly NotificationRow[], now: number): Told[] {
   }));
 }
 
+/** The space a row about one item sits in. */
+function spaceOf(row: DeskRow, workspaces: readonly AccessibleWorkspace[]): AccessibleWorkspace | undefined {
+  const slug = ITEM_FORMS.has(row.form) ? /^\/w\/([^/]+)\/work\//.exec(row.keyHref)?.[1] : undefined;
+  return slug ? workspaces.find((w) => w.slug === decodeURIComponent(slug)) : undefined;
+}
+
 /** A row's stage, or the line that says it stopped waiting. */
-async function stageAt(ctx: AppContext, p: Principal, desk: Desk, m: Mine, list: readonly DeskRow[], row: DeskRow | undefined, workspaces: readonly AccessibleWorkspace[]): Promise<StageAt> {
-  if (!row) return { empty: true, gone: false };
+async function stageAt(ctx: AppContext, p: Principal, desk: Desk, m: Mine, lines: readonly Line[], line: Line | undefined, workspaces: readonly AccessibleWorkspace[]): Promise<StageAt> {
+  if (!line) return { empty: true, gone: false };
+  const list = lines.flatMap((l): readonly DeskRow[] => (l.stack ? l.stack.rows : [l.row]));
+  if (line.stack) {
+    const at = list.indexOf(line.stack.rows[0]!) + 1;
+    const offered = [...new Set(line.stack.rows.flatMap((r) => spaceOf(r, workspaces)?.id ?? []))].map((id) => choicesOf(workspaces.find((w) => w.id === id)!.settings).map((c) => c.label));
+    const snooze = (offered[0] ?? []).filter((c) => offered.every((o) => o.includes(c)));
+    return { stack: await stackView(ctx, p, line.stack), at, to: at + lineSize(line) - 1, of: list.length, snooze };
+  }
+  const { row } = line;
   try {
     const mentions = row.form === 'mention' ? await unansweredMentions(ctx, p) : [];
     const stage = await stageOf(ctx, p, row, m, mentions);
     const sprout = await sproutPickOf(ctx, p, stage);
     // A row about one item snoozes it with the choices of the item's workspace (VAN-3141).
-    const slug = ITEM_FORMS.has(row.form) ? /^\/w\/([^/]+)\/work\//.exec(row.keyHref)?.[1] : undefined;
-    const ws = slug ? workspaces.find((w) => w.slug === decodeURIComponent(slug)) : undefined;
+    const ws = spaceOf(row, workspaces);
     return { stage: { ...stageView(stage), ...(sprout ? { sprout } : {}) }, at: list.indexOf(row) + 1 || 1, of: list.length || desk.rows.length, ...(ws ? { snooze: choicesOf(ws.settings).map((c) => c.label) } : {}) };
   } catch (err) {
     // A thing that moved since the queue was read, or that the reader may no longer see, stopped waiting on them.
@@ -116,14 +136,17 @@ async function opened(ctx: AppContext, p: Principal, i: DeskAsk, admins: Promise
   const named = tabOf(i.tab ?? (i.part ? 'updates' : undefined));
   // Only an admin has the Admin lane; anyone else who asks for it reads their asks.
   const tab = named.tab === 'admin' && !admin ? 'needs' : named.tab;
-  const lane = named.lane ?? (tab === 'needs' ? LANES.find((l) => l !== 'check' && l === i.lane) : undefined);
-  const list = rowsOf(desk, tab, lane);
+  const lane = named.lane ?? (tab === 'needs' ? LANES.find((l) => isAsk(l) && l === i.lane) : undefined);
+  const list = linesOf(rowsOf(desk, tab, lane));
   // An open row that left the queue still asks for its stage, which says it no longer waits.
-  const asked = i.open ? [...desk.rows, ...desk.mentioned].find((r) => r.id === i.open) : undefined;
+  const stack = i.open ? linesOf(rowsOf(desk, 'needs')).find((l) => lineId(l) === i.open) : undefined;
+  const asked = i.open && !stack ? [...desk.rows, ...desk.mentioned].find((r) => r.id === i.open) : undefined;
+  const open: Line | undefined = stack ?? (asked ? { row: asked } : undefined);
   // Updates and Snoozed open no card of their own: what happened shows until the reader opens a mention.
-  const row = asked ?? (i.open || tab === 'updates' || tab === 'snoozed' || tab === 'admin' || tab === 'waits' ? undefined : list[0]);
-  const among = asked?.plain ? rowsOf(desk, 'updates') : asked ? rowsOf(desk, asked.lane === 'check' ? 'upkeep' : 'needs') : list;
-  const stage = (): Promise<StageAt> => (i.open && !asked ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, row, i.workspaces));
+  const line = open ?? (i.open || tab === 'updates' || tab === 'snoozed' || tab === 'admin' ? undefined : list[0]);
+  const among = asked?.plain ? linesOf(rowsOf(desk, 'updates')) : open ? linesOf(rowsOf(desk, asked?.lane === 'check' ? 'upkeep' : 'needs')) : list;
+  const stage = (): Promise<StageAt> => (i.open && !open ? Promise.resolve<StageAt>({ empty: true, gone: true }) : stageAt(ctx, p, desk, mine, among, line, i.workspaces));
+  const row = line ? lineId(line) : undefined;
   return { desk, mine, tab, lane, row, stage };
 }
 
@@ -135,27 +158,28 @@ async function opened(ctx: AppContext, p: Principal, i: DeskAsk, admins: Promise
 export async function deskCard(ctx: AppContext, p: Principal, i: DeskAsk): Promise<DeskCard> {
   // The Admin lane opens no card, so a card never waits on the admin's asks.
   const o = await opened(ctx, p, i, Promise.resolve(true));
-  return { ...(o.row ? { open: o.row.id } : {}), stage: await o.stage() };
+  return { ...(o.row ? { open: o.row } : {}), stage: await o.stage() };
 }
 
 /** The Inbox; one that holds nothing says what would be here (VAN-5066). */
 export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Promise<DeskModel> {
   const asks = adminAsks(ctx, p);
   const [admin, { desk, mine, tab, lane, row, stage: stageNow }] = await Promise.all([asks, opened(ctx, p, i, asks.then((a) => !!a))]);
-  const [stage, told, runs, jobRuns, acts] = await Promise.all([stageNow(), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
+  const [stage, work, told, runs, jobRuns, acts] = await Promise.all([stageNow(), openWork(ctx, p, i.workspaces), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
   const delivered = await deliveriesOf(ctx, p, jobRuns);
   const [shipped, timeline] = await Promise.all([shippedLately(ctx, p), timelineOf(ctx, p, { runs: jobRuns, acts, delivered })]);
   const floor = floorGroups(runs);
-  ctx.log.debug('desk.render', { userId: p.userId, rows: desk.rows.length, tab, open: row?.id ?? null });
+  ctx.log.debug('desk.render', { userId: p.userId, rows: desk.rows.length, tab, open: row ?? null });
   return {
     desk,
     tab,
     ...(lane ? { lane } : {}),
     view: INBOX_VIEWS.find((v) => v === i.asView) ?? i.view,
-    upkeep: upkeepBatches(desk.rows),
+    // What came free is started from the List (VAN-5044 point 4).
+    upkeep: upkeepBatches(desk.rows).filter((b) => b.form !== 'freed'),
     ...(admin ? { admin } : {}),
-    ahead: aheadOf(desk, mine),
-    ...(row ? { open: row.id } : {}),
+    work: { n: work, href: WORK_LIST },
+    ...(row ? { open: row } : {}),
     stage,
     told: toldOf(told, Date.now()),
     ...(mine.load.open ? { load: { text: loadText(mine.load), over: mine.load.over } } : {}),

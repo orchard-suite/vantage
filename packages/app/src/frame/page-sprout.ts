@@ -55,7 +55,6 @@ export const DECLARATIONS: Declarations = {
   },
   today: (v) => ({ things: [{ kind: 'today', title: 'Today' }, ...todayAsks(v).map((a): PageThing => ({ kind: 'card', title: a.row.title, address: a.row.key }))].slice(0, 12), acts: READS }),
   dashboard: (v) => ({ things: [{ kind: 'dashboard', title: v.board.name, address: `${v.board.workspace}/dashboards/${v.board.slug}` }, ...v.board.widgets.flatMap((w): PageThing[] => (w.kind === 'item' && w.ref ? [{ kind: 'item', title: w.ref, address: w.ref }] : []))].slice(0, 12), acts: READS }),
-  mine: (v) => ({ things: [{ kind: 'my work', title: 'My work' }, ...v.list.source.rows.slice(0, 10).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key }))], acts: READS }),
   doc: (v, title) => ({ things: [{ kind: 'diagram', title, address: v.file }], acts: READS }),
   text: (v) => ({ things: [{ kind: 'document page', title: v.title, address: v.ref }], acts: READS }),
   record: (v) => ({ things: [{ kind: 'record', title: v.title, address: v.ref }], acts: READS }),
@@ -74,7 +73,13 @@ export const DECLARATIONS: Declarations = {
   approval: page('approval'),
   plan: page('plan'),
   parts: page('parts'),
-  map: page('map'),
+  map: (v) => {
+    const { work, lane, item, filter } = v.zoom;
+    // What asks the reader comes first, then the epics in view.
+    const asks = work.rows.filter((r) => r.state === 'you').slice(0, 5).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key }));
+    const tops = work.epics.filter((e) => !lane || e.lane === lane).slice(0, 6).map((e): PageThing => ({ kind: 'epic', title: e.title, address: e.key }));
+    return { things: [{ kind: 'map', title: v.title }, ...(item ? [{ kind: 'item', title: item.title, address: item.key }] : []), ...asks, ...tops].slice(0, 12), acts: ['go', 'panel', 'filter'], filters: filter.clear ? { 'Clear filters': filter.clear } : {} };
+  },
   goals: page('goals'),
   // The place by the cut and year it shows, then its first goals the reader may open.
   'goals-place': (v) => {

@@ -100,7 +100,9 @@ export const SURFACES: readonly Surface[] = [
   { id: 'day', name: 'The timeline alone', who: 'person', routes: ['GET /api/v1/day'], steps: (s) => [[get(`/api/v1/day?sources=all&day=${s.day}`)]] },
   { id: 'frame', name: 'The frame: rail, spaces, and counts', who: 'person', routes: ['GET /api/app/frame'], steps: () => [[get('/api/app/frame')]] },
   { id: 'inbox', name: 'Inbox', who: 'person', routes: ['GET /inbox'], steps: () => [[page('/inbox')]] },
-  { id: 'mine', name: 'My work', who: 'person', routes: ['GET /mine'], steps: () => [[page('/mine')]] },
+  { id: 'mine', name: "Orchestrate's List", who: 'person', routes: ['GET /orchestrate'], steps: () => [[page('/orchestrate?look=list')]] },
+  // The map draws from the page; the epic lines under it read the board after.
+  { id: 'map', name: "Orchestrate's map, with its epic lines", who: 'person', routes: ['GET /orchestrate', 'GET /api/v1/orchestrate/board'], steps: () => [[page('/orchestrate?look=epics')], [get('/api/v1/orchestrate/board')]] },
   { id: 'space', name: "A space's overview", who: 'person', routes: ['GET /w/:workspace'], steps: (s) => [[page(`/w/${s.workspace}`)]] },
   { id: 'board', name: "A space's work board", who: 'person', routes: [], steps: (s) => [[page(`/w/${s.workspace}?tab=work`)]] },
   { id: 'journal', name: "A space's journal", who: 'person', routes: ['GET /api/v1/workspaces/:workspace/journal/:day'], steps: (s) => [[page(`/w/${s.journal}?tab=journal`)]] },

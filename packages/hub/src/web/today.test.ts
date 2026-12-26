@@ -57,7 +57,7 @@ describe('Today', () => {
     const call = caller(t);
     const outside = { ...t.made.ada, 'sec-fetch-site': 'none' };
     expect((await t.app.request('/', { headers: outside })).status).toBe(200);
-    for (const [page, to] of [['inbox', '/inbox'], ['mine', '/mine'], ['space:shop', '/w/shop']]) {
+    for (const [page, to] of [['inbox', '/inbox'], ['mine', '/orchestrate?look=list'], ['space:shop', '/w/shop']]) {
       await call(t.made.ada, 'PUT', '/me/prefs', { 'start.page': page });
       const r = await t.app.request('/', { headers: outside });
       expect([page, r.headers.get('location')]).toEqual([page, to]);

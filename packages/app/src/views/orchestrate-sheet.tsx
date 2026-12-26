@@ -376,7 +376,10 @@ export function SheetAt({ board, ask, close }: { readonly board: string; readonl
     const c = new AbortController();
     setB(null);
     fetchPage(board, c.signal)
-      .then((f) => setB(f.kind === 'page' && f.model.view.kind === 'map' ? boardOf(f.model.view.zoom) : 'none'))
+      .then((f) => {
+        const zoom = f.kind === 'page' && f.model.view.kind === 'map' ? f.model.view.zoom : undefined;
+        setB(zoom?.board ? boardOf({ ...zoom, ...zoom.board }) : 'none');
+      })
       .catch(() => void (c.signal.aborted || setB('none')));
     return () => c.abort();
   }, [board]);

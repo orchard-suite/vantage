@@ -279,7 +279,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     ...(author && state !== 'closed' ? { again: true as const } : {}),
     moves,
     edit: `${itemUrl(space.slug, item.key)}?as=item`,
-    board: `/w/${encodeURIComponent(space.slug)}/orchestrate?at=${encodeURIComponent(item.key)}`,
+    board: `/w/${encodeURIComponent(space.slug)}/orchestrate?look=epics&at=${encodeURIComponent(item.key)}`,
     ...(adds ? { adds: adds.address } : {}),
     fills: author && (state === 'draft' || (state === 'running' && own)),
     backlog: { total: count?.n ?? 0, rows: await rowsOf(ctx, p, backlog, backlogNeeds) },

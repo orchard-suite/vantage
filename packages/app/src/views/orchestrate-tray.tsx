@@ -9,6 +9,7 @@
  */
 import { WriteError } from '../kit/controls.tsx';
 import { useState, type ReactNode } from 'react';
+import { LANE_WORD } from '../../../hub/src/desk/words.ts';
 import type { ZoomRow } from '../../../hub/src/web/orchestrate-zoom.ts';
 import type { ShelfRow } from '../../../hub/src/tracking/zoom-read.ts';
 import { send } from '../lib/api.ts';
@@ -291,31 +292,30 @@ function Plan({ b }: { readonly b: Board }) {
   );
 }
 
-const ACT_WORD: Readonly<Record<string, string>> = { answer: 'question', review: 'review', approve: 'approval', rule: 'ruling', apply: 'apply', start: 'start', nudge: 'looks stuck' };
+const ACT_WORD: Readonly<Record<string, string>> = { start: 'start', nudge: 'looks stuck' };
 
+/** What waits on the reader, as their Inbox counts and orders it, then the work ready to start and the builders that look stuck. */
 function Run({ b }: { readonly b: Board }) {
-  const moves = b.m.schedule.moves;
-  const gates = asksOf(moves);
-  const starts = moves.filter((x) => x.act === 'start');
-  const nudges = moves.filter((x) => x.act === 'nudge');
+  const { work, schedule, lane } = b.m;
+  const asks = work.rows.filter((r) => r.state === 'you' && (!lane || r.lane === lane)).sort((x, y) => (x.rank ?? 1e6) - (y.rank ?? 1e6));
+  const says = new Map(asksOf(schedule.moves).map((x) => [x.key, x.says]));
+  const starts = schedule.moves.filter((x) => x.act === 'start');
+  const nudges = schedule.moves.filter((x) => x.act === 'nudge');
   return (
     <>
       <h3>
-        Your move <span>{gates.length || ''}</span>
+        Your move <span>{asks.length || ''}</span>
       </h3>
-      {moves.length ? null : <p>Nothing waits on your move. Questions, reviews, approvals, rulings, applies, and builders that look stuck show here.</p>}
-      {gates.map((x, i) => (
-        <Tr key={`${x.key}-${x.act}`} t={x.title} sub={ACT_WORD[x.act]} f={x.says} fcls="you" on={i === 0}>
-          <GateBtn move={x} primary={i === 0} />
+      {asks.length || starts.length || nudges.length ? null : <p>Nothing waits on your move. Questions, reviews, approvals, rulings, applies, and builders that look stuck show here.</p>}
+      {asks.map((r, i) => (
+        <Tr key={`${r.key}-${r.off ? 'ask' : 'item'}`} t={r.title} sub={laneName(b, r.lane)} f={says.get(r.key)} fcls="you" on={i === 0}>
+          <a className={`btn${i ? '' : ' primary'}`} href={r.href}>
+            {r.ask ? LANE_WORD[r.ask] : 'Open'}
+          </a>
         </Tr>
       ))}
-      {starts.map((x) => (
-        <Tr key={`${x.key}-start`} t={x.title} sub={ACT_WORD.start} f={x.says}>
-          <GateBtn move={x} primary={false} />
-        </Tr>
-      ))}
-      {nudges.map((x) => (
-        <Tr key={`${x.key}-nudge`} t={x.title} sub={ACT_WORD.nudge} f={x.says}>
+      {[...starts, ...nudges].map((x) => (
+        <Tr key={`${x.key}-${x.act}`} t={x.title} sub={ACT_WORD[x.act]} f={x.says}>
           <GateBtn move={x} primary={false} />
         </Tr>
       ))}
