@@ -57,6 +57,23 @@ describe("the hub's side of the host contract", () => {
     expect(send.command.words).toContain('- Which do you pick? LIME\n\nThe green one.');
   });
 
+  test('a question the person answers in the host window closes its card in Vantage, so a second answer there never stops the turn', async () => {
+    const b = await byHand(['answer']);
+    const turn = await b.begin('Which do I pick?');
+    const questions = [{ question: 'Which do you pick?', header: 'Pick', options: [{ label: 'FIG', description: '' }, { label: 'LIME', description: '' }], multiSelect: false }];
+    const said = 'Your questions have been answered: "Which do you pick?"="LIME". You can now continue.';
+    // One card ends in a later batch than it was drawn, the other in the same batch.
+    await b.up(b.started(1, turn), b.event(2, { kind: 'tool.started', turn, call: 'ask_1', name: 'AskUserQuestion', input: { questions } }));
+    await until(() => b.h.events(b.c.id), (e) => e.some((x) => x.kind === 'ask'));
+    await b.up(b.event(3, { kind: 'tool.ended', call: 'ask_1', output: said, error: false }));
+    await b.up(b.event(4, { kind: 'tool.started', turn, call: 'ask_2', name: 'AskUserQuestion', input: { questions } }), b.event(5, { kind: 'tool.ended', call: 'ask_2', output: 'Interrupted.', error: true }));
+    const events = await until(() => b.h.events(b.c.id), (e) => e.filter((x) => x.kind === 'ask.answered').length === 2);
+    expect(events.filter((x) => x.kind === 'ask.answered')).toMatchObject([{ ask: 'ask_1', answer: { answers: { 'Which do you pick?': 'LIME' } } }, { ask: 'ask_2', answer: { note: expect.stringContaining('no answer') } }]);
+    expect(events.at(-1)).toMatchObject({ kind: 'state', state: 'working' });
+    expect((await b.h.call(ANA, `/api/sprout/conversations/${b.c.id}/send`, 'POST', { type: 'answer', ask: 'ask_1', answer: { answers: { 'Which do you pick?': 'FIG' } } })).status).toBe(409);
+    expect(await b.verbs()).not.toContain('interrupt');
+  });
+
   test('a send the host refuses as busy waits, and goes again when the turn the agent began itself ends', async () => {
     const b = await byHand();
     await b.h.say(ANA, b.c.id, 'first');
