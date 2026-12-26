@@ -337,48 +337,84 @@ delegation job says to:
 1. `vantage_outline <PREFIX>#sweep`: how many pages the order holds,
    the open conflicts, and the pairs ruled not a conflict. Never file
    one of those pairs again.
-2. Read every page before you compare anything: `vantage_read
-   <PREFIX>#sweep`, then `<PREFIX>#sweep.2` and on, one page per call,
-   as each names the next. The order is every accepted record, oldest
-   first, each with what it decides and the records it names. Keep it
-   all in view; never boil it down to notes, because a clash hides in
-   one sentence.
-3. Then fold it one page at a time, oldest first: one turn per page,
-   never the whole registry in one answer. For each record on the page,
-   ask which passage of an earlier record, on this page or any before
-   it, is no longer true once it holds: it changes, narrows, widens,
+2. Read the order one page per call, oldest first: `vantage_read
+   <PREFIX>#sweep`, then `<PREFIX>#sweep.2` and on. The order is every
+   accepted record, each with what it decides and the records it names;
+   each page ends with its step and the read that goes on. Fold each
+   page in the answer right after you read it: one turn per page, never
+   the whole registry in one answer, because a page at a time finds what
+   one long look skips. Keep every page in view; never boil it down to
+   notes, because a clash hides in one sentence. For each record on the
+   page, which passage of an earlier record, on this page or any before
+   it, is no longer true once it holds? It changes, narrows, widens,
    renames, retires, or reorders it, or adds a case the earlier passage
-   says cannot exist. Count it even when the newer record names the
-   older one, if the older one's own words still say the old thing.
-   Look through every lens for each record:
+   says cannot exist.
+3. Look through every lens:
    - **Changes in place.** A record it changed: do the older one's own
      words still say what the change replaced?
-   - **Absolute words.** An earlier "never", "only", "no", "nothing",
-     "always", "every", "first", "by default": does this record break
-     it?
-   - **What the system does itself.** An earlier record that says what
-     never leaves the system, never calls out, or never runs on its own:
-     does this record make it send, call, or run that?
-   - **Orders, defaults, and counts.** An earlier record that gives the
-     same things a different order ("X first, then Y"), default, or
-     number.
+   - **Absolute words.** A "never", "only", "no", "nothing", "always",
+     "every", "first", "by default" that another record breaks.
+   - **What the system does itself.** A record that says what never
+     leaves the system, never calls out, never runs on its own, or
+     never reads meaning into a value: does another make it send, call,
+     run, or act on that meaning?
+   - **Orders, defaults, and counts.** Two records that give the same
+     things a different order ("X first, then Y"), default, or number.
    - **Rules and special cases.** A rule for all of something ("a write
      names its version") against an older special case of it ("a patch
      needs none") that the rule does not carve out, and the reverse.
-   - **Names.** A name, type, or field this record replaces or retires:
-     every earlier record that still uses it.
+   - **Definitions.** A record that says one thing is not another ("a
+     list is not a data set"), against a record that uses it as that
+     other thing.
+   - **Names.** A name, type, field, or kind one record replaces or
+     retires: every other record that still uses it.
+   A newer record that names the older one, even one that says "this
+   replaces that", is still a clash while the older record's own words
+   say the old thing: an agent that reads only the older record is sent
+   the wrong way. Never drop a candidate because the newer record
+   already knows. A passage that several records break is one clash:
+   find every record that breaks it, never only the first, and name
+   them all in one conflict, so its amend makes the passage true
+   against each.
 4. Write the page's candidates out in your reply, one line each: the
-   two records and the two passages. A comparison you only run in your
-   head finds half of what it finds on the page. Keep only real clashes,
-   two passages that cannot both be true today, and file the page's
-   clashes (below) before you fold the next page. A page with none says
-   so in one line. A registry of two hundred records holds dozens of
-   clashes; a sweep that finds a handful has stopped looking.
-5. Before you file a page's clashes, check each against the code: what
+   records and their passages. A comparison you only run in your head
+   finds half of what it finds on the page. Keep only real clashes,
+   passages that cannot all be true today, and file the page's clashes
+   (below) before the next read. A page with none says so in one line. A registry
+   of two hundred records holds dozens of clashes; a sweep that finds a
+   handful has stopped looking.
+5. After the last page, cast five nets with `vantage_find` over the
+   registry (`in: <PREFIX>`, `regex: true`). A net finds the passages a
+   fold misses because the clash is plain only from the older side.
+   Read every line a net returns, and follow each with the find it
+   names. A hit is one line of a wrapped paragraph: when its sentence
+   runs past the line, read the lines around it (`vantage_read
+   <ref>#L<n>-<n+3>`, many in one call) before you judge it, because
+   the words that make the clash are often on the next line.
+   - orders: `\bfirst\b[^.]*\bthen\b`. Two lines that name the same
+     things in another order clash, even when they belong to two
+     features: whoever builds reads one "first" and the program can
+     build only one thing first.
+   - replaced names: `replaced by|replaces|is retired|retires|renamed|no longer|instead of`.
+     A line that replaces a thing an earlier record it names still
+     says ("X (PAY-3001) is replaced by Y") is a clash with that
+     record: read it, and file it while its words still say X. For
+     each other old name, find it: every record that still uses it.
+   - definitions: `\b(is|are) not an? \w+`. For "A is not B", find
+     the place B goes (what a B feeds, such as a slide or a report)
+     and read each line that puts A, or what holds A, there.
+   - meaning the system never reads: `depends on what|never understood|never reads|no rule`.
+     Find the thing named: every record that makes a rule of it.
+   - special cases: `\bneeds? no\b|\bexcept\b`. Each line carves
+     something out; a record that sets a rule for all of that thing
+     with no such carve-out clashes with it.
+   Each hit is a clash, and all of one passage's are one conflict.
+   Compare what the nets return with what you filed, and file the rest.
+6. Before you file a page's clashes, check each against the code: what
    does the code do now, and what cites each record (`vantage_outline
-   <ref>`).
-   Drop one the code and the records' own words settle.
-6. A citation of a record a later one superseded, and a name a later
+   <ref>`). Drop one the code settles. With no code to read, file it on
+   the records' words and say so in its evidence.
+7. A citation of a record a later one superseded, and a name a later
    record lists in its `retires`, are not yours to file: the hub's
    `stale-reference` insight carries their fix. A name a later record
    replaces in its prose, with no `retires`, is yours: no code sees it.

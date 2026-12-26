@@ -17,9 +17,10 @@ under a standing delegation over the program whose policy lists
    `status/<scope>`, then write only the words: send `## Words` and the
    words under it, citing facts by id, with no `## Facts`. Say only what
    the facts show. Never publish: the owner does.
-3. **Sweep the registry** (guide#conflicts-between-records). Read every
-   page of `<PREFIX>#sweep` for the registry the space keeps, fold it
-   one page at a time, oldest first, through each lens, check each clash
+3. **Sweep the registry** (guide#conflicts-between-records). Read
+   `<PREFIX>#sweep` for the registry the space keeps, folding each page
+   as you read it, as its foot says, through each lens, then cast the
+   decide skill's nets. Check each clash
    against the code it names where the run can read it (else say so in
    its evidence), and file each one at `conflicts` with your
    pick, how sure you are, and the case against. Never file a pair ruled

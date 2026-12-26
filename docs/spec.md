@@ -3693,7 +3693,8 @@ by hand, and published in editions (VAN-3018). The code is
   not named in its `supersedes` or `related`, unless the write
   says `changes: none`. `<PREFIX>#sweep` hands an agent's
   sweep every accepted record, oldest first, with what it decides and the
-  records it names, in pages of one read each.
+  records it names, in pages of one read each; each page ends with its
+  step, to fold it before the next read.
 - **Stale references** (VAN-3072). The `stale-reference` detector files
   an insight, on every record write, for each accepted record that cites
   a superseded record in its prose, names a declined or deprecated record
