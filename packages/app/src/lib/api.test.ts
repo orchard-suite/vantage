@@ -1,6 +1,6 @@
 /** A page another hub release answered is never drawn with this app's code, and a page already drawn is never reloaded under its reader. */
 import { afterEach, expect, test } from 'bun:test';
-import { readPage, type Fetched } from './api.ts';
+import { readPage, send, type Fetched } from './api.ts';
 import { builtFor, forgetRelease, releaseReady } from './release.ts';
 import { PAGE_HEADER, RELEASE_HEADER } from '../../../hub/src/web/app-paths.ts';
 
@@ -33,4 +33,18 @@ test('a release while a reader types keeps their page drawn, and only the next p
   expect(await readPage(href, drawn)).toBe(drawn);
   expect(releaseReady()).toBe(true);
   expect(await readPage('/w/shop/decisions/SHOP-2', undefined)).toEqual({ kind: 'release', href: '/w/shop/decisions/SHOP-2' });
+});
+
+test('a write names itself once, so the hub takes an item write from a control that keeps no key of its own', async () => {
+  const keys: (string | null)[] = [];
+  globalThis.fetch = (async (_: string, init: RequestInit) => {
+    keys.push(new Headers(init.headers).get('idempotency-key'));
+    return new Response('{}');
+  }) as unknown as typeof fetch;
+  await send('PUT', '/api/v1/items', { item: 'SW-1' });
+  await send('PUT', '/api/v1/items', { item: 'SW-1' });
+  await send('PUT', '/api/v1/items', { item: 'SW-1' }, { 'idempotency-key': 'held' });
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).not.toBe(keys[0]!);
+  expect(keys[2]).toBe('held');
 });

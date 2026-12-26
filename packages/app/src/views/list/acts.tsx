@@ -13,7 +13,6 @@ import type { Drop, Group, ListRow, ListSource } from '../../../../hub/src/web/l
 import { send } from '../../lib/api.ts';
 import { useActs } from '../../lib/acts.tsx';
 
-const once = (): Record<string, string> => ({ 'idempotency-key': crypto.randomUUID() });
 const drops = (d: Group['drop']): readonly Drop[] => (d === undefined ? [] : 'move' in d || 'label' in d ? [d as Drop] : (d as readonly Drop[]));
 const item = (key: string): string => `/api/v1/items/${encodeURIComponent(key)}`;
 
@@ -22,7 +21,7 @@ function changes(key: string, from: readonly Drop[], to: readonly Drop[]): (() =
   const had = new Set(from.map((d) => JSON.stringify(d)));
   return to
     .filter((d) => !had.has(JSON.stringify(d)))
-    .map((d) => ('move' in d ? () => send('POST', `${item(key)}/move`, { to: d.move }, once()) : () => send('PUT', '/api/v1/items', { item: key, labels: { [d.label]: d.value === '' ? null : d.value } }, once())));
+    .map((d) => ('move' in d ? () => send('POST', `${item(key)}/move`, { to: d.move }) : () => send('PUT', '/api/v1/items', { item: key, labels: { [d.label]: d.value === '' ? null : d.value } })));
 }
 
 /** Where a dragged row would land: before or after a row, or on a group. */
@@ -158,7 +157,7 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
           e.stopPropagation();
           const place = pos(e) === 'before' ? { before: r.key } : { after: r.key };
           end();
-          void land([...changes(g.key, g.from, drops(at?.drop)), () => send('PUT', '/api/v1/items', { item: g.key, place }, once())]);
+          void land([...changes(g.key, g.from, drops(at?.drop)), () => send('PUT', '/api/v1/items', { item: g.key, place })]);
         },
       };
     },
@@ -201,9 +200,9 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
       }
       void (async () => {
         try {
-          const made = await send<{ key?: string }>('PUT', '/api/v1/items', { kind: a.kind, title, labels }, once());
+          const made = await send<{ key?: string }>('PUT', '/api/v1/items', { kind: a.kind, title, labels });
           if (to && made.key && to !== a.start) {
-            await send('POST', `${item(made.key)}/move`, { to }, once()).catch((e: unknown) => {
+            await send('POST', `${item(made.key)}/move`, { to }).catch((e: unknown) => {
               throw new Error(`${made.key} was made in ${a.start}; it did not move to ${to}: ${e instanceof Error ? e.message : 'refused'}`);
             });
           }

@@ -40,9 +40,14 @@ function refusal(status: number, body: { error?: string; details?: { say?: strin
   return new Refused(status, body.details?.say ?? body.error ?? 'That did not work.', body.details);
 }
 
-/** The headers every write carries: the session's CSRF token, and `extra`, such as an item write's Idempotency-Key. */
+/**
+ * The headers every write carries: the session's CSRF token, and an
+ * Idempotency-Key, which the hub asks of an item's writes so one sent twice
+ * lands once. Each write gets a key of its own; a control that may send the
+ * same write again passes the key it holds in `extra`.
+ */
 function writeHeaders(base: Readonly<Record<string, string>>, extra: Readonly<Record<string, string>> = {}): Record<string, string> {
-  const headers: Record<string, string> = { ...base, ...extra };
+  const headers: Record<string, string> = { 'idempotency-key': crypto.randomUUID(), ...base, ...extra };
   if (csrf) headers['x-csrf-token'] = csrf;
   return headers;
 }
@@ -63,7 +68,7 @@ async function answer<T>(url: string, init: RequestInit & { readonly method: str
   return j;
 }
 
-/** Sends JSON and reads the answer; a refusal throws. `extra` adds headers, such as an item write's Idempotency-Key. */
+/** Sends JSON and reads the answer; a refusal throws. `extra` adds headers, such as the Idempotency-Key of a write that may be sent again. */
 export function send<T = Record<string, unknown>>(method: string, url: string, body?: unknown, extra: Readonly<Record<string, string>> = {}): Promise<T> {
   const headers = writeHeaders({ 'content-type': 'application/json', accept: 'application/json' }, extra);
   return answer<T>(url, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -74,7 +79,7 @@ export function sendBytes<T>(url: string, bytes: Blob): Promise<T> {
   return answer<T>(url, { method: 'POST', headers: writeHeaders({ 'content-type': 'application/octet-stream', accept: 'application/json' }), body: bytes });
 }
 
-/** Sends form data, files and all, and reads the answer; a refusal throws. `extra` adds headers, such as an Idempotency-Key. */
+/** Sends form data, files and all, and reads the answer; a refusal throws. `extra` adds headers, as `send` does. */
 export function sendForm<T>(url: string, form: FormData, extra: Readonly<Record<string, string>> = {}): Promise<T> {
   return answer<T>(url, { method: 'POST', headers: writeHeaders({ accept: 'application/json' }, extra), body: form });
 }
