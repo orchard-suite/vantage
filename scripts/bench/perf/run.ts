@@ -483,8 +483,8 @@ async function atOnce(clients: readonly Client[], all: readonly Surface[], model
     }
   });
   log(`level ${level}: ${clients.length} people and their agents for ${seconds} s${redrawsPerMinute > 0 ? `, ${redrawsPerMinute} bulk redraws a minute` : ''}`);
-  // A run narrowed to one side's surfaces (--only) loads only that side.
-  const sides = (['person', 'agent'] as const).filter((who) => chosen.some((s) => s.who === who));
+  // A run narrowed to one side's surfaces (--only) loads only that side, and only with surfaces the model gives a share: one with none is timed by the prober alone, never loaded at a whole side's pace.
+  const sides = (['person', 'agent'] as const).filter((who) => chosen.some((s) => s.who === who && (model.mix[s.id] ?? 0) > 0));
   await Promise.all([...sides.flatMap((who) => clients.map((c) => loop(c, who, who === 'person' ? personGap : agentGap))), ...(chosen.length ? [prober(), prober()] : []), ...pollers, ...paced]);
 }
 
