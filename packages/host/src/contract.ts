@@ -31,10 +31,11 @@ export const HOST_CONTRACT = 1;
  * `secrets`: the agent asks its person for a secret on a card.
  * `model`, `effort`, `persona`: the picks a conversation takes before its first message.
  * `worktree`: a start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone.
+ * `hold`: a send keeps its conversation in its person's list on the host until the hub settles it (`settle`), and a turn that ends says whether work it left goes on (`running`).
  */
-export type Ability = 'files' | 'limits' | 'rewind' | 'fork' | 'background' | 'secrets' | 'model' | 'effort' | 'persona' | 'worktree';
+export type Ability = 'files' | 'limits' | 'rewind' | 'fork' | 'background' | 'secrets' | 'model' | 'effort' | 'persona' | 'worktree' | 'hold';
 
-export const ABILITIES: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'background', 'secrets', 'model', 'effort', 'persona', 'worktree'];
+export const ABILITIES: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'background', 'secrets', 'model', 'effort', 'persona', 'worktree', 'hold'];
 
 /**
  * Why a host refuses a command.
@@ -75,8 +76,8 @@ export type Command =
   | (Opens & { readonly do: 'start' })
   /** Opens a conversation in a session the host kept: it goes on knowing what was said, or, to a host that named `rewind`, from an earlier point of it, or of another conversation's, to one that named `fork`. */
   | (Opens & { readonly do: 'resume'; readonly session: string; readonly from?: ResumeFrom })
-  /** One message of the person's, which begins the turn the hub named, with the files it carries, to a host that named `files`, and what its turn may take, to one that named `limits`. With `away`, to a host that named `background`, its turn runs with its person away: a call that would wait on them is refused with why and shows as the step it was, and the agent ends its answer with what it needs. Refused while a turn runs: the hub keeps the line. */
-  | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string; readonly files?: readonly HostFile[]; readonly limits?: TurnLimits; readonly away?: true })
+  /** One message of the person's, which begins the turn the hub named, with the files it carries, to a host that named `files`, and what its turn may take, to one that named `limits`. With `away`, to a host that named `background`, its turn runs with its person away: a call that would wait on them is refused with why and shows as the step it was, and the agent ends its answer with what it needs. Refused while a turn runs: the hub keeps the line. With `hold`, to a host that named it, the conversation stays in its person's list on the host while it rests, until a `settle`: the hub knows what it waits for, and the host does not. */
+  | (Named & { readonly do: 'send'; readonly turn: string; readonly message: string; readonly words: string; readonly files?: readonly HostFile[]; readonly limits?: TurnLimits; readonly away?: true; readonly hold?: true })
   /** One message of the person's into the turn under way, which the agent reads as an instruction between its steps (ORC-0077 point 12). Refused as `no-turn` when that turn is not running. */
   | (Named & { readonly do: 'steer'; readonly turn: string; readonly message: string; readonly words: string })
   /** The person's answer to the question the agent asked in `call` (an `asked` event): the turn goes on with it. Refused as `no-turn` when no question waits on that call. */
@@ -85,6 +86,8 @@ export type Command =
   | (Named & { readonly do: 'interrupt' })
   /** Sends again every event after `after`, then goes on live: how a hub that lost its line catches up. */
   | (Named & { readonly do: 'stream'; readonly after: number })
+  /** The hub is through with a conversation it held, until it sends to it again: the host may put it away from its person's list, as it does any other that rests. It need not be open. Only to a host that named `hold`. */
+  | (Named & { readonly do: 'settle' })
   /** Ends the session's process. What the host keeps of it stays, for a resume. */
   | (Named & { readonly do: 'stop' });
 
@@ -119,7 +122,7 @@ export interface ResumeFrom {
 }
 
 /** Each field of a command that only a host that named an ability is sent, by verb. */
-const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { start: { repository: 'worktree' }, send: { files: 'files', limits: 'limits', away: 'background' }, resume: { from: 'rewind', repository: 'worktree' } };
+const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { start: { repository: 'worktree' }, send: { files: 'files', limits: 'limits', away: 'background', hold: 'hold' }, resume: { from: 'rewind', repository: 'worktree' } };
 
 /** A command as a host that names `can` takes it: each field it did not name an ability for is left out. */
 export function fitTo<C extends { readonly do: Verb }>(command: C, can: readonly Ability[]): C {
@@ -131,7 +134,7 @@ export function fitTo<C extends { readonly do: Verb }>(command: C, can: readonly
 /** How a turn id the host made begins: a turn the agent began itself. */
 export const OWN_TURN = 'own_';
 
-export const VERBS: readonly Verb[] = ['start', 'send', 'steer', 'answer', 'interrupt', 'stream', 'resume', 'stop'];
+export const VERBS: readonly Verb[] = ['start', 'send', 'steer', 'answer', 'interrupt', 'stream', 'resume', 'settle', 'stop'];
 
 /** A host's answer to one command. */
 export type Reply =
@@ -207,8 +210,8 @@ export type HostEvent =
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
   /** The agent waits on its person, in the tool call `call`, until an `answer` names it or the turn ends. */
   | { readonly kind: 'asked'; readonly turn: string; readonly call: string; readonly ask: HostAsk }
-  /** `point` is the newest entry of the session the turn wrote, where a resume may go on from; `limit` the limit that ended it; `resumable` a turn the host cut short, which its person may go on with. */
-  | { readonly kind: 'turn.ended'; readonly turn: string; readonly outcome: Outcome; readonly model: string; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly point?: string; readonly limit?: LimitHit; readonly resumable?: true }
+  /** `point` is the newest entry of the session the turn wrote, where a resume may go on from; `limit` the limit that ended it; `resumable` a turn the host cut short, which its person may go on with; `running`, from a host that named `hold`, that a command or a subagent the agent left going still runs, so its work is not over. */
+  | { readonly kind: 'turn.ended'; readonly turn: string; readonly outcome: Outcome; readonly model: string; readonly tokens: Tokens; readonly costUsd: number; readonly ms: number; readonly error?: string; readonly point?: string; readonly limit?: LimitHit; readonly resumable?: true; readonly running?: true }
   /** The agent's guess at its person's next message. */
   | { readonly kind: 'suggestion'; readonly turn: string; readonly text: string }
   /** Work the agent handed a subagent or a command in the background, and its end. */
@@ -305,7 +308,7 @@ function commandFits(o: Fields): boolean {
     case 'resume':
       return filled(o, 'person') && str(o, 'name') && filled(o, 'session') && (o['from'] === undefined || isFrom(o['from']));
     case 'send':
-      return filled(o, 'turn') && filled(o, 'message') && str(o, 'words') && (o['files'] === undefined || (Array.isArray(o['files']) && o['files'].every(isFile))) && (o['limits'] === undefined || isLimits(o['limits'])) && (o['away'] === undefined || o['away'] === true);
+      return filled(o, 'turn') && filled(o, 'message') && str(o, 'words') && (o['files'] === undefined || (Array.isArray(o['files']) && o['files'].every(isFile))) && (o['limits'] === undefined || isLimits(o['limits'])) && (o['away'] === undefined || o['away'] === true) && (o['hold'] === undefined || o['hold'] === true);
     case 'steer':
       return filled(o, 'turn') && filled(o, 'message') && str(o, 'words');
     case 'answer':
@@ -313,6 +316,7 @@ function commandFits(o: Fields): boolean {
     case 'stream':
       return count(o, 'after');
     case 'interrupt':
+    case 'settle':
     case 'stop':
       return true;
     default:
@@ -369,7 +373,7 @@ function eventFits(o: Fields): boolean {
     case 'asked':
       return filled(o, 'turn') && filled(o, 'call') && isAsk(o['ask']);
     case 'turn.ended':
-      return filled(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && optStr(o, 'point') && (o['limit'] === undefined || o['limit'] === 'cost' || o['limit'] === 'steps') && (o['resumable'] === undefined || o['resumable'] === true);
+      return filled(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && optStr(o, 'point') && (o['limit'] === undefined || o['limit'] === 'cost' || o['limit'] === 'steps') && (o['resumable'] === undefined || o['resumable'] === true) && (o['running'] === undefined || o['running'] === true);
     case 'suggestion':
       return filled(o, 'turn') && filled(o, 'text');
     case 'task.started':

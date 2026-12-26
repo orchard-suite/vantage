@@ -411,6 +411,23 @@ export const CASES: readonly Case[] = [
     },
   ],
   [
+    'a host that named hold says work a turn left goes on, and takes a settle for a conversation that is closed',
+    async (t) => {
+      if (!t.can('hold')) return;
+      const c = t.fresh();
+      await t.start(c);
+      const turn = `trn_hold_${t.fresh()}`;
+      const sent = await t.bench.ask({ do: 'send', conversation: c, turn, message: `msg_${turn}`, words: ASKS.later('HELD'), hold: true });
+      expect(sent.ok, `a send with hold was refused: ${sent.ok ? '' : `${sent.why}: ${sent.says}`}`);
+      await t.ended(c, turn);
+      const end = t.bench.heard(c).find((f) => f.event.kind === 'turn.ended')?.event;
+      expect(end?.kind === 'turn.ended' && end.running === true, 'a turn that left a command running did not say so');
+      await t.bench.ask({ do: 'stop', conversation: c });
+      const settled = await t.bench.ask({ do: 'settle', conversation: c });
+      expect(settled.ok, `a settle of a closed conversation was refused: ${settled.ok ? '' : `${settled.why}: ${settled.says}`}`);
+    },
+  ],
+  [
     'a frame that is no command is refused',
     async (t) => {
       refused(await t.bench.raw(JSON.stringify({ do: 'dance', id: 'bad_verb', conversation: t.fresh() }), 'bad_verb'), 'bad-frame', 'a verb the contract does not have');
