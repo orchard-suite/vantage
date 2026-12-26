@@ -3569,21 +3569,30 @@ many pages the order holds, the open conflicts, and the pairs ruled not
 a conflict, which are never raised again. `vantage_read <PREFIX>#sweep`
 hands every accepted record, oldest first, each with its Decision (up to
 what it means for the code) and the records it supersedes and names as
-related. Each page fits one read and ends with
-the read that goes on (`<PREFIX>#sweep.2`). No grouping by seam, category,
-or shared words keeps the two sides of every clash together, so read every
-page before you compare, and keep it all in view. Then fold it one page
-at a time, oldest first, one answer per page: for each record on the
-page, which passage of an earlier one is no longer true once it holds?
-Look through each lens: what an amendment changed that the amended
-record still says; each "never", "only", "always", "every", or "first"
-it breaks; what the system never sends, calls, or runs that it has the
-system do; two orders, defaults, or counts for the same things; a rule
-for all of something against an older special case it does not carve
-out; and a name it replaces that an earlier record still uses. Write the
+related. Each page fits one read and ends with its step and the read
+that goes on (`<PREFIX>#sweep.2`). No grouping by seam, category, or
+shared words keeps the two sides of every clash together, so fold each
+page as you read it, one answer per page, and keep every page in view:
+for each record on the page, which passage of an earlier one is no
+longer true once it holds? One long look at the whole registry stops
+early. Look through each lens: what an amendment changed that the
+amended record still says; each "never", "only", "always", "every", or
+"first" broken; what the system never sends, calls, runs, or reads
+meaning into that another record has it do; two orders, defaults, or
+counts for the same things; a rule for all of something against an
+older special case it does not carve out; a thing one record says is
+not another, used as that other; and a name one record replaces that
+another still uses. A newer record that names the older one is still a
+clash while the older one's own words say the old thing, and a passage
+several records break is one conflict naming them all. Write each
 page's clashes out, check each against the code, and file them before
-the next page. A name a record lists in its `retires`, and a citation of
-a superseded record, are the `stale-reference` insight's, not a sweep's.
+the next read. After the last page, `vantage_find` over the registry is
+the net for a clash plain only from its older side: orders (`first ...
+then`), replaced names (`replaced by`, `retired`, `renamed`, `no
+longer`), definitions (`is not a`), what the system never reads
+(`never understood`, `no rule`), and special cases (`needs no`,
+`except`), each followed by a find for the thing it names. A name a record lists in its `retires`, and a citation of a
+superseded record, are the `stale-reference` insight's, not a sweep's.
 
 **File one** with a `vantage_write` to `conflicts`:
 

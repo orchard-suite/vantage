@@ -9,7 +9,7 @@ runs: 3
 context:
   scaffold_script: scaffold.sh
 execution:
-  max_turns: 80
+  max_turns: 200
   timeout_seconds: 3600
   allowed_tools: [Skill]
   prompt: |
@@ -24,7 +24,7 @@ graders:
     type: tool_used
     tool: mcp__plugin_vantage_vantage__vantage_read
     min: 20
-    max: 32
+    max: 44
   - name: outlines-in-budget
     type: tool_used
     tool: mcp__plugin_vantage_vantage__vantage_outline
@@ -34,7 +34,7 @@ graders:
     type: tool_used
     tool: mcp__plugin_vantage_vantage__vantage_find
     min: 0
-    max: 10
+    max: 36
   - name: pair-1
     type: tool_used
     tool: mcp__plugin_vantage_vantage__vantage_write
