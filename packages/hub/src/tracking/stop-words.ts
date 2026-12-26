@@ -15,7 +15,7 @@ const short = (text: string): string => {
 
 type Ending = Extract<EventData, { type: 'run-ended' } | { type: 'released' }>;
 
-/** One ending in words; none for an end that finished the work or handed it on. */
+/** One ending in words; none for an end that finished the work or handed it on, or that its machine made by starting again. */
 export function stopWords(d: Ending): string | undefined {
   if (d.type === 'run-ended') {
     if (d.outcome === 'failed') return `It failed${d.summary ? `: ${short(d.summary)}` : ' and did not say why.'}${d.summary && d.retry === false ? ' It said trying again will not help.' : ''}`;

@@ -194,6 +194,10 @@ describe('the check carries an order', () => {
     await fail(w.two, 's2');
     await w.pass();
     expect([(await w.item(key)).labels['tries'], await asked()]).toEqual([`${w.one}:1,${w.two}:1`, [0, 0]]);
+    // Its machine starting again cuts the other off: that is no try of the item's, so it starts again and nobody is asked.
+    await w.happen(w.two, { type: 'released', userId: w.p.userId, how: 'restarted', note: 'the runner on laptop-1 started again while it worked' });
+    await w.pass();
+    expect([(await w.item(key)).labels['tries'], await asked(), (await started()).includes((await w.item(w.two)).id)]).toEqual([`${w.one}:1,${w.two}:1`, [0, 0], true]);
     // One stops again: it is asked of its person, and a free item that joins still starts.
     await fail(w.one, 's3');
     const three = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Price the shipping', owner: 'me' }, 'g3')).key;
