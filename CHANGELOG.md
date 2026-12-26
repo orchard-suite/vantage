@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.34.6](https://github.com/orchard-suite/vantage/compare/v8.34.5...v8.34.6) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** name item parts' scope as a kept copy ([0335fff](https://github.com/orchard-suite/vantage/commit/0335fff1bc3819124dbd7ae6b34c4a562937d2dc))
+
 ## [8.34.5](https://github.com/orchard-suite/vantage/compare/v8.34.4...v8.34.5) (2026-12-26)
 
 ### Bug Fixes
