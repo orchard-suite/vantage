@@ -27,8 +27,12 @@ export interface Edit {
 export function writeArgs(revision: string | undefined, page: string | undefined, edits: readonly Edit[] | undefined): string | undefined {
   if (!page === !edits?.length) throw badRequest('pass either page (the whole page) or edits, not both and not neither');
   if (edits?.length) return undefined;
-  return (revision ?? '').trim() || journalRevision('');
+  const given = (revision ?? '').trim();
+  return given && !NO_REVISION.test(given) ? given : journalRevision('');
 }
+
+/** Words a writer sends for no revision at all, as for a page not written yet: the empty page's revision, so a page already there still answers as it stands. */
+const NO_REVISION = /^(?:new|none|null|empty|0)$/i;
 
 /** The line the MCP front ends a cut answer with (`packages/mcp/src/front.ts`). A page that holds it was composed from a cut read. */
 const CUT_LINE = /^--- stopped at the size limit\b.*---$/m;
