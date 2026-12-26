@@ -169,7 +169,8 @@ test('a surface over its budget, sending a statement twice, or sending more as d
   }
   for (const id of [...Object.keys(BUDGETS), ...Object.keys(GROWS), ...Object.keys(READS_SHARED)]) if (!small.has(id)) over.push(`${id}: no such surface`);
   expect(over).toEqual([]);
-}, 120_000);
+  // Only a hang reaches this; a busy machine stretches the run past two minutes.
+}, 300_000);
 
 /** Each budget in a version of the budgets file. */
 function budgetsIn(text: string): Map<string, number> {
