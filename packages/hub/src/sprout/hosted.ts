@@ -1,17 +1,15 @@
 /**
- * A conversation that runs on a host (ORC-0077). The hub keeps its words,
- * its person, and the line of messages that wait; the host runs the agent
- * and speaks the host contract (`docs/host-contract.md`). This is the hub's
- * side of that contract: it opens the conversation on its host, hands it
- * one message at a time, and writes what the host says happened into the
+ * A conversation that runs on a host (ORC-0077). The hub keeps its words, its person, and the
+ * line of messages that wait; the host runs the agent and speaks the host contract
+ * (`docs/host-contract.md`). This is the hub's side of that contract: it opens the conversation on
+ * its host, hands it one message at a time, and writes what the host says happened into the
  * conversation, as the hub's own engine writes a turn it runs itself.
  *
- * Nothing here holds state in memory. Where a conversation stands on its
- * host is one row (`sprout_hosted`), every step locks it, and a command to
- * the host is a row (`sprout_host_commands`) that stays until the host
- * answers it. So any copy of the hub takes any frame, and a line to a
- * machine that drops, or a machine that sleeps, loses nothing: the
- * commands wait, and the host sends again what the hub missed.
+ * Nothing here holds state in memory. Where a conversation stands on its host is one row
+ * (`sprout_hosted`), every step locks it, and a command to the host is a row
+ * (`sprout_host_commands`) that stays until the host answers it. So any copy of the hub takes any
+ * frame, and a line to a machine that drops, or a machine that sleeps, loses nothing: the commands
+ * wait, and the host sends again what the hub missed.
  */
 import { pulseNow, sproutEvents } from '../day/pulse.ts';
 import { fitTo, HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type Command, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
@@ -36,6 +34,7 @@ import { sessionStart } from './rewind.ts';
 import { lanesOf } from './hosted-lanes.ts';
 import { recallBefore } from './hosted-recall.ts';
 import { runRepository } from './run-repository.ts';
+import { claimStarted } from '../tracking/liveness.ts';
 
 /** Where a machine's line hears that a command waits for it. */
 export const HOST_CHANNEL_PREFIX = 'vantage_sprout_host';
@@ -400,6 +399,7 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
     if (c.do === 'interrupt' && !r.ok) ctx.log.info('sprout.host.interrupt.refused', { conversationId: at.id, why: r.why });
     if (c.do === 'answer' && !r.ok) ctx.log.info('sprout.host.answer.refused', { conversationId: at.id, why: r.why });
   });
+  if (r.ok && r.session) await claimStarted(ctx, key.orgId, r.session);
 }
 
 /** Events of one conversation, in the order the host sent them. One the hub took already is passed over; a gap asks the host for what was missed. */

@@ -7,6 +7,8 @@ import { note, put } from '../tracking/write.ts';
 import { claim } from '../tracking/work.ts';
 import { fileStep } from '../tracking/step-ask.ts';
 import type { Principal } from '../auth/principal.ts';
+import { createConversation } from '../sprout/store.ts';
+import { claimStarted } from '../tracking/liveness.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -211,5 +213,29 @@ describe('a session reports its own run', () => {
     expect(await row('session-9')).toMatchObject({ beats: true, turn: 'agent' });
     // A token that names no run speaks for no session.
     expect((await t.json('/api/v1/session/beat', { method: 'POST', headers: { ...signed, 'content-type': 'application/json' }, body: '{}' })).status).toBe(403);
+  });
+
+  test("a builder its person's Start opened on their machine holds the item from its session's first beat, so the item never stands as nobody's while it works", async () => {
+    const { t, signed } = await seeded();
+    const { principal } = t.made;
+    const [a, b] = await t.ctx.db.query<{ id: string }>("select id from items where title in ('Cache the prices', 'Read through the cache') order by title");
+    const started = async (item: string, session: string | null) => {
+      const c = await createConversation(t.ctx.db, principal, 'claude-opus-5-5', 'laptop-1', undefined, undefined, { id: item, works: 'start' });
+      if (session) await t.ctx.db.query("update sprout_hosted set state = 'open', session = $2 where conversation_id = $1", [c.id, session]);
+      return c;
+    };
+    const beat = (run: string, thread: string) => t.json('/api/v1/session/beat', { method: 'POST', headers: { ...signed, 'content-type': 'application/json', 'x-vantage-run': run }, body: JSON.stringify({ seat: { machine: 'laptop-1', app: 't3', thread, session: run } }) });
+    const holder = async (id: string) => (await t.ctx.db.query<{ run: string | null }>('select case when claim_until > now() then claim_run end as run from item_rows where id = $1', [id]))[0]?.run;
+    // The host named the session before the builder's first beat.
+    await started(a!.id, 'thread-1');
+    expect((await beat('session-1', 'thread-1')).status).toBe(200);
+    expect(await holder(a!.id)).toBe('session-1');
+    // The builder beat first; the claim comes when the host names the session.
+    const c = await started(b!.id, null);
+    await beat('session-2', 'thread-2');
+    expect(await holder(b!.id)).toBeNull();
+    await t.ctx.db.query("update sprout_hosted set state = 'open', session = 'thread-2' where conversation_id = $1", [c.id]);
+    await claimStarted(t.ctx, principal.orgId, 'thread-2');
+    expect(await holder(b!.id)).toBe('session-2');
   });
 });

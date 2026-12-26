@@ -36,7 +36,8 @@ Your commits are your whole bookkeeping.
    400 characters. The hub hands it to the builder of each item that
    waited on yours.
 
-That is all. From those commits the hub claims the item for your session,
+That is all. The hub claims the item for your session when a Start
+opened it, else from your first commit. From those commits it
 links each commit as proof, meets every Done when line still open when
 the closing commit lands, and moves the item on its pipeline and its
 release.

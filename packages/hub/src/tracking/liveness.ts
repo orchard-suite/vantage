@@ -127,14 +127,14 @@ export interface BeatAnswer extends Partial<RunNews> {
 export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | undefined, seat?: Seat): Promise<BeatAnswer> {
   if (!p.agent) throw new HttpError(403, 'only an agent beats; its run is the session its bridge keeps');
   const run = runOf(p);
-  const row = await maybe<{ was: string | null; kept: number }>(
+  const row = await maybe<{ was: string | null; sat: string | null; kept: number }>(
     ctx.db,
-    `with old as (select ended from runs where org_id = $1 and id = $2),
+    `with old as (select ended, coalesce(seat ->> 'thread', seat ->> 'session') as sat from runs where org_id = $1 and id = $2),
           kept as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, seen_at, beats, facts, seat, background) values ($1, $2, $3, $5, now(), now(), 0, now(), true, $4::jsonb, $6::jsonb, $7)
                      on conflict (org_id, id) do update set seen_at = now(), beats = true, facts = coalesce(excluded.facts, runs.facts), seat = coalesce(excluded.seat, runs.seat), agent_id = coalesce(runs.agent_id, excluded.agent_id),
                        background = coalesce(runs.background, excluded.background), ended = null, ended_at = null
                      where runs.user_id is not distinct from excluded.user_id returning 1)
-     select (select ended from old) as was, (select count(*)::int from kept) as kept`,
+     select (select ended from old) as was, (select sat from old) as sat, (select count(*)::int from kept) as kept`,
     [p.orgId, run, p.userId, facts ? JSON.stringify(facts) : null, p.agent.id, seat ? JSON.stringify(seat) : null, backgroundOf(p)],
   );
   if (!row?.kept) return { back: [], taken: [] };
@@ -144,8 +144,43 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
   await beatClaims(ctx.db, { orgId: p.orgId, userId: p.userId, run, minutes: CLAIM_MINUTES, within: CLAIM_MINUTES / 2 });
   // A beat proves the session lives: one lost, or one whose process closed and came back under the same run (a resumed session), is at work again.
   if (row.was) await takeBack(ctx, p, run, back, taken);
+  // The session a host opened for a Start shows up: its run holds the item from now (VAN-5085).
+  const sat = seat?.thread ?? seat?.session;
+  if (sat && sat !== row.sat) await claimStarted(ctx, p.orgId, sat);
   const news = await newsOf(ctx.db, p.orgId, run);
   return { back, taken, ...(news.heard.length ? { heard: news.heard } : {}), ...(news.done.length ? { done: news.done } : {}), ...(news.stopped.length ? { stopped: news.stopped } : {}), ...(news.resumed ? { resumed: news.resumed } : {}) };
+}
+
+/**
+ * Claims the item a host conversation was started on (works `start`) for
+ * the run its session opened, when nobody holds it (VAN-5085, VAN-3136).
+ * The builder never claims what its person handed it, so without this its
+ * item would stand as nobody's until its first commit. Called when the
+ * session first beats and when the host names the session, whichever
+ * comes last, so the order of the two never matters.
+ */
+export async function claimStarted(ctx: AppContext, orgId: string, session: string): Promise<void> {
+  const r = await maybe<{ item_id: string; run: string; user_id: string; agent_id: string | null }>(
+    ctx.db,
+    `select c.item_id, r.id as run, r.user_id, r.agent_id
+       from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
+       join runs r on r.org_id = c.org_id and r.user_id = c.user_id and coalesce(r.seat ->> 'thread', r.seat ->> 'session') = h.session
+      where h.session = $2 and c.org_id = $1 and c.works = 'start' and c.item_id is not null and c.settled_at is null and c.state <> 'failed' and not ${RUN_GONE_SQL}
+      order by r.started_at desc limit 1`,
+    [orgId, session],
+  );
+  if (!r) return;
+  const told: Appended[] = [];
+  const claimed = await itemTransaction(ctx.db, async (tx) => {
+    const s = await stateById(tx, r.item_id, true);
+    if (!s || s.class === 'done' || s.class === 'parked' || s.holders.length) return false;
+    if (s.claim && (await claimHolds(tx, orgId, s.claim))) return false;
+    const until = new Date(Date.now() + CLAIM_MINUTES * 60_000).toISOString();
+    return !!(await appendOn(tx, orgId, s.id, HUB, () => [{ type: 'claimed', userId: r.user_id, until, agentId: r.agent_id, run: r.run }], (x) => `${x.key} is claimed for the run its Start opened`, told));
+  });
+  await tellReworked(ctx, told);
+  if (claimed) await tellPerson(ctx.db, r.user_id);
+  ctx.log.info('run.start-claimed', { run: r.run, claimed });
 }
 
 /** A lost or exited run beats again: each claim its end let go of is its own again, unless another run took it, or the item still waits: the run is its waiter then, and its wake resumes it once the wait ends (ORC-1021). */
