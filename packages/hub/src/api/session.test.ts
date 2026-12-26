@@ -9,6 +9,8 @@ import { fileStep } from '../tracking/step-ask.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createConversation } from '../sprout/store.ts';
 import { claimStarted } from '../tracking/liveness.ts';
+import { floorRuns } from '../floor/read.ts';
+import { runSpans } from '../floor/spans.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -230,6 +232,9 @@ describe('a session reports its own run', () => {
     await started(a!.id, 'thread-1');
     expect((await beat('session-1', 'thread-1')).status).toBe(200);
     expect(await holder(a!.id)).toBe('session-1');
+    // The hub wrote that claim, not the session: the builder is still at work on every list, with its item on its lane.
+    expect((await floorRuns(t.ctx, principal)).map((r) => [r.id, r.state, r.live, r.claimed, r.items])).toEqual([['session-1', 'working', true, true, 1]]);
+    expect((await runSpans(t.ctx, principal, ['session-1'], new Date(Date.now() - 60_000))).map((s) => [s.run, s.to])).toEqual([['session-1', null]]);
     // The builder beat first; the claim comes when the host names the session.
     const c = await started(b!.id, null);
     await beat('session-2', 'thread-2');

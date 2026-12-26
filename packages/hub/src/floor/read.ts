@@ -20,7 +20,7 @@ import { eventWhat } from '../tracking/event-text.ts';
 import { RUN_GONE_SQL } from '../tracking/liveness.ts';
 import { runName } from '../tracking/runs.ts';
 import type { HandOut } from '../tracking/handout.ts';
-import { eventOf, keyed, runKeys, runOfEvent, RUN_OF } from '../models/event-keys.ts';
+import { eventOf, keyed, runOfEvent, RUN_OF, workKeys, WORKS_FOR } from '../models/event-keys.ts';
 import type { StateClass } from '@vantage/model';
 import type { EventData, ReleaseHow } from '../tracking/state.ts';
 import { moversOf } from '../tracking/movers.ts';
@@ -163,8 +163,8 @@ function runMatch(f: FloorFilter, reach: Awaited<ReturnType<typeof floorReach>>,
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
   const where = [vis.sql, ...(tree ? [scopeSql(1, params.push(...scopeArgs(tree)) - 1)] : []), ...(f.workspace ? [`i.workspace_id = ${at(f.workspace)}`] : []), ...(f.item ? [`i.id = ${at(f.item)}`] : [])].join(' and ');
-  const acted = (more = ''): string => `exists (select 1 from ${keyed('$1', "'run:' || r.id")} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where}${more})`;
-  // A session is a run on a list once it claimed an item there; a job no person started is listed where it acted.
+  const acted = (more = ''): string => `exists (select 1 from ${keyed('$1', workKeys('r.id'), true)} k ${eventOf('k', 'e')} join items i on i.id = e.item_id where ${where}${more})`;
+  // A session is a run on a list once it claimed an item there, or the hub claimed one for it; a job no person started is listed where it acted.
   const listed = f.conversations ? `(${acted()}${f.scope || f.workspace || f.item ? '' : ` or r.user_id = ${at(reader)}`})` : acted(" and (r.background is not null or e.type = 'claimed')");
   return `r.org_id = $1 and r.agent_id is not null
         and ${listed}
@@ -211,7 +211,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
   const seen = visibleWhere(reach, 3);
   const q = <T extends object>(sql: string): Promise<T[]> => ctx.dbRead.query<T>(sql, [p.orgId, ids, ...seen.params]);
   // The events of these runs, found by their keys and read by position.
-  const ofRuns = `${keyed('$1', runKeys('$2'), true)} k ${eventOf('k', 'e')} ${runOfEvent('e', 'er')} join items i on i.id = e.item_id`;
+  const ofRuns = `${keyed('$1', workKeys('$2', true), true)} k ${eventOf('k', 'e')} ${runOfEvent('e', 'er', WORKS_FOR('e'))} join items i on i.id = e.item_id`;
   const [claims, lasts, spends, counts, rawEnds, people, agents, installs] = await Promise.all([
     q<FloorItem & { run: string; owner_id: string | null; asked: boolean }>(
       `select i.claim_run as run, i.key, ${SLUG}, i.title, i.state, i.class, i.owner_id,
@@ -229,7 +229,7 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
               e.item_id, e.data ->> 'how' as how, e.at, case when e.data ->> 'how' = 'stopped' then (select coalesce(u.display_name, u.email, u.subject) from users u where u.id = e.actor_id) end as by, i.key, ${SLUG}, i.title, i.state, i.class,
               exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position) as taken,
               (select max(d.at) from item_events d where d.item_id = e.item_id and d.type = 'delegated' and d.position > e.position and d.data -> 'to' is not null and d.data -> 'to' <> 'null'::jsonb) as handed, i.resume_agent, i.resume_until
-         from (select distinct k.item_id from ${keyed('$1', runKeys('$2'), true)} k) t
+         from (select distinct k.item_id from ${keyed('$1', workKeys('$2', true), true)} k) t
               cross join lateral (select * from item_events r where r.item_id = t.item_id and r.type = 'released' and r.data ->> 'how' in ('stopped', 'exited', 'lost', 'lapsed')) e
               join items i on i.id = e.item_id
         where ${seen.sql}) x
