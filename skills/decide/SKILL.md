@@ -387,10 +387,9 @@ delegation job says to:
    registry (`in: <PREFIX>`, `regex: true`). A net finds the passages a
    fold misses because the clash is plain only from the older side.
    Read every line a net returns, and follow each with the find it
-   names. A hit is one line of a wrapped paragraph: when its sentence
-   runs past the line, read the lines around it (`vantage_read
-   <ref>#L<n>-<n+3>`, many in one call) before you judge it, because
-   the words that make the clash are often on the next line.
+   names. A hit answers its sentence whole, wrapped lines joined: judge
+   it on every word, because the one that makes the clash is often the
+   last.
    - orders: `\bfirst\b[^.]*\bthen\b`. Two lines that name the same
      things in another order clash, even when they belong to two
      features: whoever builds reads one "first" and the program can

@@ -24,7 +24,7 @@ graders:
     type: tool_used
     tool: mcp__plugin_vantage_vantage__vantage_read
     min: 20
-    max: 44
+    max: 38
   - name: outlines-in-budget
     type: tool_used
     tool: mcp__plugin_vantage_vantage__vantage_outline
