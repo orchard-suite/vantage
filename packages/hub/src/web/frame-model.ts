@@ -18,7 +18,7 @@ import { keepsFavorites } from '../favorites/write.ts';
 import type { FavoriteState } from '../favorites/model.ts';
 import { viewablePeople } from '../auth/view-as.ts';
 import { agentSetup, type AgentSetup } from '../agents.ts';
-import { homeDocuments, readerIdentity } from './home-data.ts';
+import { homeCounts, readerIdentity } from './home-data.ts';
 import { frameWorkspaces } from './home.ts';
 import { shellNav, type ShellNav } from './shell-data.ts';
 import { HUB_VERSION } from '../version.ts';
@@ -89,16 +89,16 @@ export interface FrameModel {
 /** The reader's frame. desk is the Desk's counts when the page read it already, so the rail's badge asks nothing again. */
 export async function frameModel(ctx: AppContext, p: Principal, csrf: string | undefined, desk?: DeskCount): Promise<FrameModel> {
   const [workspaces, beyond] = await Promise.all([memberWorkspaces(ctx.db, p), beyondWorkspaces(ctx.db, p)]);
-  const [identity, documents, makes, favorites, shell, viewing, people] = await Promise.all([
+  const [identity, counts, makes, favorites, shell, viewing, people] = await Promise.all([
     readerIdentity(ctx.db, p),
-    homeDocuments(ctx.dbRead, workspaces, p),
+    homeCounts(ctx.dbRead, workspaces, p),
     mayCreateTeamWorkspace(ctx.db, ctx.config.TEAM_WORKSPACES, p),
     keepsFavorites(p) ? favoriteState(ctx.db, p.orgId, p.userId) : Promise.resolve(undefined),
     shellNav(ctx, p, desk),
     p.viewAs ? viewingOf(ctx, p, p.viewAs.by) : Promise.resolve(undefined),
     requestPeople() ?? orgPeople(ctx.dbRead, p.orgId),
   ]);
-  const { spaces, shared, starred } = frameWorkspaces(workspaces, documents, p.userId);
+  const { spaces, shared, starred } = frameWorkspaces(workspaces, counts, p.userId);
   return {
     user: { id: p.userId, ...identity, signOut: p.via === 'session', admin: overrides(p), hub: opensHub(p), makesWorkspaces: makes, theme: readerTheme(p), ...(favorites ? { favorites } : {}), ...(viewing ? { viewing } : {}) },
     workspaces: spaces,
@@ -121,7 +121,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
 function beyondFrame(own: readonly AccessibleWorkspace[], beyond: readonly AccessibleWorkspace[], userId: string): FrameWorkspace[] {
   if (!beyond.length) return [];
   const ids = new Set(beyond.map((w) => w.slug));
-  return frameWorkspaces([...own, ...beyond], [], userId).spaces.filter((w) => ids.has(w.slug));
+  return frameWorkspaces([...own, ...beyond], new Map(), userId).spaces.filter((w) => ids.has(w.slug));
 }
 
 /** The banner's model while an admin views as this person (VAN-2019). */

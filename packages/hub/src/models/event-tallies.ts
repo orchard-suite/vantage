@@ -6,7 +6,7 @@
  * (VAN-3122).
  */
 import type { Model } from './model.ts';
-import { keptSql, reachSql } from './model.ts';
+import { keptSql, tailSql } from './model.ts';
 
 /** The hour of an event, the same in every session's zone. */
 const HOUR = "date_trunc('hour', at, 'UTC')";
@@ -35,10 +35,16 @@ export const eventTallies: Model = {
 export function tallies(org?: string): string {
   const of = org ? `org_id = ${org} and ` : '';
   return `(select org_id, hour, kind_id, type, actor_kind, n, bytes, first_at from event_tallies where ${of}${keptSql(eventTallies)}
-    union all ${COUNT} where ${of}position > ${reachSql(eventTallies)} ${GROUP})`;
+    union all ${COUNT} where ${of}${tailSql(eventTallies, 'position')} ${GROUP})`;
 }
 
-/** When an organization's log starts, as SQL (`org` is SQL): its earliest event's time, or null when it has none. */
+/**
+ * When an organization's log starts, as SQL (`org` is SQL): its earliest
+ * event's time, or null when it has none. The earliest kept tally is in the
+ * earliest hour, which the key finds without reading the rest.
+ */
 export function firstAt(org: string): string {
-  return `(select min(t.first_at) from ${tallies(org)} t)`;
+  const kept = `select min(first_at) from event_tallies where org_id = ${org} and ${keptSql(eventTallies)}
+    and hour = (select min(hour) from event_tallies where org_id = ${org})`;
+  return `least((${kept}), (select min(at) from item_events where org_id = ${org} and ${tailSql(eventTallies, 'position')}))`;
 }

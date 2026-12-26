@@ -112,12 +112,17 @@ export function foldPass(db: Db, models: readonly Model[], log?: Logger, named: 
 }
 
 /**
- * The position a model's rows reach, as SQL, and 0 while its rows are of
- * another shape. A read takes the model's rows up to it and the log's own
- * events after it, so it is exact at once and costs only the stretch no
- * worker folded yet.
+ * The log's events after a model's reach, as SQL on `column` (an event's
+ * position): the stretch no worker folded yet. A read takes the model's
+ * rows up to its reach and these events after it, so it is exact at once.
+ * The reach is 0 while the model's rows are of another shape. The upper
+ * bound is the log's last position given out, which every event already
+ * written lies under: with both ends unknown when the statement is planned,
+ * the planner reads the stretch by position, where a lower end alone has
+ * it guess a third of the log and scan all of it.
  */
-export const reachSql = (m: Pick<Model, 'name' | 'version'>): string => `coalesce((select b.position from feed_bookmarks b where b.name = '${m.name}' and b.version = ${m.version}), 0)`;
+export const tailSql = (m: Pick<Model, 'name' | 'version'>, column: string): string =>
+  `${column} > coalesce((select b.position from feed_bookmarks b where b.name = '${m.name}' and b.version = ${m.version}), 0) and ${column} <= (select last_value from item_events_position_seq)`;
 
 /** Whether a model's rows are of its current shape, as SQL: rows of an older shape are read as none. */
 export const keptSql = (m: Pick<Model, 'name' | 'version'>): string => `exists (select 1 from feed_bookmarks b where b.name = '${m.name}' and b.version = ${m.version})`;

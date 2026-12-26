@@ -70,8 +70,9 @@ export async function actsByDay(db: Db, orgId: string, now = new Date()): Promis
   const dayOf = (at: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
   const [rows, first] = await Promise.all([
     db.query<{ day: string; kind: ActorKind; n: number }>(
-      `select to_char((t.hour at time zone $2)::date, 'YYYY-MM-DD') as day, t.actor_kind as kind, sum(t.n)::int as n
-         from ${tallies('$1')} t where t.hour >= date_trunc('hour', $3::timestamptz, 'UTC') group by 1, 2`,
+      // Summed by the hour first, so each hour's day is worked out once and not for every tally in it.
+      `select to_char((h.hour at time zone $2)::date, 'YYYY-MM-DD') as day, h.kind, sum(h.n)::int as n
+         from (select t.hour, t.actor_kind as kind, sum(t.n) as n from ${tallies('$1')} t where t.hour >= date_trunc('hour', $3::timestamptz, 'UTC') group by 1, 2) h group by 1, 2`,
       [orgId, tz, from],
     ),
     db.query<{ at: Date | null }>(`select ${firstAt('$1')} as at`, [orgId]),

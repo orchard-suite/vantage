@@ -21,7 +21,7 @@ import { SETTINGS_TABS, settingsRoutes } from './settings-routes.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { headVersion } from '../documents/repo.ts';
 import { embedHtml, messageHtml, passcodeHtml, viewerHtml } from './html.ts';
-import { readerIdentity, homeDocuments, thumbnailArtifacts } from './home-data.ts';
+import { readerIdentity, thumbnailArtifacts } from './home-data.ts';
 import { present, recordUrl, requireDecision } from '../decisions/read.ts';
 import { refOf, revisionsOf } from '../decisions/repo.ts';
 import { itemsOfRecord } from '../decisions/items.ts';
@@ -155,10 +155,9 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
     if (!p) throw unauthorized();
     const workspaces = await memberWorkspaces(ctx.db, p);
     // A move from row to row reads only the card it opens (VANW-1179).
-    if (c.req.header(CARD_HEADER)) return c.json(await deskCard(ctx, p, inboxAsk(c, workspaces, [], 'inbox')));
-    const documents = await homeDocuments(ctx.dbRead, workspaces, p);
+    if (c.req.header(CARD_HEADER)) return c.json(await deskCard(ctx, p, inboxAsk(c, workspaces, 'inbox')));
     const prefs = await readPrefs(ctx.dbRead, p.userId);
-    const desk = await deskModel(ctx, p, inboxAsk(c, workspaces, documents, prefs['inbox.view']));
+    const desk = await deskModel(ctx, p, inboxAsk(c, workspaces, prefs['inbox.view']));
     return sendInbox(c, desk);
   });
 

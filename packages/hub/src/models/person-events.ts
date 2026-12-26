@@ -6,7 +6,7 @@
  * position, never the log across items (VAN-3122).
  */
 import type { Model } from './model.ts';
-import { keptSql, reachSql } from './model.ts';
+import { keptSql, tailSql } from './model.ts';
 
 const COLUMNS = 'position, org_id, user_id, role, at, type';
 
@@ -34,7 +34,7 @@ export const personEvents: Model = {
 /** Rows of one organization that match `where`, a condition on the row's columns: the kept rows and the events after them that no worker kept yet, so a read is exact at once. */
 function rowsWhere(org: string, where: string): string {
   return `(select ${COLUMNS} from person_events where org_id = ${org} and ${where} and ${keptSql(personEvents)}
-    union all select * from (${ROWS} where e.org_id = ${org} and e.position > ${reachSql(personEvents)}) tail where ${where})`;
+    union all select * from (${ROWS} where e.org_id = ${org} and ${tailSql(personEvents, 'e.position')}) tail where ${where})`;
 }
 
 /** One person's events as a table. `org` and `user` are SQL: parameters or expressions. */

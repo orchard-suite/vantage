@@ -12,7 +12,7 @@ import type { Seat } from '../tracking/wake-shape.ts';
 import { runName } from '../tracking/runs.ts';
 import { scopeName } from '../standards/model.ts';
 import { eventKeys } from '../models/event-keys.ts';
-import { keptSql, reachSql } from '../models/model.ts';
+import { keptSql, tailSql } from '../models/model.ts';
 import { PREFIX } from './kinds.ts';
 import { iso, kept, withIds, type Entity, type Row } from './inventory.ts';
 
@@ -61,7 +61,7 @@ export async function runsOf(db: Db, orgId: string, hub: string, ids?: readonly 
       await db.query<{ run: string; items: string[] }>(
         `select r.run, array_agg(distinct i.key order by i.key) as items
            from (select substr(key, 5) as run, item_id from event_keys where org_id = $1 and ${only ? "key = any(array(select 'run:' || x from unnest($2::text[]) x))" : "key like 'run:%'"} and ${keptSql(eventKeys)}
-                 union all select t.run, t.item_id from item_events t where t.org_id = $1 and t.position > ${reachSql(eventKeys)} and ${only ? 't.run = any($2::text[])' : 't.run is not null'}) r
+                 union all select t.run, t.item_id from item_events t where t.org_id = $1 and ${tailSql(eventKeys, 't.position')} and ${only ? 't.run = any($2::text[])' : 't.run is not null'}) r
            join items i on i.id = r.item_id join workspaces w on w.id = i.workspace_id
           where w.kind = 'team' and w.disabled_at is null
           group by r.run`,

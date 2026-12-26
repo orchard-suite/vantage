@@ -121,6 +121,53 @@ async function readDocuments(db: Db, workspaces: readonly AccessibleWorkspace[],
   }));
 }
 
+/** How many documents a reader sees in one space: those its Docs list shows, every one, and the ones they starred. */
+export interface SpaceCount {
+  readonly docs: number;
+  readonly all: number;
+  readonly starred: number;
+}
+
+/**
+ * How many documents a reader sees in each of their spaces, counted by the
+ * database (VAN-2012's rules applied as the list applies them). A kind's
+ * definition is setup, never one of a space's documents (VAN-3068), so
+ * `docs` leaves kinds out; a document whose form is not kept yet is read
+ * from its head.
+ */
+export async function homeCounts(db: Db, workspaces: readonly AccessibleWorkspace[], reader: Pick<Principal, 'userId' | 'teamIds'>): Promise<Map<string, SpaceCount>> {
+  const ids = workspaces.map((w) => w.id);
+  if (!ids.length) return new Map();
+  const key = `document counts\n${reader.userId}\n${[...reader.teamIds].sort().join(',')}\n${[...ids].sort().join(',')}`;
+  return once(key, [...ACCESS_TABLES, 'stars', 'versions'], async () => {
+    const rows = await db.query<{ workspace_id: string; form: DocumentForm | null; n: number; starred: number; heads: (string | null)[] | null }>(
+      `select d.workspace_id, d.form, count(*)::int as n,
+              count(*) filter (where exists (select 1 from stars s where s.document_id = d.id and s.user_id = $2))::int as starred,
+              case when d.form is null then array_agg(d.head_version_id) end as heads
+         from documents d ${accessView('$1', '$2', '$3')}
+        where d.workspace_id = any($1::text[]) and ${documentShown('d')}
+        group by d.workspace_id, d.form`,
+      [ids, reader.userId, [...reader.teamIds]],
+    );
+    const out = new Map<string, SpaceCount>();
+    for (const r of rows) {
+      let kinds = r.form === 'kind' ? r.n : 0;
+      for (const head of r.heads ?? []) if ((await headForm(db, head)) === 'kind') kinds++;
+      const was = out.get(r.workspace_id) ?? { docs: 0, all: 0, starred: 0 };
+      out.set(r.workspace_id, { docs: was.docs + r.n - kinds, all: was.all + r.n, starred: was.starred + r.starred });
+    }
+    return out;
+  });
+}
+
+/** The form a head version holds, or none when there is no head. */
+async function headForm(db: Db, headVersionId: string | null): Promise<DocumentForm | undefined> {
+  const head = headVersionId ? await versionById(db, headVersionId) : undefined;
+  if (!head) return undefined;
+  const loaded = loadStored(head.yaml, head.imports);
+  return documentForm(loaded.model, loaded.document);
+}
+
 /** Each document's form; one the worker has not yet drawn since forms were kept is read from its head. */
 async function formsOf(db: Db, rows: readonly Row[]): Promise<Map<string, DocumentForm>> {
   const out = new Map<string, DocumentForm>();
@@ -129,10 +176,8 @@ async function formsOf(db: Db, rows: readonly Row[]): Promise<Map<string, Docume
       out.set(r.id, r.form);
       continue;
     }
-    const head = r.head_version_id ? await versionById(db, r.head_version_id) : undefined;
-    if (!head) continue;
-    const loaded = loadStored(head.yaml, head.imports);
-    out.set(r.id, documentForm(loaded.model, loaded.document));
+    const form = await headForm(db, r.head_version_id);
+    if (form) out.set(r.id, form);
   }
   return out;
 }
