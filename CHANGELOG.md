@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.30.1](https://github.com/orchard-suite/vantage/compare/v8.30.0...v8.30.1) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** count a builder the hub claimed for ([e55aaf6](https://github.com/orchard-suite/vantage/commit/e55aaf64a37036436ec3fd51159066ea04068f16))
+
 ## [8.30.0](https://github.com/orchard-suite/vantage/compare/v8.29.1...v8.30.0) (2026-12-26)
 
 ### Features
