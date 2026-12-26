@@ -5881,6 +5881,10 @@ note you may change has Edit or retract under it.
   claims it for your run. A commit made quietly (`git commit -q`) is not
   reported and claims nothing. Claim before you build all the same: a
   claim the hub makes comes after the work.
+- A Start claims for the session it opens (VAN-5085). When a person
+  starts an item on their machine, the hub claims it for the run of the
+  session the machine opened for it, as soon as that session first
+  beats, so the item shows as building from the start.
 - While you ask your person a question (a question tool, a plan to
   approve, a secret), the Agents page shows your session waiting on
   them, and working again once they answer.
