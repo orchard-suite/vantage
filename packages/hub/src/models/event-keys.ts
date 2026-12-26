@@ -82,6 +82,18 @@ export const runOfEvent = (e: string, as: string, run?: string): string => `cros
 /** The keys of the runs in a SQL array of run ids, as an array to pass `keyed` with `many`. */
 export const runKeys = (ids: string): string => `array(select 'run:' || x from unnest(${ids}::text[]) x)`;
 
+/** The run an event `e` works for: the one it was written under, or, for a claim the hub made for a run, the run it names. */
+export const WORKS_FOR = (e: string): string => `coalesce(${e}.run, case when ${e}.type = 'claimed' then ${e}.data ->> 'run' end)`;
+
+/**
+ * The keys of what a run did and of each claim made for it, for one run id
+ * in SQL or, when `many`, an array of them; pass it to `keyed` with `many`.
+ * The hub claims an item for the run a Start opened or a commit names, and
+ * writes that claim under no run, so `runKeys` alone misses it. A claim a
+ * run made itself is under both keys and is read twice.
+ */
+export const workKeys = (ids: string, many = false): string => (many ? `array(select y || x from unnest(${ids}::text[]) x cross join unnest(array['run:', 'claim-run:']) y)` : `array['run:' || ${ids}, 'claim-run:' || ${ids}]`);
+
 /** The keys of every hour in [`from`, `to`) (SQL timestamps), as an array to pass `keyed` with `many`: the events of a span of time. */
 export const hourKeys = (from: string, to: string): string =>
   `array(select 'hour:' || to_char(h at time zone 'UTC', 'YYYY-MM-DD"T"HH24') from generate_series(date_trunc('hour', ${from}, 'UTC'), ${to} - interval '1 microsecond', interval '1 hour') h)`;
