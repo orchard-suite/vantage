@@ -28,6 +28,8 @@ import { utilizationThing } from '../time/utilization-text.ts';
 import { runsThing } from '../tracking/runs-text.ts';
 import { isSweepPart, sweepText } from '../conflicts/sweep.ts';
 import { dayPart } from '../journal/text.ts';
+import { placedByRef, refOf } from '../decisions/repo.ts';
+import { restingLine } from '../tracking/shaken.ts';
 import { workspaceGoalsText } from './goal-text.ts';
 import { workspaceUnused } from '../setup/unused.ts';
 import { mapText } from './map-text.ts';
@@ -87,6 +89,12 @@ const NAMED_MAX = 20;
  * (VAN-0005). A key the text links already, one the reader may not open,
  * and the thing's own stay out.
  */
+/** What rests on a record, as its read says it (VAN-3111). */
+async function restingOf(ctx: AppContext, p: Principal, ref: string): Promise<string | undefined> {
+  const row = await placedByRef(ctx.db, p.orgId, ref);
+  return row ? restingLine(ctx, p, { id: row.id, ref: refOf(row), status: row.status }) : undefined;
+}
+
 async function namedLine(ctx: AppContext, p: Principal, body: string, own: string): Promise<string> {
   const bare = body.replace(/\[[^\]\n]*\]\([^)\s]*\)/g, ' ');
   const keys = [...new Set(splitKeys(bare).flatMap((k) => ('key' in k && k.key !== own ? [k.key] : [])))].slice(0, NAMED_MAX);
@@ -163,6 +171,11 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       if (named) {
         out.push(named);
         room -= named.length;
+      }
+      const resting = a.kind === 'record' && (part === undefined || part === 'decision' || part === 'context') ? await restingOf(ctx, p, thing.address) : undefined;
+      if (resting) {
+        out.push(resting);
+        room -= resting.length;
       }
       if (WORDED.has(a.kind)) {
         retired ??= await retiredWords(ctx.db, p.orgId);

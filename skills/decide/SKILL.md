@@ -215,7 +215,8 @@ a record each.
   other part: write the Context, Design, and the item in your own words.
   The hub refuses eight of their words in a row anywhere else.
   The hub refuses an accepted Decision of yours with no `said:`, or with
-  a figure `said:` does not state. A change that only carries in the
+  a figure `said:` does not state; on a record already accepted, such a
+  change waits as a revision its person accepts (VAN-3087). A change that only carries in the
   Decision of a record that was in force (an old amendment written into
   the record it changed) names it in `carries:` instead, and owes no new
   words (VAN-0015).
@@ -268,11 +269,13 @@ a record each.
 - **What it shakes.** A change to what a record decides, or its
   acceptance, can make work that rests on it wrong: approved work, and
   planned work when an accepted record supersedes the record it rests
-  on. The hub refuses the write with those items, each with its
+  on. Your read of the record ends with those items, each with its
   link, and the read that lists every one (`?rests-on: SHOP-2001 state:
-  open`). Read each one's card and body. Mark it in the header of the
-  same write: `touches: { SW-12: holds }` when it still holds, or
-  `reshape` to send it back to be shaped. Tell your person what you
+  open`); a write that marks none is refused with the same list. Read
+  each one's card and body before you write. Mark each in the header of
+  the write that changes the record, the first time:
+  `touches: { SW-12: holds }` when it still holds, or `reshape` to send
+  it back to be shaped. Tell your person what you
   marked, each item as its link.
 - **What it holds.** A proposed record holds the open work that rests on
   what it would change until it is ruled, and the write's answer lists

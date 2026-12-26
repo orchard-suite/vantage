@@ -296,6 +296,29 @@ export function onlyThree(q: string, shape: AskShape | undefined): Asks {
 /** A Markdown link with its name, which a question may carry; any other web address in it is bare. */
 const NAMED_LINK = /\[[^\]\n]+\]\(\s*<?https?:\/\/[^)\s]+>?(?:\s+"[^"]*")?\s*\)/g;
 
+/**
+ * A question's bare web addresses, each named by the page it reaches and its
+ * site, so the person reads words and the agent is not sent back to name it
+ * (VAN-0010): `https://dash.example.com/d/api-latency` becomes
+ * `[api-latency on dash.example.com](https://dash.example.com/d/api-latency)`.
+ */
+export function namedLinks(q: string): string {
+  const named: string[] = [];
+  const held = q.replace(NAMED_LINK, (m) => `\u0000${named.push(m) - 1}\u0000`);
+  const out = held.replace(/<?(https?:\/\/[^\s<>()\]]+[^\s<>()\].,;:!?'"])>?/g, (_m, url: string) => {
+    let u: URL;
+    try {
+      u = new URL(url);
+    } catch {
+      return url;
+    }
+    const page = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() ?? '');
+    const name = /[a-z]{3}/i.test(page) && page.length <= 60 ? `${page} on ${u.host}` : u.host;
+    return `[${name}](${url})`;
+  });
+  return out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => named[Number(i)]!);
+}
+
 /** A question a person reads on the Desk is short and shaped, and names its links (VAN-0010); the refusal names the topic that says how. */
 export function plainQuestion(q: string): void {
   if (q.length > QUESTION_MAX) throw badRequest(tooLong('question', q.length, `a question is at most ${QUESTION_MAX} characters: the ask in bold with its link, what it does, its risk, and what happens next, in short paragraphs; put the detail in a note or a file (guide#writing-for-a-person)`));
@@ -363,7 +386,7 @@ export async function ask(ctx: AppContext, p: Principal, ref: string, question: 
   requirePerson(p, 'asking on an item');
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  const q = question.trim();
+  const q = namedLinks(question.trim());
   if (!q) throw badRequest('a question has words');
   if (shape?.explain) return explainOwn(ctx, p, ref, q, key, typeof shape.explain === 'string' ? shape.explain : undefined);
   const f = await findItem(ctx, p, ref);

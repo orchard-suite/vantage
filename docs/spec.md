@@ -1492,7 +1492,7 @@ export interface IndexTarget {
   and mentions that ask them something, each question naming the agent
   that asked it and whether it still works or stopped, and drawn as the
   Markdown its agent wrote: at most 600 characters, the ask in bold with
-  its link by name first, never a bare address (VAN-0010); Do: the steps
+  its link by name first, a bare address named by the hub for its page and site (VAN-0010); Do: the steps
   only they can do, each a card on the work it blocks and never an item
   of its own (VAN-3188). A step says how the hub can tell it is done,
   and the hub looks by itself when the card is made, opened, and come
@@ -3427,10 +3427,11 @@ the systems they decide about (VAN-3001).
   the standard, alignment, conflicts, and what approved work rests on
   read it and never the Design. `decisions.said` holds the words of its
   person the Decision rests on. An agent's write that brings a Decision
-  into force (a new accepted record, an accept, a non-minor change to an
-  accepted Decision) is refused with no `said`, and when the Decision
-  states a figure (a number, in digits or words, or a default) that
-  `said` does not; a position line that states a figure its Decision
+  into force (a new accepted record, an accept) is refused with no
+  `said`, and when the Decision states a figure (a number, in digits or
+  words, or a default) that `said` does not; a non-minor change to an
+  accepted Decision that lacks them is kept as a proposed revision
+  instead, which its rulers accept as their word; a position line that states a figure its Decision
   does not is refused for anyone. A Decision its person wrote with their
   own hand is their words (`decision_revisions.agent` says which agent
   wrote a revision, null for a person's own write), and one that was in
@@ -4514,7 +4515,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   must be marked in the same write (`touches: {KEY: holds | reshape}`, a
   header read for that write and never kept); otherwise the write is
   refused with up to eight as links, the count, and the `rests-on` query
-  that lists every one. `holds` judges only what the write moved;
+  that lists every one. A read of an accepted record ends with the same
+  list, so its writer marks them in the first write. `holds` judges only what the write moved;
   `reshape` moves the item to the state its approval left, with a note
   naming the change, or leaves its owner a note where that move is not
   the writer's. A minor write, a ruling from a record's page, and a

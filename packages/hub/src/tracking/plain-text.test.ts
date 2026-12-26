@@ -4,7 +4,7 @@ import { world } from '../testing.ts';
 import type { HttpError } from '../http.ts';
 import { move, put } from './write.ts';
 import { claim, finish } from './work.ts';
-import { ask } from './questions.ts';
+import { ask, namedLinks } from './questions.ts';
 import { QUESTION_MAX, WRITTEN_TITLE_MAX, RUN_TEXT_MAX } from './state.ts';
 
 /** Choices of the chat's question shape, each with a line (VAN-3142). */
@@ -53,16 +53,15 @@ describe('plain work text', () => {
     expect((await finish(t.ctx, me.principal, 'AUTH-1', { run: { summary: 'Cached the prices. Pages load faster.', proof: [] } }, 'f3')).line).toContain('AUTH-1');
   });
 
-  test('a question past its limit, or with a bare address, is refused with the topic; a shaped one waits for its answer', async () => {
+  test('a question past its limit is refused with the topic; a bare address is named for it; a shaped one waits for its answer', async () => {
     const { t, me } = await seeded();
     await put(t.ctx, me.principal, { kind: 'SW', title: 'Move the cache to Redis' }, 'q0');
     await claim(t.ctx, me.principal, 'AUTH-1', undefined, 'q1');
     await move(t.ctx, me.principal, 'AUTH-1', { to: 'doing' }, 'q1m');
     const long = refusal(ask(t.ctx, me.principal, 'AUTH-1', 'word '.repeat(QUESTION_MAX / 5 + 1), 'q2', { header: 'A question', why: 'The work waits on it.', words: true }));
     expect((await long).message).toContain('guide#writing-for-a-person');
-    const bare = await refusal(ask(t.ctx, me.principal, 'AUTH-1', 'Approve the apply (https://ci.example.com/runs/12)?', 'q3', { header: 'A question', why: 'The work waits on it.', words: true }));
-    expect(bare.message).toContain('never a bare address');
-    expect(bare.message).toContain('guide#writing-for-a-person');
+    expect(namedLinks('Approve the apply (https://ci.example.com/runs/12)? See [Run 12](https://ci.example.com/runs/12).')).toBe('Approve the apply ([ci.example.com](https://ci.example.com/runs/12))? See [Run 12](https://ci.example.com/runs/12).');
+    expect((await ask(t.ctx, me.principal, 'AUTH-1', 'Approve the apply (https://ci.example.com/runs/12)?', 'q3', { header: 'A question', why: 'The work waits on it.', words: true })).line).toContain('waits on their answer');
     const shaped = '**Please approve the cache change:**\n[Run 12](https://ci.example.com/runs/12)\n\nIt moves the cache to Redis.\n\n**Risk is small.** Undo it by applying the commit before.';
     expect((await ask(t.ctx, me.principal, 'AUTH-1', shaped, 'q4', choose('Approved', 'Not yet'))).line).toContain('waits on their answer');
   });

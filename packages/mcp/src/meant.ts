@@ -11,6 +11,8 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 
 interface Prop {
   readonly type?: unknown;
+  readonly anyOf?: readonly Prop[];
+  readonly enum?: readonly unknown[];
   readonly properties?: Record<string, unknown>;
   readonly required?: readonly string[];
   readonly items?: { readonly type?: unknown; readonly properties?: Record<string, unknown> };
@@ -40,6 +42,12 @@ const OTHER_WORDS: Readonly<Record<string, readonly string[]>> = {
   text: ['note', 'page'],
   body: ['note', 'text', 'page'],
   comment: ['note'],
+  message: ['note'],
+  reason: ['note'],
+  status: ['move'],
+  to: ['target'],
+  item: ['target'],
+  of: ['target'],
   path: ['file', 'dir'],
   key: ['item'],
   state: ['move'],
@@ -55,6 +63,25 @@ const OTHER_WORDS: Readonly<Record<string, readonly string[]>> = {
   relation: ['rel'],
 };
 
+/**
+ * Words for the version a writer read. A tool that changes text by its old
+ * words needs none: the old text is its guard (VAN-3066), so a version sent
+ * to it is taken as read, not as an argument it lacks.
+ */
+const VERSION_WORDS = ['version', 'held', 'base', 'expected_version', 'expectedVersion', 'revision'] as const;
+
+/** The arguments without the versions a tool that edits by old text has no use for: at the top and in each entry. */
+function withoutVersions(props: Record<string, unknown>, args: Record<string, unknown>): Record<string, unknown> {
+  const takes = Object.keys(props);
+  const byOld = takes.some((k) => {
+    const p = props[k] as Prop;
+    return p.type === 'array' && !!p.items?.properties && 'old' in p.items.properties && !VERSION_WORDS.some((w) => w in p.items!.properties!);
+  });
+  if (!byOld || VERSION_WORDS.some((w) => takes.includes(w))) return args;
+  const drop = (e: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(e).filter(([k]) => !(VERSION_WORDS as readonly string[]).includes(k)));
+  return Object.fromEntries(Object.entries(drop(args)).map(([k, v]) => [k, Array.isArray(v) ? v.map((e) => (isEntry(e) ? drop(e) : e)) : v]));
+}
+
 /** Fields an agent names its act in, with the act as the value: `{action: "note", text: "..."}` for `{note: "..."}`. */
 const VERBS = ['action', 'op', 'do', 'act', 'verb'] as const;
 
@@ -65,12 +92,35 @@ function home(word: string, takes: readonly string[]): string | undefined {
   return near.find((w) => takes.includes(w));
 }
 
-/** A value as the argument it lands on takes it: the one string of a list, a list of the one string, the one field an object needs, or nothing when it cannot be that argument's. */
+/**
+ * A value as the argument it lands on takes it: the one string of a list, a
+ * list of the one string, the one field an object needs, the one string an
+ * object of one field holds, a yes or a number written as words, or an
+ * object's fields renamed to the words it takes; nothing when it cannot be
+ * that argument's.
+ */
 export function shaped(prop: Prop | undefined, value: unknown): unknown {
+  if (prop?.anyOf) {
+    for (const branch of prop.anyOf) {
+      const fit = shaped(branch, value);
+      if (fit !== undefined && (fit === value || !prop.anyOf.some((b) => shaped(b, value) === value))) return fit;
+    }
+    return undefined;
+  }
   const type = prop?.type;
-  if (type === 'string') return typeof value === 'string' ? value : Array.isArray(value) && value.length === 1 && typeof value[0] === 'string' ? value[0] : undefined;
+  if (type === 'string') {
+    if (typeof value === 'string') return prop?.enum && !prop.enum.includes(value) ? undefined : value;
+    if (Array.isArray(value) && value.length === 1 && typeof value[0] === 'string') return value[0];
+    const strings = isEntry(value) ? Object.values(value).filter((v) => typeof v === 'string') : [];
+    return isEntry(value) && Object.keys(value).length === 1 && strings.length === 1 ? strings[0] : undefined;
+  }
+  if (type === 'boolean') return typeof value === 'boolean' ? value : value === 'true' ? true : value === 'false' ? false : undefined;
+  if (type === 'number' || type === 'integer') return typeof value === 'number' ? value : typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : undefined;
   if (type === 'array') return Array.isArray(value) ? value : typeof value === 'string' ? [value] : undefined;
-  if (type === 'object' && (value === null || typeof value !== 'object' || Array.isArray(value))) return prop?.required?.length === 1 ? { [prop.required[0]!]: value } : undefined;
+  if (type === 'object') {
+    if (!isEntry(value)) return prop?.required?.length === 1 ? { [prop.required[0]!]: value } : undefined;
+    return prop?.properties ? (entryMeant(value, prop.properties) ?? undefined) : value;
+  }
   return value;
 }
 
@@ -146,6 +196,16 @@ function entryMeant(entry: Record<string, unknown>, props: Record<string, unknow
   return out;
 }
 
+/** An entry an agent sent as its JSON text; the text itself when it is none. */
+function parsedEntry(text: string): unknown {
+  if (!/^\s*\{/.test(text)) return text;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return text;
+  }
+}
+
 const isEntry = (e: unknown): e is Record<string, unknown> => !!e && typeof e === 'object' && !Array.isArray(e);
 
 /**
@@ -158,6 +218,7 @@ export function meantArguments(t: Tool, args: Record<string, unknown>): Record<s
   const s = t.inputSchema as { properties?: Record<string, unknown>; additionalProperties?: unknown };
   if (s.additionalProperties !== undefined && s.additionalProperties !== false) return undefined;
   const props = s.properties ?? {};
+  args = withoutVersions(props, args);
   const takes = Object.keys(props);
   const lists = takes.filter((k) => {
     const p = props[k] as Prop;
@@ -188,7 +249,10 @@ export function meantArguments(t: Tool, args: Record<string, unknown>): Record<s
   for (const list of lists) {
     const given = top[list];
     if (!Array.isArray(given)) continue;
-    const entries = given.map((e) => (isEntry(e) ? entryMeant(e, (props[list] as Prop).items!.properties!) : e));
+    const entries = given.map((e) => {
+      const entry = typeof e === 'string' ? parsedEntry(e) : e;
+      return isEntry(entry) ? entryMeant(entry, (props[list] as Prop).items!.properties!) : entry;
+    });
     if (entries.some((e) => e === undefined)) return undefined;
     top[list] = entries;
   }

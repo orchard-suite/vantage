@@ -12,7 +12,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
-import { badRequest } from '../http.ts';
+import { badRequest, HttpError } from '../http.ts';
 import { CITATION_TOKEN } from './citations.ts';
 import { placedByIds, placedByRef, refOf, type PlacedRow, type RegistryRow } from './repo.ts';
 
@@ -99,6 +99,17 @@ export function checkSaid(p: Pick<Principal, 'agent' | 'surface'>, w: DecisionWr
   const missing = unbacked(w.decision, w.said, fresh ? '' : [w.was!.decision, ...(w.carried ?? [])].join('\n'));
   if (missing.length) {
     throw badRequest(`${w.ref}'s Decision states ${listed(missing)}, and none of its person's words in said: does (VAN-0015). A figure an agent chose is advice, never a ruling: move it under ## Design, or quote in said: where its person said it${page} ${GUIDE}`);
+  }
+}
+
+/** The refusal `checkSaid` would give, or undefined when the write is backed: a change to an accepted record waits as a revision instead (VAN-3087). */
+export function unbackedSaid(p: Pick<Principal, 'agent' | 'surface'>, w: DecisionWrite): HttpError | undefined {
+  try {
+    checkSaid(p, w);
+    return undefined;
+  } catch (err) {
+    if (err instanceof HttpError) return err;
+    throw err;
   }
 }
 

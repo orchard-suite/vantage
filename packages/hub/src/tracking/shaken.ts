@@ -140,3 +140,17 @@ export async function applyMarks(ctx: AppContext, p: Principal, shaken: readonly
     }
   }
 }
+
+/**
+ * The open work a change to an accepted record's substance would shake, as a read of the record says it, so its
+ * writer marks each item in the write that changes it rather than learn them from a refusal (VAN-3111). Undefined
+ * when nothing the reader writes rests on it.
+ */
+export async function restingLine(ctx: AppContext, p: Principal, record: { readonly id: string; readonly ref: string; readonly status: string }): Promise<string | undefined> {
+  if (record.status !== 'accepted') return undefined;
+  const items = await writableOf(ctx, p, await shakenBy(ctx, p.orgId, [{ kind: 'record', id: record.id, ref: record.ref, changes: true, accepts: false, planned: true }]));
+  if (!items.length) return undefined;
+  const shown = items.slice(0, MOVED_MAX).map((s) => `[${s.key} (${s.title})](${s.url})`);
+  const more = items.length > MOVED_MAX ? `; ${items.length - MOVED_MAX} more: vantage_outline {"address": "?rests-on: ${record.ref} state: open"}` : '';
+  return `--- open work rests on ${record.ref}: ${shown.join('; ')}${more}. A write that changes its Decision or Context marks each in the record's own header, the lines between --- at its top, in the same write: touches: { ${items[0]!.key}: holds } when it still holds as it stands, or reshape to send it back to be shaped; it is read for that write and never kept (guide#decision-records-in-a-hub) ---`;
+}
