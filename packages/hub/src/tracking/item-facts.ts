@@ -54,6 +54,15 @@ const ruleOf = (a: string, what: 'place' | 'program'): string =>
  * worked out by the rule. The test sits in a `case`, so the planner keeps
  * the set a lookup and never joins it row by row on a guess.
  */
+/**
+ * The ids of the items `underSql` holds, read by index from the kept facts,
+ * as a SQL array; true only once the facts are kept at this shape (`KEPT`).
+ * A read that would walk a long run of rows to test each against the set
+ * finds the rows of these items by their own index instead.
+ */
+export const underIds = (org: string, scopes: string, programs: string, most?: number): string =>
+  `array(select uf.item_id from item_facts uf where uf.org_id = ${org} and (uf.scope = any(${scopes}) or uf.program = any(${programs}))${most ? ` limit ${most}` : ''})`;
+
 export function underSql(org: string, scopes: string, programs?: string, a = 'i'): string {
   const facts = programs ? `(uf.scope = any(${scopes}) or uf.program = any(${programs}))` : `uf.scope = any(${scopes})`;
   const rule = programs ? `(${ruleOf(a, 'place')} = any(${scopes}) or ${ruleOf(a, 'program')} = any(${programs}))` : `${ruleOf(a, 'place')} = any(${scopes})`;

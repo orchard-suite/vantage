@@ -19,6 +19,7 @@ import { stepsIn, type SomeLevels } from './steps.ts';
 import { anyCovering, anyInForce } from './standing.ts';
 import { factWhere } from './facts.ts';
 import { ownerLabels } from './owner.ts';
+import { orderMoveOf } from './order.ts';
 import { bodyOf, people } from './item-turn.ts';
 import type { ItemState, Owner } from './state.ts';
 import { onItem, onItems, type OnItem } from '../sprout/on-item.ts';
@@ -89,7 +90,9 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
   const links = items.flatMap((i) => i.links);
   const waited = [...new Set(items.flatMap(itemWaits))];
   const bodies = items.flatMap((i) => (i.bodyId ? [i.bodyId] : []));
-  const newest = (which: 'claim' | 'move') => db.query<{ item_id: string; at: Date }>(`select distinct on (item_id) item_id, at from item_events where item_id = any($1::text[]) and ${NEWEST[which]} order by item_id, position desc`, [ids]);
+  // The fold asks when a claim was made only of a claimed item, and when an order moved only of one in progress with a move; nothing else is read.
+  const asked = { claim: items.filter((i) => i.claim).map((i) => i.id), move: items.filter((i) => orderMoveOf(i)).map((i) => i.id) };
+  const newest = (which: 'claim' | 'move') => (asked[which].length ? db.query<{ item_id: string; at: Date }>(`select distinct on (item_id) item_id, at from item_events where item_id = any($1::text[]) and ${NEWEST[which]} order by item_id, position desc`, [asked[which]]) : Promise.resolve([]));
   const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held, talks, ships, standing] = await Promise.all([
     waited.length ? db.query<{ id: string; key: string }>("select id, key from items where id = any($1::text[]) and class not in ('done', 'parked')", [waited]) : Promise.resolve([]),
     runsWaitedOn(db, orgId, links),

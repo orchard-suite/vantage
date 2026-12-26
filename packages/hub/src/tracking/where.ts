@@ -169,7 +169,11 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     params.push(v);
     where.push(sql(params.length));
   };
-  if (q.kinds?.length) add((n) => kindIsNamed('k', n), kindNames(q.kinds));
+  // The kinds are found first, so the items are read by their kind's index, never every item of a class.
+  if (q.kinds?.length) {
+    params.push(p.orgId);
+    add((n) => `i.kind_id = any(array(select kn.id from item_kinds kn where kn.org_id = $${n - 1} and ${kindIsNamed('kn', n)}))`, kindNames(q.kinds));
+  }
   // A shipped kind's name is a word of the hub's own, written into the text so a plan kept for many calls still sees it.
   if (q.bases?.length) where.push(`k.root in (${q.bases.map(vocabulary).join(', ')})`);
   if (q.state) add((n) => `i.state = $${n}`, q.state);
