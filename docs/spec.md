@@ -643,7 +643,10 @@ export interface IndexTarget {
   thing now, and sends the puts and the removals that make it so, keeping
   a ledger of what the index holds. A push the index refuses keeps its
   rows with a later try, 15 seconds doubling to an hour; nothing is
-  dropped.
+  dropped. A row for a whole workspace queues a row for each thing in
+  it, behind it, so a pass holds at most a batch of things, and a job
+  stops taking batches once its two-minute slice is spent and leaves the
+  rest to the next job: no push holds a worker for long.
 - **Microsoft Graph connectors** (`targets/graph-connector.ts`,
   `graph-connector`): one custom synced connection per collection, the
   app signing in with client credentials (a secret, or a workload
@@ -669,7 +672,11 @@ export interface IndexTarget {
   missing, gone, or lost gets a feed row. Every
   members group is sent whole again, and a changed access list pushes
   its workspace again. Each collection's three counts (vantage, ledger,
-  held) are kept in `index_parity`.
+  held) are kept in `index_parity` once its check ends. The `held`
+  questions are most of a pass's time, so a job asks them for its
+  two-minute slice, then queues an `index-reconcile` job that carries
+  where the check stands and goes on from there; the command in a
+  terminal asks them all in one run.
 - **Watched.** `vantage.index.lag`, `vantage.index.waiting`,
   `vantage.index.pushes`, and `vantage.index.items`, while an index is
   kept.

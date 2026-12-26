@@ -9,6 +9,13 @@
  * so a page a save took away and an archived workspace's things become
  * removals. A failed push keeps its rows with a later try, longer each
  * time; nothing is dropped.
+ *
+ * A row for a whole workspace (a save that moved it, or a changed access
+ * list) never pushes the workspace in its own pass: it queues a row for
+ * each thing in it, behind it, so every pass holds at most a batch of
+ * things. A job stops taking batches once its slice is spent and leaves
+ * the rest to the next job, so no push holds a worker for long, however
+ * slow the index answers.
  */
 import { createHash } from 'node:crypto';
 import { changeId, INDEX_SCHEMAS, type IndexChange, type IndexTarget } from '@vantage/publish';
@@ -25,6 +32,9 @@ import { accessView } from '../access/narrowing.ts';
 
 /** How many feed rows one pass takes at a time. */
 export const FEED_BATCH = 100;
+
+/** How long one index job takes batches before it leaves the rest to the next job, so no job holds a worker for long. */
+export const SLICE_MS = 120_000;
 
 /** Writes the hub's index setting where every trigger can see it: a row when it keeps an index, none when it does not. */
 export async function syncIndexPush(db: Db, config: Pick<Config, 'INDEX_TARGET'>): Promise<void> {
@@ -80,17 +90,21 @@ async function pass(ctx: AppContext, orgId: string, target: IndexTarget, tctx: P
   const access = accessCache(ctx.dbRead);
   // Who may find a workspace's things first, so a members group holds its people before an item grants it.
   const synced = await syncAccess(ctx.db, orgId, target, tctx, rows.filter((r) => r.thing === 'access' || r.thing === 'workspace').map((r) => r.thing_id), access);
-  // Each thing once, at the place of its first row; a workspace row stands for every thing in it, and an access row too when the list changed.
-  const things = new Map<string, { thing: Leaf; id: string; rows: Set<string> }>();
-  const add = (thing: Leaf, id: string, position: string): void => {
-    const key = `${thing}:${id}`;
-    const at = things.get(key) ?? { thing, id, rows: new Set<string>() };
-    at.rows.add(position);
-    things.set(key, at);
-  };
+  // A workspace row stands for every thing in it, and an access row too when the list changed: each thing is queued behind it, for the passes after this one. One whose members group failed waits, and queues them on its next try.
   for (const r of rows) {
-    if (r.thing === 'workspace' || (r.thing === 'access' && synced.changed.has(r.thing_id))) for (const t of await thingsIn(ctx, orgId, r.thing_id)) add(t.thing, t.id, r.position);
-    else if (r.thing !== 'access') add(r.thing, r.thing_id, r.position);
+    if (synced.failed.has(r.thing_id) || !(r.thing === 'workspace' || (r.thing === 'access' && synced.changed.has(r.thing_id)))) continue;
+    const inside = [...new Map((await thingsIn(ctx, orgId, r.thing_id)).map((t) => [`${t.thing}:${t.id}`, t])).values()];
+    // Due at the pass's own time, so this job takes them while its slice lasts.
+    if (inside.length) await ctx.db.query('insert into index_feed (org_id, thing, thing_id, next_at) select $1, unnest($2::text[]), unnest($3::text[]), $4', [orgId, inside.map((t) => t.thing), inside.map((t) => t.id), now]);
+  }
+  // Each thing once, at the place of its first row.
+  const things = new Map<string, { thing: Leaf; id: string; rows: Set<string> }>();
+  for (const r of rows) {
+    if (r.thing === 'access' || r.thing === 'workspace') continue;
+    const key = `${r.thing}:${r.thing_id}`;
+    const at = things.get(key) ?? { thing: r.thing, id: r.thing_id, rows: new Set<string>() };
+    at.rows.add(r.position);
+    things.set(key, at);
   }
   const changes: IndexChange[] = [];
   const plan: { key: string; built: Built[]; ids: string[] }[] = [];
@@ -130,7 +144,7 @@ async function pass(ctx: AppContext, orgId: string, target: IndexTarget, tctx: P
   for (const [key, t] of things) if (!ok.has(key)) for (const r of t.rows) failedRows.add(r);
   for (const r of rows) if ((r.thing === 'access' || r.thing === 'workspace') && synced.failed.has(r.thing_id)) failedRows.add(r.position);
   if (synced.failed.size) reason = [reason, ...[...synced.failed].map(([id, why]) => `members of ${id}: ${why}`)].filter(Boolean).join('; ');
-  // A changed access list is the index's once every row that pushed it again is done.
+  // A changed access list is the index's once its things are queued behind it: their rows are kept until the index takes them.
   for (const [ws, acl] of synced.changed) {
     if (!rows.some((r) => r.thing_id === ws && (r.thing === 'access' || r.thing === 'workspace') && failedRows.has(r.position))) await keepAccess(ctx.db, orgId, ws, acl);
   }
@@ -168,14 +182,15 @@ export function keptIndex(ctx: AppContext, orgId: string, task: string): Kept | 
   return { target, log, tctx: { config: target.configSchema.parse(JSON.parse(ctx.config.INDEX_TARGET_CONFIG)), secrets: secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log), log, now: () => new Date(), fetch: ctx.fetch } };
 }
 
-/** Sends an organization's due feed rows to the index, in order, and queues the next pass for the earliest row that waits. */
-export async function runIndex(ctx: AppContext, orgId: string, now = new Date()): Promise<Indexed> {
+/** Sends an organization's due feed rows to the index, in order, until its slice is spent, and queues the next job for the earliest row that waits. */
+export async function runIndex(ctx: AppContext, orgId: string, now = new Date(), sliceMs = SLICE_MS): Promise<Indexed> {
   const kept = keptIndex(ctx, orgId, 'index');
   if (!kept) return { status: 'off', put: 0, removed: 0, failed: 0, next: null };
   const { target, tctx, log } = kept;
   let put = 0;
   let removed = 0;
   let failed = 0;
+  const until = Date.now() + sliceMs;
   try {
     await registered(ctx, target, tctx);
     for (;;) {
@@ -187,6 +202,8 @@ export async function runIndex(ctx: AppContext, orgId: string, now = new Date())
       failed += r.failed;
       // A batch the index refused whole waits for its next try rather than spinning.
       if (!r.done) break;
+      // The slice is spent: the rows still due are the next job's, queued below.
+      if (Date.now() >= until) break;
     }
   } catch (err) {
     // The schemas did not register: every due row waits for the next try.

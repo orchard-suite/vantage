@@ -4,7 +4,7 @@ import { observeModels } from './models/models.ts';
 import { syncBroker } from './events/outbox.ts';
 import { syncCatalogPush } from './catalog/push.ts';
 import { syncIndexPush } from './indexing/feed.ts';
-import { reconcileIndex } from './indexing/reconcile.ts';
+import { reconcileIndex, UNSLICED } from './indexing/reconcile.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
 import { setTimeZone } from './day.ts';
 import { setHubDay } from './db/hub-day.ts';
@@ -277,7 +277,7 @@ export async function main(argv: string[]): Promise<number> {
       const orgs = argv[1] ? [argv[1]] : (await ctx.db.query<{ id: string }>('select id from orgs order by id')).map((o) => o.id);
       let off = false;
       for (const orgId of orgs) {
-        const r = await ctx.load.loop('index reconcile', () => reconcileIndex(ctx, orgId));
+        const r = await ctx.load.loop('index reconcile', () => reconcileIndex(ctx, orgId, 'whole', new Date(), UNSLICED));
         off ||= r.status === 'off';
         const counts = (['documents', 'work'] as const).map((c) => `${c} vantage=${r.parity[c].vantage} ledger=${r.parity[c].ledger} held=${r.parity[c].held}`).join(', ');
         process.stdout.write(`${orgId}: ${r.status}; ${counts}; missing=${r.missing} gone=${r.gone} lost=${r.lost} unknown=${r.unknown} objectIdsFound=${r.found} membersFailed=${r.membersFailed}\n`);
