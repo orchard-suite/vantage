@@ -12,6 +12,7 @@ import type { Elsewhere } from '../catalog/ask.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { reachOf, visibleWhere } from './access.ts';
 import { find, type Row } from './read.ts';
 import { membersOf, selfApprovalOffIn, type Members } from './gate.ts';
 import { awaitsTriage } from './triage-states.ts';
@@ -159,13 +160,16 @@ export const asksOf = (w: Pick<WaitingOnMe, 'keys' | 'start'>): string[] => w.ke
 export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number): Promise<WaitingOnMe> {
   // Candidates are the open items that name the person or a team of theirs as owner, asker, a role, or whom a question asks; the fold then says who moves each.
   // Insight cards scan apart, so a detector's first run never pushes the other waits out of the scan.
+  // Only what the reader may open waits on them: an ask in a deleted space would be counted and never shown.
+  const vis = visibleWhere(await reachOf(ctx, p), 5);
   const scan = (insight: boolean, n: number): Promise<{ id: string }[]> =>
     ctx.dbRead.query<{ id: string }>(
       `select i.id from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.class <> 'done' and (coalesce(k.root, '') = 'insight') = $4 and coalesce(k.root, '') <> 'follow-up' and (
           (i.owner_kind = 'user' and i.owner_id = $2) or (i.owner_kind = 'team' and i.owner_id = any($3::text[])) or i.asker_id = $2
           or exists (select 1 from item_named n where n.item_id = i.id and (n.why like 'role:%' or n.why = 'asked') and ((n.subject_kind = 'user' and n.subject_id = $2) or (n.subject_kind = 'team' and n.subject_id = any($3::text[])))))
+          and ${vis.sql}
         order by i.updated_at desc limit ${n}`,
-      [p.orgId, p.userId, [...p.teamIds], insight],
+      [p.orgId, p.userId, [...p.teamIds], insight, ...vis.params],
     );
   const ids = [...(await scan(false, OWN_SCAN)), ...(await scan(true, INSIGHT_SCAN))];
   const kinds = new Map<string, { kind: KindRow; members: Members } | undefined>();
