@@ -21,6 +21,7 @@ import { follow } from './models/model.ts';
 import { MODELS } from './models/models.ts';
 import { buildDesks, markMoved } from './models/desk.ts';
 import { factsPass } from './tracking/item-facts.ts';
+import { cellsPass } from './program/cells.ts';
 import type { ItemModel } from './web/item-model.ts';
 import type { WorkView } from './web/work-page.ts';
 import { FRAME_PATH, PAGE_HEADER } from './web/app-paths.ts';
@@ -303,6 +304,7 @@ export async function settleModels(ctx: AppContext): Promise<void> {
     let moved = 0;
     for (const m of MODELS) moved += await follow(ctx.db, m);
     moved += (await factsPass(ctx.db)).rows;
+    moved += (await cellsPass(ctx.db)).spaces;
     await markMoved(ctx.db);
     moved += await buildDesks(ctx, undefined, 100);
     if (!moved) return;

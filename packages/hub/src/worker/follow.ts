@@ -10,6 +10,9 @@
  * - the facts pass works out the kept facts a change off the feed reached,
  *   when a table they read is written or a fold moved, and each row whose
  *   clock ran out, when it runs out (tracking/item-facts.ts);
+ * - the cells pass works out the program read's kept parts of each space
+ *   the facts pass marked, or a change to the scope tree or a space's place,
+ *   and every space again when the day turns (program/cells.ts);
  * - the Desk builder builds the people a fold or a write wanted, a row
  *   whose time came, and reads each organization's sources off the feed
  *   when one of them is written;
@@ -37,11 +40,13 @@ import { keepWatched } from '../friction/watched.ts';
 import { settleAsks, settledText, settleMoved, type Settled } from '../tracking/ask-settle.ts';
 import { loadCopyDue, refreshLoadCopies } from '../load/kept.ts';
 import { factsPass } from '../tracking/item-facts.ts';
+import { cellsPass } from '../program/cells.ts';
 import { Pass, type Clock } from './rest.ts';
 
 /** The slow safety passes: the most a lost notice costs each pass. */
 export const FOLD_SAFETY_MS = 60_000;
 const FACTS_SAFETY_MS = 60_000;
+const CELLS_SAFETY_MS = 60_000;
 const BUILD_SAFETY_MS = 5 * 60_000;
 const COPY_SAFETY_MS = 5 * 60_000;
 const SCORE_SAFETY_MS = 6 * 3_600_000;
@@ -96,7 +101,19 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     failed: failed('facts.pass.failed'),
     run: async () => {
       const r = await named('facts', () => factsPass(ctx.db));
+      if (r.rows) cells.wake();
       return r.more ? clock.now() : r.due ? after(r.due.getTime() - Date.now()) : undefined;
+    },
+  });
+  const cells: Pass = new Pass({
+    clock,
+    gapMs: FOLD_MS,
+    safetyMs: CELLS_SAFETY_MS,
+    failed: failed('cells.pass.failed'),
+    run: async () => {
+      const r = await named('program cells', () => cellsPass(ctx.db));
+      // The day's turn works every space out again.
+      return r.more ? clock.now() : dayStart(dayStart(clock.now()).getTime() + 36 * 3_600_000).getTime();
     },
   });
   const build: Pass = new Pass({
@@ -160,7 +177,7 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     // It kept some: it looks again, and a pass that keeps none reads when the next is due.
     run: () => named('load copies', async () => ((await refreshLoadCopies(ctx)) ? clock.now() : after(await loadCopyDue(ctx)))),
   });
-  const passes = [fold, facts, build, copy, score, asks, health];
+  const passes = [fold, facts, cells, build, copy, score, asks, health];
 
   return {
     start: () => passes.forEach((p) => p.start()),
@@ -169,6 +186,7 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     heard(what) {
       if (what === 'feed') fold.wake();
       else if (what === 'facts') facts.wake();
+      else if (what === 'cells') cells.wake();
       else if (what === 'wanted') build.wake();
       else if (what === 'marks') {
         marksAsked = true;

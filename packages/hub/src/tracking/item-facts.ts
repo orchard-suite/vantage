@@ -26,7 +26,7 @@ import { PART_CLOCK, PARTS_SQL } from './item-parts.ts';
 
 export const FACTS_MODEL = 'item-facts';
 /** The shape the rows are kept in; a change works every row out again. */
-const FACTS_VERSION = 3;
+const FACTS_VERSION = 4;
 /** The rows a save works out itself before it answers; past this, its own items, and the pass the rest. */
 export const SAVE_ROWS = 50;
 /** Items worked out in one statement. */
@@ -160,7 +160,9 @@ const READS = `select distinct i.id as item_id, r.thing, r.ref from items i cros
  * write (a save skips one another write holds, and the pass works it out),
  * each item's facts, the parts it is a candidate of, the items above it,
  * and what it reads, each changed only where it moved; an item gone or
- * discarded loses its rows.
+ * discarded loses its rows. It marks the spaces the program read keeps
+ * (program/cells.ts) that each item was in, is in, and sits under, read
+ * before the statement moved them.
  */
 const workOutSql = (by: Writer): string => {
   const guard = by === 'pass' ? '<=' : '<';
@@ -176,14 +178,19 @@ const workOutSql = (by: Writer): string => {
     w as (insert into item_facts (item_id, org_id, scope, program, held, ready, due_at, workspace_id, position) select f.item_id, f.org_id, f.scope, f.program, f.held, f.ready, f.due_at, f.workspace_id, $2::bigint from fresh f order by f.item_id
       on conflict (item_id) do update set org_id = excluded.org_id, scope = excluded.scope, program = excluded.program, held = excluded.held, ready = excluded.ready, due_at = excluded.due_at, workspace_id = excluded.workspace_id, position = excluded.position
       where item_facts.position ${guard} excluded.position returning item_id),
-    parts as (select f.item_id, x.part, f.org_id, f.scope, f.program from fresh f cross join unnest(f.parts) x(part) where f.item_id in (select item_id from w)),
+    parts as (select f.item_id, x.part, f.org_id, f.scope, f.program, f.workspace_id from fresh f cross join unnest(f.parts) x(part) where f.item_id in (select item_id from w)),
     parts_out as (delete from item_parts p where p.item_id in (select item_id from gone) or (p.item_id in (select item_id from w) and not exists (select 1 from parts x where x.item_id = p.item_id and x.part = p.part))),
-    parts_in as (insert into item_parts (item_id, part, org_id, scope, program) select item_id, part, org_id, scope, program from parts
-      on conflict (item_id, part) do update set org_id = excluded.org_id, scope = excluded.scope, program = excluded.program
-      where (item_parts.org_id, item_parts.scope, item_parts.program) is distinct from (excluded.org_id, excluded.scope, excluded.program)),
+    parts_in as (insert into item_parts (item_id, part, org_id, scope, program, workspace_id) select item_id, part, org_id, scope, program, workspace_id from parts
+      on conflict (item_id, part) do update set org_id = excluded.org_id, scope = excluded.scope, program = excluded.program, workspace_id = excluded.workspace_id
+      where (item_parts.org_id, item_parts.scope, item_parts.program, item_parts.workspace_id) is distinct from (excluded.org_id, excluded.scope, excluded.program, excluded.workspace_id)),
     above as (select item_id, above_id, min(depth)::int as depth from up where above_id <> item_id and item_id in (select item_id from w) group by 1, 2),
     above_out as (delete from item_above a where a.item_id in (select item_id from gone) or (a.item_id in (select item_id from w) and not exists (select 1 from above b where b.item_id = a.item_id and b.above_id = a.above_id))),
     above_in as (insert into item_above (item_id, above_id, depth) select item_id, above_id, depth from above on conflict (item_id, above_id) do update set depth = excluded.depth where item_above.depth <> excluded.depth),
+    cells as (insert into program_cell_marks (workspace_id, org_id) select distinct x.ws, x.org from (
+        select p.workspace_id as ws, p.org_id as org from item_parts p where p.item_id in (select item_id from w union select item_id from gone)
+        union select f.workspace_id, f.org_id from fresh f where f.item_id in (select item_id from w)
+        union select u.workspace_id, u.org_id from above a join items u on u.id = a.above_id
+      ) x where x.ws is not null),
     reads as (${READS}),
     reads_out as (delete from item_fact_reads r where r.item_id in (select item_id from gone) or (r.item_id in (select item_id from w) and not exists (select 1 from reads x where x.item_id = r.item_id and x.thing = r.thing and x.ref = r.ref))),
     reads_in as (insert into item_fact_reads (item_id, thing, ref) select item_id, thing, ref from reads on conflict do nothing)

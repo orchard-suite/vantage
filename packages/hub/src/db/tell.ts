@@ -13,7 +13,7 @@
 export const WORK_CHANNEL = 'vantage_work';
 
 /** What a notice on the work channel says moved: `jobs` when a write may have queued a job. */
-export type Moved = 'feed' | 'jobs' | 'marks' | 'facts' | 'runs' | 'score' | 'wanted' | 'copy' | 'health';
+export type Moved = 'feed' | 'jobs' | 'marks' | 'facts' | 'cells' | 'runs' | 'score' | 'wanted' | 'copy' | 'health';
 
 /** The most often a process tells one notice: the fold's own gap, so a notice sooner would wake nothing sooner. */
 export const TELL_MS = 250;
@@ -32,8 +32,9 @@ export const QUEUES_JOBS: ReadonlySet<string> = new Set([
 
 /**
  * The tables each loop follows off the feed: the Inbox's marks read records, conflicts, approvals, access, and spaces
- * (models/desk.ts), and an item's kept facts read records, conflicts, runs, sources, citations, kinds, access, and
- * spaces (tracking/item-facts.ts).
+ * (models/desk.ts), an item's kept facts read records, conflicts, runs, sources, citations, kinds, access, and
+ * spaces (tracking/item-facts.ts), and the program read's cells read the spaces the facts mark, the scope tree, and
+ * each space's place (program/cells.ts).
  */
 const FOLLOWS: Readonly<Record<string, readonly Moved[]>> = {
   item_events: ['feed'],
@@ -44,7 +45,9 @@ const FOLLOWS: Readonly<Record<string, readonly Moved[]>> = {
   grants: ['marks', 'facts'],
   team_members: ['marks', 'facts'],
   users: ['marks'],
-  workspaces: ['marks', 'facts'],
+  workspaces: ['marks', 'facts', 'cells'],
+  scopes: ['cells'],
+  program_cell_marks: ['cells'],
   item_kinds: ['facts'],
   catalog_runs: ['facts'],
   ship_waits: ['facts'],

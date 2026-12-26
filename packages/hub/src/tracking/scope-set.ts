@@ -170,6 +170,21 @@ export async function setReadOf(ctx: AppContext, p: Principal, reads: readonly S
   return { orgId: p.orgId, reach, set, kept: isKept, sql, items, params: [p.orgId, JSON.stringify(set.map), JSON.stringify(set.homes), ...vis.params, homes, programs], next: at + 2 };
 }
 
+/**
+ * The items of one space under each of a set's reads, as only the space's
+ * own members read them: what a worker keeps for each scope and space
+ * (program/cells.ts), so a reader takes only the spaces they may open. It
+ * reads the kept parts, so it is only for a hub that keeps them.
+ */
+export function cellRead(orgId: string, workspaceId: string, set: ScopeSet): SetRead {
+  const items = (part?: Part): string =>
+    part
+      ? `items i ${SET_JOIN} join item_kinds k on k.id = i.kind_id where i.id = any(array(select ip.item_id from item_parts ip where ip.org_id = $1 and ip.part = '${part}' and ip.workspace_id = $4)) and i.org_id = $1 and i.workspace_id = $4`
+      : `items i ${SET_JOIN} join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.workspace_id = $4`;
+  const reach: Reach = { roles: new Map([[workspaceId, 'viewer']]), userId: '', teamIds: [] };
+  return { orgId, reach, set, kept: true, sql: 'i.org_id = $1 and i.workspace_id = $4', items, params: [orgId, JSON.stringify(set.map), JSON.stringify(set.homes), workspaceId], next: 5 };
+}
+
 export interface SetPage<T> {
   readonly rows: readonly T[];
   readonly total: number;
@@ -178,11 +193,12 @@ export interface SetPage<T> {
 /**
  * One page of each scope's items that meet `cond`, in `order`, and how
  * many meet it, in one statement, from `part`'s candidates when it names
- * one. `head` is a `with` the condition reads.
+ * one. `head` is a `with` the condition reads; with `key`, each row carries
+ * it as `key_`.
  */
-export async function pagesIn<T extends object>(db: Db, r: SetRead, q: { readonly cond: string; readonly order: string; readonly select: string; readonly limit: number; readonly part?: Part; readonly extra?: readonly unknown[]; readonly head?: string }): Promise<Map<string, SetPage<T>>> {
+export async function pagesIn<T extends object>(db: Db, r: SetRead, q: { readonly cond: string; readonly order: string; readonly select: string; readonly limit: number; readonly part?: Part; readonly extra?: readonly unknown[]; readonly head?: string; readonly key?: string }): Promise<Map<string, SetPage<T>>> {
   const rows = await db.query<T & { top_: string; total_: number }>(
-    `${q.head ?? ''} select * from (select tops.top as top_, ${q.select}, count(*) over (partition by tops.top)::int as total_, row_number() over (partition by tops.top order by ${q.order}) as n_ from ${r.items(q.part)} and ${q.cond}) x where n_ <= ${q.limit} order by top_, n_`,
+    `${q.head ?? ''} select * from (select tops.top as top_, ${q.select}${q.key ? `, ${q.key} as key_` : ''}, count(*) over (partition by tops.top)::int as total_, row_number() over (partition by tops.top order by ${q.order}) as n_ from ${r.items(q.part)} and ${q.cond}) x where n_ <= ${q.limit} order by top_, n_`,
     [...r.params, ...(q.extra ?? [])],
   );
   const out = new Map<string, { rows: T[]; total: number }>(r.set.scopes.map((s) => [s, { rows: [], total: 0 }]));
@@ -192,4 +208,70 @@ export async function pagesIn<T extends object>(db: Db, r: SetRead, q: { readonl
     page.total = Number(total_);
   }
   return out;
+}
+
+/**
+ * One term of an order, typed so the same order is SQL for a statement and
+ * a key a merge compares: text sorts by code point (`collate "C"`) in both,
+ * and nulls go where the term says (Postgres's own default when it says
+ * nothing: last going up, first going down).
+ */
+export interface Term {
+  readonly sql: string;
+  readonly kind: 'num' | 'time' | 'text';
+  readonly desc?: true;
+  readonly nulls?: 'first' | 'last';
+}
+
+const nullsOf = (t: Term): 'first' | 'last' => t.nulls ?? (t.desc ? 'first' : 'last');
+
+/** An order as SQL. */
+export const orderSql = (terms: readonly Term[]): string => terms.map((t) => `${t.sql}${t.kind === 'text' ? ' collate "C"' : ''}${t.desc ? ' desc' : ''} nulls ${nullsOf(t)}`).join(', ');
+
+/** An order as a key each row carries, which `compareKeys` sorts as the statement sorts: for each term, where its null goes, then its value. */
+export function keySql(terms: readonly Term[]): string {
+  return `jsonb_build_array(${terms
+    .flatMap((t) => {
+      if (t.kind === 'text' && t.desc) throw new Error('a text term sorts going up only');
+      const sign = t.desc ? -1 : 1;
+      const value = t.kind === 'num' ? `coalesce((${t.sql})::float8, 0) * ${sign}` : t.kind === 'time' ? `coalesce(extract(epoch from (${t.sql}))::float8, 0) * ${sign}` : `coalesce((${t.sql})::text, '')`;
+      return [nullsOf(t) === 'last' ? `(${t.sql}) is null` : `(${t.sql}) is not null`, value];
+    })
+    .join(', ')})`;
+}
+
+/** Two keys `keySql` made, in the order their statement sorts them. */
+export function compareKeys(a: readonly unknown[], b: readonly unknown[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x === y) continue;
+    if (typeof x === 'number' && typeof y === 'number') return x - y;
+    if (typeof x === 'boolean' && typeof y === 'boolean') return x ? 1 : -1;
+    return String(x) < String(y) ? -1 : 1;
+  }
+  return a.length - b.length;
+}
+
+/**
+ * One part of a read that pages a scope's items: the part whose candidates
+ * it reads, its exact condition, its order, the columns it selects, and how
+ * a selected row becomes the row it answers. Its condition takes no
+ * parameters of its own, so a read of the part live and a worker that keeps
+ * it (program/cells.ts) send the same statement.
+ * A day in it is written as a literal, from `dayOf`, never from a person.
+ */
+export interface PartSpec<T> {
+  readonly part: Part;
+  /** The exact condition on the day it is read for, `today` a day as YYYY-MM-DD. */
+  readonly cond: (today: string) => string;
+  readonly order: readonly Term[];
+  readonly select: string;
+  readonly row: (r: Record<string, unknown>, today: string) => T;
+}
+
+/** Each scope's page of a part, its rows as the part answers them. */
+export async function specPages<T>(db: Db, r: SetRead, spec: PartSpec<T>, limit: number, today: string): Promise<Map<string, SetPage<T>>> {
+  const pages = await pagesIn<Record<string, unknown>>(db, r, { part: spec.part, cond: spec.cond(today), order: orderSql(spec.order), select: spec.select, limit });
+  return new Map([...pages].map(([s, pg]) => [s, { rows: pg.rows.map((x) => spec.row(x, today)), total: pg.total }]));
 }
