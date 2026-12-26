@@ -15,6 +15,7 @@ interface Prop {
   readonly enum?: readonly unknown[];
   readonly properties?: Record<string, unknown>;
   readonly required?: readonly string[];
+  readonly additionalProperties?: unknown;
   readonly items?: { readonly type?: unknown; readonly properties?: Record<string, unknown> };
 }
 
@@ -89,6 +90,13 @@ const LINK_WORDS: Readonly<Record<string, string>> = { parent: 'part-of', waits_
 /** An entry with a link word made the link it names, where the entry takes a link of that relation and sets none. */
 function linked(entry: Record<string, unknown>, props: Record<string, unknown>): Record<string, unknown> {
   const rel = ((props['link'] as Prop | undefined)?.properties?.['rel'] as Prop | undefined)?.enum;
+  if (rel && typeof entry['link'] === 'string' && rel.includes(entry['link'])) {
+    // The relation named as the link, beside the one field that names its target.
+    const at = ['target', 'to'].filter((k) => typeof entry[k] === 'string' && !(k in props && k !== 'to'));
+    if (at.length !== 1) return entry;
+    const { link, [at[0]!]: target, ...rest } = entry;
+    return { ...rest, link: { rel: link, target } };
+  }
   const words = Object.keys(entry).filter((k) => k in LINK_WORDS && !(k in props) && typeof entry[k] === 'string');
   if (!rel || words.length !== 1 || entry['link'] !== undefined || !rel.includes(LINK_WORDS[words[0]!])) return entry;
   const { [words[0]!]: target, ...rest } = entry;
@@ -108,7 +116,8 @@ function home(word: string, takes: readonly string[]): string | undefined {
 /**
  * A value as the argument it lands on takes it: the one string of a list, a
  * list of the one string, the one field an object needs, the one string an
- * object of one field holds, a yes or a number written as words, an
+ * object of one field holds, a yes or a number written as words, a number
+ * as its words, a flag object (`{last: true}`) as its one word, an
  * object's fields renamed to the words it takes, or each entry of a list so; nothing when it cannot be
  * that argument's.
  */
@@ -122,6 +131,8 @@ export function shaped(prop: Prop | undefined, value: unknown): unknown {
   }
   const type = prop?.type;
   if (type === 'string') {
+    const word = typeof value === 'number' ? String(value) : isEntry(value) && Object.keys(value).length === 1 && Object.values(value)[0] === true ? Object.keys(value)[0]! : value;
+    if (typeof word === 'string' && word !== value && (!prop?.enum || prop.enum.includes(word))) return word;
     if (typeof value === 'string') return prop?.enum && !prop.enum.includes(value) ? undefined : value;
     if (Array.isArray(value) && value.length === 1 && typeof value[0] === 'string') return value[0];
     const strings = isEntry(value) ? Object.values(value).filter((v) => typeof v === 'string') : [];
@@ -137,7 +148,12 @@ export function shaped(prop: Prop | undefined, value: unknown): unknown {
   }
   if (type === 'object') {
     if (!isEntry(value)) return prop?.required?.length === 1 ? { [prop.required[0]!]: value } : undefined;
-    return prop?.properties ? (entryMeant(value, prop.properties) ?? undefined) : value;
+    if (prop?.properties) return entryMeant(value, prop.properties) ?? undefined;
+    const each = prop?.additionalProperties;
+    if (!each || typeof each !== 'object') return value;
+    // A map's values, each as the one shape its values take.
+    const out = Object.entries(value).map(([k, v]) => [k, shaped(each as Prop, v)] as const);
+    return out.some(([, v]) => v === undefined) ? undefined : Object.fromEntries(out);
   }
   return value;
 }
