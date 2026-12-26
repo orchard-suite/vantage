@@ -9,7 +9,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js';
+import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError, type CallToolResult, type Tool } from '@modelcontextprotocol/sdk/types.js';
 import { GROUPS, READS, groupOf } from './catalog.ts';
 import { BUDGET } from './budget.ts';
 import { meantArguments, shaped } from './meant.ts';
@@ -135,16 +135,40 @@ function unknownFields(t: Tool, args: Record<string, unknown>): CallToolResult |
 /**
  * The call as the tool takes it: as sent, as the one call it meant (its
  * answer ends with the arguments it was taken as, so the agent sends
- * them next time), or refused.
+ * them next time), or refused. A call the tool's schema refuses before it
+ * runs (a yes written as a word, a link's target under another name, an
+ * entry sent as its JSON text) is sent once more as the one call it meant;
+ * nothing ran the first time, so nothing runs twice.
  */
 export async function asMeant(t: Tool, args: Record<string, unknown>, call: (args: Record<string, unknown>) => Promise<CallToolResult>): Promise<CallToolResult> {
   const refused = unknownArguments(t, args);
-  if (!refused) return call(args);
+  if (!refused) {
+    const result = await invalidAs(() => call(args));
+    if (!result.invalid) return result.result;
+    const meant = meantArguments(t, args);
+    return meant && !unknownArguments(t, meant) ? noted(t, meant, await call(meant)) : result.result;
+  }
   const meant = meantArguments(t, args);
   if (!meant || unknownArguments(t, meant)) return refused;
-  const result = await call(meant);
+  return noted(t, meant, await call(meant));
+}
+
+/** The answer, with the arguments it was taken as at its end. */
+function noted(t: Tool, meant: Record<string, unknown>, result: CallToolResult): CallToolResult {
   const note = { type: 'text' as const, text: `(taken as ${t.name} ${JSON.stringify(meant).slice(0, 300)})` };
   return { ...result, content: [...(result.content ?? []), note] };
+}
+
+/** The schema's refusal of arguments it does not take (JSON-RPC -32602), as an answer and whether it was one. */
+async function invalidAs(run: () => Promise<CallToolResult>): Promise<{ result: CallToolResult; invalid: boolean }> {
+  try {
+    const result = await run();
+    const first = result.content?.find((c) => c.type === 'text');
+    return { result, invalid: result.isError === true && first?.type === 'text' && /Input validation error/.test(first.text) };
+  } catch (err) {
+    if (!(err instanceof McpError) || err.code !== ErrorCode.InvalidParams) throw err;
+    return { result: text(err.message, true), invalid: true };
+  }
 }
 
 const firstSentence =(s: string | undefined): string => (/^.*?[.:](?=\s|$)/.exec(s ?? '')?.[0] ?? s ?? '').trim();
@@ -194,7 +218,8 @@ export function createFront(backend: Backend, opts: FrontOptions, into?: Server)
   /** The tool's answer, or its refusal of an argument it does not take, checked against a fresh list before it is refused. */
   const called = async (name: string, args: Record<string, unknown>): Promise<CallToolResult> => {
     const tool = (known ?? learn(await backend.listTools())).get(name);
-    if (!tool || !unknownArguments(tool, args)) return backend.callTool(name, args);
+    if (!tool) return backend.callTool(name, args);
+    if (!unknownArguments(tool, args)) return asMeant(tool, args, (a) => backend.callTool(name, a));
     return asMeant(learn(await backend.listTools()).get(name) ?? tool, args, (a) => backend.callTool(name, a));
   };
 

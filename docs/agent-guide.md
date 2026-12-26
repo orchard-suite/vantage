@@ -3437,7 +3437,11 @@ way changes it.
   states a figure `said:` does not: a number in digits or words, or a
   default. Move the figure under `## Design`, or quote where its person
   said it. A proposed record needs no `said:`; its person reads it and
-  accepts it on its page. A person's own write is never checked.
+  accepts it on its page. A change to an accepted record's Decision
+  that lacks them is not refused: it waits as a revision its rulers
+  accept in place, as a change you may not make alone does (VAN-3087),
+  and their acceptance is their word. Send a `message` that says why,
+  and tell your person it waits. A person's own write is never checked.
 - A record is a formal document about the decision, not a note of the
   conversation. Its Context, Design, Consequences, and alternatives give
   the decision's own reasons, in the terms of the systems and the
@@ -3541,8 +3545,9 @@ checked. A clash you cannot settle by naming is a conflict.
 **Say what it shakes.** A change to what a record decides, or its
 acceptance, can move approved work that rests on it. A new record
 accepted with `supersedes` moves the open work that rests on the old
-record too, planned or approved. The write is refused until its
-header marks each such item you write, `touches: { SW-12: holds }` or
+record too, planned or approved. A read of the record lists that work
+under its text; the write is refused until its header marks each such
+item you write, `touches: { SW-12: holds }` or
 `reshape`, and it is read for that write and never kept
 (guide#working-with-items). While a record is proposed, it holds that
 work instead (guide#a-decision-holds-its-ground).
@@ -4892,11 +4897,12 @@ the item that replaced it.
   that would make approved work stale asks its writer first: a record
   changed in substance, a record accepted on a spine seam beside one the
   work rests on, an accepted successor of a record it rests on, and an
-  item given a new body above work approved under it. The write is
-  refused with up to eight of the items, each with its link, the count,
-  and the read that lists every one
-  (`?rests-on: SHOP-2001 state: open`). Read each, then mark it in the
-  header of the same write, `touches: { SW-12: holds, SW-14: reshape }`
+  item given a new body above work approved under it. A read of an
+  accepted record ends with the open work that rests on it, up to eight
+  items with their links and the read that lists every one
+  (`?rests-on: SHOP-2001 state: open`); a write that marks none of them
+  is refused with the same list. Read each, then mark it in the header
+  of the write that changes the record, `touches: { SW-12: holds, SW-14: reshape }`
   (on a record, an item, `vantage_decision_supersede`, or a `put`):
   `holds` when it still holds as approved, which judges only what your
   change moved; `reshape` to send it back to `shaping` with a note that
@@ -5377,8 +5383,10 @@ Small words, short sentences, one fact per sentence.
   once, by the plugin's check at the end of a turn, for one line that
   says it so.
 
-The hub refuses a title, a run note, or a question past its limit, and a
-question with a bare address, and names this topic. A refusal for text
+The hub refuses a title, a run note, or a question past its limit, and
+names this topic. A bare address in a question is named for you, by the
+page it reaches and its site; name it yourself when a better name
+helps. A refusal for text
 that is too long says how long it was: "this title is 95 characters; a
 title is 1 to 80 characters". Cut it to fit, once.
 

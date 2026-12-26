@@ -31,7 +31,7 @@ import { categoryName, categoryOf, nextNumber, schemeText } from './numbering.ts
 import { addRevision, stampAcceptance, insertDecision, linksOf, insertRegistry, lockRegistry, patchRegistry, placedById, placedByRef, refOf, registryByPrefix, reindex, setLinks, setPromotion, setRevision, takenNumbers, updateDecisionRow, type DecisionFields, type LinkRow, type NewDecisionRow, type PlacedRow, type RegistryRow } from './repo.ts';
 import { present, readsSaid, recordUrl, requireDecision, requireRegistry, toRegistry } from './read.ts';
 import { wordsFor } from './said-words.ts';
-import { checkBuilds, checkCopied, checkDesignReason, checkLine, checkSaid, ownWords, shownOf } from './parts.ts';
+import { checkBuilds, checkCopied, checkDesignReason, checkLine, checkSaid, ownWords, unbackedSaid, shownOf } from './parts.ts';
 import { carriedBy } from './carries.ts';
 import { ulid } from './ulid.ts';
 import { recordPeople, scopeOwner, workspaceScope, writerName } from './owner.ts';
@@ -365,7 +365,10 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   // What an agent brings into force is its person's own, and what it changes of a Design says why (VAN-0015).
   const own = isAgent(p) && status === 'accepted' && row.status !== 'accepted' && fields.decision === row.decision && (await ownWords(ctx.db, row));
   const carried = fields.decision !== row.decision ? await carriedBy(ctx.db, p.orgId, row, v.carries) : undefined;
-  checkSaid(p, { ref: refOf(row), url: `${ctx.config.PUBLIC_URL}${recordUrl(workspace, refOf(row))}`, was: row, status, decision: fields.decision, said: fields.said, minor: !!v.minor, own, ruled: !!opts.ruled, carried: carried?.decisions });
+  // A change to an accepted record's Decision with no words of its person behind it waits as a revision its rulers accept, as a change its writer may not make alone does (VAN-3087): their acceptance is their word (VAN-0015).
+  const unbacked = unbackedSaid(p, { ref: refOf(row), url: `${ctx.config.PUBLIC_URL}${recordUrl(workspace, refOf(row))}`, was: row, status, decision: fields.decision, said: fields.said, minor: !!v.minor, own, ruled: !!opts.ruled, carried: carried?.decisions });
+  if (unbacked && row.status === 'accepted' && status === 'accepted' && !opts.ruled && !opts.accepting) return proposeRevision(ctx, p, row, { patch: v, fields, links, refusal: unbacked }, (tx, message, what, details) => remember(ctx, tx, p, row.id, message, what, details));
+  if (unbacked) throw unbacked;
   checkDesignReason(p, row, fields.design, v.message);
   const stood = row.status === 'accepted';
   const built = await checkBuilds(ctx.db, p, { ref: refOf(row), registry, accepted: status === 'accepted', related: stood ? fields.related.filter((id) => !row.related.includes(id)) : fields.related, prose: stood ? '' : `${proseOf(fields)}\n${fields.design}`, self: row.id }, v.builds);
