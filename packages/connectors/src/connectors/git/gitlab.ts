@@ -7,7 +7,7 @@
  * subgroups included.
  */
 import { fetchJson, fetchOk, HttpError, type ConnectorContext } from '../../connector.ts';
-import { authorOf, fromBase64, listed, PAGE, type Forge, type RunState } from './forge.ts';
+import { authorOf, fromBase64, listed, PAGE, type Forge, type ForgePipeline, type RunState } from './forge.ts';
 
 interface ListedCommit {
   id: string;
@@ -34,6 +34,9 @@ function runState(status: string): RunState {
   if (RUNNING.has(status)) return 'running';
   return status === 'success' ? 'passed' : status === 'failed' ? 'failed' : 'other';
 }
+
+/** What an ended pipeline that neither passed nor failed is: stopped, with nothing to do, or waiting for a person to press its manual job. */
+const HOW: Readonly<Record<string, ForgePipeline['how']>> = { canceled: 'cancelled', canceling: 'cancelled', skipped: 'skipped', manual: 'waits' };
 
 /** The host a project is named under: the API's own host, gitlab.com for the cloud. */
 export function gitlabHost(apiUrl: string): string {
@@ -89,17 +92,22 @@ export async function gitlabForge(ctx: ConnectorContext<{ token?: string | undef
         branches: async (max) => (await listed(max, (n, per) => get<{ name: string }[]>(`/repository/branches?per_page=${per}&page=${n}`))).map((b) => b.name),
         async pulls(sha) {
           try {
-            const rows = await get<{ title: string; description: string | null; source_branch: string }[]>(`/repository/commits/${sha}/merge_requests`);
-            return rows.map((r) => ({ title: r.title, body: r.description ?? '', branch: r.source_branch }));
+            const rows = await get<{ title: string; description: string | null; source_branch: string; state?: string; merge_commit_sha?: string | null; squash_commit_sha?: string | null; sha?: string | null }[]>(`/repository/commits/${sha}/merge_requests`);
+            return rows.map((r) => {
+              // A fast-forward merge makes no commit of its own: it lands the request's last one.
+              const landed = r.state === 'merged' ? (r.merge_commit_sha ?? r.squash_commit_sha ?? r.sha) : undefined;
+              return { title: r.title, body: r.description ?? '', branch: r.source_branch, ...(landed ? { landed } : {}), ...(r.state === 'closed' ? { closed: true } : {}) };
+            });
           } catch (err) {
             if (err instanceof HttpError && (err.status === 403 || err.status === 404)) return [];
             throw err;
           }
         },
         pipelines: async (sha, max) =>
-          (await get<{ id: number; status: string; updated_at?: string }[]>(`/pipelines?sha=${sha}&per_page=${Math.min(max, PAGE)}&order_by=id&sort=desc`)).map((p) => {
+          (await get<{ id: number; status: string; updated_at?: string; ref?: string; web_url?: string }[]>(`/pipelines?sha=${sha}&per_page=${Math.min(max, PAGE)}&order_by=id&sort=desc`)).map((p) => {
             const state = runState(p.status);
-            return { id: String(p.id), state, ...(state !== 'running' && p.updated_at ? { at: p.updated_at } : {}) };
+            const how = state === 'other' ? HOW[p.status] : undefined;
+            return { id: String(p.id), state, ...(state !== 'running' && p.updated_at ? { at: p.updated_at } : {}), ...(p.ref ? { name: p.ref } : {}), ...(p.web_url ? { url: p.web_url } : {}), ...(how ? { how } : {}) };
           }),
         jobs: async (pipeline) => (await get<{ id: number; name: string; status: string }[]>(`/pipelines/${pipeline}/jobs?per_page=${PAGE}`)).map((j) => ({ id: String(j.id), name: j.name, state: runState(j.status) })),
         log: async (job) => (await fetchOk(ctx, `${project}/jobs/${job}/trace`, { headers })).text(),

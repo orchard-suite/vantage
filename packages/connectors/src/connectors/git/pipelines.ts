@@ -60,9 +60,9 @@ const RELEASE_JOB = /release|version|verify|publish|deploy/i;
 export const jobsToRead = (jobs: readonly ForgeJob[]): ForgeJob[] => jobs.filter((j) => j.state === 'passed').sort((a, b) => Number(RELEASE_JOB.test(b.name)) - Number(RELEASE_JOB.test(a.name)));
 
 /** A forge that will not show pipelines or logs to this connector's sign-in. */
-const hidden = (err: unknown): boolean => err instanceof HttpError && [401, 403, 404, 410].includes(err.status);
+export const hidden = (err: unknown): boolean => err instanceof HttpError && [401, 403, 404, 410].includes(err.status);
 
-const HIDDEN = 'the forge would not show its pipelines or logs to the connector: a GitHub App needs actions read, a GitLab token read_api, an Azure DevOps token Build (Read)';
+export const HIDDEN = 'the forge would not show its pipelines or logs to the connector: a GitHub App needs actions read, a GitLab token read_api, an Azure DevOps token Build (Read)';
 
 /** Whether the commit's pipeline passed release-damnit verify, from the forge alone. */
 export async function pipelineVerdict(reader: Pick<RepositoryReader, 'pipelines' | 'jobs' | 'log' | 'landed'>, sha: string, landed: string, now: Date): Promise<Verify> {

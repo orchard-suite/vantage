@@ -132,6 +132,12 @@ export interface Connector<C = unknown> {
    */
   checkCommits?(config: C, commits: readonly string[], verify?: readonly string[]): C;
   /**
+   * The config with the commits whose release or pipeline an item waits on,
+   * each as host/owner/name@sha: the run reports where each stands in
+   * `ships` on that repository's changes.
+   */
+  followCommits?(config: C, commits: readonly string[]): C;
+  /**
    * The config with what a commit's delivery evidence is read against
    * (VAN-3059): the branch globs and environments kinds name, and the
    * deployments to those environments of the repositories this config

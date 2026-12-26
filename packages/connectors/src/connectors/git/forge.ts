@@ -105,6 +105,12 @@ export interface ForgePipeline {
   readonly state: RunState;
   /** When it finished, once it has. */
   readonly at?: string | undefined;
+  /** Which pipeline it is, where a commit may run several: the workflow or the definition, or the ref it ran on. */
+  readonly name?: string | undefined;
+  /** Its page at the forge. */
+  readonly url?: string | undefined;
+  /** For one that ended `other`: whether somebody stopped it, it had nothing to do, or it waits for somebody to press on. */
+  readonly how?: 'cancelled' | 'skipped' | 'waits' | undefined;
 }
 
 /** One job of a pipeline. */
@@ -120,6 +126,10 @@ export interface ForgePull {
   readonly body: string;
   /** The branch it came from. */
   readonly branch: string;
+  /** The commit it was merged as, once it was: a squash or a rebase lands another commit than the one asked about. */
+  readonly landed?: string | undefined;
+  /** It was closed and never merged. */
+  readonly closed?: boolean | undefined;
 }
 
 /** A forge for one run: the host its repositories are named under, and a reader per repository. */

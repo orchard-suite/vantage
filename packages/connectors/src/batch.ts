@@ -254,6 +254,32 @@ export const CheckedSchema = z
   })
   .strict();
 
+const ShipPipelineSchema = z
+  .object({
+    id: z.string().min(1).max(100),
+    state: z.enum(['running', 'passed', 'failed', 'cancelled']),
+    held: z.boolean().optional().describe('It waits for a person to press on'),
+    at: z.string().datetime({ offset: true }).optional().describe('When it finished'),
+    name: z.string().max(100).optional(),
+    url: z.string().max(1000).optional().describe('Its page at the forge'),
+    failed: z.array(z.string().max(100)).max(10).optional().describe('The jobs that failed'),
+  })
+  .strict();
+
+/** Where a commit an item waits on stands: as it landed, the first release that carries it, and its pipeline; `newest` is the newest pipeline that carries it, when that is another one. */
+export const ShipSchema = z
+  .object({
+    sha: z.string().regex(/^[0-9a-f]{7,64}$/).describe('The hash as the wait names it'),
+    landed: z.object({ sha: z.string().regex(/^[0-9a-f]{40,64}$/), at: z.string().datetime({ offset: true }) }).strict().optional().describe('The commit it landed on the branch as'),
+    releases: z.boolean().optional().describe('The repository cuts releases'),
+    release: ReleaseSchema.optional(),
+    pipeline: ShipPipelineSchema.optional(),
+    newest: ShipPipelineSchema.optional(),
+    hidden: z.string().max(300).optional().describe('Why the forge would not show its pipelines'),
+    refused: z.string().max(300).optional().describe('Why nothing will ever come of it'),
+  })
+  .strict();
+
 /** A repository's recent history on one branch, oldest first, for the hub to read which docs a change may have made stale. */
 export const ChangesSchema = z
   .object({
@@ -264,6 +290,7 @@ export const ChangesSchema = z
     commits: z.array(CommitSchema).max(1000).describe('Oldest first; the head is last'),
     releases: z.boolean().optional().describe('The run read a release on the branch (VAN-3057): the hub then asks it to check each commit an item holds as proof that left this history before a release carried it'),
     checked: z.array(CheckedSchema).max(200).optional().describe('The commits the hub asked the run to check (VAN-3037), each as asked: on the branch with its full hash and landing time, or why not'),
+    ships: z.array(ShipSchema).max(200).optional().describe('Where each commit an item waits on stands'),
   })
   .strict();
 
@@ -310,6 +337,7 @@ export type Batch = z.output<typeof BatchSchema>;
 export type Changes = z.output<typeof ChangesSchema>;
 export type CheckedCommit = z.output<typeof CheckedSchema>;
 export type Verify = z.output<typeof VerifySchema>;
+export type Ship = z.output<typeof ShipSchema>;
 export type Deployment = z.output<typeof DeploymentSchema>;
 export type Delivery = z.output<typeof DeliverySchema>;
 export type BranchCarry = z.output<typeof BranchCarrySchema>;

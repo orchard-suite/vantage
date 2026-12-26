@@ -6,7 +6,7 @@
  */
 import { fetchJson, fetchOk, HttpError, type ConnectorContext } from '../../connector.ts';
 import { githubSigner, type GithubApp, type GithubPermissions } from '../github/app.ts';
-import { authorOf, fromBase64, listed, type Forge, type RunState } from './forge.ts';
+import { authorOf, fromBase64, listed, type Forge, type ForgePipeline, type RunState } from './forge.ts';
 
 interface CommitDetail {
   sha: string;
@@ -29,6 +29,9 @@ function runState(status: string, conclusion: string | null): RunState {
   if (conclusion === 'success') return 'passed';
   return conclusion === 'failure' || conclusion === 'timed_out' || conclusion === 'startup_failure' ? 'failed' : 'other';
 }
+
+/** What an ended run that neither passed nor failed is: stopped, with nothing to do, or waiting for a person. */
+const HOW: Readonly<Record<string, ForgePipeline['how']>> = { cancelled: 'cancelled', stale: 'cancelled', skipped: 'skipped', neutral: 'skipped', action_required: 'waits' };
 
 /** The host a repository is named under: github.com for the public API, the server's own host for Enterprise. */
 export function repositoryHost(apiUrl: string): string {
@@ -66,8 +69,8 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
         async pulls(sha) {
           if (pullsHidden) return [];
           try {
-            const rows = await get<{ title: string; body: string | null; head: { ref: string } }[]>(`/commits/${sha}/pulls?per_page=10`, [403, 404]);
-            return rows.map((r) => ({ title: r.title, body: r.body ?? '', branch: r.head.ref }));
+            const rows = await get<{ title: string; body: string | null; head: { ref: string }; state?: string; merged_at?: string | null; merge_commit_sha?: string | null }[]>(`/commits/${sha}/pulls?per_page=10`, [403, 404]);
+            return rows.map((r) => ({ title: r.title, body: r.body ?? '', branch: r.head.ref, ...(r.merged_at && r.merge_commit_sha ? { landed: r.merge_commit_sha } : {}), ...(r.state === 'closed' && !r.merged_at ? { closed: true } : {}) }));
           } catch (err) {
             // An app token without pull request read, or a forge that hides them: the commit's own message still names its items.
             if (err instanceof HttpError && (err.status === 403 || err.status === 404)) {
@@ -78,9 +81,10 @@ export async function githubForge(ctx: ConnectorContext<{ token?: string | undef
           }
         },
         pipelines: async (sha, max) =>
-          (await get<{ workflow_runs: { id: number; status: string; conclusion: string | null; updated_at?: string }[] }>(`/actions/runs?head_sha=${sha}&per_page=${Math.min(max, 100)}`)).workflow_runs.map((r) => {
+          (await get<{ workflow_runs: { id: number; name?: string | null; html_url?: string; status: string; conclusion: string | null; updated_at?: string }[] }>(`/actions/runs?head_sha=${sha}&per_page=${Math.min(max, 100)}`)).workflow_runs.map((r) => {
             const state = runState(r.status, r.conclusion);
-            return { id: String(r.id), state, ...(state !== 'running' && r.updated_at ? { at: r.updated_at } : {}) };
+            const how = state === 'other' ? HOW[r.conclusion ?? ''] : undefined;
+            return { id: String(r.id), state, ...(state !== 'running' && r.updated_at ? { at: r.updated_at } : {}), ...(r.name ? { name: r.name } : {}), ...(r.html_url ? { url: r.html_url } : {}), ...(how ? { how } : {}) };
           }),
         jobs: async (pipeline) => (await get<{ jobs: { id: number; name: string; status: string; conclusion: string | null }[] }>(`/actions/runs/${pipeline}/jobs?per_page=100`)).jobs.map((j) => ({ id: String(j.id), name: j.name, state: runState(j.status, j.conclusion) })),
         // GitHub answers a job's log with a redirect to a signed address, read without the token.
