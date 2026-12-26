@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.27.4](https://github.com/orchard-suite/vantage/compare/v8.27.3...v8.27.4) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** claim a started item for its run ([31fa3f4](https://github.com/orchard-suite/vantage/commit/31fa3f47cb462bce11177f8e6fe01dcae34c69a5))
+
 ## [8.27.3](https://github.com/orchard-suite/vantage/compare/v8.27.2...v8.27.3) (2026-12-26)
 
 ### Bug Fixes
