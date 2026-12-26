@@ -14,7 +14,8 @@ import type { Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { dayOf } from '../day.ts';
 import { visibleWhere } from '../tracking/access.ts';
-import { ownLabel, pagesIn, setRead, setReadOf, SET_ITEMS, SET_JOIN, type SetPage, type SetRead } from '../tracking/scope-set.ts';
+import { ownLabel, pagesIn, setRead, setReadOf, SET_JOIN, type SetPage, type SetRead } from '../tracking/scope-set.ts';
+import { AGING_DAYS, CLOSING_DAYS, FILED_DAYS, PULSE_DAYS, type Part } from '../tracking/item-parts.ts';
 import { parseTicket, waitsText } from '../tracking/tickets.ts';
 import { OPEN_WAIT, TICKET_UNREADABLE, WAIT_LINKS, WAIT_NAME } from '../tracking/sql-rules.ts';
 import { rollupOf } from '../tracking/milestone.ts';
@@ -35,13 +36,9 @@ import { CARRIED_BY, goalOf, programOf, streamsNext } from '../tracking/next.ts'
 
 /** The most rows a part gathers; its total counts the rest. */
 export const PART_ROWS = 20;
-/** Work under way with no move for this many days is aging. */
-export const AGING_DAYS = 14;
 /** How far back a program reads what its agents' runs cost. */
 export const SPEND_DAYS = 30;
-/** The days the pulse counts what shipped, and the days it counts what was filed. */
-export const PULSE_DAYS = 14;
-export const FILED_DAYS = 7;
+export { AGING_DAYS, CLOSING_DAYS, FILED_DAYS, PULSE_DAYS };
 /**
  * When an item last moved: its state's start, or its last activity when that
  * came first, as on a mirrored item, whose state starts when the hub copied
@@ -158,8 +155,9 @@ type Where = SetRead;
 /** Each scope's answer. */
 type Each<T> = Map<string, T>;
 
-const page = (ctx: AppContext, w: Where, cond: string, order: string, select: string, extra: readonly unknown[] = [], head?: string): Promise<Each<SetPage<Record<string, unknown>>>> =>
-  pagesIn<Record<string, unknown>>(ctx.dbRead, w, { cond, order, select, limit: PART_ROWS, extra, ...(head ? { head } : {}) });
+/** Each scope's page of `part`'s candidates that meet `cond`. */
+const page = (ctx: AppContext, w: Where, part: Part, cond: string, order: string, select: string, extra: readonly unknown[] = [], head?: string): Promise<Each<SetPage<Record<string, unknown>>>> =>
+  pagesIn<Record<string, unknown>>(ctx.dbRead, w, { part, cond, order, select, limit: PART_ROWS, extra, ...(head ? { head } : {}) });
 
 /** Each scope's page, its rows made lines. */
 const lines = (pages: Each<SetPage<Record<string, unknown>>>, of: (r: Record<string, unknown>) => ItemLine): Each<Page<ItemLine>> => new Map([...pages].map(([s, pg]) => [s, { rows: pg.rows.map(of), total: pg.total }]));
@@ -180,11 +178,11 @@ const STATE_TEXT = "coalesce((select st ->> 'text' from item_kinds sk cross join
 
 async function roadmap(ctx: AppContext, w: Where): Promise<Each<RoadmapHorizon[]>> {
   const [counts, open] = await Promise.all([
-    eachOf<{ top: string; horizon: string | null; state: string; n: number }>(ctx, w, `select tops.top, i.labels ->> 'horizon' as horizon, i.state, count(*)::int as n from ${SET_ITEMS} where ${w.sql} and ${ROOT} = 'roadmap-item' group by 1, 2, 3`),
+    eachOf<{ top: string; horizon: string | null; state: string; n: number }>(ctx, w, `select tops.top, i.labels ->> 'horizon' as horizon, i.state, count(*)::int as n from ${w.items('roadmap')} and ${ROOT} = 'roadmap-item' group by 1, 2, 3`),
     eachOf<{ top: string; horizon: string | null; key: string; title: string; state: string }>(
       ctx,
       w,
-      `select * from (select tops.top, i.labels ->> 'horizon' as horizon, ${BASIC}, row_number() over (partition by tops.top, i.labels ->> 'horizon' order by i.rank nulls last, i.created_at, i.key) as n from ${SET_ITEMS} where ${w.sql} and ${ROOT} = 'roadmap-item' and ${OPEN}) x where n <= ${PART_ROWS} order by top, n`,
+      `select * from (select tops.top, i.labels ->> 'horizon' as horizon, ${BASIC}, row_number() over (partition by tops.top, i.labels ->> 'horizon' order by i.rank nulls last, i.created_at, i.key) as n from ${w.items('roadmap')} and ${ROOT} = 'roadmap-item' and ${OPEN}) x where n <= ${PART_ROWS} order by top, n`,
     ),
   ]);
   const order = ['now', 'next', 'later', ''];
@@ -205,7 +203,7 @@ async function roadmap(ctx: AppContext, w: Where): Promise<Each<RoadmapHorizon[]
 }
 
 async function milestones(ctx: AppContext, p: Principal, w: Where): Promise<Each<Page<MilestoneLine>>> {
-  const pages = await page(ctx, w, `${ROOT} = 'milestone' and ${OPEN}`, "i.labels ->> 'date' nulls last, i.key", `i.id, ${BASIC}, i.labels`);
+  const pages = await page(ctx, w, 'milestone', `${ROOT} = 'milestone' and ${OPEN}`, "i.labels ->> 'date' nulls last, i.key", `i.id, ${BASIC}, i.labels`);
   const all = new Map([...pages.values()].flatMap((pg) => pg.rows).map((m) => [String(m['id']), m]));
   if (!all.size) return new Map([...pages].map(([s, pg]) => [s, { rows: [], total: pg.total }]));
   // A milestone under several scopes read at once is rolled up once.
@@ -228,7 +226,7 @@ async function milestones(ctx: AppContext, p: Principal, w: Where): Promise<Each
 async function waits(ctx: AppContext, w: Where): Promise<Each<Page<ItemLine>>> {
   const held = `exists (select 1 from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT})`;
   const on = `(select json_agg(json_build_object('on', ${WAIT_NAME}, 'unreadable', l.target like 'ticket:%' and ${TICKET_UNREADABLE}) order by l.target) from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT})`;
-  const pages = await page(ctx, w, `${OPEN} and ${held}`, 'i.state_since, i.key', `${BASIC}, ${on} as on_`);
+  const pages = await page(ctx, w, 'waits', `${OPEN} and ${held}`, 'i.state_since, i.key', `${BASIC}, ${on} as on_`);
   const named = (t: string | null): string => (t === null ? 'an item' : t.startsWith('ticket:') ? (parseTicket(t)?.key ?? t) : t);
   return lines(pages, (x) => line(x, waitsText(((x['on_'] ?? []) as readonly WaitOn[]).map((o) => ({ key: named(o.on), unreadable: o.unreadable })))));
 }
@@ -243,8 +241,8 @@ async function late(ctx: AppContext, w: Where, today: string): Promise<{ overdue
   const due = "coalesce(i.labels ->> 'due', i.labels ->> 'end')";
   const n = w.next;
   const [overdue, aging] = await Promise.all([
-    page(ctx, w, `${OPEN} and ${WORK} and ${due} ~ '^\\d{4}-\\d{2}-\\d{2}$' and ${due} < $${n}`, `${due}, i.key`, `${BASIC}, ${due} as due`, [today]),
-    page(ctx, w, `i.class = 'in-progress' and ${WORK} and ${MOVED} < $${n}::date - ${AGING_DAYS}`, `${MOVED}, i.key`, `${BASIC}, ${STATE_TEXT}, ${MOVED} as moved`, [today]),
+    page(ctx, w, 'dated', `${OPEN} and ${WORK} and ${due} ~ '^\\d{4}-\\d{2}-\\d{2}$' and ${due} < $${n}`, `${due}, i.key`, `${BASIC}, ${due} as due`, [today]),
+    page(ctx, w, 'aging', `i.class = 'in-progress' and ${WORK} and ${MOVED} < $${n}::date - ${AGING_DAYS}`, `${MOVED}, i.key`, `${BASIC}, ${STATE_TEXT}, ${MOVED} as moved`, [today]),
   ]);
   return {
     overdue: lines(overdue, (r) => line(r, `due ${String(r['due'])}, ${days(r['due'], today)} days late`)),
@@ -253,7 +251,7 @@ async function late(ctx: AppContext, w: Where, today: string): Promise<{ overdue
 }
 
 async function overruns(ctx: AppContext, w: Where): Promise<Each<Page<ItemLine>>> {
-  const pages = await page(ctx, w, `${OPEN} and ${WORK} and i.runs > 1`, 'i.runs desc, i.key', `${BASIC}, i.runs, i.labels ->> 'size' as size`);
+  const pages = await page(ctx, w, 'overrun', `${OPEN} and ${WORK} and i.runs > 1`, 'i.runs desc, i.key', `${BASIC}, i.runs, i.labels ->> 'size' as size`);
   return lines(pages, (x) => line(x, `${Number(x['runs'])} runs${x['size'] ? `, sized ${String(x['size'])}` : ', no size'}`));
 }
 
@@ -265,7 +263,7 @@ async function overBudget(ctx: AppContext, p: Principal, w: Where): Promise<Each
   const rows = await eachOf<Budgeted>(
     ctx,
     w,
-    `select * from (select tops.top, i.id, i.workspace_id, ${BASIC}, k.definition, row_number() over (partition by tops.top order by i.key) as n from ${SET_ITEMS} join outcome_budgets b on b.item_id = i.id where ${w.sql} and ${ROOT} = 'roadmap-item' and i.class <> 'parked') x where n <= ${BUDGETED_MAX} order by top, key`,
+    `select * from (select tops.top, i.id, i.workspace_id, ${BASIC}, k.definition, row_number() over (partition by tops.top order by i.key) as n from ${w.items('roadmap')} and exists (select 1 from outcome_budgets b where b.item_id = i.id) and ${ROOT} = 'roadmap-item' and i.class <> 'parked') x where n <= ${BUDGETED_MAX} order by top, key`,
   );
   // An initiative under several scopes read at once is priced once.
   const priced = new Map<string, Promise<ItemLine | undefined>>();
@@ -294,12 +292,9 @@ async function overBudget(ctx: AppContext, p: Principal, w: Where): Promise<Each
 }
 
 async function orphan(ctx: AppContext, w: Where, today: string): Promise<Each<Page<ItemLine>>> {
-  const pages = await page(ctx, w, factWhere('orphan'), 'i.state_since, i.key', `${BASIC}, ${STATE_TEXT}, i.state_since`);
+  const pages = await page(ctx, w, 'orphan', factWhere('orphan'), 'i.state_since, i.key', `${BASIC}, ${STATE_TEXT}, i.state_since`);
   return lines(pages, (x) => line(x, `released, nobody has a turn, ${days(x['state_since'], today)} days in ${String(x['stext'])}`));
 }
-
-/** The days a closing lag is measured over. */
-export const CLOSING_DAYS = 90;
 
 /** How long one kind's released work took to close: from the release that carried its last commit to when its done move was made. A move proof makes carries the proof's own time, so the lag reads when the hub recorded it. */
 export interface ClosingLag {
@@ -319,18 +314,19 @@ async function closing(ctx: AppContext, w: Where): Promise<Each<ClosingLag[]>> {
     ctx,
     w,
     `select x.top, x.address as kind, count(*)::int as items, percentile_cont(0.5) within group (order by x.lag)::float as median, max(x.lag)::float as worst
-       from (select tops.top, k.address, greatest(0, extract(epoch from d.at - max(${RELEASED_AT})) / 86400) as lag
-               from ${SET_ITEMS} join item_links l on l.item_id = i.id and l.rel = 'proof' and l.target like 'release:%'
+       from (select i.top, i.address, greatest(0, extract(epoch from d.at - max(${RELEASED_AT})) / 86400) as lag
+               from (select tops.top, i.id, k.address from ${w.items('closing')} and i.class = 'done') i
+               join item_links l on l.item_id = i.id and l.rel = 'proof' and l.target like 'release:%'
                cross join lateral (select max(e.at) as at from item_events e where e.item_id = i.id and e.type = 'moved' and e.data ->> 'class' = 'done') d
-              where ${w.sql} and i.class = 'done' and d.at > now() - make_interval(days => ${CLOSING_DAYS})
-              group by tops.top, i.id, k.address, d.at) x
+              where d.at > now() - make_interval(days => ${CLOSING_DAYS})
+              group by i.top, i.id, i.address, d.at) x
       group by x.top, x.address order by x.top, x.address`,
   );
   return new Map([...rows].map(([s, r]) => [s, r.map((x) => ({ kind: x.kind, items: x.items, median: Math.round(x.median * 10) / 10, worst: Math.round(x.worst * 10) / 10 }))]));
 }
 
 async function unproven(ctx: AppContext, w: Where, today: string): Promise<Each<Page<ItemLine>>> {
-  const pages = await page(ctx, w, factWhere('unproven'), 'i.state_since, i.key', `${BASIC}, i.state_since, i.grade`);
+  const pages = await page(ctx, w, 'unproven', factWhere('unproven'), 'i.state_since, i.key', `${BASIC}, i.state_since, i.grade`);
   return lines(pages, (x) => line(x, `done, ${String(x['grade'])}, awaits proof for ${days(x['state_since'], today)} days`));
 }
 
@@ -338,13 +334,13 @@ async function asks(ctx: AppContext, w: Where, today: string): Promise<Each<Page
   const question = ASKED;
   // The states a review holds, read once for every kind, never once an item.
   const review = "(i.kind_id, i.state) in (select rk.id, m ->> 'from' from item_kinds rk cross join jsonb_array_elements(rk.definition -> 'moves') m where rk.org_id = $1 and (coalesce((m ->> 'approval')::boolean, false) or coalesce((m ->> 'independent')::boolean, false)))";
-  const pages = await page(ctx, w, `${ROOT} not in ('proposal', 'request') and i.class <> 'done' and (${question} or ${review})`, 'i.state_since, i.key', `${BASIC}, i.state_since, ${question} as question, (i.questions -> 0 ->> 'at')::timestamptz as asked_at, i.questions -> 0 as asked`);
+  const pages = await page(ctx, w, 'asks', `${ROOT} not in ('proposal', 'request') and i.class <> 'done' and (${question} or ${review})`, 'i.state_since, i.key', `${BASIC}, i.state_since, ${question} as question, (i.questions -> 0 ->> 'at')::timestamptz as asked_at, i.questions -> 0 as asked`);
   // The oldest open question is said whole, so a reader tells its person what is asked without opening the item.
   return lines(pages, (x) => ({ ...line(x, `${x['question'] ? 'a question' : 'a review'} waiting ${days(x['question'] ? x['asked_at'] : x['state_since'], today)} days${x['question'] && x['asked'] ? `: ${clip(questionLine(x['asked'] as Question), 240)}` : ''}`), ...(x['question'] && x['asked'] ? { asks: clip(questionShort(x['asked'] as Question), 160) } : {}) }));
 }
 
 async function proposals(ctx: AppContext, w: Where, today: string): Promise<Each<Page<ItemLine>>> {
-  const pages = await page(ctx, w, `${ROOT} = 'proposal' and i.class = 'not-started'`, 'i.created_at, i.key', `${BASIC}, i.created_at`);
+  const pages = await page(ctx, w, 'proposal', `${ROOT} = 'proposal' and i.class = 'not-started'`, 'i.created_at, i.key', `${BASIC}, i.created_at`);
   return lines(pages, (x) => line(x, `waiting ${days(x['created_at'], today)} days`));
 }
 
@@ -370,8 +366,8 @@ async function departures(ctx: AppContext, w: Where, today: string): Promise<Eac
 
 async function agents(ctx: AppContext, w: Where): Promise<Each<ProgramFacts['agents']>> {
   const [live, delegated, spend] = await Promise.all([
-    eachOf<{ top: string; agent: string; keys: string[] }>(ctx, w, `select * from (select tops.top, i.claim_agent as agent, array_agg(i.key order by i.key) as keys, row_number() over (partition by tops.top order by count(*) desc, i.claim_agent) as n from ${SET_ITEMS} where ${w.sql} and ${OPEN} and i.claim_agent is not null and i.claim_until > now() group by 1, 2) x where n <= ${PART_ROWS} order by top, n`),
-    eachOf<{ top: string; n: number }>(ctx, w, `select tops.top, count(*)::int as n from ${SET_ITEMS} where ${w.sql} and ${OPEN} and i.delegated_by is not null group by 1`),
+    eachOf<{ top: string; agent: string; keys: string[] }>(ctx, w, `select * from (select tops.top, i.claim_agent as agent, array_agg(i.key order by i.key) as keys, row_number() over (partition by tops.top order by count(*) desc, i.claim_agent) as n from ${w.items('claimed')} and ${OPEN} and i.claim_agent is not null and i.claim_until > now() group by 1, 2) x where n <= ${PART_ROWS} order by top, n`),
+    eachOf<{ top: string; n: number }>(ctx, w, `select tops.top, count(*)::int as n from ${w.items('delegated')} and ${OPEN} and i.delegated_by is not null group by 1`),
     eachOf<{ top: string; currency: string; amount: string; runs: number }>(
       ctx,
       w,
@@ -395,7 +391,7 @@ async function pulse(ctx: AppContext, w: Where): Promise<Each<ProgramFacts['puls
   const rows = await eachOf<{ top: string; shipped: number; filed: number; closed: number; acted: number; lead: number | null }>(
     ctx,
     w,
-    `select tops.top, (percentile_cont(0.5) within group (order by extract(epoch from i.state_since - i.created_at)) filter (where i.class = 'done' and i.state_since > now() - make_interval(days => ${LEAD_DAYS}) and ${WORK}))::float as lead, count(*) filter (where ${done} and ${WORK})::int as shipped, count(*) filter (where i.created_at > now() - make_interval(days => ${FILED_DAYS}) and ${WORK})::int as filed, count(*) filter (where ${done} and ${LINES_UP})::int as closed, count(*) filter (where ${done} and ${ROOT} = 'insight')::int as acted from ${SET_ITEMS} where ${w.sql} and ${recent} group by 1`,
+    `select tops.top, (percentile_cont(0.5) within group (order by extract(epoch from i.state_since - i.created_at)) filter (where i.class = 'done' and i.state_since > now() - make_interval(days => ${LEAD_DAYS}) and ${WORK}))::float as lead, count(*) filter (where ${done} and ${WORK})::int as shipped, count(*) filter (where i.created_at > now() - make_interval(days => ${FILED_DAYS}) and ${WORK})::int as filed, count(*) filter (where ${done} and ${LINES_UP})::int as closed, count(*) filter (where ${done} and ${ROOT} = 'insight')::int as acted from ${w.items('recent')} and ${recent} group by 1`,
   );
   return new Map(
     [...rows].map(([s, [r]]) => {
@@ -407,7 +403,7 @@ async function pulse(ctx: AppContext, w: Where): Promise<Each<ProgramFacts['puls
 
 /** The lineup's answer for each scope's roadmaps: each running initiative's free items. The lineup is laid out once for every scope's kinds; items the reader may not see in a scope are left out. */
 async function nextUp(ctx: AppContext, w: Where): Promise<Each<Pick<ProgramFacts, 'next' | 'goal'>>> {
-  const kinds = await eachOf<{ top: string; id: string }>(ctx, w, `select distinct tops.top, i.kind_id as id from ${SET_ITEMS} where ${w.sql} and ${LINES_UP}`);
+  const kinds = await eachOf<{ top: string; id: string }>(ctx, w, `select distinct tops.top, i.kind_id as id from ${w.items('roadmap')} and ${LINES_UP}`);
   const all = await streamsNext(ctx.dbRead, w.orgId, [...new Set([...kinds.values()].flat().map((k) => k.id))]);
   const answers = new Map(
     w.set.scopes.map((s) => {
@@ -417,7 +413,7 @@ async function nextUp(ctx: AppContext, w: Where): Promise<Each<Pick<ProgramFacts
     }),
   );
   const keys = [...new Set([...answers.values()].flatMap(({ streams, goal }) => [...streams.flatMap((s) => [...(s.top ? [s.top.key] : []), ...s.free.map((x) => x.key), ...s.skipped.map((x) => x.key)]), ...(goal ? [goal.goal.key, goal.first.key] : [])]))];
-  const found = keys.length ? await eachOf<{ top: string; key: string }>(ctx, w, `select tops.top, i.key from ${SET_ITEMS} where ${w.sql} and i.key = any($${w.next}::text[])`, [keys]) : undefined;
+  const found = keys.length ? await eachOf<{ top: string; key: string }>(ctx, w, `select tops.top, i.key from ${w.items()} and i.key = any($${w.next}::text[])`, [keys]) : undefined;
   return new Map(
     [...answers].map(([s, { streams, goal }]) => {
       const seen = new Set((found?.get(s) ?? []).map((r) => r.key));
@@ -446,7 +442,10 @@ const IN_STREAM = `with recursive stream(id) as (
 /** Open work in each scope that no initiative reaches, oldest first, each with what it sits under. */
 async function stray(ctx: AppContext, w: Where): Promise<Each<Page<ItemLine>>> {
   const under = "(select u.key || ' ' || u.title || case when u.class in ('done', 'parked') then ', which is closed' else '' end from items u where u.id = i.parent_id)";
-  const pages = await page(ctx, w, `${OPEN} and ${WORK} and not exists (select 1 from stream s where s.id = i.id)`, 'i.created_at, i.key', `${BASIC}, ${under} as under`, [], IN_STREAM);
+  // The part is kept exactly, from the items above each one; until it is kept, the stream is walked.
+  const pages = w.kept
+    ? await page(ctx, w, 'stray', `${OPEN} and ${WORK}`, 'i.created_at, i.key', `${BASIC}, ${under} as under`)
+    : await page(ctx, w, 'stray', `${OPEN} and ${WORK} and not exists (select 1 from stream s where s.id = i.id)`, 'i.created_at, i.key', `${BASIC}, ${under} as under`, [], IN_STREAM);
   return lines(pages, (x) => line(x, x['under'] ? `under ${String(x['under'])}` : 'under no epic'));
 }
 
@@ -454,7 +453,7 @@ async function stray(ctx: AppContext, w: Where): Promise<Each<Page<ItemLine>>> {
 export async function linesUpOf(ctx: AppContext, p: Principal, scopes: readonly string[]): Promise<Set<string>> {
   if (!scopes.length) return new Set();
   const w = await setRead(ctx, p, scopes);
-  return new Set((await ctx.dbRead.query<{ top: string }>(`select distinct tops.top from ${SET_ITEMS} where ${w.sql} and ${ROOT} = 'roadmap-item'`, w.params)).map((r) => r.top));
+  return new Set((await ctx.dbRead.query<{ top: string }>(`select distinct tops.top from ${w.items('roadmap')} and ${ROOT} = 'roadmap-item'`, w.params)).map((r) => r.top));
 }
 
 /** What a program holds past an order's own items: the next item to hand out, and the open work no initiative reaches. An order that closes says both (VAN-5049 point 15). */

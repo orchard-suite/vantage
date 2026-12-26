@@ -54,8 +54,8 @@ const PAGE = 50;
 const ROOT = "k.root";
 
 /** Each scope's items of kinds whose chain ends at `root`, in classes `classes`, that the caller may see: a page of each, and its total. */
-function pagesOf<T extends object>(ctx: AppContext, r: SetRead, root: string, classes: readonly string[], order: string, select: string, limit: number): Promise<Map<string, SetPage<T>>> {
-  return pagesIn<T>(ctx.dbRead, r, { cond: `${ROOT} = $${r.next} and i.class = any($${r.next + 1}::text[])`, extra: [root, [...classes]], order, select, limit: Math.min(Math.max(1, limit), PAGE) });
+function pagesOf<T extends object>(ctx: AppContext, r: SetRead, root: 'risk' | 'request', classes: readonly string[], order: string, select: string, limit: number): Promise<Map<string, SetPage<T>>> {
+  return pagesIn<T>(ctx.dbRead, r, { part: root, cond: `${ROOT} = $${r.next} and i.class = any($${r.next + 1}::text[])`, extra: [root, [...classes]], order, select, limit: Math.min(Math.max(1, limit), PAGE) });
 }
 
 interface RiskFields {

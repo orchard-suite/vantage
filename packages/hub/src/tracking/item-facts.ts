@@ -22,10 +22,11 @@ import { keptSql, type Model } from '../models/model.ts';
 import { feedBound } from './feed.ts';
 import { DATE_WAIT, READINESS_RULE, type Readiness } from './facts.ts';
 import { ORDER_ITEMS, ordersHolding } from './order-items.ts';
+import { PART_CLOCK, PARTS_SQL } from './item-parts.ts';
 
 export const FACTS_MODEL = 'item-facts';
 /** The shape the rows are kept in; a change works every row out again. */
-const FACTS_VERSION = 1;
+const FACTS_VERSION = 2;
 /** The rows a save works out itself before it answers; past this, its own items, and the pass the rest. */
 export const SAVE_ROWS = 50;
 /** Items worked out in one statement. */
@@ -89,10 +90,11 @@ export async function readinessOf(db: Db, itemId: string): Promise<Readiness | u
 /** Who writes: the pass at or below its position, a save only below its own. */
 type Writer = 'pass' | 'save';
 
-/** Each item's facts, from the rules a page reads, for the items in `free`. */
+/** Each item's facts, from the rules a page reads, for the items in `free`: the columns of `item_facts`, then the parts it is a candidate of (item-parts.ts). */
 const FRESH = `select i.id as item_id, i.org_id, coalesce(i.scope, w.scope, s.scope) as scope, coalesce(w.program, s.program) as program,
     exists ${ordersHolding('i.id')} as held, ${READINESS_RULE} as ready,
-    least(case when i.claim_until > now() then i.claim_until end, case when ${DATE_WAIT} then hub_day_starts(i.labels ->> 'start') end) as due_at
+    least(case when i.claim_until > now() then i.claim_until end, case when ${DATE_WAIT} then hub_day_starts(i.labels ->> 'start') end, ${PART_CLOCK}) as due_at,
+    ${PARTS_SQL} as parts
   from items i join item_kinds k on k.id = i.kind_id left join workspaces w on w.id = i.workspace_id left join workspaces s on s.id = w.sister_id
   where i.id in (select item_id from free)`;
 
@@ -130,8 +132,9 @@ const READS = `select distinct i.id as item_id, r.thing, r.ref from items i cros
 /**
  * One statement for a set of items: the rows the guard lets this writer
  * write (a save skips one another write holds, and the pass works it out),
- * each item's facts, the items above it, and what it reads, each changed
- * only where it moved; an item gone or discarded loses its rows.
+ * each item's facts, the parts it is a candidate of, the items above it,
+ * and what it reads, each changed only where it moved; an item gone or
+ * discarded loses its rows.
  */
 const workOutSql = (by: Writer): string => {
   const guard = by === 'pass' ? '<=' : '<';
@@ -143,9 +146,15 @@ const workOutSql = (by: Writer): string => {
     locked as (select item_id from item_facts where ${by === 'save' ? 'item_id = any($1::text[])' : 'false'} for update skip locked),
     free as (${free}),
     gone as (delete from item_facts f where f.item_id in (select item_id from free) and f.position ${guard} $2::bigint and not exists (select 1 from items i where i.id = f.item_id) returning f.item_id),
-    w as (insert into item_facts (item_id, org_id, scope, program, held, ready, due_at, position) select f.*, $2::bigint from (${FRESH}) f order by f.item_id
+    fresh as (${FRESH}),
+    w as (insert into item_facts (item_id, org_id, scope, program, held, ready, due_at, position) select f.item_id, f.org_id, f.scope, f.program, f.held, f.ready, f.due_at, $2::bigint from fresh f order by f.item_id
       on conflict (item_id) do update set org_id = excluded.org_id, scope = excluded.scope, program = excluded.program, held = excluded.held, ready = excluded.ready, due_at = excluded.due_at, position = excluded.position
       where item_facts.position ${guard} excluded.position returning item_id),
+    parts as (select f.item_id, x.part, f.org_id, f.scope, f.program from fresh f cross join unnest(f.parts) x(part) where f.item_id in (select item_id from w)),
+    parts_out as (delete from item_parts p where p.item_id in (select item_id from gone) or (p.item_id in (select item_id from w) and not exists (select 1 from parts x where x.item_id = p.item_id and x.part = p.part))),
+    parts_in as (insert into item_parts (item_id, part, org_id, scope, program) select item_id, part, org_id, scope, program from parts
+      on conflict (item_id, part) do update set org_id = excluded.org_id, scope = excluded.scope, program = excluded.program
+      where (item_parts.org_id, item_parts.scope, item_parts.program) is distinct from (excluded.org_id, excluded.scope, excluded.program)),
     above as (select item_id, above_id, min(depth)::int as depth from up where above_id <> item_id and item_id in (select item_id from w) group by 1, 2),
     above_out as (delete from item_above a where a.item_id in (select item_id from gone) or (a.item_id in (select item_id from w) and not exists (select 1 from above b where b.item_id = a.item_id and b.above_id = a.above_id))),
     above_in as (insert into item_above (item_id, above_id, depth) select item_id, above_id, depth from above on conflict (item_id, above_id) do update set depth = excluded.depth where item_above.depth <> excluded.depth),
@@ -202,11 +211,12 @@ export const itemFacts: Model = {
   },
   async rebuild(tx, at) {
     await tx.query('delete from item_fact_reads');
+    await tx.query('delete from item_parts');
     await tx.query('delete from item_above');
     await tx.query('delete from item_facts');
     const ids = (await tx.query<{ id: string }>('select id from items order by id')).map((r) => r.id);
     await workOut(tx, ids, at, 'pass');
-    await tx.exec('analyze item_facts; analyze item_above; analyze item_fact_reads');
+    await tx.exec('analyze item_facts; analyze item_parts; analyze item_above; analyze item_fact_reads');
   },
 };
 

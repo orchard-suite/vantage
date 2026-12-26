@@ -12,8 +12,16 @@ import type { KindRow } from '../tracking/kinds.ts';
 import { currentWork } from '../load/work.ts';
 import { shared } from './held.ts';
 
-/** The organization the request acts in, once its caller is known. */
-export const requestOrg = (): string | undefined => currentWork()?.org;
+/**
+ * The organization the request acts in, once its caller is known, for a
+ * reader to look an id up in what its process holds. Work that is no
+ * request (a job, a pass) holds nothing, so it has none: a lookup there
+ * reads its one row, never a whole set to find it.
+ */
+export const requestOrg = (): string | undefined => {
+  const work = currentWork();
+  return work?.loader && work.holding ? work.org : undefined;
+};
 
 export interface HeldPerson {
   readonly id: string;

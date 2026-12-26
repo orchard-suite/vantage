@@ -33,6 +33,7 @@ async function keptAndFresh(db: Db): Promise<{ kept: unknown[]; fresh: unknown[]
   const read = async (): Promise<unknown[]> =>
     Promise.all([
       db.query('select item_id, org_id, scope, program, held, ready, due_at from item_facts order by item_id'),
+      db.query('select item_id, part, org_id, scope, program from item_parts order by item_id, part'),
       db.query('select item_id, above_id, depth from item_above order by item_id, above_id'),
       db.query('select item_id, thing, ref from item_fact_reads order by item_id, thing, ref'),
     ]);
@@ -131,6 +132,8 @@ describe('kept item facts', () => {
     const t = await shop();
     const ada = t.made.p;
     const later = (await put(t.ctx, ada, { kind: 'SW', title: 'Start the sale', owner: 'me', labels: { start: '2999-01-01' } }, 'a')).key;
+    // Filed long ago, so no part's clock (item-parts.ts) comes before the day it starts.
+    await t.ctx.db.query("update item_rows set created_at = '2000-01-01', state_since = '2000-01-01', active_at = '2000-01-01' where key = $1", [later]);
     await settleModels(t.ctx);
     const row = async () => (await t.ctx.db.query<{ ready: string; due_at: Date | null }>('select f.ready, f.due_at from item_facts f join items i on i.id = f.item_id where i.key = $1', [later]))[0]!;
     expect((await row()).ready).toBe('blocked');
