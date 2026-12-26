@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.35.2](https://github.com/orchard-suite/vantage/compare/v8.35.1...v8.35.2) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** count every ask, none from gone spaces ([239b8d9](https://github.com/orchard-suite/vantage/commit/239b8d9c47c2a607864866b166958b8edd8b5045))
+
 ## [8.35.1](https://github.com/orchard-suite/vantage/compare/v8.35.0...v8.35.1) (2026-12-26)
 
 ### Bug Fixes
