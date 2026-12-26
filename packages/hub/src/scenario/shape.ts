@@ -5,7 +5,7 @@
  * line of counts, busiest first, and nothing in it says whose. Its spreads
  * say how uneven the hub is, as numbers too.
  */
-import type { Spread } from '../../packages/hub/src/load/census.ts';
+import type { Spread } from '../load/census.ts';
 
 /** The part of a census (`GET /api/v1/admin/load`, `view.census`) a shape is read from. */
 export interface Census {

@@ -54,6 +54,7 @@ import { defaultIndexTargets, defaultTargets } from '@vantage/publish';
 import { providerFromConfig } from './revise/provider.ts';
 import { lanesHandler, lanesOf } from './worker/lanes.ts';
 import { publishReleaseFiles } from './web/release-files.ts';
+import { runScenario } from './scenario/command.ts';
 
 const HELP = `vantage-hub <command>
 
@@ -62,6 +63,9 @@ const HELP = `vantage-hub <command>
   worker    Run the render, connector, publication, and maintenance worker,
             and Sprout's upkeep
   migrate   Apply pending database migrations and exit
+  scenario [--shape shape.json] [--scale n]
+            Migrate an empty database and fill it with made-up data (DEV-3004):
+            the small shape, or a census's shape, times the scale
   restore <dump>
             Load a nightly dump (.sql or .sql.gz) into an empty database, count
             every table against the dump, migrate, and record the restore
@@ -71,7 +75,7 @@ const HELP = `vantage-hub <command>
 `;
 
 /** The commands that do their work and exit; the rest serve until they are stopped. */
-const ONCE: ReadonlySet<string> = new Set(['migrate', 'index-reconcile']);
+const ONCE: ReadonlySet<string> = new Set(['migrate', 'scenario', 'index-reconcile']);
 /** How many bytes of a document's files a process holds in memory, its last read or written. */
 const HELD_FILE_BYTES = 32 * 1024 * 1024;
 
@@ -149,8 +153,8 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   if (config.INDEX_TARGET) observeIndex(gauges);
   observeProcess();
   log.info('hub.plugins', { connectors: connectors.list().map((c) => c.id), targets: targets.list().map((t) => t.id), indexTargets: indexTargets.list().map((t) => t.id) });
-  // Migrations draw nothing, so they start no threads.
-  const render = measuredRender(createRenderPool({ threads: cmd === 'migrate' ? 0 : config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log }), load);
+  // A command that runs once draws nothing, so it starts no threads.
+  const render = measuredRender(createRenderPool({ threads: ONCE.has(cmd) ? 0 : config.RENDER_THREADS, timeoutMs: config.RENDER_TIMEOUT_SECONDS * 1000, maxQueue: config.RENDER_QUEUE, log }), load);
   // Only the web answers requests, so only it checks the issuer's tokens.
   const issuerTokens = cmd === 'web' ? await createIssuerTokens(config, log) : undefined;
   const connectorTokens = cmd === 'web' ? await createConnectorTokens(config, log) : undefined;
@@ -193,6 +197,20 @@ function migrateHub(ctx: AppContext, config: Config, log: Logger): Promise<{ app
     process.stdout.write(`applied ${out.applied.length}, skipped ${out.skipped}, dated ${active} items by their last write, refreshed sources of ${refreshed} documents, indexed citations of ${cited.documents} documents and ${cited.records} records, named the parts of ${named} documents, kept what ${read} old Sprout turns read and named, laid ${relaid} kinds over their bases again, sized ${rebanded} items on the scale of agent time, graded ${graded} done items, counted the open lines of ${counted} items, gave ${shared} goal links their child's weight as a share, asked ${retired} person lines as questions, retired ${narrowed.lifted + narrowed.moved} narrowings (${narrowed.moved} moved into areas${narrowed.left ? `, ${narrowed.left} left with nowhere to go` : ''}), took back ${owned} questions of who owns an item, moved ${carded} step tasks onto their work as cards, took on ${tookOn} items their own team filed, settled ${settled} conflicts an agent was sure of, closed ${moot} over a record that no longer stands\n`);
     return out;
   });
+}
+
+/** Waits for the database to answer: on a first install it may still be starting, and a pod that waits beats one that fails. */
+async function reachable(ctx: HubContext, log: Logger): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await ctx.db.query('select 1 as ok');
+      return;
+    } catch (err) {
+      if (attempt >= 60) throw err;
+      log.info('migrate.waiting', { attempt, error: (err as Error).message });
+      await sleep(2000);
+    }
+  }
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -247,18 +265,21 @@ export async function main(argv: string[]): Promise<number> {
 
   switch (cmd) {
     case 'migrate': {
-      // On a first install the database may still be starting; wait for it rather than fail the pod.
-      for (let attempt = 1; ; attempt++) {
-        try {
-          await ctx.db.query('select 1 as ok');
-          break;
-        } catch (err) {
-          if (attempt >= 60) throw err;
-          log.info('migrate.waiting', { attempt, error: (err as Error).message });
-          await sleep(2000);
-        }
-      }
+      await reachable(ctx, log);
       await migrateHub(ctx, config, log);
+      await ctx.close();
+      return 0;
+    }
+    case 'scenario': {
+      await reachable(ctx, log);
+      await migrateHub(ctx, config, log);
+      try {
+        process.stdout.write(await runScenario(ctx.db, argv.slice(1), log));
+      } catch (err) {
+        process.stderr.write(`${(err as Error).message}\n`);
+        await ctx.close();
+        return 1;
+      }
       await ctx.close();
       return 0;
     }

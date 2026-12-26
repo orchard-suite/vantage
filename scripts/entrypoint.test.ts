@@ -1,7 +1,8 @@
 /**
  * A pod starts only when the image's entry script knows the command its
- * chart template gives it. A command the chart names and the script does
- * not is a pod that stops at once, and nothing but a deploy shows it.
+ * chart template, or its dev manifest or task, gives it. A command one
+ * names and the script does not is a pod that stops at once, and nothing
+ * but a deploy shows it.
  * This reads the three places a command is named and holds them together.
  */
 import { describe, expect, test } from 'bun:test';
@@ -20,10 +21,12 @@ async function entry(): Promise<{ hub: string[]; all: string[] }> {
 }
 
 describe("the image's entry script", () => {
-  test('knows every command the chart starts a pod with', async () => {
+  test('knows every command the chart and dev start a pod with', async () => {
     const { all } = await entry();
     const unknown: string[] = [];
-    for (const file of new Glob('deploy/helm/vantage/templates/*.yaml').scanSync(ROOT)) {
+    const files = ['deploy/helm/vantage/templates/*.yaml', 'deploy/dev/hub/*.yaml', 'dev.yaml'].flatMap((g) => [...new Glob(g).scanSync(ROOT)]);
+    expect(files).toContain('dev.yaml');
+    for (const file of files) {
       for (const m of (await read(file)).matchAll(/^\s*args: \["([a-z]+)"/gm)) {
         if (!all.includes(m[1] ?? '')) unknown.push(`${file}: ${m[1]}`);
       }

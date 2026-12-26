@@ -1,9 +1,7 @@
 # The hub in a dev cluster environment (dev.yaml): plain manifests, since dev
-# deploys no Helm. start.sh rides in a ConfigMap, so the released image is the
-# same one a cluster runs.
+# deploys no Helm. Each pod starts through start.sh, which the image carries
+# as /dev-start.sh, so the template task that fills a new environment's
+# database (dev.yaml) starts the same way.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources: [web.yaml, worker.yaml, service.yaml]
-configMapGenerator:
-  - name: vantage-start
-    files: [start.sh]

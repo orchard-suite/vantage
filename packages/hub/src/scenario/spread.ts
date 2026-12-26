@@ -5,7 +5,7 @@
  * A draw is the same for the same place every time, so a fill plans and
  * writes the same hub.
  */
-import type { Spread } from '../../packages/hub/src/load/census.ts';
+import type { Spread } from '../load/census.ts';
 
 /** The spread's quantiles as points on its curve, from the smallest share to the whole. */
 const points = (s: Spread): readonly (readonly [number, number])[] => [

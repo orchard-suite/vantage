@@ -5,14 +5,14 @@
  * document; a record with its first revision and its search words.
  */
 // The record modules load before the save's, as they do in the hub.
-import '../../packages/hub/src/decisions/parts.ts';
-import type { Db } from '../../packages/hub/src/db/db.ts';
-import { randomId, sha256 } from '../../packages/hub/src/crypto.ts';
-import { reindexAll } from '../../packages/hub/src/decisions/repo.ts';
-import { DEFAULT_CATEGORIES } from '../../packages/hub/src/decisions/types.ts';
-import { ulid } from '../../packages/hub/src/decisions/ulid.ts';
-import { saveFacts, type SaveFacts } from '../../packages/hub/src/render/save-facts.ts';
-import { enqueueDraws } from '../../packages/hub/src/worker/jobs.ts';
+import '../decisions/parts.ts';
+import type { Db } from '../db/db.ts';
+import { randomId, sha256 } from '../crypto.ts';
+import { reindexAll } from '../decisions/repo.ts';
+import { DEFAULT_CATEGORIES } from '../decisions/types.ts';
+import { ulid } from '../decisions/ulid.ts';
+import { saveFacts, type SaveFacts } from '../render/save-facts.ts';
+import { enqueueDraws } from '../worker/jobs.ts';
 import { chunks, insertAll, type Row } from './rows.ts';
 import { recordWords } from './text.ts';
 

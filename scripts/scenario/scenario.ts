@@ -24,8 +24,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
 import { startHub } from '../bench/hub-process.ts';
-import { FILL_POOL, fillScenario, settled } from './fill.ts';
-import { SMALL, totals, type Shape } from './shape.ts';
+import { FILL_POOL, fillScenario, settled } from '../../packages/hub/src/scenario/fill.ts';
+import { SMALL, totals, type Shape } from '../../packages/hub/src/scenario/shape.ts';
 
 const args = process.argv.slice(2);
 const opt = (name: string): string | undefined => {

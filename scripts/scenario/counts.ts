@@ -14,7 +14,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { shapeOf, totals, type Census } from './shape.ts';
+import { shapeOf, totals, type Census } from '../../packages/hub/src/scenario/shape.ts';
 
 const args = process.argv.slice(2);
 const opt = (name: string): string | undefined => {

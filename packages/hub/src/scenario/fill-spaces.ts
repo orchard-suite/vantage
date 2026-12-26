@@ -7,12 +7,12 @@
  * lists are queued for the worker, as the making of a space queues them.
  */
 import { slug as slugOf } from '@vantage/model';
-import type { Db } from '../../packages/hub/src/db/db.ts';
-import { randomId } from '../../packages/hub/src/crypto.ts';
-import { DEFAULT_CATEGORIES } from '../../packages/hub/src/decisions/types.ts';
-import { scopeSetting } from '../../packages/hub/src/scopes/setting.ts';
-import { kindOf, type KindDef } from '../../packages/hub/src/tracking/kinds.ts';
-import { queueLists } from '../../packages/hub/src/tracking/projects.ts';
+import type { Db } from '../db/db.ts';
+import { randomId } from '../crypto.ts';
+import { DEFAULT_CATEGORIES } from '../decisions/types.ts';
+import { scopeSetting } from '../scopes/setting.ts';
+import { kindOf, type KindDef } from '../tracking/kinds.ts';
+import { queueLists } from '../tracking/projects.ts';
 import { writeDocuments, type NewDocument } from './fill-docs.ts';
 import { inTurn, insertAll, type Row } from './rows.ts';
 

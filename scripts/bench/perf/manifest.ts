@@ -4,8 +4,8 @@
  * registries, programs, and kinds, all made up, and the hub's own keys),
  * the scale, and the census day of the shape it was built to.
  */
-import type { Built } from '../../scenario/fill.ts';
-import type { Shape } from '../../scenario/shape.ts';
+import type { Built } from '../../../packages/hub/src/scenario/fill.ts';
+import type { Shape } from '../../../packages/hub/src/scenario/shape.ts';
 
 export interface Manifest extends Omit<Built, 'seconds'> {
   readonly scale: number;
