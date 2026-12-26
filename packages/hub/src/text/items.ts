@@ -105,13 +105,18 @@ async function listsHere(ctx: AppContext, p: Principal, prefix: string): Promise
   return lists.length ? `a new item in ${slug} goes in one of its lists: ${lists.join(', ')}` : `${slug || prefix} holds no list of work; vantage_outline names the spaces and their lists`;
 }
 
-/** A write's text for a document, refused when it is an item written at a list's own document: the refusal names the list address that adds one. */
-export async function notAnItem(ctx: AppContext, p: Principal, a: Extract<Address, { kind: 'document' }>, text: string): Promise<string> {
-  if (!/^---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.test(text.trimStart())) return text;
+/** Where a write lands: an item written at a list's own kind document (`<space>/<list>`), or at `<space>/work` in a space of one list, is a new item on that list, as `<space>/work/<list>` takes it; any other address stands. */
+export async function itemAtList(ctx: AppContext, p: Principal, a: Address, text: string): Promise<Address> {
+  if (a.kind !== 'document' || !/^---\r?\n[\s\S]*?\r?\n---(\r?\n|$)/.test(text.trimStart())) return a;
   const space = a.workspace === PERSONAL ? (await personalWorkspace(ctx, p, 'viewer')).slug : a.workspace;
-  const kind = await kindNamed(ctx.db, p.orgId, `${space}/${a.document}`);
-  if (kind) throw badRequest(`${space}/${a.document} is the ${kind.definition.name} list's kind document; to add an item, write ${space}/${WORK}/${a.document}`);
-  return text;
+  if (a.document === WORK) {
+    // The space's work as a whole: its one list takes the item, and with several the answer names them.
+    const ws = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.slug === space);
+    const lists = ws ? (await kindsFor(ctx, p)).filter((k) => k.workspace_id === ws.id) : [];
+    if (lists.length === 1) return { kind: 'kind', prefix: lists[0]!.address };
+    throw badRequest(`${space}/${WORK} is not one list: ${await listsHere(ctx, p, `${space}/${WORK}`)}`);
+  }
+  return (await kindNamed(ctx.db, p.orgId, `${space}/${a.document}`)) ? { kind: 'kind', prefix: `${space}/${a.document}` } : a;
 }
 
 /** An item's whole text, with its position as its version. */
