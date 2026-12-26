@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.29.0](https://github.com/orchard-suite/vantage/compare/v8.28.0...v8.29.0) (2026-12-26)
+
+### Features
+
+* **vantage:** a sweep folds as it reads and casts nets ([ac6e00a](https://github.com/orchard-suite/vantage/commit/ac6e00a995b1bdd44fc8dbfcd7f006d5d689804e))
+
 ## [8.28.0](https://github.com/orchard-suite/vantage/compare/v8.27.5...v8.28.0) (2026-12-26)
 
 ### Features
