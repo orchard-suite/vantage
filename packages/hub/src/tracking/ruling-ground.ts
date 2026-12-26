@@ -6,6 +6,12 @@
  * names, the records it names as related or is superseded by, and the
  * records that name it as related, refine it, or depart from it. Each accepted one the asker may
  * read and the question leaves out is named in the refusal, by key and title.
+ *
+ * The ground is one step from the records the ruling is about, never wider:
+ * a record the question names because it sits on that ground adds no ground
+ * of its own, so naming what the refusal asked for always answers it. The
+ * records are taken in the order the question names them; one already on
+ * the ground of an earlier one only stands on it.
  */
 import { keysIn } from '@vantage/model';
 import type { AppContext } from '../context.ts';
@@ -22,7 +28,11 @@ export async function groundLeftOut(ctx: AppContext, p: Principal, texts: readon
   const named = (await Promise.all(keysIn(...texts).map((k) => placedByRef(ctx.db, p.orgId, k)))).filter((r): r is PlacedRow => !!r);
   if (!named.length) return [];
   const ids = new Set(named.map((r) => r.id));
-  const around = new Set<string>([...named.flatMap((r) => [...r.related, ...(r.superseded_by_id ? [r.superseded_by_id] : [])]), ...(await relatedTo(ctx.db, p.orgId, [...ids])).map((r) => r.id), ...(await namedAsRelated(ctx.db, p.orgId, [...ids]))]);
+  const around = new Set<string>();
+  for (const r of named) {
+    if (around.has(r.id)) continue;
+    for (const id of [...r.related, ...(r.superseded_by_id ? [r.superseded_by_id] : []), ...(await relatedTo(ctx.db, p.orgId, [r.id])).map((x) => x.id), ...(await namedAsRelated(ctx.db, p.orgId, [r.id]))]) around.add(id);
+  }
   for (const id of ids) around.delete(id);
   if (!around.size) return [];
   const readable = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));

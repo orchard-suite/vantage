@@ -23,7 +23,7 @@ const base = world(async (t) => {
   // Two accepted records on one ground: the second names the first as related.
   expect((await t.json(`/api/v1/workspaces/${ws}/registries`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ prefix: 'ARC', name: 'Architecture' }) })).status).toBe(201);
   const record = { category: 3, deciders: ['maintainers@example.com'], context: 'Why it was needed.', consequences: 'What follows.', alternatives: [], decidedOn: '2026-10-01' };
-  for (const r of [{ title: 'Prices are cached for an hour', decision: 'A price lives an hour.' }, { title: 'Sale prices are cached for a day', decision: 'During a sale a price lives a day.', related: ['ARC-3001'] }]) expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...record, ...r }) })).status).toBe(201);
+  for (const r of [{ title: 'Prices are cached for an hour', decision: 'A price lives an hour.' }, { title: 'Sale prices are cached for a day', decision: 'During a sale a price lives a day.', related: ['ARC-3001'] }, { title: 'Sale banners show for a day', decision: 'A sale banner shows a day.', related: ['ARC-3002'] }]) expect((await t.json('/api/v1/registries/ARC/decisions', { method: 'POST', headers: ada.headers, body: JSON.stringify({ ...record, ...r }) })).status).toBe(201);
   const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
   const agent: Principal = { ...ada.principal, agent: { id: laptop.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run: 'run-1' };
   return { ada, agent };
@@ -79,12 +79,14 @@ describe('the ask', () => {
     expect(JSON.stringify(old.body)).toContain('send choices, not options');
   });
 
-  test('a ruling names every accepted record on its ground, so its pick never turns around once the rest is read', async () => {
+  test('a ruling names every accepted record on its ground, and naming them answers the refusal without widening it', async () => {
     const { t, agent } = await seeded();
     const ruling = { header: 'Cache life', why: WHY, asks: 'ruling' as const, choices: [DAY, WEEK] };
     const e = await refusal(ask(t.ctx, agent, 'ADA-1', '**ARC-3001 says a price lives an hour. Keep it?**', 'r1', ruling));
     expect(e.message).toContain('a ruling names every accepted record on its ground');
     expect(e.message).toContain('ARC-3002 (Sale prices are cached for a day)');
+    expect(e.message).not.toContain('ARC-3003');
+    // Naming what the refusal asked for answers it: ARC-3002 stands on ARC-3001's ground and adds none of its own, so the ground never grows past one step.
     expect((await ask(t.ctx, agent, 'ADA-1', '**ARC-3001 says a price lives an hour, and ARC-3002 a day in a sale. Which holds?**', 'r2', ruling)).line).toContain('ADA-1 asks');
   });
 
