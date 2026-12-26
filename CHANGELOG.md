@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.36.7](https://github.com/orchard-suite/vantage/compare/v8.36.6...v8.36.7) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** read the work board in fewer passes ([777b4da](https://github.com/orchard-suite/vantage/commit/777b4dae5ebff679149f0f1eba5e1c2585100e96))
+
 ## [8.36.6](https://github.com/orchard-suite/vantage/compare/v8.36.5...v8.36.6) (2026-12-26)
 
 ### Bug Fixes
