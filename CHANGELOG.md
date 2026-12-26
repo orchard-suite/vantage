@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.36.5](https://github.com/orchard-suite/vantage/compare/v8.36.4...v8.36.5) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** the program job leaves epics alone ([6cfb8e5](https://github.com/orchard-suite/vantage/commit/6cfb8e57534466166c871d0aec21170f09da2971))
+
 ## [8.36.4](https://github.com/orchard-suite/vantage/compare/v8.36.3...v8.36.4) (2026-12-26)
 
 ### Bug Fixes
