@@ -7,6 +7,8 @@ metadata:
   labels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: web }
 spec:
   replicas: 2
+  # An environment's quota holds the four pods at their limits and no more, so one is replaced at a time.
+  strategy: { type: RollingUpdate, rollingUpdate: { maxSurge: 0, maxUnavailable: 1 } }
   selector:
     matchLabels: { app.kubernetes.io/name: vantage, app.kubernetes.io/component: web }
   template:
@@ -62,7 +64,7 @@ spec:
             capabilities: { drop: [ALL] }
           resources:
             requests: { cpu: 200m, memory: 384Mi }
-            limits: { cpu: "2", memory: 1Gi }
+            limits: { cpu: "1", memory: 1Gi }
           startupProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 2
