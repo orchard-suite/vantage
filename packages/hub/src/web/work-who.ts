@@ -24,13 +24,17 @@ export interface Who {
 /** The people who own or hold the items of these kinds, and their agents. */
 export async function whoOf(ctx: AppContext, p: Principal, kinds: readonly string[]): Promise<Who> {
   if (!kinds.length) return { people: [], agents: [] };
+  // The kinds are found first and the items read by them, by index; the ids are gathered from the items once, owners
+  // and holders apart, and only then matched to people: a join on "owns or holds" would pair every item with every person.
+  const ofKinds = (n: number): string => `i.kind_id = any(array(select k.id from item_kinds k where k.org_id = $1 and ${kindIsNamed('k', n)}))`;
   const people = await ctx.dbRead.query<{ id: string; email: string; name: string }>(
-    `select distinct u.id, u.email, coalesce(u.display_name, u.email) as name from items i join item_kinds k on k.id = i.kind_id join users u on (i.owner_kind = 'user' and i.owner_id = u.id) or i.holders ? u.id
-      where i.org_id = $1 and ${kindIsNamed('k', 2)} and u.email is not null order by name limit ${MOST}`,
+    `with mine as (select i.owner_kind, i.owner_id, i.holders from items i where i.org_id = $1 and ${ofKinds(2)}),
+       ids as (select owner_id as id from mine where owner_kind = 'user' union select jsonb_array_elements_text(holders) from mine where holders <> '[]'::jsonb)
+     select u.id, u.email, coalesce(u.display_name, u.email) as name from users u where u.id in (select id from ids) and u.email is not null order by name limit ${MOST}`,
     [p.orgId, kindNames(kinds)],
   );
   const agents = await ctx.dbRead.query<{ id: string; name: string; host: string | null; live: boolean }>(
-    `select a.id, a.name, a.host, exists (select 1 from items i join item_kinds k on k.id = i.kind_id where i.org_id = a.org_id and ${kindIsNamed('k', 3)} and i.claim_agent = a.id and i.claim_until > now()) as live
+    `select a.id, a.name, a.host, exists (select 1 from items i where i.org_id = a.org_id and i.claim_agent = a.id and i.claim_until > now() and ${ofKinds(3)}) as live
        from agents a where a.org_id = $1 and a.revoked_at is null and a.user_id = any($2::text[]) order by a.name, a.host limit ${MOST}`,
     [p.orgId, people.map((x) => x.id), kindNames(kinds)],
   );

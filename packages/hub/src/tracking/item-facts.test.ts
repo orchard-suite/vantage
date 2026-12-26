@@ -12,8 +12,8 @@ import { saveDocument } from '../documents/save.ts';
 import { listsFor } from './projects.ts';
 import { link, move, note, put } from './write.ts';
 import { follow } from '../models/model.ts';
-import { FACTS_MODEL, factsPass, itemFacts, savedFacts, workOut } from './item-facts.ts';
-import { READINESS } from './facts.ts';
+import { factsPass, itemFacts, savedFacts, workOut } from './item-facts.ts';
+import { READINESS, READINESS_RULE } from './facts.ts';
 import { find } from './read.ts';
 import { newWork, within } from '../load/work.ts';
 
@@ -32,7 +32,7 @@ const shop = world(async (t) => {
 async function keptAndFresh(db: Db): Promise<{ kept: unknown[]; fresh: unknown[] }> {
   const read = async (): Promise<unknown[]> =>
     Promise.all([
-      db.query('select item_id, org_id, scope, program, held, ready, due_at from item_facts order by item_id'),
+      db.query('select item_id, org_id, scope, program, held, ready, due_at, workspace_id from item_facts order by item_id'),
       db.query('select item_id, part, org_id, scope, program from item_parts order by item_id, part'),
       db.query('select item_id, above_id, depth from item_above order by item_id, above_id'),
       db.query('select item_id, thing, ref from item_fact_reads order by item_id, thing, ref'),
@@ -98,12 +98,15 @@ describe('kept item facts', () => {
     const { kept, fresh } = await keptAndFresh(t.ctx.db);
     expect(kept).toEqual(fresh);
     expect((kept[0] as unknown[]).length).toBeGreaterThan(8);
-    // A list narrowed to where items stand finds the same items from the kept facts as by the rule.
-    const stands = async (): Promise<string[][]> => Promise.all(READINESS.map(async (r) => (await find(t.ctx, ada, { readiness: [r], limit: 100 })).rows.map((x) => x.key).sort()));
-    const byFacts = await stands();
-    await t.ctx.db.query('delete from feed_bookmarks where name = $1', [FACTS_MODEL]);
-    expect(await stands()).toEqual(byFacts);
-    expect(byFacts.flat().length).toBeGreaterThan(8);
+    // A list narrowed to where items stand, across the organization or in one space, finds the items the rule finds.
+    const space = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [t.made.own]))[0]!.id;
+    const byRule = (spaces: string[]): Promise<string[][]> =>
+      Promise.all(READINESS.map(async (r) => (await t.ctx.db.query<{ key: string }>(`select i.key from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and ${READINESS_RULE} = $2 and ($3::text[] = '{}' or i.workspace_id = any($3::text[])) order by i.key`, [ada.orgId, r, spaces])).map((x) => x.key)));
+    const byFacts = (spaces: string[]): Promise<string[][]> =>
+      Promise.all(READINESS.map(async (r) => (await find(t.ctx, ada, { readiness: [r], ...(spaces.length ? { workspaces: spaces } : {}), limit: 100 })).rows.map((x) => x.key).sort()));
+    expect(await byFacts([])).toEqual(await byRule([]));
+    expect(await byFacts([space])).toEqual(await byRule([space]));
+    expect((await byRule([space])).flat().length).toBeGreaterThan(8);
   });
 
   test('a save sees its own change at once, before the pass, and an older result never replaces a newer one', async () => {

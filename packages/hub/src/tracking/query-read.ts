@@ -15,6 +15,7 @@ import { compileQuery } from './query-compile.ts';
 import { queryText, type Column, type ParsedQuery } from './query.ts';
 import { TOP_OF, type FindQuery } from './where.ts';
 import type { LinkRel } from './state.ts';
+import type { Count } from './counts.ts';
 
 /** A query's page when it names none. */
 export const QUERY_PAGE = 40;
@@ -30,6 +31,8 @@ export interface QueryAnswer {
   readonly next?: string;
   /** With a count by a field asked: how many match each value, the largest first. */
   readonly counts?: Readonly<Record<string, number>>;
+  /** With counts by several fields asked: each field's count, all from one read. */
+  readonly facets?: Readonly<Record<string, Count>>;
 }
 
 
@@ -102,7 +105,7 @@ export async function runQuery(ctx: AppContext, p: Principal, text: string, opts
   const want = parsed.columns;
   const extra = await columnsOf(ctx, p, reach, r.rows.map((x) => x.key), want.filter((c) => c !== 'owner'));
   const rows = r.rows.map((x) => (want.length ? { ...x, columns: { ...extra.get(x.key), ...(want.includes('owner') ? { owner: x.owner ?? 'none' } : {}) } } : x));
-  return { query: queryText(parsed, { page }), parsed, rows, total: r.total, page, pages, ...(page < pages ? { next: queryText(parsed, { page: page + 1 }) } : {}), ...(r.counts ? { counts: r.counts } : {}) };
+  return { query: queryText(parsed, { page }), parsed, rows, total: r.total, page, pages, ...(page < pages ? { next: queryText(parsed, { page: page + 1 }) } : {}), ...(r.counts ? { counts: r.counts } : {}), ...(r.facets ? { facets: r.facets } : {}) };
 }
 
 /** The columns asked for, by key, for rows a surface read itself: the same answer a query's own columns give. */

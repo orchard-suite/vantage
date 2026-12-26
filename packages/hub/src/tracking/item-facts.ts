@@ -1,7 +1,7 @@
 /**
  * Each item's kept facts (VAN-3123 point 1): the items above it, the scope
- * and program it falls under, whether an open order holds it, and where it
- * stands for a person who wants to start work. They are worked out once,
+ * and program it falls under, the space it sits in, whether an open order
+ * holds it, and where it stands for a person who wants to start work. They are worked out once,
  * when what they read changes, and every page reads them.
  *
  * `workOut` is the one function that writes them, from the rules a row
@@ -26,7 +26,7 @@ import { PART_CLOCK, PARTS_SQL } from './item-parts.ts';
 
 export const FACTS_MODEL = 'item-facts';
 /** The shape the rows are kept in; a change works every row out again. */
-const FACTS_VERSION = 2;
+const FACTS_VERSION = 3;
 /** The rows a save works out itself before it answers; past this, its own items, and the pass the rest. */
 export const SAVE_ROWS = 50;
 /** Items worked out in one statement. */
@@ -73,14 +73,39 @@ export const placeSql = (a = 'i'): string => `coalesce((select pf.scope from ite
 export const READINESS_SQL = `coalesce((select rf.ready from item_facts rf where rf.item_id = i.id and ${KEPT}), ${READINESS_RULE})`;
 
 /**
+ * Whether the facts are kept at this shape or a later one. A later shape
+ * still keeps where each item stands, so a process a deploy has not yet
+ * replaced reads them while the next version's processes keep them.
+ */
+const KEPT_SINCE = `exists (select 1 from feed_bookmarks b where b.name = '${FACTS_MODEL}' and b.version >= ${FACTS_VERSION})`;
+
+/** The databases whose facts are kept at this shape or later: once they are, they stay so. */
+const keptIn = new WeakSet<Db>();
+
+/** Whether the facts are kept at this shape or later in this database; asked of the database only until they are. */
+export async function factsKept(db: Db): Promise<boolean> {
+  if (keptIn.has(db)) return true;
+  if (!(await db.query(`select 1 as x where ${KEPT_SINCE}`)).length) return false;
+  keptIn.add(db);
+  return true;
+}
+
+/**
  * Whether the item (aliased `i`, its kind `k`) of organization `org` stands
  * in one of `stands` (SQL that gives a text array, the same for every row).
- * The items that do are read once by index from the kept facts and looked
- * up as a set, never one item at a time; until the facts are first kept at
- * this shape, each item is worked out by the rule.
+ * Where the facts are kept (`factsKept`), the items that do are read once by
+ * index and looked up as a set, never one item at a time: the items of the
+ * spaces `spaces` names, when the list holds only items of those spaces, and
+ * else of the whole organization. The set sits in a `case`, so a plan kept
+ * for many calls holds it one hashed lookup. Until the facts are first kept,
+ * each item is worked out by the rule. The statement carries the rule only
+ * then: its price, though it never runs, moves the planner's other choices.
  */
-export const readinessIn = (org: string, stands: string): string =>
-  `(case when ${KEPT} then i.id in (select rf.item_id from item_facts rf where rf.org_id = ${org} and rf.ready = any(${stands})) else ${READINESS_RULE} = any(${stands}) end)`;
+export function readinessIn(kept: boolean, org: string, stands: string, spaces?: string): string {
+  if (!kept) return `${READINESS_RULE} = any(${stands})`;
+  const set = spaces ? `rf.workspace_id = any(${spaces})` : `rf.org_id = ${org}`;
+  return `(case when ${KEPT_SINCE} then i.id in (select rf.item_id from item_facts rf where ${set} and rf.ready = any(${stands})) end)`;
+}
 
 /** Where one item stands now, read the way a list reads it. */
 export async function readinessOf(db: Db, itemId: string): Promise<Readiness | undefined> {
@@ -94,6 +119,7 @@ type Writer = 'pass' | 'save';
 const FRESH = `select i.id as item_id, i.org_id, coalesce(i.scope, w.scope, s.scope) as scope, coalesce(w.program, s.program) as program,
     exists ${ordersHolding('i.id')} as held, ${READINESS_RULE} as ready,
     least(case when i.claim_until > now() then i.claim_until end, case when ${DATE_WAIT} then hub_day_starts(i.labels ->> 'start') end, ${PART_CLOCK}) as due_at,
+    i.workspace_id,
     ${PARTS_SQL} as parts
   from items i join item_kinds k on k.id = i.kind_id left join workspaces w on w.id = i.workspace_id left join workspaces s on s.id = w.sister_id
   where i.id in (select item_id from free)`;
@@ -147,8 +173,8 @@ const workOutSql = (by: Writer): string => {
     free as (${free}),
     gone as (delete from item_facts f where f.item_id in (select item_id from free) and f.position ${guard} $2::bigint and not exists (select 1 from items i where i.id = f.item_id) returning f.item_id),
     fresh as (${FRESH}),
-    w as (insert into item_facts (item_id, org_id, scope, program, held, ready, due_at, position) select f.item_id, f.org_id, f.scope, f.program, f.held, f.ready, f.due_at, $2::bigint from fresh f order by f.item_id
-      on conflict (item_id) do update set org_id = excluded.org_id, scope = excluded.scope, program = excluded.program, held = excluded.held, ready = excluded.ready, due_at = excluded.due_at, position = excluded.position
+    w as (insert into item_facts (item_id, org_id, scope, program, held, ready, due_at, workspace_id, position) select f.item_id, f.org_id, f.scope, f.program, f.held, f.ready, f.due_at, f.workspace_id, $2::bigint from fresh f order by f.item_id
+      on conflict (item_id) do update set org_id = excluded.org_id, scope = excluded.scope, program = excluded.program, held = excluded.held, ready = excluded.ready, due_at = excluded.due_at, workspace_id = excluded.workspace_id, position = excluded.position
       where item_facts.position ${guard} excluded.position returning item_id),
     parts as (select f.item_id, x.part, f.org_id, f.scope, f.program from fresh f cross join unnest(f.parts) x(part) where f.item_id in (select item_id from w)),
     parts_out as (delete from item_parts p where p.item_id in (select item_id from gone) or (p.item_id in (select item_id from w) and not exists (select 1 from parts x where x.item_id = p.item_id and x.part = p.part))),

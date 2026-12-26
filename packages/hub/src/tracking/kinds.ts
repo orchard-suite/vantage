@@ -546,9 +546,11 @@ export const takesPart = (parent: Pick<KindRow, 'definition'>, child: Pick<KindR
 /**
  * SQL that holds for a kind row `alias` named by any of the names in
  * parameter `$n`: its address, or a code that was once its prefix. Pass
- * the parameter through `kindNames`.
+ * the parameter through `kindNames`. The codes are read once, as a set of
+ * (organization, kind) pairs, so a statement that tests every kind of an
+ * organization never reads the codes again for each one.
  */
-export const kindIsNamed = (alias: string, n: number): string => `(${alias}.address = any($${n}::text[]) or ${alias}.id in (select kc.kind_id from key_codes kc where kc.org_id = ${alias}.org_id and kc.code = any($${n}::text[])))`;
+export const kindIsNamed = (alias: string, n: number): string => `(${alias}.address = any($${n}::text[]) or (${alias}.org_id, ${alias}.id) in (select kc.org_id, kc.kind_id from key_codes kc where kc.code = any($${n}::text[])))`;
 
 /** Kind names as `kindIsNamed` reads them: each as given, for an address, its list's address as the kind's (`shop/work/bugs`), and in upper case, for a code. */
 export const kindNames = (names: readonly string[]): string[] => [...new Set(names.flatMap((x) => [x.trim().replace(/^([a-z0-9][a-z0-9-]*)\/work\/([a-z0-9][a-z0-9-]*)$/, '$1/$2'), x.trim().toUpperCase()]))];

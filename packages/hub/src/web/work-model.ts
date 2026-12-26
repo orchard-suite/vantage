@@ -52,7 +52,6 @@ import { rowFacts } from '../tracking/row-facts.ts';
 import { withFacts } from './list/row-flags.ts';
 import { placeShaped, readsWork, itemGroupings, itemOptions, itemProps, itemRowOf, type ItemRow } from './work-source.ts';
 import { startRows, type StartRow } from '../tracking/start-rows.ts';
-import { READINESS } from '../tracking/facts.ts';
 import { runHref } from '../floor/words.ts';
 import { namedKeys } from './work-features.ts';
 import { factsOf } from '../catalog/features.ts';
@@ -197,22 +196,25 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
       return pool ? runQuery(ctx, p, pool, { within: q2, limit }).catch(() => ({ rows: [], total: 0 })) : find(ctx, p, { ...q2, limit });
     });
   };
-  /** How many of the space's items each value of a field holds, before the query narrows them. */
-  const countOf = async (by: NonNullable<FindQuery['countBy']>, extra: FindQuery = {}): Promise<Readonly<Record<string, number>>> =>
-    ((pool ? await runQuery(ctx, p, pool, { within: { ...within, ...extra, countBy: by } }).catch(() => undefined) : await find(ctx, p, { ...within, ...extra, countBy: by })))?.counts ?? {};
-
-  const [counts, kindCounts, askerCounts, typeCounts, planCounts, epicCounts, ownerCounts] = await Promise.all([countOf(current ? 'state' : 'class'), current ? Promise.resolve({}) : countOf('kind'), countOf('asker'), countOf('type'), countOf('plan'), countOf('epic'), countOf('owner')]);
+  // How many of the space's items each value of a field holds, before the query narrows them: every field from one read.
+  const stated = current ? 'state' : 'class';
+  const fields: NonNullable<FindQuery['countBy']>[] = [stated, ...(current ? [] : ['kind' as const]), 'asker', 'type', 'plan', 'epic', 'owner'];
+  const facets = (pool ? await runQuery(ctx, p, pool, { within: { ...within, countsBy: fields } }).catch(() => undefined) : await find(ctx, p, { ...within, countsBy: fields }))?.facets ?? {};
+  const countOf = (by: NonNullable<FindQuery['countBy']>): Readonly<Record<string, number>> => facets[by]?.counts ?? {};
+  const [counts, kindCounts, askerCounts, typeCounts, planCounts, epicCounts, ownerCounts] = [countOf(stated), countOf('kind'), countOf('asker'), countOf('type'), countOf('plan'), countOf('epic'), countOf('owner')];
   // The places every piece of work stands in (VAN-3211), each plan and epic by its title.
   const placed = Object.fromEntries([...(await titlesOf(ctx.dbRead, p.orgId, [...Object.keys(planCounts), ...Object.keys(epicCounts)].filter((k) => k !== 'none')))].map(([k, n]) => [k, n.title]));
   const allItems = Object.values(counts).reduce((s, x) => s + x, 0);
   const narrowed = Boolean(filters.query && filters.query !== `kind: ${current?.address}` && filters.query !== sq?.text);
   // Every view opens with the shape of what it holds, by state: the whole list as much as a narrowed one.
-  const tallied = await read({ countBy: current ? 'state' : 'class' }, 1);
+  // When the list reads just what the facets count, its tally is theirs.
+  const listText = allOf(base, boardViews?.active?.query, boardViews?.mine ? MINE_QUERY : undefined, filters.query);
+  const tallied = listText === pool && facets[stated] && !sq ? { total: facets[stated].total, counts: facets[stated].counts } : await read({ countBy: stated }, 1);
   const matched = tallied.total;
-  // How many each view the hub keeps holds, across the space's work.
+  // How many each view the hub keeps holds, across the space's work: counted by class, so no row is read or ordered.
   const viewCounts: Record<string, number> = {};
   const counted = ws ? [...BUILT_VIEWS.map((b) => [b.id, b.counts ?? b.query, baseOf(readsByStart(b.query) || readsWork(display.group))] as const), ['today', 'created: today', spaceBase] as const] : [];
-  await Promise.all(counted.map(async ([id, query, from]) => (viewCounts[id] = (await runQuery(ctx, p, allOf(from, query), { within: notWork, limit: 1 }).catch(() => ({ total: 0 }))).total)));
+  await Promise.all(counted.map(async ([id, query, from]) => (viewCounts[id] = (await runQuery(ctx, p, allOf(from, query), { within: { ...notWork, countBy: 'class' }, limit: 1 }).catch(() => ({ total: 0 }))).total)));
 
   // The rows the display draws.
   // A board's done columns hold what its view's done query says, this week's finished work by default (VAN-3060).
@@ -234,9 +236,9 @@ export async function workTabModel(ctx: AppContext, p: Principal, kinds: readonl
     }));
     rows = each.flat();
   } else if (byStand) {
-    startCounts = (await read({ countBy: 'readiness' }, 1)).counts ?? {};
-    const each = await Promise.all(READINESS.filter((s) => startCounts?.[s]).map(async (s) => (await read({ readiness: [s] }, PER_STATE.list!)).rows));
-    rows = each.flat();
+    const grouped = await read({ groupsOf: { by: 'readiness', each: PER_STATE.list! } }, PER_STATE.list!);
+    startCounts = grouped.counts ?? {};
+    rows = [...grouped.rows];
   } else {
     const got = await read({}, PAGE);
     rows = [...got.rows];
