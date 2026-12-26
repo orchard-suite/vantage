@@ -7,6 +7,9 @@ import { maybe } from '../db/db.ts';
 import { newToken, randomId, sha256 } from '../crypto.ts';
 import type { TokenKind, TokenScope } from './principal.ts';
 import { defaultEnd } from './token-ends.ts';
+import type { UserRow } from './identity.ts';
+import type { AgentRow } from './agents.ts';
+import { numbersColumn } from '../shared/held.ts';
 
 export interface TokenRow {
   readonly id: string;
@@ -61,32 +64,47 @@ export async function createToken(db: Db, t: NewToken): Promise<{ row: TokenRow;
 
 const SELECT = 'select id, org_id, user_id, kind, scope, name, expires_at, revoked_at, last_used_at, created_at, grant_id, agent_id from tokens';
 
-/** The live token for a bearer value, or undefined when unknown, revoked, or expired. */
-export async function resolveToken(db: Db, plaintext: string): Promise<TokenRow | undefined> {
-  const row = await maybe<TokenRow>(db, SELECT + ' where hash = $1', [await sha256(plaintext)]);
-  if (!row || row.revoked_at) return undefined;
-  if (row.expires_at && row.expires_at.getTime() < Date.now()) return undefined;
-  await noteUse(db, row);
-  return row;
+/** A live token as a sign-in reads it: the token, its person with the organization's shared numbers, and the agent it signs in. */
+export interface TokenSignIn {
+  readonly token: TokenRow;
+  readonly user: (UserRow & { readonly shared_numbers: Record<string, number | string> }) | undefined;
+  readonly agent: AgentRow | undefined;
 }
 
-/**
- * Last use is kept to the minute: an agent or an automation sends one token
- * on many requests at once, and a write per request would queue every one
- * of them behind the same row lock and a disk sync. Each process writes a
- * token's time at most once a minute, and only when the stored time is
- * older, so most requests write nothing.
- */
-const USE_EVERY_MS = 60_000;
-const lastNoted = new Map<string, number>();
+const TOKEN_COLUMNS = ['id', 'org_id', 'user_id', 'kind', 'scope', 'name', 'expires_at', 'revoked_at', 'last_used_at', 'created_at', 'grant_id', 'agent_id'] as const;
+const AGENT_COLUMNS = ['id', 'org_id', 'user_id', 'name', 'client', 'host', 'created_at', 'revoked_at'] as const;
 
-async function noteUse(db: Db, row: TokenRow): Promise<void> {
-  const now = Date.now();
-  if (now - (lastNoted.get(row.id) ?? 0) < USE_EVERY_MS) return;
-  if (row.last_used_at && now - row.last_used_at.getTime() < USE_EVERY_MS) return void lastNoted.set(row.id, row.last_used_at.getTime());
-  lastNoted.set(row.id, now);
-  if (lastNoted.size > 50_000) lastNoted.clear();
-  await db.query("update tokens set last_used_at = now() where id = $1 and (last_used_at is null or last_used_at < now() - interval '1 minute')", [row.id]);
+/**
+ * The live token for a bearer value, with its person and its agent, in one
+ * statement (VANW-6389): every agent call signs in, so a sign-in is one
+ * trip, never one for each row it reads. Last use is kept to the minute in
+ * the same statement: a token on many requests at once writes it once a
+ * minute, and most requests write nothing. Undefined when the token is
+ * unknown, revoked, or expired.
+ */
+export async function tokenSignIn(db: Db, plaintext: string): Promise<TokenSignIn | undefined> {
+  const row = await maybe<Record<string, unknown>>(
+    db,
+    `with used as (update tokens set last_used_at = now() where hash = $1 and revoked_at is null and (expires_at is null or expires_at > now()) and (last_used_at is null or last_used_at < now() - interval '1 minute') returning id)
+     select u.*, ${numbersColumn('u.org_id')}, ${TOKEN_COLUMNS.map((c) => `t.${c} as tok_${c}`).join(', ')}, ${AGENT_COLUMNS.map((c) => `a.${c} as agt_${c}`).join(', ')}
+       from tokens t left join users u on u.id = t.user_id left join agents a on a.id = t.agent_id
+      where t.hash = $1 and t.revoked_at is null and (t.expires_at is null or t.expires_at > now())`,
+    [await sha256(plaintext)],
+  );
+  if (!row) return undefined;
+  const token: Record<string, unknown> = {};
+  const agent: Record<string, unknown> = {};
+  const user: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (k.startsWith('tok_')) token[k.slice(4)] = v;
+    else if (k.startsWith('agt_')) agent[k.slice(4)] = v;
+    else user[k] = v;
+  }
+  return {
+    token: token as unknown as TokenRow,
+    user: user['id'] ? (user as unknown as TokenSignIn['user']) : undefined,
+    agent: agent['id'] ? (agent as unknown as AgentRow) : undefined,
+  };
 }
 
 export async function listTokens(db: Db, orgId: string, userId: string | null): Promise<TokenRow[]> {

@@ -54,6 +54,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   run_spend: part('run'),
   run_parts: part('run'),
   run_commits: part('run'),
+  run_news: part('run'),
   teams: kind('team'),
   listeners: kind('listener'),
   tokens: kind('token'),

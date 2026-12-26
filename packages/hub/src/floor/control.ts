@@ -21,7 +21,7 @@ import { note, release, type WriteAnswer } from '../tracking/write.ts';
 import { RUN_GONE_SQL } from '../tracking/liveness.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { channelName } from '../db/db.ts';
-import { stoppedOn } from './news.ts';
+import { keepResumed, stoppedOn } from './news.ts';
 import { keyed } from '../models/event-keys.ts';
 import { overrides } from '../roles.ts';
 
@@ -81,6 +81,7 @@ export async function resumeRun(ctx: AppContext, p: Principal, id: string): Prom
   if (!items.length) throw badRequest(`nobody stopped run ${id} on an item that is still free, so there is nothing to resume`);
   if (run.user_id !== p.userId && !overrides(p)) for (const key of items) requireAuthor(await findItem(ctx, p, key));
   await ctx.db.query('update runs set resumed_at = now(), resumed_by = $3 where org_id = $1 and id = $2', [p.orgId, id, p.userId]);
+  await keepResumed(ctx.db, p.orgId, id, p.userId, items);
   await tell(ctx, run.user_id);
   ctx.log.info('run.resume', { run: id, items: items.length });
   return { items };

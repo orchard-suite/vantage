@@ -3,12 +3,16 @@
  * did to it since its beat before. A note a person left on an item it
  * claims, or one anyone else addressed to the run (a steer), a step a
  * person finished that an item it claims waits on (VAN-3139), a person
- * stopping it on an item, and a person resuming it. Each is told once:
- * the beat keeps when it last told the run.
+ * stopping it on an item, and a person resuming it.
+ *
+ * Each is a kept row, written when it happens (VANW-6389, VAN-3123): a read
+ * model folds the feed into `run_news`, and a resume writes its own row.
+ * The beat hands a run's rows back and deletes them in the statement that
+ * marks it alive, so each is told once and nothing is worked out on a beat.
  */
 import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
 import { keyed } from '../models/event-keys.ts';
+import type { Model } from '../models/model.ts';
 
 /** What a beat tells its run of people's acts. */
 export interface RunNews {
@@ -20,8 +24,87 @@ export interface RunNews {
 }
 
 const PERSON = "coalesce(u.display_name, u.email, u.subject, 'a person')";
-/** The run that held an item's claim just before an event `e`. */
-const CLAIM_RUN = "(select c.data ->> 'run' from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position < e.position order by c.position desc limit 1)";
+/** The run that held an item's claim just before an event `e`, on the item `item`: its last claim, unless a release came after it. */
+const CLAIM_RUN = (item: string): string =>
+  `(select case when c.type = 'claimed' then c.data ->> 'run' end from item_events c where c.item_id = ${item} and c.type in ('claimed', 'released') and c.position < e.position order by c.position desc limit 1)`;
+/** The claim run as a join, `c.run`, read once for each event. */
+const CLAIMED = (item: string): string => `cross join lateral (select ${CLAIM_RUN(item)} as run) c`;
+
+const COLUMNS = 'org_id, run, position, at, kind, item_id, step_id, actor_id, text';
+/** What a run should hear, from the events `e` that `where` keeps: each note, closed step, and stop, with the run that hears it. */
+const NEWS = (where: string): string => `
+  select e.org_id, c.run, e.position, e.at, 'heard', e.item_id, null, e.actor_id, e.data ->> 'text' from item_events e ${CLAIMED('e.item_id')}
+   where ${where} and e.type = 'noted' and c.run is not null and (e.actor_kind in ('person', 'token') or (e.data ->> 'to' = c.run and e.run is distinct from c.run))
+  union all
+  select e.org_id, c.run, e.position, e.at, 'done', l.item_id, e.item_id, e.actor_id, e.data ->> 'note' from item_events e join item_links l on l.rel = 'waits-on' and l.target = e.item_id ${CLAIMED('l.item_id')}
+   where ${where} and e.type = 'moved' and e.data ->> 'class' in ('done', 'parked') and e.actor_kind in ('person', 'token') and c.run is not null
+  union all
+  select e.org_id, c.run, e.position, e.at, 'stopped', e.item_id, null, e.actor_id, null from item_events e ${CLAIMED('e.item_id')}
+   where ${where} and e.type = 'released' and e.data ->> 'how' = 'stopped' and c.run is not null`;
+
+/** How long untold news is kept for a run that never beats again. */
+const KEEP_DAYS = 7;
+/** How far back a rebuild reads the feed: a run lost longer than this takes nothing back (`takeBack`), so it has nothing left to hear. */
+const REBUILD_DAYS = 1;
+
+export const runNews: Model = {
+  name: 'run-news',
+  version: 1,
+  async fold(tx, from, to) {
+    await tx.query(`insert into run_news (${COLUMNS}) ${NEWS('e.position > $1 and e.position <= $2')}`, [from, to]);
+    await tx.query(`delete from run_news where at < now() - make_interval(days => ${KEEP_DAYS})`);
+  },
+  async rebuild(tx, at) {
+    // A resume is no part of the feed, so it stays; each run hears only what came after its last beat told it.
+    await tx.query('delete from run_news where position is not null');
+    await tx.query(
+      `insert into run_news (${COLUMNS}) select n.* from (${NEWS(`e.position <= $1 and e.at > now() - make_interval(days => ${REBUILD_DAYS})`)}) n (${COLUMNS})
+        where n.at > coalesce((select r.told_at from runs r where r.org_id = n.org_id and r.id = n.run), '-infinity'::timestamptz)`,
+      [at],
+    );
+  },
+};
+
+/** A told row as the beat answers it: its kind, the item and step by key, who, and what they said. */
+export interface ToldRow {
+  readonly kind: 'heard' | 'done' | 'stopped' | 'resumed';
+  readonly item: string | null;
+  readonly step: string | null;
+  readonly by: string;
+  readonly text: string | null;
+  readonly items: readonly string[] | null;
+}
+
+/**
+ * The run's news as one JSON array, from `told`, a set of `run_news` rows
+ * the statement it sits in deleted: each in the order it happened, by key,
+ * with who did it. A row whose item is gone is left out.
+ */
+export const TOLD_SQL = (told: string): string =>
+  `coalesce((select json_agg(json_build_object('kind', t.kind, 'item', i.key, 'step', s.key, 'by', ${PERSON}, 'text', t.text, 'items', t.items) order by t.at, t.id)
+     from ${told} t left join items i on i.id = t.item_id left join items s on s.id = t.step_id left join users u on u.id = t.actor_id
+    where t.kind = 'resumed' or (i.key is not null and (t.kind <> 'done' or s.key is not null))), '[]'::json)`;
+
+/** The beat's told rows as the news it answers. */
+export function newsFrom(rows: readonly ToldRow[]): RunNews {
+  const heard: { item: string; by: string; text: string }[] = [];
+  const done: { item: string; step: string; by: string; text: string | null }[] = [];
+  const stopped: { item: string; by: string }[] = [];
+  let resumed: RunNews['resumed'] = null;
+  for (const r of rows) {
+    if (r.kind === 'heard') heard.push({ item: r.item!, by: r.by, text: r.text ?? '' });
+    else if (r.kind === 'done') done.push({ item: r.item!, step: r.step!, by: r.by, text: r.text });
+    else if (r.kind === 'stopped') stopped.push({ item: r.item!, by: r.by });
+    else resumed = { by: r.by, items: r.items ?? [] };
+  }
+  return { heard, done, stopped, resumed };
+}
+
+/** Keeps a person's resume of a run as news its next beat hears, with the items it may take back. */
+export async function keepResumed(db: Db, orgId: string, run: string, by: string, items: readonly string[]): Promise<void> {
+  await db.query("insert into run_news (org_id, run, at, kind, actor_id, items) values ($1, $2, now(), 'resumed', $3, $4::text[])", [orgId, run, by, items]);
+}
+
 /** The releases of the items a run claimed (`$1` the organization, `$2` the run), each read by its item, as `e`; the fence keeps a time window outside from turning it into a scan of the window. */
 const RELEASED = `(select distinct k.item_id from ${keyed('$1', "'claim-run:' || $2::text")} k) claimed
   cross join lateral (select * from item_events r where r.item_id = claimed.item_id and r.type = 'released' offset 0) e`;
@@ -30,53 +113,10 @@ const RELEASED = `(select distinct k.item_id from ${keyed('$1', "'claim-run:' ||
 export async function stoppedOn(db: Db, orgId: string, run: string, since: Date | null): Promise<string[]> {
   const rows = await db.query<{ key: string }>(
     `select distinct i.key from ${RELEASED} join items i on i.id = e.item_id
-      where e.data ->> 'how' = 'stopped' and e.at > coalesce($3::timestamptz, '-infinity'::timestamptz) and ${CLAIM_RUN} = $2
+      where e.data ->> 'how' = 'stopped' and e.at > coalesce($3::timestamptz, '-infinity'::timestamptz) and ${CLAIM_RUN('e.item_id')} = $2
         and not exists (select 1 from item_events c where c.item_id = e.item_id and c.type = 'claimed' and c.position > e.position)
       order by i.key`,
     [orgId, run, since],
   );
   return rows.map((r) => r.key);
-}
-
-/** What happened to a run since it was last told, and marks it told up to now. */
-export async function newsOf(db: Db, orgId: string, run: string): Promise<RunNews> {
-  const r = await maybe<{ told: Date | null; started: Date; resumed_at: Date | null; resumed_by: string | null; now: Date }>(db, 'select told_at as told, started_at as started, resumed_at, resumed_by, now() as now from runs where org_id = $1 and id = $2', [orgId, run]);
-  if (!r) return { heard: [], done: [], stopped: [], resumed: null };
-  const since = r.told ?? r.started;
-  // The first position written in the organization since the run was told, read from the time index: every note, move, and release it could hear sits at or after it. When none was written, there is nothing to hear.
-  const first = (await db.query<{ p: string | null }>('select min(position)::text as p from item_events where org_id = $1 and at > $2 and at <= $3', [orgId, since, r.now]))[0]?.p;
-  if (first === null || first === undefined) {
-    await db.query('update runs set told_at = $3 where org_id = $1 and id = $2', [orgId, run, r.now]);
-    return { heard: [], done: [], stopped: [], resumed: await resumedSince(db, orgId, run, r, since) };
-  }
-  // Each claimed item's notes from that position on, by the item's own index, never every note it ever had.
-  const heard = await db.query<{ item: string; by: string; text: string }>(
-    `select i.key as item, ${PERSON} as by, e.data ->> 'text' as text
-       from items i cross join lateral (select * from item_events n where n.item_id = i.id and n.position >= $5 and n.type = 'noted' and (n.actor_kind in ('person', 'token') or (n.data ->> 'to' = $2 and n.run is distinct from $2)) offset 0) e left join users u on u.id = e.actor_id
-      where i.org_id = $1 and i.claim_run = $2 and i.claim_until > now() and e.at > $3 and e.at <= $4 order by e.position limit 20`,
-    [orgId, run, since, r.now, first],
-  );
-  // A step a person closed wakes the run whose claimed item waits on it (VAN-3139): its newest move, into done or parked, by a person.
-  const done = await db.query<{ item: string; step: string; by: string; text: string | null }>(
-    `select i.key as item, t.key as step, ${PERSON} as by, e.data ->> 'note' as text
-       from items i join item_links l on l.item_id = i.id and l.rel = 'waits-on' join items t on t.id = l.target
-       cross join lateral (select * from item_events m where m.item_id = t.id and m.type = 'moved' order by m.position desc limit 1) e left join users u on u.id = e.actor_id
-      where i.org_id = $1 and i.claim_run = $2 and i.claim_until > now() and t.class in ('done', 'parked') and e.actor_kind in ('person', 'token') and e.at > $3 and e.at <= $4 order by e.at limit 20`,
-    [orgId, run, since, r.now],
-  );
-  const stopped = await db.query<{ item: string; by: string }>(
-    `select i.key as item, ${PERSON} as by from ${RELEASED} join items i on i.id = e.item_id left join users u on u.id = e.actor_id
-      where e.data ->> 'how' = 'stopped' and e.at > $3 and e.at <= $4 and ${CLAIM_RUN} = $2 order by e.position`,
-    [orgId, run, since, r.now],
-  );
-  const resumed = await resumedSince(db, orgId, run, r, since);
-  await db.query('update runs set told_at = $3 where org_id = $1 and id = $2', [orgId, run, r.now]);
-  return { heard, done, stopped, resumed };
-}
-
-/** A person resuming the run since it was last told, with the items it was stopped on; a resume is kept on the run, not the feed. */
-async function resumedSince(db: Db, orgId: string, run: string, r: { resumed_at: Date | null; resumed_by: string | null; now: Date }, since: Date): Promise<RunNews['resumed']> {
-  if (!r.resumed_at || r.resumed_at <= since || r.resumed_at > r.now) return null;
-  const by = await maybe<{ label: string }>(db, `select ${PERSON} as label from users u where u.id = $1`, [r.resumed_by]);
-  return { by: by?.label ?? 'a person', items: await stoppedOn(db, orgId, run, null) };
 }

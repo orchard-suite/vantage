@@ -14,14 +14,14 @@ import type { Surface } from '../audit.ts';
 import { accountAddress, ensureUser, memberTeams, type Identity, type SignIn, type UserRow } from './identity.ts';
 import { carriedNumbers, fresh, numbersColumn, sharedAt } from '../shared/held.ts';
 import { carriedSession, openSession, readCookie, SESSION_COOKIE, type Session } from './session.ts';
-import { resolveToken } from './tokens.ts';
+import { tokenSignIn } from './tokens.ts';
 import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal, SystemRole } from './principal.ts';
 import { openedIn, opensAreas } from '../areas/open.ts';
 import { DOOR_HEADER, IMPORT_HEADER, INSTALL_HEADER, LISTENER_KEY_BEARER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
-import { agentById, agentForClient, agentLabel } from './agents.ts';
+import { agentForClient, agentLabel } from './agents.ts';
 import { shippedJob } from '../jobs/shipped.ts';
 import { appOf } from '../tracking/apps.ts';
 import { keyedRun } from '../tracking/run-key.ts';
@@ -120,7 +120,11 @@ async function signIn(db: Db, config: Config, log: Logger, req: Request, surface
 /** The person a session or a hub token names, with the request's shared numbers read in the same statement (VAN-3123 point 4). */
 async function signedInUser(db: Db, id: string): Promise<UserRow | undefined> {
   const row = await maybe<UserRow & { shared_numbers: Record<string, number | string> }>(db, `select u.*, ${numbersColumn('u.org_id')} from users u where u.id = $1`, [id]);
-  if (!row) return undefined;
+  return row ? carried(db, row) : undefined;
+}
+
+/** A person read with the organization's shared numbers: the numbers become the request's own, and the person is answered without them. */
+async function carried(db: Db, row: UserRow & { readonly shared_numbers: Record<string, number | string> }): Promise<UserRow> {
   const { shared_numbers, ...user } = row;
   await carriedNumbers(db, user.org_id, shared_numbers);
   return user;
@@ -247,17 +251,18 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
     log.debug('auth.bearer.rejected', { reason: 'a JWT, and no issuer is configured for it' });
     return {};
   }
-  const token = await resolveToken(db, bearer);
-  if (!token) {
+  // The token, its person, and its agent, in one statement.
+  const signed = await tokenSignIn(db, bearer);
+  if (!signed) {
     log.debug('auth.bearer.rejected', { reason: 'unknown, revoked, or expired' });
     return {};
   }
-  const user = token.user_id ? await signedInUser(db, token.user_id) : undefined;
+  const { token, agent } = signed;
+  const user = signed.user ? await carried(db, signed.user) : undefined;
   if (!user || user.disabled_at) {
     log.debug('auth.bearer.rejected', { reason: 'user missing or disabled', tokenId: token.id });
     return {};
   }
-  const agent = token.agent_id ? await agentById(db, token.agent_id) : undefined;
   if (agent?.revoked_at) {
     log.debug('auth.bearer.rejected', { reason: 'agent disconnected', tokenId: token.id, agentId: agent.id });
     return {};
