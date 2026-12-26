@@ -101,13 +101,15 @@ describe('the load ledger', () => {
     expect(loadSignals(v).some((s) => s.subject.includes('connector-pool/lease'))).toBe(false);
   });
 
-  test('a request is its kind from the moment its caller is known, so a check-in never waits or stops as a page', () => {
+  test('a request is its kind from the moment it arrives, so a check-in never waits or stops as a page', () => {
     const kinds = ([['client:shop-app', '/api/v1/items'], ['agent:stocker', '/api/v1/session/beat'], ['agent:stocker', '/api/v1/items'], ['person:shopper', '/api/v1/items']] as const).map(([caller, path]) => {
       const work = t.ctx.load.request();
       t.ctx.load.ask(work, caller, undefined, { method: 'POST', path });
       return work.area;
     });
     expect(kinds).toEqual(['in', 'in', 'agents', 'people']);
+    // Before its caller is known: reading who asks must not wait in a page's line.
+    expect(['/api/v1/session/beat', '/mcp', '/api/v1/items'].map((path) => t.ctx.load.request({ method: 'POST', path }).area)).toEqual(['in', 'agents', 'people']);
   });
 
   test('a connector client past its limit is refused until the hour turns; a person never is', async () => {

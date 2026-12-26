@@ -4189,8 +4189,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   a few seconds, and the Health room counts both for each kind of work,
   with a check that goes red at one. A command that runs once, such as
   a release's migrate, keeps its own limits. A request is its kind from
-  the moment its caller is known, so a check-in waits and stops as a
-  check-in.
+  the moment it arrives when its path says it (a check-in, the agents'
+  door), else from the moment its caller is known, so a check-in waits
+  and stops as a check-in, even while the hub reads who sent it.
 - **Each kind of caller has its share of the database.** The whole hub
   holds three connections for each of its database's cores, and each
   process takes its share, sized for the most processes of each role the
