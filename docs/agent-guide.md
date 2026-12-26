@@ -4918,7 +4918,9 @@ the item that replaced it.
   Parts section with a bar of done of total, and a Links section. Its parts page,
   `/w/<workspace>/work/SW-12/parts`, is the roadmap's timeline over
   `under: SW-12`; `look=path` opens its path.
-- A new item is a `vantage_write` to the type's list (`shop/work/shop-work`),
+- A new item is a `vantage_write` to the type's list (`shop/work/shop-work`;
+  its kind document `shop/shop-work` takes it too, and so does `shop/work`
+  in a space of one list),
   when your person tells you to (guide#delegations-and-proposals),
   written as `guide#writing-an-item` says: its top for any person, the
   worker's detail last. The type's outline ends with a blank one that

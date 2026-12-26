@@ -39,10 +39,11 @@ const OTHER_WORDS: Readonly<Record<string, readonly string[]>> = {
   folder: ['dir'],
   prefix: ['dir'],
   content: ['text', 'page'],
-  text: ['note', 'page'],
+  text: ['note', 'page', 'summary'],
   body: ['note', 'text', 'page'],
   comment: ['note'],
-  message: ['note'],
+  message: ['note', 'summary'],
+  note: ['summary'],
   reason: ['note'],
   status: ['move'],
   to: ['target'],
@@ -82,6 +83,18 @@ function withoutVersions(props: Record<string, unknown>, args: Record<string, un
   return Object.fromEntries(Object.entries(drop(args)).map(([k, v]) => [k, Array.isArray(v) ? v.map((e) => (isEntry(e) ? drop(e) : e)) : v]));
 }
 
+/** Words agents send for a link, each with the relation it is: `{parent: "SW-3"}` for `{link: {rel: "part-of", target: "SW-3"}}`. */
+const LINK_WORDS: Readonly<Record<string, string>> = { parent: 'part-of', waits_on: 'waits-on', depends_on: 'waits-on', blocked_by: 'waits-on', relates_to: 'relates', duplicate_of: 'duplicates' };
+
+/** An entry with a link word made the link it names, where the entry takes a link of that relation and sets none. */
+function linked(entry: Record<string, unknown>, props: Record<string, unknown>): Record<string, unknown> {
+  const rel = ((props['link'] as Prop | undefined)?.properties?.['rel'] as Prop | undefined)?.enum;
+  const words = Object.keys(entry).filter((k) => k in LINK_WORDS && !(k in props) && typeof entry[k] === 'string');
+  if (!rel || words.length !== 1 || entry['link'] !== undefined || !rel.includes(LINK_WORDS[words[0]!])) return entry;
+  const { [words[0]!]: target, ...rest } = entry;
+  return { ...rest, link: { rel: LINK_WORDS[words[0]!], target } };
+}
+
 /** Fields an agent names its act in, with the act as the value: `{action: "note", text: "..."}` for `{note: "..."}`. */
 const VERBS = ['action', 'op', 'do', 'act', 'verb'] as const;
 
@@ -95,8 +108,8 @@ function home(word: string, takes: readonly string[]): string | undefined {
 /**
  * A value as the argument it lands on takes it: the one string of a list, a
  * list of the one string, the one field an object needs, the one string an
- * object of one field holds, a yes or a number written as words, or an
- * object's fields renamed to the words it takes; nothing when it cannot be
+ * object of one field holds, a yes or a number written as words, an
+ * object's fields renamed to the words it takes, or each entry of a list so; nothing when it cannot be
  * that argument's.
  */
 export function shaped(prop: Prop | undefined, value: unknown): unknown {
@@ -116,7 +129,12 @@ export function shaped(prop: Prop | undefined, value: unknown): unknown {
   }
   if (type === 'boolean') return typeof value === 'boolean' ? value : value === 'true' ? true : value === 'false' ? false : undefined;
   if (type === 'number' || type === 'integer') return typeof value === 'number' ? value : typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : undefined;
-  if (type === 'array') return Array.isArray(value) ? value : typeof value === 'string' ? [value] : undefined;
+  if (type === 'array') {
+    const list = Array.isArray(value) ? value : typeof value === 'string' ? [value] : undefined;
+    if (!list || !prop?.items?.type) return list;
+    const each = list.map((e) => shaped(prop.items as Prop, e));
+    return each.some((e) => e === undefined) ? undefined : each;
+  }
   if (type === 'object') {
     if (!isEntry(value)) return prop?.required?.length === 1 ? { [prop.required[0]!]: value } : undefined;
     return prop?.properties ? (entryMeant(value, prop.properties) ?? undefined) : value;
@@ -147,7 +165,8 @@ function renamed(fields: Record<string, unknown>, props: Record<string, unknown>
  * object field it sets put inside it (`{tick: 2, sha: "abc"}` is
  * `{tick: {criterion: 2, commit: "abc"}}`). Undefined when no one entry fits.
  */
-function entryMeant(entry: Record<string, unknown>, props: Record<string, unknown>): Record<string, unknown> | undefined {
+function entryMeant(given: Record<string, unknown>, props: Record<string, unknown>): Record<string, unknown> | undefined {
+  const entry = linked(given, props);
   const takes = Object.keys(props);
   const verb = VERBS.find((v) => !takes.includes(v) && typeof entry[v] === 'string');
   const act = verb ? home(String(entry[verb]), takes) : undefined;

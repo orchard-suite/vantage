@@ -79,7 +79,7 @@ describe('items through the doors', () => {
     expect((await put(t.ctx, { ...p, run: 'talk-1' }, { kind: 'SW', title: 'Cache the price list' }, 's1')).line).toContain('created');
   });
 
-  test("an agent adds a task to its person's own list at ~/work/<list>, with who and from; a key under a list reads; an item written at the list's document names the list address (VAN-3201)", async () => {
+  test("an agent adds a task to its person's own list at ~/work/<list>, with who and from; a key under a list reads; an item written at the list's own document is a new item on it (VAN-3201)", async () => {
     const { hub } = await seeded();
     if (!(await hub.attempt('vantage_outline', { address: '~/work/tasks' })).text.includes('Tasks')) await hub.call('vantage_write', { writes: [{ address: '~/tasks', text: 'title: Tasks\nkind: { name: Tasks, base: task }\nviews: []\n' }] });
     const task = '---\ntitle: Send the supplier the new price list\nlabels:\n  who: Cy\n  from: the Monday call\n---\n';
@@ -87,7 +87,7 @@ describe('items through the doors', () => {
     const key = /created \[([A-Z]+-\d+) /.exec(made)![1]!;
     const space = /w\/([^/]+)\/work\//.exec(made)![1]!;
     expect(await hub.call('vantage_read', { addresses: [`${space}/work/${key}`] })).toContain('who: Cy');
-    expect((await hub.attempt('vantage_write', { writes: [{ address: '~/tasks', text: task }] })).text).toContain(`to add an item, write ${space}/work/tasks`);
+    expect(await hub.call('vantage_write', { writes: [{ address: '~/tasks', text: task }] })).toMatch(new RegExp(`created \\[[A-Z]+-\\d+ .*w/${space}/work/`));
   });
 
   test('vantage_item moves, holds, and notes in one call, each landing alone', async () => {
