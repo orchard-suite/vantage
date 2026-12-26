@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.37.0](https://github.com/orchard-suite/vantage/compare/v8.36.9...v8.37.0) (2026-12-26)
+
+### Features
+
+* **vantage:** keep the program read for each space ([77e2e2d](https://github.com/orchard-suite/vantage/commit/77e2e2d763d9fabec3d158d035e13a334f2549ae))
+
 ## [8.36.9](https://github.com/orchard-suite/vantage/compare/v8.36.8...v8.36.9) (2026-12-26)
 
 ### Bug Fixes
