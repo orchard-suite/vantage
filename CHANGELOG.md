@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.32.1](https://github.com/orchard-suite/vantage/compare/v8.32.0...v8.32.1) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** fit the dev hub in an agent quota ([a5f76d6](https://github.com/orchard-suite/vantage/commit/a5f76d6f30a4da534404b3504fb46e04ec6caf12))
+
 ## [8.32.0](https://github.com/orchard-suite/vantage/compare/v8.31.0...v8.32.0) (2026-12-26)
 
 ### Features
