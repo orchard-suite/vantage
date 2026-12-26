@@ -33,6 +33,7 @@ import { COPY_MS, copyDue, refreshCopies } from '../day/refresh.ts';
 import { SCORE_MS, scorePass } from '../friction/days.ts';
 import { topsPass } from '../friction/tops.ts';
 import { fillStarts } from '../friction/point-watch.ts';
+import { keepWatched } from '../friction/watched.ts';
 import { settleAsks, settledText, settleMoved, type Settled } from '../tracking/ask-settle.ts';
 import { loadCopyDue, refreshLoadCopies } from '../load/kept.ts';
 import { factsPass } from '../tracking/item-facts.ts';
@@ -130,6 +131,7 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     failed: failed('friction.pass.failed'),
     run: async () => {
       await named('friction scores', () => scorePass(ctx.db, log));
+      await named('watch list', () => keepWatched(ctx));
       await named('friction starts', () => fillStarts(ctx.db));
       await named('friction tops', () => topsPass(ctx.db, log));
       return dayStart(dayStart(clock.now()).getTime() + 36 * 3_600_000).getTime();

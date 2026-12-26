@@ -18,10 +18,13 @@ import { can } from '../roles.ts';
 import { audit } from '../audit.ts';
 import { clockIn, timeZone } from '../day.ts';
 import { scopeNamed } from '../scopes/repo.ts';
+import { requireWorkspace } from '../authz.ts';
+import { parseReads } from '../tracking/goal.ts';
 import { sproutConfigured } from '../sprout/credential.ts';
 import { METRICS, scoreOf, type Day } from './read.ts';
 import { hubDaysOf } from './hub.ts';
-import { measures, overDays, pointAt, pointOn, pointRows, pointsOf, targetWords, trendOf, uncounted, valueWords, type Counted, type Point, type PointRow, type PointValue } from './points.ts';
+import { isWatched, LOAD_KINDS, LOAD_NUMBERS, measures, overDays, pointAt, pointOn, pointRows, pointsOf, targetWords, trendOf, uncounted, valueWords, type Counted, type Point, type PointRow, type PointValue } from './points.ts';
+import { keepDays, readNow, WATCH_DAYS, watchedOn } from './watched.ts';
 
 export const POINTS_ADDRESS = 'friction/points';
 export const pointAddress = (slug: string): string => `${POINTS_ADDRESS}/${slug}`;
@@ -38,6 +41,8 @@ const CountedSchema = z.union([
   z.object({ from: z.literal('score'), measure: Words, part: z.string().optional() }).strict(),
   z.object({ from: z.literal('history'), event: z.string().regex(/^[a-z][a-z-]*$/), where: z.record(z.string(), z.coerce.string()).optional(), whose: z.enum(['to', 'by']) }).strict(),
   z.object({ from: z.literal('judge'), of: z.enum(['steps', 'questions']), question: Words.max(600) }).strict(),
+  z.object({ from: z.literal('load'), of: z.enum(LOAD_KINDS), name: Words.max(200), number: z.enum(LOAD_NUMBERS) }).strict(),
+  z.object({ from: z.literal('fact'), space: Words.max(80), reads: Words.max(300) }).strict(),
   z.object({ from: z.literal('not yet'), why: Words.max(400) }).strict(),
 ]);
 
@@ -51,6 +56,7 @@ const PointSchema = z
     'named by': Words.max(40).describe('The record or item that named it'),
     'fixed by': z.string().max(40).nullable().optional(),
     scope: z.string().max(120).nullable().optional(),
+    until: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal('never')]).optional(),
     start: z.object({ day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), n: z.number(), of: z.number().positive().optional(), note: z.string().max(200).optional() }).strict().optional(),
     // The numbers a read hands over; a write ignores them.
     yours: z.unknown().optional(),
@@ -83,9 +89,10 @@ export function pointYaml(p: Point, yours: Numbers, hub: Numbers | null, why: st
     'named by': p.namedBy,
     ...(p.fixedBy ? { 'fixed by': p.fixedBy } : {}),
     ...(p.scope ? { scope: p.scope } : {}),
+    ...(isWatched(p.counted) ? { until: p.until ?? 'never' } : {}),
     start: { day: p.start.day, ...(p.start.value ? { n: p.start.value.n, ...(p.start.value.of !== undefined ? { of: p.start.value.of } : {}) } : {}), ...(p.start.note ? { note: p.start.note } : {}) },
     ...(why ? { counts: why } : {}),
-    yours: numbersYaml(yours),
+    ...(isWatched(p.counted) ? {} : { yours: numbersYaml(yours) }),
     ...(hub ? { hub: numbersYaml(hub) } : {}),
   };
   return `# A friction point (guide#your-friction-score). ${p.builtin ? 'Vantage ships it: a write sets its target, scope, and fixed by.' : 'A write changes it.'} The numbers under yours${hub ? ' and hub' : ''} are the hub's; a write ignores them.\n${stringify(doc, { lineWidth: 0 })}`;
@@ -93,7 +100,8 @@ export function pointYaml(p: Point, yours: Numbers, hub: Numbers | null, why: st
 
 /** Every point as a page's rows over the days given: a person's own, or the hub's sum held to each start. */
 export async function pagePoints(ctx: AppContext, orgId: string, days: readonly Day[], against: boolean): Promise<PointRow[]> {
-  return pointRows(await pointsOf(ctx.db, orgId), days, judges(ctx), against);
+  // A person's own page leaves out the watched numbers: they are of a thing, never of a person.
+  return pointRows((await pointsOf(ctx.db, orgId)).filter((p) => (against ? watchedOn(p, clockIn(timeZone(), new Date()).day) : !isWatched(p.counted))), days, judges(ctx), against);
 }
 
 /** The last fifteen days of the reader's own score, and of the hub's for a reader of the Friction room. */
@@ -133,8 +141,23 @@ export async function pointsText(ctx: AppContext, p: Principal): Promise<string>
 }
 
 /** Checks what a point is counted from names something the hub keeps. */
-function checkCounted(c: Counted): void {
+async function checkCounted(ctx: AppContext, p: Principal, c: Counted): Promise<void> {
+  if (c.from === 'load' && !(await ctx.db.query('select 1 from load_days where kind = $1 and name = $2 limit 1', [c.of, c.name])).length) {
+    const near = await ctx.db.query<{ name: string }>('select name from load_days where kind = $1 and name ilike $2 group by name order by sum(calls) desc limit 5', [c.of, `%${c.name.replace(/[%_\\]/g, '')}%`]);
+    throw badRequest(`the hub has counted no ${c.of} ${c.name}${near.length ? `; it has ${near.map((r) => r.name).join(', ')}` : ''}. A route reads as GET /w/:slug`);
+  }
+  if (c.from === 'fact') {
+    parseReads(c.reads);
+    await requireWorkspace(ctx.db, p, c.space, 'viewer');
+    if (!(await readNow(ctx.db, p.orgId, c)).length) throw badRequest(`${c.reads} in ${c.space} reads no number now; name a number a connector there has read, as catalog:svc-orders#open_incidents`);
+  }
   if (c.from === 'score' && 'measure' in c && !measures().includes(c.measure)) throw badRequest(`the score keeps no measure ${c.measure}; it keeps ${measures().join(', ')}, or count from one of its ten numbers with metric: ${Object.keys(METRICS).join(', ')}`);
+}
+
+/** The last day a watched number is watched: the one named, else WATCH_DAYS from today, or for good on `never`. A point of any other count is kept for good. */
+function untilOf(said: string | undefined, c: Counted, was?: string): string | null {
+  if (!isWatched(c) || said === 'never') return null;
+  return said ?? was ?? clockIn(timeZone(), new Date(Date.now() + WATCH_DAYS * 86_400_000)).day;
 }
 
 /** Adds a point, or changes one. Anyone may add one; its writer, or whoever acts in the Friction room, changes it. A point Vantage ships changes only its target, scope, and fixed by. */
@@ -151,7 +174,7 @@ export async function writePoint(ctx: AppContext, p: Principal, slug: string, te
   if (!r.success) throw badRequest(`the point does not read: ${r.error.issues.map((i) => `${i.path.join('.') || 'point'}: ${i.message}`).join('; ')}. It names costs, counted, better, and named by (guide#your-friction-score)`);
   const x = r.data;
   if (x.point !== undefined && x.point !== slug) throw badRequest(`the text names point ${x.point}, but is written to ${address}`);
-  checkCounted(x.counted);
+  await checkCounted(ctx, p, x.counted);
   if (x.scope && !(await scopeNamed(ctx.db, p.orgId, x.scope))) throw badRequest(`no scope ${x.scope}: name one from scopes, or leave scope out for the whole hub`);
   const was = await pointAt(ctx.db, p.orgId, slug);
   const acts = can(p, 'friction', 'act');
@@ -160,21 +183,23 @@ export async function writePoint(ctx: AppContext, p: Principal, slug: string, te
     if (!acts && own?.created_by !== p.userId) throw forbidden(`${address} is changed by whoever added it, or whoever acts in the Friction room`);
     if (was.builtin && (JSON.stringify(x.counted) !== JSON.stringify(was.counted) || x.costs !== was.costs || x.better !== was.better)) throw badRequest(`${address} ships with Vantage: its words and how it is counted stay as they are; a write sets its target, scope, and fixed by`);
     await ctx.db.query(
-      `update friction_points set costs = $3, counted = $4, better = $5, target = $6, named_by = $7, fixed_by = $8, scope = $9, updated_at = now() where org_id = $1 and slug = $2`,
-      [p.orgId, slug, x.costs, JSON.stringify(x.counted), x.better, x.target ?? null, was.builtin ? was.namedBy : x['named by'], x['fixed by'] ?? null, x.scope ?? null],
+      `update friction_points set costs = $3, counted = $4, better = $5, target = $6, named_by = $7, fixed_by = $8, scope = $9, watch_until = $10, updated_at = now() where org_id = $1 and slug = $2`,
+      [p.orgId, slug, x.costs, JSON.stringify(x.counted), x.better, x.target ?? null, was.builtin ? was.namedBy : x['named by'], x['fixed by'] ?? null, x.scope ?? null, untilOf(x.until, x.counted, was.until ?? undefined)],
     );
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'friction.point.changed', surface: p.surface, target: slug });
     return { address, status: 'saved', message: `saved ${address}` };
   }
   const today = clockIn(timeZone(), new Date()).day;
-  const point: Point = { slug, builtin: false, costs: x.costs, counted: x.counted, better: x.better, target: x.target ?? null, namedBy: x['named by'], fixedBy: x['fixed by'] ?? null, scope: x.scope ?? null, start: { day: today, value: null, note: null } };
+  const point: Point = { slug, builtin: false, costs: x.costs, counted: x.counted, better: x.better, target: x.target ?? null, namedBy: x['named by'], fixedBy: x['fixed by'] ?? null, scope: x.scope ?? null, until: untilOf(x.until, x.counted), start: { day: today, value: null, note: null } };
   // The start is the number the write gives, as measured; else the hub's today, which the worker fills on the first day that counts it.
-  const hub = numbersOf(point, await hubDays(ctx, p.orgId, 15));
+  const read = isWatched(point.counted) ? await readNow(ctx.db, p.orgId, point.counted) : [];
+  const hub = isWatched(point.counted) ? { today: read.findLast((d) => d.day === today)?.value ?? null } : numbersOf(point, await hubDays(ctx, p.orgId, 15));
   const start = x.start ? { n: x.start.n, of: x.start.of ?? null, day: x.start.day ?? today, note: x.start.note ?? null } : { n: hub.today?.n ?? null, of: hub.today?.of ?? null, day: today, note: null };
   await ctx.db.query(
-    `insert into friction_points (org_id, slug, costs, counted, better, target, named_by, fixed_by, scope, start_day, start_n, start_of, start_note, created_by) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-    [p.orgId, slug, x.costs, JSON.stringify(x.counted), x.better, x.target ?? null, x['named by'], x['fixed by'] ?? null, x.scope ?? null, start.day, start.n, start.of, start.note, p.userId],
+    `insert into friction_points (org_id, slug, costs, counted, better, target, named_by, fixed_by, scope, start_day, start_n, start_of, start_note, created_by, watch_until) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+    [p.orgId, slug, x.costs, JSON.stringify(x.counted), x.better, x.target ?? null, x['named by'], x['fixed by'] ?? null, x.scope ?? null, start.day, start.n, start.of, start.note, p.userId, point.until],
   );
+  await keepDays(ctx.db, p.orgId, slug, read);
   await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'friction.point.added', surface: p.surface, target: slug });
   const why = uncounted(point, judges(ctx));
   const yours = numbersOf(point, (await scoreOf(ctx.dbRead, p.orgId, p.userId, new Date(), 15)).days);

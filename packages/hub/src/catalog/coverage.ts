@@ -192,6 +192,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   desk_rows: none('personal'),
   person_days: none('personal'),
   friction_points: none('machinery'),
+  watch_days: none('machinery'),
   top_days: none('machinery'),
   point_reads: none('personal'),
   person_events: none('history'),

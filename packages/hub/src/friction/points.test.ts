@@ -10,7 +10,9 @@ import { ask } from '../tracking/questions.ts';
 import { link, put } from '../tracking/write.ts';
 import type { JsonAsk } from '../writing/title-judge.ts';
 import { keepHistory, scorePass } from './days.ts';
+import { pointsWorse } from './point-watch.ts';
 import { readPoints } from './point-reads.ts';
+import { keepWatched } from './watched.ts';
 
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n';
 const SHAPE = { header: 'Region', why: 'The deploy waits on it.', words: true, asks: 'yours' } as const;
@@ -80,6 +82,26 @@ describe('a friction point', () => {
     await writePoint(ada, 'links-by-me', 'costs: Links a person makes\ncounted: { from: history, event: linked, whose: by }\nbetter: lower\nnamed by: SHOP-2001\n');
     await scorePass(t.ctx.db);
     expect(await before()).toBe(1);
+  });
+
+  test('a watched number of the hub itself is kept by day, raised only once three days break its target, names the release that did it, and stops on its last day', async () => {
+    const day = (n: number): string => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    for (const [n, errors] of [[0, 0], [1, 9], [2, 9], [3, 9], [4, 0]] as const) await t.ctx.db.query("insert into load_days (day, kind, name, calls, errors) values ($1, 'job', 'stock-count', 100, $2)", [day(n), errors]);
+    await t.ctx.db.query("insert into hub_releases (version, at) values ('9.1.0', $1::date + interval '12 hours')", [day(3)]);
+    const unknown = await writePoint(ada, 'stock-none', 'costs: x\ncounted: { from: load, of: job, name: stock-c, number: errors }\nbetter: lower\nnamed by: SHOP-2001\n');
+    expect([unknown.status, unknown.message]).toEqual(['refused', expect.stringContaining('it has stock-count')]);
+    const made = await writePoint(ada, 'stock-fails', 'costs: Stock counts that fail\ncounted: { from: load, of: job, name: stock-count, number: errors }\nbetter: lower\ntarget: 0.05\nnamed by: SHOP-2001\n');
+    expect(made.status).toBe('created');
+    expect(await pointsWorse(t.ctx.db, ada.orgId)).toEqual([]);
+    await t.ctx.db.query("update friction_points set start_day = $1 where slug = 'stock-fails'", [day(5)]);
+    await t.ctx.db.query("insert into watch_days (org_id, slug, day, n, of) values ($1, 'stock-fails', $2, 9, 100), ($1, 'stock-fails', $3, 0, 100) on conflict do nothing", [ada.orgId, day(3), day(4)]);
+    expect(await keepWatched(t.ctx)).toBeGreaterThan(0);
+    const [worse, ...more] = await pointsWorse(t.ctx.db, ada.orgId);
+    expect(more).toEqual([]);
+    expect(worse).toMatchObject({ slug: 'stock-fails', now: '27 of 300', watch: { heldTo: 'held to 5% of calls', turned: day(3), release: '9.1.0' } });
+    await t.ctx.db.query("update friction_points set watch_until = $1 where slug = 'stock-fails'", [day(1)]);
+    expect(await pointsWorse(t.ctx.db, ada.orgId)).toEqual([]);
+    expect(await keepWatched(t.ctx)).toBe(0);
   });
 
   test('only its writer or a Friction room admin changes it, and a point Vantage ships keeps how it is counted', async () => {

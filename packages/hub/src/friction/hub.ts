@@ -105,8 +105,10 @@ export async function hubDaysOf(db: Db, orgId: string, users: readonly string[] 
       where org_id = $1 and measure <> $4 and day >= $3::date and ($2::text[] is null or user_id = any($2)) group by 1, 2, 3`,
     [orgId, users, first, CARD],
   );
+  // A watched number is the hub's, never a person's or a team's.
+  const watched = users ? [] : await db.query<KeptRow>(`select to_char(day, 'YYYY-MM-DD') as day, m.measure, slug as part, m.n from watch_days cross join lateral (values ('${MEASURE.point}', n), ('${MEASURE.pointOf}', of)) m(measure, n) where org_id = $1 and day >= $2::date and m.n is not null`, [orgId, first]);
   const held = carried(cards, daysOf([], first, today).map((d) => d.day));
-  return { days: daysOf([...held.rows, ...rest], first, today), held };
+  return { days: daysOf([...held.rows, ...rest, ...watched], first, today), held };
 }
 
 /** The hub's score, or one team's, over the days shown, in the reader's time zone. */
