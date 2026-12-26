@@ -18,7 +18,7 @@ import { membersOf, moveText, openMoves } from './gate.ts';
 import { findItem, reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { linkText } from './links.ts';
 import { isWorked, readProof, type Proof } from './worked.ts';
-import { NEXT_ROUND, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
+import { NEXT_ROUND, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { partDaysOf, proofAtSql, spanFrom, spanOf, spanSql, type PartDays, type Span } from './dates.ts';
 import { isMilestone, rollupOf, type Rollup } from './milestone.ts';
 import { goalOf, isGoal, type GoalView } from './goal.ts';
@@ -26,7 +26,8 @@ import { clockOf, dayOf, whenText } from '../day.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { RUN_GONE_SQL } from './liveness.ts';
 import { delegationText, ownerLabels } from './owner.ts';
-import { itemWhere, TOP_OF, type FindQuery } from './where.ts';
+import { itemWhere, type FindQuery } from './where.ts';
+import { countsOf, type Count } from './counts.ts';
 
 export type { FindQuery } from './where.ts';
 import { dueOf, dueWhere, type Due, type DueFilter } from './due.ts';
@@ -45,7 +46,7 @@ import { unreadableLines } from './tickets.ts';
 import { relatedOf, type Related } from './related.ts';
 import { mirrorFields, mirroredSource, type ItemSource, type MirrorFields } from './mirrored.ts';
 import type { Grade } from './grade.ts';
-import { hasFact } from './facts.ts';
+import { hasFact, READINESS } from './facts.ts';
 import { unmadeList } from './projects.ts';
 import { READINESS_SQL } from './item-facts.ts';
 import { releaseField, releaseOf, type releaseUnder, showcaseLine } from './showcase-rules.ts';
@@ -368,11 +369,8 @@ export interface Row {
 
 export const FIND_LIMIT = 100;
 
-/** An owner counted as `user:<id>` or `team:<id>`, back to the owner; none for an item with no owner. */
-const ownerOfKey = (v: string): Owner | null => (v.startsWith('user:') ? { kind: 'user', id: v.slice(5) } : v.startsWith('team:') ? { kind: 'team', id: v.slice(5) } : null);
-
 /** Lists or counts the items the caller may see that match. A page never holds a row the caller may not see. */
-export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reach): Promise<{ rows: Row[]; total: number; counts?: Record<string, number>; others?: number }> {
+export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reach): Promise<{ rows: Row[]; total: number; counts?: Record<string, number>; others?: number; facets?: Record<string, Count> }> {
   const reach = r ?? (await reachOf(ctx, p));
   const { where, params } = await itemWhere(ctx, p, q, reach);
   const today = dayOf();
@@ -382,44 +380,33 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
   // The order may add values of its own to params; the count reads only the filter's.
   const filtered = [...params];
   const count = async (): Promise<number> => Number((await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n ${from}`, filtered))[0]?.n ?? 0);
+  if (q.countsBy?.length) {
+    const facets = await countsOf(ctx, from, params, q.countsBy, FIND_LIMIT);
+    return { rows: [], total: Object.values(facets)[0]?.total ?? 0, facets };
+  }
   if (q.countBy) {
-    // Each value as the query names it, so a count's value is the clause that narrows to it; an epic itself sits in none and is left out (VAN-3211).
-    const col = {
-      state: 'i.state',
-      class: 'i.class',
-      kind: 'k.address',
-      holder: "coalesce(i.holders ->> 0, 'nobody')",
-      asker: "coalesce(i.asker_id, 'nobody')",
-      owner: "coalesce(i.owner_kind::text || ':' || i.owner_id, 'none')",
-      type: "coalesce(nullif(i.labels ->> 'type', ''), 'none')",
-      plan: "coalesce((select x.key from items x where x.id = i.plan_id), 'none')",
-      epic: `case when i.parent_id is not null then (select x.key from items x where x.id = ${TOP_OF}) when not exists (select 1 from items c where c.parent_id = i.id) then 'none' end`,
-      readiness: READINESS_SQL,
-    }[q.countBy];
-    // A count answers its largest groups, never more than a page of them; the rest are counted as one. The total is of every group, read in the same pass.
-    const all = await ctx.dbRead.query<{ v: string | null; n: number; total_: number }>(`select ${col} as v, count(*)::int as n, (sum(count(*)) over ())::int as total_ ${from} group by 1 order by 2 desc, 1 limit ${FIND_LIMIT + 1}`, params);
-    const total = Number(all[0]?.total_ ?? 0);
-    const grouped = all.filter((x): x is { v: string; n: number; total_: number } => x.v !== null);
-    const rows = grouped.slice(0, FIND_LIMIT);
-    const holders = q.countBy === 'holder' || q.countBy === 'asker' ? await people(ctx, rows.map((x) => x.v)) : q.countBy === 'owner' ? await ownerLabels(ctx.dbRead, rows.map((x) => ownerOfKey(x.v))) : new Map<string, string>();
-    const counts = Object.fromEntries(rows.map((x) => [holders.get(x.v) ?? x.v, Number(x.n)]));
-    const counted = rows.reduce((sum, x) => sum + Number(x.n), 0);
-    return { rows: [], total, counts, ...(grouped.length > FIND_LIMIT ? { others: total - counted } : {}) };
+    const { total, counts, others } = (await countsOf(ctx, from, params, [q.countBy], FIND_LIMIT))[q.countBy]!;
+    return { rows: [], total, counts, ...(others !== undefined ? { others } : {}) };
   }
   const limit = Math.min(Math.max(1, q.limit ?? 20), FIND_LIMIT);
   const offset = Math.max(0, q.offset ?? 0);
   const order = await orderOf(ctx, p, q, params);
-  const rows = await ctx.dbRead.query<{ key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; failed: ItemState['failed']; labels: Record<string, LabelValue>; tags: string[] | null; active_at: Date; created_at: Date; asker_id: string | null; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
-    `select i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.tags, i.failed, i.active_at, i.created_at, i.asker_id, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, k.root as root,
+  // By groups, the items are ranked within where they stand once, light, and only each group's first rows are read whole.
+  const each = q.groupsOf?.each;
+  const ranked = each ? `with ranked as (select i.id as id_, ${READINESS_SQL} as group_, (count(*) over (partition by ${READINESS_SQL}))::int as in_group_, row_number() over (partition by ${READINESS_SQL} order by ${order}) as at_ from ${table} i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}) ` : '';
+  const rows = await ctx.dbRead.query<{ group_?: string; in_group_?: number; key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; holders: string[]; owner_kind: 'user' | 'team' | null; owner_id: string | null; claim_user: string | null; claim_agent: string | null; claim_until: Date | null; claim_beats: boolean | null; resume_agent: string | null; resume_until: Date | null; failed: ItemState['failed']; labels: Record<string, LabelValue>; tags: string[] | null; active_at: Date; created_at: Date; asker_id: string | null; proof_at: Date | null; attested: string | null; grade: Grade | null; span: Span | null; root: string | null; workspace: string }>(
+    `${ranked}select i.key, k.address as kind, k.name as kind_name, i.title, i.state, i.class, i.holders, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, i.owner_kind, i.owner_id, i.labels, i.tags, i.failed, i.active_at, i.created_at, i.asker_id, to_char(i.attested, 'YYYY-MM-DD') as attested, i.grade, k.root as root,
             case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_user end as claim_user, case when i.claim_until > now() and not coalesce(gone.gone, false) then i.claim_agent end as claim_agent, i.claim_until, gone.beats as claim_beats,
             case when i.resume_until > now() and i.claim_user is null then i.resume_agent end as resume_agent, i.resume_until,
             ${proofAtSql('i.id', true)} as proof_at,
-            ${spanSql('i.id')} as span
-       from ${table} i join item_kinds k on k.id = i.kind_id left join lateral (select r.beats, ${RUN_GONE_SQL} as gone from runs r where r.org_id = i.org_id and r.id = i.claim_run) gone on true where ${where.join(' and ')} order by ${order} limit ${limit} offset ${offset}`,
+            ${spanSql('i.id')} as span${each ? ', ranked.group_, ranked.in_group_' : ''}
+       from ${each ? `ranked join ${table} i on i.id = ranked.id_` : `${table} i`} join item_kinds k on k.id = i.kind_id left join lateral (select r.beats, ${RUN_GONE_SQL} as gone from runs r where r.org_id = i.org_id and r.id = i.claim_run) gone on true
+      ${each ? `where ranked.at_ <= ${Math.min(Math.max(1, each), FIND_LIMIT)} order by array_position(array[${READINESS.map((r) => `'${r}'`).join(', ')}], ranked.group_), ranked.at_` : `where ${where.join(' and ')} order by ${order} limit ${limit} offset ${offset}`}`,
     params,
   );
+  const groups = each ? Object.fromEntries(rows.map((x) => [x.group_!, x.in_group_!])) : undefined;
   // A page that came back short holds the last of the matches, so it is the count: only a full page, or an empty one past the start, is counted.
-  const total = rows.length < limit && (rows.length > 0 || offset === 0) ? offset + rows.length : await count();
+  const total = groups ? Object.values(groups).reduce((sum, n) => sum + n, 0) : rows.length < limit && (rows.length > 0 || offset === 0) ? offset + rows.length : await count();
   const who = await people(ctx, [...rows.flatMap((x) => x.holders), ...rows.map((x) => x.claim_user), ...rows.map((x) => x.asker_id)]);
   const owners = await ownerLabels(ctx.dbRead, rows.map((x) => (x.owner_kind && x.owner_id ? { kind: x.owner_kind, id: x.owner_id } : null)));
   const agents = await agentLabels(ctx.dbRead, rows.flatMap((x) => [x.claim_agent, x.resume_agent]));
@@ -432,6 +419,7 @@ export async function find(ctx: AppContext, p: Principal, q: FindQuery, r?: Reac
       return { key: x.key, kind: x.kind, kindName: x.kind_name, title: x.title, state: x.state, class: x.class, workspace: x.workspace, holders: x.holders.map((h) => who.get(h) ?? 'a person'), ...(owner ? { owner } : {}), ...(run ? { run } : {}), ...(run && x.claim_beats ? { beats: true as const } : {}), ...(resume ? { resume } : {}), ...(x.failed ? { failed: x.failed } : {}), ...(x.claim_agent && run ? { agent: agents.get(x.claim_agent) ?? 'an agent', agentFor: who.get(x.claim_user!) ?? 'a person' } : x.resume_agent && resume ? { agent: agents.get(x.resume_agent) ?? 'an agent' } : {}), labels: x.labels, tags: x.tags ?? [], updated: dayOf(x.active_at), created: dayOf(x.created_at), ...(x.asker_id && who.get(x.asker_id) ? { asker: who.get(x.asker_id)! } : {}), ...(x.proof_at ? { proofAt: dayOf(x.proof_at) } : {}), ...(x.attested ? { attested: x.attested } : {}), ...(x.grade ? { grade: x.grade } : {}), ...(span ? { span } : {}), ...withDue(dueOf(x.labels, x.class, today, ctx.config.DUE_SOON_DAYS)), ...(x.root === 'risk' && exposureOf(x.labels) !== undefined ? { exposure: exposureOf(x.labels)! } : {}) };
     }),
     total,
+    ...(groups ? { counts: groups } : {}),
   };
 }
 

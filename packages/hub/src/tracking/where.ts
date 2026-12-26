@@ -17,7 +17,7 @@ import { checkScope, ownerOf, scopeArgs, scopeSql, scopeTree } from './owner.ts'
 import { dueWhere, type DueFilter } from './due.ts';
 import { instantOf } from '../day.ts';
 import { factWhere, type Fact, type Readiness } from './facts.ts';
-import { readinessIn } from './item-facts.ts';
+import { factsKept, readinessIn } from './item-facts.ts';
 import { showcaseWhere, type ShowcaseState } from './showcase-rules.ts';
 import { dayOf } from '../day.ts';
 import { LIST_SEPARATOR, type ItemState, type LinkRel } from './state.ts';
@@ -132,7 +132,19 @@ export interface FindQuery {
   readonly offset?: number;
   /** Answer counts by this field instead of rows. */
   readonly countBy?: 'state' | 'class' | 'kind' | 'holder' | 'asker' | 'owner' | 'type' | 'plan' | 'epic' | 'readiness';
+  /** Answer the first `each` rows of every group by where its items stand, in the hub's order of the groups, and how many each holds as counts. */
+  readonly groupsOf?: { readonly by: 'readiness'; readonly each: number };
+  /** Answer counts by each of these fields instead of rows, all from one read of the items. */
+  readonly countsBy?: readonly NonNullable<FindQuery['countBy']>[];
 }
+
+/**
+ * Whether the item (aliased `i`) has no parts. It asks for one part, by the
+ * index on the parent, for each item the list holds: written as `not
+ * exists`, a plan kept for many calls may hash every item of the hub
+ * instead, on each call, to test a space's few.
+ */
+export const NO_PARTS = '(select c.id from items c where c.parent_id = i.id limit 1) is null';
 
 /** The epic an item (aliased `i`) sits in (VAN-3211): the item at the top of what it is part of, and none for a top item itself. */
 export const TOP_OF = '(with recursive up(id, parent_id) as (select i.id, i.parent_id union all select u.id, u.parent_id from items u join up on u.id = up.parent_id) select up.id from up where up.parent_id is null and up.id <> i.id)';
@@ -145,8 +157,13 @@ function vocabulary(word: string): string {
 
 const DATE_COLUMN = { created: 'i.created_at', updated: 'i.active_at', moved: 'i.state_since' } as const;
 
+/** What every row of the list holds, whatever part of the query is read: the spaces it is narrowed to, by id. */
+interface Within {
+  readonly spaces?: readonly string[];
+}
+
 /** The conditions one query adds, with its parameters pushed onto `params`. */
-async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Reach, params: unknown[]): Promise<string[]> {
+async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Reach, params: unknown[], within: Within = {}): Promise<string[]> {
   const where: string[] = [];
   const add = (sql: (n: number) => string, v: unknown): void => {
     params.push(v);
@@ -220,7 +237,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     add((n) => `i.parent_id = $${n}`, parent.item.id);
   }
   if (q.epic === 'any') where.push('i.parent_id is not null');
-  else if (q.epic === 'none') where.push('(i.parent_id is null and not exists (select 1 from items c where c.parent_id = i.id))');
+  else if (q.epic === 'none') where.push(`(i.parent_id is null and ${NO_PARTS})`);
   else if (q.epic) {
     const top = await findItem(ctx, p, q.epic, reach);
     add((n) => `i.id in (with recursive t(id) as (select c.id from items c where c.parent_id = $${n}::text union select c.id from items c join t on c.parent_id = t.id) select id from t)`, top.item.id);
@@ -266,21 +283,26 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     where.push(d.sql);
   }
   if (q.fact) where.push(factWhere(q.fact));
-  if (q.readiness?.length) add((n) => readinessIn('$1', `$${n}::text[]`), [...q.readiness]);
+  if (q.readiness?.length) {
+    const kept = await factsKept(ctx.dbRead);
+    if (kept && within.spaces) params.push([...within.spaces]);
+    const spaces = kept && within.spaces ? `$${params.length}::text[]` : undefined;
+    add((n) => readinessIn(kept, '$1', `$${n}::text[]`, spaces), [...q.readiness]);
+  }
   if (q.involves) {
     params.push([...q.involves.users], [...q.involves.teams]);
     const [u, t] = [params.length - 1, params.length];
     where.push(`((i.owner_kind = 'user' and i.owner_id = any($${u}::text[])) or (i.owner_kind = 'team' and i.owner_id = any($${t}::text[])) or i.holders ?| $${u}::text[] or i.asker_id = any($${u}::text[]))`);
   }
-  if (q.any?.length) where.push(await anyOf(ctx, p, q.any, reach, params));
+  if (q.any?.length) where.push(await anyOf(ctx, p, q.any, reach, params, within));
   // A clause that does not hold, null included: a missing label is not the label.
   for (const n of q.not ?? []) {
     // Not (none of these) is one of them, and not (not this) is this: written plainly, so a space or a key it names stays a condition an index answers.
     const twice = Object.keys(n).length === 1 ? n.not : undefined;
-    if (twice?.length === 1) where.push(...(await conditions(ctx, p, twice[0]!, reach, params)));
-    else if (twice?.length) where.push(await anyOf(ctx, p, twice, reach, params));
+    if (twice?.length === 1) where.push(...(await conditions(ctx, p, twice[0]!, reach, params, within)));
+    else if (twice?.length) where.push(await anyOf(ctx, p, twice, reach, params, within));
     else {
-      const sub = await conditions(ctx, p, n, reach, params);
+      const sub = await conditions(ctx, p, n, reach, params, within);
       if (sub.length) where.push(`not coalesce((${sub.join(' and ')}), false)`);
     }
   }
@@ -288,13 +310,23 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
 }
 
 /** One of these filters holds. */
-async function anyOf(ctx: AppContext, p: Principal, any: readonly FindQuery[], reach: Reach, params: unknown[]): Promise<string> {
+async function anyOf(ctx: AppContext, p: Principal, any: readonly FindQuery[], reach: Reach, params: unknown[], within: Within): Promise<string> {
   const subs: string[] = [];
   for (const n of any) {
-    const sub = await conditions(ctx, p, n, reach, params);
+    const sub = await conditions(ctx, p, n, reach, params, within);
     subs.push(sub.length ? `coalesce((${sub.join(' and ')}), false)` : 'true');
   }
   return `(${subs.join(' or ')})`;
+}
+
+/** Whether a query names where it reads: a space, a scope, a kind, or items by key or place in a tree. */
+function namesPlace(q: FindQuery): boolean {
+  return Boolean(q.workspaces?.length || q.scope || q.kinds?.length || q.keys?.length || q.ids?.length || (q.parent && q.parent !== 'none') || (q.epic && q.epic !== 'any' && q.epic !== 'none') || (q.plan && q.plan !== 'any' && q.plan !== 'none') || q.under || q.restsOn);
+}
+
+/** The parts of a query every row must hold: itself, and each query it holds twice negated, as a query read within another is. */
+function musts(q: FindQuery): FindQuery[] {
+  return [q, ...(q.not ?? []).flatMap((n) => (Object.keys(n).length === 1 && n.not?.length === 1 ? musts(n.not[0]!) : []))];
 }
 
 /**
@@ -302,16 +334,13 @@ async function anyOf(ctx: AppContext, p: Principal, any: readonly FindQuery[], r
  * what the caller may see, over `items i join item_kinds k`, with `$1` the
  * caller's organization. A list, a count, and a roadmap narrow the same way.
  */
-/** Whether a query names where it reads: a space, a scope, a kind, or items by key or place in a tree. */
-function namesPlace(q: FindQuery): boolean {
-  return Boolean(q.workspaces?.length || q.scope || q.kinds?.length || q.keys?.length || q.ids?.length || (q.parent && q.parent !== 'none') || (q.epic && q.epic !== 'any' && q.epic !== 'none') || (q.plan && q.plan !== 'any' && q.plan !== 'none') || q.under || q.restsOn);
-}
-
 export async function itemWhere(ctx: AppContext, p: Principal, q: FindQuery, wide: Reach): Promise<{ where: string[]; params: unknown[] }> {
   // Estate reach opens the place a query names; a query across the hub reads as its person's own (VAN-3132).
   const reach = namesPlace(q) ? wide : blended(wide);
   const params: unknown[] = [p.orgId];
-  const where = ['i.org_id = $1', ...(await conditions(ctx, p, q, reach, params))];
+  // A list held to some spaces reads where its items stand from those spaces' facts alone.
+  const spaces = musts(q).find((x) => x.workspaces)?.workspaces;
+  const where = ['i.org_id = $1', ...(await conditions(ctx, p, q, reach, params, spaces ? { spaces } : {}))];
   const vis = visibleWhere(reach, params.length + 1);
   params.push(...vis.params);
   where.push(vis.sql);
