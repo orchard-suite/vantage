@@ -16,18 +16,57 @@
  *   nothing gained it asks the person (order-check.ts).
  *
  * The next turn takes the item back (`claimStarted`).
+ *
+ * A session a person opened stays open once its turn ends, so its beats
+ * keep its claims alive. An item it waits on is let go of as its turn ends
+ * (`setTurn`), or its own claim would hold back the wake it waits for.
  */
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
-import { hubSession } from '../auth/principal.ts';
+import { hubSession, type Principal } from '../auth/principal.ts';
 import { SPROUT_AGENT } from '../sprout/agent.ts';
 import { itemTransaction } from './feed.ts';
 import { appendOn, claimHolds, tellPerson } from './liveness.ts';
 import type { Appended } from './notify-items.ts';
 import type { EventData, ReleaseHow } from './state.ts';
 import { HUB, stateById } from './store.ts';
+import { turnRan } from './wake-outcome.ts';
 import { wakePass } from './wake.ts';
 import { tellReworked } from './worked.ts';
+
+/** Whose turn a session is on: the agent's while it works, its person's once its turn ended and it waits for them. */
+export type Turn = 'agent' | 'person';
+
+/**
+ * Keeps whose turn one of the person's own runs is on (VANW-1354), as the
+ * plugin's hooks say it: a prompt or a tool call makes it the agent's, a
+ * turn that ends with nothing left for the agent makes it the person's. A
+ * run the person does not hold, or that never beat, is left as it is.
+ */
+export async function setTurn(ctx: AppContext, p: Principal, run: string, turn: Turn): Promise<{ readonly turn: Turn | null }> {
+  const row = await maybe<{ turn: Turn }>(ctx.db, 'update runs set turn = $4, turn_at = now() where org_id = $1 and id = $2 and user_id = $3 returning turn', [p.orgId, run, p.userId, turn]);
+  if (!row) return { turn: null };
+  if (turn === 'agent') await turnRan(ctx.db, p.orgId, p.userId, run);
+  else await letGoWaiting(ctx, p.orgId, run);
+  await tellPerson(ctx.db, p.userId);
+  return { turn: row.turn };
+}
+
+/** A run whose turn ended lets go of each item it is the waiter of, then the wake pass runs: a wait that ended while the turn still ran wakes it now. */
+async function letGoWaiting(ctx: AppContext, orgId: string, run: string): Promise<void> {
+  const rows = await ctx.db.query<{ id: string }>("select id from items where org_id = $1 and claim_run = $2 and claim_until > now() and waiter ->> 'run' = $2 and class not in ('done', 'parked') order by key", [orgId, run]);
+  if (!rows.length) return;
+  const told: Appended[] = [];
+  for (const { id } of rows) {
+    await itemTransaction(ctx.db, async (tx) => {
+      const s = await stateById(tx, id, true);
+      if (s?.claim?.run === run && s.waiter?.run === run) await appendOn(tx, orgId, id, HUB, () => [{ type: 'released', userId: s.claim!.userId, how: 'rested' }], (x) => `${x.key} is let go of: the turn that worked it ended, and it waits`, told);
+    });
+  }
+  await tellReworked(ctx, told);
+  await wakePass(ctx, orgId);
+  ctx.log.info('run.waits', { run, items: rows.length });
+}
 
 /** The longest reason a rest keeps: one line of what the host said. */
 const WHY_MAX = 300;

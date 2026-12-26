@@ -11,7 +11,8 @@ import { history } from './read.ts';
 import { answerQuestion, ask } from './questions.ts';
 import { link, put, release } from './write.ts';
 import { claim } from './work.ts';
-import { beat, endRun, setTurn } from './liveness.ts';
+import { beat, endRun } from './liveness.ts';
+import { setTurn } from './rest.ts';
 import { moversOf } from './movers.ts';
 import { wakesThing } from './wakes-text.ts';
 import { listenerBeat, wakePass } from './wake.ts';
@@ -154,6 +155,35 @@ describe('a wake names the session that waited', () => {
     expect(s.waiter).toMatchObject({ run: 'run-a' });
     await w.approved();
     expect((await findItem(w.t.ctx, w.ada.principal, key)).item.resume).toMatchObject({ run: 'run-a', woke: true });
+  });
+
+  test('an open session that ends its turn while its item waits lets go of it, and the wait ending wakes it', async () => {
+    const w = await seeded();
+    const key = (await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Open the gateway port', owner: 'me', delegate: true }, 'p5')).key;
+    const item = async () => (await findItem(w.t.ctx, w.ada.principal, key)).item;
+    await claim(w.t.ctx, w.a, key, undefined, 'c6');
+    // A turn that ends with nothing to wait for keeps its claim.
+    await setTurn(w.t.ctx, w.a, 'run-a', 'person');
+    expect((await item()).claim).toMatchObject({ run: 'run-a' });
+    await link(w.t.ctx, w.a, key, { rel: 'waits-on', target: 'run:orrery#r1' }, 'l5');
+    await setTurn(w.t.ctx, w.a, 'run-a', 'person');
+    expect((await item()).claim).toBeNull();
+    // Its process stays open and beats on, and takes nothing back.
+    expect((await beat(w.t.ctx, w.a, undefined, SEAT)).back).toEqual([]);
+    await w.approved();
+    expect((await item()).resume).toMatchObject({ run: 'run-a', woke: true });
+  });
+
+  test('a wait that ends while the turn still runs wakes the session as that turn ends', async () => {
+    const w = await seeded();
+    const key = (await put(w.t.ctx, w.ada.principal, { kind: 'SW', title: 'Open the gateway port', owner: 'me', delegate: true }, 'p6')).key;
+    await claim(w.t.ctx, w.a, key, undefined, 'c7');
+    await link(w.t.ctx, w.a, key, { rel: 'waits-on', target: 'run:orrery#r1' }, 'l6');
+    await w.approved();
+    const item = async () => (await findItem(w.t.ctx, w.ada.principal, key)).item;
+    expect((await item()).resume).toBeNull();
+    await setTurn(w.t.ctx, w.a, 'run-a', 'person');
+    expect((await item()).resume).toMatchObject({ run: 'run-a', woke: true });
   });
 
   test('a run that only plans an item, holding no claim, waits on nothing, and its wait ending wakes no session', async () => {
