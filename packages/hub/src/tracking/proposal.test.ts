@@ -141,7 +141,7 @@ describe('proposals', () => {
     await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: proposal('  - { id: c1, do: label, item: ADA-6, label: size, to: small }\n  - { id: c2, do: horizon, item: ADA-3, to: now }') }, 'p2');
     const horizon = (await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon'];
     // A hub whose pass never ran, or ran by other rules, settles every open item once (VANW-6462).
-    expect((await settleMoved(t.ctx))?.settled['agent-files-alone']).toEqual({ acted: 1, told: 1 });
+    expect((await settleMoved(t.ctx))?.['agent-files-alone']).toEqual({ acted: 1, told: 1 });
     expect((await findItem(t.ctx, ada.principal, 'ADA-6')).item.labels['size']).toBe('L');
     expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.labels['size']).toBe('S');
     expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon']).toBe(horizon);

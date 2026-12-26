@@ -12,14 +12,21 @@
  *   `since`, so work made after a rule was never a card and tells nothing.
  *
  * The worker reads the feed from a bookmark of its own (VAN-3123 point 7)
- * and settles only the items a stretch moved and those beside them (its
- * parent, its parts, and what links to it either way), so work an agent
- * let go and a proposal it filed settle within a minute, and a quiet hub
- * reads nothing. The bookmark keeps the version of the rules it read by:
- * a release that changes a rule finds it moved, and one worker runs the
- * pass whole, so a release that changes none reads nothing. It runs whole
- * once a day too, the net under what the feed cannot name. A second run
- * finds nothing to do.
+ * and settles only the items the feed moved since it and those beside
+ * them (its parent, its parts, and what links to it either way), so work
+ * an agent let go and a proposal it filed settle within a minute, and a
+ * quiet hub reads nothing. It reads all it is behind as one set of items,
+ * however far: a long stretch of the feed reaches the same items over and
+ * over, so read a stretch at a time, a pass far behind would settle every
+ * open item once for each stretch. The bookmark moves only once the pass
+ * settled what it read, so it says how far the questions are settled,
+ * and a worker stopped in a pass leaves it for the next to settle again.
+ * The bookmark keeps the version of the rules it read by: a release that
+ * changes a rule finds it moved, and the worker runs the pass whole, so a
+ * release that changes none reads nothing. It runs whole once a day too,
+ * the net under what the feed cannot name. A second run finds nothing to
+ * do, so two workers that settle the same items at once tell no one
+ * twice.
  */
 import { createHash } from 'node:crypto';
 import type { AppContext } from '../context.ts';
@@ -27,7 +34,6 @@ import type { Db } from '../db/db.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { ASK_RULES, ruleById, proposalDoes, type AskRule } from './ask-rules.ts';
 import { feedBound, itemTransaction, lockItems } from './feed.ts';
-import { STRETCH } from '../models/model.ts';
 import { LINK_RELS } from './link-shape.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { itemTurn } from './item-turn.ts';
@@ -174,7 +180,7 @@ export async function settleAsks(ctx: AppContext): Promise<Settled> {
 }
 
 /** The bookmark of the worker's pass: the feed position it has read to, and the version of the rules it settled by. */
-const ASKS_MARK = 'asks';
+export const ASKS_MARK = 'asks';
 
 /** The rules as this release holds them: what each refuses and how it settles, as a number that moves when any of it does. */
 export const RULES_VERSION = createHash('sha256')
@@ -194,26 +200,28 @@ const BESIDE = `
 /**
  * The worker's pass: the items the feed moved since its bookmark, and
  * those beside them; or every open item, when the rules moved since the
- * bookmark was kept, or it is the first. Only the worker that moves the
- * bookmark from where it read it settles. Answers what it did and whether
- * more of the feed waits, or nothing when nothing was new.
+ * bookmark was kept, or it is the first. It settles, then moves the
+ * bookmark to the end of the feed it read; a bookmark another worker moved
+ * meanwhile stays. Answers what it did, or nothing when nothing was new.
  */
-export async function settleMoved(ctx: AppContext): Promise<{ readonly settled: Settled; readonly more: boolean } | undefined> {
+export async function settleMoved(ctx: AppContext): Promise<Settled | undefined> {
   const db = ctx.db;
   const mark = (await db.query<{ position: string; version: number }>('select position, version from feed_bookmarks where name = $1', [ASKS_MARK]))[0];
   const bound = await feedBound(db);
   if (!mark || mark.version !== RULES_VERSION) {
-    const took = mark
-      ? await db.query('update feed_bookmarks set position = $2, version = $3 where name = $1 and version = $4 returning name', [ASKS_MARK, bound, RULES_VERSION, mark.version])
-      : await db.query('insert into feed_bookmarks (name, position, version) values ($1, $2, $3) on conflict do nothing returning name', [ASKS_MARK, bound, RULES_VERSION]);
-    return took.length ? { settled: await settleAsks(ctx), more: false } : undefined;
+    const settled = await settleAsks(ctx);
+    await db.query(
+      'insert into feed_bookmarks (name, position, version) values ($1, $2, $3) on conflict (name) do update set position = excluded.position, version = excluded.version where feed_bookmarks.version is distinct from excluded.version or feed_bookmarks.position < excluded.position',
+      [ASKS_MARK, bound, RULES_VERSION],
+    );
+    return settled;
   }
   const from = Number(mark.position);
-  const to = Math.min(bound, from + STRETCH);
-  if (to <= from) return undefined;
-  if (!(await db.query('update feed_bookmarks set position = $3 where name = $1 and position = $2 returning name', [ASKS_MARK, from, to])).length) return undefined;
-  const ids = (await db.query<{ id: string }>(BESIDE, [from, to, [...LINK_RELS]])).map((r) => r.id);
-  return { settled: await settleOpen(ctx, ids), more: to < bound };
+  if (bound <= from) return undefined;
+  const ids = (await db.query<{ id: string }>(BESIDE, [from, bound, [...LINK_RELS]])).map((r) => r.id);
+  const settled = await settleOpen(ctx, ids);
+  await db.query('update feed_bookmarks set position = $2 where name = $1 and position < $2', [ASKS_MARK, bound]);
+  return settled;
 }
 
 /** Settles the open items nobody works now, of those named or of every one. */
