@@ -8,7 +8,7 @@
  *   bun scripts/bench/speed.ts [--only today,inbox] [--seconds 40] [--people 200 | 1,10,200]
  *     [--tier 1x | 10m | 10x] [--shape <file>] [--json out.json] [--delay <ms>]
  *   bun scripts/bench/speed.ts --trace --only board [--loads 5]
- *   bun scripts/bench/speed.ts --browser [--only today,inbox] [--loads 5]
+ *   bun scripts/bench/speed.ts --browser [--only today,inbox] [--loads 5] [--wire <ms>]
  *
  * `--trace` is the inner loop of a fix (perf/trace.ts): one person loads
  * each surface named a few times, and it prints why each is slow (each
@@ -18,7 +18,11 @@
  * every budget.
  *
  * `--browser` times each page a person opens whole, in Chromium, as one
- * person on the idle hub (browser.ts), until every panel holds its data.
+ * person on the idle hub (browser.ts), until every panel holds its data,
+ * and says what of it was the wire, the hub, and the browser. Each request
+ * is held for one round trip on the wire the load model keeps
+ * (wire.ts); `--wire` sets another, such as an office's, and `--wire 0`
+ * none.
  *
  * It starts a Postgres of its own in Docker, held to the busiest hub's
  * database cores (DEPLOYED in surface-budgets.ts), builds a hub of made-up
@@ -67,7 +71,7 @@ import { join } from 'node:path';
 import type { Subprocess } from 'bun';
 import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
-import { lags } from '../../packages/hub/src/models/model.ts';
+import { CATCH_UP_MS, lags, type Lag } from '../../packages/hub/src/models/model.ts';
 import { MODELS } from '../../packages/hub/src/models/models.ts';
 import { factsWaiting } from '../../packages/hub/src/tracking/item-facts.ts';
 import type { Db } from '../../packages/hub/src/db/db.ts';
@@ -77,6 +81,7 @@ import { totals, type Shape } from '../scenario/shape.ts';
 import { timePages } from './browser.ts';
 import { startHub, type BenchHub } from './hub-process.ts';
 import { manifestOf, type Manifest } from './perf/manifest.ts';
+import { MODEL_FILE, type Model } from './perf/model.ts';
 import { runBench, STORE_MS, subjects } from './perf/run.ts';
 import { printTraces, traceSurfaces } from './perf/trace.ts';
 import { delayFor, startRelay, tripMs, type Relay } from './relay.ts';
@@ -112,6 +117,8 @@ const ESTATE_SHAPE = join(homedir(), '.config', 'vantage', 'speed-shape.json');
 /** The lead the fill makes, who switches the stand-in on. */
 const LEAD = 'person-1@example.com';
 const OUTSIDE_TOKEN = 'bench-outside-stand-in';
+/** Half seconds a run waits for its hub's read models before it stops and says which is behind. */
+const CAUGHT_UP_TRIES = 240;
 
 interface Kept {
   /** What the kept hub was built from: the shape's own text. */
@@ -282,7 +289,28 @@ async function reachOutside(db: Db, outside: string): Promise<void> {
   }
 }
 
+/** The read models that have not folded the whole feed, how far each is behind, and for how many seconds. */
+async function lagging(url: string): Promise<Lag[]> {
+  const db = connectPostgres(url, silentLogger, { max: 1 });
+  try {
+    return (await lags(db, MODELS)).filter((l) => l.behind > 0);
+  } finally {
+    await db.close();
+  }
+}
+
+/** A person who just saved waits for the read models to reach their save, up to CATCH_UP_MS a page, so a run that starts with one behind times that wait and not the page. */
+async function caughtUp(url: string): Promise<void> {
+  for (let i = 0; ; i++) {
+    const behind = await lagging(url);
+    if (!behind.length) return;
+    if (i === CAUGHT_UP_TRIES) throw new Error(`the run's hub never caught up: ${behind.map((l) => `${l.model} ${l.behind} positions behind`).join(', ')}`);
+    await Bun.sleep(500);
+  }
+}
+
 async function main(): Promise<number> {
+  const model = JSON.parse(readFileSync(MODEL_FILE, 'utf8')) as Model;
   const levels = opt('people', '200').split(',').map(Number);
   const shapeFile = args.includes('--shape') ? opt('shape', '') : existsSync(ESTATE_SHAPE) ? ESTATE_SHAPE : join(import.meta.dir, 'perf', 'shape.json');
   const shapeText = readFileSync(shapeFile, 'utf8');
@@ -306,19 +334,23 @@ async function main(): Promise<number> {
   const tracing = args.includes('--trace');
   const hub = await startHub(relay.url, { ...ENV, ...(tracing ? { LOAD_TRACE: '1' } : {}), OUTSIDE_TOKEN, LOAD_STORE_MS: String(STORE_MS), JOB_RUNNER: JSON.stringify({ events: `${outside}/v1/events`, token: 'env:OUTSIDE_TOKEN', gate: outside }), CATALOG_PUSH: JSON.stringify({ url: `${outside}/catalog`, token: 'env:OUTSIDE_TOKEN' }) }, undefined, { webs: 2, database: RUN, files: FILES, straight: server });
   hubs.push(hub);
+  const straight = Object.assign(new URL(server), { pathname: `/${RUN}` }).toString();
   try {
     const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
     await reachOutside(db, outside).finally(() => db.close());
+    await caughtUp(straight);
     if (tracing) {
-      const traces = await traceSurfaces(hub, server, kept.manifest, { only: args.includes('--only') ? opt('only', '').split(',') : undefined, loads: Number(opt('loads', '5')), log });
-      printTraces(traces);
+      const traces = await traceSurfaces(hub, server, kept.manifest, { only: args.includes('--only') ? opt('only', '').split(',') : undefined, loads: Number(opt('loads', '5')), model, log });
+      printTraces(traces, model);
       if (args.includes('--json')) writeFileSync(opt('json', 'trace.json'), JSON.stringify(traces, null, 1));
       console.log(JSON.stringify({ value: Math.max(...traces.map((t) => t.ms)), over: traces.reduce((n, t) => n + t.over.length, 0) }));
       return 0;
     }
     if (args.includes('--browser')) {
+      const wireMs = Number(opt('wire', String(model.wire?.tripMs ?? 0)));
+      log(`wire: each request held ${wireMs} ms, one round trip`);
       const [one] = await subjects(hub, kept.manifest, kept.manifest.people.slice(0, 1));
-      const pages = await timePages(hub.url, one!.subject, { only: args.includes('--only') ? opt('only', '').split(',') : undefined, loads: Number(opt('loads', '5')), log });
+      const pages = await timePages(hub.url, one!.subject, { only: args.includes('--only') ? opt('only', '').split(',') : undefined, loads: Number(opt('loads', '5')), wireMs, log });
       if (args.includes('--json')) writeFileSync(opt('json', 'browser.json'), JSON.stringify(pages, null, 1));
       console.log(JSON.stringify({ value: Math.max(...pages.map((p) => p.p95)), over: pages.filter((p) => p.p95 > p.budget.p99 || p.error).length }));
       return 0;
@@ -345,6 +377,9 @@ async function main(): Promise<number> {
     console.log(JSON.stringify({ value: Math.max(...result.timings.map(worst)), metrics: { ...metrics, failed: failed.reduce((n, t) => n + t.errors, 0) } }));
     return 0;
   } finally {
+    // A worker folds the feed a few times a second, so one a moment behind is keeping up; past the longest a page waits, it is not.
+    const behind = (await lagging(straight).catch(() => [])).filter((l) => l.seconds * 1000 > CATCH_UP_MS);
+    log(behind.length ? `read models behind at the end: ${behind.map((l) => `${l.model} ${Math.round(l.seconds)} s`).join(', ')}; a page read after a save waited up to ${CATCH_UP_MS / 1000} s for them, so these times are not the pages' own` : 'read models: every one kept up to the end');
     await hub.stop();
   }
 }

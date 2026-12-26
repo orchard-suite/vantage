@@ -1262,11 +1262,15 @@ nightly checks.
   person's Timeline a made-up day of mail, meetings, and chats, each call
   waiting as long as production's gate calls do (the load model's
   `outside`, from `model.ts --gate <host>`). `--trace` loads one person
-  and says why each surface is slow; a plain run loads 200 people and
+  and says why each surface is slow, how much of a caller's wait is the
+  wire and how much is left to tune, and, when it traces every surface,
+  how many loads a second the hub could answer; a plain run loads 200 people and
   their agents (`--people 1,10,200` for each level), with bulk redraws
   beside them, and keeps p50, p95, and p99 for each surface;
   `--browser` times every page whole in Chromium as one person, until
-  every panel holds its data, with the request that ended last. `--tier`
+  every panel holds its data, with the request that ended last, over a
+  second relay that holds each request for the wire, and splits the
+  slowest load into the wire, the hub, and the browser. `--tier`
   picks one of three sizes (VAN-0016): `1x`, the shape as counted and the
   default, `10m`, ten million events, and `10x`, ten times the shape; a
   larger size is measured only once 1x meets every target, and there is no
@@ -1276,8 +1280,17 @@ nightly checks.
   with an admin's key: `bun scripts/bench/witness.ts --hub <url>` puts
   each surface's p50, p95, and p99 for the people who used it in the
   window beside the bar, and one request's trips, the database's own
-  time, and Vantage's own time beside its budgets. It loads nothing and
-  copies nothing.
+  time, and Vantage's own time beside its budgets. It ranks the surfaces
+  by what a fix would give people back, and names those with less left
+  to tune than one round trip on the wire. It loads nothing and copies
+  nothing.
+- The wire is the part of a wait Vantage cannot tune: the distance and
+  the network between a caller and the hub. `bun scripts/bench/wire.ts
+  --hub <url>` measures one round trip from where it runs, on `/healthz`
+  alone, and `--write` keeps it in the load model for the runs above.
+  Each answer to a signed-in caller carries `Server-Timing: hub;dur=<ms>`,
+  the hub's own part of the wait up to its first byte, so a browser's
+  network panel, or any client, reads the wire as what is left.
 - `scripts/bench/access.ts` times the check that hides restricted,
   unbundled, and sensitive documents (VAN-2012, VAN-3049) at the three
   sizes of ORC-1009 (`--size small|medium|large`). It seeds an

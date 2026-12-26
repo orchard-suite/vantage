@@ -5,7 +5,8 @@
  * prints the whole load's time, each request's time, trips, and parts,
  * the database's own time from its counters, the statements that cost
  * most, and each of the surface's three budgets it misses
- * (surface-budgets.ts). It is the inner loop of a speed fix (VAN-0020):
+ * (surface-budgets.ts), and how much of a caller's wait is the wire and how
+ * much is left to tune (floor.ts). It is the inner loop of a speed fix (VAN-0020):
  * trace, change, trace again; the 200-person run only once one person is
  * inside every budget.
  */
@@ -14,7 +15,9 @@ import { connectPostgres } from '../../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../../packages/hub/src/log.ts';
 import type { RequestTrace } from '../../../packages/hub/src/load/load.ts';
 import { BUDGETS, EVEN } from '../../../packages/hub/src/web/surface-budgets.ts';
+import { capacityOf, capacityWords, roomOf, roomWords, type Room } from './floor.ts';
 import type { Manifest } from './manifest.ts';
+import type { Model } from './model.ts';
 import { Client, subjects } from './run.ts';
 import { SURFACES } from './surfaces.ts';
 
@@ -22,6 +25,7 @@ export interface TraceOptions {
   readonly only?: readonly string[] | undefined;
   /** Loads of each surface, each by the next person in turn, after one load that warms the processes. */
   readonly loads: number;
+  readonly model: Model;
   readonly log: (line: string) => void;
 }
 
@@ -35,6 +39,8 @@ export interface SurfaceTrace {
   readonly dbOwn: number;
   readonly trips: number;
   readonly own: number;
+  /** Where a caller on the wire waits; absent when the model holds no wire. */
+  readonly room?: Room;
   readonly statements: readonly { readonly sql: string; readonly perLoad: number; readonly ms: number; readonly rows: number }[];
   readonly over: readonly string[];
 }
@@ -104,8 +110,11 @@ export async function traceSurfaces(hub: BenchHub, server: string, m: Manifest, 
         ...(mostOwn > b.ownMs ? [`a request spends ${mostOwn} ms of Vantage's own, over ${b.ownMs} ms`] : []),
       ];
       const error = loads.find((l) => l.error)?.error;
-      out.push({ surface: s.id, ms: Math.round(median(loads.map((l) => l.ms))), ...(error ? { error } : {}), requests, dbOwn: r1(dbOwn), trips, own, statements, over });
-      o.log(`trace: ${s.id} ${Math.round(median(loads.map((l) => l.ms)))} ms`);
+      const ms = median(loads.map((l) => l.ms));
+      const { wire, database: db } = o.model;
+      const room = wire && db ? roomOf({ hubMs: ms, rounds: s.steps(people[0]!.subject).length, trips }, wire, db.tripMs) : undefined;
+      out.push({ surface: s.id, ms: Math.round(ms), ...(error ? { error } : {}), ...(room ? { room } : {}), requests, dbOwn: r1(dbOwn), trips, own, statements, over });
+      o.log(`trace: ${s.id} ${Math.round(ms)} ms`);
     }
   } finally {
     await pg.close();
@@ -114,11 +123,14 @@ export async function traceSurfaces(hub: BenchHub, server: string, m: Manifest, 
 }
 
 /** The trace as a person or an agent reads it: a few lines a surface, the costliest statements cut short. */
-export function printTraces(traces: readonly SurfaceTrace[]): void {
+export function printTraces(traces: readonly SurfaceTrace[], model: Model): void {
   console.log("\nA request's parts add up the statements it sent at once, so its db can pass its time; own is what no part holds.");
   for (const t of traces) {
     console.log(`\n${t.surface}: ${t.ms} ms a load, ${t.trips} trips, ${t.dbOwn} ms in the database itself (every process while it loaded), ${t.own} ms of Vantage's own${t.over.length ? `\n  over: ${t.over.join('; ')}` : '\n  inside its budgets'}${t.error ? `\n  failed: ${t.error.slice(0, 160)}` : ''}`);
+    if (t.room) console.log(`  ${roomWords(t.room)}`);
     for (const r of t.requests) console.log(`  ${r.path.padEnd(52)} ${String(r.ms).padStart(8)} ms ${String(r.trips).padStart(4)} trips  ${Object.entries(r.parts).map(([k, v]) => `${k} ${v}`).join(', ')}`);
     for (const s of t.statements) console.log(`    ${String(s.ms).padStart(8)} ms ${String(s.perLoad).padStart(5)}x ${String(s.rows).padStart(6)} rows  ${s.sql.slice(0, 140)}`);
   }
+  const capacity = capacityOf(traces, model);
+  if (capacity) console.log(`\n${capacityWords(capacity, "one person's costs here")}`);
 }

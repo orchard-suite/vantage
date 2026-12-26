@@ -7,7 +7,7 @@ import type { HubEnv } from './env.ts';
 import { viewAsMiddleware } from '../auth/view-as.ts';
 import { viewAsRoutes } from './view-as-routes.ts';
 import { visitPass } from './visit-pass.ts';
-import { authMiddleware, csrfGuard, errorHandler, graderGuard, readOnlyGuard, requestLog, securityHeaders } from './middleware.ts';
+import { authMiddleware, csrfGuard, errorHandler, graderGuard, HEALTH_ROUTE, readOnlyGuard, requestLog, securityHeaders } from './middleware.ts';
 import { peopleNames } from './people.ts';
 import { pageRoutes } from './pages.ts';
 import { isPageRequest, pageError } from './page-errors.ts';
@@ -83,7 +83,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   // about eightfold. Event streams are left alone by the content type filter.
   app.use('*', compress());
 
-  app.get('/healthz', (c) => c.json({ ok: true, version: HUB_VERSION }));
+  app.get(HEALTH_ROUTE, (c) => c.json({ ok: true, version: HUB_VERSION }));
   // Readiness takes a pod out of service only when that pod is stopping. The database and the
   // file store are shared: when they are down every pod is, and taking them all out turns a
   // wait the requests ride out into refusals. Their state is reported and logged, each check

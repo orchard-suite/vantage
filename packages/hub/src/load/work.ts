@@ -38,6 +38,30 @@ const DETAILS_HELD = 64;
 /** Counts one part as it ends: its time less its wait for a database connection, the rows it answered, what it was, and that wait. */
 export type PartSink = (p: Part | 'own', ms: number, rows: number, detail: string | undefined, waited: number) => void;
 
+/**
+ * The time at least one part was running. Parts sent side by side overlap,
+ * so their sum passes the time they took, and taking the sum from the whole
+ * hides the hub's own code behind them; this counts each moment once.
+ */
+export class Waits {
+  private open = 0;
+  private since = 0;
+  private ms = 0;
+
+  begin(now: number): void {
+    if (this.open++ === 0) this.since = now;
+  }
+
+  end(now: number): void {
+    if (--this.open === 0) this.ms += now - this.since;
+  }
+
+  /** Up to `now`, a part still running included. */
+  until(now: number): number {
+    return this.ms + (this.open > 0 ? now - this.since : 0);
+  }
+}
+
 export interface Work {
   /** What the work is, as its parts are counted under it: a route (`GET /x`), `tool:<name>`, `job:<kind>`, `loop:<name>`, or `listen:<channel>`. */
   name: string;
@@ -49,6 +73,8 @@ export interface Work {
   /** The organization the work is for, once known: budgets are an organization's. */
   org?: string;
   readonly parts: Record<Part, PartSum>;
+  /** When any of its parts ran: what is left of its time is the hub's own. */
+  readonly waits: Waits;
   /** Its trips to the database, inside any part (VAN-3123 point 6): what it sends in one turn of the event loop goes in one (db/lanes.ts). */
   trips: number;
   /** What each part's time went to, by the part and the detail with a tab between, so the work's time reads down to the statement. */
@@ -77,15 +103,15 @@ interface Frame {
   readonly inside?: Part;
   /** How long the part being timed waited for a database connection. */
   waited: number;
-  /** The named step of the hub's own code running now: the time of the parts inside it. */
-  readonly step?: { spent: number };
+  /** The named step of the hub's own code running now: when the parts inside it ran. */
+  readonly step?: Waits;
 }
 
 const store = new AsyncLocalStorage<Frame>();
 
 export function newWork(name: string, area: Area, caller: string, source: string, onWrite?: Work['onWrite']): Work {
   const parts = Object.fromEntries(PARTS.map((p) => [p, { calls: 0, ms: 0, rows: 0 }])) as Record<Part, PartSum>;
-  return { name, area, caller, source, parts, trips: 0, ...(onWrite ? { onWrite } : {}) };
+  return { name, area, caller, source, parts, waits: new Waits(), trips: 0, ...(onWrite ? { onWrite } : {}) };
 }
 
 export function within<T>(work: Work, fn: () => T): T {
@@ -154,11 +180,15 @@ export async function timed<T>(p: Part, fn: () => Promise<T>, outside?: PartSink
   const work = frame?.work;
   const mine: Frame = { ...(work ? { work } : {}), inside: p, waited: 0, ...(frame?.step ? { step: frame.step } : {}) };
   const started = performance.now();
+  work?.waits.begin(started);
+  frame?.step?.begin(started);
   const settle = (out: T | undefined): void => {
+    const now = performance.now();
+    work?.waits.end(now);
+    frame?.step?.end(now);
     const waited = mine.waited;
-    const ms = Math.max(0, performance.now() - started - waited);
+    const ms = Math.max(0, now - started - waited);
     const n = out !== undefined && rows ? rows(out) : 0;
-    if (frame?.step) frame.step.spent += ms + waited;
     if (!work || (work.ended && !work.live)) return outside?.(p, ms, n, detail, waited);
     const sum = work.parts[p];
     sum.calls++;
@@ -190,12 +220,14 @@ export async function step<T>(name: string, fn: () => Promise<T>): Promise<T> {
   const frame = store.getStore();
   const work = frame?.work;
   if (!work || work.ended || frame.inside || frame.step) return fn();
-  const mine = { work, waited: 0, step: { spent: 0 } };
+  const waits = new Waits();
+  const mine = { work, waited: 0, step: waits };
   const started = performance.now();
   try {
     return await store.run(mine, fn);
   } finally {
-    const own = Math.max(0, performance.now() - started - mine.step.spent);
+    const now = performance.now();
+    const own = Math.max(0, now - started - waits.until(now));
     hold(work, 'own', name, own, 0);
     work.live?.('own', own, 0, name, 0);
   }

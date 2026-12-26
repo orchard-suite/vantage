@@ -10,7 +10,7 @@ import { createWorker } from '../worker/loop.ts';
 import { loadView } from './view.ts';
 import { loadCopy, refreshLoadCopies } from './kept.ts';
 import { loadSignals } from './signals.ts';
-import { within } from './work.ts';
+import { Waits, within } from './work.ts';
 import { put } from '../tracking/write.ts';
 import type { Principal } from '../auth/principal.ts';
 
@@ -73,6 +73,17 @@ describe('the load ledger', () => {
     await fresh.ctx.load.ledger.flush();
     const calls = async (hours: 24 | 168) => (await loadView(fresh.ctx, org, hours)).routes.find((r) => r.name === 'GET /api/v1/shelves')?.calls;
     expect([await calls(24), await calls(168)]).toEqual([1, 6]);
+  });
+
+  test("statements sent side by side count each moment once, so the hub's own time does not vanish behind their sum", () => {
+    const waits = new Waits();
+    // Two statements at once, 0 to 40 and 10 to 50, then one still running from 80: 50 ms and 20 ms of a request 100 ms long.
+    waits.begin(0);
+    waits.begin(10);
+    waits.end(40);
+    waits.end(50);
+    waits.begin(80);
+    expect(waits.until(100)).toBe(70);
   });
 
   test('a long poll counts its calls, never its wait as a slow answer or as hub time', async () => {
