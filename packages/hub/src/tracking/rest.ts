@@ -26,6 +26,7 @@ import { appendOn, claimHolds, tellPerson } from './liveness.ts';
 import type { Appended } from './notify-items.ts';
 import type { EventData, ReleaseHow } from './state.ts';
 import { HUB, stateById } from './store.ts';
+import { wakePass } from './wake.ts';
 import { tellReworked } from './worked.ts';
 
 /** The longest reason a rest keeps: one line of what the host said. */
@@ -77,6 +78,8 @@ export async function rest(ctx: AppContext, conversationId: string, why?: string
       if (s?.claim && runs.includes(s.claim.run)) await appendOn(tx, c.org_id, s.id, HUB, () => [release], (x) => `${x.key} is let go of: its builder's turn ended`, told);
     });
   }
+  // What it waited on may have ended while its turn still ran: it is woken here, before the order check reads a stop.
+  if (rested) await wakePass(ctx, c.org_id);
   await tellReworked(ctx, told);
   if (rested || others.length) await tellPerson(ctx.db, c.user_id);
   ctx.log.info('item.rested', { conversationId, rested });

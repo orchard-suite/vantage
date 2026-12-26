@@ -26,6 +26,8 @@ import { carrierText, commitText, isCarrierTarget, isCommitTarget, isReleaseTarg
 import { isTicketTarget, ticketTarget } from './tickets.ts';
 import { isMessageTarget, messageTarget, messageText } from './messages.ts';
 import { isRunTarget, runTarget } from '../catalog/runs.ts';
+import { parseShipTarget } from './ship-target.ts';
+import { shipWaitTarget } from './ship-waits.ts';
 import { namesRecord, recordWaitTarget } from './record-waits.ts';
 import { isInsight, RECORD_TARGET } from '../insights/insight.ts';
 
@@ -38,7 +40,10 @@ const INCIDENT = /^incident:[\w.-]{1,100}$/;
 /** The form a link target is kept in, from the words a caller gave. */
 export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: LinkRel, target: string): Promise<string> {
   const t = target.trim();
-  if (t.startsWith('pipeline:')) throw badRequest(rel === 'proof' ? 'a pipeline is named as pipeline:<host/owner/name>@<sha>, the commit it ran for, with no run id or time' : `a pipeline is only ever proof; a ${rel} link names something else`);
+  // A wait on a release or a pipeline names the commit, before either exists; as proof, only the connector links one.
+  const ship = parseShipTarget(t);
+  if (ship && rel !== 'proof') return shipWaitTarget(ctx, p.orgId, rel, ship);
+  if (t.startsWith('pipeline:')) throw badRequest(rel === 'proof' ? 'a pipeline is named as pipeline:<host/owner/name>@<sha>, the commit it ran for, with no run id or time' : `a pipeline is named as pipeline:<host/owner/name>@<sha>, the commit it runs for (guide#waiting-on-a-release-or-a-pipeline)`);
   if (rel === 'threatens' && !isRisk(f.kind.definition)) throw badRequest(`threatens links a risk to what it threatens; ${f.item.key} is not a risk (a kind built on base: risk)`);
   if (rel === 'follows' && !isGoal(f.kind.definition)) throw badRequest(`follows links a goal to the goal of an earlier year it carries on (VAN-3161); ${f.item.key} is not a goal (a kind built on base: goal)`);
   if (rel === 'became' && !isRisk(f.kind.definition) && !isInsight(f.kind.definition)) throw badRequest(`became links a risk or an insight to what it became; ${f.item.key} is neither (a kind built on base: risk or base: insight)`);
@@ -79,7 +84,7 @@ export async function linkTarget(ctx: AppContext, p: Principal, f: Found, rel: L
     const { row } = await requireDecision(ctx, p, t, 'viewer');
     return row.id;
   }
-  if (isReleaseTarget(t)) throw badRequest('a release is never named by hand: the git connector links it when it carries a commit of the item (VAN-3057); name the commit instead');
+  if (isReleaseTarget(t)) throw badRequest('a release is never named by hand: the git connector links it when it carries a commit of the item (VAN-3057); name the commit instead, or wait on the release that will carry it: waits-on release:<host/owner/name>@<sha> (guide#waiting-on-a-release-or-a-pipeline)');
   if (isVerifiedTarget(t)) throw badRequest('a verified pipeline is never named by hand: name the commit as pipeline:<host/owner/name>@<sha>, and the git connector links its pipeline once it passed release-damnit verify (VAN-3070)');
   if (isCarrierTarget(t)) throw badRequest('a branch or a deployment is never named by hand: the git connector links it when it carries a commit of the item (VAN-3059); name the commit instead');
   if (isCommitTarget(t)) throw badRequest(rel === 'proof' ? 'a commit is named as commit:<host/owner/name>@<sha>, with no time: the git connector that reads the repository checks it and gives the time it landed' : `a commit is only ever proof; a ${rel} link names something else`);
@@ -180,6 +185,7 @@ export async function refuseWaitLoop(ctx: AppContext, item: { readonly id: strin
 /** A kept link target in the words people use: an item's key, workspace/document#id, a record's citation. */
 export async function linkText(ctx: AppContext, rel: LinkRel, target: string): Promise<string> {
   if (isCommitTarget(target)) return commitText(target);
+  if (parseShipTarget(target)) return target;
   if (isReleaseTarget(target)) return releaseText(target);
   if (isCarrierTarget(target)) return carrierText(target);
   if (isVerifiedTarget(target)) return verifiedText(target);

@@ -24,6 +24,8 @@ export interface MadeWake {
   readonly run: string;
   readonly userId: string;
   readonly until: string;
+  /** How its waits ended, in a line. */
+  readonly how?: string;
 }
 
 /** Sends the wake to the conversation a Start opened on the item: the one whose session waited, on any host, or the newest in the sandbox. Answers whether there is one. */
@@ -37,7 +39,7 @@ export async function wakeHosted(ctx: AppContext, w: MadeWake): Promise<boolean>
     [w.orgId, w.itemId, w.userId, SHARED_HOST, w.run],
   );
   if (!c) return false;
-  await enqueue(ctx.db, c.id, wakeMessage({ item: w.key, title: w.title }), { scheduled: true });
+  await enqueue(ctx.db, c.id, wakeMessage({ item: w.key, title: w.title, ...(w.how ? { how: w.how } : {}) }), { scheduled: true });
   // Its host hears it now: nothing else there turns the conversation until its next event.
   await advance(ctx, c.id);
   await reportWake(ctx.db, { orgId: w.orgId, userId: w.userId }, wakeId({ item: w.key, run: w.run, until: w.until }), 'landed', 'the hub sent it to the conversation it opened for the work');

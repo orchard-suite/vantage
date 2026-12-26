@@ -63,6 +63,11 @@ release.
   look back (`guide#prove-it-now`). Never wait for a day to pass, a
   schedule, or someone to use it, and never leave a line for later. A line
   only waiting can meet is a line to reword, with a note.
+- Nothing left but a pipeline or a release? Link the wait on your commit
+  and end your turn (`"link": {"rel": "waits-on", "target":
+  "release:<host/owner/name>@<sha>"}`, or `pipeline:`): the hub wakes you
+  here when it ends, well or not
+  (`guide#waiting-on-a-release-or-a-pipeline`). Never watch one yourself.
 - A file attached by mistake is removed, with why:
   `{"item": "SW-12", "detach": {"file": "board.png", "note": "Shows real data"}}`.
   Its bytes are deleted, a line it proved opens again, and the history

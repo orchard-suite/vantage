@@ -6392,6 +6392,16 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   every five minutes as the net. A row the net finds that no event named
   is logged as a missed event (`catalog.waits.missed`). An act reads the
   record live before it runs.
+  An item may wait on a release or a pipeline, named by its commit in any
+  repository a git connector of the hub reads: a `waits-on` link to
+  `release:<host/owner/name>@<sha>` or `pipeline:<host/owner/name>@<sha>`
+  (`tracking/ship-waits.ts`). The connector's run says where each commit
+  stands (`connectors/git/ships.ts`), and the hub says what ends the
+  wait: the release out, the pipeline passed, failed, or stopped, or
+  nothing left that could end it. The hub reads it when the wait is
+  linked, on a push the forge tells of, and every five minutes while a
+  wait is open. Each end appends one `waited` event, and the session that
+  waited is woken and told how it ended (ORC-1021). A wait is never proof.
   An item may wait on a run in the catalog (ORC-1019): a `waits-on` link
   to `run:<catalog>#<id>`, and only that relation. It is blocked until
   the run ends. The hub reads the run as the person who linked it when

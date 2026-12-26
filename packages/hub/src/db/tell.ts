@@ -47,6 +47,7 @@ const FOLLOWS: Readonly<Record<string, readonly Moved[]>> = {
   workspaces: ['marks', 'facts'],
   item_kinds: ['facts'],
   catalog_runs: ['facts'],
+  ship_waits: ['facts'],
   source_runs: ['facts'],
   observed_items: ['facts'],
   links: ['facts'],

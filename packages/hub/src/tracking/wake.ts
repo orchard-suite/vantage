@@ -17,6 +17,10 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { inService } from '../in-service.ts';
 import { append, HUB, stateById } from './store.ts';
+import type { EventData } from './state.ts';
+import { parseShipTarget, shipWords } from './ship-target.ts';
+import { endedWords } from './waited-words.ts';
+import { clip } from './notices.ts';
 import { itemTransaction } from './feed.ts';
 import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -27,6 +31,13 @@ import { wakeWords, type OrderNews } from './order.ts';
 import { missWakes, noteWake, pickWakes } from './wake-outcome.ts';
 import { wakeHosted, type MadeWake } from './wake-hosted.ts';
 
+/** The longest line a wake carries of how its waits ended. */
+const HOW_MAX = 600;
+const waitedThing = (target: string): string => {
+  const ship = parseShipTarget(target);
+  return ship ? shipWords(ship) : target;
+};
+
 /** Whether two runs are one session: the same run, or seats that name the same app session or desktop thread, as a session resumed in a new process is. */
 export async function sameSession(db: Db, orgId: string, a: string, b: string): Promise<boolean> {
   if (a === b) return true;
@@ -34,6 +45,13 @@ export async function sameSession(db: Db, orgId: string, a: string, b: string): 
   if (rows.length < 2) return false;
   const [x, y] = rows.map((r) => r.seat ?? {}) as [Seat, Seat];
   return (!!x.thread && x.thread === y.thread) || (!!x.session && x.session === y.session);
+}
+
+/** How the waits outside its kind that ended since the session let go of the item did, in a line: a run, a release, a pipeline, or a ruling, each with why when it says one. */
+async function howEnded(db: Db, itemId: string, since: string | undefined): Promise<string | undefined> {
+  const rows = await db.query<{ data: Extract<EventData, { type: 'waited' }> }>("select data from item_events where item_id = $1 and type = 'waited' and at >= $2 order by position desc limit 5", [itemId, since ?? new Date(0).toISOString()]);
+  const said = rows.reverse().map(({ data: d }) => `${waitedThing(d.target)} ${endedWords(d)}${d.reason ? `: ${d.reason.trim().replace(/[.\s]+$/, '')}` : ''}.${d.link ? ` ${d.link}` : ''}`);
+  return said.length ? clip(said.join(' '), HOW_MAX) : undefined;
 }
 
 /** Items whose waiter's wait has ended and that nobody holds: what the pass wakes. */
@@ -62,12 +80,13 @@ export async function wakePass(ctx: AppContext, orgId?: string): Promise<number>
       if (!kind) return undefined;
       const members = await membersOf(tx, d.org_id, kind.definition);
       const seat = (await maybe<{ seat: Seat | null }>(tx, 'select seat from runs where org_id = $1 and id = $2', [d.org_id, w.run]))?.seat ?? undefined;
+      const how = await howEnded(tx, s.id, w.at);
       const until = new Date(Date.now() + WAKE_HOLD_MINUTES * 60_000).toISOString();
       const session = seat?.session ?? w.run;
-      await append(tx, { orgId: d.org_id, itemId: s.id, before: s, data: { type: 'woke', run: w.run, agentId: w.agentId, userId: w.userId, session, ...(seat ? { seat } : {}), until }, actor: HUB, key: undefined, answer: `${s.key}: its wait ended, and the session that waited resumes it`, named: (x) => namedBy(kind.definition, x, members) });
+      await append(tx, { orgId: d.org_id, itemId: s.id, before: s, data: { type: 'woke', ...(how ? { how } : {}), run: w.run, agentId: w.agentId, userId: w.userId, session, ...(seat ? { seat } : {}), until }, actor: HUB, key: undefined, answer: `${s.key}: its wait ended, and the session that waited resumes it`, named: (x) => namedBy(kind.definition, x, members) });
       await noteWake(tx, { orgId: d.org_id, itemId: s.id, key: s.key, run: w.run, userId: w.userId, seat, until });
       ctx.log.info('item.woke', { item: s.key, run: w.run, machine: seat?.machine, app: seat?.app });
-      return { orgId: d.org_id, itemId: s.id, key: s.key, title: s.title, run: w.run, userId: w.userId, until };
+      return { orgId: d.org_id, itemId: s.id, key: s.key, title: s.title, run: w.run, userId: w.userId, until, ...(how ? { how } : {}) };
     });
     if (!done) continue;
     woke++;
@@ -86,6 +105,8 @@ export interface ListenerWake {
   readonly until: string;
   /** What moved, when an order's news woke the session that wrote it (VAN-5049): its log line. */
   readonly news?: string;
+  /** How its waits ended, in a line. */
+  readonly how?: string;
   /** The whole wake the session hears for an order's news: what shipped and what waits on its person, to tell them, and what runs next, to act on. */
   readonly message?: string;
 }
@@ -107,10 +128,11 @@ export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly
          awake_since = case when listeners.seen_at < now() - make_interval(secs => ${LOST_SECONDS}) then now() else listeners.awake_since end`,
     [c.orgId, c.userId, c.machine, JSON.stringify(c.apps)],
   );
-  const rows = await db.query<{ key: string; title: string; run: string; seat: Seat; until: Date; told: { news: string; parts?: OrderNews } | null; words: string | null }>(
+  const rows = await db.query<{ key: string; title: string; run: string; seat: Seat; until: Date; told: { news: string; parts?: OrderNews } | null; words: string | null; how: string | null }>(
     `select i.key, i.title, i.resume_run as run, r.seat, i.resume_until as until,
             case when ${ORDER} then (select e.data from item_events e where e.item_id = i.id and e.type = 'told' and not (e.data ? 'quiet') order by e.position desc limit 1) end as told,
-            (select e.data ->> 'words' from item_events e where e.item_id = i.id and e.type = 'woke' order by e.position desc limit 1) as words
+            (select e.data ->> 'words' from item_events e where e.item_id = i.id and e.type = 'woke' order by e.position desc limit 1) as words,
+            (select e.data ->> 'how' from item_events e where e.item_id = i.id and e.type = 'woke' order by e.position desc limit 1) as how
        from items i join item_kinds k on k.id = i.kind_id join runs r on r.org_id = i.org_id and r.id = i.resume_run
       where i.org_id = $1 and i.resume_woke and r.user_id = $2 and r.seat ->> 'machine' = $3 and (${ORDER} or (${UNCLAIMED} and i.class not in ('done', 'parked'))) and ${WAKE_HELD}
       order by i.resume_until limit 50`,
@@ -118,7 +140,7 @@ export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly
   );
   await pickWakes(db, c.orgId, c.userId, rows.map((r) => ({ item: r.key, run: r.run, until: r.until.toISOString() })));
   return rows.map((r) => {
-    const told = r.told ? { news: r.told.news, message: wakeWords(r, r.told.parts ?? { shipped: [], next: [r.told.news], waits: [] }) } : r.words ? { message: r.words } : {};
+    const told = r.told ? { news: r.told.news, message: wakeWords(r, r.told.parts ?? { shipped: [], next: [r.told.news], waits: [] }) } : r.words ? { message: r.words } : r.how ? { how: r.how } : {};
     return { item: r.key, title: r.title, run: r.run, seat: r.seat, until: r.until.toISOString(), ...told };
   });
 }

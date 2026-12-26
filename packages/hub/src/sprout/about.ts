@@ -50,7 +50,7 @@ export const TURN_ENDS = [
   'Prove each line by making it happen, now: make the event, run the job by hand, replay what happened before, or repeat it until you are sure. Never wait for a day to pass, for a schedule, or for someone to use it.',
   'End your turn only when one of these is true. Your turn that ends any other way starts again.',
   '- Every line of its Done when is met.',
-  '- It waits on something the hub can see: link it (vantage_item, link waits-on), and the hub wakes you here when that ends.',
+  '- It waits on something the hub can see: link it (vantage_item, link waits-on), and the hub wakes you here when that ends, however long it takes. That is an item, a run (run:<catalog>#<id>), a ruling, the release of a commit (release:<host/owner/name>@<sha>), or its pipeline (pipeline:<host/owner/name>@<sha>). Never sit and watch one.',
   '- Only the person can answer: ask on the item (vantage_item with ask).',
   '- A command of yours still runs in the background and wakes you when it ends.',
 ].join('\n');

@@ -8728,8 +8728,8 @@ it.
   proof keeps in progress, that nobody holds is started by the order
   (VAN-3164). A builder's turn ends one of four ways, and each is
   saved on the item (VAN-3131): it finished; it waits on something the
-  hub can see (`waits-on`), and the same builder is woken when that
-  ends; it asked the person on the item; or it was cut off. A turn that
+  hub can see (`waits-on`: an item, a run, a ruling, a release, or a
+  pipeline), and the same builder is woken when that ends, and told how; it asked the person on the item; or it was cut off. A turn that
   ends any other way is a stop, `rested` in the item's history with why:
   the hub lets go of the item for it and starts it again in the same
   conversation, with why it stopped and the lines of Done when still
@@ -10005,7 +10005,10 @@ document.
   dropped there names nothing. Neither hub writes to the other: each
   reads with a read token, and moves only its own items.
 - Work that waits on a run in the catalog, such as an approval or an
-  apply, waits on the run: `run:<catalog>#<id>` (Waiting on a run).
+  apply, waits on the run: `run:<catalog>#<id>` (Waiting on a run). Work
+  that waits for its commit to be built or released waits on that:
+  `pipeline:` or `release:<host/owner/name>@<sha>` (Waiting on a release
+  or a pipeline).
 - A milestone is a dated point items gather to, a type built on the
   shipped milestone:
 
@@ -10070,6 +10073,42 @@ decide the run once, where it is (ORC-1019).
   longer read ends as `unseen`, with a note to go on without it, so
   nothing waits on what nobody can see.
 - A hub with no catalog (`CATALOG_ASK`) refuses the link.
+
+### Waiting on a release or a pipeline
+
+When all that is left is for a pipeline to finish or a release to come
+out, link the wait and end your turn. Never sit and watch one: a turn
+that watches costs a model call at every look, and its session is lost
+when the machine sleeps. The hub watches, and wakes you in the same
+conversation when it ends, however long that takes.
+
+- Name the commit, never the release or a run id, for neither may exist
+  yet: `{"item": "SW-12", "link": {"rel": "waits-on", "target":
+  "release:github.com/acme/shop@1a2b3c4d5e6f"}}` waits for the first
+  release that carries it, and `pipeline:github.com/acme/shop@<sha>` for
+  the pipeline it runs. The repository is any a git connector of the hub
+  reads, not only the item's own. Push the commit first.
+- A commit a merge brought in is judged by the pipeline of the landing
+  that carries it, and one squashed or rebased by its request is followed
+  to the commit it landed as. So the commit you made is enough.
+- It ends well when the release is out, or every pipeline of the commit
+  passed. A pipeline that fails or is stopped ends it too, unless a newer
+  landing that carries the commit is already building the release. So does
+  a request closed unmerged, a pipeline that did not start in an hour, a
+  release that did not come an hour after its pipeline passed, and a
+  repository the hub can no longer read. The wake says which, with the
+  jobs that failed and the pipeline's page.
+- Woken because it broke, it is your work: read the failed job, land the
+  fix, and link the wait on the new commit. Linking the same one again
+  asks again, for a pipeline somebody has to press or run anew.
+- A wait on something already over ends within the minute, so link it
+  without looking first.
+- The hub reads the repository when the wait is linked, on each push the
+  forge tells it of, and every five minutes while a wait is open. A
+  repository it does not read is refused, and says so: there, a command
+  of your own in the background is the way to wait.
+- This is a wait, never proof: the release that carries the item's
+  commits is proof by a link the hub makes itself (VAN-3057).
 
 ### Waiting on a record
 
