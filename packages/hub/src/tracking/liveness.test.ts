@@ -10,7 +10,8 @@ import { queue } from './queue.ts';
 import { move, note, put, release } from './write.ts';
 import { abort } from './abort.ts';
 import { claim } from './work.ts';
-import { beat, endRun, runsPass, setTurn } from './liveness.ts';
+import { beat, endRun, runsPass } from './liveness.ts';
+import { setTurn } from './rest.ts';
 import { floorRuns } from '../floor/read.ts';
 import { rebuild } from './store.ts';
 

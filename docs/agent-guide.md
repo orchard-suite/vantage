@@ -10082,7 +10082,8 @@ When all that is left is for a pipeline to finish or a release to come
 out, link the wait and end your turn. Never sit and watch one: a turn
 that watches costs a model call at every look, and its session is lost
 when the machine sleeps. The hub watches, and wakes you in the same
-conversation when it ends, however long that takes.
+conversation when it ends, however long that takes. The end of your turn
+lets go of the item for you, and the wake asks you to claim it again.
 
 - Name the commit, never the release or a run id, for neither may exist
   yet: `{"item": "SW-12", "link": {"rel": "waits-on", "target":

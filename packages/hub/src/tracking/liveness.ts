@@ -10,7 +10,6 @@
  * out again in the same transaction, so an item nobody is on goes back to
  * where its work starts (VAN-3136).
  */
-import { turnRan } from './wake-outcome.ts';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { channelName, maybe } from '../db/db.ts';
@@ -222,22 +221,6 @@ async function takeBack(ctx: AppContext, p: Principal, run: string, back: string
   await tellReworked(ctx, told);
   await tellPerson(ctx.db, p.userId);
   ctx.log.info('run.back', { run, back: back.length, taken: taken.length });
-}
-
-/** Whose turn a session is on: the agent's while it works, its person's once its turn ended and it waits for them. */
-export type Turn = 'agent' | 'person';
-
-/**
- * Keeps whose turn one of the person's own runs is on (VANW-1354), as the
- * plugin's hooks say it: a prompt or a tool call makes it the agent's, a
- * turn that ends with nothing left for the agent makes it the person's. A
- * run the person does not hold, or that never beat, is left as it is.
- */
-export async function setTurn(ctx: AppContext, p: Principal, run: string, turn: Turn): Promise<{ readonly turn: Turn | null }> {
-  const row = await maybe<{ turn: Turn }>(ctx.db, 'update runs set turn = $4, turn_at = now() where org_id = $1 and id = $2 and user_id = $3 returning turn', [p.orgId, run, p.userId, turn]);
-  if (row) await tellPerson(ctx.db, p.userId);
-  if (row && turn === 'agent') await turnRan(ctx.db, p.orgId, p.userId, run);
-  return { turn: row?.turn ?? null };
 }
 
 /**
