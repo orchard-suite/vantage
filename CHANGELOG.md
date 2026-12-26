@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.27.3](https://github.com/orchard-suite/vantage/compare/v8.27.2...v8.27.3) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** close a card answered on the host ([9655757](https://github.com/orchard-suite/vantage/commit/96557578923673ef652a30910303be9d0894f792))
+
 ## [8.27.2](https://github.com/orchard-suite/vantage/compare/v8.27.1...v8.27.2) (2026-12-25)
 
 ### Bug Fixes
