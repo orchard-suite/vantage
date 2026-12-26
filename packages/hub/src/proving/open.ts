@@ -6,6 +6,7 @@
  * where waiting for the same thing on real work could take a week. It goes
  * when its check closes it, or once nobody has used it for a while.
  */
+import { stringify } from 'yaml';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { overrides } from '../roles.ts';
@@ -47,13 +48,14 @@ export interface Opened {
   readonly without: readonly string[];
 }
 
-const SCOPES = `source: hub
-scopes:
-  - { id: commerce, name: Commerce, kind: department, steward: ada@example.com }
-  - { id: shop, name: Shop, kind: program, parent: commerce, steward: ada@example.com }
-workspaces:
-  shop: { owner: shop, level: internal }
-`;
+const SCOPES = stringify({
+  source: 'hub',
+  scopes: [
+    { id: 'commerce', name: 'Commerce', kind: 'department', steward: 'ada@example.com' },
+    { id: 'shop', name: 'Shop', kind: 'program', parent: 'commerce', steward: 'ada@example.com' },
+  ],
+  workspaces: { shop: { owner: 'shop', level: 'internal' } },
+});
 const KINDS = [
   { address: 'shop/shop-roadmap', text: 'title: Shop roadmap\nkind:\n  name: Shop roadmap\n  base: roadmap-item\n  parts: [shop/shop-work]\nviews: []\n' },
   { address: 'shop/shop-work', text: 'title: Shop work\nkind:\n  name: Shop work\n  base: work-item\nviews: []\n' },

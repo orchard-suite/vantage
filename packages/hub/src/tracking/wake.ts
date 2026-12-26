@@ -35,7 +35,7 @@ import { wakeHosted, type MadeWake } from './wake-hosted.ts';
 const HOW_MAX = 600;
 const waitedThing = (target: string): string => {
   const ship = parseShipTarget(target);
-  return ship ? shipWords(ship) : target;
+  return ship ? shipWords(ship) : target.replace(/^run:([^#]+)#(.+)$/, 'run $2 in $1');
 };
 
 /** Whether two runs are one session: the same run, or seats that name the same app session or desktop thread, as a session resumed in a new process is. */
