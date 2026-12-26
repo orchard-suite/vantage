@@ -1,6 +1,6 @@
 /**
- * The payments program with its program job installed: the job's own
- * agent holds Ada's standing delegation over the program, with a policy
+ * The payments program with its program job, which the estate's rule
+ * installs and turns on in every program's space: the job's own agent holds Ada's standing delegation over the program, with a policy
  * that lets it place and link alone. Bob files one new roadmap item, and
  * the hub fires the job. PAY-20, a card wallet button, serves the
  * one-step outcome PAY-11 and sits on the one-step form PAY-2, which it
@@ -8,7 +8,7 @@
  */
 import type { Seed } from '../../scripts/eval-hub.ts';
 import { check, jobPass } from '../../packages/hub/src/jobs/fire.ts';
-import { installJob, switchInstall } from '../../packages/hub/src/jobs/install-write.ts';
+import { makeRule } from '../../packages/hub/src/jobs/rules.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
 import { readSince } from '../../packages/hub/src/program/since.ts';
 import { firedRun, jobAgent, jobOptions, jobSecrets } from '../worlds/jobs.ts';
@@ -26,9 +26,10 @@ export default {
     const { lead, bob } = await payments(hub, ada, rig);
     await jobSecrets(hub);
 
-    // The job is installed in the payments space on each new roadmap item and insight, and its agent works the program under Ada's delegation.
-    const install = await installJob(hub.ctx, lead.principal, { workspace: 'payments', template: TEMPLATE, acts: 'do', trigger: { on: 'item', events: ['created'], kinds: ['plan', 'insights'] } });
-    await switchInstall(hub.ctx, lead.principal, install.id, true);
+    // The estate's rule gives every program's space the job, on, with its shipped trigger: nobody installs it in payments or switches it on (VANW-6777).
+    const { applied } = await makeRule(hub.ctx, lead.principal, { template: TEMPLATE, fit: 'program', acts: 'do', on: true });
+    const install = { id: applied.find((a) => a.workspace === 'payments')?.install ?? '' };
+    if (!install.id) throw new Error(`the rule installed no program job in payments: ${JSON.stringify(applied)}`);
     const agent = await jobAgent(hub, lead, TEMPLATE);
     const granted = await ada.call('vantage_write', {
       writes: [{ address: 'delegations', text: `---\nagent: ${agent}\nscope: payments\npolicy: [file, split, link, order, ask]\nquiet: 30\nends: ${day(120)}\n---\n\nSort each new item on the payments roadmap, and propose the rest.\n` }],
