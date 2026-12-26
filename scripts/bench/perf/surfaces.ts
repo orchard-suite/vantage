@@ -81,6 +81,8 @@ export interface Surface {
   readonly writes?: boolean;
   /** Runs at its own named rate beside the people, never in their mix or by the prober: work too heavy to send at a person's pace. */
   readonly paced?: boolean;
+  /** A chat sent and its answer streamed back (chat.ts), not requests in steps: every person keeps one open and sends at a chatting pace, beside the mix and never by the prober. */
+  readonly chat?: boolean;
   readonly steps: (s: Subject) => readonly (readonly Ask[])[];
 }
 
@@ -160,6 +162,8 @@ export const SURFACES: readonly Surface[] = [
   { id: 'mcp-validate', name: 'MCP: validate a document', who: 'agent', routes: ['tool vantage_validate'], steps: (s) => [[tool('vantage_validate', { address: `${s.documentSpace}/${s.document}` })]] },
   // A bulk redraw: a new space icon re-renders every document in the space, so it is timed at its own rate (`--redraws`).
   { id: 'redraw', name: 'A bulk redraw of a space', who: 'person', routes: [], writes: true, paced: true, steps: (s) => [[{ method: 'PUT', path: `/api/v1/workspaces/${s.workspace}/icons/bench/mark`, raw: { type: 'image/svg+xml', text: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="${1 + (Date.now() % 7)}"/></svg>` } }]] },
+  // Sprout: a message sent until the first piece of its answer reaches the page, through the shared host's line (ORC-0077).
+  { id: 'sprout-stream', name: "Sprout: an answer's first piece on the page", who: 'person', routes: ['POST /api/sprout/conversations/:id/send', 'POST /api/v1/shared-host/frames'], writes: true, chat: true, steps: () => [] },
   // Polled by a few of the organization's own services, not by each person's agents, so it carries no weight in a person's mix. A poller reads on from where it stopped, near the head.
   { id: 'api-changes', name: 'API: changes since a mark', who: 'agent', routes: [], steps: (s) => [[get(`/api/v1/changes?after=${s.changesAfter}&limit=50`)]] },
 ];

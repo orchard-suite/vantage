@@ -21,6 +21,8 @@ export interface ReferenceOptions {
   readonly can?: readonly Ability[];
   /** How long the `later` ask's command really runs, in milliseconds; a test makes it short. */
   readonly laterMs?: number;
+  /** The scripted agent's pause between two pieces of a long answer, in milliseconds: a bench sets a model's pace. */
+  readonly pieceMs?: number;
 }
 
 /** A session the host keeps past its process: its id, and what its person said in it. */
@@ -173,7 +175,7 @@ export class ReferenceHost {
         if (next > script.count) return end('done');
         const last = Math.min(script.count, next + LINES_PER_PIECE - 1);
         emit(c.conversation, at, { kind: 'text', turn: c.turn, block: 0, delta: Array.from({ length: last - next + 1 }, (_, i) => `${next + i}\n`).join('') });
-        later(TICK_MS, () => step(last + 1));
+        later(this.o.pieceMs ?? TICK_MS, () => step(last + 1));
       };
       later(TICK_MS, () => step(1));
     };
