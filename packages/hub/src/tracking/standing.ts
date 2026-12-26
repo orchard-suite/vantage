@@ -247,6 +247,11 @@ export async function anyCovering(db: Db, at: Reached, today = dayOf()): Promise
   return !!(await maybe(db, 'select 1 as x from standing_delegations where org_id = $1 and revoked_at is null and ends >= $2::date and (kind_id = $3 or scope = any($4::text[])) limit 1', [at.orgId, today, at.kindId, above]));
 }
 
+/** Whether the organization has any delegation in force at all: a list asks once, and covers nothing when it has none. */
+export async function anyInForce(db: Db, orgId: string, today = dayOf()): Promise<boolean> {
+  return !!(await maybe(db, 'select 1 as x from standing_delegations where org_id = $1 and revoked_at is null and ends >= $2::date limit 1', [orgId, today]));
+}
+
 /** Every scope a delegation in force gives this agent, with every scope under each, from the held tree. */
 export async function coveredScopes(db: Db, orgId: string, agentId: string, day: string): Promise<string[]> {
   if (!agentId) return [];
