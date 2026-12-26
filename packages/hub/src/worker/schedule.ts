@@ -35,6 +35,7 @@ import { switchedOrgs } from '../live/switches.ts';
 import { stepNet } from '../tracking/step-wake.ts';
 import { orderOrgs } from '../tracking/order-check.ts';
 import { askWholePush } from '../catalog/push.ts';
+import { HOMES, noProving, provingHomes } from '../proving/org.ts';
 
 /** How often the net under the broker's outbox runs. */
 const NET_CRON = parseCron('*/5 * * * *');
@@ -80,10 +81,10 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   }
   if (cronMatches(parseCron(ctx.config.REVIEW_CRON), at)) {
     // The nightly net runs the detectors for each organization (VAN-3032) and reports what no event raised.
-    for (const o of await ctx.db.query<{ id: string }>('select id from orgs')) {
+    for (const o of await ctx.db.query<{ id: string }>(HOMES)) {
       if (await enqueue(ctx.db, { orgId: o.id, kind: 'insights', payload: { by: 'net' }, scheduleKey: `insights-net:${o.id}:${dayOf(at)}` })) notices++;
     }
-    const workspaces = await ctx.db.query<{ id: string; org_id: string }>('select id, org_id from workspaces where disabled_at is null');
+    const workspaces = await ctx.db.query<{ id: string; org_id: string }>(`select id, org_id from workspaces where disabled_at is null and ${noProving('org_id')}`);
     for (const w of workspaces) {
       const id = await enqueue(ctx.db, { orgId: w.org_id, kind: 'review', payload: { workspaceId: w.id }, scheduleKey: `review:${w.id}:${minute}` });
       if (id) reviews++;
@@ -93,13 +94,13 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   }
   // The net under the search index (VAN-3084), in every minute its cron names, per organization.
   if (ctx.config.INDEX_TARGET && cronMatches(parseCron(ctx.config.INDEX_RECONCILE_CRON), at)) {
-    for (const o of await ctx.db.query<{ id: string }>('select id from orgs')) {
+    for (const o of await ctx.db.query<{ id: string }>(HOMES)) {
       if (await queueReconcile(ctx, o.id, { minute })) notices++;
     }
   }
   if (cronMatches(parseCron(ctx.config.DUE_NOTICE_CRON), at)) {
     const day = dayOf(at);
-    for (const o of await ctx.db.query<{ id: string }>('select id from orgs')) {
+    for (const o of await ctx.db.query<{ id: string }>(HOMES)) {
       // A second worker's enqueue of the same day is a no-op, and is not counted.
       if (await enqueue(ctx.db, { orgId: o.id, kind: 'due-notices', payload: { day }, scheduleKey: `due-notices:${o.id}:${day}` })) notices++;
     }
@@ -115,6 +116,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.drop) for (const orgId of await dueDropOrgs(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'secret-sweep', payload: {}, dedupeKey: `secret-sweep:${orgId}` });
   // The net under the order check: every open order is worked out again, so a start nothing took up is tried again.
   if (cronMatches(NET_CRON, at)) for (const orgId of await orderOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'order-pass', payload: { net: true }, dedupeKey: `order-net:${orgId}` });
+  // A proving space nobody uses any more, or whose item closed, is wiped.
+  if (cronMatches(NET_CRON, at)) for (const home of await provingHomes(ctx.db)) await enqueue(ctx.db, { orgId: home, kind: 'proving-sweep', payload: {}, dedupeKey: `proving-sweep:${home}` });
   // The net under a step's check (VAN-3188): each step that looks at this hub is looked at again, for the change nothing told of.
   if (cronMatches(NET_CRON, at)) await stepNet(ctx.db);
   // A routine on a schedule fires once in its minute (VAN-3054); the net every few minutes reads any item events a pass missed.
@@ -201,7 +204,7 @@ export function createScheduler(ctx: AppContext, maxCatchUp = 5, restartCatchUp 
 
 /** Queues the load census once per key (a day, or a minute an admin asked in); it counts the whole hub, so it is the first organization's job. */
 export async function queueCensus(ctx: AppContext, key: string): Promise<string | undefined> {
-  const org = (await ctx.db.query<{ id: string }>('select id from orgs order by id limit 1'))[0];
+  const org = (await ctx.db.query<{ id: string }>(`${HOMES} order by id limit 1`))[0];
   if (!org) return undefined;
   return enqueue(ctx.db, { orgId: org.id, kind: 'load-census', payload: {}, scheduleKey: `load-census:${key}` });
 }

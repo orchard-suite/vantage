@@ -21,6 +21,7 @@ import type { EventType } from '../tracking/state.ts';
 import type { Option, Values } from './fit.ts';
 import type { Fence } from './fence.ts';
 import type { InstallBudget } from './budget.ts';
+import { servedBy } from '../proving/org.ts';
 
 /** Where text and links name the installs, and one by id. */
 export const INSTALLS = 'installs';
@@ -243,6 +244,12 @@ const fromRow = (r: Row): Install => ({
 
 export async function installById(db: Db, orgId: string, id: string, lock = false): Promise<Install | undefined> {
   const r = await maybe<Row>(db, `select * from job_installs where org_id = $1 and id = $2${lock ? ' for update' : ''}`, [orgId, id]);
+  return r ? fromRow(r) : undefined;
+}
+
+/** An install of the organization, or of a proving space opened from it: what the organization's runtime may run. */
+export async function servedInstall(db: Db, home: string, id: string): Promise<Install | undefined> {
+  const r = await maybe<Row>(db, `select * from job_installs where id = $2 and ${servedBy('org_id', '$1')}`, [home, id]);
   return r ? fromRow(r) : undefined;
 }
 

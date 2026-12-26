@@ -10,7 +10,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { notFound } from '../http.ts';
-import { installById, isOn, jobSettings, liveInstalls, modelFor, type Install, type JobTrigger } from './install.ts';
+import { installById, isOn, jobSettings, liveInstalls, modelFor, servedInstall, type Install, type JobTrigger } from './install.ts';
 import { jobRunner } from './runner.ts';
 import { belongs } from './belongs.ts';
 import { windowStart, type InstallBudget } from './budget.ts';
@@ -149,7 +149,7 @@ export async function isRunner(ctx: AppContext, p: Principal): Promise<boolean> 
  * may see.
  */
 export async function readBack(ctx: AppContext, p: Principal, id: string, address: string | undefined): Promise<ReadBack> {
-  const i = (await isRunner(ctx, p)) ? await installById(ctx.db, p.orgId, id) : await visibleInstall(ctx, p, id);
+  const i = (await isRunner(ctx, p)) ? await servedInstall(ctx.db, p.orgId, id) : await visibleInstall(ctx, p, id);
   if (!i || i.removedAt) throw notFound(`install ${id}`);
   const [view] = await viewsOf(ctx, [i]);
   const stopped = view!.stopped;

@@ -37,6 +37,7 @@ import { recallBefore } from './hosted-recall.ts';
 import { runRepository } from './run-repository.ts';
 import { claimStarted } from '../tracking/liveness.ts';
 import { rest } from '../tracking/rest.ts';
+import { servedBy } from '../proving/org.ts';
 
 interface Hosted {
   readonly id: string;
@@ -341,7 +342,7 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
         await keep(tx, at, { state: 'open', session: r.session ?? at.session, n: 0, ...(c.do === 'start' ? { recall: true } : {}) });
         await appendIn(tx, at.id, [{ kind: 'opening', on: null }]);
         // The conversation's template is the agent that opened it: a later change of the machine's agent leaves it.
-        if (key.userId === undefined) await tx.query('update sprout_conversation_rows c set template = s.agent from sprout_shared_hosts s where c.id = $1 and c.template is null and s.org_id = c.org_id', [at.id]);
+        if (key.userId === undefined) await tx.query('update sprout_conversation_rows c set template = s.agent from sprout_shared_hosts s where c.id = $1 and c.template is null and s.org_id = $2', [at.id, key.orgId]);
         else await tx.query('update sprout_conversation_rows c set template = s.agent from sprout_hosts s where c.id = $1 and c.template is null and s.org_id = c.org_id and s.user_id = c.user_id and s.machine = c.host', [at.id]);
         if (at.waited !== null) {
           const template = (await maybe<{ template: string | null }>(tx, 'select template from sprout_conversation_rows where id = $1', [at.id]))?.template ?? null;
@@ -585,7 +586,7 @@ async function letIn(ctx: AppContext, orgId: string): Promise<void> {
   const waiting = await ctx.db.query<{ id: string }>(
     `select c.id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
        join lateral (select min(q.created_at) as since from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken') and q.told_at is not null) w on w.since is not null
-      where c.org_id = $1 and c.host = '${SHARED_HOST}' and h.state = 'closed' and h.turn is null
+      where ${servedBy('c.org_id', '$1')} and c.host = '${SHARED_HOST}' and h.state = 'closed' and h.turn is null
       order by w.since limit 50`,
     [orgId],
   );

@@ -11,6 +11,7 @@
 import type { ConnectorRegistry } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
+import { isProving } from '../proving/org.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { connectorBlocked, type SourceRow } from './repo.ts';
 import { hubPolicy } from '../hub-settings.ts';
@@ -32,6 +33,7 @@ export function poolRefusal(kind: string, registry: ConnectorRegistry): string |
 
 /** Why the hub cannot queue a run of this connector now, or undefined when it can. */
 export async function runRefusal(s: SourceRow, ctx: Pick<AppContext, 'connectors' | 'config' | 'db'>): Promise<string | undefined> {
+  if (isProving(s.org_id)) return 'a proving space reads no outside system';
   if (s.every_minutes === null) return 'this connector runs on a runner of its own; give it an interval to run it from the hub';
   return poolRefusal(s.connector, ctx.connectors) ?? connectorBlocked(s, (await hubPolicy(ctx, s.org_id)).CONNECTOR_APPROVAL);
 }

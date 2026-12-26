@@ -14,6 +14,7 @@ import { isRunner } from '../jobs/view.ts';
 import { overrides } from '../roles.ts';
 import { keyOf } from './attachments.ts';
 import { SHARED_HOST } from './hosts.ts';
+import { servedBy } from '../proving/org.ts';
 
 /** The largest pack of a conversation's files the hub keeps. */
 export const KEPT_MAX = 2 * 1024 ** 3;
@@ -23,7 +24,7 @@ const keptKey = (id: string): string => keyOf(id, 'workspace.tar.zst');
 /** The conversation, while it runs on the shared host. Only the runtime's own agent or a Platform admin may: its files are its person's. */
 async function onShared(ctx: AppContext, p: Principal, id: string): Promise<void> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin keeps a conversation's files");
-  const r = await maybe<{ host: string | null }>(ctx.db, 'select host from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
+  const r = await maybe<{ host: string | null }>(ctx.db, `select host from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
   if (!r || r.host !== SHARED_HOST) throw notFound(`conversation ${id} on the shared host`);
 }
 

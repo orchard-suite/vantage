@@ -25,6 +25,7 @@ import { addressesOf, isRunner } from '../jobs/view.ts';
 import { hubDeclared, type HubDeclared } from './hub-tools.ts';
 import { switches } from './switches.ts';
 import { overrides } from '../roles.ts';
+import { homeOf } from '../proving/org.ts';
 
 /** One template the hub gives a person in a session. A workspace template names the install that covers them; a personal one is named alone. */
 export interface LiveGrant {
@@ -127,7 +128,7 @@ export async function openLive(ctx: AppContext, who: { readonly orgId: string; r
   const id = `live_${ulid().toLowerCase()}`;
   await ctx.db.query('insert into live_sessions (id, org_id, user_id, conversation_id, scheduled, grants, hub) values ($1, $2, $3, $4, $5, $6, $7)', [id, who.orgId, who.userId, who.conversationId ?? null, who.scheduled === true, JSON.stringify(grants), JSON.stringify(hubDeclared())]);
   try {
-    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, who.orgId, log)(runner.token);
+    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, homeOf(who.orgId), log)(runner.token);
     const res = await ctx.fetch(eventsAt(runner, '/v1/live'), { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ session: id, person }), signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`the runtime answered ${res.status}${res.status === 403 ? `: ${(await res.text().catch(() => '')).slice(0, 200)}` : ''}`);
     const said = OpenedSchema.parse(await res.json());
@@ -152,7 +153,7 @@ export async function endLive(ctx: AppContext, orgId: string, id: string): Promi
   if (!runner) return;
   const log = ctx.log.child({ task: 'live.end' });
   try {
-    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log)(runner.token);
+    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, homeOf(orgId), log)(runner.token);
     const res = await ctx.fetch(eventsAt(runner, `/v1/live/${encodeURIComponent(id)}`), { method: 'DELETE', headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
     log.info('live.ended', { session: id, status: res.status });
   } catch (err) {
@@ -177,7 +178,7 @@ export async function answerAct(ctx: AppContext, orgId: string, id: string, act:
   const log = ctx.log.child({ task: 'live.act' });
   const at = `/v1/live/${encodeURIComponent(id)}/acts/${encodeURIComponent(act)}`;
   try {
-    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log)(runner.token);
+    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, homeOf(orgId), log)(runner.token);
     const res = await ctx.fetch(eventsAt(runner, send ? `${at}/send` : at), { method: send ? 'POST' : 'DELETE', headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
     log.info('live.act.answered', { session: id, send, status: res.status });
     if (res.ok) return undefined;

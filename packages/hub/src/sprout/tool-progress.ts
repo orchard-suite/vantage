@@ -16,6 +16,7 @@ import { overrides } from '../roles.ts';
 import { TOOL_CARD_LANGUAGES, TOOL_STEP_TONES, type EventBody } from './contract.ts';
 import { SHARED_HOST } from './hosts.ts';
 import { append } from './store.ts';
+import { servedBy } from '../proving/org.ts';
 
 const words = (most: number) => z.string().max(most);
 const cell = z.union([z.string().max(400), z.number().finite(), z.boolean(), z.null()]);
@@ -61,7 +62,7 @@ export const ToolProgressSchema = z.union([z.strictObject({ card: ToolCardSchema
 export async function toolProgress(ctx: AppContext, p: Principal, id: string, call: string, fact: z.infer<typeof ToolProgressSchema>): Promise<{ seq: number }> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin tells the hub a tool call's progress");
   if (call.length === 0 || call.length > 200) throw new HttpError(400, 'a call id is 1 to 200 characters');
-  const c = await maybe<{ host: string | null }>(ctx.db, 'select host from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
+  const c = await maybe<{ host: string | null }>(ctx.db, `select host from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
   if (!c) throw notFound(`conversation ${id}`);
   if (c.host !== SHARED_HOST) throw new HttpError(409, 'the conversation no longer runs on the shared host');
   const body: EventBody = 'card' in fact ? { kind: 'tool.progress', call, card: fact.card } : 'step' in fact ? { kind: 'tool.progress', call, step: fact.step } : { kind: 'tool.progress', call, result: fact.result };

@@ -17,6 +17,7 @@ import type { SproutHost } from './contract.ts';
 import { sproutSettings } from './settings.ts';
 import type { Owner } from './store.ts';
 import { carried, SHARED_PLACE, type Ability } from './abilities.ts';
+import { homeOf } from '../proving/org.ts';
 
 /** One person's machine. */
 export interface HostKey extends Owner {
@@ -91,14 +92,14 @@ export async function hostsOf(db: Db, owner: Owner): Promise<SproutHost[]> {
 
 /** What a conversation on the shared host can do, as its last hello named it; nothing before it said hello. */
 export async function sharedCan(db: Db, orgId: string): Promise<Ability[]> {
-  return carried((await maybe<{ can: string[] }>(db, 'select can from sprout_shared_hosts where org_id = $1', [orgId]))?.can ?? []);
+  return carried((await maybe<{ can: string[] }>(db, 'select can from sprout_shared_hosts where org_id = $1', [homeOf(orgId)]))?.can ?? []);
 }
 
 /** The verbs a conversation's host said it cannot do, by its last hello, and any it refused since as a verb it lacks. */
 export async function cannotAt(db: Db, at: { readonly org_id: string; readonly user_id: string; readonly host: string }): Promise<readonly string[]> {
   const r =
     at.host === SHARED_HOST
-      ? await maybe<{ cannot: string[] }>(db, 'select cannot from sprout_shared_hosts where org_id = $1', [at.org_id])
+      ? await maybe<{ cannot: string[] }>(db, 'select cannot from sprout_shared_hosts where org_id = $1', [homeOf(at.org_id)])
       : await maybe<{ cannot: string[] }>(db, 'select cannot from sprout_hosts where org_id = $1 and user_id = $2 and machine = $3', [at.org_id, at.user_id, at.host]);
   return r?.cannot ?? [];
 }

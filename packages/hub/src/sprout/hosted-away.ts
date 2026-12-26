@@ -6,6 +6,7 @@
 import type { AppContext } from '../context.ts';
 import { HOST_AWAY_MS, SHARED_HOST } from './hosts.ts';
 import { append } from './store.ts';
+import { servedBy } from '../proving/org.ts';
 
 /**
  * Says, on each conversation with work for a machine the hub has not heard
@@ -19,7 +20,7 @@ export async function tellAway(ctx: AppContext, only?: string): Promise<number> 
       where c.id = h.conversation_id and c.host is not null and not h.away ${only === undefined ? '' : 'and c.id = $2'}
         and (h.turn is not null or exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken')))
         and not exists (select 1 from sprout_hosts s where s.user_id = c.user_id and s.machine = c.host and s.seen_at >= now() - make_interval(secs => $1::double precision / 1000))
-        and not exists (select 1 from sprout_shared_hosts g where c.host = '${SHARED_HOST}' and g.org_id = c.org_id and g.seen_at >= now() - make_interval(secs => $1::double precision / 1000))
+        and not exists (select 1 from sprout_shared_hosts g where c.host = '${SHARED_HOST}' and ${servedBy('c.org_id', 'g.org_id')} and g.seen_at >= now() - make_interval(secs => $1::double precision / 1000))
       returning c.id, c.host as machine`,
     only === undefined ? [HOST_AWAY_MS] : [HOST_AWAY_MS, only],
   );

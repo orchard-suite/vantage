@@ -13,6 +13,7 @@ import type { AppContext } from '../context.ts';
 import { jsonAsk, writingModel, type JsonAsk } from '../writing/title-judge.ts';
 import { askedRows } from '../models/person-events.ts';
 import { pointsOf, type Counted } from './points.ts';
+import { HOMES } from '../proving/org.ts';
 
 /** How often a copy looks for cards to judge. */
 const EVERY_MS = 10 * 60_000;
@@ -88,7 +89,7 @@ export async function judgeCards(ask: JsonAsk, model: string, question: string, 
 export async function readPoints(ctx: AppContext, ask: JsonAsk): Promise<number> {
   let n = 0;
   const model = writingModel(ctx);
-  for (const { id } of await ctx.db.query<{ id: string }>('select id from orgs')) {
+  for (const { id } of await ctx.db.query<{ id: string }>(HOMES)) {
     const judged = (await pointsOf(ctx.db, id)).flatMap((p) => (p.counted.from === 'judge' ? [{ slug: p.slug, counted: p.counted as Extract<Counted, { from: 'judge' }> }] : []));
     for (const p of judged) {
       const cards = await unread(ctx, id, p.slug, p.counted.of);

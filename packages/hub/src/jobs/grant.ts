@@ -14,6 +14,7 @@ import { secretResolver } from '../secrets.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { SEND_TIMEOUT_MS } from '../events/broker.ts';
 import { jobRunner } from './runner.ts';
+import { homeOf } from '../proving/org.ts';
 
 export type Grant = 'held' | 'none';
 
@@ -43,7 +44,7 @@ export async function askGrant(ctx: AppContext, orgId: string, userId: string): 
   const address = (await maybe<{ email: string | null }>(ctx.db, 'select lower(email) as email from users where id = $1 and org_id = $2', [userId, orgId]))?.email;
   if (!address) return undefined;
   try {
-    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, log)(runner.token);
+    const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, homeOf(orgId), log)(runner.token);
     const res = await ctx.fetch(new URL(`/v1/people/${encodeURIComponent(address)}/pass`, runner.events).toString(), { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(SEND_TIMEOUT_MS) });
     const said: unknown = res.ok ? await res.json() : undefined;
     const held = said && typeof said === 'object' && 'held' in said && typeof said.held === 'boolean' ? said.held : undefined;

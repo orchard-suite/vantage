@@ -78,6 +78,8 @@ import { makeMonths } from '../tracking/store.ts';
 import { WORK_CHANNEL, type Moved } from '../db/tell.ts';
 import { followers } from './follow.ts';
 import { Pass, realClock, type Clock } from './rest.ts';
+import { HOMES, isProving } from '../proving/org.ts';
+import { sweepSpaces } from '../proving/open.ts';
 
 /** How often a worker makes the log's coming month pieces, and how far ahead (VAN-3122). */
 const MONTHS_EVERY_MS = 3_600_000;
@@ -86,6 +88,9 @@ const MONTHS_AHEAD_DAYS = 62;
 const JOBS_SAFETY_MS = 60_000;
 /** The least wait for a job the claim just missed: another worker's claim holds it. */
 const MISSED_MS = 100;
+/** The kinds that send the hub's own work out of it, which a proving space never does. */
+const LEAVES_HUB: ReadonlySet<string> = new Set(['broker', 'catalog', 'index', 'index-reconcile', 'publication-run']);
+
 /** The least time from a claim that found nothing to the next a write wakes: a trigger's job is due a few seconds after its write. */
 const WROTE_GAP_MS = 1_000;
 
@@ -177,6 +182,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
   };
 
   const runKind = (job: JobRow, jlog: JobLog): Promise<unknown> => {
+    if (isProving(job.org_id) && LEAVES_HUB.has(job.kind)) return Promise.resolve(jlog.add('info', 'a proving space reaches no outside system; dropped'));
+    if (job.kind === 'proving-sweep') return sweepSpaces(ctx, job.org_id);
     if (job.kind === 'render') return runRender(ctx, job, jlog);
     if (job.kind === 'gc') return runGc(ctx, job.org_id, jlog);
     if (job.kind === 'purge') return runPurge(ctx, job.org_id, jlog);
@@ -328,7 +335,7 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
   };
 
   const scheduleMaintenance = async (): Promise<void> => {
-    const orgs = await ctx.db.query<{ id: string }>('select id from orgs');
+    const orgs = await ctx.db.query<{ id: string }>(HOMES);
     for (const org of orgs) {
       const pending = await ctx.db.query<{ n: string }>("select count(*)::text as n from jobs where org_id = $1 and kind in ('gc', 'purge') and state in ('queued', 'running')", [org.id]);
       if (Number(pending[0]?.n ?? '0') > 0) {

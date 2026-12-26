@@ -16,6 +16,7 @@ import { advance } from '../sprout/hosted.ts';
 import { HOST_AWAY_MS, SHARED_HOST } from '../sprout/hosts.ts';
 import { append, createConversation, enqueue } from '../sprout/store.ts';
 import { installById, type Acts, type Mode } from './install.ts';
+import { homeOf } from '../proving/org.ts';
 
 /** What a fire's event carries for the runtime: the install, its run, and what fired it. */
 export interface FiredJob {
@@ -35,7 +36,7 @@ export interface FiredJob {
 
 /** Whether the runtime holds the shared host's line now: a fire runs there as a conversation, and waits while it does not. */
 export async function sharedLineLive(db: Db, orgId: string): Promise<boolean> {
-  return (await maybe(db, 'select 1 as live from sprout_shared_hosts where org_id = $1 and seen_at >= now() - make_interval(secs => $2::double precision / 1000)', [orgId, HOST_AWAY_MS])) !== undefined;
+  return (await maybe(db, 'select 1 as live from sprout_shared_hosts where org_id = $1 and seen_at >= now() - make_interval(secs => $2::double precision / 1000)', [homeOf(orgId), HOST_AWAY_MS])) !== undefined;
 }
 
 /** The fire's brief, the conversation's first message: what the job is for this run. The template's own instructions and tools reach the agent from the runtime. A personal job's brief names its person by the name the hub keeps for them, where it keeps one. */

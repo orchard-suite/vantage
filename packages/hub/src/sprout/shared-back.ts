@@ -25,6 +25,7 @@ import { NO_LAYERS, sproutKernel } from './instructions.ts';
 import { sproutSettings, type WebSettings } from './settings.ts';
 import { chiefOfStaff } from './skills/chief.ts';
 import { pickModel } from './model-pick.ts';
+import { servedBy } from '../proving/org.ts';
 
 /** The job a conversation on the shared host is, as the runtime reads it back: its install, run, workspace, mode, how it acts, and who turned it on; with what the install may still spend. */
 export interface SharedJob {
@@ -77,14 +78,14 @@ const UNLIMITED_USD = 1_000_000;
 /** One conversation on the shared host, as the runtime reads it back. Only the runtime's own agent or a Platform admin reads one: it names a person. */
 export async function sharedBack(ctx: AppContext, p: Principal, id: string): Promise<SharedBack> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin reads a conversation on the shared host back");
-  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null; model: string; effort: string | null; template: string | null; persona: string | null; day: string | null }>(ctx.db, 'select user_id, host, job_run, model, effort, template, persona, day from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
+  const r = await maybe<{ org_id: string; user_id: string; host: string | null; job_run: string | null; model: string; effort: string | null; template: string | null; persona: string | null; day: string | null }>(ctx.db, `select org_id, user_id, host, job_run, model, effort, template, persona, day from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
-  const job = r.job_run ? await sharedJob(ctx, p.orgId, r.job_run) : undefined;
-  const budget = job ? job.budget_usd : left(await allowance(ctx.db, ctx.config, p.orgId, r.user_id));
+  const job = r.job_run ? await sharedJob(ctx, r.org_id, r.job_run) : undefined;
+  const budget = job ? job.budget_usd : left(await allowance(ctx.db, ctx.config, r.org_id, r.user_id));
   const usd = Number.isFinite(budget) ? budget : UNLIMITED_USD;
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona }) : undefined;
-  const web = person ? (await sproutSettings(ctx.db, p.orgId)).web : undefined;
+  const web = person ? (await sproutSettings(ctx.db, r.org_id)).web : undefined;
   const who = person ? await maybe<{ name: string; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, email, system_role = 'platform' as admin from users where id = $1", [r.user_id]) : undefined;
   const chat = person ? sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: '', layers: NO_LAYERS, web: web?.on ?? false, chief: r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined }) : undefined;
   // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.

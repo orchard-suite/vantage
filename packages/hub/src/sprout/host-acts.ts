@@ -23,6 +23,7 @@ import { keepAct, TOO_MANY, type ActRow } from './act-store.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { countAct } from './measures.ts';
 import { append } from './store.ts';
+import { homeOf, servedBy } from '../proving/org.ts';
 
 export const HeldSchema = z.object({
   act: z.string().min(1).max(200),
@@ -40,21 +41,21 @@ export const HeldSchema = z.object({
  */
 export async function holdHosted(ctx: AppContext, p: Principal, id: string, h: z.infer<typeof HeldSchema>): Promise<{ act: string }> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin holds an act for a conversation on the shared host");
-  const c = await maybe<{ user_id: string; host: string | null; job_run: string | null; turn: string | null }>(
+  const c = await maybe<{ org_id: string; user_id: string; host: string | null; job_run: string | null; turn: string | null }>(
     ctx.db,
-    'select c.user_id, c.host, c.job_run, h.turn from sprout_conversations c left join sprout_hosted h on h.conversation_id = c.id where c.org_id = $1 and c.id = $2',
+    `select c.org_id, c.user_id, c.host, c.job_run, h.turn from sprout_conversations c left join sprout_hosted h on h.conversation_id = c.id where ${servedBy('c.org_id', '$1')} and c.id = $2`,
     [p.orgId, id],
   );
   if (!c) throw notFound(`conversation ${id}`);
   if (c.host !== SHARED_HOST) throw new HttpError(409, 'the conversation no longer runs on the shared host');
   if (c.job_run !== null) throw new HttpError(409, 'a job has nobody to send an act that waits');
   const body = gateCard({ id: h.tool, ...(h.description ? { description: h.description } : {}) }, h.inputs);
-  const kept = await keepAct(ctx.db, { conversationId: id, orgId: p.orgId, userId: c.user_id }, { via: 'host', tool: h.tool, args: h.inputs, gateAct: h.act, body });
+  const kept = await keepAct(ctx.db, { conversationId: id, orgId: c.org_id, userId: c.user_id }, { via: 'host', tool: h.tool, args: h.inputs, gateAct: h.act, body });
   if (kept === 'full') throw new HttpError(409, TOO_MANY);
   if (kept.fresh) {
     await append(ctx.db, id, [{ kind: 'act.held', act: kept.id, turn: c.turn ?? '', tool: h.tool, body }]);
     ctx.metrics.sproutActs.add(1, { outcome: 'held', via: 'host' });
-    await countAct(ctx.db, { orgId: p.orgId, userId: c.user_id, via: 'host', outcome: 'held' });
+    await countAct(ctx.db, { orgId: c.org_id, userId: c.user_id, via: 'host', outcome: 'held' });
     ctx.log.info('sprout.act.held', { conversationId: id, userId: c.user_id, act: kept.id, tool: h.tool, via: 'host' });
   }
   return { act: kept.id };
@@ -71,7 +72,7 @@ async function atRuntime(ctx: AppContext, row: ActRow, send: boolean): Promise<R
   if (!runner) return 'none';
   const person = await personOf(ctx.db, row.user_id);
   const at = `/v1/conversations/${encodeURIComponent(row.conversation_id)}/acts/${encodeURIComponent(row.gate_act ?? '')}`;
-  const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, row.org_id, ctx.log)(runner.token);
+  const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, homeOf(row.org_id), ctx.log)(runner.token);
   const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
   const signal = AbortSignal.timeout(SEND_TIMEOUT_MS);
   return send
