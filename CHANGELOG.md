@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.37.2](https://github.com/orchard-suite/vantage/compare/v8.37.1...v8.37.2) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** read a list's kinds and a tree's change by index ([dc2ff5f](https://github.com/orchard-suite/vantage/commit/dc2ff5f932fa057e8f7a7091781a763c2fe624db))
+
 ## [8.37.1](https://github.com/orchard-suite/vantage/compare/v8.37.0...v8.37.1) (2026-12-26)
 
 ### Bug Fixes
