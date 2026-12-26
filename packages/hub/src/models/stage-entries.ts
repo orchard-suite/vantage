@@ -6,7 +6,7 @@
  * (VAN-3122, VAN-3123).
  */
 import type { Model } from './model.ts';
-import { keptSql, reachSql } from './model.ts';
+import { keptSql, tailSql } from './model.ts';
 
 const ENTERS = "type in ('created', 'moved', 'restated', 'rekinded')";
 /** The kind and the stage an event entered: a rekinded event enters a stage of the kind it came to. */
@@ -35,5 +35,5 @@ export const stageEntries: Model = {
  */
 export function enteredSince(org: string, kinds: string, since: string): string {
   return `(select kind_id, state from stage_entries where ${keptSql(stageEntries)} and kind_id = any(${kinds}) and last_at >= ${since}
-    union select kind_id, state from (${latest(`org_id = ${org} and position > ${reachSql(stageEntries)} and at >= ${since}`)}) e where kind_id = any(${kinds}))`;
+    union select kind_id, state from (${latest(`org_id = ${org} and ${tailSql(stageEntries, 'position')} and at >= ${since}`)}) e where kind_id = any(${kinds}))`;
 }

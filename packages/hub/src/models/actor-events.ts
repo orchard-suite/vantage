@@ -5,7 +5,7 @@
  * the log across items (VAN-3122).
  */
 import type { Model } from './model.ts';
-import { keptSql, reachSql } from './model.ts';
+import { keptSql, tailSql } from './model.ts';
 
 const COLUMNS = 'position, org_id, actor_id, at, type';
 const KEEP = `insert into actor_events (${COLUMNS}) select ${COLUMNS} from item_events e where e.actor_id is not null`;
@@ -29,5 +29,5 @@ export const actorEvents: Model = {
  */
 export function actorRows(org: string, actor: string): string {
   return `(select ${COLUMNS} from actor_events where org_id = ${org} and actor_id = ${actor} and ${keptSql(actorEvents)}
-    union all select ${COLUMNS} from item_events e where e.org_id = ${org} and e.position > ${reachSql(actorEvents)} and e.actor_id = ${actor})`;
+    union all select ${COLUMNS} from item_events e where e.org_id = ${org} and ${tailSql(actorEvents, 'e.position')} and e.actor_id = ${actor})`;
 }

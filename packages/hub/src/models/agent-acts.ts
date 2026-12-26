@@ -5,7 +5,7 @@
  * data across items (VAN-3122).
  */
 import type { Model } from './model.ts';
-import { keptSql, reachSql } from './model.ts';
+import { keptSql, tailSql } from './model.ts';
 
 const COST = (e: string): string => `${e}.data -> 'run' -> 'cost'`;
 
@@ -39,5 +39,5 @@ export const agentActs: Model = {
  */
 export function acts(org: string): string {
   return `(select ${COLUMNS} from agent_acts where org_id = ${org} and ${keptSql(agentActs)}
-    union all select ${ACT('e')} from item_events e where e.org_id = ${org} and e.position > ${reachSql(agentActs)} and ${ACTS})`;
+    union all select ${ACT('e')} from item_events e where e.org_id = ${org} and ${tailSql(agentActs, 'e.position')} and ${ACTS})`;
 }

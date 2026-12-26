@@ -14,7 +14,7 @@
  * - `hour:<YYYY-MM-DDTHH>`: every event, by the hour it happened in UTC, so a day is read in any zone.
  */
 import type { Model } from './model.ts';
-import { keptSql, reachSql } from './model.ts';
+import { keptSql, tailSql } from './model.ts';
 
 /** The first and last position a piece that is a whole run covers. */
 export const WHOLE = { first: 0, last: '9223372036854775807' } as const;
@@ -66,7 +66,7 @@ export function keyed(org: string, key: string, many = false): string {
   const match = many ? `key = any(${key})` : `key = ${key}`;
   const tail = many ? `${KEYS_SQL('t')} && ${key}` : `${key} = any(${KEYS_SQL('t')})`;
   return `(select item_id, position, at from event_keys where org_id = ${org} and ${match} and ${keptSql(eventKeys)}
-    union all select t.item_id, t.position, t.at from item_events t where t.org_id = ${org} and t.position > ${reachSql(eventKeys)} and ${tail})`;
+    union all select t.item_id, t.position, t.at from item_events t where t.org_id = ${org} and ${tailSql(eventKeys, 't.position')} and ${tail})`;
 }
 
 /**

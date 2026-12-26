@@ -10,7 +10,6 @@ import type { AppContext } from '../context.ts';
 import type { HubEnv } from './env.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
-import type { HomeDocument } from './home-data.ts';
 import { HttpError } from '../http.ts';
 import { spaceName } from './library.ts';
 import { unansweredMentions } from '../desk/read.ts';
@@ -92,7 +91,6 @@ async function stageAt(ctx: AppContext, p: Principal, desk: Desk, m: Mine, list:
 
 export interface DeskAsk {
   readonly workspaces: readonly AccessibleWorkspace[];
-  readonly documents: readonly HomeDocument[];
   readonly tab?: string | undefined;
   /** The lane the asks narrow to. */
   readonly lane?: string | undefined;
@@ -106,9 +104,9 @@ export interface DeskAsk {
 }
 
 /** What an Inbox address asks for. */
-export function inboxAsk(c: Context<HubEnv>, workspaces: readonly AccessibleWorkspace[], documents: readonly HomeDocument[], view: InboxView): DeskAsk {
+export function inboxAsk(c: Context<HubEnv>, workspaces: readonly AccessibleWorkspace[], view: InboxView): DeskAsk {
   const q = (n: string): string | undefined => c.req.query(n);
-  return { workspaces, documents, tab: q('tab'), lane: q('lane'), open: q('open'), part: q('part'), run: q('run'), view, asView: q('view') };
+  return { workspaces, tab: q('tab'), lane: q('lane'), open: q('open'), part: q('part'), run: q('run'), view, asView: q('view') };
 }
 
 /** What an Inbox address opens: the queue, the tab and lane it names, and the row whose card opens, with the rows that card counts among. */
