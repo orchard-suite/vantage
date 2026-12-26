@@ -33,7 +33,10 @@ person approves one (VAN-3186).
 3. **Sort each new roadmap item.** Read it (`PAY-10`), then its
    program's epics: every open item of the roadmap type with no
    parent is one, `?kind: <roadmap kind> parent: none state: open`.
-   - Place it under the epic it serves: a `part-of` link (`split`).
+   - A new item that has parts is an epic itself, however new it is.
+     Leave it at the top, never under another epic, and give it no size:
+     its parts carry that. Sort its parts, and go on to the next item.
+   - Place any other item under the epic it serves: a `part-of` link (`split`).
      Where none fits well, pick the nearest and note your pick on the
      item: where an item is filed is never a question (VAN-3186).
    - Link what it waits on (`waits-on`) and the record that decided it

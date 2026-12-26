@@ -1,5 +1,5 @@
 name: program
-version: 2
+version: 3
 runs: workspace
 trigger: { on: item, events: [created], kinds: [roadmap-item, insight] }
 budget: { run: 1, window: 30, per: 7d }
