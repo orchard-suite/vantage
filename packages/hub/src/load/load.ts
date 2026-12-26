@@ -30,6 +30,9 @@ const CHANNELS_MAX = 40;
 /** Routes that wait on purpose (a long poll) or only say the pod is up: counted as calls, never as the hub's time. */
 const IDLE = [/^GET \/(healthz|readyz)$/, /\/connector-pool\/lease$/];
 
+/** Who asks before authentication names them. */
+const ANONYMOUS = 'anonymous';
+
 /** Check-ins: an agent's session hooks and a viewer's presence, small calls sent all day, taken in apart from the pages beside them. */
 const CHECK_INS = /^\/api\/v1\/session\/[a-z]+$|\/api\/presence$/;
 
@@ -183,9 +186,15 @@ export class Load {
     this.ledger.slow({ at: new Date(), kind: 'loop', name: work.name, caller: 'hub', ms: mine, ...(failed ? { status: 500 } : {}), parts: this.split(work, mine), statements: busiest(work) });
   }
 
-  /** A request's work, before anyone knows who asked: authentication names the caller (`ask`). */
-  request(): Work {
-    const work = newWork('request', 'people', 'anonymous', 'people', this.onWrite);
+  /**
+   * A request's work, before anyone knows who asked: authentication names
+   * the caller (`ask`). A path that alone says the kind (a check-in, the
+   * agents' door) gives it now, so reading who asks already waits and is
+   * limited as that kind, never as a page (db/shares.ts).
+   */
+  request(at?: { readonly method: string; readonly path: string }): Work {
+    const area = at ? areaOf(`${at.method} ${at.path}`, at.path, ANONYMOUS) : 'people';
+    const work = newWork('request', area, ANONYMOUS, 'people', this.onWrite);
     work.loader = new Loader();
     work.holding = this.holding;
     return work;
@@ -245,7 +254,7 @@ export class Load {
     // A wait on purpose is no one's time: an idle route counts its calls, never its milliseconds.
     const ms = area === 'idle' ? 0 : r.ms;
     // A caller sent to sign in, as a health probe of a page is, waited on no answer: timing it would make the page look fast.
-    const sentAway = work.caller === 'anonymous' && (r.status === 401 || (r.status >= 300 && r.status < 400));
+    const sentAway = work.caller === ANONYMOUS && (r.status === 401 || (r.status >= 300 && r.status < 400));
     this.ledger.note('route', route, { calls: 1, ms, ...(sentAway ? {} : { time: ms, peak: ms }), bytes: r.bytes, errors: err, extra: r.status >= 400 && r.status < 500 ? 1 : 0 });
     this.ledger.note('caller', work.caller, { calls: 1, ms, bytes: r.bytes, errors: err });
     this.ledger.note('caller-route', `${work.caller}\t${route}`, { calls: 1, ms });

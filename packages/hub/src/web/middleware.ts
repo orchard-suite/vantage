@@ -46,7 +46,7 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
     // A caller's traceparent (a browser span, another service) is continued, so one trace spans both.
     const parent = propagation.extract(context.active(), Object.fromEntries(c.req.raw.headers));
     // The request is one piece of work in the load ledger (VAN-3107); its parts add to it as it runs.
-    const work = ctx.load.request();
+    const work = ctx.load.request({ method: c.req.method, path: c.req.path });
     // What the browser last wrote, so a read model this request reads waits for it (VAN-3123).
     const told = Number(readCookie(c.req.header('cookie'), WROTE_COOKIE)) || 0;
     if (told > 0) work.wrote = told;
