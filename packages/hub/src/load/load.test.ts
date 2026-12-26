@@ -10,7 +10,9 @@ import { createWorker } from '../worker/loop.ts';
 import { loadView } from './view.ts';
 import { loadCopy, refreshLoadCopies } from './kept.ts';
 import { loadSignals } from './signals.ts';
-import { Waits, within } from './work.ts';
+import { currentWork, Waits, within } from './work.ts';
+import { kindOf } from '../db/shares.ts';
+import { follower } from '../web/event-stream.ts';
 import { put } from '../tracking/write.ts';
 import type { Principal } from '../auth/principal.ts';
 
@@ -110,6 +112,15 @@ describe('the load ledger', () => {
     expect(kinds).toEqual(['in', 'in', 'agents', 'people']);
     // Before its caller is known: reading who asks must not wait in a page's line.
     expect(['/api/v1/session/beat', '/mcp', '/api/v1/items'].map((path) => t.ctx.load.request({ method: 'POST', path }).area)).toEqual(['in', 'agents', 'people']);
+  });
+
+  test("a stream's read on a notice takes its person's connections, never the one the hub's own loops share", async () => {
+    const kinds: string[] = [];
+    const stream = t.ctx.load.request({ method: 'GET', path: '/api/sprout/x/events' });
+    t.ctx.load.ask(stream, 'person:shopper', undefined, { method: 'GET', path: '/api/sprout/x/events' });
+    const read = within(stream, () => follower(t.ctx, 'test stream', async () => (kinds.push(kindOf(currentWork()?.area)), false)));
+    await new Promise<void>((done) => t.ctx.load.heard('vantage_test', () => read().then(done)));
+    expect(kinds).toEqual(['people']);
   });
 
   test('a connector client past its limit is refused until the hour turns; a person never is', async () => {

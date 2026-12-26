@@ -58,10 +58,10 @@ import { sendComments } from '../page-comments/send.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { overrides } from '../roles.ts';
 import { readPoints } from '../go/acts.ts';
+import { eventStream, follower } from '../web/event-stream.ts';
 
 /** Events one read of the history sends at most before it reads again. */
 const PAGE = 500;
-const PING_MS = 25_000;
 /** Sends per person per minute: typing fast and answering asks fits well inside it. */
 const SEND_LIMIT = { requests: 120, windowMs: 60_000 };
 
@@ -472,29 +472,12 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     const { row } = await joinedConversation(ctx, person(c), c.req.param('id'));
     let held = placeOf(c.req.header('last-event-id') ?? c.req.query('after'));
     return eventStream(c, ctx, async (write, end) => {
-      // One reader at a time: a notice that lands while a read runs reads again after it.
-      let reading = false;
-      let again = false;
-      const catchUp = async (): Promise<void> => {
-        if (reading) {
-          again = true;
-          return;
-        }
-        reading = true;
-        try {
-          do {
-            again = false;
-            for (;;) {
-              const events: ConversationEvent[] = await eventsAfter(ctx.db, row.id, held, PAGE);
-              for (const e of events) write(`id: ${e.seq}\nevent: ${STREAM_EVENT}\ndata: ${JSON.stringify(e)}\n\n`);
-              held = events.at(-1)?.seq ?? held;
-              if (events.length < PAGE) break;
-            }
-          } while (again);
-        } finally {
-          reading = false;
-        }
-      };
+      const catchUp = follower(ctx, 'sprout stream', async () => {
+        const events: ConversationEvent[] = await eventsAfter(ctx.db, row.id, held, PAGE);
+        for (const e of events) write(`id: ${e.seq}\nevent: ${STREAM_EVENT}\ndata: ${JSON.stringify(e)}\n\n`);
+        held = events.at(-1)?.seq ?? held;
+        return events.length === PAGE;
+      });
       // Listen first, then read: an event written between the two is read either way, and never twice.
       const unsubscribe = await conversations.subscribe(row.id, () => void catchUp().catch(end), end);
       await catchUp();
@@ -530,41 +513,4 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
 function placeOf(v: string | undefined): number {
   const n = Number(v ?? 0);
   return Number.isInteger(n) && n > 0 ? n : 0;
-}
-
-/** An event stream that pings, and ends its subscription when the reader leaves or the copy drains. */
-export function eventStream(c: Context<HubEnv>, ctx: AppContext, open: (write: (text: string) => void, end: () => void) => Promise<() => Promise<void>>): Response {
-  const enc = new TextEncoder();
-  let unsubscribe: (() => Promise<void>) | undefined;
-  let ping: ReturnType<typeof setInterval> | undefined;
-  const stop = (): void => {
-    clearInterval(ping);
-    unsubscribe?.().catch((err: unknown) => ctx.log.debug('sprout.stream.unsubscribe.failed', { error: err }));
-    unsubscribe = undefined;
-  };
-  const body = new ReadableStream({
-    async start(controller) {
-      controller.enqueue(enc.encode(': connected\n\nretry: 1000\n\n'));
-      const write = (text: string): void => {
-        try {
-          controller.enqueue(enc.encode(text));
-        } catch {
-          // the stream closed between the notice and this write
-        }
-      };
-      const end = (): void => {
-        stop();
-        try {
-          controller.close();
-        } catch {
-          // already closed by the reader
-        }
-      };
-      unsubscribe = await open(write, end);
-      ping = setInterval(() => write(': ping\n\n'), PING_MS);
-      c.req.raw.signal.addEventListener('abort', end);
-    },
-    cancel: stop,
-  });
-  return new Response(body, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } });
 }
