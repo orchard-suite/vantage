@@ -54,10 +54,10 @@ function TileBox({ t, i, at }: { readonly t: Tile; readonly i: number; readonly 
   const w = Number(at.width);
   const h = Number(at.height);
   const bg = colorOf(t.fill);
-  const facts = t.loose ? `${t.open} items · ${t.fact === 'In no epic' ? 'no epic' : t.fact}` : `${t.open} open · ${t.fact}`;
+  const facts = t.loose ? [`${t.open} item${t.open === 1 ? '' : 's'}`, t.kept].filter(Boolean).join(' · ') : `${t.open} open · ${t.fact}`;
   const cls = ['oz-t', bg ? '' : 'hatch', t.loose && bg ? 'lo' : '', inked(t.fill) ? 'dk' : ''].filter(Boolean).join(' ');
   return (
-    <a className={cls} data-i={i} href={t.href} aria-label={`${t.tip.head}: ${t.open} ${t.loose ? 'items' : 'open'}${t.fact === 'In no epic' ? '' : `, ${t.fact}`}`} style={{ ...at, ...(bg ? { backgroundColor: bg } : {}) }}>
+    <a className={cls} data-i={i} href={t.href} aria-label={`${t.tip.head}: ${t.open} ${t.loose ? 'items' : 'open'}${t.loose ? (t.kept ? `, ${t.kept}` : '') : `, ${t.fact}`}`} style={{ ...at, ...(bg ? { backgroundColor: bg } : {}) }}>
       {w > 64 && h > 30 ? <span className="n">{t.name}</span> : null}
       {w > 90 && h > 52 ? <span className="f">{facts}</span> : null}
     </a>

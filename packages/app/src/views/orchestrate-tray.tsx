@@ -15,7 +15,7 @@ import { send } from '../lib/api.ts';
 import { useWrite } from '../lib/write.ts';
 import { AfterPick, GateBtn, moveBy, SheetBtn, SprintPick, StartSprintBtn, StepsBtn, useSteps } from './orchestrate-acts.tsx';
 import { Waits } from './orchestrate-lines.tsx';
-import { asksOf, byLineup, dayWords, daysOf, draftsOf, epicsIn, sprintsOf, type Board, type Epic } from './orchestrate-model.ts';
+import { asksOf, byLineup, dayWords, daysOf, draftsOf, epicsIn, sprintsOf, plain, type Board, type Epic } from './orchestrate-model.ts';
 
 const enc = encodeURIComponent;
 
@@ -141,7 +141,7 @@ function Lineup({ b }: { readonly b: Board }) {
   const moving = drag && drag.at !== undefined ? shown.find((e) => e.stream.key === drag.key) : undefined;
   const bumped = drag?.at !== undefined ? shown.filter((e) => e.stream.key !== drag.key)[drag.at] : undefined;
   const across = m.lineup ? `across ${m.lineup.name}` : m.lane ? `in ${laneName(b, m.lane) ?? 'this program'}` : 'across every program';
-  const foot = (
+  const foot = !ordered.length ? null : (
     <div className="oz-tfoot">
       Close to done: {plural(close.length, 'epic')}, each 30 m or less
       <span className="sp" />
@@ -154,7 +154,7 @@ function Lineup({ b }: { readonly b: Board }) {
         <h3>
           Lineup <span>{across}</span>
         </h3>
-        <p>You have set no lineup. The hub orders all {plural(ordered.length, 'epic')} by its own rules.</p>
+        <p>{ordered.length ? `You have set no lineup. The hub orders all ${plural(ordered.length, 'epic')} by its own rules.` : m.lane && plain(b, m.lane) ? 'This place keeps plain lists, so it needs no lineup.' : 'A lineup puts epics in order, and there are none here.'}</p>
         {m.steer && ordered.length ? (
           <button type="button" className="btn primary" onClick={() => setEdit(true)}>
             Set your lineup

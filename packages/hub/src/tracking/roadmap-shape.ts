@@ -3,8 +3,9 @@
  * (VAN-3186), so a write that leaves one of these lands, and its answer
  * says the fix to the agent that made it, in plain words:
  *
- * - a roadmap item made under no epic, whatever its neighbours hold: the
- *   epics to pick from, or the word to make the one it serves;
+ * - a roadmap item made under no epic, once its type has a first epic: the
+ *   epics to pick from. Until then the type is a plain list, and nothing
+ *   is said;
  * - an epic reported done or dropped while parts of it are still open:
  *   each open part, which no epic's line holds from then;
  * - an item put in the nearest horizon with no size, where the kind is
@@ -23,7 +24,7 @@ import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { awaitsTriage } from './triage-states.ts';
-import { kindById, linesUp, type KindDef } from './kinds.ts';
+import { kindById, linesUp } from './kinds.ts';
 import { horizonOf } from './rank.ts';
 import type { EventData, ItemState } from './state.ts';
 
@@ -86,22 +87,22 @@ async function initiatives(tx: Db, kindId: string): Promise<{ named: string[]; t
 /** Whether an item has parts: one made with its parts in one act is an epic of its own. */
 const hasParts = async (tx: Db, id: string): Promise<boolean> => (await tx.query('select 1 as x from items where parent_id = $1 limit 1', [id])).length > 0;
 
-/** What to say of a roadmap item under no epic, naming the ones to pick from. */
-async function noInitiative(tx: Db, def: KindDef, s: ItemState): Promise<string> {
+/** What to say of a roadmap item under no epic, naming the ones to pick from; nothing until the type has an epic. */
+async function noInitiative(tx: Db, s: ItemState): Promise<string | undefined> {
   const { named, total } = await initiatives(tx, s.kindId);
-  if (!named.length) return `${s.key} sits under no epic, and no ${def.name} item has parts yet. Put it under the larger piece of work it serves with parent, making that item first when there is none, or leave it at the top when it is that larger piece itself (VAN-3186)`;
+  if (!named.length) return undefined;
   return `${s.key} sits under no epic. Put it under the one it serves with parent: ${named.join(', ')}${total > named.length ? `, or one of ${total - named.length} more` : ''}; or leave it at the top when it is an epic of its own (VAN-3186)`;
 }
 
-/** What to say of an epic that left the open classes with parts still open, naming them; nothing when none is open. */
-async function openParts(tx: Db, s: ItemState): Promise<string | undefined> {
+/** What to say of an item that left the open classes with parts still open, naming them; nothing when none is open. */
+async function openParts(tx: Db, s: ItemState, epic: boolean): Promise<string | undefined> {
   const rows = await tx.query<{ key: string; title: string }>(
     "select key, title from items where parent_id = $1 and class in ('not-started', 'in-progress') order by rank collate \"C\" nulls last, key limit $2",
     [s.id, PARTS + 1],
   );
   if (!rows.length) return undefined;
   const named = rows.slice(0, PARTS).map((r) => `${r.key} (${r.title})`).join(', ');
-  return `${s.key} is ${s.class === 'parked' ? 'dropped' : 'done'} with parts still open: ${named}${rows.length > PARTS ? ', and more' : ''}. No epic's line holds them now: finish or drop each, or move it under the epic that carries it on with parent`;
+  return `${s.key} is ${s.class === 'parked' ? 'dropped' : 'done'} with parts still open: ${named}${rows.length > PARTS ? ', and more' : ''}. ${epic ? "No epic's line holds them now: finish or drop each, or move it under the epic that carries it on with parent" : 'Finish or drop each, or move it under the item that carries it on with parent'}`;
 }
 
 /** What to say of an item its run made apart from open items the run made before it: under another parent or none, with no link either way. Nothing where there is none. */
@@ -125,15 +126,19 @@ export async function shapeLines(tx: Db, p: Principal, events: readonly Shaped[]
   if (passes || p.mirror || p.module || p.importing) return '';
   const lines: string[] = [];
   for (const { t, s } of touches(events).values()) {
-    if (t.closed) {
-      const left = await openParts(tx, s);
-      if (left) lines.push(left);
-    }
-    if (!OPEN.has(s.class)) continue;
+    if (!t.closed && !OPEN.has(s.class)) continue;
     const kind = await kindById(tx, s.kindId);
     if (!kind) continue;
     const def = kind.definition;
-    if (t.made && linesUp(def) && !s.links.some((l) => l.rel === 'part-of') && !awaitsTriage(def, s.state) && !(await hasParts(tx, s.id))) lines.push(await noInitiative(tx, def, s));
+    if (t.closed) {
+      const left = await openParts(tx, s, linesUp(def));
+      if (left) lines.push(left);
+    }
+    if (!OPEN.has(s.class)) continue;
+    if (t.made && linesUp(def) && !s.links.some((l) => l.rel === 'part-of') && !awaitsTriage(def, s.state) && !(await hasParts(tx, s.id))) {
+      const loose = await noInitiative(tx, s);
+      if (loose) lines.push(loose);
+    }
     const apart = t.made && run && !awaitsTriage(def, s.state) ? await madeApart(tx, p.orgId, run, s) : undefined;
     if (apart) lines.push(apart);
     const horizons = horizonOf(def);

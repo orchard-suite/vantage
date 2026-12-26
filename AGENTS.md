@@ -206,7 +206,8 @@ better: every session pays for every test, on every landing.
 - A test never changes the schema. The pool throws away a database whose
   schema a test changed, and the next test pays for a new one.
 - A test file has a limit: 10 seconds of processor time on a fast core
-  (`scripts/test-cost.ts`). The run fails on a file over it. Split
+  (`scripts/test-cost.ts`). The run measures a file over it again, by
+  itself, and fails on one that stays over. Split
   nothing to get under it: seed once, test the function, or drop the
   cases that do not pass the bar. `scripts/test-over-limit.txt` lists the
   files from before the limit; a file leaves the list when it is rebuilt,

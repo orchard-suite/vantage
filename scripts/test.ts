@@ -15,7 +15,8 @@
  *   bun run test <files or words> plain `bun test` with them, as one process
  *
  * A test file that costs more processor time than the limit fails the run
- * (`test-cost.ts`). VANTAGE_TEST_JOBS sets how many processes run at once.
+ * (`test-cost.ts`), once it was measured again by itself: other work on the
+ * machine only ever adds to a cost. VANTAGE_TEST_JOBS sets how many processes run at once.
  */
 import { availableParallelism, homedir, tmpdir } from 'node:os';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -64,6 +65,8 @@ if (!plan.length) {
   process.exit(0);
 }
 const results = await Promise.all(plan.map((shard, i) => slots.run(() => runShard(shard, join(reports, `${i}.json`), named.length > 0))));
+const costs = readCosts(plan.map((_, i) => join(reports, `${i}.json`)));
+if (!process.env.CI) await measureAgain(costs);
 slots.close();
 for (const r of results) await print(r.out, r.err);
 
@@ -78,7 +81,6 @@ for (const [i, r] of results.entries()) {
   }
   for (const k of Object.keys(sum) as (keyof Tally)[]) sum[k] += r.tally[k];
 }
-const costs = readCosts(plan.map((_, i) => join(reports, `${i}.json`)));
 saveTimes(costs);
 rmSync(reports, { recursive: true, force: true });
 const slow = tooSlow(costs);
@@ -136,7 +138,7 @@ function readTimes(): Record<string, number> {
 }
 
 /** What each file that ran cost. A shard that died before it wrote its report adds nothing. */
-function readCosts(reports: readonly string[]): Costs {
+function readCosts(reports: readonly string[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const f of reports) {
     try {
@@ -146,6 +148,23 @@ function readCosts(reports: readonly string[]): Costs {
     }
   }
   return out;
+}
+
+/** Runs each file over the limit by itself, at most twice, and keeps the least it cost: what else the machine does only adds to a cost, so the least reading is the nearest to the file's own. Its tests were judged already. */
+async function measureAgain(costs: Record<string, number>): Promise<void> {
+  for (let again = 0; again < 2; again++) {
+    for (const file of Object.keys(held(costs)).filter((f) => overLimit({ [f]: costs[f]! }).length)) {
+      const report = join(reports, `again-${again}.json`);
+      await slots.run(() => runShard([file], report, false));
+      costs[file] = Math.min(costs[file]!, readCosts([report])[file] ?? Infinity);
+    }
+  }
+}
+
+/** The costs the limit holds: neither a file the list owns nor a witness test. */
+function held(costs: Costs): Costs {
+  const owed = new Set(existsSync(OWED) ? readFileSync(OWED, 'utf8').split('\n').filter(Boolean) : []);
+  return Object.fromEntries(Object.entries(costs).filter(([file]) => !owed.has(file) && !WITNESS.test(file)));
 }
 
 /** Keeps this run's costs for the next split; another run may write at the same moment, so it renames into place. */
@@ -163,8 +182,7 @@ function saveTimes(costs: Costs): void {
  * fails nothing: the limit is held on the machine that lands.
  */
 function tooSlow(costs: Costs): string[] {
-  const owed = new Set(existsSync(OWED) ? readFileSync(OWED, 'utf8').split('\n').filter(Boolean) : []);
-  const over = overLimit(Object.fromEntries(Object.entries(costs).filter(([file]) => !owed.has(file) && !WITNESS.test(file))));
+  const over = overLimit(held(costs));
   if (!process.env.CI) return over;
   if (over.length) console.error(`bun test: over the limit on this machine, which fails nothing here:\n${over.join('\n')}`);
   return [];

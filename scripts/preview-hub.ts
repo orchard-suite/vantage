@@ -137,8 +137,10 @@ async function seed(t: TestApp): Promise<void> {
   for (const ws of [beacon.slug, comet.slug, platform.slug]) for (const who of [sam, bob, cy, dee]) await call(t, ada.headers, 'POST', `/workspaces/${ws}/grants`, { role: 'author', subjectKind: 'user', subjectId: who.id });
   await call(t, sam.headers, 'POST', `/workspaces/${payments.slug}/grants`, { role: 'author', subjectKind: 'user', subjectId: ada.id });
 
-  // A roadmap kind with items in every state, owned and held by people and agents.
-  const kindYaml = 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item, labels: [{ name: size, type: choice, title: Size, choices: [S, M, L, XL] }, { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }], parts: [BCD] }\nviews: []\n';
+  // A roadmap kind with items in every state, owned and held by people and agents. It walks the work item's states, so a move below can put an item in each of them.
+  const shippedWork = await Bun.file(new URL('../packages/hub/kinds/work-item.vantage.yaml', import.meta.url)).text();
+  const workStates = shippedWork.slice(shippedWork.indexOf('views:'));
+  const kindYaml = `title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: roadmap-item, lifecycle: lifecycle, labels: [{ name: size, type: choice, title: Size, choices: [S, M, L, XL] }, { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }], parts: [BCD] }\n${workStates}`;
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon roadmap kind', yaml: kindYaml });
   await call(t, sam.headers, 'POST', `/workspaces/${payments.slug}/documents`, { name: 'Payments work kind', yaml: 'title: Payments work\nkind: { prefix: PAY, name: Payments work, base: work-item }\nviews: []\n' });
   const owners = [ada, sam, bob, cy, ada, dee];

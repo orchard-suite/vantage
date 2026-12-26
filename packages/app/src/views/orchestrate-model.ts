@@ -28,7 +28,10 @@ export interface Epic extends EpicStand {
 export interface Board {
   readonly m: OrchestrateZoom;
   readonly yours: ReadonlySet<string>;
+  /** The epics of every place that keeps a roadmap. */
   readonly epics: readonly Epic[];
+  /** Every top item with parts, one in a plain list among them: what the zoom to one thing reads. */
+  readonly tops: readonly Epic[];
   /** Each place's line, by id. */
   readonly lanes: ReadonlyMap<string, ZoomLane>;
   readonly programs: readonly ScheduleProgram[];
@@ -41,7 +44,8 @@ export function boardOf(m: OrchestrateZoom): Board {
   const yours = yourKeys(d);
   const order = new Map((m.lineup?.keys ?? []).map((k, i) => [k, i + 1]));
   const running = m.sprints.filter((s) => s.state === 'running');
-  const epics = d.programs.flatMap((p) =>
+  const lanes = new Map(m.lanes.map((l) => [l.id, l]));
+  const tops = d.programs.flatMap((p) =>
     p.streams.map((s): Epic => {
       const e = epicStand(d, p, s, yours);
       const sprint = running.find((x) => e.run.some((c) => c.plan === x.key));
@@ -51,8 +55,17 @@ export function boardOf(m: OrchestrateZoom): Board {
       return { ...e, ...(ord ? { ord } : {}), ...(sprint ? { sprint } : {}), walkin: e.group === 'building' && !sprint, waits };
     }),
   );
-  return { m, yours, epics, lanes: new Map(m.lanes.map((l) => [l.id, l])), programs: d.programs };
+  return { m, yours, tops, epics: tops.filter((e) => lanes.get(e.program.id)?.roadmap !== false), lanes, programs: d.programs };
 }
+
+/** A place that keeps no roadmap: its work is plain lists, read in items and never in epics. */
+export const plain = (b: Board, lane: string): boolean => b.lanes.get(lane)?.roadmap === false;
+
+/** A place's open work a builder takes, in the order it runs. */
+export const cardsIn = (b: Board, lane: string): ScheduleCard[] => Object.values(b.programs.find((p) => p.id === lane)?.cards ?? {}).sort((x, y) => x.start - y.start || x.rank - y.rank);
+
+/** Every open item of a place, of any type but its sprints, which are said apart. */
+export const openIn = (b: Board, lane: string): number => Math.max(0, (b.programs.find((p) => p.id === lane)?.open ?? 0) - b.m.sprints.filter((s) => s.lane === lane && s.state !== 'closed').length);
 
 /** The epics of one place, or of all. */
 export const epicsIn = (b: Board, lane?: string): Epic[] => b.epics.filter((e) => !lane || e.program.id === lane);
@@ -60,14 +73,18 @@ export const epicsIn = (b: Board, lane?: string): Epic[] => b.epics.filter((e) =
 /** Lineup first, then the fewest parts left. */
 export const byLineup = (a: Epic, b: Epic): number => (a.ord ?? 1e6) - (b.ord ?? 1e6) || a.counts.you + a.counts.building + a.counts.ready + a.counts.waiting - (b.counts.you + b.counts.building + b.counts.ready + b.counts.waiting) - (a.unread - b.unread);
 
-/** A place's counts: its epics by group, and the epics it shipped lately. */
+/** A place's counts: its epics by group, and the epics it shipped lately; its items where it keeps plain lists. */
 export function laneCounts(b: Board, lane: string): Counts {
+  if (plain(b, lane)) return countOf(cardsIn(b, lane).map((c) => cardGroup(c, b.yours)), b.lanes.get(lane)?.shipped ?? 0);
   const open = epicsIn(b, lane).filter((e) => e.group !== 'shipped');
   return countOf(open.map((e) => e.group as OpenGroup), b.lanes.get(lane)?.shipped ?? 0);
 }
 
-/** The counts of every place drawn. */
-export const allCounts = (b: Board, lanes: readonly string[] = b.m.lanes.map((l) => l.id)): Counts => sumOf(lanes.map((id) => laneCounts(b, id)));
+/** The epics of some places by group, or of every place drawn. Plain lists count items, so they are never added to epics. */
+export const allCounts = (b: Board, lanes: readonly string[] = b.m.lanes.map((l) => l.id)): Counts => sumOf(lanes.filter((id) => !plain(b, id)).map((id) => laneCounts(b, id)));
+
+/** The items of some plain lists by group. */
+export const plainCounts = (b: Board, lanes: readonly string[]): Counts => sumOf(lanes.map((id) => laneCounts(b, id)));
 
 /** The open parts of a sprint by group, with its shipped parts. */
 export function sprintCountsOf(b: Board, s: ZoomSprint): Counts {
@@ -162,6 +179,11 @@ export function sentenceOf(b: Board): string {
   }
   if (m.zoom === 'program' && m.lane) {
     const name = b.lanes.get(m.lane)?.name ?? m.lane;
+    if (plain(b, m.lane)) {
+      const c = laneCounts(b, m.lane);
+      const n = openIn(b, m.lane);
+      return `${name}: ${n} open item${n === 1 ? '' : 's'}, ${c.building ? `${c.building} moving` : 'none moving'}.${c.you ? ` ${Num(c.you)} wait${c.you === 1 ? 's' : ''} on you.` : ''}`;
+    }
     const mine = epicsIn(b, m.lane);
     const you = mine.filter((e) => e.group === 'you').length;
     const run = runningOf(b, m.lane);
@@ -172,7 +194,7 @@ export function sentenceOf(b: Board): string {
     return `${name}: ${mine.length} epic${mine.length === 1 ? '' : 's'}, ${moving ? `${moving} moving` : 'none moving'}.${tail}`;
   }
   if (m.zoom === 'epic' && m.epic) {
-    const e = b.epics.find((x) => x.stream.key === m.epic!.key);
+    const e = b.tops.find((x) => x.stream.key === m.epic!.key);
     const name = m.epic.title;
     if (!e) return `${name} has nothing open.`;
     const open = e.run.length + e.unread;

@@ -60,7 +60,9 @@ export interface ZoomLane {
   readonly id: string;
   readonly name: string;
   readonly program: boolean;
-  /** Epics it finished in the last SHIPPED_DAYS. */
+  /** It keeps a roadmap, so it is read in epics. Any other place keeps plain lists, and is read in items. */
+  readonly roadmap: boolean;
+  /** Epics it finished in the last SHIPPED_DAYS; its items where it keeps no roadmap. */
   readonly shipped: number;
   /** Days since anyone touched its open work, when that passes its quiet line. */
   readonly quiet?: number;
@@ -161,13 +163,15 @@ interface Chain {
   readonly workspace_id: string;
   readonly scope: string | null;
   readonly depth: number;
+  /** Other items are part of it. */
+  readonly parts: boolean;
 }
 
 /** An item and every item above it, nearest first. */
 async function chainOf(ctx: AppContext, id: string): Promise<Chain[]> {
   return ctx.dbRead.query<Chain>(
     `with recursive up(id, depth) as (select $1::text, 0 union all select i.parent_id, up.depth + 1 from items i join up on i.id = up.id where i.parent_id is not null and up.depth < 12)
-     select i.key, i.title, i.state, k.root, i.labels ->> 'size' as size, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, up.depth
+     select i.key, i.title, i.state, k.root, i.labels ->> 'size' as size, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, up.depth, exists (select 1 from items c where c.parent_id = i.id) as parts
        from up join items i on i.id = up.id join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id order by up.depth`,
     [id],
   );
@@ -228,13 +232,14 @@ export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: strin
       if (space) plan = await planPageOf(ctx, p, f, { slug: space.slug, name: spaceName(space, p.userId) });
     } else {
       const top = [...chain].reverse().find((c) => c.root === 'roadmap-item') ?? chain.at(-1)!;
-      epic = thing(top);
-      if (top.key === self.key) zoom = 'epic';
+      if (top.key === self.key && self.parts) zoom = 'epic';
       else {
         zoom = 'item';
         item = thing(self);
-        crumbs.push({ label: top.title, href: href(top.key) });
       }
+      // An item part of nothing, with no part of its own, stands under no epic.
+      if (top.key !== self.key || self.parts) epic = thing(top);
+      if (top.key !== self.key) crumbs.push({ label: top.title, href: href(top.key) });
     }
     crumbs.push({ label: self.title });
   } else if (at) {
@@ -300,7 +305,7 @@ export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: strin
   const lanes: ZoomLane[] = places.map((x) => {
     const last = facts.touched.get(x.id);
     const idle = last ? Math.round((Date.parse(today) - Date.parse(last)) / 86_400_000) : undefined;
-    return { id: x.id, name: x.name, program: !x.id.startsWith('space:'), shipped: facts.shipped.get(x.id) ?? 0, ...(x.open && idle !== undefined && idle >= quietLine(x.id) ? { quiet: idle } : {}) };
+    return { id: x.id, name: x.name, program: !x.id.startsWith('space:'), roadmap: facts.roadmaps.has(x.id), shipped: facts.shipped.get(x.id) ?? 0, ...(x.open && idle !== undefined && idle >= quietLine(x.id) ? { quiet: idle } : {}) };
   });
 
   // The tree above the places: its top, and the departments and teams that fold programs at the all zoom.

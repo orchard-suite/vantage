@@ -8,7 +8,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
-import type { SchedulePlace } from './schedule.ts';
+import { WORK_ROOT, type SchedulePlace } from './schedule.ts';
 import { itemUrl } from '../web/work-views.ts';
 
 /** Days of finished epics a place counts as shipped, as the map keeps them (MAP_DAYS). */
@@ -51,7 +51,9 @@ export interface ShelfRow {
 
 export interface PlaceFacts {
   readonly sprints: readonly ZoomSprint[];
-  /** Epics each place finished in the last SHIPPED_DAYS, by place id. */
+  /** The places that keep a roadmap: a space of theirs holds a type built on the roadmap item. Any other keeps plain lists, and is never read in epics. */
+  readonly roadmaps: ReadonlySet<string>;
+  /** Epics each place finished in the last SHIPPED_DAYS, by place id; the items of a place that keeps plain lists. */
   readonly shipped: ReadonlyMap<string, number>;
   readonly shelf: readonly ShelfRow[];
   /** The day each place's open work last changed, by place id. */
@@ -80,13 +82,13 @@ const STATE: Readonly<Record<string, SprintState>> = { 'in-progress': 'running',
 /** Every place's sprints, shipped epics, shelf, and last touch, for one reader. */
 export async function placeFacts(ctx: AppContext, p: Principal, places: readonly SchedulePlace[]): Promise<PlaceFacts> {
   const spaces = [...new Set(places.flatMap((x) => x.workspaces))];
-  if (!spaces.length) return { sprints: [], shipped: new Map(), shelf: [], touched: new Map() };
+  if (!spaces.length) return { sprints: [], roadmaps: new Set(), shipped: new Map(), shelf: [], touched: new Map() };
   const vis = visibleWhere(await reachOf(ctx, p), 3);
   const lane = laneOf(places);
   const head = 'from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.workspace_id = any($2::text[])';
   const args = [p.orgId, spaces, ...vis.params];
   type Base = Placed & { key: string; title: string; workspace: string };
-  const [plans, shipped, shelf, touched] = await Promise.all([
+  const [plans, shipped, shelf, touched, planned] = await Promise.all([
     ctx.dbRead.query<Base & { class: string; start: string | null; end: string | null; n: string | number; done: string | number }>(
       `select i.key, i.title, i.class, i.labels ->> 'start' as start, i.labels ->> 'end' as end, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope,
               (select count(*) from items x where x.plan_id = i.id) as n, (select count(*) from items x where x.plan_id = i.id and x.class = 'done') as done
@@ -96,7 +98,9 @@ export async function placeFacts(ctx: AppContext, p: Principal, places: readonly
     ),
     ctx.dbRead.query<Placed & { n: string | number }>(
       `select i.workspace_id, coalesce(i.scope, w.scope) as scope, count(*) as n
-         ${head} and k.root = 'roadmap-item' and i.parent_id is null and i.class = 'done' and i.state_since > now() - make_interval(days => ${SHIPPED_DAYS}) and ${vis.sql}
+         ${head} and i.class = 'done' and i.state_since > now() - make_interval(days => ${SHIPPED_DAYS}) and ${vis.sql}
+          and ((k.root = 'roadmap-item' and i.parent_id is null)
+            or (${WORK_ROOT} and not exists (select 1 from item_kinds r where r.workspace_id = i.workspace_id and r.root = 'roadmap-item') and not exists (select 1 from items c where c.parent_id = i.id)))
         group by 1, 2`,
       args,
     ),
@@ -113,7 +117,9 @@ export async function placeFacts(ctx: AppContext, p: Principal, places: readonly
          ${head} and i.class in ('not-started', 'in-progress') and ${vis.sql} group by 1, 2`,
       args,
     ),
+    ctx.dbRead.query<{ workspace_id: string }>("select distinct workspace_id from item_kinds where root = 'roadmap-item' and workspace_id = any($1::text[])", [spaces]),
   ]);
+  const plannedIn = new Set(planned.map((r) => r.workspace_id));
   const untilKeys = [...new Set(shelf.flatMap((r) => (r.until && KEY.test(r.until) ? [r.until] : [])))];
   const untilBy = new Map(
     untilKeys.length
@@ -137,6 +143,7 @@ export async function placeFacts(ctx: AppContext, p: Principal, places: readonly
       const at = lane(r);
       return { key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), ...(at ? { lane: at } : {}), state: STATE[r.class] ?? 'draft', ...(r.start ? { start: r.start } : {}), ...(r.end ? { end: r.end } : {}), items: Number(r.n), shipped: Number(r.done) };
     }),
+    roadmaps: new Set(places.filter((x) => x.workspaces.some((w) => plannedIn.has(w))).map((x) => x.id)),
     shipped: shippedBy,
     shelf: shelf.map((r) => {
       const at = lane(r);

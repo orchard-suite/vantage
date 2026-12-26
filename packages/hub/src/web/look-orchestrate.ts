@@ -68,7 +68,7 @@ a.oz-lv:hover{background:var(--hover)}
 .oz-el{display:grid;grid-template-columns:22px minmax(0,300px) minmax(120px,1fr) 170px;gap:4px 10px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
 .oz-el:first-of-type{border-top:0}
 .oz-el .nm{font-weight:500;overflow-wrap:anywhere;color:var(--ink)}
-.oz-el .nm small{display:block;color:var(--muted);font-size:12px;font-weight:400}
+.oz-el .nm small,.oz-il .nm small{display:block;color:var(--muted);font-size:12px;font-weight:400}
 .oz-el .w{grid-column:2/-1;font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 10px}
 .oz-el .w .hw{color:var(--ink2)}
 .oz-el .w .wait{color:var(--group-waiting)}
