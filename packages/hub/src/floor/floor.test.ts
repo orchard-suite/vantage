@@ -1,6 +1,8 @@
 /** The Floor (VAN-5017): runs read by where they stand, and a person's stop, resume, and steer, which the run hears on its next beat. */
 import { describe, expect, test } from 'bun:test';
-import { world } from '../testing.ts';
+import { settleModels, world } from '../testing.ts';
+import { scratchContext } from '../scratch.ts';
+import type { AppContext } from '../context.ts';
 import type { HttpError } from '../http.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -51,7 +53,12 @@ async function seeded() {
   const { me, other } = t.made;
   const agent = { id: t.made.agent };
   const run = (id: string): Principal => ({ ...me.principal, agent: { id: agent.id, label: 'shop on laptop-1' }, surface: 'mcp', run: id });
-  return { t, me, other, agent, run };
+  /** A beat once the worker folded the feed into each run's news (VANW-6389), as it does within a second. */
+  const heard = async (p: Principal, ctx: AppContext = t.ctx) => {
+    await settleModels(ctx);
+    return beat(ctx, p, undefined);
+  };
+  return { t, me, other, agent, run, heard };
 }
 
 const refusal = (p: Promise<unknown>): Promise<HttpError> => p.then(() => { throw new Error('not refused'); }, (e: unknown) => e as HttpError);
@@ -123,38 +130,43 @@ describe('the Floor reads runs by where they stand', () => {
 
 describe('a person stops, resumes, and steers a run, and the run hears it on its next beat', () => {
   test('stop fences the run; resume lifts the fence and tells it what to take back', async () => {
-    const { t, me, run } = await seeded();
+    const { t, me, run, heard } = await seeded();
     const a = run('run-a');
     await beat(t.ctx, a, undefined);
     await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
     await stopRun(t.ctx, me.principal, 'run-a');
-    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [], stopped: [{ item: 'AUTH-1', by: 'author' }] });
+    expect(await heard(a)).toEqual({ back: [], taken: [], stopped: [{ item: 'AUTH-1', by: 'author' }] });
     // Told once.
-    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [] });
+    expect(await heard(a)).toEqual({ back: [], taken: [] });
     expect((await refusal(claim(t.ctx, a, 'AUTH-1', undefined, 'c2'))).message).toContain('a person stopped your run on AUTH-1');
     expect((await refusal(stopRun(t.ctx, me.principal, 'run-a'))).message).toContain('holds no item now');
     expect(await resumeRun(t.ctx, me.principal, 'run-a')).toEqual({ items: ['AUTH-1'] });
-    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [], resumed: { by: 'author', items: ['AUTH-1'] } });
+    expect(await heard(a)).toEqual({ back: [], taken: [], resumed: { by: 'author', items: ['AUTH-1'] } });
     expect((await claim(t.ctx, a, 'AUTH-1', undefined, 'c3')).line).toContain('AUTH-1 is claimed by you');
     expect((await floorRuns(t.ctx, me.principal))[0]).toMatchObject({ state: 'working', stop: null });
   });
 
   test('a steer is a note on the item the run works, heard once on its next beat', async () => {
-    const { t, me, run } = await seeded();
+    const { t, me, run, heard } = await seeded();
     const a = run('run-a');
     await beat(t.ctx, a, undefined);
     await claim(t.ctx, a, 'AUTH-2', undefined, 'c1');
     expect((await steerRun(t.ctx, me.principal, 'run-a', 'Keep the old reads until the cache is warm.')).line).toBe('noted on AUTH-2, to run run-a');
-    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [], heard: [{ item: 'AUTH-2', by: 'author', text: 'Keep the old reads until the cache is warm.' }] });
-    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [] });
+    // The pass that follows the feed keeps the news as a row; the beat hands it back and it is told.
+    await settleModels(t.ctx);
+    const kept = () => t.ctx.db.query<{ kind: string }>("select kind from run_news where run = 'run-a'");
+    expect(await kept()).toEqual([{ kind: 'heard' }]);
+    expect(await heard(a)).toEqual({ back: [], taken: [], heard: [{ item: 'AUTH-2', by: 'author', text: 'Keep the old reads until the cache is warm.' }] });
+    expect(await kept()).toEqual([]);
+    expect(await heard(a)).toEqual({ back: [], taken: [] });
     // Another agent steers it with a note to it; a plain note from an agent, and the run's own notes, are not steers.
     const chief = run('run-chief');
     // A note to `run` reaches the run whose claim holds, though no runtime reports it at work.
     expect((await note(t.ctx, chief, 'AUTH-2', 'The owner moved the launch up: ship the read path first.', 'n1', undefined, 'run')).line).toBe('noted on AUTH-2, to run run-a');
     await note(t.ctx, chief, 'AUTH-2', 'A finding for whoever reads this later.', 'n2');
     await note(t.ctx, a, 'AUTH-2', 'Where I stopped.', 'n3', undefined, 'run');
-    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [], heard: [{ item: 'AUTH-2', by: 'author', text: 'The owner moved the launch up: ship the read path first.' }] });
-    expect(await beat(t.ctx, a, undefined)).toEqual({ back: [], taken: [] });
+    expect(await heard(a)).toEqual({ back: [], taken: [], heard: [{ item: 'AUTH-2', by: 'author', text: 'The owner moved the launch up: ship the read path first.' }] });
+    expect(await heard(a)).toEqual({ back: [], taken: [] });
     // With no run on the item, the note waits for the next round.
     expect((await note(t.ctx, chief, 'AUTH-3', 'Start from the cache key.', 'n4', undefined, 'run')).line).toBe('noted on AUTH-3, for the next round');
   });
@@ -173,5 +185,31 @@ describe('a person stops, resumes, and steers a run, and the run hears it on its
     expect((await post('stop')).body).toEqual({ stopped: ['AUTH-1'] });
     expect((await post('resume')).body).toEqual({ items: ['AUTH-1'] });
     expect((await post('steer', { text: '' })).status).toBe(400);
+  });
+
+  test('a beat of a live session is one statement, a claim past half its time is renewed, and a restart between two beats loses nothing: the news waits in its row', async () => {
+    const { t, me, run, heard } = await seeded();
+    const a = run('run-a');
+    await beat(t.ctx, a, undefined);
+    await claim(t.ctx, a, 'AUTH-1', undefined, 'c1');
+    let sent = 0;
+    const counted: AppContext = { ...t.ctx, db: new Proxy(t.ctx.db, { get: (db, k) => (k === 'query' ? (text: string, params?: readonly unknown[]) => (sent++, db.query(text, params)) : Reflect.get(db, k)) }) };
+    for (const _ of [1, 2]) {
+      sent = 0;
+      expect(await beat(counted, a, undefined)).toEqual({ back: [], taken: [] });
+      expect(sent).toBe(1);
+    }
+    // A claim past half its time takes a second statement, which renews it.
+    await t.ctx.db.query("update item_rows set claim_until = now() + interval '5 minutes' where key = 'AUTH-1'");
+    sent = 0;
+    await beat(counted, a, undefined);
+    expect(sent).toBe(2);
+    expect((await t.ctx.db.query<{ renewed: boolean }>("select claim_until > now() + interval '19 minutes' as renewed from item_rows where key = 'AUTH-1'"))[0]?.renewed).toBe(true);
+    // The hub restarts between the note and the beat: a new process on the same database hands the news back once.
+    await steerRun(t.ctx, me.principal, 'run-a', 'Ship the read path first.');
+    await settleModels(t.ctx);
+    const after = await scratchContext({ db: t.ctx.db });
+    expect(await heard(a, after)).toEqual({ back: [], taken: [], heard: [{ item: 'AUTH-1', by: 'author', text: 'Ship the read path first.' }] });
+    expect(await heard(a, after)).toEqual({ back: [], taken: [] });
   });
 });

@@ -26,7 +26,7 @@ import { kindById } from './kinds.ts';
 import { actorOf } from './write.ts';
 import { noticeUnfinished } from './notify-items.ts';
 import { moversOf } from './movers.ts';
-import { newsOf, type RunNews } from '../floor/news.ts';
+import { newsFrom, TOLD_SQL, type RunNews, type ToldRow } from '../floor/news.ts';
 import { itemTransaction } from './feed.ts';
 import { WAITS } from './facts.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
@@ -127,27 +127,31 @@ export interface BeatAnswer extends Partial<RunNews> {
 export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | undefined, seat?: Seat): Promise<BeatAnswer> {
   if (!p.agent) throw new HttpError(403, 'only an agent beats; its run is the session its bridge keeps');
   const run = runOf(p);
-  const row = await maybe<{ was: string | null; sat: string | null; kept: number }>(
+  // One statement (VANW-6389): the run's row, whether it had ended, its kept news handed back and deleted, and whether a claim of its own is past half its time.
+  const row = await maybe<{ was: string | null; sat: string | null; kept: number; renew: boolean; news: ToldRow[] }>(
     ctx.db,
     `with old as (select ended, coalesce(seat ->> 'thread', seat ->> 'session') as sat from runs where org_id = $1 and id = $2),
-          kept as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, seen_at, beats, facts, seat, background) values ($1, $2, $3, $5, now(), now(), 0, now(), true, $4::jsonb, $6::jsonb, $7)
-                     on conflict (org_id, id) do update set seen_at = now(), beats = true, facts = coalesce(excluded.facts, runs.facts), seat = coalesce(excluded.seat, runs.seat), agent_id = coalesce(runs.agent_id, excluded.agent_id),
+          kept as (insert into runs (org_id, id, user_id, agent_id, started_at, last_at, events, seen_at, told_at, beats, facts, seat, background) values ($1, $2, $3, $5, now(), now(), 0, now(), now(), true, $4::jsonb, $6::jsonb, $7)
+                     on conflict (org_id, id) do update set seen_at = now(), told_at = now(), beats = true, facts = coalesce(excluded.facts, runs.facts), seat = coalesce(excluded.seat, runs.seat), agent_id = coalesce(runs.agent_id, excluded.agent_id),
                        background = coalesce(runs.background, excluded.background), ended = null, ended_at = null
-                     where runs.user_id is not distinct from excluded.user_id returning 1)
-     select (select ended from old) as was, (select sat from old) as sat, (select count(*)::int from kept) as kept`,
-    [p.orgId, run, p.userId, facts ? JSON.stringify(facts) : null, p.agent.id, seat ? JSON.stringify(seat) : null, backgroundOf(p)],
+                     where runs.user_id is not distinct from excluded.user_id returning 1),
+          told as (delete from run_news where org_id = $1 and run = $2 and exists (select 1 from kept) returning *)
+     select (select ended from old) as was, (select sat from old) as sat, (select count(*)::int from kept) as kept,
+            exists (select 1 from item_rows where org_id = $1 and claim_run = $2 and discarded is null and claim_user = $3 and claim_until > now() and claim_until < now() + make_interval(mins => $8)) as renew,
+            ${TOLD_SQL('told')} as news`,
+    [p.orgId, run, p.userId, facts ? JSON.stringify(facts) : null, p.agent.id, seat ? JSON.stringify(seat) : null, backgroundOf(p), CLAIM_MINUTES / 2],
   );
   if (!row?.kept) return { back: [], taken: [] };
   const back: string[] = [];
   const taken: { item: string; by: string }[] = [];
   // Its own live claims, renewed in their rows once half of each has run, as a call on the item renews it; nothing is appended (VAN-3121).
-  await beatClaims(ctx.db, { orgId: p.orgId, userId: p.userId, run, minutes: CLAIM_MINUTES, within: CLAIM_MINUTES / 2 });
+  if (row.renew) await beatClaims(ctx.db, { orgId: p.orgId, userId: p.userId, run, minutes: CLAIM_MINUTES, within: CLAIM_MINUTES / 2 });
   // A beat proves the session lives: one lost, or one whose process closed and came back under the same run (a resumed session), is at work again.
   if (row.was) await takeBack(ctx, p, run, back, taken);
   // The session a host opened for a Start shows up: its run holds the item from now (VAN-5085).
   const sat = seat?.thread ?? seat?.session;
   if (sat && sat !== row.sat) await claimStarted(ctx, p.orgId, sat);
-  const news = await newsOf(ctx.db, p.orgId, run);
+  const news = newsFrom(row.news);
   return { back, taken, ...(news.heard.length ? { heard: news.heard } : {}), ...(news.done.length ? { done: news.done } : {}), ...(news.stopped.length ? { stopped: news.stopped } : {}), ...(news.resumed ? { resumed: news.resumed } : {}) };
 }
 
