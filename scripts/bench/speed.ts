@@ -73,6 +73,9 @@ import { connectPostgres } from '../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../packages/hub/src/log.ts';
 import { CATCH_UP_MS, lags, type Lag } from '../../packages/hub/src/models/model.ts';
 import { MODELS } from '../../packages/hub/src/models/models.ts';
+import { readMigrations } from '../../packages/hub/src/db/migrate.ts';
+import { ASKS_MARK, RULES_VERSION } from '../../packages/hub/src/tracking/ask-settle.ts';
+import { feedBound } from '../../packages/hub/src/tracking/feed.ts';
 import { factsWaiting } from '../../packages/hub/src/tracking/item-facts.ts';
 import type { Db } from '../../packages/hub/src/db/db.ts';
 import { DEPLOYED } from '../../packages/hub/src/web/surface-budgets.ts';
@@ -108,6 +111,8 @@ const FILES = join(DIR, 'files');
 const KEPT = `vantage_speed_kept_${TIER}`;
 const FILES_KEPT = join(DIR, `files-kept-${TIER}`);
 const BUILT = join(DIR, `built-${TIER}.json`);
+/** The stamp of the kept hub the run's copy was made from, while that copy is untouched. */
+const FRESH = join(DIR, `fresh-${TIER}.json`);
 /** The deployed shape (deploy/helm/vantage/values.yaml): two web processes and a worker, each with its share of the database's connections (db/shares.ts), on a database of the busiest hub's cores. */
 const ENV = { AUTH_MODE: 'proxy', LOG_LEVEL: 'warn', DB_CORES: String(DEPLOYED.dbCores), DB_PROCESSES: `web=${DEPLOYED.webs},worker=1` };
 /** Building and ripening the kept hub is not measured: the hub sizes its pools for this machine's cores, so setup runs as fast as it can. */
@@ -154,11 +159,13 @@ const stopAll = async (): Promise<void> => {
  */
 async function postgres(): Promise<string> {
   mkdirSync(DIR, { recursive: true });
-  const have = Number(spawnSync('docker', ['info', '--format', '{{.NCPU}}'], { encoding: 'utf8' }).stdout?.trim() || 0);
-  if (have < DEPLOYED.dbCores) throw new Error(`Docker has ${have} cores and the busiest hub's database ${DEPLOYED.dbCores}; give Docker at least ${DEPLOYED.dbCores}`);
   const port = await freePort();
   const run = spawnSync('docker', ['run', '-d', '--rm', '--name', CONTAINER, '--cpus', String(DEPLOYED.dbCores), '-p', `127.0.0.1:${port}:5432`, '-v', `${CONTAINER}:/var/lib/postgresql/data`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '--shm-size=1g', IMAGE, '-c', 'max_connections=200', '-c', 'shared_buffers=1GB', '-c', 'jit=off', '-c', 'shared_preload_libraries=pg_stat_statements', '-c', 'pg_stat_statements.track=top'], { encoding: 'utf8' });
-  if (run.status !== 0) throw new Error(/already in use/.test(run.stderr) ? 'another speed run is working on this machine; wait for it to end' : `Postgres did not start; is Docker running?\n${run.stderr || run.error}`);
+  if (run.status !== 0) {
+    const cores = /only ([\d.]+) CPUs available/.exec(run.stderr)?.[1];
+    if (cores) throw new Error(`Docker has ${Number(cores)} cores and the busiest hub's database ${DEPLOYED.dbCores}; give Docker at least ${DEPLOYED.dbCores}`);
+    throw new Error(/already in use/.test(run.stderr) ? 'another speed run is working on this machine; wait for it to end' : `Postgres did not start; is Docker running?\n${run.stderr || run.error}`);
+  }
   container = run.stdout.trim();
   const url = `postgres://postgres@127.0.0.1:${port}/postgres`;
   for (let i = 0; ; i++) {
@@ -221,31 +228,78 @@ async function build(server: string, shape: Shape, key: string, scale: number): 
   return kept;
 }
 
-/** Whether this Postgres still holds the kept hub: its volume may have been removed since. */
-async function holds(server: string): Promise<boolean> {
+/** Whether this Postgres holds a database of this name: the kept hub's volume may have been removed since. */
+async function holds(server: string, name: string): Promise<boolean> {
   const admin = connectPostgres(server, silentLogger, { max: 1 });
-  const rows = await admin.query<{ n: number }>('select count(*)::int as n from pg_database where datname = $1', [KEPT]);
+  const rows = await admin.query<{ n: number }>('select count(*)::int as n from pg_database where datname = $1', [name]);
   await admin.close();
   return rows[0]!.n > 0;
 }
 
+/** Where the kept hub stands against this code: what of it a start of the hub would still bring up to date. */
+interface Ripeness {
+  /** Migrations this code has that the kept hub has not run. */
+  readonly migrations: number;
+  /** Whether every read model is built at this code's version. */
+  readonly built: boolean;
+  /** Positions the read models have not folded, once built. */
+  readonly behind: number;
+  /** Positions the question pass has not settled by this code's rules, or the whole feed when it keeps others. */
+  readonly asks: number;
+  /** Facts marks left to work out. */
+  readonly waiting: number;
+  /** The end of the feed. */
+  readonly bound: number;
+}
+
+const ripe = (r: Ripeness): boolean => r.migrations === 0 && r.built && r.behind === 0 && r.asks === 0 && r.waiting === 0;
+
+async function ripeness(db: Db): Promise<Ripeness> {
+  const ran = new Set((await db.query<{ name: string }>('select name from schema_migrations')).map((r) => r.name));
+  const marks = new Map((await db.query<{ name: string; version: number; position: string }>('select name, version, position from feed_bookmarks')).map((r) => [r.name, { version: Number(r.version), position: Number(r.position) }]));
+  const bound = await feedBound(db);
+  const built = MODELS.every((m) => marks.get(m.name)?.version === m.version);
+  const asks = marks.get(ASKS_MARK);
+  return {
+    migrations: readMigrations().filter((m) => !ran.has(m.name)).length,
+    built,
+    behind: built ? (await lags(db, MODELS)).reduce((sum, l) => sum + l.behind, 0) : 0,
+    asks: asks?.version === RULES_VERSION ? Math.max(0, bound - asks.position) : bound,
+    waiting: built ? (await factsWaiting(db)).marks : 0,
+    bound,
+  };
+}
+
 /**
- * Brings the kept hub to this code: its migrations run, and every read model
- * is built at its version and caught up with the feed, with no facts left to
- * work out. A run copies it, so no run measures a model's first build. When
- * the kept hub is already there, this costs one start of the hub.
+ * Brings the kept hub to this code: its migrations run, every read model is
+ * built at its version, and every follower of the feed has read it to the
+ * end, with no facts left to work out. The question pass is a follower that
+ * writes (ask-settle.ts): left behind, each start settles a share of it,
+ * tells a few hundred people, and leaves the read models that much to fold
+ * again, and the run's copy would settle the rest while it measures. A run
+ * copies the kept hub, so no run measures a model's first build or a
+ * follower's catch-up. A kept hub already there costs one look and no
+ * start: the run's own hub runs what a release adds after its migrations,
+ * and waits for what that moves. Else it starts the hub and waits; the
+ * question pass's bookmark moves once what it read is settled, and its own
+ * tells move the feed past it, so the hub is caught up when two looks a
+ * second apart find it ripe at the same end of the feed.
  */
 async function ripen(server: string): Promise<void> {
+  const kept = Object.assign(new URL(server), { pathname: `/${KEPT}` }).toString();
+  const first = connectPostgres(kept, silentLogger, { max: 1 });
+  const now = await ripeness(first).finally(() => first.close());
+  if (ripe(now)) return;
   const hub = await startHub(server, SETUP, undefined, { webs: 2, database: KEPT, files: FILES_KEPT });
+  hubs.push(hub);
   const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
   try {
+    let still: number | undefined;
     for (let n = 0; ; n++) {
-      const marks = new Map((await db.query<{ name: string; version: number }>('select name, version from feed_bookmarks')).map((r) => [r.name, Number(r.version)]));
-      const built = MODELS.every((m) => marks.get(m.name) === m.version);
-      const behind = built ? (await lags(db, MODELS)).reduce((sum, l) => sum + l.behind, 0) : undefined;
-      const waiting = built ? (await factsWaiting(db)).marks : undefined;
-      if (behind === 0 && waiting === 0) return;
-      if (n % 30 === 0) log(built ? `kept: read models ${behind} positions behind, ${waiting} facts marks waiting` : 'kept: building the read models this code keeps');
+      const r = await ripeness(db);
+      if (ripe(r) && still === r.bound) return;
+      still = ripe(r) ? r.bound : undefined;
+      if (!ripe(r) && n % 30 === 0) log(r.built ? `kept: read models ${r.behind} positions behind, the question pass ${r.asks}, ${r.waiting} facts marks waiting` : 'kept: building the read models this code keeps');
       await Bun.sleep(1_000);
     }
   } finally {
@@ -254,20 +308,55 @@ async function ripen(server: string): Promise<void> {
   }
 }
 
-/** Puts the run's hub back to the kept one, rows and files. */
+/**
+ * What the kept hub is, as one line: what it was built from, the
+ * migrations it ran, and where each follower of the feed stands at its
+ * version. A start of the hub on it, a model built again, or a new fill
+ * moves it.
+ */
+async function stampOf(server: string, key: string): Promise<string> {
+  const db = connectPostgres(Object.assign(new URL(server), { pathname: `/${KEPT}` }).toString(), silentLogger, { max: 1 });
+  try {
+    const [row] = await db.query<{ s: string }>("select (select count(*) from schema_migrations) || ':' || coalesce((select string_agg(name || '@' || version || '@' || position, ',' order by name) from feed_bookmarks), '') as s");
+    return `${key}:${row!.s}`;
+  } finally {
+    await db.close();
+  }
+}
+
+/**
+ * Makes the next run's copy once this run's hub stopped, after its results
+ * are out, and stamps it with the kept hub it was copied from. The next
+ * run takes it as it stands while the kept hub still matches the stamp;
+ * it removes the stamp before its hub writes, so a run stopped midway
+ * leaves the next to copy again.
+ */
+async function ahead(server: string, stamp: string): Promise<void> {
+  const started = performance.now();
+  await fresh(server);
+  writeFileSync(FRESH, stamp);
+  log(`fresh: the next run's copy of the kept hub made in ${((performance.now() - started) / 1000).toFixed(1)} s`);
+}
+
+/**
+ * Puts the run's hub back to the kept one, rows and files. The files are
+ * thousands of small ones and a run writes few, so they are synced: only
+ * what the last run wrote or removed is put back, beside the copy of the
+ * rows.
+ */
 async function fresh(server: string): Promise<void> {
+  const files = Bun.spawn(['rsync', '-a', '--delete', `${FILES_KEPT}/`, `${FILES}/`], { stdout: 'ignore', stderr: 'pipe' });
   const admin = connectPostgres(server, silentLogger, { max: 1 });
   await admin.exec(`drop database if exists ${RUN} with (force)`);
   // A stopped hub's sessions end a moment after its processes do, and a template copy refuses while one is left.
   await admin.query('select pg_terminate_backend(pid, 10000) from pg_stat_activity where datname = $1', [KEPT]);
   room(await sizeOf(admin, KEPT), 'A fresh copy of the kept hub');
-  await admin.exec(`create database ${RUN} template ${KEPT}`);
+  await admin.exec(`create database ${RUN} template ${KEPT} strategy file_copy`);
   await admin.close();
   const run = connectPostgres(Object.assign(new URL(server), { pathname: `/${RUN}` }).toString(), silentLogger, { max: 1 });
   await run.exec('create extension if not exists pg_stat_statements');
   await run.close();
-  rmSync(FILES, { recursive: true, force: true });
-  cpSync(FILES_KEPT, FILES, { recursive: true });
+  if ((await files.exited) !== 0) throw new Error(`the kept hub's files did not sync to the run's: ${await new Response(files.stderr).text()}`);
 }
 
 /** How many times the shape a tier fills (VAN-0016). */
@@ -320,9 +409,12 @@ async function main(): Promise<number> {
   const key = createHash('sha256').update(`${scale}\n${shapeText}`).digest('hex');
   const server = await postgres();
   const was = existsSync(BUILT) ? (JSON.parse(readFileSync(BUILT, 'utf8')) as Kept) : undefined;
-  const kept = was?.key === key && existsSync(FILES_KEPT) && (await holds(server)) ? was : await build(server, shape, key, scale);
+  const kept = was?.key === key && existsSync(FILES_KEPT) && (await holds(server, KEPT)) ? was : await build(server, shape, key, scale);
   await ripen(server);
-  await fresh(server);
+  const stamp = await stampOf(server, kept.key);
+  const ready = existsSync(FRESH) && readFileSync(FRESH, 'utf8') === stamp && (await holds(server, RUN));
+  rmSync(FRESH, { force: true });
+  if (!ready) await fresh(server);
 
   const outsidePort = await freePort();
   const outside = `http://127.0.0.1:${outsidePort}`;
@@ -381,6 +473,7 @@ async function main(): Promise<number> {
     const behind = (await lagging(straight).catch(() => [])).filter((l) => l.seconds * 1000 > CATCH_UP_MS);
     log(behind.length ? `read models behind at the end: ${behind.map((l) => `${l.model} ${Math.round(l.seconds)} s`).join(', ')}; a page read after a save waited up to ${CATCH_UP_MS / 1000} s for them, so these times are not the pages' own` : 'read models: every one kept up to the end');
     await hub.stop();
+    await ahead(server, stamp).catch((err: Error) => log(`fresh: the next run's copy was not made, so it makes its own: ${err.message}`));
   }
 }
 

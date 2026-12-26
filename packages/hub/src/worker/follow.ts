@@ -144,17 +144,12 @@ export function followers(ctx: AppContext, clock: Clock, log: Logger, named: Nam
     failed: failed('asks.pass.failed'),
     run: async () => {
       let settled: Settled | undefined;
-      let more = false;
       if (clock.now() - lastWhole >= ASKS_WHOLE_MS) {
         lastWhole = clock.now();
         settled = await named('asks', () => settleAsks(ctx));
-      } else {
-        const r = await named('asks', () => settleMoved(ctx));
-        settled = r?.settled;
-        more = r?.more ?? false;
-      }
+      } else settled = await named('asks', () => settleMoved(ctx));
       if (settled && Object.values(settled).some((v) => v.acted || v.told)) log.info('asks.settled', { asks: settledText(settled) });
-      return more ? clock.now() : lastWhole + ASKS_WHOLE_MS;
+      return lastWhole + ASKS_WHOLE_MS;
     },
   });
   const health: Pass = new Pass({
