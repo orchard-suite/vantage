@@ -52,6 +52,13 @@ export async function setTurn(ctx: AppContext, p: Principal, run: string, turn: 
   return { turn: row.turn };
 }
 
+/** A turn that ended with background work of its own still running: whose turn it is stays the agent's, and it lets go of what it waits on all the same, for that work may outlast the wait. */
+export async function pauseTurn(ctx: AppContext, p: Principal, run: string): Promise<{ readonly turn: Turn | null }> {
+  const row = await maybe<{ turn: Turn | null }>(ctx.db, 'select turn from runs where org_id = $1 and id = $2 and user_id = $3', [p.orgId, run, p.userId]);
+  if (row) await letGoWaiting(ctx, p.orgId, run);
+  return { turn: row?.turn ?? null };
+}
+
 /** A run whose turn ended lets go of each item it is the waiter of, then the wake pass runs: a wait that ended while the turn still ran wakes it now. */
 async function letGoWaiting(ctx: AppContext, orgId: string, run: string): Promise<void> {
   const rows = await ctx.db.query<{ id: string }>("select id from items where org_id = $1 and claim_run = $2 and claim_until > now() and waiter ->> 'run' = $2 and class not in ('done', 'parked') order by key", [orgId, run]);

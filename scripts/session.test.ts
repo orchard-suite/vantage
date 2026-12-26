@@ -338,15 +338,16 @@ describe("a session's hooks", () => {
     }
   });
 
-  test('a session paused on its own background work is not ending', async () => {
+  test('a session paused on its own background work is not ending: it says only that it paused, so the hub can wake it', async () => {
     const m = machine();
     await m.hook('start', { session_id: 'session-1', source: 'startup' });
     await helper(m);
     const from = calls.length;
     await m.hook('stop', { session_id: 'session-1', background_tasks: [{ id: 'b1' }] });
-    // Another test's shipper may still send for its own process; nothing goes for this one's key.
+    // Another test's shipper may still send for its own process: only this one's key counts.
     const key = m.file('key')!;
-    expect(calls.slice(from).filter((c) => JSON.stringify(c.headers).includes(key))).toEqual([]);
+    expect(calls.slice(from).filter((c) => JSON.stringify(c.headers).includes(key))).toMatchObject([{ path: '/api/v1/session/turn', body: { turn: 'paused' } }]);
+    expect(m.file('turn')).not.toBe('person');
   });
 
   test('the token vantage login saved speaks for the session on its own hub, with the key beside it so the hub ties the connection', async () => {

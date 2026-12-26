@@ -331,9 +331,12 @@ case "$cmd" in
   stop)
     input="$(tr -d '\n\r')"
     pulse
-    # A session paused on its own background work or wake-up is not ending.
-    printf '%s' "$input" | sh "$here/paused.sh" && exit 0
     [ -s "$dir/run" ] || exit 0
+    # A session paused on its own background work or wake-up is not ending: the hub only lets go of what it waits on, so a wake reaches it.
+    if printf '%s' "$input" | sh "$here/paused.sh"; then
+      post turn '{"turn":"paused"}' 10 >/dev/null
+      exit 0
+    fi
     # A finish that keeps the conversation open says so, and whether a hook sent this turn back already.
     keep=false
     again=false

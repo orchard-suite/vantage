@@ -12,7 +12,7 @@ import { answerQuestion, ask } from './questions.ts';
 import { link, put, release } from './write.ts';
 import { claim } from './work.ts';
 import { beat, endRun } from './liveness.ts';
-import { setTurn } from './rest.ts';
+import { pauseTurn, setTurn } from './rest.ts';
 import { moversOf } from './movers.ts';
 import { wakesThing } from './wakes-text.ts';
 import { listenerBeat, wakePass } from './wake.ts';
@@ -182,7 +182,9 @@ describe('a wake names the session that waited', () => {
     await w.approved();
     const item = async () => (await findItem(w.t.ctx, w.ada.principal, key)).item;
     expect((await item()).resume).toBeNull();
-    await setTurn(w.t.ctx, w.a, 'run-a', 'person');
+    // A turn that leaves work of its own running ends its hold the same way.
+    await setTurn(w.t.ctx, w.a, 'run-a', 'agent');
+    expect(await pauseTurn(w.t.ctx, w.a, 'run-a')).toEqual({ turn: 'agent' });
     expect((await item()).resume).toMatchObject({ run: 'run-a', woke: true });
   });
 
