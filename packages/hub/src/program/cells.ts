@@ -33,13 +33,14 @@ import { LINES_UP } from '../tracking/kinds.ts';
 import { RISKS, REQUESTS, type RequestRow, type RiskRow } from '../tracking/risk.ts';
 import { cellRead, compareKeys, keySql, orderSql, ownLabel, pagesIn, scopeSetOf, type PartSpec, type ScopeSet, type SetPage, type SetRead } from '../tracking/scope-set.ts';
 import { INSIGHTS, type InsightRow } from '../insights/insight.ts';
+import { LINEUP_KINDS, workLineups } from './lineups.ts';
 import { LEAD_DAYS } from '../web/room-words.ts';
 import { AGING, ASKS, BASIC, line, OPEN, ORPHANS, OVERDUE, OVERRUNS, PROPOSALS, ROADMAP_ORDER, ROOT, STRAY, UNPROVEN, WAITS, WORK } from './parts.ts';
 import type { ClosingLag, ProgramFacts, RoadmapHorizon } from './facts.ts';
 
 export const CELLS_MODEL = 'program-cells';
 /** The shape of the kept rows; a change works every space out again. */
-const CELLS_VERSION = 1;
+const CELLS_VERSION = 2;
 /** The most rows a part keeps for one space, the most a page shows. */
 export const CELL_ROWS = 20;
 /** Marks the cells pass reads at once. */
@@ -68,6 +69,8 @@ interface CellData {
   /** Each agent's live claims, by the agent's id. */
   claimed?: Record<string, string[]>;
   delegated?: number;
+  /** The kinds of its roadmap items that line up, whose lineups it reads (lineups.ts). */
+  lines?: string[];
 }
 
 /** The scope reads a space's items can count under: every scope and program of the organization, whole and its own work. */
@@ -114,6 +117,7 @@ async function cellsOf(db: Db, r: SetRead, today: string): Promise<Map<string, C
   for (const [top, rows] of await byTop<{ top: string; agent: string; keys: string[] }>(db, r, `select tops.top, i.claim_agent as agent, array_agg(i.key order by i.key) as keys from ${r.items('claimed')} and ${OPEN} and i.claim_agent is not null and i.claim_until > now() group by 1, 2`))
     cell(top).claimed = Object.fromEntries(rows.map((x) => [x.agent, x.keys]));
   for (const [top, [x]] of await byTop<{ top: string; n: number }>(db, r, `select tops.top, count(*)::int as n from ${r.items('delegated')} and ${OPEN} and i.delegated_by is not null group by 1`)) if (x) cell(top).delegated = Number(x.n);
+  for (const [top, rows] of await byTop<{ top: string; id: string }>(db, r, `select distinct tops.top, i.kind_id as id from ${r.items('roadmap')} and ${LINES_UP} order by 1, 2`)) cell(top).lines = rows.map((x) => x.id);
   return out;
 }
 
@@ -147,10 +151,11 @@ async function workSpaces(tx: Db, spaces: readonly { readonly workspace_id: stri
 
 /** Works out the marked spaces, every one with `all` and else a batch, and every space worked out for an earlier day; answers whether more marks wait. */
 async function workMarked(tx: Db, today: string, all: boolean): Promise<{ readonly spaces: number; readonly more: boolean }> {
-  const marks = await tx.query<{ id: string; workspace_id: string; org_id: string }>(`select id::text, workspace_id, org_id from program_cell_marks order by id${all ? '' : ` limit ${MARKS}`}`);
+  const marks = await tx.query<{ id: string; workspace_id: string | null; kind_id: string | null; org_id: string }>(`select id::text, workspace_id, kind_id, org_id from program_cell_marks order by id${all ? '' : ` limit ${MARKS}`}`);
   const old = await tx.query<{ workspace_id: string; org_id: string }>('select workspace_id, org_id from program_cell_spaces where day < $1::date', [today]);
-  const spaces = [...marks, ...old];
+  const spaces = [...marks.flatMap((m) => (m.workspace_id ? [{ workspace_id: m.workspace_id, org_id: m.org_id }] : [])), ...old];
   await workSpaces(tx, spaces, today);
+  await workLineups(tx, marks.flatMap((m) => (m.kind_id ? [{ kind_id: m.kind_id, org_id: m.org_id }] : [])));
   if (marks.length) await tx.query('delete from program_cell_marks where id <= $1::bigint', [marks[marks.length - 1]!.id]);
   return { spaces: new Set(spaces.map((s) => s.workspace_id)).size, more: !all && marks.length === MARKS };
 }
@@ -168,8 +173,10 @@ export const programCells: Model = {
     await tx.query('delete from program_cells');
     await tx.query('delete from program_cell_spaces');
     await tx.query('delete from program_cell_marks');
+    await tx.query('delete from program_lineups');
     await workSpaces(tx, await tx.query<{ workspace_id: string; org_id: string }>('select id as workspace_id, org_id from workspaces order by id'), dayOf());
-    await tx.exec('analyze program_cells; analyze program_cell_spaces');
+    await workLineups(tx, await tx.query<{ kind_id: string; org_id: string }>(LINEUP_KINDS));
+    await tx.exec('analyze program_cells; analyze program_cell_spaces; analyze program_lineups');
   },
 };
 
@@ -192,6 +199,8 @@ export type KeptParts = Pick<ProgramFacts, 'stray' | 'roadmap' | 'waits' | 'over
   /** Each agent's live claims, by the agent's id, the most first. */
   readonly claimed: readonly { readonly agent: string; readonly keys: readonly string[] }[];
   readonly delegated: number;
+  /** The kinds whose lineups the scope reads. */
+  readonly lines: readonly string[];
 };
 
 /** The middle of some numbers, as `percentile_cont(0.5)` reads it. */
@@ -255,6 +264,7 @@ function partsOf(cells: readonly CellData[], today: string, limit: number): Kept
     insights: shown<InsightRow>(INSIGHTS, page('insights'), today),
     claimed,
     delegated: cells.reduce((n, c) => n + (c.delegated ?? 0), 0),
+    lines: [...new Set(cells.flatMap((c) => c.lines ?? []))].sort(),
     pulse: { shipped: sum('shipped'), filed: sum('filed'), closed: sum('closed'), acted: sum('acted'), ...(leads.length ? { lead: Math.round((median(leads) / 86_400) * 10) / 10 } : {}) },
   };
 }
@@ -274,10 +284,13 @@ export async function keptParts(ctx: AppContext, p: Principal, w: SetRead, today
   // A manager and a steward read goals past their spaces (access.ts): only where there are such goals is the read made live.
   const vis = r.manages || r.stewards?.length ? visibleWhere(r, 6) : undefined;
   const goals = vis ? `exists (select 1 from items i where i.org_id = $1 and i.kind_id = any(array(select gk.id from item_kinds gk where gk.org_id = $1 and gk.root = 'goal')) and i.workspace_id <> all($2::text[]) and ${vis.sql})` : 'false';
+  // Each space past theirs is one probe of the subject's index: a scan of every row that names them reads the whole table once the plan is generic.
   const [gate] = await ctx.dbRead.query<{ kept: boolean; stale: boolean; past: boolean }>(
     `select ${keptSql({ name: CELLS_MODEL, version: CELLS_VERSION })} as kept,
        exists (select 1 from program_cell_spaces s where s.workspace_id = any($2::text[]) and s.day <> $3::date) as stale,
-       exists (select 1 from item_named n join items i on i.id = n.item_id where ((n.subject_kind = 'user' and n.subject_id = $4) or (n.subject_kind = 'team' and n.subject_id = any($5::text[]))) and i.org_id = $1 and i.workspace_id <> all($2::text[]) and ${openToNamed('i.workspace_id')}) or ${goals} as past`,
+       exists (select 1 from workspaces nw where nw.org_id = $1 and nw.id <> all($2::text[]) and ${openToNamed('nw.id')}
+         and (exists (select 1 from item_named n where n.subject_kind = 'user' and n.subject_id = $4 and n.workspace_id = nw.id)
+           or exists (select 1 from item_named n where n.subject_kind = 'team' and n.subject_id = any($5::text[]) and n.workspace_id = nw.id))) or ${goals} as past`,
     [w.orgId, spaces, today, r.userId, [...r.teamIds], ...(vis?.params ?? [])],
   );
   if (!gate?.kept || gate.stale || gate.past) return undefined;

@@ -161,8 +161,9 @@ const READS = `select distinct i.id as item_id, r.thing, r.ref from items i cros
  * each item's facts, the parts it is a candidate of, the items above it,
  * and what it reads, each changed only where it moved; an item gone or
  * discarded loses its rows. It marks the spaces the program read keeps
- * (program/cells.ts) that each item was in, is in, and sits under, read
- * before the statement moved them.
+ * (program/cells.ts) that each item was in, is in, and sits under, and the
+ * kind of each top it was and is under, whose lineup it keeps, read before
+ * the statement moved them.
  */
 const workOutSql = (by: Writer): string => {
   const guard = by === 'pass' ? '<=' : '<';
@@ -191,6 +192,9 @@ const workOutSql = (by: Writer): string => {
         union select f.workspace_id, f.org_id from fresh f where f.item_id in (select item_id from w)
         union select u.workspace_id, u.org_id from above a join items u on u.id = a.above_id
       ) x where x.ws is not null),
+    lineups as (insert into program_cell_marks (kind_id, org_id) select distinct u.kind_id, u.org_id from item_rows u join item_kinds uk on uk.id = u.kind_id
+      where u.parent_id is null and uk.root = 'roadmap-item' and (u.id in (select item_id from w union select item_id from gone)
+        or u.id in (select o.above_id from item_above o where o.item_id in (select item_id from w union select item_id from gone)) or u.id in (select above_id from above))),
     reads as (${READS}),
     reads_out as (delete from item_fact_reads r where r.item_id in (select item_id from gone) or (r.item_id in (select item_id from w) and not exists (select 1 from reads x where x.item_id = r.item_id and x.thing = r.thing and x.ref = r.ref))),
     reads_in as (insert into item_fact_reads (item_id, thing, ref) select item_id, thing, ref from reads on conflict do nothing)

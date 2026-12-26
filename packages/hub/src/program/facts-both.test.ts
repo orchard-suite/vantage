@@ -67,9 +67,16 @@ test('the parts the worker keeps for each space answer as the live read does, me
   expect(cells).toBeGreaterThan(0);
   expect(await read()).toEqual(await live());
   await put(t.ctx, a, { kind: 'PAYW', title: 'Late in payments too', labels: { due: '2026-01-02' }, scope: 'payments' }, 'o5');
+  // Two initiatives in a lineup, one with its parts in another space.
+  const epic = (await put(t.ctx, a, { kind: 'PLAN', title: 'Faster checkout', scope: 'checkout', labels: { horizon: 'now' } }, 'o6')).key;
+  await put(t.ctx, a, { kind: 'SW', title: 'Cache the prices', parent: epic }, 'o7');
+  await put(t.ctx, a, { kind: 'SW', title: 'Drop the second redirect', parent: epic }, 'o8');
+  const later = (await put(t.ctx, a, { kind: 'PLAN', title: 'Saved carts', scope: 'checkout', labels: { horizon: 'later' } }, 'o9')).key;
+  await put(t.ctx, a, { kind: 'SW', title: 'Keep a cart a week', parent: later }, 'o10');
   await settleModels(t.ctx);
   const [kept, fresh] = [await read(), await live()];
   expect(kept).toEqual(fresh);
+  expect(kept.whole.get('shop')!.next.flatMap((x) => x.free.map((f) => f.title))).toEqual(['Keep a cart a week']);
   expect(kept.whole.get('shop')!.overdue.rows.map((r) => r.title)).toEqual(['Late in payments too', 'The department keeps this', 'Search keeps no space', 'Kept in the payments space']);
   // The read takes the kept rows, never the live read behind them.
   await t.ctx.db.query(`update program_cells set data = '{"pages":{}}'`);

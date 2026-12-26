@@ -25,7 +25,8 @@ import { scopeName } from '../standards/model.ts';
 import { acts } from '../models/agent-acts.ts';
 import { budgetOf, moneyOf, moneyText } from '../money/outcome.ts';
 import { LINES_UP, type KindDef } from '../tracking/kinds.ts';
-import { CARRIED_BY, goalOf, programOf, streamsNext } from '../tracking/next.ts';
+import { CARRIED_BY, goalOf, programOf, streamsNext, type StreamNext } from '../tracking/next.ts';
+import { keptLineups } from './lineups.ts';
 import { AGING, ASKS, BASIC, line, OPEN, WORK, ORPHANS, OVERDUE, OVERRUNS, PROPOSALS, ROADMAP_ORDER, ROOT, STRAY, UNPROVEN, WAITS } from './parts.ts';
 import { CLOSING_LAGS, keptParts, type KeptParts } from './cells.ts';
 
@@ -324,7 +325,7 @@ async function pulse(ctx: AppContext, w: Where): Promise<Each<ProgramFacts['puls
 /** The lineup's answer for each scope's roadmaps: each running initiative's free items. The lineup is laid out once for every scope's kinds; items the reader may not see in a scope are left out. */
 async function nextUp(ctx: AppContext, w: Where): Promise<Each<Pick<ProgramFacts, 'next' | 'goal'>>> {
   const kinds = await eachOf<{ top: string; id: string }>(ctx, w, `select distinct tops.top, i.kind_id as id from ${w.items('roadmap')} and ${LINES_UP}`);
-  const all = await streamsNext(ctx.dbRead, w.orgId, [...new Set([...kinds.values()].flat().map((k) => k.id))]);
+  const all = await streamsNext(ctx.dbRead, w.orgId, [...new Set([...kinds.values()].flat().map((k) => k.id))].sort());
   const answers = new Map(
     w.set.scopes.map((s) => {
       const mine = new Set(kinds.get(s)!.map((k) => k.id));
@@ -334,9 +335,19 @@ async function nextUp(ctx: AppContext, w: Where): Promise<Each<Pick<ProgramFacts
   );
   const keys = [...new Set([...answers.values()].flatMap(({ streams, goal }) => [...streams.flatMap((s) => [...(s.top ? [s.top.key] : []), ...s.free.map((x) => x.key), ...s.skipped.map((x) => x.key)]), ...(goal ? [goal.goal.key, goal.first.key] : [])]))];
   const found = keys.length ? await eachOf<{ top: string; key: string }>(ctx, w, `select tops.top, i.key from ${w.items()} and i.key = any($${w.next}::text[])`, [keys]) : undefined;
+  return shownNext(new Map([...answers].map(([s, a]) => [s, { ...a, seen: new Set((found?.get(s) ?? []).map((r) => r.key)) }])));
+}
+
+/** Each scope's lineup from the kept lineups of the kinds its kept parts name (lineups.ts). */
+async function keptNext(ctx: AppContext, w: Where, kept: Map<string, KeptParts>): Promise<Each<Pick<ProgramFacts, 'next' | 'goal'>>> {
+  const lined = await keptLineups(ctx.dbRead, w.set, new Map([...kept].map(([s, k]) => [s, k.lines])), new Set(w.reach.roles.keys()));
+  return shownNext(new Map([...lined].map(([s, { streams, seen }]) => [s, { streams: programOf(streams), goal: goalOf(streams), seen }])));
+}
+
+/** Each scope's lineup as the program read says it, naming only the keys the reader may see there. */
+function shownNext(answers: Map<string, { readonly streams: readonly StreamNext[]; readonly goal: ReturnType<typeof goalOf>; readonly seen: ReadonlySet<string> }>): Each<Pick<ProgramFacts, 'next' | 'goal'>> {
   return new Map(
-    [...answers].map(([s, { streams, goal }]) => {
-      const seen = new Set((found?.get(s) ?? []).map((r) => r.key));
+    [...answers].map(([s, { streams, goal, seen }]) => {
       const shown = goal && seen.has(goal.goal.key) && seen.has(goal.first.key) ? { goal: { key: goal.goal.key, title: goal.goal.title, first: { key: goal.first.key, title: goal.first.title, state: goal.first.state, workspace: goal.first.workspace } } } : {};
       const next = streams
         .filter((x) => !x.top || seen.has(x.top.key))
@@ -441,7 +452,7 @@ async function factsIn(ctx: AppContext, p: Principal, w: Where, now: Date): Prom
 /** Each scope's facts from the parts the worker keeps (cells.ts), and the rest read live. */
 async function keptFacts(ctx: AppContext, p: Principal, w: Where, today: string, kept: Map<string, KeptParts>): Promise<Map<string, ProgramFacts>> {
   const [up, ms, money, dep, spend, names] = await Promise.all([
-    nextUp(ctx, w),
+    keptNext(ctx, w, kept),
     milestones(ctx, p, w),
     overBudget(ctx, p, w),
     departures(ctx, w, today),
@@ -450,7 +461,7 @@ async function keptFacts(ctx: AppContext, p: Principal, w: Where, today: string,
   ]);
   return new Map(
     w.set.scopes.map((s) => {
-      const { claimed, delegated, ...parts } = kept.get(s)!;
+      const { claimed, delegated, lines: _lines, ...parts } = kept.get(s)!;
       return [s, { today, ...up.get(s)!, ...parts, milestones: ms.get(s)!, budgets: money.get(s)!, departures: dep.get(s)!, agents: { load: claimed.map((c) => ({ agent: names.get(c.agent) ?? 'an agent', items: c.keys })), delegated, spend: spend.get(s)! } }];
     }),
   );
