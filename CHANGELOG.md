@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.32.4](https://github.com/orchard-suite/vantage/compare/v8.32.3...v8.32.4) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** read the inbox and control room lean ([06c52c0](https://github.com/orchard-suite/vantage/commit/06c52c0251d4f619e50c0926e5ccd8279f2cc69b))
+
 ## [8.32.3](https://github.com/orchard-suite/vantage/compare/v8.32.2...v8.32.3) (2026-12-26)
 
 ### Bug Fixes
