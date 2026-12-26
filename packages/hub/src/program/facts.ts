@@ -26,7 +26,8 @@ import { acts } from '../models/agent-acts.ts';
 import { budgetOf, moneyOf, moneyText } from '../money/outcome.ts';
 import { LINES_UP, type KindDef } from '../tracking/kinds.ts';
 import { CARRIED_BY, goalOf, programOf, streamsNext } from '../tracking/next.ts';
-import { AGING, ASKS, BASIC, line, OPEN, WORK, ORPHANS, OVERDUE, OVERRUNS, PROPOSALS, ROOT, STRAY, UNPROVEN, WAITS } from './parts.ts';
+import { AGING, ASKS, BASIC, line, OPEN, WORK, ORPHANS, OVERDUE, OVERRUNS, PROPOSALS, ROADMAP_ORDER, ROOT, STRAY, UNPROVEN, WAITS } from './parts.ts';
+import { CLOSING_LAGS, keptParts, type KeptParts } from './cells.ts';
 
 /** The most rows a part gathers; its total counts the rest. */
 export const PART_ROWS = 20;
@@ -159,7 +160,7 @@ async function roadmap(ctx: AppContext, w: Where): Promise<Each<RoadmapHorizon[]
     eachOf<{ top: string; horizon: string | null; key: string; title: string; state: string }>(
       ctx,
       w,
-      `select * from (select tops.top, i.labels ->> 'horizon' as horizon, ${BASIC}, row_number() over (partition by tops.top, i.labels ->> 'horizon' order by i.rank nulls last, i.created_at, i.key) as n from ${w.items('roadmap')} and ${ROOT} = 'roadmap-item' and ${OPEN}) x where n <= ${PART_ROWS} order by top, n`,
+      `select * from (select tops.top, i.labels ->> 'horizon' as horizon, ${BASIC}, row_number() over (partition by tops.top, i.labels ->> 'horizon' order by ${orderSql(ROADMAP_ORDER)}) as n from ${w.items('roadmap')} and ${ROOT} = 'roadmap-item' and ${OPEN}) x where n <= ${PART_ROWS} order by top, n`,
     ),
   ]);
   const order = ['now', 'next', 'later', ''];
@@ -246,21 +247,12 @@ export interface ClosingLag {
   readonly worst: number;
 }
 
-/** The release time a release proof link carries: `release:<repository>@<tag>@<time>@<commit>`. */
-const RELEASED_AT = "(regexp_match(l.target, '^release:[^@]+@[^@]+@([^@]+)@'))[1]::timestamptz";
-
 async function closing(ctx: AppContext, w: Where): Promise<Each<ClosingLag[]>> {
   const rows = await eachOf<{ top: string; kind: string; items: number; median: number; worst: number }>(
     ctx,
     w,
     `select x.top, x.address as kind, count(*)::int as items, percentile_cont(0.5) within group (order by x.lag)::float as median, max(x.lag)::float as worst
-       from (select i.top, i.address, greatest(0, extract(epoch from d.at - max(${RELEASED_AT})) / 86400) as lag
-               from (select tops.top, i.id, k.address from ${w.items('closing')} and i.class = 'done') i
-               join item_links l on l.item_id = i.id and l.rel = 'proof' and l.target like 'release:%'
-               cross join lateral (select max(e.at) as at from item_events e where e.item_id = i.id and e.type = 'moved' and e.data ->> 'class' = 'done') d
-              where d.at > now() - make_interval(days => ${CLOSING_DAYS})
-              group by i.top, i.id, i.address, d.at) x
-      group by x.top, x.address order by x.top, x.address`,
+       from (${CLOSING_LAGS(w)}) x group by x.top, x.address order by x.top, x.address collate "C"`,
   );
   return new Map([...rows].map(([s, r]) => [s, r.map((x) => ({ kind: x.kind, items: x.items, median: Math.round(x.median * 10) / 10, worst: Math.round(x.worst * 10) / 10 }))]));
 }
@@ -285,22 +277,29 @@ async function departures(ctx: AppContext, w: Where, today: string): Promise<Eac
   );
 }
 
+/** What each scope's agents' priced runs cost over the last SPEND_DAYS, by currency. */
+async function spendOf(ctx: AppContext, w: Where): Promise<Each<Spend[]>> {
+  const spend = await eachOf<{ top: string; currency: string; amount: string; runs: number }>(
+    ctx,
+    w,
+    `select tops.top, a.currency, sum(a.amount)::text as amount, count(*)::int as runs
+       from ${acts('$1')} a join items i on i.id = a.item_id ${SET_JOIN} join item_kinds k on k.id = i.kind_id where ${w.sql} and a.type = 'ran' and a.priced and a.at > now() - make_interval(days => ${SPEND_DAYS}) group by 1, 2 order by 1, 2`,
+  );
+  return new Map([...spend].map(([s, rows]) => [s, rows.map((x) => ({ currency: x.currency, amount: Number(x.amount), runs: Number(x.runs) }))]));
+}
+
+/** Each scope's agents: who holds live claims on what, the most first, how much is delegated, and what their runs cost. */
 async function agents(ctx: AppContext, w: Where): Promise<Each<ProgramFacts['agents']>> {
   const [live, delegated, spend] = await Promise.all([
-    eachOf<{ top: string; agent: string; keys: string[] }>(ctx, w, `select * from (select tops.top, i.claim_agent as agent, array_agg(i.key order by i.key) as keys, row_number() over (partition by tops.top order by count(*) desc, i.claim_agent) as n from ${w.items('claimed')} and ${OPEN} and i.claim_agent is not null and i.claim_until > now() group by 1, 2) x where n <= ${PART_ROWS} order by top, n`),
+    eachOf<{ top: string; agent: string; keys: string[] }>(ctx, w, `select * from (select tops.top, i.claim_agent as agent, array_agg(i.key order by i.key collate "C") as keys, row_number() over (partition by tops.top order by count(*) desc, i.claim_agent collate "C") as n from ${w.items('claimed')} and ${OPEN} and i.claim_agent is not null and i.claim_until > now() group by 1, 2) x where n <= ${PART_ROWS} order by top, n`),
     eachOf<{ top: string; n: number }>(ctx, w, `select tops.top, count(*)::int as n from ${w.items('delegated')} and ${OPEN} and i.delegated_by is not null group by 1`),
-    eachOf<{ top: string; currency: string; amount: string; runs: number }>(
-      ctx,
-      w,
-      `select tops.top, a.currency, sum(a.amount)::text as amount, count(*)::int as runs
-         from ${acts('$1')} a join items i on i.id = a.item_id ${SET_JOIN} join item_kinds k on k.id = i.kind_id where ${w.sql} and a.type = 'ran' and a.priced and a.at > now() - make_interval(days => ${SPEND_DAYS}) group by 1, 2 order by 1, 2`,
-    ),
+    spendOf(ctx, w),
   ]);
   const names = await agentLabels(ctx.db, [...new Set([...live.values()].flat().map((l) => l.agent))]);
   return new Map(
     w.set.scopes.map((s) => [
       s,
-      { load: live.get(s)!.map((l) => ({ agent: names.get(l.agent) ?? 'an agent', items: l.keys })), delegated: Number(delegated.get(s)![0]?.n ?? 0), spend: spend.get(s)!.map((x) => ({ currency: x.currency, amount: Number(x.amount), runs: Number(x.runs) })) },
+      { load: live.get(s)!.map((l) => ({ agent: names.get(l.agent) ?? 'an agent', items: l.keys })), delegated: Number(delegated.get(s)![0]?.n ?? 0), spend: spend.get(s)! },
     ]),
   );
 }
@@ -408,6 +407,8 @@ export async function programFactsBoth(ctx: AppContext, p: Principal, whole: rea
 /** Every part of the facts of a set's reads, by label. */
 async function factsIn(ctx: AppContext, p: Principal, w: Where, now: Date): Promise<Map<string, ProgramFacts>> {
   const today = dayOf(now);
+  const kept = await keptParts(ctx, p, w, today, PART_ROWS);
+  if (kept) return keptFacts(ctx, p, w, today, kept);
   const [up, loose, road, ms, wait, lateWork, over, money, shipped, closed, uncertified, ask, props, risks, requests, insights, dep, load, beat] = await Promise.all([
     nextUp(ctx, w),
     stray(ctx, w, today),
@@ -434,5 +435,23 @@ async function factsIn(ctx: AppContext, p: Principal, w: Where, now: Date): Prom
       s,
       { today, ...up.get(s)!, stray: loose.get(s)!, roadmap: road.get(s)!, milestones: ms.get(s)!, waits: wait.get(s)!, overdue: lateWork.overdue.get(s)!, aging: lateWork.aging.get(s)!, overruns: over.get(s)!, budgets: money.get(s)!, orphan: shipped.get(s)!, closing: closed.get(s)!, unproven: uncertified.get(s)!, asks: ask.get(s)!, proposals: props.get(s)!, risks: risks.get(s)!, requests: requests.get(s)!, insights: insights.get(s)!, departures: dep.get(s)!, agents: load.get(s)!, pulse: beat.get(s)! },
     ]),
+  );
+}
+
+/** Each scope's facts from the parts the worker keeps (cells.ts), and the rest read live. */
+async function keptFacts(ctx: AppContext, p: Principal, w: Where, today: string, kept: Map<string, KeptParts>): Promise<Map<string, ProgramFacts>> {
+  const [up, ms, money, dep, spend, names] = await Promise.all([
+    nextUp(ctx, w),
+    milestones(ctx, p, w),
+    overBudget(ctx, p, w),
+    departures(ctx, w, today),
+    spendOf(ctx, w),
+    agentLabels(ctx.db, [...new Set([...kept.values()].flatMap((k) => k.claimed.map((c) => c.agent)))]),
+  ]);
+  return new Map(
+    w.set.scopes.map((s) => {
+      const { claimed, delegated, ...parts } = kept.get(s)!;
+      return [s, { today, ...up.get(s)!, ...parts, milestones: ms.get(s)!, budgets: money.get(s)!, departures: dep.get(s)!, agents: { load: claimed.map((c) => ({ agent: names.get(c.agent) ?? 'an agent', items: c.keys })), delegated, spend: spend.get(s)! } }];
+    }),
   );
 }

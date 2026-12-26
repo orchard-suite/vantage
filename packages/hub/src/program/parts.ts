@@ -36,6 +36,8 @@ export const days = (from: unknown, today: string): number => Math.max(0, Math.f
 const KEY: Term = { sql: 'i.key', kind: 'text' };
 const SINCE: readonly Term[] = [{ sql: 'i.state_since', kind: 'time' }, KEY];
 const FILED: readonly Term[] = [{ sql: 'i.created_at', kind: 'time' }, KEY];
+/** The order a roadmap's open items are worked in. */
+export const ROADMAP_ORDER: readonly Term[] = [{ sql: 'i.rank', kind: 'text', nulls: 'last' }, ...FILED];
 const DUE = "coalesce(i.labels ->> 'due', i.labels ->> 'end')";
 /** A day the hub wrote itself, as a literal. */
 const dayLit = (today: string): string => {

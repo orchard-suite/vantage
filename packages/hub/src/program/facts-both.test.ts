@@ -1,6 +1,6 @@
 /** A program read in one pass (VAN-0003): a tree whole and its own work beside it, as their own reads answer. */
 import { expect, test } from 'bun:test';
-import { world } from '../testing.ts';
+import { settleModels, world } from '../testing.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { put } from '../tracking/write.ts';
 import { linesUpOf, programFactsBoth, programFactsOf } from './facts.ts';
@@ -44,4 +44,34 @@ test('one pass reads each scope whole and its own work beside it, as each read a
   // The department's own work leaves out what the payments space keeps; its tree still counts it.
   expect([both.whole.get('shop')!.overdue.total, both.own.get('shop')!.overdue.total]).toEqual([3, 2]);
   expect([lined.has('checkout'), lined.has('search')]).toEqual([true, false]);
+});
+
+test('the parts the worker keeps for each space answer as the live read does, merged across spaces, follow a save, and are what the read takes', async () => {
+  const t = await shop();
+  const { a } = t.made;
+  const scopes = ['shop', ...PROGRAMS];
+  // A reader who stewards nothing reads by their spaces alone.
+  const bea = (await t.bearer('bea')).principal;
+  const read = async () => ({ ...(await programFactsBoth(t.ctx, a, scopes, scopes)), bea: await programFactsOf(t.ctx, bea, scopes) });
+  /** The same read with nothing kept, as a hub reads it before the worker built the cells. */
+  const live = async () => {
+    const [mark] = await t.ctx.db.query<{ position: string; version: number }>("delete from feed_bookmarks where name = 'program-cells' returning position, version");
+    try {
+      return await read();
+    } finally {
+      await t.ctx.db.query("insert into feed_bookmarks (name, position, version) values ('program-cells', $1, $2)", [mark!.position, mark!.version]);
+    }
+  };
+  await settleModels(t.ctx);
+  const cells = Number((await t.ctx.db.query<{ n: number }>('select count(*)::int as n from program_cells'))[0]!.n);
+  expect(cells).toBeGreaterThan(0);
+  expect(await read()).toEqual(await live());
+  await put(t.ctx, a, { kind: 'PAYW', title: 'Late in payments too', labels: { due: '2026-01-02' }, scope: 'payments' }, 'o5');
+  await settleModels(t.ctx);
+  const [kept, fresh] = [await read(), await live()];
+  expect(kept).toEqual(fresh);
+  expect(kept.whole.get('shop')!.overdue.rows.map((r) => r.title)).toEqual(['Late in payments too', 'The department keeps this', 'Search keeps no space', 'Kept in the payments space']);
+  // The read takes the kept rows, never the live read behind them.
+  await t.ctx.db.query(`update program_cells set data = '{"pages":{}}'`);
+  expect((await read()).whole.get('shop')!.overdue.total).toBe(0);
 });

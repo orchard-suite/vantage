@@ -70,9 +70,10 @@ export const PARTS_SQL = `array_remove(array[${Object.entries(PARTS)
   .map(([name, rule]) => `case when ${rule} then '${name}' end`)
   .join(', ')}]::text[], null)`;
 
-/** When a part that reads the clock next changes for the item: its aging starts, or it leaves the pulse or the closing lag. A claim's end is the facts' own. */
+/** When a part that reads the clock next changes for the item: its aging starts, it leaves the pulse's shipped days or its lead, or it leaves the closing lag. A claim's end is the facts' own. */
 export const PART_CLOCK = `least(
     case when i.class = 'in-progress' and ${WORK} and ${AGING_FROM} >= now() then ${AGING_FROM} end,
+    case when i.state_since > now() - make_interval(days => ${PULSE_DAYS}) then i.state_since + make_interval(days => ${PULSE_DAYS}) end,
     case when i.state_since > now() - make_interval(days => ${RECENT_DAYS}) then i.state_since + make_interval(days => ${RECENT_DAYS}) end,
     case when i.created_at > now() - make_interval(days => ${FILED_DAYS}) then i.created_at + make_interval(days => ${FILED_DAYS}) end,
     case when i.class = 'done' and i.state_since > now() - make_interval(days => ${CLOSING_DAYS}) then i.state_since + make_interval(days => ${CLOSING_DAYS}) end)`;

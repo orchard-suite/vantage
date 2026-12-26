@@ -177,7 +177,10 @@ export async function setReadOf(ctx: AppContext, p: Principal, reads: readonly S
  * reads the kept parts, so it is only for a hub that keeps them.
  */
 export function cellRead(orgId: string, workspaceId: string, set: ScopeSet): SetRead {
-  const items = (part?: Part): string => `items i ${SET_JOIN} join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.workspace_id = $4${part ? ` and exists (select 1 from item_parts ip where ip.item_id = i.id and ip.part = '${part}')` : ''}`;
+  const items = (part?: Part): string =>
+    part
+      ? `items i ${SET_JOIN} join item_kinds k on k.id = i.kind_id where i.id = any(array(select ip.item_id from item_parts ip where ip.org_id = $1 and ip.part = '${part}' and ip.workspace_id = $4)) and i.org_id = $1 and i.workspace_id = $4`
+      : `items i ${SET_JOIN} join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.workspace_id = $4`;
   const reach: Reach = { roles: new Map([[workspaceId, 'viewer']]), userId: '', teamIds: [] };
   return { orgId, reach, set, kept: true, sql: 'i.org_id = $1 and i.workspace_id = $4', items, params: [orgId, JSON.stringify(set.map), JSON.stringify(set.homes), workspaceId], next: 5 };
 }
