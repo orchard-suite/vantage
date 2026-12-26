@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.30.0](https://github.com/orchard-suite/vantage/compare/v8.29.1...v8.30.0) (2026-12-26)
+
+### Features
+
+* **vantage:** a sweep reviews what it dropped ([46afc63](https://github.com/orchard-suite/vantage/commit/46afc63795a36a3f54fef6d3c3ae7eb3cf22457f))
+
 ## [8.29.1](https://github.com/orchard-suite/vantage/compare/v8.29.0...v8.29.1) (2026-12-26)
 
 ### Bug Fixes
