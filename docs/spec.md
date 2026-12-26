@@ -2588,7 +2588,14 @@ export interface IndexTarget {
   host that names `hold` keeps a builder's conversation until the hub
   says `settle`, which it says once the item is done, waiting, or asking
   (`sprout/put-away.ts`), and says with a turn's end whether a command
-  of the agent's still runs. With the setting off no machine is named or listed, no
+  of the agent's still runs.
+  A builder proves its work where nobody works: a kind names its
+  program's `safe_place`, and what the hub itself does is proven in a
+  proving space (`packages/hub/src/proving/`), an organization of made-up
+  work opened for one check, whose passes the builder runs by hand and
+  which reaches no person and no other system. What shipped work must
+  keep good is watched after its item closes, on the watch list
+  (`friction/watched.ts`). With the setting off no machine is named or listed, no
   message goes to one, and a machine's line is refused; what was said
   stays readable.
 - Sprout (ORC-0063, VAN-5027): each person talks to an agent the hub

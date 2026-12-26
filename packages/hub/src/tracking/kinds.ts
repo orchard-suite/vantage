@@ -58,6 +58,8 @@ export interface KindDef {
   readonly stepRules?: Readonly<Record<string, string>>;
   /** The agent template Start runs an item of this kind on when its person picks none: the program's default (ORC-0077 point 10). */
   readonly template?: string;
+  /** Where a builder of the kind's work makes things happen to prove it: the program's own safe place (VAN-3131). */
+  readonly safePlace?: string;
   /** Named checks a stage's evidence may name (VAN-3063), laid over its base's. */
   readonly checks?: Readonly<Record<string, KindCheck>>;
 }
@@ -216,6 +218,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   const sized = scaledRoot(root, shipped === 'people-work' || k.base === 'people-work' || drawnIn.shipped === 'people-work') ? withScale(labels) : labels;
   const staleDays = k.stale_days ?? base?.staleDays;
   const template = k.template ?? base?.template;
+  const safePlace = k.safe_place ?? base?.safePlace;
   const checks = { ...(base?.checks ?? {}), ...(k.checks ?? {}) };
   if (k.goals && root !== 'goal') throw badRequest(`kind ${k.name} has a goals block, which only a kind built on goal takes (guide#goals)`);
   const goals = layGoals(base?.goals, k.goals);
@@ -247,6 +250,7 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
     ...(steps ? { steps } : {}),
     ...(Object.keys(stepRules).length ? { stepRules } : {}),
     ...(template ? { template } : {}),
+    ...(safePlace ? { safePlace } : {}),
     ...(Object.keys(checks).length ? { checks } : {}),
   };
   checkKind(def);

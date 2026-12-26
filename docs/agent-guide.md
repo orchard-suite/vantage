@@ -5676,7 +5676,30 @@ clock.
 - A line written before, or by a person, is read as its builder starts:
   the builder is told which lines nobody can prove now, and rewords each
   one before it builds, with a note that says what changed.
-- A number worth an eye after release is no line, and holds no item open.
+- A number worth an eye after release is no line, and holds no item open:
+  it goes on the watch list (guide#the-watch-list).
+
+**Where to prove it.** Never against people's work. First your own copy of
+the product, on made-up data. What only the running product can show is
+proven in the program's safe place: a kind names its own in `safe_place`
+(a line or two: what it is and how to use it), and Start hands it to the
+builder. A change to a job, a notice, or anything else this hub does is
+proven in a **proving space** (`vantage_proving`), a hub's worth of
+made-up work that one check opens and closes:
+
+- `{"action": "open", "item": "SW-12", "jobs": ["sorting"]}` opens one
+  with a roadmap, a work type, two made-up people, and the jobs you name.
+- `{"action": "call", "space": "<id>", "as": "ada", "tool":
+  "vantage_item", "args": {...}}` makes the event, as one of its people
+  or that person's agent.
+- `{"action": "run", "space": "<id>", "pass": "job-pass"}` runs the job by
+  hand, now. `{"action": "age", "space": "<id>", "days": 7}` moves its
+  clock on, so a week's wait is over.
+- `{"action": "close", "space": "<id>"}` wipes it. One nobody uses for 6
+  hours is wiped by the hub.
+
+Nothing in it reaches a person: no mail, no notice, no publishing, and
+nothing of it shows in an Inbox, a plan, or a count.
 
 ### Showcases
 
@@ -10275,6 +10298,37 @@ the upkeep finders, which a System admin turns off or on (`POST
 for the whole hub or one team, over 7, 30, or 90 days. Numbers about
 one person show only to a Platform admin or an org reader (VAN-3094);
 everyone else reads sums.
+
+### The watch list
+
+A number that shipped work must keep good over the coming days is
+watched after its item closes, and holds nothing open (VAN-3131). It is a
+friction point the hub reads by itself, so the write is the one above,
+with `counted` one of two ways:
+
+```yaml
+costs: Sorting runs that fail
+counted: {from: load, of: job, name: sorting, number: errors}
+better: lower
+target: 0.02         # past this is bad; leave out to hold it to its start
+named by: SW-12      # the item that shipped it
+until: 2026-11-30    # the last day watched; 30 days when left out, or never
+```
+
+- `from: load` reads the hub's own load ledger by day: `of:` a `route`, a
+  `tool`, a `job`, or a `loop`, by its `name:`, and which `number:`
+  (`calls`; `errors`, the share of calls that failed; `p99`, in
+  milliseconds).
+- `from: fact` reads what a connector knows of any other system: `space:`
+  the space the connector is in, and `reads:`
+  `<connector>:<entity>#<fact>`, as a goal's measure names one.
+
+It says nothing while the number is good. When its last three whole
+days are each past its target (or worse than its start, with none), one
+card goes to the steward of its scope: what it is now, what it is held
+to, the day it turned, and the release the hub ran that day. The card
+ends once the number is back. A day nothing counted is missing, never
+zero.
 
 ### Orchestrate
 

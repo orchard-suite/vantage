@@ -128,6 +128,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     ...(read.length ? ['', '## Read first', ...read.map((r) => `- ${r}`)] : []),
     ...(built.length ? ['', '## What it is built on', 'Each item below is work this one waited on. Its handoff is what that run left for you.', ...built.map((b) => `- ${b}`)] : []),
     ...(repository ? ['', '## Where it is built', builtIn(repository)] : []),
+    ...(start && def.safePlace ? ['', '## Where to prove it', def.safePlace] : []),
     ...(reword.length ? ['', ...reword] : []),
     ...(job ? stepFacts(s.key, job, await planOfItem(ctx, def, s), sproutMay(job, def, s, f.caller, members)) : ['', start ? STARTED : OPENED]),
   ];

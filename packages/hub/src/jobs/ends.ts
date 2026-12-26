@@ -7,7 +7,8 @@
  * personal job serves, or to every admin of the workspace for a workspace
  * job (VAN-5040 point 8). A personal job's run also hands its summary to
  * its person's journal job (JNL-5003), and a run of a job Vantage ships
- * may be sampled for review (VAN-3216). A run never seen ended is let go
+ * may be sampled for review (VAN-3216). What a run on shipped work left
+ * open goes to a builder (hand-back.ts). A run never seen ended is let go
  * untold after a day.
  */
 import { releaseWaiting } from './after.ts';
@@ -18,6 +19,7 @@ import { channelName } from '../db/db.ts';
 import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { deliveredWords, deliveryHref } from '../desk/delivery.ts';
 import { clockOf } from '../day.ts';
+import { handBack } from './hand-back.ts';
 import { jobRuns, runEnd, runSummary } from './meter.ts';
 import { sampleForReview } from './review.ts';
 import { runHref } from '../floor/words.ts';
@@ -91,6 +93,8 @@ export async function endsPass(ctx: AppContext, orgId: string, now = new Date())
       // What a run delivered is shown in its person's journal, never written into it (VAN-5071).
       if (!made) await journalRun(ctx, orgId, r, await runSummary(ctx.db, r.run), seen?.ended ?? null);
       await sampleForReview(ctx, orgId, r.run, now);
+      // What a run on shipped work left open goes to a builder (VAN-3131).
+      if (r.trigger.on === 'released') await handBack(ctx, orgId, r.run);
     }
     await ctx.db.query('update job_fires set told_at = $3 where org_id = $1 and run = $2', [orgId, r.run, now]);
     told++;
