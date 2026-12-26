@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.33.0](https://github.com/orchard-suite/vantage/compare/v8.32.5...v8.33.0) (2026-12-26)
+
+### Features
+
+* **vantage:** a host holds a builder's chat ([71f97bf](https://github.com/orchard-suite/vantage/commit/71f97bfd2bbea23a88a990f16f5b90f97663da1d))
+* **vantage:** prove by doing and save every stop ([37f464b](https://github.com/orchard-suite/vantage/commit/37f464b4ba45f06db40bb6fb94bc446b31b6cc29))
+
+### Bug Fixes
+
+* **vantage:** read resting builders before waits ([82cfd94](https://github.com/orchard-suite/vantage/commit/82cfd944d91648f6b8ee195f8cdf612d9ade3ab7))
+* **vantage:** lower the inbox budget to its trips ([fea5ddc](https://github.com/orchard-suite/vantage/commit/fea5ddcf486d99a53eb74e7956c518b9bc244ada))
+
 ## [8.32.5](https://github.com/orchard-suite/vantage/compare/v8.32.4...v8.32.5) (2026-12-26)
 
 ### Bug Fixes
