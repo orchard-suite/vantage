@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.36.8](https://github.com/orchard-suite/vantage/compare/v8.36.7...v8.36.8) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** ask once whether any delegation stands ([7169251](https://github.com/orchard-suite/vantage/commit/7169251f528b8d3fe4677e4205ac6590e8d3fb78))
+
 ## [8.36.7](https://github.com/orchard-suite/vantage/compare/v8.36.6...v8.36.7) (2026-12-26)
 
 ### Bug Fixes
