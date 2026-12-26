@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.34.3](https://github.com/orchard-suite/vantage/compare/v8.34.2...v8.34.3) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** inbox shows and counts every ask ([7d8e898](https://github.com/orchard-suite/vantage/commit/7d8e8985bfe402085ff2cdbe9fb7366c699a9dc9))
+
 ## [8.34.2](https://github.com/orchard-suite/vantage/compare/v8.34.1...v8.34.2) (2026-12-26)
 
 ### Bug Fixes
