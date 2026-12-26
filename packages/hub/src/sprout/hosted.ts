@@ -26,7 +26,7 @@ import { hasSecret } from '../secrets.ts';
 import { titleFrom } from './instructions.ts';
 import { quotesToPlainText } from './quotes.ts';
 import { append, appendIn, enqueue, finishMessage, RUNNING, waitingAsk, type Owner } from './store.ts';
-import { answerWords, askOfCall } from './hosted-asks.ts';
+import { answerWords, askOfCall, closedAsk } from './hosted-asks.ts';
 import { awayTurn, HANDED, handed, handedOf, hostName, type Handed } from './hosted-words.ts';
 import { recordHostedTurn, settleHostedTurn, type HostedEnd } from './hosted-turn.ts';
 import { noteSkillUse } from './skills/uses.ts';
@@ -443,9 +443,9 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
       }
       if (onlyShows(e)) {
         bodies.push(bodyOf(at.id, e));
-        // A host that cannot relay a question leaves it in its own window: its card is drawn from the call (hosted-asks.ts).
+        // A host that cannot relay a question leaves it in its own window: its card is drawn from the call, and closes when the call ends (hosted-asks.ts).
         const asks = askOfCall(e);
-        if (asks.length && !(relays ??= !(await cannotAt(tx, at)).includes('answer'))) bodies.push(...asks);
+        if ((asks.length || e.kind === 'tool.ended') && !(relays ??= !(await cannotAt(tx, at)).includes('answer'))) bodies.push(...asks, ...(await closedAsk(tx, at.id, e, bodies)));
         continue;
       }
       switch (e.kind) {

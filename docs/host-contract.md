@@ -220,6 +220,9 @@ the host passes the call on as `tool.started` (Claude Code's
 `AskUserQuestion` or `ExitPlanMode`), the hub draws the same card from the
 call, and carries the person's answer the one way such a host takes it: it
 interrupts the turn and sends the answer as the person's next message.
+When the person answers in the host's own window instead, the call's
+`tool.ended` closes the card with the answer read from the tool's output,
+and a later answer in Vantage is refused.
 
 ## A secret for the agent
 
