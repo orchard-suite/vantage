@@ -191,9 +191,15 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
   const verbs = (['move', 'kind', 'hold', 'release', 'abort', 'place', 'link', 'unlink', 'attach', 'detach', 'claim', 'renew', 'finish', 'ask', 'withdraw', 'task', 'delegate', 'start', 'workout', 'area', 'watch', 'snooze', 'accept', 'measure', 'checkpoint', 'discard', 'restore', 'holds', 'tick', 'showcase', 'promote', 'demote', 'split', 'merge', 'stamp', 'starter', 'note_edit', 'note_retract', 'suggest', 'align'] as const).filter((v) => a[v] !== undefined && (a[v] !== false || v === 'delegate' || v === 'area' || v === 'watch' || v === 'snooze' || v === 'starter' || v === 'showcase'));
   // A title, labels, and an owner are one change to the item's fields, made as put makes it.
   const fields = a.title !== undefined || a.labels !== undefined || a.owner !== undefined;
-  if (fields && (verbs.length || a.note !== undefined)) throw badRequest(`a change to title, labels, or owner goes in its own action, apart from ${verbs[0] ?? 'note'}`);
+  if (fields && verbs.length) throw badRequest(`a change to title, labels, or owner goes in its own action, apart from ${verbs[0]}`);
   const none = (v: string | undefined): string | null | undefined => (v === 'none' ? null : v);
-  if (fields) return put(ctx, p, { item, title: a.title, labels: a.labels && Object.fromEntries(Object.entries(a.labels).map(([k, v]) => [k, none(v)])), owner: none(a.owner) }, key);
+  if (fields) {
+    // A note beside the change says why: the change lands, then the note.
+    const r = await put(ctx, p, { item, title: a.title, labels: a.labels && Object.fromEntries(Object.entries(a.labels).map(([k, v]) => [k, none(v)])), owner: none(a.owner) }, key);
+    if (a.note === undefined) return r;
+    const n = await note(ctx, p, item, a.note, key && `${key}:note`, a.from, a.to);
+    return { ...r, line: `${r.line}; ${n.line}` };
+  }
   if (verbs.length > 1) throw badRequest(`one action does one thing; ${verbs.join(' and ')} go in separate actions`);
   if (a.revision !== undefined && !a.move) throw badRequest('revision goes with a move; to set it alone, the owner puts the item');
   if (a.on !== undefined && !a.move) throw badRequest('on goes with a report-done move: the day the work was done');

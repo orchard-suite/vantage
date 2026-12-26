@@ -141,6 +141,8 @@ function unknownFields(t: Tool, args: Record<string, unknown>): CallToolResult |
  * nothing ran the first time, so nothing runs twice.
  */
 export async function asMeant(t: Tool, args: Record<string, unknown>, call: (args: Record<string, unknown>) => Promise<CallToolResult>): Promise<CallToolResult> {
+  const help = helpOf(t, args);
+  if (help) return help;
   const refused = unknownArguments(t, args);
   if (!refused) {
     const result = await invalidAs(() => call(args));
@@ -151,6 +153,17 @@ export async function asMeant(t: Tool, args: Record<string, unknown>, call: (arg
   const meant = meantArguments(t, args);
   if (!meant || unknownArguments(t, meant)) return refused;
   return noted(t, meant, await call(meant));
+}
+
+/** Words an agent sends to ask how a tool is called, alone or as a list's one entry. */
+const HELP = new Set(['help', 'describe', 'schema', 'usage']);
+
+/** How the tool is called, for a call that only asks it: its description and its arguments' shape. */
+function helpOf(t: Tool, args: Record<string, unknown>): CallToolResult | undefined {
+  const lone = (o: unknown): boolean => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length > 0 && Object.keys(o).every((k) => HELP.has(k));
+  const entries = Object.values(args).filter(Array.isArray);
+  if (!lone(args) && !(Object.keys(args).length === 1 && entries.length === 1 && entries[0]!.length === 1 && lone(entries[0]![0]))) return undefined;
+  return { content: [{ type: 'text', text: `${t.name}: ${t.description ?? ''}\n\nIts arguments: ${JSON.stringify(t.inputSchema)}` }] };
 }
 
 /** The answer, with the arguments it was taken as at its end. */
