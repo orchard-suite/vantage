@@ -1,11 +1,13 @@
 /**
- * A relay in front of the bench's Postgres that holds every byte for a
- * set time each way, so a trip to the database here takes what it takes
- * on the busiest hub (VAN-3123 point 6). Postgres in Docker on the same
- * machine answers a trivial statement many times faster than a database
- * across a network, and a page that makes many trips is fast here and
- * slow there. Only the hub's connections go through it; filling and
- * resetting the bench's database go straight.
+ * A relay that holds every byte for a set time each way. The browser run
+ * puts one between its browser and the hub, for the wire people reach a
+ * hub over (browser.ts). The other stands in front of the bench's
+ * Postgres, so a trip to the database here takes what it takes on the
+ * busiest hub (VAN-3123 point 6): Postgres in Docker on the same machine
+ * answers a trivial statement many times faster than a database across a
+ * network, and a page that makes many trips is fast here and slow there.
+ * Only the hub's connections go through that one; filling and resetting
+ * the bench's database go straight.
  */
 import { readFileSync } from 'node:fs';
 import type { Socket, TCPSocketListener } from 'bun';
@@ -82,7 +84,7 @@ export interface Relay {
   stop(): void;
 }
 
-/** Relays `server` (a postgres:// URL) on a free local port, adding `delayMs` to every round trip, half each way. */
+/** Relays `server` (a postgres:// or http:// URL that names its port) on a free local port, adding `delayMs` to every round trip, half each way. */
 export async function startRelay(server: string, delayMs: number, port = 0, hostname = '127.0.0.1'): Promise<Relay> {
   const target = new URL(server);
   const half = delayMs / 2;
