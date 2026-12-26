@@ -17,11 +17,14 @@
  * The two times are read by the speed pass (`scripts/bench/perf/run.ts`)
  * from the hub's own ledger, at one person: the database's own time from
  * its own counters (load/db-own.ts), and Vantage's from the time no part
- * holds. Each starts at the even share of the bar: the busiest hub's
- * database has 4 cores and the hub 2 web processes, and the bar is about
- * 456 requests a second at 200 people, so a request has 4000 / 456 ms of
- * the database and 2000 / 456 ms of the hub. A surface's own may only be
- * lower.
+ * holds. Each starts at an even share of the hub: the busiest hub's
+ * database has 4 cores and the hub 2 web processes, and the budgets are
+ * cut for 456 requests a second, so a request has 4000 / 456 ms of the
+ * database and 2000 / 456 ms of the hub. That rate is a ceiling, reached
+ * with every core busy: a request that meets its budgets leaves room only
+ * as far as people ask for less than it. The speed bench's trace says how
+ * much they ask today and how many the hub could answer. A surface's own
+ * may only be lower.
  */
 
 /** One request, as a browser, an agent, or a session's hook sends it. */
@@ -84,7 +87,7 @@ export const SURFACES: readonly CountedSurface[] = [
   { id: 'session-pulse', ask: () => ({ path: '/api/v1/session/pulse', method: 'POST', hook: true, body: { seconds: [[Math.floor(Date.now() / 1000), 3]] } }) },
 ];
 
-/** The requests a second the bar holds at 200 people. */
+/** The requests a second the budgets are cut for: every core busy at it, so it sits well past what 200 people ask. */
 const RATE = 456;
 /** The busiest hub as it is deployed: its database's cores and its web processes. The speed bench runs its own to this shape. */
 export const DEPLOYED = { dbCores: 4, webs: 2 } as const;

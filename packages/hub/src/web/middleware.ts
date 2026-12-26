@@ -30,6 +30,9 @@ export const WROTE_COOKIE = 'vantage_wrote';
 /** Long past any lag a model is let run, so the cookie never outlives its use by much. */
 const WROTE_SECONDS = 3600;
 
+/** Answers that the process is up; it reads nothing and asks no one to sign in. */
+export const HEALTH_ROUTE = '/healthz';
+
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
@@ -64,6 +67,8 @@ export function requestLog(ctx: AppContext): MiddlewareHandler<HubEnv> {
         c.res.headers.set('x-request-id', requestId);
         if (ctx.config.LOAD_TRACE) c.res.headers.set('x-vantage-trace', encodeURIComponent(JSON.stringify(ctx.load.trace(work, ms))));
         const p = c.get('principal');
+        // The hub's own part of the wait, so a caller tells it from the wire (VAN-0012); a signed-out caller learns no timing but the health check's, which reads nothing.
+        if (p || route === HEALTH_ROUTE) c.res.headers.set('server-timing', `hub;dur=${ms.toFixed(1)}`);
         // A browser that wrote carries the position on to its next page.
         if (work.wrote && work.wrote > told && p && (p.via === 'session' || p.via === 'proxy')) c.res.headers.append('set-cookie', cookieHeader(WROTE_COOKIE, String(work.wrote), { maxAge: WROTE_SECONDS, secure: ctx.config.PUBLIC_URL.startsWith('https://') }));
         // While an admin views as someone (VAN-2019), every line and span names the admin beside the person.

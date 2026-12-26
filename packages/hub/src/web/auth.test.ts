@@ -32,6 +32,15 @@ describe('auth and grants', () => {
     expect(ready.checks['db']).toBe('ok');
   });
 
+  test("the hub's own time on an answer reaches a signed-in caller, never one who is not", async () => {
+    const t = await bare();
+    const me = await t.bearer('author');
+    const timing = async (path: string, headers = {}) => (await t.app.request(path, { headers })).headers.get('server-timing');
+    expect(await timing('/api/v1/me', me.headers)).toMatch(/^hub;dur=\d+\.\d$/);
+    expect(await timing('/healthz')).toMatch(/^hub;dur=/);
+    expect(await timing('/api/v1/me')).toBeNull();
+  });
+
   test('bearer tokens: revoked and unknown tokens fail; automation tokens are pinned to a space and role', async () => {
     const t = await bare();
     const me = await t.bearer('author');
