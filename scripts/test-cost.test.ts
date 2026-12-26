@@ -28,8 +28,7 @@ test('a test file made slow on purpose is over the limit, and a quick one beside
 }, 300_000);
 
 test('work done on a slow core costs what it would on a fast one, and a fast core earns no discount', () => {
-  expect(scaled(6_000_000, [300, 310, 2_000], 300)).toBeCloseTo(6 * (300 / 310));
-  expect(scaled(15_000_000, [750, 760, 740], 300)).toBeCloseTo(15 * (300 / 750));
-  expect(scaled(6_000_000, [150, 140], 300)).toBe(6);
-  expect(scaled(6_000_000, [], 300)).toBe(6);
+  expect(scaled(15, 750, 750, 300)).toBeCloseTo(6);
+  expect(scaled(15, 300, 1_200, 300)).toBeCloseTo(6);
+  expect(scaled(6, 150, 140, 300)).toBe(6);
 });
