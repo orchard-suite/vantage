@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.34.1](https://github.com/orchard-suite/vantage/compare/v8.34.0...v8.34.1) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** load only surfaces with a share ([38b9736](https://github.com/orchard-suite/vantage/commit/38b9736e35838024ecfd28a8d59a558c1d3bec61))
+
 ## [8.34.0](https://github.com/orchard-suite/vantage/compare/v8.33.0...v8.34.0) (2026-12-26)
 
 ### Features
