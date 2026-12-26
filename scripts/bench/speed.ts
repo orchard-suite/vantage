@@ -84,7 +84,7 @@ import { manifestOf, type Manifest } from './perf/manifest.ts';
 import { MODEL_FILE, type Model } from './perf/model.ts';
 import { runBench, STORE_MS, subjects } from './perf/run.ts';
 import { printTraces, traceSurfaces } from './perf/trace.ts';
-import { delayFor, startRelay, tripMs, type Relay } from './relay.ts';
+import { delayFor, startRelayProcess, tripMs, type Relay } from './relay.ts';
 
 const args = process.argv.slice(2);
 const opt = (name: string, fallback: string): string => (args.includes(`--${name}`) ? (args[args.indexOf(`--${name}`) + 1] ?? fallback) : fallback);
@@ -329,7 +329,7 @@ async function main(): Promise<number> {
   standIn = Bun.spawn([process.execPath, join(import.meta.dir, 'outside.ts'), '--port', String(outsidePort)], { env: { ...process.env, OUTSIDE_TOKEN }, stdout: 'ignore', stderr: 'ignore' });
   const asked = args.includes('--delay') ? Number(opt('delay', '0')) : undefined;
   const d = asked === undefined ? await delayFor(server) : { delayMs: asked, directMs: await tripMs(server), busiestMs: NaN };
-  relay = await startRelay(server, d.delayMs);
+  relay = await startRelayProcess(server, d.delayMs);
   log(`relay: ${d.delayMs} ms added to each trip; a trivial statement takes ${(await tripMs(relay.url)).toFixed(2)} ms through it, ${d.directMs.toFixed(2)} ms straight${Number.isNaN(d.busiestMs) ? '' : `, ${d.busiestMs} ms on the busiest hub`}`);
   const tracing = args.includes('--trace');
   const hub = await startHub(relay.url, { ...ENV, ...(tracing ? { LOAD_TRACE: '1' } : {}), OUTSIDE_TOKEN, LOAD_STORE_MS: String(STORE_MS), JOB_RUNNER: JSON.stringify({ events: `${outside}/v1/events`, token: 'env:OUTSIDE_TOKEN', gate: outside }), CATALOG_PUSH: JSON.stringify({ url: `${outside}/catalog`, token: 'env:OUTSIDE_TOKEN' }) }, undefined, { webs: 2, database: RUN, files: FILES, straight: server });

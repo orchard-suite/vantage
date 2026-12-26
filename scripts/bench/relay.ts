@@ -7,7 +7,9 @@
  * answers a trivial statement many times faster than a database across a
  * network, and a page that makes many trips is fast here and slow there.
  * Only the hub's connections go through that one; filling and resetting
- * the bench's database go straight.
+ * the bench's database go straight. The bench runs that one as a process
+ * of its own (`startRelayProcess`), so the bench's own work never holds up
+ * a trip.
  */
 import { readFileSync } from 'node:fs';
 import type { Socket, TCPSocketListener } from 'bun';
@@ -136,6 +138,24 @@ export async function startRelay(server: string, delayMs: number, port = 0, host
   return { url, delayMs, stop: () => listener.stop(true) };
 }
 
+/**
+ * The relay as a process of its own, on a free local port: a bench that
+ * reads streams or plays a host keeps its event loop busy, and a relay on
+ * that loop would hold every trip of the hub's until the bench's work let
+ * it go.
+ */
+export async function startRelayProcess(server: string, delayMs: number): Promise<Relay> {
+  const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } });
+  const port = probe.port;
+  probe.stop(true);
+  const child = Bun.spawn([process.execPath, import.meta.path, server, String(delayMs), String(port)], { stdout: 'pipe', stderr: 'inherit' });
+  // It says one line once it relays.
+  const said = await child.stdout.getReader().read();
+  if (said.done) throw new Error(`the relay did not start; it exited with ${await child.exited}`);
+  const url = Object.assign(new URL(server), { hostname: '127.0.0.1', port: String(port) }).toString();
+  return { url, delayMs, stop: () => child.kill('SIGTERM') };
+}
+
 /** The median time of a trivial statement on `server`, sent one at a time on one connection, in ms. */
 export async function tripMs(server: string, n = 200): Promise<number> {
   const db = connectPostgres(server, silentLogger, { max: 1 });
@@ -177,4 +197,11 @@ export async function delayFor(server: string): Promise<{ readonly delayMs: numb
   } finally {
     bare.stop();
   }
+}
+
+// Run by `startRelayProcess`: bun relay.ts <server> <delay ms> <port>
+if (import.meta.main) {
+  const [server, delay, port] = process.argv.slice(2);
+  await startRelay(server!, Number(delay), Number(port));
+  console.log('relaying');
 }
