@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.36.2](https://github.com/orchard-suite/vantage/compare/v8.36.1...v8.36.2) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** take more item calls as meant ([30b39c8](https://github.com/orchard-suite/vantage/commit/30b39c8bcc919fb3e83feef6a967c003941ca247))
+
 ## [8.36.1](https://github.com/orchard-suite/vantage/compare/v8.36.0...v8.36.1) (2026-12-26)
 
 ### Bug Fixes
