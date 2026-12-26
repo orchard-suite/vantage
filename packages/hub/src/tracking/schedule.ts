@@ -26,7 +26,7 @@ import { recordUrl } from '../decisions/read.ts';
 import { limitsOf, seatsOf, steeringOf, treeOf } from '../steering/rules.ts';
 import { untilOf, type Until } from '../steering/lift.ts';
 import { planProgram, type PlanDone, type PlanItem, type PlanOrder, type PlanRun, type PlanShipped } from './schedule-plan.ts';
-import { START_IT, waitingOnMe } from './mine.ts';
+import { ASKS_PAGE, START_IT, waitingOnMe } from './mine.ts';
 import { recordsWaitingOn } from '../decisions/rule.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
 import { ORDER_ITEMS } from './order-items.ts';
@@ -55,7 +55,7 @@ const DRAWN_AT = { likely: 45, late: 90 } as const;
 /** The newest shipped parts an initiative's answer names. */
 const RECENT = 8;
 
-/** The most items a reader's gates name. */
+/** The most starts, and the most stuck builders, a reader's gates name; every ask is named, since the page counts them as the Inbox does. */
 const MOVES_MAX = 30;
 
 /** How long one size takes: agent time measured on enough runs, else clock time, else a default, in minutes. */
@@ -350,7 +350,7 @@ async function movesOf(ctx: AppContext, p: Principal, programs: readonly Schedul
     return [{ act: actOf(labels, w.approvals.includes(k)), key: k, title: r.title, url: itemUrl(r.workspace, k), says: labels.join(', ') }];
   });
   if (person) {
-    const records = await recordsWaitingOn(ctx, p, MOVES_MAX);
+    const records = await recordsWaitingOn(ctx, p, ASKS_PAGE);
     for (const r of records.rows) out.push({ act: 'rule', key: r.ref, title: r.title, url: r.url, says: r.promotion ? 'its promotion waits on your ruling' : 'it waits on your ruling' });
     const elsewhere = await waitingElsewhere(ctx, p);
     for (const a of elsewhere?.rows ?? []) out.push({ act: 'apply', key: a.key, title: a.title, ...(a.url ? { url: a.url } : {}), says: a.reason ?? `waits on your approval in ${a.source}` });
@@ -361,7 +361,8 @@ async function movesOf(ctx: AppContext, p: Principal, programs: readonly Schedul
       if (!c.live?.stuck || !lane?.builder) continue;
       out.push({ act: 'nudge', key: c.key, title: c.title, ...(c.url ? { url: c.url } : {}), says: `${lane.builder.name} has been quiet ${minutesText(c.live.quiet)}, past its size; quiet over ${STUCK_QUIET} m looks stuck`, run: lane.builder.run });
     }
-  return out.slice(0, MOVES_MAX);
+  const some = (act: ScheduleMove['act']): ScheduleMove[] => out.filter((m) => m.act === act).slice(0, MOVES_MAX);
+  return [...out.filter((m) => m.act !== 'start' && m.act !== 'nudge'), ...some('start'), ...some('nudge')];
 }
 
 /** Each lane's builder run today, and the program's runs that shipped its work and hold no lane, as the one lane of runs draws them (VAN-5059 point 8). */

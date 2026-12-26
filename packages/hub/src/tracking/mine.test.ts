@@ -14,6 +14,7 @@ import { mine, MINE_PAGE } from './mine.ts';
 import { openWork } from '../desk/held.ts';
 import { readDesk } from '../desk/read.ts';
 import { find } from './read.ts';
+import { scheduleOf } from './schedule.ts';
 import { stateById, statesByIds } from './store.ts';
 import type { Db } from '../db/db.ts';
 
@@ -105,17 +106,23 @@ describe('my work', () => {
     expect(await count()).toBe(one);
   });
 
-  test('the Inbox shows and counts every ask, past the page a list answers', async () => {
-    const { t, ada, bob } = await seeded();
-    for (let i = 1; i <= MINE_PAGE + 2; i++) {
+  test('the Inbox and Orchestrate show and count every ask, past the page a list answers, and none from a deleted space', async () => {
+    const { t, ada, bob, ws } = await seeded();
+    const all = MINE_PAGE + 12;
+    for (let i = 1; i <= all; i++) {
       await put(t.ctx, bob.principal, { kind: 'SW', title: `Ask ${i}`, owner: 'ada@example.com' }, `p${i}`);
       await ask(t.ctx, bob.principal, `ADA-${i}`, 'Which cache?', `q${i}`, { header: 'A question', why: 'The work waits on it.', words: true });
     }
     const { desk } = await readDesk(t.ctx, ada.principal, (s) => s);
-    expect(desk.rows.filter((r) => r.lane === 'answer')).toHaveLength(MINE_PAGE + 2);
-    expect(desk.counts.all).toBe(MINE_PAGE + 2);
+    expect(desk.rows.filter((r) => r.lane === 'answer')).toHaveLength(all);
+    expect(desk.counts.all).toBe(all);
+    const id = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [ws.slug]))[0]!.id;
+    const { moves } = await scheduleOf(t.ctx, ada.principal, [{ id: ws.slug, name: 'Shop', workspaces: [id], open: all }], { person: true });
+    expect(moves.filter((m) => m.act === 'answer')).toHaveLength(all);
     const list = await openWork(t.ctx, ada.principal);
-    expect([list.waiting.rows.length, list.waiting.total]).toEqual([MINE_PAGE, MINE_PAGE + 2]);
+    expect([list.waiting.rows.length, list.waiting.total]).toEqual([MINE_PAGE, all]);
+    await t.ctx.db.query('update workspaces set disabled_at = now() where id = $1', [id]);
+    expect((await readDesk(t.ctx, ada.principal, (s) => s)).desk.counts.all).toBe(0);
   });
 
   test('many items read at once match each read alone, in the order asked, with their links', async () => {
