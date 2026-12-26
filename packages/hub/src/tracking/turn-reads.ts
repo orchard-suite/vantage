@@ -16,7 +16,7 @@ import { shipsWaitedOn, type WaitedShip } from './ship-waits.ts';
 import { heldNames } from './held.ts';
 import { heldOf } from './ground.ts';
 import { stepsIn, type SomeLevels } from './steps.ts';
-import { anyCovering } from './standing.ts';
+import { anyCovering, anyInForce } from './standing.ts';
 import { factWhere } from './facts.ts';
 import { ownerLabels } from './owner.ts';
 import { bodyOf, people } from './item-turn.ts';
@@ -90,7 +90,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
   const waited = [...new Set(items.flatMap(itemWaits))];
   const bodies = items.flatMap((i) => (i.bodyId ? [i.bodyId] : []));
   const newest = (which: 'claim' | 'move') => db.query<{ item_id: string; at: Date }>(`select distinct on (item_id) item_id, at from item_events where item_id = any($1::text[]) and ${NEWEST[which]} order by item_id, position desc`, [ids]);
-  const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held, talks, ships] = await Promise.all([
+  const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held, talks, ships, standing] = await Promise.all([
     waited.length ? db.query<{ id: string; key: string }>("select id, key from items where id = any($1::text[]) and class not in ('done', 'parked')", [waited]) : Promise.resolve([]),
     runsWaitedOn(db, orgId, links),
     recordsWaitedOn(db, orgId, links),
@@ -104,6 +104,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     heldNames(db, ids),
     onItems(db, orgId, ids),
     shipsWaitedOn(db, ids, links),
+    anyInForce(db, orgId),
   ]);
   const openKey = new Map(open.map((r) => [r.id, r.key]));
   const runBy = new Map(runs.map((r) => [r.target, r]));
@@ -112,7 +113,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
   const at = (rows: readonly { item_id: string; at: Date }[]) => new Map(rows.map((r) => [r.item_id, new Date(r.at).toISOString()]));
   const newestBy = { claim: at(claims), move: at(moves) };
   const text = new Map(texts.map((r) => [r.id, r.text]));
-  // A standing delegation is read once for each kind in each space, never for each item.
+  // A standing delegation is read once for each kind in each space, never for each item, and not at all when none is in force.
   const covers = new Map<string, Promise<boolean>>();
   const known = (have: Map<string, string>, want: readonly (string | null)[]) => want.every((w) => !w || have.has(w));
   return {
@@ -123,6 +124,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     heldBy: async (item) => held.get(item.id) ?? [],
     steps: async (id) => steps.get(id),
     covered: (item) => {
+      if (!standing) return Promise.resolve(false);
       const key = `${item.workspaceId} ${item.kindId}`;
       if (!covers.has(key)) covers.set(key, anyCovering(db, item));
       return covers.get(key)!;
