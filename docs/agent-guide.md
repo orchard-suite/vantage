@@ -5673,7 +5673,7 @@ clock.
 - A line an agent writes is also read for what it means by the writing
   model, where the title judge is on. One only days or other people can
   meet is refused, with why and a line that proves the same.
-- A line written before, or by a person, is read as its builder starts:
+- A line written before, or by a person, is read each time its builder starts:
   the builder is told which lines nobody can prove now, and rewords each
   one before it builds, with a note that says what changed.
 - A number worth an eye after release is no line, and holds no item open:

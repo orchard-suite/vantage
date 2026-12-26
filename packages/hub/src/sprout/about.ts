@@ -28,7 +28,6 @@ import type { About, AboutRef } from './contract.ts';
 import { runHref } from '../floor/words.ts';
 import { builtOn } from '../tracking/built-on.ts';
 import { climb, climbReach } from '../tracking/climb.ts';
-import { criteriaChecks, criteriaOf } from '../tracking/criteria.ts';
 import { rewordFirst } from '../writing/prove-judge.ts';
 import { itemRepository } from './run-repository.ts';
 
@@ -114,8 +113,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
   const repository = start ? await itemRepository(ctx, ctx.dbRead, { orgId: p.orgId, workspaceId: s.workspaceId, feature: s.labels['feature'] }) : undefined;
   // A line only days or other people could meet is reworded before the work begins, so nothing waits on it later (VAN-3131).
   const body = start ? ((await bodyOf(ctx, s)) ?? '') : '';
-  const openLines = new Set(criteriaOf(body, s.ticks).flatMap((c) => (c.tick ? [] : [c.text])));
-  const reword = openLines.size ? await rewordFirst(ctx, p.orgId, s.key, criteriaChecks(body).filter((c) => openLines.has(c.text))) : [];
+  const reword = start ? await rewordFirst(ctx, p.orgId, s.key, body, s.ticks) : [];
   const lines = [
     `# ${s.key}: ${s.title}`,
     `Link: ${href}`,
