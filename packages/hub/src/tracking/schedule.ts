@@ -30,6 +30,7 @@ import { START_IT, waitingOnMe } from './mine.ts';
 import { recordsWaitingOn } from '../decisions/rule.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
 import { ORDER_ITEMS } from './order-items.ts';
+import { startingOf } from './starting.ts';
 
 /** A program or a space the schedule draws, and the spaces whose items fall in it. */
 export interface SchedulePlace {
@@ -174,8 +175,9 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   const parts = await shippedUnder(ctx, items, visibleWhere(reach, 2), opts.top);
   const defs = new Map(kindRows.map((k) => [k.id, k.definition as KindDef]));
   const kindAddress = new Map(kindRows.map((k) => [k.id, k.address]));
-  const [order, handouts] = await Promise.all([
+  const [order, starts, handouts] = await Promise.all([
     placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId)),
+    startingOf(ctx, ctx.dbRead, p.orgId, items.filter((i) => !i.claim_run && !i.held && !i.asked).map((i) => i.id)),
     ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null; order: string | null }>(
       `select r.id, r.handout, coalesce(r.handout ->> 'order', (select o.key from items o join item_kinds k on k.id = o.kind_id where o.org_id = r.org_id and o.labels ->> 'from' = 'run:' || r.id and ${OPEN_ORDER} order by o.created_at desc limit 1)) as "order"
          from runs r where r.org_id = $1 and r.id = any($2::text[])`,
@@ -217,6 +219,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     const planItems: PlanItem[] = its.map((i) => {
       const def = defs.get(i.kind_id);
       const at = order.get(i.id);
+      const start = starts.get(i.id);
       return {
         id: i.id,
         key: i.key,
@@ -234,10 +237,11 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
         waits: i.waits ?? [],
         frees: i.frees,
         asked: i.asked,
-        resting: def !== undefined && restOf(def) === i.state && !i.claim_run && !i.held,
+        resting: def !== undefined && restOf(def) === i.state && !i.claim_run && !i.held && start?.starting.step !== 'opening',
         ...(i.claim_run ? { claimRun: i.claim_run } : {}),
         ...(i.claimed_at ? { claimedAt: new Date(i.claimed_at).toISOString() } : {}),
         held: i.held,
+        ...(start ? { starting: start.starting, ...(start.order ? { startedIn: start.order } : {}) } : {}),
         ...(i.plan ? { plan: i.plan } : {}),
         time: timeOf(sized.get(i.kind_id) ?? [], i.size ?? undefined),
       };

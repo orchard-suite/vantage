@@ -9,6 +9,7 @@ import { Fragment, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { SprintRow } from '../../../hub/src/web/sprint-page.ts';
 import type { StartAnswer } from '../../../hub/src/tracking/start.ts';
+import { useStarted } from '../lib/started.ts';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { readStart, runFix, StartAsk } from './start-ask.tsx';
@@ -21,6 +22,7 @@ const EMPTY = { you: 'Nothing waits on you.', building: 'Nobody is building here
 
 export function SprintConsole({ m }: { readonly m: Plan }) {
   const w = useWrite();
+  const started = useStarted();
   const [asked, setAsked] = useState<StartAnswer | null>(null);
   const [shipped, setShipped] = useState(false);
   const ask = async (key: string): Promise<void> => {
@@ -28,7 +30,7 @@ export function SprintConsole({ m }: { readonly m: Plan }) {
       const a = await readStart(key);
       if (!a) return;
       if (!a.can) return w.fail(a.not ?? `${key} cannot start now.`);
-      if (!a.warnings.length && !a.queue) return void (await runFix(w, a.go));
+      if (!a.warnings.length && !a.queue) return void (await runFix(w, a.go, () => started(key)));
       setAsked(a);
     } catch (e) {
       w.fail(e instanceof Error ? e.message : 'The start could not be read.');
@@ -41,8 +43,10 @@ export function SprintConsole({ m }: { readonly m: Plan }) {
       <a className="btn sm" href={r.url}>{r.group === 'building' ? 'Open run' : 'Open'}</a>
     ) : r.act === 'start' ? (
       <button type="button" className="btn sm" disabled={w.busy} onClick={() => void ask(r.key)}>Start</button>
+    ) : r.act === 'stop' ? (
+      <button type="button" className="btn sm" disabled={w.busy} onClick={() => void w.run('POST', `/api/v1/items/${encodeURIComponent(r.key)}/abort`, { note: 'Stopped from its sprint, before its builder came.' })}>Stop</button>
     ) : undefined;
-  const tone = (r: SprintRow): string | undefined => (r.group === 'you' ? 'you' : r.group === 'waiting' ? 'wait' : undefined);
+  const tone = (r: SprintRow): string | undefined => (r.group === 'you' ? 'you' : r.group === 'waiting' || r.starting?.step === 'failed' ? 'wait' : undefined);
   const rows = m.sprint.rows;
   return (
     <div>

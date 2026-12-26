@@ -89,7 +89,7 @@ export async function finish(tx: Db, orgId: string, s: ItemState, def: KindDef, 
 }
 
 /** The machine the hub starts an order's items on: the one its person wrote it on when they named that a host, else the first they named; none when they named none. */
-export async function machineOf(ctx: AppContext, s: ItemState, p: Principal): Promise<string | undefined> {
+export async function machineOf(ctx: AppContext, s: Pick<ItemState, 'orgId' | 'labels'>, p: Pick<Principal, 'orgId' | 'userId'>): Promise<string | undefined> {
   const hosts = await hostsOf(ctx.db, { orgId: p.orgId, userId: p.userId });
   if (!hosts.length) return undefined;
   const from = fromOf(s.labels['from']);

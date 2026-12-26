@@ -46,13 +46,16 @@ export const NUDGE_MINUTES = 10;
  * SQL for whether a builder is at the item (aliased `g`) of the open order
  * (aliased `o`): no question is open on it, and a live agent claim holds
  * it or a part of it, or its order started it in the last `NUDGE_MINUTES`
- * with no run let go of it since, so a builder on its way counts before
- * it claims. The builders limit and the telemetry read this one rule.
+ * and nothing ended that start since: no run let go of it, it did not
+ * fail, and its person neither stopped it nor pressed Start again. So a
+ * builder on its way counts before it claims. The builders limit and the telemetry read this one rule.
  */
 export const AT_WORK = `(jsonb_array_length(g.questions) = 0
   and ((g.claim_until > now() and g.claim_agent is not null)
        or exists (select 1 from item_links pl join items pt on pt.id = pl.item_id where pl.rel = 'part-of' and pl.target = g.id and pt.claim_until > now() and pt.claim_agent is not null)
        or exists (select 1 from item_events t where t.item_id = o.id and t.type = 'told' and t.data -> 'started' ? g.id and t.at > now() - make_interval(mins => ${NUDGE_MINUTES})
+                    and not (g.key = any(string_to_array(coalesce(o.labels ->> 'paused', ''), ',')))
+                    and not exists (select 1 from item_events v where v.item_id = o.id and v.type = 'told' and v.position > t.position and (v.data -> 'failed' ? g.id or v.data -> 'again' ? g.id))
                     and not exists (select 1 from item_events r where r.item_id = g.id and r.type in ('released', 'run-ended') and r.position > t.position))))`;
 
 /** How far up an item's parents an order that holds it is looked for. */

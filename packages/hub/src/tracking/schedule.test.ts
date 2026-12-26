@@ -9,7 +9,8 @@ import { beat } from './liveness.ts';
 import { link, move, put } from './write.ts';
 import { claim } from './work.ts';
 import { planProgram, type PlanItem, type PlanRun } from './schedule-plan.ts';
-import { runOf, type ScheduleData } from '@vantage/layout';
+import { builderCount, runOf, type ScheduleData, type Starting } from '@vantage/layout';
+import { withStarts } from '../../../app/src/lib/started.ts';
 
 const NOW = Date.parse('2026-12-01T12:00:00.000Z');
 const ago = (m: number): string => new Date(NOW - m * 60_000).toISOString();
@@ -95,6 +96,23 @@ describe('the plan of one program', () => {
     expect(free()).toEqual(['slot:0']);
     // A limit of three with one at work leaves two.
     expect(free(3)).toEqual(['slot:0', 'slot:1']);
+  });
+
+  test('a builder on its way holds a slot and a lane of its own, and the page draws the press the same way before the hub answers', () => {
+    const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(5), class: 'in-progress' }), item('SW-2', 1), item('SW-3', 2)];
+    const base = { program: { ...program, cap: 3 }, runs: [run('r1', { claimed: 'SW-1', handout: ['SW-1'] })], done: [], now: NOW };
+    const before = planProgram({ ...base, items, orders: [] });
+    const starting: Starting = { step: 'opening', on: 'laptop-1' };
+    const orders = [{ id: 'o1', key: 'SO-1', title: 'Item SW-2', url: '/w/shop/work/SO-1', goals: ['SW-2'] }];
+    const after = planProgram({ ...base, items: items.map((i) => (i.key === 'SW-2' ? { ...i, starting, startedIn: 'o1' } : i)), orders });
+    const drawn = (p: typeof before): unknown => [p.lanes.map((l) => [l.id, l.kind, l.cards, l.starting?.on]), p.cards['SW-2']!.starting, p.cards['SW-2']!.lane, builderCount({ programs: [p] } as unknown as ScheduleData).working, p.folded];
+    expect(drawn(after)).toEqual([[['run:r1', 'order', ['SW-1'], undefined], ['start:SW-2', 'order', ['SW-2'], 'laptop-1'], ['slot:0', 'free', [], undefined]], starting, 'start:SW-2', 2, false]);
+    const board = withStarts({ schedule: { programs: [before] } as unknown as ScheduleData, house: { at: 1, of: 3 } }, { 'SW-2': starting });
+    expect([drawn(board.schedule.programs[0]!), board.house.at]).toEqual([drawn(after), 2]);
+    // One in line opens no lane and takes no slot.
+    const line: Starting = { step: 'line', why: 'builders', place: 1 };
+    const held = withStarts({ schedule: { programs: [before] } as unknown as ScheduleData, house: { at: 1, of: 3 } }, { 'SW-2': line });
+    expect([held.schedule.programs[0]!.lanes, held.house.at, held.schedule.programs[0]!.cards['SW-2']!.starting]).toEqual([before.lanes, 1, line]);
   });
 
   test('a program with no builder folds, and its slots up to its cap stand free', () => {

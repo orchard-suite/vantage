@@ -7,27 +7,27 @@
  */
 import type { StartAnswer, StartFix } from '../../../hub/src/tracking/start.ts';
 import { useState, type ReactNode } from 'react';
-import { get } from '../lib/api.ts';
+import { readStart, useStarted } from '../lib/started.ts';
 import { useWrite, type Write } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 
-/** What starting an item now would do; nothing for work no builder takes. */
-export const readStart = async (key: string): Promise<StartAnswer | undefined> => (await get<{ start?: StartAnswer }>(`/api/v1/items/${encodeURIComponent(key)}/moves`)).start;
+export { readStart };
 
-/** Runs one fix: its call, or its page. */
-export async function runFix(w: Write, f: StartFix): Promise<boolean> {
+/** Runs one fix: its call, or its page. `after` runs once the call is saved, in place of reading the page again. */
+export async function runFix(w: Write, f: StartFix, after?: () => Promise<void>): Promise<boolean> {
   if (f.href) {
     location.assign(f.href);
     return true;
   }
-  return f.call ? w.run(f.call.method, f.call.url, f.call.body) : false;
+  return f.call ? w.run(f.call.method, f.call.url, f.call.body, after) : false;
 }
 
 /** The start ask: each thing to know first with its fixes, the two hard limits, and the start. */
 export function StartAsk({ a, close }: { readonly a: StartAnswer; readonly close: () => void }) {
   const w = useWrite();
+  const started = useStarted();
   const act = async (f: StartFix): Promise<void> => {
-    if (await runFix(w, f)) close();
+    if (await runFix(w, f, () => started(a.item))) close();
   };
   const n = a.warnings.length + (a.queue ? 1 : 0);
   const things = n === 1 ? 'One thing' : `${['Two', 'Three', 'Four'][n - 2] ?? n} things`;
@@ -79,6 +79,7 @@ export function StartAsk({ a, close }: { readonly a: StartAnswer; readonly close
  */
 export function useStart(item: string, plain?: () => void): { readonly press: () => Promise<void>; readonly busy: boolean; readonly error: string | null; readonly open: boolean; readonly ask: ReactNode } {
   const w = useWrite();
+  const started = useStarted();
   const [asked, setAsked] = useState<StartAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const press = async (): Promise<void> => {
@@ -87,7 +88,7 @@ export function useStart(item: string, plain?: () => void): { readonly press: ()
       const a = await readStart(item);
       if (!a) return plain?.();
       if (!a.can) return setError(`${a.not ?? `${item} cannot start now`}.`);
-      if (!a.warnings.length && !a.queue) return void (await runFix(w, a.go));
+      if (!a.warnings.length && !a.queue) return void (await runFix(w, a.go, () => started(item)));
       setAsked(a);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The start could not be read.');

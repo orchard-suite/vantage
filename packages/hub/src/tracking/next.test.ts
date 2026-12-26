@@ -17,7 +17,7 @@ import { itemPart, kindOutline } from '../text/items.ts';
 import { roadmapOf } from './roadmap-view.ts';
 import { programPartText } from '../program/thing.ts';
 import { listenerBeat } from './wake.ts';
-import { aheadLines } from './order-check.ts';
+import { aheadLines } from './order-wake.ts';
 import { deskParts } from '../desk/read.ts';
 import type { EventData } from './state.ts';
 

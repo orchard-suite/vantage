@@ -109,7 +109,7 @@ function desk(host: ScheduleHost, open: readonly ScheduleProgram[], folded: read
 function programHead(p: ScheduleProgram): HTMLElement {
   const el = h('div', 'sc-c sc-ph');
   el.appendChild(h('b', 'sc-pname', p.name));
-  const at = p.lanes.filter((l) => l.builder?.live).length;
+  const at = p.lanes.filter((l) => l.builder?.live || l.starting).length;
   el.appendChild(h('span', 'sc-sum', `${p.open} open · ${at} builder${at === 1 ? '' : 's'} at work`));
   if (p.cap !== undefined) {
     const limit = h('span', 'sc-limit', p.why ? `Limit ${p.cap}: ${p.why}` : `Runs ${p.cap} builder${p.cap === 1 ? '' : 's'} at once`);
@@ -117,7 +117,7 @@ function programHead(p: ScheduleProgram): HTMLElement {
     el.appendChild(limit);
   }
   if (p.walkins !== undefined) {
-    const walking = p.lanes.filter((l) => l.kind === 'walk-in' && l.builder?.live).length;
+    const walking = p.lanes.filter((l) => l.kind === 'walk-in' && (l.builder?.live || l.starting)).length;
     el.appendChild(h('span', 'sc-limit', `Walk-ins: ${walking} of ${p.walkins}, outside the limit`));
   }
   return el;

@@ -8,7 +8,7 @@
 import type { OrchestrateZoom, Stop, ZoomLane } from '../../../hub/src/web/orchestrate-zoom.ts';
 import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
 import type { ScheduleCard, ScheduleMove, ScheduleProgram } from '@vantage/layout';
-import { cardGroup, countOf, epicStand, minutesText, sumOf, waitsOutside, yourKeys, type Counts, type EpicStand, type Group, type OpenGroup } from '@vantage/layout/groups';
+import { cardGroup, countOf, epicStand, minutesText, startingWords, sumOf, waitsOutside, yourKeys, type Counts, type EpicStand, type Group, type OpenGroup } from '@vantage/layout/groups';
 
 export { minutesText };
 
@@ -108,10 +108,14 @@ export function waitedOnBy(b: Board, lane: string): { readonly from: string; rea
   return [...by].map(([from, set]) => ({ from, n: set.size }));
 }
 
+/** A start under way: its builder is coming, or it waits for one. One that failed is not under way. */
+export const starts = (c: Pick<ScheduleCard, 'starting'>): boolean => c.starting !== undefined && c.starting.step !== 'failed';
+
 /** Where one open part stands, and its line of words. */
 export function partNote(b: Board, c: ScheduleCard): { readonly group: OpenGroup; readonly says: string } {
   const group = cardGroup(c, b.yours);
   const move = b.m.schedule.moves.find((x) => x.key === c.key && x.act !== 'nudge');
+  if (c.starting) return { group, says: startingWords(c.starting) };
   if (group === 'you') return { group, says: move?.says ?? 'Waits on you' };
   if (group === 'building') return { group, says: c.live ? (c.live.stuck ? `Quiet ${minutesText(c.live.quiet)}, past its size` : `A builder is on it · likely ${minutesText(Math.max(0, c.end - c.start))} left`) : 'Taken, and nobody is at work on it now' };
   if (group === 'waiting') {
@@ -188,6 +192,7 @@ export function sentenceOf(b: Board): string {
     const name = m.item.title;
     if (!c) return `${name} is not open.`;
     const n = partNote(b, c);
+    if (c.starting) return c.starting.step === 'opening' ? `${name} is starting.` : `${name} ${n.says.replace(/^./, (x) => x.toLowerCase())}.`;
     if (n.group === 'you') return `${name} waits on you.`;
     if (n.group === 'building') return `${name} is building.`;
     if (n.group === 'waiting') return `${name}: ${n.says.toLowerCase().replace(/^waits/, 'it waits')}.`;

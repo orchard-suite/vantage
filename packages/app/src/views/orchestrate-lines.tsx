@@ -7,8 +7,8 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import type { ScheduleCard } from '@vantage/layout';
 import { GROUP_WORD, GROUPS, type Group } from '@vantage/layout/groups';
-import { and, cardOf, hrefTo, marksOf, minutesText, nameOf, partNote, total, type Board, type Counts, type Epic } from './orchestrate-model.ts';
-import { GateBtn, StartBtn } from './orchestrate-acts.tsx';
+import { and, cardOf, hrefTo, marksOf, minutesText, nameOf, partNote, starts, total, type Board, type Counts, type Epic } from './orchestrate-model.ts';
+import { GateBtn, SheetBtn, StartBtn } from './orchestrate-acts.tsx';
 
 const color = (g: Group): string => `var(--group-${g})`;
 
@@ -185,7 +185,9 @@ export function ItemLine({ b, c }: { readonly b: Board; readonly c: ScheduleCard
   const n = partNote(b, c);
   const move = b.m.schedule.moves.find((x) => x.key === c.key && x.act !== 'nudge');
   const act =
-    n.group === 'you' && move ? (
+    starts(c) ? (
+      <SheetBtn ask={{ kind: 'stop', on: 'item', key: c.key }} label="Stop" />
+    ) : n.group === 'you' && move ? (
       <GateBtn move={move} />
     ) : n.group === 'building' ? (
       <a className="btn" href={c.url ?? hrefTo(b.m, { at: c.key })}>
@@ -205,7 +207,7 @@ export function ItemLine({ b, c }: { readonly b: Board; readonly c: ScheduleCard
       {c.size ? <span className="size">{c.size}</span> : <span />}
       {act}
       <span className="m">
-        <span className={n.group === 'you' ? 'you' : n.group === 'waiting' ? 'wait' : ''}>{n.says}</span>
+        <span className={n.group === 'you' ? 'you' : n.group === 'waiting' || c.starting?.step === 'failed' ? 'wait' : ''}>{n.says}</span>
       </span>
     </div>
   );

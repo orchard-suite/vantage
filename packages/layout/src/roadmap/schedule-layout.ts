@@ -10,7 +10,7 @@
  */
 import { RULES } from '../style.ts';
 import { fit } from './common.ts';
-import { HOUR, minutesText, scheduleSpan, timeText, type ScheduleCard, type ScheduleData } from './schedule.ts';
+import { HOUR, minutesText, scheduleSpan, startingWords, timeText, type ScheduleCard, type ScheduleData } from './schedule.ts';
 import type { Mark, RoadmapLayout, SpanKind } from './types.ts';
 
 const R = RULES.roadmap;
@@ -78,7 +78,7 @@ function layoutLanes(d: ScheduleData): RoadmapLayout {
     for (const l of p.lanes) {
       const h = S.card + 2 * S.lanePad;
       const room = S.head - R.timeline.stripe - R.gap * 2;
-      const who = l.builder?.live ? `${l.builder.name} at work` : l.kind === 'free' ? `${l.held ? 'Held by the limit' : 'No builder now'}${l.done.length ? `, ${l.done.length} shipped today` : ''}` : 'No builder now';
+      const who = l.builder?.live ? `${l.builder.name} at work` : l.starting ? startingWords(l.starting) : l.kind === 'free' ? `${l.held ? 'Held by the limit' : 'No builder now'}${l.done.length ? `, ${l.done.length} shipped today` : ''}` : 'No builder now';
       marks.push({
         t: 'outcome',
         ...(l.key ? { key: l.key } : {}),

@@ -56,10 +56,19 @@ function under(tree: Tree, scope: string | null, root: string): boolean {
   return false;
 }
 
+/** A limit that holds a start: spend, or the builders at once of one steering scope. */
+export type Limit = 'spend' | `builders/${string}`;
+
+/** What holds one item: the limit, and the line on its order. */
+export interface Hold {
+  readonly limit: Limit;
+  readonly line: string;
+}
+
 /** What may start, item by item, in the order asked. */
 export interface Fuses {
-  /** Why this item may not start now; undefined when it may. Each item that may start takes its room. */
-  readonly hold: (item: { readonly id: string; readonly scope: string | null }) => string | undefined;
+  /** What keeps this item from starting now; undefined when it may. Each item that may start takes its room. */
+  readonly hold: (item: { readonly id: string; readonly scope: string | null }) => Hold | undefined;
 }
 
 const named = (x: Pick<AtWork, 'key' | 'title'>): string => `${x.key} (${x.title})`;
@@ -81,7 +90,7 @@ export async function fusesFor(ctx: AppContext, orgId: string, person: string | 
     if (person) await tellReached(ctx, orgId, [person], hit.whose === 'house' ? 'Every agent in the house' : 'Your agents', hit.standing);
     await tellAtWork(ctx, orgId, hit.standing);
     const line = spendLine(hit.whose, hit.standing);
-    return { hold: () => line };
+    return { hold: () => ({ limit: 'spend', line }) };
   }
   const steering = await steeringOf(ctx.db, orgId);
   if (![...steering.values()].some((s) => s.rules.builders !== undefined)) return { hold: () => undefined };
@@ -96,7 +105,7 @@ export async function fusesFor(ctx: AppContext, orgId: string, person: string | 
         const busy = atWork.filter((w) => under(tree, w.scope, s.dept));
         if (busy.length + (taken.get(s.dept) ?? 0) < limit) continue;
         const list = busy.slice(0, 5).map(named).join(', ');
-        return `Paused: ${s.dept} runs ${limit} builder${limit === 1 ? '' : 's'} at once${list ? `, and ${list}${busy.length > 5 ? `, and ${busy.length - 5} more` : ''} ${busy.length === 1 ? 'is' : 'are'} at work` : ''}. It starts when one finishes (VAN-3200)`;
+        return { limit: `builders/${s.dept}`, line: `Paused: ${s.dept} runs ${limit} builder${limit === 1 ? '' : 's'} at once${list ? `, and ${list}${busy.length > 5 ? `, and ${busy.length - 5} more` : ''} ${busy.length === 1 ? 'is' : 'are'} at work` : ''}. It starts when one finishes (VAN-3200)` };
       }
       for (const s of seats) taken.set(s.dept, (taken.get(s.dept) ?? 0) + 1);
       return undefined;

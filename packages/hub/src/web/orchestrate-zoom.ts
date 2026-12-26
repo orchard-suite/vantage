@@ -346,8 +346,8 @@ export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: strin
     folds,
     foldOf,
     orders,
-    // At work counts the builders the schedule draws as lanes, so the page never counts one it does not draw; the limit is the house's own.
-    house: { at: new Set(schedule.programs.flatMap((x) => x.lanes.flatMap((l) => (l.builder ? [l.builder.run] : [])))).size, ...(house.of !== undefined ? { of: house.of } : {}) },
+    // At work counts the builders the schedule draws as lanes, one on its way among them, so the page never counts one it does not draw; the limit is the house's own.
+    house: { at: new Set(schedule.programs.flatMap((x) => x.lanes.flatMap((l) => (l.builder ? [l.builder.run] : l.starting ? [l.id] : [])))).size, ...(house.of !== undefined ? { of: house.of } : {}) },
     goals,
     trays: { takein: tray(takein), shape: tray(shape), prove: tray({ total: proveDone.total + proveWord.total, rows: [...proveDone.rows.map((r) => ({ ...r, works: true as const })), ...proveWord.rows] }) },
   };

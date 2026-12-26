@@ -3833,7 +3833,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   line of counts that zooms back out (`at=<lane or key>`). Every piece
   of work stands in one of five groups, each counted on every line: it
   waits on the reader, it is building, it is ready, it waits on other
-  work (and says which), or it shipped. Each epic, sprint, and item says
+  work (and says which), or it shipped. A start shows from the press:
+  its item is building with its builder on its way, waiting while a
+  limit is full (with its place in line) or its machine is away, or
+  ready again with why it could not start. Each epic, sprint, and item says
   in a few words where it stands and what it waits on, and one sentence
   under the header says where the whole zoom stands. The header holds
   three looks (`look=epics`, the default; `builders`, each program's
@@ -4773,8 +4776,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   plan, another builder on the same parent, a plan that no longer
   fits); the person starts past them, and the order keeps the start
   under `past`. Only the two hard limits, builders at once and spend,
-  hold a start, and then it waits first in line. An agent working by
-  itself never starts past a warning. A person's abort pauses the item
+  hold a start, and then it waits first in line. Where a start stands
+  until a run holds the item is worked out on read
+  (`tracking/starting.ts`), never stored: opening on its machine, in
+  line behind a limit at its place (the newest press first, kept as the
+  order's `held` label), asleep with its machine, or failed with why.
+  The start answer carries it as `starting`, so a page draws it the
+  moment the press is saved. A start whose builder could not open is
+  marked on its order and waits for a person's Start; no pass starts it
+  again. An agent working by
+  itself never starts past a warning. A Stop before the builder came
+  ends its conversation, so nothing takes the item up later. A person's abort pauses the item
   in every open order carrying it (`paused`) until they start it.
   A person's abort of a running plan is its Stop: every open item of it
   pauses in each open order carrying it, each run on one is aborted with
@@ -4790,7 +4802,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   building (a builder or a person on it), ready (nothing holds it and
   nobody is on it, paused included), waiting (on other work or on
   someone else's answer), and shipped. A draft is its planning board, a running plan its console,
-  each row with the one act that moves it (Answer, Open run, Start). Its
+  each row with the one act that moves it (Answer, Open run, Start, or
+  Stop while its builder is on its way). Its
   forecast warns and never holds: the likely day its open work ends at
   the plan's pace, its longest line of waits inside it, and the
   questions it likely asks, at the rate the last quarter's finished

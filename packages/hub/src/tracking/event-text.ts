@@ -184,6 +184,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'unasked':
       return `took it off its person's Inbox (${d.rule}): ${line(d.note)}`;
     case 'told':
+      if (d.again) return line(d.news);
       return d.quiet ? `carried the order: ${line(d.news)}` : `told the conversation that wrote it: ${line(d.news)}`;
     case 'woke':
       if (d.words) return `sent the run that left it back to work${d.seat?.machine ? ` on ${d.seat.machine}` : ''}, and held it for that run until ${clockOf(d.until)}`;
