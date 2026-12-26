@@ -164,7 +164,8 @@ export async function setReadOf(ctx: AppContext, p: Principal, reads: readonly S
   const isKept = kept[0]?.kept === true;
   const items = (part?: Part): string =>
     part && isKept
-      ? `item_parts ip join items i on i.id = ip.item_id ${SET_JOIN} join item_kinds k on k.id = i.kind_id where ip.org_id = $1 and ip.part = '${part}' and (ip.scope = any($${at}::text[]) or ip.program = any($${at + 1}::text[])) and i.org_id = $1 and ${vis.sql}`
+      ? // The candidates are read first, once, as a list, and their items by key: the planner never starts from the items on a guess at how few a kind holds.
+        `items i ${SET_JOIN} join item_kinds k on k.id = i.kind_id where i.id = any(array(select ip.item_id from item_parts ip where ip.org_id = $1 and ip.part = '${part}' and (ip.scope = any($${at}::text[]) or ip.program = any($${at + 1}::text[])))) and i.org_id = $1 and ${vis.sql}`
       : `${SET_ITEMS} where ${sql}`;
   return { orgId: p.orgId, reach, set, kept: isKept, sql, items, params: [p.orgId, JSON.stringify(set.map), JSON.stringify(set.homes), ...vis.params, homes, programs], next: at + 2 };
 }
