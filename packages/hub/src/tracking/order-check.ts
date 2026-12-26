@@ -152,7 +152,7 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
   }
   // A builder's chat leaves its person's list once its item closed, asks, or waits (sprout/put-away.ts).
   try {
-    await putAway(ctx, orgId, ids);
+    await putAway(ctx, orgId, news);
   } catch (err) {
     ctx.log.warn('sprout.put-away.failed', { error: err as Error });
   }
