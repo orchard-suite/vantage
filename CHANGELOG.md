@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.31.0](https://github.com/orchard-suite/vantage/compare/v8.30.2...v8.31.0) (2026-12-26)
+
+### Features
+
+* **vantage:** new environments open with scenario data ([ea39006](https://github.com/orchard-suite/vantage/commit/ea390062494a43ef8e634d69f9c0cdd53e859216))
+
 ## [8.30.2](https://github.com/orchard-suite/vantage/compare/v8.30.1...v8.30.2) (2026-12-26)
 
 ### Bug Fixes
