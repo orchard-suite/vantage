@@ -4,6 +4,7 @@ import { SAMPLE_YAML, world } from '../testing.ts';
 import { agent } from '../mcp/testing.ts';
 import { put } from '../tracking/write.ts';
 import { FIND_PAGE } from './items.ts';
+import { sentenceAt } from './find.ts';
 
 const RECORD = `---
 title: Apps sign in through one identity provider
@@ -95,4 +96,12 @@ test('a pattern reads one page of a kind and names the page that opens the next;
   expect(await a.call('vantage_find', { query: 'cache|stock', regex: true, in: 'platform' })).toContain(`more: vantage_find in: one of ${kind}`);
   expect((await a.attempt('vantage_find', { query: 'cache', in: 'platform/work/requests' })).text).toContain('no kind platform/requests');
   expect((await a.attempt('vantage_find', { query: '\\d+', regex: true })).text).toContain('a pattern with no word of three letters needs a place to look');
+});
+
+test('a hit in wrapped prose answers its sentence whole, and never joins front matter, a heading, or the next bullet', () => {
+  const record = ['---', 'title: Patches', 'status: accepted', '---', '', '- That match is the guard, so a patch needs no read first', '  and no version.', '- Every write passes the strict save.'];
+  expect(sentenceAt(record, 5, true)).toBe('- That match is the guard, so a patch needs no read first and no version.');
+  expect(sentenceAt(record, 7, true)).toBe('- Every write passes the strict save.');
+  expect(sentenceAt(record, 1, true)).toBe('title: Patches');
+  expect(sentenceAt(['views:', '  context:'], 0, false)).toBe('views:');
 });

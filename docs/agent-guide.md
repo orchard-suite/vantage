@@ -2196,7 +2196,9 @@ Climb, and stop as soon as you can act:
    no address it lists the spaces and registries.
 2. `vantage_find` answers the lines that hold every word, as
    `address:line: text`, under a line that names each thing and its
-   link. With no `in` it searches the whole hub: records come first, then
+   link. In a record or a page, a line whose sentence wraps answers
+   with the lines it runs on to, so a hit never stops mid-sentence. With
+   no `in` it searches the whole hub: records come first, then
    tracked items, then documents and their pages, then your own personal
    space's; other people's personal spaces are left out (name one
    in `in` to look there). Across the hub or a space, items are the

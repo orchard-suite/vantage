@@ -285,9 +285,45 @@ function matcher(query: string, regex: boolean, held: ReadonlyMap<string, readon
   return { all: (l) => any.every((ws) => ws.some((w) => fold(l).includes(fold(w)))), words: [...new Set(words.filter((w) => w.length > 2))], fold };
 }
 
+/** A line that starts its own block in Markdown: a list item, a heading, a table row, a fence, a rule, or a front matter edge. */
+const BLOCK_START = /^\s*([-*+]\s|\d+\.\s|#|\||```|---|$)/;
+/** The most lines a wrapped sentence runs on past the line that matched. */
+const WRAP_LINES = 3;
+
+/**
+ * The line that matched, and in prose the lines its sentence wraps onto,
+ * joined: a record or a page is hard-wrapped, and a hit cut at the wrap
+ * hides the words that decide what it says ("a patch needs no read first"
+ * runs on to "and no version"). Front matter and fenced code are never
+ * joined.
+ */
+export function sentenceAt(lines: readonly string[], i: number, prose: boolean): string {
+  const line = lines[i]!;
+  if (!prose || !line.trim() || /^\s*(#|\||```)/.test(line) || inFrontMatterOrFence(lines, i)) return line;
+  let text = line.trimEnd();
+  for (let j = i + 1; j < lines.length && j <= i + WRAP_LINES && !/[.!?:]["')`*_]*$/.test(text) && !BLOCK_START.test(lines[j]!); j++) text += ` ${lines[j]!.trim()}`;
+  return text;
+}
+
+/** Whether a line sits in a front matter block at the top, or in a fenced code block. */
+function inFrontMatterOrFence(lines: readonly string[], i: number): boolean {
+  let fence = false;
+  let front = lines[0]?.trim() === '---';
+  for (let j = front ? 1 : 0; j < i; j++) {
+    if (front) {
+      if (lines[j]!.trim() === '---') front = false;
+    } else if (lines[j]!.trim().startsWith('```')) fence = !fence;
+  }
+  return front || fence;
+}
+
 function scan(hays: readonly Hay[], test: (line: string) => boolean): Match[] {
   const out: Match[] = [];
-  for (const h of hays) h.text.split('\n').forEach((line, i) => test(line) && out.push({ address: h.address, line: h.first + i, text: line }));
+  for (const h of hays) {
+    const lines = h.text.split('\n');
+    const prose = h.tier === TIER.record || h.address.endsWith('.md');
+    lines.forEach((line, i) => test(line) && out.push({ address: h.address, line: h.first + i, text: sentenceAt(lines, i, prose) }));
+  }
   return out;
 }
 
