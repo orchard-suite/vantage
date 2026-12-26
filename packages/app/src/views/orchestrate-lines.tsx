@@ -65,7 +65,7 @@ export function Key() {
         </span>
       ))}
       <span className="sp" />
-      <span>A program counts its epics, a sprint or an epic its items. Shipped counts the last 90 days of epics.</span>
+      <span>A program counts its epics; a sprint, an epic, or a plain list its items. Shipped counts the last 90 days.</span>
     </div>
   );
 }
@@ -180,8 +180,8 @@ export function EpicLine({ b, e, program }: { readonly b: Board; readonly e: Epi
   );
 }
 
-/** An item as one line: its key and name, its size, its act, and a line of where it stands. */
-export function ItemLine({ b, c }: { readonly b: Board; readonly c: ScheduleCard }) {
+/** An item as one line: its key and name, its size, its act, and a line of where it stands; its place where the lines around it are of many. */
+export function ItemLine({ b, c, place }: { readonly b: Board; readonly c: ScheduleCard; readonly place?: string }) {
   const n = partNote(b, c);
   const move = b.m.schedule.moves.find((x) => x.key === c.key && x.act !== 'nudge');
   const act =
@@ -203,6 +203,7 @@ export function ItemLine({ b, c }: { readonly b: Board; readonly c: ScheduleCard
       <a className="nm" href={hrefTo(b.m, { at: c.key })}>
         <span className="k2">{c.key}</span>
         {c.short ?? c.title}
+        {place ? <small>{place}</small> : null}
       </a>
       {c.size ? <span className="size">{c.size}</span> : <span />}
       {act}

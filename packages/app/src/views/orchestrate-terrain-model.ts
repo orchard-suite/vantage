@@ -10,7 +10,7 @@
 import type { ScheduleCard } from '@vantage/layout';
 import { GROUP_WORD, GROUPS, type Group } from '@vantage/layout/groups';
 import type { Lens, ZoomTerrain } from '../../../hub/src/web/orchestrate-terrain.ts';
-import type { Board, Epic } from './orchestrate-model.ts';
+import { plain, type Board, type Epic } from './orchestrate-model.ts';
 
 export type { Lens };
 export const LENS_WORD: Readonly<Record<Lens, string>> = { state: 'State', sitting: 'Sitting', blocked: 'Blocked', friction: 'Friction' };
@@ -30,6 +30,8 @@ export interface Tile {
   readonly fill: Fill;
   /** What the lens says of it, in words. */
   readonly fact: string;
+  /** What a group of items says beside its count; nothing where its count says it all. */
+  readonly kept?: string;
   /** What the tip says: its head, then each fact as a name and its words. */
   readonly tip: { readonly head: string; readonly rows: readonly (readonly [string, string])[] };
 }
@@ -39,6 +41,7 @@ export interface Region {
   readonly name: string;
   readonly open: number;
   readonly epics: number;
+  /** Its items in no epic; none counted where it keeps plain lists. */
   readonly loose: number;
   readonly tiles: readonly Tile[];
 }
@@ -107,12 +110,12 @@ function epicFacts(e: Epic, t: ZoomTerrain, now: number): Facts {
   };
 }
 
-function looseFacts(cards: readonly ScheduleCard[], shipped: string | undefined, t: ZoomTerrain, now: number): Facts {
+function looseFacts(cards: readonly ScheduleCard[], shipped: string | undefined, t: ZoomTerrain, now: number, word: string): Facts {
   const blocked = cards.filter((c) => c.waitsOn.length).length;
   const snags = cards.reduce((n, c) => n + (t.friction[c.key] ?? 0), 0);
   const d = shipped ? daysSince(shipped, now) : undefined;
   return {
-    state: [{ band: 'calm' }, 'In no epic'],
+    state: [{ band: 'calm' }, word],
     sitting: d === undefined ? [{ none: true }, `Nothing shipped in ${t.shippedDays} days`] : [{ band: sitBand(d) }, `${plural(d, 'day')} since an item shipped`],
     blocked: [{ band: shareBand(blocked, cards.length) }, blocked ? `${blocked} of ${cards.length} wait on other work` : 'Nothing waits'],
     friction: [{ band: snagBand(snags) }, `${plural(snags, 'snag')} in ${t.days} days, across ${plural(cards.length, 'item')}`],
@@ -121,9 +124,13 @@ function looseFacts(cards: readonly ScheduleCard[], shipped: string | undefined,
 
 const lensRows = (f: Facts): (readonly [string, string])[] => (Object.keys(LENS_WORD) as Lens[]).map((l) => [LENS_WORD[l], f[l][1]] as const);
 
-/** The work in no epic of one place, as its sections where its items carry one: the biggest one by one, the rest as one tile. */
-function looseGroups(cards: readonly ScheduleCard[], section: ZoomTerrain['section']): readonly { readonly name: string; readonly section?: string; readonly cards: readonly ScheduleCard[] }[] {
-  if (!cards.some((c) => section[c.key])) return cards.length ? [{ name: 'In no epic', cards }] : [];
+/** What a group of items that no epic holds is called: work in no epic, or, where the place keeps plain lists, its open work. */
+const LOOSE = 'In no epic';
+const LISTED = 'Open work';
+
+/** The items of one place that no epic holds, as its sections where its items carry one: the biggest one by one, the rest as one tile. */
+function looseGroups(cards: readonly ScheduleCard[], section: ZoomTerrain['section'], word: string): readonly { readonly name: string; readonly section?: string; readonly cards: readonly ScheduleCard[] }[] {
+  if (!cards.some((c) => section[c.key])) return cards.length ? [{ name: word, cards }] : [];
   const by = new Map<string, ScheduleCard[]>();
   for (const c of cards) {
     const s = section[c.key] ?? '';
@@ -145,7 +152,9 @@ export function terrainOf(b: Board, t: ZoomTerrain, lens: Lens, href: (at: strin
   const shippedOf = (lane: string, section?: string): string | undefined => t.looseShipped.find((x) => x.lane === lane && x.section === section)?.at;
   const placed = b.programs.map((p) => {
     const epics = b.epics.filter((e) => e.program.id === p.id && e.stream.open > 0);
-    const cards = Object.values(p.cards).filter((c) => !c.stream);
+    const lists = plain(b, p.id);
+    const word = lists ? LISTED : LOOSE;
+    const cards = Object.values(p.cards).filter((c) => lists || !c.stream);
     const tiles: Tile[] = [
       ...epics.map((e): Tile => {
         const s = e.stream;
@@ -153,13 +162,14 @@ export function terrainOf(b: Board, t: ZoomTerrain, lens: Lens, href: (at: strin
         const rows = [['Program', `${p.name} · ${s.key}`], ['Parts', `${s.open} open, ${s.shipped} shipped`], ...lensRows(f)] as const;
         return { key: s.key, name: s.title, open: s.open, href: href(s.key), loose: false, fill: f[lens][0], fact: f[lens][1], tip: { head: s.title, rows } };
       }),
-      ...looseGroups(cards, t.section).map((g): Tile => {
-        const f = looseFacts(g.cards, shippedOf(p.id, g.section), t, now);
-        const rows = [['Items', `${g.cards.length}, in no epic`], ...lensRows(f)] as const;
-        return { key: `${p.id}/${g.name}`, name: g.name, open: g.cards.length, href: href(p.id), loose: true, fill: f[lens][0], fact: f[lens][1], tip: { head: `${p.name}: ${g.name}`, rows } };
+      ...looseGroups(cards, t.section, word).map((g): Tile => {
+        const f = looseFacts(g.cards, shippedOf(p.id, g.section), t, now, word);
+        const rows = [['Items', lists ? String(g.cards.length) : `${g.cards.length}, in no epic`], ...lensRows(f)] as const;
+        const kept = lens !== 'state' ? f[lens][1] : lists ? undefined : 'no epic';
+        return { key: `${p.id}/${g.name}`, name: g.name, open: g.cards.length, href: href(p.id), loose: true, fill: f[lens][0], fact: f[lens][1], ...(kept ? { kept } : {}), tip: { head: `${p.name}: ${g.name}`, rows } };
       }),
     ];
-    return { id: p.id, name: p.name, program: b.lanes.get(p.id)?.program ?? !p.id.startsWith('space:'), epics: epics.length, loose: cards.length, tiles };
+    return { id: p.id, name: p.name, program: b.lanes.get(p.id)?.program ?? !p.id.startsWith('space:'), epics: epics.length, loose: lists ? 0 : cards.length, lists, tiles };
   });
   const open = (tiles: readonly Tile[]): number => tiles.reduce((n, x) => n + x.open, 0);
   const small = placed.filter((r) => !r.program && !r.epics && r.tiles.length && open(r.tiles) < SMALL_SPACE);
@@ -172,10 +182,10 @@ export function terrainOf(b: Board, t: ZoomTerrain, lens: Lens, href: (at: strin
     const tiles = small.map((r): Tile => {
       const first = r.tiles[0]!;
       const n = open(r.tiles);
-      return { ...first, key: r.id, name: r.name, open: n, tip: { head: r.name, rows: [['Items', `${n}, in no epic`], ...first.tip.rows.slice(1)] } };
+      return { ...first, key: r.id, name: r.name, open: n, tip: { head: r.name, rows: [['Items', r.lists ? String(n) : `${n}, in no epic`], ...first.tip.rows.slice(1)] } };
     });
     regions.push({ id: 'small', name: `${small.length} small spaces`, open: open(tiles), epics: 0, loose: small.reduce((n, r) => n + r.loose, 0), tiles });
   }
-  const empty = placed.filter((r) => r.program && !r.tiles.length).map((r) => r.name);
+  const empty = placed.filter((r) => r.program && !r.lists && !r.tiles.length).map((r) => r.name);
   return { regions: regions.sort((a, z) => z.open - a.open || a.name.localeCompare(z.name)), empty };
 }

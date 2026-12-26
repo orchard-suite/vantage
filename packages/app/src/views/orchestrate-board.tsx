@@ -7,10 +7,10 @@
  */
 import { useState, type ReactNode } from 'react';
 import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
-import type { ZoomFold } from '../../../hub/src/web/orchestrate-zoom.ts';
+import type { ZoomFold, ZoomLane } from '../../../hub/src/web/orchestrate-zoom.ts';
 import { GROUP_WORD, GROUPS, waitedBy, type Group } from '@vantage/layout/groups';
-import { allCounts, byLineup, cardOf, daysOf, draftsOf, epicsIn, hrefTo, laneCounts, partNote, runningOf, starts, sprintCountsOf, sprintsOf, sprintWords, total, waitedOnBy, type Board, type Counts } from './orchestrate-model.ts';
-import { EpicLine, freesOf, Grp, Lv, PartGroups, waitNames } from './orchestrate-lines.tsx';
+import { allCounts, asksOf, byLineup, cardOf, cardsIn, daysOf, draftsOf, epicsIn, hrefTo, laneCounts, openIn, partNote, plain, plainCounts, runningOf, starts, sprintCountsOf, sprintsOf, sprintWords, total, waitedOnBy, type Board, type Counts } from './orchestrate-model.ts';
+import { EpicLine, freesOf, Grp, ItemLine, Lv, PartGroups, waitNames } from './orchestrate-lines.tsx';
 import { AfterPick, FirstBtn, SheetBtn, SprintPick, StartBtn, StartSprintBtn, useSheet } from './orchestrate-acts.tsx';
 import { SprintZoom } from './sprint-zoom.tsx';
 
@@ -34,13 +34,14 @@ export function AllLine({ b, up = true }: { readonly b: Board; readonly up?: boo
   );
 }
 
-/** One place as a line: its epics, sprints, loose items, shelf, and what crosses it. */
+/** One place as a line: its epics, sprints, loose items, shelf, and what crosses it. One that keeps plain lists says its open items, and no epic. */
 export function LaneLine({ b, id, up, depth = 0 }: { readonly b: Board; readonly id: string; readonly up?: boolean; readonly depth?: number }) {
   const l = b.lanes.get(id);
   const p = b.programs.find((x) => x.id === id);
   if (!l) return null;
+  const lists = plain(b, id);
   const open = epicsIn(b, id).filter((e) => e.group !== 'shipped').length;
-  const loose = p ? (p.tray.find((t) => !t.key)?.open ?? Object.values(p.cards).filter((c) => !c.stream).length) : 0;
+  const loose = p && !lists ? (p.tray.find((t) => !t.key)?.open ?? Object.values(p.cards).filter((c) => !c.stream).length) : 0;
   const shelf = b.m.shelf.filter((s) => s.lane === id).length;
   const sprints = sprintsOf(b, id);
   return (
@@ -48,7 +49,7 @@ export function LaneLine({ b, id, up, depth = 0 }: { readonly b: Board; readonly
       up={up}
       href={hrefTo(b.m, { at: id })}
       name={`${' '.repeat(depth * 3)}${l.name}`}
-      small={`${open} epic${open === 1 ? '' : 's'}`}
+      small={lists ? `${openIn(b, id)} open` : `${open} epic${open === 1 ? '' : 's'}`}
       c={laneCounts(b, id)}
       extra={[
         sprints.length ? sprintWords(sprints) : '',
@@ -75,7 +76,7 @@ export function SprintLine({ b, s, up }: { readonly b: Board; readonly s: ZoomSp
 export function EpicLevel({ b, up }: { readonly b: Board; readonly up?: boolean }) {
   const m = b.m;
   if (!m.epic) return null;
-  const e = b.epics.find((x) => x.stream.key === m.epic!.key);
+  const e = b.tops.find((x) => x.stream.key === m.epic!.key);
   const c: Counts = e?.counts ?? { you: 0, building: 0, ready: 0, waiting: 0 };
   const place = e?.ord ? `lineup place ${e.ord}` : m.lineup ? 'not in the lineup' : 'no lineup set';
   return <Lv up={up} href={hrefTo(m, { at: m.epic.key })} name={m.epic.title} small={`${total(c)} items`} c={c} extra={[e?.sprint ? <span className="tag run">in the {e.sprint.title}</span> : (e?.standing.word ?? 'Nothing open'), place]} />;
@@ -144,21 +145,32 @@ function Fold({ b, f, depth }: { readonly b: Board; readonly f: ZoomFold; readon
   );
 }
 
-/** The places with no epics, as one line. */
-function Bare({ b }: { readonly b: Board }) {
-  const bare = b.m.lanes.filter((l) => !epicsIn(b, l.id).length);
-  if (!bare.length) return null;
-  const open = bare.filter((l) => (b.programs.find((p) => p.id === l.id)?.open ?? 0) > 0);
-  const empty = bare.filter((l) => !open.includes(l));
+/** Some places as one line, each with its open items. */
+function Places({ b, name, places, c }: { readonly b: Board; readonly name: string; readonly places: readonly ZoomLane[]; readonly c: Counts }) {
+  if (!places.length) return null;
+  const open = places.filter((l) => openIn(b, l.id) > 0);
+  const empty = places.filter((l) => !open.includes(l));
   const parts: ReactNode[] = [
     ...open.map((l) => (
       <>
-        <a href={hrefTo(b.m, { at: l.id })}>{l.name}</a> {b.programs.find((p) => p.id === l.id)?.open} items{l.quiet ? <span className="tag q"> quiet {l.quiet} days</span> : null}
+        <a href={hrefTo(b.m, { at: l.id })}>{l.name}</a> {openIn(b, l.id)} item{openIn(b, l.id) === 1 ? '' : 's'}{l.quiet ? <span className="tag q"> quiet {l.quiet} days</span> : null}
       </>
     )),
     empty.length ? `${empty.map((l) => l.name).join(', ')}: nothing open` : '',
   ];
-  return <Lv name={`${bare.length} program${bare.length === 1 ? '' : 's'} with no epics`} c={allCounts(b, bare.map((l) => l.id))} extra={parts} />;
+  return <Lv name={name} c={c} extra={parts} />;
+}
+
+/** The places not drawn above: the ones that keep a roadmap with no epic on it, and the ones that keep plain lists, which need none. */
+function Bare({ b }: { readonly b: Board }) {
+  const lists = b.m.lanes.filter((l) => plain(b, l.id));
+  const bare = b.m.lanes.filter((l) => !plain(b, l.id) && !epicsIn(b, l.id).length);
+  return (
+    <>
+      <Places b={b} name={`${bare.length} program${bare.length === 1 ? '' : 's'} with no epics`} places={bare} c={allCounts(b, bare.map((l) => l.id))} />
+      <Places b={b} name={`${lists.length} plain work list${lists.length === 1 ? '' : 's'}`} places={lists} c={plainCounts(b, lists.map((l) => l.id))} />
+    </>
+  );
 }
 
 export function ZoomAll({ b }: { readonly b: Board }) {
@@ -167,6 +179,9 @@ export function ZoomAll({ b }: { readonly b: Board }) {
   const drafts = draftsOf(b);
   const top = m.folds.filter((f) => !f.parent);
   const loose = m.lanes.filter((l) => !m.foldOf[l.id] && epicsIn(b, l.id).length);
+  // A plain list has no epic to speak for its items, so each one that asks something of the reader is a line of its own. One that only waits for a start stays in its list.
+  const asked = new Set(asksOf(m.schedule.moves).map((x) => x.key));
+  const listed = m.lanes.filter((l) => plain(b, l.id)).flatMap((l) => cardsIn(b, l.id).filter((c) => asked.has(c.key)).map((c) => ({ l, c })));
   const draftPlaces = [...new Set(drafts.map((s) => b.lanes.get(s.lane ?? '')?.name).filter(Boolean))];
   return (
     <>
@@ -204,9 +219,18 @@ export function ZoomAll({ b }: { readonly b: Board }) {
         <LaneLine key={l.id} b={b} id={l.id} />
       ))}
       <Bare b={b} />
-      <Grp g="you" name="Needs you" rows={b.epics.filter((e) => e.group === 'you').sort(byLineup).map((e) => <EpicLine key={e.stream.key} b={b} e={e} program />)} empty="Nothing waits on you." />
+      <Grp g="you" name="Needs you" rows={[...b.epics.filter((e) => e.group === 'you').sort(byLineup).map((e) => <EpicLine key={e.stream.key} b={b} e={e} program />), ...listed.map(({ l, c }) => <ItemLine key={c.key} b={b} c={c} place={l.name} />)]} empty="Nothing waits on you." />
     </>
   );
+}
+
+/** The work of a place that keeps plain lists: its open items by group, and never an epic. */
+function PlainList({ b, id }: { readonly b: Board; readonly id: string }) {
+  const cards = cardsIn(b, id);
+  const n = openIn(b, id);
+  const shipped = b.lanes.get(id)?.shipped ?? 0;
+  if (!cards.length) return <div className="oz-loose">{n ? `${n} open item${n === 1 ? '' : 's'}, and none is work a builder takes.` : 'Nothing is open here.'}</div>;
+  return <PartGroups b={b} cards={cards} shipped={`${shipped} item${shipped === 1 ? '' : 's'} shipped in the last 90 days.`} />;
 }
 
 export function ZoomProgram({ b }: { readonly b: Board }) {
@@ -214,7 +238,7 @@ export function ZoomProgram({ b }: { readonly b: Board }) {
   const id = m.lane!;
   const p = b.programs.find((x) => x.id === id);
   const mine = epicsIn(b, id);
-  const loose = p ? (p.tray.find((t) => !t.key)?.open ?? Object.values(p.cards).filter((c) => !c.stream).length) : 0;
+  const loose = p && !plain(b, id) ? (p.tray.find((t) => !t.key)?.open ?? Object.values(p.cards).filter((c) => !c.stream).length) : 0;
   const shipped = b.lanes.get(id)?.shipped ?? 0;
   return (
     <>
@@ -224,7 +248,7 @@ export function ZoomProgram({ b }: { readonly b: Board }) {
         <SprintLine key={s.key} b={b} s={s} />
       ))}
       <Drafts b={b} lane={id} />
-      {GROUPS.map((g) =>
+      {plain(b, id) ? <PlainList b={b} id={id} /> : GROUPS.map((g) =>
         g === 'shipped' ? (
           <Grp key={g} g={g} name={GROUP_WORD[g]} rows={[]} empty={`${shipped} epic${shipped === 1 ? '' : 's'} shipped in the last 90 days.`} />
         ) : (
@@ -250,7 +274,7 @@ export function ZoomProgram({ b }: { readonly b: Board }) {
 
 export function ZoomEpic({ b }: { readonly b: Board }) {
   const m = b.m;
-  const e = b.epics.find((x) => x.stream.key === m.epic?.key);
+  const e = b.tops.find((x) => x.stream.key === m.epic?.key);
   const shipped = e?.counts.shipped ?? 0;
   const next = (e?.run ?? []).filter((c) => partNote(b, c).group !== 'building').slice(0, 3);
   const recent = e?.stream.recent ?? [];
@@ -378,8 +402,12 @@ export function ZoomItem({ b }: { readonly b: Board }) {
           </span>
           <span>Size</span>
           <span>{it.size ?? 'Not sized'}</span>
-          <span>Epic</span>
-          <span>{m.epic ? <a href={hrefTo(m, { at: m.epic.key })}>{m.epic.title}</a> : 'None'}</span>
+          {m.epic || !m.lane || !plain(b, m.lane) ? (
+            <>
+              <span>{m.lane && plain(b, m.lane) ? 'Part of' : 'Epic'}</span>
+              <span>{m.epic ? <a href={hrefTo(m, { at: m.epic.key })}>{m.epic.title}</a> : 'None'}</span>
+            </>
+          ) : null}
           <span>Sprint</span>
           <span>{sprint ? `${sprint.title}, ${sprint.state}` : 'None'}</span>
           <span>Waits on</span>

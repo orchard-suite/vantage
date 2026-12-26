@@ -10337,6 +10337,12 @@ of five groups, each with its own color, and each line counts them:
   waits for room or for its machine.
 - **Shipped**: it is done.
 
+A program that keeps a roadmap type is counted in epics, with its work
+in no epic beside them. A place with no roadmap type keeps plain work
+lists: it is counted in items, by the same five groups, at the zoom of
+every program (on a line of its own, the plain work lists) and at its
+own, and the page never says it lacks an epic.
+
 An epic, a sprint, or an item says in a few words where it stands and
 what it waits on. Under the header one sentence says where the whole
 zoom stands, counting what waits on the reader as the Inbox does: a
@@ -10369,7 +10375,9 @@ At the zoom of every program, the Epics look opens with a map of all
 the work. Each program, or space that serves none, is a region, and
 each epic a tile sized by its open parts. Its work in no epic is a
 striped tile too: one per section where its items carry the `section`
-label (the six biggest, then the rest as one), else one. Spaces that
+label (the six biggest, then the rest as one), else one. A place that
+keeps plain work lists draws its items the same way, as open work.
+Spaces that
 serve no program and hold under 10 open items fold into one region.
 The shape never moves; the lens (`lens=`) only colors it:
 
@@ -10628,10 +10636,11 @@ views: []
     it: fix the roadmap, and the hub dismisses the card with that reason.
 - **A fault is told at the write, not found later** (VAN-3195). Filing
   never blocks (VAN-3186), so a write lands, and its answer ends with
-  `Fix now:` and the fix, when it files a roadmap item under no epic,
-  whatever the type's other items hold (it names the epics to pick
-  from, or says to make the larger piece first when there is none;
-  leave it at the top when it is an epic of its own), reports an epic
+  `Fix now:` and the fix, when it files a roadmap item under no epic
+  once its type has a first epic (it names the epics to pick from;
+  leave it at the top when it is an epic of its own; until an item of
+  the type has a part, the type is a plain list and nothing is said),
+  reports an epic
   done or drops it while parts of it are still open (it names each
   open part: finish or drop it, or move it under the epic that carries
   it on), sizes an item XL with no

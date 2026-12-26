@@ -40,9 +40,9 @@ describe('roadmap health facts', () => {
     const { t, p, ws } = await seeded();
     let n = 0;
     const item = async (title: string, labels: Record<string, string>, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'RM', title, owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels, ...(parent ? { parent } : {}) }, `p${n++}`)).key;
-    // A roadmap kind takes its own items as parts though its file names none, and the first item is told it sits under no epic though no neighbour has one.
+    // A roadmap kind takes its own items as parts though its file names none. Until one has a part it is a plain list, so the first item is told of no epic.
     const first = await put(t.ctx, p, { kind: 'RM', title: 'Shoppers pay in one step', owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels: { horizon: 'now', size: 'L' } }, `p${n++}`);
-    expect(first.line).toContain(`Fix now: ${first.key} sits under no epic, and no Roadmap item has parts yet`);
+    expect(first.line).not.toContain('epic');
     const outcome = first.key;
     const form = await item('One-step form', { horizon: 'now', size: 'M' }, outcome);
     const cache = await item('Cache the prices', { horizon: 'later', size: 'S' }, outcome);
