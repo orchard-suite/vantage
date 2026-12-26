@@ -147,7 +147,7 @@ export async function startAnswer(ctx: AppContext, p: Principal, f: Found): Prom
   const base = { item: s.key, ...(Object.keys(begun).length ? { starting: begun } : {}), limits: { builders: { at: builders.at, ...(builders.of !== undefined ? { of: builders.of } : {}) }, ...(spend ? { spend } : {}) }, ...(plan ? { plan: { key: plan.key, title: plan.title } } : {}) };
   const closed = s.class === 'done' || s.class === 'parked';
   // One on its way needs no second press: the answer says where it stands.
-  if (!closed && (own?.step === 'opening' || own?.step === 'asleep')) return { ...base, can: false, not: `${s.key} ${startingWords(own).replace(/^S/, 's').replace(/^starting/, 'is starting')}`, warnings: [], go };
+  if (!closed && (own?.step === 'opening' || own?.step === 'asleep')) return { ...base, can: false, not: `${s.key} ${startingWords(own).replace(/^(Res|S)tarting/, (w) => `is ${w.toLowerCase()}`).replace(/^S/, 's')}`, warnings: [], go };
   if (closed || working.has(s.key)) return { ...base, can: false, not: closed ? `${s.key} is ${s.class === 'done' ? 'done' : 'parked'}` : `${s.key} is at work now`, warnings: [], go };
 
   const warnings: StartWarning[] = [];

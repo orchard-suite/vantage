@@ -13,7 +13,7 @@ const short = (text: string): string => {
   return one.length > 90 ? `${one.slice(0, 87).trimEnd()}...` : one;
 };
 
-type Ending = Extract<EventData, { type: 'run-ended' } | { type: 'released' }>;
+export type Ending = Extract<EventData, { type: 'run-ended' } | { type: 'released' }>;
 
 /** One ending in words; none for an end that finished the work or handed it on, or that its machine made by starting again. */
 export function stopWords(d: Ending): string | undefined {

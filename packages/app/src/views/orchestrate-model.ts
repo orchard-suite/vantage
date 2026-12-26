@@ -192,7 +192,7 @@ export function sentenceOf(b: Board): string {
     const name = m.item.title;
     if (!c) return `${name} is not open.`;
     const n = partNote(b, c);
-    if (c.starting) return c.starting.step === 'opening' ? `${name} is starting.` : `${name} ${n.says.replace(/^./, (x) => x.toLowerCase())}.`;
+    if (c.starting) return c.starting.step === 'opening' ? `${name} is ${c.starting.again ? 'restarting' : 'starting'}.` : `${name} ${n.says.replace(/^./, (x) => x.toLowerCase())}.`;
     if (n.group === 'you') return `${name} waits on you.`;
     if (n.group === 'building') return `${name} is building.`;
     if (n.group === 'waiting') return `${name}: ${n.says.toLowerCase().replace(/^waits/, 'it waits')}.`;
