@@ -188,11 +188,11 @@ type EventRow = { position: string; at: Date; type: string; data: EventData; age
 
 /** What the reader and their agents did to items, newest first, leaving out what a delivered run did: its delivery shows it. */
 async function itemEntries(ctx: AppContext, p: Principal, delivered: ReadonlySet<string>): Promise<Entry[]> {
-  // A person's newest events come from the kept rows, then the log is read by position alone (VAN-3122).
+  // A person's newest events come from the kept rows, then the log is read by position and time, so each read opens only its own month (VAN-3122).
   const rows = await ctx.dbRead.query<EventRow>(
     `select e.position, e.at, e.type, e.data, e.agent_id, e.run, i.key, i.title, w.slug, w.name
-       from (select a.position from ${actorRows('$1', '$2')} a where a.at > now() - make_interval(days => $3) and a.type <> all($4::text[]) order by a.at desc limit $5) mine
-       join item_events e on e.position = mine.position join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id and w.disabled_at is null
+       from (select a.position, a.at from ${actorRows('$1', '$2')} a where a.at > now() - make_interval(days => $3) and a.type <> all($4::text[]) order by a.at desc limit $5) mine
+       join item_events e on e.position = mine.position and e.at = mine.at join items i on i.id = e.item_id join workspaces w on w.id = i.workspace_id and w.disabled_at is null
       order by e.at desc`,
     [p.orgId, p.userId, PANEL_DAYS, QUIET, TIMELINE_SHOWN],
   );
