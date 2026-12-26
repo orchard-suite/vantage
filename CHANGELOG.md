@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.34.4](https://github.com/orchard-suite/vantage/compare/v8.34.3...v8.34.4) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** count no machine restart as a try ([dd5d94b](https://github.com/orchard-suite/vantage/commit/dd5d94b1217003cccf99ad2dfd721f8b643245ce))
+
 ## [8.34.3](https://github.com/orchard-suite/vantage/compare/v8.34.2...v8.34.3) (2026-12-26)
 
 ### Bug Fixes
