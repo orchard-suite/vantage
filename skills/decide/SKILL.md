@@ -380,9 +380,7 @@ delegation job says to:
    records and their passages. A comparison you only run in your head
    finds half of what it finds on the page. Keep only real clashes,
    passages that cannot all be true today, and file the page's clashes
-   (below) before the next read. A page with none says so in one line. A registry
-   of two hundred records holds dozens of clashes; a sweep that finds a
-   handful has stopped looking.
+   (below) before the next read. A page with none says so in one line.
 5. After the last page, cast five nets with `vantage_find` over the
    registry (`in: <PREFIX>`, `regex: true`). A net finds the passages a
    fold misses because the clash is plain only from the older side.
@@ -409,6 +407,9 @@ delegation job says to:
      with no such carve-out clashes with it.
    Each hit is a clash, and all of one passage's are one conflict.
    Compare what the nets return with what you filed, and file the rest.
+   Last, list every candidate you dropped, one line each with why.
+   "The newer record names it", "two features", and "minor" are no
+   reason: file each one dropped for them.
 6. Before you file a page's clashes, check each against the code: what
    does the code do now, and what cites each record (`vantage_outline
    <ref>`). Drop one the code settles. With no code to read, file it on
