@@ -7,7 +7,7 @@ import { observeIndex } from '../metrics.ts';
 import { scheduleDue } from '../worker/schedule.ts';
 import { runIndex } from './feed.ts';
 import { agent } from '../mcp/testing.ts';
-import { lastReconcile, reconcileIndex } from './reconcile.ts';
+import { continueHeld, lastReconcile, reconcileIndex } from './reconcile.ts';
 
 const NOTES = { name: 'Notes', yaml: 'title: Notes\nviews:\n  - { id: a, kind: doc, title: A, file: pages/a.md }\n  - { id: b, kind: doc, title: B, file: pages/b.md }\n', pages: { 'pages/a.md': '# A\n', 'pages/b.md': '# B\n' } };
 const KIND = 'title: Shop work\nkind: { prefix: SHOP, name: Shop work, base: work-item, parts: [SHOP] }\nviews: []\n';
@@ -128,6 +128,34 @@ describe('the nightly pass over the index (VAN-3084)', () => {
     expect(one('vantage.index.waiting')[0]!.value).toBe(1);
     expect(one('vantage.index.items').map((p) => `${String(p.attributes['collection'])} ${String(p.attributes['side'])} ${p.value}`).sort()).toEqual(['documents held 2', 'documents ledger 2', 'documents vantage 2', 'work held 1', 'work ledger 1', 'work vantage 1']);
     await provider.shutdown();
+  });
+
+  test('a pass whose slice is spent hands the rest of its check to the next job, which finds what the index lost', async () => {
+    const s = await seeded();
+    await s.push();
+    await s.check();
+    const page = [...s.index.items.values()].find((i) => i.properties.kind === 'page')!;
+    s.index.items.delete(page.id);
+    await s.t.ctx.db.query('delete from index_parity');
+    const slice = { ms: 0, batch: 1 };
+    const first = await reconcileIndex(s.t.ctx, s.orgId, 'whole', new Date(), slice);
+    // Nothing is counted short until its check ends.
+    expect(first.parity.documents).toEqual({ vantage: 2, ledger: 2, held: 2 });
+    let jobs = 0;
+    for (;;) {
+      const next = (await s.t.ctx.db.query<{ payload: Record<string, unknown> }>("select payload from jobs where kind = 'index-reconcile' and state = 'queued'"))[0];
+      if (!next) break;
+      await endJobs(s.t.ctx.db, "kind = 'index-reconcile'");
+      await continueHeld(s.t.ctx, s.orgId, next.payload['held'], slice);
+      expect(++jobs).toBeLessThan(10);
+    }
+    expect(jobs).toBeGreaterThan(1);
+    expect(await s.t.ctx.db.query('select collection, vantage, ledger, held from index_parity order by collection')).toEqual([
+      { collection: 'documents', vantage: 2, ledger: 2, held: 1 },
+      { collection: 'work', vantage: 1, ledger: 1, held: 1 },
+    ]);
+    await s.push();
+    expect(s.index.items.has(page.id)).toBe(true);
   });
 
   test('an item the index gives no answer for is counted unknown, and the pass finishes everything else', async () => {

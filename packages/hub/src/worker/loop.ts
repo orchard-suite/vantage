@@ -64,7 +64,7 @@ import { pushCatalog } from '../catalog/push.ts';
 import { readCause, readWaits, waitsNet } from '../catalog/waits.ts';
 import { readRun, runCause, runsNet } from '../catalog/runs.ts';
 import { runIndex } from '../indexing/feed.ts';
-import { reconcileIndex } from '../indexing/reconcile.ts';
+import { continueHeld, reconcileIndex } from '../indexing/reconcile.ts';
 import { startingPlans } from '../tracking/space-plans.ts';
 import { backfillLists, listsFor } from '../tracking/projects.ts';
 import { rekeySpace } from '../tracking/rekey.ts';
@@ -212,8 +212,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     // The steps that look at this hub, looked at again (VAN-3188): after a save, or as the clock's net.
     if (job.kind === 'step-look') return stepPass(ctx, job.org_id, job.payload['when'] === 'net' ? 'net' : 'saved');
     if (job.kind === 'index') return runIndex(ctx, job.org_id);
-    // The scheduled pass checks the day's round; one a person asked for checks everything.
-    if (job.kind === 'index-reconcile') return reconcileIndex(ctx, job.org_id, typeof job.payload['who'] === 'string' ? 'whole' : 'round');
+    // The scheduled pass checks the day's round; one a person asked for checks everything. A job that carries where a pass's check stands goes on with it.
+    if (job.kind === 'index-reconcile') return job.payload['held'] ? continueHeld(ctx, job.org_id, job.payload['held']) : reconcileIndex(ctx, job.org_id, typeof job.payload['who'] === 'string' ? 'whole' : 'round');
     // A routine's schedule fires its one routine for its minute; any other pass reads the item events since the bookmark (VAN-3054).
     if (job.kind === 'routines') return typeof job.payload['routine'] === 'string' ? fireScheduled(ctx, job.payload['routine'], String(job.payload['minute'])) : fireRoutines(ctx, job.org_id);
     // Installed jobs (ORC-0062): a pass over the item events, one install's check (a burst, a quiet journal day, or a schedule's minute), and sending what fired.

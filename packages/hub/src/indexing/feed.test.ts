@@ -109,9 +109,25 @@ describe('the index feed (VAN-3084)', () => {
     expect(s.index.items.size).toBe(3);
   });
 
+  test('a whole space is queued thing by thing behind its row, and a job whose slice is spent leaves the rest to the next job', async () => {
+    const s = await seeded();
+    await s.push();
+    expect((await s.t.json(`/api/v1/workspaces/${s.shop}/archive`, { method: 'POST', headers: s.ada.headers })).status).toBe(200);
+    await s.t.ctx.db.query("delete from index_feed where thing <> 'workspace'");
+    // One pass and no more: the space's row becomes a row for each of its things, and nothing leaves the index yet.
+    await runIndex(s.t.ctx, s.orgId, new Date(), 0);
+    expect(s.index.items.size).toBe(3);
+    expect(new Set((await s.t.ctx.db.query<{ thing: string }>('select thing from index_feed')).map((r) => r.thing))).toEqual(new Set(['document', 'item', 'record']));
+    expect((await s.t.ctx.db.query("select 1 from jobs where kind = 'index' and state = 'queued'")).length).toBe(1);
+    await s.push();
+    expect(s.index.items.size).toBe(0);
+    expect((await s.t.ctx.db.query('select 1 from index_feed')).length).toBe(0);
+  });
+
   test('a push the index refuses stays queued with a later try, and goes on its next', async () => {
     const s = await seeded();
-    s.index.fail(1);
+    // The pass of the saves, then the pass of the space's things queued behind its row.
+    s.index.fail(2);
     const now = new Date();
     const first = await s.push(now);
     expect(first).toMatchObject({ put: 0, failed: expect.any(Number) });

@@ -87,7 +87,7 @@ export function accessCache(db: Db): AccessCache {
 }
 
 export interface AccessSynced {
-  /** Workspaces whose access list changed, each with the list to keep once everything in them is pushed again (`keepAccess`). */
+  /** Workspaces whose access list changed, each with the list to keep once everything in them is queued again (`keepAccess`). */
   readonly changed: ReadonlyMap<string, string>;
   /** Workspaces whose members group the index did not take, each with why. */
   readonly failed: ReadonlyMap<string, string>;

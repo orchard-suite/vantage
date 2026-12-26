@@ -15,15 +15,21 @@
  * round of the ledger in seven, and sends one round of members groups
  * whole: each item and group is checked once a week, and a night costs a
  * seventh of the calls. A pass someone asks for checks everything.
+ *
+ * Those calls are most of a pass's time, and an index that throttles makes
+ * them slow, so they are asked in slices: once a job's slice is spent, it
+ * queues a job of its own kind with where the check stands (`HeldCursor`),
+ * and that job goes on from there. No pass holds a worker for long.
  */
 import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import type { WorkspaceKind } from '../authz.ts';
 import type { IndexCollection } from '@vantage/publish';
 import type { AppContext } from '../context.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { accessCache, fillObjectIds, syncAccess } from './access.ts';
 import { documentIndexIds, indexId, placed, type Leaf, type Thing } from './build.ts';
-import { keptIndex, presentIn } from './feed.ts';
+import { keptIndex, presentIn, SLICE_MS, type Kept } from './feed.ts';
 
 /** How many ledger ids one question to the index names. */
 export const HELD_BATCH = 500;
@@ -36,6 +42,39 @@ const roundOf = (id: string): number => parseInt(createHash('sha256').update(id)
 
 /** What one pass asks the index about: everything, or the round of the day it runs. */
 export type Scope = 'whole' | 'round';
+
+/** How long one job asks the index, and how many ids it names to it at a time. */
+export interface Slice {
+  readonly ms: number;
+  readonly batch: number;
+}
+
+/** A job's slice; read when a pass runs, since this module and the feed's load each other. */
+const slice = (): Slice => ({ ms: SLICE_MS, batch: HELD_BATCH });
+
+/** One run that checks everything before it answers, for the command a person runs in a terminal. */
+export const UNSLICED: Slice = { ms: Number.POSITIVE_INFINITY, batch: HELD_BATCH };
+
+/** How many ledger rows one read takes while it looks for the round's ids. */
+const LEDGER_PAGE = 2000;
+
+const Collection = z.enum(['documents', 'work']);
+
+/** Where a pass's check of the index's own side stands, carried from one job to the next. */
+const HeldCursor = z.object({
+  scope: z.enum(['whole', 'round']),
+  round: z.number().int(),
+  collection: Collection,
+  /** The last ledger id this check read; the next reads after it. */
+  after: z.string(),
+  /** Of this collection's ledger items asked so far, those the index lacks or gave no answer for. */
+  short: z.number().int(),
+  lost: z.number().int(),
+  unknown: z.number().int(),
+  /** What Vantage says the index should hold of each collection, from the pass that began the check. */
+  vantage: z.object({ documents: z.number().int(), work: z.number().int() }),
+});
+export type HeldCursor = z.output<typeof HeldCursor>;
 
 export interface Parity {
   /** Items Vantage says the index should hold. */
@@ -74,7 +113,77 @@ async function expectedIds(ctx: AppContext, thing: Leaf, id: string): Promise<{ 
   return (await documentIndexIds(ctx, id)).map((page) => ({ id: page, collection: 'documents' as const }));
 }
 
-export async function reconcileIndex(ctx: AppContext, orgId: string, scope: Scope = 'whole', now: Date = new Date()): Promise<Reconciled> {
+/** Queues a feed row for each thing, and the push that takes them. */
+async function queueThings(ctx: AppContext, orgId: string, queue: readonly { thing: Thing; id: string }[]): Promise<number> {
+  const rows = [...new Map(queue.map((q) => [`${q.thing}:${q.id}`, q])).values()];
+  if (!rows.length) return 0;
+  await ctx.db.query('insert into index_feed (org_id, thing, thing_id) select $1, unnest($2::text[]), unnest($3::text[])', [orgId, rows.map((r) => r.thing), rows.map((r) => r.id)]);
+  await enqueue(ctx.db, { orgId, kind: 'index', payload: {}, dedupeKey: `index:${orgId}` });
+  return rows.length;
+}
+
+/** The next ids of one collection's ledger this check asks the index about, after the cursor, and whether the ledger ends there. */
+async function nextAsked(ctx: AppContext, orgId: string, c: HeldCursor, batch: number): Promise<{ rows: { id: string; thing: Leaf; thing_id: string }[]; after: string; end: boolean }> {
+  const out: { id: string; thing: Leaf; thing_id: string }[] = [];
+  let after = c.after;
+  for (;;) {
+    const page = await ctx.dbRead.query<{ id: string; thing: Leaf; thing_id: string }>('select id, thing, thing_id from index_entries where org_id = $1 and collection = $2 and id > $3 order by id limit $4', [orgId, c.collection, after, LEDGER_PAGE]);
+    for (const row of page) {
+      after = row.id;
+      if (c.scope === 'whole' || roundOf(row.id) === c.round) out.push(row);
+      if (out.length >= batch) return { rows: out, after, end: false };
+    }
+    if (page.length < LEDGER_PAGE) return { rows: out, after, end: true };
+  }
+}
+
+/**
+ * Asks the index which of the ledger's items it holds, from the cursor on,
+ * until the slice is spent: queues what it lost, keeps each collection's
+ * counts once its check ends, and queues a job with the cursor for what
+ * is left. Answers the counts of the collections it finished.
+ */
+async function askHeld(ctx: AppContext, orgId: string, kept: Kept, from: HeldCursor, within: Slice): Promise<{ cursor: HeldCursor; parity: Partial<Record<IndexCollection, Parity>>; rest: boolean }> {
+  const until = Date.now() + within.ms;
+  const parity: Partial<Record<IndexCollection, Parity>> = {};
+  let c = from;
+  for (;;) {
+    const next = await nextAsked(ctx, orgId, c, within.batch);
+    if (next.rows.length) {
+      const has = await kept.target.held(kept.tctx, c.collection, next.rows.map((r) => r.id));
+      const lost = next.rows.filter((r) => !has.held.has(r.id) && !has.unknown.has(r.id));
+      await queueThings(ctx, orgId, lost.map((r) => ({ thing: r.thing, id: r.thing_id })));
+      c = { ...c, short: c.short + next.rows.length - has.held.size, lost: c.lost + lost.length, unknown: c.unknown + has.unknown.size };
+    }
+    c = { ...c, after: next.after };
+    if (next.end) {
+      // An item not asked this pass counts as held until its round says otherwise.
+      const ledger = (await ctx.dbRead.query<{ n: number }>('select count(*)::int as n from index_entries where org_id = $1 and collection = $2', [orgId, c.collection]))[0]?.n ?? 0;
+      const p: Parity = { vantage: c.vantage[c.collection], ledger, held: Math.max(0, ledger - c.short) };
+      parity[c.collection] = p;
+      await ctx.db.query('insert into index_parity (org_id, collection, vantage, ledger, held, checked_at) values ($1, $2, $3, $4, $5, now()) on conflict (org_id, collection) do update set vantage = excluded.vantage, ledger = excluded.ledger, held = excluded.held, checked_at = excluded.checked_at', [orgId, c.collection, p.vantage, p.ledger, p.held]);
+      if (c.collection === 'work') return { cursor: c, parity, rest: false };
+      c = { ...c, collection: 'work', after: '', short: 0 };
+    }
+    if (Date.now() >= until) {
+      await enqueue(ctx.db, { orgId, kind: 'index-reconcile', payload: { held: c }, dedupeKey: `${passKey(orgId)}:held` });
+      kept.log.info('index.reconcile.slice', { collection: c.collection, after: c.after, lost: c.lost, unknown: c.unknown });
+      return { cursor: c, parity, rest: true };
+    }
+  }
+}
+
+/** Goes on with a pass's check of the index's own side where the job before it left off. */
+export async function continueHeld(ctx: AppContext, orgId: string, payload: unknown, within: Slice = slice()): Promise<void> {
+  const kept = keptIndex(ctx, orgId, 'index-reconcile');
+  if (!kept) return;
+  const r = await askHeld(ctx, orgId, kept, HeldCursor.parse(payload), within);
+  if (r.rest) return;
+  if (r.cursor.unknown) kept.log.warn('index.reconcile.unknown', { unknown: r.cursor.unknown });
+  kept.log.info('index.reconcile.held', { scope: r.cursor.scope, round: r.cursor.round, lost: r.cursor.lost, unknown: r.cursor.unknown });
+}
+
+export async function reconcileIndex(ctx: AppContext, orgId: string, scope: Scope = 'whole', now: Date = new Date(), within: Slice = slice()): Promise<Reconciled> {
   const kept = keptIndex(ctx, orgId, 'index-reconcile');
   if (!kept) return { status: 'off', parity: { documents: ZERO, work: ZERO }, missing: 0, gone: 0, lost: 0, unknown: 0, found: 0, membersFailed: 0 };
   const { target, tctx, log } = kept;
@@ -105,8 +214,6 @@ export async function reconcileIndex(ctx: AppContext, orgId: string, scope: Scop
   const inLedger = new Set(ledger.map((l) => l.id));
   let missing = 0;
   let gone = 0;
-  let lost = 0;
-  let unknown = 0;
   for (const [id, e] of expected) {
     if (inLedger.has(id)) continue;
     queue.push({ thing: e.thing, id: e.thingId });
@@ -117,35 +224,17 @@ export async function reconcileIndex(ctx: AppContext, orgId: string, scope: Scop
     queue.push({ thing: l.thing, id: l.thing_id });
     gone++;
   }
+  const queued = await queueThings(ctx, orgId, queue);
 
-  // The index's own side: which of the round's ledger items it holds. An item not asked this pass counts as held until its round says otherwise.
-  const parity: Record<IndexCollection, Parity> = { documents: { ...ZERO }, work: { ...ZERO } };
-  for (const collection of ['documents', 'work'] as const) {
-    const ids = ledger.filter((l) => l.collection === collection);
-    const ask = ids.filter((l) => asked(l.id));
-    let held = ids.length;
-    for (let i = 0; i < ask.length; i += HELD_BATCH) {
-      const batch = ask.slice(i, i + HELD_BATCH);
-      const has = await target.held(tctx, collection, batch.map((b) => b.id));
-      unknown += has.unknown.size;
-      held -= batch.length - has.held.size;
-      for (const b of batch) {
-        if (has.held.has(b.id) || has.unknown.has(b.id)) continue;
-        queue.push({ thing: b.thing, id: b.thing_id });
-        lost++;
-      }
-    }
-    parity[collection] = { vantage: [...expected.values()].filter((e) => e.collection === collection).length, ledger: ids.length, held };
-    await ctx.db.query('insert into index_parity (org_id, collection, vantage, ledger, held, checked_at) values ($1, $2, $3, $4, $5, now()) on conflict (org_id, collection) do update set vantage = excluded.vantage, ledger = excluded.ledger, held = excluded.held, checked_at = excluded.checked_at', [orgId, collection, parity[collection].vantage, ids.length, held]);
-  }
-
-  const rows = [...new Map(queue.map((q) => [`${q.thing}:${q.id}`, q])).values()];
-  if (rows.length) {
-    await ctx.db.query('insert into index_feed (org_id, thing, thing_id) select $1, unnest($2::text[]), unnest($3::text[])', [orgId, rows.map((r) => r.thing), rows.map((r) => r.id)]);
-    await enqueue(ctx.db, { orgId, kind: 'index', payload: {}, dedupeKey: `index:${orgId}` });
-  }
-  if (unknown) log.warn('index.reconcile.unknown', { unknown });
-  log.info('index.reconcile.end', { scope, round, parity, missing, gone, lost, unknown, found, queued: rows.length, accessChanged: synced.changed.size, membersFailed: synced.failed.size, ms: Date.now() - started });
+  // The index's own side, in slices: a collection whose check a later job finishes counts every ledger item held until then.
+  const vantage = { documents: 0, work: 0 };
+  for (const e of expected.values()) vantage[e.collection]++;
+  const held = await askHeld(ctx, orgId, kept, { scope, round, collection: 'documents', after: '', short: 0, lost: 0, unknown: 0, vantage }, within);
+  const counted = (collection: IndexCollection): Parity => held.parity[collection] ?? { vantage: vantage[collection], ledger: ledger.filter((l) => l.collection === collection).length, held: ledger.filter((l) => l.collection === collection).length };
+  const parity: Record<IndexCollection, Parity> = { documents: counted('documents'), work: counted('work') };
+  const { lost, unknown } = held.cursor;
+  if (unknown && !held.rest) log.warn('index.reconcile.unknown', { unknown });
+  log.info('index.reconcile.end', { scope, round, parity, missing, gone, lost, unknown, found, queued, checking: held.rest, accessChanged: synced.changed.size, membersFailed: synced.failed.size, ms: Date.now() - started });
   return { status: 'checked', parity, missing, gone, lost, unknown, found, membersFailed: synced.failed.size };
 }
 
