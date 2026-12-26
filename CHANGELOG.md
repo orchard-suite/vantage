@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.32.3](https://github.com/orchard-suite/vantage/compare/v8.32.2...v8.32.3) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** a session's beat is one statement ([b7155d9](https://github.com/orchard-suite/vantage/commit/b7155d9f2cfa45ac6729b1d38f154e1012252063))
+* **vantage:** a token or run key signs in in one statement ([625afc2](https://github.com/orchard-suite/vantage/commit/625afc2c11308435597b2660a2b62a5d95808260))
+
 ## [8.32.2](https://github.com/orchard-suite/vantage/compare/v8.32.1...v8.32.2) (2026-12-26)
 
 ### Bug Fixes
