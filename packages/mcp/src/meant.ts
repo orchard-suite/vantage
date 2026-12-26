@@ -51,6 +51,7 @@ const OTHER_WORDS: Readonly<Record<string, readonly string[]>> = {
   item: ['target'],
   of: ['target'],
   path: ['file', 'dir'],
+  file: ['path'],
   key: ['item'],
   state: ['move'],
   question: ['ask'],
