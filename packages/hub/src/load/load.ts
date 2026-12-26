@@ -153,7 +153,7 @@ export class Load {
     } finally {
       const ms = performance.now() - began;
       if (outer?.live && !outer.ended) outer.nested = (outer.nested ?? 0) + ms;
-      this.endLoop(work, o.apart ? PARTS.reduce((s, p) => s + work.parts[p].ms, 0) : ms, failed);
+      this.endLoop(work, o.apart ? PARTS.reduce((s, p) => s + work.parts[p].ms, 0) : ms, failed, o.apart ?? false);
     }
   }
 
@@ -167,15 +167,13 @@ export class Load {
     void this.loop(name, async () => handle(), { kind: 'listen' }).catch((error: unknown) => this.log.error('load.listener.failed', { channel: name, error: error as Error }));
   }
 
-  private endLoop(work: Work, ms: number, failed: boolean): void {
+  private endLoop(work: Work, ms: number, failed: boolean, apart: boolean): void {
     work.ended = true;
     // The pass's own time: what its parts, its steps aside, and the loops inside it did not take.
     const mine = Math.max(0, ms - (work.nested ?? 0));
-    let spent = 0;
-    for (const p of PARTS) spent += work.parts[p].ms;
     let steps = 0;
     for (const [key, d] of work.details ?? []) if (key.startsWith('own\t')) steps += d.ms;
-    const own = Math.max(0, mine - spent);
+    const own = apart ? 0 : ownOf(work, mine);
     this.ledger.note('loop', work.name, { calls: 1, ms: mine, time: mine, peak: mine, errors: failed ? 1 : 0 });
     this.ledger.note('area', 'loops', { calls: 1, ms: mine });
     this.ledger.note('part', `${work.name}\town`, { calls: 1, ms: own });
@@ -246,7 +244,9 @@ export class Load {
     this.metrics.request.record(r.ms / 1000, { 'http.route': r.route, 'http.request.method': r.method, 'http.response.status_code': r.status });
     // A wait on purpose is no one's time: an idle route counts its calls, never its milliseconds.
     const ms = area === 'idle' ? 0 : r.ms;
-    this.ledger.note('route', route, { calls: 1, ms, time: ms, peak: ms, bytes: r.bytes, errors: err, extra: r.status >= 400 && r.status < 500 ? 1 : 0 });
+    // A caller sent to sign in, as a health probe of a page is, waited on no answer: timing it would make the page look fast.
+    const sentAway = work.caller === 'anonymous' && (r.status === 401 || (r.status >= 300 && r.status < 400));
+    this.ledger.note('route', route, { calls: 1, ms, ...(sentAway ? {} : { time: ms, peak: ms }), bytes: r.bytes, errors: err, extra: r.status >= 400 && r.status < 500 ? 1 : 0 });
     this.ledger.note('caller', work.caller, { calls: 1, ms, bytes: r.bytes, errors: err });
     this.ledger.note('caller-route', `${work.caller}\t${route}`, { calls: 1, ms });
     if (area === 'idle') return;
@@ -330,17 +330,15 @@ export class Load {
     return { ms: Math.round(ms * 10) / 10, trips: work.trips, parts: this.split(work, ms), statements };
   }
 
-  /** Each part's time, and what is left: the hub's own. */
+  /** Each part's time, which passes the whole where parts ran side by side, and the time none ran: the hub's own. */
   private split(work: Work, ms: number): Record<string, number> {
     const out: Record<string, number> = {};
-    let spent = 0;
     for (const p of PARTS) {
       const t = work.parts[p].ms;
       if (!t) continue;
       out[p] = Math.round(t);
-      spent += t;
     }
-    out['own'] = Math.round(Math.max(0, ms - spent));
+    out['own'] = Math.round(ownOf(work, ms));
     return out;
   }
 
@@ -364,11 +362,9 @@ export class Load {
       const left = { calls: Math.max(0, all.calls - (h?.calls ?? 0)), ms: Math.max(0, all.ms - (h?.ms ?? 0)), rows: Math.max(0, all.rows - (h?.rows ?? 0)) };
       if (left.calls || left.ms > 0.0005) this.stack(work.area, work.name, p, undefined, left);
     };
-    let spent = 0;
     for (const p of PARTS) {
       const s = work.parts[p];
       if (!s.calls) continue;
-      spent += s.ms;
       this.ledger.note('part', `${work.name}\t${p}`, { calls: s.calls, ms: s.ms, rows: s.rows });
       this.metrics.part.record(s.ms / 1000, { area: work.area, part: p });
       rest(p, s);
@@ -377,12 +373,15 @@ export class Load {
     const db = work.parts.db;
     if (db.calls) this.ledger.note('pool', work.area, { calls: db.calls, ms: work.parts.pool.ms, extra: work.parts.pool.calls });
     // One `own` per piece of work, so its calls count the work.
-    const own = Math.max(0, ms - spent);
+    const own = ownOf(work, ms);
     this.ledger.note('part', `${work.name}\town`, { calls: 1, ms: own });
     this.metrics.part.record(own / 1000, { area: work.area, part: 'own' });
     rest('own', { calls: 1, ms: own, rows: 0 });
   }
 }
+
+/** What none of a piece of work's parts were running for: the hub's own code. */
+const ownOf = (work: Work, ms: number): number => Math.max(0, ms - work.waits.until(performance.now()));
 
 /** How many of a slow piece of work's statements it keeps, and how much of each one's text. */
 const BUSIEST = 5;
