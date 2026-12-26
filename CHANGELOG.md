@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.34.2](https://github.com/orchard-suite/vantage/compare/v8.34.1...v8.34.2) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** read the inbox timeline by month ([ca50d16](https://github.com/orchard-suite/vantage/commit/ca50d16ce442fb25746f99e6f8b31bb5a0e1444f))
+
 ## [8.34.1](https://github.com/orchard-suite/vantage/compare/v8.34.0...v8.34.1) (2026-12-26)
 
 ### Bug Fixes
