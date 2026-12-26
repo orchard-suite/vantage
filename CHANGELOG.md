@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.36.1](https://github.com/orchard-suite/vantage/compare/v8.36.0...v8.36.1) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** keep a ruling's ground one step wide ([5ffff2d](https://github.com/orchard-suite/vantage/commit/5ffff2d910af73702c37853ac7b58c516701051d))
+
 ## [8.36.0](https://github.com/orchard-suite/vantage/compare/v8.35.2...v8.36.0) (2026-12-26)
 
 ### Features
