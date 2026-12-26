@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.32.0](https://github.com/orchard-suite/vantage/compare/v8.31.0...v8.32.0) (2026-12-26)
+
+### Features
+
+* **vantage:** show a start from the press ([16f7957](https://github.com/orchard-suite/vantage/commit/16f7957cfd37a22d49d4ad57e573dfc98578cbd8))
+
 ## [8.31.0](https://github.com/orchard-suite/vantage/compare/v8.30.2...v8.31.0) (2026-12-26)
 
 ### Features
