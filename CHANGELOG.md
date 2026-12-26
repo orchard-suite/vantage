@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.32.5](https://github.com/orchard-suite/vantage/compare/v8.32.4...v8.32.5) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** lower the inbox's trip budget to 20 ([adbff70](https://github.com/orchard-suite/vantage/commit/adbff7065a0a52fe9bc5961fd20ebf9b81b55910))
+
 ## [8.32.4](https://github.com/orchard-suite/vantage/compare/v8.32.3...v8.32.4) (2026-12-26)
 
 ### Bug Fixes
