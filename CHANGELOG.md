@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.34.5](https://github.com/orchard-suite/vantage/compare/v8.34.4...v8.34.5) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** keep fewer agent saves from refusal ([047396f](https://github.com/orchard-suite/vantage/commit/047396f71c71a588eaea8ffe136d1827415e9225))
+
 ## [8.34.4](https://github.com/orchard-suite/vantage/compare/v8.34.3...v8.34.4) (2026-12-26)
 
 ### Bug Fixes
