@@ -21,8 +21,9 @@ import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import type { Db } from '../db/db.ts';
 import { backgroundOf, CONNECTION_RUN, type Principal } from '../auth/principal.ts';
-import { agentById, agentLabel } from '../auth/agents.ts';
-import { personPrincipal } from '../models/desk.ts';
+import { agentLabel } from '../auth/agents.ts';
+import { memberTeams } from '../auth/identity.ts';
+import { carriedNumbers, numbersColumn } from '../shared/held.ts';
 
 /** A key as a session makes it: long, random, and plain enough for a header and a shell. */
 const KEY = /^[A-Za-z0-9_-]{32,128}$/;
@@ -130,7 +131,14 @@ export async function runKeyPrincipal(ctx: AppContext, req: Request): Promise<Pr
   const key = spokenKey(req);
   const run = req.headers.get(RUN_HEADER)?.trim();
   if (!key || !run || !RUN.test(run)) return undefined;
-  const kept = (): Promise<{ org_id: string; user_id: string | null; agent_id: string | null } | undefined> => maybe(ctx.db, 'select org_id, user_id, agent_id from runs where key_hash = $1 and id = $2', [hashOf(key), run]);
+  // The run, its agent, and its person, in one statement (VANW-6389): every report a session's hooks send signs in this way.
+  const kept = () =>
+    maybe<{ org_id: string; user_id: string | null; agent_id: string | null; agent_name: string | null; agent_host: string | null; agent_revoked: Date | null; person_org: string | null; subject: string | null; disabled_at: Date | null; shared_numbers: Record<string, number | string> | null }>(
+      ctx.db,
+      `select r.org_id, r.user_id, r.agent_id, a.name as agent_name, a.host as agent_host, a.revoked_at as agent_revoked, u.org_id as person_org, u.subject, u.disabled_at, ${numbersColumn('u.org_id')}
+         from runs r left join agents a on a.id = r.agent_id left join users u on u.id = r.user_id where r.key_hash = $1 and r.id = $2`,
+      [hashOf(key), run],
+    );
   // A key its connection sent before the session named its run moves to the run this first report names.
   let row = await kept();
   if (!row) {
@@ -139,13 +147,13 @@ export async function runKeyPrincipal(ctx: AppContext, req: Request): Promise<Pr
     else ctx.log.info('run.key.unmatched', { run, reason: 'neither this run nor a connection holds the key' });
     row = from ? await kept() : undefined;
   }
-  if (!row?.user_id || !row.agent_id) return undefined;
-  const agent = await agentById(ctx.db, row.agent_id);
-  if (!agent || agent.revoked_at) return undefined;
-  const person = await personPrincipal(ctx.db, row.user_id);
-  if (!person || person.orgId !== row.org_id) return undefined;
+  if (!row?.user_id || !row.agent_id || !row.agent_name || row.agent_revoked) return undefined;
+  if (!row.subject || row.disabled_at || row.person_org !== row.org_id) return undefined;
+  if (row.shared_numbers) await carriedNumbers(ctx.db, row.org_id, row.shared_numbers);
+  const person = { userId: row.user_id, orgId: row.org_id, subject: row.subject, teamIds: await memberTeams(ctx.db, row.user_id, row.org_id) };
+  const agent = { id: row.agent_id, label: agentLabel({ name: row.agent_name, host: row.agent_host }) };
   // The person's own reach and no role above it: a key never carries an admin's or a reader's sight.
-  return { userId: person.userId, orgId: person.orgId, subject: person.subject, teamIds: person.teamIds, surface: 'api', via: 'token', agent: { id: agent.id, label: agentLabel(agent) }, run };
+  return { ...person, surface: 'api', via: 'token', agent, run };
 }
 
 /**
