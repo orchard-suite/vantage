@@ -124,6 +124,13 @@ export const SET_JOIN = `cross join lateral (
     select t.top from jsonb_array_elements_text($2::jsonb -> ('p:' || i.workspace_id)) t(top) where i.scope is not null and not coalesce(($3::jsonb -> t.top) ? i.scope, false)
   ) tops`;
 
+/** The scope reads an item of scope `scope` in space `space` counts under, as `SET_JOIN` finds them. */
+export function topsOf(set: Pick<ScopeSet, 'map' | 'homes'>, scope: string | null, space: string): string[] {
+  const own = set.map[scope !== null ? `s:${scope}` : `w:${space}`] ?? [];
+  const program = scope !== null ? (set.map[`p:${space}`] ?? []).filter((t) => !(set.homes[t] ?? []).includes(scope)) : [];
+  return [...own, ...program];
+}
+
 /** The items of a scope set, with their kinds, as `i` and `k`, and the scope each counts under as `tops.top`. */
 export const SET_ITEMS = `items i ${SET_JOIN} join item_kinds k on k.id = i.kind_id`;
 

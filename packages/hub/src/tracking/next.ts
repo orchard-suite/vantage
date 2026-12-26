@@ -147,9 +147,17 @@ function inTree(found: readonly Node[]): Node[] {
 }
 
 /** Place: rank byte by byte, an item with none after the ranked; then newest first, then key, as every list shows them (rank.ts). */
-function byPlace(a: Node, b: Node): number {
+function byPlace(a: Pick<Node, 'rank' | 'updated_at' | 'key'>, b: Pick<Node, 'rank' | 'updated_at' | 'key'>): number {
   if (a.rank !== b.rank) return a.rank === null ? 1 : b.rank === null ? -1 : a.rank < b.rank ? -1 : 1;
   return b.updated_at.getTime() - a.updated_at.getTime() || a.key.localeCompare(b.key, 'en', { numeric: true });
+}
+
+/** An initiative's place among the initiatives of every kind: its top's horizon in its kind, its rank, when it last changed, and its key. */
+export type StreamPlace = readonly [horizon: number, rank: string | null, updated: number, key: string];
+
+/** Two initiatives in the order the lineup lays out their tops, across kinds. */
+export function comparePlace(a: StreamPlace, b: StreamPlace): number {
+  return a[0] - b[0] || byPlace({ rank: a[1], updated_at: new Date(a[2]), key: a[3] }, { rank: b[1], updated_at: new Date(b[2]), key: b[3] });
 }
 
 /** One initiative laid out in the lineup: its top, and its items with no open part, first to last. */
@@ -162,7 +170,7 @@ export interface Laid {
 }
 
 /** The initiatives of these kinds, in the lineup, each with its items laid out; the path to an item reads the same lines. */
-export async function laidOut(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ streams: Laid[]; defs: Map<string, KindDef | undefined>; nodes: Node[] }> {
+export async function laidOut(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ streams: Laid[]; defs: Map<string, KindDef | undefined>; nodes: Node[]; horizon: (n: Node) => number }> {
   const ids = [...new Set(kindIds)].sort();
   // Read once a request: the item page and a roadmap drawn twice ask for the same tree.
   const found = ids.length ? await once(`tree\n${orgId}\n${ids.join(',')}`, TREE_READS, () => db.query<Node>(TREE, [orgId, ids])) : [];
@@ -202,14 +210,19 @@ export async function laidOut(db: Db, orgId: string, kindIds: readonly string[])
     const xs = loose.get(kindId);
     if (xs) streams.push({ top: null, kindId, leaves: xs, all: xs });
   }
-  return { streams, defs, nodes };
+  return { streams, defs, nodes, horizon };
 }
 
 const item = (n: Node): NextItem => ({ id: n.id, key: n.key, title: n.title, state: n.state, workspace: n.workspace });
 
 /** Each initiative of these kinds and its free items, in the lineup. */
 export async function streamsNext(db: Db, orgId: string, kindIds: readonly string[]): Promise<StreamNext[]> {
-  const { streams, nodes } = await laidOut(db, orgId, kindIds);
+  return (await streamsPlaced(db, orgId, kindIds)).map((s) => s.stream);
+}
+
+/** Each initiative of these kinds, in the lineup, with its place among every kind's initiatives; none for work under no initiative, which comes last. */
+export async function streamsPlaced(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ readonly stream: StreamNext; readonly place: StreamPlace | null }[]> {
+  const { streams, nodes, horizon } = await laidOut(db, orgId, kindIds);
   const people = await personLabels(db, nodes.flatMap((n) => n.holders));
   const agents = await agentLabels(db, nodes.map((n) => n.claim_agent));
   const holder = (n: Node): string | undefined => (n.holders.length ? n.holders.map((id) => people.get(id) ?? id).join(', ') : n.claim_agent ? (agents.get(n.claim_agent) ?? 'an agent') : undefined);
@@ -238,7 +251,8 @@ export async function streamsNext(db: Db, orgId: string, kindIds: readonly strin
     }
     const first = s.leaves.find((n) => n.id === free[0]?.id);
     const top = s.top ? { id: s.top.id, key: s.top.key, title: s.top.title, workspace: s.top.workspace } : null;
-    return { top, kindId: s.kindId, running, free: free.slice(0, FREE_MAX), freeMore: Math.max(0, free.length - FREE_MAX), ...(first ? { next: item(first) } : {}), skipped: skipped.slice(0, SKIPPED_MAX), more: Math.max(0, skipped.length - SKIPPED_MAX) };
+    const stream = { top, kindId: s.kindId, running, free: free.slice(0, FREE_MAX), freeMore: Math.max(0, free.length - FREE_MAX), ...(first ? { next: item(first) } : {}), skipped: skipped.slice(0, SKIPPED_MAX), more: Math.max(0, skipped.length - SKIPPED_MAX) };
+    return { stream, place: s.top ? ([horizon(s.top), s.top.rank, s.top.updated_at.getTime(), s.top.key] as const) : null };
   });
 }
 

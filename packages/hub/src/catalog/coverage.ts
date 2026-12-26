@@ -292,6 +292,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   program_cells: none('machinery'),
   program_cell_spaces: none('machinery'),
   program_cell_marks: none('machinery'),
+  program_lineups: none('machinery'),
   item_above: none('machinery'),
   item_fact_reads: none('machinery'),
   item_fact_marks: none('machinery'),
