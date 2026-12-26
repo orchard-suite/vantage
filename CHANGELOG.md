@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.36.4](https://github.com/orchard-suite/vantage/compare/v8.36.3...v8.36.4) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** let go of what waits as a turn ends ([e8282d2](https://github.com/orchard-suite/vantage/commit/e8282d2489c524bd6de58c95437d14a071f83cc8))
+
 ## [8.36.3](https://github.com/orchard-suite/vantage/compare/v8.36.2...v8.36.3) (2026-12-26)
 
 ### Bug Fixes
