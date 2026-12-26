@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.36.9](https://github.com/orchard-suite/vantage/compare/v8.36.8...v8.36.9) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** let a paused turn hear its wake ([0a3d835](https://github.com/orchard-suite/vantage/commit/0a3d83524bccbef9aea30ee47285fa7a40a834a5))
+
 ## [8.36.8](https://github.com/orchard-suite/vantage/compare/v8.36.7...v8.36.8) (2026-12-26)
 
 ### Bug Fixes
