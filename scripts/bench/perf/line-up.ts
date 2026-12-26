@@ -21,6 +21,18 @@ const BEAT_MS = 15_000;
 const RETRY_MS = 200;
 const MERGED = 'merged';
 
+/** Where each chat's message is on its way to its first piece, by conversation: when it was sent, its command came down, the host wrote the piece, the piece went up, and the hub took it. */
+export interface Legs {
+  send: number;
+  /** The commands that came down for the conversation before its first piece, in order, each with when. */
+  readonly commands: { readonly do: string; readonly at: number }[];
+  command?: number;
+  first?: number;
+  up?: number;
+  taken?: number;
+}
+export const legs = new Map<string, Legs>();
+
 interface Piece {
   readonly turn: string;
   readonly block: number;
@@ -66,6 +78,8 @@ export async function holdLine(o: { readonly urls: readonly string[]; readonly t
     }
     const lane = lanes.get(conversation) ?? lanes.set(conversation, { conversation, lines: [], flying: false }).get(conversation)!;
     const e = f.event;
+    const leg = legs.get(conversation);
+    if (e?.kind === 'text' && leg?.command !== undefined && leg.first === undefined) leg.first = performance.now();
     if (e?.kind === 'text' && (f.n ?? 0) > 0 && e.block !== undefined) {
       const from = f.from ?? f.n!;
       const last = lane.lines.at(-1)?.piece;
@@ -105,6 +119,8 @@ export async function holdLine(o: { readonly urls: readonly string[]; readonly t
     });
     flying++;
     quietSince = Date.now();
+    const going = taken.map((l) => legs.get(l.conversation)).filter((l): l is Legs => l?.first !== undefined && l.up === undefined);
+    for (const l of going) l.up = performance.now();
     const lines = parts.flat().map(lineOf);
     void fetch(route(o.urls[turn++ % o.urls.length]!), { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ lines }), signal: o.signal })
       .then(async (res) => {
@@ -112,6 +128,7 @@ export async function holdLine(o: { readonly urls: readonly string[]; readonly t
         if (!res.ok) throw new Error(`${res.status} ${text.slice(0, 160)}`);
         merges = ((JSON.parse(text) as { takes?: string[] }).takes ?? []).includes(MERGED);
         failed = undefined;
+        for (const l of going) l.taken ??= performance.now();
         return true;
       })
       .catch((err: Error) => {
@@ -123,6 +140,8 @@ export async function holdLine(o: { readonly urls: readonly string[]; readonly t
         taken.forEach((l, i) => {
           l.flying = false;
           if (!ok) l.lines = [...parts[i]!, ...l.lines];
+          const leg = legs.get(l.conversation);
+          if (!ok && leg && leg.taken === undefined) delete leg.up;
           if (!l.lines.length) lanes.delete(l.conversation);
         });
         flying--;
@@ -159,7 +178,12 @@ export async function holdLine(o: { readonly urls: readonly string[]; readonly t
         if (!res.ok || !res.body) throw new Error(`${res.status} ${(await res.text()).slice(0, 160)}`);
         for await (const frame of eventData(res.body)) {
           const c = parseCommand(frame);
-          if (c) replies.set(c.id, c.conversation);
+          if (c) {
+            replies.set(c.id, c.conversation);
+            const l = legs.get(c.conversation);
+            if (l && l.first === undefined) l.commands.push({ do: c.do, at: performance.now() });
+            if (l && l.command === undefined) l.command = performance.now();
+          }
           wire.send(frame);
         }
       } catch (err) {

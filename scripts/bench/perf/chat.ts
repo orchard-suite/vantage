@@ -27,7 +27,7 @@ import { SPROUT_API } from '../../../packages/hub/src/sprout/paths.ts';
 import { SHARED_HOST } from '../../../packages/hub/src/sprout/hosts.ts';
 import { createConversation } from '../../../packages/hub/src/sprout/store.ts';
 import type { BenchHub } from '../hub-process.ts';
-import { holdLine } from './line-up.ts';
+import { holdLine, legs, type Legs } from './line-up.ts';
 
 /** The scripted agent's pause between two pieces of an answer: a model writing about 25 pieces a second. */
 export const PIECE_MS = 40;
@@ -111,6 +111,7 @@ export class ChatDoor {
     const first = this.next('text', after, FIRST_MS);
     const end = this.next('turn.ended', after, END_MS);
     const t0 = performance.now();
+    legs.set(this.conversation, { send: t0, commands: [] });
     const res = await fetch(`${this.url}${SPROUT_API}/${this.conversation}/send`, { method: 'POST', headers: { ...this.headers(), 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ type: 'send', text: ASKS.long }) }).catch((err: Error) => err);
     if (res instanceof Error || res.status >= 400) {
       const why = res instanceof Error ? res.message : `${res.status} ${(await res.text()).slice(0, 120)}`;
@@ -119,9 +120,25 @@ export class ChatDoor {
     await res.body?.cancel();
     const at = await first;
     if (at === undefined) return { ms: performance.now() - t0, error: `no piece of the answer on the page within ${FIRST_MS / 1000} s${this.failed ? `; ${this.failed}` : ''}` };
+    const leg = legs.get(this.conversation);
+    if (leg) walked.push({ ...leg, page: at });
     const ended = await end;
     return { ms: at - t0, ...(ended === undefined ? { error: `the answer did not end within ${END_MS / 1000} s` } : {}) };
   }
+}
+
+/** Each message's legs to its first piece on the page, as they were walked. */
+const walked: (Legs & { page: number })[] = [];
+
+/** Where a first piece's time went, leg by leg, p50/p95/p99 in ms: the whole, sent to its first command on the line, to the host's first piece (an open waits here for the host's answer), waiting for a batch, the batch's POST, and the hub's notice to the page. */
+function legsLine(of: readonly (Legs & { page: number })[] = walked): string {
+  const q = (xs: number[], p: number): number => Math.round(xs.sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(p * xs.length))] ?? 0);
+  const leg = (name: string, f: (w: Legs & { page: number }) => number | undefined): string => {
+    const xs = of.map(f).filter((x): x is number => x !== undefined);
+    return `${name} ${q(xs, 0.5)}/${q(xs, 0.95)}/${q(xs, 0.99)}`;
+  };
+  const less = (a: number | undefined, b: number | undefined): number | undefined => (a === undefined || b === undefined ? undefined : a - b);
+  return `${of.length} first pieces, ms p50/p95/p99: ${[leg('on the page', (w) => w.page - w.send), leg('to its command', (w) => less(w.command, w.send)), leg('to the host\'s piece', (w) => less(w.first, w.command)), leg('waiting for a batch', (w) => less(w.up, w.first)), leg('the batch', (w) => less(w.taken, w.up)), leg('to the page', (w) => less(w.page, w.taken))].join('; ')}`;
 }
 
 /** The shared host's line held by a scripted host, and a chat open for each of the bench's people. */
@@ -206,6 +223,12 @@ export async function openChats(hub: BenchHub, lead: string, people: readonly st
       doors,
       async close() {
         log(`chats: ${own()}`);
+        log(`chats: ${legsLine()}`);
+        log(`chats: a message that opens its chat on the host: ${legsLine(walked.filter((w) => w.commands[0]?.do !== 'send'))}`);
+        log(`chats: a message to a chat open on the host: ${legsLine(walked.filter((w) => w.commands[0]?.do === 'send'))}`);
+        const shapes = new Map<string, number>();
+        for (const w of walked) shapes.set(w.commands.map((c) => c.do).join(','), (shapes.get(w.commands.map((c) => c.do).join(',')) ?? 0) + 1);
+        log(`chats: commands before the first piece: ${[...shapes].map(([k, n]) => `${k} ×${n}`).join('; ')}`);
         done.abort();
         await held;
         await db.close();
