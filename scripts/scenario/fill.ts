@@ -117,10 +117,11 @@ export async function fillScenario(db: Db, shape: Shape, scale: number, o: FillO
   await writeComments(db, org, comments);
   log(`fill: ${written.length} documents, ${comments.length} comments, ${records} records`);
 
-  await rebuildModels(db);
+  const rebuilt = performance.now();
+  const slowest = await rebuildModels(db);
   await wantDesks(db, org, [...byEmail.values()].map((p) => p.id));
   await db.exec('analyze');
-  log(`fill: read models built and tables analyzed`);
+  log(`fill: read models built and tables analyzed in ${Math.round((performance.now() - rebuilt) / 1000)} s; slowest ${slowest.map((m) => `${m.name} ${Math.round(m.ms / 1000)} s`).join(', ')}`);
 
   // The busiest first: the people in the order of how many items they hold.
   const owned = new Map((await db.query<{ id: string; n: number }>("select owner_id as id, count(*)::int as n from item_rows where owner_kind = 'user' group by owner_id")).map((r) => [r.id, r.n]));
@@ -137,17 +138,21 @@ export async function fillScenario(db: Db, shape: Shape, scale: number, o: FillO
   };
 }
 
-/** Builds every read model again from the feed as it stands, as a hub builds one it has no rows for, and sets its bookmark there. */
-async function rebuildModels(db: Db): Promise<void> {
+/** Builds every read model again from the feed as it stands, as a hub builds one it has no rows for, and sets its bookmark there. Answers the three that took longest. */
+async function rebuildModels(db: Db): Promise<{ name: string; ms: number }[]> {
   const at = await feedBound(db);
+  const took: { name: string; ms: number }[] = [];
   for (const model of MODELS) {
+    const started = performance.now();
     await db.transaction(async (tx) => {
       await tx.query('insert into feed_bookmarks (name, position, version) values ($1, $2, -1) on conflict do nothing', [model.name, at]);
       await tx.query('select 1 from feed_bookmarks where name = $1 for update', [model.name]);
       await model.rebuild(tx, at);
       await tx.query('update feed_bookmarks set position = $2, version = $3 where name = $1', [model.name, at, model.version]);
     });
+    took.push({ name: model.name, ms: performance.now() - started });
   }
+  return took.sort((a, b) => b.ms - a.ms).slice(0, 3);
 }
 
 /** Waits until the hub has drawn and indexed what the fill queued: no render, overlay, or index job waits or runs. */

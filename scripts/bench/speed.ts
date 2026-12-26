@@ -31,7 +31,10 @@
  * default, 10m enough times it for ten million events, and 10x ten times
  * it. Each tier keeps a hub of its own, so moving between tiers fills
  * none again, and every run starts from a fresh copy of its tier's kept
- * hub, so two runs read the same rows. The hub runs from this
+ * hub, so two runs read the same rows. A tier takes its hub's size twice
+ * on Docker's disk, the kept hub and the run's copy (about 1.8 KB an
+ * event, so some 40 GB for 10m), and a run stops before a fill or a copy
+ * the disk has no room for. The hub runs from this
  * checkout's code in the deployed shape (two web processes and a worker),
  * with the stand-in for mail and calendar beside it (outside.ts), so a
  * Timeline waits as a person's does; the stand-in is the estate's catalog
@@ -161,11 +164,31 @@ async function postgres(): Promise<string> {
   }
 }
 
+/** About what one event of a filled hub takes on disk, with its share of the items, indexes, and read models: twelve million events filled about 20 GB. Each copy checks its exact size again. */
+const BYTES_PER_EVENT = 1_800;
+const gb = (bytes: number): string => (bytes / 1e9).toFixed(1);
+
+/** The bytes free where this bench's Postgres writes: Docker's own disk, which does not grow on its own. */
+function freeBytes(): number {
+  const df = spawnSync('docker', ['exec', container!, 'df', '-B1', '--output=avail', '/var/lib/postgresql/data'], { encoding: 'utf8' });
+  return Number(df.stdout?.trim().split('\n').pop());
+}
+
+/** Stops before a write that would fill Docker's disk: Postgres then fails with an error that does not say so, and cannot start again until room is made. */
+function room(need: number, what: string): void {
+  const free = freeBytes();
+  if (Number.isFinite(free) && free < need * 1.1) throw new Error(`${what} needs about ${gb(need)} GB of Docker's disk, and it has ${gb(free)} GB free; give Docker more disk (Docker Desktop, Settings, Resources), or remove volumes nothing needs`);
+}
+
+const sizeOf = async (admin: Db, name: string): Promise<number> => Number((await admin.query<{ n: string }>('select pg_database_size($1)::text as n', [name]))[0]!.n);
+
 /** Builds the kept hub from the shape, once: its database and its files. */
 async function build(server: string, shape: Shape, key: string, scale: number): Promise<Kept> {
   log(`build: this shape at ${scale} times has no kept hub yet; building one, once`);
   const admin = connectPostgres(server, silentLogger, { max: 1 });
   for (const name of [RUN, KEPT]) await admin.exec(`drop database if exists ${name} with (force)`);
+  const events = totals(shape, scale).events;
+  room(2 * events * BYTES_PER_EVENT, `A hub of ${events.toLocaleString('en-US')} events and its kept copy`);
   for (const dir of [FILES, FILES_KEPT]) rmSync(dir, { recursive: true, force: true });
   const hub = await startHub(server, SETUP, undefined, { webs: 2, database: RUN, files: FILES });
   hubs.push(hub);
@@ -180,6 +203,9 @@ async function build(server: string, shape: Shape, key: string, scale: number): 
     await db.close();
     await hub.stop();
   }
+  // A stopped hub's sessions end a moment after its processes do, and a template copy refuses while one is left.
+  await admin.query('select pg_terminate_backend(pid, 10000) from pg_stat_activity where datname = $1', [RUN]);
+  room(await sizeOf(admin, RUN), 'The kept copy of the filled hub');
   await admin.exec(`create database ${KEPT} template ${RUN}`);
   await admin.close();
   cpSync(FILES, FILES_KEPT, { recursive: true });
@@ -227,6 +253,7 @@ async function fresh(server: string): Promise<void> {
   await admin.exec(`drop database if exists ${RUN} with (force)`);
   // A stopped hub's sessions end a moment after its processes do, and a template copy refuses while one is left.
   await admin.query('select pg_terminate_backend(pid, 10000) from pg_stat_activity where datname = $1', [KEPT]);
+  room(await sizeOf(admin, KEPT), 'A fresh copy of the kept hub');
   await admin.exec(`create database ${RUN} template ${KEPT}`);
   await admin.close();
   const run = connectPostgres(Object.assign(new URL(server), { pathname: `/${RUN}` }).toString(), silentLogger, { max: 1 });
