@@ -9,7 +9,7 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
-import { pagesIn, setRead, type SetPage, type SetRead } from '../tracking/scope-set.ts';
+import { setRead, specPages, type PartSpec, type SetPage, type SetRead } from '../tracking/scope-set.ts';
 import { classOf, kindById, rootOf, type KindDef } from '../tracking/kinds.ts';
 import { membersOf, namedBy } from '../tracking/gate.ts';
 import { append, HUB, stateById } from '../tracking/store.ts';
@@ -84,21 +84,23 @@ export interface InsightRow {
 const PAGE = 50;
 const SEVERITY = "case i.labels ->> 'severity' when 'high' then 0 when 'medium' then 1 when 'low' then 2 else 3 end";
 
+/** Open insights, the most severe first, then the oldest. */
+export const INSIGHTS: PartSpec<InsightRow> = {
+  part: 'insight',
+  cond: () => "k.root = 'insight' and i.class = 'not-started'",
+  order: [{ sql: SEVERITY, kind: 'num' }, { sql: 'i.created_at', kind: 'time' }, { sql: 'i.key', kind: 'text' }],
+  select: "i.key, i.title, i.labels ->> 'severity' as severity, i.labels ->> 'detector' as detector, i.created_at",
+  row: (x) => ({ key: String(x['key']), title: String(x['title']), severity: (x['severity'] as string | null) ?? 'unrated', detector: (x['detector'] as string | null) ?? 'filed by hand', raised: dayOf(x['created_at'] as Date) }),
+};
+
 /** A scope's open insights (and the scopes under it, or with `own` only those it keeps itself) that the caller may see, the most severe first, then the oldest. */
 export async function openInsights(ctx: AppContext, p: Principal, scope: string, limit = 20, own = false): Promise<SetPage<InsightRow>> {
   return (await openInsightsIn(ctx, await setRead(ctx, p, [scope], own), limit)).get(scope)!;
 }
 
 /** Each scope's open insights, as `openInsights` reads one. */
-export async function openInsightsIn(ctx: AppContext, r: SetRead, limit = 20): Promise<Map<string, SetPage<InsightRow>>> {
-  const pages = await pagesIn<{ key: string; title: string; severity: string | null; detector: string | null; created_at: Date }>(ctx.dbRead, r, {
-    part: 'insight',
-    cond: "k.root = 'insight' and i.class = 'not-started'",
-    order: `${SEVERITY}, i.created_at, i.key`,
-    select: "i.key, i.title, i.labels ->> 'severity' as severity, i.labels ->> 'detector' as detector, i.created_at",
-    limit: Math.min(Math.max(1, limit), PAGE),
-  });
-  return new Map([...pages].map(([s, pg]) => [s, { total: pg.total, rows: pg.rows.map((x) => ({ key: x.key, title: x.title, severity: x.severity ?? 'unrated', detector: x.detector ?? 'filed by hand', raised: dayOf(x.created_at) })) }]));
+export function openInsightsIn(ctx: AppContext, r: SetRead, limit = 20): Promise<Map<string, SetPage<InsightRow>>> {
+  return specPages(ctx.dbRead, r, INSIGHTS, Math.min(Math.max(1, limit), PAGE), dayOf());
 }
 
 /**

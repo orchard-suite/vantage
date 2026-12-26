@@ -14,37 +14,25 @@ import type { Principal } from '../auth/principal.ts';
 import { agentLabels } from '../auth/agents.ts';
 import { dayOf } from '../day.ts';
 import { visibleWhere } from '../tracking/access.ts';
-import { ownLabel, pagesIn, setRead, setReadOf, SET_JOIN, type SetPage, type SetRead } from '../tracking/scope-set.ts';
+import { orderSql, ownLabel, pagesIn, setRead, setReadOf, specPages, SET_JOIN, type SetPage, type SetRead } from '../tracking/scope-set.ts';
 import { AGING_DAYS, CLOSING_DAYS, FILED_DAYS, PULSE_DAYS, type Part } from '../tracking/item-parts.ts';
-import { parseTicket, waitsText } from '../tracking/tickets.ts';
-import { OPEN_WAIT, TICKET_UNREADABLE, WAIT_LINKS, WAIT_NAME } from '../tracking/sql-rules.ts';
 import { rollupOf } from '../tracking/milestone.ts';
 import { openRisksIn, untriagedRequestsIn, type RequestRow, type RiskRow } from '../tracking/risk.ts';
 import { openInsightsIn, type InsightRow } from '../insights/insight.ts';
 import { forecastOf } from '../forecast/plan.ts';
-import { NOT_WORK } from '../forecast/not-work.ts';
 import type { PathStep } from '../forecast/simulate.ts';
 import { scopeName } from '../standards/model.ts';
 import { acts } from '../models/agent-acts.ts';
-import { ASKED, factWhere } from '../tracking/facts.ts';
-import { clip } from '../tracking/notices.ts';
-import { questionLine, questionShort } from '../tracking/question-shape.ts';
-import type { Question } from '../tracking/state.ts';
 import { budgetOf, moneyOf, moneyText } from '../money/outcome.ts';
 import { LINES_UP, type KindDef } from '../tracking/kinds.ts';
 import { CARRIED_BY, goalOf, programOf, streamsNext } from '../tracking/next.ts';
+import { AGING, ASKS, BASIC, line, OPEN, WORK, ORPHANS, OVERDUE, OVERRUNS, PROPOSALS, ROOT, STRAY, UNPROVEN, WAITS } from './parts.ts';
 
 /** The most rows a part gathers; its total counts the rest. */
 export const PART_ROWS = 20;
 /** How far back a program reads what its agents' runs cost. */
 export const SPEND_DAYS = 30;
 export { AGING_DAYS, CLOSING_DAYS, FILED_DAYS, PULSE_DAYS };
-/**
- * When an item last moved: its state's start, or its last activity when that
- * came first, as on a mirrored item, whose state starts when the hub copied
- * it and whose activity is its tracker's own last change (VAN-3076).
- */
-const MOVED = 'least(i.state_since, i.active_at)';
 
 export interface Page<T> {
   readonly rows: readonly T[];
@@ -147,9 +135,6 @@ export interface ProgramFacts {
   readonly pulse: { readonly shipped: number; readonly filed: number; readonly closed: number; readonly acted: number; readonly lead?: number };
 }
 
-const ROOT = "coalesce(k.root, '')";
-const WORK = `${ROOT} <> all(array[${NOT_WORK.map((r) => `'${r}'`).join(', ')}])`;
-const OPEN = "i.class in ('not-started', 'in-progress')";
 
 type Where = SetRead;
 /** Each scope's answer. */
@@ -159,8 +144,6 @@ type Each<T> = Map<string, T>;
 const page = (ctx: AppContext, w: Where, part: Part, cond: string, order: string, select: string, extra: readonly unknown[] = [], head?: string): Promise<Each<SetPage<Record<string, unknown>>>> =>
   pagesIn<Record<string, unknown>>(ctx.dbRead, w, { part, cond, order, select, limit: PART_ROWS, extra, ...(head ? { head } : {}) });
 
-/** Each scope's page, its rows made lines. */
-const lines = (pages: Each<SetPage<Record<string, unknown>>>, of: (r: Record<string, unknown>) => ItemLine): Each<Page<ItemLine>> => new Map([...pages].map(([s, pg]) => [s, { rows: pg.rows.map(of), total: pg.total }]));
 
 /** Each scope's rows of a statement that answers a `top` on each. */
 async function eachOf<R extends { top: string }>(ctx: AppContext, w: Where, sql: string, extra: readonly unknown[] = []): Promise<Each<R[]>> {
@@ -169,12 +152,6 @@ async function eachOf<R extends { top: string }>(ctx: AppContext, w: Where, sql:
   return out;
 }
 
-const line = (r: Record<string, unknown>, note?: string): ItemLine => ({ key: String(r['key']), title: String(r['title']), state: String(r['state']), ...(note ? { note } : {}), ...(typeof r['ws'] === 'string' ? { workspace: r['ws'] } : {}) });
-/** Whole days from a time or a day to today. */
-const days = (from: unknown, today: string): number => Math.max(0, Math.floor((Date.parse(`${today}T23:59:59Z`) - new Date(from as string | Date).getTime()) / 86_400_000));
-const BASIC = 'i.key, i.title, i.state, (select w.slug from workspaces w where w.id = i.workspace_id) as ws';
-/** An item's state as its kind names it to people, for a note. */
-const STATE_TEXT = "coalesce((select st ->> 'text' from item_kinds sk cross join jsonb_array_elements(sk.definition -> 'states') st where sk.id = i.kind_id and st ->> 'id' = i.state), i.state) as stext";
 
 async function roadmap(ctx: AppContext, w: Where): Promise<Each<RoadmapHorizon[]>> {
   const [counts, open] = await Promise.all([
@@ -223,38 +200,6 @@ async function milestones(ctx: AppContext, p: Principal, w: Where): Promise<Each
   return new Map([...pages].map(([s, pg]) => [s, { rows: sorted(pg.rows.map((m) => shown(rolled.get(String(m['id']))!))), total: pg.total }]));
 }
 
-async function waits(ctx: AppContext, w: Where): Promise<Each<Page<ItemLine>>> {
-  const held = `exists (select 1 from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT})`;
-  const on = `(select json_agg(json_build_object('on', ${WAIT_NAME}, 'unreadable', l.target like 'ticket:%' and ${TICKET_UNREADABLE}) order by l.target) from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT})`;
-  const pages = await page(ctx, w, 'waits', `${OPEN} and ${held}`, 'i.state_since, i.key', `${BASIC}, ${on} as on_`);
-  const named = (t: string | null): string => (t === null ? 'an item' : t.startsWith('ticket:') ? (parseTicket(t)?.key ?? t) : t);
-  return lines(pages, (x) => line(x, waitsText(((x['on_'] ?? []) as readonly WaitOn[]).map((o) => ({ key: named(o.on), unreadable: o.unreadable })))));
-}
-
-/** One thing an item waits on, as the waits query answers it. */
-interface WaitOn {
-  readonly on: string | null;
-  readonly unreadable: boolean;
-}
-
-async function late(ctx: AppContext, w: Where, today: string): Promise<{ overdue: Each<Page<ItemLine>>; aging: Each<Page<ItemLine>> }> {
-  const due = "coalesce(i.labels ->> 'due', i.labels ->> 'end')";
-  const n = w.next;
-  const [overdue, aging] = await Promise.all([
-    page(ctx, w, 'dated', `${OPEN} and ${WORK} and ${due} ~ '^\\d{4}-\\d{2}-\\d{2}$' and ${due} < $${n}`, `${due}, i.key`, `${BASIC}, ${due} as due`, [today]),
-    page(ctx, w, 'aging', `i.class = 'in-progress' and ${WORK} and ${MOVED} < $${n}::date - ${AGING_DAYS}`, `${MOVED}, i.key`, `${BASIC}, ${STATE_TEXT}, ${MOVED} as moved`, [today]),
-  ]);
-  return {
-    overdue: lines(overdue, (r) => line(r, `due ${String(r['due'])}, ${days(r['due'], today)} days late`)),
-    aging: lines(aging, (r) => line(r, `${days(r['moved'], today)} days in ${String(r['stext'])}`)),
-  };
-}
-
-async function overruns(ctx: AppContext, w: Where): Promise<Each<Page<ItemLine>>> {
-  const pages = await page(ctx, w, 'overrun', `${OPEN} and ${WORK} and i.runs > 1`, 'i.runs desc, i.key', `${BASIC}, i.runs, i.labels ->> 'size' as size`);
-  return lines(pages, (x) => line(x, `${Number(x['runs'])} runs${x['size'] ? `, sized ${String(x['size'])}` : ', no size'}`));
-}
-
 /** The most budgeted initiatives one read prices for each scope. */
 const BUDGETED_MAX = 200;
 
@@ -291,11 +236,6 @@ async function overBudget(ctx: AppContext, p: Principal, w: Where): Promise<Each
   return out;
 }
 
-async function orphan(ctx: AppContext, w: Where, today: string): Promise<Each<Page<ItemLine>>> {
-  const pages = await page(ctx, w, 'orphan', factWhere('orphan'), 'i.state_since, i.key', `${BASIC}, ${STATE_TEXT}, i.state_since`);
-  return lines(pages, (x) => line(x, `released, nobody has a turn, ${days(x['state_since'], today)} days in ${String(x['stext'])}`));
-}
-
 /** How long one kind's released work took to close: from the release that carried its last commit to when its done move was made. A move proof makes carries the proof's own time, so the lag reads when the hub recorded it. */
 export interface ClosingLag {
   readonly kind: string;
@@ -323,25 +263,6 @@ async function closing(ctx: AppContext, w: Where): Promise<Each<ClosingLag[]>> {
       group by x.top, x.address order by x.top, x.address`,
   );
   return new Map([...rows].map(([s, r]) => [s, r.map((x) => ({ kind: x.kind, items: x.items, median: Math.round(x.median * 10) / 10, worst: Math.round(x.worst * 10) / 10 }))]));
-}
-
-async function unproven(ctx: AppContext, w: Where, today: string): Promise<Each<Page<ItemLine>>> {
-  const pages = await page(ctx, w, 'unproven', factWhere('unproven'), 'i.state_since, i.key', `${BASIC}, i.state_since, i.grade`);
-  return lines(pages, (x) => line(x, `done, ${String(x['grade'])}, awaits proof for ${days(x['state_since'], today)} days`));
-}
-
-async function asks(ctx: AppContext, w: Where, today: string): Promise<Each<Page<ItemLine>>> {
-  const question = ASKED;
-  // The states a review holds, read once for every kind, never once an item.
-  const review = "(i.kind_id, i.state) in (select rk.id, m ->> 'from' from item_kinds rk cross join jsonb_array_elements(rk.definition -> 'moves') m where rk.org_id = $1 and (coalesce((m ->> 'approval')::boolean, false) or coalesce((m ->> 'independent')::boolean, false)))";
-  const pages = await page(ctx, w, 'asks', `${ROOT} not in ('proposal', 'request') and i.class <> 'done' and (${question} or ${review})`, 'i.state_since, i.key', `${BASIC}, i.state_since, ${question} as question, (i.questions -> 0 ->> 'at')::timestamptz as asked_at, i.questions -> 0 as asked`);
-  // The oldest open question is said whole, so a reader tells its person what is asked without opening the item.
-  return lines(pages, (x) => ({ ...line(x, `${x['question'] ? 'a question' : 'a review'} waiting ${days(x['question'] ? x['asked_at'] : x['state_since'], today)} days${x['question'] && x['asked'] ? `: ${clip(questionLine(x['asked'] as Question), 240)}` : ''}`), ...(x['question'] && x['asked'] ? { asks: clip(questionShort(x['asked'] as Question), 160) } : {}) }));
-}
-
-async function proposals(ctx: AppContext, w: Where, today: string): Promise<Each<Page<ItemLine>>> {
-  const pages = await page(ctx, w, 'proposal', `${ROOT} = 'proposal' and i.class = 'not-started'`, 'i.created_at, i.key', `${BASIC}, i.created_at`);
-  return lines(pages, (x) => line(x, `waiting ${days(x['created_at'], today)} days`));
 }
 
 /** Each scope's departures from its standard: refused editions and granted exceptions anywhere in its tree, read once for the organization. */
@@ -439,14 +360,11 @@ const IN_STREAM = `with recursive stream(id) as (
     select x.id from items x join item_kinds xk on xk.id = x.kind_id where x.org_id = $1 and xk.root = 'roadmap-item' and x.parent_id is null and x.class in ('not-started', 'in-progress')
     union all select c.id from items c join stream t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))`;
 
-/** Open work in each scope that no initiative reaches, oldest first, each with what it sits under. */
-async function stray(ctx: AppContext, w: Where): Promise<Each<Page<ItemLine>>> {
-  const under = "(select u.key || ' ' || u.title || case when u.class in ('done', 'parked') then ', which is closed' else '' end from items u where u.id = i.parent_id)";
-  // The part is kept exactly, from the items above each one; until it is kept, the stream is walked.
-  const pages = w.kept
-    ? await page(ctx, w, 'stray', `${OPEN} and ${WORK}`, 'i.created_at, i.key', `${BASIC}, ${under} as under`)
-    : await page(ctx, w, 'stray', `${OPEN} and ${WORK} and not exists (select 1 from stream s where s.id = i.id)`, 'i.created_at, i.key', `${BASIC}, ${under} as under`, [], IN_STREAM);
-  return lines(pages, (x) => line(x, x['under'] ? `under ${String(x['under'])}` : 'under no epic'));
+/** Open work in each scope that no initiative reaches; until the parts are kept, the stream is walked. */
+async function stray(ctx: AppContext, w: Where, today: string): Promise<Each<Page<ItemLine>>> {
+  if (w.kept) return specPages(ctx.dbRead, w, STRAY, PART_ROWS, today);
+  const pages = await pagesIn<Record<string, unknown>>(ctx.dbRead, w, { part: 'stray', cond: `${STRAY.cond(today)} and not exists (select 1 from stream s where s.id = i.id)`, order: orderSql(STRAY.order), select: STRAY.select, limit: PART_ROWS, head: IN_STREAM });
+  return new Map([...pages].map(([s, pg]) => [s, { rows: pg.rows.map((x) => STRAY.row(x, today)), total: pg.total }]));
 }
 
 /** The scopes whose tree holds a roadmap item the caller may see: something there lines up what comes next. */
@@ -459,7 +377,7 @@ export async function linesUpOf(ctx: AppContext, p: Principal, scopes: readonly 
 /** What a program holds past an order's own items: the next item to hand out, and the open work no initiative reaches. An order that closes says both (VAN-5049 point 15). */
 export async function programAhead(ctx: AppContext, p: Principal, scope: string): Promise<Pick<ProgramFacts, 'goal' | 'stray'>> {
   const w = await setRead(ctx, p, [scope]);
-  const [up, loose] = await Promise.all([nextUp(ctx, w), stray(ctx, w)]);
+  const [up, loose] = await Promise.all([nextUp(ctx, w), stray(ctx, w, dayOf())]);
   const goal = up.get(scope)!.goal;
   return { ...(goal ? { goal } : {}), stray: loose.get(scope)! };
 }
@@ -492,18 +410,18 @@ async function factsIn(ctx: AppContext, p: Principal, w: Where, now: Date): Prom
   const today = dayOf(now);
   const [up, loose, road, ms, wait, lateWork, over, money, shipped, closed, uncertified, ask, props, risks, requests, insights, dep, load, beat] = await Promise.all([
     nextUp(ctx, w),
-    stray(ctx, w),
+    stray(ctx, w, today),
     roadmap(ctx, w),
     milestones(ctx, p, w),
-    waits(ctx, w),
-    late(ctx, w, today),
-    overruns(ctx, w),
+    specPages(ctx.dbRead, w, WAITS, PART_ROWS, today),
+    Promise.all([specPages(ctx.dbRead, w, OVERDUE, PART_ROWS, today), specPages(ctx.dbRead, w, AGING, PART_ROWS, today)]).then(([overdue, aging]) => ({ overdue, aging })),
+    specPages(ctx.dbRead, w, OVERRUNS, PART_ROWS, today),
     overBudget(ctx, p, w),
-    orphan(ctx, w, today),
+    specPages(ctx.dbRead, w, ORPHANS, PART_ROWS, today),
     closing(ctx, w),
-    unproven(ctx, w, today),
-    asks(ctx, w, today),
-    proposals(ctx, w, today),
+    specPages(ctx.dbRead, w, UNPROVEN, PART_ROWS, today),
+    specPages(ctx.dbRead, w, ASKS, PART_ROWS, today),
+    specPages(ctx.dbRead, w, PROPOSALS, PART_ROWS, today),
     openRisksIn(ctx, w, PART_ROWS),
     untriagedRequestsIn(ctx, w, PART_ROWS),
     openInsightsIn(ctx, w, PART_ROWS),
