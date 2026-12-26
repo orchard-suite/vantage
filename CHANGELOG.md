@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.35.0](https://github.com/orchard-suite/vantage/compare/v8.34.6...v8.35.0) (2026-12-26)
+
+### Features
+
+* **vantage:** prove a change in a space of its own ([5ee83cc](https://github.com/orchard-suite/vantage/commit/5ee83cc942335d2bedf0581a231e7b9bc88c80f9))
+* **vantage:** watch shipped numbers after a close ([fd33ea9](https://github.com/orchard-suite/vantage/commit/fd33ea9ea8ecec85478deda8c98679eeef1bf3c6))
+* **vantage:** hand a shipped item's open lines on ([5f37a96](https://github.com/orchard-suite/vantage/commit/5f37a96df5bf671ef9208d39610732b767d963b0))
+* **vantage:** say why a builder starts again ([ec7c489](https://github.com/orchard-suite/vantage/commit/ec7c489ee7e7f6541bd18fbc268a7482c18ac21b))
+* **vantage:** read where a commit stands at its forge ([94c36f7](https://github.com/orchard-suite/vantage/commit/94c36f77d5ef849726512c7037e4f113441f7f4a))
+* **vantage:** wait on a release or a pipeline ([35254f7](https://github.com/orchard-suite/vantage/commit/35254f76f52e8bb0ab10f7b8a402c821b8a0bc1b))
+
+### Bug Fixes
+
+* **vantage:** fold like endings on the retry card ([154e0f3](https://github.com/orchard-suite/vantage/commit/154e0f3c608b8d5c468bb60c97e29b9117bcf5d4))
+* **vantage:** say how a run a wake waited on ended ([5b8b227](https://github.com/orchard-suite/vantage/commit/5b8b22712ed6288ab209b130fc396cba52993deb))
+* **vantage:** let start answer the retry card ([4aceed5](https://github.com/orchard-suite/vantage/commit/4aceed5914342e3264e5f300ca249499e79aae7a))
+* **vantage:** tell a new start which lines wait ([605d882](https://github.com/orchard-suite/vantage/commit/605d882739343bec25d6143ed55b7e30080931ad))
+* **vantage:** say a restart cut a builder off ([19b2825](https://github.com/orchard-suite/vantage/commit/19b282551a91d98dd34ba73c467627e249cf6168))
+
 ## [8.34.6](https://github.com/orchard-suite/vantage/compare/v8.34.5...v8.34.6) (2026-12-26)
 
 ### Bug Fixes
