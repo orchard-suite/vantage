@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.36.6](https://github.com/orchard-suite/vantage/compare/v8.36.5...v8.36.6) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** settle what the question pass is behind once ([d110bcd](https://github.com/orchard-suite/vantage/commit/d110bcd60b0bae39266465c3b1b16758d6a6b98e))
+* **vantage:** start a speed run on a ripe kept hub ([ad8560d](https://github.com/orchard-suite/vantage/commit/ad8560d1f561ed743f6a60c2a9e16c581d6a8661))
+
 ## [8.36.5](https://github.com/orchard-suite/vantage/compare/v8.36.4...v8.36.5) (2026-12-26)
 
 ### Bug Fixes
