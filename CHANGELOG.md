@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.27.5](https://github.com/orchard-suite/vantage/compare/v8.27.4...v8.27.5) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** speed bench checks disk before a fill ([1316bf1](https://github.com/orchard-suite/vantage/commit/1316bf1b5c46e5fa7c488a88ce9cc5a013ec1f03))
+
 ## [8.27.4](https://github.com/orchard-suite/vantage/compare/v8.27.3...v8.27.4) (2026-12-26)
 
 ### Bug Fixes
