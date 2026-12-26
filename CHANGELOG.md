@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.29.1](https://github.com/orchard-suite/vantage/compare/v8.29.0...v8.29.1) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** a find hit answers its wrapped sentence ([3b049dc](https://github.com/orchard-suite/vantage/commit/3b049dc9391428c043b3fbeeef3cfbed947c9a18))
+
 ## [8.29.0](https://github.com/orchard-suite/vantage/compare/v8.28.0...v8.29.0) (2026-12-26)
 
 ### Features
