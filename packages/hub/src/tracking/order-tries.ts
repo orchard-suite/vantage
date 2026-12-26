@@ -3,12 +3,13 @@
  * order holds the count for each item, in its `tries` label, as
  * `KEY:n,KEY:n`. A stop counts against the item that stopped and no
  * other, so one item that keeps failing goes to its person while the
- * order's other free items start. An item's count ends when it closes, or
- * when its person says to try it again.
+ * order's other free items start. An item's count begins again when it
+ * gains something (a line met, a commit, an answer), and ends when it
+ * closes.
  */
 import type { ItemState } from './state.ts';
 
-/** An item whose run stops this many times goes to the person. */
+/** An item whose run stops this many times with nothing gained between goes to the person. */
 export const TRIES = 2;
 
 /** Each item's stops, by key. A label from before the count was kept for each item reads as none. */

@@ -12,13 +12,14 @@
  * wait, and the host sends again what the hub missed.
  */
 import { pulseNow, sproutEvents } from '../day/pulse.ts';
-import { fitTo, HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type Command, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
+import { fitTo, HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
-import { channelName, keepable, maybe, type Db } from '../db/db.ts';
+import { keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
-import { canAt, cannotAt, personOf, SHARED_HOST, sharedLine, type Line } from './hosts.ts';
+import { canAt, cannotAt, holdsAt, personOf, SHARED_HOST, type Line } from './hosts.ts';
+import { commandId, hostLine, lineOf, onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts';
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
 import { titleFrom } from './instructions.ts';
@@ -35,31 +36,7 @@ import { lanesOf } from './hosted-lanes.ts';
 import { recallBefore } from './hosted-recall.ts';
 import { runRepository } from './run-repository.ts';
 import { claimStarted } from '../tracking/liveness.ts';
-
-/** Where a machine's line hears that a command waits for it. */
-export const HOST_CHANNEL_PREFIX = 'vantage_sprout_host';
-/** A host's line, as its channel names it: a person's machine, or the organization's shared host. */
-export const hostLine = (key: Line): string => channelName(HOST_CHANNEL_PREFIX, key.userId === undefined ? `${key.orgId}_${SHARED_HOST}` : `${key.userId}_${key.machine}`);
-
-/** The line a conversation's host holds. */
-const lineOf = (at: Pick<Hosted, 'org_id' | 'user_id' | 'host'>): Line => (at.host === SHARED_HOST ? sharedLine(at.org_id) : { orgId: at.org_id, userId: at.user_id, machine: at.host });
-
-/**
- * Which rows are a line's, as SQL from parameter `at` on: its person's on a
- * machine, or every person's on the shared host. Commands by default, or the
- * conversations of `c`, which name their host in `host`.
- */
-const whose = (key: Line, at: number, c?: 'c'): string => `${c ? 'c.' : ''}${key.userId === undefined ? 'org_id' : 'user_id'} = $${at} and ${c ? 'c.host' : 'machine'} = $${at + 1}`;
-const whoseArgs = (key: Line): [string, string] => [key.userId ?? key.orgId, key.machine];
-
-/** Whether a conversation runs on the line. */
-const onLine = (key: Line, at: Pick<Hosted, 'org_id' | 'user_id' | 'host'>): boolean => at.host === key.machine && at.org_id === key.orgId && (key.userId === undefined || at.user_id === key.userId);
-
-/** A command before it has its id: the outbox row's number makes it. */
-type Order = Command extends infer C ? (C extends Command ? Omit<C, 'id'> : never) : never;
-
-/** A command's id on the wire, from its row. */
-export const commandId = (row: number | string): string => `hc_${row}`;
+import { rest } from '../tracking/rest.ts';
 
 interface Hosted {
   readonly id: string;
@@ -70,6 +47,8 @@ interface Hosted {
   readonly template: string | null;
   /** The fired job's run it is, whose turns its install's budget pays for (ORC-0077 point 1). */
   readonly job_run: string | null;
+  /** How it works its item: `start` is an item's builder. */
+  readonly works: string | null;
   /** Seconds since the ask that opens the conversation on its host, while the hub still times its start. */
   waited: number | null;
   state: 'closed' | 'opening' | 'open';
@@ -95,7 +74,7 @@ const QUEUED = `select ${HANDED}, q.fresh, q.scheduled, q.steered from sprout_qu
 async function lock(tx: Db, id: string, cap: number): Promise<Hosted | undefined> {
   return maybe<Hosted>(
     tx,
-    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.job_run, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, $2::int as cap
+    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.job_run, c.works, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, $2::int as cap
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
       where h.conversation_id = $1 and c.host is not null for update of h`,
     [id, cap],
@@ -194,9 +173,6 @@ async function resumeFrom(tx: Db, at: Hosted): Promise<(ResumeFrom & { readonly 
   if (!source?.id || !source.session) return undefined;
   return { at: start.point, fork: source.id, session: source.session };
 }
-
-/** The labels a start time is kept under: the kind of host, and the agent template that runs the conversation. */
-const startOf = (key: Line, template: string | null): { host: 'machine' | 'shared'; template: string } => ({ host: key.userId === undefined ? 'shared' : 'machine', template: template ?? 'none' });
 
 /** The start is timed no more: it reached the agent's first word, or never will. */
 async function untime(tx: Db, at: Hosted): Promise<void> {
@@ -310,6 +286,16 @@ export async function interruptHosted(ctx: AppContext, conversationId: string, u
   });
 }
 
+/** The hub is through with a resting conversation until it sends to it again: its host may put it away where its person sees it. A host that never kept one in view for the hub (`hold`) is told nothing. */
+export async function settleHosted(ctx: AppContext, conversationId: string): Promise<void> {
+  await ctx.db.transaction(async (tx) => {
+    const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
+    if (!at || at.session === null || at.turn !== null || at.held !== null || !(await holdsAt(tx, at))) return;
+    if (await maybe(tx, "select 1 as told from sprout_host_commands where conversation_id = $1 and command ->> 'do' = 'settle'", [at.id])) return;
+    await put(tx, at, { do: 'settle', conversation: at.id });
+  });
+}
+
 /** The person answered what the agent on the host waits on: the answer goes to the host, and the conversation works on. One no question waits on changes nothing. */
 export async function answerHosted(ctx: AppContext, conversationId: string, ask: string, answer: Answer): Promise<void> {
   await ctx.db.transaction(async (tx) => {
@@ -405,10 +391,13 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
 /** Events of one conversation, in the order the host sent them. One the hub took already is passed over; a gap asks the host for what was missed. */
 async function happened(ctx: AppContext, key: Line, conversationId: string, frames: readonly EventFrame[]): Promise<void> {
   const ended: HostedEnd[] = [];
+  let began: string | undefined;
+  let rests: { readonly why?: string } | undefined;
   const calls: { readonly conv: { readonly id: string; readonly org_id: string; readonly user_id: string }; readonly e: EventBody }[] = [];
   await ctx.db.transaction(async (tx) => {
     ended.length = 0;
     calls.length = 0;
+    began = rests = undefined;
     const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
     if (!at || !onLine(key, at)) return;
     const o: Sending = { ctx, tx };
@@ -451,6 +440,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
       switch (e.kind) {
         case 'turn.started':
           at.turn = e.turn;
+          began = at.session ?? undefined;
+          rests = undefined;
           // A turn the agent began itself has no message of the person's: the conversation says it works.
           bodies.push({ kind: 'turn.started', turn: e.turn, model: e.model }, ...(e.message === '' ? [{ kind: 'state' as const, state: 'working' as const }] : []));
           break;
@@ -468,6 +459,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
         case 'turn.ended':
           at.turn = null;
           done.push(e.turn);
+          // Its builder rests, unless work it left goes on, its host cannot say so, or its person stopped the turn to speak: its session's end says so then.
+          if (!e.running && e.outcome !== 'stopped' && (await holdsAt(tx, at))) rests = e.outcome === 'failed' && e.error ? { why: e.error } : {};
           await untime(tx, at);
           {
             // A turn on the shared host is kept: a person's spends the hub's model allowance, and a job's is its run's, which the Jobs room meters against its install's budget. One on a person's machine spends their own sign-in.
@@ -492,6 +485,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
           await flush();
           await keep(tx, at, { state: 'closed', n: 0, turn: null });
           place = 0;
+          rests = e.error ? { why: e.error } : {};
           await step(o, at);
           break;
       }
@@ -502,6 +496,9 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
   // What each ended turn keeps is kept once its end is: outside the host's transaction, so a slow resolve never holds the line. So is each skill a call used.
   for (const c of calls) noteSkillUse(ctx, c.conv, c.e);
   for (const t of ended) await settleHostedTurn(ctx, t);
+  // Its item follows its builder: held while a turn runs, let go of when it rests.
+  if (began !== undefined) await claimStarted(ctx, key.orgId, began);
+  if (rests) await rest(ctx, conversationId, rests.why);
 }
 
 /**
@@ -509,7 +506,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
  * thought, but those its hello says it holds. A turn that was under way
  * anywhere else there is lost and ends failed; a message whose send the old
  * process never took goes to the new one; and every command still on its
- * way to those was the old process's, so it goes. A conversation it holds
+ * way to those was the old process's, so it goes, but that the hub is
+ * through with one, which any process of the host does. A conversation it holds
  * keeps its turn and its commands, which go to it again (GRF-1005).
  */
 async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> {
@@ -527,7 +525,7 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
       [...whoseArgs(key), holds],
     );
     const kept = held.map((r) => r.id);
-    await tx.query(`delete from sprout_host_commands where ${whose(key, 1)} and not (conversation_id = any($3::text[]))`, [...whoseArgs(key), kept]);
+    await tx.query(`delete from sprout_host_commands where ${whose(key, 1)} and not (conversation_id = any($3::text[])) and command ->> 'do' <> 'settle'`, [...whoseArgs(key), kept]);
     const rows = await tx.query<{ id: string }>(
       `select h.conversation_id as id from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
         where ${whose(key, 1, 'c')} and not (c.id = any($3::text[]))
@@ -550,7 +548,8 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
     return { ids: rows.map((r) => r.id), kept };
   });
   ctx.log.info('sprout.host.hello', { ...(key.userId === undefined ? { orgId: key.orgId } : { userId: key.userId }), machine: key.machine, agent: hello.agent, contract: hello.hello, ...(hello.hello === HOST_CONTRACT ? {} : { speaks: HOST_CONTRACT }), can: hello.can ?? [], conversations: ids.length, held: kept.length });
-  for (const id of ids) await advance(ctx, id);
+  // A builder the restart cut off lets go of its item, unless a message took it up again.
+  for (const id of ids) await advance(ctx, id).then(() => rest(ctx, id, `${key.userId === undefined ? 'the shared host' : `the runner on ${key.machine}`} started again while it worked`));
 }
 
 /** The machine's line carried something the hub kept: it is here, and each conversation that said it waits on the machine says it no longer does. */

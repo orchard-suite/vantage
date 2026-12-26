@@ -3,7 +3,8 @@
  * handed one agent session, and whose turn each open piece is. A run
  * works its order to the end; it stops only where the turn is a
  * person's (VAN-3129). The plugin's Stop hook reads this and sends the
- * session back to work while any piece is still the agent's.
+ * session back to work while any piece is still the agent's. A run a
+ * Start opened was handed the item it was started on.
  *
  * The items of the order the run works are the seed, then the order's
  * items (or its query's); the run takes them in their program's lineup. A parent brings its
@@ -80,11 +81,23 @@ async function seedOf(ctx: AppContext, p: Principal, run: string, h: HandOut): P
   return [...new Set(keys)];
 }
 
+/** What a run a Start opened was handed: the item its conversation was started on (VAN-3131). */
+async function startedOn(ctx: AppContext, p: Principal, run: string): Promise<HandOut | undefined> {
+  const s = await maybe<{ key: string; at: Date }>(
+    ctx.dbRead,
+    `select i.key, c.created_at as at from runs r join sprout_hosted h on h.session = coalesce(r.seat ->> 'thread', r.seat ->> 'session') join sprout_conversations c on c.id = h.conversation_id and c.org_id = r.org_id and c.user_id = r.user_id join items i on i.id = c.item_id
+      where r.org_id = $1 and r.id = $2 and c.works = 'start' order by c.created_at desc limit 1`,
+    [p.orgId, run],
+  );
+  return s && { words: 'Work this item to done.', name: `Start on ${s.key}`, items: [s.key], by: p.userId, at: s.at.toISOString() };
+}
+
 /** What is left of a run's order, read as the run's own person. */
 export async function leftOf(ctx: AppContext, p: Principal, run: string): Promise<Left> {
   const row = await maybe<{ handout: HandOut | null; user_id: string | null }>(ctx.dbRead, 'select handout, user_id from runs where org_id = $1 and id = $2', [p.orgId, run]);
-  if (!row?.handout || row.user_id !== p.userId) return NONE;
-  const h = row.handout;
+  if (!row || row.user_id !== p.userId) return NONE;
+  const h = row.handout ?? (await startedOn(ctx, p, run));
+  if (!h) return NONE;
   const reach = await reachOf(ctx, p);
   const queue = await seedOf(ctx, p, run, h);
   const seen = new Set<string>(queue);

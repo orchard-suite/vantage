@@ -146,3 +146,8 @@ export async function personOf(db: Db, userId: string): Promise<string> {
   const row = await maybe<{ person: string }>(db, 'select coalesce(lower(email), subject) as person from users where id = $1', [userId]);
   return row?.person ?? '';
 }
+
+/** Whether a conversation's host keeps it in view for the hub, and says when a turn leaves work running (`hold`). */
+export async function holdsAt(db: Db, at: { readonly org_id: string; readonly user_id: string; readonly host: string }): Promise<boolean> {
+  return (await canAt(db, { orgId: at.org_id, userId: at.user_id }, at.host)).includes('hold');
+}

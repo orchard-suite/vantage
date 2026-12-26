@@ -66,6 +66,8 @@ export interface HandedIn {
   readonly user_id: string;
   readonly host: string;
   readonly job_run: string | null;
+  /** How it works its item, when it does: from Start, `start`. */
+  readonly works?: string | null;
 }
 
 /** The words for a message. `shared` is a conversation on the shared host, which runs Sprout: its words read as Sprout's own always have. `past` is what was said before, for a session that knows none of it (hosted-recall.ts). */
@@ -77,9 +79,9 @@ export async function wordsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: Hand
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;
   const inWords = (await cannotAt(tx, at)).includes('answer');
-  if (!shared) return withPlace(text, { page: m.page, acts: false, inWords });
+  if (!shared) return withPlace(text, { page: m.page, acts: false, inWords, onItem: at.works === 'start' });
   const zone = zoneOf((await readPrefs(tx, at.user_id))['time.zone'], ctx.config.TIME_ZONE, m.zone);
-  return withPlace(text, { day: { at: new Date(), zone }, page: m.page, inWords });
+  return withPlace(text, { day: { at: new Date(), zone }, page: m.page, inWords, onItem: at.works === 'start' });
 }
 
 /** The files a message carries, as its host fetches them from the hub. */
@@ -107,13 +109,13 @@ export async function awayTurn(tx: Db, conversationId: string, turn: string): Pr
   return (await maybe(tx, 'select 1 as away from sprout_queue where conversation_id = $1 and turn = $2 and background is not null', [conversationId, turn])) !== undefined;
 }
 
-/** A message as its host is handed it: its words, the files it carries, what its turn may take, and whether it runs with its person away. The command fits each to what its host can do. */
-export async function handed(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits; away?: true }> {
+/** A message as its host is handed it: its words, the files it carries, what its turn may take, whether it runs with its person away, and, for one that builds an item, that its conversation stays in view until the hub is through with it. The command fits each to what its host can do. */
+export async function handed(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<{ words: string; files?: HostFile[]; limits?: TurnLimits; away?: true; hold?: true }> {
   const words = await wordsFor(ctx, tx, at, m, shared, past);
   // A file's path is the shared host's to fetch.
   const files = shared ? filesOf(at.id, m) : [];
   const limits = await limitsFor(ctx, tx, at, shared, m.background);
-  return { words, ...(files.length ? { files } : {}), ...(limits ? { limits } : {}), ...(m.background ? { away: true as const } : {}) };
+  return { words, ...(files.length ? { files } : {}), ...(limits ? { limits } : {}), ...(m.background ? { away: true as const } : {}), ...(at.works === 'start' ? { hold: true as const } : {}) };
 }
 
 /** The message a turn answers, as its host is handed it. */

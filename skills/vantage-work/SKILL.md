@@ -59,6 +59,10 @@ release.
   item that is done) is a bug you found: tick it with the proof you
   checked, and fix what kept the hub from meeting it. Never leave it
   because the hub might; check that before you rely on it.
+- Prove each line by making it happen: do it, replay it, repeat it, or
+  look back (`guide#prove-it-now`). Never wait for a day to pass, a
+  schedule, or someone to use it, and never leave a line for later. A line
+  only waiting can meet is a line to reword, with a note.
 - A file attached by mistake is removed, with why:
   `{"item": "SW-12", "detach": {"file": "board.png", "note": "Shows real data"}}`.
   Its bytes are deleted, a line it proved opens again, and the history

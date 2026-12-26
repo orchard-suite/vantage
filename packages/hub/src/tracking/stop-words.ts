@@ -26,6 +26,7 @@ export function stopWords(d: Ending): string | undefined {
   if (d.how === 'lapsed') return 'It stopped checking in, so the hub let go of the work for it.';
   if (d.how === 'lost') return 'It stopped answering and did not come back.';
   if (d.how === 'exited') return 'Its session closed before it finished.';
+  if (d.how === 'rested') return d.note ? `It was cut off: ${short(d.note)}${/[.!?]$/.test(short(d.note)) ? '' : '.'}` : 'It ended its turn before the work was done.';
   return undefined;
 }
 

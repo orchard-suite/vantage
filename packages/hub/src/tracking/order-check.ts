@@ -12,9 +12,11 @@
  * - Mend: an item whose run went quiet is nudged: a note to the run, which
  *   it hears if it beats again, and one look back at the order after
  *   `NUDGE_MINUTES`, queued by that event. An item whose run died, or did
- *   not come back from the nudge, starts again, once. Its second stop asks
- *   the person on that item, and holds that item alone: the order's other
- *   free items start (order-tries.ts). The answer starts it again, or
+ *   not come back from the nudge, or whose builder's turn ended with the
+ *   item neither done, waiting, nor asking (rest.ts), starts again. Its
+ *   second stop with nothing gained between asks the person on that item,
+ *   and holds that item alone: the order's other free items start
+ *   (order-tries.ts). The answer starts it again, or
  *   takes it off the order.
  * - Ask: an item's open question makes the order the person's move.
  *
@@ -46,30 +48,28 @@ import { randomId } from '../crypto.ts';
 import { enqueue, wakeWorkers } from '../worker/jobs.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { startOnItem } from '../sprout/item-start.ts';
+import { putAway } from '../sprout/put-away.ts';
 import { feedBound, itemTransaction } from './feed.ts';
 import { append, HUB, stateById } from './store.ts';
-import { kindById, type KindDef } from './kinds.ts';
-import { listOf } from './order-lists.ts';
-import { inOneOrder, placesIn, streamKinds, type Place } from './next.ts';
+import { kindById } from './kinds.ts';
+import { closed, goalsOf, named, onProof, started, type Goal } from './order-goals.ts';
+import { inOneOrder } from './next.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { LET_GO, TRY_AGAIN } from './hub-questions.ts';
 import { TRIES, triesLabel, triesOf } from './order-tries.ts';
 import { askStopped, finish, letGo, machineOf, NUDGE_MINUTES, nudge } from './order-acts.ts';
-import { WAITS } from './facts.ts';
 import { put } from './write.ts';
 import { MACHINE, seatOf, type OrderMove, type OrderNews } from './order.ts';
 import { aheadLines, wakeHub, wakeSession } from './order-wake.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { mendMovers } from './mover-mend.ts';
-import { standsOf, type Stand } from './order-stands.ts';
 import { carryWalkIn, isWalkIn } from './walk-in.ts';
-import { fusesFor, type Limit } from './fuse.ts';
+import { fusesFor } from './fuse.ts';
 import { failedStarts, heldLabel, LINE_ORDER, whyOf, type Held } from './starting.ts';
 import { CARRIES_TOUCHED, carriedPlan, endCarried, plansMoved } from './plan-run.ts';
 import { plansChanged } from './plan-graph.ts';
 import { queuePlanLook, standstill } from '../jobs/plan-queue.ts';
 import { ORDER_ITEMS } from './order-items.ts';
-import { WAKE_HELD } from './wake-hold.ts';
 import { programAhead } from '../program/facts.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 
@@ -78,7 +78,6 @@ const PASS_BATCH = 500;
 export { NUDGE_MINUTES };
 /** Who the check's starts name beside the order's person. */
 export const ORDER_AGENT = { id: 'orders', label: 'Orders' } as const;
-
 
 /** The key that keeps one order pass queued at a time for an organization. */
 const passKey = (orgId: string): string => `order-pass:${orgId}`;
@@ -151,135 +150,24 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
   } catch (err) {
     ctx.log.warn('mover.mend.failed', { error: err as Error });
   }
+  // A builder's chat leaves its person's list once its item closed, asks, or waits (sprout/put-away.ts).
+  try {
+    await putAway(ctx, orgId, ids);
+  } catch (err) {
+    ctx.log.warn('sprout.put-away.failed', { error: err as Error });
+  }
   const last = events.at(-1)?.position;
   if (last) await ctx.db.query('insert into order_cursors (org_id, position) values ($1, $2) on conflict (org_id) do update set position = greatest(order_cursors.position, excluded.position)', [orgId, last]);
   if (events.length === PASS_BATCH) await enqueue(ctx.db, { orgId, kind: 'order-pass', payload: {}, dedupeKey: passKey(orgId) });
   return { read: events.length, orders: touched.length };
 }
 
-/** A part of an item, with its kind's states of class done. */
-interface Part {
-  readonly id: string;
-  readonly key: string;
-  readonly title: string;
-  readonly doneStates: readonly string[];
-  /** A run or a person holds it now. */
-  readonly held: boolean;
-  /** An open question on it waits on a person. */
-  readonly asked: boolean;
-}
-
-/** An item as the check reads it. */
-export interface Goal {
-  readonly id: string;
-  readonly key: string;
-  readonly title: string;
-  readonly class: string;
-  readonly held: boolean;
-  /** It, or an open part of it, is held: someone works it now. */
-  readonly busy: boolean;
-  readonly asked: boolean;
-  readonly waits: boolean;
-  /** The run that last claimed it. */
-  readonly run: string | null;
-  /** The order started it after a person or an agent last moved it, and no run on it or a part of it let go since; its proof moving it says nothing of that. */
-  readonly ordered: boolean;
-  /** Why the order could not start it: it waits for its person to press Start again. */
-  readonly broke?: string;
-  /** The order started it once, and a run on it or a part of it let go since. */
-  readonly lapsed: boolean;
-  /** The order started it, and a run on it or a part of it let go less than `NUDGE_MINUTES` ago: the next run may be taking it up. */
-  readonly settling: boolean;
-  /** The session that waited on it resumes it (ORC-1021): it is still its waiter, or a wake holds it for that session. */
-  readonly resumes: boolean;
-  /** Its parts, so a part that ships is the order's news. */
-  readonly parts: readonly Part[];
-  /** Its kind's states of class done: a move between two of them is no news. */
-  readonly doneStates: readonly string[];
-  /** Its person paused it (order-lists.ts): it starts only when they start it again. */
-  readonly paused: boolean;
-  /** Why a fuse holds it now: builders at once, or spend (VAN-3200); the hub starts it once the fuse lets go. */
-  readonly fused: string | null;
-  /** The limit behind `fused`. */
-  readonly limit?: Limit;
-  /** Its scope, else its workspace's: where the builder limit counts it. */
-  readonly scope: string | null;
-  /** Where it stands in its program's lineup (VAN-5055); none for an item in no initiative. */
-  readonly place?: Place;
-  /** Who moves it next, or each item at the end of what it waits on (order-stands.ts); none for an item closed. */
-  readonly stands: readonly Stand[];
-}
-
-const closed = (g: Pick<Goal, 'class'>): boolean => g.class === 'done' || g.class === 'parked';
-/**
- * Under way: someone holds it or a part of it, or the order started it and
- * no run let go since, or one let go a moment ago. Its state says nothing
- * of that: an item its proof keeps in progress, or one handed to agents,
- * with nobody on it, is not under way, and the order starts it again. A
- * item the session that waited on it resumes is under way: the order never
- * starts a second worker beside it.
- */
-const started = (g: Goal): boolean => g.busy || g.ordered || g.settling || g.resumes;
-const named = (g: Pick<Goal, 'key' | 'title'>): string => `${g.key} (${g.title})`;
 /** What the order says of an item its builder did not open for. */
 const failedLine = (g: Pick<Goal, 'key' | 'title'>, why: string): string => `${named(g)} could not start: ${why}. Press Start to try it again.`;
-/** Only the hub moves it now: it, or every item at the end of its waits, waits on proof the hub reads. A worker started on it would find nothing to do. */
-const onProof = (g: Goal): boolean => !g.asked && g.stands.length > 0 && g.stands.every((s) => s.hub);
-
 /** A run that ended this way left its work undone. */
 const STOPPED_RUN = new Set(['failed', 'aborted', 'budget']);
-/** A claim that ended this way ended with its run gone; a run that went quiet (`lost`) is nudged first. */
-const STOPPED_CLAIM = new Set(['lapsed']);
-
-type GoalRow = Omit<Goal, 'doneStates' | 'paused' | 'fused' | 'limit' | 'broke' | 'place' | 'stands'> & { readonly kind_id: string; readonly state: string; readonly org_id: string; readonly planned: boolean; readonly broke: string | null };
-
-/** The order's items in the order they were linked, a plan's in the order its person gave (with no lineup place, so that order holds), each with whether it rests, its kind's done states, what its person said of it, and who moves it next as told to the order's person. An item its person started past its wait no longer waits (VAN-3211). */
-async function goalsOf(ctx: AppContext, db: Db, order: Pick<ItemState, 'id' | 'labels'>, person: string | null, failed: ReadonlyMap<string, string>): Promise<Goal[]> {
-  const orderId = order.id;
-  const past = listOf(order.labels, 'past');
-  const paused = listOf(order.labels, 'paused');
-  const rows = await db.query<GoalRow>(
-    `select i.id, i.key, i.title, i.class, i.kind_id, i.state, i.org_id, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope,
-            coalesce(s.at > greatest(coalesce((select max(m.position) from item_events m where m.item_id = i.id and m.type = 'moved' and m.actor_kind <> 'system'), 0), coalesce(g.at, 0), coalesce(v.at, 0)), false) as ordered,
-            coalesce(s.at < g.at, false) as lapsed,
-            coalesce(s.at < g.at and g.at > coalesce(v.at, 0) and g.time > now() - make_interval(mins => ${NUDGE_MINUTES}), false) as settling,
-            case when v.at > greatest(coalesce(s.at, 0), coalesce(g.at, 0)) then v.failed end as broke,
-            (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'key', p.key, 'title', p.title,
-                       'held', p.class <> 'done' and (p.holders <> '[]'::jsonb or (p.claim_until is not null and p.claim_until > now())),
-                       'asked', p.class not in ('done', 'parked') and jsonb_array_length(p.questions) > 0,
-                       'doneStates', (select coalesce(jsonb_agg(st ->> 'id'), '[]'::jsonb) from item_kinds pk, jsonb_array_elements(pk.definition -> 'states') st where pk.id = p.kind_id and st ->> 'class' = 'done'))), '[]'::jsonb)
-               from item_links pl join items p on p.id = pl.item_id where pl.rel = 'part-of' and pl.target = i.id) as parts,
-            (i.holders <> '[]'::jsonb or (i.claim_until is not null and i.claim_until > now())) as held,
-            (i.waiter is not null or ${WAKE_HELD}) as resumes,
-            jsonb_array_length(i.questions) > 0 as asked,
-            ${WAITS} as waits,
-            (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run,
-            gl.rank <> '' as planned
-       from ${ORDER_ITEMS} gl join items i on i.id = gl.item_id
-       left join lateral (select max(t.position) as at from item_events t where t.item_id = $1 and t.type = 'told' and t.data -> 'started' ? i.id) s on true
-       -- What ended that start before a run took it up: it failed, or its person pressed Start again.
-       left join lateral (select t.position as at, t.data -> 'failed' ->> i.id as failed from item_events t where t.item_id = $1 and t.type = 'told' and (t.data -> 'failed' ? i.id or t.data -> 'again' ? i.id) order by t.position desc limit 1) v on true
-       -- The last time a run on the goal or a part of it let go.
-       left join lateral (select r.position as at, r.at as time from item_events r
-                           where (r.item_id = i.id or r.item_id in (select pl.item_id from item_links pl where pl.rel = 'part-of' and pl.target = i.id))
-                             and r.type in ('released', 'run-ended')
-                           order by r.position desc limit 1) g on true
-      where gl.order_id = $1
-      order by gl.ord, gl.rank collate "C", i.key`,
-    [orderId],
-  );
-  const defs = new Map<string, KindDef | undefined>();
-  const places = rows.length ? await placesIn(db, rows[0]!.org_id, await streamKinds(db, rows[0]!.org_id)) : new Map<string, Place>();
-  const stands = rows.length ? await standsOf(ctx, rows[0]!.org_id, person, rows.filter((r) => !closed(r)).map((r) => r.id)) : new Map<string, Stand[]>();
-  const goals: Goal[] = [];
-  for (const r of rows) {
-    if (!defs.has(r.kind_id)) defs.set(r.kind_id, (await kindById(db, r.kind_id))?.definition);
-    const def = defs.get(r.kind_id);
-    const busy = r.held || r.parts.some((x) => x.held);
-    goals.push({ id: r.id, key: r.key, title: r.title, class: r.class, held: r.held, fused: null, scope: r.scope, busy, asked: r.asked, waits: r.waits && !past.has(r.key), run: r.run, ordered: r.ordered && !failed.has(r.id), ...(failed.get(r.id) ?? r.broke ? { broke: failed.get(r.id) ?? r.broke! } : {}), lapsed: r.lapsed, settling: r.settling, resumes: r.resumes, parts: r.parts, doneStates: def ? def.states.filter((x) => x.class === 'done').map((x) => x.id) : [], paused: paused.has(r.key), stands: stands.get(r.id) ?? [], ...(places.get(r.id) && !r.planned ? { place: places.get(r.id)! } : {}) });
-  }
-  return goals;
-}
+/** A claim that ended this way left its work undone: its run is gone, or its builder's turn ended (rest.ts). A run that went quiet (`lost`) is nudged first, and one its person's own session let go of settles for `NUDGE_MINUTES`. */
+const STOPPED_CLAIM = new Set(['lapsed', 'rested']);
 
 /** What the check found on one order in one pass. */
 interface Carried {
@@ -385,6 +273,10 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
     const g = byId.get(id);
     if (g && down(g)) stopped.set(g.id, g);
   }
+  // A builder that stopped where someone else moves the item next ended its part: it asked its person, it waits on a thing the hub sees, or only proof is left. One the order started again since is under way.
+  for (const g of [...stopped.values()]) if (g.asked || g.waits || g.resumes || g.ordered || onProof(g)) stopped.delete(g.id);
+  // An item that gained something since its last start counts its stops from none.
+  for (const g of goals) if (!g.asked && !g.tries && !stopped.has(g.id)) tries.delete(g.key);
   for (const id of stopped.keys()) quiet.delete(id);
   for (const id of [...stopped.keys(), ...quiet.keys()]) letGo.delete(id);
   const look = [...letGo.values()];
@@ -424,24 +316,34 @@ export function workOut(order: Pick<ItemState, 'id' | 'labels'> & { readonly car
       say('next', `${lead}, so it starts again on ${where}.`, g);
     }
   };
+  const give = (g: Goal, n: number): void => {
+    ask.push(g);
+    heard = true;
+    say('waits', `${named(g)} stopped ${n} times with nothing gained. It waits on you: look at it, then say to try again or let it go.`, g);
+  };
   for (const g of stopped.values()) {
     if (drop.has(g.id)) continue;
-    const n = (tries.get(g.key) ?? 0) + 1;
+    // Each start the hub made since the work last gained something is a try; with no machine to start on, the conversation makes them, and the stops are counted.
+    const n = where === undefined ? (tries.get(g.key) ?? 0) + 1 : Math.max(1, g.tries);
     tries.set(g.key, n);
-    if (n >= TRIES) {
-      ask.push(g);
-      heard = true;
-      say('waits', `${named(g)} stopped ${n} times. It waits on you: look at it, then say to try again or let it go.`, g);
-    } else again(g, `The run on ${named(g)} stopped`);
+    if (n >= TRIES) give(g, n);
+    else again(g, `The run on ${named(g)} stopped`);
   }
   for (const g of retry.values()) if (!stopped.has(g.id)) again(g, `You said to try ${named(g)} again`);
   // An item that waits moves only as what it waits on moves, read from the one fold (ORC-4026), whoever holds it: the session on it is its waiter.
   const working = open.filter((g) => !g.paused && !stopped.has(g.id) && !quiet.has(g.id) && (g.waits ? g.stands.some((x) => x.working) : started(g)));
   // Items take their turns in their program's lineup, so a move on the roadmap steers the order (VAN-5055).
-  const ready = inOneOrder(open.filter((g) => !g.paused && !started(g) && !g.waits && !g.asked && !g.broke && !onProof(g) && !retry.has(g.id)), (g) => g.place);
+  const ready = inOneOrder(open.filter((g) => !g.paused && !started(g) && !g.waits && !g.asked && !g.broke && !onProof(g) && !retry.has(g.id) && !stopped.has(g.id)), (g) => g.place);
+  // One the hub started `TRIES` times with nothing gained, however each start ended, goes to its person.
+  const spent = new Set(where === undefined ? [] : ready.filter((g) => g.tries >= TRIES).map((g) => g.id));
+  for (const g of ready) {
+    if (!spent.has(g.id)) continue;
+    tries.set(g.key, g.tries);
+    give(g, g.tries);
+  }
   // Every free item starts (VAN-3211 point 10). Only the two fuses hold a start: an item that stopped holds itself and no other, and another builder on the same epic is a warning when its person starts it, never a wall here.
-  const start = ready.filter((g) => !g.fused);
-  for (const g of ready.filter((x) => x.fused)) {
+  const start = ready.filter((g) => !g.fused && !spent.has(g.id));
+  for (const g of ready.filter((x) => x.fused && !spent.has(x.id))) {
     holding.push(g);
     say('next', `${named(g)} is free to start. ${g.fused}.`, g);
   }
@@ -507,14 +409,14 @@ async function carry(ctx: AppContext, orgId: string, orderId: string, all: reado
   if (plan && plan.class !== 'in-progress') return endCarried(ctx, orgId, orderId, kind.definition, plan);
   // The builder's conversation of each of these failed before a run took the item up: no mark on the order says so yet.
   const fell = await failedStarts(ctx.db, orderId);
-  const goals = await goalsOf(ctx, ctx.db, order, order.owner?.kind === 'user' ? order.owner.id : null, fell);
+  const owner = order.owner?.kind === 'user' ? await personPrincipal(ctx.db, order.owner.id) : undefined;
+  const seat = seatOf(order);
+  const machine = seat === MACHINE && owner ? await machineOf(ctx, order, owner) : undefined;
+  const goals = await goalsOf(ctx, ctx.db, order, order.owner?.kind === 'user' ? order.owner.id : null, fell, machine !== undefined);
   // A walk-in's items are its session's to work, never the check's to start; it finishes like any order once they close.
   const open = goals.filter((g) => !closed(g));
   if (isWalkIn(order.labels) && open.length) return carryWalkIn(ctx, orgId, orderId, open.some((g) => g.held));
   const ids = new Set([orderId, ...goals.flatMap((g) => [g.id, ...g.parts.map((x) => x.id)])]);
-  const owner = order.owner?.kind === 'user' ? await personPrincipal(ctx.db, order.owner.id) : undefined;
-  const seat = seatOf(order);
-  const machine = seat === MACHINE && owner ? await machineOf(ctx, order, owner) : undefined;
   const c = workOut(plan ? { ...order, carries: `${plan.key} (${plan.title})` } : order, await fused(ctx, orgId, order, goals), all.filter((e) => ids.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, orderId));
   if (c.none) return;
   const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: ORDER_AGENT, session: hubSession(ORDER_AGENT.id, orderId) } : undefined;
@@ -586,6 +488,27 @@ async function fused(ctx: AppContext, orgId: string, order: ItemState, goals: re
 /** A run let go of an item a while ago: the order is worked out again, and starts it unless someone took it up. */
 export async function lookAgain(ctx: AppContext, orgId: string, orderId: string): Promise<void> {
   await carry(ctx, orgId, orderId, []);
+}
+
+/**
+ * The net under the check: every open order of the organization is worked
+ * out again. It starts what a start nothing took up left behind, which no
+ * event tells of.
+ */
+export async function orderNet(ctx: AppContext, orgId: string): Promise<void> {
+  const rows = await ctx.db.query<{ id: string }>(`select o.id from items o join item_kinds k on k.id = o.kind_id where o.org_id = $1 and ${OPEN_ORDER} order by ${LINE_ORDER}`, [orgId]);
+  for (const r of rows) {
+    try {
+      await carry(ctx, orgId, r.id, []);
+    } catch (err) {
+      ctx.log.warn('order.carry.failed', { order: r.id, error: err as Error });
+    }
+  }
+}
+
+/** The organizations with an order open. */
+export async function orderOrgs(db: Db): Promise<string[]> {
+  return (await db.query<{ org_id: string }>(`select distinct o.org_id from items o join item_kinds k on k.id = o.kind_id where ${OPEN_ORDER}`)).map((r) => r.org_id);
 }
 
 /** The conversation a start opened failed: each order that carries its item is worked out again, and says so. */

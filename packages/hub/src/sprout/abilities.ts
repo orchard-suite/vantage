@@ -16,7 +16,7 @@ export type { Ability } from '@vantage/host/contract';
 export const SHARED_PLACE = 'sandbox';
 
 /** What the hub carries to a host of what a host may name: each other ability waits on the hub to carry it. */
-export const CARRIED: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'background', 'secrets', 'model', 'effort', 'persona', 'worktree'];
+export const CARRIED: readonly Ability[] = ['files', 'limits', 'rewind', 'fork', 'background', 'secrets', 'model', 'effort', 'persona', 'worktree', 'hold'];
 
 /** What a conversation on a host can do, of all its hello named. */
 export const carried = (named: readonly string[]): Ability[] => CARRIED.filter((a) => named.includes(a));
@@ -57,6 +57,7 @@ const ASKED: Readonly<Record<Ability, string>> = {
   effort: 'change how hard its model thinks',
   persona: 'change its persona',
   worktree: 'build in a worktree of its own',
+  hold: 'keep the chat in view while its work waits',
 };
 
 /** Why a conversation on `where` does not do what was asked, as its person reads it. */

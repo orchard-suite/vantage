@@ -122,6 +122,7 @@ function endedHow(how: FloorStop['how'], key: string, at: string, by: string | u
   if (how === 'stopped') return `${by ?? 'A person'} stopped it at ${when}, while it worked on ${key}.`;
   if (how === 'exited') return `Its session closed at ${when} while it still held ${key}, before it finished.`;
   if (how === 'lost') return `It stopped answering at ${when} while it held ${key}. It picks up again if it comes back.`;
+  if (how === 'rested') return `Its turn ended at ${when}, before ${key} was done.`;
   return `It stopped checking in while it held ${key}, so the hub let go of ${key} for it at ${when}.`;
 }
 

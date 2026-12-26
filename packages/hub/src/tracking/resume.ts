@@ -17,7 +17,7 @@ const CARD_NOTES = 3;
 /** The longest note or handoff a card carries; the item has the rest. */
 const CARD_TEXT = 300;
 
-const ENDED: Record<ReleaseHow, string> = { finished: 'finished', released: 'let go', exited: 'exited', lost: 'stopped answering', lapsed: 'let its claim lapse', stopped: 'was stopped' };
+const ENDED: Record<ReleaseHow, string> = { finished: 'finished', released: 'let go', exited: 'exited', lost: 'stopped answering', lapsed: 'let its claim lapse', stopped: 'was stopped', rested: 'ended its turn' };
 
 const clip = (t: string): string => {
   const one = t.replace(/\s+/g, ' ').trim();

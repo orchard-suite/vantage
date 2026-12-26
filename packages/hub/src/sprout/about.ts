@@ -13,7 +13,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { findItem } from '../tracking/access.ts';
-import { people } from '../tracking/read.ts';
+import { bodyOf, people } from '../tracking/read.ts';
 import { stateOf, type KindDef } from '../tracking/kinds.ts';
 import { membersOf, openMoves, type Caller, type Members } from '../tracking/gate.ts';
 import type { ItemState } from '../tracking/state.ts';
@@ -28,6 +28,8 @@ import type { About, AboutRef } from './contract.ts';
 import { runHref } from '../floor/words.ts';
 import { builtOn } from '../tracking/built-on.ts';
 import { climb, climbReach } from '../tracking/climb.ts';
+import { criteriaChecks, criteriaOf } from '../tracking/criteria.ts';
+import { rewordFirst } from '../writing/prove-judge.ts';
 import { itemRepository } from './run-repository.ts';
 
 /** The hub's own message that starts Sprout's first turn on a step: the person wrote nothing. */
@@ -39,8 +41,22 @@ export const RUN_STARTED = 'Work this item to done.';
 /** The hub's own message that wakes a run that rests between turns: the person pressed Resume, or the order that carries the item started it again, and wrote nothing. */
 export const RUN_RESUMED = 'Carry on with this item. Read where it and its parts stand now, then work it to done.';
 
+/**
+ * How a builder proves its work, and the ways its turn may end (VAN-3131):
+ * told as it begins and each time the hub starts it again, so it never
+ * waits for a day or a person's use to show that the work holds.
+ */
+export const TURN_ENDS = [
+  'Prove each line by making it happen, now: make the event, run the job by hand, replay what happened before, or repeat it until you are sure. Never wait for a day to pass, for a schedule, or for someone to use it.',
+  'End your turn only when one of these is true. Your turn that ends any other way starts again.',
+  '- Every line of its Done when is met.',
+  '- It waits on something the hub can see: link it (vantage_item, link waits-on), and the hub wakes you here when that ends.',
+  '- Only the person can answer: ask on the item (vantage_item with ask).',
+  '- A command of yours still runs in the background and wakes you when it ends.',
+].join('\n');
+
 /** What starting an item did: this conversation is its run. */
-const STARTED = 'The person pressed Start on this item: this conversation is its run. It was planned before it was handed, so work it to done without waiting on the person. Claim it and move it as the hub allows.';
+const STARTED = `The person pressed Start on this item: this conversation is its run. It was planned before it was handed, so work it to done without waiting on the person. The hub holds it for you while you work: move it as the hub allows.\n\n${TURN_ENDS}`;
 
 /** Where a run builds, as a fact: the hub names the repository to the run's host, and one that can gives the run a worktree of its own (VAN-3211). */
 const builtIn = (repository: string): string => `Its repository is ${repository}. The hub names it to the place this run starts in, and a place that can starts the run in a worktree of it, made for this run alone. When you start inside such a worktree, build in it and land from it, and make no other.`;
@@ -96,6 +112,10 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
   const read = start ? [`${s.key} (its card and body)`, ...(await climb(ctx, p, await climbReach(ctx, p), { id: s.id, parentId: s.links.find((l) => l.rel === 'part-of')?.target ?? null, workspaceId: s.workspaceId, scope: s.scope }))] : [];
   const built = start ? await builtOn(ctx, p, s) : [];
   const repository = start ? await itemRepository(ctx, ctx.dbRead, { orgId: p.orgId, workspaceId: s.workspaceId, feature: s.labels['feature'] }) : undefined;
+  // A line only days or other people could meet is reworded before the work begins, so nothing waits on it later (VAN-3131).
+  const body = start ? ((await bodyOf(ctx, s)) ?? '') : '';
+  const openLines = new Set(criteriaOf(body, s.ticks).flatMap((c) => (c.tick ? [] : [c.text])));
+  const reword = openLines.size ? await rewordFirst(ctx, p.orgId, s.key, criteriaChecks(body).filter((c) => openLines.has(c.text))) : [];
   const lines = [
     `# ${s.key}: ${s.title}`,
     `Link: ${href}`,
@@ -108,6 +128,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     ...(read.length ? ['', '## Read first', ...read.map((r) => `- ${r}`)] : []),
     ...(built.length ? ['', '## What it is built on', 'Each item below is work this one waited on. Its handoff is what that run left for you.', ...built.map((b) => `- ${b}`)] : []),
     ...(repository ? ['', '## Where it is built', builtIn(repository)] : []),
+    ...(reword.length ? ['', ...reword] : []),
     ...(job ? stepFacts(s.key, job, await planOfItem(ctx, def, s), sproutMay(job, def, s, f.caller, members)) : ['', start ? STARTED : OPENED]),
   ];
   return { about: { href, title: `${s.key}: ${s.title}`, text: lines.join('\n'), ...(job || start ? { works: true as const } : {}) }, itemId: s.id };
