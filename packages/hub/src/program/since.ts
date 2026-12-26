@@ -19,6 +19,7 @@ import { scopeArgs, scopeSql, scopeTree } from '../tracking/owner.ts';
 import type { EventData } from '../tracking/state.ts';
 import { clip } from '../tracking/notices.ts';
 import { feedHead } from '../tracking/feed.ts';
+import { KEPT, underIds } from '../tracking/item-facts.ts';
 
 /** A first read, with no bookmark yet, looks back this far. */
 export const FIRST_LOOK_DAYS = 7;
@@ -26,6 +27,8 @@ export const FIRST_LOOK_DAYS = 7;
 export const SINCE_EVENTS = 200;
 /** The most items it names; the rest are counted. */
 export const SINCE_ITEMS = 40;
+/** Below this many items, a tree's change is read by its items, not by walking the feed. */
+const FEW_ITEMS = 1000;
 
 export interface Bookmark {
   readonly position: number;
@@ -58,9 +61,15 @@ interface Changed {
 /** The item events after `from` and up to `head`, in the scope's tree the caller may see, oldest first. */
 async function changedAfter(ctx: AppContext, p: Principal, scope: string, from: { position: number } | { at: Date }, limit: number, head: number): Promise<Changed[]> {
   const vis = visibleWhere(await reachOf(ctx, p), 5);
+  const n = 5 + vis.params.length;
   const after = 'position' in from ? 'e.position > $2' : 'e.at > $2';
+  const read = (under: string) =>
+    `select e.position, i.key, i.title, i.state, e.data from item_events e cross join lateral (select * from items i where i.id = e.item_id offset 0) i where e.org_id = $1 and ${after} and e.position <= $4 and ${under} and ${TIME_SEEN('e', 3)} and ${vis.sql} order by e.position limit ${limit}`;
+  // A tree of few items reads its items' events by their index; a larger one walks the feed, where its events come often enough that the walk soon finds them. Until the facts are kept, the walk tests each event's item.
+  const few = `array_length(${underIds('$1', `$${n}::text[]`, `array[$${n + 1}::text]`, FEW_ITEMS)}, 1) < ${FEW_ITEMS}`;
+  const sql = `select * from ((${read(`${KEPT} and coalesce(${few}, true) and e.item_id = any(${underIds('$1', `$${n}::text[]`, `array[$${n + 1}::text]`)})`)}) union all (${read(`not (${KEPT} and coalesce(${few}, true)) and ${scopeSql(1, n)}`)})) x order by position limit ${limit}`;
   return ctx.dbRead.query<Changed>(
-    `select e.position, i.key, i.title, i.state, e.data from item_events e cross join lateral (select * from items i where i.id = e.item_id offset 0) i where e.org_id = $1 and ${after} and e.position <= $4 and ${scopeSql(1, 5 + vis.params.length)} and ${TIME_SEEN('e', 3)} and ${vis.sql} order by e.position limit ${limit}`,
+    sql,
     [p.orgId, 'position' in from ? from.position : from.at, await timeSeenBy(ctx.dbRead, readerOf(p)), head, ...vis.params, ...scopeArgs(await scopeTree(ctx.db, p.orgId, scope))],
   );
 }
