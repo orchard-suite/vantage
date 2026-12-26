@@ -140,11 +140,14 @@ export class Load {
    * `apart` is for work that outlives whoever starts it and waits on
    * purpose (a conversation's turn, a pass that asks a model): it is its
    * own work even inside a request, and its time is its parts' alone.
+   * `serves` is for a pass that works for a caller waiting on it, such as
+   * a stream's read on a notice: it takes that caller's connections
+   * (db/shares.ts), never the hub's own, and its time is still a loop's.
    */
-  async loop<T>(name: string, fn: () => Promise<T>, o: { readonly kind?: 'loop' | 'listen'; readonly apart?: boolean } = {}): Promise<T> {
+  async loop<T>(name: string, fn: () => Promise<T>, o: { readonly kind?: 'loop' | 'listen'; readonly apart?: boolean; readonly serves?: Area } = {}): Promise<T> {
     const outer = currentWork();
     if (outer && !outer.live && !outer.ended && !o.apart) return fn();
-    const work = newWork(`${o.kind ?? 'loop'}:${name}`, 'loops', 'hub', 'hub', this.onWrite);
+    const work = newWork(`${o.kind ?? 'loop'}:${name}`, o.serves ?? 'loops', 'hub', 'hub', this.onWrite);
     work.live = this.counted('loops', work.name);
     const began = performance.now();
     let failed = false;

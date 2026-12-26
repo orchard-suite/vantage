@@ -14,7 +14,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { forbidden } from '../http.ts';
-import { eventStream } from '../sprout/routes.ts';
+import { eventStream, follower } from '../web/event-stream.ts';
 import { commandsAfter, hostSaid } from '../sprout/hosted.ts';
 import { hostLine } from '../sprout/hosted-line.ts';
 import { heldHost, hostsOf, MACHINE_MAX, nameHost, personOf, sharedLine, unnameHost, type HostKey, type Line } from '../sprout/hosts.ts';
@@ -43,29 +43,12 @@ export function hostRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   const frames = (c: Context<HubEnv>, key: Line): Response | Promise<Response> => {
     let sent = 0;
     return eventStream(c, ctx, async (write, end) => {
-      // One reader at a time: a notice that lands while a read runs reads again after it.
-      let reading = false;
-      let again = false;
-      const push = async (): Promise<void> => {
-        if (reading) {
-          again = true;
-          return;
-        }
-        reading = true;
-        try {
-          do {
-            again = false;
-            for (;;) {
-              const rows = await commandsAfter(ctx.db, key, sent);
-              for (const r of rows) write(`id: ${r.row}\ndata: ${r.frame}\n\n`);
-              sent = rows.at(-1)?.row ?? sent;
-              if (rows.length === 0) break;
-            }
-          } while (again);
-        } finally {
-          reading = false;
-        }
-      };
+      const push = follower(ctx, 'host frames', async () => {
+        const rows = await commandsAfter(ctx.db, key, sent);
+        for (const r of rows) write(`id: ${r.row}\ndata: ${r.frame}\n\n`);
+        sent = rows.at(-1)?.row ?? sent;
+        return rows.length > 0;
+      });
       // Listen first, then read: a command put between the two is read either way, and never twice.
       const unlisten = await ctx.db.listen(hostLine(key), () => void push().catch(end));
       await push();
