@@ -35,14 +35,18 @@ export const RECORD_UNRULED = `(l.target like 'record:%' and exists (select 1 fr
 /** SQL for whether the clash a held row (aliased `l`) names still waits (VAN-0025). */
 const CLASH_OPEN = `(l.target like 'conflict:%' and exists (select 1 from standard_conflicts c where c.number = substr(l.target, 10)::int and c.state = 'open' and c.org_id = (select ri.org_id from item_rows ri where ri.id = l.item_id)))`;
 
+/** SQL for whether an `item_links` row (aliased `l`) names a release or a pipeline by its commit, and whether that wait has not ended (ship-waits.ts). */
+const SHIP = "(l.target like 'release:%' or l.target like 'pipeline:%')";
+const SHIP_NOT_ENDED = `(${SHIP} and not exists (select 1 from ship_waits sw where sw.item_id = l.item_id and sw.target = l.target and sw.ended_at is not null))`;
+
 /**
  * SQL for whether what a wait row (aliased `l`) names is still open: an item not done or parked, a ticket not closed, a
- * catalog run not ended, a record not ruled, or a clash not settled. Every reader of an open wait composes this one rule (VAN-3156).
+ * catalog run not ended, a release or a pipeline not ended, a record not ruled, or a clash not settled. Every reader of an open wait composes this one rule (VAN-3156).
  */
-export const OPEN_WAIT = `((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or ${RUN_NOT_ENDED} or ${RECORD_UNRULED} or ${CLASH_OPEN} or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked')))`;
+export const OPEN_WAIT = `((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or ${RUN_NOT_ENDED} or ${SHIP_NOT_ENDED} or ${RECORD_UNRULED} or ${CLASH_OPEN} or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked')))`;
 
 /** SQL for what a wait row (aliased `l`) waits on, in the words people use: an item's key, a record's citation, a clash's address, or the ticket or run as linked. */
-export const WAIT_NAME = `coalesce((select w.key from items w where w.id = l.target), (select g.prefix || '-' || lpad(d.number::text, 4, '0') from decisions d join decision_registries g on g.id = d.registry_id where l.target like 'record:%' and d.id = substr(l.target, 8)), case when l.target like 'conflict:%' then 'conflicts/' || substr(l.target, 10) end, l.target)`;
+export const WAIT_NAME = `coalesce((select w.key from items w where w.id = l.target), (select g.prefix || '-' || lpad(d.number::text, 4, '0') from decisions d join decision_registries g on g.id = d.registry_id where l.target like 'record:%' and d.id = substr(l.target, 8)), case when l.target like 'conflict:%' then 'conflicts/' || substr(l.target, 10) end, case when ${SHIP} then 'the ' || split_part(l.target, ':', 1) || ' of ' || regexp_replace(l.target, '^.*/([^/@]+)@(.{1,8}).*$', '\\1@\\2') end, l.target)`;
 
 /** SQL for whether an item event (aliased `e`) is a wait anyone but the hub took away (VAN-3006): the hub, and a run working by itself, never write that wait again. */
 export const TAKEN = "e.type = 'unlinked' and e.data ->> 'rel' = 'waits-on' and e.actor_kind <> 'system'";

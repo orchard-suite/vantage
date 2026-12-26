@@ -8,6 +8,7 @@
 import type { AppContext } from '../../context.ts';
 import { SPROUT_SETTINGS_CHANNEL } from '../settings.ts';
 import { syncMarketplace } from './marketplace.ts';
+import { noProving } from '../../proving/org.ts';
 
 /** How often a copy reads each marketplace for changes. */
 const EVERY_MS = 5 * 60_000;
@@ -33,7 +34,7 @@ export function skillReads(ctx: AppContext): SkillReads {
     }
   };
   const readAll = async (): Promise<void> => {
-    const orgs = await ctx.db.query<{ id: string }>("select id from orgs where settings->'sprout'->'skills'->'marketplace' is not null");
+    const orgs = await ctx.db.query<{ id: string }>(`select id from orgs where ${noProving('id')} and settings->'sprout'->'skills'->'marketplace' is not null`);
     for (const o of orgs) await readOrg(o.id);
   };
   return {

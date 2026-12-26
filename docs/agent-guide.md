@@ -5673,10 +5673,33 @@ clock.
 - A line an agent writes is also read for what it means by the writing
   model, where the title judge is on. One only days or other people can
   meet is refused, with why and a line that proves the same.
-- A line written before, or by a person, is read as its builder starts:
+- A line written before, or by a person, is read each time its builder starts:
   the builder is told which lines nobody can prove now, and rewords each
   one before it builds, with a note that says what changed.
-- A number worth an eye after release is no line, and holds no item open.
+- A number worth an eye after release is no line, and holds no item open:
+  it goes on the watch list (guide#the-watch-list).
+
+**Where to prove it.** Never against people's work. First your own copy of
+the product, on made-up data. What only the running product can show is
+proven in the program's safe place: a kind names its own in `safe_place`
+(a line or two: what it is and how to use it), and Start hands it to the
+builder. A change to a job, a notice, or anything else this hub does is
+proven in a **proving space** (`vantage_proving`), a hub's worth of
+made-up work that one check opens and closes:
+
+- `{"action": "open", "item": "SW-12", "jobs": ["sorting"]}` opens one
+  with a roadmap, a work type, two made-up people, and the jobs you name.
+- `{"action": "call", "space": "<id>", "as": "ada", "tool":
+  "vantage_item", "args": {...}}` makes the event, as one of its people
+  or that person's agent.
+- `{"action": "run", "space": "<id>", "pass": "job-pass"}` runs the job by
+  hand, now. `{"action": "age", "space": "<id>", "days": 7}` moves its
+  clock on, so a week's wait is over.
+- `{"action": "close", "space": "<id>"}` wipes it. One nobody uses for 6
+  hours is wiped by the hub.
+
+Nothing in it reaches a person: no mail, no notice, no publishing, and
+nothing of it shows in an Inbox, a plan, or a count.
 
 ### Showcases
 
@@ -8705,8 +8728,8 @@ it.
   proof keeps in progress, that nobody holds is started by the order
   (VAN-3164). A builder's turn ends one of four ways, and each is
   saved on the item (VAN-3131): it finished; it waits on something the
-  hub can see (`waits-on`), and the same builder is woken when that
-  ends; it asked the person on the item; or it was cut off. A turn that
+  hub can see (`waits-on`: an item, a run, a ruling, a release, or a
+  pipeline), and the same builder is woken when that ends, and told how; it asked the person on the item; or it was cut off. A turn that
   ends any other way is a stop, `rested` in the item's history with why:
   the hub lets go of the item for it and starts it again in the same
   conversation, with why it stopped and the lines of Done when still
@@ -9982,7 +10005,10 @@ document.
   dropped there names nothing. Neither hub writes to the other: each
   reads with a read token, and moves only its own items.
 - Work that waits on a run in the catalog, such as an approval or an
-  apply, waits on the run: `run:<catalog>#<id>` (Waiting on a run).
+  apply, waits on the run: `run:<catalog>#<id>` (Waiting on a run). Work
+  that waits for its commit to be built or released waits on that:
+  `pipeline:` or `release:<host/owner/name>@<sha>` (Waiting on a release
+  or a pipeline).
 - A milestone is a dated point items gather to, a type built on the
   shipped milestone:
 
@@ -10047,6 +10073,42 @@ decide the run once, where it is (ORC-1019).
   longer read ends as `unseen`, with a note to go on without it, so
   nothing waits on what nobody can see.
 - A hub with no catalog (`CATALOG_ASK`) refuses the link.
+
+### Waiting on a release or a pipeline
+
+When all that is left is for a pipeline to finish or a release to come
+out, link the wait and end your turn. Never sit and watch one: a turn
+that watches costs a model call at every look, and its session is lost
+when the machine sleeps. The hub watches, and wakes you in the same
+conversation when it ends, however long that takes.
+
+- Name the commit, never the release or a run id, for neither may exist
+  yet: `{"item": "SW-12", "link": {"rel": "waits-on", "target":
+  "release:github.com/acme/shop@1a2b3c4d5e6f"}}` waits for the first
+  release that carries it, and `pipeline:github.com/acme/shop@<sha>` for
+  the pipeline it runs. The repository is any a git connector of the hub
+  reads, not only the item's own. Push the commit first.
+- A commit a merge brought in is judged by the pipeline of the landing
+  that carries it, and one squashed or rebased by its request is followed
+  to the commit it landed as. So the commit you made is enough.
+- It ends well when the release is out, or every pipeline of the commit
+  passed. A pipeline that fails or is stopped ends it too, unless a newer
+  landing that carries the commit is already building the release. So does
+  a request closed unmerged, a pipeline that did not start in an hour, a
+  release that did not come an hour after its pipeline passed, and a
+  repository the hub can no longer read. The wake says which, with the
+  jobs that failed and the pipeline's page.
+- Woken because it broke, it is your work: read the failed job, land the
+  fix, and link the wait on the new commit. Linking the same one again
+  asks again, for a pipeline somebody has to press or run anew.
+- A wait on something already over ends within the minute, so link it
+  without looking first.
+- The hub reads the repository when the wait is linked, on each push the
+  forge tells it of, and every five minutes while a wait is open. A
+  repository it does not read is refused, and says so: there, a command
+  of your own in the background is the way to wait.
+- This is a wait, never proof: the release that carries the item's
+  commits is proof by a link the hub makes itself (VAN-3057).
 
 ### Waiting on a record
 
@@ -10275,6 +10337,37 @@ the upkeep finders, which a System admin turns off or on (`POST
 for the whole hub or one team, over 7, 30, or 90 days. Numbers about
 one person show only to a Platform admin or an org reader (VAN-3094);
 everyone else reads sums.
+
+### The watch list
+
+A number that shipped work must keep good over the coming days is
+watched after its item closes, and holds nothing open (VAN-3131). It is a
+friction point the hub reads by itself, so the write is the one above,
+with `counted` one of two ways:
+
+```yaml
+costs: Sorting runs that fail
+counted: {from: load, of: job, name: sorting, number: errors}
+better: lower
+target: 0.02         # past this is bad; leave out to hold it to its start
+named by: SW-12      # the item that shipped it
+until: 2026-11-30    # the last day watched; 30 days when left out, or never
+```
+
+- `from: load` reads the hub's own load ledger by day: `of:` a `route`, a
+  `tool`, a `job`, or a `loop`, by its `name:`, and which `number:`
+  (`calls`; `errors`, the share of calls that failed; `p99`, in
+  milliseconds).
+- `from: fact` reads what a connector knows of any other system: `space:`
+  the space the connector is in, and `reads:`
+  `<connector>:<entity>#<fact>`, as a goal's measure names one.
+
+It says nothing while the number is good. When its last three whole
+days are each past its target (or worse than its start, with none), one
+card goes to the steward of its scope: what it is now, what it is held
+to, the day it turned, and the release the hub ran that day. The card
+ends once the number is back. A day nothing counted is missing, never
+zero.
 
 ### Orchestrate
 

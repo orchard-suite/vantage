@@ -22,11 +22,12 @@ import { sharedFilePath } from './hosted-words.ts';
 import { SHARED_HOST } from './hosts.ts';
 import { sproutPrincipal } from './principal.ts';
 import { sproutServer } from './tool-asks.ts';
+import { servedBy } from '../proving/org.ts';
 
 /** A conversation on the shared host, for the runtime or an admin; `personal` asks for a person's own, not a job's. */
 async function onShared(ctx: AppContext, p: Principal, id: string, personal: boolean): Promise<{ readonly user_id: string }> {
   if (!overrides(p) && !(await isRunner(ctx, p))) throw forbidden("only the runtime's own agent or a Platform admin takes or gives a conversation's files or tools");
-  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null }>(ctx.db, 'select user_id, host, job_run from sprout_conversations where org_id = $1 and id = $2', [p.orgId, id]);
+  const r = await maybe<{ user_id: string; host: string | null; job_run: string | null }>(ctx.db, `select user_id, host, job_run from sprout_conversations where ${servedBy('org_id', '$1')} and id = $2`, [p.orgId, id]);
   if (!r) throw notFound(`conversation ${id}`);
   if (r.host !== SHARED_HOST) throw conflict('a conversation no longer on the shared host takes no files or tools');
   if (personal && r.job_run !== null) throw conflict("a job's conversation takes no files or tools of a person's");

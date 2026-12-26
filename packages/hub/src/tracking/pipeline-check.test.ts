@@ -159,12 +159,12 @@ describe('3070: an item names a commit\'s pipeline as proof, and ships once it p
     expect((await link(t.ctx, p, 'AUTH-1', { rel: 'proof', target: `pipeline:${REPO}@${LANDED}` }, 'l3')).status).toBe('unchanged');
   });
 
-  test('a verified pipeline is never named by hand, and a pipeline is only ever proof', async () => {
+  test('a verified pipeline is never named by hand, and only a pipeline waited on is linked beside proof', async () => {
     const { t, p } = await seeded();
     await put(t.ctx, p, { kind: 'PLAN', title: 'Typed' }, 'r1');
     const refused = (rel: string, target: string) => link(t.ctx, p, 'AUTH-1', { rel, target }, `${rel}${target}`).then(() => '', (e: Error) => e.message);
     expect(await refused('proof', `verified:${REPO}@41@2025-06-01T10:08:00.000Z@${LANDED}`)).toContain('never named by hand');
-    expect(await refused('relates', `pipeline:${REPO}@${LANDED}`)).toContain('only ever proof');
+    expect(await refused('relates', `pipeline:${REPO}@${LANDED}`)).toContain('is proof, or waited on');
   });
 
   test('a verified merge landing proves every commit it landed, for every item they name; a commit outside its range stays unproven', async () => {

@@ -14,6 +14,12 @@ import type { Db } from '../db/db.ts';
 import { metricOf, METRICS, TURN_SHARE, type Day, type Metric } from './read.ts';
 import { MEASURE } from './days.ts';
 
+/** What the load ledger keeps a line for each of, and the numbers a line has: calls, the share that failed, and the time 99 of 100 stay under, in milliseconds. */
+export const LOAD_KINDS = ['route', 'tool', 'job', 'loop'] as const;
+export type LoadKind = (typeof LOAD_KINDS)[number];
+export const LOAD_NUMBERS = ['calls', 'errors', 'p99'] as const;
+export type LoadNumber = (typeof LOAD_NUMBERS)[number];
+
 /** How a point is counted. */
 export type Counted =
   /** From a number the score keeps: one of its ten, or a measure it keeps by day, one part of it or all. */
@@ -23,8 +29,16 @@ export type Counted =
   | { readonly from: 'history'; readonly event: string; readonly where?: Readonly<Record<string, string>> | undefined; readonly whose: 'to' | 'by' }
   /** By the hub's judge: of each step, or each other question an agent asked, the share for which its answer to the question is yes. */
   | { readonly from: 'judge'; readonly of: 'steps' | 'questions'; readonly question: string }
+  /** From the hub's own load ledger, by day: one route, tool, job, or loop, and which of its numbers (watched.ts). */
+  | { readonly from: 'load'; readonly of: LoadKind; readonly name: string; readonly number: LoadNumber }
+  /** From a fact a connector in the space reads, as a goal's measure names one: `<connector>:<entity>#<fact>`. */
+  | { readonly from: 'fact'; readonly space: string; readonly reads: string }
   /** Not counted yet, and why. */
   | { readonly from: 'not yet'; readonly why: string };
+
+/** A number the hub reads by itself each day, of a thing and never of a person: what the watch list holds. */
+export type Watched = Extract<Counted, { from: 'load' | 'fact' }>;
+export const isWatched = (c: Counted): c is Watched => c.from === 'load' || c.from === 'fact';
 
 export type Better = 'lower' | 'higher';
 
@@ -49,6 +63,8 @@ export interface Point {
   readonly fixedBy: string | null;
   /** The scope whose steward answers for it; null for the whole hub. */
   readonly scope: string | null;
+  /** The last day it is watched; null for good. */
+  readonly until: string | null;
   /** Its number on the day it was named; null until a day counts it. */
   readonly start: { readonly day: string; readonly value: PointValue | null; readonly note: string | null };
 }
@@ -67,7 +83,7 @@ export const MACHINE_QUESTION =
   'Could a computer carry out the act this step asks for, so that the person only needed to give a yes, or to type a fact only they know into a question? Answer no only when the act needs the person\'s own body, their own sign-in, passkey, or secret, or another human, or when it is not an act at all.';
 
 /** The points Vantage ships, in every hub. */
-export const BUILTIN: readonly Omit<Point, 'builtin'>[] = [
+export const BUILTIN: readonly Omit<Point, 'builtin' | 'until'>[] = [
   ...(Object.keys(METRICS) as Metric[]).map((m) => ({
     slug: kebab(m),
     costs: METRICS[m].words,
@@ -124,6 +140,12 @@ export function pointOn(p: Pick<Point, 'slug' | 'counted'>, d: Day): PointValue 
       const of = d.raw[`${POINT_OF}|${p.slug}`] ?? 0;
       return of ? { n: d.raw[`${POINT}|${p.slug}`] ?? 0, of } : null;
     }
+    case 'load':
+    case 'fact': {
+      const n = d.raw[`${POINT}|${p.slug}`];
+      const of = d.raw[`${POINT_OF}|${p.slug}`];
+      return n === undefined ? null : { n, ...(of === undefined ? {} : { of }) };
+    }
     case 'not yet':
       return null;
   }
@@ -151,6 +173,10 @@ export function worse(better: Better, then: PointValue, now: PointValue): boolea
   return by > floorOf(then) && by > Math.abs(a) * TURN_SHARE;
 }
 
+/** Whether a point is worse than it was named to be: past its target for a watched number with one, else worse than its start. */
+export const isWorse = (p: Pick<Point, 'counted' | 'better' | 'target' | 'start'>, now: PointValue): boolean =>
+  isWatched(p.counted) && p.target !== null ? past(p.better, p.target, now) : !!p.start.value && worse(p.better, p.start.value, now);
+
 /** How a point moved: the last seven days against the seven before them. */
 export type Trend = 'better' | 'worse' | 'same' | 'missing';
 
@@ -170,8 +196,11 @@ export function valueWords(v: PointValue | null): string {
   return Number.isInteger(v.n) ? String(v.n) : v.n.toFixed(v.n < 1 ? 2 : 1);
 }
 
+/** Whether a value is past a target someone chose: a watched number is held to it exactly. */
+export const past = (better: Better, target: number, v: PointValue): boolean => (better === 'lower' ? numberOf(v) > target : numberOf(v) < target);
+
 /** The target in words. */
-export const targetWords = (p: Pick<Point, 'target' | 'counted'>): string => (p.target === null ? 'none chosen' : p.counted.from === 'judge' ? `${Math.round(p.target * 100)}% of those judged` : String(p.target));
+export const targetWords = (p: Pick<Point, 'target' | 'counted'>): string => (p.target === null ? 'none chosen' : p.counted.from === 'judge' ? `${Math.round(p.target * 100)}% of those judged` : p.counted.from === 'load' && p.counted.number === 'errors' ? `${Math.round(p.target * 1000) / 10}% of calls` : String(p.target));
 
 /** Why a point has no number here, or undefined when it can be counted. */
 export function uncounted(p: Pick<Point, 'counted'>, judges: boolean): string | undefined {
@@ -194,9 +223,10 @@ interface Row {
   readonly start_n: number | null;
   readonly start_of: number | null;
   readonly start_note: string | null;
+  readonly until: string | null;
 }
 
-const COLUMNS = "slug, builtin, costs, counted, better, target, named_by, fixed_by, scope, to_char(start_day, 'YYYY-MM-DD') as start_day, start_n, start_of, start_note";
+const COLUMNS = "slug, builtin, costs, counted, better, target, named_by, fixed_by, scope, to_char(start_day, 'YYYY-MM-DD') as start_day, start_n, start_of, start_note, to_char(watch_until, 'YYYY-MM-DD') as until";
 
 /** A kept row as a point; a shipped one takes its words and its count from code. */
 function pointOf(r: Row): Point {
@@ -211,6 +241,7 @@ function pointOf(r: Row): Point {
     namedBy: r.named_by,
     fixedBy: r.fixed_by,
     scope: r.scope,
+    until: r.until,
     start: { day: r.start_day, value: r.start_n === null ? null : { n: Number(r.start_n), ...(r.start_of === null ? {} : { of: Number(r.start_of) }) }, note: r.start_note },
   };
 }
@@ -285,7 +316,7 @@ export function pointRows(points: readonly Point[], days: readonly Day[], judges
       namedBy: p.namedBy,
       fixedBy: p.fixedBy,
       ...(why ? { missing: why } : {}),
-      worse: against && !!(week && p.start.value && worse(p.better, p.start.value, week)),
+      worse: against && !!(week && isWorse(p, week)),
     };
   });
 }

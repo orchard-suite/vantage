@@ -28,7 +28,6 @@ import type { About, AboutRef } from './contract.ts';
 import { runHref } from '../floor/words.ts';
 import { builtOn } from '../tracking/built-on.ts';
 import { climb, climbReach } from '../tracking/climb.ts';
-import { criteriaChecks, criteriaOf } from '../tracking/criteria.ts';
 import { rewordFirst } from '../writing/prove-judge.ts';
 import { itemRepository } from './run-repository.ts';
 
@@ -50,7 +49,7 @@ export const TURN_ENDS = [
   'Prove each line by making it happen, now: make the event, run the job by hand, replay what happened before, or repeat it until you are sure. Never wait for a day to pass, for a schedule, or for someone to use it.',
   'End your turn only when one of these is true. Your turn that ends any other way starts again.',
   '- Every line of its Done when is met.',
-  '- It waits on something the hub can see: link it (vantage_item, link waits-on), and the hub wakes you here when that ends.',
+  '- It waits on something the hub can see: link it (vantage_item, link waits-on), and the hub wakes you here when that ends, however long it takes. That is an item, a run (run:<catalog>#<id>), a ruling, the release of a commit (release:<host/owner/name>@<sha>), or its pipeline (pipeline:<host/owner/name>@<sha>). Never sit and watch one.',
   '- Only the person can answer: ask on the item (vantage_item with ask).',
   '- A command of yours still runs in the background and wakes you when it ends.',
 ].join('\n');
@@ -114,8 +113,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
   const repository = start ? await itemRepository(ctx, ctx.dbRead, { orgId: p.orgId, workspaceId: s.workspaceId, feature: s.labels['feature'] }) : undefined;
   // A line only days or other people could meet is reworded before the work begins, so nothing waits on it later (VAN-3131).
   const body = start ? ((await bodyOf(ctx, s)) ?? '') : '';
-  const openLines = new Set(criteriaOf(body, s.ticks).flatMap((c) => (c.tick ? [] : [c.text])));
-  const reword = openLines.size ? await rewordFirst(ctx, p.orgId, s.key, criteriaChecks(body).filter((c) => openLines.has(c.text))) : [];
+  const reword = start ? await rewordFirst(ctx, p.orgId, s.key, body, s.ticks) : [];
   const lines = [
     `# ${s.key}: ${s.title}`,
     `Link: ${href}`,
@@ -128,6 +126,7 @@ async function aboutItem(ctx: AppContext, p: Principal, key: string, step = fals
     ...(read.length ? ['', '## Read first', ...read.map((r) => `- ${r}`)] : []),
     ...(built.length ? ['', '## What it is built on', 'Each item below is work this one waited on. Its handoff is what that run left for you.', ...built.map((b) => `- ${b}`)] : []),
     ...(repository ? ['', '## Where it is built', builtIn(repository)] : []),
+    ...(start && def.safePlace ? ['', '## Where to prove it', def.safePlace] : []),
     ...(reword.length ? ['', ...reword] : []),
     ...(job ? stepFacts(s.key, job, await planOfItem(ctx, def, s), sproutMay(job, def, s, f.caller, members)) : ['', start ? STARTED : OPENED]),
   ];

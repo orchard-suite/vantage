@@ -23,6 +23,7 @@ import { faultsOfRows, whereOf, withFaults, type Entity, type Row, type Where } 
 import { ALL, BY_REF, Builder, SECTIONS, isSection, type Section } from './sections.ts';
 import { anyKept, bodiesOf, digestOf, keep, keptOf, placeOf, type Fresh, type Kept, type Part } from './cache.ts';
 import { CatalogPushSchema, type CatalogPush } from './setting.ts';
+import { HOMES } from '../proving/org.ts';
 
 /** The most entities one batch carries, as the catalog's ingest takes them. */
 export const BATCH = 1000;
@@ -37,7 +38,7 @@ export const pushKey = (orgId: string): string => `catalog:${orgId}`;
 
 /** Asks for a whole push of every organization: what the code builds may have changed with the code. */
 export async function askWholePush(db: Db, orgIds?: readonly string[]): Promise<void> {
-  const orgs = orgIds ?? (await db.query<{ id: string }>('select id from orgs')).map((o) => o.id);
+  const orgs = orgIds ?? (await db.query<{ id: string }>(HOMES)).map((o) => o.id);
   for (const orgId of orgs) {
     await db.query('insert into catalog_marks (org_id, section) values ($1, $2)', [orgId, ALL]);
     await enqueue(db, { orgId, kind: 'catalog', payload: {}, dedupeKey: pushKey(orgId) });

@@ -17,6 +17,7 @@ import { APPROVAL_KEY } from './approvals.ts';
 import { reasonPartsOf, type ReasonPart } from './reason-parts.ts';
 import { catalogAsk, type CatalogAsk } from './setting.ts';
 import { CatalogInputSchema } from './form.ts';
+import { homeOf } from '../proving/org.ts';
 
 /** How long one call waits for the catalog. */
 export const ASK_TIMEOUT_MS = 2_000;
@@ -87,7 +88,7 @@ const isVantage = (key: string): boolean => key.startsWith(`${APPROVAL_KEY}/`);
 
 /** One call to the catalog's API with the hub's own token; a refusal keeps its status when it is the catalog's to say. */
 export async function catalogCall(ctx: AppContext, orgId: string, setting: CatalogAsk, method: 'GET' | 'POST', path: string, body?: unknown, waitMs: number = ASK_TIMEOUT_MS): Promise<unknown> {
-  const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, orgId, ctx.log)(setting.token);
+  const token = await secretResolver(ctx.db, ctx.config.SECRETS_KEY, homeOf(orgId), ctx.log)(setting.token);
   const res = await ctx.fetch(`${setting.url}${path}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(waitMs), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const answer = await res.text();
   const json: unknown = answer ? JSON.parse(answer) : {};

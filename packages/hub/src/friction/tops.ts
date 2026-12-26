@@ -10,6 +10,7 @@ import type { Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import { dayOf, timeZone } from '../day.ts';
 import { askedRows, runRows } from '../models/person-events.ts';
+import { noProving } from '../proving/org.ts';
 
 /** How many days of snags the map adds up. */
 export const TOP_DAYS = 30;
@@ -54,7 +55,7 @@ export async function keepTops(db: Db, orgId: string, from: Date): Promise<numbe
 
 /** One pass over every organization: kept from yesterday on, or from the first day shown when none is kept; days past what the map shows go. */
 export async function topsPass(db: Db, log?: Logger, now = Date.now()): Promise<void> {
-  const orgs = await db.query<{ id: string; kept: boolean }>(`select o.id, exists (select 1 from top_days t where t.org_id = o.id) as kept from orgs o`);
+  const orgs = await db.query<{ id: string; kept: boolean }>(`select o.id, exists (select 1 from top_days t where t.org_id = o.id) as kept from orgs o where ${noProving('o.id')}`);
   for (const o of orgs) {
     try {
       await keepTops(db, o.id, new Date(now - (o.kept ? 1 : TOP_DAYS) * 86_400_000));

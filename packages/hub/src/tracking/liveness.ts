@@ -31,6 +31,7 @@ import { itemTransaction } from './feed.ts';
 import { WAITS } from './facts.ts';
 import { dependents, rework, tellReworked } from './worked.ts';
 import type { Appended } from './notify-items.ts';
+import { servedBy } from '../proving/org.ts';
 import { keyed } from '../models/event-keys.ts';
 
 import { LOST_SECONDS, RUN_GONE_SQL, type Seat } from './wake-shape.ts';
@@ -163,20 +164,22 @@ export async function beat(ctx: AppContext, p: Principal, facts: GitFacts | unde
  * a turn of the conversation runs: one that rests holds nothing (rest.ts),
  * and an item that waits has nothing to work. Called as a turn starts, and
  * when the session first beats or beats again after its process ended,
- * whichever comes last, so the order of the two never matters.
+ * whichever comes last, so the order of the two never matters. `home` is
+ * the organization whose host runs it, which serves its proving spaces too.
  */
-export async function claimStarted(ctx: AppContext, orgId: string, session: string): Promise<void> {
-  const r = await maybe<{ item_id: string; run: string; user_id: string; agent_id: string | null }>(
+export async function claimStarted(ctx: AppContext, home: string, session: string): Promise<void> {
+  const r = await maybe<{ org_id: string; item_id: string; run: string; user_id: string; agent_id: string | null }>(
     ctx.db,
-    `select c.item_id, r.id as run, r.user_id, r.agent_id
+    `select c.org_id, c.item_id, r.id as run, r.user_id, r.agent_id
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
        join items i on i.id = c.item_id
        join runs r on r.org_id = c.org_id and r.user_id = c.user_id and coalesce(r.seat ->> 'thread', r.seat ->> 'session') = h.session
-      where h.session = $2 and h.turn is not null and not ${WAITS} and c.org_id = $1 and c.works = 'start' and c.item_id is not null and c.settled_at is null and c.state <> 'failed' and not ${RUN_GONE_SQL}
+      where h.session = $2 and h.turn is not null and not ${WAITS} and ${servedBy('c.org_id', '$1')} and c.works = 'start' and c.item_id is not null and c.settled_at is null and c.state <> 'failed' and not ${RUN_GONE_SQL}
       order by r.started_at desc limit 1`,
-    [orgId, session],
+    [home, session],
   );
   if (!r) return;
+  const orgId = r.org_id;
   const told: Appended[] = [];
   const claimed = await itemTransaction(ctx.db, async (tx) => {
     const s = await stateById(tx, r.item_id, true);

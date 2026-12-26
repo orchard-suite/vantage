@@ -6,7 +6,7 @@ shipped work nobody closed (VAN-3118, VAN-3129). It runs on
 lines of its Done when still open, and when an item becomes an orphan
 (nothing names its turn), within a minute. It ticks each line the hub
 holds evidence for, so the hub finishes the item when every line is
-met, and says what would show each line it leaves open. It acts as its template's own agent, in
+met, and hands each line it leaves open to a builder. It acts as its template's own agent, in
 its install's space alone. Run now runs it at once.
 
 **What it does:**
@@ -31,8 +31,10 @@ its install's space alone. Run now runs it at once.
    Your ticks on an item are one act in its owner's Inbox, which they
    undo in one click.
 5. For each line you leave open, write one note on the item: which
-   line, and what would show it (the check to run, the page to look at,
-   or the person to ask).
+   line, and what somebody does to show it (the event to make, the check
+   to run, the page to look at, or the person to ask). When your run ends
+   the hub starts a builder on the item, and your note is where it
+   begins, so write what to do, never what is missing.
 6. An orphan has no open line. If its Done when is all met but the hub
    holds a release it cannot see, or it has no Done when, file one
    proposal for each owner in the type whose base is `proposal`

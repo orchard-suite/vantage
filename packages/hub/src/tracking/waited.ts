@@ -1,6 +1,6 @@
 /**
  * A wait on something outside the item's own kind ended: a catalog run
- * (ORC-1019) or a record's ruling (VAN-3156). Each item that waited gets one
+ * (ORC-1019), a release or a pipeline (ship-waits.ts), or a record's ruling (VAN-3156). Each item that waited gets one
  * `waited` event saying how it ended, which the estate's broker carries to
  * whoever starts work on it (VAN-6002). One that did not end well is work
  * before it is a question (VAN-3162): an item its owner delegated to agents
@@ -68,7 +68,8 @@ export async function tellWaiting(ctx: AppContext, orgId: string, itemId: string
     const link = data.link ? ` [${ask.linkWord}](${data.link}).` : '';
     const head = `**${data.target} ${ran}.**${what ? ` ${ask.whatWord}: ${what}.` : ''}`;
     const said = (reason: string) => (data.reason ? `${ask.said}: ${reason}` : reason);
-    if (before.delegate) {
+    // An agent whose session waits on it works the item too: it hears the end when it is woken, and its owner is not asked.
+    if (before.delegate || before.waiter) {
       const tail = `${link}\n\n${ask.agents}`;
       const text = `${head} ${said(clip(data.reason ?? ask.noReason, NOTE_MAX - head.length - ask.said.length - tail.length - 8))}${tail}`;
       await append(tx, { orgId, itemId, before: s, data: { type: 'noted', text, to: NEXT_ROUND }, actor: HUB, key: undefined, answer: `${before.key}: told its next run`, named });

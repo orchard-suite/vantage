@@ -49,7 +49,7 @@ export async function measure(ctx: AppContext, p: Principal, ref: string, input:
 }
 
 /** A fact as a number, when it is one. */
-function numberOf(v: unknown): number | undefined {
+export function factNumber(v: unknown): number | undefined {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v);
   if (Array.isArray(v)) return v.length;
@@ -73,7 +73,7 @@ export async function measureFromSource(ctx: AppContext, source: Pick<SourceRow,
   const { model } = await observedModel(ctx.db, source.id);
   return measureGoals(ctx.db, source.org_id, goals.map((g) => g.id), (reads) => {
     const r = parseReads(reads);
-    return r.connector === source.slug ? numberOf(model.entities[r.entity]?.facts[r.fact]) : undefined;
+    return r.connector === source.slug ? factNumber(model.entities[r.entity]?.facts[r.fact]) : undefined;
   });
 }
 

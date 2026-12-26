@@ -37,6 +37,7 @@ import { backfillTurnThings } from './sprout/turn-things.ts';
 import { retireNarrowing } from './access/retire.ts';
 import { createRenderPool } from './render/pool.ts';
 import { Load } from './load/load.ts';
+import { gatedFetch } from './proving/gate.ts';
 import { gaugeDb, measuredBlob, measuredDb, measuredFetch, measuredRender, sampleProcess } from './load/measure.ts';
 import { AREAS, currentWork, waitedForPool } from './load/work.ts';
 import { openBlobStore } from './blob/index.ts';
@@ -135,7 +136,7 @@ export async function buildContext(config: Config, log: Logger, cmd: string): Pr
   const dbRead = config.DATABASE_READ_URL && !ONCE.has(cmd) ? measuredDb(connectPostgres(config.DATABASE_READ_URL, log, pool), load, true) : db;
   // A document's files are kept by their hash, so the last ones read or written are answered from memory.
   const blob = heldBlob(measuredBlob(await openBlobStore(config, log), load), { bytes: HELD_FILE_BYTES, holds: (key) => key.startsWith('assets/') });
-  const fetchImpl = measuredFetch(globalThis.fetch, load);
+  const fetchImpl = gatedFetch(measuredFetch(globalThis.fetch, load), config);
   // Only the web takes a typed secret, and only the worker takes an expired one away.
   const drop = cmd === 'web' || cmd === 'worker' ? await openSecretDrop(config, log, fetchImpl) : undefined;
   const connectors = defaultRegistry();

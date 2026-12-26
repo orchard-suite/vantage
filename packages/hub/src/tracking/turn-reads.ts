@@ -1,6 +1,6 @@
 /**
  * What the fold of an item's next turn reads beyond the item (VAN-3129,
- * ORC-4026): the items, runs, and records it waits on, its space's steps,
+ * ORC-4026): the items, runs, releases, and records it waits on, its space's steps,
  * whether a standing delegation covers it, whether it is an orphan, the
  * names it says, when it was claimed or its order moved, and its body.
  * The card reads one item at a time; a list (the Desk, the catalog) reads
@@ -12,6 +12,7 @@ import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { runsWaitedOn, type KeptRun } from '../catalog/runs.ts';
 import { recordsWaitedOn, type WaitedRecord } from './record-waits.ts';
+import { shipsWaitedOn, type WaitedShip } from './ship-waits.ts';
 import { heldNames } from './held.ts';
 import { heldOf } from './ground.ts';
 import { stepsIn, type SomeLevels } from './steps.ts';
@@ -29,6 +30,8 @@ export interface TurnReads {
   waitingOn(item: ItemState): Promise<string[]>;
   runsWaitedOn(item: ItemState): Promise<RunWait[]>;
   recordsWaitedOn(item: ItemState): Promise<WaitedRecord[]>;
+  /** The releases and pipelines it waits on that have not ended. */
+  shipsWaitedOn(item: ItemState): Promise<WaitedShip[]>;
   /** The waiting decisions that hold it, by name (VAN-0025). */
   heldBy(item: ItemState): Promise<string[]>;
   steps(workspaceId: string): Promise<SomeLevels | undefined>;
@@ -59,6 +62,7 @@ export function oneByOne(ctx: AppContext): TurnReads {
     },
     runsWaitedOn: (item) => runsWaitedOn(ctx.dbRead, item.orgId, item.links),
     recordsWaitedOn: (item) => recordsWaitedOn(ctx.dbRead, item.orgId, item.links),
+    shipsWaitedOn: async (item) => (await shipsWaitedOn(ctx.dbRead, [item.id], item.links)).get(item.id) ?? [],
     heldBy: (item) => heldOf(ctx, item.id),
     steps: async (id) => (await stepsIn(ctx.dbRead, [id])).get(id),
     covered: (item) => anyCovering(ctx.dbRead, item),
@@ -86,7 +90,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
   const waited = [...new Set(items.flatMap(itemWaits))];
   const bodies = items.flatMap((i) => (i.bodyId ? [i.bodyId] : []));
   const newest = (which: 'claim' | 'move') => db.query<{ item_id: string; at: Date }>(`select distinct on (item_id) item_id, at from item_events where item_id = any($1::text[]) and ${NEWEST[which]} order by item_id, position desc`, [ids]);
-  const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held, talks] = await Promise.all([
+  const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held, talks, ships] = await Promise.all([
     waited.length ? db.query<{ id: string; key: string }>("select id, key from items where id = any($1::text[]) and class not in ('done', 'parked')", [waited]) : Promise.resolve([]),
     runsWaitedOn(db, orgId, links),
     recordsWaitedOn(db, orgId, links),
@@ -99,6 +103,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     bodies.length ? db.query<{ id: string; text: string }>('select id, text from item_bodies where id = any($1::text[])', [bodies]) : Promise.resolve([]),
     heldNames(db, ids),
     onItems(db, orgId, ids),
+    shipsWaitedOn(db, ids, links),
   ]);
   const openKey = new Map(open.map((r) => [r.id, r.key]));
   const runBy = new Map(runs.map((r) => [r.target, r]));
@@ -114,6 +119,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     waitingOn: async (item) => itemWaits(item).flatMap((id) => (openKey.has(id) ? [openKey.get(id)!] : [])).sort(),
     runsWaitedOn: async (item) => item.links.filter((l) => l.rel === 'waits-on').flatMap((l) => (runBy.has(l.target) ? [runBy.get(l.target)!] : [])),
     recordsWaitedOn: async (item) => item.links.filter((l) => l.rel === 'waits-on').flatMap((l) => (recordBy.has(l.target) ? [recordBy.get(l.target)!] : [])),
+    shipsWaitedOn: async (item) => ships.get(item.id) ?? [],
     heldBy: async (item) => held.get(item.id) ?? [],
     steps: async (id) => steps.get(id),
     covered: (item) => {

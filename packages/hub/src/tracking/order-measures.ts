@@ -4,6 +4,7 @@
  * on a person's machine. It imports nothing of the check, so the metrics
  * read it without loading the item store.
  */
+import { noProving } from '../proving/org.ts';
 import type { Db } from '../db/db.ts';
 import { WAITS } from './facts.ts';
 import { AT_WORK, ORDER_ITEMS, START_LIVE, WALK_IN, WALK_IN_YES } from './order-items.ts';
@@ -26,7 +27,7 @@ export async function orderMeasures(db: Db): Promise<OrderMeasure[]> {
     `select o.org_id as org, coalesce(o.labels ->> 'move', 'none') as move, count(*) as open,
             coalesce(sum((select sum((regexp_match(t, ':([0-9]+)$'))[1]::int) from unnest(string_to_array(o.labels ->> 'tries', ',')) t)), 0) as tries,
             max(extract(epoch from now() - (select max(e.at) from item_events e where e.item_id = o.id and e.type = 'told'))) as waited
-       from items o join item_kinds k on k.id = o.kind_id where ${OPEN_ORDER}
+       from items o join item_kinds k on k.id = o.kind_id where ${OPEN_ORDER} and ${noProving('o.org_id')}
       group by o.org_id, coalesce(o.labels ->> 'move', 'none') order by 1, 2`,
   );
   return rows.map((r) => ({ org: r.org, move: r.move, open: Number(r.open), tries: Number(r.tries), waitedSeconds: r.move === 'machine' ? Math.round(Number(r.waited ?? 0)) : 0 }));
@@ -55,7 +56,7 @@ export async function idleMeasures(db: Db): Promise<IdleMeasure[]> {
     `select g.org_id as org, count(distinct g.id)::int as n
        from items o join item_kinds k on k.id = o.kind_id join ${ORDER_ITEMS} oi on oi.order_id = o.id join items g on g.id = oi.item_id join items i on i.id = g.id join item_kinds gk on gk.id = g.kind_id
        join lateral (select t.at, t.data -> 'started' ? g.id as started from item_events t where t.item_id = o.id and t.type = 'told' and (t.data -> 'started' ? g.id or t.data -> 'failed' ? g.id or t.data -> 'again' ? g.id) order by t.position desc limit 1) m on m.started
-      where ${OPEN_ORDER} and coalesce(o.labels ->> '${WALK_IN}', '') <> '${WALK_IN_YES}' and g.class in ('not-started', 'in-progress')
+      where ${OPEN_ORDER} and ${noProving('o.org_id')} and coalesce(o.labels ->> '${WALK_IN}', '') <> '${WALK_IN_YES}' and g.class in ('not-started', 'in-progress')
         and not (g.key = any(string_to_array(coalesce(o.labels ->> 'paused', ''), ','))) and not (coalesce(o.labels ->> 'held', '') like '%' || g.key || ':%')
         and g.holders = '[]'::jsonb and not ${AT_WORK} and jsonb_array_length(g.questions) = 0 and i.waiter is null and not ${WAITS} and not ${START_LIVE}
         and not exists (select 1 from item_links pl join items pt on pt.id = pl.item_id where pl.rel = 'part-of' and pl.target = g.id and pt.class not in ('done', 'parked') and (pt.holders <> '[]'::jsonb or jsonb_array_length(pt.questions) > 0))

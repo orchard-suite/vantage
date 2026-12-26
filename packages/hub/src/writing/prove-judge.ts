@@ -12,6 +12,8 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
+import { criteriaChecks, criteriaOf } from '../tracking/criteria.ts';
+import type { ItemState } from '../tracking/state.ts';
 import { addedLines, PROVE_WAYS, refuseLines, waitsOnDays } from '../tracking/prove-now.ts';
 import { jsonAsk, titleJudgeSetting, writingModel, type JsonAsk } from './title-judge.ts';
 
@@ -104,9 +106,10 @@ export async function provable(ctx: AppContext, p: Principal, what: string, befo
   if (bad) throw badRequest(`${what}: a Done when line is proven by doing, never by waiting (VAN-3131); "${bad.line}" is refused${bad.why ? `: ${bad.why.replace(/[.\s]+$/, '')}` : ''}. ${bad.instead ? `One that proves the same: "${bad.instead}". ` : ''}${PROVE_WAYS} (guide#prove-it-now)`);
 }
 
-/** What a builder hears of its item's open lines it cannot prove now, before it builds; none when it can prove every one. */
-export async function rewordFirst(ctx: AppContext, orgId: string, key: string, open: readonly LineToRead[]): Promise<string[]> {
-  const bad = await unproven(ctx, orgId, open);
+/** What a builder hears, as it begins and each time it starts again, of its item's open lines it cannot prove now, before it builds; none when it can prove every one. */
+export async function rewordFirst(ctx: AppContext, orgId: string, key: string, body: string, ticks: ItemState['ticks']): Promise<string[]> {
+  const open = new Set(criteriaOf(body, ticks).flatMap((c) => (c.tick ? [] : [c.text])));
+  const bad = open.size ? await unproven(ctx, orgId, criteriaChecks(body).filter((c) => open.has(c.text))) : [];
   if (!bad.length) return [];
   return ['## Reword these lines first', `Nobody can prove these lines of its Done when by working. Before you build, change each one in the body of ${key} to a check you can make happen now that proves the same aim, and say in a note what you changed.`, ...bad.map((b) => `- "${b.line}"${b.why ? ` (${b.why.replace(/[.\s]+$/, '')})` : ''}${b.instead ? `. Such as: "${b.instead}"` : ''}`)];
 }

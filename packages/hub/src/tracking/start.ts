@@ -42,7 +42,7 @@ import { epicWork } from './epic-work.ts';
 import { buildersAtWork, buildersStanding } from './fuse.ts';
 import { fileOrder } from './order-file.ts';
 import { builderTakes, ORDER_ITEMS } from './order-items.ts';
-import { sayAgain, setList } from './order-lists.ts';
+import { retryAsked, sayAgain, setList } from './order-lists.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { fitLine, planFit } from './plan-fit.ts';
 import { workOutAgain } from './plan-graph.ts';
@@ -147,7 +147,7 @@ export async function startAnswer(ctx: AppContext, p: Principal, f: Found): Prom
   const base = { item: s.key, ...(Object.keys(begun).length ? { starting: begun } : {}), limits: { builders: { at: builders.at, ...(builders.of !== undefined ? { of: builders.of } : {}) }, ...(spend ? { spend } : {}) }, ...(plan ? { plan: { key: plan.key, title: plan.title } } : {}) };
   const closed = s.class === 'done' || s.class === 'parked';
   // One on its way needs no second press: the answer says where it stands.
-  if (!closed && (own?.step === 'opening' || own?.step === 'asleep')) return { ...base, can: false, not: `${s.key} ${startingWords(own).replace(/^S/, 's').replace(/^starting/, 'is starting')}`, warnings: [], go };
+  if (!closed && (own?.step === 'opening' || own?.step === 'asleep')) return { ...base, can: false, not: `${s.key} ${startingWords(own).replace(/^(Res|S)tarting/, (w) => `is ${w.toLowerCase()}`).replace(/^S/, 's')}`, warnings: [], go };
   if (closed || working.has(s.key)) return { ...base, can: false, not: closed ? `${s.key} is ${s.class === 'done' ? 'done' : 'parked'}` : `${s.key} is at work now`, warnings: [], go };
 
   const warnings: StartWarning[] = [];
@@ -198,6 +198,9 @@ function refusal(a: StartAnswer): HttpError {
 /** What an agent working by itself is told when it tries to start past a warning. */
 export const AGENT_STARTS_NO_WAIT = 'an agent working by itself never starts an item past a warning (VAN-3211): only a person, or an agent a person asked in their own conversation, starts it anyway. Say what it waits on in a note on the item you serve';
 
+/** What an agent working by itself is told when it starts an item that stopped and asks its person what to do. */
+export const AGENT_NEVER_RETRIES = 'this item stopped more than once with nothing gained, and asks its person whether to try again or let it go. Only they answer, on its card or by pressing Start';
+
 /** Starts an item for the caller: past its warnings when `anyway`, first in line in its running plan, else in an order of its own. */
 export async function startItem(ctx: AppContext, p: Principal, ref: string, anyway: boolean, key: string | undefined): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
@@ -215,6 +218,7 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   const person = await inPersonsConversation(ctx.db, p.orgId, actor);
   if (a.warnings.length && !anyway) throw refusal(a);
   if (a.warnings.length && !person) throw new HttpError(403, AGENT_STARTS_NO_WAIT);
+  if (!person && retryAsked(s)) throw new HttpError(403, AGENT_NEVER_RETRIES);
   const past = a.warnings.some((w) => w.id === 'waits');
   const plan = await runningPlan(ctx.db, s);
   if (plan && person) {

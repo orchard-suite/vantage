@@ -19,6 +19,7 @@ import { statfs } from 'node:fs/promises';
 import type { AppContext } from '../context.ts';
 import { adminFootprint, DISK_PARTS } from '../web/admin-data.ts';
 import { tallies } from '../models/event-tallies.ts';
+import { HOMES } from '../proving/org.ts';
 
 export interface CensusRow {
   readonly kind: string;
@@ -100,7 +101,7 @@ export async function countHub(ctx: AppContext): Promise<CensusRow[]> {
   add('events-day', await db.query(`select to_char(t.hour, 'YYYY-MM-DD') as name, sum(t.n)::float8 as count from ${TALLIES} where t.hour > now() - interval '30 days' group by 1`));
   add('items-day', await db.query("select to_char(created_at, 'YYYY-MM-DD') as name, count(*)::float8 as count from items where created_at > now() - interval '30 days' group by 1"));
   add('jobs', await db.query("select state as name, count(*)::float8 as count, sum(pg_column_size(payload) + pg_column_size(log))::float8 as bytes, coalesce(extract(epoch from now() - min(updated_at)) / 86400, 0)::float8 as extra from all_jobs group by state"));
-  for (const o of await db.query<{ id: string }>('select id from orgs')) {
+  for (const o of await db.query<{ id: string }>(HOMES)) {
     const fp = await adminFootprint(db, o.id);
     for (const w of fp.workspaces) for (const part of DISK_PARTS) if (w.disk[part]) rows.push({ kind: 'disk', name: `${w.id}\t${part}`, bytes: w.disk[part] });
   }

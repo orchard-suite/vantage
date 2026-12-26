@@ -38,7 +38,7 @@ export function addedLines(before: string, next: string): { readonly text: strin
 
 /** The ways a builder proves a line now, as a writer is told them. */
 export const PROVE_WAYS =
-  'Say what the builder does and what it then sees, one of four ways: do it (make the event, run the job by hand); replay it (run what already happened through the change); repeat it (as many times as makes you sure, now); look back (read what already happened, "the last 30 days show"). Time the product itself waits is proven with its clock moved on. A number to keep an eye on after release is never a line';
+  'Say what the builder does and what it then sees, one of four ways: do it (make the event, run the job by hand); replay it (run what already happened through the change); repeat it (as many times as makes you sure, now); look back (read what already happened, "the last 30 days show"). Time the product itself waits is proven with its clock moved on. A number to keep an eye on after release is never a line: put it on the watch list (guide#the-watch-list)';
 
 /** Refuses a body that adds a line proven by a person's tick, or, with `waits`, one that plainly waits for days to pass. */
 export function refuseLines(key: string, before: string, next: string, waits: boolean): void {

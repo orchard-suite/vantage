@@ -7,6 +7,8 @@ import type { ModelProvider } from '../revise/provider.ts';
 import { writeTitleJudge } from './title-judge.ts';
 import { waitsOnDays } from '../tracking/prove-now.ts';
 import { aboutOf } from '../sprout/about.ts';
+import { carryOnWords } from '../sprout/carry-on.ts';
+import { findItem } from '../tracking/access.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -141,6 +143,8 @@ describe('the writing rules on a write (VAN-3150)', () => {
     const opened = await aboutOf(ctx, p, { item: person.key!, start: true });
     expect(opened.text).toContain(`## Reword these lines first`);
     expect(opened.text).toContain(`- "${people}" (waits for dealers to come). Such as: "A scripted dealer checks out."`);
+    // So does one the hub starts again, whose item was handed out before anybody read its lines.
+    expect(await carryOnWords(ctx, (await findItem(ctx, p, person.key!)).item)).toContain(`- "${people}" (waits for dealers to come).`);
   });
 
   test('a Platform admin sets the rules and goes back to the defaults; nobody else may', async () => {

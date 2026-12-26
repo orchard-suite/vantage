@@ -8,6 +8,7 @@
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import type { SeatSettings } from './settings.ts';
+import { noProving } from '../proving/org.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -52,7 +53,7 @@ export async function measureCounts(db: Db, since: Date, orgId?: string): Promis
   const week = new Date(Date.now() - 7 * DAY_MS);
   const month30 = new Date(Date.now() - 30 * DAY_MS);
   const rows = await db.query<Record<string, string | number> & { org_id: string }>(
-    `with orgs_used as (select id as org_id from orgs where id = $4 or ($4::text is null and exists (select 1 from sprout_turns t where t.org_id = orgs.id))),
+    `with orgs_used as (select id as org_id from orgs where id = $4 or ($4::text is null and ${noProving('id')} and exists (select 1 from sprout_turns t where t.org_id = orgs.id))),
           firsts as (select org_id, user_id, min(created_at) as first, max(created_at) as last from sprout_turns where $4::text is null or org_id = $4 group by 1, 2)
      select o.org_id,
        (select count(distinct user_id) from sprout_turns t where t.org_id = o.org_id and t.created_at >= $1) as weekly,

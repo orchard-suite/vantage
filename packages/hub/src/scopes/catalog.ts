@@ -19,6 +19,7 @@ import { FACET_MAX } from '../decisions/types.ts';
 import { namedTickets } from '../tracking/tickets.ts';
 import { deliveryFor } from '../tracking/deployments.ts';
 import { checksFor } from '../tracking/commit-check.ts';
+import { shipsFor } from '../tracking/ship-waits.ts';
 import { owesFullRead } from '../sources/mirror-once.ts';
 import { unsavedPages } from '../sources/wiki-mirror.ts';
 import { heardRead } from '../sources/mirror-heard.ts';
@@ -146,6 +147,7 @@ export async function treeFields(ctx: AppContext, source: SourceRow): Promise<Re
  * to read every tracker field its mirror's mapping names, to fill the fields
  * whose labels its mirror's items do not carry yet (mirror-fill.ts), and to read the
  * tickets its tracker's events named, alone or with the net (mirror-heard.ts),
+ * to say where each commit stands whose release or pipeline an item waits on (ship-waits.ts),
  * and to call the named checks due on the items that wait on them (VAN-3063).
  */
 export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<unknown> {
@@ -162,12 +164,14 @@ export async function servedConfig(ctx: AppContext, source: SourceRow): Promise<
   const parsed = connector?.configSchema.safeParse(source.config);
   const delivery = connector?.withDelivery && connector.readsRepository && parsed?.success ? await deliveryFor(ctx.db, source, (r) => connector.readsRepository!(parsed.data, r)) : undefined;
   const calls = connector?.withChecks ? await dueChecks(ctx.db, source) : [];
-  if (!connector || (!fields && !tickets.length && !commits.length && !delivery && !all && !again.length && !named.length && !fill.length && !heard && !calls.length)) return source.config;
+  const ships = connector?.followCommits && connector.readsRepository && parsed?.success ? await shipsFor(ctx.db, source.org_id, (r) => connector.readsRepository!(parsed.data, r)) : [];
+  if (!connector || (!fields && !tickets.length && !commits.length && !delivery && !all && !again.length && !named.length && !fill.length && !heard && !calls.length && !ships.length)) return source.config;
   if (!parsed?.success) return source.config;
   const kept = fields && connector.keepFields ? connector.keepFields(parsed.data, fields) : parsed.data;
   const read = tickets.length && connector.readTickets ? connector.readTickets(kept, tickets) : kept;
   const checked = commits.length && connector.checkCommits ? connector.checkCommits(read, commits, checks.verify) : read;
-  const delivered = delivery && connector.withDelivery ? connector.withDelivery(checked, delivery) : checked;
+  const followed = ships.length && connector.followCommits ? connector.followCommits(checked, ships) : checked;
+  const delivered = delivery && connector.withDelivery ? connector.withDelivery(followed, delivery) : followed;
   const fielded = named.length && connector.readFields ? connector.readFields(delivered, named) : delivered;
   const filling = fill.length && connector.fillFields ? connector.fillFields(fielded, fill) : fielded;
   const keyed = heard && connector.readKeys ? connector.readKeys(filling, heard.keys, heard.net) : filling;

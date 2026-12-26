@@ -18,6 +18,7 @@ import { LET_GO, TRY_AGAIN } from './hub-questions.ts';
 import { append, HUB, stateById } from './store.ts';
 import { listenerBeat } from './wake.ts';
 import { NUDGE_MINUTES, nudgeRanOut, orderPass } from './order-check.ts';
+import { startItem } from './start.ts';
 import { mine } from './mine.ts';
 import { claim } from './work.ts';
 import { putBudget, standings } from './budget.ts';
@@ -213,11 +214,20 @@ describe('the check carries an order', () => {
     await answerQuestion(w.t.ctx, w.p, w.one, { option: TRY_AGAIN }, 'a1');
     await w.pass();
     expect([(await w.item(key)).labels['tries'], await started()]).toEqual([`${w.two}:1`, [(await w.item(w.one)).id]]);
+    const stopsTwice = async (a: string, b: string) => {
+      for (const run of [a, b]) {
+        await fail(w.one, run);
+        await w.pass();
+      }
+    };
+    // A press of Start on the item is the same answer: its card closes, its count ends, and it starts.
+    await stopsTwice('s4', 's5');
+    expect(await asked()).toEqual([1, 0]);
+    await startItem(w.t.ctx, w.p, w.one, false, 'press');
+    await w.pass();
+    expect([await asked(), (await w.item(key)).labels['tries'], await started()]).toEqual([[0, 0], `${w.two}:1`, [(await w.item(w.one)).id]]);
     // Let it go: it leaves the order, which goes on without it.
-    await fail(w.one, 's4');
-    await w.pass();
-    await fail(w.one, 's5');
-    await w.pass();
+    await stopsTwice('s6', 's7');
     await answerQuestion(w.t.ctx, w.p, w.one, { option: LET_GO }, 'a2');
     await w.pass();
     const left = (await w.item(key)).links.filter((l) => l.rel === 'waits-on').map((l) => l.target);

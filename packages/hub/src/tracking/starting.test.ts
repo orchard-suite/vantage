@@ -1,6 +1,6 @@
 /** Where a start stands (VAN-3211): said from the press until a builder holds the item, with its place in line, and why it could not open. */
 import { describe, expect, test } from 'bun:test';
-import type { Starting } from '@vantage/layout';
+import { startingWords, type Starting } from '@vantage/layout';
 import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -8,12 +8,14 @@ import { append as appendEvents } from '../sprout/store.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { abort } from './abort.ts';
+import { itemTransaction } from './feed.ts';
 import { buildersAtWork } from './fuse.ts';
 import { beat } from './liveness.ts';
 import { orderPass } from './order-check.ts';
 import { listsFor } from './projects.ts';
 import { startItem } from './start.ts';
 import { startingOf } from './starting.ts';
+import { append, HUB, stateById } from './store.ts';
 import { claim } from './work.ts';
 import { move, note, put } from './write.ts';
 
@@ -74,6 +76,12 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     expect(await w.at(w.one)).toEqual(opening);
     await claim(w.t.ctx, w.session, w.one, undefined, 'c1');
     expect(await w.at(w.one)).toBeUndefined();
+    // Its builder's turn ends with the work open: it says it starts again, and why it stopped, never that nobody is at it.
+    const { id } = (await findItem(w.t.ctx, w.p, w.one)).item;
+    await itemTransaction(w.t.ctx.db, async (tx) => {
+      await append(tx, { orgId: w.p.orgId, itemId: id, before: await stateById(tx, id, true), data: { type: 'released', userId: w.p.userId, how: 'rested' }, actor: HUB, key: undefined, answer: 'test', named: () => [] });
+    });
+    expect(startingWords((await w.at(w.one))!)).toBe(`Restarting on ${SEAT.machine}. It ended its turn before the work was done`);
   });
 
   test('a start whose builder fails to open says why, starts again only when its person presses Start, and a Stop on the way ends the builder for good', async () => {

@@ -21,6 +21,7 @@ import { jsonAsk, judgeTitles, knownNames, shapeOfKind, titleJudgeSetting, title
 import { titlesOf } from '../insights/named.ts';
 import { mendRounds } from '../writing/title-mend.ts';
 import { keepTitleRead, MENDED_WHY, type Titled } from './cold-titles.ts';
+import { noProving } from '../proving/org.ts';
 
 /** How often a copy looks for a backlog to work. */
 const EVERY_MS = 15_000;
@@ -177,7 +178,7 @@ export function titleBacklog(ctx: AppContext, me = `copy-${process.pid}-${Math.r
   const pass = async (): Promise<void> => {
     const ask = jsonAsk(ctx);
     if (!ask) return;
-    const orgs = await ctx.db.query<{ id: string }>("select id from orgs where coalesce((settings #>> '{title-judge,backlog}')::boolean, false)");
+    const orgs = await ctx.db.query<{ id: string }>(`select id from orgs where ${noProving('id')} and coalesce((settings #>> '{title-judge,backlog}')::boolean, false)`);
     for (const { id } of orgs) {
       const s = await titleJudgeSetting(ctx, id);
       const p = s.by ? await personPrincipal(ctx.db, s.by) : undefined;

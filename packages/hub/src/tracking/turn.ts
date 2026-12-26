@@ -214,6 +214,8 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   if (waits.length) return { whose: 'waits', text: `the items it waits on: ${waits.join(', ')}`, waits };
   const runs = await r.runsWaitedOn(item);
   if (runs.length) return { whose: 'waits', text: `the catalog runs it waits on: ${runs.map(runText).join('; ')}`, waits: runs.map((r) => r.target) };
+  const ships = await r.shipsWaitedOn(item);
+  if (ships.length) return { whose: 'waits', text: `${ships.map((s) => s.text).join('; ')}`, waits: ships.map((s) => s.target) };
   const records = await r.recordsWaitedOn(item);
   if (records.length) return { whose: 'waits', text: `the ${records.length === 1 ? 'record' : 'records'} it waits on: ${records.map(recordText).join('; ')}`, waits: records.map((r) => r.ref) };
   if (held.length) return heldTurn(held);

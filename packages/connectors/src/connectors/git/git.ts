@@ -28,7 +28,7 @@
  * personal access token (`./azure-devops.ts`).
  */
 import { z } from 'zod';
-import type { Batch, Changes, CheckedCommit } from '../../batch.ts';
+import type { Batch, Changes, CheckedCommit, Ship } from '../../batch.ts';
 import { DeliverySchema, PATCH_MAX } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { githubSignIn, ONE_SIGN_IN, oneSignIn } from '../github/app.ts';
@@ -38,6 +38,7 @@ import { gitlabForge, gitlabHost } from './gitlab.ts';
 import { azureDevopsForge, azureDevopsHost } from './azure-devops.ts';
 import { namedKeys } from './keys.ts';
 import { boundHistory } from './bound.ts';
+import { readShip, type ShipRead } from './ships.ts';
 import { firstRelease, releasesOn, type Release } from './releases.ts';
 import { evidenceBranches, evidenceOf, EVIDENCE_CALLS, type Budget } from './evidence.ts';
 import { pipelineVerdict } from './pipelines.ts';
@@ -106,6 +107,11 @@ export const GitConfigSchema = z
       .max(200)
       .optional()
       .describe('Of the commits in check, those named as a pipeline (VAN-3070): the run also reads whether the commit\'s pipeline passed release-damnit verify'),
+    ships: z
+      .array(z.string().regex(/^[^@\s]+@[0-9a-f]{7,64}$/, 'host/owner/name@sha'))
+      .max(200)
+      .optional()
+      .describe('Commits whose release or pipeline an item waits on, as host/owner/name@sha; the hub adds them, and the run reports where each stands'),
     delivery: DeliverySchema.optional().describe('What delivery evidence is read against (VAN-3059); the hub serves it from the kinds and the catalog\'s deployments'),
   })
   .strict()
@@ -206,6 +212,7 @@ export const gitConnector: Connector<GitConfig> = {
     const pipelines = [...new Set([...(config.verify ?? []), ...verify])].filter((c) => check.includes(c));
     return { ...config, check, ...(pipelines.length ? { verify: pipelines } : {}) };
   },
+  followCommits: (config, commits) => ({ ...config, ships: [...new Set([...(config.ships ?? []), ...commits])].slice(0, 200) }),
   withDelivery: (config, delivery) => ({ ...config, delivery: { ...delivery, deployments: delivery.deployments.filter((d) => config.repositories.some((r) => `${gitHost(config)}/${repositoryOf(r)}` === d.repository)) } }),
   async *discover(ctx: ConnectorContext<GitConfig>): AsyncIterable<Batch> {
     const { config, log } = ctx;
@@ -294,10 +301,15 @@ export const gitConnector: Connector<GitConfig> = {
         const at = c.lastIndexOf('@');
         if (c.slice(0, at) === repository) checked.push(await checkCommit(reader, repository, branch, c.slice(at + 1), ctx.now(), landing, releases, fromOf, evidence, (config.verify ?? []).includes(c)));
       }
+      // Where each commit an item waits on stands: landed, released, and how its pipeline goes.
+      const waited = (config.ships ?? []).filter((c) => c.slice(0, c.lastIndexOf('@')) === repository);
+      const ship: ShipRead = { repository, branch, order: seen.map((s) => s.commit.sha), releases: rule !== false, now: ctx.now(), release: async (l) => (landing ? { tag: branch, at: l.at } : firstRelease(reader, releases, l.sha, Math.max(0, fromOf(l.sha)))) };
+      const ships: Ship[] = [];
+      for (const c of waited) ships.push(await readShip(reader, c.slice(c.lastIndexOf('@') + 1), ship));
       const head = commits[commits.length - 1]?.sha;
-      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length, verified: checked.filter((k) => k.verify?.state === 'verified').length, releases: releases.length, landing, shipped: shipped.size, carried: carriedNew, dropped: bounded.dropped, diffsCut: bounded.cut });
+      log.info('git history read', { forge: config.forge, repository: repo, branch, commits: commits.length, read, naming: named, checked: checked.length, verified: checked.filter((k) => k.verify?.state === 'verified').length, ships: ships.length, releases: releases.length, landing, shipped: shipped.size, carried: carriedNew, dropped: bounded.dropped, diffsCut: bounded.cut });
       if (head === undefined) continue;
-      yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository, branch, ...(branch === main ? { counted: true } : {}), head, commits, ...(landing || releases.length ? { releases: true } : {}), ...(checked.length ? { checked } : {}) }] };
+      yield { source: 'git', observed: ctx.now().toISOString(), partial: true, entities: [], relations: [], changes: [{ repository, branch, ...(branch === main ? { counted: true } : {}), head, commits, ...(landing || releases.length ? { releases: true } : {}), ...(checked.length ? { checked } : {}), ...(ships.length ? { ships } : {}) }] };
     }
   },
 };

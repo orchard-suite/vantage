@@ -54,6 +54,7 @@ interface Build {
   sourceVersion?: string | null;
   finishTime?: string | null;
   definition?: { name: string } | null;
+  _links?: { web?: { href: string } } | null;
   repository?: { id: string } | null;
 }
 
@@ -108,6 +109,8 @@ interface PullRequest {
   title: string;
   description?: string | null;
   sourceRefName: string;
+  status?: string;
+  lastMergeCommit?: { commitId: string } | null;
 }
 
 /** A build or a job as Azure Pipelines states it. */
@@ -199,7 +202,7 @@ export async function azureDevopsForge(ctx: ConnectorContext<{ token?: string | 
               expected: [403, 404],
             });
             const found = new Map<number, ForgePull>();
-            for (const pr of res.results.flatMap((r) => r[sha] ?? [])) found.set(pr.pullRequestId, { title: pr.title, body: pr.description ?? '', branch: strip(pr.sourceRefName, 'refs/heads/') });
+            for (const pr of res.results.flatMap((r) => r[sha] ?? [])) found.set(pr.pullRequestId, { title: pr.title, body: pr.description ?? '', branch: strip(pr.sourceRefName, 'refs/heads/'), ...(pr.status === 'completed' && pr.lastMergeCommit ? { landed: pr.lastMergeCommit.commitId } : {}), ...(pr.status === 'abandoned' ? { closed: true } : {}) });
             return [...found.values()];
           } catch (err) {
             if (err instanceof HttpError && (err.status === 403 || err.status === 404)) return [];
@@ -213,7 +216,7 @@ export async function azureDevopsForge(ctx: ConnectorContext<{ token?: string | 
             .slice(0, max)
             .map((b) => {
               const state = runState(b.status, b.result);
-              return { id: String(b.id), state, ...(state !== 'running' && b.finishTime ? { at: b.finishTime } : {}) };
+              return { id: String(b.id), state, ...(state !== 'running' && b.finishTime ? { at: b.finishTime } : {}), ...(b.definition ? { name: b.definition.name } : {}), ...(b._links?.web ? { url: b._links.web.href } : {}), ...(b.result === 'canceled' ? { how: 'cancelled' as const } : {}) };
             });
         },
         // A job is named by its build and its log, so its log is read without the timeline again.

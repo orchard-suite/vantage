@@ -480,6 +480,7 @@ export const KindSchema = z
     steps: StepLevelsSchema.optional().describe('Who does each step of this kind\'s work (VAN-3135): plan and check, each at a level. The stricter of this and the workspace\'s own setting holds'),
     sprout: KindSproutSchema.optional(),
     template: z.string().regex(/^[a-z0-9][a-z0-9._@-]*$/).max(120).optional().describe("The agent template Start runs this kind's items on when its person picks none (ORC-0077 point 10): a template from the estate's catalog, by name. The program's default for this kind of item"),
+    safe_place: z.string().trim().min(1).max(600).optional().describe("Where a builder of this kind's work makes things happen to prove it (VAN-3131): the program's own safe place, in a line or two that name it and how to use it. Start hands it to the builder. Taken from the base unless named here"),
     start_limit: z.number().int().min(0).max(50).optional().describe('Retired (VAN-3211): read and ignored. Only builders at once and spend in a month hold a start'),
     now_limit: z.number().int().min(0).max(50).optional().describe('Retired (VAN-3211): read and ignored. Now takes an epic on its owner\'s yes, with no cap'),
     stale_days: z.number().int().min(1).max(365).optional().describe('An open item with no event for this many days is stale; the hub works it out and never stores it. Taken from the base unless named here'),

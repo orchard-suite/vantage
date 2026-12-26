@@ -23,6 +23,8 @@ import { takenAway } from './plan-graph.ts';
 import { ordersHolding } from './order-items.ts';
 import { maybe } from '../db/db.ts';
 import { isRunTarget, queueRunRead, runIdOf } from '../catalog/runs.ts';
+import { parseShipTarget, shipWords } from './ship-target.ts';
+import { openShipWait, readShipSoon } from './ship-waits.ts';
 
 /** The longest line of why a wait carries. */
 export const WHY_MAX = 200;
@@ -64,7 +66,8 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   // An order that names an epic carries the epic's open work in its place, never the epic (VAN-3211).
   const work = rel === 'waits-on' && !input.remove && target !== undefined && f.kind.definition.root === 'order' ? await epicWork(ctx.db, target) : [];
-  const answer = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
+  const ship = rel === 'waits-on' && !input.remove && target ? parseShipTarget(target) : undefined;
+  const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const has = s.links.some((l) => l.rel === rel && l.target === target);
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
@@ -77,6 +80,14 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
     if (input.remove || target === undefined) return has && target !== undefined ? { events: [{ id: s.id, data: { type: 'unlinked', rel, target } }], line: `${s.key} no longer ${rel} ${input.target}`, key: s.key, named } : { events: [], line: `unchanged: ${s.key} has no ${rel} link to ${input.target}`, key: s.key, named };
     const held = s.links.find((l) => l.rel === rel && l.target === target);
     const shareText = share !== undefined ? `, a share of ${share}` : '';
+    // A release or a pipeline: the wait's own row is opened with its link, and one that ended is opened anew.
+    if (ship) {
+      const { again } = await openShipWait(tx, s.orgId, s.id, ship);
+      const linked = { type: 'linked' as const, rel, target, ...(why ? { why } : {}) };
+      if (held && !again) return { events: [], line: `unchanged: ${s.key} already waits on ${shipWords(ship)}`, key: s.key, named };
+      const events: { id: string; data: EventData }[] = [...(held ? [{ id: s.id, data: { type: 'unlinked' as const, rel, target } }] : []), { id: s.id, data: linked }];
+      return { events, line: `${s.key} waits on ${shipWords(ship)}${why ? `: ${why}` : ''}. End your turn when nothing else is left to do: the hub reads it, and wakes you here when it ends, well or not`, key: s.key, named };
+    }
     if (held && (share === undefined || held.share === share)) return { events: [], line: `unchanged: ${s.key} already ${rel} ${input.target}${shareText}`, key: s.key, named };
     if (held) return { events: [{ id: s.id, data: { type: 'linked', rel, target, share: share! } }], line: `${s.key} ${rel} ${input.target}${shareText}`, key: s.key, named };
     const events: { id: string; data: EventData }[] = [];
@@ -89,6 +100,8 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   // A run waited on is read at once, so the card says where it stands and who decides it (ORC-1019).
   const run = !input.remove && target && isRunTarget(target) ? runIdOf(target) : undefined;
   if (run) await queueRunRead(ctx.db, p.orgId, run, 'linked');
+  // So is where a commit waited on stands: its connector runs now, so a wait already over ends at once.
+  if (ship) await readShipSoon(ctx, p.orgId, ship.repository);
   return answer;
 }
 

@@ -21,6 +21,7 @@ import { waitingCard } from '../web/waiting-card.ts';
 import type { EventBody, TurnLink } from './contract.ts';
 import { turnSources } from './sources.ts';
 import { append } from './store.ts';
+import { noProving } from '../proving/org.ts';
 
 export interface EndedTurn {
   readonly userId: string;
@@ -63,7 +64,7 @@ export async function keepTurnThings(ctx: AppContext, t: EndedTurn, late = false
  * each turn is still kept once (`keepTurnThings`).
  */
 export async function backfillTurnThings(ctx: AppContext): Promise<number> {
-  const orgs = await ctx.db.query<{ id: string }>(`select id from orgs where not (coalesce(settings, '{}'::jsonb) ? $1) order by id`, [BACKFILLED]);
+  const orgs = await ctx.db.query<{ id: string }>(`select id from orgs where ${noProving('id')} and not (coalesce(settings, '{}'::jsonb) ? $1) order by id`, [BACKFILLED]);
   let kept = 0;
   for (const org of orgs) {
     // One read of the organization's turn ends and kept things: what ended and kept none is what is owed.

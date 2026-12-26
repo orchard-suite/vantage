@@ -18,6 +18,7 @@ import { keepDeployments, reworkFailed, readNewDeployments } from '../tracking/d
 import { orgTiers, unmapped } from '../tracking/tiers.ts';
 import { keepSwitches } from '../tracking/switches.ts';
 import { linkCommits } from '../tracking/commits.ts';
+import { settleShips } from '../tracking/ship-waits.ts';
 import { askAgain, settleChecks } from '../tracking/commit-check.ts';
 import { keepHistory, readHistory } from './history.ts';
 import { missedPushes } from './forge-heard.ts';
@@ -108,6 +109,9 @@ export async function ingestBatch(ctx: AppContext, input: IngestInput): Promise<
     // A commit that is proof with no release, and has left this run's history, is checked on the next run (VAN-3057).
     const again = await askAgain(ctx, source, input.batch.changes);
     if (again) log.info('ingest.commits.asked-again', { commits: again });
+    // A wait on a release or a pipeline ends with the run that sees it end, and the session that waited is woken.
+    const shipped = await settleShips(ctx, source.org_id, input.batch.changes);
+    if (shipped) log.info('ingest.ships.ended', { waits: shipped });
     // A release that touched files a box is tied to moves the ground under work approved on that box (VAN-0007).
     await keepShipments(ctx, source.org_id, input.batch.changes);
   }

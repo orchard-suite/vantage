@@ -1,7 +1,8 @@
 /**
  * Where a start stands before its builder takes the item: opening on its
- * machine, in line behind a full limit, waiting for its machine to wake,
- * or failed, with why. It is worked out on read, never stored, from what
+ * machine, for the first time or again with why the last turn stopped, in
+ * line behind a full limit, waiting for its machine to wake, or failed,
+ * with why. It is worked out on read, never stored, from what
  * the start itself wrote, so it holds from the moment a person's press is
  * saved and is gone once a run holds the item:
  *
@@ -26,6 +27,7 @@ import { NUDGE_MINUTES, ORDER_ITEMS, WALK_IN, WALK_IN_YES } from './order-items.
 import { listOf } from './order-lists.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { MACHINE, seatOf } from './order.ts';
+import { stopWords, type Ending } from './stop-words.ts';
 import type { ItemState, LabelValue, Owner } from './state.ts';
 
 /** One item a full limit holds: which limit, as `spend` or `builders/<scope>`. */
@@ -89,6 +91,8 @@ interface CarriedRow {
   readonly fresh: boolean;
   /** Nothing took the item up since the mark. */
   readonly untouched: boolean;
+  /** How the item's last builder left it, when it left it unfinished moments ago and nothing took the item up since. */
+  readonly ending: Ending | null;
 }
 
 /**
@@ -112,7 +116,8 @@ export async function startingOf(ctx: AppContext, db: Db, orgId: string, itemIds
     ),
     db.query<CarriedRow>(
       `select i.id as item, i.key as item_key, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope, o.id, o.labels, o.org_id, o.owner_kind, o.owner_id, ${WAITS} as waits,
-              m.mark, m.why, coalesce(m.at, o.created_at) > now() - make_interval(mins => ${NUDGE_MINUTES}) as fresh, ${untouched('coalesce(m.at, o.created_at)')} as untouched
+              m.mark, m.why, coalesce(m.at, o.created_at) > now() - make_interval(mins => ${NUDGE_MINUTES}) as fresh, ${untouched('coalesce(m.at, o.created_at)')} as untouched,
+              (select case when e.type in ('released', 'run-ended') and e.at > now() - make_interval(mins => ${NUDGE_MINUTES}) then e.data end from item_events e where e.item_id = i.id and e.type in ('claimed', 'released', 'run-ended') order by e.position desc limit 1) as ending
          from items o join item_kinds k on k.id = o.kind_id
          join ${ORDER_ITEMS} oi on oi.order_id = o.id join items i on i.id = oi.item_id
          left join lateral (select t.at, t.data -> 'failed' ->> i.id as why, case when t.data -> 'failed' ? i.id then 'failed' when t.data -> 'started' ? i.id then 'started' else 'again' end as mark
@@ -132,7 +137,7 @@ export async function startingOf(ctx: AppContext, db: Db, orgId: string, itemIds
     const by = rows.find((r) => r.mark === 'started' && r.untouched) ?? rows[0];
     // One a run already worked in is starting again only when its order says so: its person may only be writing in it.
     if (c && (c.untouched || (by?.mark === 'started' && by.untouched))) {
-      out.set(id, { starting: openedOn(c), ...(by ? { order: by.id } : {}) });
+      out.set(id, { starting: againOf(openedOn(c), by), ...(by ? { order: by.id } : {}) });
       continue;
     }
     for (const r of rows) {
@@ -141,11 +146,17 @@ export async function startingOf(ctx: AppContext, db: Db, orgId: string, itemIds
       if (held) line ??= await lineOf(db, orgId);
       const starting = await inOrder(ctx, r, held && line ? { held, line } : undefined, room);
       if (!starting) continue;
-      out.set(id, { starting, order: r.id });
+      out.set(id, { starting: againOf(starting, r), order: r.id });
       break;
     }
   }
   return out;
+}
+
+/** A start that follows a builder's stop says so, with why it stopped. */
+function againOf(s: Starting, r: Pick<CarriedRow, 'ending'> | undefined): Starting {
+  const why = s.step === 'opening' && r?.ending ? stopWords(r.ending) : undefined;
+  return s.step === 'opening' && why ? { ...s, again: why } : s;
 }
 
 const openedOn = (c: OpenedRow): Starting => {
@@ -184,13 +195,18 @@ function roomFor(ctx: AppContext, db: Db, orgId: string): Room {
 /** What the order that carries an item says of its start, with no conversation opened on it. */
 async function inOrder(ctx: AppContext, r: CarriedRow, limit: { readonly held: Held; readonly line: readonly Held[] } | undefined, room: Room): Promise<Starting | undefined> {
   if (limit) return { step: 'line', why: limit.held.limit === 'spend' ? 'spend' : 'builders', place: limit.line.filter((h) => h.limit === limit.held.limit).findIndex((h) => h.key === limit.held.key) + 1 };
-  if (!r.untouched) return undefined;
+  // Its builder's turn ended moments ago, and the check starts it again: it never reads as nobody's between the two (VAN-3131).
+  if (!r.untouched) return r.mark === 'started' && !r.waits && r.ending?.type === 'released' && (r.ending.how === 'rested' || r.ending.how === 'restarted') ? opening(ctx, r) : undefined;
   if (r.mark === 'failed') return { step: 'failed', why: r.why ?? 'its builder did not open' };
   // An order the check has not carried yet has no move; one it has, starts only what it marked.
   const pressed = r.mark === 'again' || (r.mark === null && r.labels['move'] === undefined);
   if (!r.fresh || (r.mark !== 'started' && !(pressed && (!r.waits || listOf(r.labels, 'past').has(r.item_key))))) return undefined;
   const waits = pressed ? await room(r) : undefined;
-  if (waits) return waits;
+  return waits ?? opening(ctx, r);
+}
+
+/** The builder on its way, and the machine it opens on. */
+async function opening(ctx: AppContext, r: CarriedRow): Promise<Starting | undefined> {
   if (seatOf(r) !== MACHINE) return { step: 'opening' };
   // With no machine to open on, the hub starts nothing: the conversation that wrote the order does.
   const on = r.owner_kind === 'user' && r.owner_id ? await machineOf(ctx, { orgId: r.org_id, labels: r.labels }, { orgId: r.org_id, userId: r.owner_id }) : undefined;

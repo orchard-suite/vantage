@@ -24,6 +24,7 @@ import { RENDERER } from '../render/renderer.ts';
 import { documentById, headVersion } from '../documents/repo.ts';
 import { renderVersion, type RenderOutcome } from './artifacts.ts';
 import { enqueue, enqueueDraw, wakeWorkers, type JobLog, type JobRow } from './jobs.ts';
+import { HOMES } from '../proving/org.ts';
 
 /** How long the driver waits for a redraw to wake it before it looks again. */
 const POLL_MS = 5_000;
@@ -49,7 +50,7 @@ const driverKey = (orgId: string): string => `release-redraw:${orgId}`;
 /** Starts this release's redraw in every organization; a no-op where it has started before. */
 export async function startReleaseRedraw(ctx: AppContext): Promise<number> {
   let started = 0;
-  for (const org of await ctx.db.query<{ id: string }>('select id from orgs')) {
+  for (const org of await ctx.db.query<{ id: string }>(HOMES)) {
     const id = await enqueue(ctx.db, { orgId: org.id, kind: 'release-redraw', payload: { release: RENDERER, born: BORN } satisfies DriverState, scheduleKey: `release-redraw:${RENDERER}:${org.id}`, dedupeKey: driverKey(org.id) });
     if (id) started++;
   }

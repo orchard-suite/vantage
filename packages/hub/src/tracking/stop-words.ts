@@ -13,7 +13,7 @@ const short = (text: string): string => {
   return one.length > 90 ? `${one.slice(0, 87).trimEnd()}...` : one;
 };
 
-type Ending = Extract<EventData, { type: 'run-ended' } | { type: 'released' }>;
+export type Ending = Extract<EventData, { type: 'run-ended' } | { type: 'released' }>;
 
 /** One ending in words; none for an end that finished the work or handed it on, or that its machine made by starting again. */
 export function stopWords(d: Ending): string | undefined {
@@ -26,18 +26,32 @@ export function stopWords(d: Ending): string | undefined {
   if (d.how === 'lapsed') return 'It stopped checking in, so the hub let go of the work for it.';
   if (d.how === 'lost') return 'It stopped answering and did not come back.';
   if (d.how === 'exited') return 'Its session closed before it finished.';
-  if (d.how === 'rested') return d.note ? `It was cut off: ${short(d.note)}${/[.!?]$/.test(short(d.note)) ? '' : '.'}` : 'It ended its turn before the work was done.';
+  if (d.how === 'rested' || d.how === 'restarted') return d.note ? `It was cut off: ${short(d.note)}${/[.!?]$/.test(short(d.note)) ? '' : '.'}` : 'It ended its turn before the work was done.';
   return undefined;
+}
+
+/** The most lines of endings one question shows, the newest kept: a card is cut at its size limit, and the last ending is the one its person rules on. */
+const LINES_MAX = 5;
+
+/** Endings in a row that say one thing are one line: how often, and from when to when. */
+export function foldStops(stops: readonly { readonly when: string; readonly words: string }[]): string[] {
+  const runs: { first: string; last: string; n: number; words: string }[] = [];
+  for (const s of stops) {
+    const run = runs.at(-1);
+    if (run?.words === s.words) {
+      run.last = s.when;
+      run.n++;
+    } else runs.push({ first: s.when, last: s.when, n: 1, words: s.words });
+  }
+  return runs.slice(-LINES_MAX).map((r) => (r.n === 1 ? `${r.first}: ${r.words}` : `${r.n} times, ${r.first} to ${r.last}: ${r.words}`));
 }
 
 /** The last endings of the runs on a goal that left it unfinished, oldest first, each with when. */
 export async function stopsOf(db: Db, goalId: string, tries: number): Promise<string[]> {
   const rows = await db.query<{ data: Ending; at: Date }>("select data, at from item_events where item_id = $1 and type in ('run-ended', 'released') order by position desc limit 40", [goalId]);
-  const out: string[] = [];
-  for (const r of rows) {
+  const stops = rows.flatMap((r) => {
     const words = stopWords(r.data);
-    if (words) out.push(`${shortWhen(r.at.toISOString())}: ${words}`);
-    if (out.length >= tries) break;
-  }
-  return out.reverse();
+    return words ? [{ when: shortWhen(r.at.toISOString()), words }] : [];
+  });
+  return foldStops(stops.slice(0, tries).reverse());
 }

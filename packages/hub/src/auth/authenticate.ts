@@ -25,7 +25,7 @@ import { agentForClient, agentLabel } from './agents.ts';
 import { shippedJob } from '../jobs/shipped.ts';
 import { appOf } from '../tracking/apps.ts';
 import { keyedRun } from '../tracking/run-key.ts';
-import { installById, installedWorkspaces } from '../jobs/install.ts';
+import { installedWorkspaces, servedInstall } from '../jobs/install.ts';
 import { overrides } from '../roles.ts';
 
 export const DEFAULT_ORG = 'default';
@@ -275,27 +275,30 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
   }
   const named = req.headers.get(INSTALL_HEADER)?.trim();
   let scope = installs && agent ? { ...token.scope, workspaceIds: await installedWorkspaces(db, token.org_id, agent.name) } : token.scope;
+  // A run in a proving space acts for the made-up person who installed its job there.
+  let who = { orgId: token.org_id, user };
   // A run that names its install reaches that install's workspace alone, so one fire never reaches another workspace its template is installed in.
   if (installs && agent && named) {
-    const install = await installById(db, token.org_id, named);
+    const install = await servedInstall(db, token.org_id, named);
     if (!install || install.removedAt || install.template !== agent.name) {
       log.debug('auth.bearer.rejected', { reason: "the install it names is not its template's, or is removed", tokenId: token.id });
       return {};
     }
     scope = { ...scope, workspaceIds: [install.workspaceId] };
+    if (install.orgId !== token.org_id) who = { orgId: install.orgId, user: (await maybe<UserRow>(db, 'select * from users where id = $1', [install.installedBy])) ?? user };
   }
   // A call that names no run and sends its session's key is that session's run (VAN-3167).
-  const run = runHeader(req) ?? (await keyedRun(db, req, token.org_id, user.id));
+  const run = runHeader(req) ?? (await keyedRun(db, req, who.orgId, who.user.id));
   const session = sessionHeader(req);
   const background = runKind(req);
   log.debug('auth.bearer', { tokenId: token.id, kind: token.kind, agentId: agent?.id ?? null });
   return {
     principal: {
-      userId: user.id,
-      orgId: token.org_id,
-      subject: user.subject,
+      userId: who.user.id,
+      orgId: who.orgId,
+      subject: who.user.subject,
       ...(token.kind === 'personal' ? systemOf(user) : {}),
-      teamIds: await memberTeams(db, user.id, token.org_id),
+      teamIds: await memberTeams(db, who.user.id, who.orgId),
       surface: surface === 'browser' ? 'api' : surface,
       via: 'token',
       token: { id: token.id, kind: token.kind, scope },
@@ -306,7 +309,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
       ...(background ? { background } : {}),
       ...(importing(req) ? { importing: true as const } : {}),
       ...(viaBridge(req) ? { bridge: true as const } : {}),
-      ...pick(user),
+      ...pick(who.user),
       // A token at the estate's reach reads as an org reader while its maker still reads the estate (VAN-3081); its viewer role keeps it from writing.
       ...(token.kind === 'automation' && token.scope.reach === 'estate' && (user.system_role === 'platform' || user.is_reader) ? { reader: true as const } : {}),
       ...(token.kind === 'automation' && token.scope.reach === 'estate' && user.system_role === 'platform' ? { ownSpaces: true as const } : {}),

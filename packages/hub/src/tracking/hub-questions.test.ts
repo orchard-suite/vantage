@@ -4,6 +4,7 @@ import { hubLines } from './hub-question-lines.ts';
 import type { HubQuestion } from './question-shape.ts';
 import { HEADER_MAX, LINE_MAX } from './questions.ts';
 import { QUESTION_MAX } from './state.ts';
+import { foldStops } from './stop-words.ts';
 
 /** Each question the hub writes, built as the hub builds it. */
 const LINES: Readonly<Record<string, HubQuestion>> = hubLines('SW-12', 'Cache the prices');
@@ -12,6 +13,11 @@ const LINES: Readonly<Record<string, HubQuestion>> = hubLines('SW-12', 'Cache th
 const INSIDE = /\b(?:steward of its scope|Done when|mover|lane|claim|delegat\w*|orphan)\b/i;
 
 describe("the hub's own questions", () => {
+  test('an item that stopped many times names its last ending, never a card cut off in the middle of a list', () => {
+    const closed = Array.from({ length: 28 }, (_, i) => ({ when: `Dec 14, ${i + 1}`, words: 'Its session closed before it finished.' }));
+    expect(foldStops([...closed, { when: 'Dec 15, 9:00 AM', words: 'It failed: no key.' }])).toEqual(['28 times, Dec 14, 1 to Dec 14, 28: Its session closed before it finished.', 'Dec 15, 9:00 AM: It failed: no key.']);
+  });
+
   for (const [name, q] of Object.entries(LINES)) {
     test(`${name}: says what led here, what each answer starts, and what no answer leaves stuck`, () => {
       const s = q.shape;

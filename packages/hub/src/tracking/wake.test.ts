@@ -201,7 +201,7 @@ describe('a listener on a person machine', () => {
     const beatAs = (headers: Record<string, string>) => w.t.json('/api/v1/listeners/beat', { method: 'POST', headers: { ...headers, accept: 'text/plain' }, body: JSON.stringify({ machine: 'laptop-1', apps: ['t3'] }) });
     const [head, wake, more] = String((await beatAs(as)).body['raw']).split('\n');
     expect(head).toBe('on 15');
-    expect(wake?.split('\t')).toEqual(['wake', expect.stringMatching(/^ADA-1:run-a:/), 't3', 'thread-1', '/work/shop', 'ADA-1', 'Vantage: the wait on ADA-1 (Put the shop behind the gateway) ended. Claim ADA-1 again, read where it stands, and go on where you stopped.']);
+    expect(wake?.split('\t')).toEqual(['wake', expect.stringMatching(/^ADA-1:run-a:/), 't3', 'thread-1', '/work/shop', 'ADA-1', 'Vantage: the wait on ADA-1 (Put the shop behind the gateway) ended. Run r1 in orrery ended well. https://catalog.example.com/actions/runs/r1 Claim ADA-1 again, read where it stands, and go on where you stopped.']);
     expect(more).toBe('');
     // The key is no sign-in anywhere else, and a key the hub never kept opens nothing.
     expect((await w.t.json('/api/v1/workspaces', { headers: as })).status).toBe(401);

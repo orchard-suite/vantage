@@ -1,6 +1,6 @@
 /**
  * How a wait on something outside an item ended, in words: a catalog run
- * (ORC-1019) or a record's ruling (VAN-3156). It imports only a type, so the
+ * (ORC-1019), a release or a pipeline, or a record's ruling (VAN-3156). It imports only a type, so the
  * history's text, which the app draws too, can say it.
  */
 import type { EventData } from './state.ts';
@@ -13,6 +13,9 @@ const ENDING: Readonly<Record<string, string>> = {
   cancelled: 'was cancelled',
   returned: 'was sent back',
   unseen: 'can no longer be read there, so nothing will say when it ends',
+  released: 'came out',
+  passed: 'passed',
+  gone: 'will not come',
   accepted: 'was accepted',
   deprecated: 'was deprecated',
   superseded: 'was superseded',
