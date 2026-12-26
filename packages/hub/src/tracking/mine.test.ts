@@ -10,7 +10,9 @@ import { addDays } from './due.ts';
 import { hold, link, move, put, watch } from './write.ts';
 import { claim } from './work.ts';
 import { ask } from './questions.ts';
-import { mine } from './mine.ts';
+import { mine, MINE_PAGE } from './mine.ts';
+import { openWork } from '../desk/held.ts';
+import { readDesk } from '../desk/read.ts';
 import { find } from './read.ts';
 import { stateById, statesByIds } from './store.ts';
 import type { Db } from '../db/db.ts';
@@ -101,6 +103,19 @@ describe('my work', () => {
     const one = await count();
     for (let i = 1; i <= 8; i++) await put(t.ctx, ada.principal, { kind: 'SW', title: `Mine ${i}`, owner: 'me' }, `p${i}`);
     expect(await count()).toBe(one);
+  });
+
+  test('the Inbox shows and counts every ask, past the page a list answers', async () => {
+    const { t, ada, bob } = await seeded();
+    for (let i = 1; i <= MINE_PAGE + 2; i++) {
+      await put(t.ctx, bob.principal, { kind: 'SW', title: `Ask ${i}`, owner: 'ada@example.com' }, `p${i}`);
+      await ask(t.ctx, bob.principal, `ADA-${i}`, 'Which cache?', `q${i}`, { header: 'A question', why: 'The work waits on it.', words: true });
+    }
+    const { desk } = await readDesk(t.ctx, ada.principal, (s) => s);
+    expect(desk.rows.filter((r) => r.lane === 'answer')).toHaveLength(MINE_PAGE + 2);
+    expect(desk.counts.all).toBe(MINE_PAGE + 2);
+    const list = await openWork(t.ctx, ada.principal);
+    expect([list.waiting.rows.length, list.waiting.total]).toEqual([MINE_PAGE, MINE_PAGE + 2]);
   });
 
   test('many items read at once match each read alone, in the order asked, with their links', async () => {

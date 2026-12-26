@@ -81,6 +81,8 @@ describe('the Inbox queue', () => {
     const linked = deskQueue({ ...args, mine: { ...away, elsewhere: { ...away.elsewhere!, rows: [{ ...away.elsewhere!.rows[0]!, url: 'https://orrery.example.com/runs/r1' }] } } });
     expect(linked.rows[0]!.keyHref).toBe('https://orrery.example.com/runs/r1');
     expect(d.more).toBe(2 + 4);
+    // The badge counts an ask it did not read, never a run that stopped.
+    expect(d.counts.all).toBe(3);
   });
 
   test('puts the row that moves the most work first, an approval another system waits on before all', () => {

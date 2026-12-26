@@ -167,7 +167,7 @@ export interface Desk {
   readonly waits?: { readonly rows: readonly WaitRow[]; readonly total: number };
   /** Mentions that ask nothing, for the mentions filter. */
   readonly mentioned: readonly DeskRow[];
-  /** Each lane's rows; `all` counts the asks alone (approve, answer, do, decide), never what to start or upkeep (`check`). */
+  /** Each lane's rows; `all` counts every ask (approve, answer, do, decide), those past a list's page too, never what to start or upkeep (`check`). */
   readonly counts: Readonly<Record<Lane | 'all', number>>;
   /** Rows that wait but were not read, past each list's page. */
   readonly more: number;
@@ -360,10 +360,13 @@ export function deskQueue(i: DeskInput): Desk {
   decide.push(...moves.filter((r) => r.lane === 'decide'));
   const lanes: Record<Lane, DeskRow[]> = { decide: decide.sort(byWeight), approve: approve.sort(byWeight), answer: answer.sort(byWeight), do: todo.sort(byWeight), start, check: check.sort(byWeight) };
   const rows = LANES.flatMap((l) => lanes[l]);
-  // The asks a person acts on count; what they start and upkeep keep their own counts and never reach the badge (VAN-5044 point 3).
-  const counts = { all: rows.length - check.length - start.length, decide: decide.length, approve: approve.length, answer: answer.length, do: todo.length, start: start.length, check: check.length };
   const starts = i.mine.start ?? { rows: [], total: 0 };
-  const more = Math.max(0, w.records.total - w.records.rows.length) + Math.max(0, w.conflicts.total - w.conflicts.rows.length) + Math.max(0, w.total - w.rows.length) + Math.max(0, starts.total - starts.rows.length) + Math.max(0, (i.mine.elsewhere?.total ?? 0) - (i.mine.elsewhere?.rows.length ?? 0)) + Math.max(0, i.mine.stopped.total - i.mine.stopped.rows.length);
+  const left = (l: { readonly rows: readonly unknown[]; readonly total: number } | undefined): number => (l ? Math.max(0, l.total - l.rows.length) : 0);
+  // An ask past its list's page is still an ask, so the badge counts it.
+  const unread = left(w.records) + left(w.conflicts) + left(w) + left(i.mine.elsewhere);
+  // The asks a person acts on count; what they start and upkeep keep their own counts and never reach the badge (VAN-5044 point 3).
+  const counts = { all: rows.length - check.length - start.length + unread, decide: decide.length, approve: approve.length, answer: answer.length, do: todo.length, start: start.length, check: check.length };
+  const more = unread + left(starts) + left(i.mine.stopped);
   return { rows, mentioned: [...mentions.filter((m) => m.plain), ...(w.conflicts.news ?? []).map(settledRow), ...(w.unasked ?? []).map((u) => unaskedRow(u, i.names))].map((m) => weigh(m)).sort(byAge), counts, more, waits: waitsOf(i.mine, i.names) };
 }
 
