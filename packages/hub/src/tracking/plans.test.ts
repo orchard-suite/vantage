@@ -362,6 +362,9 @@ describe('a plan', () => {
     expect(await w.refusal(startItem(ctx, alone, w.plan, false, 'a2'))).toContain('only a person stops a sprint or starts it again');
     expect((await startItem(ctx, w.p, w.plan, false, 'again')).line).toContain('starts again');
     expect(await paused()).toBe('');
+    // Its Stop ended the builders, so nobody is at work until the check starts each again.
+    expect((await stands())?.working).toBe(0);
+    await pass();
     // Two builders are at work, and work that waits on one of them is held by the plan itself.
     const held = (await put(ctx, w.p, { kind: 'BW', title: 'Seat the floor', owner: 'me' }, 'bw-held')).key;
     await link(ctx, w.p, held, { rel: 'waits-on', target: later }, 'wait-held');

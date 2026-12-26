@@ -12,16 +12,19 @@
 import { WriteError } from '../kit/controls.tsx';
 import { useEffect, useState } from 'react';
 import type { ScheduleCard, ScheduleProgram } from '@vantage/layout';
-import { cardGroup } from '@vantage/layout/groups';
+import { cardGroup, manned } from '@vantage/layout/groups';
 import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
 import { fetchPage, send } from '../lib/api.ts';
 import { moveBy, SheetContext, shelve, useSheet, useSteps, type SheetAsk } from './orchestrate-acts.tsx';
 import { bringBack } from './orchestrate-tray.tsx';
-import { and, boardOf, byLineup, cardOf, dayWords, draftsOf, epicsIn, sprintCards, type Board } from './orchestrate-model.ts';
+import { and, boardOf, byLineup, cardOf, dayWords, draftsOf, epicsIn, partNote, sprintCards, starts, type Board } from './orchestrate-model.ts';
 
 const enc = encodeURIComponent;
 const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
 const nameOf = (c: ScheduleCard): string => c.short ?? c.title;
+
+/** A builder is on it, or is on its way. */
+const moving = (c: ScheduleCard): boolean => !!c.live || starts(c);
 
 type Goes = 'pause' | 'day' | 'until' | 'owner';
 
@@ -60,7 +63,7 @@ interface Subject {
 /** The builders one program holds at once, now and after the stop. */
 function limitOf(p: ScheduleProgram | undefined, freed: readonly ScheduleCard[], kind: 'order' | 'walk-in', swap?: Swap): string {
   if (!p) return 'No builder limit is read for it.';
-  const at = p.lanes.filter((l) => l.kind === kind && l.builder).length;
+  const at = p.lanes.filter((l) => l.kind === kind && manned(l)).length;
   const of = kind === 'order' ? p.cap : p.walkins;
   const word = kind === 'order' ? 'sprint work' : 'one item at a time';
   const after = Math.max(0, at - freed.filter((c) => p.lanes.some((l) => l.kind === kind && l.cards.includes(c.key))).length);
@@ -79,8 +82,13 @@ function knockOf(b: Board, inside: ReadonlySet<string>, none: string): string {
 
 function stopsLine(b: Board, live: readonly ScheduleCard[]): string {
   if (!live.length) return 'No builder is on it now.';
-  const who = live.map((c) => b.programs.flatMap((p) => p.lanes).find((l) => l.cards.includes(c.key))?.builder?.name ?? nameOf(c));
-  return `${plural(live.length, 'builder')} stop${live.length === 1 ? 's' : ''}: ${and(who)}`;
+  const coming = live.filter((c) => !c.live);
+  const at = live.filter((c) => c.live);
+  // A builder not here yet does not come, and a start in line leaves it.
+  const never = coming.length ? [coming.length > 1 ? `${coming.length} starts end before their builders come` : coming[0]!.starting?.step === 'opening' ? `Its builder, ${partNote(b, coming[0]!).says.replace(/^S/, 's')}, does not come` : 'No builder is on it yet, and its start leaves the line'] : [];
+  if (!at.length) return never[0]!;
+  const who = at.map((c) => b.programs.flatMap((p) => p.lanes).find((l) => l.cards.includes(c.key))?.builder?.name ?? nameOf(c));
+  return [`${plural(at.length, 'builder')} stop${at.length === 1 ? 's' : ''}: ${and(who)}`, ...never].join('. ');
 }
 
 function subjectOf(b: Board, a: SheetAsk): Subject | undefined {
@@ -89,7 +97,7 @@ function subjectOf(b: Board, a: SheetAsk): Subject | undefined {
     const s = m.sprints.find((x) => x.key === a.key);
     if (!s) return undefined;
     const cards = sprintCards(b, s.key);
-    const live = cards.filter((c) => c.live);
+    const live = cards.filter(moving);
     const p = programOf(b, cards.map((c) => c.key));
     // The sprint's own page reads what its Stop stops; the board's cards stand in where the page is not read.
     const f = m.plan?.key === s.key ? m.plan.sprint : undefined;
@@ -118,7 +126,7 @@ function subjectOf(b: Board, a: SheetAsk): Subject | undefined {
   if (a.on === 'epic') {
     const e = b.epics.find((x) => x.stream.key === a.key);
     if (!e) return undefined;
-    const live = e.run.filter((c) => c.live);
+    const live = e.run.filter(moving);
     const done = e.counts.shipped ?? 0;
     const swaps = epicsIn(b)
       .filter((x) => x.stream.key !== e.stream.key && x.group === 'ready')
@@ -144,9 +152,9 @@ function subjectOf(b: Board, a: SheetAsk): Subject | undefined {
   }
   const c = cardOf(b, a.key);
   if (!c) return undefined;
-  const live = c.live ? [c] : [];
+  const live = moving(c) ? [c] : [];
   const sprint = c.plan ? m.sprints.find((s) => s.key === c.plan) : undefined;
-  const near = (sprint ? sprintCards(b, sprint.key) : b.programs.flatMap((p) => Object.values(p.cards)).filter((x) => x.stream && x.stream === c.stream)).filter((x) => x.key !== c.key && !x.live && cardGroup(x, b.yours) === 'ready');
+  const near = (sprint ? sprintCards(b, sprint.key) : b.programs.flatMap((p) => Object.values(p.cards)).filter((x) => x.stream && x.stream === c.stream)).filter((x) => x.key !== c.key && !x.live && !starts(x) && cardGroup(x, b.yours) === 'ready');
   const p = programOf(b, [c.key]);
   return {
     key: c.key,

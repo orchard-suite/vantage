@@ -8,7 +8,7 @@
  * something, as plain words, never a pill. A critical card and a stuck
  * one stand out by their edge.
  */
-import { minutesText, QUIET_SHOWN, timeText, type ScheduleCard, type ScheduleLane, type ScheduleProgram } from '@vantage/layout/core';
+import { minutesText, QUIET_SHOWN, startingWords, timeText, type ScheduleCard, type ScheduleLane, type ScheduleProgram } from '@vantage/layout/core';
 import { h } from '../dom.ts';
 import { pickBox, type Picks } from './pick.ts';
 
@@ -116,7 +116,7 @@ export function laneHead(l: ScheduleLane, p: ScheduleProgram): HTMLElement {
   if (l.builder?.live) {
     const stuck = l.cards.some((k) => p.cards[k]?.live?.stuck);
     el.appendChild(h('span', `sc-who${stuck ? ' bad' : ''}`, `${l.builder.name} ${stuck ? 'looks stuck' : 'at work'}`));
-  }
+  } else if (l.starting) el.appendChild(h('span', 'sc-who', startingWords(l.starting)));
   if (l.cards.length) el.appendChild(h('span', 'sc-sum', `${l.cards.length} to build · likely ${minutesText(l.likely)}, late ${minutesText(l.late)}`));
   return el;
 }

@@ -279,7 +279,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(`took it off its person's Inbox: ${d.ask}`, [], { text: d.note });
         break;
       case 'told':
-        push(d.quiet ? 'carried the order' : 'told the conversation that wrote it what moved', [], { text: d.news });
+        push(d.again ? 'pressed Start' : d.quiet ? 'carried the order' : 'told the conversation that wrote it what moved', [], { text: d.news });
         break;
       case 'run-ended':
         push(`finished its try: ${RUN_ENDED[d.outcome]}`, [], { ...(d.summary ? { text: d.summary } : {}), ...(d.commits?.length || d.pulls?.length ? { proof: [...(d.commits ?? []), ...(d.pulls ?? [])] } : {}) });

@@ -18,12 +18,13 @@
  * A start in a running plan places the item first among the plan's work
  * no builder holds, and its order starts it. A start of anything else opens
  * an order for it alone. Either way the order is told what the person
- * said (order-lists.ts): started past its wait, or no longer paused. A
+ * said (order-lists.ts): started past its wait, no longer paused, or
+ * started again. A
  * person's abort pauses it in every open order that carries it. A start of
  * a running sprint is its Start again: every open item of it is no longer
  * paused (plan-stop.ts).
  */
-import { orderTitle } from '@vantage/layout';
+import { orderTitle, startingWords, type Starting } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -41,11 +42,12 @@ import { epicWork } from './epic-work.ts';
 import { buildersAtWork, buildersStanding } from './fuse.ts';
 import { fileOrder } from './order-file.ts';
 import { builderTakes, ORDER_ITEMS } from './order-items.ts';
-import { setList } from './order-lists.ts';
+import { sayAgain, setList } from './order-lists.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { fitLine, planFit } from './plan-fit.ts';
 import { workOutAgain } from './plan-graph.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
+import { startingOf } from './starting.ts';
 import { stateById } from './store.ts';
 import type { ItemState } from './state.ts';
 import { actorOf, put, repeat, type PutInput, type WriteAnswer } from './write.ts';
@@ -83,6 +85,8 @@ export interface StartAnswer {
   readonly warnings: readonly StartWarning[];
   /** A hard limit is full: the start queues first in line and starts the moment it lets go. Never a warning. */
   readonly queue?: { readonly why: string; readonly fixes: readonly StartFix[] };
+  /** Each start under way with no builder at it yet, by key: the item's own, or an epic's open parts'. */
+  readonly starting?: Readonly<Record<string, Starting>>;
   readonly limits: {
     readonly builders: { readonly at: number; readonly of?: number };
     /** The spend limit nearest its end, as "$412 of $1,500 this month"; none when no limit is set. */
@@ -120,6 +124,14 @@ export function spendOf(all: readonly Standing[]): StartAnswer['limits']['spend'
   return { line: `${text(near.spent)} of ${text(b.amount)} ${b.span === 'day' ? 'today' : `this ${b.span}`}`, reached: near.reached };
 }
 
+/** The starts under way on the item and on each open part under it, by key. */
+async function startsUnder(ctx: AppContext, p: Principal, s: Pick<ItemState, 'id' | 'key'>): Promise<Record<string, Starting>> {
+  const keys = new Map([[s.id, s.key], ...(await epicWork(ctx.db, s.id)).map((w) => [w.id, w.key] as const)]);
+  // Read where writes land: the page reads this right after its own start.
+  const all = await startingOf(ctx, ctx.db, p.orgId, [...keys.keys()]);
+  return Object.fromEntries([...all].map(([id, x]) => [keys.get(id)!, x.starting]));
+}
+
 /** What starting the item now would do: the warnings, each with its fixes, the two hard limits, and the start itself. */
 export async function startAnswer(ctx: AppContext, p: Principal, f: Found): Promise<StartAnswer> {
   const s = f.item;
@@ -128,11 +140,14 @@ export async function startAnswer(ctx: AppContext, p: Principal, f: Found): Prom
   const atWork = await buildersAtWork(db, p.orgId);
   const working = new Set(atWork.map((w) => w.key));
   const scope = (await maybe<{ scope: string | null }>(db, 'select coalesce(i.scope, w.scope) as scope from items i join workspaces w on w.id = i.workspace_id where i.id = $1', [s.id]))?.scope ?? null;
-  const [builders, spent] = await Promise.all([buildersStanding(db, p.orgId, scope), standings(db, p.orgId, [{ person: p.userId }, { house: true }])]);
+  const [builders, spent, begun] = await Promise.all([buildersStanding(db, p.orgId, scope), standings(db, p.orgId, [{ person: p.userId }, { house: true }]), startsUnder(ctx, p, s)]);
+  const own = begun[s.key];
   const spend = spendOf(spent);
   const go = { label: 'Start', call: startCall(s.key, false) };
-  const base = { item: s.key, limits: { builders: { at: builders.at, ...(builders.of !== undefined ? { of: builders.of } : {}) }, ...(spend ? { spend } : {}) }, ...(plan ? { plan: { key: plan.key, title: plan.title } } : {}) };
+  const base = { item: s.key, ...(Object.keys(begun).length ? { starting: begun } : {}), limits: { builders: { at: builders.at, ...(builders.of !== undefined ? { of: builders.of } : {}) }, ...(spend ? { spend } : {}) }, ...(plan ? { plan: { key: plan.key, title: plan.title } } : {}) };
   const closed = s.class === 'done' || s.class === 'parked';
+  // One on its way needs no second press: the answer says where it stands.
+  if (!closed && (own?.step === 'opening' || own?.step === 'asleep')) return { ...base, can: false, not: `${s.key} ${startingWords(own).replace(/^S/, 's').replace(/^starting/, 'is starting')}`, warnings: [], go };
   if (closed || working.has(s.key)) return { ...base, can: false, not: closed ? `${s.key} is ${s.class === 'done' ? 'done' : 'parked'}` : `${s.key} is at work now`, warnings: [], go };
 
   const warnings: StartWarning[] = [];
@@ -218,6 +233,7 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
       for (const o of orders) {
         await setList(tx, p.orgId, o, 'paused', { drop: [s.key] }, actor);
         if (past) await setList(tx, p.orgId, o, 'past', { add: [s.key] }, actor);
+        await sayAgain(tx, p.orgId, o, [s], actor);
       }
     });
   } else {
@@ -225,6 +241,17 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
     const work = await epicWork(ctx.db, s.id);
     const fresh = work.filter((w) => !w.carried);
     const epic = work.length > 0;
+    if (epic && !fresh.length) {
+      const failed = work.filter((w) => a.starting?.[w.key]?.step === 'failed');
+      if (failed.length) {
+        const parts = await ctx.db.query<{ id: string; key: string; title: string }>('select id, key, title from items where id = any($1::text[])', [failed.map((w) => w.id)]);
+        const by = await Promise.all(parts.map(async (x) => ({ x, orders: await ordersCarrying(ctx.db, p.orgId, x.id) })));
+        await itemTransaction(ctx.db, async (tx) => {
+          for (const { x, orders: its } of by) for (const o of its) await sayAgain(tx, p.orgId, o, [x], actor);
+        });
+        return { status: 'done', line: `${s.key} tries again the ${failed.length === 1 ? 'part that' : `${failed.length} parts that`} could not start`, key: s.key };
+      }
+    }
     if (epic && !fresh.length) return { status: 'unchanged', line: `unchanged: an order already carries every open part of ${s.key}`, key: s.key };
     await fileOrder(ctx, p, s.workspaceId, { title: orderTitle(s.title), scope: s.scope, labels: past ? { past: s.key } : {}, waits: [s.key] }, key ?? `start:${s.id}:${Date.now()}`);
     if (epic) {

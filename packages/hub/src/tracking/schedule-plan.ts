@@ -1,6 +1,6 @@
 /**
  * The Schedule's plan of one program (VAN-3166), worked out with no read:
- * each builder a lane, carrying an order's items in
+ * each builder a lane, at work or on its way, carrying an order's items in
  * the program's lineup (VAN-5055), each card as long as its size's
  * likely time from now; free slots for the room the program's limit
  * leaves, one held at the limit; the lines no builder carries in a tray; each
@@ -8,7 +8,7 @@
  * start for every open item, as the program's builders would take them in
  * order. schedule.ts reads the facts and calls it.
  */
-import { STUCK_QUIET, type ScheduleCard, type ScheduleLane, type ScheduleLine, type ScheduleProgram, type ScheduleShipped, type ScheduleShippedPart, type ScheduleStream, type ScheduleTime } from '@vantage/layout';
+import { STUCK_QUIET, type Starting, type ScheduleCard, type ScheduleLane, type ScheduleLine, type ScheduleProgram, type ScheduleShipped, type ScheduleShippedPart, type ScheduleStream, type ScheduleTime } from '@vantage/layout';
 import type { StateClass } from '@vantage/model';
 
 /** The fewest minutes a card at work still takes, so a card past its size keeps a face. */
@@ -45,6 +45,10 @@ export interface PlanItem {
   /** Someone holds it by hand. */
   readonly held: boolean;
   readonly time: ScheduleTime;
+  /** Where its start stands, while no builder holds it. */
+  readonly starting?: Starting;
+  /** The order that start is in, by id. */
+  readonly startedIn?: string;
   /** The sprint it is planned in, by key. */
   readonly plan?: string;
 }
@@ -155,6 +159,9 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   // Each builder at work is a lane (VAN-3172 point 1): the order it runs, planned or a walk-in. A builder with no order on file still shows: an order as planned work, one claimed item as a walk-in.
   const lanes: { lane: Omit<ScheduleLane, 'likely' | 'late'>; run?: PlanRun }[] = [];
   const carried = new Set<string>();
+  // An item whose builder is on its way is that builder's: no other lane of its order takes it.
+  const coming = leaves.filter((i) => i.starting?.step === 'opening');
+  for (const i of coming) carried.add(i.key);
   for (const r of input.runs.filter((x) => x.live && (x.claimed === undefined || byKey.has(x.claimed) || x.handout.some((k) => byKey.has(k)) || input.orders.some((o) => o.key === x.order)))) {
     const claimed = r.claimed ? byKey.get(r.claimed) : undefined;
     // A run works the order its `handout` runs as; else the order whose item it claims.
@@ -179,6 +186,12 @@ export function planProgram(input: PlanInput): ScheduleProgram {
     } else if (claimed) {
       lanes.push({ lane: { id: `run:${r.id}`, kind: 'walk-in', title: claimed.title, url: claimed.url, builder, cards: take([claimed.key]), done: [] }, run: r });
     }
+  }
+  // A builder on its way has its lane before it checks in, with no run to name yet.
+  for (const i of coming) {
+    if (i.starting?.step !== 'opening') continue;
+    const order = input.orders.find((o) => o.id === i.startedIn);
+    lanes.push({ lane: { id: `start:${i.key}`, kind: order ? 'order' : 'walk-in', ...(order ? { key: order.key, url: order.url, order: order.id } : { url: i.url }), title: order?.title ?? i.title, starting: i.starting, cards: [i.key], done: [] } });
   }
   // A walk-in counts against its own limit, never the cap (VAN-3172 point 4).
   const working = lanes.filter((l) => l.lane.kind !== 'walk-in').length;
@@ -222,9 +235,9 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   const laneRuns = new Set(placed.flatMap((l) => (l.id.startsWith('run:') ? [l.id.slice(4)] : [])));
 
   // Every other open item starts as the program's builders free up, in order, after what it waits on.
-  const slots = placed.filter((l) => l.builder?.live).map((l) => l.likely);
+  const slots = placed.filter((l) => l.builder?.live || l.starting).map((l) => l.likely);
   if (!slots.length) slots.push(0);
-  const slotsLate = placed.filter((l) => l.builder?.live).map((l) => l.late);
+  const slotsLate = placed.filter((l) => l.builder?.live || l.starting).map((l) => l.late);
   if (!slotsLate.length) slotsLate.push(0);
   for (const i of leaves) {
     if (inLane.has(i.key)) continue;
@@ -268,6 +281,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
       ...(says.length ? { says } : {}),
       ...(inLane.has(i.key) ? { lane: inLane.get(i.key)! } : {}),
       ...(l ? { live: l } : (i.held || i.claimRun) ? { held: true as const } : {}),
+      ...(i.starting ? { starting: i.starting } : {}),
       ...(i.plan ? { plan: i.plan } : {}),
     };
   };
@@ -283,7 +297,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
     tray: trayOf(leaves, stream, byKey, inLane, rank),
     streams: streamsIn(leaves, stream, byKey, placed, input),
     shipped: input.done.filter((d) => !d.run || !laneRuns.has(d.run)).map(shipped),
-    folded: !placed.some((l) => l.builder?.live),
+    folded: !placed.some((l) => l.builder?.live || l.starting),
     order: leaves.slice(0, PROGRAM_ITEMS).map((i) => i.key),
     cards,
     more: Math.max(0, leaves.length - PROGRAM_ITEMS),

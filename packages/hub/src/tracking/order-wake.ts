@@ -30,6 +30,7 @@ import type { ItemState } from './state.ts';
 import { append, HUB } from './store.ts';
 import { isWalkIn } from './walk-in.ts';
 import { folds, noteWake } from './wake-outcome.ts';
+import type { ProgramFacts } from '../program/facts.ts';
 import { WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
 
 /** The standing conversation that hears an order no conversation wrote; none for any other order, or where its person named none. */
@@ -91,4 +92,16 @@ export async function wakeSession(ctx: AppContext, tx: Db, s: ItemState, name: (
   const woke = await append(tx, { orgId: s.orgId, itemId: s.id, before: s, data: { type: 'woke', run: runId, agentId: run.agent_id, userId: run.user_id, session, ...(run.seat ? { seat: run.seat } : {}), until }, actor: HUB, key: undefined, answer: standing ? `${s.key}: its news woke the conversation that stands for its program` : `${s.key}: its news woke the session that wrote it`, named: name });
   await noteWake(tx, { orgId: s.orgId, itemId: s.id, key: s.key, run: runId, userId: run.user_id, seat: run.seat ?? undefined, until });
   return woke;
+}
+
+/** What a program holds once an order closes: its next item, and each open item no initiative reaches; or that it holds nothing. */
+export function aheadLines(a: Pick<ProgramFacts, 'goal' | 'stray'>): string[] {
+  const out: string[] = [];
+  if (a.goal) out.push(`${a.goal.key} (${a.goal.title}) is the roadmap's next item.`);
+  if (a.stray.total) {
+    const more = a.stray.total - a.stray.rows.length;
+    out.push(`${a.stray.total === 1 ? 'One open item sits' : `${a.stray.total} open items sit`} off the roadmap, where no epic reaches: ${a.stray.rows.map((r) => `${r.key} (${r.title})`).join(', ')}${more > 0 ? `, and ${more} more` : ''}. Sort each under an epic, close it, or name it as your person's to do.`);
+  }
+  if (!out.length) out.push('The roadmap holds no open item, and no open work sits off it.');
+  return out;
 }

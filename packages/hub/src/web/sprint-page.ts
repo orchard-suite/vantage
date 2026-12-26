@@ -8,7 +8,8 @@
  * questions are measured (plan-fit.ts), never guessed, and say so until
  * they can be.
  */
-import { minutesText } from '@vantage/layout';
+import { minutesText, type Starting } from '@vantage/layout';
+import { startRow } from '@vantage/layout/groups';
 import type { WorkGroup } from '@vantage/render';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -23,6 +24,7 @@ import { asksOf, waitingOnMe } from '../tracking/mine.ts';
 import { questionFor } from '../tracking/questions.ts';
 import type { Question } from '../tracking/state.ts';
 import { listOf } from '../tracking/order-lists.ts';
+import { startingOf, type ItemStart } from '../tracking/starting.ts';
 import { NOT_BUILDERS } from '../tracking/order-items.ts';
 import { OPEN_ORDER } from '../tracking/order-measures.ts';
 import { timeSetting } from '../time/settings.ts';
@@ -40,8 +42,10 @@ export interface SprintRow extends PlanRow {
   /** The epic it is a part of, by name. */
   readonly epic?: string;
   readonly note?: string;
-  /** Answer and Open go to the item's page; Start starts it (tracking/start.ts). */
-  readonly act?: 'answer' | 'open' | 'start';
+  /** Answer and Open go to the item's page; Start starts it (tracking/start.ts); Stop ends a start whose builder has not come. */
+  readonly act?: 'answer' | 'open' | 'start' | 'stop';
+  /** Its builder is on its way, or its start waits or failed: its line says so, in the words every page uses. */
+  readonly starting?: Starting;
 }
 
 export interface SprintHead {
@@ -135,13 +139,15 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   // Needs you is the reader's own move, by the one fold that says who moves next: the same the Inbox and Orchestrate read.
   const mine = state === 'closed' ? undefined : await waitingOnMe(ctx, p, YOURS_MAX);
   const yours = new Set(mine ? asksOf(mine) : []);
-  const extra = await ctx.dbRead.query<{ key: string; questions: Question[]; claimed: string | null; epic: string | null }>(
-    `select i.key, i.questions, (select e.title from items e where e.id = i.parent_id) as epic,
+  const extra = await ctx.dbRead.query<{ id: string; key: string; questions: Question[]; claimed: string | null; epic: string | null }>(
+    `select i.id, i.key, i.questions, (select e.title from items e where e.id = i.parent_id) as epic,
             (select max(e.at)::text from item_events e where e.type = 'claimed' and e.item_id = i.id) as claimed
        from items i where i.org_id = $1 and i.key = any($2::text[])`,
     [p.orgId, keys],
   );
   const by = new Map(extra.map((x) => [x.key, x]));
+  const begun = state === 'running' ? await startingOf(ctx, ctx.dbRead, p.orgId, extra.map((x) => x.id)) : new Map<string, ItemStart>();
+  const starts = new Map(extra.flatMap((x) => (begun.has(x.id) ? [[x.key, begun.get(x.id)!] as const] : [])));
   const frees = new Map<string, string[]>();
   for (const s of src) for (const w of s.row.waits ?? []) if (!w.outside) frees.set(w.name, [...(frees.get(w.name) ?? []), s.row.title]);
   const now = Date.now();
@@ -157,6 +163,11 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
     if (s.class === 'parked') continue;
     if (s.class === 'done') {
       rows.push({ ...r, group: 'shipped' });
+      continue;
+    }
+    const start = own ? undefined : starts.get(s.row.key)?.starting;
+    if (start) {
+      rows.push({ ...r, ...startRow(start, waits.length > 0), starting: start });
       continue;
     }
     const stand = own ? undefined : stands.get(r.key);
@@ -204,7 +215,7 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
     if (q !== undefined) forecast.push(q ? `likely to ask you ${q}${state === 'running' ? ' more' : ''} ${q === 1 ? 'question' : 'questions'}` : 'no questions likely');
   }
   const open = rows.filter((r) => r.group !== 'shipped');
-  const pausable = open.filter((r) => r.act === 'start' || r.group === 'building');
+  const pausable = open.filter((r) => r.act === 'start' || r.act === 'stop' || r.group === 'building');
   const stopped = state === 'running' && counts.building === 0 && pausable.length > 0 && pausable.every((r) => paused.has(r.key));
   const swaps = state === 'closed' ? [] : await ctx.dbRead.query<{ key: string; title: string }>(
     `select i.key, i.title from items i where i.kind_id = $1 and i.workspace_id = $2 and i.id <> $3 and i.class = 'not-started' order by i.labels ->> 'start' nulls last, i.created_at limit 6`,

@@ -8563,7 +8563,15 @@ holds work or plans already gets none.
   `details.start`; the person's `"start": "anyway"` starts it past them,
   and the order remembers it under `past`. Only the two limits hold a
   start, and never as a warning: past one it waits first in line
-  (`queue`) and starts the moment that lifts. An agent working by
+  (`queue`) and starts the moment that lifts. While no
+  builder holds a started item, `start.starting` says where each start
+  stands, by key: `opening` (its builder is on its way, `on` its
+  machine), `line` (a limit is full, with its `place`), `asleep` (its
+  machine is away), or `failed`, with `why`. A page says it as Starting
+  on laptop-1, Starts when a builder is free, first in line, Starts
+  when laptop-1 is awake, or Could not start. A second start of one that
+  opens or sleeps changes nothing, one of an item in line puts it first,
+  and one that failed tries again. An agent working by
   itself never starts anyway: the hub answers 403
   `AGENT_STARTS_NO_WAIT`. Say what you would start, and why, in a note.
 - A plan's page draws that graph. Each open row says it starts at
@@ -8670,7 +8678,9 @@ it.
   its person on that item, with how each run ended, and holds that item
   alone: the order's other free items start and go on. Their answer is
   `Try it again`, which starts it, or `Let it go`, which takes the item
-  off the order and leaves it open (VAN-5041). An item's question makes
+  off the order and leaves it open (VAN-5041). An item whose builder
+  could not open is said with why and waits for its person: it starts
+  again when they press Start. An item's question makes
   the order the person's move. When the last item closes, the order is
   done.
 - Each step the hub takes is a line in the order's history (a `told`
@@ -10276,9 +10286,11 @@ its counts, so one press zooms out. Every piece of work stands in one
 of five groups, each with its own color, and each line counts them:
 
 - **You**: it waits on the reader, to answer, approve, or do.
-- **Building**: a builder or a person is on it now.
+- **Building**: a builder or a person is on it now, or its builder is
+  on its way.
 - **Ready**: nothing is in its way, and nobody is on it.
-- **Waiting**: it waits on other work, and says which.
+- **Waiting**: it waits on other work, and says which, or its start
+  waits for room or for its machine.
 - **Shipped**: it is done.
 
 An epic, a sprint, or an item says in a few words where it stands and

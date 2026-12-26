@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react';
 import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
 import type { ZoomFold } from '../../../hub/src/web/orchestrate-zoom.ts';
 import { GROUP_WORD, GROUPS, waitedBy, type Group } from '@vantage/layout/groups';
-import { allCounts, byLineup, cardOf, daysOf, draftsOf, epicsIn, hrefTo, laneCounts, partNote, runningOf, sprintCountsOf, sprintsOf, sprintWords, total, waitedOnBy, type Board, type Counts } from './orchestrate-model.ts';
+import { allCounts, byLineup, cardOf, daysOf, draftsOf, epicsIn, hrefTo, laneCounts, partNote, runningOf, starts, sprintCountsOf, sprintsOf, sprintWords, total, waitedOnBy, type Board, type Counts } from './orchestrate-model.ts';
 import { EpicLine, freesOf, Grp, Lv, PartGroups, waitNames } from './orchestrate-lines.tsx';
 import { AfterPick, FirstBtn, SheetBtn, SprintPick, StartBtn, StartSprintBtn, useSheet } from './orchestrate-acts.tsx';
 import { SprintZoom } from './sprint-zoom.tsx';
@@ -349,7 +349,7 @@ export function ZoomItem({ b }: { readonly b: Board }) {
   const c = cardOf(b, it.key);
   const n = c ? partNote(b, c) : undefined;
   const sprint = c?.plan ? m.sprints.find((s) => s.key === c.plan) : undefined;
-  const started = c?.class === 'in-progress' || !!c?.live || !!c?.held;
+  const started = c?.starting ? starts(c) : c?.class === 'in-progress' || !!c?.live || !!c?.held;
   const lineup = (m.lineup?.keys ?? []).map((k) => ({ key: k, name: b.epics.find((e) => e.stream.key === k)?.stream.title ?? cardOf(b, k)?.title ?? k }));
   return (
     <>

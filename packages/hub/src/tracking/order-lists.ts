@@ -33,3 +33,12 @@ export async function setList(tx: Db, orgId: string, orderId: string, list: Orde
   const members = await membersOf(tx, orgId, kind.definition);
   await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'changed', labels: { [list]: next || null } }, actor, key: undefined, answer: `${s.key}: ${list} ${next || 'none'}`, named: (x) => namedBy(kind.definition, x, members) });
 }
+
+/** Says on an order that a person pressed Start on items it carries, in the transaction given: its check starts each as new, whatever became of the start before (order-check.ts). */
+export async function sayAgain(tx: Db, orgId: string, orderId: string, items: readonly Pick<ItemState, 'id' | 'key' | 'title'>[], actor: Actor): Promise<void> {
+  const s = await stateById(tx, orderId, true);
+  const kind = s && (await kindById(tx, s.kindId));
+  if (!s || !kind || !items.length) return;
+  const members = await membersOf(tx, orgId, kind.definition);
+  await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'told', news: `Start pressed on ${items.map((i) => `${i.key} (${i.title})`).join(', ')}.`, quiet: true, again: items.map((i) => i.id) }, actor, key: undefined, answer: `${s.key}: start pressed`, named: (x) => namedBy(kind.definition, x, members) });
+}

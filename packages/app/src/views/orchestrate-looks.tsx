@@ -10,7 +10,7 @@ import type { ScheduleCard, ScheduleProgram } from '@vantage/layout';
 import type { FloorView } from '../../../hub/src/web/floor-page.ts';
 import { get } from '../lib/api.ts';
 import { BuildersToday } from './floor.tsx';
-import { cardGroup, type Group } from '@vantage/layout/groups';
+import { cardGroup, manned, startingWords, type Group } from '@vantage/layout/groups';
 import { byLineup, epicsIn, minutesText, nameOf, sprintCards, type Board } from './orchestrate-model.ts';
 import { StartBtn } from './orchestrate-acts.tsx';
 
@@ -18,7 +18,7 @@ const color = (g: Group): string => `var(--group-${g})`;
 
 function Card({ b, c, next }: { readonly b: Board; readonly c: ScheduleCard; readonly next?: boolean }) {
   const g = cardGroup(c, b.yours);
-  const sub = c.live ? (c.live.stuck ? `quiet ${minutesText(c.live.quiet)}, past its size` : `likely ${minutesText(Math.max(0, c.end - c.start))}`) : c.held ? 'taken, nobody at work now' : g === 'waiting' && c.waitsOn[0] ? `after ${nameOf(b, c.waitsOn[0])}` : g === 'you' ? 'waits on you' : next ? 'next' : '';
+  const sub = c.live ? (c.live.stuck ? `quiet ${minutesText(c.live.quiet)}, past its size` : `likely ${minutesText(Math.max(0, c.end - c.start))}`) : c.starting?.step === 'opening' ? 'starting' : c.starting ? startingWords(c.starting).replace(/^./, (x) => x.toLowerCase()) : c.held ? 'taken, nobody at work now' : g === 'waiting' && c.waitsOn[0] ? `after ${nameOf(b, c.waitsOn[0])}` : g === 'you' ? 'waits on you' : next ? 'next' : '';
   return (
     <a className="oz-card" style={{ '--c': color(g) } as React.CSSProperties} href={c.url ?? '#'}>
       {c.short ?? c.title}
@@ -29,8 +29,8 @@ function Card({ b, c, next }: { readonly b: Board; readonly c: ScheduleCard; rea
 
 /** The two limits of a program, as now of most. */
 function Lims({ p }: { readonly p: ScheduleProgram }) {
-  const planned = p.lanes.filter((l) => l.kind === 'order' && l.builder).length;
-  const walk = p.lanes.filter((l) => l.kind === 'walk-in' && l.builder).length;
+  const planned = p.lanes.filter((l) => l.kind === 'order' && manned(l)).length;
+  const walk = p.lanes.filter((l) => l.kind === 'walk-in' && manned(l)).length;
   return (
     <span className="oz-lims">
       {p.cap !== undefined ? (
@@ -55,7 +55,7 @@ function Lims({ p }: { readonly p: ScheduleProgram }) {
 
 function Lanes({ b, p, only }: { readonly b: Board; readonly p: ScheduleProgram; readonly only?: ReadonlySet<string> }) {
   const lanes = p.lanes.filter((l) => l.kind === 'free' || !only || l.cards.some((k) => only.has(k)));
-  const ready = p.order.map((k) => p.cards[k]).find((c): c is ScheduleCard => !!c && !c.live && !c.held && cardGroup(c, b.yours) === 'ready' && (!only || only.has(c.key)));
+  const ready = p.order.map((k) => p.cards[k]).find((c): c is ScheduleCard => !!c && !c.live && !c.held && !c.starting && cardGroup(c, b.yours) === 'ready' && (!only || only.has(c.key)));
   return (
     <>
       {lanes.map((l) =>
@@ -70,7 +70,7 @@ function Lanes({ b, p, only }: { readonly b: Board; readonly p: ScheduleProgram;
           </div>
         ) : (
           <div className="oz-lane" key={l.id}>
-            <span className="who">{l.builder?.name ?? l.title}</span>
+            <span className="who">{l.builder?.name ?? (l.starting ? startingWords(l.starting) : l.title)}</span>
             <span className="ds">{l.done.length} today</span>
             <span className="cards">
               {l.cards
@@ -96,7 +96,7 @@ export function BuildersLook({ b }: { readonly b: Board }) {
     const s = m.sprints.find((x) => x.key === m.sprint);
     const only = new Set(sprintCards(b, m.sprint).map((c) => c.key));
     const p = progs.find((x) => x.lanes.some((l) => l.cards.some((k) => only.has(k)))) ?? progs[0];
-    const busy = p ? p.lanes.filter((l) => l.builder && l.cards.some((k) => only.has(k))).length : 0;
+    const busy = p ? p.lanes.filter((l) => manned(l) && l.cards.some((k) => only.has(k))).length : 0;
     return (
       <section className="oz-grp" style={{ '--c': color('building') } as React.CSSProperties}>
         <h3>
@@ -108,7 +108,7 @@ export function BuildersLook({ b }: { readonly b: Board }) {
       </section>
     );
   }
-  const live = progs.filter((p) => p.lanes.some((l) => l.builder));
+  const live = progs.filter((p) => p.lanes.some(manned));
   if (!live.length)
     return (
       <section className="oz-grp" style={{ '--c': 'var(--ink2)' } as React.CSSProperties}>
@@ -133,7 +133,7 @@ export function BuildersLook({ b }: { readonly b: Board }) {
   return (
     <>
       {progs.map((p) => {
-        const busy = p.lanes.filter((l) => l.builder).length;
+        const busy = p.lanes.filter(manned).length;
         return (
           <section key={p.id} className="oz-grp" style={{ '--c': 'var(--ink2)' } as React.CSSProperties}>
             <h3>

@@ -42,6 +42,27 @@ export interface ScheduleLive {
   readonly waits?: boolean;
 }
 
+/**
+ * Where a start stands before its builder takes the item: opening on its
+ * machine, in line behind a full limit, waiting for its machine to wake,
+ * or failed, with why. It is gone once a builder holds the item.
+ */
+export type Starting =
+  | { readonly step: 'opening'; /** The machine it opens on, once one is known. */ readonly on?: string }
+  | { readonly step: 'line'; /** The limit that is full: builders at once, or spend. */ readonly why: 'builders' | 'spend'; /** Its place in that line, from 1. */ readonly place: number }
+  | { readonly step: 'asleep'; readonly on: string }
+  | { readonly step: 'failed'; readonly why: string };
+
+const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+
+/** What a start says of itself, in the same words on every page. */
+export function startingWords(s: Starting): string {
+  if (s.step === 'opening') return s.on ? `Starting on ${s.on}` : 'Starting';
+  if (s.step === 'asleep') return `Starts when ${s.on} is awake`;
+  if (s.step === 'failed') return `Could not start: ${s.why}`;
+  return `Starts when ${s.why === 'spend' ? 'spend allows' : 'a builder is free'}, ${PLACES[s.place - 1] ?? `number ${s.place}`} in line`;
+}
+
 /** One open item as a card on the schedule and a row in Ranked. */
 export interface ScheduleCard {
   readonly key: string;
@@ -77,6 +98,8 @@ export interface ScheduleCard {
   readonly live?: ScheduleLive;
   /** A person or a run holds it, with no builder at work on it here. */
   readonly held?: true;
+  /** It was started, and no builder holds it yet. */
+  readonly starting?: Starting;
   /** The sprint it is planned in, by key: its own plan, or the plan of the item it is a part of (VAN-3131). */
   readonly plan?: string;
 }
@@ -110,6 +133,8 @@ export interface ScheduleLane {
   readonly title: string;
   readonly url?: string;
   readonly builder?: ScheduleBuilder;
+  /** Its builder is on its way: it counts as one, and has no run yet. */
+  readonly starting?: Extract<Starting, { step: 'opening' }>;
   /** Its cards, by key, in the order they run. */
   readonly cards: readonly string[];
   /** What it shipped today. */
@@ -259,10 +284,13 @@ export function scheduleSpan(programs: readonly ScheduleProgram[]): number {
   return Math.max(SCHEDULE_HOURS * HOUR, Math.ceil((late + SPAN_ROOM) / HOUR) * HOUR);
 }
 
-/** The builders at work in the programs shown (one program, or every one), each counted once, and how many look stuck. */
+/** Whether a builder holds the lane, or is on its way to it. */
+export const manned = (l: Pick<ScheduleLane, 'builder' | 'starting'>): boolean => l.builder !== undefined || l.starting !== undefined;
+
+/** The builders at work or on their way in the programs shown (one program, or every one), each counted once, and how many look stuck. */
 export function builderCount(d: ScheduleData, program?: string): { readonly working: number; readonly stuck: number } {
   const shown = d.programs.filter((p) => !program || p.id === program);
-  const runs = new Set(shown.flatMap((p) => p.lanes.flatMap((l) => (l.builder?.live ? [l.builder.run] : []))));
+  const runs = new Set(shown.flatMap((p) => p.lanes.flatMap((l) => (l.builder?.live ? [l.builder.run] : l.starting ? [l.id] : []))));
   const stuck = new Set(shown.flatMap((p) => Object.values(p.cards).filter((c) => c.live?.stuck).map((c) => c.key)));
   return { working: runs.size, stuck: stuck.size };
 }

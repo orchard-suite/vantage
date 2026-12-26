@@ -2,16 +2,18 @@
  * The five groups (VAN-0032): where each open part of a schedule stands for
  * its reader, and where an epic, a sprint, or a program stands from its
  * parts. Needs you is the reader's own move: an answer, a review, an
- * approval, a ruling, an apply. Building is a builder at it, or a person
- * holding it. Waiting is other open work, or another person's answer, in
- * its way. Ready is the rest, paused work included. Shipped is what the hub
+ * approval, a ruling, an apply. Building is a builder at it or on its way,
+ * or a person holding it. Waiting is other open work, or another person's
+ * answer, in its way, or a start that waits for a builder, for spend, or for
+ * its machine. Ready is the rest, paused work and a start that failed
+ * included. Shipped is what the hub
  * counts as finished; a schedule holds only open work, so it is never
  * counted here.
  */
 import { runOf, standingOf, workLeft, type Standing } from './initiatives.ts';
-import type { ScheduleCard, ScheduleData, ScheduleProgram, ScheduleStream } from './schedule.ts';
+import { startingWords, type ScheduleCard, type ScheduleData, type ScheduleProgram, type ScheduleStream, type Starting } from './schedule.ts';
 
-export { minutesText } from './schedule.ts';
+export { manned, minutesText, startingWords } from './schedule.ts';
 export { waitsOutside, waitedBy, type Crossing } from './initiatives.ts';
 
 export const GROUPS = ['you', 'building', 'ready', 'waiting', 'shipped'] as const;
@@ -29,8 +31,16 @@ export const NO_COUNTS: Counts = { you: 0, building: 0, ready: 0, waiting: 0 };
 /** The keys whose next move is the reader's. A builder that looks stuck is the reader's to look at, never a gate of the item's. */
 export const yourKeys = (d: ScheduleData): ReadonlySet<string> => new Set(d.moves.filter((m) => m.act !== 'nudge').map((m) => m.key));
 
+/** A start with no builder at it yet, as a row of any list says it: its group, its line, and the one act on it. */
+export function startRow(s: Starting, waits: boolean): { readonly group: 'building' | 'waiting' | 'ready'; readonly note: string; readonly act: 'stop' | 'start' } {
+  const failed = s.step === 'failed';
+  return { group: s.step === 'opening' ? 'building' : !failed || waits ? 'waiting' : 'ready', note: startingWords(s), act: failed ? 'start' : 'stop' };
+}
+
 /** Where one open part stands for its reader. */
 export function cardGroup(c: ScheduleCard, yours: ReadonlySet<string>): OpenGroup {
+  // A start already pressed is no longer the reader's to press, whatever the item waited on before it.
+  if (c.starting) return startRow(c.starting, c.waitsOn.length > 0).group;
   if (yours.has(c.key)) return 'you';
   if (c.live || c.held) return 'building';
   if (c.waitsOn.length || c.says?.includes('asks a question')) return 'waiting';

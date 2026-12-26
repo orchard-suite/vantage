@@ -104,9 +104,9 @@ export interface Standing {
   readonly tone: 'ok' | 'warn' | 'bad' | 'quiet';
 }
 
-/** Moving while a builder or a person is on a part or on the initiative itself; paused when one was started and rests; blocked when the first part waits on something outside or asks a question; else not started. */
+/** Moving while a builder or a person is on a part, or a builder is on its way to one, or on the initiative itself; paused when one was started and rests; blocked when the first part waits on something outside or asks a question; else not started. */
 export function standingOf(run: readonly ScheduleCard[], own?: Pick<ScheduleStream, 'held' | 'started'>): Standing {
-  if (own?.held || run.some((c) => c.live || c.held)) return { word: 'Moving', tone: 'ok' };
+  if (own?.held || run.some((c) => c.live || c.held || c.starting?.step === 'opening')) return { word: 'Moving', tone: 'ok' };
   if (own?.started || run.some((c) => c.class === 'in-progress')) return { word: 'Paused', tone: 'warn' };
   const first = run[0];
   const inside = new Set(run.map((c) => c.key));
