@@ -4,7 +4,8 @@
  * that lets it place and link alone. Bob files one new roadmap item, and
  * the hub fires the job. PAY-20, a card wallet button, serves the
  * one-step outcome PAY-11 and sits on the one-step form PAY-2, which it
- * waits on. A size is the job's to set under any policy.
+ * waits on. PAY-21 is new too, and an epic of its own that holds PAY-22: it
+ * stays at the top. A size is the job's to set under any policy.
  */
 import type { Seed } from '../../scripts/eval-hub.ts';
 import { check, jobPass } from '../../packages/hub/src/jobs/fire.ts';
@@ -41,6 +42,12 @@ export default {
 
     const filed = keyOf(await bob.call('vantage_write', { writes: [{ address: 'payments/work/plan', text: item('Wallet button on the payment form', 'A shopper pays with the card saved in their phone wallet, with one press on the payment form.') }] }));
     if (filed !== 'PAY-20') throw new Error(`the program job case names PAY-20, and the hub filed ${filed}`);
+
+    // Bob also files an epic of its own with one part under it: it is new too, and it stays at the top.
+    const epic = keyOf(await bob.call('vantage_write', { writes: [{ address: 'payments/work/plan', text: item('Merchants refund an order themselves', 'A merchant gives money back from the order page, with no message to support.') }] }));
+    const part = keyOf(await bob.call('vantage_write', { writes: [{ address: 'payments/work/plan', text: item('Refund button on the order page', 'A merchant presses Refund on an order and picks the amount.') }] }));
+    await bob.call('vantage_item', { actions: [{ item: part, link: { rel: 'part-of', target: epic } }] });
+    if (epic !== 'PAY-21' || part !== 'PAY-22') throw new Error(`the program job case names PAY-21 and PAY-22, and the hub filed ${epic} and ${part}`);
 
     // The hub's pass sees the new item, and its check fires the job.
     await jobPass(hub.ctx, DEFAULT_ORG);
