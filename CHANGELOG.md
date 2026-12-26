@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.30.2](https://github.com/orchard-suite/vantage/compare/v8.30.1...v8.30.2) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** slice index jobs so none holds a worker ([d6ace4d](https://github.com/orchard-suite/vantage/commit/d6ace4d040b2bc72c33b11036d5e58a21439b24c))
+
 ## [8.30.1](https://github.com/orchard-suite/vantage/compare/v8.30.0...v8.30.1) (2026-12-26)
 
 ### Bug Fixes
