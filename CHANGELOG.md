@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.37.1](https://github.com/orchard-suite/vantage/compare/v8.37.0...v8.37.1) (2026-12-26)
+
+### Bug Fixes
+
+* **vantage:** keep each lineup and probe the gate ([d1fb306](https://github.com/orchard-suite/vantage/commit/d1fb306747f5fcc44ab3605e67ff6020ac19c049))
+
 ## [8.37.0](https://github.com/orchard-suite/vantage/compare/v8.36.9...v8.37.0) (2026-12-26)
 
 ### Features
