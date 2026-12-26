@@ -16,7 +16,8 @@ import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere, type Reach } from './access.ts';
 import { scopeRows } from '../scopes/repo.ts';
 import { spaces as heldSpaces } from '../shared/facts.ts';
-import { underSql } from './item-facts.ts';
+import { KEPT, underSql } from './item-facts.ts';
+import type { Part } from './item-parts.ts';
 
 /** The keys an item matches, each beside the scope it then counts under. */
 export interface ScopeSet {
@@ -131,8 +132,17 @@ export interface SetRead {
   readonly orgId: string;
   readonly reach: Reach;
   readonly set: ScopeSet;
-  /** The organization and what the caller may see, over `i`. */
+  /** The parts are kept (item-parts.ts): a part reads its candidates by index. Until they are, it reads every item of the set. */
+  readonly kept: boolean;
+  /** The organization, what the caller may see, and the set's items, over `i`. */
   readonly sql: string;
+  /**
+   * The items of the set, or of one part's candidates in it, with their
+   * kinds and the scope each counts under (`i`, `k`, `tops.top`), and the
+   * condition that keeps the caller's: `<from> where <condition>`. A query
+   * adds its part's exact condition after it.
+   */
+  readonly items: (part?: Part) => string;
   /** The organization, the set's map and homes (`SET_JOIN`), the visibility's, then the scopes and programs the item facts narrow to. */
   readonly params: readonly unknown[];
   /** The next free parameter. */
@@ -145,13 +155,18 @@ export function setRead(ctx: AppContext, p: Principal, scopes: readonly string[]
 
 /** A read of several scope reads as one caller, each under its label. */
 export async function setReadOf(ctx: AppContext, p: Principal, reads: readonly ScopeRead[]): Promise<SetRead> {
-  const [reach, set] = await Promise.all([reachOf(ctx, p), scopeSetOf(ctx.dbRead, p.orgId, reads)]);
+  const [reach, set, kept] = await Promise.all([reachOf(ctx, p), scopeSetOf(ctx.dbRead, p.orgId, reads), ctx.dbRead.query<{ kept: boolean }>(`select ${KEPT} as kept`)]);
   const vis = visibleWhere(reach, 4);
   const at = 4 + vis.params.length;
-  const facts = underSql('$1', `$${at}::text[]`, `$${at + 1}::text[]`);
   const homes = [...new Set(Object.values(set.homes).flat())];
   const programs = [...new Set(reads.map((r) => r.scope))];
-  return { orgId: p.orgId, reach, set, sql: `i.org_id = $1 and ${vis.sql} and ${facts}`, params: [p.orgId, JSON.stringify(set.map), JSON.stringify(set.homes), ...vis.params, homes, programs], next: at + 2 };
+  const sql = `i.org_id = $1 and ${vis.sql} and ${underSql('$1', `$${at}::text[]`, `$${at + 1}::text[]`)}`;
+  const isKept = kept[0]?.kept === true;
+  const items = (part?: Part): string =>
+    part && isKept
+      ? `item_parts ip join items i on i.id = ip.item_id ${SET_JOIN} join item_kinds k on k.id = i.kind_id where ip.org_id = $1 and ip.part = '${part}' and (ip.scope = any($${at}::text[]) or ip.program = any($${at + 1}::text[])) and i.org_id = $1 and ${vis.sql}`
+      : `${SET_ITEMS} where ${sql}`;
+  return { orgId: p.orgId, reach, set, kept: isKept, sql, items, params: [p.orgId, JSON.stringify(set.map), JSON.stringify(set.homes), ...vis.params, homes, programs], next: at + 2 };
 }
 
 export interface SetPage<T> {
@@ -161,11 +176,12 @@ export interface SetPage<T> {
 
 /**
  * One page of each scope's items that meet `cond`, in `order`, and how
- * many meet it, in one statement. `head` is a `with` the condition reads.
+ * many meet it, in one statement, from `part`'s candidates when it names
+ * one. `head` is a `with` the condition reads.
  */
-export async function pagesIn<T extends object>(db: Db, r: SetRead, q: { readonly cond: string; readonly order: string; readonly select: string; readonly limit: number; readonly extra?: readonly unknown[]; readonly head?: string }): Promise<Map<string, SetPage<T>>> {
+export async function pagesIn<T extends object>(db: Db, r: SetRead, q: { readonly cond: string; readonly order: string; readonly select: string; readonly limit: number; readonly part?: Part; readonly extra?: readonly unknown[]; readonly head?: string }): Promise<Map<string, SetPage<T>>> {
   const rows = await db.query<T & { top_: string; total_: number }>(
-    `${q.head ?? ''} select * from (select tops.top as top_, ${q.select}, count(*) over (partition by tops.top)::int as total_, row_number() over (partition by tops.top order by ${q.order}) as n_ from ${SET_ITEMS} where ${r.sql} and ${q.cond}) x where n_ <= ${q.limit} order by top_, n_`,
+    `${q.head ?? ''} select * from (select tops.top as top_, ${q.select}, count(*) over (partition by tops.top)::int as total_, row_number() over (partition by tops.top order by ${q.order}) as n_ from ${r.items(q.part)} and ${q.cond}) x where n_ <= ${q.limit} order by top_, n_`,
     [...r.params, ...(q.extra ?? [])],
   );
   const out = new Map<string, { rows: T[]; total: number }>(r.set.scopes.map((s) => [s, { rows: [], total: 0 }]));

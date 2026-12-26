@@ -92,6 +92,7 @@ export async function openInsights(ctx: AppContext, p: Principal, scope: string,
 /** Each scope's open insights, as `openInsights` reads one. */
 export async function openInsightsIn(ctx: AppContext, r: SetRead, limit = 20): Promise<Map<string, SetPage<InsightRow>>> {
   const pages = await pagesIn<{ key: string; title: string; severity: string | null; detector: string | null; created_at: Date }>(ctx.dbRead, r, {
+    part: 'insight',
     cond: "k.root = 'insight' and i.class = 'not-started'",
     order: `${SEVERITY}, i.created_at, i.key`,
     select: "i.key, i.title, i.labels ->> 'severity' as severity, i.labels ->> 'detector' as detector, i.created_at",
