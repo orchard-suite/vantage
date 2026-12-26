@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.36.0](https://github.com/orchard-suite/vantage/compare/v8.35.2...v8.36.0) (2026-12-26)
+
+### Features
+
+* **vantage:** read a team with no roadmap plainly ([ca0cb2d](https://github.com/orchard-suite/vantage/commit/ca0cb2d4cbfa6fc0c577696873f0fbe9117d1ef0))
+
+### Bug Fixes
+
+* **vantage:** measure a slow test file again ([7b842cb](https://github.com/orchard-suite/vantage/commit/7b842cbe6ea7bf57104e38c5e94b27320a44087c))
+* **vantage:** let the budget witness outlast load ([a51746e](https://github.com/orchard-suite/vantage/commit/a51746e21e87c65e33cc1d0380fdb33d345ee849))
+
 ## [8.35.2](https://github.com/orchard-suite/vantage/compare/v8.35.1...v8.35.2) (2026-12-26)
 
 ### Bug Fixes
