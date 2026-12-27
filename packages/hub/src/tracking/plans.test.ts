@@ -15,7 +15,7 @@ import { move, put } from './write.ts';
 import { goPass } from './go-check.ts';
 import { endPlans } from './plan-run.ts';
 import { carriedCounts } from './plans.ts';
-import { moveHorizons } from './horizon-move.ts';
+import { moveHorizons, nowPlanTitle } from './horizon-move.ts';
 import { hubOrder, ranksFor, type Ranked } from './plan-graph.ts';
 import { planReview } from './plan-review.ts';
 import { planMeasures } from './plan-measures.ts';
@@ -35,7 +35,7 @@ const BUILT = 'title: Built work\nkind: { prefix: BW, name: Built work, base: ag
 const desk = world(async (t) => {
   const ada = await t.bearer('ada');
   const p = ada.principal;
-  const own = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
+  const own = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; name: string; kind: string }[]).find((w) => w.kind === 'personal')!;
   await listsFor(t.ctx, own.id);
   await t.json(`/api/v1/workspaces/${own.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: BUILT }) });
   const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
@@ -129,7 +129,7 @@ describe('a plan', () => {
     expect(await w.inPlan(w.plan)).toEqual([w.two, w.one]);
   });
 
-  test('the horizon is worked out from plans and nobody sets it; the labels from before move into a draft named Now that starts nothing', async () => {
+  test('the horizon is worked out from plans and nobody sets it; the labels from before move into a draft named for their space that starts nothing', async () => {
     const w = await seeded();
     const ctx = w.t.ctx;
     const horizons = async (...keys: string[]): Promise<string[]> => Promise.all(keys.map(async (k) => /^horizon: (\w+)/m.exec((await itemThing(ctx, w.p, k)).text)?.[1] ?? 'none'));
@@ -150,10 +150,10 @@ describe('a plan', () => {
     expect(await kept(w.one, w.two)).toEqual(['now', 'now']);
     expect(await now()).toEqual([w.one, w.two].sort());
     expect(await w.refusal(put(ctx, w.p, { item: w.three, labels: { horizon: 'now' } }, 'h2'))).toContain('horizon is worked out, never set');
-    // The labels from before: work marked now joins a draft named Now, next takes priority high, and every label goes.
+    // The labels from before: work marked now joins a draft named for its space, next takes priority high, and every label goes.
     await ctx.db.query(`update item_rows set labels = labels || jsonb_build_object('horizon', case key when $1 then 'now' when $2 then 'next' else 'now' end) where key = any($3::text[])`, [w.three, w.four, [w.one, w.three, w.four]]);
     expect(await moveHorizons(ctx, w.p.orgId)).toBe(4);
-    const nowPlan = (await ctx.db.query<{ key: string }>("select i.key from items i join item_kinds k on k.id = i.kind_id where k.root = 'plan' and i.title = 'Now'")).map((r) => r.key);
+    const nowPlan = (await ctx.db.query<{ key: string }>("select i.key from items i join item_kinds k on k.id = i.kind_id where k.root = 'plan' and i.title = $1", [nowPlanTitle(w.own.name)])).map((r) => r.key);
     expect(nowPlan).toHaveLength(1);
     expect(await w.inPlan(nowPlan[0]!)).toEqual([w.three]);
     const [planned, four, three] = await Promise.all([findItem(ctx, w.p, nowPlan[0]!), findItem(ctx, w.p, w.four), findItem(ctx, w.p, w.three)]);
