@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.0.2](https://github.com/orchard-suite/vantage/compare/v11.0.1...v11.0.2) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** end the open-file refusal's sentence ([11193e4](https://github.com/orchard-suite/vantage/commit/11193e475942a3dab092871e0fdff01151c81242))
+* **vantage:** card every write Sprout makes ([ac84422](https://github.com/orchard-suite/vantage/commit/ac84422581f218a135eeae35ab0d97bd9f0c75f1))
+* **vantage:** let the app frame a file's preview ([c1d3fb6](https://github.com/orchard-suite/vantage/commit/c1d3fb6c386e1fff28f1ba51765710ba44e6aebf))
+
 ## [11.0.1](https://github.com/orchard-suite/vantage/compare/v11.0.0...v11.0.1) (2026-12-27)
 
 ### Bug Fixes
