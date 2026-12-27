@@ -80,7 +80,8 @@ export const ORCHESTRATE_CSS = `
 .oz-title input{flex:1;min-width:0;border:0;border-bottom:1px solid var(--accent);background:none;color:var(--ink);font:400 30px/1.1 var(--display);padding:0;outline:0}
 .oz-about{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
 .oz-about label,.oz-ask label{display:grid;gap:4px;font-size:var(--fs-s);color:var(--muted)}
-.oz-about .wide{flex:1 1 100%;max-width:78ch}
+.oz-about .wide{flex:1 1 100%}
+.oz-about .wide input{max-width:78ch}
 .oz :is(.oz-about,.oz-add,.oz-ask) :is(input,select),.oz-find{height:32px;width:100%;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--sunken);color:var(--ink);padding:0 10px;font:inherit}
 .oz-add{display:flex;gap:8px;padding:0 var(--gap) 14px}
 .oz .oz-add input{flex:1;min-width:0}

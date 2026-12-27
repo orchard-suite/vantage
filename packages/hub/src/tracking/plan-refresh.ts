@@ -53,7 +53,7 @@ export async function checkRefresh(ctx: AppContext, p: Principal, block: Block, 
     const held = new Set([...(await openKeys(ctx, p, r.target!.item.id)), ...joins]);
     const keys = c.items.map(keyOf);
     const strange = keys.filter((k) => !held.has(k));
-    if (strange.length) throw badRequest(`change ${c.id}: ${strange.join(', ')} ${strange.length === 1 ? 'is' : 'are'} no open work of ${planName(r.target!.item)}; an order names what the plan holds, or what this proposal adds to it`);
+    if (strange.length) throw badRequest(`change ${c.id}: ${strange.join(', ')} ${strange.length === 1 ? 'is' : 'are'} no open work of ${planName(r.target!.item)}; its items are the ones the plan holds, and the ones this proposal adds to it`);
     const twice = keys.find((k, i) => keys.indexOf(k) !== i);
     if (twice) throw badRequest(`change ${c.id} names ${twice} twice; each item has one place`);
   }

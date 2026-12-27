@@ -168,7 +168,7 @@ export function MapTab() {
           {regions.map((r) => (
             <div key={r.id} className="pg" style={place(r.box, 6)}>
               <button type="button" className="pname" title={`Give ${r.name} the whole map`} onClick={() => go({ program: r.id })}>
-                {r.name}
+                <span>{r.name}</span>
                 <i>{r.open}</i>
               </button>
             </div>

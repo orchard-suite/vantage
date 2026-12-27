@@ -197,7 +197,7 @@ function Day() {
   return (
     <section className="oz-day" aria-label="Today's runs">
       <h3 className="gh">Today's runs</h3>
-      {today.data ? <BuildersToday m={today.data} /> : <p className="none pad">{today.error ? 'The runs could not be read. Open the page again.' : 'Reading the runs…'}</p>}
+      {today.data ? <BuildersToday m={today.data} /> : <p className="none pad">{today.error ? 'The day could not be read. Open the page again.' : 'Reading the day…'}</p>}
     </section>
   );
 }

@@ -10,7 +10,8 @@ const tone = (name: string, group: string, part: number): string => `.oz .otl.${
 export const ORCHESTRATE_MAP_CSS = `
 .oz .tm{position:relative;margin:0 18px 18px}
 .oz .pg{position:absolute;border-radius:var(--r-m);background:var(--sunken);border:1px solid var(--line);overflow:hidden}
-.oz .pname{position:absolute;inset:0 0 auto 0;height:24px;background:none;border:0;text-align:left;padding:0 8px;font:var(--w-strong) var(--fs-s)/24px var(--font);color:var(--ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oz .pname{position:absolute;inset:0 0 auto 0;display:flex;height:24px;background:none;border:0;text-align:left;padding:0 8px;font:var(--w-strong) var(--fs-s)/24px var(--font);color:var(--ink);cursor:pointer;white-space:nowrap}
+.oz .pname span{overflow:hidden;text-overflow:ellipsis}
 .oz .pname:hover{background:var(--hover)}
 .oz .pname i{font-style:normal;color:var(--muted);font-weight:400;margin-left:6px}
 .oz .otl{position:absolute;border-radius:var(--r-xs);user-select:none;-webkit-touch-callout:none;touch-action:manipulation;border:1px solid var(--bg);background:color-mix(in srgb,var(--tile) 70%,var(--sunken));padding:6px 8px;overflow:hidden;cursor:pointer;font-size:var(--fs-s);line-height:1.3}

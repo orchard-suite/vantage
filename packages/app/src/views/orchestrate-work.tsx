@@ -66,6 +66,13 @@ function cell(r: WorkRow, c: Column, n: Names, today: string): ReactNode {
 }
 const MONO: ReadonlySet<Column> = new Set(['key', 'ref', 'built', 'waits']);
 
+/** How many a group holds. A request beside work is told apart: the plan it stands under holds what came of it, not the request. */
+function tally(rows: readonly WorkRow[], asked: boolean): string {
+  const asks = asked ? 0 : rows.filter((r) => r.request).length;
+  const work = rows.length - asks;
+  return [...(work || !asks ? [work.toLocaleString('en-US')] : []), ...(asks ? [count(asks, 'request')] : [])].join(' and ');
+}
+
 export function WorkTab() {
   const { p, v, n, today, go, run } = useOz();
   const on = usePicks();
@@ -206,7 +213,7 @@ export function WorkTab() {
                     <tr className="gr">
                       <td colSpan={cols.length + 1}>
                         <Tick on={g.rows.every((r) => on.has(r.key))} label={`Pick ${g.name}`} onPick={() => picks.toggle(g.rows.map((r) => r.key))} />
-                        <b>{g.name}</b> {g.rows.length}
+                        <b>{g.name}</b> {tally(g.rows, asked)}
                       </td>
                     </tr>
                   ) : null}
@@ -221,7 +228,7 @@ export function WorkTab() {
               {all ? 'Reading the other' : 'Show the other'} {left.toLocaleString('en-US')}
             </button>
           ) : null}
-          {lineup ? (
+          {lineup && shown.length ? (
             <p className="oz-empty">
               <Icon name="grip" size={12} /> Drag a row to its place. Builders take the top of the lineup first.
             </p>
