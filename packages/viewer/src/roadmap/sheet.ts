@@ -6,6 +6,7 @@
  */
 import { finishWords, proofWords, shortDay, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
 import { h } from '../dom.ts';
+import { plansWords } from './lanes.ts';
 
 const SOURCE: Record<NonNullable<RoadmapItem['endedBy']>, string> = { proof: 'proof; proven', ticket: 'the tracker closed it', approved: 'a second person approved it', attested: 'a person said so; attested, not proof' };
 
@@ -13,8 +14,6 @@ const SOURCE: Record<NonNullable<RoadmapItem['endedBy']>, string> = { proof: 'pr
 export interface SheetMoves {
   readonly up?: () => void;
   readonly down?: () => void;
-  /** The other lanes it may move to, each with the act. */
-  readonly lanes: readonly { readonly text: string; readonly go: () => void }[];
 }
 
 function moveRow(moves: SheetMoves): HTMLElement {
@@ -28,7 +27,6 @@ function moveRow(moves: SheetMoves): HTMLElement {
   };
   add('Move up', moves.up);
   add('Move down', moves.down);
-  for (const l of moves.lanes) add(`To ${l.text}`, l.go);
   return row;
 }
 
@@ -51,6 +49,7 @@ export function fillSheet(sheet: HTMLElement, i: RoadmapItem, data: RoadmapData,
   if (i.planned?.start || i.planned?.end) facts.push(['Plan', [i.planned.start, i.planned.end].filter(Boolean).map((d) => shortDay(d!)).join(' to ')]);
   if (i.promised) facts.push(['Promised', shortDay(i.promised)]);
   if (i.due) facts.push(['Due', `${shortDay(i.due.date)}${i.due.overdue ? ', overdue' : i.due.soon ? ', soon' : ''}`]);
+  if (i.plans?.length) facts.push(['Plans', plansWords(i.plans).slice(3)]);
   if (i.waitsOn.length) facts.push(['Waits on', i.waitsOn.join(', ')]);
   const m = data.milestone;
   if (m?.path.includes(i.key)) facts.push(['Path', `On the critical path to ${m.title}`]);

@@ -44,35 +44,36 @@ person approves one (VAN-3186).
    - Set its place among its horizon's items (`place`, act `order`).
    - Set its size, with the reason in a note: a `vantage_patch` of its
      `size` label.
-   - Leave its horizon alone. A new item lands in `later` unless it
-     names a cost seen in use, and only its owner moves one into `now`
-     (VAN-3164).
+   - Leave its plan alone. Its horizon is worked out from plans: in a
+     running plan it is now, in a draft next, in none later (VAN-3211).
+     A new item lands in the backlog. One filed for a cost seen in use
+     takes `priority: high` (ORC-0072), and only a person plans it.
 4. **Work each new insight** to an act, as the `vantage-program` skill
    says for each type (guide#insights): file what it calls for linked
    `came-from` it, or link it `became` the record that settles it. Only
    its owner dismisses one.
 5. **Propose the rest.** Gather every change your policy does not list
-   (a horizon, a change to a title or body) into one proposal
+   (a plan, a change to a title or body) into one proposal
    for the owner, in the type whose base is `proposal`: one per run, its
    reason naming the items and the evidence for each value. Never try a
    change first to see; a refusal that says you may propose it means
    propose it, never retry it another way. Its body must hold the
    changes in a `proposal` block, or the hub refuses it; a label is a
-   `label` change, a horizon its own change (guide#delegations-and-proposals
-   lists every `do`). A proposal whose every change sets a label, a
-   horizon, an order, or a link waits on nobody: the hub applies it within
-   minutes and keeps a label someone set since. One that moves work into
-   `now` waits on its owner, who alone moves work there:
+   `label` change, putting work in a plan a `plan` change
+   (guide#delegations-and-proposals lists every `do`). A proposal whose
+   every change sets a label, an order, or a link waits on nobody: the
+   hub applies it within minutes and keeps a label someone set since.
+   One that puts work in a plan waits on its owner, who alone plans:
 
    ````markdown
-   One new roadmap item needs a clearer title and one waits in the wrong horizon.
+   One new roadmap item needs a clearer title and one waits outside the plan that needs it.
 
    ```proposal
-   reason: PAY-10 names its area twice; PAY-12 waits on PAY-9, which is in later.
+   reason: PAY-10 names its area twice; PAY-12 waits on PAY-9, which is in no plan.
    evidence: [PAY-10, PAY-12#links, PAY-9]
    changes:
      - { id: c1, do: label, item: PAY-10, label: area, to: checkout }
-     - { id: c2, do: horizon, item: PAY-9, to: next }
+     - { id: c2, do: plan, item: PAY-9, plan: Sprint 4 }
    ```
    ````
 6. End with a summary: what it sorted, what it acted on, and each

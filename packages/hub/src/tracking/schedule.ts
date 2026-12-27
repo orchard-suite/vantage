@@ -32,6 +32,7 @@ import { recordsWaitingOn } from '../decisions/rule.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
 import { GO_OPEN, groupOf, WALKED_IN } from './go.ts';
 import { startingOf } from './starting.ts';
+import type { HoldingPlan } from './plans.ts';
 
 /** A program or a space the schedule draws, and the spaces whose items fall in it. */
 export interface SchedulePlace {
@@ -233,7 +234,10 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     });
     return withToday(plan, runs, planDone, { start: today.getTime(), end: now }, now);
   });
-  return { now: new Date(now).toISOString(), programs, moves: await movesOf(ctx, p, programs, spaces, opts.person), times: timesLine(sized) };
+  // Each epic names the plans that hold its work (VAN-3211), read from the open rows already in hand.
+  const holding = plansUnder(items);
+  const named = programs.map((x) => ({ ...x, streams: x.streams.map((st) => (holding.get(st.key)?.length ? { ...st, plans: holding.get(st.key)! } : st)) }));
+  return { now: new Date(now).toISOString(), programs: named, moves: await movesOf(ctx, p, named, spaces, opts.person), times: timesLine(sized) };
 }
 
 /**
@@ -336,4 +340,19 @@ function withToday(plan: ScheduleProgram, runs: readonly FloorRun[], done: reado
   const held = new Set(plan.lanes.flatMap((l) => (l.builder ? [l.builder.run] : [])));
   const rest = [...new Set(done.flatMap((d) => (d.run && !held.has(d.run) ? [d.run] : [])))].flatMap(lane);
   return { ...plan, lanes: plan.lanes.map((l) => ({ ...l, today: lane(l.builder?.run) })), ...(rest.length ? { today: rest } : {}) };
+}
+
+/** The open plans that hold each item's open work at any depth, by the item's key: running ones first, then drafts, each by key. */
+function plansUnder(rows: readonly OpenRow[]): Map<string, HoldingPlan[]> {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const found = new Map<string, Map<string, HoldingPlan>>();
+  for (const r of rows) {
+    if (!r.inPlan) continue;
+    const seen = new Set<string>();
+    for (let up = r.parent_id ? byId.get(r.parent_id) : undefined; up && !seen.has(up.id); up = up.parent_id ? byId.get(up.parent_id) : undefined) {
+      seen.add(up.id);
+      (found.get(up.key) ?? found.set(up.key, new Map()).get(up.key)!).set(r.inPlan.key, r.inPlan);
+    }
+  }
+  return new Map([...found].map(([key, plans]) => [key, [...plans.values()].sort((a, b) => Number(b.state === 'running') - Number(a.state === 'running') || a.key.localeCompare(b.key))]));
 }

@@ -100,9 +100,9 @@ it would reopen, each reopening a challenge on its record
   parent it serves (`split`: a `part-of` link), link what it waits on
   and the record that decided it (`link`), set its place in its horizon
   (`order`), and set its size yourself: a size is yours under any policy,
-  and no person approves one (VAN-3186). Write a proposal (`PROP`) only
-  for its horizon, when it has none and your policy does not list
-  `horizon`; never try a change first to see. Never
+  and no person approves one (VAN-3186). Its horizon is worked out from
+  plans and never yours to set: a plan it should join goes in a proposal
+  (`PROP`, `do: plan`); never try a change first to see. Never
   leave a new item unsized. A parent is an epic, or an item under
   one: find it before you weigh the epics. Read the item's body for
   the items it names or builds on, and their parents; an item that
@@ -111,32 +111,31 @@ it would reopen, each reopening a challenge on its record
   question for the owner (VAN-3186). So a question your side asked of
   which epic or parent an item serves is settled once it sits under
   one, whoever put it there: withdraw it, with that fact.
-- **Act on a roadmap health insight**, one of the five below
+- **Act on a roadmap health insight**, one of the four below
   (`guide#insights`, VAN-3067). Each
   ends itself once the roadmap no longer shows it, so the act is the fix,
   within your policy; what it does not list, you propose:
-  - `wait-order`: move the waited-on item up, or the waiting one back
-    (`horizon`), or place them in order (`order`).
+  - `wait-order`: propose the waited-on item into the running plan the
+    waiting one is in, or the waiting one out of it (`do: plan`), or
+    place them in order (`order`).
   - `wait-broken`: take off the wait that is not real, or link what
     replaced the dropped one (`link`). Which wait in a loop is wrong is
     the owner's question when the items do not say.
   - `now-unready`: set its size; one untouched for a week, hand it
-    to an agent when it is ready (`delegate`), or move it out of now
-    (`horizon`).
-  - `now-unordered`: place the items in now in the order they serve the
-    epic (`order`).
+    to an agent when it is ready (`delegate`), or propose it out of its
+    plan (`do: plan`).
   - `seamless-record`: a record is the owner's. Ask them whether it
     changes a seam (then the spine gains it) or is an idea that belongs
     as an item under its epic.
 - **Keep the plan true.** When a forecast, a milestone at risk, a slip in
   `#late`, or a risk says the plan is wrong, change the plan only where
-  the policy lists the act (`dates`, `horizon`, `order`, `link`).
+  the policy lists the act (`dates`, `order`, `link`).
   Otherwise gather the whole replan into one proposal in the run that
   finds it, never only a question or a risk, with the forecast
   and the risk cited by address as evidence (`PLANM-2#forecast`), and read
   its `#diff` before you hand it over. A proposal goes stale when an item
   it changes moves first: write it again against the plan now. Propose
-  what meets the date (order, horizon, parts, scope); never type a
+  what meets the date (order, plans, parts, scope); never type a
   forecast into a date, even in a proposal, and leave moving a
   milestone's date to its owner. Never retry a refused change another
   way.

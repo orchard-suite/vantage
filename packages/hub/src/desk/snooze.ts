@@ -6,8 +6,9 @@
  * whose every open part waits on its start day (VAN-3140), and that asks
  * nothing else of them, snoozes itself until the earliest of those days;
  * unsnoozing it keeps it on the Desk until that day. A task follows the
- * work it frees (VAN-3183): while every open item it serves sits in next
- * or later, it snoozes itself until one of them moves to now.
+ * work it frees (VAN-3183): while every open item it serves is in no
+ * running plan and not started (horizon.ts), it snoozes itself until one
+ * of them joins a running plan or starts.
  */
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
@@ -21,6 +22,8 @@ import { requirePerson } from '../tracking/apps.ts';
 import { once } from '../load/loader.ts';
 import { clockOf, dayOf, instantOf } from '../day.ts';
 import type { ItemNoticeKind } from '../tracking/notice-kinds.ts';
+import { horizonRule } from '../tracking/horizon.ts';
+import { goesHolding } from '../tracking/go.ts';
 
 /** One choice a person snoozes with: some hours from now, the start of a day some days on, or the start of the next weekday (1 Monday to 7 Sunday). */
 export const SnoozeChoiceSchema = z.union([
@@ -172,15 +175,11 @@ async function readSnoozes(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 'team
               from items t join item_kinds tk on tk.id = t.kind_id
               join lateral (select t.parent_id as id where t.parent_id is not null union select l.item_id from item_links l where l.rel = 'waits-on' and l.target = t.id) up_to on true
               join items wk on wk.id = up_to.id and wk.class not in ('done', 'parked')
-              left join lateral (
-                with recursive up (parent_id, horizon, depth) as (
-                  select wk.parent_id, wk.labels ->> 'horizon', 0
-                  union all select pi.parent_id, pi.labels ->> 'horizon', up.depth + 1 from up join items pi on pi.id = up.parent_id where up.horizon is null and up.depth < 20)
-                select horizon from up where horizon is not null limit 1) h on true
+              cross join lateral (select ${horizonRule('wk')} as horizon) h
              where t.org_id = $2 and t.key = any($3::text[]) and t.class not in ('done', 'parked') and ${TASK}
                and not exists (select 1 from own where own.item_id = t.id and own.until > now())
                and ((t.owner_kind = 'user' and t.owner_id = $1) or (t.owner_kind = 'team' and t.owner_id = any($4::text[])))
-             group by t.id having bool_and(h.horizon is not null and h.horizon <> '${NOW}'))
+             group by t.id having bool_and(h.horizon is not null and h.horizon <> '${NOW}' and wk.class = 'not-started' and not exists ${goesHolding('wk.id')}))
      select x.key, x.title, w.slug as workspace, own.until, own.awake, auto.day, follows.work, follows.work_title
        from items x join workspaces w on w.id = x.workspace_id
        left join own on own.item_id = x.id left join auto on auto.id = x.id left join follows on follows.id = x.id

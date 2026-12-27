@@ -59,14 +59,18 @@ test('a click hands a line out once and never opens its item, and a drop on a Ra
   const { renderRanked } = await import('./ranked.ts');
   const placed: unknown[] = [];
   const picks = { has: () => false, set: () => undefined, watch: () => () => undefined };
-  const rows = [...renderRanked({ data: SCHEDULE_FIXTURE, kind: 'shop/work', picks, open: () => undefined, place: (k, horizon, place) => placed.push([k, horizon, place]) }).querySelectorAll<HTMLElement>('.rk-row:not(.rk-cols)')];
+  const rows = [...renderRanked({ data: SCHEDULE_FIXTURE, kind: 'shop/work', picks, open: () => undefined, place: (k, place) => placed.push([k, place]) }).querySelectorAll<HTMLElement>('.rk-row:not(.rk-cols)')];
   expect(rows.map((r) => r.dataset['key'])).toEqual(['SW-12', 'SW-13', 'SW-14', 'SW-51']);
   const drop = new Event('drop', { bubbles: true, cancelable: true }) as Event & { dataTransfer: unknown; offsetY: number };
   Object.assign(drop, { dataTransfer: { getData: () => 'SW-51', types: ['application/x-vantage-key'] }, offsetY: 0 });
   // The test page lays nothing out, so the row is given its height.
   Object.defineProperty(rows[1]!, 'offsetHeight', { value: 44 });
   rows[1]!.dispatchEvent(drop);
-  expect(placed).toEqual([['SW-51', 'now', { before: 'SW-13' }]]);
+  // SW-51 is next and SW-13 is now: only a plan moves work between horizons, so the drop does nothing.
+  expect(placed).toEqual([]);
+  Object.assign(drop, { dataTransfer: { getData: () => 'SW-14', types: ['application/x-vantage-key'] } });
+  rows[1]!.dispatchEvent(drop);
+  expect(placed).toEqual([['SW-14', { before: 'SW-13' }]]);
 });
 
 test('the rails of Ranked join an item to what it waits on, red where it is ranked ahead of it, and the bar counts each builder once', () => {

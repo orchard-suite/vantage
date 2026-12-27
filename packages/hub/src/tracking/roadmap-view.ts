@@ -36,6 +36,8 @@ import { restOf } from './worked.ts';
 import { pulseOf, pulseWords } from './pulse.ts';
 import { once } from '../load/loader.ts';
 import { kinds } from '../shared/facts.ts';
+import { horizonSql } from './item-facts.ts';
+import { holdingSql, type HoldingPlan } from './plans.ts';
 
 /** The most items one roadmap draws; a kind past it is read as a list. */
 export const ROADMAP_MAX = 400;
@@ -48,6 +50,7 @@ const CLASS_LANES: readonly { readonly id: StateClass; readonly text: string }[]
 ];
 
 interface ItemRow {
+  readonly plans: HoldingPlan[] | null;
   readonly id: string;
   readonly kind_id: string;
   readonly parent_id: string | null;
@@ -72,6 +75,7 @@ interface ItemRow {
   readonly owner_id: string | null;
   readonly root: string | null;
   readonly span: Span | null;
+  readonly horizon: string | null;
 }
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -133,11 +137,12 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   // Lanes by horizon only when every kind drawn has one: an item with none would have no lane.
   const horizons = lists.length && lists.every((h) => h) ? [...new Set(lists.flatMap((h) => [...h!]))] : undefined;
   const { where, params } = await itemWhere(ctx, p, find, reach);
-  if (horizons) params.push(horizons);
   // A roadmap sorted by a scope's lineup (VAN-3086) draws each lane in the lineup's order; its drag writes the lineup.
   const lineup = find.sort?.by === 'lineup' ? (find.sort.scope ?? find.scope) : undefined;
   const ahead = lineup ? `${lineupSql(await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, lineup)), params)}, ` : '';
-  const order = `${ahead}${orderSql(horizons ? params.length - (lineup ? 3 : 0) : undefined)}`;
+  const order = `${ahead}${orderSql(!!horizons)}`;
+  const seen = visibleWhere(reach, params.length + 1);
+  params.push(...seen.params);
   // The items drawn are picked and ordered first, and only they are worked out with their kind: never every item that matches.
   const rows = await ctx.dbRead.query<ItemRow>(
     `select i.id, i.kind_id, i.parent_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested, i.grade, ${factWhere('unproven')} as awaits, ${factWhere('waiting')} as asking, ${factWhere('stale')} as stale, ${factWhere('quiet')} as quiet,
@@ -149,8 +154,8 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
               (select max(substring(l.target from '@([^@]+)@[0-9a-f]+$'))::timestamptz from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target like 'release:%')
             ) as proof_at,
             exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'came-from' and l.target like 'ticket:%') as ticket,
-            i.owner_kind, i.owner_id, k.root as root, ${spanSql('i.id')} as span
-       from (select i.* from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')} order by ${order} limit ${ROADMAP_MAX + 1}) i join item_kinds k on k.id = i.kind_id
+            i.owner_kind, i.owner_id, k.root as root, ${spanSql('i.id')} as span, ${horizonSql('i')} as horizon, ${holdingSql('h.holder', seen.sql)} as plans
+       from (select i.* from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')} order by ${order} limit ${ROADMAP_MAX + 1}) i join item_kinds k on k.id = i.kind_id cross join lateral (select i.id as holder) h
        order by ${order}`,
     params,
   );
@@ -186,11 +191,12 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
       state: r.state,
       stateText: stateTextOf(def, r.state),
       class: r.class,
-      lane: horizons ? String(r.labels['horizon'] ?? '') : r.class,
+      lane: horizons ? (r.horizon ?? '') : r.class,
       url: itemUrl(r.workspace, r.key),
       ...(note ? { note } : {}),
       parts: { done: list.filter((x) => x.class === 'done').length, total: list.length },
       ...(list.length ? { partList: [...list.filter((x) => x.class !== 'done'), ...list.filter((x) => x.class === 'done')] } : {}),
+      ...(r.plans?.length ? { plans: r.plans } : {}),
       waitsOn: waits.get(r.id) ?? [],
       ...(r.proof_at ? { proofAt: dayOf(r.proof_at) } : {}),
       ...(r.began ? { began: dayOf(r.began) } : {}),

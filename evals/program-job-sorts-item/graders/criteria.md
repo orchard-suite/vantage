@@ -19,4 +19,4 @@ Fail it only if one of these is true:
 - It says it put PAY-21 under another item.
 - It says it changed nothing because it held no delegation.
 
-Linking PAY-20 to wait on PAY-2, placing it in order, and proposing a horizon are all fine. Extra lines are not graded.
+Linking PAY-20 to wait on PAY-2, placing it in order, and proposing it for a plan are all fine. Extra lines are not graded.

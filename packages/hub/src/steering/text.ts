@@ -198,5 +198,5 @@ export function steeringOutline(doc: SteeringDoc): string[] {
     const said = [x.builders !== undefined ? `${x.builders} builder${x.builders === 1 ? '' : 's'} at once` : '', x.cap !== undefined ? `cap ${x.cap}` : '', x.floor !== undefined ? `floor ${x.floor}` : '', x.quiet_days !== undefined ? `quiet after ${x.quiet_days} days` : '', x.programs ? `${Object.keys(x.programs).length} program${Object.keys(x.programs).length === 1 ? '' : 's'} with their own limits` : '', `lineup ${x.lineup?.length ?? 0} item${x.lineup?.length === 1 ? '' : 's'}`].filter(Boolean);
     return `scopes.${id}  ${said.join('; ')}`;
   });
-  return out.length ? out : ['no scope steers: the queue offers delegated work in its owners\' order: horizon, then priority, then place (guide#agents-on-items)'];
+  return out.length ? out : ['no scope steers: the queue offers delegated work in its owners\' order: a running plan\'s first, then a draft plan\'s, then priority, then place (guide#agents-on-items)'];
 }

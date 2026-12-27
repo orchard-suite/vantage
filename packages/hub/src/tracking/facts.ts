@@ -5,7 +5,8 @@
  * kind already hold, so no event sets one and none can go stale.
  *
  * - backlog: approved and not started (it stands in a state an approval
- *   leads to), with no horizon and no milestone it works toward.
+ *   leads to), with no go, in no plan, with no open work under it in one,
+ *   and with no milestone it works toward (VAN-3211).
  * - stale: approved, open, and something its approval pinned has moved
  *   since (VAN-3111): an item above it, a record, a box, or its standard.
  *   Only a kind that draws an approval has it.
@@ -185,7 +186,7 @@ export const READINESS_RULE = `(case when i.class = 'done' then 'done' when i.cl
 export function factWhere(fact: Fact): string {
   switch (fact) {
     case 'backlog':
-      return `(i.class = 'not-started' and exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mv where mv ->> 'to' = i.state and coalesce((mv ->> 'approval')::boolean, false)) and not (i.labels ? 'horizon') and not exists (select 1 from item_links tw where tw.item_id = i.id and tw.rel = 'toward'))`;
+      return `(i.class = 'not-started' and exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mv where mv ->> 'to' = i.state and coalesce((mv ->> 'approval')::boolean, false)) and i.plan_id is null and i.go is null and not exists (select 1 from item_above pa join item_rows pd on pd.id = pa.item_id where pa.above_id = i.id and pd.plan_id is not null and pd.class not in ('done', 'parked')) and not exists (select 1 from item_links tw where tw.item_id = i.id and tw.rel = 'toward'))`;
     case 'stale':
       return STALE;
     case 'quiet':
@@ -214,7 +215,7 @@ export const FACT_TEXT: Readonly<Record<Fact, string>> = { backlog: 'Backlog', s
 export function factMeaning(def: Pick<KindDef, 'states' | 'moves' | 'staleDays'>, fact: Fact): string {
   switch (fact) {
     case 'backlog':
-      return `in ${backlogStates(def).join(' or ')} with no horizon and no milestone`;
+      return `in ${backlogStates(def).join(' or ')}, in no plan, not started, and toward no milestone`;
     case 'stale':
       return 'approved, and something it rests on moved since';
     case 'quiet':

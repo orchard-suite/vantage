@@ -4479,7 +4479,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   that changes a kind's moves, or a base's that reaches it, queues a
   `kind-rework` job that works the kind's open items out again.
 - **Facts the hub works out.** Backlog (a state not started that an
-  approval leads to, with no horizon and no milestone), stale (approved,
+  approval leads to, in no plan, with no go and no milestone), stale (approved,
   open, and something its approval pinned moved since, VAN-3111), quiet
   (open with no activity for the kind's `stale_days`; a mirrored item's activity is its tracker's own last change), and blocked (open with a
   waits-on link to an item not done or parked, or a ticket not closed)
@@ -5189,8 +5189,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   those days, and comes back when a part starts early; unsnoozing it
   keeps it on the Desk until that day. A task takes its timing from the
   work it frees: while every open item it is part of or that waits on it
-  sits in a horizon other than now (its own, else its nearest parent's),
-  the task snoozes itself until one of them moves to now, the same day;
+  is in no running plan and not started, the task snoozes itself until
+  one of them joins a running plan or starts, the same day;
   unsnoozing it keeps it on the Desk (VAN-3183). The Desk's stage and the item page
   offer Snooze; the Desk lists what is snoozed, with when each comes back
   and Unsnooze. The verbs are `hold {snooze}` and `release {snooze: true}`.
@@ -5276,13 +5276,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   only, and email only for a person who picked email for `job`. A notice
   carries a title, a text of at most 280 characters a Teams card shows
   whole, a link to the item, and the item's key as a label.
-- **Roadmaps.** A roadmap item names its outcome, who owes it, a horizon
-  (now, next, later), its place in that horizon, a start and an end, what
+- **Roadmaps.** A roadmap item names its outcome, who owes it, its place
+  in its horizon, a start and an end, what
   it waits on, the milestone it works toward, the decision it came from,
   the boxes and arrows it adds, changes, or retires, and its proof. Every
   list, board, and outline of a kind shows its items by horizon, then by
   place (a fractional rank, so a move rewrites one row), then newest
-  first; a person drags a card to its place. An end before a start is
+  first; a person drags a card to its place. The horizon is worked out,
+  never typed (VAN-3211, `tracking/horizon.ts`): work in a running plan
+  is now, in a draft plan next, and in no plan later; an epic is its
+  nearest open work's, and names the plans that hold its work. It is a
+  kept fact (`item_facts.horizon`), so a search for `horizon: now`
+  answers the work of the running plans, and a write that sets it is
+  refused with the way to plan the work. The labels from before moved
+  once (`tracking/horizon-move.ts`, from the check's net): work marked
+  now joined a draft plan named Now owned by its space's owner, which
+  started nothing; next took priority high where it had none; later
+  kept its place. An end before a start is
   refused. A parent's span is worked out from its parts and never stored.
   A milestone is a dated item that items of any kind link toward; it ships
   when they all have, and its card rolls them up with the items at risk
@@ -5310,7 +5320,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its acts; a quiet dot is green. It counts the builders at work in the
   programs the filter shows, each once. A drag
   steers the work and says first what it changes: along a lane it writes
-  place and horizon, and a card or a tray line on a free slot starts
+  place in its horizon, and a card or a tray line on a free slot starts
   it, unless the limit holds the slot (VAN-5055, VAN-3172 point 6), with
   each warning of its start and its fix shown first; each lane is
   started work, a walk-in, or a free slot; a free slot's Start starts
@@ -5748,14 +5758,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   nothing, so it waits to be started. Every board lists
   what is in flight first, by stream, then how fast the type fills and
   empties: items filed in each of the last four weeks, and how long the
-  ones closed lately lived (VAN-3186, `tracking/pulse.ts`). `now` has a gate (VAN-3164 point
-  5, ORC-0072, `tracking/now-gate.ts`), judged as each event of a write
-  is appended so no door skips it: a new roadmap item with no `Seen in
-  use` section lands in `later`; a move into `now` is made only by a
-  person who owns the item, with a cost seen in use, with no cap
-  (`now_limit` is retired, VAN-3211); anyone else's move,
-  an agent's always, lands as a proposal for the owner, one card on
-  their Desk that one press accepts; a move out asks nobody. One function answers what is next
+  ones closed lately lived (VAN-3186, `tracking/pulse.ts`). Work becomes `now` only in a plan a person runs (VAN-3211): an agent proposes a plan change, and only a person runs a plan or, once it runs, adds to it. One function answers what is next
   (`tracking/next.ts`): outcomes by horizon then place, parts by place,
   an item with open parts never next, and an item held, blocked, or
   asked skipped with why; for a program, the next
@@ -5789,7 +5792,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person who writes the kind's workspace), gives one agent a scope with
   every scope under it, or a kind, until an end date, with a policy that
   lists the acts it may take there alone: file, split, link, order,
-  dates, horizon, triage, risk, status, ask, delegate, and close (an item
+  dates, triage, risk, status, ask, delegate, and close (an item
   with no proof and no change for the delegation's stated days). A
   delegation is a hub record of its own, its events the truth and its row
   their fold, like an item. It binds only a background run, one that
@@ -5863,7 +5866,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it (VAN-3188); a plan whose space names no person to approve it is the
   agent's that starts the work (VAN-3186); a follow-up someone else owes
   waits on them until its due date; and a proposal an agent files only to
-  set labels, horizons, order, or links, and moves nothing into `now`, is
+  set labels, order, or links, and puts nothing in a plan, is
   applied by the hub, keeping a label set since. One pass, run at
   every start of the hub and by the worker every ten minutes, makes what
   a refusal needs written and tells each person once, as a `unasked`
@@ -6038,7 +6041,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person puts before others to accept, is an item of the shipped kind
   `proposal`, and an agent in a session never proposes to its own person
   (VAN-2020). Its body's `proposal` block lists changes
-  (create, a label or a date, a horizon, a place (`order`), a link, a drop) with
+  (create, a label or a date, a plan, a place (`order`), a link, a drop) with
   a reason and evidence addresses, each resolved against the plan when
   it is written. It records the plan it was made against, as an event,
   and goes stale only when what one of its changes reads moves first:

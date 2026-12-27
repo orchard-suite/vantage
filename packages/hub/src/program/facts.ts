@@ -29,6 +29,7 @@ import { CARRIED_BY, goalOf, programOf, streamsNext, type StreamNext } from '../
 import { keptLineups } from './lineups.ts';
 import { AGING, ASKS, BASIC, line, OPEN, WORK, ORPHANS, OVERDUE, OVERRUNS, PROPOSALS, ROADMAP_ORDER, ROOT, STRAY, UNPROVEN, WAITS } from './parts.ts';
 import { CLOSING_LAGS, keptParts, type KeptParts } from './cells.ts';
+import { horizonSql } from '../tracking/item-facts.ts';
 
 /** The most rows a part gathers; its total counts the rest. */
 export const PART_ROWS = 20;
@@ -157,11 +158,11 @@ async function eachOf<R extends { top: string }>(ctx: AppContext, w: Where, sql:
 
 async function roadmap(ctx: AppContext, w: Where): Promise<Each<RoadmapHorizon[]>> {
   const [counts, open] = await Promise.all([
-    eachOf<{ top: string; horizon: string | null; state: string; n: number }>(ctx, w, `select tops.top, i.labels ->> 'horizon' as horizon, i.state, count(*)::int as n from ${w.items('roadmap')} and ${ROOT} = 'roadmap-item' group by 1, 2, 3`),
+    eachOf<{ top: string; horizon: string | null; state: string; n: number }>(ctx, w, `select tops.top, ${horizonSql('i')} as horizon, i.state, count(*)::int as n from ${w.items('roadmap')} and ${ROOT} = 'roadmap-item' group by 1, 2, 3`),
     eachOf<{ top: string; horizon: string | null; key: string; title: string; state: string }>(
       ctx,
       w,
-      `select * from (select tops.top, i.labels ->> 'horizon' as horizon, ${BASIC}, row_number() over (partition by tops.top, i.labels ->> 'horizon' order by ${orderSql(ROADMAP_ORDER)}) as n from ${w.items('roadmap')} and ${ROOT} = 'roadmap-item' and ${OPEN}) x where n <= ${PART_ROWS} order by top, n`,
+      `select * from (select tops.top, ${horizonSql('i')} as horizon, ${BASIC}, row_number() over (partition by tops.top, ${horizonSql('i')} order by ${orderSql(ROADMAP_ORDER)}) as n from ${w.items('roadmap')} and ${ROOT} = 'roadmap-item' and ${OPEN}) x where n <= ${PART_ROWS} order by top, n`,
     ),
   ]);
   const order = ['now', 'next', 'later', ''];

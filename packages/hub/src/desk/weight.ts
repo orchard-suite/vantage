@@ -11,6 +11,7 @@ import type { Principal } from '../auth/principal.ts';
 import { blended, reachOf, visibleWhere } from '../tracking/access.ts';
 import { itemLink } from '../text/links.ts';
 import { urgencyOf } from './words.ts';
+import { horizonRule } from '../tracking/horizon.ts';
 
 export { urgencyOf } from './words.ts';
 
@@ -65,8 +66,8 @@ interface Reached {
   readonly urgency: string | null;
 }
 
-/** The word that says how urgent an item is: its horizon, else its priority. */
-const URGENCY_SQL = "coalesce(i.labels ->> 'horizon', i.labels ->> 'priority')";
+/** The word that says how urgent an item is: its horizon, else its priority. The horizon is read by its rule, from the items alone, so the Inbox's version still says when it changed. */
+const URGENCY_SQL = `(select coalesce(nullif(u.h, 'later'), i.labels ->> 'priority', u.h) from (select ${horizonRule('i')} as h) u)`;
 
 /** The most urgent of two words; the first wins a tie. */
 const moreUrgent = (a: string | null, b: string | null): string | null => (b && (!a || urgencyOf(b) > urgencyOf(a)) ? b : a);
@@ -118,7 +119,7 @@ export async function weighRows(ctx: AppContext, p: Principal, itemKeys: readonl
       select d.seed, i.id, min(d.depth)::int as depth, i.key, i.title, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace, ${URGENCY_SQL} as urgency
         from down d join items i on i.id = d.id join item_kinds k on k.id = i.kind_id
        where i.org_id = $3 and (d.depth = 0 or (i.class not in ('done', 'parked') and coalesce(k.root, '') <> 'order')) and ${vis.sql}
-       group by d.seed, i.id, i.key, i.title, i.workspace_id, i.labels`,
+       group by d.seed, i.id, i.key, i.title, i.workspace_id, i.labels, i.kind_id, i.plan_id`,
     [itemKeys, recordIds, p.orgId, ...vis.params],
   );
   const ids = [...new Set(reached.map((r) => r.id))];

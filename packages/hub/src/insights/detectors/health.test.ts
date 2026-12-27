@@ -5,7 +5,6 @@ import type { Health, RoadItem, Roadmap, WaitTarget } from '../health.ts';
 import { waitOrder } from './wait-order.ts';
 import { waitBroken, waitLoops } from './wait-broken.ts';
 import { nowUnready } from './now-unready.ts';
-import { nowUnordered } from './now-unordered.ts';
 import { seamlessRecord } from './seamless-record.ts';
 
 const HEALTHY: Health = { roadmaps: [], seamless: [] };
@@ -17,7 +16,7 @@ const road = (items: RoadItem[], x: Partial<Roadmap> = {}): Roadmap => ({ kind: 
 describe('roadmap health', () => {
   test('a healthy roadmap raises nothing', () => {
     const f = facts({ roadmaps: [road([item('PLAN-2', { rank: 'a' }), item('PLAN-3', { rank: 'b', waitsOn: [wait('PLAN-2', { rank: 'a' })] })])] });
-    for (const d of [waitOrder, waitBroken, nowUnready, nowUnordered, seamlessRecord]) expect(d.detect(f)).toEqual([]);
+    for (const d of [waitOrder, waitBroken, nowUnready, seamlessRecord]) expect(d.detect(f)).toEqual([]);
   });
 
   test('wait-order: an item planned after what waits on it, by horizon or by place, is one finding however many wait', () => {
@@ -35,7 +34,7 @@ describe('roadmap health', () => {
     const found = waitOrder.detect(f);
     expect(found.map((x) => x.subject)).toEqual(['PLAN-7 holds work up', 'PLAN-4 holds work up']);
     expect(found.map((x) => x.title)).toEqual(['PLAN-7 is planned after 2 items that wait on it', 'PLAN-4 is planned after an item that waits on it']);
-    expect(found[0]!.lead).toBe('They cannot start before PLAN-7. Move PLAN-7 up to now, or move them back to later.');
+    expect(found[0]!.lead).toBe('They cannot start before PLAN-7. Add PLAN-7 to the running plan they are in, or take them out of their plan.');
   });
 
   test('wait-broken: a loop of waits is one finding, and a wait on a dropped item is another', () => {
@@ -52,12 +51,6 @@ describe('roadmap health', () => {
     const f = facts({ roadmaps: [road([item('PLAN-2', { size: null, rank: 'a' }), item('PLAN-3', { last: '2026-11-30', rank: 'b' }), item('PLAN-4', { horizon: 'next', size: null })])] });
     const found = nowUnready.detect(f);
     expect(found.map((x) => x.title)).toEqual(['PLAN-2 is planned for now but has no size', 'PLAN-3 is planned for now but has not changed since 2026-11-30']);
-  });
-
-  test('now-unordered: several items in now and none placed, one finding per kind', () => {
-    const found = nowUnordered.detect(facts({ roadmaps: [road([item('PLAN-2'), item('PLAN-3'), item('PLAN-4', { horizon: 'next' })])] }));
-    expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ subject: 'shop/plan#now', title: 'Plan has 2 items in now and no order' });
   });
 
   test('seamless-record: a record filed since the spine that sits on no seam', () => {

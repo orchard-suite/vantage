@@ -14,7 +14,7 @@ import { runAction } from '../mcp/item-tools.ts';
 import { createWorker } from '../worker/loop.ts';
 import { settleAsks, settleMoved } from './ask-settle.ts';
 
-/** A roadmap item's cost seen in use, which the gate into now asks for (ORC-0072). */
+/** A roadmap item's cost seen in use, as ORC-0072 asks of work filed from use. */
 const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
 
 const KINDS = [
@@ -41,9 +41,9 @@ const plan = world(async (t) => {
   await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['file', 'status'], ends: nextYear });
   const a = ada.principal;
   await put(t.ctx, a, { kind: 'PLANM', title: 'Checkout ready', labels: { date: '2026-12-15' } }, 'm1');
-  await put(t.ctx, a, { kind: 'PLAN', title: 'Cache the prices', owner: 'me', body: SEEN, labels: { horizon: 'now', start: '2026-11-01', end: '2026-12-10' } }, 'r1');
-  await put(t.ctx, a, { kind: 'PLAN', title: 'Read through the cache', owner: 'me', body: SEEN, labels: { horizon: 'later' } }, 'r2');
-  await put(t.ctx, a, { kind: 'PLAN', title: 'Retire the old reports', owner: 'me', body: SEEN, labels: { horizon: 'next' } }, 'r3');
+  await put(t.ctx, a, { kind: 'PLAN', title: 'Cache the prices', owner: 'me', body: SEEN, labels: { start: '2026-11-01', end: '2026-12-10' } }, 'r1');
+  await put(t.ctx, a, { kind: 'PLAN', title: 'Read through the cache', owner: 'me', body: SEEN }, 'r2');
+  await put(t.ctx, a, { kind: 'PLAN', title: 'Retire the old reports', owner: 'me', body: SEEN }, 'r3');
   await link(t.ctx, a, 'ADA-2', { rel: 'toward', target: 'ADA-1' }, 'l1');
   return { ada, agent: row.id };
 });
@@ -55,9 +55,9 @@ async function seeded() {
   return { t, ada, bot };
 }
 
-const CHANGES = `  - { id: c1, do: horizon, item: ADA-3, to: now }
+const CHANGES = `  - { id: c1, do: label, item: ADA-3, label: priority, to: high }
   - { id: c2, do: label, item: ADA-2, label: end, to: 2026-12-20 }
-  - { id: c3, do: create, kind: PLAN, title: Warm the cache, labels: { horizon: now } }
+  - { id: c3, do: create, kind: PLAN, title: Warm the cache, labels: { priority: high } }
   - { id: c4, do: link, item: ADA-4, rel: waits-on, target: ADA-2 }
   - { id: c5, do: drop, item: ADA-4, note: Nobody reads them. }
   - { id: c6, do: order, item: ADA-3, place: first }`;
@@ -71,15 +71,17 @@ describe('proposals', () => {
     expect(p.item.owner).toEqual({ kind: 'user', id: ada.principal.userId });
     const diff = (await itemPart(t.ctx, ada.principal, 'ADA-5', 'diff'))!;
     expect(diff).toContain('ADA-5 proposes 6 changes to the plan as it stands now');
-    expect(diff).toContain('c1  ADA-3 horizon: later → now');
+    expect(diff).toContain('c1  ADA-3 priority: none → high');
     expect(diff).toContain('c2  ADA-2 end: 2026-12-10 → 2026-12-20');
-    expect(diff).toContain('c3  new PLAN item: Warm the cache (horizon now)');
+    expect(diff).toContain('c3  new PLAN item: Warm the cache (priority high)');
     expect(diff).toContain('c5  ADA-4 dropped: planned → dropped (Nobody reads them.)');
     expect(diff).toContain('ADA-1 Checkout ready: on track → at risk (ADA-2: it ends 2026-12-20, after 2026-12-15)');
     const told = await t.ctx.db.query<{ kind: string; title: string }>('select kind, title from notifications where user_id = $1 and kind = $2', [ada.principal.userId, 'waiting']);
     expect(told.map((n) => n.title)).toEqual(['ADA-5 needs you: Move the cache work']);
     // A change that names nothing is refused at the write.
-    expect((await refusal(put(t.ctx, bot, { kind: 'PROP', title: 'Bad', body: proposal('  - { id: c1, do: horizon, item: PLAN-99, to: now }') }, 'p2'))).message).toContain('change c1: no item PLAN-99');
+    expect((await refusal(put(t.ctx, bot, { kind: 'PROP', title: 'Bad', body: proposal('  - { id: c1, do: label, item: PLAN-99, label: priority, to: high }') }, 'p2'))).message).toContain('change c1: no item PLAN-99');
+    // A horizon is worked out, never proposed (VAN-3211): the change that set one is refused with the one that moves work into a plan.
+    expect((await refusal(put(t.ctx, bot, { kind: 'PROP', title: 'Sooner', body: proposal('  - { id: c1, do: horizon, item: ADA-3, to: now }') }, 'p3'))).message).toContain('do: plan');
   });
 
   test('work with no type gets in by no door: a new item, a proposal of one, and a change that clears it are refused, and a split takes its source\'s', async () => {
@@ -101,21 +103,21 @@ describe('proposals', () => {
     await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: proposal(CHANGES) }, 'p1');
     expect((await refusal(runAction(t.ctx, bot, { item: 'ADA-5', accept: true }))).message).toContain('an agent never accepts a proposal');
     const done = await runAction(t.ctx, ada.principal, { item: 'ADA-5', accept: ['c1', 'c2', 'c3'] });
-    expect(done.line).toBe('ADA-5 accepted 3 of 6 changes (c1, c2, c3); each landed as its own event naming ADA-5, and made ADA-6. Fix now: ADA-3 is in now with no size, and Shop plan items are sized: set its size (XS, S, M, L, XL) so the forecast counts it.');
-    expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon']).toBe('now');
+    expect(done.line).toBe('ADA-5 accepted 3 of 6 changes (c1, c2, c3); each landed as its own event naming ADA-5, and made ADA-6');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['priority']).toBe('high');
     expect((await findItem(t.ctx, ada.principal, 'ADA-2')).item.labels['end']).toBe('2026-12-20');
     expect((await findItem(t.ctx, ada.principal, 'ADA-4')).item.state).toBe('planned');
     expect((await findItem(t.ctx, ada.principal, 'ADA-6')).item.title).toBe('Warm the cache');
     const prop = (await findItem(t.ctx, ada.principal, 'ADA-5')).item;
     expect(prop.state).toBe('accepted');
-    expect((await history(t.ctx, await findItem(t.ctx, ada.principal, 'ADA-3'))).lines[0]).toContain('ada@example.com accepting ADA-5: changed its horizon');
+    expect((await history(t.ctx, await findItem(t.ctx, ada.principal, 'ADA-3'))).lines[0]).toContain('ada@example.com accepting ADA-5: changed its priority');
     const named = await t.ctx.db.query<{ n: number }>('select count(*)::int as n from item_events where proposal = $1', [prop.id]);
     expect(named[0]!.n).toBe(3);
   });
 
   test('a change goes stale only when what it reads moves, and its owner accepts it as it reads now (VAN-3177)', async () => {
     const { t, ada, bot } = await seeded();
-    await put(t.ctx, bot, { kind: 'PROP', title: 'Later end', body: proposal('  - { id: c1, do: label, item: ADA-2, label: end, to: 2026-12-20 }\n  - { id: c2, do: horizon, item: ADA-3, to: next }') }, 'p1');
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Later end', body: proposal('  - { id: c1, do: label, item: ADA-2, label: end, to: 2026-12-20 }\n  - { id: c2, do: label, item: ADA-3, label: priority, to: low }') }, 'p1');
     // A link, a title, or another label on the item leaves the change fresh.
     await link(t.ctx, ada.principal, 'ADA-2', { rel: 'relates', target: 'ADA-3' }, 'l1');
     await put(t.ctx, ada.principal, { item: 'ADA-3', title: 'Warm the cache sooner' }, 'x0');
@@ -128,16 +130,16 @@ describe('proposals', () => {
     // Its owner accepts it as it reads now, in one act: the plan now becomes its footing.
     expect((await runAction(t.ctx, ada.principal, { item: 'ADA-5', accept: true })).line).toContain('accepted 2 of 2 changes (c1, c2) as it reads now, after ADA-2 moved');
     expect((await findItem(t.ctx, ada.principal, 'ADA-2')).item.labels['end']).toBe('2026-12-20');
-    expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon']).toBe('next');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['priority']).toBe('low');
     const p = await findItem(t.ctx, ada.principal, 'ADA-5');
     expect((await t.ctx.db.query<{ n: number }>("select count(*)::int as n from item_events where item_id = $1 and type = 'against'", [p.item.id]))[0]!.n).toBe(2);
   });
 
   test('a proposal whose every change is already so withdraws itself (VAN-3177)', async () => {
     const { t, ada, bot } = await seeded();
-    await put(t.ctx, bot, { kind: 'PROP', title: 'Sooner', body: proposal('  - { id: c1, do: horizon, item: ADA-3, to: next }\n  - { id: c2, do: label, item: ADA-2, label: end, to: 2026-12-20 }') }, 'p1');
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Sooner', body: proposal('  - { id: c1, do: label, item: ADA-3, label: priority, to: low }\n  - { id: c2, do: label, item: ADA-2, label: end, to: 2026-12-20 }') }, 'p1');
     // One change made by hand leaves it open; the last one withdraws it in the same write.
-    await put(t.ctx, ada.principal, { item: 'ADA-3', labels: { horizon: 'next' } }, 'x1');
+    await put(t.ctx, ada.principal, { item: 'ADA-3', labels: { priority: 'low' } }, 'x1');
     expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.state).toBe('open');
     expect((await put(t.ctx, ada.principal, { item: 'ADA-2', labels: { end: '2026-12-20' } }, 'x2')).line).toContain('ADA-5 withdrawn, every change it makes is already so');
     const p = (await findItem(t.ctx, ada.principal, 'ADA-5')).item;
@@ -147,7 +149,7 @@ describe('proposals', () => {
   test('a change whose work closed is left out, the rest is still accepted, and a proposal with nothing left withdraws itself (VAN-3177)', async () => {
     const { t, ada, bot } = await seeded();
     const split = '{ id: c1, do: split, item: ADA-4, into: [{ title: Retire the sales report }, { title: Retire the stock report }] }';
-    await put(t.ctx, bot, { kind: 'PROP', title: 'Split the reports', body: proposal(`  - ${split}\n  - { id: c2, do: horizon, item: ADA-4, to: now }`) }, 'p1');
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Split the reports', body: proposal(`  - ${split}\n  - { id: c2, do: order, item: ADA-4, place: first }`) }, 'p1');
     await put(t.ctx, bot, { kind: 'PROP', title: 'Split the reports, warm the cache', body: proposal(`  - ${split}\n  - { id: c2, do: create, kind: PLAN, title: Warm the cache }`) }, 'p2');
     // A change its owner may not see is never read as over.
     await t.bearer('bob');
@@ -172,21 +174,20 @@ describe('proposals', () => {
     expect((await settleAsks(t.ctx))['spent-proposals']).toBeUndefined();
   });
 
-  test('an agent\'s proposal to file or size work waits on nobody: the hub applies it and keeps a value set since, and one with a move into now waits on its owner (VAN-3186)', async () => {
+  test('an agent\'s proposal to file or size work waits on nobody: the hub applies it and keeps a value set since, and one with a drop waits on its owner (VAN-3186)', async () => {
     const { t, ada, bot } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SHOPW', title: 'Warm the cache' }, 'w1');
     await put(t.ctx, ada.principal, { kind: 'SHOPW', title: 'Cool the cache' }, 'w2');
     await put(t.ctx, bot, { item: 'ADA-5', labels: { size: 'small' } }, 's1');
     expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.labels['size']).toBe('S');
-    // One size on an item with none, one on the item sized since; then a size and a move into now, which stays its owner's.
+    // One size on an item with none, one on the item sized since; then a size and a drop, which stays its owner's.
     await put(t.ctx, bot, { kind: 'PROP', title: 'Size the cache work', body: proposal('  - { id: c1, do: label, item: ADA-6, label: size, to: large }\n  - { id: c2, do: label, item: ADA-5, label: size, to: large }') }, 'p1');
-    await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: proposal('  - { id: c1, do: label, item: ADA-6, label: size, to: small }\n  - { id: c2, do: horizon, item: ADA-3, to: now }') }, 'p2');
-    const horizon = (await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon'];
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Move the cache work', body: proposal('  - { id: c1, do: label, item: ADA-6, label: size, to: small }\n  - { id: c2, do: drop, item: ADA-3, note: Nobody needs it. }') }, 'p2');
     // A hub whose pass never ran, or ran by other rules, settles every open item once (VANW-6462).
     expect((await settleMoved(t.ctx))?.['agent-files-alone']).toEqual({ acted: 1, told: 1 });
     expect((await findItem(t.ctx, ada.principal, 'ADA-6')).item.labels['size']).toBe('L');
     expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.labels['size']).toBe('S');
-    expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.labels['horizon']).toBe(horizon);
+    expect((await findItem(t.ctx, ada.principal, 'ADA-3')).item.state).toBe('planned');
     expect((await findItem(t.ctx, ada.principal, 'ADA-7')).item.class).toBe('done');
     expect((await findItem(t.ctx, ada.principal, 'ADA-8')).item.class).toBe('not-started');
     expect((await settleAsks(t.ctx))['agent-files-alone']).toEqual({ acted: 0, told: 0 });

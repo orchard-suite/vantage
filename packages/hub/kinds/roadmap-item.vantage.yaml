@@ -10,7 +10,6 @@ kind:
     - { name: type, type: choice, title: Type, required: true, choices: [story, bug, task], hint: What a piece of work is, hints: { story: A feature people get or one that changes, bug: Something that does not work as it should, task: Work no user sees such as upkeep or a cleanup } }
     - { name: feature, type: text, title: Feature }
     - { name: domain, type: text, title: Domain }
-    - { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }
     - { name: priority, type: choice, title: Priority, choices: [highest, high, medium, low, lowest] }
     - { name: promised, type: date, title: Promised by }
     - { name: start, type: date, title: Starts }

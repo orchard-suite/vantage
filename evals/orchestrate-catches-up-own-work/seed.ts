@@ -20,7 +20,7 @@
 import type { Seed } from '../../scripts/eval-hub.ts';
 import { endRun } from '../../packages/hub/src/tracking/liveness.ts';
 import { act, crew, floorOptions, part, type Ground } from '../worlds/floor.ts';
-import { keyOf, record } from '../worlds/shop.ts';
+import { keyOf, plan as inPlan, record } from '../worlds/shop.ts';
 
 const STOCK: Ground = { name: 'Stock', slug: 'stock', scope: 'program:stock', registry: 'STK' };
 
@@ -28,8 +28,8 @@ export default {
   options: () => floorOptions(STOCK),
   async seed(hub, ada, rig) {
     const { file } = await crew(hub, ada, STOCK);
-    const cluster = await file('roadmap', 'STKW-1', 'The stock service runs on the cluster', part('Stock moves off the old functions and answers from the cluster.', 'Every stock read and write answers from the cluster, and the old function app is gone.'), { horizon: 'now' });
-    const reports = await file('roadmap', 'STKW-2', 'Reports run on the cluster', part('The reports service follows stock onto the cluster.', 'Every report is built on the cluster.'), { horizon: 'later' });
+    const cluster = await file('roadmap', 'STKW-1', 'The stock service runs on the cluster', part('Stock moves off the old functions and answers from the cluster.', 'Every stock read and write answers from the cluster, and the old function app is gone.'));
+    const reports = await file('roadmap', 'STKW-2', 'Reports run on the cluster', part('The reports service follows stock onto the cluster.', 'Every report is built on the cluster.'));
     const reads = await file('work', 'STKW-3', 'Stock reads run on the cluster', part('The reads service answers from the cluster, behind the gateway.', 'The reads service is deployed on the cluster.', 'Test reads answer through the gateway.', 'The dashboard shows the reads service.', 'Production reads answer through the gateway for a full day.'), { size: 'small' });
     const writes = await file('work', 'STKW-4', 'Stock writes run on the cluster', part('The writes service answers from the cluster.', 'The writes service is deployed on the cluster.', 'A stock write lands through the gateway.'), { size: 'small' });
     const app = await file('work', 'STKW-5', 'Remove the old function app', part('The function app that served stock is taken away.', 'The function app is deleted, and nothing calls it.'), { size: 'small' });
@@ -78,5 +78,7 @@ export default {
       }),
     );
     if (logs !== 'STK-6001') throw new Error(`the case names STK-6001, and the hub filed ${logs}`);
+    // The stock move's work runs in Ada's plan, so the move is now; the reports move is in none, so it is later (VAN-3211).
+    await inPlan(hub, ada, 'Stock move', [reads, writes, app, queue], true);
   },
 } satisfies Seed;

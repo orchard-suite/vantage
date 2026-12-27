@@ -4,13 +4,14 @@
  * map and its List draw (web/orchestrate-work.ts). Read once a request, so
  * a page that draws both pays for it once (VAN-3123).
  */
+import { ASIDE } from './zoom-read.ts';
 import type { StateClass } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { once } from '../load/loader.ts';
 import { reachOf, visibleWhere, type Reach } from './access.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
-import { READINESS_SQL } from './item-facts.ts';
+import { horizonSql, READINESS_SQL } from './item-facts.ts';
 import type { Readiness } from './facts.ts';
 
 /** The kinds whose items are work a builder takes: not an order, a plan, a person's task, a goal, a date, or a card the hub raised. */
@@ -37,6 +38,8 @@ export interface OpenRow {
   readonly waits: string[] | null;
   readonly frees: number;
   readonly plan: string | null;
+  /** The open plan it is in itself, not one above it, unless that plan is put away (VAN-3211: each epic names the plans that hold its work). */
+  readonly inPlan?: { readonly key: string; readonly title: string; readonly state: 'draft' | 'running' };
   readonly updated_at: Date;
   readonly created_at: Date;
   /** Its story, bug, or task, and its priority, as written. */
@@ -121,10 +124,11 @@ export async function openRows(ctx: AppContext, p: Principal, spaces: readonly s
   if (!spaces.length) return [];
   const ids = [...new Set(spaces)].sort();
   return once(`open rows\n${p.userId}\n${ids.join(' ')}`, OPEN_READS, async () => {
-    const vis = visibleWhere(await reachOf(ctx, p), 4);
+    const reach = await reachOf(ctx, p);
+    const vis = visibleWhere(reach, 4);
     const rows = await ctx.dbRead.query<Read>(
       `with its as materialized (
-         select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, i.labels ->> 'horizon' as horizon, i.parent_id,
+         select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, ${horizonSql('i')} as horizon, i.parent_id,
                 w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
                 i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked, i.updated_at, i.created_at,
                 i.labels ->> 'type' as type, i.labels ->> 'priority' as priority, i.tags, i.ref, i.asker_id as asker, i.labels ->> 'shelf' as until, i.entered_from as back, ${READINESS_SQL} as ready,
@@ -139,7 +143,7 @@ export async function openRows(ctx: AppContext, p: Principal, spaces: readonly s
          from its left join claims on claims.item_id = its.id left join waits on waits.item_id = its.id left join frees on frees.target = its.id`,
       [p.orgId, ids, p.userId, ...vis.params],
     );
-    return withPlans(ctx, rows);
+    return withPlans(ctx, rows, reach);
   });
 }
 
@@ -160,7 +164,7 @@ const PLAN_DEPTH = 8;
  * open work's parents are almost always open work of the same spaces; the
  * few above them that are not, and the plans' keys, come in one read after.
  */
-async function withPlans(ctx: AppContext, rows: readonly Read[]): Promise<OpenRow[]> {
+async function withPlans(ctx: AppContext, rows: readonly Read[], reach: Reach): Promise<OpenRow[]> {
   const known = new Map<string, Up>(rows.map((r) => [r.id, r]));
   const planOf = (id: string, missing?: Set<string>): string | null | undefined => {
     let at: string | null = id;
@@ -181,26 +185,32 @@ async function withPlans(ctx: AppContext, rows: readonly Read[]): Promise<OpenRo
     const plan = planOf(r.id, missing);
     if (plan) plans.add(plan);
   }
+  for (const r of rows) if (r.plan_id) plans.add(r.plan_id);
   const keys = new Map<string, string>();
+  const open = new Map<string, NonNullable<OpenRow['inPlan']>>();
   if (missing.size || plans.size) {
     // The items above the rows that were not read, step by step by key, and every plan's key.
-    const read = await ctx.dbRead.query<{ id: string; parent_id: string | null; plan_id: string | null; key: string | null }>(
+    const seen = visibleWhere(reach, 3);
+    const read = await ctx.dbRead.query<{ id: string; parent_id: string | null; plan_id: string | null; key: string | null; title: string | null; class: string | null; aside: boolean | null; seen: boolean | null }>(
       `with recursive up(id, parent_id, plan_id, d) as (
          select x.id, x.parent_id, x.plan_id, 0 from items x where x.id = any($1::text[])
          union all select p.id, p.parent_id, p.plan_id, up.d + 1 from up cross join lateral (select p.id, p.parent_id, p.plan_id from items p where p.id = up.parent_id offset 0) p
           where up.plan_id is null and up.d < ${PLAN_DEPTH})
-       select id, parent_id, plan_id, null::text as key from up
-       union all select k.id, null, null, k.key from items k where k.id = any($2::text[]) or k.id in (select plan_id from up)`,
-      [[...missing], [...plans]],
+       select id, parent_id, plan_id, null::text as key, null::text as title, null::text as class, null::boolean as aside, null::boolean as seen from up
+       union all select i.id, null, null, i.key, i.title, i.class, ${ASIDE}, ${seen.sql} from items i join item_kinds k on k.id = i.kind_id where i.id = any($2::text[]) or i.id in (select plan_id from up)`,
+      [[...missing], [...plans], ...seen.params],
     );
     for (const r of read) {
-      if (r.key !== null) keys.set(r.id, r.key);
-      else known.set(r.id, r);
+      if (r.key !== null) {
+        keys.set(r.id, r.key);
+        if (r.seen && !r.aside && (r.class === 'not-started' || r.class === 'in-progress')) open.set(r.id, { key: r.key, title: r.title ?? r.key, state: r.class === 'in-progress' ? 'running' : 'draft' });
+      } else known.set(r.id, r);
     }
   }
   // Each row as read, given its plan: tens of thousands of rows are never copied.
   return rows.map((r) => {
     const plan = planOf(r.id);
-    return Object.assign(r, { plan: plan ? (keys.get(plan) ?? null) : null });
+    const own = r.plan_id ? open.get(r.plan_id) : undefined;
+    return Object.assign(r, { plan: plan ? (keys.get(plan) ?? null) : null }, own ? { inPlan: own } : {});
   });
 }

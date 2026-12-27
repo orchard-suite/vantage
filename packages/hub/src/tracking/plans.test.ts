@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { dayOf } from '../day.ts';
 import { agent } from '../mcp/testing.ts';
-import { SAMPLE_YAML, world } from '../testing.ts';
+import { SAMPLE_YAML, settleModels, world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { commitItem, itemPart, itemThing } from '../text/items.ts';
@@ -15,6 +15,7 @@ import { move, put } from './write.ts';
 import { goPass } from './go-check.ts';
 import { endPlans } from './plan-run.ts';
 import { carriedCounts } from './plans.ts';
+import { moveHorizons } from './horizon-move.ts';
 import { hubOrder, ranksFor, type Ranked } from './plan-graph.ts';
 import { planReview } from './plan-review.ts';
 import { planMeasures } from './plan-measures.ts';
@@ -113,6 +114,8 @@ describe('a plan', () => {
     const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
     expect(await w.refusal(put(w.t.ctx, alone, { item: w.two, plan: w.plan }, 'b1'))).toContain('an agent working by itself changes no plan');
     expect(await w.refusal(put(w.t.ctx, alone, { item: w.one, plan: null }, 'b2'))).toContain('an agent working by itself changes no plan');
+    // Only a person runs a plan: their agent, even in a conversation they opened, never does.
+    expect(await w.refusal(move(w.t.ctx, w.session, w.plan, { to: 'running' }, 'srun'))).toContain('run is for people only');
     await move(w.t.ctx, w.p, w.plan, { to: 'running' }, 'run');
     expect(await w.refusal(put(w.t.ctx, w.session, { item: w.two, plan: w.plan }, 's3'))).toContain("a running plan takes work only from its owner's own hand");
     expect((await put(w.t.ctx, w.p, { item: w.two, plan: w.plan }, 'o1')).status).toBe('done');
@@ -124,6 +127,40 @@ describe('a plan', () => {
     // A closed plan no longer answers to its name, so the next sprint may take it.
     expect(await w.refusal(put(w.t.ctx, w.p, { item: w.three, plan: 'Sprint 1' }, 'o3'))).toContain('no open plan is named Sprint 1');
     expect(await w.inPlan(w.plan)).toEqual([w.two, w.one]);
+  });
+
+  test('the horizon is worked out from plans and nobody sets it; the labels from before move into a draft named Now that starts nothing', async () => {
+    const w = await seeded();
+    const ctx = w.t.ctx;
+    const horizons = async (...keys: string[]): Promise<string[]> => Promise.all(keys.map(async (k) => /^horizon: (\w+)/m.exec((await itemThing(ctx, w.p, k)).text)?.[1] ?? 'none'));
+    const kept = async (...keys: string[]): Promise<(string | null)[]> => {
+      await settleModels(ctx);
+      const rows = await ctx.db.query<{ key: string; horizon: string | null }>('select i.key, f.horizon from items i join item_facts f on f.item_id = i.id where i.key = any($1::text[])', [keys]);
+      return keys.map((k) => rows.find((r) => r.key === k)?.horizon ?? null);
+    };
+    const now = async (): Promise<string[]> => (await runQuery(ctx, w.p, `kind: ${w.tasks} horizon: now`)).rows.map((r) => r.key).sort();
+    // An epic is as near as its nearest open work: a draft holds it next, and no plan leaves work later.
+    await put(ctx, w.p, { item: w.two, parent: w.one }, 'part');
+    await put(ctx, w.p, { item: w.two, plan: w.plan }, 'h1');
+    expect(await horizons(w.one, w.two, w.three, w.plan)).toEqual(['next', 'next', 'later', 'none']);
+    expect(await kept(w.one, w.two, w.three)).toEqual(['next', 'next', 'later']);
+    expect(await now()).toEqual([]);
+    // Its plan running reaches its work and the epic over it, and a search for now answers them.
+    await move(ctx, w.p, w.plan, { to: 'running' }, 'run');
+    expect(await kept(w.one, w.two)).toEqual(['now', 'now']);
+    expect(await now()).toEqual([w.one, w.two].sort());
+    expect(await w.refusal(put(ctx, w.p, { item: w.three, labels: { horizon: 'now' } }, 'h2'))).toContain('horizon is worked out, never set');
+    // The labels from before: work marked now joins a draft named Now, next takes priority high, and every label goes.
+    await ctx.db.query(`update item_rows set labels = labels || jsonb_build_object('horizon', case key when $1 then 'now' when $2 then 'next' else 'now' end) where key = any($3::text[])`, [w.three, w.four, [w.one, w.three, w.four]]);
+    expect(await moveHorizons(ctx, w.p.orgId)).toBe(4);
+    const nowPlan = (await ctx.db.query<{ key: string }>("select i.key from items i join item_kinds k on k.id = i.kind_id where k.root = 'plan' and i.title = 'Now'")).map((r) => r.key);
+    expect(nowPlan).toHaveLength(1);
+    expect(await w.inPlan(nowPlan[0]!)).toEqual([w.three]);
+    const [planned, four, three] = await Promise.all([findItem(ctx, w.p, nowPlan[0]!), findItem(ctx, w.p, w.four), findItem(ctx, w.p, w.three)]);
+    expect([planned.item.state, planned.item.owner?.id, three.item.go ?? null, four.item.labels['priority']]).toEqual(['draft', w.p.userId, null, 'high']);
+    expect((await ctx.db.query<{ n: number }>("select count(*)::int as n from item_rows where labels ? 'horizon'"))[0]!.n).toBe(0);
+    expect(await kept(w.three, w.four)).toEqual(['next', 'later']);
+    expect(await moveHorizons(ctx, w.p.orgId)).toBe(0);
   });
 
   test("a planner's draft moves no plan until its person accepts it, then makes the plan and puts its work there in the order drafted", async () => {

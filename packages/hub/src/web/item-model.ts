@@ -446,7 +446,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const home = (k: string): string => itemUrl(r.workspace, k);
   const flow = m.flowUrl ? { href: m.flowUrl, text: 'How it flows' } : m.lifecycleUrl ? { href: m.lifecycleUrl, text: 'How it moves' } : undefined;
   const label = (k: string): string | undefined => (typeof c.labels[k] === 'string' ? (c.labels[k] as string) : undefined);
-  const horizon = label('horizon');
+  const horizon = c.inPlan?.horizon;
   const size = label('size');
   const goal = c.goal ? goalModel(c.key, c.goal, { history: [], attestations: [], attests: false, ...m.goalPage, author: m.author }, r.workspace, c.title) : undefined;
   // A goal lists its children in its own section; its Parts keep only the way to add one.

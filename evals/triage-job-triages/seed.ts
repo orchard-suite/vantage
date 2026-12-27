@@ -25,7 +25,7 @@ export default {
     };
 
     // The roadmap item a clear request fits, and a request the shop accepted a week ago.
-    expectKey(keyOf(await bob.call('vantage_write', { writes: [{ address: 'shop/work/shop-roadmap', text: item('Search that sells', 'Search results show enough of a product for a shopper to pick it: richer results, not more of them.', { horizon: 'next', size: 'M' }) }] })), 'SHOPW-4');
+    expectKey(keyOf(await bob.call('vantage_write', { writes: [{ address: 'shop/work/shop-roadmap', text: item('Search that sells', 'Search results show enough of a product for a shopper to pick it: richer results, not more of them.', { size: 'M', priority: 'high' }) }] })), 'SHOPW-4');
     const struck = await file('bob', 'Struck list price on sale items', 'On a product that is on sale, show the list price struck through beside the sale price.');
     expectKey(struck, 'SHOPW-5');
     await ada.call('vantage_patch', { edits: [{ address: struck, old: 'title: Struck list price on sale items', new: 'title: Struck list price on sale items\nlabels:\n  size: small' }] });

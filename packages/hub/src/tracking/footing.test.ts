@@ -114,8 +114,9 @@ describe('stale means the footing moved', () => {
 
 test('a stale item leaves the queue, and a claim on it is refused with what moved', async () => {
   const s = await approved();
-  // Given a horizon, so it is not the backlog the queue leaves out.
-  await put(s.t.ctx, s.p, { item: 'AUTH-2', labels: { horizon: 'now' } }, 'h');
+  // In a plan, so it is not the backlog the queue leaves out.
+  const sprint = (await put(s.t.ctx, s.p, { kind: `${s.ws.slug}/plans`, title: 'Sprint 1' }, 'sprint')).key;
+  await put(s.t.ctx, s.p, { item: 'AUTH-2', plan: sprint }, 'h');
   const queued = async () => (await queue(s.t.ctx, s.p)).cards.map((c) => c.key);
   expect(await queued()).toContain('AUTH-2');
   await s.ruled(s.one.ref, { decision: 'Orders go through a queue now.' });

@@ -33,7 +33,7 @@ const shop = world(async (t) => {
 async function keptAndFresh(db: Db): Promise<{ kept: unknown[]; fresh: unknown[] }> {
   const read = async (): Promise<unknown[]> =>
     Promise.all([
-      db.query('select item_id, org_id, scope, program, held, ready, due_at, workspace_id from item_facts order by item_id'),
+      db.query('select item_id, org_id, scope, program, held, ready, due_at, workspace_id, horizon from item_facts order by item_id'),
       db.query('select item_id, part, org_id, scope, program from item_parts order by item_id, part'),
       db.query('select item_id, above_id, depth from item_above order by item_id, above_id'),
       db.query('select item_id, thing, ref from item_fact_reads order by item_id, thing, ref'),

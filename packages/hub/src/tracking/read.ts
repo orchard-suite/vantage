@@ -48,7 +48,7 @@ import { mirrorFields, mirroredSource, type ItemSource, type MirrorFields } from
 import type { Grade } from './grade.ts';
 import { hasFact, READINESS } from './facts.ts';
 import { unmadeList } from './projects.ts';
-import { READINESS_SQL } from './item-facts.ts';
+import { horizonSql, READINESS_SQL } from './item-facts.ts';
 import { releaseField, releaseOf, type releaseUnder, showcaseLine } from './showcase-rules.ts';
 import type { Shot } from './showcase-shape.ts';
 import { orderOf } from './list-order.ts';
@@ -579,8 +579,8 @@ export interface PlanEntry {
 export async function planOf(ctx: AppContext, p: Principal, documentId: string): Promise<PlanEntry[]> {
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 3);
-  const rows = await ctx.dbRead.query<{ key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; labels: Record<string, LabelValue>; kind_id: string; slug: string; rel: 'adds' | 'changes' | 'retires'; target: string }>(
-    `select i.key, i.title, i.state, i.class, i.labels, i.kind_id, w.slug, l.rel, l.target
+  const rows = await ctx.dbRead.query<{ key: string; kind: string; kind_name: string; title: string; state: string; class: ItemState['class']; labels: Record<string, LabelValue>; kind_id: string; slug: string; rel: 'adds' | 'changes' | 'retires'; target: string; horizon: string | null }>(
+    `select i.key, i.title, i.state, i.class, i.labels, i.kind_id, ${horizonSql('i')} as horizon, w.slug, l.rel, l.target
        from item_links l join items i on i.id = l.item_id join workspaces w on w.id = i.workspace_id
       where i.org_id = $1 and l.rel in ('adds', 'changes', 'retires') and l.target like $2 and ${vis.sql}
       order by i.key, l.rel, l.target`,
@@ -591,7 +591,7 @@ export async function planOf(ctx: AppContext, p: Principal, documentId: string):
   for (const r of rows) {
     if (!kinds.has(r.kind_id)) kinds.set(r.kind_id, (await ctx.db.query<KindRow>('select * from item_kinds where id = $1', [r.kind_id]))[0]!);
     const def = kinds.get(r.kind_id)!.definition;
-    const e = out.get(r.key) ?? { key: r.key, title: r.title, state: r.state, stateText: stateOf(def, r.state)?.text ?? r.state, class: r.class, horizon: typeof r.labels['horizon'] === 'string' ? (r.labels['horizon'] as string) : null, workspace: r.slug, effects: [] };
+    const e = out.get(r.key) ?? { key: r.key, title: r.title, state: r.state, stateText: stateOf(def, r.state)?.text ?? r.state, class: r.class, horizon: r.horizon, workspace: r.slug, effects: [] };
     e.effects.push({ rel: r.rel, id: r.target.slice(r.target.indexOf('#') + 1) });
     out.set(r.key, e);
   }

@@ -41,18 +41,22 @@ describe('roadmap health facts', () => {
     let n = 0;
     const item = async (title: string, labels: Record<string, string>, parent?: string): Promise<string> => (await put(t.ctx, p, { kind: 'RM', title, owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels, ...(parent ? { parent } : {}) }, `p${n++}`)).key;
     // A roadmap kind takes its own items as parts though its file names none. Until one has a part it is a plain list, so the first item is told of no epic.
-    const first = await put(t.ctx, p, { kind: 'RM', title: 'Shoppers pay in one step', owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels: { horizon: 'now', size: 'L' } }, `p${n++}`);
+    const first = await put(t.ctx, p, { kind: 'RM', title: 'Shoppers pay in one step', owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels: { size: 'L' } }, `p${n++}`);
     expect(first.line).not.toContain('epic');
     const outcome = first.key;
-    const form = await item('One-step form', { horizon: 'now', size: 'M' }, outcome);
-    const cache = await item('Cache the prices', { horizon: 'later', size: 'S' }, outcome);
-    const refund = await put(t.ctx, p, { kind: 'RM', title: 'Refund page', owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n', labels: { horizon: 'now' } }, 'loose');
+    const form = await item('One-step form', { size: 'M' }, outcome);
+    const cache = await item('Cache the prices', { size: 'S' }, outcome);
+    const refund = await put(t.ctx, p, { kind: 'RM', title: 'Refund page', owner: 'me', body: '## Seen in use\n\nA buyer paid twice.\n' }, 'loose');
     const loose = refund.key;
     // Filing never blocks (VAN-3186): the write lands and tells its writer the fix, naming the initiative to pick (VAN-3195).
     expect(refund.line).toContain(`Fix now: ${loose} sits under no epic`);
     expect(refund.line).toContain(`${outcome} (Shoppers pay in one step)`);
-    expect(refund.line).toContain(`${loose} is in now with no size`);
-    const old = await item('Old idea', { horizon: 'later' }, outcome);
+    const old = await item('Old idea', {}, outcome);
+    // Its work in a running plan is now (VAN-3211); joining one with no size asks for it.
+    const sprint = (await put(t.ctx, p, { kind: `${ws}/plans`, title: 'Sprint 1' }, 'sprint')).key;
+    await put(t.ctx, p, { item: form, plan: sprint }, 'in-form');
+    expect((await put(t.ctx, p, { item: loose, plan: sprint }, 'in-loose')).line).toContain(`${loose} is in a plan with no size`);
+    await move(t.ctx, p, sprint, { to: 'running' }, 'run');
     await link(t.ctx, p, form, { rel: 'waits-on', target: cache }, 'l1');
     await link(t.ctx, p, loose, { rel: 'waits-on', target: old }, 'l2');
     await move(t.ctx, p, old, { to: 'dropped', note: 'Not needed.' }, 'm1');
@@ -72,16 +76,15 @@ describe('roadmap health facts', () => {
     expect(titles).toContain('Roadmap item "Cache the prices" is planned after an item that waits on it');
     expect(titles.some((x) => /waits on roadmap item ".*", which is dropped$/.test(x))).toBe(true);
     expect(titles.some((x) => /^Roadmap item ".*" is planned for now but has no size$/.test(x))).toBe(true);
-    expect(titles).toContain('Roadmap has 3 items in now and no order');
 
     // A run that files two separate items is asked which comes first, at the second write and never the first (VAN-3218).
     const run: Principal = { ...p, surface: 'mcp', run: 'run-1' };
-    const counted = await put(t.ctx, run, { kind: 'RM', title: 'Count the refunds', owner: 'me', labels: { horizon: 'later' } }, 'apart-1');
-    const cut = await put(t.ctx, run, { kind: 'RM', title: 'Cut the refunds', owner: 'me', labels: { horizon: 'later' }, parent: outcome }, 'apart-2');
+    const counted = await put(t.ctx, run, { kind: 'RM', title: 'Count the refunds', owner: 'me' }, 'apart-1');
+    const cut = await put(t.ctx, run, { kind: 'RM', title: 'Cut the refunds', owner: 'me', parent: outcome }, 'apart-2');
     expect(counted.line).not.toContain('stands apart');
     expect(cut.line).toContain(`${cut.key} stands apart from ${counted.key} (Count the refunds), which this run also filed`);
     // A part of the same parent is held by its parent's lineup, and is asked nothing.
-    expect((await put(t.ctx, run, { kind: 'RM', title: 'Refund in one press', owner: 'me', labels: { horizon: 'later' }, parent: outcome }, 'apart-3')).line).not.toContain(`from ${cut.key}`);
+    expect((await put(t.ctx, run, { kind: 'RM', title: 'Refund in one press', owner: 'me', parent: outcome }, 'apart-3')).line).not.toContain(`from ${cut.key}`);
 
     // An epic reported done with parts still open says so, naming them, and lands (VAN-3195).
     const reported = await move(t.ctx, p, outcome, { to: 'reported', note: 'The form ships.' }, 'm2');
@@ -91,9 +94,9 @@ describe('roadmap health facts', () => {
 
   test('an item its owner set aside asks nothing of the roadmap', async () => {
     const { t, p, ws } = await seeded();
-    const outcome = (await put(t.ctx, p, { kind: 'RM', title: 'Shoppers pay in one step', owner: 'me', labels: { horizon: 'now', size: 'L' } }, 'a1')).key;
-    await put(t.ctx, p, { kind: 'RM', title: 'One-step form', owner: 'me', labels: { horizon: 'now', size: 'M' }, parent: outcome }, 'a2');
-    const idle = (await put(t.ctx, p, { kind: 'RM', title: 'Refund page', owner: 'me', labels: { horizon: 'next', size: 'S' } }, 'a3')).key;
+    const outcome = (await put(t.ctx, p, { kind: 'RM', title: 'Shoppers pay in one step', owner: 'me', labels: { size: 'L' } }, 'a1')).key;
+    await put(t.ctx, p, { kind: 'RM', title: 'One-step form', owner: 'me', labels: { size: 'M' }, parent: outcome }, 'a2');
+    const idle = (await put(t.ctx, p, { kind: 'RM', title: 'Refund page', owner: 'me', labels: { size: 'S' } }, 'a3')).key;
     // Started once, then its owner set it aside.
     const id = (await findItem(t.ctx, p, idle)).item.id;
     await itemTransaction(t.ctx.db, async (tx) => {

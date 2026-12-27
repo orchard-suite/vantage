@@ -15,7 +15,7 @@ import { SNOOZE_CHOICES, choicesOf, snooze, unsnooze, untilOf } from './snooze.t
 
 const KINDS = [
   'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n',
-  'title: Shop roadmap\nkind: { prefix: SR, name: Shop roadmap, base: roadmap-item, parts: [SW], labels: [{ name: horizon, type: choice, choices: [now, next] }] }\nviews: []\n',
+  'title: Shop roadmap\nkind: { prefix: SR, name: Shop roadmap, base: roadmap-item, parts: [SW] }\nviews: []\n',
   'title: Tasks\nkind: { prefix: ST, name: Tasks, base: task }\nviews: []\n',
 ];
 
@@ -29,7 +29,7 @@ const shop = world(async (t) => {
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   await put(t.ctx, ada.principal, { kind: 'ST', title: 'Call the bank', owner: 'me' }, 'p1');
   const agent = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'claude-code', host: 'laptop-1' });
-  return { ada, grace: grace.principal, session: { ...ada.principal, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp' as const, run: 'run-aaaa1111' } };
+  return { ws: ws.slug, ada, grace: grace.principal, session: { ...ada.principal, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp' as const, run: 'run-aaaa1111' } };
 });
 
 async function seeded() {
@@ -125,16 +125,19 @@ describe('snooze', () => {
   });
   test("a task whose work is not now stays off its person's Desk, comes back the moment that work moves to now, and Unsnooze keeps it", async () => {
     const { t, ada, desk } = await seeded();
-    await put(t.ctx, ada.principal, { kind: 'SR', title: 'Open the shop', owner: 'me', labels: { horizon: 'next' } }, 'p2');
+    await put(t.ctx, ada.principal, { kind: 'SR', title: 'Open the shop', owner: 'me' }, 'p2');
     await put(t.ctx, ada.principal, { kind: 'ST', title: 'Sign the lease', owner: 'me' }, 's1');
     await link(t.ctx, ada.principal, 'ADA-2', { rel: 'waits-on', target: 'ADA-3' }, 's2');
     const follows = async () => ((await openWork(t.ctx, ada.principal)).snoozed ?? []).map((s) => [s.key, s.follows?.key ?? null]);
     expect(await follows()).toEqual([['ADA-3', 'ADA-2']]);
     expect(await desk()).not.toContain('ADA-3');
-    await put(t.ctx, ada.principal, { item: 'ADA-2', labels: { horizon: 'now' } }, 'h1');
+    // Its plan running makes it now (VAN-3211); stopped, the plan is a draft again, and the work next.
+    const sprint = (await put(t.ctx, ada.principal, { kind: `${t.made.ws}/plans`, title: 'Sprint 1' }, 'sprint')).key;
+    await put(t.ctx, ada.principal, { item: 'ADA-2', plan: sprint }, 'h0');
+    await move(t.ctx, ada.principal, sprint, { to: 'running' }, 'h1');
     expect(await follows()).toEqual([]);
     expect(await desk()).toContain('ADA-3');
-    await put(t.ctx, ada.principal, { item: 'ADA-2', labels: { horizon: 'next' } }, 'h2');
+    await move(t.ctx, ada.principal, sprint, { to: 'draft', note: 'The lease comes first.' }, 'h2');
     expect((await unsnooze(t.ctx, ada.principal, 'ADA-3')).status).toBe('done');
     expect(await follows()).toEqual([]);
     expect(await desk()).toContain('ADA-3');

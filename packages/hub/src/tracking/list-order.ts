@@ -50,10 +50,7 @@ export async function orderOf(ctx: AppContext, p: Principal, q: FindQuery, param
     case 'rank': {
       if (q.kinds?.length !== 1) return 'i.updated_at desc, i.key';
       const kind = await kindNamed(ctx.db, p.orgId, q.kinds[0]!);
-      const choices = kind ? horizonOf(kind.definition) : undefined;
-      if (!choices) return orderSql(undefined);
-      params.push([...choices]);
-      return orderSql(params.length);
+      return orderSql(!!(kind && horizonOf(kind.definition)));
     }
   }
 }

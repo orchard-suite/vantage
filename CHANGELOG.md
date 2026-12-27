@@ -2,18 +2,6 @@
 
 All notable changes to this project will be documented in this file.
 
-## [10.1.0](https://github.com/orchard-suite/vantage/compare/v10.0.0...v10.1.0) (2026-12-27)
-
-### Features
-
-* **vantage:** a request carries a priority ([738e5c1](https://github.com/orchard-suite/vantage/commit/738e5c185864236b6b52024c7b1100bed1ea4ecd))
-* **vantage:** triage names a request's type ([b171b61](https://github.com/orchard-suite/vantage/commit/b171b61871be41d130b6f655fcf0a6f8678f7883))
-
-### Bug Fixes
-
-* **vantage:** a space's link is easy to tap ([49f1684](https://github.com/orchard-suite/vantage/commit/49f1684f453dbed176b4d39f2f6216babbf78108))
-* **vantage:** one home for the bar's page title ([dae38d5](https://github.com/orchard-suite/vantage/commit/dae38d5836b59986c64753c4375cd0bf9b296fc8))
-
 ## [10.0.0](https://github.com/orchard-suite/vantage/compare/v9.3.2...v10.0.0) (2026-12-27)
 
 ### ⚠ BREAKING CHANGES

@@ -24,7 +24,6 @@ import { gradeOfMove } from './grade.ts';
 import { checkDates } from './dates.ts';
 import { placement, rankBetween } from './rank.ts';
 import { planName, planned } from './plans.ts';
-import { landsIn } from './now-gate.ts';
 import { defaultsFor } from './owner.ts';
 import { bodyOf } from './read.ts';
 import { groundOf } from './ground.ts';
@@ -59,20 +58,17 @@ export async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record
   const named = (x: ItemState): Named[] => namedBy(def, x, members);
   const e = (data: EventData): Pending => ({ id: s.id, data, proposal, named });
   switch (c.do) {
-    case 'label':
-    case 'horizon': {
-      const name = c.do === 'horizon' ? 'horizon' : c.label;
+    case 'label': {
+      const name = c.label;
       const to = c.to;
       if ((labels[name] ?? null) === to) return [];
       if (to === null) delete labels[name];
       else labels[name] = to;
       checkDates(def, labels);
-      const out = [e({ type: 'changed', labels: { [name]: to } })];
-      if (name === 'horizon' && s.rank !== null) out.push(e({ type: 'placed', rank: null }));
-      return out;
+      return [e({ type: 'changed', labels: { [name]: to } })];
     }
     case 'order':
-      return placedEvents(s.id, await placement(tx, f.kind, s, labels, c.place)).map((x) => ({ ...x, proposal, named }));
+      return placedEvents(s.id, await placement(tx, f.kind, s, c.place)).map((x) => ({ ...x, proposal, named }));
     case 'link': {
       const target = r.linked;
       if (target === undefined) return [];
@@ -123,7 +119,6 @@ async function created(tx: Db, p: Principal, r: Resolved, members: Members, prop
   const id = randomId();
   // A proposal is checked for these when it is made; one from before the kind required them still lands.
   const labels = withRequired(def, c.labels ?? {});
-  landsIn(def, labels, c.body, !!c.parent);
   checkDates(def, labels);
   const { state: start, tookOn } = startOf(def, await filedByTeam(tx, kind.workspace_id, p.userId));
   const bodyId = c.body !== undefined && !def.owner ? await saveBody(tx, p.orgId, id, c.body) : null;

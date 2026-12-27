@@ -161,11 +161,11 @@ describe("a space's key code", () => {
     expect(await hub.call('vantage_read', { addresses: ['DEPO-1#history'] })).toContain('moved to another space');
     // A label the new type lacks comes off by name; a part in the space it left keeps it from a type that takes no such part.
     await doc('depot', 'title: Depot plan\nkind: { name: Depot plan, base: roadmap-item, parts: [depot/depot-work] }\nviews: []\n');
-    await put(t.ctx, ada.principal, { item: plan, labels: { owes: 'Depot', horizon: 'later' } }, 'm3');
+    await put(t.ctx, ada.principal, { item: plan, labels: { owes: 'Depot' } }, 'm3');
     expect(await act({ item: plan, kind: 'depot/work/depot-plan' })).toContain('depot has no place for owes');
     const moved = (await findItem(t.ctx, ada.principal, plan)).item;
     // It serves the scope of the space it is in, not the one it left.
-    expect([moved.labels, moved.scope]).toEqual([{ horizon: 'later', type: 'task' }, 'program:depot']);
+    expect([moved.labels, moved.scope]).toEqual([{ type: 'task' }, 'program:depot']);
     // The folded state is the stored one, so the log explains the move.
     const r = await rebuild(t.ctx.db, f.item.id);
     expect(r.folded).toEqual(r.stored);

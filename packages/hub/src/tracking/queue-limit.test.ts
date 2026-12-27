@@ -77,7 +77,6 @@ kind:
   name: Ranked work
   lifecycle: flow
   labels:
-    - { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }
     - { name: priority, type: choice, title: Priority, choices: [highest, high, medium, low, lowest] }
 views:
   - id: flow
@@ -102,30 +101,36 @@ const ranked = world(async (t) => {
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g1', org_id, id, 'user', $1, 'author' from workspaces where slug = $2", [other.principal.userId, ws.slug]);
   // Filed oldest first, so an order by age alone would give them out as written.
   const items: [string, Record<string, string>, boolean][] = [
-    ['Approved, with no horizon yet', {}, true],
+    ['Approved, in no plan', {}, true],
     ['Not yet triaged', {}, false],
-    ['Later, highest', { horizon: 'later', priority: 'highest' }, true],
-    ['Now, low', { horizon: 'now', priority: 'low' }, true],
-    ['Now, high', { horizon: 'now', priority: 'high' }, true],
+    ['In the draft, highest', { priority: 'highest' }, true],
+    ['Running, low', { priority: 'low' }, true],
+    ['Running, high', { priority: 'high' }, true],
   ];
   for (const [i, [title, labels, approved]] of items.entries()) {
     await put(t.ctx, me.principal, { kind: 'RNK', title, labels, owner: 'other-agent@example.com' }, `p${i}`);
     await put(t.ctx, other.principal, { item: `AUTH-${i + 1}`, delegate: true }, `d${i}`);
     if (approved) await move(t.ctx, other.principal, `AUTH-${i + 1}`, { to: 'ready' }, `a${i}`);
   }
-  return { me, other };
+  // A running plan holds two in its owner's order, and a draft holds one (VAN-3211).
+  const plan = async (title: string): Promise<string> => (await put(t.ctx, me.principal, { kind: `${ws.slug}/plans`, title }, `plan-${title}`)).key;
+  const [running, draft] = [await plan('Sprint 1'), await plan('Sprint 2')];
+  for (const key of ['AUTH-5', 'AUTH-4']) await put(t.ctx, me.principal, { item: key, plan: running }, `in-${key}`);
+  await put(t.ctx, me.principal, { item: 'AUTH-3', plan: draft }, 'in-AUTH-3');
+  await move(t.ctx, me.principal, running, { to: 'running' }, 'run');
+  return { me, other, running };
 });
 
 describe("the owner's order (VAN-3061)", () => {
-  test('the queue gives out by horizon, then priority, then age, leaves the backlog out and counts it, and reads a person\'s change at once', async () => {
+  test('the queue gives a running plan\'s work first in its order, then a draft\'s, then the rest by priority, leaves the backlog out and counts it, and reads a person\'s change at once', async () => {
     const t = await ranked();
-    const { me, other } = t.made;
+    const { me, other, running } = t.made;
     const q = await queue(t.ctx, other.principal);
     expect(q.cards.map((c) => c.key)).toEqual(['AUTH-5', 'AUTH-4', 'AUTH-3', 'AUTH-2']);
     expect(q.backlog).toBe(1);
     expect(queueText(q)).toContain('1 more are in the backlog');
-    await put(t.ctx, me.principal, { item: 'AUTH-4', labels: { priority: 'highest' } }, 'r1');
-    await put(t.ctx, me.principal, { item: 'AUTH-1', labels: { horizon: 'next' } }, 'r2');
+    await put(t.ctx, me.principal, { item: 'AUTH-4', plan: running, place: 'first' }, 'r1');
+    await put(t.ctx, me.principal, { item: 'AUTH-1', plan: running }, 'r2');
     const after = await queue(t.ctx, other.principal);
     expect(after.cards.map((c) => c.key)).toEqual(['AUTH-4', 'AUTH-5', 'AUTH-1', 'AUTH-3', 'AUTH-2']);
     expect(after.backlog).toBeUndefined();

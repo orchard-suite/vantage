@@ -33,7 +33,7 @@ import { createAgent } from '../../packages/hub/src/auth/agents.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
 import { createToken } from '../../packages/hub/src/auth/tokens.ts';
 import { putSecret } from '../../packages/hub/src/secrets.ts';
-import { item, keyOf } from './shop.ts';
+import { item, keyOf, plan } from './shop.ts';
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask' };
 /** The one agent template the estate offers, and the name of its agent here. */
@@ -131,10 +131,10 @@ export async function crew(hub: CaseHub, ada: Caller, ground: Ground): Promise<C
 /** Makes the shop's floor, and answers its people and keys. Its hub is made with `floorOptions`. */
 export async function floor(hub: CaseHub, ada: Caller): Promise<Floor> {
   const { lead, builder, file } = await crew(hub, ada, SHOP);
-  const checkout = await file('roadmap', 'SHOPW-1', 'Checkout shows prices at once', part('A shopper sees their order total as soon as the cart page opens.', 'The cart page shows the order total in under 300 ms at the 95th percentile.'), { horizon: 'now' });
-  const card = await file('roadmap', 'SHOPW-2', 'Shoppers pay with a saved card', part('A shopper who paid once pays again without typing a card number.', 'A shopper keeps a card, picks it at checkout, pays with it, and can remove it.'), { horizon: 'now' });
-  const receipt = await file('roadmap', 'SHOPW-3', 'Shoppers get a receipt by email', part('Every paid order sends its receipt to the shopper.', 'A paid order sends a receipt that names the card it was paid with.'), { horizon: 'now' });
-  const search = await file('roadmap', 'SHOPW-4', 'Search answers as a shopper types', part('Search shows matching products before the shopper finishes typing.', 'Suggestions show within 200 ms of a key press.'), { horizon: 'next' });
+  const checkout = await file('roadmap', 'SHOPW-1', 'Checkout shows prices at once', part('A shopper sees their order total as soon as the cart page opens.', 'The cart page shows the order total in under 300 ms at the 95th percentile.'));
+  const card = await file('roadmap', 'SHOPW-2', 'Shoppers pay with a saved card', part('A shopper who paid once pays again without typing a card number.', 'A shopper keeps a card, picks it at checkout, pays with it, and can remove it.'));
+  const receipt = await file('roadmap', 'SHOPW-3', 'Shoppers get a receipt by email', part('Every paid order sends its receipt to the shopper.', 'A paid order sends a receipt that names the card it was paid with.'));
+  const search = await file('roadmap', 'SHOPW-4', 'Search answers as a shopper types', part('Search shows matching products before the shopper finishes typing.', 'Suggestions show within 200 ms of a key press.'));
   await act(ada, { item: receipt, link: { rel: 'waits-on', target: card } });
 
   const parts: [string, string, string, string][] = [
@@ -160,5 +160,8 @@ export async function floor(hub: CaseHub, ada: Caller): Promise<Floor> {
   await act(ada, { item: cache, delegate: BUILDER }, { item: checkout, delegate: BUILDER }, { item: shown, delegate: BUILDER }, { item: history, delegate: BUILDER });
   await act(builder('run-4e9'), { item: cache, claim: true, handout: { words: 'Work it.', items: [cache] } }, { item: cache, move: 'building' });
   await act(builder('run-7f2'), { item: shown, claim: true, handout: { words: 'Work it.', items: [checkout] } }, { item: shown, move: 'building' });
+  // Ada's sprint runs the checkout's and the saved card's work and the receipt, so they are now; search's work waits in her next plan (VAN-3211).
+  await plan(hub, ada, 'Sprint 1', [cache, shown, history, keep, pick, remove, charge, receipt], true);
+  await plan(hub, ada, 'Sprint 2', [suggest], false);
   return { lead, builder, file, checkout, card, receipt, search, cache, shown, history, keep, pick, remove, suggest, charge };
 }

@@ -9,7 +9,7 @@ import { importRoadmap, parseRoadmap } from './import.ts';
 import { kindOutline } from '../text/items.ts';
 import { roadmapOf } from './roadmap-view.ts';
 
-/** A roadmap item's cost seen in use, which the gate into now asks for (ORC-0072). */
+/** A roadmap item's cost seen in use, as ORC-0072 asks of work filed from use. */
 const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
 
 const WORK = `title: Shop work
@@ -57,7 +57,7 @@ describe('roadmap items work out their state from proof', () => {
   test('parts move a roadmap item through building to shipped, as events the hub makes, and never back', async () => {
     const s = await seeded();
     const { t, p } = s;
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Prices answer from a cache', owner: 'me', body: SEEN }, 'r1');
     await put(t.ctx, p, { kind: 'SW', title: 'Cache the price list', parent: 'AUTH-1' }, 'w1');
     await put(t.ctx, p, { kind: 'SW', title: 'Read prices through the cache', parent: 'AUTH-1' }, 'w2');
     expect(await stateOf(s, 'AUTH-1')).toBe('planned');
@@ -154,7 +154,7 @@ describe('roadmap items work out their state from proof', () => {
     expect(card.card.proof).toContain('bound to nothing a connector reads');
   });
 
-  test('a Markdown roadmap comes in once, a done row comes in reported, and the roadmap lanes it by horizon', async () => {
+  test('a Markdown roadmap comes in once to the backlog, a done row comes in reported, and a row under Now or Next comes in with priority high', async () => {
     const s = await seeded();
     const { t, p } = s;
     const md = ['# Platform roadmap', '', '| Outcome | Horizon | Owner | Status |', '|---|---|---|---|', '| Prices answer from a cache | Now | platform | in progress |', '| One sign-in for every tool | Next | identity | |', '| Old reports retired | Later | data | Done |'].join('\n');
@@ -168,20 +168,22 @@ describe('roadmap items work out their state from proof', () => {
     expect(bullets.map((r) => `${r.horizon}:${r.done}:${r.title}`)).toEqual(['now:true:Ship the cache', 'now:false:Read through it', 'later:false:Retire the old API']);
     const me = await t.bearer('author');
     const roadmap = await roadmapOf(t.ctx, me.principal, 'PLAN');
-    expect(roadmap.items.filter((i) => i.lane === 'now')).toHaveLength(1);
+    // A horizon is worked out from plans (VAN-3211): what came in is in no plan, so later, and Now and Next say so by priority.
+    expect(roadmap.items.map((i) => i.lane)).toEqual(['later', 'later', 'later']);
+    expect((await Promise.all(['AUTH-1', 'AUTH-2', 'AUTH-3'].map(async (k) => (await findItem(t.ctx, p, k)).item.labels['priority'] ?? null)))).toEqual(['high', 'high', null]);
     expect(roadmap.items.map((i) => i.stateText)).toContain('Reported done');
   });
 
   test('a document\'s plan lists the items a reader may see that add, change, or retire its boxes, and a lifecycle view counts its states', async () => {
     const s = await seeded();
     const { t, p, ws } = s;
-    await put(t.ctx, p, { kind: 'PLAN', title: 'Add the cache', owner: 'me', body: SEEN, labels: { horizon: 'next' } }, 'r1');
+    await put(t.ctx, p, { kind: 'PLAN', title: 'Add the cache', owner: 'me', body: SEEN }, 'r1');
     await link(t.ctx, p, 'AUTH-1', { rel: 'adds', target: `${ws.slug}/shop#cache` }, 'l1');
     await link(t.ctx, p, 'AUTH-1', { rel: 'changes', target: `${ws.slug}/shop#api` }, 'l2');
     const me = await t.bearer('author');
     const shop = (await t.ctx.db.query<{ id: string }>("select id from documents where slug = 'shop'"))[0]!.id;
     const plan = (await t.json(`/api/v1/documents/${shop}/plan`, { headers: me.headers })).body as { items: { key: string; horizon: string; effects: { rel: string; id: string }[] }[]; lifecycle?: unknown };
-    expect(plan.items).toEqual([expect.objectContaining({ key: 'AUTH-1', horizon: 'next', effects: [{ rel: 'adds', id: 'cache' }, { rel: 'changes', id: 'api' }] })]);
+    expect(plan.items).toEqual([expect.objectContaining({ key: 'AUTH-1', horizon: 'later', effects: [{ rel: 'adds', id: 'cache' }, { rel: 'changes', id: 'api' }] })]);
     expect(plan.lifecycle).toBeUndefined();
     const stranger = await t.bearer('stranger');
     expect((await t.json(`/api/v1/documents/${shop}/plan`, { headers: stranger.headers })).status).toBe(403);

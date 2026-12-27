@@ -14,6 +14,7 @@ import { NOT_WORK } from '../forecast/not-work.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 import { horizonOf } from '../tracking/rank.ts';
 import { SPINE } from '../conflicts/seams.ts';
+import { horizonSql } from '../tracking/item-facts.ts';
 
 /** An item another waits on, as the waiter's roadmap sees it. */
 export interface WaitTarget {
@@ -93,15 +94,15 @@ export async function roadmaps(db: Db, orgId: string): Promise<Roadmap[]> {
     if (!horizons?.length) continue;
     // Work its owner set aside asks nothing of the roadmap's health until it starts again.
     const aside = k.definition.states.filter((s) => s.aside).map((s) => s.id);
-    const rows = await db.query<{ id: string; key: string; title: string; scope: string | null; labels: Record<string, unknown>; rank: string | null; parent: string | null; parts: number; updated_at: Date }>(
-      `select i.id, i.key, i.title, ${SCOPE} as scope, i.labels, i.rank, p.key as parent, i.updated_at,
+    const rows = await db.query<{ id: string; key: string; title: string; scope: string | null; labels: Record<string, unknown>; horizon: string | null; rank: string | null; parent: string | null; parts: number; updated_at: Date }>(
+      `select i.id, i.key, i.title, ${SCOPE} as scope, i.labels, ${horizonSql('i')} as horizon, i.rank, p.key as parent, i.updated_at,
               (select count(*)::int from items c where c.parent_id = i.id and c.class <> 'parked') as parts
          from items i left join items p on p.id = i.parent_id where i.kind_id = $1 and ${OPEN} and i.state <> all($2::text[]) order by i.key`,
       [k.id, aside],
     );
     const waits = rows.length
-      ? await db.query<{ item_id: string; key: string; labels: Record<string, unknown>; rank: string | null; kind_id: string; state: string; class: string }>(
-          "select l.item_id, w.key, w.labels, w.rank, w.kind_id, w.state, w.class from item_links l join items w on w.id = l.target where l.rel = 'waits-on' and l.item_id = any($1::text[]) order by w.key",
+      ? await db.query<{ item_id: string; key: string; labels: Record<string, unknown>; horizon: string | null; rank: string | null; kind_id: string; state: string; class: string }>(
+          `select l.item_id, w.key, w.labels, ${horizonSql('w')} as horizon, w.rank, w.kind_id, w.state, w.class from item_links l join items w on w.id = l.target where l.rel = 'waits-on' and l.item_id = any($1::text[]) order by w.key`,
           [rows.map((r) => r.id)],
         )
       : [];
@@ -116,13 +117,13 @@ export async function roadmaps(db: Db, orgId: string): Promise<Roadmap[]> {
       items: rows.map((r) => ({
         key: r.key,
         title: r.title,
-        horizon: label(r.labels, 'horizon'),
+        horizon: r.horizon,
         rank: r.rank,
         size: label(r.labels, 'size'),
         parent: r.parent,
         parts: Number(r.parts),
         last: dayOf(r.updated_at),
-        waitsOn: waits.filter((w) => w.item_id === r.id).map((w) => ({ key: w.key, horizon: label(w.labels, 'horizon'), rank: w.rank, sameKind: w.kind_id === k.id, state: w.state, parked: w.class === 'parked', open: w.class === 'not-started' || w.class === 'in-progress' })),
+        waitsOn: waits.filter((w) => w.item_id === r.id).map((w) => ({ key: w.key, horizon: w.horizon, rank: w.rank, sameKind: w.kind_id === k.id, state: w.state, parked: w.class === 'parked', open: w.class === 'not-started' || w.class === 'in-progress' })),
       })),
     });
   }

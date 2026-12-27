@@ -48,7 +48,7 @@ export interface RoadmapItem {
   readonly state: string;
   readonly stateText: string;
   readonly class: StateClass;
-  /** The lane it sits in: its horizon, or its class when the kind has no horizon. */
+  /** The lane it sits in: its horizon, worked out from plans (VAN-3211), or its class when the kind has no horizon. */
   readonly lane: string;
   /** Its item page. */
   readonly url?: string;
@@ -57,6 +57,8 @@ export interface RoadmapItem {
   readonly parts: { readonly done: number; readonly total: number };
   /** Its parts, first the open ones, for the card opened in place. */
   readonly partList?: readonly RoadmapPart[];
+  /** The open plans that hold its open work, running first (VAN-3211): what puts an epic in Now or Next. */
+  readonly plans?: readonly { readonly key: string; readonly title: string; readonly state: 'draft' | 'running' }[];
   /** Keys of the open items it waits on that the reader may see. */
   readonly waitsOn: readonly string[];
   /** The day its newest proof landed. */

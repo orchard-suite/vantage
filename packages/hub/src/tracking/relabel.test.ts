@@ -9,7 +9,7 @@ import { move, put } from './write.ts';
 
 const kind = (yaml: string) => kindOf(parseDocumentText(yaml, 'k.vantage.yaml').document!);
 
-/** A team's goals, kept until now as roadmap items: they hold horizon and promised. */
+/** A team's goals, kept until now as roadmap items: they hold priority and promised. */
 const OLD = `title: Team goals
 kind: { prefix: TG, name: Team goals, base: roadmap-item }
 views: []
@@ -46,20 +46,20 @@ describe('moving a kind in use onto another base', () => {
   test('a save that would strand a label is refused; one with a relabel map drops or moves it, keeps the history, and later changes land', async () => {
     const { t, owner, save } = await seeded();
     const a = owner.principal;
-    await put(t.ctx, a, { kind: 'TG', title: 'Ship faster', labels: { horizon: 'now', promised: '2027-06-30' } }, 'p1');
-    await put(t.ctx, a, { kind: 'TG', title: 'Spend less', labels: { horizon: 'next' } }, 'p2');
+    await put(t.ctx, a, { kind: 'TG', title: 'Ship faster', labels: { priority: 'high', promised: '2027-06-30' } }, 'p1');
+    await put(t.ctx, a, { kind: 'TG', title: 'Spend less', labels: { priority: 'medium' } }, 'p2');
     const onGoal = (extra: string): string => OLD.replace('base: roadmap-item }', `base: goal, restate: { planned: draft, building: active, reported: achieved, shipped: achieved }${extra} }`);
     const refused = await save(onGoal(''));
     expect(refused.status).toBe(400);
-    expect(JSON.stringify(refused.body)).toContain('holding label horizon (AUTH-1, AUTH-2), which it would no longer have; name it under kind.relabel (horizon: <label> or drop)');
+    expect(JSON.stringify(refused.body)).toContain('holding label priority (AUTH-1, AUTH-2), which it would no longer have; name it under kind.relabel (priority: <label> or drop)');
     // A value the new label refuses names the items it would break.
-    expect(JSON.stringify((await save(onGoal(', relabel: { horizon: drop, promised: weight }'))).body)).toContain('relabels promised to weight, and 1 item(s) hold a value weight refuses (AUTH-1: 2027-06-30)');
-    expect((await save(onGoal(', relabel: { horizon: drop, promised: due }'))).status).toBe(200);
+    expect(JSON.stringify((await save(onGoal(', relabel: { priority: drop, promised: weight }'))).body)).toContain('relabels promised to weight, and 1 item(s) hold a value weight refuses (AUTH-1: 2027-06-30)');
+    expect((await save(onGoal(', relabel: { priority: drop, promised: due }'))).status).toBe(200);
     const one = await findItem(t.ctx, a, 'AUTH-1');
     expect(one.item.labels).toEqual({ due: '2027-06-30' });
     expect(one.item.state).toBe('draft');
     expect((await findItem(t.ctx, a, 'AUTH-2')).item.labels).toEqual({});
-    expect((await history(t.ctx, one)).lines.join('\n')).toContain('updated it after its steps changed: due set to 2027-06-30, horizon taken off, promised taken off');
+    expect((await history(t.ctx, one)).lines.join('\n')).toContain('updated it after its steps changed: due set to 2027-06-30, priority taken off, promised taken off');
     // Every later change lands, as it would on any goal.
     expect((await put(t.ctx, a, { item: 'AUTH-1', labels: { year: 2027, weight: 60 } }, 'c1')).status).toBe('done');
     expect((await move(t.ctx, a, 'AUTH-1', { to: 'active' }, 'm1')).status).toBe('done');

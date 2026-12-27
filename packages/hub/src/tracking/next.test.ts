@@ -51,9 +51,25 @@ async function seeded() {
   const p = ada.principal;
   const session: Principal = { ...p, agent: { id: agent, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
   let n = 0;
-  /** A roadmap item in the program, last in its place, under an outcome when one is named. */
-  const plan = async (title: string, opts: { parent?: string; horizon?: string } = {}): Promise<string> =>
-    (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', scope: 'shop', place: 'last', body: '## Seen in use\n\nA buyer waited on the prices.\n', ...(opts.parent ? { parent: opts.parent } : {}), ...(opts.horizon ? { labels: { horizon: opts.horizon } } : {}) }, `p${++n}`)).key;
+  /** The draft plan that makes work nearer than what is in no plan (VAN-3211), made with the first item that asks for it. */
+  let sprint: string | undefined;
+  const near = new Set<string>();
+  const inSprint = async (key: string, into: boolean): Promise<void> => {
+    sprint ??= (await put(t.ctx, p, { kind: `${own.slug}/plans`, title: 'Sprint 1' }, 'sprint')).key;
+    await put(t.ctx, p, { item: key, plan: into ? sprint : null }, `in-${key}-${into}`);
+  };
+  /** A roadmap item in the program, last in its place, under an outcome when one is named; one marked near is in the draft plan, or for an epic, its work is. */
+  const plan = async (title: string, opts: { parent?: string; near?: boolean } = {}): Promise<string> => {
+    if (opts.parent && near.has(opts.parent) && (await findItem(t.ctx, p, opts.parent)).item.plan) await inSprint(opts.parent, false);
+    const key = (await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me', scope: 'shop', place: 'last', body: '## Seen in use\n\nA buyer waited on the prices.\n', ...(opts.parent ? { parent: opts.parent } : {}) }, `p${++n}`)).key;
+    if (opts.near || (opts.parent && near.has(opts.parent))) {
+      near.add(key);
+      await inSprint(key, true);
+      // A place is written against its own horizon: last among the work nearer now.
+      await put(t.ctx, p, { item: key, place: 'last' }, `last-${key}`);
+    }
+    return key;
+  };
   const item = async (key: string) => (await findItem(t.ctx, p, key)).item;
   /** Started, then let go: it rests, and its stream runs. */
   const rest = async (key: string): Promise<void> => {
@@ -87,9 +103,9 @@ async function seeded() {
 describe('the one lineup', () => {
   test('epics go horizon first, then place; parts go by horizon, then place; an item with open parts is never next, its first open part is', async () => {
     const w = await seeded();
-    const later = await w.plan('Retire the old API', { horizon: 'later' });
+    const later = await w.plan('Retire the old API');
     await w.plan('Remove the old routes', { parent: later });
-    const now = await w.plan('Prices answer from a cache', { horizon: 'now' });
+    const now = await w.plan('Prices answer from a cache', { near: true });
     const cache = await w.plan('Cache the price list', { parent: now });
     const read = await w.plan('Read prices through the cache', { parent: now });
     // Nothing runs, so the program names the first stream that may start: the outcome in now, at its first part.
@@ -97,15 +113,15 @@ describe('the one lineup', () => {
     // Place orders the parts: the second part moved first is next.
     await put(w.t.ctx, w.p, { item: read, place: 'first' }, 'move-read');
     expect(await w.answer()).toEqual([`${now}:${read}`]);
-    // A rank is written against its own horizon, so a part in later placed first still runs after a part in now.
-    await put(w.t.ctx, w.p, { item: cache, labels: { horizon: 'now' } }, 'cache-now');
-    await put(w.t.ctx, w.p, { item: read, labels: { horizon: 'later' }, place: 'first' }, 'read-later');
+    // A rank is written against its own horizon, so a part out of the plan placed first still runs after a part in it.
+    await put(w.t.ctx, w.p, { item: read, plan: null }, 'read-out');
+    await put(w.t.ctx, w.p, { item: read, place: 'first' }, 'read-later');
     expect(await w.answer()).toEqual([`${now}:${cache}`]);
   });
 
   test('an item held or blocked is skipped and the answer says why; every other part of the epic is free, never one for the epic (VAN-3211)', async () => {
     const w = await seeded();
-    const outcome = await w.plan('Prices answer from a cache', { horizon: 'now' });
+    const outcome = await w.plan('Prices answer from a cache', { near: true });
     const held = await w.plan('Cache the price list', { parent: outcome });
     const blocked = await w.plan('Read prices through the cache', { parent: outcome });
     const waiting = await w.plan('Show prices on the board', { parent: outcome });
@@ -128,13 +144,13 @@ describe('the one lineup', () => {
 
   test('two running streams: the board, the queue, the program read, the Inbox, and started work all name the same next item of each, and no epic holds a part back', async () => {
     const w = await seeded();
-    const cache = await w.plan('Prices answer from a cache', { horizon: 'now' });
+    const cache = await w.plan('Prices answer from a cache', { near: true });
     const list = await w.plan('Cache the price list', { parent: cache });
     const read = await w.plan('Read prices through the cache', { parent: cache });
-    const ship = await w.plan('Orders ship the same day', { horizon: 'now' });
+    const ship = await w.plan('Orders ship the same day', { near: true });
     const pick = await w.plan('Pick orders by aisle', { parent: ship });
     const labels = await w.plan('Print the labels', { parent: ship });
-    await w.plan('Retire the old API', { horizon: 'later' });
+    await w.plan('Retire the old API');
     await w.rest(list);
     await w.rest(pick);
     const expected = [`${cache}:${list}`, `${ship}:${pick}`];
@@ -175,7 +191,7 @@ describe('the one lineup', () => {
 
   test('the queue gives a program\'s items in its order, not its owners\'', async () => {
     const w = await seeded();
-    const outcome = await w.plan('Prices answer from a cache', { horizon: 'now' });
+    const outcome = await w.plan('Prices answer from a cache', { near: true });
     const old = await w.plan('Cache the price list', { parent: outcome });
     const newer = await w.plan('Read prices through the cache', { parent: outcome });
     await put(w.t.ctx, w.p, { item: newer, place: 'first' }, 'move-newer');
@@ -207,7 +223,7 @@ describe('the one lineup', () => {
     const w = await seeded();
     const goal = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Price the shipping', owner: 'me', scope: 'shop' }, 'goal')).key;
     const loose = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Try the board on two phones', owner: 'me', scope: 'shop' }, 'loose')).key;
-    const next = await w.plan('Show prices on the board', { horizon: 'now' });
+    const next = await w.plan('Show prices on the board', { near: true });
     const program = await programPartText(w.t.ctx, w.p, 'shop', 'next');
     expect(program).toContain('2 open items off the roadmap, which no epic reaches');
     expect(program).toMatch(new RegExp(`- off the roadmap: \\[${loose}\\]\\(\\S+\\) Try the board on two phones \\(todo\\), under no epic`));

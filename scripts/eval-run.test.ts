@@ -319,7 +319,7 @@ describe('an eval run of main', () => {
     const failed = [{ name: 'a', score: 0.3, runs: 3, bar: 0.7, ok: false }];
     const item = heldItem('1234567890abcdef', undefined, ['skills/decide/SKILL.md'], failed, '~/reports');
     const block = parseProposal(proposalOf('shop/work/shop-roadmap', item));
-    expect(block.changes).toEqual([{ id: 'a', do: 'create', kind: 'shop/work/shop-roadmap', title: HELD_TITLE, labels: { size: 'S', short: 'Evals fell at 12345678', horizon: 'next' }, body: item.slice(item.indexOf('---\n', 4) + 4).trim() }]);
+    expect(block.changes).toEqual([{ id: 'a', do: 'create', kind: 'shop/work/shop-roadmap', title: HELD_TITLE, labels: { size: 'S', short: 'Evals fell at 12345678', priority: 'high' }, body: item.slice(item.indexOf('---\n', 4) + 4).trim() }]);
     expect(block.holds).toBe(HELD_HOLDS);
   });
 });

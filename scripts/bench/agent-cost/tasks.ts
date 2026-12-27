@@ -228,7 +228,7 @@ export async function fixture(): Promise<Fixture> {
   await hub.call('vantage_write', { writes: [{ address: 'SW', text: itemBody() }] });
   const item = /=== AGEN-1[^\n]*\n([\s\S]*)$/.exec(await hub.call('vantage_read', { addresses: ['AGEN-1'] }))![1]!;
   await hub.call('vantage_write', { writes: [{ address: '~/shop-roadmap', text: ROADMAP }] });
-  for (let i = 1; i <= 20; i++) await hub.call('vantage_write', { writes: [{ address: 'SHIP', text: `---\ntitle: "Outcome ${i}: the shop answers lane ${i} from the cache"\nlabels:\n  horizon: ${i <= 12 ? 'next' : 'later'}\n---\n\nLane ${i} answers from the cache in under 50 ms.\n\n## Seen in use\n\nA buyer waited on lane ${i}.` }] });
+  for (let i = 1; i <= 20; i++) await hub.call('vantage_write', { writes: [{ address: 'SHIP', text: `---\ntitle: "Outcome ${i}: the shop answers lane ${i} from the cache"\nlabels:\n  priority: ${i <= 12 ? 'high' : 'low'}\n---\n\nLane ${i} answers from the cache in under 50 ms.\n\n## Seen in use\n\nA buyer waited on lane ${i}.` }] });
   await hub.call('vantage_tool', { tool: 'vantage_workspaces', arguments: { action: 'create', name: 'Platform' } });
   await hub.call('vantage_tool', { tool: 'vantage_registries', arguments: { action: 'create', workspace: 'platform', prefix: 'PLAT', name: 'Platform decisions' } });
   for (const text of SHARED_RECORDS) await hub.call('vantage_write', { writes: [{ address: 'PLAT', text }] });
@@ -458,10 +458,10 @@ export const TASKS: readonly Task[] = [
     disk: (f) => disk.read(`${DISK}/scopes/shop.md`, f.scope, 1, f.scope.split('\n').length),
   },
   {
-    name: "move one roadmap item's horizon",
+    name: "change one roadmap item's priority",
     kind: 'roadmap',
-    run: (f) => f.hub.call('vantage_patch', { edits: [{ address: 'AGEN-4', old: 'horizon: next', new: 'horizon: later' }] }),
-    disk: () => disk.edit(`${DISK}/roadmap.md`, '| Outcome 3: the shop answers lane 3 from the cache | now |', '| Outcome 3: the shop answers lane 3 from the cache | next |'),
+    run: (f) => f.hub.call('vantage_patch', { edits: [{ address: 'AGEN-4', old: 'priority: high', new: 'priority: low' }] }),
+    disk: () => disk.edit(`${DISK}/roadmap.md`, '| Outcome 3: the shop answers lane 3 from the cache | high |', '| Outcome 3: the shop answers lane 3 from the cache | low |'),
   },
   {
     name: "change one sentence of a roadmap item's outcome",

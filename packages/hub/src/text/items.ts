@@ -5,6 +5,7 @@
  * kind's prefix; patch and write change its title, labels, parent, plan, owner, scope, and body
  * through the same put every other door calls.
  */
+import { hasHorizon, HORIZONS } from '../tracking/horizon.ts';
 import { pulseOf, pulseWords } from '../tracking/pulse.ts';
 import { codeRow } from '../tracking/codes.ts';
 import { stepsOf, stepsText } from '../forecast/steps.ts';
@@ -243,8 +244,10 @@ export async function kindOutline(ctx: AppContext, p: Principal, prefix: string,
     else if (cls) filter.class = cls;
     else if (named && facts.includes(named)) filter.fact = named;
     else if (choice) filter.labels = { [choice.name]: part };
+    // Now, next, and later name the horizon the hub works out from plans (VAN-3211).
+    else if (hasHorizon(def) && (HORIZONS as readonly string[]).includes(part)) filter.labels = { horizon: part };
     else if (DUE_PARTS[part]) filter.due = DUE_PARTS[part];
-    else throw badRequest(`${at} has no state, class, fact, or label choice ${part}${goal ? ', and it is not a year' : ''}, and it is not overdue or due-soon; its states: ${def.states.map((s) => s.id).join(', ')}; its facts: ${facts.join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
+    else throw badRequest(`${at} has no state, class, fact, or label choice ${part}${goal ? ', and it is not a year' : ''}, and it is not overdue, due-soon, or a horizon; its states: ${def.states.map((s) => s.id).join(', ')}; its facts: ${facts.join(', ')}${def.labels.some((l) => l.choices) ? `; its choices: ${def.labels.flatMap((l) => l.choices ?? []).join(', ')}` : ''}`);
   }
   const total = Object.values(counts).reduce((s, x) => s + x, 0);
   const mirror = await mirrorOfWorkspace(ctx.db, kind.workspace_id);

@@ -68,10 +68,10 @@ test('the parts the worker keeps for each space answer as the live read does, me
   expect(await read()).toEqual(await live());
   await put(t.ctx, a, { kind: 'PAYW', title: 'Late in payments too', labels: { due: '2026-01-02' }, scope: 'payments' }, 'o5');
   // Two initiatives in a lineup, one with its parts in another space.
-  const epic = (await put(t.ctx, a, { kind: 'PLAN', title: 'Faster checkout', scope: 'checkout', labels: { horizon: 'now' } }, 'o6')).key;
+  const epic = (await put(t.ctx, a, { kind: 'PLAN', title: 'Faster checkout', scope: 'checkout' }, 'o6')).key;
   await put(t.ctx, a, { kind: 'SW', title: 'Cache the prices', parent: epic }, 'o7');
   await put(t.ctx, a, { kind: 'SW', title: 'Drop the second redirect', parent: epic }, 'o8');
-  const later = (await put(t.ctx, a, { kind: 'PLAN', title: 'Saved carts', scope: 'checkout', labels: { horizon: 'later' } }, 'o9')).key;
+  const later = (await put(t.ctx, a, { kind: 'PLAN', title: 'Saved carts', scope: 'checkout' }, 'o9')).key;
   await put(t.ctx, a, { kind: 'SW', title: 'Keep a cart a week', parent: later }, 'o10');
   await settleModels(t.ctx);
   const [kept, fresh] = [await read(), await live()];

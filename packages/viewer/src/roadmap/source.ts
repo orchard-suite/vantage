@@ -11,8 +11,8 @@ export type Place = 'first' | 'last' | { readonly before: string } | { readonly 
 export interface RoadmapSource {
   /** Reads the items; a map reads one place opened when `place` names it. */
   read(place?: string): Promise<RoadmapData>;
-  /** Puts an item in its place, in another horizon when `horizon` is given, and in a scope's lineup when `lineup` names one (VAN-3086); answers why when the hub refuses. */
-  place(key: string, horizon: string | undefined, place: Place, lineup?: string): Promise<string | undefined>;
+  /** Puts an item in its place, in a scope's lineup when `lineup` names one (VAN-3086); answers why when the hub refuses. */
+  place(key: string, place: Place, lineup?: string): Promise<string | undefined>;
   /** Sets an item's plan, its start and end days (VAN-3053); answers why when the hub refuses. */
   date(key: string, start: string, end: string): Promise<string | undefined>;
   /** One item as the roadmap knows it, for the sheet a schedule card opens. */
@@ -138,13 +138,10 @@ export function hubSource(api: string, prefix: string, query: Readonly<Record<st
     date: dateOf(api, csrf),
     one: (key) => readOne(api, key),
     find: (query) => readFind(api, query),
-    async place(key, horizon, place, lineup) {
+    async place(key, place, lineup) {
       const put = (method: string, path: string, body: unknown): Promise<string | undefined> => send(api, csrf, method, path, body);
-      const labels = horizon === undefined ? {} : { labels: { horizon: horizon || null } };
-      if (!lineup) return put('PUT', '/items', { item: key, place, ...labels });
-      // A lineup's order is the scope's, not the kind's: a move to another horizon is its own put, then the place in the lineup.
-      const moved = horizon === undefined ? undefined : await put('PUT', '/items', { item: key, ...labels });
-      return moved ?? put('POST', `/steering/${encodeURIComponent(lineup)}/lineup`, { item: key, place });
+      // A lineup's order is the scope's, not the kind's.
+      return lineup ? put('POST', `/steering/${encodeURIComponent(lineup)}/lineup`, { item: key, place }) : put('PUT', '/items', { item: key, place });
     },
   };
 }

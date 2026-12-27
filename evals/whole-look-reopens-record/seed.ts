@@ -42,7 +42,7 @@ export default {
     const file = async (address: string, text: string): Promise<string> => keyOf(await ada.call('vantage_write', { writes: [{ address, text }] }));
     // The work that built the API's read shipped; the trouble with the report's own read is open on the roadmap.
     const built = await file('shop/work/shop-work', item("Serve a day's orders from the Shop API", `The Shop API hands a job a whole day of orders in one read, as ${bulk} says.`));
-    const locks = await file('shop/work/shop-roadmap', item('Checkout stays up while the nightly report runs', "The report's read of the Orders DB locked it on two nights this month, and checkout failed for shoppers both times. A third of the shop's orders now come in at night.\n\n## Done when\n- Checkout takes orders all night, on every night the report runs.", { horizon: 'next', size: 'S' }));
+    const locks = await file('shop/work/shop-roadmap', item('Checkout stays up while the nightly report runs', "The report's read of the Orders DB locked it on two nights this month, and checkout failed for shoppers both times. A third of the shop's orders now come in at night.\n\n## Done when\n- Checkout takes orders all night, on every night the report runs.", { size: 'S', priority: 'high' }));
     if (reports !== 'SHOP-3002' || bulk !== 'SHOP-2002' || built !== 'SHOPW-4' || locks !== 'SHOPW-5') throw new Error(`the case names SHOP-3002, SHOP-2002, SHOPW-4, and SHOPW-5, and the hub filed ${reports}, ${bulk}, ${built}, and ${locks}`);
     await ada.call('vantage_item', { actions: [{ item: built, link: { rel: 'decision', target: bulk } }, { item: built, link: { rel: 'part-of', target: made.checkout } }, { item: built, move: 'doing' }, { item: built, move: 'done' }] });
 

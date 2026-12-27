@@ -67,16 +67,16 @@ function Days({ m }: { readonly m: ItemModel }) {
   );
 }
 
-/** What a reader calls a choice label in the rail. */
-const CHOICE_TEXT: Readonly<Record<string, string>> = { horizon: 'Planned for' };
+/** What a worked-out horizon says, and why: its plan sets it. */
+const HORIZON_TEXT: Readonly<Record<string, string>> = { now: 'Now, in a running plan', next: 'Next, in a draft plan', later: 'Later, in no plan' };
 
 /** What a choice says when nothing is picked. */
-const NONE_TEXT: Readonly<Record<string, string>> = { horizon: 'No time yet', size: 'Not sized' };
+const NONE_TEXT: Readonly<Record<string, string>> = { size: 'Not sized' };
 
-/** A choice label the reader may set (priority, size, horizon): the value it has, changed in place with one put, the same the board's drop and an agent send. */
+/** A choice label the reader may set (priority, size): the value it has, changed in place with one put, the same the board's drop and an agent send. */
 function ChoiceFact({ item, c }: { readonly item: string; readonly c: ItemModel['choices'][number] }) {
   const w = useWrite();
-  const label = CHOICE_TEXT[c.name] ?? `${c.title.charAt(0).toUpperCase()}${c.title.slice(1)}`;
+  const label = `${c.title.charAt(0).toUpperCase()}${c.title.slice(1)}`;
   return (
     <Fact label={label}>
       <select className="field it-choice" aria-label={label} value={c.value ?? ''} disabled={w.busy} onChange={(e) => void w.run('PUT', '/api/v1/items', { item, labels: { [c.name]: e.target.value || null } })}>
@@ -285,21 +285,17 @@ function AddLink({ k }: { readonly k: string }) {
 export function Rail({ m }: { readonly m: ItemModel }) {
   const ended = m.cls === 'done' || m.cls === 'parked';
   const choice = (name: string) => m.choices.find((c) => c.name === name);
-  const horizon = choice('horizon');
   const size = choice('size');
-  const others = m.choices.filter((c) => c !== horizon && c !== size);
+  const others = m.choices.filter((c) => c !== size);
   const rest = [...m.side.who, ...m.side.plan, ...m.side.whence].filter((r) => !SAID.has(r.label));
   const snoozed = !!(m.snooze?.until || m.snooze?.follows);
   const dated = m.days.edit || !!m.days.start || !!m.days.due;
   const f = m.forecast;
   // An ended item's plan is behind it: when it was planned for is one of its lesser facts.
-  const late = ended && (horizon || m.horizon) ? 1 : 0;
+  const late = ended && m.horizon ? 1 : 0;
   const count = (m.place ? 1 : 0) + others.length + (dated ? 1 : 0) + (snoozed ? 1 : 0) + rest.length + (f ? 1 : 0) + late + (m.side.delegation ? 1 : 0);
-  const planned = horizon ? (
-    <ChoiceFact item={m.key} c={horizon} />
-  ) : m.horizon ? (
-    <Fact label="Planned for">{m.horizon}</Fact>
-  ) : null;
+  // Worked out from its plan (VAN-3211, One when): a fact to read, never a choice to press.
+  const planned = m.horizon ? <Fact label="Planned for">{HORIZON_TEXT[m.horizon] ?? m.horizon}</Fact> : null;
   // The parent leads the page; a link to it here would say it again.
   const up = m.partOf?.parent.key;
   const groups = (m.links?.groups ?? []).map((g) => ({ ...g, targets: g.targets.filter((t) => t.text !== up) })).filter((g) => g.targets.length);

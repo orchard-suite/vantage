@@ -8,7 +8,7 @@
  *   is said;
  * - an epic reported done or dropped while parts of it are still open:
  *   each open part, which no epic's line holds from then;
- * - an item put in the nearest horizon with no size, where the kind is
+ * - an item put in a plan with no size, where the kind is
  *   sized: size it;
  * - an item an agent's run made apart from another open item the same run
  *   made, on any kind: the wait to link when one must be done first, so
@@ -47,7 +47,7 @@ const PARTS = 5;
 /** What a write did to one item that its shape may refuse. */
 interface Touch {
   made: boolean;
-  intoNear: boolean;
+  intoPlan: boolean;
   /** It left the open classes by this write: reported done, shipped, or dropped. */
   closed: boolean;
 }
@@ -58,17 +58,16 @@ const OPEN = new Set(['not-started', 'in-progress']);
 function touches(events: readonly Shaped[]): Map<string, { t: Touch; s: ItemState }> {
   const out = new Map<string, { t: Touch; s: ItemState }>();
   for (const e of events) {
-    const x = out.get(e.after.id) ?? { t: { made: false, intoNear: false, closed: false }, s: e.after };
+    const x = out.get(e.after.id) ?? { t: { made: false, intoPlan: false, closed: false }, s: e.after };
     x.s = e.after;
     const d = e.data;
     if (e.before && OPEN.has(e.before.class) && !OPEN.has(e.after.class)) x.t.closed = true;
     if (d.type === 'created') {
       x.t.made = true;
-      if (d.labels['horizon'] !== undefined) x.t.intoNear = true;
     }
+    if (d.type === 'planned' && d.plan) x.t.intoPlan = true;
     if (d.type === 'changed' && d.labels) {
-      if ('horizon' in d.labels) x.t.intoNear = true;
-      if ('size' in d.labels && d.labels['size'] === null) x.t.intoNear = true;
+      if ('size' in d.labels && d.labels['size'] === null) x.t.intoPlan = true;
     }
     out.set(e.after.id, x);
   }
@@ -144,9 +143,9 @@ export async function shapeLines(tx: Db, p: Principal, events: readonly Shaped[]
     const horizons = horizonOf(def);
     if (!horizons?.length) continue;
     const sized = def.labels.find((l) => l.name === 'size');
-    if (t.intoNear && sized && s.labels['horizon'] === horizons[0] && s.labels['size'] === undefined) {
+    if (t.intoPlan && sized && s.plan && s.labels['size'] === undefined) {
       const choices = sized.type === 'choice' && sized.choices?.length ? ` (${sized.choices.join(', ')})` : '';
-      lines.push(`${s.key} is in ${horizons[0]} with no size, and ${def.name} items are sized: set its size${choices} so the forecast counts it`);
+      lines.push(`${s.key} is in a plan with no size, and ${def.name} items are sized: set its size${choices} so the forecast counts it`);
     }
   }
   return lines.length ? `. Fix now: ${lines.join('; ')}.` : '';

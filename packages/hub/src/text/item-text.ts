@@ -48,6 +48,8 @@ export interface ItemFields {
 
 /** A mirrored item's fields (VAN-3076), as the text names them. */
 const READ_ONLY = 'read only in Vantage';
+/** Why an item's horizon is what it is: the plan that holds it or its work (VAN-3211). */
+const HORIZON_WHY: Readonly<Record<string, string>> = { now: 'in a running plan', next: 'in a draft plan', later: 'in no plan' };
 const EDIT_AT = 'edit at';
 const CAME_FROM = 'came from';
 const ASKER_STANDS = 'asker stands';
@@ -86,6 +88,7 @@ const FIXED: Readonly<Record<string, string>> = {
   proposal: "a proposal's changes are its body's proposal block; its owner answers it: vantage_item {\"actions\":[{\"item\":\"<key>\",\"accept\":true}]}",
   criteria: 'criteria are the bullets under the body\'s ## Done when; change them in the body, and tick one with vantage_item {"actions":[{"item":"<key>","tick":{"criterion":2,"commit":"<sha>"}}]}',
   shape: "the hub's: an item is shaped when the move that approves it finds every need it names met, on the agentic base a Done when list, a size, and no open unknown it waits on (VAN-5043); give the item what it lacks, and the approval is refused until then",
+  horizon: 'a horizon is worked out, never set (VAN-3211): work in a running plan is now, in a draft plan is next, and in no plan is later; move it with vantage_item {"actions":[{"item":"<key>","plan":"<plan>"}]}, or out with "plan": null',
   planned: 'its place in its plan is the hub\'s reading (VAN-3211); move it with vantage_item {"actions":[{"item":"<key>","plan":"<plan>","place":"first"}]}',
   stale: "stale is the hub's: what the item was approved against moved since (VAN-3111). vantage_read <key>#footing lists it; its owner says it still holds, or moves it back to be shaped",
   money: "an epic's money is the hub's: its budget is a line of budgets (- epic <key>: 40000 USD), and its spend is read from logged hours at the time settings' rate and from its runs' costs",
@@ -123,6 +126,7 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(c.mover ? { mover: c.mover } : {}),
     ...(c.suggested ? { suggested: c.suggested } : {}),
     ...(c.aligned ? { alignment: c.aligned } : {}),
+    ...(c.inPlan?.horizon ? { horizon: `${c.inPlan.horizon}, ${HORIZON_WHY[c.inPlan.horizon]}` } : {}),
     ...(Object.keys(c.labels).length ? { labels: { ...c.labels } } : {}),
     ...(c.tags.length ? { tags: [...c.tags] } : {}),
     ...(c.parent ? { parent: c.parent } : {}),
@@ -209,7 +213,7 @@ export function parseItemText(text: string): ItemFields {
 
 /** Refuses a write that changes a field only an action or the hub sets, naming the action. */
 /** The fixed fields the hub works out on each read rather than from the item's events: an older read carries older values of them, never a change. */
-export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned']);
+export const COMPUTED: ReadonlySet<string> = new Set(['source', READ_ONLY, EDIT_AT, CAME_FROM, 'url', 'counts', 'secrets', 'parents', 'parts', 'links', 'moves', 'due', 'span', 'milestone', 'goal', 'exposure', 'proposal', 'forecast', 'money', 'proof', 'showcase', 'stale', 'next turn', 'asks', 'mover', 'suggested', 'alignment', 'shape', 'planned', 'horizon']);
 
 /** Refuses a write that changes a field only an action or the hub changes; `skip` names fields not compared. */
 export function refuseFixed(before: ItemFields, after: ItemFields, key: string, skip: ReadonlySet<string> = new Set()): void {
