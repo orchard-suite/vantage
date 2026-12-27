@@ -7,8 +7,8 @@
  * to chips; a free slot for the room the limit leaves, one short row; the
  * tray of lines no builder carries, docked beside the schedule so a slot
  * and a line are on screen together; and a program with no builder folded
- * to one row. A click on a free slot picks a line to hand out, and a
- * line's Hand out sends it to the next free slot. On a phone each lane
+ * to one row. A click on a free slot picks a line to start, and a
+ * line's Start sends it to the next free slot. On a phone each lane
  * stacks as its card at work and the next two, then the tray. The names
  * stay pinned left and the hours on top; text keeps its size and the page
  * pans in time.
@@ -47,7 +47,7 @@ export interface ScheduleHost extends CardHost {
 }
 
 /** A drop that hands a line out. */
-export type HandOut = Extract<Drop, { kind: 'handout' }>;
+export type HandOut = Extract<Drop, { kind: 'go' }>;
 
 /** What the reader's find narrows to: words a key or a title holds, or the keys a query names, as the hub answered it. */
 export type Find = string | ReadonlySet<string>;
@@ -180,11 +180,11 @@ const linesOf = (host: ScheduleHost, p: ScheduleProgram): ScheduleLine[] => p.tr
 /** The program's first free slot the limit leaves open. */
 const openSlot = (p: ScheduleProgram): ScheduleLane | undefined => p.lanes.find((l) => l.kind === 'free' && !l.held);
 
-/** A line's order onto a slot, when the reader may make it. */
+/** A line's start onto a slot, when the reader may make it. */
 function handOutOf(host: ScheduleHost, p: ScheduleProgram, t: ScheduleLine, slot: ScheduleLane | undefined): HandOut | undefined {
   if (!host.hand || !p.steer || !slot) return undefined;
   const d = dropLine(p, t, slot);
-  return d.kind === 'handout' ? d : undefined;
+  return d.kind === 'go' ? d : undefined;
 }
 
 /** What ends a program's limit, as words with its link: it lifts by itself when that ends (VAN-3173). */
@@ -196,7 +196,7 @@ function untilWords(u: NonNullable<ScheduleProgram['until']>): HTMLElement {
   return el;
 }
 
-/** A free slot: one short row; a click on it picks a line from the tray to hand out. */
+/** A free slot: one short row; a click on it picks a line from the tray to start. */
 function freeSlot(host: ScheduleHost, p: ScheduleProgram, l: ScheduleLane): HTMLElement {
   const hand = host.hand;
   const tray = linesOf(host, p);
@@ -247,7 +247,7 @@ export function renderDock(host: ScheduleHost): HTMLElement | undefined {
     const said = !p.steer ? 'You may read this program, not steer it.'
       : p.lanes.some((l) => l.held) ? 'No free slot while the limit holds.'
       : !slot ? 'Every slot has a builder; a line starts when one frees up.'
-      : out.some(Boolean) ? 'Drag one onto a free slot, or hand it out.'
+      : out.some(Boolean) ? 'Drag one onto a free slot, or start it.'
       : dropLine(p, lines[0]!, slot).says;
     head.append(h('b', undefined, `${p.name} · ${lines.length} line${lines.length === 1 ? '' : 's'}`), h('span', undefined, said));
     sec.appendChild(head);
@@ -260,7 +260,7 @@ export function renderDock(host: ScheduleHost): HTMLElement | undefined {
   return el;
 }
 
-/** One line in a tray: its initiative, how much is in it, its first ready item, and what keeps it waiting; with Hand out when a free slot takes it. */
+/** One line in a tray: its initiative, how much is in it, its first ready item, and what keeps it waiting; with Start when a free slot takes it. */
 export function lineCard(host: Pick<ScheduleHost, 'open' | 'hand'>, t: ScheduleLine, out?: HandOut): HTMLElement {
   const el = h('article', 'sc-line-card');
   if (t.key) el.dataset['line'] = t.key;
@@ -274,7 +274,7 @@ export function lineCard(host: Pick<ScheduleHost, 'open' | 'hand'>, t: ScheduleL
   if (t.frees > 1) el.appendChild(h('span', 'sc-line', `Frees up to ${t.frees} at once`));
   const hand = host.hand;
   if (out && hand) {
-    const b = h('button', 'sc-act primary sc-hand', 'Hand out');
+    const b = h('button', 'sc-act primary sc-hand', 'Start');
     b.type = 'button';
     b.title = out.says;
     b.addEventListener('click', (e) => {
@@ -315,7 +315,7 @@ function foldedRows(folded: readonly ScheduleProgram[]): HTMLElement {
 export function scheduleLegend(d: ScheduleData, ranked: boolean): string {
   const look = ranked
     ? "Ranked lists open work in each program's lineup. #n is an item's rank in its program."
-    : "A lane is a builder slot, carrying an order in the program's lineup. Right of now, a card is as wide as its likely time; the hatched end runs to its late time. #n is an item's rank in its program.";
+    : "A lane is a builder slot, carrying started work in the program's lineup. Right of now, a card is as wide as its likely time; the hatched end runs to its late time. #n is an item's rank in its program.";
   return `${look} ${d.times}`;
 }
 

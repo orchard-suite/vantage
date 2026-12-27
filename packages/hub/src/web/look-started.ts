@@ -1,10 +1,11 @@
 /**
- * The orders list (the app's orders.tsx), in Survey (VAN-5045): a row per
- * order under a hairline, its key and title on one line with whose move it
- * is as a quiet pill, then its items and the newest log line in the muted
- * ink. Lines wrap and never cut.
+ * The list of started work (the app's started.tsx), in Survey (VAN-5045):
+ * a row per started item under a hairline, its key and title on one line
+ * with whose move it is as a quiet pill, then the newest log line in the
+ * muted ink. Lines wrap and never cut. The started fact on an item's page
+ * says who started it, their words as a quote, and whose move it is.
  */
-export const ORDERS_CSS = `
+export const STARTED_CSS = `
 .ord-list{list-style:none;margin:0;padding:0}
 .ord-row{display:flex;flex-direction:column;gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}
 .ord-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
@@ -16,4 +17,7 @@ export const ORDERS_CSS = `
 .ord-move[data-tone=done]{color:var(--muted)}
 .ord-sub{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:var(--fs-s);color:var(--muted)}
 .ord-line{margin:0;max-width:80ch;font-size:var(--fs-s);line-height:1.5;color:var(--ink2);overflow-wrap:anywhere}
+.ic-go-words{display:block;flex-basis:100%;color:var(--ink2);font-style:italic;overflow-wrap:anywhere}
+.ic-go-says{display:block;flex-basis:100%;color:var(--muted)}
+.ic-go-says.warn{color:var(--warn-ink)}
 `;

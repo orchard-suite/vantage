@@ -47,8 +47,8 @@ describe('the lines the hub writes on a question card', () => {
     expect(c.choices).toHaveLength(3);
     for (const x of c.choices) expect(x.then).toBe('Your answer goes to the agent working on ADA-1.');
     expect(c.then).toBe(c.choices[0]!.then);
-    // No answer: the run that asked keeps waiting, the item stays where it is, and what waits on it is named: the first with its title, the rest counted (the agent's own walk-in waits on it too).
-    expect(c.silent).toBe('With no answer, claude-code on laptop-1 keeps waiting, and ADA-1 stays in Open. ADA-2 (Show the cached prices) and 1 more wait on it.');
+    // No answer: the run that asked keeps waiting, the item stays where it is, and what waits on it is named with its title.
+    expect(c.silent).toBe('With no answer, claude-code on laptop-1 keeps waiting, and ADA-1 stays in Open. ADA-2 (Show the cached prices) waits on it.');
     void ada;
   });
 

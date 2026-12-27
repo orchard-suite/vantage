@@ -1,10 +1,10 @@
 /**
  * The Schedule's plan of one program (VAN-3166), worked out with no read:
- * each builder a lane, at work or on its way, carrying an order's items in
+ * each builder a lane, at work or on its way, carrying started work's items in
  * the program's lineup (VAN-5055), each card as long as its size's
  * likely time from now; free slots for the room the program's limit
  * leaves, one held at the limit; the lines no builder carries in a tray; each
- * initiative with what it shipped and the order that carries it; and a
+ * initiative with what it shipped and the started work that carries it; and a
  * start for every open item, as the program's builders would take them in
  * order. schedule.ts reads the facts and calls it.
  */
@@ -47,7 +47,7 @@ export interface PlanItem {
   readonly time: ScheduleTime;
   /** Where its start stands, while no builder holds it. */
   readonly starting?: Starting;
-  /** The order that start is in, by id. */
+  /** The group of started work that start is in, by id. */
   readonly startedIn?: string;
   /** The sprint it is planned in, by key. */
   readonly plan?: string;
@@ -66,20 +66,20 @@ export interface PlanRun {
   /** What it was handed, by key. */
   readonly handout: readonly string[];
   readonly handoutName?: string;
-  /** The order it works (VAN-3172 point 2), by key: its order's, or the one written from it. */
-  readonly order?: string;
+  /** The started work it works (VAN-3172 point 2), by its group's key: what it started, or was handed. */
+  readonly group?: string;
 }
 
-/** An open order and its items, by key, in the order they were linked. */
-export interface PlanOrder {
+/** A group of started work (go.ts) and its items, by key, in the order they were started: a running plan's, a walk-in, or one conversation's starts. */
+export interface PlanGroup {
   readonly id: string;
   readonly key: string;
   readonly title: string;
   readonly url: string;
   readonly goals: readonly string[];
-  /** A walk-in order (VAN-3172): it counts against the walk-in limit, never the cap. */
+  /** A walk-in (VAN-3172): it counts against the walk-in limit, never the cap. */
   readonly walkIn?: true;
-  /** The plan it carries (VAN-3211): a person knows the work by the plan's name, so the plan stands for the order. */
+  /** The running plan that started it (VAN-3211): a person knows the work by the plan's name, so the plan stands for it. */
   readonly plan?: { readonly key: string; readonly title: string; readonly url: string };
 }
 
@@ -95,7 +95,7 @@ export interface PlanShipped {
 }
 
 export interface PlanInput {
-  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'walkins' | 'steer' | 'orders' | 'names'>;
+  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'walkins' | 'steer' | 'names'>;
   readonly items: readonly PlanItem[];
   /** Each item's epic across every program in view, by key: an epic may span programs (VAN-3211). */
   readonly epics?: ReadonlyMap<string, string | undefined>;
@@ -104,7 +104,7 @@ export interface PlanInput {
   /** An item a run sheet reads as an initiative of its own, though it sits under another (VAN-3181). */
   readonly top?: string;
   readonly runs: readonly PlanRun[];
-  readonly orders: readonly PlanOrder[];
+  readonly groups: readonly PlanGroup[];
   readonly done: readonly PlanDone[];
   readonly now: number;
 }
@@ -158,16 +158,16 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   const rank = new Map(all.map((i, n) => [i.key, n + 1]));
   const leavesUnder = (key: string): PlanItem[] => leaves.filter((l) => l.key === key || stream.get(l.key) === key || ancestorOf(byKey, l, key));
 
-  // Each builder at work is a lane (VAN-3172 point 1): the order it runs, planned or a walk-in. A builder with no order on file still shows: an order as planned work, one claimed item as a walk-in.
+  // Each builder at work is a lane (VAN-3172 point 1): the started work it runs, planned or a walk-in. A builder with no go on file still shows: its handout as started work, one claimed item as a walk-in.
   const lanes: { lane: Omit<ScheduleLane, 'likely' | 'late'>; run?: PlanRun }[] = [];
   const carried = new Set<string>();
-  // An item whose builder is on its way is that builder's: no other lane of its order takes it.
+  // An item whose builder is on its way is that builder's: no other lane of its group takes it.
   const coming = leaves.filter((i) => i.starting?.step === 'opening');
   for (const i of coming) carried.add(i.key);
-  for (const r of input.runs.filter((x) => x.live && (x.claimed === undefined || byKey.has(x.claimed) || x.handout.some((k) => byKey.has(k)) || input.orders.some((o) => o.key === x.order)))) {
+  for (const r of input.runs.filter((x) => x.live && (x.claimed === undefined || byKey.has(x.claimed) || x.handout.some((k) => byKey.has(k)) || input.groups.some((o) => o.key === x.group)))) {
     const claimed = r.claimed ? byKey.get(r.claimed) : undefined;
-    // A run works the order its `handout` runs as; else the order whose item it claims.
-    const order = input.orders.find((o) => o.key === r.order) ?? (claimed ? input.orders.find((o) => o.goals.some((g) => g === claimed.key || ancestorOf(byKey, claimed, g))) : undefined);
+    // A run works the group its own gos are in; else the group whose item it claims.
+    const group = input.groups.find((o) => o.key === r.group) ?? (claimed ? input.groups.find((o) => o.goals.some((g) => g === claimed.key || ancestorOf(byKey, claimed, g))) : undefined);
     const take = (keys: readonly string[]): string[] => {
       const picked = [...new Set(keys)].filter((k) => byKey.has(k) && !carried.has(k)).sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
       const first = claimed && picked.includes(claimed.key) ? [claimed.key] : claimed && !carried.has(claimed.key) ? [claimed.key] : [];
@@ -176,15 +176,15 @@ export function planProgram(input: PlanInput): ScheduleProgram {
       return cards;
     };
     const builder = { run: r.id, name: r.name, heard: r.heard, live: r.live };
-    if (order) {
-      const goals = order.goals.filter((g) => byKey.has(g));
+    if (group) {
+      const goals = group.goals.filter((g) => byKey.has(g));
       // The item under way stands for the item its builder claims.
       const cards = take(goals.map((g) => (claimed && ancestorOf(byKey, claimed, g) ? claimed.key : g)));
-      lanes.push({ lane: { id: `run:${r.id}`, kind: order.walkIn ? 'walk-in' : 'order', key: order.key, title: order.title, url: order.url, builder, cards, done: [], order: order.id }, run: r });
+      lanes.push({ lane: { id: `run:${r.id}`, kind: group.walkIn ? 'walk-in' : 'started', key: group.key, title: group.title, url: group.url, builder, cards, done: [], group: group.id }, run: r });
     } else if (r.handout.some((k) => byKey.has(k))) {
       const cards = take(r.handout.flatMap((k) => (hasParts.has(byKey.get(k)?.id ?? '') ? leavesUnder(k).map((l) => l.key) : [k])));
       const first = byKey.get(r.handout.find((k) => byKey.has(k)) ?? '');
-      lanes.push({ lane: { id: `run:${r.id}`, kind: 'order', ...(first ? { url: first.url } : {}), title: r.handoutName ?? first?.title ?? r.name, builder, cards, done: [] }, run: r });
+      lanes.push({ lane: { id: `run:${r.id}`, kind: 'started', ...(first ? { url: first.url } : {}), title: r.handoutName ?? first?.title ?? r.name, builder, cards, done: [] }, run: r });
     } else if (claimed) {
       lanes.push({ lane: { id: `run:${r.id}`, kind: 'walk-in', title: claimed.title, url: claimed.url, builder, cards: take([claimed.key]), done: [] }, run: r });
     }
@@ -192,8 +192,8 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   // A builder on its way has its lane before it checks in, with no run to name yet.
   for (const i of coming) {
     if (i.starting?.step !== 'opening') continue;
-    const order = input.orders.find((o) => o.id === i.startedIn);
-    lanes.push({ lane: { id: `start:${i.key}`, kind: order ? 'order' : 'walk-in', ...(order ? { key: order.key, url: order.url, order: order.id } : { url: i.url }), title: order?.title ?? i.title, starting: i.starting, cards: [i.key], done: [] } });
+    const group = input.groups.find((o) => o.id === i.startedIn);
+    lanes.push({ lane: { id: `start:${i.key}`, kind: group ? 'started' : 'walk-in', ...(group ? { key: group.key, url: group.url, group: group.id } : { url: i.url }), title: group?.title ?? i.title, starting: i.starting, cards: [i.key], done: [] } });
   }
   // A walk-in counts against its own limit, never the cap (VAN-3172 point 4).
   const working = lanes.filter((l) => l.lane.kind !== 'walk-in').length;
@@ -346,18 +346,18 @@ function ancestorOf(byKey: ReadonlyMap<string, PlanItem>, i: PlanItem, key: stri
   return false;
 }
 
-/** Each initiative (VAN-3180), in the order its first open part stands: its top item, what it shipped, and the order that carries it, by a lane at work or an order that waits on it. */
+/** Each initiative (VAN-3180), in the order its first open part stands: its top item, what it shipped, and the started work that carries it, by a lane at work or a go on its parts. */
 function streamsIn(leaves: readonly PlanItem[], stream: ReadonlyMap<string, string | undefined>, byKey: ReadonlyMap<string, PlanItem>, lanes: readonly ScheduleLane[], input: PlanInput): ScheduleStream[] {
   const tops = [...new Set(leaves.flatMap((l) => stream.get(l.key) ?? []))];
   return tops.flatMap((k) => {
     const top = byKey.get(k);
     if (!top) return [];
-    const lane = lanes.find((l) => l.kind === 'order' && l.key && l.cards.some((c) => stream.get(c) === k));
-    const held = lane?.order ? input.orders.find((o) => o.id === lane.order) : undefined;
-    const found = held ?? input.orders.find((o) => o.goals.some((g) => g === k || stream.get(g) === k));
-    const order = found?.plan ?? (lane?.key ? { key: lane.key, title: lane.title, ...(lane.url ? { url: lane.url } : {}) } : found);
+    const lane = lanes.find((l) => l.kind === 'started' && l.key && l.cards.some((c) => stream.get(c) === k));
+    const held = lane?.group ? input.groups.find((o) => o.id === lane.group) : undefined;
+    const found = held ?? input.groups.find((o) => o.goals.some((g) => g === k || stream.get(g) === k));
+    const by = found?.plan ?? (lane?.key ? { key: lane.key, title: lane.title, ...(lane.url ? { url: lane.url } : {}) } : found);
     const done = input.parts?.get(k);
-    return [{ key: top.key, title: top.title, ...(top.short ? { short: top.short } : {}), url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}), open: leaves.filter((l) => stream.get(l.key) === k).length, shipped: done?.shipped ?? 0, recent: done?.recent ?? [], ...(top.held || top.claimRun ? { held: true as const } : {}), ...(top.class === 'in-progress' ? { started: true as const } : {}), ...(order ? { order: { key: order.key, title: order.title, ...(order.url ? { url: order.url } : {}) } } : {}) }];
+    return [{ key: top.key, title: top.title, ...(top.short ? { short: top.short } : {}), url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}), open: leaves.filter((l) => stream.get(l.key) === k).length, shipped: done?.shipped ?? 0, recent: done?.recent ?? [], ...(top.held || top.claimRun ? { held: true as const } : {}), ...(top.class === 'in-progress' ? { started: true as const } : {}), ...(by ? { startedBy: { key: by.key, title: by.title, ...(by.url ? { url: by.url } : {}) } } : {}) }];
   });
 }
 

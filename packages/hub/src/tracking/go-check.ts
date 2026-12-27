@@ -1,0 +1,319 @@
+/**
+ * The check that carries every item with a go (VAN-5041 points 10 to 15,
+ * VAN-3211 point 12). It is code, never a model. Each item write queues
+ * one pass in its own transaction; the pass reads the item events since
+ * its bookmark, and works out again each group of started work they touch
+ * (go.ts `groupKey`): the work of one running plan, a session's walk-in,
+ * or one person's starts from one place. It has three rules
+ * (go-work.ts):
+ *
+ * - Next: every open item that waits on nothing starts, first in its
+ *   program's lineup, inside the two fuses. An item that closes frees each
+ *   item that waited only on it, in the same pass.
+ * - Mend: an item whose run went quiet is nudged, and looked at again after
+ *   `NUDGE_MINUTES`. One whose run died, or did not come back, or whose
+ *   builder's turn ended with the item neither done, waiting, nor asking
+ *   (rest.ts), starts again. Its second stop with nothing gained between
+ *   asks its person on that item, and holds that item alone. The answer
+ *   starts it again, or takes its go back.
+ * - Ask: an item's open question makes it its person's move.
+ *
+ * Whose move each item is, and its tries, are kept on its go; a plan sums
+ * them. The same pass reads who moves next on every open item its events
+ * touch (ORC-4026), and mends or raises each one nobody moves
+ * (mover-mend.ts), so it runs for every organization.
+ *
+ * The hub starts the next item itself, on the host it belongs to, so no
+ * conversation has to stay open to open a worker (ORC-0077 point 14).
+ * Each pass that finds news wakes the conversation that gave the go
+ * (go-wake.ts). A session that works the item itself is never woken.
+ */
+import type { AppContext } from '../context.ts';
+import type { Db } from '../db/db.ts';
+import { maybe } from '../db/db.ts';
+import { hubSession, type Principal } from '../auth/principal.ts';
+import { randomId } from '../crypto.ts';
+import { enqueue, wakeWorkers } from '../worker/jobs.ts';
+import { personPrincipal } from '../models/desk.ts';
+import { startOnItem } from '../sprout/item-start.ts';
+import { putAway } from '../sprout/put-away.ts';
+import { feedBound, itemTransaction } from './feed.ts';
+import { append, HUB, stateById } from './store.ts';
+import { kindById } from './kinds.ts';
+import { membersOf, namedBy } from './gate.ts';
+import { closed, goalsOf, named, onProof, started, type Goal } from './go-goals.ts';
+import { inOneOrder } from './next.ts';
+import { askStopped, letGo, machineOf, nudge } from './go-acts.ts';
+import { keepGo, takeGo } from './go-give.ts';
+import { put } from './write.ts';
+import { GO_OPEN, groupOf, MACHINE, NUDGE_MINUTES, seatOf, TRIES, type Go, type GoMove, type GoNews } from './go.ts';
+import { failedLine, workOut, type PassEvent } from './go-work.ts';
+import { aheadLines, wakeHub, wakeSession, type Starter } from './go-wake.ts';
+import { mendMovers } from './mover-mend.ts';
+import { fusesFor } from './fuse.ts';
+import { failedStarts, whyOf } from './starting.ts';
+import { finishPlans, plansMoved } from './plan-run.ts';
+import { plansChanged } from './plan-graph.ts';
+import { queuePlanLook, standstill } from '../jobs/plan-queue.ts';
+import { programAhead } from '../program/facts.ts';
+import { moveOrders } from './go-move.ts';
+
+/** How many item events one pass reads. */
+const PASS_BATCH = 500;
+/** Who the check's starts name beside the person who started the work. */
+export const GO_AGENT = { id: 'starts', label: 'Starts' } as const;
+
+/** The key that keeps one pass queued at a time for an organization. */
+const passKey = (orgId: string): string => `go-pass:${orgId}`;
+
+/** Queues a pass once this transaction commits. Call inside the transaction that appends the events. */
+export async function queueGoPass(tx: Db, orgId: string): Promise<void> {
+  const rows = await tx.query<{ id: string }>(
+    `insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key)
+     values ($1, $2, 'go-pass', '{}'::jsonb, now(), 3, $3)
+     on conflict do nothing returning id`,
+    [randomId(), orgId, passKey(orgId)],
+  );
+  if (rows.length) await wakeWorkers(tx);
+}
+
+/** What the check writes itself: news of a pass is never news to the next one, or a start that fails would wake it forever. */
+const OWN_WRITES = new Set<string>(['told', 'woke', 'changed', 'go-kept']);
+const OPEN = "('not-started', 'in-progress')";
+
+/** One pass over the item events since the bookmark: each group of started work they touch is worked out again. Answers how many events it read and groups it carried. */
+export async function goPass(ctx: AppContext, orgId: string): Promise<{ read: number; groups: number }> {
+  const mark = await maybe<{ position: string }>(ctx.db, 'select position from go_cursors where org_id = $1', [orgId]);
+  const bound = await feedBound(ctx.db);
+  // The first pass starts just before the oldest open go, or the oldest open plan's first event, so the one that queued it is carried; with neither, at the first event.
+  const from =
+    mark?.position ??
+    (await maybe<{ p: string }>(
+      ctx.db,
+      `select coalesce(least((select min((g.go ->> 'position')::bigint) from items g where g.org_id = $1 and ${GO_OPEN}),
+                    (select min(e.position) from item_events e where e.item_id = (select p.id from items p join item_kinds k on k.id = p.kind_id where p.org_id = $1 and k.root = 'plan' and p.class in ${OPEN} order by p.created_at limit 1))) - 1, 0) as p`,
+      [orgId],
+    ))?.p ??
+    bound;
+  const events = await ctx.db.query<PassEvent>(`select e.position, e.item_id, e.type, e.data, e.actor_kind from item_events e where e.org_id = $1 and e.position > $2 and e.position <= $3 order by e.position limit ${PASS_BATCH}`, [orgId, from, bound]);
+  const ids = [...new Set(events.map((e) => e.item_id))];
+  const news = [...new Set(events.filter((e) => !(e.actor_kind === 'system' && OWN_WRITES.has(e.type))).map((e) => e.item_id))];
+  // A plan that runs gives its work a go; one whose work all ended finishes, and one with a cadence hands on what is left (VAN-3211).
+  try {
+    await plansMoved(ctx, orgId, events);
+    await finishPlans(ctx, orgId, events);
+  } catch (err) {
+    ctx.log.warn('plan.moved.failed', { error: err as Error });
+  }
+  // A plan that gained work has its waits and its order worked out before any of it starts (VAN-3211).
+  await plansChanged(ctx, orgId, events);
+  // A group with an item a fuse holds looks again on every pass: a builder that let go, a raised cap, or a new month may let it start (VAN-3200). They go in the order of the line, so the first in it takes the room that opened.
+  const groups = await ctx.db.query<{ grp: string }>(
+    `select ${groupOf('g')} as grp from items g
+      where g.org_id = $1 and g.go is not null
+        and ((g.class in ${OPEN} and (g.go ? 'held' or g.go ->> 'move' = 'held' or g.go ->> 'plan' = any($2::text[])
+              or exists (select 1 from item_links pl where pl.rel = 'part-of' and pl.target = g.id and pl.item_id = any($2::text[]))
+              or exists (select 1 from item_links l where l.item_id = g.id and l.rel = 'waits-on' and l.target = any($2::text[]))))
+             or g.id = any($2::text[]))
+      group by 1 order by max(g.go ->> 'at') desc`,
+    [orgId, news],
+  );
+  for (const g of groups) {
+    try {
+      await carry(ctx, orgId, g.grp, events, ids);
+    } catch (err) {
+      ctx.log.warn('go.carry.failed', { group: g.grp, error: err as Error });
+    }
+  }
+  try {
+    await mendMovers(ctx, orgId, ids);
+  } catch (err) {
+    ctx.log.warn('mover.mend.failed', { error: err as Error });
+  }
+  // A builder's chat leaves its person's list once its item closed, asks, or waits (sprout/put-away.ts).
+  try {
+    await putAway(ctx, orgId, news);
+  } catch (err) {
+    ctx.log.warn('sprout.put-away.failed', { error: err as Error });
+  }
+  const last = events.at(-1)?.position;
+  if (last) await ctx.db.query('insert into go_cursors (org_id, position) values ($1, $2) on conflict (org_id) do update set position = greatest(go_cursors.position, excluded.position)', [orgId, last]);
+  if (events.length === PASS_BATCH) await enqueue(ctx.db, { orgId, kind: 'go-pass', payload: {}, dedupeKey: passKey(orgId) });
+  return { read: events.length, groups: groups.length };
+}
+
+/** What the last wake of the work told its person waits on them. */
+async function saidOf(db: Db, carriers: readonly string[]): Promise<Set<string>> {
+  const row = await maybe<{ waits: string[] | null }>(db, "select e.data -> 'parts' -> 'waits' as waits from item_events e where e.item_id = any($1::text[]) and e.type = 'told' and e.data ? 'parts' and not (e.data ? 'quiet') order by e.position desc limit 1", [carriers]);
+  return new Set(row?.waits ?? []);
+}
+
+interface Member {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly class: string;
+  readonly go: Go;
+  readonly scope: string | null;
+}
+
+/** Works one group out again and acts on it. `touched` are the items the pass's events name: an item of the group that closed in them is read with it. */
+async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly PassEvent[], touched: readonly string[], ranOut?: ReadonlySet<string>): Promise<void> {
+  const members = await ctx.db.query<Member>(
+    `select g.id, g.key, g.title, g.class, g.go, coalesce(g.scope, (select w.scope from workspaces w where w.id = g.workspace_id)) as scope
+       from items g where g.org_id = $1 and g.go is not null and ${groupOf('g')} = $2 and (g.class in ${OPEN} or g.id = any($3::text[]))
+      order by g.plan_rank collate "C" nulls last, g.key`,
+    [orgId, grp, [...touched]],
+  );
+  const lead = members.find((m) => !closed(m)) ?? members[0];
+  if (!lead) return;
+  const go = lead.go;
+  const plan = go.plan ? await stateById(ctx.db, go.plan) : undefined;
+  const running = plan?.class === 'in-progress';
+  const within = plan ? `${plan.key} (${plan.title})` : undefined;
+  const ids = members.map((m) => m.id);
+  const fell = await failedStarts(ctx.db, ids);
+  const owner = await personPrincipal(ctx.db, go.by);
+  const seat = seatOf(go);
+  const machine = seat === MACHINE && owner ? await machineOf(ctx, orgId, go.from, owner) : undefined;
+  const goals = await goalsOf(ctx, ctx.db, ids, go.by, fell, machine !== undefined);
+  // A walk-in's items are its session's to work, never the check's to start; once nobody holds any, its session left it, and it no longer counts against the walk-in limit.
+  if (go.walkIn) return endWalkIn(ctx, orgId, goals);
+  const near = new Set(goals.flatMap((g) => [g.id, ...g.parts.map((x) => x.id)]));
+  const c = workOut({ seat, ...(running && within ? { carries: within } : {}), ...(within ? { within } : {}) }, await fused(ctx, orgId, go.by, goals), all.filter((e) => near.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, [...ids, ...(plan ? [plan.id] : [])]));
+  const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: GO_AGENT, session: hubSession(GO_AGENT.id, grp) } : undefined;
+  // A start acts as the person who gave the go: it delegates the item to the template it runs on, or to their own agents and starts its conversation on their machine; with no machine to start on, the conversation that started it opens the worker.
+  const failed: string[] = [];
+  const broke: Record<string, string> = Object.fromEntries(fell);
+  for (const g of [...c.start, ...c.restart]) {
+    if (!as || !owner) break;
+    try {
+      await put(ctx, as, { item: g.key, delegate: seat === MACHINE ? true : seat }, undefined);
+      if (machine) await startOnItem(ctx, owner, g.key, { host: machine, checked: true });
+    } catch (err) {
+      broke[g.id] = whyOf((err as Error).message);
+      const line = failedLine(g, broke[g.id]!);
+      c.log.push(line);
+      failed.push(line);
+      ctx.log.warn('go.start.failed', { item: g.key, error: err as Error });
+    }
+  }
+  const speaks = c.speaks || failed.length > 0;
+  const begun = [...c.start, ...c.restart].filter((g) => !broke[g.id]);
+  const told: GoNews = failed.length ? { ...c.parts, waits: [...c.parts.waits, ...failed] } : c.parts;
+  // Work that closes says what its program holds next, so the turn it wakes answers from the hub, never from its own items.
+  const parts = c.done && speaks && owner && lead.scope ? { ...told, next: [...told.next, ...aheadLines(await programAhead(ctx, owner, lead.scope))] } : told;
+  const carrier = plan ?? goals.find((g) => !closed(g)) ?? goals[0]!;
+  const starter: Starter = { orgId, by: go.by, ...(go.from ? { from: go.from } : {}), seat, scope: lead.scope, builder: !!go.handed, about: within ?? `${named(lead)}${members.length > 1 ? ` and the rest you started with it` : ''}`, carrier: { id: carrier.id, key: carrier.key } };
+  const host = seat !== MACHINE || machine !== undefined;
+  await itemTransaction(ctx.db, async (tx) => {
+    let acted = false;
+    for (const g of goals) {
+      if (closed(g)) continue;
+      const move: GoMove | null = broke[g.id] && !begun.includes(g) ? 'person' : (c.moves.get(g.id) ?? null);
+      if (await keepGo(tx, orgId, g.id, { move, tries: c.tries.get(g.id) ?? null, held: c.held.get(g.id) ?? null }, HUB)) acted = true;
+    }
+    for (const g of c.ask) await askStopped(tx, orgId, go.by, within, g, c.tries.get(g.id) ?? TRIES, host);
+    // Each start, and each start that failed, is marked on its own item: the next pass reads it there.
+    for (const g of goals) {
+      const st = begun.includes(g);
+      const why = broke[g.id];
+      if (!st && !why) continue;
+      await tell(tx, orgId, g.id, { type: 'told', news: (c.about.get(g.id) ?? [why ? failedLine(g, why) : `${named(g)} starts.`]).join(' '), quiet: true, ...(st ? { started: [g.id] } : {}), ...(why ? { failed: { [g.id]: why } } : {}) });
+    }
+    // A pass logs what it did: a line for each act, and none when it only found the work as it was. The first pass on work logs where it stands.
+    acted ||= speaks || c.start.length + c.restart.length + c.nudge.length > 0;
+    acted ||= !(await maybe(tx, "select 1 as one from item_events where item_id = any($1::text[]) and type = 'told' and data ? 'parts' limit 1", [[...ids, ...(plan ? [plan.id] : [])]]));
+    if (c.log.length && acted) await tell(tx, orgId, carrier.id, { type: 'told', news: c.log.join(' '), parts, ...(speaks ? {} : { quiet: true as const }) });
+    if (c.log.length && speaks) await wakeSession(ctx, tx, starter, parts);
+    for (const n of c.nudge) await nudge(tx, orgId, n.goal, n.position);
+    for (const l of c.look) await enqueue(tx, { orgId, kind: 'go-pass', payload: { look: l.goal.id }, runAt: new Date(Date.now() + NUDGE_MINUTES * 60_000), dedupeKey: `go-look:${l.goal.id}:${l.position}` });
+  });
+  for (const g of c.drop) if (owner) await letGo(ctx, owner, g, !!plan);
+  // A running plan that stopped moving gets a look from its space's planner (VAN-3211), once for this standstill.
+  if (plan && running && c.stalled) await queuePlanLook(ctx.db, orgId, { plan: plan.id, look: 'stalled', shape: standstill(c.stalled) });
+  if (c.log.length && speaks) await wakeHub(ctx, starter, parts);
+  ctx.log.info('go.carried', { group: grp, failed: failed.length, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, done: c.done });
+}
+
+/** Appends what the check says on an item, as the hub. */
+async function tell(tx: Db, orgId: string, itemId: string, data: Extract<Parameters<typeof append>[1]['data'], { type: 'told' }>): Promise<void> {
+  const s = await stateById(tx, itemId, true);
+  const kind = s && (await kindById(tx, s.kindId));
+  if (!s || !kind) return;
+  const members = await membersOf(tx, orgId, kind.definition);
+  await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key}: ${data.quiet ? 'carried' : 'told the conversation that started it what moved'}`, named: (x) => namedBy(kind.definition, x, members) });
+}
+
+/** A walk-in whose session left its open work, holding none of it, ends: each item's go is taken back, and a session that takes it again walks in anew (VAN-3172). */
+async function endWalkIn(ctx: AppContext, orgId: string, goals: readonly Goal[]): Promise<void> {
+  const open = goals.filter((g) => !closed(g));
+  if (!open.length || open.some((g) => g.held)) return;
+  await itemTransaction(ctx.db, async (tx) => {
+    for (const g of open) await takeGo(tx, orgId, g.id, 'Its session left it open, so the walk-in ended; a session that takes it again walks in anew.', HUB);
+  });
+}
+
+/**
+ * The items with what a fuse holds (VAN-3200): each item that could start,
+ * in its program's lineup, takes the room left under the builder limit, or
+ * the line that holds it. The fuses are read only when an item could start.
+ */
+async function fused(ctx: AppContext, orgId: string, person: string, goals: readonly Goal[]): Promise<Goal[]> {
+  const could = inOneOrder(goals.filter((g) => !closed(g) && !g.paused && !started(g) && !g.asked && !g.broke && !g.waits && !onProof(g)), (g) => g.place);
+  if (!could.length) return [...goals];
+  const fuses = await fusesFor(ctx, orgId, person);
+  const why = new Map(could.map((g) => [g.id, fuses.hold(g)] as const));
+  return goals.map((g) => (why.get(g.id) ? { ...g, fused: why.get(g.id)!.line, limit: why.get(g.id)!.limit } : g));
+}
+
+/** The group an item is carried in, while it has a go. */
+async function groupOfItem(db: Db, itemId: string): Promise<string | undefined> {
+  return (await maybe<{ grp: string }>(db, `select ${groupOf('g')} as grp from items g where g.id = $1 and g.go is not null`, [itemId]))?.grp;
+}
+
+/** A run let go of an item a while ago: its work is worked out again, and starts it unless someone took it up. */
+export async function lookAgain(ctx: AppContext, orgId: string, itemId: string): Promise<void> {
+  const grp = await groupOfItem(ctx.db, itemId);
+  if (grp) await carry(ctx, orgId, grp, [], []);
+}
+
+/** A nudge ran out: the work is worked out again, and its item is stopped unless something holds it again. */
+export async function nudgeRanOut(ctx: AppContext, orgId: string, itemId: string): Promise<void> {
+  const grp = await groupOfItem(ctx.db, itemId);
+  if (grp) await carry(ctx, orgId, grp, [], [], new Set([itemId]));
+}
+
+/** The conversation a start opened failed: the work its item is in is worked out again, and says so. */
+export async function startFailed(ctx: AppContext, orgId: string, conversationId: string): Promise<void> {
+  const row = await maybe<{ item_id: string | null }>(ctx.db, 'select item_id from sprout_conversations where id = $1 and org_id = $2', [conversationId, orgId]);
+  if (row?.item_id) await lookAgain(ctx, orgId, row.item_id);
+}
+
+/**
+ * The net under the check: every group of open started work in the
+ * organization is worked out again. It starts what a start nothing took up
+ * left behind, which no event tells of. The orders from before the go
+ * become gos first (go-move.ts).
+ */
+export async function goNet(ctx: AppContext, orgId: string): Promise<void> {
+  await moveOrders(ctx, orgId);
+  const rows = await ctx.db.query<{ grp: string }>(`select ${groupOf('g')} as grp from items g where g.org_id = $1 and ${GO_OPEN} group by 1 order by max(g.go ->> 'at') desc`, [orgId]);
+  for (const r of rows) {
+    try {
+      await carry(ctx, orgId, r.grp, [], []);
+    } catch (err) {
+      ctx.log.warn('go.carry.failed', { group: r.grp, error: err as Error });
+    }
+  }
+}
+
+/** The organizations with open started work, or an open order from before the go. */
+export async function goOrgs(db: Db): Promise<string[]> {
+  return (
+    await db.query<{ org_id: string }>(
+      `select distinct g.org_id from items g where ${GO_OPEN}
+       union select distinct o.org_id from items o join item_kinds k on k.id = o.kind_id where k.root = 'order' and o.class in ${OPEN}`,
+    )
+  ).map((r) => r.org_id);
+}

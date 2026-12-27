@@ -1,59 +1,38 @@
 /**
  * Running a plan (VAN-3211). Only a person runs a plan. When one does,
- * the hub opens one order that waits on the plan, in the plan's space or
- * its runner's own: the order check carries the plan's work that
- * builders take, and starts every item of it that waits on nothing,
- * first in the order the person gave as places open under the builder
- * limit (VAN-3200). People's own work in the plan
- * waits for them. An item that joins the running plan joins the order;
- * one that leaves, leaves it.
+ * the hub gives a go to each piece of its work that builders take, written
+ * as the person who ran it (go.ts): the check carries that work, and
+ * starts every item of it that waits on nothing, first in the order the
+ * person gave, as places open under the builder limit (VAN-3200).
+ * People's own work in the plan waits for them. An item that joins the
+ * running plan gets its go as it joins; one that leaves, and that no
+ * builder has started, loses it.
  *
- * A plan that stops stops its order. A plan finishes by itself when all
- * its work has shipped or was dropped, as the hub. It never loses work:
- * an end day that passes finishes nothing, and what a plan holds stays in
- * it. Only a plan its person gave a cadence hands work on: on its end day
- * it finishes, and what is left goes first, in its order, to the plan the
- * cadence makes.
+ * A plan stopped back to a draft, or put away, takes the go from its work
+ * no builder has started, and leaves its work in it. A plan finishes by
+ * itself when all its work has shipped or was dropped, as the hub. It
+ * never loses work: an end day that passes finishes nothing, and what a
+ * plan holds stays in it. Only a plan its person gave a cadence hands work
+ * on: on its end day it finishes, and what is left goes first, in its
+ * order, to the plan the cadence makes.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { itemTransaction, lockItems } from './feed.ts';
-import { kindById, type KindDef } from './kinds.ts';
+import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { rankBetween } from './rank.ts';
 import { append, HUB, stateById } from './store.ts';
-import { OPEN_ORDER } from './order-measures.ts';
-import { ORDER_ITEMS } from './order-items.ts';
 import { put } from './write.ts';
 import { OPEN_WORK } from './plans.ts';
-import { fileOrder } from './order-file.ts';
+import { giveGo, takeGo } from './go-give.ts';
+import { fromLabel, NOT_BUILDERS } from './go.ts';
 import type { EventData, ItemState } from './state.ts';
 
-/** An open order (aliased `o`) carries one of the items `$2` names, or an item one of them is a part of. */
-export const CARRIES_TOUCHED = `exists (select 1 from ${ORDER_ITEMS} oi where oi.order_id = o.id
-     and (oi.item_id = any($2::text[]) or exists (select 1 from item_links pl where pl.rel = 'part-of' and pl.target = oi.item_id and pl.item_id = any($2::text[]))))`;
-
-/** The plan an order carries, with where it stands; none for an order of named items. */
-export async function carriedPlan(db: Db, orderId: string): Promise<Pick<ItemState, 'id' | 'key' | 'title' | 'class'> | undefined> {
-  return maybe(db, `select p.id, p.key, p.title, p.class from item_links l join items p on p.id = l.target join item_kinds k on k.id = p.kind_id where l.item_id = $1 and l.rel = 'waits-on' and k.root = 'plan' order by l.ord limit 1`, [orderId]);
-}
-
-/** Ends an order whose plan no longer runs: it finishes when the plan closed, and stops when the plan went back to a draft. */
-export async function endCarried(ctx: AppContext, orgId: string, orderId: string, def: KindDef, plan: Pick<ItemState, 'key' | 'title' | 'class'>): Promise<void> {
-  const closed = plan.class === 'done' || plan.class === 'parked';
-  const cls = closed ? 'done' : 'parked';
-  await itemTransaction(ctx.db, async (tx) => {
-    const s = await stateById(tx, orderId, true);
-    if (!s || s.class !== 'in-progress') return;
-    const to = def.moves.find((m) => m.from === s.state && def.states.find((x) => x.id === m.to)?.class === cls)?.to;
-    if (!to) return;
-    const members = await membersOf(tx, orgId, def);
-    const note = closed ? `Its plan ${plan.key} (${plan.title}) closed.` : `Its plan ${plan.key} (${plan.title}) was stopped.`;
-    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: cls, note }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}: ${note}`, named: (x) => namedBy(def, x, members) });
-  });
-}
+/** SQL: the item aliased `x` is open builder work no builder holds now. */
+const UNSTARTED = `x.class in ('not-started', 'in-progress') and not (x.claim_until is not null and x.claim_until > now() and x.claim_agent is not null)`;
 
 /** The person a plan's acts are made as: who moved it when a person did, else its owner, else its maker. */
 async function actorOf(ctx: AppContext, plan: ItemState, position: string): Promise<string | null> {
@@ -62,34 +41,88 @@ async function actorOf(ctx: AppContext, plan: ItemState, position: string): Prom
   return plan.owner?.kind === 'user' ? plan.owner.id : plan.askerId;
 }
 
-/** Acts on each move of a plan among a pass's events, in the order they came. */
+/** Acts on each move of a plan among a pass's events, in the order they came, and gives or takes the go of each item that joined or left a running plan. */
 export async function plansMoved(ctx: AppContext, orgId: string, events: readonly { readonly item_id: string; readonly type: string; readonly data: EventData; readonly position: string }[]): Promise<void> {
   const moves = events.filter((e) => e.type === 'moved');
-  if (!moves.length) return;
-  const plans = await ctx.db.query<{ id: string }>("select i.id from items i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[]) and k.root = 'plan'", [[...new Set(moves.map((e) => e.item_id))]]);
-  const ids = new Set(plans.map((p) => p.id));
-  for (const e of moves) if (ids.has(e.item_id) && e.data.type === 'moved') await planMoved(ctx, orgId, e.item_id, e.data, e.position);
+  if (moves.length) {
+    const plans = await ctx.db.query<{ id: string }>("select i.id from items i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[]) and k.root = 'plan'", [[...new Set(moves.map((e) => e.item_id))]]);
+    const ids = new Set(plans.map((p) => p.id));
+    for (const e of moves) if (ids.has(e.item_id) && e.data.type === 'moved') await planMoved(ctx, orgId, e.item_id, e.data, e.position);
+  }
+  const planned = [...new Set(events.filter((e) => e.type === 'planned').map((e) => e.item_id))];
+  if (planned.length) await replanned(ctx, orgId, planned);
 }
 
-/** What a plan's move asks of the hub, read by the order pass from the move's event. */
+/** What a plan's move asks of the hub, read by the check's pass from the move's event. */
 async function planMoved(ctx: AppContext, orgId: string, planId: string, d: Extract<EventData, { type: 'moved' }>, position: string): Promise<void> {
   const plan = await stateById(ctx.db, planId);
   if (!plan) return;
   if (d.class === 'in-progress' && plan.class === 'in-progress') return runPlan(ctx, plan, position);
-  if (d.class === 'done' || d.class === 'parked') return handOn(ctx, orgId, plan, position);
+  if (d.class === 'not-started' || d.class === 'parked') return unrun(ctx, orgId, plan, d.class === 'parked' ? 'Its plan was put away.' : 'Its plan went back to a draft.');
+  if (d.class === 'done') return handOn(ctx, orgId, plan, position);
 }
 
-/** Opens the order that carries a plan that just started running, unless one is open already. */
+/** Gives each piece of builder work in a plan that just started running its go, as the person who ran it, from where they ran it. */
 async function runPlan(ctx: AppContext, plan: ItemState, position: string): Promise<void> {
-  const open = await maybe(ctx.db, `select 1 as x from item_links l join items o on o.id = l.item_id join item_kinds k on k.id = o.kind_id where l.target = $1 and l.rel = 'waits-on' and ${OPEN_ORDER}`, [plan.id]);
-  if (open) return;
   const who = await actorOf(ctx, plan, position);
-  const p = who ? await personPrincipal(ctx.db, who) : undefined;
-  if (!p) return;
+  if (!who) return;
+  const run = (await maybe<{ run: string | null }>(ctx.db, 'select run from item_events where item_id = $1 and position = $2', [plan.id, position]))?.run;
+  const from = run ? fromLabel({ run }) : undefined;
+  await giveAll(ctx, plan, who, from);
+}
+
+/** Gives a go to each piece of builder work in a running plan that has none, as `by`. */
+async function giveAll(ctx: AppContext, plan: ItemState, by: string, from: string | undefined, only?: readonly string[]): Promise<void> {
+  const work = await ctx.db.query<{ id: string }>(
+    `select x.id from items x join item_kinds xk on xk.id = x.kind_id
+      where x.plan_id = $1 and x.class in ('not-started', 'in-progress') and coalesce(xk.root, '') <> all($2::text[])
+        and (x.go is null or x.go ->> 'plan' is distinct from $1) and ($3::text[] is null or x.id = any($3::text[]))
+      order by x.plan_rank collate "C", x.key`,
+    [plan.id, [...NOT_BUILDERS], only ? [...only] : null],
+  );
+  if (!work.length) return;
   try {
-    await fileOrder(ctx, p, plan.workspaceId, { title: plan.title, scope: plan.scope, waits: [plan.key] }, `plan-run:${plan.id}:${position}`);
+    await itemTransaction(ctx.db, async (tx) => {
+      for (const w of work) await giveGo(tx, plan.orgId, w.id, { by, ...(from ? { from } : {}), plan: plan.id }, HUB);
+    });
   } catch (err) {
     ctx.log.warn('plan.run.failed', { plan: plan.key, error: err as Error });
+  }
+}
+
+/** Takes the go from a plan's work that no builder has started, as the hub, with why; the work stays in the plan. */
+async function unrun(ctx: AppContext, orgId: string, plan: ItemState, note: string): Promise<void> {
+  const work = await ctx.db.query<{ id: string }>(`select x.id from items x where x.plan_id = $1 and x.go ->> 'plan' = $1 and ${UNSTARTED}`, [plan.id]);
+  if (!work.length) return;
+  await itemTransaction(ctx.db, async (tx) => {
+    for (const w of work) await takeGo(tx, orgId, w.id, note, HUB);
+  });
+}
+
+/**
+ * Items that joined or left a plan: one that left the running plan whose
+ * go it holds, and that no builder has started, loses it; one that joined
+ * a running plan gets its go, as the person whose go its work holds, else
+ * who ran the plan.
+ */
+async function replanned(ctx: AppContext, orgId: string, ids: readonly string[]): Promise<void> {
+  const left = await ctx.db.query<{ id: string }>(`select x.id from items x where x.id = any($1::text[]) and x.go ? 'plan' and x.plan_id is distinct from x.go ->> 'plan' and ${UNSTARTED}`, [[...ids]]);
+  if (left.length)
+    await itemTransaction(ctx.db, async (tx) => {
+      for (const l of left) await takeGo(tx, orgId, l.id, 'It left its plan.', HUB);
+    });
+  const joined = await ctx.db.query<{ id: string; plan_id: string }>(
+    `select x.id, x.plan_id from items x join items p on p.id = x.plan_id where x.id = any($1::text[]) and p.class = 'in-progress' and (x.go is null or x.go ->> 'plan' is distinct from x.plan_id)`,
+    [[...ids]],
+  );
+  const byPlan = new Map<string, string[]>();
+  for (const j of joined) byPlan.set(j.plan_id, [...(byPlan.get(j.plan_id) ?? []), j.id]);
+  for (const [planId, items] of byPlan) {
+    const plan = await stateById(ctx.db, planId);
+    if (!plan) continue;
+    const giver = await maybe<{ by: string; from: string | null }>(ctx.db, `select go ->> 'by' as by, go ->> 'from' as from from items where plan_id = $1 and go ->> 'plan' = $1 order by go ->> 'at' desc limit 1`, [planId]);
+    const by = giver?.by ?? (plan.owner?.kind === 'user' ? plan.owner.id : plan.askerId);
+    if (by) await giveAll(ctx, plan, by, giver?.from ?? undefined, items);
   }
 }
 

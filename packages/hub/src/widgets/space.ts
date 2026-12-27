@@ -70,7 +70,7 @@ export const SPACE_READS: { readonly [K in SpaceKind]: Read<K> } = {
   'space-lead': part(({ space, facts: { room } }) => ({ space, room: room.lead ? { lead: room.lead } : {} })),
   'space-next': part(({ space, facts: { room, hasWork, lineup, sprintLineup, elsewhere } }) => ({ space, hasWork, ...(lineup ? { lineup } : {}), ...(sprintLineup ? { sprintLineup } : {}), ...(elsewhere ? { elsewhere } : {}), room: { next: room.next, nextTotal: room.nextTotal, ordered: room.ordered, ...(room.review ? { review: room.review } : {}) } })),
   'space-agents': part(({ space, facts: { room, hasWork } }) => ({ space, hasWork, room: { agents: room.agents } })),
-  'space-orders': part(({ space, facts }) => ({ space, orders: facts.orders })),
+  'space-orders': part(({ space, facts }) => ({ space, started: facts.started })),
   'space-start': part(({ space, facts }) => ({ space, start: facts.moves.start })),
   'space-docs': part(({ space, facts }) => ({ space, docs: facts.docs, docsTotal: facts.docsTotal, library: facts.library })),
 };

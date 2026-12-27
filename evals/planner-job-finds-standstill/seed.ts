@@ -11,7 +11,7 @@ import type { Seed } from '../../scripts/eval-hub.ts';
 import { installJob, switchInstall } from '../../packages/hub/src/jobs/install-write.ts';
 import { planLook } from '../../packages/hub/src/jobs/plan-look.ts';
 import type { PlanLookJob } from '../../packages/hub/src/jobs/plan-queue.ts';
-import { orderPass } from '../../packages/hub/src/tracking/order-check.ts';
+import { goPass } from '../../packages/hub/src/tracking/go-check.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
 import { firedRun, jobAgent, jobOptions, jobSecrets } from '../worlds/jobs.ts';
 import { day } from '../worlds/payments.ts';
@@ -65,13 +65,13 @@ export default {
     ] });
     if ((waits.match(/waits-on/g) ?? []).length < 2) throw new Error(`the hub did not write both waits: ${waits.slice(0, 300)}`);
 
-    // Ada runs the plan. Every open item waits, and nobody moves the work outside it: the order check sees the standstill and queues the planner's look.
+    // Ada runs the plan. Every open item waits, and nobody moves the work outside it: the check of started work sees the standstill and queues the planner's look.
     await ada.call('vantage_item', { actions: [{ item: plan, move: 'running' }] });
-    await orderPass(hub.ctx, DEFAULT_ORG);
-    await orderPass(hub.ctx, DEFAULT_ORG);
+    await goPass(hub.ctx, DEFAULT_ORG);
+    await goPass(hub.ctx, DEFAULT_ORG);
     const looks = await hub.ctx.db.query<{ payload: PlanLookJob }>("select payload from jobs where kind = 'job-plan' and state = 'queued'");
     const stopped = looks.find((l) => l.payload.look === 'stalled');
-    if (!stopped) throw new Error('the order check saw no standstill in the running plan');
+    if (!stopped) throw new Error('the check saw no standstill in the running plan');
     await planLook(hub.ctx, DEFAULT_ORG, stopped.payload);
     return firedRun(hub, { install: install.id, template: TEMPLATE, by: lead });
   },

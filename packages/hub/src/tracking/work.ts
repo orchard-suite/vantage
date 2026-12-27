@@ -34,8 +34,8 @@ import { beganOf } from './began.ts';
 import { beatClaims } from './store.ts';
 import { meterRun, metered, sittingSince } from './meter.ts';
 import { bandOf, bandText } from './size-scale.ts';
-import { keepOrder, orderHandout } from './handout-order.ts';
-import { fileWalkIn, heldRefusal, walkInOf } from './walk-in.ts';
+import { handoutGos } from './go-handout.ts';
+import { giveWalkIn, heldRefusal, walkInOf } from './walk-in.ts';
 
 const until = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
 
@@ -56,10 +56,10 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
   requirePerson(p, 'a claim');
   const again = await repeat(ctx, p, key);
   if (again) return again;
-  // The run's order rides on a claim (VAN-3074), usually its first; it lands with the claim or not at all.
+  // The run's handout rides on a claim (VAN-3074), usually its first; it lands with the claim or not at all.
   const given = handout ? await handoutOf(ctx, p, handout) : undefined;
   const actor = actorOf(p);
-  if (given && !actor.run) throw badRequest("an order belongs to an agent's run; a person's own claim has none");
+  if (given && !actor.run) throw badRequest("a handout belongs to an agent's run; a person's own claim has none");
   const f = await findItem(ctx, p, ref);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   requireWorker(f, members);
@@ -71,9 +71,12 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     const stop = await budgetStop(ctx, p);
     if (stop) throw new HttpError(409, `${f.item.key} not claimed: ${stop}; note on each item you hold what you did so far, and stop. Your owner is told.`);
   }
-  // A session's claim outside any order is a walk-in (VAN-3172): past its program's walk-in limit it waits, with its order held.
+  // A session's claim on work no go holds is a walk-in (VAN-3172): past its program's walk-in limit it waits, with its go held.
   const walk = await walkInOf(ctx, p, f, !!given?.items?.length || !!given?.query);
-  if (walk.kind === 'held') throw heldRefusal(f.item.key, walk.order ?? (await fileWalkIn(ctx, p, f, walk, `walk-in:${actor.run}:${f.item.key}`).catch(() => undefined)), walk.why);
+  if (walk.kind === 'held') {
+    await giveWalkIn(ctx, p, f, walk).catch((err: unknown) => ctx.log.warn('go.walk-in.failed', { item: f.item.key, error: err as Error }));
+    throw heldRefusal(f.item.key, walk.why);
+  }
   // The run that takes an item reads what the work it waited on left for it (VAN-3211); read before the write's transaction opens.
   const builtLines = await builtOn(ctx, p, f.item);
   const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
@@ -117,23 +120,22 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
     const card = mine ? '' : await resumeCard(tx, s.id, run);
     const built = mine ? '' : builtLines.map((b) => `\nBuilt on ${b}`).join('');
     const term = (await runBeats(tx, p.orgId, run)) ? 'while your session beats' : `for ${mins} minutes; any call you make on it renews the claim`;
-    return { events, line: `${s.key} is claimed by you ${term}${resized ? `; sized ${bandText(banded)}, from your estimate` : ''}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its order (runs/${actor.run})` : ''}${card}${built}`, key: s.key, named };
+    return { events, line: `${s.key} is claimed by you ${term}${resized ? `; sized ${bandText(banded)}, from your estimate` : ''}; note only what a teammate needs (guide#notes-on-an-item)${given ? `; run ${actor.run} keeps its handout (runs/${actor.run})` : ''}${card}${built}`, key: s.key, named };
   });
   if (answer.status === 'repeat' || !actor.run) return answer;
   if (walk.kind === 'open') {
-    // The claim holds either way: a walk-in order that could not be filed is logged, never a lost claim.
-    const order = await fileWalkIn(ctx, p, f, walk, `walk-in:${actor.run}:${f.item.key}`).catch((err: unknown) => {
-      ctx.log.warn('order.walk-in.failed', { item: f.item.key, error: err as Error })
-      return undefined;
-    });
-    return order ? { ...answer, line: `${answer.line}; it runs as the walk-in order ${order}, outside the program's planned work` } : answer;
+    // The claim holds either way: a walk-in go that could not be given is logged, never a lost claim.
+    const given = await giveWalkIn(ctx, p, f, walk).then(
+      () => true,
+      (err: unknown) => (ctx.log.warn('go.walk-in.failed', { item: f.item.key, error: err as Error }), false),
+    );
+    return given ? { ...answer, line: `${answer.line}; it runs as a walk-in, outside the program's planned work` } : answer;
   }
-  // The order's items run as an order (VAN-3172 point 2), written once the claim that carried it holds.
+  // The handout's items each get a go (VAN-3172 point 2), once the claim that carried it holds.
   if (!given) return answer;
-  const order = await orderHandout(ctx, p, given, `handout:${actor.run}:${given.at}`);
-  if (!order) return answer;
-  await keepOrder(ctx.db, p.orgId, actor.run, order);
-  return { ...answer, line: `${answer.line}; its items run as the order ${order}, and a reorder of its items changes what you take next` };
+  const gos = await handoutGos(ctx, p, given);
+  if (!gos.length) return answer;
+  return { ...answer, line: `${answer.line}; ${gos.join(', ')} ${gos.length === 1 ? 'is' : 'are'} started for you, and a reorder of them changes what you take next` };
 }
 
 /**

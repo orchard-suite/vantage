@@ -18,7 +18,7 @@ import { mendMovers, retireOwnerQuestions } from './mover-mend.ts';
 import { itemTransaction } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { append, HUB, stateById } from './store.ts';
-import { orderPass } from './order-check.ts';
+import { goPass } from './go-check.ts';
 import { hubAsksOf } from './questions.ts';
 import { seeded as mirrorSeeded, ticket } from '../sources/mirror-kit.ts';
 
@@ -98,7 +98,7 @@ describe('who moves next', () => {
   test('the check gives an item with no owner to the person who asked for it, and asks nobody', async () => {
     const { t, p } = await seeded();
     const unowned = (await put(t.ctx, p, { kind: 'SB', title: 'Retire the old cache', owner: null }, 'u1')).key;
-    await orderPass(t.ctx, p.orgId);
+    await goPass(t.ctx, p.orgId);
     const item = (await findItem(t.ctx, p, unowned)).item;
     expect(item.owner).toEqual({ kind: 'user', id: p.userId });
     expect(item.questions).toHaveLength(0);
@@ -115,7 +115,7 @@ describe('who moves next', () => {
     await s.push([ticket('SHOP-1', { fields: { 'Issue Type': { type: 'choice', values: ['Task'] }, Status: { type: 'choice', values: ['To Do'] } } })]);
     const item = (await findItem(s.t.ctx, p, 'SHOP-1')).item;
     expect(item.owner).toBeNull();
-    await orderPass(s.t.ctx, p.orgId);
+    await goPass(s.t.ctx, p.orgId);
     expect((await findItem(s.t.ctx, p, 'SHOP-1')).item.questions).toEqual([]);
 
     // A question raised before the rule: the next pass withdraws it, though nothing touched the item.
@@ -178,11 +178,11 @@ describe('who moves next', () => {
     expect(await retireOwnerQuestions(t.ctx.db)).toBe(0);
   });
 
-  test("an order whose check names its person waits on its steps once the rule that an order asks nothing refuses its card, and stays theirs when no rule does", () => {
+  test("started work whose check names its person waits on its steps once the rule that started work asks nothing refuses its card, and stays theirs when no rule does", () => {
     const item = { owner: { kind: 'user', id: 'u1' }, stateSince: '2026-12-01T00:00:00.000Z', questions: [], labels: {}, holders: [] } as unknown as ItemState;
-    const order = { move: 'person' as const, at: '2026-12-02T00:00:00.000Z' };
+    const go = { move: 'person' as const, at: '2026-12-02T00:00:00.000Z' };
     const asked = { whose: 'owner' as const, text: 'its owner, to hold or stop it', person: { as: 'owner' as const, who: item.owner } };
-    expect(moverOf({ item, order, turn: { whose: 'waits', text: 'the steps its goals wait on', ruled: 'order-asks-nothing' } })).toMatchObject({ kind: 'queue', who: HUB_QUEUE });
-    expect(moverOf({ item, order, turn: asked })).toMatchObject({ kind: 'person', who: 'u1' });
+    expect(moverOf({ item, go, turn: { whose: 'waits', text: 'the steps it waits on', ruled: 'order-asks-nothing' } })).toMatchObject({ kind: 'queue', who: HUB_QUEUE });
+    expect(moverOf({ item, go, turn: asked })).toMatchObject({ kind: 'person', who: 'u1' });
   });
 });

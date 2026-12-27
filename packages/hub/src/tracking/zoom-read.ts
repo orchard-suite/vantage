@@ -5,6 +5,7 @@
  * shelf, and the day each place was last touched are read here, once for
  * every place, through the one visibility rule.
  */
+import { GO_OPEN } from './go.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
@@ -200,14 +201,10 @@ export async function goalsOf(ctx: AppContext, p: Principal, places: readonly Sc
   return rows.map((r) => ({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key) }));
 }
 
-/** The open order of its own that carries each item named, by the item's key: an epic or an item started one at a time. A sprint's order is the sprint's. */
-export async function ownOrders(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Record<string, string>> {
-  if (!keys.length) return {};
+/** Each item named that holds an open go of its own (VAN-3211), by its key: an epic or an item started one at a time. A sprint's parts are the sprint's. */
+export async function ownGos(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<string[]> {
+  if (!keys.length) return [];
   const vis = visibleWhere(await reachOf(ctx, p), 3);
-  const rows = await ctx.dbRead.query<{ item: string; key: string }>(
-    `select t.key as item, i.key from items i join item_kinds k on k.id = i.kind_id join item_links l on l.item_id = i.id and l.rel = 'waits-on' join items t on t.id = l.target
-      where i.org_id = $1 and k.root = 'order' and i.class = 'in-progress' and t.key = any($2::text[]) and ${vis.sql}`,
-    [p.orgId, [...keys], ...vis.params],
-  );
-  return Object.fromEntries(rows.map((r) => [r.item, r.key]));
+  const rows = await ctx.dbRead.query<{ key: string }>(`select g.key from items g join items i on i.id = g.id where g.org_id = $1 and g.key = any($2::text[]) and ${GO_OPEN} and ${vis.sql}`, [p.orgId, [...keys], ...vis.params]);
+  return rows.map((r) => r.key);
 }

@@ -1,11 +1,12 @@
 /**
- * A walk-in is an order of its own (VAN-3172 points 3 to 5). A session
- * that claims work outside any order opens one: one item, the one it
- * claimed, given by the person the session acts for, marked `walk-in`.
- * A program's steering may set `walkins`, the most walk-in orders it runs
- * at once, counted apart from `cap`. A walk-in past it waits: its order is
- * filed held, with the reason, and the claim says why. The order's owner
- * lets it through by moving it on, and its history keeps who did.
+ * A walk-in is a go a session's own claim gives (VAN-3172 points 3 to 5).
+ * A session that claims work no go holds gives the one item it claimed a
+ * go, as the person the session acts for, marked walk-in: its session
+ * works it, and the check never starts it. A program's steering may set
+ * `walkins`, the most sessions it runs walk-ins for at once, counted apart
+ * from `cap`. A walk-in past it waits: its go is held, with the reason, and
+ * the claim says why. The item's owner lets it through by pressing Start
+ * on it, which gives it a go of their own, and its history keeps who did.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -14,34 +15,19 @@ import { maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import { limitsOf, seatsOf, steeringOf, treeOf, type Tree } from '../steering/rules.ts';
 import type { Found } from './access.ts';
-import { fileOrder } from './order-file.ts';
-import { fromLabel } from './order.ts';
-import { append, HUB, stateById } from './store.ts';
+import { fromLabel, goesHolding, NOT_BUILDERS } from './go.ts';
+import { giveGo, keepGo } from './go-give.ts';
+import { HUB } from './store.ts';
 import { itemTransaction } from './feed.ts';
-import { kindById, rootOf } from './kinds.ts';
-import { membersOf, namedBy } from './gate.ts';
-import { link } from './write.ts';
+import { rootOf } from './kinds.ts';
 import { claimedBy } from './fence.ts';
-import { ORDER_ITEMS, WALK_IN, WALK_IN_YES as YES } from './order-items.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
-export { WALK_IN };
-/** The order's held state, where a walk-in past its limit waits. */
-export const HELD = 'held';
+/** What a walk-in past its limit keeps as what holds its go. */
+export const WALKINS = 'walkins';
 
-/** Kinds whose items are no builder's work: claiming one opens no order. */
-const NOT_BUILT = new Set(['order', 'plan', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk']);
-
-/** An item (aliased `i`) is an item of an open or held order: itself, or an item above it. */
-const ORDERED = `with recursive up(id, parent_id) as (
-    select i.id, i.parent_id from items i where i.id = $1
-    union all select p.id, p.parent_id from items p join up on p.id = up.parent_id)
-  select o.key, o.state, o.class from up join ${ORDER_ITEMS} l on l.item_id = up.id join items o on o.id = l.order_id join item_kinds k on k.id = o.kind_id
-   where k.root = 'order' and (o.class = 'in-progress' or (o.class = 'not-started' and o.state = '${HELD}'))
-   order by o.class = 'in-progress' desc, o.created_at desc limit 1`;
-
-/** What a claim is, for the walk-in rule: in an order already, a walk-in within its limit, or one that waits. */
-export type WalkIn = { readonly kind: 'ordered' } | { readonly kind: 'open'; readonly scope: string | null; readonly order?: string } | { readonly kind: 'held'; readonly order?: string; readonly why: string; readonly scope: string | null };
+/** What a claim is, for the walk-in rule: work a go holds already, a walk-in within its limit, or one that waits. */
+export type WalkIn = { readonly kind: 'started' } | { readonly kind: 'open' } | { readonly kind: 'held'; readonly why: string };
 
 /** The program over a scope that steering seats it in, and the walk-in limit that program keeps. */
 async function limitOver(db: Db, orgId: string, scope: string | null): Promise<{ readonly program: string; readonly limit: number; readonly tree: Tree } | undefined> {
@@ -67,99 +53,56 @@ function under(tree: Tree, scope: string | null, root: string): boolean {
   return false;
 }
 
-/** The walk-in orders running now under a program, by key and title. */
+/** The sessions that run walk-ins now under a program, each by the first item it walked in on. */
 export async function runningWalkIns(db: Db, orgId: string, program: string, tree: Tree): Promise<{ key: string; title: string }[]> {
   const rows = await db.query<{ key: string; title: string; scope: string | null }>(
-    `select o.key, o.title, coalesce(o.scope, (select w.scope from workspaces w where w.id = o.workspace_id)) as scope
-       from items o join item_kinds k on k.id = o.kind_id
-      where o.org_id = $1 and o.class = 'in-progress' and k.root = 'order' and o.labels ->> '${WALK_IN}' = '${YES}'
-      order by o.created_at`,
+    `select distinct on (coalesce(g.go ->> 'from', g.id)) g.key, g.title, coalesce(g.scope, (select w.scope from workspaces w where w.id = g.workspace_id)) as scope
+       from items g
+      where g.org_id = $1 and g.class in ('not-started', 'in-progress') and coalesce((g.go ->> 'walkIn')::boolean, false) and not (g.go ? 'held')
+      order by coalesce(g.go ->> 'from', g.id), g.go ->> 'at'`,
     [orgId],
   );
   return rows.filter((r) => under(tree, r.scope, program)).map((r) => ({ key: r.key, title: r.title }));
 }
 
+/** Kinds whose items are no builder's work: claiming one gives no go. */
+const NOT_BUILT = new Set<string>(NOT_BUILDERS);
+
 /**
  * What the walk-in rule makes of a claim, read before it lands. Only an
- * agent's session that takes work it does not hold, outside any order and
- * with no order, is a walk-in; one past its program's limit waits.
+ * agent's session that takes work it does not hold, that no go holds, and
+ * with no `handout`, is a walk-in; one past its program's limit waits.
  */
 export async function walkInOf(ctx: AppContext, p: Principal, f: Found, handedOut: boolean): Promise<WalkIn> {
   const s = f.item;
   const root = rootOf(f.kind.definition);
-  if (!p.agent || !p.run || handedOut || (root !== undefined && NOT_BUILT.has(root))) return { kind: 'ordered' };
-  if (s.claim && claimedBy(s.claim, p)) return { kind: 'ordered' };
-  const ordered = await maybe<{ key: string; state: string; class: string }>(ctx.db, ORDERED, [s.id]);
+  if (!p.agent || !p.run || handedOut || (root !== undefined && NOT_BUILT.has(root))) return { kind: 'started' };
+  if (s.claim && claimedBy(s.claim, p)) return { kind: 'started' };
+  if (s.go?.walkIn && s.go.held) return { kind: 'held', why: 'its walk-in waits until its owner lets it through' };
+  if (s.go?.walkIn) return { kind: 'open' };
+  if (await maybe(ctx.db, `select 1 as x from ${goesHolding('$1')} h`, [s.id])) return { kind: 'started' };
+  // A session walks in once: its next item no go holds joins its walk-in, open or held.
+  const own = await maybe<{ held: boolean }>(ctx.db, `select g.go ? 'held' as held from items g where g.org_id = $1 and g.go ->> 'from' = $2 and coalesce((g.go ->> 'walkIn')::boolean, false) and g.class in ('not-started', 'in-progress') order by g.go ->> 'at' desc limit 1`, [p.orgId, fromLabel(p)]);
+  if (own) return own.held ? { kind: 'held', why: 'its walk-in waits until its owner lets it through' } : { kind: 'open' };
   const scope = s.scope ?? (await workspaceById(ctx.db, s.workspaceId))?.scope ?? null;
-  if (ordered?.class === 'in-progress') return { kind: 'ordered' };
-  // A session walks in once: its next item outside any order joins the walk-in order it opened, open or held.
-  const own = await maybe<{ key: string; class: string }>(ctx.db, `select o.key, o.class from items o where o.org_id = $1 and o.labels ->> 'from' = $2 and o.labels ->> '${WALK_IN}' = '${YES}' and (o.class = 'in-progress' or (o.class = 'not-started' and o.state = '${HELD}')) order by o.created_at desc limit 1`, [p.orgId, fromLabel(p)]);
-  if (own?.class === 'in-progress') return { kind: 'open', scope, order: own.key };
-  if (own) return { kind: 'held', order: own.key, why: `its walk-in order ${own.key} is held until its owner lets it through`, scope };
   const over = await limitOver(ctx.db, p.orgId, scope);
   const running = over ? await runningWalkIns(ctx.db, p.orgId, over.program, over.tree) : [];
-  if (!over || running.length < over.limit) {
-    // A held walk-in whose program has room again still waits for its owner to let it through.
-    if (ordered) return { kind: 'held', order: ordered.key, why: `its walk-in order ${ordered.key} is held until its owner lets it through`, scope };
-    return { kind: 'open', scope };
-  }
+  if (!over || running.length < over.limit) return { kind: 'open' };
   const names = running.map((r) => `${r.key} (${r.title})`).join(', ');
-  const why = `${over.program} runs ${over.limit} walk-in${over.limit === 1 ? '' : 's'} at once${names ? `, and ${names} ${running.length === 1 ? 'is' : 'are'} running` : ''}`;
-  return { kind: 'held', ...(ordered ? { order: ordered.key } : {}), why, scope };
+  return { kind: 'held', why: `${over.program} runs ${over.limit} walk-in${over.limit === 1 ? '' : 's'} at once${names ? `, and ${names} ${running.length === 1 ? 'is' : 'are'} running` : ''}` };
 }
 
-/** Files the walk-in order for a claim: open, or held with why. Answers its key. Sent twice with one key, it lands once. */
-export async function fileWalkIn(ctx: AppContext, p: Principal, f: Found, w: Exclude<WalkIn, { kind: 'ordered' }>, key: string): Promise<string> {
-  const s = f.item;
-  // The hub writes it for the person the session acts for: the order is theirs, and none of its events is the run's work (its spend, its items).
-  // It keeps the run as where it was written (its `from`), while a person's act names no run.
-  const giver: Principal = { userId: p.userId, orgId: p.orgId, subject: p.subject, ...(p.system ? { system: p.system } : {}), teamIds: p.teamIds, surface: 'system', via: 'none', ...(p.run ? { run: p.run } : {}) };
-  const labels = { [WALK_IN]: YES };
-  const order = w.kind === 'open' && w.order ? w.order : await fileOrder(ctx, giver, s.workspaceId, { title: `Walk-in: ${s.title}`, scope: w.scope, body: `${p.agent?.label ?? 'A session'} took ${s.key} outside any order.`, labels }, `${key}:walk-in`);
-  await link(ctx, giver, order, { rel: 'waits-on', target: s.key }, `${key}:walk-in-goal`);
-  if (w.kind === 'held' && !w.order) await hold(ctx, p.orgId, order, w.why);
-  ctx.log.info('order.walk-in', { order, item: s.key, run: p.run ?? null, held: w.kind === 'held' });
-  return order;
-}
-
-/** Moves a walk-in order to held, as the hub, with why. */
-async function hold(ctx: AppContext, orgId: string, key: string, why: string): Promise<void> {
-  const row = await maybe<{ id: string }>(ctx.db, 'select id from items where org_id = $1 and key = $2', [orgId, key]);
-  if (row) await moveOpen(ctx, orgId, row.id, HELD, `Held: ${why}.`);
-}
-
-/** The order's state for a walk-in whose session left it. */
-const STOPPED = 'stopped';
-
-/**
- * Carries a walk-in order with items still open (VAN-3172). A walk-in is
- * its session's own work, so the check never starts its items; once nobody
- * holds any of them, its session has left it, and it stops, so it no
- * longer counts against the walk-in limit. A session that takes the work
- * again walks in anew.
- */
-export async function carryWalkIn(ctx: AppContext, orgId: string, orderId: string, held: boolean): Promise<void> {
-  if (!held) await moveOpen(ctx, orgId, orderId, STOPPED, 'Its session left its work open, so the walk-in stopped; a session that takes it again walks in anew.');
-}
-
-/** Whether an order is a walk-in. */
-export const isWalkIn = (labels: Readonly<Record<string, unknown>>): boolean => labels[WALK_IN] === YES;
-
-/** Moves a working order, as the hub, to a state its kind has, with a note. */
-async function moveOpen(ctx: AppContext, orgId: string, id: string, to: string, note: string): Promise<void> {
+/** Gives the claimed item its walk-in go, as the person the session acts for, from the session: open, or held with why. */
+export async function giveWalkIn(ctx: AppContext, p: Principal, f: Found, w: Exclude<WalkIn, { kind: 'started' }>): Promise<void> {
+  const from = fromLabel(p);
   await itemTransaction(ctx.db, async (tx) => {
-    const s = await stateById(tx, id, true);
-    if (!s || s.state === to || s.class !== 'in-progress') return;
-    const kind = await kindById(tx, s.kindId);
-    const state = kind?.definition.states.find((x) => x.id === to);
-    if (!kind || !state) return;
-    const members = await membersOf(tx, orgId, kind.definition);
-    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: state.class, note }, actor: HUB, key: undefined, answer: `${s.key} moved ${s.state} → ${to}`, named: (x) => namedBy(kind.definition, x, members) });
+    if (!f.item.go?.walkIn) await giveGo(tx, p.orgId, f.item.id, { by: p.userId, ...(from ? { from } : {}), walkIn: true }, HUB);
+    if (w.kind === 'held') await keepGo(tx, p.orgId, f.item.id, { held: WALKINS }, HUB);
   });
+  ctx.log.info('go.walk-in', { item: f.item.key, run: p.run ?? null, held: w.kind === 'held' });
 }
 
 /** The refusal a held walk-in's claim answers. */
-export function heldRefusal(itemKey: string, order: string | undefined, why: string): HttpError {
-  const where = order ? `Its walk-in order ${order} is held; its owner lets it through there (let through)` : 'Its owner may raise the limit in steering';
-  return new HttpError(409, `${itemKey} waits: ${why}. ${where}, and vantage_queue offers ${itemKey} again then`);
+export function heldRefusal(itemKey: string, why: string): HttpError {
+  return new HttpError(409, `${itemKey} waits: ${why}. Its owner lets it through by pressing Start on it, or raises the limit in steering, and vantage_queue offers ${itemKey} again then`);
 }

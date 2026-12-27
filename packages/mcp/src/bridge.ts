@@ -67,7 +67,7 @@ export function handoutFrom(env: string | undefined): HandOut | undefined {
   if (!raw) return undefined;
   if (raw.startsWith('{')) {
     const parsed = ITEM.shape.actions.element.shape.handout.safeParse(JSON.parse(raw));
-    if (!parsed.success || !parsed.data) throw new Error(`VANTAGE_HANDOUT is not an order: ${parsed.error?.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ') ?? 'empty'}`);
+    if (!parsed.success || !parsed.data) throw new Error(`VANTAGE_HANDOUT is not a handout: ${parsed.error?.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ') ?? 'empty'}`);
     return parsed.data;
   }
   return { words: raw.slice(0, 2000) };

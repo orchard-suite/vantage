@@ -1,11 +1,11 @@
 /**
  * Each item's kept facts (VAN-3123 point 1): the items above it, the scope
- * and program it falls under, the space it sits in, whether an open order
- * holds it, and where it stands for a person who wants to start work. They are worked out once,
+ * and program it falls under, the space it sits in, whether an open go
+ * holds it (its own or one above it), and where it stands for a person who wants to start work. They are worked out once,
  * when what they read changes, and every page reads them.
  *
  * `workOut` is the one function that writes them, from the rules a row
- * worked out from nothing reads (`READINESS_RULE`, `ordersHolding`), so the
+ * worked out from nothing reads (`READINESS_RULE`, `goesHolding`), so the
  * two never differ. The read model works them out
  * in the feed's order, one worker at a time: it is the authority. A save
  * works out the rows it reaches itself before it answers, so a person sees
@@ -21,12 +21,12 @@ import type { Db } from '../db/db.ts';
 import { keptSql, type Model } from '../models/model.ts';
 import { feedBound } from './feed.ts';
 import { DATE_WAIT, READINESS_RULE, type Readiness } from './facts.ts';
-import { ORDER_ITEMS, ordersHolding } from './order-items.ts';
+import { goesHolding } from './go.ts';
 import { PART_CLOCK, PARTS_SQL } from './item-parts.ts';
 
 export const FACTS_MODEL = 'item-facts';
 /** The shape the rows are kept in; a change works every row out again. */
-const FACTS_VERSION = 4;
+const FACTS_VERSION = 5;
 /** The rows a save works out itself before it answers; past this, its own items, and the pass the rest. */
 export const SAVE_ROWS = 50;
 /** Items worked out in one statement. */
@@ -126,7 +126,7 @@ type Writer = 'pass' | 'save';
 
 /** Each item's facts, from the rules a page reads, for the items in `free`: the columns of `item_facts`, then the parts it is a candidate of (item-parts.ts). */
 const FRESH = `select i.id as item_id, i.org_id, coalesce(i.scope, w.scope, s.scope) as scope, coalesce(w.program, s.program) as program,
-    exists ${ordersHolding('i.id')} as held, ${READINESS_RULE} as ready,
+    exists ${goesHolding('i.id')} as held, ${READINESS_RULE} as ready,
     least(case when i.claim_until > now() then i.claim_until end, case when ${DATE_WAIT} then hub_day_starts(i.labels ->> 'start') end, ${PART_CLOCK}) as due_at,
     i.workspace_id,
     ${PARTS_SQL} as parts
@@ -145,7 +145,7 @@ const WAIT_REF = `case when l.target like 'ticket:%' then split_part(l.target, '
 /**
  * Everything each item written reads, as (thing, ref): itself and each
  * item above it, its space and its sister, its asker, the item it came
- * from and that item's space and asker, the orders that hold it, what it
+ * from and that item's space and asker, what it
  * waits on, and the records it rests on. Its kind is read through its own
  * row, so a kind's change finds its items by their kind.
  */
@@ -158,7 +158,6 @@ const READS = `select distinct i.id as item_id, r.thing, r.ref from items i cros
     union select x.thing, x.ref from item_links cf join item_rows src on src.id = cf.target
       cross join lateral (values ('item', src.id), ('space', src.workspace_id), ('user', src.asker_id)) x(thing, ref)
       where cf.item_id = i.id and cf.rel = 'came-from' and x.ref is not null
-    union select 'item', ho.id from ${ordersHolding('i.id')} ho
     union select ${WAIT_THING}, ${WAIT_REF} from item_links l where l.item_id = i.id and l.rel = 'waits-on'
     union select 'record', d.target from item_links d where d.rel = 'decision' and (d.item_id = i.id or d.item_id = i.parent_id)
     union select 'record', c.target_id from links c where c.source_kind = 'item' and c.source_id = i.id and c.rel = 'cites' and c.target_id is not null
@@ -224,19 +223,16 @@ export async function workOut(db: Db, ids: readonly string[], position: number, 
 }
 
 /**
- * The items whose facts read what moved: items written (each itself, each
- * row that reads it, and, for an order, what it carries and everything
- * under that), and the things a mark names.
+ * The items whose facts read what moved: items written (each itself, and
+ * each row that reads it, as every item under it does), and the things a
+ * mark names.
  */
 export async function reaching(db: Db, items: readonly string[], marks: readonly { readonly thing: string; readonly ref: string }[] = []): Promise<string[]> {
   const by = (thing: string): string[] => [...new Set(marks.filter((m) => m.thing === thing).map((m) => m.ref))];
   const touched = [...new Set([...items, ...by('item')])];
   const rows = await db.query<{ id: string }>(
-    `with carried as (select oi.item_id from ${ORDER_ITEMS} oi where oi.order_id = any($1::text[]))
-     select unnest($1::text[]) as id
+    `select unnest($1::text[]) as id
      union select r.item_id from item_fact_reads r where r.thing = 'item' and r.ref = any($1::text[])
-     union select item_id from carried
-     union select a.item_id from item_above a where a.above_id in (select item_id from carried)
      union select i.id from item_rows i where i.kind_id = any($2::text[])
      union select i.id from item_rows i where i.workspace_id = any($3::text[])
      union select i.id from item_rows i where i.asker_id = any($4::text[])

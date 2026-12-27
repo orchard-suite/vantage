@@ -87,7 +87,7 @@ export function NextCell({ c }: { readonly c: Next }) {
         <>
           <span className="ls-frees">In line</span>
           <a className="btn sm" href={c.line.href} title={c.line.title}>
-            Open the order
+            Open {c.line.key}
           </a>
         </>
       ) : null}

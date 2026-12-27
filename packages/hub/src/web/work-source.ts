@@ -138,7 +138,7 @@ function nextCell(r: ItemRow): Cell | undefined {
   if (s?.stands !== 'moving') return undefined;
   const on: Mark | undefined = r.agent ? { kind: 'agent', who: r.agent, live: r.beats === true } : r.holders[0] ? { kind: 'person', who: r.holders[0] } : undefined;
   if (on || r.working?.href) return { kind: 'next', ...(on ? { on } : {}), ...(r.working?.href ? { talk: r.working.href } : {}) };
-  return s.line ? { kind: 'next', line: { href: itemUrl(s.line.workspace, s.line.key), title: s.line.title } } : undefined;
+  return s.line ? { kind: 'next', line: { href: itemUrl(s.line.workspace, s.line.key), key: s.line.key, title: s.line.title } } : undefined;
 }
 
 /** A label's title as a heading says it. */

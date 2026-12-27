@@ -1,4 +1,4 @@
-/** The one order (VAN-3164, VAN-3165, VAN-5055): every reader that names a next item names the same one, for a stream and for a program. */
+/** The one lineup (VAN-3164, VAN-3165, VAN-5055): every reader that names a next item names the same one, for a stream and for a program. */
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
@@ -8,16 +8,19 @@ import { findItem } from './access.ts';
 import { itemTransaction } from './feed.ts';
 import { listsFor } from './projects.ts';
 import { beat } from './liveness.ts';
-import { hold, link, put, release } from './write.ts';
+import { actorOf, hold, link, put, release } from './write.ts';
 import { append, HUB, stateById } from './store.ts';
-import { orderPass } from './order-check.ts';
+import { goPass } from './go-check.ts';
 import { programNext } from './next.ts';
 import { queue } from './queue.ts';
 import { itemPart, kindOutline } from '../text/items.ts';
 import { roadmapOf } from './roadmap-view.ts';
 import { programPartText } from '../program/thing.ts';
 import { listenerBeat } from './wake.ts';
-import { aheadLines } from './order-wake.ts';
+import { aheadLines } from './go-wake.ts';
+import { giveGo } from './go-give.ts';
+import { fromLabel } from './go.ts';
+import { startItem } from './start.ts';
 import { deskParts } from '../desk/read.ts';
 import type { EventData } from './state.ts';
 
@@ -66,15 +69,22 @@ async function seeded() {
   const kindId = async (): Promise<string> => (await t.ctx.db.query<{ id: string }>("select id from item_kinds where address like '%shop-roadmap'"))[0]!.id;
   /** The program's answer, as `<stream key or none>:<next key or none>`. */
   const answer = async (): Promise<string[]> => (await programNext(t.ctx.db, p.orgId, [await kindId()])).map((s) => `${s.top?.key ?? 'none'}:${s.next?.key ?? 'none'}`);
-  const order = async (goals: readonly string[]): Promise<string> => {
-    const { key } = await put(t.ctx, session, { kind: `${own.slug}/orders`, title: 'Ship the shop roadmap' }, `o-${goals.join('-')}`);
-    for (const g of goals) await link(t.ctx, session, key, { rel: 'waits-on', target: g }, `l-${key}-${g}`);
-    return key;
+  /** Ada's session starts each item, in her words, as a running plan does. */
+  const start = async (goals: readonly string[]): Promise<readonly string[]> => {
+    const ids: string[] = [];
+    for (const g of goals) ids.push((await item(g)).id);
+    await itemTransaction(t.ctx.db, async (tx) => {
+      for (const id of ids) await giveGo(tx, p.orgId, id, { by: p.userId, from: fromLabel(session)!, words: 'Ship the shop roadmap' }, actorOf(session));
+    });
+    return goals;
   };
-  return { t, p, own, session, plan, item, rest, happen, answer, order, pass: () => orderPass(t.ctx, p.orgId) };
+  /** What the newest pass told the conversation that started the work, in one line. */
+  const news = async (keys: readonly string[]): Promise<string> =>
+    (await t.ctx.db.query<{ news: string }>("select e.data ->> 'news' as news from item_events e join items i on i.id = e.item_id where i.key = any($1::text[]) and e.type = 'told' and e.data ? 'parts' order by e.position desc limit 1", [[...keys]]))[0]!.news;
+  return { t, p, own, session, plan, item, rest, happen, answer, start, news, pass: () => goPass(t.ctx, p.orgId) };
 }
 
-describe('the one order', () => {
+describe('the one lineup', () => {
   test('epics go horizon first, then place; parts go by horizon, then place; an item with open parts is never next, its first open part is', async () => {
     const w = await seeded();
     const later = await w.plan('Retire the old API', { horizon: 'later' });
@@ -105,18 +115,18 @@ describe('the one order', () => {
     await hold(w.t.ctx, w.p, held, 'me', 'h1');
     const [s] = await programNext(w.t.ctx.db, w.p.orgId, [(await w.item(outcome)).kindId]);
     expect(s?.next?.key).toBe(waiting);
-    expect(s?.free.map((x) => [x.key, x.carried ?? 'no order'])).toEqual([[waiting, 'no order'], [beside, 'no order']]);
+    expect(s?.free.map((x) => [x.key, x.carried ?? 'not started'])).toEqual([[waiting, 'not started'], [beside, 'not started']]);
     expect(s?.skipped.map((x) => [x.key, x.why])).toEqual([
       [held, expect.stringMatching(/^held by /)],
       [blocked, `waits on ${other}`],
     ]);
-    // An order of the epic carries its parts, so each free one is the hub's to start and nobody hands it out again.
-    await w.order([outcome]);
+    // A start of the epic starts its parts, so each free one is the hub's to start and nobody hands it out again.
+    await startItem(w.t.ctx, w.session, outcome, true, 'start-outcome', 'Ship the prices');
     const [after] = await programNext(w.t.ctx.db, w.p.orgId, [(await w.item(outcome)).kindId]);
-    expect(after?.free.map((x) => [x.key, x.carried])).toEqual([[waiting, 'order'], [beside, 'order']]);
+    expect(after?.free.map((x) => [x.key, x.carried])).toEqual([[waiting, 'go'], [beside, 'go']]);
   });
 
-  test('two running streams: the board, the queue, the program read, the Inbox, and an order all name the same next item of each, and no epic holds a part back', async () => {
+  test('two running streams: the board, the queue, the program read, the Inbox, and started work all name the same next item of each, and no epic holds a part back', async () => {
     const w = await seeded();
     const cache = await w.plan('Prices answer from a cache', { horizon: 'now' });
     const list = await w.plan('Cache the price list', { parent: cache });
@@ -129,11 +139,10 @@ describe('the one order', () => {
     await w.rest(pick);
     const expected = [`${cache}:${list}`, `${ship}:${pick}`];
     expect(await w.answer()).toEqual(expected);
-    // An order of every part, linked out of order, starts them all, the first in the one order first.
-    const o = await w.order([labels, read, pick, list]);
+    // Every part started, out of the lineup, starts them all, the first in the lineup first.
+    const o = await w.start([labels, read, pick, list]);
     await w.pass();
-    const told = (await w.t.ctx.db.query<{ news: string }>("select e.data ->> 'news' as news from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position", [o])).map((r) => r.news);
-    expect(told.at(-1)).toStartWith(`${list} (Cache the price list) starts`);
+    expect(await w.news(o)).toStartWith(`${list} (Cache the price list) starts`);
     for (const k of [read, pick, labels]) await put(w.t.ctx, w.p, { item: k, delegate: true }, `d-${k}`);
     // The board, as an agent and as a person reads it.
     const board = await kindOutline(w.t.ctx, w.p, 'PLAN', undefined);
@@ -146,10 +155,10 @@ describe('the one order', () => {
     expect(q.cards.map((c) => c.key)).toEqual([list, read, pick, labels]);
     // The program read the chief of staff and the roadmap skill read.
     const program = await programPartText(w.t.ctx, w.p, 'shop', 'next');
-    // Every free part of each running epic, never one for an epic; the order carries each, so the hub starts it.
+    // Every free part of each running epic, never one for an epic; each is started, so the hub starts it.
     expect(program).toContain('2 epics running, 4 items free to start');
     expect(program).toContain('Prices answer from a cache: 2 free to start, each with a builder of its own');
-    for (const [k, title] of [[list, 'Cache the price list'], [read, 'Read prices through the cache'], [pick, 'Pick orders by aisle'], [labels, 'Print the labels']] as const) expect(program).toMatch(new RegExp(`- free \\[${k}\\]\\(\\S+\\) ${title} \\(\\w+\\), on an order, so the hub starts it`));
+    for (const [k, title] of [[list, 'Cache the price list'], [read, 'Read prices through the cache'], [pick, 'Pick orders by aisle'], [labels, 'Print the labels']] as const) expect(program).toMatch(new RegExp(`- free \\[${k}\\]\\(\\S+\\) ${title} \\(\\w+\\), started, so the hub starts it`));
     // The epic that runs nothing yet is the next item to hand out.
     expect(program).toContain('the next item to hand out is');
     expect(program).toContain('Retire the old API');
@@ -176,25 +185,25 @@ describe('the one order', () => {
     expect(q.cards.map((c) => c.key)).toEqual([newer, old]);
   });
 
-  test('a move on the roadmap steers an order: of two goals a shipped goal frees, B moved ahead of A starts first (VAN-5055)', async () => {
+  test('a move on the roadmap steers started work: of two goals a shipped goal frees, B moved ahead of A starts first (VAN-5055)', async () => {
     const w = await seeded();
     const work = await w.plan('Cache the price list');
     const a = await w.plan('Read prices through the cache');
     const b = await w.plan('Show prices on the board');
     await link(w.t.ctx, w.p, a, { rel: 'waits-on', target: work }, 'wait-a');
     await link(w.t.ctx, w.p, b, { rel: 'waits-on', target: work }, 'wait-b');
-    const o = await w.order([work, a, b]);
+    const o = await w.start([work, a, b]);
     await w.pass();
     await hold(w.t.ctx, w.p, work, 'me', 'h-work');
     await put(w.t.ctx, w.p, { item: b, place: 'first' }, 'move-b');
     await w.happen(work, { type: 'moved', from: 'building', to: 'shipped', class: 'done' });
     await w.pass();
-    const told = (await w.t.ctx.db.query<{ news: string }>("select e.data ->> 'news' as news from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' order by e.position", [o])).map((r) => r.news);
-    const at = (key: string, title: string) => told.at(-1)!.indexOf(`${key} (${title}) starts`);
+    const told = await w.news(o);
+    const at = (key: string, title: string) => told.indexOf(`${key} (${title}) starts`);
     expect(at(b, 'Show prices on the board')).toBeGreaterThan(-1);
     expect(at(a, 'Read prices through the cache')).toBeGreaterThan(at(b, 'Show prices on the board'));
   });
-  test('open work no stream reaches shows in the program\'s next part, and an order that closes names it with the roadmap\'s next goal (VAN-5041)', async () => {
+  test('open work no stream reaches shows in the program\'s next part, and started work that closes names it with the roadmap\'s next goal (VAN-5041)', async () => {
     const w = await seeded();
     const goal = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Price the shipping', owner: 'me', scope: 'shop' }, 'goal')).key;
     const loose = (await put(w.t.ctx, w.p, { kind: `${w.own.slug}/tasks`, title: 'Try the board on two phones', owner: 'me', scope: 'shop' }, 'loose')).key;
@@ -203,12 +212,11 @@ describe('the one order', () => {
     expect(program).toContain('2 open items off the roadmap, which no epic reaches');
     expect(program).toMatch(new RegExp(`- off the roadmap: \\[${loose}\\]\\(\\S+\\) Try the board on two phones \\(todo\\), under no epic`));
     expect(program).toContain(`next item to hand out: ${next} Show prices on the board`);
-    const { key } = await put(w.t.ctx, w.session, { kind: `${w.own.slug}/orders`, title: 'Price the shipping', scope: 'shop' }, 'o-scoped');
-    await link(w.t.ctx, w.session, key, { rel: 'waits-on', target: goal }, 'l-scoped');
+    const [key] = await w.start([goal]);
     await w.pass();
     await w.happen(goal, { type: 'moved', from: 'todo', to: 'done', class: 'done' });
     await w.pass();
-    const woke = (await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: 'laptop-1', apps: ['t3'] })).find((x) => x.item === key);
+    const woke = (await listenerBeat(w.t.ctx.db, { orgId: w.p.orgId, userId: w.p.userId, machine: 'laptop-1', apps: ['t3'] })).filter((x) => x.item === key).at(-1);
     const said = woke!.message!.split('\n').find((l) => l.startsWith('Next: '))!;
     expect(said).toContain(`${next} (Show prices on the board) is the roadmap's next item.`);
     expect(said).toContain(`One open item sits off the roadmap, where no epic reaches: ${loose} (Try the board on two phones).`);

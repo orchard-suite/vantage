@@ -26,11 +26,9 @@ import { ITEM_FORMS } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
 import { questionFor } from '../tracking/questions.ts';
 import type { Question } from '../tracking/state.ts';
-import { listOf } from '../tracking/order-lists.ts';
 import { startingOf, type ItemStart } from '../tracking/starting.ts';
-import { NOT_BUILDERS } from '../tracking/order-items.ts';
+import { NOT_BUILDERS } from '../tracking/go.ts';
 import { ASIDE } from '../tracking/zoom-read.ts';
-import { OPEN_ORDER } from '../tracking/order-measures.ts';
 import { timeSetting } from '../time/settings.ts';
 import { calendarDay, dayOf } from '../day.ts';
 import type { PlanRow, PlanState } from './plan-page.ts';
@@ -131,14 +129,11 @@ export function longestLine(rows: readonly PlanRow[]): number {
 /** The sprint's header facts, its rows by group, and, once closed, its review. */
 export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState, kind: string, state: PlanState, src: readonly SprintSource[], fit: Fit, today: string): Promise<SprintFacts> {
   const stands = state === 'closed' ? new Map<string, PlanStand>() : await planGroups(ctx.dbRead, plan.id);
-  const [order] = state === 'running'
-    ? await ctx.dbRead.query<{ labels: Record<string, string> }>(
-        `select o.labels from items o join item_kinds k on k.id = o.kind_id join item_links l on l.item_id = o.id where l.target = $1 and l.rel = 'waits-on' and ${OPEN_ORDER} order by o.created_at desc limit 1`,
-        [plan.id],
-      )
-    : [];
-  const paused = order ? listOf(order.labels, 'paused') : new Set<string>();
   const keys = src.map((s) => s.row.key);
+  // An item its person paused keeps its go, held: it starts again only when started again.
+  const paused = new Set(
+    state === 'running' ? (await ctx.dbRead.query<{ key: string }>(`select key from items where org_id = $1 and key = any($2::text[]) and coalesce((go ->> 'paused')::boolean, false)`, [p.orgId, keys])).map((r) => r.key) : [],
+  );
   // Needs you is the reader's own move, by the one fold that says who moves next: the same the Inbox and Orchestrate read.
   const mine = state === 'closed' ? undefined : await deskOf(ctx, p, (s) => s);
   const yours = new Map((mine?.desk.rows ?? []).flatMap((r) => (isAsk(r.lane) && ITEM_FORMS.has(r.form) ? [[r.key, r] as const] : [])));

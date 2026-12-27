@@ -95,9 +95,9 @@ describe("what is left of a run's order", () => {
     expect(await runsThing(t.ctx, me.principal, 'run-aaaa1111', 'left')).toBe(text.replace('runs/this#left', 'runs/run-aaaa1111#left'));
     // A run with no hand-out, and a session that has not acted yet, hold nothing open.
     await claim(t.ctx, b, 'ADA-2', undefined, 'c2');
-    expect(await runsThing(t.ctx, b, 'this', 'left')).toContain('keeps no order, so nothing holds its turn open');
+    expect(await runsThing(t.ctx, b, 'this', 'left')).toContain('was handed no work, so nothing holds its turn open');
     const fresh = { ...a, run: 'run-cccc3333' };
-    expect(await runsThing(t.ctx, fresh, 'this', 'left')).toContain('keeps no order');
+    expect(await runsThing(t.ctx, fresh, 'this', 'left')).toContain('was handed no work');
     expect(await runsThing(t.ctx, fresh, 'this', undefined)).toContain('has acted on no item yet');
   });
 

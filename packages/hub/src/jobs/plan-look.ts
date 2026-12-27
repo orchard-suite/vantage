@@ -3,7 +3,7 @@
  * plan in its space twice over: once for each set of work a draft holds,
  * for the waits a reader of its design would see, and once for each
  * standstill of a running plan, for what holds it. Neither is on a clock:
- * work that joins a draft queues the first, and the order check queues
+ * work that joins a draft queues the first, and the check of started work queues
  * the second when it finds open work, none of it free, at work, or
  * waiting on its person. A look it fired keeps its key, so the same set
  * of work, or the same standstill, is never handed to a run twice. A

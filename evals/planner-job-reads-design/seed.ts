@@ -12,7 +12,7 @@ import type { Seed } from '../../scripts/eval-hub.ts';
 import { installJob, switchInstall } from '../../packages/hub/src/jobs/install-write.ts';
 import { planLook } from '../../packages/hub/src/jobs/plan-look.ts';
 import type { PlanLookJob } from '../../packages/hub/src/jobs/plan-queue.ts';
-import { orderPass } from '../../packages/hub/src/tracking/order-check.ts';
+import { goPass } from '../../packages/hub/src/tracking/go-check.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
 import { firedRun, jobAgent, jobOptions, jobSecrets } from '../worlds/jobs.ts';
 import { day } from '../worlds/payments.ts';
@@ -62,7 +62,7 @@ export default {
     await built('Answer an order\'s status from the Shop API', 'One call answers where an order is.\n\n## Done when\n\n- `GET /orders/{id}/status` answers the order\'s state and the carrier\'s last scan.\n- It reads the Orders DB and writes nothing.', 'SHOPW-9', epic);
 
     // The hub's pass sees the work that joined, writes what its model shows (nothing here), and queues the planner's look, which fires the job.
-    await orderPass(hub.ctx, DEFAULT_ORG);
+    await goPass(hub.ctx, DEFAULT_ORG);
     for (const queued of await hub.ctx.db.query<{ payload: PlanLookJob }>("select payload from jobs where kind = 'job-plan' and state = 'queued'")) await planLook(hub.ctx, DEFAULT_ORG, queued.payload);
     return firedRun(hub, { install: install.id, template: TEMPLATE, by: lead });
   },

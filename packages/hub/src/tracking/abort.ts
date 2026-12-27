@@ -4,9 +4,9 @@
  * author of the item, aborts it with why. Abort ends the claim, puts a stop
  * for the run on the broker (the released event's broker copy carries the
  * run), and stays in the item's history with who aborted and why.
- * A person's abort is also a pause (VAN-3211): every open order that
- * carries the item holds it until they start it again, written before
- * the abort so the order never starts it again in between. A start whose
+ * A person's abort is also a pause (VAN-3211): the item's go holds it
+ * until they start it again, written before the abort so the check never
+ * starts it again in between. A start whose
  * builder is still on its way ends there: its conversation is stopped and
  * settled, so nothing takes the item up later.
  * An abort of a running sprint is its Stop (plan-stop.ts): every open item
@@ -19,7 +19,7 @@ import { findItem, requireAuthor, type Found } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { claimHolds, holderLabel } from './liveness.ts';
 import { NOTE_MAX } from './state.ts';
-import { pauseInOrders } from './start.ts';
+import { pauseGo } from './start.ts';
 import { endStarts } from '../sprout/start-ends.ts';
 import { isPlan } from './plans.ts';
 import { pausePlan } from './plan-stop.ts';
@@ -36,10 +36,10 @@ export async function abort(ctx: AppContext, p: Principal, ref: string, why: str
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const named = (x: Parameters<typeof namedBy>[1]) => namedBy(f.kind.definition, x, members);
   const open = f.item.class !== 'done' && f.item.class !== 'parked';
-  const paused = open && ['person', 'token'].includes(actorOf(p).kind) && (f.item.claim?.userId === p.userId || f.caller.role === 'author') ? await pauseInOrders(ctx, p, f.item) : 0;
+  const paused = open && ['person', 'token'].includes(actorOf(p).kind) && (f.item.claim?.userId === p.userId || f.caller.role === 'author') ? await pauseGo(ctx, p, f.item) : false;
   // A builder on its way never comes: its start ends before it takes the item.
   const ended = open && f.caller.role === 'author' ? await endStarts(ctx, p.orgId, [f.item.id]) : 0;
-  const held = paused ? ` It is paused in its order, and starts again when you start it.` : '';
+  const held = paused ? ' It is paused, and starts again when you start it.' : '';
   return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const c = s.claim;

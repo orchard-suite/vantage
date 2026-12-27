@@ -9,9 +9,7 @@ import type { Principal } from '../auth/principal.ts';
 import { ASKS_PAGE, mine, type Mine } from '../tracking/mine.ts';
 import { find, people, type Row } from '../tracking/read.ts';
 import { rootOf, type KindDef } from '../tracking/kinds.ts';
-import { isOrder, orderMoveOf } from '../tracking/order.ts';
-import { standsOf } from '../tracking/order-stands.ts';
-import { OPEN_ORDER } from '../tracking/order-measures.ts';
+import { GO_OPEN } from '../tracking/go.ts';
 import { isProposal, proposalAsk, type ProposalAsk } from '../tracking/proposal.ts';
 import { isInsight } from '../insights/insight.ts';
 import { listMentions, type MentionItem } from '../mentions.ts';
@@ -64,41 +62,15 @@ async function formKeys(ctx: AppContext, orgId: string, keys: readonly string[])
 }
 
 /**
- * The orders among these that wait on the reader only for steps that are
- * rows of what waits on them. Such an order has no move of its own to
- * offer, so its steps stand for it, waiting or stopped, and the reader is
- * never asked about it twice (VAN-3188).
- */
-async function steppedOrders(ctx: AppContext, p: Pick<Principal, 'orgId' | 'userId'>, rows: readonly Row[], asked: readonly Row[]): Promise<Set<string>> {
-  const out = new Set<string>();
-  const keys = new Set(asked.map((r) => r.key));
-  const kinds = keys.size
-    ? await ctx.dbRead.query<{ key: string; definition: KindDef; goals: string[] | null }>(
-        `select i.key, k.definition, (select array_agg(l.item_id) from ${ORDER_ITEMS} l where l.order_id = i.id) as goals
-           from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])`,
-        [p.orgId, [...new Set(rows.map((r) => r.key))]],
-      )
-    : [];
-  const byKey = new Map(rows.map((r) => [r.key, r]));
-  const orders = kinds.flatMap((k) => (isOrder(k.definition) && byKey.has(k.key) ? [{ row: byKey.get(k.key)!, goals: k.goals ?? [] }] : []));
-  for (const o of orders) {
-    if (orderMoveOf(o.row) !== 'person') continue;
-    const mine = [...(await standsOf(ctx, p.orgId, p.userId, o.goals)).values()].flat().filter((s) => s.mine);
-    if (mine.length && mine.every((s) => keys.has(s.key))) out.add(o.row.key);
-  }
-  return out;
-}
-
-/**
- * The stopped items among these that an open order carries as an item. The
- * order starts such an item again itself, or asks its person on the order
- * (VAN-3191), so the item is no second card.
+ * The stopped items among these that a person started (VAN-3211). The
+ * check starts such an item again itself, or asks its person on it
+ * (VAN-3191), so the stop is no second card.
  */
 async function carriedGoals(ctx: AppContext, p: Pick<Principal, 'orgId'>, rows: readonly Row[]): Promise<Set<string>> {
   if (!rows.length) return new Set();
   const found = await ctx.dbRead.query<{ key: string }>(
     `select g.key from items g where g.org_id = $1 and g.key = any($2::text[])
-        and exists (select 1 from ${ORDER_ITEMS} l join items o on o.id = l.order_id join item_kinds k on k.id = o.kind_id where l.item_id = g.id and ${OPEN_ORDER})`,
+        and ${GO_OPEN}`,
     [p.orgId, rows.map((r) => r.key)],
   );
   return new Set(found.map((r) => r.key));
@@ -159,7 +131,6 @@ async function toStart(ctx: AppContext, p: Principal): Promise<Row[]> {
 }
 
 import { holding } from '../tracking/held.ts';
-import { ORDER_ITEMS } from '../tracking/order-items.ts';
 
 /** What the Desk's queue is folded from, beside the reader's own work and the names of their spaces. */
 export type DeskParts = Omit<DeskInput, 'mine' | 'names'>;
@@ -184,8 +155,8 @@ export async function deskParts(ctx: AppContext, p: Principal, opts: { readonly 
   ]);
   const asking = m.waiting.rows.filter((r) => (m.waiting.why[r.key] ?? []).includes('answer its question'));
   const keys = [...new Set([...m.waiting.rows, ...m.start.rows, ...orphan.rows, ...freed, ...m.stopped.rows, ...m.due.rows, ...m.waiting.insights.map((g) => g.first)].map((r) => r.key))];
-  const [weights, questions, stepped, carried, held] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), steppedOrders(ctx, p, [...m.waiting.rows, ...m.stopped.rows], m.waiting.rows), carriedGoals(ctx, p, m.stopped.rows), holdingRulings(ctx, p, m)]);
-  return { parts: { proposals, proposalAsks, insights, tasks, stepped, carried, mentions, orphan: orphan.rows, freed, weights, questions, plans, gates, holds: held }, mine: m };
+  const [weights, questions, carried, held] = await Promise.all([weighRows(ctx, p, keys, m.waiting.records.rows.map((r) => r.id)), questionsOf(ctx, p, asking), carriedGoals(ctx, p, m.stopped.rows), holdingRulings(ctx, p, m)]);
+  return { parts: { proposals, proposalAsks, insights, tasks, carried, mentions, orphan: orphan.rows, freed, weights, questions, plans, gates, holds: held }, mine: m };
 }
 
 /** The reader's Desk read from its sources, with the work it was folded from for the Floor column. With elsewhere false, only the rows the hub holds. */

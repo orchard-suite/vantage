@@ -28,8 +28,8 @@ export interface ItemMover {
   readonly handed: boolean;
 }
 
-/** Who moves each open item next: every open item of the organization, or only those named. */
-export async function moversOf(ctx: AppContext, orgId: string, only?: readonly string[]): Promise<ItemMover[]> {
+/** Who moves each open item next: every open item of the organization, or only those named; with `kept` false, a started item's turn leaves out the move its check keeps. */
+export async function moversOf(ctx: AppContext, orgId: string, only?: readonly string[], kept = true): Promise<ItemMover[]> {
   if (only && !only.length) return [];
   const ids = (await ctx.dbRead.query<{ id: string }>(`select id from items where org_id = $1 and class not in ('done', 'parked')${only ? ' and id = any($2::text[])' : ''} order by key`, only ? [orgId, only] : [orgId])).map((r) => r.id);
   const kinds = new Map<string, KindRow | undefined>();
@@ -37,7 +37,9 @@ export async function moversOf(ctx: AppContext, orgId: string, only?: readonly s
   for (let i = 0; i < ids.length; i += BATCH) {
     const states = await statesByIds(ctx.dbRead, ids.slice(i, i + BATCH));
     const reads = await allAtOnce(ctx, states);
-    for (const item of states) {
+    for (const read of states) {
+      // Without the kept move, a started item's turn is read from the item alone: what the check that keeps the move works it out from.
+      const item = kept ? read : { ...read, go: null };
       if (!kinds.has(item.kindId)) kinds.set(item.kindId, await kindById(ctx.dbRead, item.kindId));
       const kind = kinds.get(item.kindId);
       if (!kind) continue;

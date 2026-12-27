@@ -19,7 +19,7 @@ import { HUB_SETTLES } from '../insights/detector.ts';
 import type { ItemState } from './state.ts';
 
 /** Why the hub named the item's owner when nothing else moves it: the guesses a rule may refuse (VAN-3188 point 2). */
-export type Guess = 'order' | 'plan' | 'rest';
+export type Guess = 'go' | 'plan' | 'rest';
 
 /** A turn as a rule reads it, before the fold names its mover. */
 export interface RuledTurn {
@@ -99,10 +99,10 @@ export const ASK_RULES: readonly AskRule[] = [
     id: 'order-asks-nothing',
     record: 'VAN-3188',
     since: DEC_16,
-    why: 'An order never asks you to hold or stop it. Its goals go on until they are done, and a step only you can do is a card of its own.',
-    back: 'Hold or stop it any time on its page.',
-    refuses: (t) => t.guess === 'order',
-    instead: () => ({ whose: 'waits', text: 'the steps its goals wait on, each a card of its own' }),
+    why: 'Work you started never asks you to hold or stop it. It goes on until it is done, and a step only you can do is a card of its own.',
+    back: 'Pause it any time on its page.',
+    refuses: (t) => t.guess === 'go',
+    instead: () => ({ whose: 'waits', text: 'the steps it waits on, each a card of its own' }),
   },
   {
     id: 'started-goes-on',

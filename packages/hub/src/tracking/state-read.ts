@@ -4,6 +4,7 @@
  * states and keys asked side by side are read together (VAN-3123); a write
  * reads its own inside its transaction.
  */
+import type { Go } from './go.ts';
 import type { Failed } from './failed-shape.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
@@ -63,6 +64,7 @@ export interface ItemRow {
   readonly plan_id: string | null;
   readonly plan_rank: string | null;
   readonly tags: string[] | null;
+  readonly go: Go | null;
   readonly position: string | number;
   readonly events: number;
   readonly notes: number;
@@ -164,6 +166,7 @@ function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
     rank: row.rank,
     plan: row.plan_id ? { id: row.plan_id, rank: row.plan_rank ?? '' } : null,
     tags: row.tags ?? [],
+    go: row.go ?? null,
     links,
     position: Number(row.position),
     events: Number(row.events),

@@ -1,6 +1,6 @@
 /**
  * Who moves next on an open thing (ORC-4026): one fold, read by the
- * item's next turn, an order's move, a Desk card's other end, and the
+ * item's next turn, a started item's move, a Desk card's other end, and the
  * catalog row. It reads what the turn already worked out and what the item
  * holds, and stores nothing; a new kind of mover is a value it returns,
  * never a column.
@@ -8,18 +8,18 @@
  * A mover is one of four, with the time it took the thing:
  *
  * - run: an agent run works it now, by its claim or as a runtime reported.
- * - machine: a person's machine runs it, for an order that runs its items there.
+ * - machine: a person's machine runs it, for work they started that runs there.
  * - person: a person moves next: to answer, approve, check, start, or do it.
  * - queue: a queue moves it on: the agents acting for its owner, a team,
  *   or the hub itself (proof, a job, a wait on another thing or a day).
  *
  * Nobody is never a mover. It is a fault with a name, counted by space,
- * and the check that carries orders mends or raises it.
+ * and the check that carries started work mends or raises it.
  */
 import type { ItemState, Owner } from './state.ts';
 import { working } from './run-shape.ts';
 import type { Turn } from './turn.ts';
-import type { OrderMove } from './order.ts';
+import type { GoMove } from './go.ts';
 
 export const MOVERS = ['run', 'machine', 'person', 'queue'] as const;
 export type MoverKind = (typeof MOVERS)[number];
@@ -51,13 +51,13 @@ export interface Nobody {
 
 export type Mover = Moving | Nobody;
 
-/** What the fold reads beyond the turn: when the live claim was made, and for an order, its move (VAN-5049) and when it took it. */
+/** What the fold reads beyond the turn: when the live claim was made, and for a started item, the move its check keeps (VAN-3211, VAN-5049) and when it took it. */
 export interface MoverInput {
   readonly item: ItemState;
   readonly turn: Omit<Turn, 'mover'>;
   /** The claim holds now; when it was made. */
   readonly claimedAt?: string | undefined;
-  readonly order?: { readonly move: OrderMove; readonly at: string } | undefined;
+  readonly go?: { readonly move: GoMove; readonly at: string } | undefined;
 }
 
 /** A person or a team as a mover: a team moves as its queue; nobody when there is none. */
@@ -84,14 +84,14 @@ export function workerOf(item: Pick<ItemState, 'claim' | 'live'>, claimedAt: str
 export function moverOf(m: MoverInput): Mover {
   const { item, turn } = m;
   const since = turn.person?.as === 'answerer' ? (item.questions[0]?.at ?? item.stateSince) : item.stateSince;
-  // An order's move is kept by the check that carries it; a question on it is still its person's first,
+  // A started item's move is kept by the check that carries it; a question on it is still its person's first,
   // and a person's move a standing rule refused waits as the rule says (ask-rules.ts).
-  if (m.order && turn.person?.as !== 'answerer' && !(m.order.move === 'person' && turn.ruled)) {
-    const at = m.order.at;
-    if (m.order.move === 'person') return ownerMover(item.owner, at);
-    if (m.order.move === 'proof' || m.order.move === 'held') return { kind: 'queue', who: HUB_QUEUE, since: at };
-    if (m.order.move === 'machine') return item.owner ? { kind: 'machine', who: item.owner.id, since: at } : { kind: 'nobody', fault: 'unowned', since: at };
-    return { kind: 'run', who: typeof item.labels['seat'] === 'string' ? item.labels['seat'] : 'order', since: at };
+  if (m.go && item.go && turn.person?.as !== 'answerer' && !(m.go.move === 'person' && turn.ruled)) {
+    const at = m.go.at;
+    if (m.go.move === 'person') return { kind: 'person', who: item.go.by, since: at };
+    if (m.go.move === 'proof' || m.go.move === 'held') return { kind: 'queue', who: HUB_QUEUE, since: at };
+    if (m.go.move === 'machine') return { kind: 'machine', who: item.go.by, since: at };
+    return { kind: 'run', who: item.go.seat ?? 'machine', since: at };
   }
   switch (turn.whose) {
     case 'person':

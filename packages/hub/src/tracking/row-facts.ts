@@ -40,8 +40,8 @@ export interface RowFact {
     readonly all: number;
   };
   readonly plan?: FactPlan;
-  /** Who is on it now: an agent's live claim, a person's, or an open order that carries it. */
-  readonly busy?: 'agent' | 'person' | 'order';
+  /** Who is on it now: an agent's live claim, a person's, or a person's go the hub carries (VAN-3211). */
+  readonly busy?: 'agent' | 'person' | 'go';
   /** A kind a plan never holds: a plan, or what is not work (a request, a goal). Its word, for the menu's line. */
   readonly never?: string;
 }
@@ -71,8 +71,7 @@ export async function rowFacts(ctx: AppContext, p: Principal, keys: readonly str
             case when i.plan_id is not null then (select count(*)::int from items x where x.plan_id = i.plan_id) end as of,
             i.claim_agent is not null as claim_agent,
             (i.claim_until > now() and i.claim_user is not null and not coalesce((select ${RUN_GONE_SQL} from runs r where r.org_id = i.org_id and r.id = i.claim_run), false)) as claimed,
-            exists (select 1 from item_links l join items ho on ho.id = l.item_id join item_kinds hk on hk.id = ho.kind_id
-                     where l.rel = 'waits-on' and (l.target = i.id or l.target = i.plan_id) and ho.class = 'in-progress' and hk.root = 'order') as carried,
+            i.go is not null as carried,
             jsonb_array_length(coalesce(i.holders, '[]'::jsonb)) > 0 as holders,
             i.class in ('not-started', 'in-progress') as open, i.class = 'in-progress' as working
        from items i join item_kinds k on k.id = i.kind_id
@@ -97,7 +96,7 @@ export async function rowFacts(ctx: AppContext, p: Principal, keys: readonly str
     const open = parts.filter((s) => s.class === 'not-started' || s.class === 'in-progress');
     const pl = r.plan_id ? planById.get(r.plan_id) : undefined;
     const never = r.root === 'plan' || (NOT_WORK as readonly string[]).includes(r.root ?? '') ? typeOf(null, r.kind_name, r.root, false).text : undefined;
-    const busy = !r.open ? undefined : r.claimed ? (r.claim_agent ? 'agent' : 'person') : r.carried ? 'order' : r.holders && r.working ? 'person' : undefined;
+    const busy = !r.open ? undefined : r.claimed ? (r.claim_agent ? 'agent' : 'person') : r.carried ? 'go' : r.holders && r.working ? 'person' : undefined;
     out.set(r.key, {
       type: typeOf(r.type, r.kind_name, r.root, r.epic),
       ...(r.epic ? { epic: { free: open.filter((s) => !s.plan_id).map((s) => s.key), planned: open.filter((s) => s.plan_id).length, open: open.length, all: parts.length } } : {}),

@@ -18,7 +18,7 @@ import { ItemWidget, ProgramWidget } from './pinned.tsx';
 import { ActionWidget, ActionsWidget } from './orrery-actions.tsx';
 import { ReportWidget } from './orrery-report.tsx';
 import { TileWidget } from './analytics-tile.tsx';
-import { AgentsPart, DecidedWidget, DocsWidget, IncomingWidget, LeadWidget, GoalsPart, HealthWidget, NextWidget, OrdersWidget, WorkWidget } from './space.tsx';
+import { AgentsPart, DecidedWidget, DocsWidget, IncomingWidget, LeadWidget, GoalsPart, HealthWidget, NextWidget, StartedWidget, WorkWidget } from './space.tsx';
 import { MovesWidget, StartWidget } from './space-moves.tsx';
 import { DecidedSide, GoalsSide, LibrarySide, LineupSide, PulseWidget, UnderWidget } from './space-side.tsx';
 import { isUnread } from '../../../hub/src/web/today-model.ts';
@@ -57,7 +57,7 @@ export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   'space-lead': (p) => <LeadWidget {...p} />,
   'space-next': (p) => (p.size === 's' && !isUnread(p.data) ? <LineupSide data={p.data} /> : <NextWidget {...p} />),
   'space-agents': (p) => <AgentsPart {...p} />,
-  'space-orders': (p) => <OrdersWidget {...p} />,
+  'space-orders': (p) => <StartedWidget {...p} />,
   'space-docs': (p) => (p.size === 's' && !isUnread(p.data) ? <LibrarySide data={p.data} /> : <DocsWidget {...p} />),
   panel: (p) => <PanelWidget {...p} />,
   // A section draws as a heading across the dashboard (`SectionHead`), never as a widget.

@@ -16,7 +16,7 @@ const LOOK_MS = 250;
 const PASSES: Readonly<Record<string, Record<string, unknown> | (() => Record<string, unknown>)>> = {
   'due-notices': () => ({ day: dayOf() }),
   insights: { by: 'net' },
-  'order-pass': { net: true },
+  'go-pass': { net: true },
   routines: {},
   'job-pass': {},
   'job-stale': {},

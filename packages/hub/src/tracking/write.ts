@@ -3,7 +3,6 @@
  * Each commits alone, in one transaction that locks only its items' rows (VAN-3120), appends one event, and answers one line.
  * A write sent twice with the same key answers the first line again and changes nothing.
  */
-import { orderLabels, orderOwner } from './order.ts';
 import { kindToFile } from './projects.ts';
 import { rekind } from './rekind.ts';
 import { mint } from './codes.ts';
@@ -31,7 +30,6 @@ import { isProofClose } from './proof-close.ts';
 import { answered, append, beatClaims, PendingStates, stateById, type Actor, type ActorKind } from './store.ts';
 import { agentWorker, CLAIM_MINUTES, NEXT_ROUND, NOTE_MAX, TITLE_MAX, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE, working, type Claim, type EventData, type ItemState, type LabelValue, type Owner } from './state.ts';
 import { findItem, findItems, requireAuthor, requireAuthorOrAsker, requireNotManaged, type Found } from './access.ts';
-import { orderWork } from './epic-work.ts';
 import { goalUnderGoal, refuseContributor, refuseLoop, refuseNotPart } from './links.ts';
 import { appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
@@ -191,6 +189,9 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
   });
 }
 
+/** What a new item of an orders list is told: work starts one way now (VAN-3211). */
+export const NO_NEW_ORDER = 'the old orders list takes no new item: work starts one way now (VAN-3211). Press Start on an item, send start: true on it, or run a plan; each started item keeps who started it, when, and what they said';
+
 export interface PutInput {
   /** The kind's prefix, for a new item or one named by the owner's key. */
   readonly kind?: string | undefined;
@@ -226,8 +227,8 @@ export interface PutInput {
   readonly byHub?: boolean | undefined;
   /** The writer's mark on each approved item a new body would make stale, by key (VAN-3111). */
   readonly touches?: Marks | undefined;
-  /** For a new item: the items it waits on, by key, in order, linked in the same act that makes it, so it is never made without them. An order's items come this way; `whole` keeps an epic among them, for a run's own order (epic-work.ts). */
-  readonly waits?: readonly string[] | undefined; readonly whole?: boolean | undefined;
+  /** For a new item: the items it waits on, by key, in order, linked in the same act that makes it, so it is never made without them. */
+  readonly waits?: readonly string[] | undefined;
 }
 
 /** A put that only delegates: the owner may send it without writing the workspace. */
@@ -307,15 +308,15 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const labels = input.copied ? withRequired(def, given) : given;
   if (!ctx.loose && !p.mirror) needsLabels(def, labels, `a new ${kind.address} item`);
   goalLabels(def, `a new ${kind.address} item`, labels);
-  orderLabels(def, p, labels);
+  if (rootOf(def) === 'order' && !input.copied) throw badRequest(NO_NEW_ORDER);
   const lands = p.mirror || input.copied ? '' : landsIn(def, labels, input.body, !!input.parent);
   checkDates(def, labels);
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
-  const waits = await orderWork(ctx.db, def, await findItems(ctx, p, input.waits ?? []), input.whole);
+  const waits = await findItems(ctx, p, input.waits ?? []);
   const members = await membersOf(ctx.db, p.orgId, def);
   const askerId = p.module ? (input.asker ?? null) : p.userId;
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
-  const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (orderOwner(def, p) ?? at.owner);
+  const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module ? { kind: 'user' as const, id: p.userId } : at.owner);
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, owner }, input.delegate) : null;
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;

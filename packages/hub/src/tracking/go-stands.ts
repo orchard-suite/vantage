@@ -1,9 +1,9 @@
 /**
- * Where each open item of an order stands: who moves it next, or, for a
+ * Where each open item with a go stands: who moves it next, or, for a
  * item that waits on items, who moves each item that holds it. It follows
  * an item's waits down to the items whose next turn is not a wait on other
  * items, and reads each one's mover from the one fold (ORC-4026), never a
- * rule of its own, so the order's wake and every card say the same mover.
+ * rule of its own, so its wake and every card say the same mover.
  */
 import type { AppContext } from '../context.ts';
 import { itemLink, titledLink, workspaceSlug } from '../text/links.ts';
@@ -24,9 +24,9 @@ export interface Stand {
   readonly key: string;
   readonly title: string;
   readonly url: string;
-  /** Its next mover is the order's person. */
+  /** Its next mover is the person who started it. */
   readonly mine: boolean;
-  /** An agent run, a machine, or the agents acting for the order's person work it. */
+  /** An agent run, a machine, or the agents acting for the person who started it work it. */
   readonly working: boolean;
   /** The hub moves it on its own, once its proof arrives: no worker has anything to do on it. */
   readonly hub: boolean;
@@ -42,7 +42,7 @@ export async function standsOf(ctx: AppContext, orgId: string, person: string | 
   const read = new Map<string, ItemMover>();
   const load = async (ids: readonly string[]): Promise<void> => {
     const want = [...new Set(ids)].filter((id) => !read.has(id));
-    for (const m of await moversOf(ctx, orgId, want)) read.set(m.item.id, m);
+    for (const m of await moversOf(ctx, orgId, want, false)) read.set(m.item.id, m);
   };
   await load(goals);
   // Each item walks its waits a level at a time; every level reads all items' next items at once.
@@ -82,7 +82,7 @@ type Said = Pick<Stand, 'mine' | 'working' | 'hub' | 'said'>;
 
 const words = (mine: boolean, working: boolean, self: string, item: string, hub = false): Said => ({ mine, working, hub, said: { self, item } });
 
-/** Who moves an item, said to the order's person. */
+/** Who moves an item, said to the person who started it. */
 function whoOf(m: ItemMover, person: string | null, names: ReadonlyMap<string, string>): Said {
   const v = m.mover;
   const name = (id: string): string => names.get(id) ?? id;

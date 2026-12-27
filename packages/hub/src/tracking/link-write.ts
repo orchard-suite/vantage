@@ -10,7 +10,6 @@ import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
 import { LINK_RELS, type EventData, type ItemState, type LinkRel } from './state.ts';
 import { findItem, requireAuthor } from './access.ts';
-import { epicWork } from './epic-work.ts';
 import { heldLink, linkTarget, refuseContributor } from './links.ts';
 import { askCommitCheck, namedCommit } from './commit-check.ts';
 import { membersOf, namedBy } from './gate.ts';
@@ -20,7 +19,7 @@ import { actorOf, commit, repeat, type WriteAnswer } from './write.ts';
 import { inPersonsConversation } from './filing.ts';
 import { HttpError } from '../http.ts';
 import { takenAway } from './plan-graph.ts';
-import { ordersHolding } from './order-items.ts';
+import { goesHolding } from './go.ts';
 import { maybe } from '../db/db.ts';
 import { isRunTarget, queueRunRead, runIdOf } from '../catalog/runs.ts';
 import { parseShipTarget, shipWords } from './ship-target.ts';
@@ -32,8 +31,8 @@ export const WHY_MAX = 200;
 /** What a run working by itself is told when it writes a wait a person took away. */
 export const WAIT_TAKEN_AWAY = 'that wait was taken away by a person, or by an agent they asked, and it stays away (VAN-3211): a run working by itself never writes it again. Say why the item should wait in a note on it';
 
-/** What a run working by itself is told when it takes a wait away from work an open order carries. */
-export const WAIT_HOLDS_A_START = 'an agent working by itself takes no wait away from work an open order carries (VAN-3200): what it held would start, and a start is a person\'s. Propose it: a link change with remove: true, which the item\'s person accepts (guide#delegations-and-proposals)';
+/** What a run working by itself is told when it takes a wait away from work a person started. */
+export const WAIT_HOLDS_A_START = 'an agent working by itself takes no wait away from work a person started (VAN-3200, VAN-3211): what it held would start, and a start is a person\'s. Propose it: a link change with remove: true, which the item\'s person accepts (guide#delegations-and-proposals)';
 
 /** Links an item to another item, a box, a view, or a decision record; `remove` takes the link away. A wait may say `why` in one line. */
 export async function link(ctx: AppContext, p: Principal, ref: string, input: { rel: string; target: string; remove?: boolean | undefined; share?: number | undefined; why?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
@@ -62,21 +61,13 @@ export async function link(ctx: AppContext, p: Principal, ref: string, input: { 
   // A wait anyone but the hub took away is a person's word, and no run working by itself writes it again (VAN-3211).
   if (alone && !input.remove && (await takenAway(ctx.db, f.item.id, target!))) throw new HttpError(403, `${f.item.key} no longer waits on ${input.target}: ${WAIT_TAKEN_AWAY}`);
   // What a wait holds starts when the wait goes, and a start is a person's (VAN-3200).
-  if (alone && input.remove && (await maybe(ctx.db, `select 1 as x where exists ${ordersHolding('$1')}`, [f.item.id]))) throw new HttpError(403, `${f.item.key} still waits on ${input.target}: ${WAIT_HOLDS_A_START}`);
+  if (alone && input.remove && (await maybe(ctx.db, `select 1 as x where exists ${goesHolding('$1')}`, [f.item.id]))) throw new HttpError(403, `${f.item.key} still waits on ${input.target}: ${WAIT_HOLDS_A_START}`);
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  // An order that names an epic carries the epic's open work in its place, never the epic (VAN-3211).
-  const work = rel === 'waits-on' && !input.remove && target !== undefined && f.kind.definition.root === 'order' ? await epicWork(ctx.db, target) : [];
   const ship = rel === 'waits-on' && !input.remove && target ? parseShipTarget(target) : undefined;
   const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const has = s.links.some((l) => l.rel === rel && l.target === target);
     const named = (x: ItemState): ReturnType<typeof namedBy> => namedBy(f.kind.definition, x, members);
-    if (work.length) {
-      const fresh = work.filter((w) => !w.carried && !s.links.some((l) => l.rel === rel && l.target === w.id));
-      if (!fresh.length) return { events: [], line: `unchanged: ${input.target} is an epic, and an order already carries each of its open parts`, key: s.key, named };
-      const free = fresh.filter((w) => !w.waits).length;
-      return { events: fresh.map((w) => ({ id: s.id, data: { type: 'linked' as const, rel, target: w.id } })), line: `${input.target} is an epic, so ${s.key} carries its open work, never the epic (VAN-3211): ${fresh.map((w) => w.key).join(', ')}. ${free} of ${fresh.length} wait on nothing and start at once, each with a builder of its own`, key: s.key, named };
-    }
     if (input.remove || target === undefined) return has && target !== undefined ? { events: [{ id: s.id, data: { type: 'unlinked', rel, target } }], line: `${s.key} no longer ${rel} ${input.target}`, key: s.key, named } : { events: [], line: `unchanged: ${s.key} has no ${rel} link to ${input.target}`, key: s.key, named };
     const held = s.links.find((l) => l.rel === rel && l.target === target);
     const shareText = share !== undefined ? `, a share of ${share}` : '';

@@ -27,7 +27,7 @@ const NOT_WORK_AN_AGENT_WRITES: readonly BaseKind[] = ['request', 'proposal', 'o
 
 /** What an agent working by itself is told when it tries to file work: the one place found work goes instead. */
 export const AGENT_FILES_NO_WORK =
-  'an agent working by itself files no work item (VAN-3201): this run holds an order or runs in the background. A line the item you serve still owes is a note on that item. Work the item you serve cannot go on without, which another job owes (a change in a repository your sandbox cannot reach), is a Start card on that item: ask with why and work, and it files nothing until its person presses Start (guide#start-cards). New work nobody asked for is a proposal to its program\'s roadmap, which its owner accepts in one press: {"kind": "<space>/proposals", "title": "...", "body": "```proposal\\nreason: ...\\nchanges:\\n  - { id: a, do: create, kind: <space>/<roadmap>, title: ... }\\n```"} (guide#delegations-and-proposals)';
+  'an agent working by itself files no work item (VAN-3201): this run was handed its work or runs in the background. A line the item you serve still owes is a note on that item. Work the item you serve cannot go on without, which another job owes (a change in a repository your sandbox cannot reach), is a Start card on that item: ask with why and work, and it files nothing until its person presses Start (guide#start-cards). New work nobody asked for is a proposal to its program\'s roadmap, which its owner accepts in one press: {"kind": "<space>/proposals", "title": "...", "body": "```proposal\\nreason: ...\\nchanges:\\n  - { id: a, do: create, kind: <space>/<roadmap>, title: ... }\\n```"} (guide#delegations-and-proposals)';
 
 /** Whether this agent acts in a conversation its person opened: no background kind, and a run that holds no order. */
 export async function inPersonsConversation(tx: Db, orgId: string, actor: Actor): Promise<boolean> {
@@ -48,7 +48,7 @@ export async function refuseAgentFiling(tx: Db, kindId: string, actor: Actor): P
 }
 
 /** What an agent working by itself is told when it tries to change what a plan holds. */
-export const AGENT_FILLS_NO_PLAN = 'an agent working by itself changes no plan (VAN-3211): this run holds an order or runs in the background, and a plan is filled by a person, or by an agent a person asked in their own conversation. Say what you would plan in a note on the item you serve';
+export const AGENT_FILLS_NO_PLAN = 'an agent working by itself changes no plan (VAN-3211): this run was handed its work or runs in the background, and a plan is filled by a person, or by an agent a person asked in their own conversation. Say what you would plan in a note on the item you serve';
 
 /** Refuses a change to what a plan holds from an agent working by itself. */
 export async function refuseAgentPlanning(tx: Db, orgId: string, actor: Actor): Promise<void> {

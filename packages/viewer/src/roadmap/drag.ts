@@ -1,11 +1,11 @@
 /**
  * A drag on the Schedule steers real work (VAN-3166 point 8, VAN-5055).
  * Along a lane it writes the card's place, and its horizon when it lands
- * among another horizon's cards. Onto any other lane, an order or a
- * walk-in, it moves the item to that lane's order. Onto a free slot, a
- * card or a line from the tray opens an order, when the program's limit
- * allows (VAN-3172 point 6); a part in the middle of an initiative opens
- * the start from the top instead (VAN-5063). A card at work stays where it is. Before the drop a note says what
+ * among another horizon's cards. Onto a free slot, a card or a line from
+ * the tray starts it (VAN-3211), when the program's limit allows (VAN-3172
+ * point 6); a part in the middle of an initiative opens the start from the
+ * top instead (VAN-5063). Each started item takes a builder of its own, so
+ * a card never moves onto another builder's lane. A card at work stays where it is. Before the drop a note says what
  * the drop will change: when the card starts, and which cards move later.
  * A drag near the edge of the page scrolls it, so a line from the dock
  * reaches a slot out of view.
@@ -17,8 +17,7 @@ import type { Place } from './source.ts';
 /** What a drop does, with the words that say so first. */
 export type Drop =
   | { readonly kind: 'place'; readonly says: string; readonly key: string; readonly place: Place; readonly horizon?: string }
-  | { readonly kind: 'goal'; readonly says: string; readonly key: string; readonly from?: string; readonly to: string; readonly place?: Place }
-  | { readonly kind: 'handout'; readonly says: string; readonly orders: string; readonly title: string; readonly goals: readonly string[]; readonly from?: string }
+  | { readonly kind: 'go'; readonly says: string; readonly title: string; readonly goals: readonly string[] }
   | { readonly kind: 'start'; readonly says: string; readonly key: string; readonly stream: string }
   | { readonly kind: 'refused'; readonly says: string };
 
@@ -63,34 +62,30 @@ export function dropCard(p: ScheduleProgram, key: string, to: ScheduleLane, inde
     return { kind: 'place', key, place, ...(horizon && horizon !== card.horizon ? { horizon } : {}), says: `Dragging ${key} ${where}: the builder takes it ${at === 1 && live ? 'next' : 'in this place'}${takesIt}. ${said.join(' ')}${horizon && horizon !== card.horizon ? ` It moves to ${horizon}.` : ''}` };
   }
   if (card.live) return { kind: 'refused', says: `${key} is at work now; its builder finishes it where it is.` };
-  const off = from?.key ? { from: from.key } : {};
-  if (to.kind === 'free') {
-    const room = opens(p, to);
-    if ('kind' in room) return room;
-    // A part in the middle starts only with every part before it (VAN-5063 point 2).
-    if (card.stream && inMiddle(p, key)) return { kind: 'start', key, stream: card.stream, says: `${key} runs after other parts of its epic. Drop to start from the top.` };
-    return { kind: 'handout', orders: room.orders, title: `Build ${card.title}`, goals: [key], ...off, says: `Opening an order for ${key} (${card.title})${from?.key ? `, off ${from.key}` : ''}: a builder starts it when it picks the order up. Likely ${minutesText(card.time.likely)}.` };
-  }
-  if (!to.key) return { kind: 'refused', says: `This builder runs no order on file, so it takes no card. Drop ${key} on another lane, or on a free slot.` };
-  return { kind: 'goal', key, ...off, to: to.key, ...(place ? { place } : {}), says: `Moving ${key} to ${to.key} (${to.title}), ${where}${takesIt}. ${said.join(' ')}` };
+  if (to.kind !== 'free') return { kind: 'refused', says: `Each started item takes a builder of its own. Drop ${key} on a free slot to start it.` };
+  const held = heldBy(to);
+  if (held) return held;
+  if (from) return { kind: 'refused', says: `${key} is started already; a builder takes it as one frees up.` };
+  // A part in the middle starts only with every part before it (VAN-5063 point 2).
+  if (card.stream && inMiddle(p, key)) return { kind: 'start', key, stream: card.stream, says: `${key} runs after other parts of its epic. Drop to start from the top.` };
+  return { kind: 'go', title: `Build ${card.title}`, goals: [key], says: `Starting ${key} (${card.title}): a builder starts it as soon as one is free. Likely ${minutesText(card.time.likely)}.` };
 }
 
-/** The kind a free slot opens an order in, or why it cannot open one now. */
-function opens(p: ScheduleProgram, to: ScheduleLane): { readonly orders: string } | Extract<Drop, { kind: 'refused' }> {
-  if (to.held) return { kind: 'refused', says: `The limit holds this slot. ${to.held}` };
-  if (!p.orders) return { kind: 'refused', says: `${p.name} keeps no orders, so nothing can be handed out here.` };
-  return { orders: p.orders };
+/** Why a free slot takes no start now: the limit holds it. */
+function heldBy(to: ScheduleLane): Extract<Drop, { kind: 'refused' }> | undefined {
+  return to.held ? { kind: 'refused', says: `The limit holds this slot. ${to.held}` } : undefined;
 }
 
 /** What dropping a tray line on a slot will do: hand it out on a free slot the limit leaves open. */
 export function dropLine(p: ScheduleProgram, line: ScheduleLine, to: ScheduleLane): Drop {
   if (to.kind !== 'free') return { kind: 'refused', says: 'A line from the tray goes onto a free slot.' };
-  const room = opens(p, to);
-  if ('kind' in room) return room;
+  const held = heldBy(to);
+  if (held) return held;
+  if (!p.steer) return { kind: 'refused', says: `You may not steer ${p.name}.` };
   const goal = line.key ?? line.first?.key;
-  if (!goal) return { kind: 'refused', says: 'This line has no item to hand out.' };
+  if (!goal) return { kind: 'refused', says: 'This line has no item to start.' };
   const first = line.first ? `${line.first.key} (${line.first.title})` : goal;
-  return { kind: 'handout', orders: room.orders, title: `Build ${line.title}`, goals: [goal], says: `Handing out ${line.key ?? 'the line'} (${line.title}): an order waits on it, and a builder starts ${first} when it picks the order up. Likely ${minutesText(line.likely)} for its ${line.open} open item${line.open === 1 ? '' : 's'}.` };
+  return { kind: 'go', title: `Build ${line.title}`, goals: [goal], says: `Starting ${line.key ?? 'the line'} (${line.title}): a builder starts ${first} as soon as one is free. Likely ${minutesText(line.likely)} for its ${line.open} open item${line.open === 1 ? '' : 's'}.` };
 }
 
 /** Pixels from a scroller's edge where a drag scrolls it. */
@@ -198,7 +193,7 @@ export function installDrag(root: HTMLElement, host: DragHost): void {
     mark.style.left = `${Math.max(0, x)}px`;
     mark.classList.toggle('refused', drag.drop.kind === 'refused');
     if (!drag.line && lane.kind !== 'free') track.appendChild(mark);
-    if (drag.drop.kind === 'handout' || drag.drop.kind === 'start') track.querySelector('.sc-free')?.classList.add('drop-to');
+    if (drag.drop.kind === 'go' || drag.drop.kind === 'start') track.querySelector('.sc-free')?.classList.add('drop-to');
     note.textContent = drag.drop.says;
     note.classList.toggle('refused', drag.drop.kind === 'refused');
     note.style.left = `${Math.min(e.clientX + 16, innerWidth - 380)}px`;

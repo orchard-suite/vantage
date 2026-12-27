@@ -54,18 +54,18 @@ interface Subject {
   readonly paused: string;
   /** Another order carries its work and may start it again. */
   readonly carrier?: string;
-  /** The order of its own that Stop stops. */
-  readonly own?: string;
+  /** It holds a go of its own, which Stop pauses. */
+  readonly own?: true;
   /** The sprint the sheet works on, when it works on one. */
   readonly sprint?: ZoomSprint;
 }
 
 /** The builders one program holds at once, now and after the stop. */
-function limitOf(p: ScheduleProgram | undefined, freed: readonly ScheduleCard[], kind: 'order' | 'walk-in', swap?: Swap): string {
+function limitOf(p: ScheduleProgram | undefined, freed: readonly ScheduleCard[], kind: 'started' | 'walk-in', swap?: Swap): string {
   if (!p) return 'No builder limit is read for it.';
   const at = p.lanes.filter((l) => l.kind === kind && manned(l)).length;
-  const of = kind === 'order' ? p.cap : p.walkins;
-  const word = kind === 'order' ? 'sprint work' : 'one item at a time';
+  const of = kind === 'started' ? p.cap : p.walkins;
+  const word = kind === 'started' ? 'sprint work' : 'one item at a time';
   const after = Math.max(0, at - freed.filter((c) => p.lanes.some((l) => l.kind === kind && l.cards.includes(c.key))).length);
   const cap = of !== undefined ? ` of ${of}` : '';
   if (swap) return `${p.name}, ${word}: ${at}${cap} now. ${swap.name} takes the slots it frees, as the limit lets it.`;
@@ -117,7 +117,7 @@ function subjectOf(b: Board, a: SheetAsk): Subject | undefined {
       knock: asks.length === 1 ? `Its open question, ${asks[0]}, stays in your Inbox.` : asks.length ? `Its ${asks.length} open questions stay in your Inbox.` : knockOf(b, new Set(cards.map((c) => c.key)), 'Nothing outside it waits on its work.'),
       kept: ['Its work so far is kept, and picks up where it left off', shipped ? `${plural(shipped, 'item')} that shipped stay${shipped === 1 ? 's' : ''} shipped` : 'Nothing in it has shipped yet, so nothing is undone'],
       swaps,
-      limit: (w) => limitOf(p, live, 'order', w),
+      limit: (w) => limitOf(p, live, 'started', w),
       pause: 'Paused: it stays a running sprint with nobody on it',
       paused: `is paused. Its ${plural(open, 'open item')} wait in it, and nobody is on them. Start it again to go on.`,
       sprint: s,
@@ -143,11 +143,11 @@ function subjectOf(b: Board, a: SheetAsk): Subject | undefined {
       knock: knockOf(b, new Set(e.run.map((c) => c.key)), 'Nothing else waits on its open parts.'),
       kept: [...(done ? [`${plural(done, 'part')} that shipped stay${done === 1 ? 's' : ''} shipped`] : []), 'Work so far on its open parts is kept'],
       swaps,
-      limit: (w) => limitOf(e.program, live, e.sprint ? 'order' : 'walk-in', w),
+      limit: (w) => limitOf(e.program, live, e.sprint ? 'started' : 'walk-in', w),
       pause: e.ord ? `Paused: it keeps place ${e.ord} in your lineup, nobody on it` : 'Paused: it keeps its place, nobody on it',
       paused: 'is paused. Nobody is on it.',
       ...(e.sprint ? { carrier: `Its parts run in the ${e.sprint.title}, which may start them again when a builder is free. Shelve it to keep it off.` } : {}),
-      ...(m.orders[e.stream.key] ? { own: m.orders[e.stream.key] } : {}),
+      ...(m.gos.includes(e.stream.key) ? { own: true as const } : {}),
     };
   }
   const c = cardOf(b, a.key);
@@ -166,7 +166,7 @@ function subjectOf(b: Board, a: SheetAsk): Subject | undefined {
     knock: knockOf(b, new Set([c.key]), 'Nothing else waits on it.'),
     kept: ['Its work so far is kept, and picks up where it left off'],
     swaps: near.slice(0, 3).map((x) => ({ key: x.key, name: nameOf(x), sprint: false, starts: `it starts now${sprint ? `, in the ${sprint.title}` : ''}` })),
-    limit: (w) => limitOf(p, live, sprint ? 'order' : 'walk-in', w),
+    limit: (w) => limitOf(p, live, sprint ? 'started' : 'walk-in', w),
     pause: sprint ? `Paused: it stays in the ${sprint.title}, nobody on it` : 'Paused: nobody on it',
     paused: sprint ? `is paused in the ${sprint.title}. Nobody is on it until you start it again.` : 'is paused. Nobody is on it until you start it again.',
   };
@@ -222,11 +222,11 @@ export function Sheet({ b }: { readonly b: Board }) {
       .run(async () => {
         const note = kind === 'swap' && swap ? `Swapped for ${swap.name}, from Orchestrate.` : kind === 'shelf' ? `Shelved from Orchestrate: ${comes}.` : 'Stopped from Orchestrate.';
         const running = ask.on === 'sprint' && x.sprint?.state === 'running';
-        // A running sprint's abort is its Stop; an item's abort pauses it in every order that carries it; an epic's own order stops, and each live part pauses.
+        // A running sprint's abort is its Stop; an item's abort pauses its go; an epic's own go pauses, and each live part pauses.
         if (running) await send('POST', `/api/v1/items/${enc(x.key)}/abort`, { note });
         else if (ask.on === 'item' && kind !== 'shelf') await send('POST', `/api/v1/items/${enc(x.key)}/abort`, { note });
         else if (kind !== 'shelf' || x.live.length) {
-          if (x.own) await moveBy(x.own, (mv) => mv.toClass === 'parked', note, 'stopped');
+          if (x.own) await send('POST', `/api/v1/items/${enc(x.key)}/abort`, { note });
           for (const c of x.live) await send('POST', `/api/v1/items/${enc(c.key)}/abort`, { note });
         }
         if (swap) await (swap.sprint ? send('POST', `/api/v1/items/${enc(swap.key)}/move`, { to: 'running' }) : send('PUT', '/api/v1/items', { item: swap.key, start: 'anyway' }));

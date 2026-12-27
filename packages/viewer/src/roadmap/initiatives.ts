@@ -6,8 +6,8 @@
  * run, marked at work, next, planned, paused, or waiting on
  * work outside. The line says how it stands in a word, its parts done of
  * the total, the agent time it likely still takes, and what it waits on
- * outside itself, by name. Each line has one act: Start orders the
- * initiative whole, Open order opens the order that carries it, and
+ * outside itself, by name. Each line has one act: Start starts the
+ * initiative whole, Open opens the plan or item that started it, and
  * Answer opens the part that asks a question; a chip starts its part from
  * the top (VAN-5063). Opening a line lists what runs next, what shipped
  * and when, and what crosses other work.
@@ -26,8 +26,8 @@ export interface InitiativesHost {
   readonly opened?: string;
   /** Opens or closes a line. */
   toggle(stream: string): void;
-  /** Opens the order sheet: the initiative whole, or from its top up to `upTo`. */
-  order?(program: string, stream: string, upTo?: string): void;
+  /** Opens the start sheet: the initiative whole, or from its top up to `upTo`. */
+  start?(program: string, stream: string, upTo?: string): void;
   /** The bands: each program in its lineup, or each horizon across programs. */
   readonly group?: InitiativesGroup;
   regroup?(g: InitiativesGroup): void;
@@ -209,21 +209,21 @@ function row(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: 
   end.appendChild(h('span', 'in-left', run.length ? `Likely ${minutesText(left.likely)}` : 'Nothing left'));
   if (run.length) end.lastElementChild!.appendChild(h('small', undefined, ` · late ${minutesText(left.late)}`));
   const asks = run.find((c) => c.says?.includes('asks a question') && c.url);
-  if (s.order) {
-    const by = h(s.order.url ? 'a' : 'span', 'sc-act in-carried', 'Open order');
-    if (s.order.url && by instanceof HTMLAnchorElement) by.href = s.order.url;
-    by.title = `${s.order.key} (${s.order.title}) carries work of this epic`;
+  if (s.startedBy) {
+    const by = h(s.startedBy.url ? 'a' : 'span', 'sc-act in-carried', `Open ${s.startedBy.key}`);
+    if (s.startedBy.url && by instanceof HTMLAnchorElement) by.href = s.startedBy.url;
+    by.title = `${s.startedBy.key} (${s.startedBy.title}) started work of this epic`;
     end.appendChild(by);
   } else if (asks) {
     const go = h('a', 'sc-act in-answer', 'Answer');
     if (go instanceof HTMLAnchorElement) go.href = asks.url!;
     go.title = `${asks.key} asks a question before it can go on`;
     end.appendChild(go);
-  } else if (host.order && p.steer && p.orders && run.length) {
-    const go = h('button', 'sc-act primary in-order', 'Start');
+  } else if (host.start && p.steer && run.length) {
+    const go = h('button', 'sc-act primary in-start', 'Start');
     go.type = 'button';
-    go.title = 'Order the epic whole, from its first part';
-    go.addEventListener('click', () => host.order!(p.id, s.key));
+    go.title = 'Start the epic whole, from its first part';
+    go.addEventListener('click', () => host.start!(p.id, s.key));
     end.appendChild(go);
   }
   li.appendChild(end);
@@ -255,11 +255,11 @@ function track(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run
     stop.type = 'button';
     stop.dataset['key'] = c.key;
     const ahead = run.slice(0, i).filter((x) => !x.live).length;
-    const does = c.live ? 'A builder works it now.' : c.held ? 'Someone is on it now.' : !host.order || !p.steer ? '' : ahead ? `Press to start from the top: ${plural(ahead, 'part')} ${ahead === 1 ? 'runs' : 'run'} before it.` : 'Press to start it: it is first in line.';
+    const does = c.live ? 'A builder works it now.' : c.held ? 'Someone is on it now.' : !host.start || !p.steer ? '' : ahead ? `Press to start from the top: ${plural(ahead, 'part')} ${ahead === 1 ? 'runs' : 'run'} before it.` : 'Press to start it: it is first in line.';
     stop.title = `${c.key} ${c.short ?? c.title}\n${mark.word}${does ? `\n${does}` : ''}`;
     stop.setAttribute('aria-label', `${c.key} ${c.short ?? c.title}, ${mark.word.toLowerCase()}`);
-    stop.disabled = !at(c) && (!host.order || !p.steer);
-    stop.addEventListener('click', () => (at(c) ? host.toggle(s.key) : host.order?.(p.id, s.key, c.key)));
+    stop.disabled = !at(c) && (!host.start || !p.steer);
+    stop.addEventListener('click', () => (at(c) ? host.toggle(s.key) : host.start?.(p.id, s.key, c.key)));
     if (stops.children.length) link();
     stops.appendChild(stop);
   });

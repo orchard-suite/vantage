@@ -1,13 +1,13 @@
 /**
- * What is left of a run's order (VAN-3131): the whole of what a person
+ * What is left of a run's handout (VAN-3131): the whole of what a person
  * handed one agent session, and whose turn each open piece is. A run
- * works its order to the end; it stops only where the turn is a
+ * works its handout to the end; it stops only where the turn is a
  * person's (VAN-3129). The plugin's Stop hook reads this and sends the
  * session back to work while any piece is still the agent's. A run a
  * Start opened was handed the item it was started on.
  *
- * The items of the order the run works are the seed, then the order's
- * items (or its query's); the run takes them in their program's lineup. A parent brings its
+ * The items the handout started for the run are the seed (VAN-3211), then
+ * the items it names (or its query's); the run takes them in their program's lineup. A parent brings its
  * open parts, and an item brings the open items it waits on, so handing
  * out an outcome hands out the work under it and the work it needs. A
  * part or a wait that answers to another owner stays out: it is that
@@ -26,15 +26,14 @@ import { criteriaOf } from './criteria.ts';
 import { bodyOf } from './read.ts';
 import type { ItemState, Owner } from './state.ts';
 import { turnOf, type Turn } from './turn.ts';
-import { runOrder } from './run-order.ts';
+import { runWork } from './go-handout.ts';
 import { inOneOrder, placesIn, streamKinds, type Place } from './next.ts';
-import { ORDER_ITEMS } from './order-items.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
-/** The most items one order's closure reads: its seed with the parts and waits it brings. */
+/** The most items one handout's closure reads: its seed with the parts and waits it brings. */
 export const LEFT_MAX = 60;
 
-/** An open piece of the order, with why it stands where it does. */
+/** An open piece of the handout, with why it stands where it does. */
 export interface LeftItem {
   readonly key: string;
   readonly title: string;
@@ -43,11 +42,11 @@ export interface LeftItem {
 }
 
 export interface Left {
-  /** What the run was handed, by name or in its words; absent when the run has no order. */
+  /** What the run was handed, by name or in its words; absent when the run was handed nothing. */
   readonly handout?: string;
   /** Open pieces whose turn is this run's: build them, one after another. */
   readonly next: readonly LeftItem[];
-  /** Open pieces that wait on other pieces of the same order: they come after. */
+  /** Open pieces that wait on other pieces of the same handout: they come after. */
   readonly after: readonly LeftItem[];
   /** Open pieces whose turn is a person's, or another run's: the run names them to its person. */
   readonly person: readonly LeftItem[];
@@ -67,16 +66,12 @@ interface Piece {
   readonly elsewhere?: string;
 }
 
-/** Whether a part or a wait joins the order: it answers to nobody, or to the person who handed the work out. */
+/** Whether a part or a wait joins the handout: it answers to nobody, or to the person who handed the work out. */
 const theirs = (owner: Owner | null, by: string): boolean => !owner || (owner.kind === 'user' && owner.id === by);
 
-/** The seed keys: the items of the order the run works (VAN-3172 point 2), then the items the order names, then its query's. */
+/** The seed keys: the items the handout started for the run (VAN-3172 point 2), then the items it names, then its query's. */
 async function seedOf(ctx: AppContext, p: Principal, run: string, h: HandOut): Promise<string[]> {
-  const order = await runOrder(ctx.dbRead, p.orgId, run, h);
-  const goals = order
-    ? (await ctx.dbRead.query<{ key: string }>(`select t.key from items o join ${ORDER_ITEMS} l on l.order_id = o.id join items t on t.id = l.item_id where o.org_id = $1 and o.key = $2 order by l.ord, l.rank collate "C", t.key`, [p.orgId, order])).map((r) => r.key)
-    : [];
-  const keys = [...goals, ...(h.items ?? [])];
+  const keys = [...(await runWork(ctx.dbRead, p.orgId, run)), ...(h.items ?? [])];
   if (h.query) keys.push(...(await runQuery(ctx, p, h.query, { limit: LEFT_MAX })).rows.map((r) => r.key));
   return [...new Set(keys)];
 }
@@ -92,7 +87,7 @@ async function startedOn(ctx: AppContext, p: Principal, run: string): Promise<Ha
   return s && { words: 'Work this item to done.', name: `Start on ${s.key}`, items: [s.key], by: p.userId, at: s.at.toISOString() };
 }
 
-/** What is left of a run's order, read as the run's own person. */
+/** What is left of a run's handout, read as the run's own person. */
 export async function leftOf(ctx: AppContext, p: Principal, run: string): Promise<Left> {
   const row = await maybe<{ handout: HandOut | null; user_id: string | null }>(ctx.dbRead, 'select handout, user_id from runs where org_id = $1 and id = $2', [p.orgId, run]);
   if (!row || row.user_id !== p.userId) return NONE;
