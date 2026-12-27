@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.4](https://github.com/orchard-suite/vantage/compare/v11.1.3...v11.1.4) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** keep a split's pieces in the plan ([87f9c29](https://github.com/orchard-suite/vantage/commit/87f9c29fa839b8dd46b616c4f63e82901043ffa1))
+
 ## [11.1.3](https://github.com/orchard-suite/vantage/compare/v11.1.2...v11.1.3) (2026-12-27)
 
 ### Bug Fixes
