@@ -2,7 +2,8 @@
 export const AGENTS_CSS = `
 .fl-page{display:flex;flex-direction:column;gap:20px;min-width:0}
 .fl-floor{gap:0}
-.bt-today{flex:none;height:44vh;min-height:220px;border-bottom:1px solid var(--line)}
+.bt-today{flex:none;height:auto}
+.bt-today .fl-body,.bt-today .dy-box,.bt-today .dy{flex:none}
 .bt-today .fl-bar{padding:6px 16px}
 .bt-today .fl-line{font-size:var(--fs-m);font-weight:590}
 .bt-h{margin-right:10px;font-weight:650}
