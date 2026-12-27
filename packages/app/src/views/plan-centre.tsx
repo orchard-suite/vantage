@@ -535,7 +535,7 @@ export function SprintPage({ view }: { readonly view: ViewOf<'plan'> }) {
   const { busy, told, run, hush } = useRuns();
   return (
     <div className="oz one fills">
-      <div className="work">
+      <div className="oz-work">
         <PlanCentre m={view} run={run} busy={busy} open={(key) => navigate(`/orchestrate?tab=plans${key ? `&at=${encodeURIComponent(key)}` : ''}`)} />
       </div>
       <Toast told={told} hush={hush} run={run} />

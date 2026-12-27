@@ -124,7 +124,7 @@ export function MapTab() {
   const laneName = lane ? n.lane.get(lane) : undefined;
   const epicName = p.in ? (p.in.startsWith('loose:') ? 'In no epic' : (n.epic.get(p.in) ?? p.in)) : undefined;
   return (
-    <div className="work wkb all">
+    <div className="oz-work wkb all">
       <div className="fbar">
         {laneName || epicName ? (
           <nav className="crumb" aria-label="Where the map is">

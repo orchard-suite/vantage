@@ -30,7 +30,7 @@ export function PlansTab() {
     // On a phone the list and the plan take turns: the list first, and a press opens the plan.
     <div className={`oz-two${u.searchParams.has('at') ? ' in' : ''}`}>
       <List />
-      <div className="work">
+      <div className="oz-work">
         {p.at === NOW ? (
           <NowTab />
         ) : p.plan ? (

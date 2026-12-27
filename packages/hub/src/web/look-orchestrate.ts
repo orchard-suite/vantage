@@ -65,7 +65,7 @@ export const ORCHESTRATE_CSS = `
 .oz-mine:is(:hover,:focus-within) .sl b i{visibility:hidden}
 .oz .bar{height:4px;border-radius:var(--r-2xs);background:var(--line2);margin-top:7px;display:flex;overflow:hidden;gap:1px}
 .oz .bar i{display:block;height:100%}
-.oz .work{overflow:auto;min-width:0;position:relative}
+.oz .oz-work{overflow:auto;min-width:0;position:relative}
 .oz .ph{padding:18px var(--gap) 14px;display:grid;gap:8px}
 .oz .ph .r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .oz .ph h2{font:400 30px/1.1 var(--display);letter-spacing:0;margin:0;flex:1 1 300px;overflow-wrap:anywhere}
@@ -207,8 +207,8 @@ export const ORCHESTRATE_CSS = `
 .oz-body.t-work,.oz-two{display:block}
 .oz .side{display:none;border:0}
 .oz-two:not(.in) .side{display:flex}
-.oz-two:not(.in) .work{display:none}
-.oz .work{position:static;overflow:visible}
+.oz-two:not(.in) .oz-work{display:none}
+.oz .oz-work{position:static;overflow:visible}
 .oz .ph{padding:14px 16px}
 .oz .ph h2,.oz-title{flex-basis:100%;font-size:26px}
 .oz-title input{font-size:26px}

@@ -144,7 +144,7 @@ export function WorkTab() {
       <aside className="side">
         <Views />
       </aside>
-      <div className="work wkb">
+      <div className="oz-work wkb">
         <div className="fbar">
           <span className="mb">
             <Drop label="Views" className="btn s">
