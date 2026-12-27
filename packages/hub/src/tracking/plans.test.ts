@@ -23,6 +23,7 @@ import { buildersAtWork } from './fuse.ts';
 import { link } from './link-write.ts';
 import { abort } from './abort.ts';
 import { startItem } from './start.ts';
+import { readDesk } from '../desk/read.ts';
 import { planPageOf } from '../web/plan-page.ts';
 import { planLines } from '../web/orchestrate-plans.ts';
 import { runAction } from '../mcp/item-tools.ts';
@@ -71,6 +72,11 @@ describe('a plan', () => {
     const card = (await itemThing(w.t.ctx, w.p, w.three)).text;
     expect(card).toContain(`plan: ${w.plan}\n`);
     expect(card).toContain(`planned: 3 of 3 in ${w.plan} (Sprint 1), draft`);
+    // A draft with no start day is no ask on its owner's Inbox; one whose day came is.
+    const asked = async (): Promise<boolean> => (await readDesk(w.t.ctx, w.p, (s) => s)).desk.rows.some((r) => r.key === w.plan);
+    expect(await asked()).toBe(false);
+    await put(w.t.ctx, w.p, { item: w.plan, labels: { start: dayOf() } }, 'day1');
+    expect(await asked()).toBe(true);
     const backlog = async (): Promise<string[]> => (await runQuery(w.t.ctx, w.p, `kind: ${w.tasks} plan: none`)).rows.map((r) => r.key).sort();
     expect(await backlog()).toEqual([w.four]);
     expect((await runQuery(w.t.ctx, w.p, `kind: ${w.tasks} plan: * columns: plan sort: key`)).rows.map((r) => r.columns?.['plan'])).toEqual([w.plan, w.plan, w.plan]);
