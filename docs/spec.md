@@ -5298,8 +5298,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   answers the work of the running plans, and a write that sets it is
   refused with the way to plan the work. The labels from before moved
   once (`tracking/horizon-move.ts`, from the check's net): work marked
-  now joined a draft plan named Now owned by its space's owner, which
-  started nothing; next took priority high where it had none; later
+  now joined a draft plan named for its space (Work marked now in Shop),
+  owned by the space's owner, which started nothing; next took priority high where it had none; later
   kept its place. An end before a start is
   refused. A parent's span is worked out from its parts and never stored.
   A milestone is a dated item that items of any kind link toward; it ships

@@ -10121,8 +10121,8 @@ document.
   - An epic is `now` while any of its open work is in a running plan,
     `next` while any is in a draft, and `later` otherwise.
   - Work marked `now` before the horizon was worked out joined a draft
-    plan named Now, owned by its space's owner, which runs only when a
-    person runs it. Work marked `next` took `priority: high` where it
+    plan named for its space (Work marked now in Shop), owned by the
+    space's owner, which runs only when a person runs it. Work marked `next` took `priority: high` where it
     had no priority. Work marked `later` kept its place.
 - The timeline draws an item with a start and an end as a bar, a parent
   as a bar over its parts' span, an item with one date as a point, and
