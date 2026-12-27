@@ -64,7 +64,7 @@ function face(lens: Lens, sum: WorkSum, n: Names, p: OrchestratePage, today: str
   const plans = Object.keys(sum.plans).filter((k) => n.plan[k]);
   const by = plans.flatMap((k) => p.work?.plans[k]?.by ?? []).sort().pop();
   const all = plans.reduce((t, k) => t + sum.plans[k]!, 0) === sum.open;
-  const late = by !== undefined && (daysSince(today, by) ?? 0) > 0;
+  const late = by !== undefined && by < today;
   return { tone: !plans.length ? 'none' : late ? 'bad' : all ? 'calm' : 'watch', says: !plans.length ? 'in no plan' : by ? `${all ? '' : 'some '}by ${dayText(by, today)}` : all ? 'in a plan' : 'some in a plan' };
 }
 

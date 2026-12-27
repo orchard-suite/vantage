@@ -17,7 +17,7 @@ export const ORCHESTRATE_MAP_CSS = `
 .oz .otl{position:absolute;border-radius:var(--r-xs);user-select:none;-webkit-touch-callout:none;touch-action:manipulation;border:1px solid var(--bg);background:color-mix(in srgb,var(--tile) 70%,var(--sunken));padding:6px 8px;overflow:hidden;cursor:pointer;font-size:var(--fs-s);line-height:1.3}
 .oz .otl:hover{outline:1px solid var(--faint);outline-offset:-1px}
 .oz .otl:is(.on,:focus-visible){outline:2px solid var(--accent);outline-offset:-2px;z-index:3}
-.oz .otl .n{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink);text-align:left}
+.oz .otl .n{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink);text-align:left}
 .oz .otl small{display:block;font-size:var(--fs-xs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:color-mix(in srgb,var(--muted) 70%,var(--ink));margin-top:2px}
 .oz .otl .bar{position:absolute;left:0;right:0;bottom:0;margin:0;border-radius:0;background:transparent;height:3px}
 .oz .otl .ck{position:absolute;right:6px;top:4px;opacity:0;background:var(--raise)}

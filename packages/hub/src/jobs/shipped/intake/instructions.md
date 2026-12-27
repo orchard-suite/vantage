@@ -24,7 +24,8 @@ it at once.
    `came-from` the ticket (step 4) and file nothing.
 3. Otherwise file it as a request of this space, in the type whose
    base is `request` (`GET /kinds` names each type's `address`), with
-   `ref` set to its key. Write its title and body yourself, in plain
+   `ref` set to its key; the hub keeps its `asker` there as who asked
+   for it here. Write its title and body yourself, in plain
    words, from its text: what it asks for, then `## Why`, `## Done
    when`, and `## Not in this` where its text has them. Its Done when
    says what the request's says, in lines its builders prove here; a

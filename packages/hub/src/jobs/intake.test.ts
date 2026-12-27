@@ -58,6 +58,8 @@ describe('the intake trigger', () => {
 
     // One request answered by its ref, the other by a came-from link to its ticket: neither waits, and no pass hands it again.
     await put(s.t.ctx, s.p, { kind: 'REQ', ref: 'OPS-1', title: 'Show the sale price on the shop page' }, 'q1');
+    // The copy keeps who asked there, not who filed it here.
+    expect((await s.t.ctx.db.query<{ email: string }>("select u.email from items i join users u on u.id = i.asker_id where i.key = 'REQ-1'"))[0]?.email).toBe('lead@example.com');
     await put(s.t.ctx, s.p, { kind: 'REQ', title: 'Keep the price list in a cache' }, 'q2');
     await link(s.t.ctx, s.p, 'REQ-2', { rel: 'came-from', target: 'ticket:ops-hub#OPS-2' }, 'l1');
     expect(await waitingIn(s.t.ctx.db, s.p.orgId, s.wsId)).toEqual([]);

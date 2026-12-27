@@ -8217,7 +8217,9 @@ never fires a run (ORC-4007):
   connectors' `intake` reads them (VAN-3213), 30 seconds after the read
   that found it, and again a day later while none answers it. Its
   trigger names `requests` (each `connector` and `key`) and `read`, the
-  call that reads them with their text (guide#the-intake-job).
+  call that reads them with their text (guide#the-intake-job). A
+  request filed with one's key as its `ref` keeps who asked there as its
+  asker, so `asker:` finds a person's requests on either hub.
 - `{"on": "showcase"}`, for a space job: once for each done item in
   the space that is owed its showcase (`showcase: due`, VAN-3143),
   30 minutes after the last write on the item or a piece of it. One run

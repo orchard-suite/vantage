@@ -4594,7 +4594,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   pass fires each install on `{"on": "intake"}` once with up to ten
   requests it was not handed in the last day, keyed by the install, the
   requests, and the day; the run reads them at `GET /intake`, files each
-  as a request with `ref` set, and links it `came-from` the ticket. On the
+  as a request with `ref` set, and links it `came-from` the ticket. The
+  item's asker is who asked there, a pending person when this hub has
+  not met them (`tracking/intake-asker.ts`). On the
   hub that asked, the connector's `answers` query names the items there
   that came from requests here, by `ref` or `came-from` (the `came-from`
   query column renders a ticket as `connector#KEY`); at ingest each
