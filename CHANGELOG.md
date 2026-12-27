@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.41.2](https://github.com/orchard-suite/vantage/compare/v8.41.1...v8.41.2) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** hold eight connections for each core ([5e7f589](https://github.com/orchard-suite/vantage/commit/5e7f5894a2e96ab829960517ce0e02fe942b9f4b))
+* **vantage:** walk up to the lines from where the items stop ([7fd1d1a](https://github.com/orchard-suite/vantage/commit/7fd1d1a1d9dbed4900d0137011c28fe16f653ce1))
+
 ## [8.41.1](https://github.com/orchard-suite/vantage/compare/v8.41.0...v8.41.1) (2026-12-27)
 
 ### Bug Fixes
