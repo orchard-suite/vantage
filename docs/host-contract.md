@@ -83,6 +83,12 @@ sandbox of its own for each one. Its hello names no person, `"person": ""`,
 and it runs each conversation for the person its start or resume names. Only
 the hub's own runtime may hold a shared host's line.
 
+A shared host takes each conversation's commands in the order they come,
+so the hub sends a conversation's first message right behind its start or
+resume, and never waits a round trip for the open. The send waits for the
+open. When the open fails, the host refuses the send as `no-conversation`,
+after its refusal of the open.
+
 ## Commands
 
 Each command has `do`, an `id` of its own, and the `conversation`.

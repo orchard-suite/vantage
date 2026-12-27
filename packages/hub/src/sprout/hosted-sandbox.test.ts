@@ -11,6 +11,8 @@ import { hubPolicy } from '../hub-settings.ts';
 import { CODER, hostBench, ANA, BEN } from './hosted-bench.ts';
 import { forkPath, SPROUT_API, SPROUT_HOSTS_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
 import { append } from './store.ts';
+import { commandsUnsent } from './hosted.ts';
+import { SHARED_HOST, sharedLine } from './hosts.ts';
 import { until } from './testing.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
@@ -257,9 +259,40 @@ describe('a conversation on the shared host', () => {
     await s.h.say(BEN, c.id, 'And what did I ask you?');
     const resume = await s.next(c.id, 'resume');
     await s.up({ re: `hc_${resume.id}`, ok: false, why: 'no-session', says: 'The host does not hold that session.' });
+    // The message went right behind the resume, and the host refuses it in order: it goes again once the new session is open.
+    const behind = await s.next(c.id, 'send');
+    await s.up({ re: `hc_${behind.id}`, ok: false, why: 'no-conversation', says: 'That conversation is not open on this host.' });
     const again = (await s.take(c.id, 'start', 'ses_2')).command;
     expect(again.words).toContain('My dog is called Biscuit.');
     expect(again.words).toContain("## You\n\nWhat is my dog's name?");
     expect((await s.events(c.id)).flatMap((x) => (x.kind === 'sent' && x.fresh ? [x] : []))).toEqual([]);
+  });
+
+  test('a sandbox that does not open fails the message sent behind its start, never leaving it waiting', async () => {
+    const s = await sandbox();
+    const c = await s.chat(BEN);
+    await s.h.say(BEN, c.id, 'Count the till.');
+    const start = await s.next(c.id, 'start');
+    const behind = await s.next(c.id, 'send');
+    await s.up({ re: `hc_${start.id}`, ok: false, why: 'failed', says: 'Its sandbox did not open: no room.' });
+    await s.up({ re: `hc_${behind.id}`, ok: false, why: 'no-conversation', says: 'That conversation is not open on this host.' });
+    const shown = await s.h.when(c.id, (x) => x.some((y) => y.kind === 'turn.ended' && y.turn === behind.command.turn));
+    expect(shown.filter((y) => y.kind === 'turn.ended').map((y) => (y as { outcome: string }).outcome)).toEqual(['failed']);
+    expect((await s.waiting(c.id)).map((r) => r.command.do)).toEqual([]);
+  });
+  test("a command whose save ends after a later one's still goes down the line, never passed over", async () => {
+    const s = await sandbox();
+    const c = await s.chat(BEN);
+    const db = s.h.t.ctx.db;
+    const put = async (id?: number): Promise<number> =>
+      Number((await db.query<{ id: string }>(`insert into sprout_host_commands (${id === undefined ? '' : 'id, '}org_id, user_id, machine, conversation_id, command) ${id === undefined ? '' : 'overriding system value '}select ${id === undefined ? '' : `${id}, `}org_id, user_id, $2, id, '{"do":"stream"}' from sprout_conversations where id = $1 returning id`, [c.id, SHARED_HOST]))[0]!.id);
+    // A save takes its id when it writes the row, and shows the row only when it ends: a later save can end first.
+    const first = Number((await db.query<{ id: string }>("select nextval(pg_get_serial_sequence('sprout_host_commands', 'id')) as id"))[0]!.id);
+    const later = await put();
+    const sent = new Set<number>();
+    const line = sharedLine(s.h.orgId);
+    expect((await commandsUnsent(db, line, sent)).map((r) => r.row)).toEqual([later]);
+    await put(first);
+    expect((await commandsUnsent(db, line, sent)).map((r) => r.row)).toEqual([first]);
   });
 });
