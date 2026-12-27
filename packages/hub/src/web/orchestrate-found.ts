@@ -17,6 +17,7 @@ import type { Readiness } from '../tracking/facts.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { dayOf } from '../day.ts';
 import { itemHref } from './item-href.ts';
+import { leavesAside } from './orchestrate-filter.ts';
 import type { OrchestrateWork, WorkRow, WorkState } from './orchestrate-work-model.ts';
 
 /** The most rows read apart for one filter. */
@@ -55,14 +56,14 @@ export async function foundBy(ctx: AppContext, p: Principal, f: Find): Promise<O
   }
 }
 
-/** How much a saved view finds in some spaces: nothing for one that no longer reads. */
+/** How much a saved view finds in some spaces, as its list counts it: nothing for one that no longer reads. */
 export async function countOf(ctx: AppContext, p: Principal, spaces: readonly string[], query: string): Promise<number | undefined> {
   try {
     const reach = await reachOf(ctx, p);
     const { find, parsed } = await compileQuery(ctx, p, reach, query);
     const { sort: _sort, limit: _limit, offset: _offset, countBy: _count, after: _after, ...q } = find;
     const { where, params } = await itemWhere(ctx, p, { workspaces: [...spaces], not: [{ not: [q] }] }, reach);
-    const [r] = await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where ${where.join(' and ')}${workOnly(parsed)}`, params);
+    const [r] = await ctx.dbRead.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where ${where.join(' and ')}${workOnly(parsed)}${leavesAside(parsed) ? ` and ${READINESS_SQL} <> 'aside'` : ''}`, params);
     return r?.n ?? 0;
   } catch {
     return undefined;
