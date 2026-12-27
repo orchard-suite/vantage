@@ -19,6 +19,12 @@ const Html = ({ html, className, as: Tag = 'div' }: { readonly html: string; rea
 /** The word a card leads with, by what it does to the plan. */
 const VERB: Readonly<Record<ProposalCard['kind'], string>> = { new: 'New item', field: 'Change', drop: 'Drop', link: 'Link', order: 'Move', done: 'Done' };
 
+/** The changes that can no longer be made, which approving leaves out, each with its reason's first fact, so the line fits a phone. */
+export function LeftOut({ why }: { readonly why: readonly string[] }) {
+  const facts = [...new Set(why.map((w) => w.split(/, which is closed|; /)[0]!))];
+  return <Alert tone="info" closable={false}>{`${why.length} left out: ${facts.join(', ')}.`}</Alert>;
+}
+
 function Card({ c, tick, on, set }: { readonly c: ProposalCard; readonly tick: boolean; readonly on: boolean; readonly set: (on: boolean) => void }) {
   const fresh = c.kind === 'new' && !c.key;
   return (
@@ -71,7 +77,8 @@ export function ProposalCards({ p, off, set }: { readonly p: P; readonly off: Re
           Rests on <Html as="span" html={p.evidence.html} />
         </p>
       ) : null}
-      {p.view.stale.length ? <Alert tone="bad" closable={false}>{`Changed since: ${p.view.stale.join(', ')}. This cannot be accepted. Propose it again.`}</Alert> : null}
+      {p.view.stale.length ? <Alert tone="warn" closable={false}>{`${p.view.stale.join(', ')} changed since this was proposed. Each change below reads against the roadmap as it is now.`}</Alert> : null}
+      {p.view.gone.length && p.cards.length ? <LeftOut why={p.view.gone.map((g) => g.why)} /> : null}
       {p.cards.length ? (
         <div className="ip-cards">
           {p.cards.map((c) => (

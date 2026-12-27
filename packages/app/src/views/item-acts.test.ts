@@ -26,7 +26,7 @@ const planned: Part = { state: { text: 'Planned', yours: true, says: 'Filed by y
 const tone = (t: string) => (b: CardBtn): boolean => 'tone' in b && b.tone === t;
 /** The reader's own Start run of the item with Sprout, where its conversation stands. */
 const started = (state: 'working' | 'waiting' | 'done'): Part => ({ sprout: { button: 'Continue in Sprout', lead: false, open: { id: 'cnv_1', state, works: 'start', ended: '2026-12-20T22:10:00Z' } } });
-const proposal: NonNullable<ItemFacts['proposal']> = { view: { reason: 'Prices moved.', evidence: [], changes: [], cards: [], stale: [], lenses: [] }, open: true, ask: 'Where do these changes go?', cards: [] };
+const proposal: NonNullable<ItemFacts['proposal']> = { view: { reason: 'Prices moved.', evidence: [], changes: [], cards: [], gone: [], stale: [], lenses: [] }, open: true, ask: 'Where do these changes go?', cards: [] };
 
 /** Every part that has a say in what the card offers, each with the ways it can stand. */
 const PARTS: readonly (readonly Part[])[] = [

@@ -6,6 +6,7 @@
  * what proves it.
  */
 import { Alert } from '../kit/alert.tsx';
+import { LeftOut } from './item-proposal.tsx';
 import { Fragment, type ReactNode } from 'react';
 import type { ChangeCard, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { SureMeter } from './conflict.tsx';
@@ -261,17 +262,20 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
           {s.stale.length ? (
             <Alert tone="warn">{`${s.stale.join(', ')} changed since this was proposed. Each change below reads against the roadmap as it is now, so approve it as it reads, or send it back.`}</Alert>
           ) : null}
-          <section className="sg-board">
-            <header>
-              <b>{s.item.key.slice(0, s.item.key.lastIndexOf('-'))} roadmap</b>
-              <span>{`${s.cards.length} change${s.cards.length === 1 ? '' : 's'}${tick ? ', tick the ones to keep' : ''}`}</span>
-            </header>
-            <div className="sg-changes">
-              {s.cards.map((c) => (
-                <Change key={c.id} c={c} tick={tick} on={ticks.on.has(c.id)} onTick={(on) => ticks.set(c.id, on)} />
-              ))}
-            </div>
-          </section>
+          {s.gone.length ? <LeftOut why={s.gone} /> : null}
+          {s.cards.length ? (
+            <section className="sg-board">
+              <header>
+                <b>{s.item.key.slice(0, s.item.key.lastIndexOf('-'))} roadmap</b>
+                <span>{`${s.cards.length} change${s.cards.length === 1 ? '' : 's'}${tick ? ', tick the ones to keep' : ''}`}</span>
+              </header>
+              <div className="sg-changes">
+                {s.cards.map((c) => (
+                  <Change key={c.id} c={c} tick={tick} on={ticks.on.has(c.id)} onTick={(on) => ticks.set(c.id, on)} />
+                ))}
+              </div>
+            </section>
+          ) : null}
           {s.reason ? (
             <section className="sg-why">
               <h3>Why it asks</h3>

@@ -5100,7 +5100,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   other closes with a `duplicates` link. A closing move where the
   lifecycle has no parked state from an approved one goes back to be
   shaped first. Reshaped approved work is approved again. A proposal
-  carries each as a change (VAN-3028).
+  carries each as a change (VAN-3028). Each change is read against the
+  plan by itself: one whose work has closed is left out, and a proposal
+  with nothing left to accept is withdrawn by the hub, so no Inbox asks a
+  person to approve nothing (VAN-3177).
 - **Start and due days.** Every item may carry `start`, the day work on
   it may begin, and `due`, the day it is owed (VAN-3140): every kind has
   both, laid over its own labels, and one write sets them. A due day

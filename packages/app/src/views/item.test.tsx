@@ -82,7 +82,7 @@ describe("an item's sections", () => {
   test('a proposal accepts only the changes left ticked, on its move card', async () => {
     const sent = wire();
     const cards = [{ id: 'c1', kind: 'field' as const, key: 'SW-1', title: 'Cache prices', field: 'horizon', from: 'now', to: 'next' }, { id: 'c2', kind: 'new' as const, title: 'Warm the cache', where: 'Shop work' }];
-    const view = { reason: 'The cache slipped.', evidence: [], stale: [], changes: [{ id: 'c1', line: 'SW-1 horizon: now → next' }, { id: 'c2', line: 'new item' }], cards, lenses: [{ name: 'milestones', lines: ['M-1 on track → at risk'] }] };
+    const view = { reason: 'The cache slipped.', evidence: [], gone: [], stale: [], changes: [{ id: 'c1', line: 'SW-1 horizon: now → next' }, { id: 'c2', line: 'new item' }], cards, lenses: [{ name: 'milestones', lines: ['M-1 on track → at risk'] }] };
     const moves = [{ to: 'accepted', label: 'Accept, to Accepted', button: 'Accept', note: 'none' as const, way: 'on' as const }];
     const { container } = drawWith(item({ state: { ...item().state, moves }, proposal: { view, open: true, ask: 'Make these 2 changes to the plan?', cards } }));
     expect([...container.querySelectorAll('.ic-move button')].filter((b) => b.textContent === 'Accept')).toHaveLength(0);

@@ -178,46 +178,78 @@ export function reportMove(def: KindDef, item: Pick<ItemState, 'state' | 'key'>)
 /** Resolves each change as the caller sees the plan; a change that names what is not there, or a value its kind refuses, is refused. */
 export async function resolveProposal(ctx: AppContext, p: Principal, block: Block): Promise<Resolved[]> {
   const out: Resolved[] = [];
-  for (const c of block.changes) {
-    const fail = (why: string): never => {
-      throw badRequest(`change ${c.id}: ${why}`);
-    };
-    if (c.do === 'create') {
-      const kind = (await kindNamed(ctx.db, p.orgId, c.kind)) ?? fail(`no kind ${c.kind}`);
-      if (c.parent && isPlan(kind.definition)) fail('a plan is part of nothing');
-      checkLabels(kind.definition, c.labels ?? {});
-      if (c.parent) await findItem(ctx, p, c.parent);
-      out.push({ change: c, kind });
-      continue;
-    }
-    if (isSetup(c)) {
-      out.push({ change: c, setup: await resolveSetup(ctx, p, c) });
-      continue;
-    }
-    const target = await findItem(ctx, p, c.item).catch((err: unknown) => (err instanceof HttpError ? fail(err.message) : Promise.reject(err)));
-    const def = target.kind.definition;
-    // The value as the kind keeps it, such as an old size word on the scale's band (VAN-3174).
-    if (c.do === 'label') {
-      const to = checkLabels(def, { [c.label]: c.to })[c.label] ?? null;
-      out.push({ change: { ...c, to }, target });
-      continue;
-    }
-    if (c.do === 'horizon' && !horizonOf(def)) fail(`${target.item.key}'s kind has no horizon`);
-    if (c.do === 'horizon') checkLabels(def, { horizon: c.to });
-    const act = reshapeOf(c);
-    if (act) out.push({ change: c, target, reshape: await planReshape(ctx, p, target, act).catch((err: unknown) => (err instanceof HttpError ? fail(err.message) : Promise.reject(err))) });
-    else if (c.do === 'link') out.push({ change: c, target, linked: c.remove ? await heldLink(ctx, p, target, c.rel as LinkRel, c.target) : await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) });
-    else if (c.do === 'plan') out.push({ change: c, target, planning: await planningOf(ctx, p, block, c, target).catch((err: unknown) => (err instanceof HttpError ? fail(err.message) : Promise.reject(err))) });
-    else if (c.do === 'drop') out.push({ change: c, target, to: dropMove(def, target.item), ground: await groundOf(ctx, target.item) });
-    else if (c.do === 'report') {
-      if (target.item.class === 'done') fail(`${target.item.key} is already done`);
-      const proofs: string[] = [];
-      for (const t of c.proof) proofs.push(await reportProof(ctx, p, target, t).catch((err: unknown) => (err instanceof HttpError ? fail(`proof ${t}: ${err.message}`) : Promise.reject(err))));
-      out.push({ change: c, target, to: reportMove(def, target.item), proofs, ground: await groundOf(ctx, target.item) });
-    }
-    else out.push({ change: c, target });
-  }
+  for (const c of block.changes) out.push(await resolveChange(ctx, p, block, c));
   return out;
+}
+
+/** A change that cannot be made on the plan now, and why, in words with no change id. */
+export interface Gone {
+  readonly id: string;
+  readonly why: string;
+  /** The plan does not say it is over: the caller may not see what it names, or it changes a space's setup. */
+  readonly unsure?: true;
+}
+
+/** A proposal read one change at a time: those that can still be made, and those that cannot. */
+export interface Reading {
+  readonly resolved: readonly Resolved[];
+  readonly gone: readonly Gone[];
+}
+
+/** Reads each change by itself, so one whose work has closed never takes the rest with it. A fault of the hub is no reading, and is thrown. */
+export async function readChanges(ctx: AppContext, p: Principal, block: Block): Promise<Reading> {
+  const resolved: Resolved[] = [];
+  const gone: Gone[] = [];
+  for (const c of block.changes) {
+    try {
+      resolved.push(await resolveChange(ctx, p, block, c));
+    } catch (err) {
+      if (!(err instanceof HttpError) || err.status >= 500) throw err;
+      const from = err.cause instanceof HttpError ? err.cause : err;
+      const unsure = isSetup(c) || from.status === 403 || from.status === 404;
+      gone.push({ id: c.id, why: err.message.replace(`change ${c.id}: `, ''), ...(unsure ? { unsure: true as const } : {}) });
+    }
+  }
+  return { resolved, gone };
+}
+
+/** Whether a change says when or in what order its item is worked, which closed work no longer has. */
+const plansWork = (c: Change): boolean => c.do === 'horizon' || c.do === 'order' || (c.do === 'plan' && c.plan !== null && c.plan.trim().toLowerCase() !== 'none') || (c.do === 'link' && c.rel === 'waits-on' && !c.remove);
+
+/** One change of a proposal, resolved against the plan now. */
+async function resolveChange(ctx: AppContext, p: Principal, block: Block, c: Change): Promise<Resolved> {
+  const refused = (why: string, cause?: HttpError): HttpError => Object.assign(badRequest(`change ${c.id}: ${why}`), cause ? { cause } : {});
+  const named = (err: unknown): Promise<never> => Promise.reject(err instanceof HttpError ? refused(err.message, err) : err);
+  if (c.do === 'create') {
+    const kind = await kindNamed(ctx.db, p.orgId, c.kind);
+    if (!kind) throw refused(`no kind ${c.kind}`);
+    if (c.parent && isPlan(kind.definition)) throw refused('a plan is part of nothing');
+    checkLabels(kind.definition, c.labels ?? {});
+    if (c.parent) await findItem(ctx, p, c.parent);
+    return { change: c, kind };
+  }
+  if (isSetup(c)) return { change: c, setup: await resolveSetup(ctx, p, c) };
+  const target = await findItem(ctx, p, c.item).catch(named);
+  const def = target.kind.definition;
+  // The value as the kind keeps it, such as an old size word on the scale's band (VAN-3174).
+  if (c.do === 'label') return { change: { ...c, to: checkLabels(def, { [c.label]: c.to })[c.label] ?? null }, target };
+  if (plansWork(c) && (target.item.class === 'done' || target.item.class === 'parked')) throw refused(`${target.item.key} is ${target.item.state}, which is closed; only open work is planned`);
+  if (c.do === 'horizon') {
+    if (!horizonOf(def)) throw refused(`${target.item.key}'s kind has no horizon`);
+    checkLabels(def, { horizon: c.to });
+  }
+  const act = reshapeOf(c);
+  if (act) return { change: c, target, reshape: await planReshape(ctx, p, target, act).catch(named) };
+  if (c.do === 'link') return { change: c, target, linked: c.remove ? await heldLink(ctx, p, target, c.rel as LinkRel, c.target) : await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) };
+  if (c.do === 'plan') return { change: c, target, planning: await planningOf(ctx, p, block, c, target).catch(named) };
+  if (c.do === 'drop') return { change: c, target, to: dropMove(def, target.item), ground: await groundOf(ctx, target.item) };
+  if (c.do === 'report') {
+    if (target.item.class === 'done') throw refused(`${target.item.key} is already done`);
+    const proofs: string[] = [];
+    for (const t of c.proof) proofs.push(await reportProof(ctx, p, target, t).catch((err: unknown) => Promise.reject(err instanceof HttpError ? refused(`proof ${t}: ${err.message}`, err) : err)));
+    return { change: c, target, to: reportMove(def, target.item), proofs, ground: await groundOf(ctx, target.item) };
+  }
+  return { change: c, target };
 }
 
 /** Where a plan change moves its item: out of the plan it is in, into a plan that is open, or one an earlier change of the proposal makes. */
@@ -374,29 +406,30 @@ export interface ProposalView {
   readonly changes: readonly { readonly id: string; readonly line: string }[];
   /** Each change drawn on what it changes, for a person (VAN-5017). */
   readonly cards: readonly ChangeCard[];
+  /** The changes that cannot be made any more, each with why; accepting leaves them out. */
+  readonly gone: readonly Gone[];
   /** The items where what a change reads moved since it was made; its owner accepts it as it reads now. */
   readonly stale: readonly string[];
   /** What each lens reads in it: the milestones before and after, and a forecast once one joins. */
   readonly lenses: readonly { readonly name: string; readonly lines: readonly string[] }[];
 }
 
-/** A proposal's diff, as the caller sees the plan; a body that no longer resolves says why in place of its changes. */
+/** A proposal's diff, as the caller sees the plan; each change that can no longer be made says why in place of its line. */
 export async function proposalView(ctx: AppContext, p: Principal, item: ItemState, body: string, lenses: readonly Lens[] = proposalLenses): Promise<ProposalView> {
   let block: Block;
-  let resolved: Resolved[];
   try {
     block = parseProposal(body);
-    resolved = await resolveProposal(ctx, p, block);
   } catch (err) {
-    return { reason: '', evidence: [], changes: [{ id: '-', line: `it does not resolve against the plan now: ${(err as Error).message}` }], cards: [], stale: [], lenses: [] };
+    return { reason: '', evidence: [], changes: [{ id: '-', line: `its changes do not read: ${(err as Error).message}` }], cards: [], gone: [], stale: [], lenses: [] };
   }
+  const { resolved, gone } = await readChanges(ctx, p, block);
   const stale = item.class === 'not-started' ? await staleKeys(ctx.db, await againstOf(ctx.db, item.id), resolved) : [];
   const read: { name: string; lines: string[] }[] = [];
   for (const l of lenses) {
     const lines = await l.read(ctx, resolved);
     if (lines.length) read.push({ name: l.name, lines });
   }
-  return { reason: block.reason, evidence: block.evidence, changes: resolved.map((r) => ({ id: r.change.id, line: changeLine(r) })), cards: resolved.map(changeCard), stale, lenses: read };
+  return { reason: block.reason, evidence: block.evidence, changes: [...resolved.map((r) => ({ id: r.change.id, line: changeLine(r) })), ...gone.map((g) => ({ id: g.id, line: `${g.id}  left out, it can no longer be made: ${g.why}` }))], cards: resolved.map(changeCard), gone, stale, lenses: read };
 }
 
 /** A proposal's diff as text, for an agent: its reason, each change, what the lenses read, and how to answer it. */
@@ -404,6 +437,7 @@ export function proposalText(key: string, v: ProposalView, open: boolean): strin
   const lines = [`${key} proposes ${v.changes.length} change${v.changes.length === 1 ? '' : 's'} to the plan as it stands now`, ...(v.reason ? [`reason: ${v.reason.split('\n')[0]}`] : []), ...(v.evidence.length ? [`evidence: ${v.evidence.join(', ')}`] : []), ...v.changes.map((c) => `  ${c.line}`)];
   for (const l of v.lenses) lines.push(`${l.name}:`, ...l.lines.map((x) => `  ${x}`));
   if (v.stale.length) lines.push(`stale: ${v.stale.join(', ')} moved since it was proposed; each change above reads against the plan now, and its owner accepts it as it reads, or declines it (VAN-3177)`);
+  else if (open && !v.cards.length) lines.push('nothing in it is left to accept, so it asks its owner nothing');
   else if (open) lines.push(`its owner answers: vantage_item {"actions":[{"item":"${key}","accept":true}]}, or "accept":["${v.changes[0]?.id ?? 'c1'}"] for some, or {"item":"${key}","move":"declined","note":"why"}`);
   return lines.join('\n');
 }

@@ -463,7 +463,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const entries = m.insight ? m.timeline.map((e) => ({ ...e, changes: e.changes.filter((x) => !AGENT_LABELS.has(x.field.toLowerCase())) })) : m.timeline;
   const moves = movesOf(m);
   const shaped = shapeOf(m, moves);
-  const proposal = c.proposal ? proposalModel(c.key, c.proposal, !!m.accepts && !c.proposal.stale.length, m.keys) : undefined;
+  const proposal = c.proposal ? proposalModel(c.key, c.proposal, !!m.accepts && c.proposal.cards.length > 0, m.keys) : undefined;
   const ask = myStep(m)?.ask;
   // The reader approves it when a move open to them takes it to a done state.
   const approves = m.moves.some((o) => m.lifecycle.states.find((x) => x.id === o.to)?.class === 'done');
