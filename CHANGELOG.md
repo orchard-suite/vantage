@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [9.0.0](https://github.com/orchard-suite/vantage/compare/v8.47.1...v9.0.0) (2026-12-27)
+
+### ⚠ BREAKING CHANGES
+
+* **vantage:** start work one way, with a go ([9ba946b](https://github.com/orchard-suite/vantage/commit/9ba946b8b86a764bf6bcfbd0a8737b6fa066b3e1))
+  * the order kind is gone. Start an item with vantage_item start (note keeps the words), or run its plan; the hub turns each open order into a go on its items.
+
+### Features
+
+* **vantage:** start work one way, with a go ([9ba946b](https://github.com/orchard-suite/vantage/commit/9ba946b8b86a764bf6bcfbd0a8737b6fa066b3e1))
+
 ## [8.47.1](https://github.com/orchard-suite/vantage/compare/v8.47.0...v8.47.1) (2026-12-27)
 
 ### Bug Fixes
