@@ -161,6 +161,6 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
   }
   // The run takes its pieces in their program's lineup, so a reorder on the Schedule changes what it takes next (VAN-5055).
   const ids = new Map(pieces.map((x) => [x.item.key, x.item.id]));
-  const places = next.length > 1 ? await placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId)) : new Map<string, Place>();
+  const places = next.length > 1 ? await placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId), [...ids.values()]) : new Map<string, Place>();
   return { handout: h.name ?? h.words, next: inOneOrder(next, (x) => places.get(ids.get(x.key)!)), after, person, more, mark: marks.sort().join(' ') };
 }

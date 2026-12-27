@@ -128,7 +128,7 @@ export async function goalsOf(ctx: AppContext, db: Db, order: Pick<ItemState, 'i
     [orderId, machine],
   );
   const defs = new Map<string, KindDef | undefined>();
-  const places = rows.length ? await placesIn(db, rows[0]!.org_id, await streamKinds(db, rows[0]!.org_id)) : new Map<string, Place>();
+  const places = rows.length ? await placesIn(db, rows[0]!.org_id, await streamKinds(db, rows[0]!.org_id), rows.map((r) => r.id)) : new Map<string, Place>();
   const stands = rows.length ? await standsOf(ctx, rows[0]!.org_id, person, rows.filter((r) => !closed(r)).map((r) => r.id)) : new Map<string, Stand[]>();
   const goals: Goal[] = [];
   for (const r of rows) {
