@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.42.2](https://github.com/orchard-suite/vantage/compare/v8.42.1...v8.42.2) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** weigh a chat by its sends, not frames ([c2735e4](https://github.com/orchard-suite/vantage/commit/c2735e4c7792b23d70ec6e44e26b48a626e7c520))
+* **vantage:** read gauges in every bench process ([2da21ee](https://github.com/orchard-suite/vantage/commit/2da21ee0c36093195159e4c26c0c2d4274a51d2e))
+
 ## [8.42.1](https://github.com/orchard-suite/vantage/compare/v8.42.0...v8.42.1) (2026-12-27)
 
 ### Bug Fixes
