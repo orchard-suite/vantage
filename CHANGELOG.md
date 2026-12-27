@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.38.1](https://github.com/orchard-suite/vantage/compare/v8.38.0...v8.38.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** read a person's snoozes once a page ([52cc890](https://github.com/orchard-suite/vantage/commit/52cc890da57d2d7889856c4e91f281fe0761c434))
+
 ## [8.38.0](https://github.com/orchard-suite/vantage/compare/v8.37.3...v8.38.0) (2026-12-27)
 
 ### Features
