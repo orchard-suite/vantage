@@ -42,7 +42,7 @@ async function waitingOn(db: Db, p: Principal, rows: readonly Ruled[]): Promise<
   return new Set(mine.filter((id) => !done.has(id)));
 }
 
-/** A proposed record that waits on a person, as My work lists it. */
+/** A proposed record that waits on a person, as their own work lists it. */
 export interface WaitingRecord {
   /** The record's id, as an item's decision link names it. */
   readonly id: string;

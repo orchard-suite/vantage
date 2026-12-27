@@ -8,7 +8,7 @@
  */
 import { WIDGET_KINDS, type WidgetKind } from './kinds.ts';
 
-/** The rail places that hold one thing whole (VAN-5059 point 1) and can be empty; Today is made of widgets, and Sprout's list says it itself. A home whose place shares a widget kind's name is keyed apart from it, so each keeps its own words. */
+/** The places that hold one thing whole (VAN-5059 point 1) and can be empty, `mine` the List of a person's own work on Orchestrate; Today is made of widgets, and Sprout's list says it itself. A home whose place shares a widget kind's name is keyed apart from it, so each keeps its own words. */
 export const HOMES = ['inbox', 'mine', 'goals-page', 'orchestrate', 'agents-page', 'library'] as const;
 export type Home = (typeof HOMES)[number];
 /** A home that took a widget kind's key would overwrite that kind's words; this fails the build first. */
@@ -75,7 +75,7 @@ export const HOME_EMPTY: Readonly<Record<Home, EmptyWords>> = {
   inbox: { what: 'Anything that waits on your answer or your yes: approvals, questions, and decisions.', start: 'When someone needs you, it lands here, and the Inbox shows how many.', act: ask('Ask Sprout what is next', 'What should I look at today?'), failed: again('Approvals from other systems') },
   mine: { what: 'The work you hold, from what is due now to what comes later.', start: 'Shows once someone hands you a task, or you write one.', act: ask('Write a task with Sprout', 'Help me write down my first task.'), failed: again('Your work') },
   'goals-page': { what: "Goals for the year, from the company's down to each team's, and how each is going.", start: 'Shows once you, or someone in your part of the company, sets a goal.', act: ask('Set a goal with Sprout', 'Help me set my first goal for this year.'), failed: again('Goals') },
-  orchestrate: { what: 'The bigger efforts under way, who works on each, and what is stuck.', start: 'Shows once you lead a program or hand work to an agent.', act: ask('Which programs run here?', 'Which programs run here, and who leads each one?'), failed: again('The work under way') },
+  orchestrate: { what: 'The bigger efforts under way, who works on each, and what is stuck.', start: 'Shows once you hold work, lead a program, or hand work to an agent.', act: ask('Which programs run here?', 'Which programs run here, and who leads each one?'), failed: again('The work under way') },
   'agents-page': { what: 'The agents that work for you, and what each one is doing now.', start: 'Shows once an agent works for you.', act: ask('What could an agent do?', 'What could an agent do for me here?'), failed: again('Your agents') },
   library: { what: 'Documents, slides, diagrams, and decisions your company keeps.', start: 'Make one with New document, or ask Sprout to write one.', act: ask('Write one with Sprout', 'Help me write a one-page summary.'), failed: again('The library') },
 };

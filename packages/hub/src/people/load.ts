@@ -1,6 +1,6 @@
 /**
  * A person's load (VAN-3088): the open work items they own and the pace
- * they finish them at. It is a fact the person reads on My work, whoever
+ * they finish them at. It is a fact the person reads in their own work, whoever
  * may read numbers about people reads in analytics (VAN-3094), and the
  * catalog carries on the person for their manager; never an insight. Open counts every work item in a workspace in
  * service, a mirrored one too. Pace counts each item on the day it finished,

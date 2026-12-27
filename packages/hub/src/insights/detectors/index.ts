@@ -30,7 +30,7 @@ export const DETECTORS: readonly Detector[] = [ticketHold, runTrouble, spendRise
  * leaves nothing in anyone's inbox.
  */
 export const RETIRED: Readonly<Record<string, string>> = {
-  'owner-load': "A person's load is a fact shown to them on My work, to those who may read numbers about people in analytics (VAN-3094), and to their manager in the catalog, never an insight (VAN-3088).",
+  'owner-load': "A person's load is a fact shown to them in their own work (`@me`), to those who may read numbers about people in analytics (VAN-3094), and to their manager in the catalog, never an insight (VAN-3088).",
   'shipped-open': "Shipped work with lines still open sits in its owner's agents' queue, and the hub keeps its books from commits (VAN-3193, VAN-3195).",
   'no-outcome': 'Where an item is filed is the pick of the agent or the hub that files it, and a flat item is allowed when no epic fits (VAN-3186); the write that files one names the epics to pick from (VAN-3195).',
   'big-unsplit': 'The write that sizes an item XL with no parts tells its writer to split it (VAN-3195).',

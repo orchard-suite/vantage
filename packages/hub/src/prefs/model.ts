@@ -64,8 +64,8 @@ export const PREFS = {
   'look.density': { schema: z.enum(['comfortable', 'compact']), fallback: 'comfortable' },
   /** How wide a page of text grows on a large screen: a comfortable column, a wider one, or the whole page. */
   'look.read': { schema: z.enum(['comfortable', 'wide', 'full']), fallback: 'comfortable' },
-  /** What opening the hub shows (VAN-5044): Today, the Inbox, My work, or one program's space by slug (`space:<slug>`). */
-  'start.page': { schema: z.string().regex(/^(today|inbox|mine|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
+  /** What opening the hub shows (VAN-5044): Today, the Inbox, Orchestrate, or one program's space by slug (`space:<slug>`). */
+  'start.page': { schema: z.string().regex(/^(today|inbox|orchestrate|space:[a-z0-9][a-z0-9-]{0,62})$/), fallback: 'today' },
   /** Today's widgets the person hid, and the size they picked for each (prefs/today.ts, VAN-5058). */
   'today.widgets': { schema: TodayWidgetsSchema, fallback: { hidden: [], sizes: {}, shown: [] } },
   /** What each lane of Your day shows: mail and Teams in and out, real people only, and each other lane's kinds (day/lanes.ts, VAN-5056). Today, its full day, and the day an agent reads all follow it. */
@@ -79,13 +79,12 @@ export const PREFS = {
   /** How Orchestrate's map and its List group the open work, each its own. */
   'orchestrate.map': { schema: z.enum(WORK_GROUPS), fallback: 'program' },
   'orchestrate.list': { schema: z.enum(WORK_GROUPS), fallback: 'when' },
-  /** Inbox in the rail: shown, shown only while it holds something (its badge), or hidden. My work, Goals, and Orchestrate: shown once they apply to the person (VAN-5066 point 2), always, or never. Library, and Starred in the Spaces panel: shown or hidden. */
+  /** Inbox in the rail: shown, shown only while it holds something (its badge), or hidden. Orchestrate and Goals: shown once they apply to the person (VAN-5066 point 2), always, or never. Library, and Starred in the Spaces panel: shown or hidden. */
   'rail.inbox': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
   /** What the Inbox's badge counts (VAN-5044 point 3): the real asks alone, or the asks and the upkeep the hub noticed. */
   'badge.counts': { schema: z.enum(['asks', 'all']), fallback: 'asks' },
-  'rail.mine': { schema: QUIET, fallback: 'applies' },
-  'rail.goals': { schema: QUIET, fallback: 'applies' },
   'rail.orchestrate': { schema: QUIET, fallback: 'applies' },
+  'rail.goals': { schema: QUIET, fallback: 'applies' },
   'rail.library': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   'panel.starred': { schema: z.enum(['show', 'hide']), fallback: 'show' },
   /** How a time reads: relative (3h ago), month and day, year first, or day first. */

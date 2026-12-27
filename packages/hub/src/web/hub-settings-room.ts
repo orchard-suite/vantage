@@ -81,7 +81,7 @@ const grouped: readonly Choice[] = Object.entries(GROUP_WORD).map(([value, label
 
 /** The preferences an organization may set for everyone, in the order Preferences shows them. */
 const DEFAULTS: readonly (readonly [PrefName, string, readonly Choice[]])[] = [
-  ['start.page', 'What opening the hub shows', [{ value: 'today', label: 'Today' }, { value: 'inbox', label: 'Inbox' }, { value: 'mine', label: 'My work' }]],
+  ['start.page', 'What opening the hub shows', [{ value: 'today', label: 'Today' }, { value: 'inbox', label: 'Inbox' }, { value: 'orchestrate', label: 'Orchestrate' }]],
   ['inbox.view', 'How the Inbox shows', [{ value: 'inbox', label: 'The list beside the open card' }, { value: 'focus', label: 'The card alone' }, { value: 'list', label: 'The list alone' }]],
   ['badge.counts', "What the Inbox's badge counts", [{ value: 'asks', label: 'Asks alone' }, { value: 'all', label: 'Asks and upkeep' }]],
   ['orchestrate.map', "How Orchestrate's map groups work", grouped],
@@ -89,9 +89,8 @@ const DEFAULTS: readonly (readonly [PrefName, string, readonly Choice[]])[] = [
   ['look.density', 'How tall rows are', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]],
   ['look.read', 'How wide a page of text grows', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'wide', label: 'Wide' }, { value: 'full', label: 'Full' }]],
   ['rail.inbox', 'Inbox in the rail', badged],
-  ['rail.mine', 'My work in the rail', applies],
-  ['rail.goals', 'Goals in the rail', applies],
   ['rail.orchestrate', 'Orchestrate in the rail', applies],
+  ['rail.goals', 'Goals in the rail', applies],
   ['rail.library', 'Library in the rail', shown],
   ['panel.starred', 'Starred in the Spaces panel', shown],
   ['spaces.open', 'The Spaces panel', [{ value: true, label: 'Open' }, { value: false, label: 'Folded away' }]],

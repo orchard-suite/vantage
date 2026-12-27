@@ -2,7 +2,7 @@
  * What a page says, under its title, waits on its reader there (VAN-0014
  * point 10, VAN-5067): the first ask in a sentence a person back from a
  * month away reads at once, who asks it and on what, with the one act that
- * answers it; or, plainly, that nothing there waits on them. My work says
+ * answers it; or, plainly, that nothing there waits on them. The List says
  * it for everything the reader holds, a space's Overview for that space,
  * and a record for itself. Pure, so the hub and the app read one sentence.
  */
