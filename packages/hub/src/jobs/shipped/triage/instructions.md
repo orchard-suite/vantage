@@ -71,6 +71,10 @@ fires the job 5 minutes later. It acts as its template's own agent, in its insta
      in step 9. Its owner decides.
 7. Set its values with a `vantage_patch`, never a guess you cannot say
    why:
+   - **type**: a question wants an answer, a problem wants a fix, and a
+     change wants something new.
+   - **priority**: how much it matters to the people who asked, against
+     the open requests beside it.
    - **size**: small (one sitting), medium (a few), or large (needs
      splitting).
    - **scope**: the scope the work serves (`vantage_outline scopes`);
@@ -128,7 +132,7 @@ the run has:
 | Read a request | `vantage_read REQ-12` | `GET /text/read?address=REQ-12` |
 | Find a repeat | `vantage_find` with `in: shop/work/requests`, the list of the type its card names | `GET /items?query=kind%3A%20shop%2Frequests%20state%3A%20open`, compared by title |
 | Read the scopes | `vantage_outline scopes`, `vantage_read scopes/<id>` | `GET /text/read?address=scopes` |
-| Set its values | `vantage_item` with `labels` and `owner`; `vantage_patch` the card for scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"size": "small"}}` |
+| Set its values | `vantage_item` with `labels` and `owner`; `vantage_patch` the card for scope | `PUT /items` `{"item": "REQ-12", "owner": "...", "scope": "...", "labels": {"type": "problem", "priority": "high", "size": "small"}}` |
 | Move it on | `vantage_item` with `move` and `note` | `POST /items/REQ-12/move` `{"to": "triaged", "note": "..."}` |
 | Align it | `vantage_item` with `align` | `POST /items/REQ-12/align` `{"verdict": "fits", "brief": "..."}` |
 | Decline on a line | `vantage_item` with `align` and its `line`, then `move` | `POST /items/REQ-12/align` `{"verdict": "against", "brief": "...", "line": {"record": "SHOP-2001", "quote": "..."}}`, then `POST /items/REQ-12/move` `{"to": "declined", "note": "..."}` |

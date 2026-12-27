@@ -30,7 +30,7 @@ views:
       - { id: withdrawn, text: Withdrawn, class: parked, description: "Its asker no longer needs it" }
     moves:
       - { from: new, to: triaging, label: triage, who: [author, owner], job: triage }
-      - { from: triaging, to: triaged, label: triage, who: [job], needs: [owner, scope, label:size], job: triage }
+      - { from: triaging, to: triaged, label: triage, who: [job], needs: [owner, scope, label:size, label:type], job: triage }
       - { from: triaging, to: duplicate, label: duplicate, who: [job], needs: [link:duplicates], job: triage }
       - { from: triaging, to: new, label: hand back, who: [job], needs: [note], job: triage }
       - { from: triaging, to: declined, label: decline, who: [job], needs: [note, cited], job: triage }

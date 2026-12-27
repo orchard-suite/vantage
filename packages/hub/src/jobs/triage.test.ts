@@ -78,11 +78,14 @@ describe('the triage agent', () => {
     expect(bobs.status).toBe(409);
     expect(bobs.body['error']).toContain('is for job');
     const agent = await agentOf(s, triage.id);
-    const put = await agent('PUT', '/items', { item: 'REQ-1', scope: 'payments', labels: { size: 'small' } });
+    const put = await agent('PUT', '/items', { item: 'REQ-1', scope: 'payments', labels: { size: 'small', priority: 'high' } });
     expect(put.body['line']).toBe('saved REQ-1 (labels, scope)');
+    // It says what kind of ask it is before it leaves triage.
+    expect((await agent('POST', '/items/REQ-1/move', { to: 'triaged', note: 'No type yet.' })).status).toBe(409);
+    await agent('PUT', '/items', { item: 'REQ-1', labels: { type: 'change' } });
     const moved = await agent('POST', '/items/REQ-1/move', { to: 'triaged', note: 'One feed, read once a day; prices are the payments team\'s.' });
     expect(moved.status).toBe(200);
-    expect(await s.card('REQ-1')).toMatchObject({ state: 'triaged', labels: { size: 'small' } });
+    expect(await s.card('REQ-1')).toMatchObject({ state: 'triaged', labels: { size: 'small', type: 'change', priority: 'high' } });
   });
 
   test('the agent asks its asker and stops; the answer sends the request to it again, still in triaging (VAN-3137)', async () => {

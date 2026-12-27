@@ -6094,7 +6094,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   nothing of triage shows, and a person accepts, declines, marks a
   duplicate, or asks straight from new. Where one is, a request goes to
   it by itself or with one press of Triage, waits in `triaging` on the
-  agent alone, and the agent sets its scope, owner, and size, finds
+  agent alone, and the agent sets its type, priority, scope, owner, and size, finds
   duplicates, asks the asker, fits it to the roadmap, or hands it back
   with what it needs. A person sees only the decision, as one card with
   the agent's pick and analysis (VANR-391). Turning the install off or
