@@ -77,6 +77,8 @@ export interface Surface {
   readonly who: Who;
   /** The load ledger's routes (or `tool <name>`) that count this surface's loads; a route two surfaces name is split evenly between them, since the ledger cannot tell their calls apart. */
   readonly routes: readonly string[];
+  /** Routes a load makes the hub answer that never count its loads, such as the shared host's frames, hundreds to one message and sent by the host, not the person. Timed and held to the budgets with the routes; never weighed in the mix. */
+  readonly carries?: readonly string[];
   /** Changes something: run at every level, but never by the prober more than its share. */
   readonly writes?: boolean;
   /** Runs at its own named rate beside the people, never in their mix or by the prober: work too heavy to send at a person's pace. */
@@ -156,6 +158,12 @@ export const SURFACES: readonly Surface[] = [
   { id: 'session-beat', name: "A session's beat", who: 'agent', routes: ['POST /api/v1/session/beat'], writes: true, steps: () => [[hook('/api/v1/session/beat', { facts: { repository: 'github.com/example/app', branch: 'main', commit: 'abc1234', uncommitted: 0 }, seat: { machine: 'bench', app: 'claude-code' } })]] },
   { id: 'session-pulse', name: "A session's pulse", who: 'agent', routes: ['POST /api/v1/session/pulse'], writes: true, steps: () => [[hook('/api/v1/session/pulse', { seconds: [[Math.floor(Date.now() / 1000), 3]] })]] },
   { id: 'me-stack', name: "A session's stack of instructions", who: 'agent', routes: ['GET /api/v1/me/stack'], steps: () => [[get('/api/v1/me/stack')]] },
+  { id: 'session-turn', name: "A session's turn begins", who: 'agent', routes: ['POST /api/v1/session/turn'], writes: true, steps: () => [[hook('/api/v1/session/turn', { turn: 'agent' })]] },
+  { id: 'session-stop', name: "A session's turn ends", who: 'agent', routes: ['POST /api/v1/session/stop'], writes: true, steps: () => [[hook('/api/v1/session/stop', {})]] },
+  { id: 'session-name', name: 'A session takes its name', who: 'agent', routes: ['POST /api/v1/session/name'], writes: true, steps: () => [[hook('/api/v1/session/name', { title: 'Bench a session' })]] },
+  { id: 'session-spend', name: "A session's spend", who: 'agent', routes: ['POST /api/v1/session/spend'], writes: true, steps: () => [[hook('/api/v1/session/spend', { usage: [{ model: 'claude-opus-5-5', input: 1200, cacheWrite: 800, cacheRead: 40_000, output: 600 }], peak: 60_000 })]] },
+  { id: 'session-end', name: 'A session closes', who: 'agent', routes: ['POST /api/v1/session/end'], writes: true, steps: () => [[hook('/api/v1/session/end', {})]] },
+  { id: 'journal-turn', name: 'A finished turn sent to the journal', who: 'agent', routes: ['POST /api/v1/journal/turns'], writes: true, steps: () => { const at = new Date().toISOString(); return [[post('/api/v1/journal/turns', { source: 'laptop', conversation: 'bench', startedAt: at, endedAt: at, prompt: `Bench prompt ${Date.now() % 100_000}`, messages: ['A line from the bench.'] })]]; } },
   // The journal contract's tools (VAN-5015).
   { id: 'mcp-read-journal', name: "MCP: read the day's journal", who: 'agent', routes: ['tool read_journal'], steps: () => [[tool('read_journal', { outline: true })]] },
   { id: 'mcp-write-journal', name: "MCP: write the day's journal", who: 'agent', routes: ['tool write_journal'], writes: true, steps: () => [[tool('write_journal', { edits: [{ old: '', new: `## Bench ${Date.now() % 100_000}\n\nA line from the bench.\n` }] })]] },
@@ -165,10 +173,14 @@ export const SURFACES: readonly Surface[] = [
   // A bulk redraw: a new space icon re-renders every document in the space, so it is timed at its own rate (`--redraws`).
   { id: 'redraw', name: 'A bulk redraw of a space', who: 'person', routes: [], writes: true, paced: true, steps: (s) => [[{ method: 'PUT', path: `/api/v1/workspaces/${s.workspace}/icons/bench/mark`, raw: { type: 'image/svg+xml', text: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="${1 + (Date.now() % 7)}"/></svg>` } }]] },
   // Sprout: a message sent until the first piece of its answer reaches the page, through the shared host's line (ORC-0077).
-  { id: 'sprout-stream', name: "Sprout: an answer's first piece on the page", who: 'person', routes: ['POST /api/sprout/conversations/:id/send', 'POST /api/v1/shared-host/frames'], writes: true, chat: true, steps: () => [] },
+  { id: 'sprout-list', name: "Sprout: a person's conversations", who: 'person', routes: ['GET /api/sprout/conversations'], steps: () => [[get('/api/sprout/conversations')]] },
+  { id: 'sprout-stream', name: "Sprout: an answer's first piece on the page", who: 'person', routes: ['POST /api/sprout/conversations/:id/send'], carries: ['POST /api/v1/shared-host/frames'], writes: true, chat: true, steps: () => [] },
   // Polled by a few of the organization's own services, not by each person's agents, so it carries no weight in a person's mix. A poller reads on from where it stopped, near the head.
   { id: 'api-changes', name: 'API: changes since a mark', who: 'agent', routes: [], steps: (s) => [[get(`/api/v1/changes?after=${s.changesAfter}&limit=50`)]] },
 ];
+
+/** Every route a surface's load makes the hub answer: the ones that count it, then the ones it carries. */
+export const asked = (s: Surface): readonly string[] => [...s.routes, ...(s.carries ?? [])];
 
 export const surface = (id: string): Surface => {
   const s = SURFACES.find((x) => x.id === id);
