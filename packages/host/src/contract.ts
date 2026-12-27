@@ -29,7 +29,7 @@ export const HOST_CONTRACT = 1;
  * `fork`: a resume goes on from another conversation's session, as a side conversation.
  * `background`: a send runs its turn in the background (`away`), with its person away: it never waits on them, and ends with what it needs.
  * `secrets`: the agent asks its person for a secret on a card.
- * `model`, `effort`, `persona`: the picks a conversation takes before its first message.
+ * `model`, `effort`, `persona`: the picks a conversation takes before its first message. A start or a resume on a person's machine names the first two, and the host runs that model, never another in its place.
  * `worktree`: a start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone.
  * `hold`: a send keeps its conversation in its person's list on the host until the hub settles it (`settle`), and a turn that ends says whether work it left goes on (`running`).
  */
@@ -68,6 +68,10 @@ interface Opens extends Named {
   readonly template?: string;
   /** The repository the conversation builds in, as `host/owner/name`, to a host that named `worktree`: the host runs it in a worktree of its own, cut from the default branch as the forge holds it, and keeps that worktree for a resume. A host that holds no copy of the repository runs the conversation where it runs any other. */
   readonly repository?: string;
+  /** The model the conversation runs on, to a person's machine that named `model`: an id, or a family's name for its newest, as `opus` is. The shared host reads it back from the hub. A host that cannot run it refuses the start with why, and never runs another. */
+  readonly model?: string;
+  /** How hard that model thinks, to a person's machine that named `effort`; none is the model's own. */
+  readonly effort?: string;
 }
 
 /** What the hub says to a host. */
@@ -122,7 +126,7 @@ export interface ResumeFrom {
 }
 
 /** Each field of a command that only a host that named an ability is sent, by verb. */
-const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { start: { repository: 'worktree' }, send: { files: 'files', limits: 'limits', away: 'background', hold: 'hold' }, resume: { from: 'rewind', repository: 'worktree' } };
+const NEEDS: Readonly<Partial<Record<Verb, Readonly<Record<string, Ability>>>>> = { start: { repository: 'worktree', model: 'model', effort: 'effort' }, send: { files: 'files', limits: 'limits', away: 'background', hold: 'hold' }, resume: { from: 'rewind', repository: 'worktree', model: 'model', effort: 'effort' } };
 
 /** A command as a host that names `can` takes it: each field it did not name an ability for is left out. */
 export function fitTo<C extends { readonly do: Verb }>(command: C, can: readonly Ability[]): C {

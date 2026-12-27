@@ -188,13 +188,16 @@ describe("the hub's side of the host contract", () => {
 
   test('a run of an item names its repository to a host that named `worktree`, so each builder has a folder of its own, and a host that named none is sent none (VAN-3211)', async () => {
     const { h, up, next } = await byHand();
-    await up({ hello: 1, agent: 'scripted', person: 'ana@example.com', can: ['worktree'] });
+    await up({ hello: 1, agent: 'scripted', person: 'ana@example.com', can: ['worktree', 'model'] });
     const ws = ((await h.call(ANA, '/api/v1/workspaces')).body['workspaces'] as { slug: string }[])[0]!;
     expect((await h.call(ANA, `/api/v1/workspaces/${ws.slug}/connectors`, 'POST', { name: 'Shop code', slug: 'shop-code', connector: 'git', config: { repositories: ['acme/shop'] }, clientId: 'c-git' })).status).toBeLessThan(300);
     expect((await h.call(ANA, `/api/v1/items/${ITEM.key}/start`, 'POST', { host: MACHINE })).body).toMatchObject({ started: true });
     const start = (await next('start')).command as Extract<Command, { do: 'start' }>;
     expect(start).toMatchObject({ repository: 'github.com/acme/shop' });
     expect(fitTo(start, [])).not.toHaveProperty('repository');
+    // It names the model the hub means, so the machine's own default never decides what the hub's work costs.
+    expect(start).toMatchObject({ model: 'opus' });
+    expect([fitTo(start, []), fitTo(start, ['model'])].map((c) => c.model)).toEqual([undefined, 'opus']);
     // Among many repositories a feature names its own; with no feature, only the one repository the item's space reads is named.
     const [shop, till] = ['github.com/acme/shop', 'github.com/acme/till'];
     expect([pickRepository([shop, till], [shop, till], ['github/acme/till/drawer']), pickRepository([shop, till], [shop, till], []), pickRepository([shop, till], [shop], [])]).toEqual([till, undefined, shop]);

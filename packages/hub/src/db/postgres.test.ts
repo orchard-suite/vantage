@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Socket } from 'node:net';
-import { connectPostgres } from './postgres.ts';
+import { connectPostgres, stopAfter } from './postgres.ts';
 import { dropped, givenUp } from './lanes.ts';
 import { silentLogger } from '../log.ts';
 import { migrate, readMigrations } from './migrate.ts';
@@ -310,4 +310,22 @@ describe.if(Boolean(url))('a limit for each kind of caller', () => {
       await db.close();
     }
   });
+});
+
+test('a cancel that cannot reach the server fails its statement, never the process', async () => {
+  const escaped: unknown[] = [];
+  const keep = (err: unknown): void => void escaped.push(err);
+  process.on('unhandledRejection', keep);
+  try {
+    const statement = Promise.withResolvers<never[]>();
+    // The driver's own order: the cancel's connection fails first, then the statement it was for.
+    const cancel = async (): Promise<void> => {
+      setImmediate(() => statement.reject(new Error('CANCEL_UNANSWERED')));
+      throw new Error('write CONNECT_TIMEOUT');
+    };
+    await expect(stopAfter(Object.assign(statement.promise, { cancel }), 1)).rejects.toThrow('CANCEL_UNANSWERED');
+    expect(escaped).toEqual([]);
+  } finally {
+    process.off('unhandledRejection', keep);
+  }
 });

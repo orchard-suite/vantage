@@ -15,6 +15,9 @@ export interface Hosted {
   readonly host: string;
   readonly title: string;
   readonly template: string | null;
+  /** The model its start took, and how hard it thinks where its person picked. */
+  readonly model: string;
+  readonly effort: string | null;
   /** The fired job's run it is, whose turns its install's budget pays for (ORC-0077 point 1). */
   readonly job_run: string | null;
   /** How it works its item: `start` is an item's builder. */
@@ -34,7 +37,7 @@ export interface Hosted {
 export async function lock(tx: Db, id: string, cap: number): Promise<Hosted | undefined> {
   return maybe<Hosted>(
     tx,
-    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.job_run, c.works, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, $2::int as cap
+    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.model, c.effort, c.job_run, c.works, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, $2::int as cap
        from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
       where h.conversation_id = $1 and c.host is not null for update of h`,
     [id, cap],
