@@ -123,14 +123,15 @@ export interface ScheduleBuilder {
 }
 
 /**
- * One builder slot (VAN-3172 point 1): an order, a walk-in, or a free
- * slot. A walk-in is work outside the program's planned orders, counted
- * against its walk-in limit, never the cap.
+ * One builder slot (VAN-3172 point 1): work a person started (`started`, a
+ * go's group: a running plan's, or one conversation's starts), a walk-in,
+ * or a free slot. A walk-in is a session's own claim, counted against its
+ * walk-in limit, never the cap.
  */
 export interface ScheduleLane {
   readonly id: string;
-  readonly kind: 'order' | 'walk-in' | 'free';
-  /** The order it runs, by key; none where its builder runs no order. */
+  readonly kind: 'started' | 'walk-in' | 'free';
+  /** The plan or first item of the started work it runs, by key; none where its builder runs no started work. */
   readonly key?: string;
   readonly title: string;
   readonly url?: string;
@@ -148,8 +149,8 @@ export interface ScheduleLane {
   readonly late: number;
   /** A free slot the program's limit holds, in words. */
   readonly held?: string;
-  /** The order's id, for a drag that moves an item to it. */
-  readonly order?: string;
+  /** The started work's group, by id. */
+  readonly group?: string;
 }
 
 /** A line no builder carries: an initiative of the program waiting in its tray. */
@@ -183,7 +184,7 @@ export interface ScheduleShippedPart {
 
 /**
  * One initiative (VAN-3180): an initiative's top item, what it shipped, and the
- * order that carries it. Its open parts are the program's cards whose
+ * started work that carries it. Its open parts are the program's cards whose
  * initiative it is, in the order initiatives.ts reads them.
  */
 export interface ScheduleStream {
@@ -198,8 +199,8 @@ export interface ScheduleStream {
   readonly shipped: number;
   /** Its newest shipped parts, newest first. */
   readonly recent: readonly ScheduleShippedPart[];
-  /** The open order that carries it, when one does. */
-  readonly order?: { readonly key: string; readonly title: string; readonly url?: string };
+  /** The started work that carries it, when some does: its plan, or its first item. */
+  readonly startedBy?: { readonly key: string; readonly title: string; readonly url?: string };
   /** A person or a run holds the initiative itself. */
   readonly held?: true;
   /** The initiative itself was started. */
@@ -218,7 +219,7 @@ export interface ScheduleProgram {
   readonly why?: string;
   /** What ends the limit, when it names one (VAN-3173). */
   readonly until?: { readonly key: string; readonly title: string; readonly url: string };
-  /** How many walk-in orders may run at once, when its steering says (VAN-3172). */
+  /** How many walk-ins may run at once, when its steering says (VAN-3172). */
   readonly walkins?: number;
   readonly lanes: readonly ScheduleLane[];
   readonly tray: readonly ScheduleLine[];
@@ -239,8 +240,6 @@ export interface ScheduleProgram {
   readonly more: number;
   /** Whether the reader may steer it: place, move an item, and hand a line out. */
   readonly steer: boolean;
-  /** The kind an order is filed in, to hand a line out; none where the program keeps no orders. */
-  readonly orders?: string;
 }
 
 /** What the reader does on one gate. */

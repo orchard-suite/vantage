@@ -12,7 +12,7 @@ import { reachOf, visibleWhere } from './access.ts';
 import { ASKED, DATE_WAIT, UNAPPROVED, waitsSql, type Readiness } from './facts.ts';
 import { READINESS_SQL } from './item-facts.ts';
 import { OFF_THE_LIST } from '../web/off-the-list.ts';
-import { handsOut, ordersHolding } from './order-items.ts';
+import { goesHolding, handsOut } from './go.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 
 /** One thing a blocked row comes after: an item by its key where the reader may see it, else its words. */
@@ -34,7 +34,7 @@ export interface StartRow {
   readonly frees: number;
   /** A builder takes it, and the reader may hand it out. */
   readonly builds: boolean;
-  /** The open order that holds a row in line, where the reader may see it. */
+  /** What holds a started row in line, where the reader may see it: the running plan that started it, or the item above it a person started. */
   readonly line?: { readonly key: string; readonly title: string; readonly workspace: string };
 }
 
@@ -74,7 +74,7 @@ export async function startRows(ctx: AppContext, p: Principal, keys: readonly st
         [blocked, ...vis.params],
       )
     : [];
-  // What a start frees is work: an order waits on what it carries, and a plan on nothing a person starts.
+  // What a start frees is work: a plan waits on nothing a person starts.
   const frees = ready.length
     ? await ctx.dbRead.query<{ id: string; n: number }>(
         `select t.id, count(*)::int as n from items t join item_links l0 on l0.rel = 'waits-on' and l0.target = t.id join items i on i.id = l0.item_id join item_kinds ik on ik.id = i.kind_id
@@ -83,12 +83,14 @@ export async function startRows(ctx: AppContext, p: Principal, keys: readonly st
       )
     : [];
   const freed = new Map(frees.map((f) => [f.id, Number(f.n)]));
-  // A row in line names the order that holds it, the newest the reader may see.
+  // A row in line names what started it: the running plan of its go, or the item above it whose go holds it; its own go alone names nothing more.
   const moving = idsOf('moving');
   const lines = moving.length
     ? await ctx.dbRead.query<{ item_id: string; key: string; title: string; workspace: string }>(
         `select m.id as item_id, i.key, i.title, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace
-           from items m join lateral (select o.* from items o where o.id in ${ordersHolding('m.id')} order by o.created_at desc limit 1) i on true
+           from items m
+           join lateral (select coalesce(h.go ->> 'plan', case when h.id <> m.id then h.id end) as id from items h where h.id in ${goesHolding('m.id')} order by h.id = m.id desc limit 1) hold on hold.id is not null
+           join items i on i.id = hold.id
           where m.id = any($1::text[]) and coalesce((select f.held from item_facts f where f.item_id = m.id), true) and (${vis.sql})`,
         [moving, ...vis.params],
       )

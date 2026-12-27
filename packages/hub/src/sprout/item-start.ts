@@ -8,7 +8,9 @@
  * program's default template, else the estate's template for a
  * conversation that names none. The run acts
  * from go: the hub sends its first message, and nothing waits on the
- * person.
+ * person. The press gives the item its go (VAN-3211): who started it, when,
+ * and from which conversation, which builds it, so its news never wakes it
+ * and the check starts no second builder beside it.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -18,14 +20,16 @@ import { badRequest, forbidden } from '../http.ts';
 import { usableTemplates, type Usable } from '../catalog/templates.ts';
 import { findItem, type Found } from '../tracking/access.ts';
 import { isOwner } from '../tracking/owner.ts';
-import { isOrder } from '../tracking/order.ts';
 import { onItem, type OnItem } from './on-item.ts';
 import { hostsOf, SHARED_HOST, sharedHost } from './hosts.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { carryOn, startConversation } from './start.ts';
 import { sproutSettings } from './settings.ts';
 import { ownConversation, type ConversationRow, type Owner } from './store.ts';
-import { put, type WriteAnswer } from '../tracking/write.ts';
+import { actorOf, put, type WriteAnswer } from '../tracking/write.ts';
+import { itemTransaction } from '../tracking/feed.ts';
+import { giveGo, markStarted } from '../tracking/go-give.ts';
+import { planOfStart } from '../tracking/start.ts';
 
 /** One place a run may go: an agent template on the shared host, or a machine of the person's own with the agent it has. */
 export interface StartPick {
@@ -55,9 +59,8 @@ export interface StartOffer {
   readonly says?: string;
 }
 
-/** Why the reader may not start the item now, if they may not: only its owner starts it, while it is open, and not an order. */
+/** Why the reader may not start the item now, if they may not: only its owner starts it, while it is open. */
 function barred(p: Principal, f: Found): string | undefined {
-  if (isOrder(f.kind.definition)) return 'an order is worked by its chief of staff, not started from its page';
   if (f.item.class === 'done' || f.item.class === 'parked') return `${f.item.key} is closed`;
   if (!isOwner(f.item.owner, p)) return `only ${f.item.key}'s owner starts it`;
   if (f.locked || f.managed || f.bundled) return `${f.item.key} is read only here`;
@@ -143,7 +146,7 @@ export async function runOnItem(ctx: AppContext, p: Principal, f: Found): Promis
  * reply, is answered as it stands, and one that rests between turns is
  * woken where it is, so a start is never a second run and never nothing.
  */
-export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pick: { readonly host?: string | undefined; readonly template?: string | undefined }): Promise<{ readonly row: ConversationRow; readonly started: boolean; readonly resumed?: true; readonly line: string }> {
+export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pick: { readonly host?: string | undefined; readonly template?: string | undefined; readonly checked?: true }): Promise<{ readonly row: ConversationRow; readonly started: boolean; readonly resumed?: true; readonly line: string }> {
   const f = await findItem(ctx, p, ref);
   const why = barred(p, f);
   if (why) throw why.startsWith('only') ? forbidden(why) : badRequest(why);
@@ -164,6 +167,12 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   }
   const template = offer.held.find((t) => t.name === at.template);
   const { row } = await startConversation(ctx, p, o, { about: { item: f.item.key, start: true }, host: at.host, ...(template ? { template } : {}) });
+  // The check of started work starts an item that holds its go already, and marks the start itself.
+  const plan = pick.checked ? undefined : await planOfStart(ctx.db, f.item);
+  if (!pick.checked) await itemTransaction(ctx.db, async (tx) => {
+    await giveGo(tx, p.orgId, f.item.id, { by: p.userId, from: `sprout:${row.id}`, handed: true, ...(plan ? { plan } : {}), ...(at.template ? { seat: at.template } : {}) }, actorOf(p));
+    await markStarted(tx, p.orgId, f.item.id, `${f.item.key} (${f.item.title}) starts in its own conversation.`);
+  });
   ctx.log.info('sprout.item.started', { item: f.item.key, conversationId: row.id, host: at.host, ...(at.template ? { template: at.template } : {}), picked: asked });
   return { row, started: true, line: `${f.item.key} runs on ${at.title}` };
 }

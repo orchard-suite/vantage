@@ -296,7 +296,7 @@ dashes. Never name a person anywhere but the decision makers.
 Work your person told you to build, or agreed to, is built in this
 conversation, and you file nothing for it: the record and your commits
 are its books (VAN-3193). Only work that waits goes on a roadmap, in the
-same pass as the record. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201). Without your person's
+same pass as the record. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve or one proposal (VAN-3201). Without your person's
 word, the one item of step 3 is one proposal to `<space>/work/proposals`
 (guide#delegations-and-proposals).
 

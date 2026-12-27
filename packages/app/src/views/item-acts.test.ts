@@ -21,7 +21,7 @@ const question = { id: 'q1', header: 'Cache life', text: 'How long should a pric
 const runs = (o: Partial<NonNullable<ItemFacts['agents']>['runs']> = {}): Part => ({ agents: { runs: { api, rounds: [], total: 0, live: null, author: true, ...o } } });
 const blockers = (o: Partial<NonNullable<ItemFacts['blockers']>> = {}): Part => ({ blockers: { head: 'Nothing stops it', ready: true, go: false, untouched: true, span: 'an hour', steps: [], ...o } });
 const pick = { host: 'sandbox', template: 'builder', title: 'builder' };
-const sheet: NonNullable<ItemFacts['run']> = { word: 'Not started', tone: 'quiet', done: 0, total: 3, left: '2h', shipped: [], earlier: 0, next: [{ key: 'SW-5', title: 'Show the prices' }], more: 2, free: 1, waits: [], waitedBy: [], order: { orders: 'shop/orders', title: 'Cache the price list', goals: ['SW-5'] } };
+const sheet: NonNullable<ItemFacts['run']> = { word: 'Not started', tone: 'quiet', done: 0, total: 3, left: '2h', shipped: [], earlier: 0, next: [{ key: 'SW-5', title: 'Show the prices' }], more: 2, free: 1, waits: [], waitedBy: [], whole: { title: 'Cache the price list', goals: ['SW-5'] } };
 const planned: Part = { state: { text: 'Planned', yours: true, says: 'Filed by you today. Nobody has started it.', moves: MOVES[0]! }, track: [{ text: 'Planned', at: 'now' }, { text: 'Building', at: 'next' }] };
 const tone = (t: string) => (b: CardBtn): boolean => 'tone' in b && b.tone === t;
 /** The reader's own Start run of the item with Sprout, where its conversation stands. */

@@ -4,11 +4,11 @@
  * done of the total, the part at work and its builder, the agent time it
  * likely still takes, what shipped and when, the parts still to run in the
  * order they run, and what it waits on and what waits on it. The
- * card's Start orders it whole, or it names the order that carries it, and each part after the
- * first offers start from the top (VAN-5063). It reads the same plan the
- * schedule draws, so the order is the one Orchestrate shows.
+ * card's Start starts it whole, or it names the started work that carries it, and each part after
+ * the first offers start from the top (VAN-5063). It reads the same plan
+ * the schedule draws, so the order of parts is the one Orchestrate shows.
  */
-import { minutesText, orderPlan, partsOf, runOf, standingOf, waitedBy, waitsOutside, workLeft, type OrderAsk, type ScheduleData, type Standing } from '@vantage/layout';
+import { minutesText, partsOf, runOf, standingOf, waitedBy, waitsOutside, workLeft, startPlan, type ScheduleData, type StartAsk, type Standing } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Found } from '../tracking/access.ts';
@@ -26,11 +26,11 @@ export interface RunRef {
   readonly url?: string;
 }
 
-/** A part still to run, in order, with the order a start from the top would open. */
+/** A part still to run, in order, with what a start from the top would start. */
 export interface RunPart extends RunRef {
   readonly live?: true;
-  /** Start from the top: every part from the first up to this one, as one order. */
-  readonly start?: OrderAsk;
+  /** Start from the top: every part from the first up to this one. */
+  readonly start?: StartAsk;
 }
 
 /** One wait across the initiative's edge, said in words. */
@@ -55,11 +55,11 @@ export interface RunSheet {
   readonly free: number;
   readonly waits: readonly RunCrossing[];
   readonly waitedBy: readonly RunCrossing[];
-  /** The order whose item is the initiative, when one can be opened. */
-  readonly order?: OrderAsk;
-  /** The order that carries it, when one does. */
+  /** Starting the initiative whole, when it can start here. */
+  readonly whole?: StartAsk;
+  /** The started work that carries it, when some does. */
   readonly carried?: RunRef;
-  /** Why it cannot be ordered here, when it cannot. */
+  /** Why it cannot start here, when it cannot. */
   readonly why?: string;
 }
 
@@ -76,11 +76,11 @@ export function runSheet(d: ScheduleData, key: string, holder?: string): RunShee
   const left = workLeft(run);
   const at = run.find((c) => c.live);
   const builder = at ? p.lanes.find((l) => l.cards.includes(at.key))?.builder?.name : undefined;
-  const plan = orderPlan(d, p, key);
+  const plan = startPlan(d, p, key);
   const first = run.findIndex((c) => !c.live);
   const name = (k: string): string => run.find((c) => c.key === k)?.short ?? run.find((c) => c.key === k)?.title ?? k;
   const next = run.slice(0, LISTED).map((c, i): RunPart => {
-    const start = !c.live && i > first ? orderPlan(d, p, key, c.key)?.ask : undefined;
+    const start = !c.live && i > first ? startPlan(d, p, key, c.key)?.ask : undefined;
     return { ...ref(c), ...(c.live ? { live: true as const } : {}), ...(start ? { start } : {}) };
   });
   return {
@@ -97,9 +97,9 @@ export function runSheet(d: ScheduleData, key: string, holder?: string): RunShee
     free: run.filter((c) => !c.live && !c.waitsOn.length).length,
     waits: waitsOutside(d, p, key).map((w) => ({ key: w.key, title: w.title ?? w.key, ...(w.url ? { url: w.url } : {}), says: `${name(w.part)} waits on it` })),
     waitedBy: waitedBy(d, key).map((w) => ({ key: w.key, title: w.title ?? w.key, ...(w.url ? { url: w.url } : {}), says: `waits on ${name(w.part)}` })),
-    ...(plan?.ask ? { order: plan.ask } : {}),
-    ...(s.order ? { carried: ref(s.order) } : {}),
-    ...(plan?.why && !s.order ? { why: plan.why } : {}),
+    ...(plan?.ask ? { whole: plan.ask } : {}),
+    ...(s.startedBy ? { carried: ref(s.startedBy) } : {}),
+    ...(plan?.why && !s.startedBy ? { why: plan.why } : {}),
   };
 }
 

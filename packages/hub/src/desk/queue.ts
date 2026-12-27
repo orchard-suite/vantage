@@ -137,9 +137,7 @@ export interface DeskInput {
   readonly insights: ReadonlySet<string>;
   /** Keys among the items that wait on the reader whose kind is a task: a thing they do (VAN-3139). */
   readonly tasks?: ReadonlySet<string>;
-  /** Keys among them of orders whose every step for the reader is a row of its own here: the steps stand for the order, which asks nothing itself, held or stopped. */
-  readonly stepped?: ReadonlySet<string>;
-  /** Keys among the reader's stopped items that an open order carries as one of its items: the order starts each again or asks on itself, so the item is no card of its own. */
+  /** Keys among the reader's stopped items that a person started (VAN-3211): the check starts each again or asks on it, so a stop is no second card. */
   readonly carried?: ReadonlySet<string>;
   /** Mentions the reader has not answered: open, recent, and with no reply of theirs. */
   readonly mentions: readonly MentionItem[];
@@ -334,7 +332,7 @@ export function deskQueue(i: DeskInput): Desk {
   // Each open question is one row: a step under Do, any other under Answer (VAN-3188).
   const questions = w.rows.filter(asked).map((r) => waitingRow(r, w.why[r.key] ?? [], false, false, i.names, i.questions?.get(r.key)));
   const todo = once([...questions.filter((r) => r.lane === 'do'), ...w.rows.filter((r) => tasks.has(r.key) && !asked(r)).map((r) => taskRow(r, i.names))]);
-  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) && !i.stepped?.has(r.key)).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key))), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
+  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) ).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key))), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
   const answer = once([...questions.filter((r) => r.lane === 'answer'), ...mentions.filter((m) => !m.plain)]);
   // One row per workspace and detector, so a detector's first run never buries the rest.
@@ -342,7 +340,7 @@ export function deskQueue(i: DeskInput): Desk {
   function noticedRow(g: (typeof w.insights)[number]): Bare {
     return { ...insightRow(g.first, i.names), ...(g.total > 1 ? { title: `${g.first.title}, and ${g.total - 1} more like it`, what: `noticed ${g.total} times` } : {}) };
   }
-  const check = once([...noticed, ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.mine.stopped.rows.filter((r) => !i.stepped?.has(r.key) && !i.carried?.has(r.key)).map((r) => checkRow(r, 'stopped', i.names)), ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
+  const check = once([...noticed, ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.mine.stopped.rows.filter((r) => !i.carried?.has(r.key)).map((r) => checkRow(r, 'stopped', i.names)), ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
   // Upkeep is read first, so a thing due or stopped says so rather than sitting among what to start.
   // What the reader moves only by starting it: what just came free first, then the rest nobody holds or was handed (ORC-4026).
   const freedRows = once(i.freed.map((r) => checkRow(r, 'freed', i.names))).sort(byWeight);

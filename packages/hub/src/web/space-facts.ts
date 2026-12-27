@@ -1,13 +1,13 @@
 /**
  * What a space's widgets show (VAN-5017, VAN-5059 point 12): its health
  * and story, its next moves, its two weeks in numbers, its work by class,
- * its goals against their pace, its lineup, its orders, what was decided,
+ * its goals against their pace, its lineup, its started work, what was decided,
  * the scopes under it, the agents on it since last night, and its library.
  * One read for a page, however many of its widgets the page holds: the
  * program read of the scope it serves (VAN-0003), and room.ts and
  * overview.ts for the space's own parts.
  */
-import { ordersView, type OrdersView } from './orders-model.ts';
+import { startedView, type StartedView } from './started-model.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
@@ -118,8 +118,8 @@ export interface SpaceFacts {
   readonly docsTotal: number;
   /** It holds a kind of work, so it has boards. */
   readonly hasWork: boolean;
-  /** The orders that wait on its work or live in it (VAN-5049 point 17). */
-  readonly orders: OrdersView;
+  /** The work started in it (VAN-3211). */
+  readonly started: StartedView;
 }
 
 /** What a space holds, read before its facts: its page's head and its first run need only these. */
@@ -156,10 +156,10 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const live = b.source.mirrors.filter((c) => c.live);
   // With spaces under it, its moves read its own work alone; its health still grades the whole tree.
   // Its own work, and the areas under it, whole and their own, are one program read.
-  const [goals, room, orders, [view, under, ownFacts], edition, counts, sprints] = await Promise.all([
+  const [goals, room, started, [view, under, ownFacts], edition, counts, sprints] = await Promise.all([
     keepsGoals ? goalsWorkspace(ctx, p, ws.slug).then(async (g) => (await roomGoalsOf(ctx, p, [g], today)).get(g.id)) : Promise.resolve(undefined),
     roomModel(ctx, p, ws, work, registries),
-    ordersView(ctx, p, { workspace: ws.id }),
+    startedView(ctx, p, { workspace: ws.id }),
     serves
       ? Promise.all([programRead(ctx, p, serves, new Date(), true), keepsBelow(ctx.dbRead, p.orgId, serves)]).then(async ([r, below]) => {
           const mine = below ? r.own.get(r.view.scope.id) : undefined;
@@ -182,7 +182,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const shipped = facts?.pulse.shipped ?? room.shipped;
   const mb: MovesBasics = { kinds, registries, ...(serves ? { serves } : {}), mirrored: copies.length > 0 };
   const own = ownFacts ?? facts;
-  const m = movesIn({ ws, b: mb, today, ...(own ? { facts: own } : {}), asks: room, orders, ...(pace ? { pace } : {}), keepsGoals, nextYear, shipped, lined: (facts?.roadmap.length ?? 0) > 0 });
+  const m = movesIn({ ws, b: mb, today, ...(own ? { facts: own } : {}), asks: room, started, ...(pace ? { pace } : {}), keepsGoals, nextYear, shipped, lined: (facts?.roadmap.length ?? 0) > 0 });
   const areas = ownFacts && under ? areasOf(under.rows) : undefined;
   const moves: SpaceMoves = { ...spaceMoves(m), ...(areas ? { own: `These are ${ws.name}'s own moves. Each ${areas.each} keeps its own on its Overview, listed in ${areas.card}.` } : {}) };
   // The owner's word and story win; else the program read grades it, and the story is the lead move's.
@@ -226,7 +226,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
     docs: docs.slice(0, DOCS_SHOWN).map((d) => ({ slug: d.slug, name: d.name, form: d.form })),
     docsTotal: docs.length,
     hasWork: work.length > 0 && b.holdsItems,
-    orders,
+    started,
   };
 }
 

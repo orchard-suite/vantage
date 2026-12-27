@@ -12,7 +12,7 @@ import { spendByPerson } from './revise/usage.ts';
 import { measureCounts } from './sprout/measures.ts';
 import { monthStart } from './day.ts';
 import { laneWaits, type Lane } from './worker/lanes.ts';
-import { idleMeasures, orderMeasures } from './tracking/order-measures.ts';
+import { goMeasures, idleMeasures } from './tracking/go-measures.ts';
 import { cardMeasures, MISSES } from './tracking/card-misses.ts';
 import { PLAN_STANDS, planMeasures, runMeasures } from './tracking/plan-measures.ts';
 
@@ -292,21 +292,21 @@ export function observeSpend(db: Db, meter: Meter = hubMeter()): void {
   });
 }
 
-/** Reports each organization's open orders by whose move it is, the tries they count, and the longest an order has waited on a machine (VAN-5049). An order whose move is `none` is a fault the check mends. */
-export function observeOrders(db: Db, meter: Meter = hubMeter()): void {
-  const open = meter.createObservableGauge('vantage.orders.open', { description: "Open orders by organization and whose move it is: run, machine, person, or none." });
-  const tries = meter.createObservableGauge('vantage.orders.tries', { description: 'Tries the open orders count since each one\'s last item closed, by organization and whose move it is.' });
-  const idle = meter.createObservableGauge('vantage.orders.idle', { description: 'Items an open order started that no agent is on, that wait on nothing and ask nobody, by organization. It is none unless the check that carries orders is at fault.' });
-  const waited = meter.createObservableGauge('vantage.orders.machine_wait', { unit: 's', description: "The longest an open order has waited on a person's machine since the hub last told it what moved, by organization." });
+/** Reports each organization's started items by whose move it is, the tries they count, and the longest one has waited on a machine (VAN-5049, VAN-3211). A started item whose move is `none` is a fault the check mends. */
+export function observeStarted(db: Db, meter: Meter = hubMeter()): void {
+  const open = meter.createObservableGauge('vantage.started.open', { description: 'Open items a person started, by organization and whose move it is: run, machine, person, proof, held, or none.' });
+  const tries = meter.createObservableGauge('vantage.started.tries', { description: 'Tries the started items count since each was started, by organization and whose move it is.' });
+  const idle = meter.createObservableGauge('vantage.started.idle', { description: 'Started items no agent is on, that wait on nothing and ask nobody, by organization. It is none unless the check that carries started work is at fault.' });
+  const waited = meter.createObservableGauge('vantage.started.machine_wait', { unit: 's', description: "The longest a started item has waited on a person's machine since the hub last told it what moved, by organization." });
   meter.addBatchObservableCallback(async (r) => {
     const orgs = new Set<string>();
-    for (const m of (await orderMeasures(db).catch(() => undefined)) ?? []) {
+    for (const m of (await goMeasures(db).catch(() => undefined)) ?? []) {
       orgs.add(m.org);
       r.observe(open, m.open, { org: m.org, move: m.move });
       r.observe(tries, m.tries, { org: m.org, move: m.move });
       if (m.move === 'machine') r.observe(waited, m.waitedSeconds, { org: m.org });
     }
-    // Every organization with an order open says its count, so none is a zero and never a gap.
+    // Every organization with started work says its count, so none is a zero and never a gap.
     const idles = new Map(((await idleMeasures(db).catch(() => undefined)) ?? []).map((m) => [m.org, m.items]));
     for (const org of orgs) r.observe(idle, idles.get(org) ?? 0, { org });
   }, [open, tries, waited, idle]);

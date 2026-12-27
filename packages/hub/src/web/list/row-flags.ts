@@ -10,7 +10,7 @@ import type { RowFact } from '../../tracking/row-facts.ts';
 import type { ListRow, RowFlag } from './model.ts';
 
 /** The words each busy fact reads as. */
-const BUSY: Readonly<Record<NonNullable<RowFact['busy']>, string>> = { agent: 'An agent is on it', person: 'Someone is on it', order: 'In a running order' };
+const BUSY: Readonly<Record<NonNullable<RowFact['busy']>, string>> = { agent: 'An agent is on it', person: 'Someone is on it', go: 'Started, the hub carries it' };
 
 /** The one flag a row carries: an epic first, then a plan it sits in, then someone on it. */
 export function flagOf(f: RowFact): RowFlag | undefined {

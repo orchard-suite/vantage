@@ -80,16 +80,16 @@ export const STOPPED_HEAD = 'Try again, or let it go?';
 export const TRY_AGAIN = 'Try it again';
 /** What the hub does with that answer, where it has a machine to start the item on. */
 export const STARTS_NOW = 'The hub starts the item again at once.';
-/** The answer that takes a stopped item off its order, which finishes without it. */
+/** The answer that takes a stopped item's go back: the hub no longer carries it. */
 export const LET_GO = 'Let it go';
 
 /**
  * Whether to try again an item whose run stopped more than once (VAN-5041 point 11), asked on that item. `goal` names
- * it as a link, and `order` the order that carries it, which goes on with its other items meanwhile. `ends` says how
- * each run ended, and `host` whether the hub has a machine to start the item on itself (VAN-3191). The order check
- * acts on the answer: one starts the item again, the other takes it off the order.
+ * it as a link, and `within` the running plan it is a piece of, which goes on with its other work meanwhile; none for
+ * work started outside a plan. `ends` says how each run ended, and `host` whether the hub has a machine to start the
+ * item on itself (VAN-3191). The check acts on the answer: one starts the item again, the other takes its go back.
  */
-export function stoppedQuestion(order: string, goal: string, tries: number, ends: readonly string[] = [], host = true): HubQuestion {
+export function stoppedQuestion(within: string | undefined, goal: string, tries: number, ends: readonly string[] = [], host = true): HubQuestion {
   const how = ends.length ? `\n\n${ends.map((e) => `- ${e}`).join('\n')}` : ' Each time the agent stopped before the work was done.';
   const again = host ? 'An agent starts on the item once more.' : 'Your session starts it again. The hub cannot: no machine of yours is a host (make one a host under Your machines, on Tokens and connections).';
   return {
@@ -97,11 +97,11 @@ export function stoppedQuestion(order: string, goal: string, tries: number, ends
     shape: {
       header: STOPPED_HEAD,
       why: 'No agent starts this item again until you say.',
-      before: `This item is one piece of ${order}. Agents stopped on it ${tries} times, so the hub starts it no more. The other pieces go on without waiting.`,
-      silent: `With no answer, the item is not started again, and ${order} stays open for it.`,
+      before: within ? `This item is one piece of ${within}. Agents stopped on it ${tries} times, so the hub starts it no more. The rest of it goes on without waiting.` : `You started this item, and agents stopped on it ${tries} times, so the hub starts it no more. The rest of your work goes on without waiting.`,
+      silent: `With no answer, the item is not started again${within ? `, and ${within} stays open for it` : ''}.`,
       choices: [
-        { label: TRY_AGAIN, line: again, then: host ? STARTS_NOW : `The agent that runs ${order} reads your answer and starts the item again.` },
-        { label: LET_GO, line: `The item leaves ${order}, which is finished without it. The item itself stays open.`, then: `The hub takes the item off ${order} at once. No agent works on it until you start it again.` },
+        { label: TRY_AGAIN, line: again, then: host ? STARTS_NOW : 'The conversation that started it reads your answer and starts the item again.' },
+        { label: LET_GO, line: within ? `The item leaves ${within}, and nothing starts it. The item itself stays open.` : 'Nothing starts the item any more. It stays open, for you to start again.', then: 'The hub stops carrying it at once. No agent works on it until you start it again.' },
       ],
     },
   };

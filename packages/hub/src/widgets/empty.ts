@@ -65,7 +65,7 @@ export const WIDGET_EMPTY: Readonly<Record<WidgetKind, EmptyWords>> = {
   'space-lead': { what: 'How many days work here takes from filed to shipped.', start: 'Shows once work here ships.', failed: again('How long work takes') },
   'space-next': { what: 'What waits to be picked up next, in order.', start: 'Shows once work here is ready to start.', failed: again('What is next') },
   'space-agents': { what: 'Agents that worked on this space since last night.', start: 'Shows once an agent works here.', failed: again('Its agents') },
-  'space-orders': { what: 'Work handed out here, and whose move it is.', start: 'Shows once someone hands work out here.', failed: again('Its orders') },
+  'space-orders': { what: 'Work started here, and whose move it is.', start: 'Shows once someone starts work here.', failed: again('Its started work') },
   'space-docs': { what: "This space's newest documents.", start: 'Shows once someone writes one here.', act: ask('Write one with Sprout', 'Help me write a one-page summary for this space.'), failed: again('Its documents') },
   panel: { what: 'Any list, query, trend, or count, as a table, a grid, or a chart.', start: 'Nothing matches it yet.', failed: again('This panel') },
   section: { what: 'A heading that groups the widgets under it.', start: 'Give it a title.', failed: again('This section') },

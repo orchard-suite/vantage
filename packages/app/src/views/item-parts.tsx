@@ -14,21 +14,21 @@ import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { Ring } from '../kit/marks.tsx';
 import { whoName } from '../lib/people.ts';
-import { useOrder } from './item-run.tsx';
+import { useStart } from './item-run.tsx';
 import { Fold } from './item-fold.tsx';
 import { Meter } from './item-done-when.tsx';
 
 type P = NonNullable<ItemModel['parts']>;
 type Row = P['rows'][number];
-type Ask = NonNullable<RunSheet['order']>;
+type Ask = NonNullable<RunSheet['whole']>;
 
 const ended = (x: Row): boolean => x.cls === 'done' || x.cls === 'parked';
 
-/** Each open part the reader can start from, and the order that starts it: the first from the whole initiative, each after it from the top. None once an order carries it. */
+/** Each open part the reader can start from, and the start it makes: the first starts the whole initiative, each after it from the top. None once started work carries it. */
 function startsOf(r: RunSheet | undefined): ReadonlyMap<string, Ask> {
   if (!r || r.carried) return new Map();
   const first = r.next.find((p) => !p.live);
-  return new Map(r.next.flatMap((p): [string, Ask][] => (p.live ? [] : p.start ? [[p.key, p.start]] : p === first && r.order ? [[p.key, r.order]] : [])));
+  return new Map(r.next.flatMap((p): [string, Ask][] => (p.live ? [] : p.start ? [[p.key, p.start]] : p === first && r.whole ? [[p.key, r.whole]] : [])));
 }
 
 function AddPart({ parent, placeholder }: { readonly parent: string; readonly placeholder: string }) {
@@ -85,7 +85,7 @@ function PartMenu({ x, parent, author }: { readonly x: Row; readonly parent: str
 }
 
 function Rows({ m, p }: { readonly m: ItemModel; readonly p: P }) {
-  const order = useOrder();
+  const start = useStart();
   const run = m.run;
   const place = new Map((run?.next ?? []).map((x, i) => [x.key, i]));
   const live = new Set((run?.next ?? []).filter((x) => x.live).map((x) => x.key));
@@ -118,7 +118,7 @@ function Rows({ m, p }: { readonly m: ItemModel; readonly p: P }) {
               {live.has(x.key) ? (
                 <span className="oi-m when">at work</span>
               ) : ask ? (
-                <button type="button" className="btn ghost sm oi-go" disabled={order.busy} title={ask.goals.length > 1 ? `Starts from the top, with the ${ask.goals.length - 1} part${ask.goals.length === 2 ? '' : 's'} before ${x.key}` : `Starts the work with ${x.key}`} onClick={() => void order.open(ask)}>
+                <button type="button" className="btn ghost sm oi-go" disabled={start.busy} title={ask.goals.length > 1 ? `Starts from the top, with the ${ask.goals.length - 1} part${ask.goals.length === 2 ? '' : 's'} before ${x.key}` : `Starts the work with ${x.key}`} onClick={() => void start.open(ask)}>
                   Start from here
                 </button>
               ) : (
@@ -139,7 +139,7 @@ function Rows({ m, p }: { readonly m: ItemModel; readonly p: P }) {
           </li>
         ))}
       </ul>
-      <WriteError text={order.error} />
+      <WriteError text={start.error} />
       {p.more ? (
         <p className="oi-quiet">
           {p.more.n} more; <code>{p.more.read}</code> lists them all.

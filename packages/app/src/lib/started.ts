@@ -30,7 +30,7 @@ function programWith(p: ScheduleProgram, starts: Starts): ScheduleProgram {
   for (const [key, starting] of mine) {
     const c = cards[key]!;
     const id = `start:${key}`;
-    if (starting.step === 'opening' && !p.lanes.some((l) => l.id === id)) coming.push({ id, kind: 'order', title: c.title, ...(c.url ? { url: c.url } : {}), starting, cards: [key], done: [], likely: c.time.likely, late: c.time.late });
+    if (starting.step === 'opening' && !p.lanes.some((l) => l.id === id)) coming.push({ id, kind: 'started', title: c.title, ...(c.url ? { url: c.url } : {}), starting, cards: [key], done: [], likely: c.time.likely, late: c.time.late });
     cards[key] = { ...c, starting, ...(starting.step === 'opening' ? { lane: id, start: 0, end: c.time.likely, lateEnd: c.time.late } : {}) };
   }
   if (!coming.length) return { ...p, cards };

@@ -11,7 +11,7 @@ import { abort } from './abort.ts';
 import { itemTransaction } from './feed.ts';
 import { buildersAtWork } from './fuse.ts';
 import { beat } from './liveness.ts';
-import { orderPass } from './order-check.ts';
+import { goPass } from './go-check.ts';
 import { listsFor } from './projects.ts';
 import { startItem } from './start.ts';
 import { startingOf } from './starting.ts';
@@ -53,7 +53,7 @@ async function pressed() {
     return (await startingOf(t.ctx, t.ctx.db, p.orgId, [id])).get(id)?.starting;
   };
   const press = (key: string, nth = 1) => startItem(t.ctx, p, key, false, `press-${key}-${nth}`);
-  const pass = () => orderPass(t.ctx, p.orgId);
+  const pass = () => goPass(t.ctx, p.orgId);
   const chats = (key: string) => t.ctx.db.query<{ id: string; settled: boolean }>('select c.id, c.settled_at is not null as settled from sprout_conversations c join items i on i.id = c.item_id where i.key = $1 order by c.created_at', [key]);
   return { t, ...t.made, at, press, pass, chats };
 }
@@ -93,7 +93,7 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     await createWorker(w.t.ctx).drain();
     const failed: Starting = { step: 'failed', why: 'The laptop has no agent signed in' };
     expect(await w.at(w.one)).toEqual(failed);
-    // News elsewhere on the order never starts it again.
+    // News elsewhere in the started work never starts it again.
     await note(w.t.ctx, w.p, w.one, 'Use the old colours.', 'n1');
     await w.pass();
     expect([await w.at(w.one), (await w.chats(w.one)).length]).toEqual([failed, 1]);

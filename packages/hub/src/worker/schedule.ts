@@ -35,7 +35,7 @@ import { hubPolicy } from '../hub-settings.ts';
 import { switchedOrgs } from '../live/switches.ts';
 import { unnamedOrgs } from '../catalog/agent-names.ts';
 import { stepNet } from '../tracking/step-wake.ts';
-import { orderOrgs } from '../tracking/order-check.ts';
+import { goOrgs } from '../tracking/go-check.ts';
 import { askWholePush } from '../catalog/push.ts';
 import { HOMES, noProving, provingHomes } from '../proving/org.ts';
 
@@ -120,8 +120,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await unnamedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'agent-names', payload: {}, dedupeKey: `agent-names:${orgId}` });
   // A typed secret whose time has ended is taken away within the minute (VAN-2044).
   if (ctx.drop) for (const orgId of await dueDropOrgs(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'secret-sweep', payload: {}, dedupeKey: `secret-sweep:${orgId}` });
-  // The net under the order check: every open order is worked out again, so a start nothing took up is tried again.
-  if (cronMatches(NET_CRON, at)) for (const orgId of await orderOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'order-pass', payload: { net: true }, dedupeKey: `order-net:${orgId}` });
+  // The net under the check: all started work is worked out again, so a start nothing took up is tried again.
+  if (cronMatches(NET_CRON, at)) for (const orgId of await goOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'go-pass', payload: { net: true }, dedupeKey: `go-net:${orgId}` });
   // A proving space nobody uses any more, or whose item closed, is wiped.
   if (cronMatches(NET_CRON, at)) for (const home of await provingHomes(ctx.db)) await enqueue(ctx.db, { orgId: home, kind: 'proving-sweep', payload: {}, dedupeKey: `proving-sweep:${home}` });
   // The net under a step's check (VAN-3188): each step that looks at this hub is looked at again, for the change nothing told of.

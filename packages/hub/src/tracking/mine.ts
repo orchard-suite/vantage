@@ -14,6 +14,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { find, type Row } from './read.ts';
+import { GO_OPEN } from './go.ts';
 import { membersOf, selfApprovalOffIn, type Members } from './gate.ts';
 import { awaitsTriage } from './triage-states.ts';
 import { kindById, type KindRow } from './kinds.ts';
@@ -45,7 +46,7 @@ export interface Mine {
   readonly running: MineList;
   /** Items an agent of theirs stopped on before it finished, held for it to resume (VAN-3080). */
   readonly stopped: MineList;
-  /** Orders of theirs whose move is their machine's: a worker there must be opened or woken, and only it can (VAN-5049 point 13). */
+  /** Work they started whose move is their machine's: a worker there must be opened or woken, and only it can (VAN-3211). */
   readonly machine: MineList;
   /** Items that wait on the person, each with what it waits for, and the proposed records they accept or decline. */
   readonly waiting: MineList & { readonly why: Readonly<Record<string, readonly string[]>>; /** The keys among them whose move the person makes is an approval: work waits on their yes. */ readonly approvals: readonly string[]; readonly records: { readonly rows: readonly WaitingRecord[]; readonly total: number }; readonly conflicts: { readonly rows: readonly WaitingConflict[]; readonly total: number; /** Conflicts an agent settled alone: news, never an ask. */ readonly news?: readonly WaitingConflict[] }; readonly insights: readonly InsightGroup[]; /** Cards the hub took off this week by a rule of what may wait on a person: news, never an ask. */ readonly unasked?: readonly Unasked[] };
@@ -255,11 +256,12 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   // The approvals of other systems, as last read (VAN-5013).
   const asked = opts.elsewhere === false ? Promise.resolve(undefined) : waitingElsewhere(ctx, p);
   const list = async (rows: { rows: Row[]; total: number }): Promise<MineList> => ({ rows: rows.rows, total: rows.total });
-  // Insight cards are owned too, but they wait under their own fold; here they would bury the work. An order is the hub's to carry, and its items are listed. The agent watchlist is the agents' own, never the person's work (VAN-3201).
+  // Insight cards are owned too, but they wait under their own fold; here they would bury the work. An old order is closed, and its items are listed. The agent watchlist is the agents' own, never the person's work (VAN-3201).
   const owned = await list(await find(ctx, p, { owner: 'me', open: true, not: [{ bases: ['insight', 'order', 'plan', 'follow-up'] }], ...page }));
   const running = await list(await find(ctx, p, { working: 'me', ...page }));
   const stopped = await list(await find(ctx, p, { resuming: 'me', ...page }));
-  const machine = await list(await find(ctx, p, { owner: 'me', open: true, bases: ['order'], labels: { move: 'machine' }, ...page }));
+  const onMachine = await ctx.dbRead.query<{ id: string }>(`select g.id from items g where g.org_id = $1 and ${GO_OPEN} and g.go ->> 'by' = $2 and g.go ->> 'move' = 'machine' order by g.go ->> 'at' limit 100`, [p.orgId, p.userId]);
+  const machine = onMachine.length ? await list(await find(ctx, p, { ids: onMachine.map((r) => r.id), ...page })) : { rows: [], total: 0 };
   const w = await waitingOnMe(ctx, p, WAIT_SCAN);
   const starts = new Set(w.start);
   const askKeys = w.keys.filter((k) => !starts.has(k));
@@ -340,7 +342,7 @@ export function mineText(m: Mine, root = ''): string {
     '',
     ...section('Your agents work now', m.running, 'GET /api/v1/items?working=me'),
     ...(m.stopped.total ? ['', ...section('Your agents stopped before they finished, held for them to resume', m.stopped, 'GET /api/v1/items?resuming=me')] : []),
-    ...(m.machine.total ? ['', ...section('Your orders wait on your machine: open or wake the worker for each', m.machine, 'vantage_outline "?base: order owner: me label: move=machine state: open"')] : []),
+    ...(m.machine.total ? ['', ...section('Work you started waits on your machine: open or wake the worker for each', m.machine, 'vantage_read <key> for each')] : []),
     '',
     ...section('You own, not done', m.owned, 'GET /api/v1/items?owner=me'),
     '',

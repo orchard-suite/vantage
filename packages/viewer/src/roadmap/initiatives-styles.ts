@@ -69,8 +69,8 @@ button.in-stop:disabled{cursor:default}
 .in-loose{margin:10px 0 0 44px;color:var(--muted);font-size:var(--fs-s)}
 .in-none{margin:28px 0 0;color:var(--muted);font-size:var(--fs-s)}
 
-.rm-sheet.in-order{gap:14px}
-.rm-sheet .rm-order{align-self:flex-start;height:32px;padding:0 16px;font-size:var(--fs-s)}
+.rm-sheet.in-start{gap:14px}
+.rm-sheet .rm-start{align-self:flex-start;height:32px;padding:0 16px;font-size:var(--fs-s)}
 .in-eyebrow{color:var(--accent-ink);font-size:var(--fs-xs);font-weight:650;letter-spacing:.06em;text-transform:uppercase}
 .in-says{margin:0;color:var(--ink2);line-height:1.5}
 .rm-sheet .in-seq{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:0;counter-reset:in}

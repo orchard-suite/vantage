@@ -29,7 +29,7 @@ function Card({ b, c, next }: { readonly b: Board; readonly c: ScheduleCard; rea
 
 /** The two limits of a program, as now of most. */
 function Lims({ p }: { readonly p: ScheduleProgram }) {
-  const planned = p.lanes.filter((l) => l.kind === 'order' && manned(l)).length;
+  const planned = p.lanes.filter((l) => l.kind === 'started' && manned(l)).length;
   const walk = p.lanes.filter((l) => l.kind === 'walk-in' && manned(l)).length;
   return (
     <span className="oz-lims">

@@ -43,7 +43,7 @@ the closing commit lands, and moves the item on its pipeline and its
 release.
 
 - Never claim, start, note, tick, move, or finish an item your person
-  handed you, and never record an order.
+  handed you.
 - When your work makes another open item's text wrong (it names a thing
   you renamed, or a way you did not build), note that item before your
   closing commit: what changed, and what its builder does differently
@@ -97,7 +97,7 @@ you which comes first; answer it with the link, or with nothing when
 neither waits. Size it with your estimate in
 agent minutes (`size: 40`): the hub sets its band, `XS` under 5 minutes,
 `S` 5 to 15, `M` 15 to 45, `L` 45 minutes to 2 hours, `XL` 2 to 6 hours.
-It refuses work over 6 hours: split that into parts (VAN-3174). File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
+It refuses work over 6 hours: split that into parts (VAN-3174). File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
 
 A small fix made along the way, a thing you noticed, or a leftover line
 never gets an item of its own. Fix it in the same pass.

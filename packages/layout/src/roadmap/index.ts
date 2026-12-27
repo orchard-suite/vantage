@@ -7,7 +7,7 @@ import type { RoadmapData, RoadmapLayout, RoadmapOptions } from './types.ts';
 
 export * from './types.ts';
 export * from './schedule.ts';
-export { chainTo, inMiddle, orderPlan, orderTitle, partsOf, runOf, standingOf, timeLeft, waitedBy, waitsOutside, workLeft, type Crossing, type OrderAsk, type OrderPlan, type Standing } from './initiatives.ts';
+export { chainTo, inMiddle, partsOf, runOf, standingOf, startPlan, startTitle, timeLeft, waitedBy, waitsOutside, workLeft, type Crossing, type StartAsk, type StartPlan, type Standing } from './initiatives.ts';
 export { cardGroup, countOf, epicStand, epicsOf, GROUP_WORD, GROUPS, looseOf, NO_COUNTS, sprintCounts, sumOf, yourKeys, type Counts, type EpicStand, type Group, type OpenGroup } from './groups.ts';
 export { dayNumber, dayText, finishWords, fit, isLate, isOpen, isQuiet, proofWords, quietFor, shortDay, toneOf } from './common.ts';
 export { milestonesOf, undatedOf, waitLines, type WaitLine } from './plan.ts';

@@ -12,7 +12,7 @@
  * STKW-3 "Stock reads run on the cluster", STKW-4 "Stock writes run on
  * the cluster", STKW-5 "Remove the old function app", STKW-6 "Retire the
  * old queue", STKW-7 "Plan the reports service move" (work); STKW-8 "Move
- * the stock service to the cluster." (the order the session's hand-out
+ * the stock service to the cluster." (the order the session's handout
  * runs as, VAN-3172); and the record STK-6001 "Every service logs to the
  * shared workspace". Ada's step, "Ask the firewall vendor to allow the
  * cluster IP", is a card on STKW-6.

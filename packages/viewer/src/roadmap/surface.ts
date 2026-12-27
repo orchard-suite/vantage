@@ -9,7 +9,7 @@
  * mounts it as lanes to put items in order. It reads from a source, draws
  * again when told something moved, opens an item in a sheet, and on
  * Builders a drag steers the work. Initiatives and Timeline's sheet open
- * the order sheet, which orders an initiative whole (VAN-5063).
+ * the start sheet, which starts an initiative whole (VAN-5063).
  */
 import type { RoadmapLook } from '@vantage/model';
 import { isOpen, type RoadmapData, type RoadmapItem, type ScheduleData } from '@vantage/layout/core';
@@ -22,8 +22,7 @@ import { LookBar, type BarLook } from './look-bar.ts';
 import { nudgeText } from './moves.ts';
 import { INITIATIVES_GROUPS, renderInitiatives, type InitiativesGroup } from './initiatives.ts';
 import { IN_CSS } from './initiatives-styles.ts';
-import { fillOrderPick, fillOrderSheet } from './order-sheet.ts';
-import { ORDER_EVENT } from './events.ts';
+import { fillStartSheet } from './start-sheet.ts';
 import { renderRanked } from './ranked.ts';
 import { renderDock, renderSchedule, scheduleLegend, type Find } from './schedule.ts';
 import { readsAsQuery } from '../../../hub/src/tracking/query.ts';
@@ -66,7 +65,7 @@ export interface SurfaceOptions {
   readonly find?: string;
   /** Told when the reader changes the find, so a page can keep it in its address. */
   readonly onFind?: (text: string | undefined) => void;
-  /** An item whose order sheet opens once the schedule is read: an initiative whole, a part from the top of its initiative (VAN-5063). */
+  /** An item whose start sheet opens once the schedule is read: an initiative whole, a part from the top of its initiative (VAN-5063). */
   readonly start?: string;
   /** Told when that sheet closes, so a page can drop the start from its address and a reload opens no sheet. */
   readonly onStarted?: () => void;
@@ -80,7 +79,7 @@ function css(): void {
 }
 
 /** How to read Initiatives, one press away. */
-const INITIATIVES_HELP = 'Each line is an epic, numbered in its program\'s order. The meter shows what shipped; each dot is an open part, in the order its parts run. Press a dot to start that part from the top, with every part before it. Order it runs the whole epic as one order, a part at a time. A name opens what runs next, what shipped, and what crosses other work.';
+const INITIATIVES_HELP = 'Each line is an epic, numbered in its program\'s order. The meter shows what shipped; each dot is an open part, in the order its parts run. Press a dot to start that part from the top, with every part before it. Start runs the whole epic, a part at a time. A name opens what runs next, what shipped, and what crosses other work.';
 
 /** The width a phone reads under, where the Schedule stacks its lanes. */
 const PHONE = '(max-width: 760px)';
@@ -173,15 +172,12 @@ export class RoadmapSurface {
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !this.sheet.hidden) this.closeSheet();
     });
-    // The page's own Order act opens the picker, on a surface that may hand work out.
-    if (source.steer && source.schedule) addEventListener(ORDER_EVENT, this.pickOrder);
   }
 
   /** Stops it: a read in flight is dropped, and it stops watching the picks and the page. */
   close(): void {
     this.shut = true;
     this.reading++;
-    removeEventListener(ORDER_EVENT, this.pickOrder);
     this.unwatch?.();
     this.bar?.close();
     if (this.opts.barAt) this.bar?.el.remove();
@@ -302,7 +298,7 @@ export class RoadmapSurface {
     if (this.look === 'initiatives') {
       this.bar?.explain(INITIATIVES_HELP);
       const lines = { data: d, ...(this.program ? { program: this.program } : {}), ...(this.words ? { words: this.words } : {}), ...(this.lineOpen ? { opened: this.lineOpen } : {}), toggle: (k: string) => ((this.lineOpen = this.lineOpen === k ? undefined : k), this.drawSchedule()), group: groupOf(recall(GROUP_KEY)), regroup: (g: InitiativesGroup) => (remember(GROUP_KEY, g), this.drawSchedule()) };
-      this.body.replaceChildren(renderInitiatives(this.source.steer ? { ...lines, order: (p: string, k: string, upTo?: string) => this.order(p, k, upTo) } : lines));
+      this.body.replaceChildren(renderInitiatives(this.source.steer ? { ...lines, start: (p: string, k: string, upTo?: string) => this.startSheet(p, k, upTo) } : lines));
     } else {
       this.bar?.explain(scheduleLegend(d, this.look === 'ranked'));
       this.body.replaceChildren(this.look === 'ranked' ? renderRanked(host) : renderSchedule(host));
@@ -319,19 +315,19 @@ export class RoadmapSurface {
   /** The initiative opened to its lists, on Initiatives. */
   private lineOpen: string | undefined;
 
-  /** Opens the order sheet for an initiative, whole or from its top up to a part (VAN-5063). */
-  private order(program: string, stream: string, upTo?: string): void {
+  /** Opens the start sheet for an initiative, whole or from its top up to a part (VAN-5063). */
+  private startSheet(program: string, stream: string, upTo?: string): void {
     const d = this.sched;
     const p = d?.programs.find((x) => x.id === program);
     const steer = this.source.steer;
     if (!d || !p || !steer) return;
     this.openKey = undefined;
-    const send = async (ask: { readonly orders: string; readonly title: string; readonly goals: readonly string[] }): Promise<string | undefined> => {
-      const why = await steer.handOut(ask.orders, ask.title, ask.goals);
+    const send = async (ask: { readonly title: string; readonly goals: readonly string[] }): Promise<string | undefined> => {
+      const why = await steer.start(ask.goals, ask.title);
       if (!why) void this.load();
       return why;
     };
-    if (fillOrderSheet(this.sheet, d, p, stream, upTo, { send, close: () => this.closeSheet() })) return;
+    if (fillStartSheet(this.sheet, d, p, stream, upTo, { send, close: () => this.closeSheet() })) return;
     this.closeSheet();
     this.say(`${stream} has no open part on this schedule.`);
   }
@@ -354,23 +350,18 @@ export class RoadmapSurface {
     this.draw();
   }
 
-  /** Opens the order sheet for one item: an initiative whole, a part from the top of its initiative up to it. */
+  /** Opens the start sheet for one item: an initiative whole, a part from the top of its initiative up to it. */
   private async start(key: string): Promise<void> {
     const d = await this.withSchedule();
     if (!d || this.shut) return;
     const whole = d.programs.find((x) => x.streams.some((s) => s.key === key));
     const part = d.programs.find((x) => x.cards[key]?.stream);
-    if (whole) this.order(whole.id, key);
-    else if (part) this.order(part.id, part.cards[key]!.stream!, key);
+    if (whole) this.startSheet(whole.id, key);
+    else if (part) this.startSheet(part.id, part.cards[key]!.stream!, key);
     else this.say(`${key} has no open part a builder can take here.`);
     this.starting = !this.sheet.hidden;
     if (!this.starting) this.opts.onStarted?.();
   }
-
-  /** Opens the sheet that picks an initiative to order, reading the schedule when the look has none. */
-  private readonly pickOrder = (): void => {
-    void this.withSchedule().then((d) => d && fillOrderPick(this.sheet, d, (p, k) => this.order(p, k), () => this.closeSheet()));
-  };
 
   /** The schedule, read when the look has none; none when it cannot be read, said on the page. */
   private async withSchedule(): Promise<ScheduleData | undefined> {
@@ -384,13 +375,13 @@ export class RoadmapSurface {
     }
   }
 
-  /** Opens the order sheet for an initiative from Timeline's sheet, reading the schedule when the look has none. */
-  private async orderFrom(key: string): Promise<void> {
+  /** Opens the start sheet for an initiative from Timeline's sheet, reading the schedule when the look has none. */
+  private async startFrom(key: string): Promise<void> {
     const d = await this.withSchedule();
     if (!d) return;
     const p = d.programs.find((x) => x.streams.some((s) => s.key === key));
-    if (!p) return this.say(`${key} is part of a larger epic, or has no open part a builder can take. Order it from Epics.`);
-    this.order(p.id, key);
+    if (!p) return this.say(`${key} is part of a larger epic, or has no open part a builder can take. Start it from Epics.`);
+    this.startSheet(p.id, key);
   }
 
   /** Opens a schedule card's sheet at once, then again with what the roadmap knows of the item. */
@@ -406,7 +397,7 @@ export class RoadmapSurface {
     this.openKey = key;
     const fill = (data: RoadmapData | undefined, reading: boolean): void => {
       if (this.openKey !== key) return;
-      this.sheet.classList.remove('in-order');
+      this.sheet.classList.remove('in-start');
       this.sheet.setAttribute('aria-label', 'Item');
       fillCardSheet(this.sheet, c, lane, now, () => this.closeSheet(), data, reading);
       this.sheet.scrollTop = top;
@@ -433,9 +424,7 @@ export class RoadmapSurface {
         ? await this.source.place(d.key, d.horizon, d.place)
         : !steer
           ? 'This page cannot steer the work.'
-          : d.kind === 'goal'
-            ? ((await steer.moveGoal(d.key, d.from, d.to)) ?? (d.place ? await this.source.place(d.key, undefined, d.place) : undefined))
-            : await steer.handOut(d.orders, d.title, d.goals, d.from);
+          : await steer.start(d.goals, d.title);
     await this.load();
     if (why) this.say(why);
   }
@@ -443,7 +432,7 @@ export class RoadmapSurface {
   /** Opens the start from the top for a part in the middle (VAN-5063 point 2). */
   private startFromTop(key: string, stream: string): void {
     const p = this.sched?.programs.find((x) => x.cards[key]);
-    if (p) this.order(p.id, stream, key);
+    if (p) this.startSheet(p.id, stream, key);
   }
 
   /** Opens an initiative's path over the timeline, or goes back to the timeline. */
@@ -511,14 +500,14 @@ export class RoadmapSurface {
     if (!i || !this.data) return this.closeSheet();
     const top = this.openKey === key && !this.sheet.hidden ? this.sheet.scrollTop : 0;
     this.openKey = key;
-    this.sheet.classList.remove('in-order');
+    this.sheet.classList.remove('in-start');
     this.sheet.setAttribute('aria-label', 'Item');
     fillSheet(this.sheet, i, this.data, () => this.closeSheet(), this.movesOf(i));
-    // An initiative orders whole from its sheet too (VAN-3180 point 7).
+    // An initiative starts whole from its sheet too (VAN-3180 point 7).
     if (this.source.steer && this.source.schedule && isOpen(i) && !i.parent && i.parts.total > i.parts.done) {
-      const go = h('button', 'sc-act primary rm-order', 'Order it');
+      const go = h('button', 'sc-act primary rm-start', 'Start');
       go.type = 'button';
-      go.addEventListener('click', () => void this.orderFrom(i.key));
+      go.addEventListener('click', () => void this.startFrom(i.key));
       this.sheet.querySelector('.rm-open')?.before(go) ?? this.sheet.appendChild(go);
     }
     this.sheet.scrollTop = top;
@@ -542,7 +531,7 @@ export class RoadmapSurface {
   private closeSheet(): void {
     if (this.starting) ((this.starting = false), this.opts.onStarted?.());
     this.openKey = undefined;
-    this.sheet.classList.remove('in-order');
+    this.sheet.classList.remove('in-start');
     this.sheet.setAttribute('aria-label', 'Item');
     this.sheet.hidden = true;
   }

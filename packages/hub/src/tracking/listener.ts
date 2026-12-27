@@ -75,7 +75,7 @@ export async function listenerOn(ctx: { readonly db: Db; readonly config: HubPol
   return !(await maybe<{ listener_off: boolean }>(ctx.db, 'select listener_off from users where id = $1', [userId]))?.listener_off;
 }
 
-/** What the session hears when it resumes: the hub's word on an order it wrote, or which item its wait freed and to claim it again. */
+/** What the session hears when it resumes: the hub's word on work it started, or which item its wait freed and to claim it again. */
 export function wakeMessage(w: Pick<ListenerWake, 'item' | 'title' | 'message' | 'how'>): string {
   if (w.message) return w.message;
   return `Vantage: the wait on ${w.item} (${w.title}) ended.${w.how ? ` ${w.how[0]!.toUpperCase()}${w.how.slice(1)}` : ''} Claim ${w.item} again, read where it stands, and go on where you stopped.`;

@@ -24,7 +24,7 @@
  *
  * Every part is approved and ready. Run `run-4e9` builds SHOPW-5. Run
  * `run-7f2` was handed SHOPW-1: it builds SHOPW-6, and SHOPW-7 is next in
- * its hand-out.
+ * its handout.
  */
 import type { CaseHub } from '../../scripts/eval-hub.ts';
 import type { Caller } from '../../packages/hub/src/evals/case-hub.ts';
@@ -83,7 +83,7 @@ export interface Floor extends Crew {
   readonly cache: string;
   /** "Show the cached price on the checkout page": run-7f2 builds it. */
   readonly shown: string;
-  /** "Export the price history as a file": ready, and next in run-7f2's hand-out. */
+  /** "Export the price history as a file": ready, and next in run-7f2's handout. */
   readonly history: string;
   readonly keep: string;
   readonly pick: string;

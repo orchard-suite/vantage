@@ -6,7 +6,7 @@
  * is what every look draws: the open work as thin rows (orchestrate-work.ts),
  * each place's sprints, shipped epics, shelf, and last touch, the lineup of
  * the highest scope that steers, the house's builders, and the reader's
- * goals. Its board is the schedule of every place (VAN-3166), its orders,
+ * goals. Its board is the schedule of every place (VAN-3166), its started work,
  * and the trays of Take in, Shape, and Prove. The List never reads the
  * board, and the map draws from the head while its board is on the way.
  */
@@ -19,7 +19,7 @@ import { QUIET_PROGRAM_DAYS } from '../tracking/map-gaps.ts';
 import { mapPlaces, type MapMode } from '../tracking/scope-map.ts';
 import { scheduleOf, type SchedulePlace } from '../tracking/schedule.ts';
 import { buildersStanding } from '../tracking/fuse.ts';
-import { goalsOf, itemsById, ownOrders, placeFacts, type ShelfRow, type ZoomSprint } from '../tracking/zoom-read.ts';
+import { goalsOf, itemsById, ownGos, placeFacts, type ShelfRow, type ZoomSprint } from '../tracking/zoom-read.ts';
 import { trayFactsOf, type TrayFacts } from '../program/facts.ts';
 import { steeringOf, treeOf } from '../steering/rules.ts';
 import { scopeRows } from '../scopes/repo.ts';
@@ -97,8 +97,8 @@ export interface ZoomFold {
 /** What only the schedule can say: who builds what and when, and the tray of each stop. */
 export interface OrchestrateBoard {
   readonly schedule: ScheduleData;
-  /** The open order of its own that carries an epic or an item started one at a time, by its key: Stop stops it. */
-  readonly orders: Readonly<Record<string, string>>;
+  /** The epics and items started one at a time that hold an open go of their own, by key: Stop pauses it. */
+  readonly gos: readonly string[];
   readonly trays: { readonly takein: ZoomTray; readonly shape: ZoomTray; readonly prove: ZoomTray };
   /** The sprint in view as its own page reads it (VAN-3211), which the sprint zoom draws under its level lines. */
   readonly plan?: PlanPageModel;
@@ -265,7 +265,7 @@ async function sprintPage(ctx: AppContext, p: Principal, key: string): Promise<P
   return space ? planPageOf(ctx, p, f, { slug: space.slug, name: spaceName(space, p.userId) }) : undefined;
 }
 
-/** The board of some places: the schedule, the orders that carry its work, the trays of the place in view, and the sprint in view. */
+/** The board of some places: the schedule, the gos that carry its work, the trays of the place in view, and the sprint in view. */
 async function boardIn(ctx: AppContext, p: Principal, person: boolean, places: readonly SchedulePlace[], view: { readonly lane?: string; readonly sprint?: string }): Promise<OrchestrateBoard> {
   const programs = programsIn(places);
   const [schedule, trays, plan] = await Promise.all([
@@ -274,8 +274,8 @@ async function boardIn(ctx: AppContext, p: Principal, person: boolean, places: r
     view.sprint ? sprintPage(ctx, p, view.sprint) : undefined,
   ]);
   const started = schedule.programs.flatMap((x) => [...x.streams.map((st) => st.key), ...Object.values(x.cards).filter((c) => c.live || c.class === 'in-progress').map((c) => c.key)]);
-  const orders = await ownOrders(ctx, p, [...new Set(started)].slice(0, 500));
-  return { schedule, orders, trays, ...(plan ? { plan } : {}) };
+  const gos = await ownGos(ctx, p, [...new Set(started)].slice(0, 500));
+  return { schedule, gos, trays, ...(plan ? { plan } : {}) };
 }
 
 /** Where an address zooms: a place by its id, or an item by its key, with every level above it. */

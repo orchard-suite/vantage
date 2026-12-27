@@ -15,16 +15,16 @@
  * it the moment the limit lets go; that is `queue`, which never asks for
  * `anyway`. An agent that works by itself never starts past a warning.
  *
- * A start in a running plan places the item first among the plan's work
- * no builder holds, and its order starts it. A start of anything else opens
- * an order for it alone. Either way the order is told what the person
- * said (order-lists.ts): started past its wait, no longer paused, or
- * started again. A
- * person's abort pauses it in every open order that carries it. A start of
- * a running sprint is its Start again: every open item of it is no longer
- * paused (plan-stop.ts).
+ * A start gives the item a fresh go (go.ts): who started it, when, from
+ * where, and past its wait when they said so, so whatever became of the
+ * start before (its tries, a pause) is gone, and the check starts it. A
+ * start in a running plan places the item first among the plan's work no
+ * builder holds, and its go is the plan's. A start of an epic gives each
+ * open part its go in its place. A person's abort pauses its go. A start
+ * of a running sprint is its Start again: every open item of it gets a
+ * fresh go (plan-stop.ts).
  */
-import { orderTitle, startingWords, type Starting } from '@vantage/layout';
+import { startingWords, type Starting } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -40,10 +40,10 @@ import { itemTransaction } from './feed.ts';
 import { inPersonsConversation } from './filing.ts';
 import { epicWork } from './epic-work.ts';
 import { buildersAtWork, buildersStanding } from './fuse.ts';
-import { fileOrder } from './order-file.ts';
-import { builderTakes, ORDER_ITEMS } from './order-items.ts';
-import { retryAsked, sayAgain, setList } from './order-lists.ts';
-import { OPEN_ORDER } from './order-measures.ts';
+import { builderTakes, fromLabel, MACHINE, type GoGiven } from './go.ts';
+import { unheard } from './go-wake.ts';
+import { giveGo, keepGo } from './go-give.ts';
+import { answerRetry, retryAsked } from './retry.ts';
 import { fitLine, planFit } from './plan-fit.ts';
 import { workOutAgain } from './plan-graph.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
@@ -107,12 +107,6 @@ async function runningPlan(db: Db, s: ItemState): Promise<ItemState | undefined>
   if (!s.plan) return undefined;
   const plan = await stateById(db, s.plan.id);
   return plan && plan.class === 'in-progress' ? plan : undefined;
-}
-
-/** The open orders that carry an item, by id. */
-async function ordersCarrying(db: Db, orgId: string, itemId: string): Promise<string[]> {
-  const rows = await db.query<{ id: string }>(`select distinct o.id from items o join item_kinds k on k.id = o.kind_id join ${ORDER_ITEMS} oi on oi.order_id = o.id where o.org_id = $1 and ${OPEN_ORDER} and oi.item_id = $2`, [orgId, itemId]);
-  return rows.map((r) => r.id);
 }
 
 /** The spend limit on the person's agents or the house that is nearest its end, in words. */
@@ -201,15 +195,15 @@ export const AGENT_STARTS_NO_WAIT = 'an agent working by itself never starts an 
 /** What an agent working by itself is told when it starts an item that stopped and asks its person what to do. */
 export const AGENT_NEVER_RETRIES = 'this item stopped more than once with nothing gained, and asks its person whether to try again or let it go. Only they answer, on its card or by pressing Start';
 
-/** Starts an item for the caller: past its warnings when `anyway`, first in line in its running plan, else in an order of its own. */
-export async function startItem(ctx: AppContext, p: Principal, ref: string, anyway: boolean, key: string | undefined): Promise<WriteAnswer> {
+/** Starts an item for the caller: past its warnings when `anyway`, first in line in its running plan, with a fresh go that keeps what they said. */
+export async function startItem(ctx: AppContext, p: Principal, ref: string, anyway: boolean, key: string | undefined, words?: string): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
   if (isPlan(f.kind.definition)) {
     requireAuthor(f);
     const { open } = await pausePlan(ctx, p, f, false);
-    return { status: 'done', line: `${f.item.key} (${f.item.title}) starts again: its ${open} open ${open === 1 ? 'item' : 'items'} are no longer paused, and each starts in the sprint's order as builders free`, key: f.item.key };
+    return { status: 'done', line: `${f.item.key} (${f.item.title}) starts again: its ${open} open ${open === 1 ? 'item gets' : 'items get'} a fresh start, and each starts in the sprint's order as builders free`, key: f.item.key };
   }
   const a = await startAnswer(ctx, p, f);
   const s = f.item;
@@ -231,72 +225,81 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
     if (first && (s.plan?.rank ?? '') > (await rankOf(ctx.db, first.key)))
       await put(ctx, p, { item: s.key, plan: plan.key, place: { before: first.key } }, undefined).catch((err: unknown) => ctx.log.info('start.place.refused', { item: s.key, error: err as Error }));
   }
-  const orders = await ordersCarrying(ctx.db, p.orgId, s.id);
-  if (orders.length) {
-    await itemTransaction(ctx.db, async (tx) => {
-      for (const o of orders) {
-        await setList(tx, p.orgId, o, 'paused', { drop: [s.key] }, actor);
-        if (past) await setList(tx, p.orgId, o, 'past', { add: [s.key] }, actor);
-        await sayAgain(tx, p.orgId, o, [s], actor);
-      }
-    });
-  } else {
-    // An epic is never handed to a builder: its order carries each open part no order holds yet (epic-work.ts).
-    const work = await epicWork(ctx.db, s.id);
+  const from = fromLabel(p);
+  const said = words?.trim() || undefined;
+  const given = (planId: string | undefined, beyond: boolean): GoGiven => ({ by: p.userId, ...(from ? { from } : {}), ...(said ? { words: said } : {}), ...(planId ? { plan: planId } : {}), ...(beyond ? { past: true as const } : {}) });
+  // An epic is never handed to a builder: each open part no go holds yet gets one in its place (epic-work.ts).
+  const work = await epicWork(ctx.db, s.id);
+  if (work.length) {
     const fresh = work.filter((w) => !w.carried);
-    const epic = work.length > 0;
-    if (epic && !fresh.length) {
-      const failed = work.filter((w) => a.starting?.[w.key]?.step === 'failed');
-      if (failed.length) {
-        const parts = await ctx.db.query<{ id: string; key: string; title: string }>('select id, key, title from items where id = any($1::text[])', [failed.map((w) => w.id)]);
-        const by = await Promise.all(parts.map(async (x) => ({ x, orders: await ordersCarrying(ctx.db, p.orgId, x.id) })));
-        await itemTransaction(ctx.db, async (tx) => {
-          for (const { x, orders: its } of by) for (const o of its) await sayAgain(tx, p.orgId, o, [x], actor);
-        });
-        return { status: 'done', line: `${s.key} tries again the ${failed.length === 1 ? 'part that' : `${failed.length} parts that`} could not start`, key: s.key };
-      }
+    const failed = work.filter((w) => a.starting?.[w.key]?.step === 'failed');
+    if (!fresh.length && failed.length) {
+      await itemTransaction(ctx.db, async (tx) => {
+        for (const w of failed) await giveGo(tx, p.orgId, w.id, given(await planOf(tx, w.id), false), actor);
+      });
+      return { status: 'done', line: `${s.key} tries again the ${failed.length === 1 ? 'part that' : `${failed.length} parts that`} could not start`, key: s.key };
     }
-    if (epic && !fresh.length) return { status: 'unchanged', line: `unchanged: an order already carries every open part of ${s.key}`, key: s.key };
-    await fileOrder(ctx, p, s.workspaceId, { title: orderTitle(s.title), scope: s.scope, labels: past ? { past: s.key } : {}, waits: [s.key] }, key ?? `start:${s.id}:${Date.now()}`);
-    if (epic) {
-      const free = fresh.filter((w) => !w.waits).length;
-      const rest = fresh.length - free;
-      const held = rest ? `, and ${rest === 1 ? 'one starts' : `${rest} start`} as what ${rest === 1 ? 'it waits' : 'they wait'} on ships` : '';
-      const now = a.queue ? `are first in line: ${a.queue.why.split('. ')[0]}` : `${free === 1 ? 'starts' : 'start'} now, each with a builder of its own`;
-      return { status: 'done', line: `${s.key} is an epic, so its work starts, never the epic: ${free} of its ${fresh.length} open ${fresh.length === 1 ? 'part' : 'parts'} ${now}${held}`, key: s.key };
-    }
+    if (!fresh.length) return { status: 'unchanged', line: `unchanged: every open part of ${s.key} is started already`, key: s.key };
+    await itemTransaction(ctx.db, async (tx) => {
+      for (const w of fresh) await giveGo(tx, p.orgId, w.id, given(await planOf(tx, w.id), false), actor);
+    });
+    const free = fresh.filter((w) => !w.waits).length;
+    const rest = fresh.length - free;
+    const held = rest ? `, and ${rest === 1 ? 'one starts' : `${rest} start`} as what ${rest === 1 ? 'it waits' : 'they wait'} on ships` : '';
+    const now = a.queue ? `are first in line: ${a.queue.why.split('. ')[0]}` : `${free === 1 ? 'starts' : 'start'} now, each with a builder of its own`;
+    return { status: 'done', line: `${s.key} is an epic, so its work starts, never the epic: ${free} of its ${fresh.length} open ${fresh.length === 1 ? 'part' : 'parts'} ${now}${held}`, key: s.key };
   }
+  await itemTransaction(ctx.db, async (tx) => {
+    await answerRetry(tx, p.orgId, s.id, actor);
+    await giveGo(tx, p.orgId, s.id, given(plan?.id, past), actor);
+  });
   const where = plan ? ` in ${plan.title}` : '';
   const line = a.queue ? `${s.key} is first in line${where}: ${a.queue.why.split('. ')[0]}, and it starts the moment that lets go` : `${s.key} starts now${where}${past ? ', past what it waits on' : ''}`;
-  return { status: 'done', line, key: s.key };
+  const deaf = await unheard(ctx.db, { orgId: p.orgId, by: p.userId, ...(from ? { from } : {}), seat: MACHINE, scope: s.scope, builder: false });
+  return { status: 'done', line: deaf ? `${line}; ${deaf}` : line, key: s.key };
+}
+
+/** The running plan an item is in, by id. */
+async function planOf(db: Db, id: string): Promise<string | undefined> {
+  const s = await stateById(db, id);
+  return s ? (await runningPlan(db, s))?.id : undefined;
 }
 
 async function rankOf(db: Db, key: string): Promise<string> {
   return (await maybe<{ r: string | null }>(db, 'select plan_rank as r from items where key = $1', [key]))?.r ?? '';
 }
 
-/** Pauses an item in every open order that carries it, as the person: it starts again only when they start it. Answers how many orders it paused it in. */
-export async function pauseInOrders(ctx: AppContext, p: Principal, s: Pick<ItemState, 'id' | 'key'>): Promise<number> {
-  const orders = await ordersCarrying(ctx.db, p.orgId, s.id);
-  if (!orders.length) return 0;
-  const actor = actorOf(p);
+/** The running plan an item is in, by id, for its go: a start in a running plan is the plan's. */
+export async function planOfStart(db: Db, s: ItemState): Promise<string | undefined> {
+  return (await runningPlan(db, s))?.id;
+}
+
+/** Pauses an item's go, as the person: it starts again only when they start it. Work in a running plan that has no go yet gets the plan's, paused, so it never starts by joining. Answers whether it had one to pause. */
+export async function pauseGo(ctx: AppContext, p: Principal, s: ItemState): Promise<boolean> {
+  const plan = s.go ? undefined : await planOfStart(ctx.db, s);
+  if (!s.go && !plan) return false;
+  const from = fromLabel(p);
   await itemTransaction(ctx.db, async (tx) => {
-    for (const o of orders) await setList(tx, p.orgId, o, 'paused', { add: [s.key] }, actor);
+    if (plan) await giveGo(tx, p.orgId, s.id, { by: p.userId, ...(from ? { from } : {}), plan }, actorOf(p));
+    await keepGo(tx, p.orgId, s.id, { paused: true }, actorOf(p));
   });
-  return orders.length;
+  return true;
 }
 
 /** A put that may carry a start, or a plan's Work it out again: the fields it changes first, then the act on the item it names. */
-export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput & { readonly start?: true | 'anyway' | undefined; readonly workout?: true | undefined }, key: string | undefined): Promise<WriteAnswer> {
-  const { start, workout, ...rest } = input;
+export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput & { readonly start?: true | 'anyway' | undefined; readonly workout?: true | undefined; readonly words?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
+  const { start, workout, words, ...rest } = input;
   if (workout) {
-    if (!rest.item || start !== undefined || Object.entries(rest).some(([k, v]) => v !== undefined && k !== 'item')) throw badRequest('workout stands alone: it names the plan to work out again, as item');
+    if (!rest.item || start !== undefined || words !== undefined || Object.entries(rest).some(([k, v]) => v !== undefined && k !== 'item')) throw badRequest('workout stands alone: it names the plan to work out again, as item');
     return workOutAgain(ctx, p, rest.item, key);
   }
-  if (start === undefined) return put(ctx, p, rest, key);
+  if (start === undefined) {
+    if (words !== undefined) throw badRequest('words go with a start: what the person said as they started it');
+    return put(ctx, p, rest, key);
+  }
   if (!rest.item) throw badRequest('a start names the item it starts, as item');
   if (Object.entries(rest).some(([k, v]) => v !== undefined && k !== 'item')) await put(ctx, p, rest, key ? `${key}:put` : undefined);
-  return startItem(ctx, p, rest.item, start === 'anyway', key);
+  return startItem(ctx, p, rest.item, start === 'anyway', key, words);
 }
 
 /** Whether a builder takes this kind of item, so a person may start it. */

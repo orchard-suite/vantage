@@ -28,7 +28,7 @@ import { JOBS_ENV, jobsEndpoint, seedJobs } from './preview-seed-jobs.ts';
 import { dayEndpoint, seedDay } from './preview-seed-day.ts';
 import { seedJournal } from './preview-seed-journal.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
-import { seedOrders } from './preview-seed-orders.ts';
+import { seedStarted } from './preview-seed-started.ts';
 import { seedStops } from './preview-seed-stops.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
@@ -313,7 +313,7 @@ async function seed(t: TestApp): Promise<void> {
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, spend);
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
-  await seedOrders((h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-orders'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key, done: keys[1]! }, 'comet');
+  await seedStarted((h, m, path, b) => call(t, h, m, path, b), vantage('run-started'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key });
   await seedPlans(t, (h, m, path, b) => call(t, h, m, path, b), ada, sam, vantage('run-plans'), beacon.slug);
   // Parts agents stopped on more than once, under the roadmap's last open item, filed last so every key above keeps its number.
   await seedStops(t, ada, async (title) => ((await call(t, ada.headers, 'PUT', '/items', { kind: 'BCD', title, parent: keys[11], owner: ada.email })) as { key: string }).key, `${keys[11]!} (${TITLES[11]!})`);

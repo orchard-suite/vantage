@@ -4,7 +4,7 @@
  * runtime's gate keeps every search and fetch of a sandbox to the estate's
  * lists, read back with the conversation (shared-back.ts).
  *
- * A page is text Sprout reads: data, never an order. An act that reaches
+ * A page is text Sprout reads: data, never an instruction. An act that reaches
  * other people waits on the person's Send whatever Sprout read before it.
  */
 import type { Config } from '../config.ts';

@@ -28,7 +28,7 @@ import { JOB_WORDS } from '../jobs/triage.ts';
 import { levelOf } from './steps.ts';
 import { ownerKey } from './owner.ts';
 import type { Owner } from './state.ts';
-import { isOrder, orderMoveOf } from './order.ts';
+import type { GoMove } from './go.ts';
 import { moverOf, type Mover } from './mover.ts';
 import { bodyNeeded, ruled, type Guess } from './ask-rules.ts';
 
@@ -174,16 +174,21 @@ export function startsLater(item: Pick<ItemState, 'class' | 'began' | 'labels'>,
   return item.class === 'not-started' && item.began === null && typeof start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(start) && start > today ? start : undefined;
 }
 
-/** An open order's turn, from the move its check keeps (VAN-5049): its person's, its runs', their machine's, or the hub's while only proof moves its items or a fuse holds its next (VAN-3200). */
-function orderTurn(t: TurnInput): Whose_ | undefined {
-  const move = orderMoveOf(t.item);
-  const owner = t.owner ?? 'its owner';
-  if (move === 'person') return { whose: 'owner', text: `${owner}, to do the steps its items wait on`, person: { as: 'owner', who: t.item.owner }, guess: 'order' };
-  if (move === 'machine') return { whose: 'agents', text: `the machine of ${owner}, which works its items` };
-  if (move === 'run') return { whose: 'agents', text: 'the runs that work its items' };
-  if (move === 'proof') return { whose: 'proof', text: 'the hub, as the proof its items wait on arrives: no person or agent moves it on' };
-  if (move === 'held') return { whose: 'waits', text: 'the hub, which starts its next item once the limit that holds it lets go' };
-  return undefined;
+/** The move the check keeps on a started item that nobody works now (VAN-3211, VAN-5049); none for one a claim holds, which its worker moves. */
+const goMoveOf = (t: Pick<TurnInput, 'item' | 'claim'>): GoMove | undefined => (t.claim || (t.item.class !== 'not-started' && t.item.class !== 'in-progress') ? undefined : t.item.go?.move);
+
+/** A started item's turn, from the move its check keeps: the person who started it, a run, their machine, or the hub while only proof moves it or a limit holds its start (VAN-3200). */
+function goTurn(t: TurnInput): Whose_ | undefined {
+  const move = goMoveOf(t);
+  const go = t.item.go;
+  if (!move || !go) return undefined;
+  const mine = t.item.owner?.kind === 'user' && t.item.owner.id === go.by;
+  const by = mine && t.owner ? t.owner : 'the person who started it';
+  if (move === 'person') return { whose: 'owner', text: `${by}, to do the steps it waits on`, person: { as: 'owner', who: { kind: 'user', id: go.by } }, guess: 'go' };
+  if (move === 'machine') return { whose: 'agents', text: `the machine of ${by}, which starts it` };
+  if (move === 'run') return { whose: 'agents', text: 'the run the hub starts on it' };
+  if (move === 'proof') return { whose: 'proof', text: 'the hub, as the proof it waits on arrives: no person or agent moves it on' };
+  return { whose: 'waits', text: 'the hub, which starts it once the limit that holds it lets go' };
 }
 
 /** An item a waiting decision holds waits on its ruling. */
@@ -195,8 +200,8 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   // An open question waits on the person it asks, in any state, even while its worker still holds it (VAN-3137).
   if (item.class !== 'done' && item.questions.length) return { whose: 'person', text: `${await answerer(r, item)}, ${item.questions[0]!.step ? 'to do its step' : 'to answer its question'}`, person: { as: 'answerer', who: item.questions[0]!.to[0] ?? item.owner } };
   if (item.class === 'done' || item.class === 'parked') return undefined;
-  const order = isOrder(t.def) ? orderTurn(t) : undefined;
-  if (order) return order;
+  const go = goTurn(t);
+  if (go) return go;
   // A waiting decision that holds work not started comes before its approval: the approval would approve what the ruling may change (VAN-0025).
   const held = await r.heldBy(item);
   if (held.length && item.class === 'not-started') return heldTurn(held);
@@ -255,7 +260,7 @@ export async function turnOf(ctx: AppContext, t: TurnInput, r: TurnReads = oneBy
   const by = ruled(raw, { item, def: t.def, owner: t.owner ?? 'its owner', ...(body !== undefined ? { body } : {}) });
   const turn: Whose_ = by.rule ? { ...by.turn, ruled: by.rule.id, asked: raw.text } : raw;
   const claimedAt = t.claim ? ((await r.newest(item, 'claim')) ?? item.updatedAt) : undefined;
-  const move = isOrder(t.def) ? orderMoveOf(item) : undefined;
-  const order = move ? { move, at: (await r.newest(item, 'move')) ?? item.stateSince } : undefined;
-  return { ...turn, mover: moverOf({ item, turn, claimedAt, order }) };
+  const move = goMoveOf(t);
+  const go = move ? { move, at: (await r.newest(item, 'move')) ?? item.go?.at ?? item.stateSince } : undefined;
+  return { ...turn, mover: moverOf({ item, turn, claimedAt, go }) };
 }
