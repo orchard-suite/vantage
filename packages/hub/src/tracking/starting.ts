@@ -115,15 +115,18 @@ export async function startingOf(ctx: AppContext, db: Db, orgId: string, itemIds
       [orgId, itemIds],
     ),
     db.query<CarriedRow>(
-      `select i.id as item, i.key as item_key, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope, o.id, o.labels, o.org_id, o.owner_kind, o.owner_id, ${WAITS} as waits,
+      // The orders are few and the items asked after may be thousands, so each order's items are read once, from the orders, and never looked for from each item.
+      `with carries as materialized (
+         select o.id as order_id, oi.item_id from items o join item_kinds k on k.id = o.kind_id cross join lateral (select x.item_id from ${ORDER_ITEMS} x where x.order_id = o.id offset 0) oi
+          where o.org_id = $1 and ${OPEN_ORDER} and coalesce(o.labels ->> '${WALK_IN}', '') <> '${WALK_IN_YES}' and oi.item_id in (select unnest($2::text[])))
+       select i.id as item, i.key as item_key, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope, o.id, o.labels, o.org_id, o.owner_kind, o.owner_id, ${WAITS} as waits,
               m.mark, m.why, coalesce(m.at, o.created_at) > now() - make_interval(mins => ${NUDGE_MINUTES}) as fresh, ${untouched('coalesce(m.at, o.created_at)')} as untouched,
               (select case when e.type in ('released', 'run-ended') and e.at > now() - make_interval(mins => ${NUDGE_MINUTES}) then e.data end from item_events e where e.item_id = i.id and e.type in ('claimed', 'released', 'run-ended') order by e.position desc limit 1) as ending
-         from items o join item_kinds k on k.id = o.kind_id
-         join ${ORDER_ITEMS} oi on oi.order_id = o.id join items i on i.id = oi.item_id
+         from carries oi join items o on o.id = oi.order_id join items i on i.id = oi.item_id
          left join lateral (select t.at, t.data -> 'failed' ->> i.id as why, case when t.data -> 'failed' ? i.id then 'failed' when t.data -> 'started' ? i.id then 'started' else 'again' end as mark
                               from item_events t where t.item_id = o.id and t.type = 'told' and (t.data -> 'started' ? i.id or t.data -> 'failed' ? i.id or t.data -> 'again' ? i.id)
                              order by t.position desc limit 1) m on true
-        where o.org_id = $1 and ${OPEN_ORDER} and coalesce(o.labels ->> '${WALK_IN}', '') <> '${WALK_IN_YES}' and i.id = any($2::text[]) and ${FREE}
+        where ${FREE}
         order by ${LINE_ORDER}`,
       [orgId, itemIds],
     ),
