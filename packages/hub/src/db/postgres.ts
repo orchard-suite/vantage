@@ -1,5 +1,5 @@
 /** The runtime Db over the `postgres` driver. */
-import postgres, { type PendingQuery, type Row as DriverRow, type Sql, type TransactionSql } from 'postgres';
+import postgres, { type Row as DriverRow, type Sql, type TransactionSql } from 'postgres';
 import { Notices, type Db, type Row } from './db.ts';
 import { noticesOf, Teller, type Notice } from './tell.ts';
 import { dropped, Lanes, turns, type Conn, type Split } from './lanes.ts';
@@ -86,9 +86,10 @@ interface Ways {
 }
 
 /** A statement the driver is told to cancel once it has run `ms`: the database stops it, and its connection is free at once. */
-function stopAfter(q: PendingQuery<DriverRow[]>, ms: number | undefined): Promise<DriverRow[]> {
+export function stopAfter<T>(q: Promise<T> & { cancel(): Promise<void> }, ms: number | undefined): Promise<T> {
   if (ms === undefined) return q;
-  const timer = setTimeout(() => void q.cancel(), ms);
+  // A cancel goes on a connection of its own, so it can fail where the statement has not: the statement answers for both, and a rejection nobody holds ends the process.
+  const timer = setTimeout(() => void q.cancel().catch(() => undefined), ms);
   return q.finally(() => clearTimeout(timer));
 }
 

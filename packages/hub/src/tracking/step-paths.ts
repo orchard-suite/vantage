@@ -3,8 +3,9 @@
  * estate's catalog does is an approval: the agent asks for the action's
  * run, and its approval goes to the person, who presses Approve once. So
  * the step door reads the actions the step's person may run, as Orrery
- * lists them for them, and refuses a step whose words name one, with the
- * action to ask for in its place. It reads them through the catalog's
+ * lists them for them, and refuses a step whose title names one, with the
+ * action to ask for in its place. The title alone says the act: a body's
+ * many words share enough with some action to refuse a fair step. It reads them through the catalog's
  * `for=`, never with a reach of the hub's own (ORC-1031).
  */
 import type { AppContext } from '../context.ts';
@@ -24,7 +25,7 @@ export function actWords(text: string): Set<string> {
 const SHARE = 0.6;
 const SHARED_MIN = 2;
 
-/** The action whose title a step's words name, most closely, or nothing. */
+/** The action whose title a step's title names, most closely, or nothing. */
 export function actionFor<A extends { readonly title: string }>(step: string, actions: readonly A[]): A | undefined {
   const said = actWords(step);
   let best: { readonly a: A; readonly share: number } | undefined;
@@ -43,7 +44,7 @@ export function actionFor<A extends { readonly title: string }>(step: string, ac
  * agent acts for. A hub that reads no catalog, or a catalog that does not
  * answer, refuses nothing: the presence rule alone holds then.
  */
-export async function actionSteps(ctx: AppContext, p: Principal, steps: readonly { readonly title: string; readonly body?: string | undefined }[]): Promise<{ readonly title: string; readonly action: { readonly id: string; readonly title: string } }[]> {
+export async function actionSteps(ctx: AppContext, p: Principal, steps: readonly { readonly title: string }[]): Promise<{ readonly title: string; readonly action: { readonly id: string; readonly title: string } }[]> {
   if (!steps.length) return [];
   let actions: { readonly id: string; readonly title: string }[];
   try {
@@ -54,7 +55,7 @@ export async function actionSteps(ctx: AppContext, p: Principal, steps: readonly
     return [];
   }
   return steps.flatMap((s) => {
-    const action = actionFor(`${s.title} ${s.body ?? ''}`, actions);
+    const action = actionFor(s.title, actions);
     return action ? [{ title: s.title, action }] : [];
   });
 }
