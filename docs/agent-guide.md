@@ -4185,10 +4185,11 @@ says it.
   there: `{"item": "SHOP-12", "kind": "depot/work/plans"}`. You write
   both spaces, and the one it goes to is at its level or higher. It keeps
   its history, notes, links, parent, and parts, takes the next key of
-  that space, and the old key still finds it. A label or tag the new
-  space has no place for comes off, and the answer names each. Move an
-  item this way when it sits with the wrong team; never file it again and
-  drop the old one.
+  that space, and the old key still finds it. An item that served its old
+  space's scope serves the new space's; a scope set by hand stands. A
+  label or tag the new space has no place for comes off, and the answer
+  names each. Move an item this way when it sits with the wrong team;
+  never file it again and drop the old one.
 
 ### Lifecycle: how a type of item moves {#lifecycle-how-a-kind-of-item-moves}
 
@@ -4710,8 +4711,9 @@ the item that replaced it.
   batch verb `restore`). Many at once: `is: discarded` finds the
   discarded items, which every other query leaves out:
   `{"command": "is: discarded kind: PER | restore note: they were real"}`.
-- To move an item between types, make it in the right type with its
-  history in a note, then discard the old one with `to` naming the new.
+- An item of the wrong type, or in the wrong space, is moved with the
+  `kind` action (guide#working-with-items), never discarded and filed
+  again.
 
 ### Working with items
 
