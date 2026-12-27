@@ -8,7 +8,7 @@ import { wordText } from '../../../office/src/docx.ts';
 import { excelText } from '../../../office/src/xlsx.ts';
 import { cellBody, cellChanges } from './cells.ts';
 import { ALL_TOOLS, driveWorld, etag } from './fixture.ts';
-import { makeFile } from './store.ts';
+import { makeFile, servedBy } from './store.ts';
 
 const mcp = { surface: 'mcp' } as const;
 
@@ -60,7 +60,7 @@ describe('a Word file open somewhere', () => {
     rt.locked = true;
     const [r] = await patch(t.ctx, bob.principal, [{ address: 'files/DOC1', old: 'every counter', new: 'each counter' }], mcp);
     expect(r!.message).toContain('423');
-    expect(r!.message).toContain("Sprout's pane in Word or PowerPoint");
+    expect(r!.message).toContain("is made there. Open Sprout's pane in Word or PowerPoint");
   });
 });
 
@@ -133,6 +133,39 @@ describe('finding and seeing a file', () => {
     expect(pdf.headers.get('content-type')).toBe('application/pdf');
     expect(await pdf.text()).toStartWith('%PDF-');
     expect(rt.calls.at(-1)!.inputs).toMatchObject({ path: '/v1.0/me/drive/items/DOC1/content', query: { format: 'pdf' }, save: true });
+  });
+});
+
+describe("a file's page", () => {
+  test("may frame the store's previews and the hub's PDF copy from any page the app opened at, and no other site; a preview from elsewhere is never shown", async () => {
+    const { t, bob } = await driveWorld();
+    for (const path of ['/files/DOC1', '/files']) {
+      const policy = (await t.app.request(path, { headers: bob.headers })).headers.get('content-security-policy');
+      expect(policy).toContain("; frame-src 'self' https://*.example.com;");
+      expect(policy).toContain("frame-ancestors 'none'");
+    }
+    expect((await t.app.request('/api/v1/files/DOC1/pdf', { headers: bob.headers })).headers.get('content-security-policy')).toBe("frame-ancestors 'self'");
+    const store = ['https://*.sharepoint.com'];
+    expect(['https://shop-my.sharepoint.com/embed?key=1', 'http://shop.sharepoint.com/', 'https://sharepoint.com.example.com/', 'https://evilsharepoint.com/', 'no link'].map((l) => servedBy(store, l))).toEqual([true, false, false, false, false]);
+  });
+});
+
+describe("Sprout's write through a plain HTTP call", () => {
+  test('answers what its card is drawn from: a file saved, a cell set, and a file made, by any route', async () => {
+    const { t, bob, drive } = await driveWorld();
+    // The gate hands the hub's answer on as its status line and its body.
+    const call = async (path: string, body: unknown) => {
+      const res = await t.app.request(path, { method: 'POST', headers: { ...bob.headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      return madeThings(`${res.status} OK\n${await res.text()}`);
+    };
+    const text = async (id: string) => (await readThing(t.ctx, bob.principal, parseAddress(`files/${id}`))).text;
+    const saved = (id: string) => ({ verb: 'saved' as const, address: `files/${id}`, version: etag(id, drive.get(id)!), link: `http://hub.test/files/${encodeURIComponent(id)}` });
+    const save = (address: string, words: string) => call('/api/v1/text/write', { writes: [{ address, text: words }] });
+    expect(await save('files/DOC1', (await text('DOC1')).replace('every counter', 'each counter'))).toEqual([saved('DOC1')]);
+    expect(await save('files/XL!2', (await text('XL!2')).replace('B3: 80', 'B3: 95'))).toEqual([saved('XL!2')]);
+    expect(await save('files/new/Plan.docx', '# Plan')).toEqual([{ verb: 'created', address: 'files/NEW4', title: 'Plan.docx', link: 'http://hub.test/files/NEW4' }]);
+    expect(await call('/api/v1/files', { name: 'Budget.xlsx' })).toEqual([{ verb: 'created', address: 'files/NEW5', title: 'Budget.xlsx', link: 'http://hub.test/files/NEW5' }]);
+    expect(await call('/api/v1/files/DOC1/restore', { version: '1.0', expected: etag('DOC1', drive.get('DOC1')!) })).toEqual([saved('DOC1')]);
   });
 });
 

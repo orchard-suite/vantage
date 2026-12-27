@@ -101,9 +101,10 @@ export function securityHeaders(): MiddlewareHandler<HubEnv> {
 /**
  * The policy the viewer runs under: self plus a nonce for the inline boot
  * script; fonts and images may be data URIs. A page frames nowhere, and an
- * embed frames in the hub and the origins it is given.
+ * embed frames in the hub and the origins it is given. A page shows frames
+ * of the hub alone, and of the origins in `frames`.
  */
-export function csp(nonce: string, opts: { embedIn?: readonly string[] } = {}): string {
+export function csp(nonce: string, opts: { embedIn?: readonly string[]; frames?: readonly string[] } = {}): string {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}'`,
@@ -113,6 +114,7 @@ export function csp(nonce: string, opts: { embedIn?: readonly string[] } = {}): 
     // A voice walkthrough plays from the hub, or from the browser's own take before it is saved.
     "media-src 'self' blob:",
     "connect-src 'self'",
+    `frame-src ${["'self'", ...(opts.frames ?? [])].join(' ')}`,
     "object-src 'none'",
     "base-uri 'none'",
     `frame-ancestors ${opts.embedIn ? ["'self'", ...opts.embedIn].join(' ') : "'none'"}`,

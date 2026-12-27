@@ -101,7 +101,7 @@ export function refused(said: GateSaid): HttpError {
   const why = said.text.split('\n')[0] ?? 'the store refused it';
   if (status === 404) return new HttpError(404, 'no such file in your store');
   // A file open in its app is changed there: in Word or PowerPoint through Sprout's pane.
-  if (status === 423) return conflict(`${why} Open Sprout's pane in Word or PowerPoint to change it there.`);
+  if (status === 423) return conflict(`${/[.!?]$/.test(why) ? why : `${why}.`} Open Sprout's pane in Word or PowerPoint to change it there.`);
   if (said.state === 'refused' || status === 412) return conflict(why);
   return new HttpError(502, `the store answered ${why}${body ? `: ${body.slice(0, 200)}` : ''}`);
 }
@@ -143,6 +143,15 @@ export const NEW = 'new/';
 
 /** A file's page in the app, beside the chat. */
 export const fileLink = (ctx: Pick<AppContext, 'config'>, id: string): string => `${ctx.config.PUBLIC_URL}/files/${encodeURIComponent(id)}`;
+
+/** A file whose version before came back, as the change it is. */
+export const restoredResult = (ctx: Pick<AppContext, 'config'>, f: { readonly id: string; readonly name: string; readonly version: string }): ChangeResult => ({
+  address: fileAddress(f.id),
+  status: 'saved',
+  version: f.version,
+  link: fileLink(ctx, f.id),
+  message: `saved ${fileAddress(f.id)} version ${f.version} as ${f.name} was before; the version it held stays in the store's history`,
+});
 
 /** Sets each changed cell through the workbook, so the change lands while the workbook is open too; none when the text changes more than cells. */
 async function setCells(call: Call, id: string, base: Read, text: string): Promise<number | undefined> {

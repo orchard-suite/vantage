@@ -31,7 +31,7 @@ const HUB_ONLY = new Set(['files.preview', 'files.share']);
 export const etag = (id: string, f: Stored): string => `"{${id.replace(/\W/g, '')}},${f.tag}"`;
 
 export async function driveWorld(tools: readonly { id: string; tier: string }[] = ALL_TOOLS) {
-  const s = await seeded({ JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
+  const s = await seeded({ SPROUT_FILES_PREVIEWS: 'https://*.example.com', JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
   s.net.templates.push(template('files'));
   expect((await s.t.json('/api/v1/switches/files', { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ on: true, version: 1 }) })).status).toBe(200);
   const drive = new Map<string, Stored>([
@@ -80,7 +80,7 @@ export async function driveWorld(tools: readonly { id: string; tier: string }[] 
     if (!f) return answer('failed', '404 Not Found\n{"error":{"code":"itemNotFound"}}');
     const at = rest.join('/');
     if (tool === 'save') {
-      if (rt.locked) return answer('refused', '423 Locked: the file is open somewhere, so it cannot be saved over now.');
+      if (rt.locked) return answer('refused', '423 Locked: the file is open somewhere, so it cannot be saved over now. Tell the person: a change to a file open in its app is made there');
       if (inputs.stamp !== etag(id!, f)) return answer('refused', '412 Precondition Failed: the file changed since it was read.');
       change(f, Uint8Array.from(Buffer.from(inputs.file!.data, 'base64')));
       return ok(id!, f, item(id!, f));

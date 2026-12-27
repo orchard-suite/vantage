@@ -147,9 +147,7 @@ export function FileView({ view: m }: { readonly view: ViewOf<'file'> }) {
       {shown.preview ? (
         <iframe className="fl-frame" title={`${f.name}, as your store shows it`} src={shown.preview} sandbox="allow-scripts allow-same-origin allow-popups allow-forms" referrerPolicy="no-referrer" />
       ) : f.kind ? (
-        <object className="fl-frame" data={shown.pdf} type="application/pdf" aria-label={`${f.name}, as a PDF copy`}>
-          <p className="none-here">This browser shows no PDF here. Open the file in its app.</p>
-        </object>
+        <iframe className="fl-frame" title={`${f.name}, as a PDF copy`} src={shown.pdf} />
       ) : (
         <p className="none-here">Your store shows no preview of this file. Open it in its app.</p>
       )}

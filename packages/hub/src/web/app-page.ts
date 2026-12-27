@@ -19,6 +19,7 @@ import { unauthorized } from '../http.ts';
 import { PAGE_HEADER, RELEASE_HEADER } from './app-paths.ts';
 import { HUB_VERSION } from '../version.ts';
 import { noteVisit } from './recent.ts';
+import { csp } from './middleware.ts';
 import type { RecentThing } from './recent-model.ts';
 
 export type FramePlace = { readonly kind: 'home' } | { readonly kind: 'library' } | { readonly kind: 'shared' } | { readonly kind: 'starred' } | { readonly kind: 'mentions' } | { readonly kind: 'inbox' } | { readonly kind: 'work' } | { readonly kind: 'goals' } | { readonly kind: 'map' } | { readonly kind: 'runs' } | { readonly kind: 'analytics' } | { readonly kind: 'workspace'; readonly slug: string } | { readonly kind: 'admin' } | { readonly kind: 'account' } | { readonly kind: 'other' };
@@ -90,5 +91,6 @@ export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageM
   if (!p) throw unauthorized();
   const frame = await frameModel(ctx, p, c.get('csrf'), desk);
   const theme = readerTheme(p);
-  return c.html(appShellHtml({ title: model.title, nonce: c.get('nonce'), ...(theme === 'light' || theme === 'dark' ? { theme } : {}), boot: { page: model, frame } }), 200, { vary: PAGE_HEADER });
+  // The app moves between pages under the policy of the page it opened at, so every page may show a file's preview.
+  return c.html(appShellHtml({ title: model.title, nonce: c.get('nonce'), ...(theme === 'light' || theme === 'dark' ? { theme } : {}), boot: { page: model, frame } }), 200, { vary: PAGE_HEADER, 'content-security-policy': csp(c.get('nonce'), { frames: ctx.config.SPROUT_FILES_PREVIEWS }) });
 }

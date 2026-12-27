@@ -67,7 +67,11 @@ export async function newFile(ctx: AppContext, p: Principal, name: string, from:
 /** A write to `files/new/<name>`: the new file, made and saved, answered as created at the address its store gave it. */
 export async function writeNewFile(ctx: AppContext, p: Principal, name: string, text: string): Promise<ChangeResult> {
   const n = newName(name);
-  const made = await makeFile(ctx, p, n.name, await newBytes(ctx, p, n.kind, text), n.kind === 'powerpoint');
+  return madeResult(ctx, await makeFile(ctx, p, n.name, await newBytes(ctx, p, n.kind, text), n.kind === 'powerpoint'));
+}
+
+/** A new file as the change it is. */
+export function madeResult(ctx: AppContext, made: FileRow): ChangeResult {
   const shared = made.share ? `; anyone in your organization opens it at ${made.share}` : made.unshared ? `; ${made.unshared}` : '';
   return { address: made.address, status: 'created', version: made.version, link: fileLink(ctx, made.id), message: `created ${made.address}: ${made.name}${shared}` };
 }

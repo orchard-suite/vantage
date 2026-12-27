@@ -2622,8 +2622,9 @@ export interface IndexTarget {
   gone, the chip says the passage changed and shows what was quoted. A
   thing Sprout made or changed (a diagram, a deck, a page, a record)
   shows in the conversation as a card under the steps that made it,
-  read from the lines the hub's write answers (VAN-5042 point 11): its
-  title and its link, never its text. Open moves the page beside the
+  read from what the hub's write answers (VAN-5042 point 11), whether a
+  tool of the hub's carried it or a plain call to its API, whose writes
+  answer the same `results`: its title and its link, never its text. Open moves the page beside the
   dock to the thing, drawn by its own page, and the full-screen view
   moves into the dock to do it. The next change the person asks for
   lands on the same thing, which redraws in place. A document's card
@@ -6950,6 +6951,9 @@ same anchors the page draws).
   month reset; `EMBED_ORIGINS` lists the
   organization's allowed origins: the sites that may frame an embed, and
   that a published HTML copy may fetch the live bundle from.
+  `SPROUT_FILES_PREVIEWS` lists the origins a person's file store serves
+  its previews from (`https://*.sharepoint.com` unless set): the only
+  sites the app's own pages may frame.
 
 ### Scalability
 

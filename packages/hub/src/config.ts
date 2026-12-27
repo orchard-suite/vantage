@@ -21,6 +21,8 @@ const bool = z
   .enum(['true', 'false', '1', '0'])
   .transform((v) => v === 'true' || v === '1');
 
+/** An https origin a content security policy can name, with every host under it where it starts `*.`. */
+const PREVIEW_ORIGIN = /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/i;
 const list = z
   .string()
   .default('')
@@ -242,6 +244,12 @@ export const ConfigSchema = z
     SPROUT_HOSTED_PER_PERSON: int(1, 5),
     /** The personal template that reaches a person's file store at the runtime's gate, by its name there: its `read` and `save` tools carry a file's bytes, so `files/<id>` reads and writes a Word or Excel file as text (VAN-5028). */
     SPROUT_FILES_TEMPLATE: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/).default('files'),
+    /** Where that store serves its previews from (comma separated origins, a leading `*.` for every host under one): the only sites the app may frame, and the only ones a preview is shown from. */
+    SPROUT_FILES_PREVIEWS: z
+      .string()
+      .default('https://*.sharepoint.com')
+      .transform((v) => v.split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean))
+      .refine((v) => v.every((o) => PREVIEW_ORIGIN.test(o)), 'lists https origins, such as https://*.sharepoint.com'),
     /** Dispatch's API base (https://dispatch-api.example.org); with DISPATCH_TOKEN, notifications are delivered through it. Without both they are stored only. */
     DISPATCH_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** The slide renderer beside the hub, which draws a deck's HTML slides (VAN-3033); absent, an HTML slide shows as an empty frame. */

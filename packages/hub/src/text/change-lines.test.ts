@@ -24,6 +24,17 @@ describe('madeThings', () => {
     ]);
   });
 
+  test("reads the same things from the JSON the hub's API and its MCP door answer, and none from a refusal, a read, or JSON cut short", () => {
+    const saved = result({ address: 'harbor/berths', status: 'saved', version: '01JXAAAA', link: 'https://hub.example.com/w/harbor/berths', message: 'saved harbor/berths version 01JXAAAA.' });
+    const refused = result({ address: 'harbor/gone', status: 'refused', link: 'https://hub.example.com/w/harbor/gone', message: 'saved harbor/gone version 1' });
+    const thing = [{ verb: 'saved' as const, address: 'harbor/berths', version: '01JXAAAA', link: 'https://hub.example.com/w/harbor/berths' }];
+    const api = JSON.stringify({ results: [refused, saved] });
+    const door = JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: changeText([saved]).text }] } });
+    expect([`200 OK\n${api}`, `200 OK\n${door}`, `200 OK\nevent: message\ndata: ${door}\n`].map(madeThings)).toEqual([thing, thing, thing]);
+    expect(madeThings(`200 OK\n${JSON.stringify({ address: 'harbor/berths', version: '1', text: changeText([saved]).text })}`)).toEqual([]);
+    expect(madeThings(`200 OK\n${api.slice(0, -4)}`)).toEqual([]);
+  });
+
   test('a conflict and any other answer make nothing', () => {
     expect(madeThings('conflict: 2 region(s) changed on both sides\nRead the guide first.')).toEqual([]);
   });
