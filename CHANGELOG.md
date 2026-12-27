@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.41.0](https://github.com/orchard-suite/vantage/compare/v8.40.1...v8.41.0) (2026-12-27)
+
+### Features
+
+* **vantage:** read an item and its notes in few statements ([b9d9b8c](https://github.com/orchard-suite/vantage/commit/b9d9b8c0c5c2b278438b3ca23f8b9d88002cd7c5))
+
 ## [8.40.1](https://github.com/orchard-suite/vantage/compare/v8.40.0...v8.40.1) (2026-12-27)
 
 ### Bug Fixes
