@@ -131,7 +131,7 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
     tab === 'plans' ? [] : listed.then((l) => savedViews(ctx, p, places, l)),
     opens(),
     tab === 'plans' ? opens().then((k) => (k && k !== NOW ? planAt(ctx, p, k) : undefined)) : undefined,
-    tab === 'plans' ? opens().then(async (k) => (k === NOW ? atWorkNow(ctx, p, (await standing).work) : undefined)) : undefined,
+    tab === 'plans' ? opens().then(async (k) => (k === NOW ? atWorkNow(ctx, p, (await standing).work, places.flatMap((x) => x.workspaces)) : undefined)) : undefined,
     tab === 'plans' ? undefined : asked().then((asks) => {
       const { query, view } = narrowedBy(ask.view, asks);
       return workOf(ctx, p, places, { person, ...(yours ? { yours } : {}), query, days: tab === 'map' && lens === 'done', first: { list: tab === 'work', ...(view && viewNamed(view)?.only ? { view } : {}), ...(program ? { program } : {}) } });

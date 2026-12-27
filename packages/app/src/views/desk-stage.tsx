@@ -218,6 +218,7 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
         <AskerLine a={s.form === 'question' ? s.by : r.who} />
         <span>{verbOf(s)}</span>
         <Ago at={s.form === 'question' ? s.at : r.at} />
+        {r.started ? <span>{r.started}</span> : null}
       </p>
       {endShows(s) && 'end' in s ? <EndLine e={s} /> : null}
       {repeat && !comparing ? <RepeatLine r={repeat} onCompare={() => setComparing(true)} /> : null}

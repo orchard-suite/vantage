@@ -156,7 +156,7 @@ function unstick(f: ProgramFacts, m: MovesIn): Move[] {
   const risky = f.milestones.rows.filter((x) => x.atRisk);
   if (risky.length)
     out.push(make({ id: 'milestones', lane: 'do', weight: 90, title: `${plural(risky.length, 'milestone')} ${are(risky.length)} at risk`, why: 'The forecast says each lands after its date.', story: `${plural(risky.length, 'milestone')} ${are(risky.length)} at risk`, lines: linesOf(risky, (x) => (x.date ? `due ${shortDay(x.date, m.today)}` : undefined)), acts: see('See the path', 'critical-path') }));
-  const waiting = (['machine', 'person'] as const).flatMap((mv) => m.started.rows.filter((o) => o.move === mv));
+  const waiting = m.started.rows.filter((o) => o.started?.yours);
   if (waiting.length)
     out.push(
       make({

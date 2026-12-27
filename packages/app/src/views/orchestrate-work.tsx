@@ -23,10 +23,11 @@ function cell(r: WorkRow, c: Column, n: Names, today: string): ReactNode {
   switch (c) {
     case 'title':
       return (
-        <a href={r.href}>
-          {r.title}
+        <>
+          <a href={r.href}>{r.title}</a>
           {r.epicItself ? <small>An epic: its work goes in a plan, not the epic itself</small> : null}
-        </a>
+          {r.go ? <small>{r.go}</small> : null}
+        </>
       );
     case 'key':
     case 'ref':

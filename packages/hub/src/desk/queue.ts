@@ -30,9 +30,10 @@ import { plainText } from '../decisions/lead.ts';
 import { gateId, GATES_HREF, type Gate } from './gates.ts';
 import { NO_WEIGHT, type Weight } from './weight.ts';
 import { byAge, byWeight } from './order.ts';
-import { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
+import { isAsk, LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 import { askLabels, packHref } from '../tracking/checkpoint-read.ts';
 import type { ProposalAsk } from '../tracking/proposal.ts';
+import { startedText, YOUR_TURN, type Started } from '../web/go-words.ts';
 
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
@@ -89,6 +90,8 @@ export interface DeskRow {
   readonly holds?: readonly string[];
   /** How much it asks of the reader, when the hub can tell: one press, a pick, or a decision to think through. */
   readonly effort?: Effort;
+  /** For started work: who started it and whose move it is, in a line. */
+  readonly started?: string;
   /** What stays stuck until the reader acts, in one line; a row that says so leads its lane. */
   readonly holdsUp?: string;
 }
@@ -139,6 +142,8 @@ export interface DeskInput {
   readonly tasks?: ReadonlySet<string>;
   /** Keys among the reader's stopped items that a person started (VAN-3211): the check starts each again or asks on it, so a stop is no second card. */
   readonly carried?: ReadonlySet<string>;
+  /** The items among these a person started, by key: who did, and whose move it is (VAN-3211). */
+  readonly started?: ReadonlyMap<string, Started>;
   /** Mentions the reader has not answered: open, recent, and with no reply of theirs. */
   readonly mentions: readonly MentionItem[];
   /** Items the reader owns that a release carried and nobody reported done. */
@@ -314,7 +319,7 @@ export const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'ta
 export function deskQueue(i: DeskInput): Desk {
   const w = i.mine.waiting;
   const seen = new Set<string>();
-  const weigh = (r: Bare, by?: string): DeskRow => ({ ...r, ...askOf(r, i), weight: i.weights?.get(by ?? (ITEM_FORMS.has(r.form) ? r.key : '')) ?? NO_WEIGHT });
+  const weigh = (r: Bare, by?: string): DeskRow => ({ ...r, ...askOf(r, i), ...goOf(r, i), weight: i.weights?.get(by ?? (ITEM_FORMS.has(r.form) ? r.key : '')) ?? NO_WEIGHT });
   const once = (bare: readonly Bare[]): DeskRow[] =>
     bare.map((r) => weigh(r)).filter((r) => {
       const k = r.form === 'record' || r.form === 'batch' || r.form === 'conflict' || r.form === 'approval' || r.form === 'gate' || r.form === 'mention' ? r.id : r.key;
@@ -368,6 +373,12 @@ export function deskQueue(i: DeskInput): Desk {
 }
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/** Who started a row's item, and whose move it is: the reader's on every row that asks them. */
+function goOf(r: Bare, i: DeskInput): Pick<DeskRow, 'started'> {
+  const s = ITEM_FORMS.has(r.form) ? i.started?.get(r.key) : undefined;
+  return s ? { started: startedText(isAsk(r.lane) ? { by: s.by, turn: YOUR_TURN } : s) } : {};
+}
 
 /** How much a row asks of the reader and what it holds up, where the hub can tell (VANW-6609). */
 function askOf(r: Bare, i: DeskInput): Pick<DeskRow, 'effort' | 'holdsUp'> {

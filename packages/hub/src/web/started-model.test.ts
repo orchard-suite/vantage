@@ -1,34 +1,78 @@
-/** A space's started work (VAN-3211), read for several spaces at once as each reads its own. */
+/** Started work (VAN-3211): each list of work says who started it and whose move it is, as its own reader is told of it. */
 import { expect, test } from 'bun:test';
-import { world } from '../testing.ts';
-import { put } from '../tracking/write.ts';
+import { settleModels, world } from '../testing.ts';
+import { createAgent } from '../auth/agents.ts';
+import { ask } from '../tracking/questions.ts';
+import { itemTransaction } from '../tracking/feed.ts';
+import { actorOf, put } from '../tracking/write.ts';
+import { claim } from '../tracking/work.ts';
 import { startItem } from '../tracking/start.ts';
 import { listsFor } from '../tracking/projects.ts';
+import { keepGo } from '../tracking/go-give.ts';
+import { readDesk } from '../desk/read.ts';
+import { rowFacts } from '../tracking/row-facts.ts';
+import { startedOn } from '../tracking/started.ts';
+import { startedText } from './go-words.ts';
+import { atWorkNow } from './orchestrate-plans.ts';
 import { startedOf, startedView } from './started-model.ts';
 
-const desk = world(async (t) => {
+const WORK = 'title: Shop builds\nkind: { prefix: SB, name: Shop builds, base: agentic-work }\nviews: []\n';
+
+/** Ada starts two builds in a space Bob reads too, and leaves a third alone. */
+const shop = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
-  const personal = async (h: Record<string, string>) => ((await t.json('/api/v1/workspaces', { headers: h })).body['workspaces'] as { id: string; slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
-  const own = await personal(ada.headers);
-  const theirs = await personal(bob.headers);
-  await listsFor(t.ctx, own.id);
   const p = ada.principal;
-  const one = (await put(t.ctx, p, { kind: `${own.slug}/tasks`, title: 'Cache the prices', owner: 'me' }, 'g1')).key;
-  const two = (await put(t.ctx, p, { kind: `${own.slug}/tasks`, title: 'Show the prices', owner: 'me' }, 'g2')).key;
+  const spaces = (await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; kind: string }[];
+  await listsFor(t.ctx, spaces.find((w) => w.kind === 'personal')!.id);
+  const made = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).body as { id?: string; slug?: string; workspace?: { id: string; slug: string } };
+  const { id, slug } = made.workspace ?? (made as { id: string; slug: string });
+  await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) });
+  await t.json(`/api/v1/workspaces/${slug}/members`, { method: 'PUT', headers: ada.headers, body: JSON.stringify({ members: [{ who: 'bob@example.com', role: 'viewer' }] }) });
+  const one = (await put(t.ctx, p, { kind: 'SB', title: 'Cache the prices', owner: 'me' }, 'g1')).key;
+  const two = (await put(t.ctx, p, { kind: 'SB', title: 'Show the prices', owner: 'me' }, 'g2')).key;
+  const three = (await put(t.ctx, p, { kind: 'SB', title: 'Weigh the basket', owner: 'me' }, 'g3')).key;
   await startItem(t.ctx, p, one, true, 's1', 'Ship the price cache');
   await startItem(t.ctx, p, two, true, 's2');
-  return { p, own, theirs };
+  return { p, bob: bob.principal, shop: id, one, two, three };
 });
 
-test("several spaces' started work read together is each space's own, as one space reads it", async () => {
-  const w = await desk();
-  const { p, own, theirs } = w.made;
-  const both = await startedOf(w.ctx, p, [own.id, theirs.id]);
-  const alone = await startedView(w.ctx, p, { workspace: own.id });
-  expect(alone.rows).toHaveLength(2);
-  expect(both.get(own.id)).toEqual(alone);
-  expect(both.get(theirs.id)).toEqual(await startedView(w.ctx, p, { workspace: theirs.id }));
-  expect(both.get(theirs.id)!.rows).toHaveLength(0);
-  expect((await startedView(w.ctx, p, { person: true })).rows.map((r) => r.title).sort()).toEqual(['Cache the prices', 'Show the prices']);
+test("several spaces' started work read together is each space's own, and names who started it", async () => {
+  const w = await shop();
+  const { p, bob, shop: here } = w.made;
+  const alone = await startedView(w.ctx, p, here);
+  expect(alone.rows.map((r) => [r.title, r.started?.by]).sort()).toEqual([['Cache the prices', 'you'], ['Show the prices', 'you']]);
+  const both = await startedOf(w.ctx, p, [here, 'none']);
+  expect([both.get(here), both.get('none')!.rows]).toEqual([alone, []]);
+  const theirs = (await startedView(w.ctx, bob, here)).rows.map((r) => r.started);
+  expect(theirs).toHaveLength(2);
+  for (const s of theirs) expect([s?.by === 'you', s?.yours]).toEqual([false, undefined]);
+});
+
+test("a list never tells one reader that another person's move is theirs: each says who started the work and whose move it is", async () => {
+  const w = await shop();
+  const { p, bob, shop: here, one, two, three } = w.made;
+  const { ctx } = w;
+  const id = (await ctx.db.query<{ id: string }>('select id from items where key = $1', [one]))[0]!.id;
+  await itemTransaction(ctx.db, (tx) => keepGo(tx, p.orgId, id, { move: 'machine' }, actorOf(p)));
+  await ask(ctx, p, two, 'Which region holds the prices?', 'q1', { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
+  await settleModels(ctx);
+  const lines = async (who: typeof p) => new Map([...(await startedOn(ctx, who, [one, two, three]))].map(([k, s]) => [k, startedText(s)]));
+  const mine = await lines(p);
+  expect(mine).toEqual(new Map([[one, 'Started by you, waits on your machine'], [two, 'Started by you, waits on you']]));
+  const name = (await startedOn(ctx, bob, [one])).get(one)!.by;
+  expect(await lines(bob)).toEqual(new Map([[one, `Started by ${name}, waits on ${name}'s machine`], [two, `Started by ${name}, waits on an answer`]]));
+  // The List, the Inbox, and Orchestrate's At work now read the same fact.
+  expect((await rowFacts(ctx, p, [one, three])).get(one)?.started?.by).toBe('you');
+  const { desk } = await readDesk(ctx, p, (s) => s);
+  expect(desk.rows.find((r) => r.key === two)?.started).toBe(mine.get(two)!);
+  const [loose, ...rest] = await atWorkNow(ctx, bob, [], [here]);
+  expect(rest).toEqual([]);
+  expect(loose!.rows.map((r) => [r.key, r.by, r.says, r.waits]).sort()).toEqual([[one, name, `waits on ${name}'s machine`, true], [two, name, 'waits on an answer', true]]);
+  // A builder at it now is the move, before the check's next pass writes so.
+  const agent = await createAgent(ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+  await claim(ctx, { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' }, one, undefined, 'c1');
+  expect((await lines(p)).get(one)).toBe('Started by you, an agent works it');
+  // Work in a space the page does not draw is not listed.
+  expect(await atWorkNow(ctx, bob, [], [])).toEqual([]);
 });

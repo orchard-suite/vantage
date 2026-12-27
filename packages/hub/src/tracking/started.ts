@@ -1,0 +1,45 @@
+/**
+ * Who started a piece of work and whose move it is now, read from its go
+ * (VAN-3211): what every list of work says of a started item, by the one
+ * rule its own page leads with (go.ts `goesHolding`: its own go, else the
+ * nearest one above it). An organization has few open gos, so the read
+ * goes down from them and never up from every item asked about.
+ */
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { whoseTurn, type Started } from '../web/go-words.ts';
+import { atWork, GO_DEPTH, GO_OPEN, type Go } from './go.ts';
+import { people } from './item-turn.ts';
+import { asks } from './questions.ts';
+import type { ItemState } from './state.ts';
+
+interface Row {
+  readonly key: string;
+  readonly go: Go;
+  readonly questions: ItemState['questions'];
+  /** A builder is at it now, by the rule the builders limit counts by. */
+  readonly busy: boolean;
+}
+
+/** Each of these items someone started, by key, as this reader is told of it. An item nobody started, or a closed one, has none. */
+export async function startedOn(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, Started>> {
+  const asked = new Set(keys);
+  if (!asked.size) return new Map();
+  const rows = await ctx.dbRead.query<Row>(
+    `with gos as materialized (select g.id, g.go from items g where g.org_id = $1 and ${GO_OPEN}),
+          holds as (select id as item_id, go, 0 as depth from gos union all select a.item_id, gos.go, a.depth from gos join item_above a on a.above_id = gos.id where a.depth between 1 and ${GO_DEPTH})
+     select distinct on (i.id) i.key, h.go, i.questions, ${atWork('i')} as busy from holds h join items i on i.id = h.item_id where i.class in ('not-started', 'in-progress') order by i.id, h.depth`,
+    [p.orgId],
+  );
+  const kept = rows.filter((r) => asked.has(r.key));
+  const names = await people(ctx, kept.map((r) => (r.go.by === p.userId ? null : r.go.by)));
+  return new Map(kept.map((r) => [r.key, startedBy(p, r, names)]));
+}
+
+/** One go as this reader is told of it. An open question is the move of whoever it asks, and a builder at it is the builder's, whatever the check last kept. */
+function startedBy(p: Pick<Principal, 'userId' | 'teamIds'>, { go, questions, busy }: Row, names: ReadonlyMap<string, string>): Started {
+  const you = go.by === p.userId;
+  const by = you ? 'you' : (names.get(go.by) ?? 'someone');
+  const answer = !questions.length ? undefined : questions.some((q) => asks(q, { userId: p.userId, teamIds: p.teamIds ?? [] })) ? 'yours' : 'theirs';
+  return whoseTurn(by, busy ? { move: 'run' } : go, answer);
+}

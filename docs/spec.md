@@ -3833,7 +3833,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   view in view, and the filter (`web/orchestrate-page-model.ts`).
   Plans, the first, lists the reader's plans by where each is in its
   life (running, ready to start, finished, put away), with At work now,
-  every builder by plan over the day of runs, on top
+  every builder by plan, then the work started on its own that waits,
+  over the day of runs, on top
   (`web/orchestrate-plans.ts`); the plan picked draws beside the list as
   its own page does. Work is every open thing in one table
   (`web/orchestrate-work.ts`): views that ship, the reader's saved ones,
@@ -4982,7 +4983,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   item page's side column holds a Started fact: by whom, when, in what
   words, the item above whose go holds it, and whose move it is. A
   space's Overview lists its started items in its In motion widget, one
-  row per started item with whose move it is and its newest log line.
+  row per started item with who started it, whose move it is, and its
+  newest log line. The Inbox, Today, a space's list, and Orchestrate say
+  the same of each started item in one line, from one read
+  (`tracking/started.ts`) in the words of `web/go-words.ts`, which are
+  the reader's own: "waits on you" only when it does. An open question is
+  the move of whoever it asks, and a builder at the item now is the
+  builder's, before the next pass writes so.
   Started work is not work to a forecast of its own. The hub's
   telemetry counts open started items by whose move
   (`vantage.started.open`), their tries, the started items nobody is on

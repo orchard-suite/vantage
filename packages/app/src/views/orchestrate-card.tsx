@@ -62,6 +62,7 @@ export function Card({ t, frame, close }: { readonly t: Tile; /** The map it ope
             <span className="k">{t.item.key}</span>
             {t.item.size ? ` · ${sizeWord(t.item.size)}` : ''} · {itemLine(t.item)}
           </span>
+          {t.item.go && t.item.go !== itemLine(t.item) ? <span className="m">{t.item.go}</span> : null}
           <span className="m">
             {c.plans[0] ? (
               <>

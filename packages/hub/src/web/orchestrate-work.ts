@@ -17,6 +17,8 @@ import { kindsIn, rootOf, type KindRow } from '../tracking/kinds.ts';
 import { openCounts, openRows, type OpenRow } from '../tracking/open-rows.ts';
 import { streamsOf } from '../tracking/schedule-plan.ts';
 import { startingOf } from '../tracking/starting.ts';
+import { startedOn } from '../tracking/started.ts';
+import { startedText } from './go-words.ts';
 import type { SchedulePlace } from '../tracking/schedule.ts';
 import { TOP_DAYS } from '../friction/tops.ts';
 import { sizesIn, SIZE_SAMPLE } from '../tracking/sizes.ts';
@@ -170,7 +172,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   const { leaves, tops, epicOf } = leavesOf(places, ask.yours ? items.filter((i) => i.mine || yours.has(i.key)) : items);
   const isRequest = (i: OpenRow): boolean => rootOf(byKind.get(i.kind_id)?.definition ?? {}) === 'request';
   const leafKinds = new Set(leaves.map(({ i }) => i.kind_id));
-  const [built, askers, starts, shipped, timed] = await Promise.all([builtBy(ctx, leaves.filter(({ i }) => isRequest(i)).map(({ i }) => i)), askersOf(ctx, [...new Set(leaves.flatMap(({ i }) => i.asker ?? []))]), startingOf(ctx, ctx.dbRead, p.orgId, leaves.filter(({ i }) => !i.claim_run && !i.held && !i.asked).map(({ i }) => i.id)), shippedAt(ctx, [...tops.values()].map((t) => t.i)), minutesOf(ctx, p, kinds.filter((k) => leafKinds.has(k.id)))]);
+  const [built, askers, starts, shipped, timed, gos] = await Promise.all([builtBy(ctx, leaves.filter(({ i }) => isRequest(i)).map(({ i }) => i)), askersOf(ctx, [...new Set(leaves.flatMap(({ i }) => i.asker ?? []))]), startingOf(ctx, ctx.dbRead, p.orgId, leaves.filter(({ i }) => !i.claim_run && !i.held && !i.asked).map(({ i }) => i.id)), shippedAt(ctx, [...tops.values()].map((t) => t.i)), minutesOf(ctx, p, kinds.filter((k) => leafKinds.has(k.id))), startedOn(ctx, p, leaves.map(({ i }) => i.key))]);
 
   const rows: WorkRow[] = leaves.map(({ i, lane, epic }) => {
     const kind = byKind.get(i.kind_id);
@@ -203,6 +205,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
       ...(isRequest(i) ? { request: true as const } : {}),
       ...(built.has(i.id) ? { built: built.get(i.id)! } : {}),
       ...(starting || i.class === 'in-progress' ? { started: true as const } : {}),
+      ...(gos.has(i.key) ? { go: startedText(gos.get(i.key)!) } : {}),
       ...(says ? { says } : {}),
       ...(i.size ? { size: i.size } : {}),
       ...(i.horizon ? { horizon: i.horizon } : {}),

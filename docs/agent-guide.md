@@ -8866,6 +8866,11 @@ it, and you do not watch it.
   earlier one, never the order the items were started in: place only
   says which free item starts first when the builder limit is full. Two items that would wait on
   each other are refused, with both named.
+- Every list of work says who started an item and whose move it is, as its
+  reader is told of it: "Started by you, an agent works it", "waits on
+  your machine", "waits on an answer". The item's page, the Inbox, Today,
+  a space's list, and Orchestrate read the one fact from the go, so never
+  tell a person who started a thing in a note.
 - The hub keeps on the go whose move it is and its `tries`. Do not set
   them. A started item's move is one of five: `run` (an agent works it),
   `machine` (it waits on its person's machine), `person` (it waits on its
@@ -10611,13 +10616,15 @@ At work now over them. A plan opens beside the list:
   dragged to its place. Add work, Refresh (guide#refreshing-a-plan), and
   Start are at its head. Start starts all of it (guide#starting-work).
 - A running plan shows what shipped, who is at work, what needs the
-  reader, and when it is likely done, with its work in five groups:
+  reader, who started it, and when it is likely done, with its work in five groups:
   Needs you, Building, Ready, Waiting, and Shipped. Stop asks first, and
   says what stops and what is kept.
 - A finished plan shows its review.
 - Put it away keeps a plan and its work, and one press brings it back.
 - At work now is every builder at work, by plan, with how many may work
-  at once, over today's runs.
+  at once, over today's runs. Under "Started on its own" it also lists the
+  started work in no running plan that no builder is at, each with whose
+  move it is. Every row says who started it.
 
 New plan starts from a sentence Sprout turns into a plan, from a view,
 from an epic, from work picked by hand, or empty. Nothing in it starts

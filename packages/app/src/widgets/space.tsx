@@ -38,7 +38,6 @@ import { Few, Head, type More } from './frame.tsx';
 import { GoalBars } from './instruments.tsx';
 import { Missing } from './pinned.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
-import { MOVE_CHIP } from '../../../hub/src/web/go-words.ts';
 import { LEAD_DAYS } from '../../../hub/src/web/room-words.ts';
 import { Mini } from './mini.tsx';
 
@@ -387,10 +386,10 @@ export function StartedWidget({ data, size }: { readonly data: WidgetData['space
   const v = data.started;
   const more = { href: `${data.space.href}/orchestrate`, text: 'Orchestrate' };
   if (size === 's') {
-    const moving = v.rows.filter((o) => o.move && o.move !== 'held').slice(0, SMALL);
+    const moving = v.rows.filter((o) => o.started).slice(0, SMALL);
     return (
       <Part kind="space-orders" size={size} space={data.space} more={more}>
-        {moving.length ? <Mini rows={moving.map((o) => ({ key: o.key, href: o.href, title: o.title, word: MOVE_CHIP[o.move!], tone: o.move === 'person' ? 'ask' : undefined }))} /> : <None>Nothing started here moves now.</None>}
+        {moving.length ? <Mini rows={moving.map((o) => ({ key: o.key, href: o.href, title: o.title, word: o.started!.chip, tone: o.started!.yours ? 'ask' : undefined }))} /> : <None>No started work is open here.</None>}
       </Part>
     );
   }

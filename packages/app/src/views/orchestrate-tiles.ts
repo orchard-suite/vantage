@@ -128,4 +128,4 @@ export function cardOf(sum: WorkSum, n: Names): { readonly stands: readonly (rea
 }
 
 /** What an item's card says of it, after its key. */
-export const itemLine = (r: WorkRow): string => (r.state === 'building' ? 'Building now' : r.state === 'ready' && !resting(r) ? 'Not started' : stateWord(r));
+export const itemLine = (r: WorkRow): string => (r.state === 'building' ? 'Building now' : r.state === 'ready' && !resting(r) ? (r.go ?? 'Not started') : stateWord(r));

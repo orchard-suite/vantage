@@ -159,7 +159,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const [goals, room, started, [view, under, ownFacts], edition, counts, sprints] = await Promise.all([
     keepsGoals ? goalsWorkspace(ctx, p, ws.slug).then(async (g) => (await roomGoalsOf(ctx, p, [g], today)).get(g.id)) : Promise.resolve(undefined),
     roomModel(ctx, p, ws, work, registries),
-    startedView(ctx, p, { workspace: ws.id }),
+    startedView(ctx, p, ws.id),
     serves
       ? Promise.all([programRead(ctx, p, serves, new Date(), true), keepsBelow(ctx.dbRead, p.orgId, serves)]).then(async ([r, below]) => {
           const mine = below ? r.own.get(r.view.scope.id) : undefined;

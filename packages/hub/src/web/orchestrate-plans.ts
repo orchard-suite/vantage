@@ -4,7 +4,8 @@
  * last read it, the last few that finished, and what was put away. A
  * person's own page lists the plans they or their teams own, wherever
  * those are; any other lists the plans of the spaces it draws. Beside
- * them, every builder at work now, by the plan that started it.
+ * them, every builder at work now, by the plan that started it, and the
+ * started work that waits.
  */
 import { minutesText } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
@@ -16,6 +17,7 @@ import { planGroups } from '../tracking/plan-measures.ts';
 import { likelyDay, planFit } from '../tracking/plan-fit.ts';
 import { ASIDE } from '../tracking/zoom-read.ts';
 import type { AtWork } from '../tracking/fuse.ts';
+import { startedOn } from '../tracking/started.ts';
 import type { SavedQuery } from '../tracking/saved-query.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS } from '../desk/queue.ts';
@@ -25,7 +27,7 @@ import { dayOf, nearDay } from '../day.ts';
 import { itemUrl } from './work-views.ts';
 import { readingsOf } from '../sprout/plan-refresh.ts';
 import { viewNamed } from './orchestrate-filter.ts';
-import type { AtWorkGroup, PlanGroup, PlanLine } from './orchestrate-page-model.ts';
+import type { AtWorkGroup, AtWorkRow, PlanGroup, PlanLine } from './orchestrate-page-model.ts';
 
 /** The most open plans listed, and how many of the finished. */
 const OPEN_PLANS = 60;
@@ -143,21 +145,44 @@ export async function plansNamed(ctx: AppContext, p: Principal, keys: readonly s
   })));
 }
 
-/** Every builder at work the reader may see, by the plan its work is in, longest at it first. */
-export async function atWorkNow(ctx: AppContext, p: Principal, work: readonly AtWork[]): Promise<readonly AtWorkGroup[]> {
-  if (!work.length) return [];
-  const vis = visibleWhere(await reachOf(ctx, p), 3);
-  const rows = await ctx.dbRead.query<{ key: string; title: string; workspace: string; type: string | null; size: string | null; plan: string | null; plan_title: string | null; at: Date | null }>(
-    `select i.key, i.title, w.slug as workspace, i.labels ->> 'type' as type, i.labels ->> 'size' as size, pl.key as plan, pl.title as plan_title,
+/** The most started items that wait listed at once. */
+const WAITING_SHOWN = 30;
+
+/**
+ * Every builder at work the reader may see, by the plan its work is in,
+ * longest at it first; then the work of these spaces started on its own
+ * that no builder is at, the reader's own moves first, then the newest.
+ * Each says who started it, and whose move it is. A plan's own page holds
+ * the rest of a plan's work.
+ */
+export async function atWorkNow(ctx: AppContext, p: Principal, work: readonly AtWork[], spaces: readonly string[]): Promise<readonly AtWorkGroup[]> {
+  const vis = visibleWhere(await reachOf(ctx, p), 4);
+  const rows = await ctx.dbRead.query<{ key: string; title: string; workspace: string; type: string | null; size: string | null; plan: string | null; plan_title: string | null; at: Date | null; busy: boolean }>(
+    `select i.key, i.title, w.slug as workspace, i.labels ->> 'type' as type, i.labels ->> 'size' as size, pl.key as plan, pl.title as plan_title, i.key = any($2::text[]) as busy,
             (select max(e.at) from item_events e where e.item_id = i.id and e.type = 'claimed') as at
-       from items i join workspaces w on w.id = i.workspace_id left join items pl on pl.id = i.plan_id where i.org_id = $1 and i.key = any($2::text[]) and ${vis.sql} order by at nulls last, i.key`,
-    [p.orgId, work.map((x) => x.key), ...vis.params],
+       from items i join workspaces w on w.id = i.workspace_id left join items pl on pl.id = i.plan_id
+      where i.org_id = $1 and ${vis.sql} and i.class in ('not-started', 'in-progress')
+        and (i.key = any($2::text[]) or (i.go is not null and i.workspace_id = any($3::text[]) and (pl.id is null or pl.class <> 'in-progress')))
+      order by at nulls last, i.go ->> 'at' desc, i.key`,
+    [p.orgId, work.map((x) => x.key), [...new Set(spaces)], ...vis.params],
   );
-  const groups = new Map<string, { plan?: { key: string; title: string }; rows: AtWorkGroup['rows'][number][] }>();
-  for (const r of rows) {
+  const started = await startedOn(ctx, p, rows.map((r) => r.key));
+  const row = (r: (typeof rows)[number], says: string): AtWorkRow => {
+    const s = started.get(r.key);
+    return { key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), ...(s ? { by: s.by } : {}), says, ...(r.busy ? {} : { waits: true as const }), ...(r.type ? { type: r.type } : {}), ...(r.size ? { size: r.size } : {}) };
+  };
+  const groups = new Map<string, { plan?: { key: string; title: string }; rows: AtWorkRow[]; more?: number }>();
+  for (const r of rows.filter((x) => x.busy)) {
     const g = groups.get(r.plan ?? '') ?? groups.set(r.plan ?? '', { ...(r.plan && r.plan_title ? { plan: { key: r.plan, title: r.plan_title } } : {}), rows: [] }).get(r.plan ?? '')!;
     const minutes = r.at ? Math.max(1, Math.round((Date.now() - new Date(r.at).getTime()) / 60_000)) : undefined;
-    g.rows.push({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), says: minutes === undefined ? 'just started' : `${sofar(minutes)} so far`, ...(r.type ? { type: r.type } : {}), ...(r.size ? { size: r.size } : {}) });
+    g.rows.push(row(r, minutes === undefined ? 'just started' : `${sofar(minutes)} so far`));
+  }
+  const rank = (r: (typeof rows)[number]): number => (started.get(r.key)?.yours ? 0 : started.get(r.key)?.tone === 'warn' ? 1 : 2);
+  const waiting = rows.filter((x) => !x.busy && started.has(x.key)).sort((a, b) => rank(a) - rank(b));
+  if (waiting.length) {
+    const g = groups.get('') ?? groups.set('', { rows: [] }).get('')!;
+    g.rows.push(...waiting.slice(0, WAITING_SHOWN).map((r) => row(r, started.get(r.key)!.turn)));
+    if (waiting.length > WAITING_SHOWN) g.more = waiting.length - WAITING_SHOWN;
   }
   return [...groups.values()].sort((a, b) => Number(!a.plan) - Number(!b.plan) || b.rows.length - a.rows.length);
 }
