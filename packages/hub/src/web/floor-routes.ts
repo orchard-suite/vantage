@@ -1,6 +1,6 @@
 /**
  * The day of runs and its pages (VAN-5017, VAN-5059): the day that
- * Orchestrate's Builders opens on, read at /orchestrate/today; every agent
+ * Orchestrate's At work now shows, read at /orchestrate/today; every agent
  * as a member at /settings/agents; one agent at /agents/<id>, its
  * delegation editor at /agents/<id>/delegations/<n> (or new); and one run
  * at /runs/<run>. The old addresses (`/floor`, `/agents`, `/runs/~`,
@@ -40,7 +40,7 @@ import { agentName, buildersHref } from '../floor/words.ts';
 import { sendSettings } from './settings-send.ts';
 import { NOW } from './orchestrate-page-model.ts';
 
-/** The way back from a run: Builders on Orchestrate, where the day's runs are. */
+/** The way back from a run: At work now on Orchestrate, where the day's runs are. */
 const BUILDERS_CRUMB = { label: 'Orchestrate', href: buildersHref() };
 /** The way back from an agent: the list of agents in Settings. */
 const AGENTS_CRUMB = { label: 'Agents', href: '/settings/agents' };

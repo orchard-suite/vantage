@@ -9,7 +9,7 @@
  * Arrow keys move, Enter opens, and Tab turns the chosen result into a
  * filter on the list; Enter with nothing chosen opens the full search.
  * Text that reads as a query takes the words every list bar takes: it lists
- * the items the query names, Cmd Enter opens Orchestrate zoomed to the
+ * the items the query names, Cmd Enter opens Orchestrate on the
  * chosen one, where it starts, and Tab puts the query on the list. Above
  * Work, the themes the words name (an epic, a tag, a sprint) each open
  * where that theme's work is (VAN-3180).

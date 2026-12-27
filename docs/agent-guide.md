@@ -1368,10 +1368,9 @@ canvas: it scrolls, its text keeps its size, and a bar pinned on top holds
 the look switch (Builders, Epics, Timeline), the filters (a program, and
 words to find an item), and how fresh it is (live, how many builders are
 at work and how many look stuck, and when it was read). It redraws when
-an item or a run moves, and reads again each minute. The surface is a
-space's or a person's Orchestrate page (VAN-3180), the one place work is
-planned and handed out: a space's Work tab draws none of its looks, and
-links to the space's Orchestrate. On the Work tab a list sorted by rank
+an item or a run moves, and reads again each minute. Work is planned and
+handed out on Orchestrate alone (VAN-3180; guide#orchestrate), which
+draws none of these looks: a space's Work tab links to it. On the Work tab a list sorted by rank
 stands for Ranked: a type's own items in the program's lineup, dragged
 to rank. On Builders and Epics, the bar's two status dots, Waiting on you and Stuck, count every gate that
 waits on the reader (answer, review, approve, rule, apply, start) and
@@ -1910,23 +1909,23 @@ mention. Three or more items that ask one question are one row there. An item "w
 
 #### Orchestrate {#word-orchestrate}
 
-The one page where a person runs the work: every program down to one
-item, each piece in the five groups, the loop's stops with what waits at
-each, its builders, and its timeline. The Epics look draws the work as a map, and the List
-as rows, by when each comes.
+The one page where a person plans, starts, and follows the work. It has
+three tabs: Plans (their plans, and who is at work now), Work (every
+open thing in one table), and Map (the same work as a picture).
 
-- **In files:** `/orchestrate`, `/orchestrate?at=<program or key>`,
-  `#orchestrate`, `/map`; `/mine` and `/work` open the List
+- **In files:** `/orchestrate`, `/orchestrate?tab=plans&at=<plan>`,
+  `/orchestrate?tab=work`, `/orchestrate?tab=map`, `#orchestrate`;
+  `/map` opens it, and `/mine` and `/work` open Work
 - **Replaces:** My work
 
 #### Agents {#word-agents}
 
 Every agent run: what each one did today and what stopped. It has no
-place of its own (VANW-1516). The day is Today under the builders'
-slots on Orchestrate's Builders look, a stopped run is also an ask in
+place of its own (VANW-1516). The day is Today's runs, under At work
+now on Orchestrate, a stopped run is also an ask in
 its person's Inbox, and the list of agents is under Settings.
 
-- **In files:** `/orchestrate?look=builders`, `/orchestrate/today`,
+- **In files:** `/orchestrate?tab=plans&at=now`, `/orchestrate/today`,
   `/settings/agents`; the old `/floor` and `/agents` lead there
 
 #### Library {#word-library}
@@ -5946,7 +5945,7 @@ note you may change has Edit or retract under it.
   everything they own or asked for whose mover is someone else, each row
   naming who holds it and since when. On the hub that list, and the work
   they may start (what came free, then work nobody holds and nobody was
-  handed), is Orchestrate's List. Started work, a request, a follow-up, a
+  handed), is Orchestrate's Work tab. Started work, a request, a follow-up, a
   question, and an approval are rows of these lists. `vantage_outline
   @me` reads both. So to take a thing off your person's first list, move
   it to someone else (claim it, delegate it, ask its question of the one
@@ -6646,11 +6645,11 @@ runs.
   there.
 - Over HTTP the same answers are `GET /api/v1/runs/<scope>?w=day:2026-11-29`
   (`w=mine,day:2026-11-29` for their own) and `GET /api/v1/runs/<run>`,
-  and a person sees them in Today at the top of Builders on Orchestrate
-  (`/orchestrate?look=builders`, under the builders' slots): today as one timeline, a
+  and a person sees them as Today's runs, under At work now on Orchestrate
+  (`/orchestrate?tab=plans&at=now`): today as one timeline, a
   lane per run with a bar for each item it held and its state (working,
   waits, idle when open with no item, stopped, done; a run that let go of its item where proof, a wait, or a person moves it next is done, not stopped), a mark for each note, link, or move it made, and the jobs no person started apart. A session has a lane only once it claimed an item (VAN-3169): one that claimed nothing is a conversation, kept as a run and shown in Today to nobody. The page has Steer, Stop, Resume, and Restart on the
-  lane; any day that is over at `/orchestrate?look=builders&day=2026-11-29`; runs that stopped on an earlier day under Earlier runs; a run that stopped before it finished as an Inbox ask with Start it again; each run's
+  lane; any day that is over at `/orchestrate?tab=plans&at=now&day=2026-11-29`; runs that stopped on an earlier day under Earlier runs; a run that stopped before it finished as an Inbox ask with Start it again; each run's
   page at `/runs/<run>`, every agent at `/settings/agents`, and each agent's at `/agents/<agent>`.
 
 ### The hub keeps the books
@@ -7636,6 +7635,7 @@ so an outline that finds no list is no reason to look elsewhere.
     - { id: c10, do: board, space: shop, board: work, view: blocked, set: { name: Blocked, query: "is: blocked" } }
     - { id: c11, do: query, space: shop, query: old-open, unshare: true }
     - { id: c12, do: plan, item: SW-12, plan: PLAN-4, place: first }
+    - { id: c13, do: arrange, plan: PLAN-4, items: [SW-12, SW-9, SW-15], why: SW-12 builds what the rest use. }
   ```
   ````
 
@@ -7645,7 +7645,11 @@ so an outline that finds no list is no reason to look elsewhere.
   item into a plan, named by its key or its name, or by the id of an
   earlier `create` in the same proposal that makes a plan in a
   `<space>/plans` list; `place` as in `vantage_item`, last when left
-  out; `plan: null` takes it out; guide#drafting-a-plan), `link`
+  out; `plan: null` takes it out, with `why` in one line;
+  guide#drafting-a-plan), `arrange` (a plan's open work in the order
+  given, once the rest of the proposal is applied: it may name what the
+  plan holds and what this proposal adds, each once, and work it leaves
+  out keeps its order after them), `link`
   (`remove: true` takes one away; a new `waits-on` may carry `why`, one
   line; one that takes a `waits-on` away always waits for its person,
   since what it held would start), `drop` (to the parked state its lifecycle's drop
@@ -8635,34 +8639,34 @@ is the backlog.
 - A plan's page stands its work in five groups, by the rule
   Orchestrate counts with: needs you (the reader's own move: an
   answer, a review, an approval), building, ready, waiting (on other
-  work or on someone else's answer), and shipped. Its forecast warns and never holds a start: the likely day
-  its open work ends at the plan's pace, its longest line of waits,
-  and the questions it likely asks, and it names work carried twice or
-  more, with no ask. A finished plan shows its review,
+  work or on someone else's answer), and shipped. It says about how much
+  agent work is open and, while it runs, when it is likely done; neither
+  holds a start. A row says when a sprint carried its work on
+  unfinished. A finished plan shows its review,
   read from history: what it held when it started, what joined and
   left while it ran, what shipped, what moved on (naming work carried
   twice or more), and where its time went. A plan that closed without running promised nothing: its review
   says it never ran, and lists its work as still in progress outside
   any sprint and as shipped outside it, never as its own. The page's
-  Stop and Swap ask first on the same sheet Orchestrate shows. Put it
-  away asks nothing, since Bring it back undoes it.
+  Stop asks first; Put it away asks nothing, since Bring it back undoes it.
 - A running sprint is one line on Today (each the reader owns or has
   open work in, three at most, the rest in Orchestrate) and on its
-  space's Overview: its name, space, day, a bar of its five groups, how
+  space's Overview: its name, space, day, a bar of its groups, how
   many need the reader, and its likely day. When none runs and the
   reader owns drafts dated to start by today, Today says how many wait
   to start. A space's lineup card reads its sprints: Now is the running
   sprint's work, Next the first draft's, Later the backlog by priority.
-- Orchestrate's List, by when, leads Now with what needs the reader,
-  then each running sprint the reader has work in, then work started by
-  hand outside one. Next is each draft sprint, one group each, then
-  work up next in no sprint. An item shows once, in the sprint that
-  holds it.
+- Orchestrate's Plans lists every plan a person has at the left, by
+  where it is in its life: Running, Ready to start, Finished, and Put
+  away. One press opens a plan beside the list, with its work in five
+  groups (Needs you, Building, Ready, Waiting, Shipped), what waits on
+  what, how much agent work it holds, and the day someone last read it
+  against what is true (its `checked` label). Add work, Refresh, and
+  Start or Stop are at its head (guide#refreshing-a-plan).
 - A plan's page is its work, not its fields: `/w/<space>/work/PLAN-4`
-  shows its rows in order beside its space's backlog, the fit line, and
-  the space's draft, running, and closed plans side by side.
-  `?as=item` opens it as an item, to edit its fields. The fit line
-  says whether the work fits the time: the sizes, each read as the
+  draws the plan as Orchestrate does. `?as=item` opens it as an item, to
+  edit its fields. A start that would no longer fit says so by
+  the plan's fit, which says whether the work fits the time: the sizes, each read as the
   median agent hours of finished work of that kind and size, against
   the builders' pace over the last 30 days times the workdays left, and
   the free hours of the people who own people's work in it. A size
@@ -8722,10 +8726,8 @@ plan stays a person's act.
    joined, and work many people asked for, before the rest).
 3. Pull in what the picked work waits on and is not done: each
    `waits-on` that is open, unless it is in another running plan.
-4. Fit the set to what the team can carry: the plan page's fit line
-   reads the sizes against the builders and the people's free hours.
-   Stop adding before it says the work does not fit, and say what you
-   left out.
+4. Fit the set to what the team can carry in its dates: the plan's page
+   says about how much agent work it holds. Say what you left out.
 5. Flag two items on one feature (the same `feature` key): they are
    in the proposal's reason, so the owner can pick which goes first or split
    them across plans. Work on one feature in parallel collides.
@@ -8741,6 +8743,65 @@ the same rules a put meets: a running plan takes work only from its
 owner. An epic is never in a plan: plan its work. With a `cadence`, the
 next plan is made as a draft on the plan's end day; draft it the same
 way when its person asks.
+
+### Refreshing a plan {#refreshing-a-plan}
+
+Refresh, at the head of a plan, has it read again against what is true
+(VAN-3211). The hub opens a conversation of the person's with you, on the
+plan, and it already holds the plan's goal, its open work in order, and
+the repositories that work is built in. The plan's page counts what you
+have read as you open each item, and draws your answer as rows the person
+ticks. You change nothing yourself: your answer is one proposal
+(guide#delegations-and-proposals), and nothing moves until they press
+Apply.
+
+1. Read every open item of the plan, whole (`vantage_read SW-12`): what
+   it asks, its Done when, its notes, and its links. A proposal that
+   left one unread is refused, with the keys it missed.
+2. Read the code each item is about, as it is now, and what shipped since
+   the item was filed: the commits and releases that touched it. A title
+   says what someone once wanted. Only the code says whether it is still
+   true.
+3. Judge each item, in this order:
+   - It is already done: `report`, with a note that names what did it,
+     and its proof.
+   - Nobody needs it now: `drop`, with a note that says what changed.
+   - It is real, and not for this plan: `plan: null`, with `why`.
+   - Two or more have one cause or one fix: `merge` into the one that
+     says it best, with a note that names the cause. Two items that
+     touch one file are not one item. Merge only where one change would
+     finish both.
+   - One item holds two pieces that can ship apart: `split`.
+   - It stands: propose nothing for it.
+4. Look for what the plan lacks. A plan filled from a view, an epic, or a
+   filter names it on its `from` label: read that again, and add what now
+   matches and no plan holds (`plan`, with `why`).
+5. Set what waits on what: a `waits-on` link with `why` for each item
+   that cannot start before another is done, and `remove: true` for a
+   wait that no longer holds.
+6. Put it in order with one `arrange`: what the rest build on first, then
+   what hurts people most, with work on one part of the code side by
+   side. Its `why` says in a line or two what goes first and why.
+7. Write one proposal to `<space>/work/proposals`, in the plan's own
+   space, and name in `refresh` the plan and every item you read:
+
+   ````markdown
+   ```proposal
+   reason: One item is done, two have one cause, and one now waits.
+   refresh: { plan: PLAN-4, read: [SW-9, SW-12, SW-14, SW-15, SW-16] }
+   changes:
+     - { id: c1, do: drop, item: SW-14, note: The cache release already fixed it. }
+     - { id: c2, do: merge, item: SW-16, into: SW-15, note: Both count the same rows on each read. }
+     - { id: c3, do: link, item: SW-9, rel: waits-on, target: SW-12, why: It drops an index SW-12 still reads. }
+     - { id: c4, do: arrange, plan: PLAN-4, items: [SW-12, SW-15, SW-9], why: SW-12 slows what the others measure. }
+   ```
+   ````
+
+A plan that needs no change gets no proposal: set its `checked` label to
+today, and say so. When the person tells you what to change, read what
+they named again and revise the same proposal. The hub never applies a
+refresh by itself, whatever its owner lets it accept alone. Applying it,
+or leaving the plan as it is, marks the plan checked that day.
 
 ### Starting work {#starting-work}
 
@@ -10453,7 +10514,7 @@ zero.
 ### Orchestrate
 
 A roadmap belongs to a scope, and a person is a scope (VAN-3126). Its
-page, Orchestrate (VAN-3180), has a lane per program: an item falls in the
+page is Orchestrate (VAN-3180). Read as text it has a lane per program: an item falls in the
 nearest `program` scope at or above its own scope (else its
 space's), else the program its space serves, else its
 space. A person's has three modes, and a space's two:
@@ -10503,17 +10564,65 @@ space's is its Orchestrate line in the Spaces panel, at
 `/w/<space>/orchestrate`, and a space's roadmap types leave its Boards
 for that line. An old `/map` address opens the same page.
 
-The page is one picture that zooms (VAN-3180): all programs, one
-program, one epic or sprint, one item. The address carries the zoom as
-`at` (a program's lane id, or an item's key), the look as `look`
-(`epics`, `builders`, `timeline`, or `list`), and the loop's stop
-in view as `stop`. With no look named it opens the way the reader last
-left it; the first time, on Epics for a person who leads a program and
-on List for anyone else. Every level above the zoom stays as one line with
-its counts, so one press zooms out. Every piece of work stands in one
-of five groups, each with its own color, and each line counts them:
+The page has three tabs (VAN-3180), and one bar over all of them: whose
+work (Mine or Everything), which program, a search, and New plan. The
+address carries the tab as `tab` (`plans`, `work`, or `map`), and what is
+open in it: `at` a plan's key, or `now` for At work now; `view` or `query`
+what Work and Map are narrowed to; `in` an epic opened on the map; `lens`
+what the map's color says.
 
-- **You**: it waits on the reader, to answer, approve, or do.
+**Plans** opens first. At its left is every plan the person has, by where
+it is in its life: Running, Ready to start, Finished, and Put away, with
+At work now over them. A plan opens beside the list:
+
+- A plan not started shows its goal, where it was filled from, how much
+  of it can start, how much waits on other work in it, about how much
+  agent work it holds, and when someone last checked it. Its rows stand
+  in the order they run, Ready first and then Waiting, and a row is
+  dragged to its place. Add work, Refresh (guide#refreshing-a-plan), and
+  Start are at its head. Start starts all of it (guide#starting-work).
+- A running plan shows what shipped, who is at work, what needs the
+  reader, and when it is likely done, with its work in five groups:
+  Needs you, Building, Ready, Waiting, and Shipped. Stop asks first, and
+  says what stops and what is kept.
+- A finished plan shows its review.
+- Put it away keeps a plan and its work, and one press brings it back.
+- At work now is every builder at work, by plan, with how many may work
+  at once, over today's runs.
+
+New plan starts from a sentence Sprout turns into a plan, from a view,
+from an epic, from work picked by hand, or empty. Nothing in it starts
+any work.
+
+**Work** is every open thing in one table. Its views are at the left:
+Everything open, Needs you, Just came free, "Started, nobody on it", In
+no plan, Bugs, No type yet, and Requests, then the person's own saved
+ones, then what is kept out of the way (Set aside, and Found by
+machines). A filter is picked from lists, each choice with its count, and
+nobody types a query: the item query (guide#queries) is what a view
+stores, so an agent's `query=` link opens the same rows with the same
+filters. A column heading sorts, and the lineup is one of the sorts,
+where a row is dragged to its place. Boxes pick rows, and one bar at the
+foot acts on what is picked: a new plan from it, a plan that is open, or
+a type, priority, size, or state.
+
+**Map** is the same work as a picture to look around in. A program is a
+box and an epic a tile, sized by its open work; work in no epic is a tile
+of its own. Its color says one thing at a time: State, Sitting (days
+since a part shipped), Blocked (the share that waits on other work),
+Friction (snags in the last 30 days), or Done by (when its plan is likely
+done). A snag is a question or a step asked on an item, a run's claim
+that ended unfinished, or a run sent back. A press on a tile opens a card
+beside it and moves nothing: what it holds, where its work stands, which
+plans it is in, and its acts (look inside, see it as a list, make a plan
+from what is in none, open its page). Look inside gives one epic the
+whole map, a tile for each item. A tick picks a tile, and the bar at the
+foot is the same one Work has.
+
+Every piece of work stands in one of five groups, each with its own
+color, by one rule on every page:
+
+- **Needs you**: it waits on the reader, to answer, approve, or do.
 - **Building**: a builder or a person is on it now, or its builder is
   on its way.
 - **Ready**: nothing is in its way, and nobody is on it.
@@ -10521,99 +10630,17 @@ of five groups, each with its own color, and each line counts them:
   waits for room or for its machine.
 - **Shipped**: it is done.
 
-A program that keeps a roadmap type is counted in epics, with its work
-in no epic beside them. A place with no roadmap type keeps plain work
-lists: it is counted in items, by the same five groups, at the zoom of
-every program (on a line of its own, the plain work lists) and at its
-own, and the page never says it lacks an epic.
-
-An epic, a sprint, or an item says in a few words where it stands and
-what it waits on. Under the header one sentence says where the whole
-zoom stands, counting what waits on the reader as the Inbox does: a
-question, a review, an approval, a ruling, or an apply, never a start. The header holds the four looks and the loop's stops, each
-with how many wait there: Take in (requests not answered), Shape
-(proposals), Line up (the lineup of the highest scope that steers, by
-drag), Plan (draft sprints), Run (the reader's own asks, then work that
-waits only for a start, then builders that look stuck), Prove (shipped work
-nobody has looked at, and work done on a word), Review (closed sprints),
-and Shelf (everything set aside, each with what brings it back). The
-stop in view fills the tray beside the board; it opens on Line up, on
-Run at an item or a running sprint, and on Plan at a draft sprint.
-
-Each zoom has its acts: Start, Put after, This first, Add to a sprint,
-Shelf, and Swap on an item; Stop once it is started. Stop, Swap, and
-Shelf open a sheet in the tray's place that says, before anything moves,
-what stops, what is kept, what starts, what the builder limits become,
-and where it goes: paused, or on the shelf until a day, until something
-ships, or until its owner brings it back. A Stop is a pause: an item
-stopped keeps its go, paused, an epic stopped pauses each of its parts
-at work, and a sprint stopped stays running with its work paused until a
-person starts it again. A sprint zooms to its own face, as its page
-draws it: its planning board while a draft, its console while it runs,
-its review once it closes. Builders draws each program's builder slots,
-what each runs now and next, its free slot, and its two limits, over the
-day of runs. Timeline draws each epic as a bar of the agent time it
-likely takes if it started now.
-
-Epics and List are one pair: the same open work, as a picture or as
-lines. Both hold one control row: Group by, Show, and a filter (an item
-query that narrows both). The zoom, the filter, Show, what is picked,
-and what is hidden carry from one to the other; how each is grouped is
-its own.
-
-**The map** leads the Epics look at every zoom, over the epic lines. A
-region is a program and a tile an epic, sized by its open items; inside
-an epic a region is a state and a tile one item. An epic whose parts sit
-in more than one program has a tile in each. Work in no epic is a
-striped tile: one per section where its items carry the `section` label
-(the six biggest, then the rest as one), else one. Spaces that serve no
-program and hold under 10 open items fold into one region. The stripe
-at the foot of a tile splits its work by state. Group by cuts the same
-work by program, by state, or by when it comes. A big tile lists its
-facts, a small one says its name, and its tip holds the rest. Show
-colors the tiles and never moves them:
-
-- **Everything** (the default): the tile's most pressing state, with
-  every fact: what needs the reader, what is building, what waits, what
-  it holds up, how long it sat, and its snags.
-- **State**: the five groups.
-- **Sitting**: days since a part last shipped, calm under 3, amber to
-  14, red past it; work in no epic counts its last item shipped in 90
-  days.
-- **Blocked**: the share of open items that wait on other work, amber
-  under a third, red from a third.
-- **Friction**: snags in the last 30 days, amber from 2, red from 5. A
-  snag is a question or a step asked on an item, a run's claim that
-  ended unfinished, or a run sent back. The worker counts them each day
-  against their own item.
-
-Pressing a tile zooms in. Its tick picks it, and arrows run from what
-is picked to the work that waits on it. Its eye hides it for now: the
-tile leaves the map and its rows leave the List until the reader brings
-it back from the row of hidden names, or closes the tab. An ask of the
-reader is never hidden from the List.
-
-**The List** holds the same work as rows, by when it comes (Now, This
-week, Next, Waiting, Later, Set aside), by state, or by program and
-epic. Now opens with what needs the reader, by its act. A row opens the
-item's page, and a tick picks it, or a whole group.
-
-What is picked fills the panel beside both, in the tray's place: Start
-says how many builders are free and which picks wait, and the rest acts
-on every pick at once (a plan, a state, a label, an owner). On a phone
-the panel is a sheet at the foot of the screen.
-
-A person who leads no program and whose agents build nothing sees their
-own work alone: List and Timeline, no loop, no tray, and each row with
-the program it is in.
+An epic is never in a plan: its work is. A piece of work is in one plan at
+a time, so a plan made from an epic or a view takes only what no other
+plan holds, and says how many it left.
 
 The palette finds a theme in one step: an epic (by its title, short
 name, or key, with how many of its parts shipped), a sprint (running,
 draft, or closed, with its items), or a tag (with how many items carry
-it). An epic or a sprint opens Orchestrate zoomed to it, and a tag
+it). A plan opens on Orchestrate, an epic opens on its map, and a tag
 opens the search for it. Link a person to
-`/orchestrate?mode=everything&at=<key>` to open one epic, sprint, or
-item, or `at=<lane>` for one program.
+`/orchestrate?tab=plans&at=<plan>` for one plan, and to
+`/orchestrate?tab=work&query=<query>` for the work a query finds.
 
 Gaps are the holes in a plan, worked out from what the hub holds. An
 item carries its own in `gaps`: `no-parts` (an open epic with no
@@ -11243,8 +11270,8 @@ and let the rest go, and take the delegation back
 **Stop a conversation you did not open** the same way: write to it with
 the client's own tool to finish the piece it is on, put its state on the
 hub, and stop; then take the item's delegation back. Never end its
-process. A run the hub shows stops at once from Builders on Orchestrate
-(`/orchestrate?look=builders`);
+process. A run the hub shows stops at once from At work now on
+Orchestrate (`/orchestrate?tab=plans&at=now`);
 give the person that link when it must stop now.
 
 **When an item ships**, trust the hub over any report: the item's state,

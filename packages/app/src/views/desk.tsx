@@ -5,7 +5,7 @@
  * cleared by one act; Updates holds what the hub told the reader and what
  * their agents and jobs did; Snoozed what comes back later. An admin reads
  * in one line that something waits on an admin, and the Admin tab holds it.
- * The head links to all their work, which Orchestrate's List holds. Each person
+ * The head links to all their work, which Orchestrate's Work holds. Each person
  * keeps how it shows: the list beside the card, the card alone (Focus), or
  * the list alone; with too little room it shows as Focus. A row opens its
  * card in place and keeps the address, so a reload or a shared link opens

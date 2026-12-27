@@ -46,7 +46,7 @@ export interface SprintLines {
   readonly more: number;
   /** Orchestrate, where every sprint is. */
   readonly orchestrate: string;
-  /** Nothing runs, and the reader owns drafts dated to start by today: their names, and Orchestrate's Plan tray. */
+  /** Nothing runs, and the reader owns drafts dated to start by today: their names, and Orchestrate. */
   readonly waiting?: { readonly names: readonly string[]; readonly href: string };
 }
 

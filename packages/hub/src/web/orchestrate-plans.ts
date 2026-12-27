@@ -16,7 +16,7 @@ import { planGroups } from '../tracking/plan-measures.ts';
 import { likelyDay, planFit } from '../tracking/plan-fit.ts';
 import { ASIDE } from '../tracking/zoom-read.ts';
 import type { AtWork } from '../tracking/fuse.ts';
-import { ownSaved } from '../tracking/saved-query.ts';
+import type { SavedQuery } from '../tracking/saved-query.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
@@ -53,7 +53,7 @@ interface Row {
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 /** Each plan in view, as its line. */
-export async function planLines(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], own: boolean, today: string): Promise<readonly PlanLine[]> {
+export async function planLines(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], own: boolean, today: string, views: Promise<readonly SavedQuery[]> | readonly SavedQuery[] = []): Promise<readonly PlanLine[]> {
   const vis = visibleWhere(await reachOf(ctx, p), 4);
   const n = 4 + vis.params.length;
   const which = own ? `((i.owner_kind = 'user' and i.owner_id = $2) or (i.owner_kind = 'team' and i.owner_id = any($3::text[])))` : 'i.workspace_id = any($3::text[])';
@@ -67,7 +67,7 @@ export async function planLines(ctx: AppContext, p: Principal, places: readonly 
         where i.org_id = $1 and k.root = 'plan' and ${which} and ${part} and ${vis.sql} order by i.updated_at desc, i.key limit $${n}`,
       [p.orgId, p.userId, list, ...vis.params, limit],
     );
-  const [open, done, { desk }, saved] = await Promise.all([read("i.class in ('not-started', 'in-progress')", OPEN_PLANS), read("i.class = 'done'", FINISHED), deskOf(ctx, p, (s) => s), ownSaved(ctx, p)]);
+  const [open, done, { desk }, saved] = await Promise.all([read("i.class in ('not-started', 'in-progress')", OPEN_PLANS), read("i.class = 'done'", FINISHED), deskOf(ctx, p, (s) => s), views]);
   const running = open.filter((r) => r.class === 'in-progress');
   const asks = desk.rows.filter((r) => isAsk(r.lane) && ITEM_FORMS.has(r.form)).map((r) => r.key);
   const [mine, stands, readings] = await Promise.all([

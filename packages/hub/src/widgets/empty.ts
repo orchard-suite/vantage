@@ -8,7 +8,7 @@
  */
 import { WIDGET_KINDS, type WidgetKind } from './kinds.ts';
 
-/** The places that hold one thing whole (VAN-5059 point 1) and can be empty, `mine` the List of a person's own work on Orchestrate; Today is made of widgets, and Sprout's list says it itself. A home whose place shares a widget kind's name is keyed apart from it, so each keeps its own words. */
+/** The places that hold one thing whole (VAN-5059 point 1) and can be empty, `mine` the Work tab of a person's own Orchestrate; Today is made of widgets, and Sprout's list says it itself. A home whose place shares a widget kind's name is keyed apart from it, so each keeps its own words. */
 export const HOMES = ['inbox', 'mine', 'goals-page', 'orchestrate', 'agents-page', 'library'] as const;
 export type Home = (typeof HOMES)[number];
 /** A home that took a widget kind's key would overwrite that kind's words; this fails the build first. */

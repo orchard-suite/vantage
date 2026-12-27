@@ -118,6 +118,7 @@ export const BUDGETS: Readonly<Record<string, Budgets>> = {
   day: at(3),
   frame: at(4),
   inbox: at(12),
+  plans: at(5),
   mine: at(5),
   map: at(5),
   space: at(8),

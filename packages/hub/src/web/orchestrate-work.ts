@@ -166,7 +166,8 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   const laneOf = laneIn(places);
   const { leaves, tops, epicOf } = leavesOf(places, ask.yours ? items.filter((i) => i.mine || yours.has(i.key)) : items);
   const isRequest = (i: OpenRow): boolean => rootOf(byKind.get(i.kind_id)?.definition ?? {}) === 'request';
-  const [built, askers, starts, shipped] = await Promise.all([builtBy(ctx, leaves.filter(({ i }) => isRequest(i)).map(({ i }) => i)), askersOf(ctx, [...new Set(leaves.flatMap(({ i }) => i.asker ?? []))]), startingOf(ctx, ctx.dbRead, p.orgId, leaves.filter(({ i }) => !i.claim_run && !i.held && !i.asked).map(({ i }) => i.id)), shippedAt(ctx, [...tops.values()].map((t) => t.i))]);
+  const leafKinds = new Set(leaves.map(({ i }) => i.kind_id));
+  const [built, askers, starts, shipped, timed] = await Promise.all([builtBy(ctx, leaves.filter(({ i }) => isRequest(i)).map(({ i }) => i)), askersOf(ctx, [...new Set(leaves.flatMap(({ i }) => i.asker ?? []))]), startingOf(ctx, ctx.dbRead, p.orgId, leaves.filter(({ i }) => !i.claim_run && !i.held && !i.asked).map(({ i }) => i.id)), shippedAt(ctx, [...tops.values()].map((t) => t.i)), minutesOf(ctx, p, kinds.filter((k) => leafKinds.has(k.id)))]);
 
   const rows: WorkRow[] = leaves.map(({ i, lane, epic }) => {
     const kind = byKind.get(i.kind_id);
@@ -240,6 +241,9 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   const under = Object.fromEntries(all.flatMap((r) => r.waits ?? []).flatMap((k) => (named.has(k) || !epicOf.has(k) ? [] : [[k, epicOf.get(k)!]])));
   const used = new Set([...all, ...(found?.extra ?? [])].flatMap((r) => r.kind ?? []));
   const drawnKinds = kinds.filter((k) => used.has(k.address));
+  // The query may find closed work of a kind no open row has.
+  const more = drawnKinds.filter((k) => !leafKinds.has(k.id));
+  const [plans, late] = await Promise.all([plansNamed(ctx, p, [...new Set([...all, ...(found?.extra ?? [])].flatMap((r) => r.plan ?? []))], ask.days === true), more.length ? minutesOf(ctx, p, more) : {}]);
   return {
     rows: all,
     epics,
@@ -249,9 +253,9 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     days: TOP_DAYS,
     ...(ask.yours ? { yours: true as const } : {}),
     filter: { query, ...(found ?? {}) },
-    plans: await plansNamed(ctx, p, [...new Set([...all, ...(found?.extra ?? [])].flatMap((r) => r.plan ?? []))], ask.days === true),
+    plans,
     askers: Object.fromEntries([...askers.values()].map((a) => [a.name, a.address])),
-    minutes: await minutesOf(ctx, p, drawnKinds),
+    minutes: { ...timed, ...late },
     machines,
   };
 }

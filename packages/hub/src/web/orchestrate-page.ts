@@ -16,7 +16,7 @@ import { mapPlaces, type MapMode } from '../tracking/scope-map.ts';
 import type { SchedulePlace } from '../tracking/schedule.ts';
 import { buildersStanding } from '../tracking/fuse.ts';
 import { goalsOf, itemsById, placeFacts } from '../tracking/zoom-read.ts';
-import { ownSaved } from '../tracking/saved-query.ts';
+import { ownSaved, type SavedQuery } from '../tracking/saved-query.ts';
 import { steeringOf, treeOf } from '../steering/rules.ts';
 import { scopeRows } from '../scopes/repo.ts';
 import { accessibleWorkspaces } from '../authz.ts';
@@ -50,9 +50,8 @@ async function planAt(ctx: AppContext, p: Principal, key: string): Promise<PlanP
 }
 
 /** The reader's saved views, each with how much it finds in the places drawn. */
-async function savedViews(ctx: AppContext, p: Principal, places: readonly SchedulePlace[]): Promise<readonly SavedView[]> {
+async function savedViews(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], saved: readonly SavedQuery[]): Promise<readonly SavedView[]> {
   const spaces = [...new Set(places.flatMap((x) => x.workspaces))].sort();
-  const saved = await ownSaved(ctx, p);
   return Promise.all(saved.map(async (q, i): Promise<SavedView> => {
     const n = i < COUNTED ? await countOf(ctx, p, spaces, q.text) : undefined;
     return { slug: q.slug, name: q.name, query: q.text, ...(n === undefined ? {} : { count: n }) };
@@ -113,17 +112,25 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
   const tab: Tab = oneOf(TABS, ask.tab) ?? (yours ? 'work' : 'plans');
   const lens: Lens = oneOf(LENSES, ask.lens) ?? 'state';
   const program = ask.program && places.some((x) => x.id === ask.program) ? ask.program : undefined;
-  const [plans, house, tree, saved] = await Promise.all([planLines(ctx, p, places, person && mode === 'mine', today), buildersStanding(ctx.dbRead, p.orgId, null), treeAbove(ctx, p, places, program), tab === 'plans' ? [] : savedViews(ctx, p, places)]);
-  const mine = saved.find((q) => q.slug === ask.view);
-  const at = ask.at ?? (tab === 'plans' ? firstPlan(plans) : undefined);
-  const narrowed = narrowedBy(ask.view, ask.query ?? mine?.query);
-  const [plan, now, work, facts, goals] = await Promise.all([
-    tab === 'plans' && at && at !== NOW ? planAt(ctx, p, at) : undefined,
-    tab === 'plans' && at === NOW ? atWorkNow(ctx, p, house.work) : undefined,
-    tab === 'plans' ? undefined : workOf(ctx, p, places, { person, ...(yours ? { yours } : {}), query: narrowed.query, days: tab === 'map' && lens === 'done' }),
+  // Each read starts as soon as what it needs is known: only a saved view's words, and the plan that opens first, wait on another.
+  const listed = ownSaved(ctx, p);
+  const lines = planLines(ctx, p, places, person && mode === 'mine', today, listed);
+  const standing = buildersStanding(ctx.dbRead, p.orgId, null);
+  const opens = async (): Promise<string | undefined> => ask.at ?? (tab === 'plans' ? firstPlan(await lines) : undefined);
+  const asked = async (): Promise<string | undefined> => ask.query ?? (ask.view && !viewNamed(ask.view) ? (await listed).find((q) => q.slug === ask.view)?.text : undefined);
+  const [plans, house, tree, saved, at, plan, now, work, facts, goals] = await Promise.all([
+    lines,
+    standing,
+    treeAbove(ctx, p, places, program),
+    tab === 'plans' ? [] : listed.then((l) => savedViews(ctx, p, places, l)),
+    opens(),
+    tab === 'plans' ? opens().then((k) => (k && k !== NOW ? planAt(ctx, p, k) : undefined)) : undefined,
+    tab === 'plans' ? opens().then(async (k) => (k === NOW ? atWorkNow(ctx, p, (await standing).work) : undefined)) : undefined,
+    tab === 'plans' ? undefined : asked().then((query) => workOf(ctx, p, places, { person, ...(yours ? { yours } : {}), query: narrowedBy(ask.view, query).query, days: tab === 'map' && lens === 'done' })),
     placeFacts(ctx, p, places),
     tab === 'plans' ? [] : goalsOf(ctx, p, places),
   ]);
+  const mine = saved.find((q) => q.slug === ask.view);
   const lanes: PageLane[] = places.map((x) => {
     const last = facts.touched.get(x.id);
     const idle = last ? Math.round((Date.parse(today) - Date.parse(last)) / 86_400_000) : undefined;

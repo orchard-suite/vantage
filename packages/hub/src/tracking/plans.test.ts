@@ -1,5 +1,6 @@
 /** Plans (VAN-3211): a person puts any work in a plan, in their own order, and only they say it runs. */
 import { describe, expect, test } from 'bun:test';
+import { dayOf } from '../day.ts';
 import { agent } from '../mcp/testing.ts';
 import { SAMPLE_YAML, world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -138,6 +139,27 @@ describe('a plan', () => {
     expect(await w.inPlan(made)).toEqual([w.three, w.one]);
     expect(await w.inPlan(w.plan)).toEqual([w.four, w.two]);
     expect((await findItem(w.t.ctx, w.p, made)).item.owner?.id).toBe(w.p.userId);
+  });
+
+  test('a plan read again takes one proposal that read all of it, moves nothing until its person applies it, and is checked by either answer', async () => {
+    const w = await seeded();
+    const ctx = w.t.ctx;
+    const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
+    for (const k of [w.one, w.two, w.three]) await put(ctx, w.p, { item: k, plan: w.plan }, `r-${k}`);
+    const answer = (n: string, read: readonly string[], changes: string) =>
+      put(ctx, alone, { kind: `${w.own.slug}/proposals`, title: 'Read the prices plan again', body: `Read it.\n\n\`\`\`proposal\nreason: Two are one fix.\nrefresh: { plan: ${w.plan}, read: [${read.join(', ')}] }\nchanges:\n${changes}\n\`\`\`\n` }, n);
+    const order = `  - { id: o, do: arrange, plan: ${w.plan}, items: [${w.four}, ${w.three}, ${w.one}] }`;
+    expect(await w.refusal(answer('r1', [w.one, w.two], order))).toContain(`leaves out ${w.three}`);
+    expect(await w.refusal(answer('r2', [w.one, w.two, w.three], order))).toContain(`${w.four} is no open work of`);
+    const all = `  - { id: a, do: plan, item: ${w.four}, plan: ${w.plan} }\n  - { id: d, do: plan, item: ${w.two}, plan: null, why: It is not about prices. }\n${order}`;
+    const checked = async (): Promise<unknown> => (await findItem(ctx, w.p, w.plan)).item.labels['checked'];
+    const first = await answer('r3', [w.one, w.two, w.three], all);
+    expect(await w.inPlan(w.plan)).toEqual([w.one, w.two, w.three]);
+    await move(ctx, w.p, first.key, { to: 'declined', note: 'Left as it is.' }, 'r4');
+    expect([await w.inPlan(w.plan), await checked()]).toEqual([[w.one, w.two, w.three], dayOf()]);
+    await put(ctx, w.p, { item: w.plan, labels: { checked: null } }, 'r5');
+    await runAction(ctx, w.p, { item: (await answer('r6', [w.one, w.two, w.three], all)).key, accept: true });
+    expect([await w.inPlan(w.plan), await checked()]).toEqual([[w.four, w.three, w.one], dayOf()]);
   });
 
   test('work that joins a plan waits on the open item that adds its box or its feature, and says why; a wait a person took away stays away, and the hub orders a draft around a place a person gave', async () => {

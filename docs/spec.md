@@ -1019,7 +1019,7 @@ export interface IndexTarget {
   each person, or an admin for everyone, may show one always or hide it
   (`rail.orchestrate`, `rail.goals`), and the place the
   person is on always shows. There is no Agents place (VANW-1516): the
-  agents' day is Builders' Today on Orchestrate, and the list of agents is
+  agents' day is Today's runs under Orchestrate's At work now, and the list of agents is
   under Settings. Nothing floats over the content; beside it the Spaces panel, a flat list: the
   person's own space (with no star: it always sits first), Starred, then,
   under a rule and an All spaces heading (VAN-5034), one heading per scope that owns a
@@ -1055,7 +1055,7 @@ export interface IndexTarget {
   press away.
 - An empty spot says what would be there, how it fills, and one act
   (VAN-5066 point 1): every widget kind, and the Inbox, Orchestrate, its
-  List, Goals, and Library, carries its words in the hub
+  Work, Goals, and Library, carries its words in the hub
   (`widgets/empty.ts`), a full record over its keys so a new one cannot
   build without them. The act hands Sprout's open conversation a question
   for the person to send, or links a page. An empty widget never draws a
@@ -1085,15 +1085,14 @@ export interface IndexTarget {
   space: platform`) takes the words every list bar takes (VAN-3042): the
   palette lists the items it names under how many there are, in the
   kind's name when they share one, and says why when the hub cannot read
-  it. Enter opens the chosen item; Cmd Enter opens Orchestrate zoomed to
-  it, where it starts; and Tab puts the whole query on the list on the
+  it. Enter opens the chosen item; Cmd Enter opens its card on
+  Orchestrate's map, where it starts; and Tab puts the whole query on the list on the
   page. Above Work the palette lists the themes the words name, so a
   theme's work is found in one step (VAN-3180): an epic (by title, short
   name, or key, with its parts shipped of the total), a sprint (running,
   draft, or closed, with its items), and a tag (with how many items carry
-  it). An epic or a sprint opens Orchestrate zoomed to it
-  (`/orchestrate?mode=everything&at=<key>`), and a tag opens the search
-  for it.
+  it). A plan opens on Orchestrate (`/orchestrate?tab=plans&at=<key>`), an
+  epic on its map, and a tag opens the search for it.
 - The Library (`/library`) is one list of every document the person may
   open and the records decided lately: shared documents that changed
   today, then the records accepted lately (newest decision first), then
@@ -1221,7 +1220,7 @@ export interface IndexTarget {
   own buttons or all at once; the count stays the items'
   (`desk/stack.ts`). What the person may start, and what they own that
   someone else moves next, is work, not an ask, and lives in
-  Orchestrate's List. Started work, a request, a follow-up, a question, and
+  Orchestrate's Work tab. Started work, a request, a follow-up, a question, and
   an approval are rows, never parts of their own. Its tabs are Needs you,
   Upkeep, Updates, and Snoozed, each with its count; an admin also has
   Admin.
@@ -1453,9 +1452,9 @@ export interface IndexTarget {
   copies it to their own. A
   dashboard is text at `<workspace>/dashboards/<slug>`, read and changed
   with the five verbs.
-- Orchestrate's List (VAN-5044; `/mine` and `/work` open it) is what
-  is coming for the person, as rows they group by when, by state, or by
-  program (see Orchestrate, below).
+- Orchestrate's Work tab (VAN-5044; `/mine` and `/work` open it) is
+  every open thing the person works with, in one table they narrow by
+  views and filters picked from lists (see Orchestrate, below).
 - The Inbox's queue (VAN-5017, VAN-5024) holds what waits on the
   person by what they must do, with tabs and counts, in the order that
   unblocks the most (Approve: approvals from other systems and, for an
@@ -1728,8 +1727,7 @@ export interface IndexTarget {
     while something waits, how it opens, and whether its badge counts the
     real asks alone or the upkeep too, each choice with the number it
     would show); Today's widgets, each one switched on or off with the
-    sizes its kind offers; and the
-    way Orchestrate's map and its List are grouped. Each pick saves at once to the account. Then
+    sizes its kind offers. Each pick saves at once to the account. Then
     the look (on the account), and
     in the preference store density, the reading width (how wide a page
     of text grows: comfortable, wide, or full), Orchestrate, Goals, and
@@ -3829,59 +3827,33 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   rail (`/orchestrate`). A space's is its Orchestrate line in the
   Spaces panel (`/w/<space>/orchestrate`), above its Work line, whose
   count its roadmap kinds leave. An old `/map` address opens the same page.
-  The page is one picture that zooms: all programs, one program, one
-  epic or sprint, one item, with every level above the zoom kept as one
-  line of counts that zooms back out (`at=<lane or key>`). Every piece
-  of work stands in one of five groups, each counted on every line: it
-  waits on the reader, it is building, it is ready, it waits on other
-  work (and says which), or it shipped. A start shows from the press:
-  its item is building with its builder on its way, waiting while a
-  limit is full (with its place in line) or its machine is away, or
-  ready again with why it could not start. Each epic, sprint, and item says
-  in a few words where it stands and what it waits on, and one sentence
-  under the header says where the whole zoom stands. The header holds
-  four looks (`look=epics`; `builders`, each program's
-  builder slots over the day of runs; `timeline`, each epic as a bar
-  of the agent time it likely takes from now; and `list`) and the loop's stops, each
-  with what waits there (`stop=`): Take in, Shape, Line up, Plan, Run,
-  Prove, Review, and Shelf. The stop in view fills a tray beside the
-  board. A sprint zooms to its own face, its planning board, console, or
-  review. With no look in the address the page opens the
-  way the person last left it (`orchestrate.look`), the first time on
-  Epics for a person who leads a program and on List for anyone else.
-  Epics and List are one pair over one read of the open work
-  (`web/orchestrate-work.ts`): one control row (Group by, Show, and a
-  filter, which is an item query), one zoom, one set of picks, and one
-  set of hidden tiles, kept for the visit. How each is grouped is its
-  own and kept on the account (`orchestrate.map`, `orchestrate.list`).
-  The map leads Epics at every zoom, over the epic lines: programs as
-  regions and epics as tiles sized by open items, work in no epic a
-  striped tile per section, and inside an epic one tile per item; it
-  groups by program, by state, or by when. An epic may span programs
-  (VAN-3211): each program draws a tile for its own part of it, and only
-  work in no epic anywhere reads as in no epic. Show colors it and never
-  moves it: everything, state, days sitting since a part shipped, the
-  share blocked, or friction, the snags of the last 30 days the worker
-  keeps per item each day. Arrows run from a pick to the work that waits
-  on it. A tile is hidden for now with one press and comes back from the
-  row of hidden names; the List leaves a hidden tile's rows out, never
-  one that asks the reader for something. The List groups its rows by
-  when (Now: what needs the reader, each running sprint with their work,
-  then what started outside one; This week: freed, stopped, due soon,
-  and marked for now; Next: each draft sprint, then the horizon next;
-  Waiting; Later; Set aside), by state, or by program and epic. Each item
-  shows once, under the first group it fits. Just came free starts whole
-  with one press, and two or more items in review rise as one sentence
-  whose act hands them to Sprout as a set; Later hands Sprout its sorting.
-  The picks fill a panel in the
-  tray's place, a sheet on a phone: how many start now and how many wait,
-  and why, then the acts a list's picks have. The count of what waits on
-  the person is the Inbox's, on every page. A person who leads no program
-  and whose agents build nothing sees their own work alone, with List and
-  Timeline and neither loop nor tray. The List never reads the schedule. Stop, Swap, and Shelf open a sheet in the tray's place that
-  says what stops, what is kept, what starts, the builder limits, and
-  where the work goes before anything moves; a Stop is a pause, and a
-  sprint stopped stays running with its work paused. Gaps
+  The page has three tabs under one bar (whose work, which program, a
+  search, and New plan). The address carries the tab, the plan, epic, or
+  view in view, and the filter (`web/orchestrate-page-model.ts`).
+  Plans, the first, lists the reader's plans by where each is in its
+  life (running, ready to start, finished, put away), with At work now,
+  every builder by plan over the day of runs, on top
+  (`web/orchestrate-plans.ts`); the plan picked draws beside the list as
+  its own page does. Work is every open thing in one table
+  (`web/orchestrate-work.ts`): views that ship, the reader's saved ones,
+  filters picked from lists with counts, columns that sort, the lineup
+  as one sort whose rows are dragged, and one bar at the foot for what is
+  picked. A filter is stored as an item query and nobody types one
+  (`web/orchestrate-filter.ts`). Map draws the same rows: a program a box,
+  an epic a tile sized by its open items, work in no epic a tile of its
+  own, colored by state, days since a part shipped, the share that waits,
+  friction (the snags of the last 30 days the worker keeps per item each
+  day), or when its plan is likely done. A press on a tile opens a card
+  that says what it holds and offers acts; nothing moves on a press. An
+  epic may span programs (VAN-3211): each program draws a tile for its own
+  part of it, and only work in no epic anywhere reads as in no epic.
+  Every piece of work stands in one of five groups on every page: it
+  needs the reader, it is building, it is ready, it waits on other work
+  (and says which), or it shipped. A start shows from the press: its item
+  is building with its builder on its way, waiting while a limit is full
+  (with its place in line) or its machine is away, or ready again with why
+  it could not start. The count of what waits on the person is the
+  Inbox's, on every page. Gaps
   are worked out, never stored: an outcome with no parts, open work with
   no date or forecast, a wait on work nobody holds, a milestone its path
   passes, an accepted decision that owes work no item carries, a program
@@ -4849,19 +4821,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Swap is a Stop of one plan and a run of a draft, in one batch. Only a
   person stops or starts a plan again; an agent working by itself is
   refused (403).
-  A plan's zoom (`web/sprint-page.ts`) stands its work in five groups
+  A plan's page (`web/plan-page.ts`, `web/sprint-page.ts`) stands its work in five groups
   read by the same rule as Orchestrate's counts
   (`tracking/plan-measures.ts`): needs you (the reader's own move, an
   answer, a review, or an approval, by the fold the Inbox reads),
   building (a builder or a person on it), ready (nothing holds it and
   nobody is on it, paused included), waiting (on other work or on
-  someone else's answer), and shipped. A draft is its planning board, a running plan its console,
-  each row with the one act that moves it (Answer, Open run, Start, or
-  Stop while its builder is on its way). Its
-  forecast warns and never holds: the likely day its open work ends at
-  the plan's pace, its longest line of waits inside it, and the
-  questions it likely asks, at the rate the last quarter's finished
-  builder work asked, and it names work carried twice or more. Each
+  someone else's answer), and shipped. It says how much agent work is open, by the measured time of
+  each size, and while it runs when it is likely done, from the builders
+  the limit allows and what waits on what (`tracking/plan-likely.ts`).
+  Each row holds the one act that moves it (Answer, Open, Start, or
+  Stop while its builder is on its way). Each
   item counts how many times a sprint's cadence moved it on, read from
   the hub's own `planned` events (`carriedCounts` in
   `tracking/plans.ts`), on its row, its page, and its card; a person's
@@ -4872,20 +4842,29 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   waiting on an answer, waiting on other work). A plan that closed
   without running promised nothing: its review says it never ran and
   lists its work as still in progress outside any sprint and as shipped
-  outside it. The plan page's Stop and Swap ask first on Orchestrate's
-  own sheet, read from Orchestrate zoomed to the plan.
+  outside it. Stop asks first, and says what stops and what is kept.
+  **Refresh** has a plan read again against what is true
+  (`sprout/plan-refresh.ts`): the hub opens a conversation of its
+  person's on the plan, where their conversations run, and the agent
+  reads every open item and its code. It answers with one proposal
+  whose block names the plan and every item it read
+  (`refresh`, `tracking/plan-refresh.ts`); one that skipped an open item
+  is refused. The plan's page counts what it has read, then draws the
+  proposal as rows with a box each: done, dropped, taken out, added,
+  merged, split, and the order, which is one `arrange` change worked out
+  after the rest. Words typed under them go to the same conversation,
+  which revises the proposal. The hub never applies a refresh by itself.
+  Applying it or leaving the plan as it is sets the plan's `checked`
+  label to the day, which the plan and its line in the list say.
   A running sprint is one line on Today (each the reader owns or has
   open work in, three at most, the rest folded to Orchestrate) and on
-  its space's Overview, read from the same zoom (`web/sprint-lines.ts`):
+  its space's Overview, read from the same rows (`web/sprint-lines.ts`):
   name, space, day, a bar of the five groups, how many need the reader,
   and its likely day. When none runs and the reader owns drafts dated
   to start by today, Today says how many wait to start, linking
-  Orchestrate's Plan tray. A space's lineup card reads its sprints when
+  Orchestrate's Plans. A space's lineup card reads its sprints when
   one is open: Now is the running sprint's work, Next the first draft's,
   Later the backlog by priority, each heading naming its sprint.
-  Orchestrate zoomed to a running plan draws its console: its day, what
-  shipped, its fit, each builder the limit counts, and its work in
-  order, each row with its stage, who has it, and one act.
 - **Starting work.** A person starts work one way (VAN-3211, VAN-5049):
   running a plan starts all its work, and Start on one item (the item
   tool's `start`, the page's Start, `PUT /api/v1/items` with `{item,
@@ -5478,9 +5457,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the reader may open, so a run that worked nothing they may open is not
   listed.
 - **The Floor and agents as members (VAN-5017).** The agents' day is
-  Today under the builders' slots on Orchestrate's Builders look
-  (`/orchestrate?look=builders`, VANW-1516; the page reads it at
-  `/orchestrate/today` only while Builders shows), and the old Agents addresses (`/floor`, VAN-5044, VANW-1357) lead
+  Today's runs, under At work now on Orchestrate
+  (`/orchestrate?tab=plans&at=now`, VANW-1516; the page reads it at
+  `/orchestrate/today` only while At work now shows), and the old Agents addresses (`/floor`, VAN-5044, VANW-1357) lead
   there with the same narrowing: one line of how many runs work now,
   wait on the reader, wait on someone else, and stopped, and how many ran
   today, each count in its state's color; then the day, midnight to

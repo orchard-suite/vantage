@@ -130,7 +130,7 @@ function Changes({ m, r, run, busy }: Part & { readonly r: Extract<PlanRefresh, 
               {x.items.map((i) => (
                 <small key={i.key}>
                   <a href={i.href}>{i.key}</a>
-                  {named ? '' : ` ${i.title}`}
+                  {named ? '' : `: ${i.title}`}
                   {i.why ? `. ${i.why}` : ''}
                 </small>
               ))}
