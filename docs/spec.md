@@ -4884,6 +4884,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Orchestrate zoomed to a running plan draws its console: its day, what
   shipped, its fit, each builder the limit counts, and its work in
   order, each row with its stage, who has it, and one act.
+  Orchestrate lists every plan of the zoom (all programs, or one) in
+  three bands (`web/plan-bands.ts`, read with the board): Running, each
+  running plan with its day, how many of its items wait on the reader,
+  and its likely finish, then the work started outside a plan as a line
+  of its own, its open items and the builders on it now; Up next, each
+  draft by its start day, with its dates, its items, its likely finish
+  against its end, and Start sprint; Past, each closed plan by the day
+  it closed, newest first, with its review as promised, shipped, added,
+  and carried, and each plan put away by the day it was. Each place
+  answers its first ten of a band with their lines and the rest by name.
+  It is a view of the plans and keeps no rows of its own (VAN-5059).
 - **Starting work.** A person starts work one way (VAN-3211, VAN-5049):
   running a plan starts all its work, and Start on one item (the item
   tool's `start`, the page's Start, `PUT /api/v1/items` with `{item,
