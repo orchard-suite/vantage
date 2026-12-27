@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from 'react';
 import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
 import type { ZoomFold, ZoomLane } from '../../../hub/src/web/orchestrate-zoom.ts';
-import { GROUP_WORD, GROUPS, waitedBy, type Group } from '@vantage/layout/groups';
+import { GROUP_WORD, GROUPS, looseOf, waitedBy, type Group } from '@vantage/layout/groups';
 import { allCounts, asksOf, byLineup, cardOf, cardsIn, daysOf, draftsOf, epicsIn, hrefTo, laneCounts, openIn, partNote, plain, plainCounts, runningOf, starts, sprintCountsOf, sprintsOf, sprintWords, total, waitedOnBy, type Board, type Counts } from './orchestrate-model.ts';
 import { EpicLine, freesOf, Grp, ItemLine, Lv, PartGroups, waitNames } from './orchestrate-lines.tsx';
 import { AfterPick, FirstBtn, SheetBtn, SprintPick, StartBtn, StartSprintBtn, useSheet } from './orchestrate-acts.tsx';
@@ -41,7 +41,7 @@ export function LaneLine({ b, id, up, depth = 0 }: { readonly b: Board; readonly
   if (!l) return null;
   const lists = plain(b, id);
   const open = epicsIn(b, id).filter((e) => e.group !== 'shipped').length;
-  const loose = p && !lists ? (p.tray.find((t) => !t.key)?.open ?? Object.values(p.cards).filter((c) => !c.stream).length) : 0;
+  const loose = p && !lists ? looseOf(p) : 0;
   const shelf = b.m.shelf.filter((s) => s.lane === id).length;
   const sprints = sprintsOf(b, id);
   return (
@@ -238,7 +238,7 @@ export function ZoomProgram({ b }: { readonly b: Board }) {
   const id = m.lane!;
   const p = b.programs.find((x) => x.id === id);
   const mine = epicsIn(b, id);
-  const loose = p && !plain(b, id) ? (p.tray.find((t) => !t.key)?.open ?? Object.values(p.cards).filter((c) => !c.stream).length) : 0;
+  const loose = p && !plain(b, id) ? looseOf(p) : 0;
   const shipped = b.lanes.get(id)?.shipped ?? 0;
   return (
     <>

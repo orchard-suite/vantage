@@ -24,7 +24,7 @@ import { itemUrl } from '../web/work-views.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { limitsOf, seatsOf, steeringOf, treeOf } from '../steering/rules.ts';
 import { untilOf, type Until } from '../steering/lift.ts';
-import { planProgram, type PlanDone, type PlanItem, type PlanOrder, type PlanRun, type PlanShipped } from './schedule-plan.ts';
+import { planProgram, streamsOf, type PlanDone, type PlanItem, type PlanOrder, type PlanRun, type PlanShipped } from './schedule-plan.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
@@ -168,6 +168,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     if (read && !read.ended) untils.set(u, read);
   }
   const names = await namesOf(ctx, p, [...new Set(items.flatMap((i) => i.waits ?? []))], [...reach.roles.keys()], vis);
+  const epics = streamsOf(items.map((i) => ({ id: i.id, key: i.key, ...(i.parent_id ? { parentId: i.parent_id } : {}) })), opts.top);
   const programs: ScheduleProgram[] = places.map((place) => {
     const mine = new Set(place.workspaces);
     const owns = (i: { readonly workspace_id: string; readonly scope: string | null }): boolean => mine.has(i.workspace_id) && (place.holds?.(i.workspace_id, i.scope) ?? true);
@@ -214,6 +215,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
     const plan = planProgram({
       program: { id: place.id, name: place.name, open: place.open, names, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), ...(l.walkins !== undefined ? { walkins: l.walkins } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
       items: planItems,
+      epics,
       parts,
       ...(opts.top ? { top: opts.top } : {}),
       runs: allRuns.filter((r) => (r.claimed && keys.has(r.claimed)) || r.handout.some((k) => keys.has(k)) || (r.order !== undefined && planOrders.some((o) => o.key === r.order)) || planDone.some((d) => d.run === r.id)),

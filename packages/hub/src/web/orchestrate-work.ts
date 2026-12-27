@@ -88,30 +88,22 @@ interface Leaves {
   readonly epicOf: ReadonlyMap<string, string>;
 }
 
-/** What counts as one open item: a leaf, which no open part sits under. Its epic is the outermost open item above it, by the schedule's own rule. */
+/** What counts as one open item: a leaf, which no open part in view sits under, whatever place the part is in. Its epic is the outermost open item above it, in any place in view: an epic may span programs (VAN-3211). */
 function leavesOf(places: readonly SchedulePlace[], items: readonly OpenRow[]): Leaves {
   const laneOf = laneIn(places);
-  const byLane = new Map<string, OpenRow[]>();
-  for (const i of items) {
+  const own = items.flatMap((i) => {
     const lane = laneOf(i.workspace_id, i.scope);
-    if (lane) (byLane.get(lane) ?? byLane.set(lane, []).get(lane)!).push(i);
-  }
-  const leaves: { readonly i: OpenRow; readonly lane: string; readonly epic?: string }[] = [];
-  const tops = new Map<string, { readonly i: OpenRow; readonly lane: string }>();
-  const epicOf = new Map<string, string>();
-  for (const [lane, own] of byLane) {
-    const stream = streamsOf(own.map((i) => ({ id: i.id, key: i.key, ...(i.parent_id ? { parentId: i.parent_id } : {}) })));
-    const parents = new Set(own.flatMap((i) => i.parent_id ?? []));
-    const byKey = new Map(own.map((i) => [i.key, i]));
-    for (const i of own) {
-      const top = stream.get(i.key);
-      if (top) {
-        epicOf.set(i.key, top);
-        tops.set(top, { i: byKey.get(top)!, lane });
-      }
-      if (!parents.has(i.id)) leaves.push({ i, lane, ...(top ? { epic: top } : {}) });
-    }
-  }
+    return lane ? [{ i, lane }] : [];
+  });
+  const byKey = new Map(own.map((x) => [x.i.key, x]));
+  const stream = streamsOf(own.map(({ i }) => ({ id: i.id, key: i.key, ...(i.parent_id ? { parentId: i.parent_id } : {}) })));
+  const parents = new Set(own.flatMap(({ i }) => i.parent_id ?? []));
+  const epicOf = new Map([...stream].flatMap(([key, top]) => (top ? [[key, top] as const] : [])));
+  const tops = new Map([...new Set(epicOf.values())].map((top) => [top, byKey.get(top)!]));
+  const leaves = own.flatMap(({ i, lane }) => {
+    const epic = epicOf.get(i.key);
+    return parents.has(i.id) ? [] : [{ i, lane, ...(epic ? { epic } : {}) }];
+  });
   return { leaves, tops, epicOf };
 }
 
@@ -127,9 +119,8 @@ export async function openWork(ctx: AppContext, p: Principal, workspaces: readon
   const laneOf = laneIn(places);
   let n = 0;
   for (const c of await openCounts(ctx, p, spacesIn(places), asked)) {
-    const lane = laneOf(c.workspace_id, c.scope);
-    // A part in another place leaves the item a leaf of its own, as leavesOf reads it.
-    if (lane && !c.parts?.some((x) => laneOf(x.workspace, x.scope) === lane)) n += c.n;
+    // An open part in any place in view makes the item no leaf, as leavesOf reads it.
+    if (laneOf(c.workspace_id, c.scope) && !c.parts?.some((x) => laneOf(x.workspace, x.scope))) n += c.n;
   }
   return n;
 }
