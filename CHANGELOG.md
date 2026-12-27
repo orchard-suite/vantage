@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.8](https://github.com/orchard-suite/vantage/compare/v11.1.7...v11.1.8) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** call work started off a plan walk-ins ([f4f108a](https://github.com/orchard-suite/vantage/commit/f4f108a995831fb1145d336e24d4c15f7d8017b6))
+
 ## [11.1.7](https://github.com/orchard-suite/vantage/compare/v11.1.6...v11.1.7) (2026-12-27)
 
 ### Bug Fixes
