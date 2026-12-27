@@ -190,8 +190,8 @@ describe('items through the doors', () => {
     const { commitItem, itemThing } = await import('../text/items.ts');
     const p = (await app.bearer('author')).principal;
     const now = (await itemThing(app.ctx, p, 'AUTH-1')).text;
-    // The copy read carried a forecast that has moved since; the edit touches only the title.
-    const read = now.replace('\nmoves:', '\nforecast: 50% by 2026-12-04, 85% by 2026-12-09; from 9 cycle times of all work\nmoves:');
+    // The copy read held a forecast that has moved since, and how often it was carried; the edit touches only the title.
+    const read = now.replace('\nmoves:', '\ncarried: carried once, unfinished when its sprint ended\nforecast: 50% by 2026-12-04, 85% by 2026-12-09; from 9 cycle times of all work\nmoves:');
     const edited = read.replace('title: Cache the price list', 'title: Cache the price list for a day');
     expect((await commitItem(app.ctx, p, { create: false, key: 'AUTH-1' }, edited, undefined, read)).status).toBe('saved');
     // A line the caller changed is still refused.

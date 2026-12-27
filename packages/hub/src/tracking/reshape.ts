@@ -14,7 +14,7 @@ import { keepTitles } from '../writing/title.ts';
 import { shapeOfKind } from '../writing/title-judge.ts';
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
-import type { Principal } from '../auth/principal.ts';
+import { isAgent, type Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { accessibleWorkspaces } from '../authz.ts';
@@ -23,7 +23,9 @@ import { classOf, kindNamed, stateOf, type KindDef, type KindRow } from './kinds
 import { filedByTeam, startOf } from './took-on.ts';
 import { checkMove, membersOf, namedBy, openMoves, type Members } from './gate.ts';
 import { checkLabels, withRequired } from './labels.ts';
-import { defaultsFor } from './owner.ts';
+import { defaultsFor, isOwner } from './owner.ts';
+import { planName } from './plans.ts';
+import { rankBetween } from './rank.ts';
 import { groundOf, type Ground } from './ground.ts';
 import { linkTarget } from './links.ts';
 import { criteriaOf, criterionText, withCriterion, withoutCriterion } from './criteria.ts';
@@ -197,6 +199,24 @@ async function notesToCarry(tx: Db, id: string): Promise<{ text: string; said: S
   return rows.map((r) => ({ text: r.edited ?? r.data.text, said: r.data.said ?? { by: r.actor_id, name: r.name ?? 'a person', at: new Date(r.at).toISOString() } }));
 }
 
+/**
+ * The places a split's pieces take in the plan that holds the item, right
+ * after it: the plan keeps the work it held. A finished plan takes none,
+ * and a running one takes them only from its owner's own hand, as it
+ * takes any work (VAN-3211).
+ */
+async function placesFor(tx: Db, p: Principal, s: ItemState, n: number): Promise<{ plan: string; named: string; ranks: string[] } | undefined> {
+  if (!s.plan) return undefined;
+  await tx.query('select 1 from item_rows where id = $1 for update', [s.plan.id]);
+  const plan = await stateById(tx, s.plan.id);
+  if (!plan || plan.class === 'done' || plan.class === 'parked') return undefined;
+  if (plan.class === 'in-progress' && (p.module || isAgent(p) || !isOwner(plan.owner, p))) return undefined;
+  const next = await maybe<{ rank: string }>(tx, 'select plan_rank as rank from items where plan_id = $1 and id <> $2 and plan_rank collate "C" > $3 order by plan_rank collate "C" limit 1', [plan.id, s.id, s.plan.rank]);
+  const ranks: string[] = [];
+  for (let i = 0; i < n; i++) ranks.push(rankBetween(ranks[i - 1] ?? s.plan.rank, next?.rank ?? null));
+  return { plan: plan.id, named: planName(plan), ranks };
+}
+
 /** The events a reshape makes, in a transaction, with `s` the acted-on item as it stands under its lock. */
 export async function reshapeEvents(tx: Db, p: Principal, plan: Plan, s: ItemState, proposal?: string): Promise<{ events: Pending[]; line: string; made: string[] }> {
   const { act, f, members } = plan;
@@ -240,13 +260,14 @@ export async function reshapeEvents(tx: Db, p: Principal, plan: Plan, s: ItemSta
     case 'split': {
       const events: Pending[] = [];
       const keys: string[] = [];
+      const at = await placesFor(tx, p, s, act.into.length);
       for (const [i, piece] of act.into.entries()) {
         const links = plan.links![i]!;
-        const m = await made(tx, p, plan.kind!, piece.title.trim(), piece.body, piece.labels ?? {}, s.labels, () => [{ type: 'split', from: s.id, key: s.key, links }], proposal);
+        const m = await made(tx, p, plan.kind!, piece.title.trim(), piece.body, piece.labels ?? {}, s.labels, () => [{ type: 'split', from: s.id, key: s.key, links }, ...(at ? [{ type: 'planned' as const, plan: { id: at.plan, rank: at.ranks[i]! }, named: at.named }] : [])], proposal);
         events.push(...m.events);
         keys.push(m.key);
       }
-      return { events: [...events, ...park(words(`split into ${keys.join(', ')}`))], line: `${s.key} split into ${keys.join(', ')}; it is closed, and each piece starts as new work`, made: keys };
+      return { events: [...events, ...park(words(`split into ${keys.join(', ')}`))], line: `${s.key} split into ${keys.join(', ')}; it is closed, and each piece starts as new work${at ? `, in its place in ${at.named}` : ''}`, made: keys };
     }
     case 'merge': {
       const k = (await stateById(tx, plan.also[0]!.f.item.id, true))!;

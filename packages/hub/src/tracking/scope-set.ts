@@ -270,6 +270,8 @@ export function compareKeys(a: readonly unknown[], b: readonly unknown[]): numbe
  */
 export interface PartSpec<T> {
   readonly part: Part;
+  /** A `with` its condition and its columns read, from the read's own candidates (`items`, an open `where`). */
+  readonly head?: (items: string) => string;
   /** The exact condition on the day it is read for, `today` a day as YYYY-MM-DD. */
   readonly cond: (today: string) => string;
   readonly order: readonly Term[];
@@ -277,8 +279,11 @@ export interface PartSpec<T> {
   readonly row: (r: Record<string, unknown>, today: string) => T;
 }
 
+/** A part's statement for one read, all but how many rows it takes. */
+export const specQuery = (r: SetRead, spec: PartSpec<unknown>, today: string) => ({ part: spec.part, cond: spec.cond(today), order: orderSql(spec.order), select: spec.select, ...(spec.head ? { head: spec.head(r.items(spec.part)) } : {}) });
+
 /** Each scope's page of a part, its rows as the part answers them. */
 export async function specPages<T>(db: Db, r: SetRead, spec: PartSpec<T>, limit: number, today: string): Promise<Map<string, SetPage<T>>> {
-  const pages = await pagesIn<Record<string, unknown>>(db, r, { part: spec.part, cond: spec.cond(today), order: orderSql(spec.order), select: spec.select, limit });
+  const pages = await pagesIn<Record<string, unknown>>(db, r, { ...specQuery(r, spec, today), limit });
   return new Map([...pages].map(([s, pg]) => [s, { rows: pg.rows.map((x) => spec.row(x, today)), total: pg.total }]));
 }
