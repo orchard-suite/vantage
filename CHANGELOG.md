@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.43.0](https://github.com/orchard-suite/vantage/compare/v8.42.2...v8.43.0) (2026-12-27)
+
+### Features
+
+* **vantage:** judge sprout offering what fits ([04254dd](https://github.com/orchard-suite/vantage/commit/04254dd6389abfeb6e90f07833648a2906bca708))
+
 ## [8.42.2](https://github.com/orchard-suite/vantage/compare/v8.42.1...v8.42.2) (2026-12-27)
 
 ### Bug Fixes
