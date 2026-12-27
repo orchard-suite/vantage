@@ -6968,7 +6968,10 @@ default (their `sprout.model` preference), else the one an admin set for
 them, else the agent template's when the person picked one, else the
 hub's Sprout model, which is Opus until an admin sets another (`model`
 at `sprout`). A locked model hides
-the composer's pick.
+the composer's pick. The same order holds where the conversation runs on
+a person's own machine, a builder the hub starts there included: the hub
+names the model, and the machine's own default decides only where the
+machine's runner is too old to take it.
 
 #### Its skills
 
