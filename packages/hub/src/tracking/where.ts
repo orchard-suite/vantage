@@ -202,8 +202,8 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   if (q.open) where.push("i.class not in ('done', 'parked')");
   if (q.discarded) where.push('i.discarded is not null');
   if (q.held !== undefined) where.push(q.held ? "i.holders <> '[]'::jsonb" : "i.holders = '[]'::jsonb");
-  // By any key the item holds or held (VAN-3144).
-  if (q.keys) add((n) => `i.id in (select x.item_id from item_keys x where x.org_id = i.org_id and x.key = any($${n}::text[]))`, [...q.keys]);
+  // By any key the item holds or held (VAN-3144). The keys are read once by the organization's own id: tied to the item's, they would be read again for every item.
+  if (q.keys) add((n) => `i.id in (select x.item_id from item_keys x where x.org_id = $1 and x.key = any($${n}::text[]))`, [...q.keys]);
   if (q.ids) add((n) => `i.id = any($${n}::text[])`, [...q.ids]);
   if (q.workspaces) add((n) => `i.workspace_id = any($${n}::text[])`, [...q.workspaces]);
   if (q.owner === 'none') where.push('i.owner_id is null');

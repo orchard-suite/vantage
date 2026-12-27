@@ -12,7 +12,7 @@ import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
 import { kindsIn } from '../tracking/kinds.ts';
-import { openRows, type OpenRow } from '../tracking/open-rows.ts';
+import { openCounts, openRows, type OpenRow } from '../tracking/open-rows.ts';
 import { streamsOf } from '../tracking/schedule-plan.ts';
 import { startingOf } from '../tracking/starting.ts';
 import type { SchedulePlace } from '../tracking/schedule.ts';
@@ -123,10 +123,15 @@ export async function openWork(ctx: AppContext, p: Principal, workspaces: readon
   const own = workspaces.find((w) => isMine(w, p.userId));
   if (!own) return 0;
   const [{ places }, applies] = await Promise.all([mapPlaces(ctx, p, own.slug, 'mine'), factsOf(ctx, p)]);
-  const [items, { desk }] = await Promise.all([openRows(ctx, p, spacesIn(places)), deskOf(ctx, p, (s) => s)]);
-  if (!readsYours(applies)) return leavesOf(places, items).leaves.length;
-  const asked = new Set(desk.rows.filter((r) => isAsk(r.lane) && ITEM_FORMS.has(r.form)).map((r) => r.key));
-  return leavesOf(places, items.filter((i) => i.mine || asked.has(i.key))).leaves.length;
+  const asked = readsYours(applies) ? (await deskOf(ctx, p, (s) => s)).desk.rows.filter((r) => isAsk(r.lane) && ITEM_FORMS.has(r.form)).map((r) => r.key) : undefined;
+  const laneOf = laneIn(places);
+  let n = 0;
+  for (const c of await openCounts(ctx, p, spacesIn(places), asked)) {
+    const lane = laneOf(c.workspace_id, c.scope);
+    // A part in another place leaves the item a leaf of its own, as leavesOf reads it.
+    if (lane && !c.parts?.some((x) => laneOf(x.workspace, x.scope) === lane)) n += c.n;
+  }
+  return n;
 }
 
 const spacesIn = (places: readonly SchedulePlace[]): string[] => [...new Set(places.flatMap((x) => x.workspaces))].sort();
