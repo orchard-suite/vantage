@@ -12,14 +12,14 @@
  * wait, and the host sends again what the hub missed.
  */
 import { pulseNow, sproutEvents } from '../day/pulse.ts';
-import { fitTo, HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
+import { HOST_CONTRACT, isEvent, isHello, isReply, parseFromHost, type EventFrame, type Hello, type Reply, type ResumeFrom } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
 import { keepable, maybe, type Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
 import { HttpError } from '../http.ts';
 import type { Answer, EventBody } from './contract.ts';
-import { canAt, cannotAt, holdsAt, personOf, SHARED_HOST, type Line } from './hosts.ts';
-import { commandId, hostLine, lineOf, onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts';
+import { cannotAt, holdsAt, personOf, SHARED_HOST, type Line } from './hosts.ts';
+import { commandId, onLine, startOf, whose, whoseArgs, type Order } from './hosted-line.ts';
 import { actsWaiting } from './act-store.ts';
 import { hasSecret } from '../secrets.ts';
 import { titleFrom } from './instructions.ts';
@@ -34,32 +34,11 @@ import { tellAway } from './hosted-away.ts';
 import { sessionStart } from './rewind.ts';
 import { lanesOf } from './hosted-lanes.ts';
 import { recallBefore } from './hosted-recall.ts';
+import { keep, lock, put, type Hosted } from './hosted-row.ts';
 import { runRepository } from './run-repository.ts';
 import { claimStarted } from '../tracking/liveness.ts';
 import { rest } from '../tracking/rest.ts';
 import { servedBy } from '../proving/org.ts';
-
-interface Hosted {
-  readonly id: string;
-  readonly org_id: string;
-  readonly user_id: string;
-  readonly host: string;
-  readonly title: string;
-  readonly template: string | null;
-  /** The fired job's run it is, whose turns its install's budget pays for (ORC-0077 point 1). */
-  readonly job_run: string | null;
-  /** How it works its item: `start` is an item's builder. */
-  readonly works: string | null;
-  /** Seconds since the ask that opens the conversation on its host, while the hub still times its start. */
-  waited: number | null;
-  state: 'closed' | 'opening' | 'open';
-  /** The most conversations its person holds open on the shared host at once (ORC-0077 point 15). */
-  readonly cap: number;
-  session: string | null; n: number;
-  turn: string | null; held: string | null;
-  /** Its session is new to it: the next message it is handed carries what was said before (hosted-recall.ts). */
-  recall: boolean;
-}
 
 interface Waiting extends Handed {
   readonly fresh: boolean;
@@ -70,17 +49,6 @@ interface Waiting extends Handed {
 
 const NO_TOKENS = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const QUEUED = `select ${HANDED}, q.fresh, q.scheduled, q.steered from sprout_queue q where q.conversation_id = $1 and q.state = 'queued' order by q.ahead nulls last, q.created_at limit 1 for update of q`;
-
-/** The conversation's place on its host, held until the transaction ends. Nothing when it runs in the hub, or is gone. */
-async function lock(tx: Db, id: string, cap: number): Promise<Hosted | undefined> {
-  return maybe<Hosted>(
-    tx,
-    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.job_run, c.works, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, $2::int as cap
-       from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
-      where h.conversation_id = $1 and c.host is not null for update of h`,
-    [id, cap],
-  );
-}
 
 /**
  * Whether the conversation must wait to open on the shared host: its person
@@ -112,20 +80,6 @@ async function tellFull(tx: Db, at: Hosted): Promise<void> {
 }
 
 /** Keeps a change to where the conversation stands, on the row and on the copy in hand. */
-async function keep(tx: Db, at: Hosted, change: Partial<Pick<Hosted, 'state' | 'session' | 'n' | 'turn' | 'held' | 'recall'>>): Promise<void> {
-  const keys = Object.keys(change) as (keyof typeof change)[];
-  if (keys.length === 0) return;
-  Object.assign(at, change);
-  await tx.query(`update sprout_hosted set ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} where conversation_id = $1`, [at.id, ...keys.map((k) => change[k])]);
-}
-
-/** Puts a command on its way to the conversation's host, with only what the host named it can do. */
-async function put(tx: Db, at: Pick<Hosted, 'id' | 'org_id' | 'user_id' | 'host'>, order: Order): Promise<void> {
-  const fit = fitTo(order, await canAt(tx, { orgId: at.org_id, userId: at.user_id }, at.host));
-  await tx.query('insert into sprout_host_commands (org_id, user_id, machine, conversation_id, command) values ($1, $2, $3, $4, $5)', [at.org_id, at.user_id, at.host, at.id, JSON.stringify(fit)]);
-  await tx.notify(hostLine(lineOf(at)), at.id);
-}
-
 /** What the hub puts on a command it sends: the context the words and the limits need. */
 interface Sending {
   readonly ctx: AppContext;
@@ -140,9 +94,12 @@ async function handedTo(o: Sending, at: Hosted, m: Handed): ReturnType<typeof ha
 }
 
 /** Opens the conversation on its host: in the session the host kept, or a new one (always, `anew`), and says it opens there until the host says it is open, not that its agent works. One its person has no place for waits, closed, until one of theirs goes quiet. */
-async function open(o: Sending, at: Hosted, text: string, anew = false): Promise<void> {
+async function open(o: Sending, at: Hosted, text: string, anew = false): Promise<'start' | 'resume' | undefined> {
   const { tx } = o;
-  if (await full(tx, at)) return tellFull(tx, at);
+  if (await full(tx, at)) {
+    await tellFull(tx, at);
+    return undefined;
+  }
   const person = await personOf(tx, at.user_id);
   const name = await hostName(tx, at, text);
   // The shared host runs each conversation on the template it was started on; a machine runs the one agent it has.
@@ -158,6 +115,7 @@ async function open(o: Sending, at: Hosted, text: string, anew = false): Promise
   await appendIn(tx, at.id, [{ kind: 'opening', on: at.host }]);
   // The start is timed from the person's ask that waits for it, kept through a resume that becomes a start.
   await tx.query("update sprout_hosted set asked_at = coalesce(asked_at, (select min(q.created_at) from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken')), now()) where conversation_id = $1", [at.id]);
+  return session !== null ? 'resume' : 'start';
 }
 
 /**
@@ -219,7 +177,10 @@ async function step(o: Sending, at: Hosted): Promise<void> {
     // A turn the hub took a message into, whose send the host has yet to take.
     const m = await handedOf(tx, at.id, at.held);
     const turn = at.held;
-    if (m && at.state === 'closed') return open(o, at, m.text);
+    if (m && at.state === 'closed') {
+      await open(o, at, m.text);
+      return;
+    }
     await keep(tx, at, { held: null });
     if (m) return put(tx, at, { do: 'send', conversation: at.id, turn, message: m.id, ...(await handedTo(o, at, m)) });
   }
@@ -235,7 +196,12 @@ async function step(o: Sending, at: Hosted): Promise<void> {
     await put(tx, at, { do: 'stop', conversation: at.id });
     await keep(tx, at, { state: 'closed' });
   }
-  if (at.state === 'closed') return open(o, at, next.text);
+  if (at.state === 'closed') {
+    // The shared host takes a conversation's commands in the order they come (docs/host-contract.md): the message goes right behind its open, not a round trip later.
+    const opened = await open(o, at, next.text);
+    if (opened === undefined || at.host !== SHARED_HOST) return;
+    if (opened === 'start') await keep(tx, at, { recall: true });
+  }
   const turn = `trn_${randomId()}`;
   await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [
@@ -339,7 +305,9 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
     if (c.do === 'start' || c.do === 'resume') {
       if (at.state !== 'opening') return;
       if (r.ok) {
-        await keep(tx, at, { state: 'open', session: r.session ?? at.session, n: 0, ...(c.do === 'start' ? { recall: true } : {}) });
+        // A send that went behind the open was handed what was said before already.
+        const behind = await maybe(tx, "select 1 as sent from sprout_host_commands where conversation_id = $1 and command ->> 'do' = 'send'", [at.id]);
+        await keep(tx, at, { state: 'open', session: r.session ?? at.session, n: 0, ...(c.do === 'start' && !behind ? { recall: true } : {}) });
         await appendIn(tx, at.id, [{ kind: 'opening', on: null }]);
         // The conversation's template is the agent that opened it: a later change of the machine's agent leaves it.
         if (key.userId === undefined) await tx.query('update sprout_conversation_rows c set template = s.agent from sprout_shared_hosts s where c.id = $1 and c.template is null and s.org_id = $2', [at.id, key.orgId]);
@@ -355,10 +323,14 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
       if (c.do === 'resume' && r.why === 'no-session') {
         // The host let the session go, its own or the one it was to fork: the conversation goes on in a new one, told what was said before.
         await keep(tx, at, { state: 'closed', session: null });
-        return open({ ctx, tx }, at, (await maybe<{ text: string }>(tx, "select q.text from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken') order by q.created_at limit 1", [at.id]))?.text ?? '', true);
+        await open({ ctx, tx }, at, (await maybe<{ text: string }>(tx, "select q.text from sprout_queue q where q.conversation_id = $1 and q.state in ('queued', 'taken') order by q.created_at limit 1", [at.id]))?.text ?? '', true);
+        return;
       }
       await keep(tx, at, { state: 'closed' });
       await untime(tx, at);
+      // A message sent behind the open fails with it.
+      const behind = at.held === null ? await maybe<{ turn: string }>(tx, `select q.turn from sprout_queue q where q.conversation_id = $1 and ${RUNNING}`, [at.id]) : undefined;
+      if (behind) await keep(tx, at, { held: behind.turn });
       return fail(tx, at, r.says);
     }
     if (c.do === 'steer' && !r.ok) {
@@ -375,6 +347,8 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
       if (r.why === 'busy') return keep(tx, at, { held: c.turn });
       // The host closed the conversation: the send goes again once it is open.
       if (r.why === 'no-conversation') {
+        // Sent behind an open the hub made again: it goes once that one is open.
+        if (at.state === 'opening') return keep(tx, at, { held: c.turn });
         await keep(tx, at, { held: c.turn, state: 'closed', turn: null });
         return step({ ctx, tx }, at);
       }
@@ -593,8 +567,18 @@ async function letIn(ctx: AppContext, orgId: string): Promise<void> {
   for (const { id } of waiting) await advance(ctx, id);
 }
 
-/** The commands on their way to a machine after one, oldest first, each as the frame its line carries. */
-export async function commandsAfter(db: Db, key: Line, after: number): Promise<{ readonly row: number; readonly frame: string }[]> {
-  const rows = await db.query<{ id: string | number; command: Order }>(`select id, command from sprout_host_commands where ${whose(key, 1)} and id > $3 order by id limit 500`, [...whoseArgs(key), after]);
+/**
+ * A line's commands not yet written to it, oldest first, each as the frame its line carries. Rows commit
+ * out of the order of their ids, so a cursor on the id would pass a row whose transaction ended after a
+ * later row's: the line remembers what it wrote instead, and forgets a row once it is answered.
+ */
+export async function commandsUnsent(db: Db, key: Line, sent: Set<number>): Promise<{ readonly row: number; readonly frame: string }[]> {
+  const waiting = await db.query<{ id: string | number }>(`select id from sprout_host_commands where ${whose(key, 1)} order by id`, whoseArgs(key));
+  const now = new Set(waiting.map((r) => Number(r.id)));
+  for (const id of sent) if (!now.has(id)) sent.delete(id);
+  const fresh = [...now].filter((id) => !sent.has(id)).slice(0, 500);
+  if (fresh.length === 0) return [];
+  const rows = await db.query<{ id: string | number; command: Order }>('select id, command from sprout_host_commands where id = any($1::bigint[]) order by id', [fresh]);
+  for (const r of rows) sent.add(Number(r.id));
   return rows.map((r) => ({ row: Number(r.id), frame: JSON.stringify({ ...r.command, id: commandId(r.id) }) }));
 }

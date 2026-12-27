@@ -15,7 +15,7 @@ import { world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
 import { hostedChats } from './chats.ts';
-import { commandsAfter } from './hosted.ts';
+import { commandsUnsent } from './hosted.ts';
 import { sharedLine, type HostKey, type Line } from './hosts.ts';
 import { CONVERSATION_CHANNEL_PREFIX, eventsAfter, SPROUT_PERSON_PREFIX } from './store.ts';
 import { until } from './testing.ts';
@@ -188,7 +188,7 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
     const down: Command[] = [];
     let wire: Wire | undefined;
     let up = Promise.resolve();
-    let sent = 0;
+    const sent = new Set<number>();
     let live = false;
     let turn = Promise.resolve();
     // One thing crosses at a time, in order, as on one line.
@@ -196,8 +196,7 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
     const pull = (): Promise<void> =>
       next(async () => {
         if (!live || !wire) return;
-        for (const r of await commandsAfter(t.ctx.db, k, sent)) {
-          sent = r.row;
+        for (const r of await commandsUnsent(t.ctx.db, k, sent)) {
           const c = parseCommand(r.frame);
           if (c) down.push(c);
           wire.send(r.frame);
@@ -207,7 +206,7 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
     const start = (): void => {
       const w = host.open();
       wire = w;
-      sent = 0;
+      sent.clear();
       // What the host said and the line has yet to carry: it goes up together, in order, as a listener sends it.
       const said: string[] = [];
       flush = () =>
@@ -229,7 +228,7 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
       down,
       drop: () => void (live = false),
       mend: () => {
-        sent = 0;
+        sent.clear();
         live = true;
       },
       cross: () => flush().then(pull),
