@@ -19,7 +19,7 @@ import { findItem, reachOf, visibleWhere, type Found, type Reach } from './acces
 import { linkText } from './links.ts';
 import { isWorked, readProof, type Proof } from './worked.ts';
 import { NEXT_ROUND, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
-import { partDaysOf, proofAtSql, spanFrom, spanOf, spanSql, type PartDays, type Span } from './dates.ts';
+import { daysUnder, proofAtSql, spanFrom, spanSql, type PartDays, type Span } from './dates.ts';
 import { isMilestone, rollupOf, type Rollup } from './milestone.ts';
 import { goalOf, isGoal, type GoalView } from './goal.ts';
 import { clockOf, dayOf, whenText } from '../day.ts';
@@ -224,8 +224,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
   const who = await people(ctx, item.watchers);
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
   const members = await membersOf(ctx.db, item.orgId, def);
-  const span = await spanOf(ctx.db, item.id);
-  const partDays = await partDaysOf(ctx.db, item.id);
+  const { span, partDays } = await daysUnder(ctx.db, item.id);
   const delegated = await delegationText(ctx.db, item);
   const scope = item.scope ?? (await workspaceById(ctx.db, item.workspaceId))?.scope ?? null;
   const forecast = await cardForecast(ctx, p, item, def);

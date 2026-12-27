@@ -399,9 +399,13 @@ export interface PeopleReach {
 
 export const readerOf = (p: Principal): Reader => ({ orgId: p.orgId, userId: p.userId, teamIds: p.teamIds, estate: readsEstate(p) });
 
+/** The people a person manages, read once a request: whether they manage anyone and whose numbers they see both come from it. */
+export function reportsOf(db: Db, orgId: string, userId: string): Promise<string[]> {
+  return once(`reports\n${orgId}\n${userId}`, ['person_managers'], async () => (await db.query<{ user_id: string }>('select user_id from person_managers where org_id = $1 and manager_id = $2', [orgId, userId])).map((x) => x.user_id));
+}
+
 export async function peopleReach(db: Db, r: Reader): Promise<PeopleReach> {
-  const reports = await db.query<{ user_id: string }>('select user_id from person_managers where org_id = $1 and manager_id = $2', [r.orgId, r.userId]);
-  const people = [r.userId, ...reports.map((x) => x.user_id)];
+  const people = [r.userId, ...(await reportsOf(db, r.orgId, r.userId))];
   if (r.estate) return { estate: true, people, workspaces: [], scopes: [] };
   const held = await db.query<{ workspace_id: string | null; scope: string | null }>(
     "select workspace_id, scope from analytics_grants where org_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[])))",

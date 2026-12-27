@@ -7,7 +7,7 @@
  * resolver (VAN-3045), so a number a record held before it moved still links.
  */
 import { itemsByKey } from '../tracking/keys.ts';
-import { keyPrefix, parseDecisionRef, splitKeys, TERM_KEY, type KeyLink, type KeyLinks } from '@vantage/model';
+import { parseDecisionRef, splitKeys, TERM_KEY, type KeyLink, type KeyLinks } from '@vantage/model';
 import { parse as parseYaml } from 'yaml';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -91,13 +91,12 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
       if (t) out.set(k, { kind: 'term', url: t.url, title: termTitle(t) });
     }
   }
-  const [kinds, registries] = await Promise.all([
-    ctx.dbRead.query<{ address: string }>('select code as address from key_codes where org_id = $1', [orgId]),
+  // A key names an item only when the item keys hold it, so the keys are looked up as they are, beside the registries.
+  const [named, registries] = await Promise.all([
+    itemsByKey(ctx.dbRead, orgId, wanted.filter((k) => !k.startsWith(TERM_KEY))),
     ctx.dbRead.query<{ prefix: string }>('select prefix from decision_registries where org_id = $1', [orgId]),
   ]);
-  const kindSet = new Set(kinds.map((k) => k.address));
-  const items = wanted.filter((k) => kindSet.has(keyPrefix(k)));
-  if (items.length) {
+  if (named.size) {
     const reach = isCopy(reader) ? undefined : await reachOf(ctx, reader);
     // Only what the reader may see; a copy that leaves the hub links whatever the organization holds.
     const seen = (params: unknown[]): string => {
@@ -107,7 +106,6 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
       return ` and ${v.sql}`;
     };
     // A key typed in text names its item for good (VAN-3144): one the item held once links to it, and the hover says its key now.
-    const named = await itemsByKey(ctx.dbRead, orgId, items);
     const params: unknown[] = [orgId, [...new Set(named.values())]];
     const where = seen(params);
     // A discarded item stays citable (VAN-3109): its key reads as its pointer and opens the item that replaced it.

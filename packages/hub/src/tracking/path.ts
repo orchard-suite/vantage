@@ -13,9 +13,9 @@ import { personLabels } from '../auth/people.ts';
 import { itemLink, titledLink } from '../text/links.ts';
 import { reachOf, visibleWhere, type Found } from './access.ts';
 import { ASKED, AT_A_GATE, DATE_WAIT } from './facts.ts';
-import { kindById } from './kinds.ts';
+import { kindById, type KindDef } from './kinds.ts';
 import { buildersLimit } from './fuse.ts';
-import { laidOut, streamKinds } from './next.ts';
+import { comparePlace, laidOutAt, streamKinds, type Laid, type StreamPlace } from './next.ts';
 import { handsOut } from './order-items.ts';
 import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type PersonStep } from './path-plan.ts';
 import { timeOf } from './schedule.ts';
@@ -76,9 +76,25 @@ const waitOf = (w: Row['waits'][number]): PathWait =>
 /** The path to an item's done, as the reader may see it. */
 export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<{ path: Path; items: ReadonlyMap<string, PathItem>; capped: boolean }> {
   const orgId = f.item.orgId;
-  const { streams, defs } = await laidOut(ctx.dbRead, orgId, await streamKinds(ctx.dbRead, orgId));
-  const lineOf = new Map<string, (typeof streams)[number]>();
-  for (const s of streams) for (const n of s.leaves) lineOf.set(n.id, s);
+  const kindIds = await streamKinds(ctx.dbRead, orgId);
+  // Only the lines the path reaches are read, each when an item in it is first reached: never every line of every program.
+  const streams: { readonly s: Laid; readonly place: StreamPlace | null }[] = [];
+  const defs = new Map<string, KindDef | undefined>();
+  const lineOf = new Map<string, Laid>();
+  const placed = new Set<string>();
+  const place = async (ids: readonly string[]): Promise<void> => {
+    const fresh = ids.filter((id) => !placed.has(id) && !lineOf.has(id));
+    if (!fresh.length) return;
+    for (const id of fresh) placed.add(id);
+    const got = await laidOutAt(ctx.dbRead, orgId, kindIds, fresh);
+    for (const [k, v] of got.defs) defs.set(k, v);
+    for (const s of got.streams) {
+      if (s.leaves.some((n) => lineOf.has(n.id))) continue;
+      streams.push({ s, place: s.top ? [got.horizon(s.top), s.top.rank, s.top.updated_at.getTime(), s.top.key] : null });
+      for (const n of s.leaves) lineOf.set(n.id, s);
+    }
+  };
+  await place([f.item.id]);
 
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 3);
@@ -94,7 +110,9 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
       break;
     }
     for (const id of want) asked.add(id);
-    for (const r of await rowsOf(ctx, orgId, want, vis)) rows.set(r.id, r);
+    const read = await rowsOf(ctx, orgId, want, vis);
+    for (const r of read) rows.set(r.id, r);
+    await place(read.map((r) => r.id));
     const next = new Set<string>();
     for (const r of rows.values()) {
       for (const w of r.waits) if (w.item) next.add(w.target);
@@ -138,7 +156,10 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
       ...(handsOut(p, reach.roles.get(r.space), r.root) ? { takes: true as const } : {}),
     });
   }
-  const lines: PathLine[] = streams
+  // The lines in the lineup's order: initiatives by their place, then work under no initiative, kind by kind.
+  const looseAt = (s: Laid): number => kindIds.indexOf(s.kindId);
+  const ordered = [...streams].sort((a, b) => (a.place && b.place ? comparePlace(a.place, b.place) : a.place ? -1 : b.place ? 1 : looseAt(a.s) - looseAt(b.s))).map((x) => x.s);
+  const lines: PathLine[] = ordered
     .filter((s) => s.leaves.some((n) => rows.has(n.id)))
     .map((s) => ({
       id: s.top?.id ?? `loose:${s.kindId}`,
