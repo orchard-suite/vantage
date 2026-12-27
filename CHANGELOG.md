@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [9.2.1](https://github.com/orchard-suite/vantage/compare/v9.2.0...v9.2.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** a failed cancel ends no process ([78bccaa](https://github.com/orchard-suite/vantage/commit/78bccaa726ebb0e125d36f9686aaf2e8e525f559))
+* **vantage:** only a step's title names an action ([30216f8](https://github.com/orchard-suite/vantage/commit/30216f8263c7922eb32656913c0176bcf83a4815))
+
 ## [9.2.0](https://github.com/orchard-suite/vantage/compare/v9.1.0...v9.2.0) (2026-12-27)
 
 ### Features
