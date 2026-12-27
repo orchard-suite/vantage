@@ -88,6 +88,7 @@ async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, me
     const m = await mint(tx, kind);
     const stray = strayLabels(kind, s.labels);
     const tagged = tagEvent(s.tags, s.tags.filter((t) => kept.has(t)));
+    const serves = to.scope !== null && to.scope !== s.scope && (s.scope === null || s.scope === here.scope);
     const lost = [...stray, ...(tagged?.removed ?? []).map((t) => `tag ${t}`)];
     const events: EventData[] = [
       // What the new space has no place for comes off first, while the old kind still reads it; the history keeps each value.
@@ -95,12 +96,14 @@ async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, me
       ...(tagged ? [tagged] : []),
       // Its rank was among its old space's items, so it goes after the ranked ones until it is placed.
       ...(s.rank !== null ? [{ type: 'placed' as const, rank: null }] : []),
+      // One that served its old space's scope, or none, serves the scope of the space it goes to; a scope set by hand stands.
+      ...(serves ? [{ type: 'scoped' as const, scope: to.scope }] : []),
       { type: 'rekinded', kindId: kind.id, from: f.kind.id, state: at.id, class: at.class, workspaceId: to.id },
       { type: 'renumbered', series: m.series, number: m.number, key: m.key, from: s.key },
     ];
     return {
       events: events.map((data) => ({ id: s.id, data })),
-      line: `${s.key} moved to ${listAddress(kind.address)} as ${m.key}, in ${at.id}; its old key still finds it${lost.length ? `; ${to.slug} has no place for ${lost.join(', ')}, which its history keeps` : ''}`,
+      line: `${s.key} moved to ${listAddress(kind.address)} as ${m.key}, in ${at.id}; its old key still finds it${serves ? `; it serves ${to.scope} now` : ''}${lost.length ? `; ${to.slug} has no place for ${lost.join(', ')}, which its history keeps` : ''}`,
       key: m.key,
       named: (x) => namedBy(kind.definition, x, members),
     };

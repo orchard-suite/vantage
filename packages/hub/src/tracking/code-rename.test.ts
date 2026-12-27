@@ -148,6 +148,8 @@ describe("a space's key code", () => {
     expect((await send(ada, 'POST', '/api/v1/workspaces', { name: 'Depot' })).status).toBe(201);
     await doc('depot', KIND.replace(/Shop work/g, 'Depot work'));
     await doc('shop', 'title: Shop plan\nkind: { name: Shop plan, base: roadmap-item, parts: [shop/shop-work, depot/depot-work], labels: [{ name: owes, type: text }] }\nviews: []\n');
+    await t.ctx.db.query("insert into scopes (org_id, id, name, kind, facets, profile, origin) select org_id, 'program:' || slug, name, 'program', '{}', '{}', 'hub' from workspaces where slug in ('shop', 'depot')");
+    await t.ctx.db.query("update workspaces set scope = 'program:' || slug where slug in ('shop', 'depot')");
     const plan = (await put(t.ctx, ada.principal, { kind: 'shop/shop-plan', title: 'Open the shop' }, 'm1')).key;
     await put(t.ctx, ada.principal, { item: first, parent: plan }, 'm2');
     const hub = await agent(t, ada.headers);
@@ -161,7 +163,9 @@ describe("a space's key code", () => {
     await doc('depot', 'title: Depot plan\nkind: { name: Depot plan, base: roadmap-item, parts: [depot/depot-work] }\nviews: []\n');
     await put(t.ctx, ada.principal, { item: plan, labels: { owes: 'Depot', horizon: 'later' } }, 'm3');
     expect(await act({ item: plan, kind: 'depot/work/depot-plan' })).toContain('depot has no place for owes');
-    expect((await findItem(t.ctx, ada.principal, plan)).item.labels).toEqual({ horizon: 'later' });
+    const moved = (await findItem(t.ctx, ada.principal, plan)).item;
+    // It serves the scope of the space it is in, not the one it left.
+    expect([moved.labels, moved.scope]).toEqual([{ horizon: 'later' }, 'program:depot']);
     // The folded state is the stored one, so the log explains the move.
     const r = await rebuild(t.ctx.db, f.item.id);
     expect(r.folded).toEqual(r.stored);
