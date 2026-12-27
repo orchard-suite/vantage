@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.41.1](https://github.com/orchard-suite/vantage/compare/v8.41.0...v8.41.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** draw a map from the items it shows ([a36a8c3](https://github.com/orchard-suite/vantage/commit/a36a8c34a5e85e6ef7ecb642236d45bc613ea5cc))
+
 ## [8.41.0](https://github.com/orchard-suite/vantage/compare/v8.40.1...v8.41.0) (2026-12-27)
 
 ### Features
