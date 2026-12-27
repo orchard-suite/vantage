@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.0](https://github.com/orchard-suite/vantage/compare/v11.0.2...v11.1.0) (2026-12-27)
+
+### Features
+
+* **vantage:** say who started work on every list ([be5ef8b](https://github.com/orchard-suite/vantage/commit/be5ef8ba084556cb2cd3ed11c0f4ac0d23a19601))
+
 ## [11.0.2](https://github.com/orchard-suite/vantage/compare/v11.0.1...v11.0.2) (2026-12-27)
 
 ### Bug Fixes
