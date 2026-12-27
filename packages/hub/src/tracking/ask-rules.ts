@@ -96,6 +96,7 @@ export const bodyNeeded = (item: ItemState, def: Pick<KindDef, 'base' | 'root'>)
 /** When the rules below took their present form. */
 const DEC_16 = '2026-12-17T01:00:00.000Z';
 const DEC_18 = '2026-12-19T05:00:00.000Z';
+const DEC_27 = '2026-12-27T06:00:00.000Z';
 
 export const ASK_RULES: readonly AskRule[] = [
   {
@@ -150,6 +151,15 @@ export const ASK_RULES: readonly AskRule[] = [
     back: 'Mark it done on its page when it comes.',
     refuses: (t, i) => t.guess === 'rest' && rootOf(i.def) === 'follow-up' && i.item.labels['way'] === 'waiting',
     instead: (_t, i) => ({ whose: 'waits', text: `${typeof i.item.labels['who'] === 'string' && i.item.labels['who'] ? i.item.labels['who'] : 'the person it names'}, who owes it; it comes back on its due date` }),
+  },
+  {
+    id: 'undated-draft-asks-nothing',
+    record: 'VAN-3211',
+    since: DEC_27,
+    why: 'A draft plan with no start day waits until you want it, so it no longer asks you to start it. One with a start day asks when that day comes.',
+    back: 'Start it any time from Plans in Orchestrate, or give it a start day there.',
+    refuses: (t, i) => t.guess === 'rest' && rootOf(i.def) === 'plan' && i.item.class === 'not-started' && !i.item.labels['start'],
+    instead: (_t, i) => ({ whose: 'waits', text: `nothing yet: it is a draft with no start day, and ${i.owner} starts it when they want it` }),
   },
   {
     id: 'old-words-are-the-hubs',

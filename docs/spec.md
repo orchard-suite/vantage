@@ -5873,7 +5873,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   holds goes to its owner's agents, and a goal goes on by the work toward
   it (VAN-3188); a plan whose space names no person to approve it is the
   agent's that starts the work (VAN-3186); a follow-up someone else owes
-  waits on them until its due date; and a proposal an agent files only to
+  waits on them until its due date; a draft plan asks its owner to start it
+  only from its own start day, and one with no day asks nobody
+  (VAN-3211); and a proposal an agent files only to
   set labels, order, or links, and puts nothing in a plan, is
   applied by the hub, keeping a label set since. One pass, run at
   every start of the hub and by the worker every ten minutes, makes what

@@ -4611,7 +4611,9 @@ the least friction to the most (VAN-3134, VAN-3135):
   holds goes to its owner's agents and never asks to be carried on; a
   goal goes on by the work toward it. A plan whose space names no person
   for it is approved by the agent that starts the work. A follow-up
-  someone else owes waits on them until its due date. A proposal an
+  someone else owes waits on them until its due date. A draft plan with
+  no start day asks nobody to start it; one with a start day asks its
+  owner when that day comes. A proposal an
   agent files only to set labels, order, or links is applied by the
   hub within minutes; one that puts work in a plan waits on its owner.
   The hub
