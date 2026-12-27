@@ -11,7 +11,7 @@
 import { useState } from 'react';
 import type { OrchestrateHead } from '../../../hub/src/web/orchestrate-zoom.ts';
 import { MenuButton, WriteError } from '../kit/controls.tsx';
-import { count, pickOf, STATES, tileName, toHide, type Field, type PickRead } from './orchestrate-field.ts';
+import { count, pickOf, STATES, statesOf, tileName, toHide, type Field, type PickRead } from './orchestrate-field.ts';
 import { shelve } from './orchestrate-acts.tsx';
 import { hrefTo } from './orchestrate-model.ts';
 import { visit } from './orchestrate-visit.ts';
@@ -31,7 +31,7 @@ export function LineupPanel({ m, f }: { readonly m: OrchestrateHead; readonly f:
     return f.epics.has(k) || one ? [{ key: k, name: f.epics.has(k) ? tileName(f, k) : (one!.short ?? one!.title), lane: f.lanes.get(lane ?? '') }] : [];
   });
   const stands = (key: string): string => {
-    const at = new Set(f.rows.filter((r) => r.epic === key || r.key === key).map((r) => r.state));
+    const at = statesOf(f, key);
     const s = STATES.find((x) => at.has(x));
     return s === 'you' ? 'It needs you' : s === 'building' ? 'Building' : s === 'waiting' ? 'It waits on other work' : 'Nobody is on it';
   };

@@ -9,7 +9,7 @@ import type { OrchestrateHead, OrchestrateZoom, Stop, ZoomLane } from '../../../
 import type { Lens, WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
 import type { ScheduleCard, ScheduleMove, ScheduleProgram } from '@vantage/layout';
-import { cardGroup, countOf, epicStand, minutesText, startingWords, sumOf, waitsOutside, yourKeys, type Counts, type EpicStand, type Group, type OpenGroup } from '@vantage/layout/groups';
+import { cardGroup, countOf, epicStand, marksOf as trackOf, minutesText, sprintCounts, startingWords, sumOf, waitsOutside, yourKeys, type Counts, type EpicStand, type Group, type OpenGroup } from '@vantage/layout/groups';
 
 export { minutesText };
 
@@ -21,8 +21,8 @@ export interface Epic extends EpicStand {
   readonly sprint?: ZoomSprint;
   /** Building with no sprint: a builder took it one item at a time. */
   readonly walkin: boolean;
-  /** What its open parts wait on outside it, by key and name. */
-  readonly waits: readonly { readonly key: string; readonly title: string; readonly url?: string }[];
+  /** What its open parts wait on outside it, by key and name, with the program that holds it where the schedule says. */
+  readonly waits: readonly { readonly key: string; readonly title: string; readonly url?: string; readonly program?: string }[];
 }
 
 /** Everything a zoom draws, read once. */
@@ -49,9 +49,9 @@ export function boardOf(m: OrchestrateZoom): Board {
   const tops = d.programs.flatMap((p) =>
     p.streams.map((s): Epic => {
       const e = epicStand(d, p, s, yours);
-      const sprint = running.find((x) => e.run.some((c) => c.plan === x.key));
+      const sprint = running.find((x) => (s.stand ? s.stand.plans.includes(x.key) : e.run.some((c) => c.plan === x.key)));
       const seen = new Set<string>();
-      const waits = waitsOutside(d, p, s.key).flatMap((c) => (seen.has(c.key) ? [] : (seen.add(c.key), [{ key: c.key, title: c.title ?? c.key, ...(c.url ? { url: c.url } : {}) }])));
+      const waits = s.stand?.waits ?? waitsOutside(d, p, s.key).flatMap((c) => (seen.has(c.key) ? [] : (seen.add(c.key), [{ key: c.key, title: c.title ?? c.key, ...(c.url ? { url: c.url } : {}) }])));
       const ord = order.get(s.key);
       return { ...e, ...(ord ? { ord } : {}), ...(sprint ? { sprint } : {}), walkin: e.group === 'building' && !sprint, waits };
     }),
@@ -76,7 +76,11 @@ export const byLineup = (a: Epic, b: Epic): number => (a.ord ?? 1e6) - (b.ord ??
 
 /** A place's counts: its epics by group, and the epics it shipped lately; its items where it keeps plain lists. */
 export function laneCounts(b: Board, lane: string): Counts {
-  if (plain(b, lane)) return countOf(cardsIn(b, lane).map((c) => cardGroup(c, b.yours)), b.lanes.get(lane)?.shipped ?? 0);
+  if (plain(b, lane)) {
+    const shipped = b.lanes.get(lane)?.shipped ?? 0;
+    const counted = b.programs.find((p) => p.id === lane)?.counts;
+    return counted ? { ...counted, shipped } : countOf(cardsIn(b, lane).map((c) => cardGroup(c, b.yours)), shipped);
+  }
   const open = epicsIn(b, lane).filter((e) => e.group !== 'shipped');
   return countOf(open.map((e) => e.group as OpenGroup), b.lanes.get(lane)?.shipped ?? 0);
 }
@@ -89,7 +93,7 @@ export const plainCounts = (b: Board, lanes: readonly string[]): Counts => sumOf
 
 /** The open parts of a sprint by group, with its shipped parts. */
 export function sprintCountsOf(b: Board, s: ZoomSprint): Counts {
-  return countOf(sprintCards(b, s.key).map((c) => cardGroup(c, b.yours)), s.shipped);
+  return sprintCounts(b.m.schedule, s.key, s.shipped);
 }
 
 /** The open parts a sprint holds, in the order they run. */
@@ -117,7 +121,7 @@ export function waitedOnBy(b: Board, lane: string): { readonly from: string; rea
   for (const e of b.epics)
     if (e.program.id !== lane && e.group !== 'shipped')
       for (const w of e.waits)
-        if (here.cards[w.key] || here.streams.some((s) => s.key === w.key)) {
+        if (w.program === lane || here.cards[w.key] || here.streams.some((s) => s.key === w.key)) {
           const set = by.get(e.program.name) ?? new Set<string>();
           set.add(e.stream.key);
           by.set(e.program.name, set);
@@ -225,12 +229,7 @@ export function loopCounts(m: Pick<OrchestrateHead, 'sprints' | 'lane' | 'waits'
 }
 
 /** The marks on an epic's track: one per open part, colored where it stands apart: at work, waiting, the reader's, paused, or next in an epic that builds. */
-export function marksOf(b: Board, e: Epic): readonly ('at' | 'nx' | 'pz' | 'wt' | 'yo' | '')[] {
-  return e.run.map((c) => {
-    const g = cardGroup(c, b.yours);
-    return g === 'building' ? 'at' : g === 'waiting' ? 'wt' : g === 'you' ? 'yo' : c.class === 'in-progress' ? 'pz' : e.group === 'building' ? 'nx' : '';
-  });
-}
+export const marksOf = (b: Board, e: Epic): readonly ('at' | 'nx' | 'pz' | 'wt' | 'yo' | '')[] => trackOf(e, b.yours);
 
 export type { Counts, Group, OpenGroup };
 

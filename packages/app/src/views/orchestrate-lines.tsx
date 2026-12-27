@@ -105,7 +105,7 @@ export function Trk({ b, e }: { readonly b: Board; readonly e: Epic }) {
   const done = e.counts.shipped ?? 0;
   const open = e.run.length + e.unread;
   const all = done + open;
-  const marks = [...marksOf(b, e), ...Array.from({ length: e.unread }, () => '' as const)].slice(0, 40);
+  const marks = marksOf(b, e);
   return (
     <span className="oz-trk" title={`${done} of ${all} parts shipped`}>
       <span className="done" style={{ width: Math.max(4, Math.round((60 * done) / Math.max(1, all))) }} />

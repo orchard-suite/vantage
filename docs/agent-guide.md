@@ -8670,6 +8670,13 @@ is the backlog.
   hand outside one. Next is each draft sprint, one group each, then
   work up next in no sprint. An item shows once, in the sprint that
   holds it.
+- At All programs, Orchestrate opens on programs, epics, and counts
+  (VAN-3180): the List shows what needs the reader, then one folded row
+  per program with its building, ready, snags, and open counts, and a
+  program's rows load when it opens. The map counts each program's
+  tiles until a tile is picked or the program is zoomed to. An agent
+  reads one program's rows with `GET /api/v1/orchestrate/work?space=
+  &at=<program>`.
 - A plan's page is its work, not its fields: `/w/<space>/work/PLAN-4`
   shows its rows in order beside its space's backlog, the fit line, and
   the space's draft, running, and closed plans side by side.

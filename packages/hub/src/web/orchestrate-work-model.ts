@@ -74,8 +74,28 @@ export interface WorkEpic {
   readonly snags?: number;
 }
 
+/**
+ * The open work of one tile that no row here draws, counted by where each
+ * item lands: `<when> <state>` (whenId, and the five states) to how many.
+ * At the all zoom the page sends these in place of rows, and a program's
+ * rows load when it opens.
+ */
+export interface WorkSum {
+  /** The tile: an epic's key, or a place's work in no epic (tileOf). */
+  readonly tile: string;
+  readonly lane: string;
+  readonly n: Readonly<Record<string, number>>;
+  /** Snags on its items in the last days the map adds up. */
+  readonly snags?: number;
+}
+
 export interface OrchestrateWork {
+  /** The rows in view: every row, or where `sums` come along, what waits on the reader and the place in view. */
   readonly rows: readonly WorkRow[];
+  /** The rest of the open work, counted by tile: the page opened without it. */
+  readonly sums?: readonly WorkSum[];
+  /** Where sums come along: each epic whose open parts wait on another epic's, as [waits, waited on]. */
+  readonly links?: readonly (readonly [string, string])[];
   readonly epics: readonly WorkEpic[];
   /** The epic of each thing waited on that is no row and no epic here: a part with open parts of its own, or one the filter hides. */
   readonly under?: Readonly<Record<string, string>>;
@@ -89,6 +109,25 @@ export interface OrchestrateWork {
   readonly yours?: true;
   /** The item query that narrows the rows, and what is wrong with it. */
   readonly filter?: { readonly query: string; readonly error?: string };
+}
+
+/** The epic a row is part of, or its place's work in no epic: what one tile of the map stands for. */
+export const tileOf = (r: Pick<WorkRow, 'epic' | 'lane'>): string => r.epic ?? `${r.lane ?? ''}/loose`;
+
+/** How a group of By when names a sprint, by its key. */
+export const SPRINT = 's:';
+
+/** When a row lands in By when, by the id of its group; `open` says whether a sprint is one the page draws. */
+export function whenId(r: Pick<WorkRow, 'state' | 'stopped' | 'freed' | 'due' | 'plan' | 'started' | 'horizon'>, open: (sprint: string) => boolean): string {
+  if (r.state === 'you') return 'you';
+  if (r.stopped) return 'stopped';
+  if (r.freed) return 'freed';
+  if (r.due && r.state !== 'aside') return 'due';
+  if (r.plan && open(r.plan)) return `${SPRINT}${r.plan}`;
+  if (r.started || r.state === 'building') return 'started';
+  if (r.state === 'aside') return 'aside';
+  if (r.state === 'waiting') return 'waiting';
+  return r.horizon === 'now' ? 'week' : r.horizon === 'next' ? 'next' : 'later';
 }
 
 /** A state a person reads as waiting on a review. */

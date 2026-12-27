@@ -10,10 +10,10 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { squarify } from '../../../hub/src/web/treemap.ts';
-import type { Lens } from '../../../hub/src/web/orchestrate-work-model.ts';
+import { tileOf, type Lens } from '../../../hub/src/web/orchestrate-work-model.ts';
 import type { WorkGroup } from '../../../hub/src/prefs/orchestrate.ts';
 import { Icon } from '../kit/icon.tsx';
-import { chipsOf, faceOf, factsOf, isPart, keysOf, linksOf, oneFact, STATE_COLOR, STATE_WORD, STATES, tileOf, type Cell, type Face, type Field, type Link, type Region, type Tile } from './orchestrate-field.ts';
+import { chipsOf, faceOf, factsOf, isPart, keysOf, linksOf, oneFact, STATE_COLOR, STATE_WORD, STATES, type Cell, type Face, type Field, type Link, type Region, type Tile } from './orchestrate-field.ts';
 import { visit } from './orchestrate-visit.ts';
 
 /** The strip a region's name takes above its tiles. */
@@ -142,6 +142,9 @@ function TileBox({ p, lens, by, href, picked }: { readonly p: Placed; readonly l
   const bg = paint(face);
   const part = isPart(c);
   const keys = keysOf(c);
+  // A tile some of whose work is only counted is picked once its rows load.
+  const counted = part ? undefined : c.counted;
+  const pick = (): void => (counted ? visit.want(c.key, counted) : visit.pick(keys));
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const held = useRef(false);
   const let_ = (): void => clearTimeout(hold.current);
@@ -155,10 +158,10 @@ function TileBox({ p, lens, by, href, picked }: { readonly p: Placed; readonly l
         draggable={false}
         onPointerDown={(e) => {
           held.current = false;
-          if (e.pointerType !== 'touch' || !keys.length) return;
+          if (e.pointerType !== 'touch' || (!keys.length && !counted)) return;
           hold.current = setTimeout(() => {
             held.current = true;
-            visit.pick(keys);
+            pick();
           }, HOLD_MS);
         }}
         onPointerUp={let_}
@@ -178,8 +181,8 @@ function TileBox({ p, lens, by, href, picked }: { readonly p: Placed; readonly l
       {part || by !== 'program' ? null : <Bar t={c} />}
       {box.w < 56 || box.h < 30 ? null : (
         <div className="ac">
-          {keys.length ? (
-            <button type="button" aria-label={`Pick ${c.name}`} aria-pressed={picked} title="Pick" onClick={() => visit.pick(keys)}>
+          {keys.length || counted ? (
+            <button type="button" aria-label={`Pick ${c.name}`} aria-pressed={picked} title="Pick" onClick={pick}>
               <Icon name="check" size={12} />
             </button>
           ) : null}

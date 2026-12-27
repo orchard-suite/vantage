@@ -6,8 +6,8 @@
  * apart. Pure, so both looks and their tests share one answer.
  */
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
-import type { Lens, WorkEpic, WorkRow, WorkState } from '../../../hub/src/web/orchestrate-work-model.ts';
-import type { OrchestrateHead } from '../../../hub/src/web/orchestrate-zoom.ts';
+import { tileOf, whenId, SPRINT, type Lens, type WorkEpic, type WorkRow, type WorkState, type WorkSum } from '../../../hub/src/web/orchestrate-work-model.ts';
+import type { OrchestrateHead, PlaceWork } from '../../../hub/src/web/orchestrate-zoom.ts';
 import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
 import type { WorkGroup } from '../../../hub/src/prefs/orchestrate.ts';
 import { and, dayWords, daysOf } from './orchestrate-model.ts';
@@ -21,13 +21,17 @@ export const LENS_WORD: Readonly<Record<Lens, string>> = { everything: 'Everythi
 
 export const count = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-/** The epic a row is part of, or its place's work in no epic: what one tile of the map stands for. */
-export const tileOf = (r: Pick<WorkRow, 'epic' | 'lane'>): string => r.epic ?? `${r.lane ?? ''}/loose`;
 const LOOSE = '/loose';
 
 /** The work of a page, with each name and each link between its parts found once. */
 export interface Field {
   readonly rows: readonly WorkRow[];
+  /** The open work no row here draws, counted by tile: each program the page opened without. */
+  readonly sums: readonly WorkSum[];
+  /** The places, and the tiles, some of whose work is counted and not here as rows. */
+  readonly counted: { readonly lanes: ReadonlySet<string>; readonly tiles: ReadonlySet<string> };
+  /** The page counts what it does not send, so a program's rows load when it opens. */
+  readonly outline: boolean;
   readonly byKey: ReadonlyMap<string, WorkRow>;
   readonly epics: ReadonlyMap<string, WorkEpic>;
   readonly lanes: ReadonlyMap<string, string>;
@@ -40,22 +44,29 @@ export interface Field {
   readonly by: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
-export function fieldOf(m: Pick<OrchestrateHead, 'work' | 'lanes' | 'sprints' | 'house'>): Field {
-  const { rows, epics, under } = m.work;
+/** The work of a page, with the rows of each place read since it opened (`loaded`, by place id) in place of its counts. */
+export function fieldOf(m: Pick<OrchestrateHead, 'work' | 'lanes' | 'sprints' | 'house'>, loaded: ReadonlyMap<string, PlaceWork> = new Map()): Field {
+  const { epics } = m.work;
+  const id = (r: WorkRow): string => (r.off ? `${r.key} asks` : r.key);
+  const seen = new Set(m.work.rows.map(id));
+  const more = [...loaded.values()];
+  const rows = more.length ? [...m.work.rows, ...more.flatMap((w) => w.rows.filter((r) => !seen.has(id(r))))] : m.work.rows;
+  const under: Readonly<Record<string, string>> | undefined = more.length ? Object.assign({}, m.work.under, ...more.map((w) => w.under ?? {})) : m.work.under;
+  const sums = (m.work.sums ?? []).filter((s) => !loaded.has(s.lane));
   const in_ = new Map(rows.flatMap((r) => (r.epic ? [[r.key, r.epic] as const] : [])));
   const known = new Map(epics.map((e) => [e.key, e]));
   const epicOf = (k: string): string | undefined => (known.has(k) ? k : (in_.get(k) ?? under?.[k]));
   const on = new Map<string, Set<string>>();
   const by = new Map<string, Set<string>>();
   const put = (m: Map<string, Set<string>>, k: string, v: string): void => void (m.get(k) ?? m.set(k, new Set()).get(k)!).add(v);
-  for (const r of rows)
-    for (const w of r.epic ? (r.waits ?? []) : []) {
-      const to = epicOf(w);
-      if (!to || to === r.epic) continue;
-      put(on, r.epic!, to);
-      put(by, to, r.epic!);
-    }
-  return { rows, byKey: new Map(rows.filter((r) => !r.off).map((r) => [r.key, r])), epics: known, lanes: new Map(m.lanes.map((l) => [l.id, l.name])), sprints: new Map(m.sprints.filter((s) => s.state !== 'closed').map((s) => [s.key, s])), house: m.house, epicOf, on, by };
+  const link = (from: string, to: string | undefined): void => {
+    if (!to || to === from) return;
+    put(on, from, to);
+    put(by, to, from);
+  };
+  for (const r of rows) for (const w of r.epic ? (r.waits ?? []) : []) link(r.epic!, epicOf(w));
+  for (const [from, to] of m.work.links ?? []) link(from, to);
+  return { rows, sums, counted: { lanes: new Set(sums.map((x) => x.lane)), tiles: new Set(sums.map((x) => x.tile)) }, outline: m.work.sums !== undefined, byKey: new Map(rows.filter((r) => !r.off).map((r) => [r.key, r])), epics: known, lanes: new Map(m.lanes.map((l) => [l.id, l.name])), sprints: new Map(m.sprints.filter((s) => s.state !== 'closed').map((s) => [s.key, s])), house: m.house, epicOf, on, by };
 }
 
 /** A tile's name: its epic, or the work of its place in no epic. */
@@ -75,9 +86,9 @@ export interface Place {
 /** Where an address zooms, when the work at hand says it; else nothing, and the page's own answer decides. */
 export function placeAt(f: Field, at: string | undefined): Place | undefined {
   if (!at) return { zoom: 'all' };
-  if (f.lanes.has(at)) return { zoom: 'program', at, lane: at };
+  if (f.lanes.has(at)) return f.counted.lanes.has(at) ? undefined : { zoom: 'program', at, lane: at };
   const e = f.epics.get(at);
-  return e ? { zoom: 'epic', at, lane: e.lane } : undefined;
+  return e && !f.counted.tiles.has(at) ? { zoom: 'epic', at, lane: e.lane } : undefined;
 }
 
 /** Whether a row is in the zoom in view. */
@@ -103,12 +114,31 @@ export function rowsIn(f: Field, p: Place, n: Narrow, look: 'map' | 'list'): Wor
   return f.rows.filter((r) => here(r) && (!out(r) || (list && r.state === 'you')) && (!list || !n.only || n.picks.has(r.key)));
 }
 
+/** The counts a look draws beside its rows: in place, and not hidden. */
+export function sumsIn(f: Field, p: Place, hidden: ReadonlySet<string>): WorkSum[] {
+  const here = (s: WorkSum): boolean => (p.zoom === 'all' ? true : p.zoom === 'program' ? s.lane === p.at : p.zoom === 'epic' ? s.tile === p.at : false);
+  return f.sums.filter((s) => here(s) && (!hidden.has(s.tile) || p.at === s.tile));
+}
+
+/** How many open items each state holds in some counts. */
+export function stateCounts(sums: readonly WorkSum[]): Record<WorkState, number> {
+  const n = { you: 0, building: 0, ready: 0, waiting: 0, aside: 0 };
+  for (const s of sums) for (const [at, k] of Object.entries(s.n)) n[at.slice(at.lastIndexOf(' ') + 1) as WorkState] += k;
+  return n;
+}
+
+/** The states the open work of an epic, or of one item, stands in. */
+export const statesOf = (f: Field, key: string): Set<WorkState> =>
+  new Set([...f.rows.filter((r) => r.epic === key || r.key === key).map((r) => r.state), ...f.sums.filter((s) => s.tile === key).flatMap((s) => (Object.entries(stateCounts([s])) as [WorkState, number][]).filter(([, n]) => n).map(([st]) => st))]);
+
 /** A hidden tile, or a hidden item, as its chip reads. */
 export function hiddenChip(f: Field, id: string): { readonly name: string; readonly open: number; readonly you: number } | undefined {
   const one = f.byKey.get(id);
   const rows = one && !f.epics.has(id) ? [one] : f.rows.filter((r) => tileOf(r) === id);
-  if (!rows.length) return undefined;
-  return { name: one && !f.epics.has(id) ? (one.short ?? one.title) : tileName(f, id), open: rows.filter((r) => !r.off).length, you: rows.filter((r) => r.state === 'you').length };
+  const sums = one && !f.epics.has(id) ? [] : f.sums.filter((s) => s.tile === id);
+  if (!rows.length && !sums.length) return undefined;
+  const counted = Object.values(stateCounts(sums)).reduce((a, b) => a + b, 0);
+  return { name: one && !f.epics.has(id) ? (one.short ?? one.title) : tileName(f, id), open: rows.filter((r) => !r.off).length + counted, you: rows.filter((r) => r.state === 'you').length };
 }
 
 /** What hiding the picks takes out of sight: each tile picked whole, and each other item alone. */
@@ -129,7 +159,6 @@ export interface When {
   readonly sprint?: ZoomSprint;
 }
 
-const SPRINT = 's:';
 
 /** The groups of By when, now to later: each running sprint under Now, each draft under Next. */
 export function whens(f: Field): readonly When[] {
@@ -151,17 +180,7 @@ export function whens(f: Field): readonly When[] {
 }
 
 /** When a row lands, by the id of its group. */
-export function whenOf(f: Field, r: WorkRow): string {
-  if (r.state === 'you') return 'you';
-  if (r.stopped) return 'stopped';
-  if (r.freed) return 'freed';
-  if (r.due && r.state !== 'aside') return 'due';
-  if (r.plan && f.sprints.has(r.plan)) return `${SPRINT}${r.plan}`;
-  if (r.started || r.state === 'building') return 'started';
-  if (r.state === 'aside') return 'aside';
-  if (r.state === 'waiting') return 'waiting';
-  return r.horizon === 'now' ? 'week' : r.horizon === 'next' ? 'next' : 'later';
-}
+export const whenOf = (f: Field, r: WorkRow): string => whenId(r, (k) => f.sprints.has(k));
 
 /* The map. */
 
@@ -187,7 +206,10 @@ export interface Tile {
   readonly snags: number;
   /** How many epics wait on it. */
   readonly holds: number;
+  /** Its rows here: all of them, or where some of its work is only counted, the rows read. */
   readonly rows: readonly WorkRow[];
+  /** The places some of its work is only counted in: its rows load when they open. */
+  readonly counted?: readonly string[];
 }
 
 /** One item, at the zoom of its epic. */
@@ -215,17 +237,42 @@ export interface Region {
   readonly cells: readonly Cell[];
 }
 
-function split<T>(rows: readonly WorkRow[], by: (r: WorkRow) => T): Map<T, WorkRow[]> {
-  const m = new Map<T, WorkRow[]>();
+function split<T, R = WorkRow>(rows: readonly R[], by: (r: R) => T): Map<T, R[]> {
+  const m = new Map<T, R[]>();
   for (const r of rows) (m.get(by(r)) ?? m.set(by(r), []).get(by(r))!).push(r);
   return m;
 }
 
-function tile(f: Field, key: string, rows: readonly WorkRow[], region: string, whole: boolean): Tile {
+/** Some open work of one tile in one place, state, and time: one row, or a count of many. */
+interface Bit {
+  readonly tile: string;
+  readonly lane?: string;
+  readonly state: WorkState;
+  readonly when: string;
+  readonly n: number;
+  /** How many of them are open items, past asks that are none. */
+  readonly open: number;
+  readonly snags: number;
+  readonly row?: WorkRow;
+}
+
+/** The rows and the counts a look draws, as one list. */
+function bitsOf(f: Field, rows: readonly WorkRow[], sums: readonly WorkSum[]): Bit[] {
+  const bits: Bit[] = rows.map((r) => ({ tile: tileOf(r), ...(r.lane ? { lane: r.lane } : {}), state: r.state, when: whenOf(f, r), n: 1, open: r.off ? 0 : 1, snags: r.snags ?? 0, row: r }));
+  for (const s of sums)
+    Object.entries(s.n).forEach(([at, n], i) => {
+      const cut = at.lastIndexOf(' ');
+      bits.push({ tile: s.tile, lane: s.lane, state: at.slice(cut + 1) as WorkState, when: at.slice(0, cut), n, open: n, snags: i ? 0 : (s.snags ?? 0) });
+    });
+  return bits;
+}
+
+function tile(f: Field, key: string, bits: readonly Bit[], region: string, whole: boolean): Tile {
   const n = { you: 0, building: 0, ready: 0, waiting: 0, aside: 0 };
-  for (const r of rows) n[r.state]++;
+  for (const b of bits) n[b.state] += b.n;
+  const rows = bits.flatMap((b) => b.row ?? []);
   const e = f.epics.get(key);
-  const open = rows.filter((r) => !r.off).length;
+  const open = bits.reduce((sum, b) => sum + b.open, 0);
   const name = e || !whole ? tileName(f, key) : 'In no epic';
   return {
     id: whole && (!e || e.lane === region) ? key : `${region}|${key}`,
@@ -235,30 +282,32 @@ function tile(f: Field, key: string, rows: readonly WorkRow[], region: string, w
     loose: !e,
     n,
     open,
-    size: whole ? open : rows.length,
+    size: whole ? open : bits.reduce((sum, b) => sum + b.n, 0),
     ...(e?.age === undefined ? {} : { age: e.age }),
-    snags: e ? (e.snags ?? 0) : rows.reduce((s, r) => s + (r.snags ?? 0), 0),
+    snags: e ? (e.snags ?? 0) : bits.reduce((sum, b) => sum + b.snags, 0),
     holds: f.by.get(key)?.size ?? 0,
     rows,
+    ...(rows.length < bits.length ? { counted: [...new Set(bits.flatMap((b) => (b.row || !b.lane ? [] : [b.lane])))] } : {}),
   };
 }
 
 /** A place with fewer open items than this is small: several share one region. */
 const SMALL = 6;
 
-/** The map's regions, each with its tiles. */
-export function regionsOf(f: Field, p: Place, rows: readonly WorkRow[], by: WorkGroup): Region[] {
-  const region = (id: string, name: string, list: readonly WorkRow[], at?: string): Region[] => {
+/** The map's regions, each with its tiles, from the rows in view and the counts of what is not read. */
+export function regionsOf(f: Field, p: Place, rows: readonly WorkRow[], by: WorkGroup, sums: readonly WorkSum[] = []): Region[] {
+  const bits = bitsOf(f, rows, sums);
+  const region = (id: string, name: string, list: readonly Bit[], at?: string): Region[] => {
     const whole = by === 'program';
-    const cells: Cell[] = p.zoom === 'epic' ? list.map((r): Part => ({ id: r.key, key: r.key, name: r.short ?? r.title, title: r.title, size: 1, row: r })) : [...split(list, tileOf)].map(([k, l]) => tile(f, k, l, id, whole)).filter((t) => t.size > 0);
+    const cells: Cell[] = p.zoom === 'epic' ? list.flatMap((b): Part[] => (b.row ? [{ id: b.row.key, key: b.row.key, name: b.row.short ?? b.row.title, title: b.row.title, size: 1, row: b.row }] : [])) : [...split(list, (b) => b.tile)].map(([k, l]) => tile(f, k, l, id, whole)).filter((t) => t.size > 0);
     return cells.length ? [{ id, name, size: cells.reduce((s, c) => s + c.size, 0), cells, ...(at ? { at } : {}) }] : [];
   };
-  if (by === 'state') return STATES.flatMap((s) => region(s, STATE_WORD[s], rows.filter((r) => r.state === s)));
+  if (by === 'state') return STATES.flatMap((s) => region(s, STATE_WORD[s], bits.filter((b) => b.state === s)));
   if (by === 'when') {
-    const at = split(rows, (r) => whenOf(f, r));
+    const at = split(bits, (b) => b.when);
     return whens(f).flatMap((w) => region(w.id, w.name, at.get(w.id) ?? []));
   }
-  const all = [...split(rows, (r) => r.lane)].flatMap(([lane, l]) => region(lane ?? '', f.lanes.get(lane ?? '') ?? 'In no program', l, lane));
+  const all = [...split(bits, (b) => b.lane)].flatMap(([lane, l]) => region(lane ?? '', f.lanes.get(lane ?? '') ?? 'In no program', l, lane));
   if (p.zoom !== 'all') return all;
   const small = all.filter((r) => r.size < SMALL);
   if (small.length < 2) return all;
@@ -316,7 +365,7 @@ export function faceOf(c: Cell, lens: Lens, by: WorkGroup): Face {
   if (isPart(c)) return slice(c.row.state);
   if (lens === 'everything') {
     // Grouped by state, a tile holds one state alone.
-    if (by === 'state') return slice(c.rows[0]!.state);
+    if (by === 'state') return slice(STATES.find((st) => c.n[st]) ?? 'ready');
     if (c.n.you) return tint('you', 26);
     if (c.n.building) return tint('building', 26);
     return waitBand(c.n.waiting, c.open) === 'bad' ? tint('waiting', 15) : {};
