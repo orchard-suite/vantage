@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.39.1](https://github.com/orchard-suite/vantage/compare/v8.39.0...v8.39.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** dead plan changes leave the inbox ([1ae69cb](https://github.com/orchard-suite/vantage/commit/1ae69cb2a48f812f5ce3a608b740a4a2676c0fc8))
+
 ## [8.39.0](https://github.com/orchard-suite/vantage/compare/v8.38.4...v8.39.0) (2026-12-27)
 
 ### Features
