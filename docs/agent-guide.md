@@ -1911,9 +1911,10 @@ mention. Three or more items that ask one question are one row there. An item "w
 #### Orchestrate {#word-orchestrate}
 
 The one page where a person runs the work: every program down to one
-item, each piece in the five groups, the loop's stops with what waits at
-each, its builders, and its timeline. The Epics look draws the work as a
-map, and the List as rows, by when each comes.
+item, each piece in the five groups, every plan in three bands (running, up
+next, and past), the loop's stops with what waits at each, its builders,
+and its timeline. The Epics look draws the work as a map, and the List
+as rows, by when each comes.
 
 - **In files:** `/orchestrate`, `/orchestrate?at=<program or key>`,
   `#orchestrate`, `/map`; `/mine` and `/work` open the List
@@ -8650,6 +8651,17 @@ is the backlog.
   reader owns drafts dated to start by today, Today says how many wait
   to start. A space's lineup card reads its sprints: Now is the running
   sprint's work, Next the first draft's, Later the backlog by priority.
+- Orchestrate lists every plan in three bands, for all programs or
+  one: **Running**, each running plan with its day, how many of its
+  items wait on the reader, and its likely finish, then **Outside a
+  plan**, the work started by hand, with its open items and the
+  builders on it now; **Up next**, each draft by its start day, with its
+  dates, its items, its likely finish against its end, and Start sprint;
+  **Past**, each closed plan, newest first, with promised, shipped,
+  added, and carried, and each plan put away, which one press on its page
+  brings back. Ten show in a band, and More shows the rest. A row opens
+  Orchestrate zoomed to its plan. The list keeps no rows of its own: it
+  is read from the plans.
 - Orchestrate's List, by when, leads Now with what needs the reader,
   then each running sprint the reader has work in, then work started by
   hand outside one. Next is each draft sprint, one group each, then
@@ -10523,6 +10535,10 @@ in no epic beside them. A place with no roadmap type keeps plain work
 lists: it is counted in items, by the same five groups, at the zoom of
 every program (on a line of its own, the plain work lists) and at its
 own, and the page never says it lacks an epic.
+
+On Epics, all programs and one program list their plans under the
+lines of counts, in three bands: running (with the work started outside
+a plan as a line of its own), up next, and past (guide#plans).
 
 An epic, a sprint, or an item says in a few words where it stands and
 what it waits on. Under the header one sentence says where the whole

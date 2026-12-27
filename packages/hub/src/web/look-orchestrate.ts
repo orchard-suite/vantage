@@ -93,6 +93,18 @@ a.oz-lv:hover{background:var(--hover)}
 .oz-il .m .wait{color:var(--group-waiting)}
 .oz-il .size{font-size:12px;color:var(--muted);border:1px solid var(--line2);border-radius:var(--r-xs);padding:0 5px;justify-self:center}
 .oz-il>.btn,.oz-il>.oz-act{justify-self:end}
+.oz-plans{border-top:1px solid var(--line)}
+.oz-band>h3{margin:0;padding:6px 12px;font:600 11.5px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-ink);background:var(--sunken);border-bottom:1px solid var(--line)}
+.oz-band+.oz-band>h3{border-top:1px solid var(--line)}
+.oz-band .none{padding:8px 12px;color:var(--faint);font-size:12.5px}
+.oz-band .more{padding:6px 12px}
+.oz-plan{display:grid;grid-template-columns:minmax(140px,220px) minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
+.oz-band>h3+.oz-plan{border-top:0}
+.oz-plan .nm{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.oz-plan .ln{font-size:13px;color:var(--ink2);min-width:0}
+.oz-plan .ln .you{color:var(--group-you);font-weight:600}
+.oz-plan .rt{justify-self:end}
+.oz-plan .btn{height:26px;font-size:12.5px}
 .oz-loose{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--ink2);padding:9px 12px;border-top:1px solid var(--line)}
 .oz-loose .chip{border:1px dashed var(--line2);border-radius:var(--r-s);padding:0 7px;color:var(--muted);font-size:12px}
 .oz-loose .sp{flex:1}
@@ -190,6 +202,8 @@ button.oz-lv{width:100%;background:none;border:0;border-top:1px solid var(--line
 .oz-say{font-size:21px}
 .oz-lv{grid-template-columns:minmax(0,1fr) repeat(5,24px)}
 .oz-lv .x{grid-column:1/-1;padding:4px 0 0}
+.oz-plan{grid-template-columns:minmax(0,1fr) auto}
+.oz-plan .ln{grid-column:1/-1;grid-row:2}
 .oz-el{grid-template-columns:22px minmax(0,1fr) auto}
 .oz-el .oz-trk{grid-column:2/-1;grid-row:2}
 .oz-el .w{grid-column:2/-1}
