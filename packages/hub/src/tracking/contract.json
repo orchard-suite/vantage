@@ -21,6 +21,16 @@
   },
   {
     "method": "get",
+    "path": "/orchestrate/work",
+    "params": [],
+    "query": [
+      "space",
+      "mode"
+    ],
+    "body": []
+  },
+  {
+    "method": "get",
     "path": "/schedule",
     "params": [],
     "query": [
