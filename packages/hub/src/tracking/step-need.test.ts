@@ -64,7 +64,7 @@ describe('a step is only for a presence', () => {
     expect((await sent({ needs: 'hands' })).message).toContain('ask for the run of the Orrery action that does it');
     expect((await sent({ needs: 'body' })).message).toContain('because');
     expect((await sent({ needs: 'secret', because: 'Only they hold it.' })).message).toContain('because');
-    const done = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Plug the build host into the rack', blocks: 1, ...BODY }] }, 's1');
+    const done = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Plug the build host into the rack', blocks: 1, ...BODY, body: 'Turn the host on. Its feature light and its flag light come on.' }] }, 's1');
     expect(done.status).toBe('done');
   });
 
@@ -84,7 +84,7 @@ describe('a step is only for a presence', () => {
     const flag = await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Turn on the checkout feature flag in production', blocks: 2, ...BODY }] }, 's1'));
     expect(flag.message).toContain(`Orrery's action "Turn on a feature flag" (flag-set) does`);
     expect(flag.message).toContain('ask for the action\'s run');
-    const plug = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Plug the build host into the rack', blocks: 1, ...BODY }] }, 's2');
+    const plug = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Plug the build host into the rack', blocks: 1, ...BODY, body: 'Turn the host on. Its feature light and its flag light come on.' }] }, 's2');
     expect(plug.status).toBe('done');
   });
 
@@ -112,7 +112,7 @@ describe('a step is only for a presence', () => {
 
   test('Not needed ends any step with one press, the work goes on, and the end is counted as not needed', async () => {
     const { t, ada, session } = await seeded();
-    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Plug the build host into the rack', blocks: 1, ...BODY }] }, 's1');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Plug the build host into the rack', blocks: 1, ...BODY, body: 'Turn the host on. Its feature light and its flag light come on.' }] }, 's1');
     const step = (await findItem(t.ctx, ada.principal, 'ADA-1')).item.questions[0]!;
     expect([step.needs, step.because, step.choices?.map((c) => c.label)]).toEqual(['body', BODY.because, ['I did it', 'Not needed']]);
     await answerQuestion(t.ctx, ada.principal, 'ADA-1', { option: 'Not needed', question: step.id }, 'a1');
