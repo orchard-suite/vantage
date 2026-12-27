@@ -298,6 +298,8 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   item_fact_marks: none('machinery'),
   shared_versions: none('machinery'),
   kind_counts: none('machinery'),
+  open_leaves: none('machinery'),
+  open_counts: none('machinery'),
   forecasts: none('machinery'),
   render_states: none('machinery'),
   artifacts: none('machinery'),

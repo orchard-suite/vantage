@@ -8,7 +8,7 @@ import type { StateClass } from '@vantage/model';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { once } from '../load/loader.ts';
-import { reachOf, visibleWhere } from './access.ts';
+import { reachOf, visibleWhere, type Reach } from './access.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 
 /** The kinds whose items are work a builder takes: not an order, a plan, a person's task, a goal, a date, or a card the hub raised. */
@@ -61,24 +61,44 @@ export async function openCounts(ctx: AppContext, p: Principal, spaces: readonly
   if (!spaces.length) return [];
   const ids = [...new Set(spaces)].sort();
   const keys = only ? [...new Set(only)].sort() : null;
-  return once(`open counts\n${p.userId}\n${ids.join(' ')}\n${keys ? keys.join(' ') : '*'}`, OPEN_READS, async () => {
-    // What the reader owns, holds, or is asked is found by its own index, never by reading every open item of the spaces and keeping a few.
-    const head = keys ? [p.orgId, ids, p.userId, keys] : [p.orgId, ids];
-    const vis = visibleWhere(await reachOf(ctx, p), head.length + 1);
-    const theirs = keys
-      ? `and i.id in (select x.id from items x where x.org_id = $1 and x.owner_kind = 'user' and x.owner_id = $3
-           union select x.id from items x where x.holders ? $3 union select x.id from items x where x.org_id = $1 and x.key = any($4::text[]))`
-      : '';
-    return ctx.dbRead.query<OpenCount>(
-      `with its as materialized (
-         select i.id, i.parent_id, i.workspace_id, coalesce(i.scope, w.scope) as scope
-           from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
-          where ${openWhere(vis.sql)} ${theirs}),
-       parts as (select parent_id, jsonb_agg(distinct jsonb_build_object('workspace', workspace_id, 'scope', scope)) as parts from its where parent_id is not null group by 1)
-       select its.workspace_id, its.scope, count(*)::int as n, parts.parts from its left join parts on parts.parent_id = its.id group by 1, 2, 4`,
-      [...head, ...vis.params],
-    );
+  return once(`open counts\n${p.userId}\n${ids.join(' ')}\n${keys ? keys.join(' ') : '*'}`, [...OPEN_READS, 'open_counts'], async () => {
+    const reach = await reachOf(ctx, p);
+    // A space the reader holds a role in shows them every item, so its open work is read already counted (models/open-leaves.ts); any other is counted live, under their reach.
+    const whole = keys || reach.appKinds ? [] : ids.filter((id) => reach.roles.has(id));
+    const live = ids.filter((id) => !whole.includes(id));
+    const [kept, counted] = await Promise.all([whole.length ? keptCounts(ctx, whole) : [], live.length ? liveCounts(ctx, reach, p, ids, live, keys) : []]);
+    return [...kept, ...counted];
   });
+}
+
+/** The kept counts of these spaces, each scope falling back to its space's, a part's too. */
+function keptCounts(ctx: AppContext, spaces: readonly string[]): Promise<OpenCount[]> {
+  return ctx.dbRead.query<OpenCount>(
+    `select c.workspace_id, coalesce(c.scope, w.scope) as scope, c.n,
+            (select jsonb_agg(jsonb_build_object('workspace', x ->> 'workspace', 'scope', coalesce(x ->> 'scope', pw.scope))) from jsonb_array_elements(c.parts) x left join workspaces pw on pw.id = x ->> 'workspace') as parts
+       from open_counts c join workspaces w on w.id = c.workspace_id where c.workspace_id = any($1::text[]) and c.n > 0`,
+    [[...spaces]],
+  );
+}
+
+/** The open work of the `live` spaces, counted item by item under the reader's reach, with the parts it sees in any of `spaces`. */
+async function liveCounts(ctx: AppContext, reach: Reach, p: Principal, spaces: readonly string[], live: readonly string[], keys: readonly string[] | null): Promise<OpenCount[]> {
+  const head = keys ? [p.orgId, spaces, live, p.userId, keys] : [p.orgId, spaces, live];
+  const vis = visibleWhere(reach, head.length + 1);
+  // What the reader owns, holds, or is asked is found by its own index, never by reading every open item of the spaces and keeping a few.
+  const theirs = keys
+    ? `and i.id in (select x.id from items x where x.org_id = $1 and x.owner_kind = 'user' and x.owner_id = $4
+         union select x.id from items x where x.holders ? $4 union select x.id from items x where x.org_id = $1 and x.key = any($5::text[]))`
+    : '';
+  return ctx.dbRead.query<OpenCount>(
+    `with its as materialized (
+       select i.id, i.parent_id, i.workspace_id, coalesce(i.scope, w.scope) as scope
+         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+        where ${openWhere(vis.sql)} ${theirs}),
+     parts as (select parent_id, jsonb_agg(distinct jsonb_build_object('workspace', workspace_id, 'scope', scope)) as parts from its where parent_id is not null group by 1)
+     select its.workspace_id, its.scope, count(*)::int as n, parts.parts from its left join parts on parts.parent_id = its.id where its.workspace_id = any($3::text[]) group by 1, 2, 4`,
+    [...head, ...vis.params],
+  );
 }
 
 /** The open work of these spaces: its claims, its waits, and what it frees are each read once for the whole set, never once an item. */

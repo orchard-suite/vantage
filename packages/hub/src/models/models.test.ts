@@ -15,7 +15,7 @@ const shop = world(async (t) => {
   const ada = await t.bearer('ada', { admin: true });
   const grace = await t.bearer('grace');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n' }) });
+  await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item, parts: [SW] }\nviews: []\n' }) });
   await t.json(`/api/v1/workspaces/${ws.slug}/grants`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ role: 'viewer', subjectKind: 'user', subjectId: grace.principal.userId }) });
   await settleModels(t.ctx);
   return { ada: ada.headers, adaId: ada.principal.userId, org: ada.principal.orgId, grace: grace.headers, graceId: grace.principal.userId, ws: ws.slug };
@@ -65,6 +65,29 @@ describe('the read models', () => {
     await t.ctx.db.query('update kind_counts set n = 99');
     await settleModels(t.ctx);
     expect(await counted(t)).toEqual({ kept: 3, real: 3 });
+  });
+
+  test('the kept open work counts each leaf once: a part in its own place hides its parent until the part closes, folded and rebuilt alike', async () => {
+    const { t, ada, file } = await seeded();
+    for (const title of ['Cache the prices', 'Warm the cache']) await file(title);
+    await settleModels(t.ctx);
+    const keys = (await t.ctx.db.query<{ key: string }>('select i.key from open_leaves o join items i on i.id = o.item_id order by i.created_at')).map((r) => r.key);
+    const write = { 'idempotency-key': crypto.randomUUID(), ...ada };
+    const part = await t.json('/api/v1/items', { method: 'PUT', headers: write, body: JSON.stringify({ kind: 'SW', title: 'Pick the cache', owner: 'ada@example.com', parent: keys[0] }) });
+    expect(part.status).toBeLessThan(300);
+    const leaves = async (): Promise<number> => (await t.ctx.db.query<{ n: number }>('select coalesce(sum(n), 0)::int as n from open_counts'))[0]!.n;
+    const home = async (): Promise<string[]> => (await t.ctx.db.query<{ key: string }>('select i.key from open_leaves o join items i on i.id = o.item_id where o.home')).map((r) => r.key);
+    await settleModels(t.ctx);
+    expect([await leaves(), await home()]).toEqual([2, [keys[0]!]]);
+    const partKey = (part.body as { key: string }).key;
+    const moved = await t.json(`/api/v1/items/${partKey}/move`, { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID(), ...ada }, body: JSON.stringify({ to: 'dropped', note: 'Not needed.' }) });
+    expect(moved.status).toBeLessThan(300);
+    await settleModels(t.ctx);
+    expect([await leaves(), await home()]).toEqual([2, []]);
+    await t.ctx.db.query("update feed_bookmarks set version = -1 where name = 'open-leaves'");
+    await t.ctx.db.query('update open_counts set n = 99');
+    await settleModels(t.ctx);
+    expect([await leaves(), await home()]).toEqual([2, []]);
   });
 
   test('two web processes give the same open work at the same moment, before and after the worker folds a change', async () => {
