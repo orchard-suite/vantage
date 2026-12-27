@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [9.1.0](https://github.com/orchard-suite/vantage/compare/v9.0.0...v9.1.0) (2026-12-27)
+
+### Features
+
+* **vantage:** orchestrate lists every plan ([ba35284](https://github.com/orchard-suite/vantage/commit/ba35284aa7dd1f13f10a0354732969139cc4de27))
+
 ## [9.0.0](https://github.com/orchard-suite/vantage/compare/v8.47.1...v9.0.0) (2026-12-27)
 
 ### ⚠ BREAKING CHANGES
