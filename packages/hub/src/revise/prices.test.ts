@@ -8,6 +8,8 @@ describe('what a model costs', () => {
   test('a model is priced by the longest start of its id the table names', () => {
     const t = priceTable();
     expect(t.of('claude-opus-5-5-20261101')).toMatchObject({ known: true, price: { input: 4, output: 20 } });
+    expect(t.of('claude-opus-5-6')).toMatchObject({ known: true, price: { input: 4, output: 20, cacheRead: 0.2 } });
+    expect(t.of('claude-sonnet-5-6')).toMatchObject({ known: true, price: { input: 2, output: 10, cacheRead: 0.1 } });
     expect(t.of('claude-opus-5-20260601')).toMatchObject({ known: true, price: { input: 5, output: 25 } });
     expect(t.cost('claude-sonnet-5-5', { input: 1_000_000, output: 100_000, cacheRead: 0, cacheWrite: 0 })).toBeCloseTo(3, 6);
   });
