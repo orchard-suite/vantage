@@ -20,7 +20,7 @@ import { mapPlaces, type MapMode } from '../tracking/scope-map.ts';
 import { scheduleOf, type SchedulePlace } from '../tracking/schedule.ts';
 import { buildersStanding } from '../tracking/fuse.ts';
 import { goalsOf, itemsById, ownOrders, placeFacts, type ShelfRow, type ZoomSprint } from '../tracking/zoom-read.ts';
-import { programFactsOf } from '../program/facts.ts';
+import { trayFactsOf, type TrayFacts } from '../program/facts.ts';
 import { steeringOf, treeOf } from '../steering/rules.ts';
 import { scopeRows } from '../scopes/repo.ts';
 import { itemUrl } from './work-views.ts';
@@ -227,14 +227,13 @@ async function hrefsOf(ctx: AppContext, orgId: string, keys: readonly string[]):
   return new Map(rows.map((r) => [r.key, { href: itemUrl(r.workspace, r.key), workspace_id: r.workspace_id, scope: r.scope }]));
 }
 
-type Facts = Awaited<ReturnType<typeof programFactsOf>>;
-type Fact = NonNullable<ReturnType<Facts['get']>>;
+type Facts = ReadonlyMap<string, TrayFacts>;
 type FactRow = { readonly key: string; readonly title: string; readonly note?: string; readonly asked?: string; readonly state?: string };
 const programsIn = (places: readonly SchedulePlace[], lane?: string): string[] => places.filter((x) => !x.id.startsWith('space:') && (!lane || x.id === lane)).map((x) => x.id);
 
 /** The trays of Take in, Shape, and Prove, from each program's facts. */
 async function traysOf(ctx: AppContext, p: Principal, pf: Facts, programs: readonly string[]): Promise<OrchestrateBoard['trays']> {
-  const rowsOf = (pick: (f: Fact) => { readonly rows: readonly FactRow[]; readonly total: number }, says?: (r: FactRow) => string | undefined): { total: number; rows: Omit<ZoomRow, 'href'>[] } => {
+  const rowsOf = (pick: (f: TrayFacts) => { readonly rows: readonly FactRow[]; readonly total: number }, says?: (r: FactRow) => string | undefined): { total: number; rows: Omit<ZoomRow, 'href'>[] } => {
     const rows: Omit<ZoomRow, 'href'>[] = [];
     let total = 0;
     for (const id of programs) {
@@ -271,7 +270,7 @@ async function boardIn(ctx: AppContext, p: Principal, person: boolean, places: r
   const programs = programsIn(places);
   const [schedule, trays, plan] = await Promise.all([
     scheduleOf(ctx, p, places, { person }),
-    programFactsOf(ctx, p, programs).then((pf) => traysOf(ctx, p, pf, programsIn(places, view.lane))),
+    trayFactsOf(ctx, p, programs).then((pf) => traysOf(ctx, p, pf, programsIn(places, view.lane))),
     view.sprint ? sprintPage(ctx, p, view.sprint) : undefined,
   ]);
   const started = schedule.programs.flatMap((x) => [...x.streams.map((st) => st.key), ...Object.values(x.cards).filter((c) => c.live || c.class === 'in-progress').map((c) => c.key)]);
@@ -347,7 +346,7 @@ export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: strin
     steeringOf(ctx.dbRead, p.orgId),
     treeOf(ctx.dbRead, p.orgId),
     scopeRows(ctx.dbRead, p.orgId),
-    programFactsOf(ctx, p, programs),
+    trayFactsOf(ctx, p, programs),
     planChoices(ctx, p, { owner: p.userId }),
     accessibleWorkspaces(ctx.db, p).then((all) => all.find((w) => isMine(w, p.userId))),
     inline ? boardIn(ctx, p, person, places, view) : undefined,
@@ -404,7 +403,7 @@ export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: strin
   const lens = oneOf(LENSES, ask.lens) ?? 'everything';
   const keep = { ...(mode === 'mine' ? {} : { mode }), at, look, ...(lens === 'everything' ? {} : { lens }) };
   const filter = barAt(base, keep, query, 'Filter, or type a field like state:', [], { ...(query ? { clear: href(at) } : {}), error: work.filter?.error });
-  const count = (n: (f: Fact) => number): number => programsIn(places, lane).reduce((sum, id) => sum + (pf.get(id) ? n(pf.get(id)!) : 0), 0);
+  const count = (n: (f: TrayFacts) => number): number => programsIn(places, lane).reduce((sum, id) => sum + (pf.get(id) ? n(pf.get(id)!) : 0), 0);
 
   return {
     zoom: view.zoom,
