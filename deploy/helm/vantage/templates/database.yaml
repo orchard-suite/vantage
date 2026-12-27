@@ -14,6 +14,8 @@ metadata:
     helm.sh/resource-policy: keep
 spec:
   instances: {{ $db.instances }}
+  # With one instance the operator's disruption budget can never be met, so it would block every drain.
+  enablePDB: {{ gt (int $db.instances) 1 }}
   imageName: {{ $db.imageName }}
   # An upgrade restarts the standbys first, then moves the primary role to one of them.
   primaryUpdateStrategy: unsupervised

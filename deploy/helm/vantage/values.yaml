@@ -303,6 +303,7 @@ database:
   waitLimits: people=2500,agents=5000,in=1000,jobs=30000,loops=15000
   cnpg:
     # A primary and a standby: the standby takes over when the primary's node goes, and serves reads.
+    # 1 runs the primary alone, with no disruption budget: a drain takes the hub down until it returns.
     instances: 2
     imageName: ghcr.io/cloudnative-pg/postgresql:17
     database: vantage
