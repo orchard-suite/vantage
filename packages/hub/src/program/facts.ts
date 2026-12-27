@@ -408,6 +408,20 @@ export async function programFactsOf(ctx: AppContext, p: Principal, scopes: read
   return factsIn(ctx, p, await setRead(ctx, p, scopes, own), now);
 }
 
+/** What waits to be taken in, ruled, and proven in a program: the trays Orchestrate counts. */
+export type TrayFacts = Pick<ProgramFacts, 'requests' | 'proposals' | 'orphan' | 'unproven'>;
+
+/** Only the tray parts of several scopes: a page that draws nothing else of the program read never pays for the rest. */
+export async function trayFactsOf(ctx: AppContext, p: Principal, scopes: readonly string[], now = new Date()): Promise<Map<string, TrayFacts>> {
+  if (!scopes.length) return new Map();
+  const today = dayOf(now);
+  const w = await setRead(ctx, p, scopes);
+  const kept = await keptParts(ctx, p, w, today, PART_ROWS);
+  if (kept) return kept;
+  const [requests, proposals, orphan, unproven] = await Promise.all([untriagedRequestsIn(ctx, w, PART_ROWS), ...[PROPOSALS, ORPHANS, UNPROVEN].map((part) => specPages(ctx.dbRead, w, part, PART_ROWS, today))] as const);
+  return new Map(w.set.scopes.map((s) => [s, { requests: requests.get(s)!, proposals: proposals!.get(s)!, orphan: orphan!.get(s)!, unproven: unproven!.get(s)! }]));
+}
+
 /** Each scope's facts read whole, and each one's own work, in one pass: `whole` and `own` by scope. */
 export async function programFactsBoth(ctx: AppContext, p: Principal, whole: readonly string[], own: readonly string[], now = new Date()): Promise<{ whole: Map<string, ProgramFacts>; own: Map<string, ProgramFacts> }> {
   if (!whole.length && !own.length) return { whole: new Map(), own: new Map() };
