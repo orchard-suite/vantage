@@ -4759,8 +4759,8 @@ the item that replaced it.
   state proof alone never moves on, nobody holds or claims it, and a
   release carries every commit that names it: shipped, and nobody
   closed it, VAN-3129), and `SW#orphan` (released, and nothing names
-  whose turn it is: no open line of its Done when, no item it waits on, no
-  question waiting, no gate out of its state, VAN-3129, VAN-3152; `unreported`, its old name, reads the same
+  whose turn it is: no open line of its Done when, no open part, no item it
+  waits on, no question waiting, no gate out of its state, VAN-3129, VAN-3152; `unreported`, its old name, reads the same
   set), and
   `SW#unproven` (done on a person's word, in a state proof moves on to
   another done state, and the proof it names has not certified it yet;
@@ -5908,7 +5908,8 @@ note you may change has Edit or retract under it.
   for work under way with a line a commit or a check meets, the agents
   acting for its owner; at the check, whoever the space's check level
   names (the hub, a second agent, or the people the move names, who did
-  not work it, VAN-3152); for approved work not started that is
+  not work it, VAN-3152); for started work whose parts are open, those
+  parts; for approved work not started that is
   delegated, the agents it is delegated to; else its owner. Shipped work
   with none of these is an orphan (`SW#orphan`), and its card says so.
   A move that only takes work back (reshape, reopen, send back) never
@@ -5931,8 +5932,9 @@ note you may change has Edit or retract under it.
   the last to change the item first, and asks nobody: whoever it picked
   gives the item to its real owner if it is not theirs (VAN-3186). Shipped work whose
   Done when lines are all met closes on its proof, so an orphan is
-  shipped work with no Done when: it asks its owner whether it is
-  done (VAN-3191). A question makes its people the mover. An
+  shipped work with no Done when and no open part: it asks its owner
+  whether it is done (VAN-3191), marks no pick, and takes the question
+  back once a line, a part, or a wait says what is left. A question makes its people the mover. An
   item a tracker mirrors is never mended or asked: its owner is set in
   the tracker. The hub withdraws its owner question once the item has an
   owner or a tracker mirrors it. A started item's move

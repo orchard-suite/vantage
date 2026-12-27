@@ -22,7 +22,10 @@ export const ORPHAN_HEAD = 'Done, or what is left?';
 export const DONE = 'It is done';
 export const LEFT = 'Work is left';
 
-/** Whether work is left on an item whose commits all shipped, when it has no Done when list to answer that (VAN-3129, VAN-3191). */
+/**
+ * Whether work is left on an item whose commits all shipped, when neither a Done when list nor an open part answers
+ * that (VAN-3129, VAN-3191). It marks no pick: the hub knows what shipped, never whether that is all of it.
+ */
 export function orphanQuestion(key: string): HubQuestion {
   return {
     text: `**Is ${key} done?** Everything made for it has gone out in a release. It has no list that says when it is done, so the hub cannot tell whether work is left.`,
@@ -32,7 +35,7 @@ export function orphanQuestion(key: string): HubQuestion {
       before: `Every change made for ${key} went out in a release. Nobody marked it done. With a list of what done means, the hub would close it itself; it has none.`,
       silent: `With no answer, ${key} stays open and nobody works on it.`,
       choices: [
-        { label: DONE, line: 'Close it as shipped.', then: `Your agents read your answer the next time one starts, and close ${key}.`, pick: true, because: 'Everything made for it has shipped.' },
+        { label: DONE, line: 'Close it as shipped.', then: `Your agents read your answer the next time one starts, and close ${key}.` },
         { label: LEFT, line: 'Say what is left in the box below.', then: `Your agents read your answer the next time one starts, add what you said to ${key}, and go on with it.` },
       ],
     },

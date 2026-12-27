@@ -23,7 +23,7 @@
  *   on it (VAN-3129), with lines of its Done when open or none. Work its
  *   owner set aside is never released: it waits for them, on the shelf.
  * - orphan: released, and nothing names whose turn it is (VAN-3129): no open line of its
- *   Done when, no item it waits on, no question waiting. Its work shipped,
+ *   Done when, no open part, no item it waits on, no question waiting. Its work shipped,
  *   but nobody will move it. `unreported`, its old name, reads the same set.
  * - unproven: done on a person's word (attested or approved), in a state
  *   proof moves on from, and it names proof (a part, an item, a box, a
@@ -136,8 +136,14 @@ const RELEASED = `(${OPEN} and not ${WAITS_ON_PROOF} and ${UNCLAIMED} and not ${
 /** A state with a gate out: an approval, a check, or a review by someone who did not work it, whose turn names who makes it (VAN-3152). */
 export const AT_A_GATE = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mg where mg ->> 'from' = i.state and (coalesce((mg ->> 'approval')::boolean, false) or mg ->> 'step' = 'check' or coalesce((mg ->> 'independent')::boolean, false)))";
 
-/** Shipped work with no next turn (VAN-3129): released, and no open line, wait, or question names whose turn it is. */
-const ORPHAN = `(${RELEASED} and coalesce(i.open_lines, 0) = 0 and not ${WAITS} and not ${ASKED} and not ${AT_A_GATE})`;
+/** The parts of an item, `of`, that are still open: what is left of it is in them, whatever its own commits shipped. */
+export const openPartsOf = (of: string): string => `select c.id, c.key, c.number from items c where c.parent_id = ${of} and c.class not in ('done', 'parked')`;
+
+/** Something on the item (aliased `i`, its kind `k`) says what is left of it: an open line of its Done when, an open part, a wait, or a gate out of its state. */
+export const LEFT_NAMED = `(coalesce(i.open_lines, 0) > 0 or exists (${openPartsOf('i.id')}) or ${WAITS} or ${AT_A_GATE})`;
+
+/** Shipped work with no next turn (VAN-3129): released, no question open, and nothing on it says what is left. */
+const ORPHAN = `(${RELEASED} and not ${ASKED} and not ${LEFT_NAMED})`;
 
 /** Free to start: not started, nobody at it, not stale, and every item it waits on done or parked, with at least one wait that ended well (VAN-0007, VAN-3156), or the day it starts has come (VAN-3140). */
 const FREED = `(i.class = 'not-started' and ${UNCLAIMED} and not ${WAITS} and not ${STALE} and (${START_DAY} or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and (exists (select 1 from catalog_runs cr where l.target like 'run:%' and cr.run_id = split_part(l.target, '#', 2) and cr.state = 'succeeded') or exists (select 1 from decisions d where l.target like 'record:%' and d.id = substr(l.target, 8) and d.status = 'accepted') or exists (select 1 from items w where w.id = l.target)))))`;
