@@ -9,6 +9,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { once } from '../load/loader.ts';
 import { personLabels } from '../auth/people.ts';
 import { agentLabels } from '../auth/agents.ts';
 import type { KindDef } from './kinds.ts';
@@ -98,6 +99,12 @@ export async function startedIn(db: Db, orgId: string, top: StreamTop | null, ki
 /** Every started item of these kinds' initiatives, by initiative: each initiative in key order, then work under no initiative. */
 export async function inFlight(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ readonly top: StreamTop | null; readonly items: readonly Started[] }[]> {
   if (!kindIds.length) return [];
+  // Read once a request: a map draws its open work and its finished work, and each asks.
+  const ids = [...new Set(kindIds)].sort();
+  return once(`in flight\n${orgId}\n${ids.join(' ')}`, ['items', 'item_rows', 'workspaces', 'users', 'agents'], () => readInFlight(db, orgId, ids));
+}
+
+async function readInFlight(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ readonly top: StreamTop | null; readonly items: readonly Started[] }[]> {
   const rows = await db.query<StartedRow>(
     `with recursive up(start, id, parent_id) as (
        select i.id, i.id, i.parent_id from items i where i.org_id = $1 and i.kind_id = any($2::text[]) and ${STARTED_LEAF}

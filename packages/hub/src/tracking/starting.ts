@@ -23,7 +23,7 @@ import { WAITS } from './facts.ts';
 import { reached } from './budget.ts';
 import { buildersStanding, type Limit } from './fuse.ts';
 import { machineOf } from './order-acts.ts';
-import { NUDGE_MINUTES, ORDER_ITEMS, WALK_IN, WALK_IN_YES } from './order-items.ts';
+import { NOT_BUILDERS, NUDGE_MINUTES, ORDER_ITEMS, WALK_IN, WALK_IN_YES } from './order-items.ts';
 import { listOf } from './order-lists.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { MACHINE, seatOf } from './order.ts';
@@ -115,10 +115,16 @@ export async function startingOf(ctx: AppContext, db: Db, orgId: string, itemIds
       [orgId, itemIds],
     ),
     db.query<CarriedRow>(
-      // The orders are few and the items asked after may be thousands, so each order's items are read once, from the orders, and never looked for from each item.
+      // What carries each item is found from the item by the link's own index: an order names it, or names the plan it sits in (ORDER_ITEMS, read from the item's end), so the read is as big as the items asked after, however many links the hub holds.
       `with carries as materialized (
-         select o.id as order_id, oi.item_id from items o join item_kinds k on k.id = o.kind_id cross join lateral (select x.item_id from ${ORDER_ITEMS} x where x.order_id = o.id offset 0) oi
-          where o.org_id = $1 and ${OPEN_ORDER} and coalesce(o.labels ->> '${WALK_IN}', '') <> '${WALK_IN_YES}' and oi.item_id in (select unnest($2::text[])))
+         select o.id as order_id, c.item_id from (
+             select l.item_id as order_id, l.target as item_id from item_links l join items t on t.id = l.target join item_kinds tk on tk.id = t.kind_id
+              where l.rel = 'waits-on' and l.target = any($2::text[]) and tk.root is distinct from 'plan'
+             union all
+             select l.item_id, x.id from items x join item_kinds xk on xk.id = x.kind_id join item_links l on l.rel = 'waits-on' and l.target = x.plan_id
+              where x.id = any($2::text[]) and x.plan_id is not null and coalesce(xk.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]::text[])) c
+           join items o on o.id = c.order_id join item_kinds k on k.id = o.kind_id
+          where o.org_id = $1 and ${OPEN_ORDER} and coalesce(o.labels ->> '${WALK_IN}', '') <> '${WALK_IN_YES}')
        select i.id as item, i.key as item_key, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope, o.id, o.labels, o.org_id, o.owner_kind, o.owner_id, ${WAITS} as waits,
               m.mark, m.why, coalesce(m.at, o.created_at) > now() - make_interval(mins => ${NUDGE_MINUTES}) as fresh, ${untouched('coalesce(m.at, o.created_at)')} as untouched,
               (select case when e.type in ('released', 'run-ended') and e.at > now() - make_interval(mins => ${NUDGE_MINUTES}) then e.data end from item_events e where e.item_id = i.id and e.type in ('claimed', 'released', 'run-ended') order by e.position desc limit 1) as ending
