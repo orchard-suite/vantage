@@ -9,10 +9,11 @@ import { useState, type ReactNode } from 'react';
 import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
 import type { ZoomFold, ZoomLane } from '../../../hub/src/web/orchestrate-zoom.ts';
 import { GROUP_WORD, GROUPS, looseOf, waitedBy, type Group } from '@vantage/layout/groups';
-import { allCounts, asksOf, byLineup, cardOf, cardsIn, daysOf, draftsOf, epicsIn, hrefTo, laneCounts, openIn, partNote, plain, plainCounts, runningOf, starts, sprintCountsOf, sprintsOf, sprintWords, total, waitedOnBy, type Board, type Counts } from './orchestrate-model.ts';
+import { allCounts, asksOf, byLineup, cardOf, cardsIn, daysOf, epicsIn, hrefTo, laneCounts, openIn, partNote, plain, plainCounts, starts, sprintCountsOf, sprintsOf, sprintWords, total, waitedOnBy, type Board, type Counts } from './orchestrate-model.ts';
 import { EpicLine, freesOf, Grp, ItemLine, Lv, PartGroups, waitNames } from './orchestrate-lines.tsx';
-import { AfterPick, FirstBtn, SheetBtn, SprintPick, StartBtn, StartSprintBtn, useSheet } from './orchestrate-acts.tsx';
+import { AfterPick, FirstBtn, SheetBtn, SprintPick, StartBtn, useSheet } from './orchestrate-acts.tsx';
 import { SprintZoom } from './sprint-zoom.tsx';
+import { Plans } from './orchestrate-plans.tsx';
 
 const color = (g: Group): string => `var(--group-${g})`;
 
@@ -80,28 +81,6 @@ export function EpicLevel({ b, up }: { readonly b: Board; readonly up?: boolean 
   const c: Counts = e?.counts ?? { you: 0, building: 0, ready: 0, waiting: 0 };
   const place = e?.ord ? `lineup place ${e.ord}` : m.lineup ? 'not in the lineup' : 'no lineup set';
   return <Lv up={up} href={hrefTo(m, { at: m.epic.key })} name={m.epic.title} small={`${total(c)} items`} c={c} extra={[e?.sprint ? <span className="tag run">in the {e.sprint.title}</span> : (e?.standing.word ?? 'Nothing open'), place]} />;
-}
-
-/** The drafts of some places, each with its start. */
-function Drafts({ b, lane }: { readonly b: Board; readonly lane?: string }) {
-  return (
-    <>
-      {draftsOf(b, lane).map((s) => (
-        <div className="oz-loose" key={s.key}>
-          <span className="tag">draft</span>
-          <a href={hrefTo(b.m, { at: s.key })}>
-            <b>{s.title}</b>
-          </a>
-          <span className="muted">
-            {daysOf(s)}
-            {s.items ? ` · ${s.items} items` : ''}
-          </span>
-          <span className="sp" />
-          <StartSprintBtn sprint={s.key} />
-        </div>
-      ))}
-    </>
-  );
 }
 
 /** A department or a team as a line that folds the programs under it. */
@@ -175,43 +154,15 @@ function Bare({ b }: { readonly b: Board }) {
 
 export function ZoomAll({ b }: { readonly b: Board }) {
   const m = b.m;
-  const run = runningOf(b);
-  const drafts = draftsOf(b);
   const top = m.folds.filter((f) => !f.parent);
   const loose = m.lanes.filter((l) => !m.foldOf[l.id] && epicsIn(b, l.id).length);
   // A plain list has no epic to speak for its items, so each one that asks something of the reader is a line of its own. One that only waits for a start stays in its list.
   const asked = new Set(asksOf(m.schedule.moves).map((x) => x.key));
   const listed = m.lanes.filter((l) => plain(b, l.id)).flatMap((l) => cardsIn(b, l.id).filter((c) => asked.has(c.key)).map((c) => ({ l, c })));
-  const draftPlaces = [...new Set(drafts.map((s) => b.lanes.get(s.lane ?? '')?.name).filter(Boolean))];
   return (
     <>
       <AllLine b={b} />
-      {run.length ? (
-        <>
-          <section className="oz-grp" style={{ '--c': color('building') } as React.CSSProperties}>
-            <h3>
-              Sprints running <span className="kc">{run.length}</span>
-              <span className="sp" />
-              <span className="faint plain">
-                in the lineup’s order, by end day
-              </span>
-            </h3>
-          </section>
-          {run.map((s) => (
-            <SprintLine key={s.key} b={b} s={s} />
-          ))}
-        </>
-      ) : (
-        <div className="oz-loose">
-          <b>No sprint is running.</b>
-          {drafts.length ? (
-            <span className="muted">
-              {drafts.length} draft{drafts.length === 1 ? '' : 's'}
-              {draftPlaces.length ? ` in ${draftPlaces.join(', ')}` : ''} wait{drafts.length === 1 ? 's' : ''} to start.
-            </span>
-          ) : null}
-        </div>
-      )}
+      <Plans b={b} />
       {top.map((f) => (
         <Fold key={f.id} b={b} f={f} depth={0} />
       ))}
@@ -244,10 +195,7 @@ export function ZoomProgram({ b }: { readonly b: Board }) {
     <>
       <AllLine b={b} />
       <LaneLine b={b} id={id} up />
-      {runningOf(b, id).map((s) => (
-        <SprintLine key={s.key} b={b} s={s} />
-      ))}
-      <Drafts b={b} lane={id} />
+      <Plans b={b} lane={id} />
       {plain(b, id) ? <PlainList b={b} id={id} /> : GROUPS.map((g) =>
         g === 'shipped' ? (
           <Grp key={g} g={g} name={GROUP_WORD[g]} rows={[]} empty={`${shipped} epic${shipped === 1 ? '' : 's'} shipped in the last 90 days.`} />

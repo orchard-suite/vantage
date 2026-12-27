@@ -25,6 +25,7 @@ import { steeringOf, treeOf } from '../steering/rules.ts';
 import { scopeRows } from '../scopes/repo.ts';
 import { itemUrl } from './work-views.ts';
 import { planPageOf, type PlanPageModel } from './plan-page.ts';
+import { planBands, type PlanBands } from './plan-bands.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { isMine, spaceName } from './library.ts';
 import { dayOf } from '../day.ts';
@@ -102,6 +103,8 @@ export interface OrchestrateBoard {
   readonly trays: { readonly takein: ZoomTray; readonly shape: ZoomTray; readonly prove: ZoomTray };
   /** The sprint in view as its own page reads it (VAN-3211), which the sprint zoom draws under its level lines. */
   readonly plan?: PlanPageModel;
+  /** Every plan of the places in three bands, running, up next, and past, with the work started outside a plan (plan-bands.ts). */
+  readonly bands: PlanBands;
 }
 
 /** What every look draws. */
@@ -268,14 +271,15 @@ async function sprintPage(ctx: AppContext, p: Principal, key: string): Promise<P
 /** The board of some places: the schedule, the gos that carry its work, the trays of the place in view, and the sprint in view. */
 async function boardIn(ctx: AppContext, p: Principal, person: boolean, places: readonly SchedulePlace[], view: { readonly lane?: string; readonly sprint?: string }): Promise<OrchestrateBoard> {
   const programs = programsIn(places);
-  const [schedule, trays, plan] = await Promise.all([
+  const [schedule, trays, plan, bands] = await Promise.all([
     scheduleOf(ctx, p, places, { person }),
     trayFactsOf(ctx, p, programs).then((pf) => traysOf(ctx, p, pf, programsIn(places, view.lane))),
     view.sprint ? sprintPage(ctx, p, view.sprint) : undefined,
+    planBands(ctx, p, places),
   ]);
   const started = schedule.programs.flatMap((x) => [...x.streams.map((st) => st.key), ...Object.values(x.cards).filter((c) => c.live || c.class === 'in-progress').map((c) => c.key)]);
   const gos = await ownGos(ctx, p, [...new Set(started)].slice(0, 500));
-  return { schedule, gos, trays, ...(plan ? { plan } : {}) };
+  return { schedule, gos, trays, bands, ...(plan ? { plan } : {}) };
 }
 
 /** Where an address zooms: a place by its id, or an item by its key, with every level above it. */

@@ -107,7 +107,6 @@ export function sprintWords(list: readonly ZoomSprint[]): string {
 }
 
 export const sprintsOf = (b: Board, lane?: string): ZoomSprint[] => b.m.sprints.filter((s) => !lane || s.lane === lane);
-export const runningOf = (b: Board, lane?: string): ZoomSprint[] => sprintsOf(b, lane).filter((s) => s.state === 'running').sort(byEnd);
 export const draftsOf = (b: Board, lane?: string): ZoomSprint[] => sprintsOf(b, lane).filter((s) => s.state === 'draft').sort(byEnd);
 
 /** Which other places' epics wait on work in this place, by place name and count. */

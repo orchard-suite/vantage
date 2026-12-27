@@ -76,7 +76,7 @@ interface Placed {
 }
 
 /** The place an item falls in, by the places' own rule. */
-const laneOf =
+export const laneOf =
   (places: readonly SchedulePlace[]) =>
   (r: Placed): string | undefined =>
     places.find((p) => p.workspaces.includes(r.workspace_id) && (!p.holds || p.holds(r.workspace_id, r.scope)))?.id;
