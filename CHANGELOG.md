@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.6](https://github.com/orchard-suite/vantage/compare/v11.1.5...v11.1.6) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** price opus 5.6 and sonnet 5.6 ([284bd13](https://github.com/orchard-suite/vantage/commit/284bd136a986e066cfeb30db9d8c81aeef7bae7c))
+
 ## [11.1.5](https://github.com/orchard-suite/vantage/compare/v11.1.4...v11.1.5) (2026-12-27)
 
 ### Bug Fixes
