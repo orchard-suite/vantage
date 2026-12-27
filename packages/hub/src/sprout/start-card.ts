@@ -15,7 +15,6 @@ import { forbidden, HttpError } from '../http.ts';
 import { randomId } from '../crypto.ts';
 import { rootOf } from '../tracking/kinds.ts';
 import { findItem, type Found } from '../tracking/access.ts';
-import { isOrder } from '../tracking/order.ts';
 import { kindsFor } from '../tracking/read.ts';
 import { link } from '../tracking/link-write.ts';
 import { answerQuestion, mayAnswer, questionFor } from '../tracking/questions.ts';
@@ -51,15 +50,13 @@ export async function answerCard(ctx: AppContext, p: Principal, ref: string, inp
   return pressStart(ctx, p, f, { ...q, start: q.start }, startAskOf({ title: start?.title ?? q.start.title, done: start?.done ?? q.start.done, template: start?.template ?? q.start.template }), input.text, key);
 }
 
-/** Where the card's work is filed: in the list of the item it sits on, else, where that list is an order or its person may not add to it, in their own tasks. Answers its key. */
+/** Where the card's work is filed: in the list of the item it sits on, else, where its person may not add to that list, in their own tasks. Answers its key. */
 async function fileWork(ctx: AppContext, p: Principal, f: Found, work: StartAsk, key: string): Promise<string> {
   const item = { title: work.title, body: startBody(work, f.item.key), owner: 'me', ...(f.item.scope ? { scope: f.item.scope } : {}) };
-  if (!isOrder(f.kind.definition)) {
-    try {
-      return (await put(ctx, p, { kind: f.kind.address, ...item, labels: withRequired(f.kind.definition, {}) }, key)).key;
-    } catch (err) {
-      if (!(err instanceof HttpError) || err.status !== 403) throw err;
-    }
+  try {
+    return (await put(ctx, p, { kind: f.kind.address, ...item, labels: withRequired(f.kind.definition, {}) }, key)).key;
+  } catch (err) {
+    if (!(err instanceof HttpError) || err.status !== 403) throw err;
   }
   const own = await personalWorkspace(ctx, p, 'author');
   const tasks = (await kindsFor(ctx, p)).find((k) => k.workspace_id === own.id && rootOf(k.definition) === 'task');
@@ -92,5 +89,5 @@ async function pressStart(ctx: AppContext, p: Principal, f: Found, q: Question &
 /** A Start card as its reader sees it: the work, the templates they may start it on, and the list it is filed in. */
 export async function startCardOf(ctx: AppContext, p: Principal, f: Found, start: StartAsk): Promise<StartCard> {
   const usable = await usableTemplates(ctx, p);
-  return { ...start, templates: (usable?.templates ?? []).map((t) => ({ name: t.name, title: t.title })), lands: isOrder(f.kind.definition) ? 'your tasks' : f.kind.name };
+  return { ...start, templates: (usable?.templates ?? []).map((t) => ({ name: t.name, title: t.title })), lands: f.kind.name };
 }

@@ -16,11 +16,12 @@ import { endPlans } from '../tracking/plan-run.ts';
 import { returnShelved, SHELF_MS } from '../tracking/shelf.ts';
 import { sweepDrops } from '../tracking/step-secret.ts';
 import { switchNet } from '../live/switches.ts';
+import { nameAgents } from '../catalog/agent-names.ts';
 import { runBundleNotices } from '../bundles/notify.ts';
 import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
 import { check, jobPass, scheduleDue as installDue } from '../jobs/fire.ts';
-import { lookAgain, nudgeRanOut, orderNet, orderPass, startFailed } from '../tracking/order-check.ts';
+import { goNet, goPass, lookAgain, nudgeRanOut, startFailed } from '../tracking/go-check.ts';
 import { liftEnded } from '../steering/lift.ts';
 import { stalePass } from '../jobs/stale.ts';
 import { planLook } from '../jobs/plan-look.ts';
@@ -216,6 +217,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'forecast') return keepForecast(ctx.db, job.org_id);
     // The version the catalog offers of each switch that is on; an admin hears once of one that serves nobody (ORC-0067).
     if (job.kind === 'tool-switches') return switchNet(ctx, job.org_id).then(() => undefined);
+    // An agent that signed in with no name takes its template's.
+    if (job.kind === 'agent-names') return nameAgents(ctx, job.org_id).then(() => undefined);
     if (job.kind === 'secret-sweep') return sweepDrops(ctx, job.org_id).then(() => undefined);
     // The steps that look at this hub, looked at again (VAN-3188): after a save, or as the clock's net.
     if (job.kind === 'step-look') return stepPass(ctx, job.org_id, job.payload['when'] === 'net' ? 'net' : 'saved');
@@ -226,13 +229,13 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'routines') return typeof job.payload['routine'] === 'string' ? fireScheduled(ctx, job.payload['routine'], String(job.payload['minute'])) : fireRoutines(ctx, job.org_id);
     // Installed jobs (ORC-0062): a pass over the item events, one install's check (a burst, a quiet journal day, or a schedule's minute), and sending what fired.
     if (job.kind === 'job-pass') return jobPass(ctx, job.org_id);
-    // Orders (VAN-5049): a pass over the item events carries each open order they touch, one nudge of a quiet run ran out, one look at an item a run let go of, a start whose conversation failed, or the net that works out every open order.
-    if (job.kind === 'order-pass') {
-      const order = job.payload['order'];
+    // Started work (VAN-5041): a pass over the item events carries each group of started work they touch, one nudge of a quiet run ran out, one look at an item a run let go of, a start whose conversation failed, or the net that works out all started work.
+    if (job.kind === 'go-pass') {
       if (typeof job.payload['failed'] === 'string') return startFailed(ctx, job.org_id, job.payload['failed']);
-      if (job.payload['net'] === true) return orderNet(ctx, job.org_id);
-      if (typeof order !== 'string') return orderPass(ctx, job.org_id);
-      return typeof job.payload['look'] === 'string' ? lookAgain(ctx, job.org_id, order) : nudgeRanOut(ctx, job.org_id, order, String(job.payload['goal']));
+      if (job.payload['net'] === true) return goNet(ctx, job.org_id);
+      if (typeof job.payload['look'] === 'string') return lookAgain(ctx, job.org_id, job.payload['look']);
+      if (typeof job.payload['goal'] === 'string') return nudgeRanOut(ctx, job.org_id, job.payload['goal']);
+      return goPass(ctx, job.org_id).then(() => undefined);
     }
     // A cap that names what ends it lifts once that ends (VAN-3173).
     if (job.kind === 'steering-lift') return liftEnded(ctx, job.org_id);

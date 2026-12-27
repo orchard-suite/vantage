@@ -8,7 +8,7 @@
  * finishes carried for a run that sent none; tokens from its run records;
  * the runs an agent or a routine started, and the items they took. The
  * queue gives no work past a budget, a claim past it is refused, a routine
- * at it does not fire, no order starts an item past the house's or a
+ * at it does not fire, the hub starts no item past the house's or a
  * person's (tracking/fuse.ts), and the agent's owner is told once in the
  * window.
  */
@@ -24,7 +24,7 @@ import { itemTransaction } from './feed.ts';
 import { append, HUB, stateById } from './store.ts';
 import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { queueOrderPass } from './order-check.ts';
+import { queueGoPass } from './go-check.ts';
 
 export const MEASURES = ['money', 'tokens', 'runs', 'items'] as const;
 export type Measure = (typeof MEASURES)[number];
@@ -70,8 +70,8 @@ export async function budgetsOn(db: Db, orgId: string, subjects: readonly Subjec
 export async function putBudget(db: Db, orgId: string, b: Omit<Budget, 'setAt'> | { readonly subject: Subject; readonly measure: Measure; readonly amount: null }): Promise<void> {
   if (b.amount === null) await db.query('delete from budgets where org_id = $1 and subject = $2 and measure = $3', [orgId, subjectKey(b.subject), b.measure]);
   else await db.query('insert into budgets (org_id, subject, measure, amount, currency, span, set_by) values ($1, $2, $3, $4, $5, $6, $7) on conflict (org_id, subject, measure) do update set amount = excluded.amount, currency = excluded.currency, span = excluded.span, set_by = excluded.set_by, set_at = now()', [orgId, subjectKey(b.subject), b.measure, b.amount, b.currency, b.span, b.setBy]);
-  // An order a fuse held looks again: a raised or lifted budget may let it start (VAN-3200).
-  await queueOrderPass(db, orgId);
+  // Work a fuse held looks again: a raised or lifted budget may let it start (VAN-3200).
+  await queueGoPass(db, orgId);
 }
 
 /** The first instant of the window `at` falls in: the estate's day, its week from Monday, or its month. */

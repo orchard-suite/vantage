@@ -25,12 +25,10 @@ export interface RoadmapSource {
   steer?: Steering;
 }
 
-/** The writes that steer running work from the schedule (VAN-5055): an item from one order to another, a line handed out, a builder nudged. */
+/** The writes that steer running work from the schedule (VAN-5055): work started, a builder nudged. */
 export interface Steering {
-  /** Moves an item off one order and onto another; with no `from`, onto the order alone. */
-  moveGoal(key: string, from: string | undefined, to: string): Promise<string | undefined>;
-  /** Hands work out: a new order in `kind` that waits on each item in turn, the first taken off the order `from` when it was another's item (VAN-5063). */
-  handOut(kind: string, title: string, goals: readonly string[], from?: string): Promise<string | undefined>;
+  /** Starts each item in turn (VAN-3211), with the words the person said; answers why when the hub refuses one, and starts none after it. */
+  start(goals: readonly string[], words: string): Promise<string | undefined>;
   /** Tells a builder a line, as its person would. */
   nudge(run: string, text: string): Promise<string | undefined>;
 }
@@ -72,15 +70,12 @@ async function readFind(api: string, query: string): Promise<ReadonlySet<string>
 /** The steering writes, through the same verbs every caller uses. */
 function steeringOf(api: string, csrf: string | undefined): Steering {
   return {
-    async moveGoal(key, from, to) {
-      const off = from ? await send(api, csrf, 'POST', `/items/${encodeURIComponent(from)}/links`, { rel: 'waits-on', target: key, remove: true }) : undefined;
-      return off ?? send(api, csrf, 'POST', `/items/${encodeURIComponent(to)}/links`, { rel: 'waits-on', target: key });
-    },
-    async handOut(kind, title, goals, from) {
-      const off = from && goals[0] ? await send(api, csrf, 'POST', `/items/${encodeURIComponent(from)}/links`, { rel: 'waits-on', target: goals[0], remove: true }) : undefined;
-      if (off) return off;
-      // The order and its items, in the order they run, land in one act or not at all.
-      return send(api, csrf, 'PUT', '/items', { kind, title, waits: goals });
+    async start(goals, words) {
+      for (const item of goals) {
+        const why = await send(api, csrf, 'PUT', '/items', { item, start: true, words });
+        if (why) return why;
+      }
+      return undefined;
     },
     nudge: (run, text) => send(api, csrf, 'POST', `/runs/${encodeURIComponent(run)}/steer`, { text }),
   };

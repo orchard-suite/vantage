@@ -20,7 +20,7 @@ const NOUNS: Readonly<Record<string, string>> = {
   unknown: 'a question',
   'follow-up': 'a follow-up',
   request: 'a request',
-  order: 'an order',
+  order: 'a past order',
   plan: 'a plan',
   proposal: 'a proposal',
   task: 'a task',

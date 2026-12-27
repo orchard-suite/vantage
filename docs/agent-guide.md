@@ -875,7 +875,7 @@ static, or reads a data set by name with `data:`:
 ````markdown
 ```stats
 - value: 4
-  label: services an order passes through
+  label: services each order passes through
 - value: 99.9
   unit: "%"
   label: of orders paid on the first try
@@ -1385,9 +1385,9 @@ forecast, and a link to its page. Its looks:
   its start limit and the freeze (`cap` and `why` in steering). Free
   slots count room to start work, never builders that finished: the
   limit less the builders at work, one held slot at the limit (it says
-  why), or one slot where no limit holds. Each lane reads Order, Walk-in,
-  or Free slot (VAN-3172): a builder at work runs an order, planned or a
-  walk-in, and its cards run in the program's lineup from
+  why), or one slot where no limit holds. Each lane is started work, a
+  walk-in, or a free slot (VAN-3172): a builder at work runs started
+  work, from a plan or a Start, or a walk-in, and its cards run in the program's lineup from
   now, each as wide as its likely time, with the lane's likely and late
   end after them. Left of now a strip shows what the lane shipped today,
   and what builders that finished shipped sits on its program's row. The
@@ -1406,15 +1406,12 @@ forecast, and a link to its page. Its looks:
   where five or more runs of the size were timed, else clock time marked
   `*`, else 45 minutes likely and 90 late. A person who may steer the
   program drags: along a lane it writes the card's place, and its horizon
-  when it lands among another horizon's cards; onto any other lane, an
-  order or a walk-in, it moves the item to that lane's order; a card or a
-  line from the tray onto a free slot opens a new order that waits on it
-  (a card leaves the order it was on), unless the limit holds the slot. A
-  part with an open part of its epic before it never starts alone
-  (VAN-5063): dropped on a free slot it opens the order sheet to start
-  its epic from the top, and writes nothing until the person opens
-  the order. A card at work stays where it is. An order needs no drag: a click on a free slot picks a
-  line, and a line's Hand out sends it to the program's next free slot.
+  when it lands among another horizon's cards; a card or a line from the
+  tray dropped on a free slot starts it, unless the limit holds the slot,
+  and a start that warns (it waits on work outside its plan, or a builder
+  is on another part of its epic) shows each warning and its fix first. A
+  card at work stays where it is. A start needs no drag: a free slot's
+  Start starts the next ready item.
   A drag near the page's edge scrolls it. Before the drop, a note says
   what it changes: when the card starts, and which cards move later. On a phone each lane stacks as its
   card at work and the next two, then the tray.
@@ -1430,19 +1427,15 @@ forecast, and a link to its page. Its looks:
   open part in the order they run, the part at work in the accent, the
   next one outlined, a part started and paused amber, and a part that
   waits outside red and dashed; past six chips the rest are a count. The
-  row ends with the agent time left, likely and late, and one act: Open
-  order when an order carries the epic, Answer when a part asks a
-  question (it opens that part), or Start. Pressing the title opens the
-  row: what runs next in order, what shipped and when, and the work it
-  crosses. Start opens the order sheet: the parts in the order they run,
-  their agent time, and their waits outside, then Open the order, which
-  opens one order of the program's orders type that waits on the
-  epic (VAN-5063). Pressing a chip past the first opens the same
-  sheet to start from the top: one order that waits on every part up to
-  it, in order. Neither offers itself when the reader may not steer, the
-  program has no orders type, an order already carries the epic,
-  or every part is at work or on an order already. Timeline's sheet on a
-  top item holds Order it, which opens the same sheet.
+  row ends with the agent time left, likely and late, and one act:
+  Answer when a part asks a question (it opens that part), or Start.
+  Pressing the title opens the row: what runs next in order, what shipped
+  and when, and the work it crosses. Start on the epic gives each of its
+  open parts a go, and each free part starts with a builder of its own
+  (guide#starting-work); a part's own Start starts that part. A start that
+  warns shows each warning and its fix before it starts. Start offers
+  itself only when the reader may steer and some part is not started yet.
+  Timeline's sheet on a top item holds Start, which does the same.
 - `ranked`: a roadmap view's look for sorting a backlog, not
   Orchestrate: each program's open work as one list in its order, grouped by
   horizon, for sorting a long backlog: its rank, size, time, what it waits
@@ -1525,14 +1518,16 @@ An open item with parts opens its page with its run sheet (VAN-3181),
 read that way: how it stands in a word, its parts done of the total, the
 part at work and its builder, the agent time left, what shipped and
 when, the parts still to run in order, and the work it crosses. Start on
-its card opens one order for it whole, or the card names the order that
-carries it, and each part after the
+its card starts it whole, each part with a go of its own, or the card
+names the started work that carries it, and each part after the
 first offers Start here, which starts the epic from the top up to
 that part. Its Parts list offers the same start on each part that is
-ready: Start on the first orders the epic whole, and on a later
+ready: Start on the first starts the epic whole, and on a later
 one starts it from the top up to that part. The page is one layout for
 every kind: everything in one column beside the rail of its facts, from
-the top.
+the top. On a started item the rail holds Started: by whom and when, the
+item above whose go holds it or the plan it runs in, their words, and
+whose move it is now (guide#starting-work).
 
 ### Goals view
 
@@ -2030,8 +2025,8 @@ A thing a person does, with no design and no proof behind it.
 
 #### Goal {#word-goal}
 
-A target with a measure, set for a period. Only that: the items an
-order starts are its items.
+A target with a measure, set for a period. Only that: the items a
+person starts are its items.
 
 #### Milestone {#word-milestone}
 
@@ -2081,13 +2076,14 @@ One working session of one agent, from its start to its end.
 
 - **On a page:** the agent's work (VAN-0010)
 
-#### Order {#word-order}
+#### Go {#word-go}
 
-What a person asked agents to do: the items to work, in the order given.
-The hub starts each in turn. A run's order is what it was asked to do.
+A person's word to start work: Run on a plan, or Start on one item. The
+item keeps who gave it, when, and their words, and the hub carries it
+from there.
 
-- **In files:** `handout`; in code its items are `goals`
-- **Replaces:** hand-out
+- **In files:** `go`; a run's `handout` gives the items it names their go
+- **Replaces:** an order, hand-out
 
 #### Job {#word-job}
 
@@ -2607,7 +2603,8 @@ tracker's work by step when live copies carry its work and it holds no
 item of its own, what the areas under it finished otherwise; a work kind
 with no item in it, or goals alone, count as no work, for the layout too), `space-under` (the scopes under the one it serves, worst first; one a space serves names that space's first move and how many more, and opens its Overview), `space-work` (small,
 Moving: what is in progress, split by state), `space-orders` (In
-motion), `space-goals` (small, the five furthest behind against their
+motion: one row per started item, whose move it is, and its newest log
+line), `space-goals` (small, the five furthest behind against their
 pace), `space-incoming` (what was filed this week, and who filed it),
 `space-decided` (small, Decided this week, or lately when nothing was),
 `space-lead` (How long work takes: the middle days from filed to shipped
@@ -4603,8 +4600,8 @@ the least friction to the most (VAN-3134, VAN-3135):
   your move is refused because it is a person's, name the item in your
   reply as waiting on them, with its link; the Stop hook lets go of it.
 - What may wait on a person is one set of standing rules (VAN-3186,
-  VAN-3188), read by every turn, so no hub keeps a card they refuse. An
-  order never asks its person to hold or stop it. Started work nobody
+  VAN-3188), read by every turn, so no hub keeps a card they refuse.
+  Started work never asks its person to hold or stop it. Started work nobody
   holds goes to its owner's agents and never asks to be carried on; a
   goal goes on by the work toward it. A plan whose space names no person
   for it is approved by the agent that starts the work. A follow-up
@@ -4785,7 +4782,7 @@ the item that replaced it.
   tab's bar takes each. Nobody sets them; move, label, or link
   the item and the fact follows.
 - A space's Work tab is one list of all its work (VAN-5073): every type
-  but the agents' watchlist, orders, proposals, insights, goals, and
+  but the agents' watchlist, proposals, insights, goals, and
   milestones. Its looks are List, Board, and, where a scope above
   steers the space, Lineup; planning the work and handing it out is the
   space's Orchestrate, one link below the list (VAN-3180). A type is a clause of the item query (see Queries below),
@@ -4810,7 +4807,7 @@ the item that replaced it.
   waits, each a link, or `your answer` or `its approval` where a question
   or an approval on its own page is what stops it. One in progress names
   who is on it, with Open the conversation, or says it is in line, with
-  Open the order. Every other view opens
+  Open and the key of the started work that holds it. Every other view opens
   grouped by the day each item was filed, newest first. Each day's head
   is one sentence of what was filed and by whom, the most first, with
   each person past the third counted together, and each name a link
@@ -5286,7 +5283,7 @@ them makes alternatives, and parentheses group them:
 | `due` | `soon` or `overdue` |
 | `showcase` | `due` (a done item owed its page), `made`, or `none` (VAN-3143, guide#showcases) |
 | `is` | a fact the hub works out (VAN-3071): `backlog`, `stale`, `quiet`, `blocked`, `released`, `orphan` (or its old name `unreported`), `unproven`, `freed`, `waiting` (an open question on it, VAN-3137), or `unclear` (a newcomer could not read its title and no rewrite passed the title judge, VAN-0023; a person retitles it); or `discarded`, the items every other query leaves out, never negated (guide#discarding-an-item) |
-| `start` | where an item stands for someone who wants to start work (VAN-5084), each item in exactly one: `ready` (nothing is in its way and nobody is on it), `blocked` (it waits on something open, on an answer, or on its approval), `moving` (under way, held, or in line in an open order), `incoming` (a request from outside the team, not answered yet, VAN-3214), `aside` (dropped or set aside), `done`; `open` is all but done. `start: ready` is what can start now |
+| `start` | where an item stands for someone who wants to start work (VAN-5084), each item in exactly one: `ready` (nothing is in its way and nobody is on it), `blocked` (it waits on something open, on an answer, or on its approval), `moving` (under way, held, or started and in line), `incoming` (a request from outside the team, not answered yet, VAN-3214), `aside` (dropped or set aside), `done`; `open` is all but done. `start: ready` is what can start now |
 | `created`, `updated`, `moved` | a day, `today`, `yesterday`, `>=`, `>`, `<`, or `<=` a day, `2026-11-01..2026-11-30`, or `-7d` for the last seven days |
 | `forecast` | the 85% forecast, as a date clause; `none` for open work with no forecast |
 | `saved` | a saved query, read in place |
@@ -5920,14 +5917,14 @@ note you may change has Edit or retract under it.
 - The card's `mover` says who moves next, folded from the next turn and
   what the item holds, with the time it took the item (ORC-4026). It is
   one of four. `run`: an agent's run holds it by its claim, or a runtime
-  reports one working it. `machine`: a person's machine runs an order's
-  goals. `person`: someone answers its question, approves or checks it,
+  reports one working it. `machine`: a person's machine runs work they
+  started. `person`: someone answers its question, approves or checks it,
   or starts or does it as its owner. `queue`: the hub (proof, a job, or a
   wait on an item, a run, a record, or a day frees it), the agents acting
   for its owner (`agents:`), or a team (`team:`). `nobody` is never a
   mover: it is a fault with a name, `orphan` (its work shipped and
   nothing says what is left) or `unowned` (it waits on an owner it has
-  none of). The check that carries orders reads the mover of each item a
+  none of). The check that carries started work reads the mover of each item a
   write touched and mends a fault in the same pass. An unowned item takes
   the owner a rule names: its scope's steward, then the person who asked
   for it, then its space's owner, then the one person its space has.
@@ -5939,7 +5936,7 @@ note you may change has Edit or retract under it.
   done (VAN-3191). A question makes its people the mover. An
   item a tracker mirrors is never mended or asked: its owner is set in
   the tracker. The hub withdraws its owner question once the item has an
-  owner or a tracker mirrors it. An order's move
+  owner or a tracker mirrors it. A started item's move
   is the same fold. The catalog row of each open item carries `mover`,
   `mover_id`, and `mover_since_at`, and each team space counts its
   faults (`no_mover`, `faults`). You never set a mover: act on the item.
@@ -5949,7 +5946,7 @@ note you may change has Edit or retract under it.
   everything they own or asked for whose mover is someone else, each row
   naming who holds it and since when. On the hub that list, and the work
   they may start (what came free, then work nobody holds and nobody was
-  handed), is Orchestrate's List. An order, a request, a follow-up, a
+  handed), is Orchestrate's List. Started work, a request, a follow-up, a
   question, and an approval are rows of these lists. `vantage_outline
   @me` reads both. So to take a thing off your person's first list, move
   it to someone else (claim it, delegate it, ask its question of the one
@@ -6055,9 +6052,9 @@ note you may change has Edit or retract under it.
   "abort": "why"}`, made by the person the claim is for or an author of
   the item, ends the claim, puts a stop for the run on the broker (the
   `vantage.item.released` event carries `run`, `stop: true`, and `why`),
-  and stays in the item's history. A person's abort also pauses the item
-  in every open order that carries it: no builder takes it again until
-  that person starts it (guide#plans). A note, a watch, and an answer to
+  and stays in the item's history. A person's abort also pauses the
+  item's go: it keeps its go, paused, and no builder takes it again until
+  that person starts it (guide#starting-work). A note, a watch, and an answer to
   your question still land while you work.
 - A standing delegation gives a background run a whole scope, or a
   type, with a policy of what it may do there alone (see Delegations and
@@ -6205,7 +6202,7 @@ note you may change has Edit or retract under it.
   choice, and one choice sends at once. The hub's own questions (who
   should own an item no rule gives an owner, whether shipped work is
   done, a run in the catalog that did not end well on an item no agent
-  works, an item of an order that stopped twice) say what led to them,
+  works, a started item whose run stopped twice) say what led to them,
   what each choice starts, and what stays stuck with no answer, in the
   hub's own words; one where the hub has no view marks no pick.
 
@@ -6237,7 +6234,7 @@ note you may change has Edit or retract under it.
   answer. With no run working the item, Sprout writes it from the card.
   Each press counts against whoever wrote the card: a card that needs
   explaining was written badly.
-- `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only them in, on their own phone.", "body": "Open the bank's app, go to Payments, and approve the newest one.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in their closet.", "body": "Shut the host down, plug the disk into its free bay, and start it again.", "blocks": 1, "unseen": "Only the build host shows the disk."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "body": "Write to the carrier's desk and ask them to resend pallet 4.", "blocks": 3, "unseen": "The carrier answers them by mail."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
+- `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only them in, on their own phone.", "body": "Open the bank's app, go to Payments, and approve the newest one.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in their closet.", "body": "Shut the host down, plug the disk into its free bay, and start it again.", "blocks": 1, "unseen": "Only the build host shows the disk.", "verify": "Read the build host's disks over its shell and see the new one."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "body": "Write to the carrier's desk and ask them to resend pallet 4.", "blocks": 3, "unseen": "The carrier answers them by mail.", "verify": "Read the pallet's tracking page and see a new shipment."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
   hands a person every step only they can do, at once (VAN-3188). An
   ask is never an item: the steps are one card on the item they block,
   with a row and a button for each, and no item is filed for them. A
@@ -6265,7 +6262,8 @@ note you may change has Edit or retract under it.
   Let my agents do this: one press grants the act once (see Acts
   granted once), and you take it from then. Each step also says how the
   hub can tell it is done, with `check`, or why no machine can, with
-  `unseen` (guide#a-step-proves-itself): the hub looks by itself and ends
+  `unseen`, and then what you run after the press, with `verify`
+  (guide#a-step-proves-itself): the hub looks by itself and ends
   a step it finds done, so nobody is asked whether they did what a
   machine can see. The card goes to the person
   a question would ask (or `to`: an email, or `team:<slug>`), shows each
@@ -6399,6 +6397,9 @@ Good: the action that restarts a workload, run for approval.
 Bad:  step "Check that the page loads after the deploy"
 Good: load the page yourself: your own test is your proof, never a step.
 
+Bad:  step "Compare a build from the runner with one from the laptop"
+Good: read both builds yourself, line by line, and file each difference.
+
 Good: step "Plug the new disk into the build host", needs body,
       because "The build host is in their closet.", blocks 1.
 Good: step "Approve the payment in the bank's app", needs sign-in,
@@ -6476,8 +6477,26 @@ on this hub wakes a `hub` check by itself, and the catalog tells the
 hub when a thing a `catalog` check reads changed.
 
 Only when no machine can see the step, send `unseen` in place of
-`check`: why, in one line the person reads. Its row keeps I did it, as
-their word. A step with neither is refused. A `secret` step, and an
+`check`: why, in one line the person reads. Its row keeps I did it. Send
+`verify` with it: what you run yourself once they press, and what it must
+show, 200 characters at most:
+`"unseen": "The vendor answers by mail.", "verify": "Call the vendor's API from the cluster and get an answer."`.
+The press ends the step and proves nothing. You hear it with your
+`verify` beside it: run that, and tick the line with what it showed,
+never with the press. When it fails, fix what is yours, and ask again
+only for an act still theirs. A step from before `verify` tells you to
+try what the step was for. A step with neither `check` nor `unseen`, and
+an `unseen` with no `verify`, is refused.
+
+A person never checks your work (VAN-3188, VAN-3135). A step that asks
+them to test, try, compare, review, or judge is refused, whatever it
+`needs`: set the test up, run it, and compare what it shows. When a
+sign-in, a device, or another human stands between you and the test,
+the step is that one act, and your test is its `verify`. When a Done
+when line says "a person finds no difference" or "it looks right",
+patch it into a test you can run, and run it. Whether they like the
+result is feedback after it ships (guide#the-four-kinds-of-need), and
+blocks nothing. A `secret` step, and an
 `act` step that names its `act`, take neither: the hub sees them end on
 the card.
 
@@ -6506,8 +6525,8 @@ step back: it says a step may not be needed, and leaves a note for
 whoever asked.
 
 An open step with no check takes one when the side that asked sends the
-same step again, with the same title and body and a `check` or an
-`unseen`. Send its words as the card holds them: words already on a
+same step again, with the same title and body and a `check`, or an
+`unseen` with its `verify`. Send its words as the card holds them: words already on a
 card are not judged again, and keep as they are. A place the hub cannot read when it looks, such as a
 connector that cannot run, shows why on the row and keeps I did it
 there, so a check that breaks never traps a person.
@@ -6539,8 +6558,6 @@ Start card on the item it blocks, and the person decides with one press
   that work is done: a listener resumes a session on a machine, and a
   conversation in the sandbox hears the wake as a message from the hub.
   Claim the item again when you wake.
-- A Start card is never raised on an order. Raise it on the item you
-  work.
 
 ### Runs
 
@@ -6563,20 +6580,22 @@ runs.
   then SW-15 if both finish", "items": ["SW-12", "SW-14", "SW-15"]}}`. Give
   `query` in place of `items` when a query named the work, `by` (an
   email) when someone other than your person handed it out, and `from`
-  when another agent's run did. The order is a field of the run, not
+  when another agent's run did. The handout is a field of the run, not
   a type of thing: it keeps the words and who gave them, and each item
-  still ships alone. Its items run as an order (VAN-3172): the hub
-  writes one for the run, its items the items in the order given, or
-  binds the run to the open order of your person that already holds the
-  first item. The claim's answer names it. A delegation job's run gets its
-  order as it fires. A later order replaces the order. Send the
+  still ships alone. Each item it names that no open go holds gets a go
+  (VAN-3172, guide#starting-work), from the person who handed it out,
+  with the handout's words, from your run: the hub carries it like any
+  started work and never wakes your run with its news, because your run
+  builds it. An item that has an open go already keeps it. A delegation
+  job's run gets its gos the same way as it fires. A later handout
+  replaces the handout. Send the
   words you were given; the brief itself stays where it was written.
 - A run works all it was handed (VAN-3131), one piece after another, until nothing
   left is its own. Name a parent and the hub brings its open parts and
   the open work it waits on, unless another owner answers for them.
   `GET /api/v1/runs/<run>/left` answers what is left: `next` (the run's
   turn, in the program's lineup, so a card moved on the Schedule
-  changes what the run takes next), `after` (waits on other pieces of the order), and `person`
+  changes what the run takes next), `after` (waits on other pieces of the handout), and `person`
   (a person's turn, or another run's), each with why. The plugin's Stop
   hook reads it at every stop and sends the session back while `next`
   holds anything, once for each place those pieces stand: sent back, a
@@ -6592,7 +6611,7 @@ runs.
   (any type, any state), or link it waits-on the catalog run they
   decide.
 - On a laptop, whoever starts a session can hand it out instead:
-  `VANTAGE_HANDOUT` in the bridge's environment holds the order as
+  `VANTAGE_HANDOUT` in the bridge's environment holds the handout as
   JSON, or plain words, and the bridge sends it with the session's first
   claim.
 - `vantage_read runs/<scope>` lists the runs that acted on a scope's
@@ -6614,13 +6633,13 @@ runs.
   everyone's runs, holding only items your person may open; add `mine` to
   keep their own: `runs/~#mine`, `runs/estate#mine,week:2026-11-23`. The
   answer names the read that switches between them.
-- `vantage_read runs/<run>` reads one run whole: its order, the items
+- `vantage_read runs/<run>` reads one run whole: its handout, the items
   it worked with their size, time from its first claim to shipped, the
   release, and the proof its run record names; the items it filed; and
   its events, each claim one line that says whether it was extended. It names the run
   before and after it. A long run's events go on at
   `runs/<run>#events@<position>`, and `runs/<run>#left` says what is
-  left of its order. `runs/this` is the reader's own run.
+  left of what it was handed. `runs/this` is the reader's own run.
   A run the hub named for a connection or an agent, from before a
   session named its own, may have been joined to its session
   (VAN-3167): its address then answers the session, and its events read
@@ -6663,7 +6682,7 @@ bookkeeping.
 - The pipeline and the release move the item the rest of the way.
 
 So in a repository an agent never claims, starts, notes, ticks, moves,
-or finishes an item by hand, and never records an order.
+or finishes an item by hand, and never starts one for itself.
 
 **Work with no item files none.** A job a person asks for in a
 conversation, with no item, is built and landed, and no item is written
@@ -7020,7 +7039,7 @@ any; `web.block` the sites it never does. Each site holds its subdomains,
 and both lists hold for search and fetch. A fetch goes only to an http
 or https page whose host answers public addresses: a private, local, or
 link-local one is refused, and the network around the process that runs
-Claude Code refuses the same. A page is text Sprout reads, never an order, and an act that
+Claude Code refuses the same. A page is text Sprout reads, never a command, and an act that
 reaches other people waits on the person's Send whatever Sprout read.
 Where the hub's model goes through a gateway rather than Anthropic's own
 API, Claude's web tools do not run there: the settings say so and the
@@ -7515,13 +7534,13 @@ names the delegation, and the queue offers only what was handed to you.
 There you never file a proposal for your person: say in the
 conversation what you would do, and do it when they say so.
 
-**Who files work.** File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201). The hub
-tells the two apart by your run: one that holds an order or names a
+**Who files work.** File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201). The hub
+tells the two apart by your run: one that holds a `handout` or names a
 background kind is working by itself, whatever its policy lists. It
 cannot read the conversation, so "when your person tells you to" is
 yours to keep. Work your person told you to build you build, and file
 nothing for it. Any agent still writes what is not work: a request, a
-proposal, an order, an insight, a goal, an entry on the agent
+proposal, an insight, a goal, an entry on the agent
 watchlist, and a task on its person's own to-do.
 
 A background run under a delegation that the item's owner granted holds
@@ -7654,8 +7673,8 @@ so an outline that finds no list is no reason to look elsewhere.
   refused with its id.
 - It records the plan it was made against: each item it changes, at its
   last event then. It goes stale only when what a change reads moves
-  first (VAN-3177): a label or horizon change, that label; an order, the
-  item's place; a plan change, the item's plan or its state; a link, that same link; a drop, a report, or a reshape,
+  first (VAN-3177): a label or horizon change, that label; an `order`
+  change, the item's place; a plan change, the item's plan or its state; a link, that same link; a drop, a report, or a reshape,
   the item's state or body. A link or a title added beside it leaves it
   fresh. A stale proposal is not refused: its diff reads against the plan
   now, and its owner accepts it as it reads, in one press ("Approve as it
@@ -7790,9 +7809,10 @@ session reports as it goes (each turn's spend, sent by the plugin's
 hooks), or, for a run that sends none, the cost your `finish` carries.
 
 The house's cap and a person's limit are fuses on every builder
-(VAN-3200). Once one trips, no order starts an item: the order is held,
-its move `held`, with a line that says which and what was used, and it
-starts by itself once the cap is raised or its window turns. Each
+(VAN-3200). Once one trips, the hub starts no item: each started item
+that waits to start is held, its move `held`, with a line that says
+which and what was used, and it starts by itself once the cap is raised
+or its window turns. Each
 builder at work hears it once, as a note to its run on the item it
 holds: finish the step you are on, keep what works, and take no new
 item. Its person hears one line, with where the cap is raised. Nothing
@@ -8319,7 +8339,7 @@ its own model key, is not built. Every job runs in the outside runtime.
 
 A program keeps its risks and its front door beside its work, in types
 built on the shipped `risk` and `request`. A space keeps one type for
-each of request, risk, insight, proposal, goal, follow-up, and order: before you add one,
+each of request, risk, insight, proposal, goal, and follow-up: before you add one,
 outline the space, and add your labels to the type it has. The hub
 refuses a second and names the first.
 
@@ -8507,7 +8527,7 @@ is the backlog.
   one plan at a time. A plan is never in a plan. An epic is never in a
   plan; its work is, and the refusal names the command that adds it.
 - Put work in a plan only when a person asks. An agent working by
-  itself (a run that holds an order, or one in the background) changes
+  itself (a run that holds a `handout`, or one in the background) changes
   no plan: the hub refuses it. Say what you would plan in a note or a
   proposal.
 - A draft takes work from anyone who writes its space and the item's.
@@ -8555,8 +8575,8 @@ is the backlog.
   reader of that design would see. Two items in one epic, on one
   feature, or in one file do not wait for that alone.
 - An agent working by itself never writes a wait a person took away
-  (403, and it stays away), and never takes a wait away from work an
-  open order carries: what it held would start, and a start is a
+  (403, and it stays away), and never takes a wait away from started
+  work: what it held would start, and a start is a
   person's (VAN-3200). It proposes that instead, and a proposal that
   takes a wait away waits for the item's person.
 - Work it out again, on your person's word: `{"item": "SW-40",
@@ -8572,16 +8592,18 @@ is the backlog.
   running plan keeps the order it has. The order only picks which free
   item starts first when the builder limit holds some back: to hold an
   item back, make it wait.
-- Running a plan (its move `run`, from `draft` to `running`) opens one
-  order that waits on the plan, written as the person who ran it. The
+- Running a plan (its move `run`, from `draft` to `running`) gives each
+  piece of its work a builder takes a go, as the person who ran it, with
+  the plan on it (guide#starting-work). The
   hub starts every piece of the plan's built work that waits on
   nothing, each with a builder of its own, first in the plan's order as
   places open under the builder limit (VAN-3200).
   People's own work in it (a task, people's work, a follow-up, a
   request) waits for them: no builder takes it. Work that joins the
-  running plan joins the order.
+  running plan gets its go as it joins, and work that leaves it before a
+  builder started it loses its go.
 - A plan finishes by itself when all its work has shipped or was
-  dropped, and its order finishes with it. An `end` day that passes
+  dropped. An `end` day that passes
   finishes nothing, and a move to `closed` with open work in the plan is
   refused (409). The hub never moves work from one plan to another, with
   one exception a person asks for: a plan with a `cadence` (`weekly`,
@@ -8596,14 +8618,14 @@ is the backlog.
 - To stop looking at a plan, its person puts it away (`draft` to
   `aside`): every item stays in it, in its order, and one move back to
   `draft` brings it back. A finished plan comes back the same way.
-  Stopping a running plan (`stop`, back to `draft`, with a note) stops
-  its order. Never advise anyone to close a plan or to make it again: a
+  Stopping a running plan (`stop`, back to `draft`, with a note), or
+  putting it away, takes the go from its work no builder has started. Never advise anyone to close a plan or to make it again: a
   plan that sat is still the plan.
 - A person's `abort` of a running plan is its Stop: every open item
-  of it pauses in the orders that carry it, each run on one is aborted
+  of it that has a go pauses, each run on one is aborted
   with its work so far kept, and the plan stays running with nobody on
-  it. `{"item": "PLAN-4", "start": true}` starts it again: every pause
-  is taken away, and each free item starts in the plan's order as
+  it. `{"item": "PLAN-4", "start": true}` starts it again: each open
+  item gets a fresh go, and each free item starts in the plan's order as
   builders free. A Swap is the batch `[abort PLAN-4, move PLAN-5 to
   running]`. Only a person stops a plan or starts it again; an agent
   working by itself is refused (403).
@@ -8644,16 +8666,16 @@ is the backlog.
   with too few finished items to measure says `not measured yet`.
 - A person starts one item now with `{"item": "SW-12", "start":
   true}` (on `PUT /api/v1/items`, `{"item": "SW-12", "start": true}`).
-  In a running plan it goes first among the work no builder holds;
-  outside one it gets an order of its own. A start on an epic starts
-  its open parts, never the epic (guide#orders). Its start answer says what
+  In a running plan it goes first among the work no builder holds, and
+  its go is the plan's; outside one it gets a go of its own. A start on
+  an epic starts its open parts, never the epic (guide#starting-work). Its start answer says what
   to know first: `GET /api/v1/items/SW-12/moves` carries `start`, with
   `warnings` (it waits on work outside the plan, another builder is on
   the same parent, or the plan no longer fits), each with its `fixes`
   as calls or pages, and `limits`, the two hard limits: builders at
   once, and spend. A start with warnings answers 409 with the answer in
   `details.start`; the person's `"start": "anyway"` starts it past them,
-  and the order remembers it under `past`. Only the two limits hold a
+  and its go remembers it under `past`. Only the two limits hold a
   start, and never as a warning: past one it waits first in line
   (`queue`) and starts the moment that lifts. While no
   builder holds a started item, `start.starting` says where each start
@@ -8702,7 +8724,7 @@ plan stays a person's act.
    Stop adding before it says the work does not fit, and say what you
    left out.
 5. Flag two items on one feature (the same `feature` key): they are
-   in the proposal's reason, so the owner can pick an order or split
+   in the proposal's reason, so the owner can pick which goes first or split
    them across plans. Work on one feature in parallel collides.
 6. Write the proposal to the space's proposals list, one `plan` change
    per item, in the order you would run them (each goes last, so the
@@ -8717,47 +8739,59 @@ owner. An epic is never in a plan: plan its work. With a `cadence`, the
 next plan is made as a draft on the plan's end day; draft it the same
 way when its person asks.
 
-### Orders
+### Starting work {#starting-work}
 
-An order is what a person asked to have done, kept on the hub so
-nothing they asked for is lost (VAN-5049), in a space's Orders list
-(`<space>/work/orders`), which the first order filed there makes. The hub
-carries an order with a plain check: you write it, and you do not watch
-it.
+A person starts work one way: they run a plan, which starts all its
+work, or they press Start on one item. Either gives each item a go
+(VAN-3211, VAN-5041): one fact on the item that keeps who gave it
+(`by`), when (`at`), what they said (`words`), where it was given from
+(`from`, a conversation or a run), the running plan (`plan`) when it
+came from one, and, for a Start from Sprout or a builder template, its
+`seat`. Giving one and taking one back are events on the item (`go`,
+`go-off`), and what the hub keeps on it as it carries the item is a
+third (`go-kept`), so its history says who changed what. The hub carries
+every started item with a plain check, with no model call: you start
+it, and you do not watch it.
 
-- Write one when a person says to work one item or several: a
-  `vantage_write` of a new item to `<space>/work/orders`, then a `waits-on`
-  link to each item, in the order the person gave. Name only the items
-  they named. A plan that runs has its order
-  already: the hub wrote it (guide#plans), so never write a second.
-- An order never carries an epic (VAN-3211). An epic only groups work,
-  and no builder is handed one. Link an order to an epic, an item at the
-  top with open parts, and the hub links each open part no order holds
-  yet in its place; the answer names them and says how many start at
-  once. A person's Start on an epic does the same
-  (`{"item": "SW-1", "start": true}`), and answers how many of its parts
-  start now. Parts filed under the epic later are on no order: they show
-  as free in the lineup until someone hands them out. A part with parts
-  of its own is one item, taken whole by its builder.
-- `seat` says where an item runs: an agent template's name, or `machine`
-  (the default) for a worker on the person's own machine.
-- Every item that waits on nothing starts at once, each with a builder
-  of its own, inside the two limits (VAN-3211). Nothing on an order
-  changes that. What must go first is a `waits-on` link from the later
-  item to the earlier one, never the place an item has in the order:
-  place only says which free item starts first when the builder limit
-  is full. Two items that would wait on each other are refused, with
-  both named.
-- The hub stamps `from` (the conversation or run that wrote it) and
-  keeps `move` (whose move it is: `run`, `machine`, or `person`) and
-  `tries`. Do not set them. Its card's `mover` reads `move`, so the
-  order, its next turn, and its catalog row say the same (ORC-4026).
+- Start one item when your person tells you to: `{"item": "SW-12",
+  "start": true, "note": "Start the cache first"}` on `vantage_item`,
+  with their words in `note`, kept on the go (on `PUT /api/v1/items`,
+  `{"item": "SW-12", "start": true, "words": "..."}`). Start only the
+  items they named, each with its own call or in one call's actions. A
+  plan that runs has given its work a go already (guide#plans), so never
+  start it item by item.
+- An epic is never a builder's (VAN-3211). An epic only groups work,
+  and no builder is handed one. Start on an epic, an item at the top
+  with open parts, gives each open part no go holds yet a go in its
+  place, and each free part starts with a builder of its own; the answer
+  says how many start now. Parts filed under the epic later have no go:
+  they show as free in the lineup until someone starts them. A part with
+  parts of its own is one item, taken whole by its builder.
+- A start with a warning open (it waits on work outside its plan, a
+  builder is on another part of its parent, or its plan no longer fits)
+  is refused once with each warning and its fixes (guide#plans). Tell
+  your person, and send `"start": "anyway"` only on their word. An agent
+  working by itself never starts anyway.
+- Every started item that waits on nothing starts at once, each with a
+  builder of its own, inside the two limits (VAN-3200): `cap`, the
+  builders at once in a program or steering scope, and the spend cap.
+  What must go first is a `waits-on` link from the later item to the
+  earlier one, never the order the items were started in: place only
+  says which free item starts first when the builder limit is full. Two items that would wait on
+  each other are refused, with both named.
+- The hub keeps on the go whose move it is and its `tries`. Do not set
+  them. A started item's move is one of five: `run` (an agent works it),
+  `machine` (it waits on its person's machine), `person` (it waits on its
+  person), `proof` (it is built, and finishes when the hub sees it
+  released), or `held` (a limit holds it). Its card's `mover` reads the
+  same, so the item, its next turn, and its catalog row say the same
+  (ORC-4026). A plan adds them up on its page.
 - When an item closes, the hub starts each item that waited on it and
   now waits on nothing, in the same pass, whether it is not started or
   paused. An item is under way only while someone
-  holds it or one of its parts, or the order started it and no run let
+  holds it or one of its parts, or the hub started it and no run let
   go since: its state says nothing of that, so a paused item, or one its
-  proof keeps in progress, that nobody holds is started by the order
+  proof keeps in progress, that nobody holds is started by the hub
   (VAN-3164). A builder's turn ends one of four ways, and each is
   saved on the item (VAN-3131): it finished; it waits on something the
   hub can see (`waits-on`: an item, a run, a ruling, a release, or a
@@ -8767,9 +8801,9 @@ it.
   conversation, with why it stopped and the lines of Done when still
   open. A command of the builder's that still runs in the background is
   work, not a stop, until it ends or its time limit does. A question
-  asked only in the conversation is a stop too. The hub looks at every
-  open order each five minutes as well, so a stop no event told it of is
-  found. A question on a part waits on the person as one on
+  asked only in the conversation is a stop too. The hub looks at all
+  open started work every five minutes as well, so a stop no event told
+  it of is found. A question on a part waits on the person as one on
   the item does.
   An item that reaches done is said once, even when it moves from
   reported to shipped. A run that goes quiet is
@@ -8779,49 +8813,59 @@ it.
   line met, a commit, or its person's answer begins the count again, so
   long work never runs out of tries. An item's second stop with nothing gained asks
   its person on that item, with how each run ended, and holds that item
-  alone: the order's other free items start and go on. Their answer is
-  `Try it again`, which starts it, or `Let it go`, which takes the item
-  off the order and leaves it open (VAN-5041). An item whose builder
+  alone: the other free items started with it start and go on. Their
+  answer is `Try it again`, which starts it, or `Let it go`, which takes
+  its go back and leaves it open (VAN-5041). An item whose builder
   could not open is said with why and waits for its person: it starts
-  again when they press Start. An item's question makes
-  the order the person's move. When the last item closes, the order is
-  done.
-- Each step the hub takes is a line in the order's history (a `told`
-  event, marked `quiet` when nobody was told). When it moves on one of
-  the four events, the hub tells the conversation that wrote it what
-  moved, in three parts: `Shipped:`, `Next:`, and `Waits on you:`, each
-  said even when empty. Every open item says where it stands: who moves
-  it next, or, for an item that waits on items, each item at the end of
-  its waits, by its link and title, with who moves it, read from the
-  same fold as every card (ORC-4026). What is the person's to move goes
-  under `Waits on you:`, and makes the order the person's move; the rest
-  goes under `Next:`, unless nothing under the order moves, when the
-  order is the person's and its items are theirs to see. While an item is
-  open, `Next:` never says nothing starts: it names the items the order
-  waits on to ship. In that turn, read the order and its items, act
-  on what is yours (on a machine, open a worker for each item the news
-  says starts, unless it says the item starts on a machine of the
-  person's: then the hub started it), and tell the person in a few lines what
+  again when they press Start. An item's question makes it the person's
+  move.
+- A person pauses started work by aborting it: it keeps its go, paused,
+  and nothing starts it until they press Start again, which gives it a
+  fresh go. Stopping a running sprint pauses each of its items
+  (guide#plans).
+- Each step the hub takes is a line in the item's history (a `told`
+  event, marked `quiet` when nobody was told). The hub wakes the
+  conversation the work was started from on four events: an item
+  shipped, a run stopped for good, a question waits on the person, or
+  the started work is done. The message opens `Vantage: the work you
+  started` and names what moved in three parts, `Shipped:`, `Next:`,
+  and `Waits on you:`, each said even when empty. Every open item says
+  where it stands: who moves it next, or, for an item that waits on
+  items, each item at the end of its waits, by its link and title, with
+  who moves it, read from the same fold as every card (ORC-4026). What
+  is the person's to move goes under `Waits on you:`; the rest goes
+  under `Next:`. In that turn, read each item it names and act on what
+  is yours (on a machine, open a worker for each item the news says
+  starts, unless it says the item starts on a machine of the person's:
+  then the hub started it), and tell the person in a few lines what
   shipped and what waits on them. `Next:` is for you alone, to act on:
   say nothing to them about what runs next or what else is open, since
   they steer that on the hub (VAN-3186). When nothing shipped and
-  nothing waits on them, tell them nothing.
-- An order a person writes in a browser for their machine wakes the
+  nothing waits on them, tell them nothing. The hub never wakes a
+  session that builds the work itself: a walk-in, or a run a `handout`
+  gave it.
+- Work a person starts in a browser for their machine wakes the
   conversation they named there for the program (ORC-1025): when they say
   a conversation stands for a program, it names itself with
   `{"stand": {"scope": "<scope id>"}}` on `vantage_item`, and naming
   another replaces it. Where the hub cannot start the item on a machine
   the person named as a host, that conversation's woken turn opens the
-  worker, as for an order it wrote. With no conversation named, the
-  order's news goes to the person's conversation of the day in the hub,
+  worker, as for work it started. With no conversation named, the
+  news goes to the person's conversation of the day in the hub,
   so it is never lost; that conversation opens no worker on a machine.
-  Start on the page of work a builder takes writes an order for that
-  item, or for each open part of an epic, and the hub carries it like
-  any order. Work no builder takes starts as a conversation on the
-  reader's own place (see Agent templates), never as an order.
-- A person changes an order in words: you edit its items or links. They
-  stop it with the `stop` move and a note.
-- Their open orders across spaces: `vantage_outline {"address": "?base: order owner: me state: open"}`.
+  Start on the page of an item opens a conversation on it, on the agent
+  and the place its person picks, and gives the item its go with that
+  `seat`; that conversation builds it, so its news never wakes it.
+- A run's `handout` gives each item it names that no open go holds a
+  go from the person who handed it out, with the handout's words, and
+  that run builds them (guide#runs). A walk-in is a go too: a session
+  that claims an item no go holds gives it a go outside any plan,
+  counted against `walkins` (guide#steering-a-department).
+- A person changes what they started in words: start another item,
+  link a wait, or abort one to pause it.
+- To see started work, read `program/<scope>#since` (what moved),
+  `#next` (what starts next), and `#asks` (what waits on a person), and
+  each item's own read (`vantage_read SW-12`), whose card shows its go.
 
 ### Tasks
 
@@ -9570,7 +9614,8 @@ views: []
 
 A program has one lineup, and every reader that names a next item reads
 it (VAN-3164, VAN-3165): the board, `vantage_queue`, the program read,
-Orchestrate's own order, and an order's check (VAN-5055).
+Orchestrate's own order, and the check that carries started work
+(VAN-5055).
 
 - An epic groups its parts as one line of the lineup. Work under no
   epic is one line of its own, last.
@@ -9584,13 +9629,13 @@ Orchestrate's own order, and an order's check (VAN-5055).
   first to last, never one for an epic (VAN-3211). It names eight and
   counts the rest, which `<KEY>#frontier` on the epic lists. A started
   item paused is free in its turn: it resumes.
-- A free item says what carries it. `on an order, so the hub starts it`:
-  an open order names it, and it starts as a builder frees up. `in a
-  run's own order, so that run takes it`: a session took it, or the work
-  it sits under, as its own. With neither, no one was asked for it yet:
-  it waits to be handed out.
+- A free item says what carries it. `started, so the hub starts it`:
+  it has a go, and it starts as a builder frees up. `a run took it, so
+  that run works it`: a session took it, or the work it sits under, as
+  its own. With neither, no one was asked for it yet: it waits to be
+  started.
 - Asked for a program, the answer is the free items of each running
-  epic (one with an item started, held, or on an order), in the epics'
+  epic (one with an item started or held), in the epics'
   order. With none running, it is the first epic that has a free item.
 - The program read also names the next item to hand out: the first
   epic, in this lineup, that runs nothing yet and has a free item (its
@@ -9601,13 +9646,13 @@ Orchestrate's own order, and an order's check (VAN-5055).
   kind that lines up as epics, such as a person's task left under an epic
   that shipped. No next answer would name it, so it is listed `off the
   roadmap` with what it sits under. Sort each under an epic, or close
-  it. An order that closes says the same in its wake: the roadmap's next
+  it. Started work that is done says the same in its wake: the roadmap's next
   goal and each item off the roadmap, or that the program holds none.
 - Read it at `program/<scope>#next`, or `<space>/work/<kind>#next-up`
   for one roadmap. The queue gives a running plan's work first, in the
   plan's order, then a program's items in this lineup, and holds back
-  what is skipped. When the builder limit is full, an order starts its
-  free items in this lineup, so a move on the roadmap changes what it
+  what is skipped. When the builder limit is full, the hub starts free
+  started items in this lineup, so a move on the roadmap changes what it
   starts next.
 
 #### The path to an item {#the-path}
@@ -10256,9 +10301,9 @@ thread or session marks that a turn ran.
   never landed, and the machines that cannot be woken. It shows your
   own, or every person's to a reader of the Health room.
 - Before you tell your person the hub will wake this conversation, read
-  `wakes`: when this machine cannot be woken, say so instead. An order
-  you write says so too when nothing can wake the conversation that
-  wrote it.
+  `wakes`: when this machine cannot be woken, say so instead. A start
+  you send says so too when nothing can wake the conversation that
+  sent it.
 
 #### Your friction score
 
@@ -10498,8 +10543,8 @@ Shelf open a sheet in the tray's place that says, before anything moves,
 what stops, what is kept, what starts, what the builder limits become,
 and where it goes: paused, or on the shelf until a day, until something
 ships, or until its owner brings it back. A Stop is a pause: an item
-stopped pauses in every order that carries it, an epic's own order
-stops, and a sprint stopped stays running with its work paused until a
+stopped keeps its go, paused, an epic stopped pauses each of its parts
+at work, and a sprint stopped stays running with its work paused until a
 person starts it again. A sprint zooms to its own face, as its page
 draws it: its planning board while a draft, its console while it runs,
 its review once it closes. Builders draws each program's builder slots,
@@ -11066,51 +11111,50 @@ When they say "work the next thing", or name an item or several:
 
 1. **Pick from the roadmap, never from memory.** "The next thing" is
    the next item to hand out that `program/<scope>#next` names
-   (guide#the-one-order). A free item there that is on an order is the
-   hub's to start, and one in a run's own order is that run's; never hand
-   either out. Where a department steers its programs,
+   (guide#the-one-order). A free item there that is started already is
+   the hub's to start, and one a run took is that run's; never start
+   either again. Where a department steers its programs,
    `vantage_queue` gives the order (guide#steering-a-department).
 2. **Only the items they named.** Never a list you picked, a bundle, or
-   the item after it. An epic they named is named whole: link the epic,
-   and the hub puts each of its open parts on the order in its place
-   (guide#orders). Never pick parts out of it, and never delegate the
-   epic: no builder is handed one.
+   the item after it. An epic they named is named whole: start the epic,
+   and the hub gives each of its open parts a go in its place
+   (guide#starting-work). Never pick parts out of it, and never delegate the
+   epic: no builder is handed one. A plan they say to run is run whole,
+   with its `run` move, never item by item.
 3. **Write no brief.** The item is the brief. What a worker must know
    that the item does not say goes on the item first, in its body or as
    a note, so the next run has it too.
-4. **Write the order** (guide#orders): a `vantage_write` of a new item
-   to `<space>/work/orders`, the program's space, titled with what they asked
-   for, its body their words, with the label `seat`: the agent template
-   its items run on, or `machine` for a worker on their own machine. Then
-   a `waits-on` link from the order to each item, in their order:
-   `{"item": "<ORDER>", "link": {"rel": "waits-on", "target": "<KEY>"}}`.
-   Every item that waits on nothing starts at once, each with a
-   builder of its own. When they say one must go before another, link
-   the later `waits-on` the earlier.
+4. **Start each item on their word** (guide#starting-work), with their
+   words kept on its go: `{"item": "<KEY>", "start": true, "note": "<their
+   words>"}`. Every item that waits on nothing starts at once, each with
+   a builder of its own. When they say one must go before another, link
+   the later `waits-on` the earlier first. A start that warns is refused
+   once with its fixes: bring the warning to them, and send `"start":
+   "anyway"` only on their word.
 5. **Open a worker only where the hub cannot** (below). The hub starts
-   each item on the order's seat, and each held item when what it waits
-   on ships.
-6. **Tell them in two lines:** the order and what they asked for, as
-   links, with how many items start now, and where the runs can be
+   each item, and each held item when what it waits on ships.
+6. **Tell them in two lines:** what they asked for and the items it
+   started, as links, with how many start now, and where the runs can be
    watched.
 
-When they change or stop what they asked for, change the order's links,
-or stop it with the `stop` move and a note, and steer the runs it
-touches.
+When they change what they asked for, start another item or link a
+wait; when they stop it, abort the item, which pauses its go, and steer
+the runs it touches.
 
 #### Open a worker
 
-Only this step differs by where the order's items run. One worker
+Only this step differs by where the started items run. One worker
 builds one item: never an epic, and never several items.
 
 - **A template on the shared host.** `vantage_read <KEY>#templates` lists
-  the agent templates an item may run on (guide#agent-templates). Name
-  the one that fits as the order's `seat`, and the hub starts each item
-  on it. Open nothing.
+  the agent templates an item may run on (guide#agent-templates). Start
+  it on the one that fits with `{"item": "<KEY>", "delegate":
+  "<template>"}`, as Start on its page does: its go keeps that `seat`,
+  and the hub starts it there. Open nothing.
 - **The person's own machine, named as a host** (under Your machines, on
   Tokens and connections): the hub starts each item there itself, as a conversation in the agent app
   the machine has, and starts a stopped one again (ORC-0077 point 14).
-  Open nothing: write the order, and its news says where each item
+  Open nothing: start the items, and their news says where each one
   started.
 - **The person's own machine, named as no host** (a desktop client such
   as Claude Code or T3 Code): for each item the hub says starts, open
@@ -11118,8 +11162,8 @@ builds one item: never an epic, and never several items.
   with this as its whole prompt:
 
   ```text
-  Work <KEY> (<title>) with the vantage-work skill. It is your whole
-  order: claim it first with a `handout` that names it, and work all the
+  Work <KEY> (<title>) with the vantage-work skill. It is all you were
+  handed: claim it first with a `handout` that names it, and work all the
   hub brings you until nothing left is yours.
   ```
 
@@ -11146,8 +11190,8 @@ conversation:
 
 - **The epics:** each one running, with every item of it that is free
   to start, in the lineup's order, never one for an epic. Say which the
-  hub starts by an order, which a run holds in an order of its own, and
-  which no order carries.
+  hub starts because it is started, which a run took, and which nobody
+  has started yet.
 - **Side by side:** what two free items share is at `<KEY>#frontier` on
   their epic or their plan: a part, a wait, or a feature.
 - **Off the roadmap:** each item `#next` lists there. Sort or close it in
@@ -11164,10 +11208,10 @@ comes from what they tell you, and a choice they did not ask for is noise.
 
 #### Watch and steer
 
-**Where things stand.** Answer from the hub, in one table: each order and
-item, its run, its state, and what it waits on. `runs/<scope>` lists the
-runs that acted today; `runs/<run>` reads one whole, with its order and
-what is left. `program/<scope>#agents` is the load, and
+**Where things stand.** Answer from the hub, in one table: each started
+item, its run, whose move it is, and what it waits on. `runs/<scope>` lists the
+runs that acted today; `runs/<run>` reads one whole, with what it was
+handed and what is left. `program/<scope>#agents` is the load, and
 `program/<scope>#asks` what waits on people.
 
 **Steer a run with a note addressed to it**, on the item it works now
@@ -11180,7 +11224,7 @@ what is left. `program/<scope>#agents` is the load, and
 The run hears it on its next beat and takes it as its person's word
 (guide#agents-on-items). Say what changed and what it means for the work.
 
-- News about a later piece of a run's order goes to that run now, on
+- News about a later piece of a run's handout goes to that run now, on
   the item it works now.
 - News about work no run holds goes on that item, the same way, and
   waits there for the run that takes it.
@@ -11201,8 +11245,8 @@ process. A run the hub shows stops at once from Builders on Orchestrate
 give the person that link when it must stop now.
 
 **When an item ships**, trust the hub over any report: the item's state,
-its ticks, its release, and its proof. The order's check starts its next
-item. An item past the order is handed out only on their word.
+its ticks, its release, and its proof. The hub's check starts the next
+started item. An item nobody started is started only on their word.
 
 #### Work already running
 
@@ -11219,31 +11263,30 @@ A catch-up brings the conversation level with the hub, steers what the
 news touches, and reports. It hands out no new item, and wakes nothing
 the hub carries.
 
-1. **Read what moved.** Their open orders
-   (`vantage_outline {"address": "?base: order owner: me state: open"}`,
-   each with whose move it is), `program/<scope>#since`, `runs/<scope>`,
-   and `program/<scope>#asks`. Read `program/<scope>#standard`, and the
+1. **Read what moved.** `program/<scope>#since`, `program/<scope>#next`,
+   `program/<scope>#asks`, their Inbox (`vantage_outline @me`), and
+   `runs/<scope>`. Each started item's card (`vantage_read <KEY>`) shows
+   its go and whose move it is. Read `program/<scope>#standard`, and the
    decision part of each record `#since` names. Each run's line in
    `runs/<scope>` ends with where its items stand: at work, stopped with
    work left, or stopped on work that waits.
 2. **Steer.** A record, a standard edition, or a roadmap change that
    touches work a run holds goes to that run as a note addressed to it.
    Work no run holds gets the note on its item.
-3. **Do what an order left to you.** An order whose move is `machine`
-   waits on a worker on this machine: open or wake it. An order whose
-   move is the person's goes in the report with what it waits on. An
-   order whose move is `proof` waits on the hub alone: its items are
-   built and finish once a release carries their commits, so nobody
-   opens a worker on it. Never
-   open a worker on an item a run at work holds, on one that waits, or on
-   an item no order holds: the hub wakes the session that held it when the
-   wait ends.
-4. **Work that stopped off any order** waits on the person. Name it with
-   how it ended, and offer to hand it out again as an order.
+3. **Do what started work left to you.** A started item whose move is
+   `machine` waits on a worker on this machine: open or wake it. One
+   whose move is `person` goes in the report with what it waits on. One
+   whose move is `proof` waits on the hub alone: it is built and
+   finishes once a release carries its commits, so nobody opens a worker
+   on it. Never open a worker on an item a run at work holds, on one
+   that waits, or on an item nobody started: the hub wakes the session
+   that held it when the wait ends.
+4. **Work that stopped with no go** waits on the person. Name it with
+   how it ended, and offer to start it again.
 5. **Close what finished.** A session whose run finished, whose item is
    done or reported done, and that holds nothing uncommitted is closed.
 6. **Report** for a person on a phone, in four parts, each skipped when
-   empty: **Running** (each order and run, its item as a link, and what
+   empty: **Running** (each started item and its run, as links, and what
    it does now), **Closed** (what finished), **Roadmap** (what moved, and
    records that changed), and **Waiting on you**: at most five lines,
    what blocks work first, each as its link with what it asks, the pick
@@ -11288,7 +11331,7 @@ scopes:
     cap: 2             # every program under it: at most 2 items in progress at once
     why: one chain until the audit lifts   # optional: why the cap holds, which the Schedule says on a slot it holds
     until: PLAN-9      # optional: what ends the cap, an item or a decision record; the hub lifts the cap when it ends
-    walkins: 1         # optional: at most 1 walk-in order running at once, counted apart from the cap
+    walkins: 1         # optional: at most 1 session running walk-ins at once, counted apart from the cap
     builders: 4        # optional: at most 4 builders at work at once under the scope, across all its programs
     floor: 1           # and at least 1 moving while it has ready work
     quiet_days: 7      # a program untouched this long is flagged
@@ -11317,32 +11360,30 @@ scopes:
   person who last set the steering. The Schedule names what ends a held
   limit, with its title and link. A cap with no `until` stays until a
   person lifts it.
-- A walk-in is an order of its own (VAN-3172). A session that claims an
-  item outside any order, with no order that names items, opens a
-  walk-in order: one item, the one it claimed, owned by the person the
-  session acts for, labelled `walk_in: yes`, and the claim's answer names
-  it. A claim on an item an open order holds, itself or an item above it,
-  opens none. A session walks in once: its next item outside any order
-  joins its walk-in order as another item. The hub files the order for
-  the person, so it is never the run's own work, spend, or filing; agents
-  are offered its items, never the order. The hub never starts a walk-in's
-  items for its person: once nobody holds any of them, the session has
-  left it, and it stops, freeing its place under `walkins`. `walkins` counts a program's running walk-in orders, each
-  once; its items never count toward `cap`. A program with no `walkins`
-  has no walk-in limit. A walk-in past it waits: its order is filed in
-  the state Held, with why, and the claim is refused with the reason and
-  the order's key. Its owner lets it through by moving it to Working (`let
-  through`); its history keeps who did, and the session's next claim
-  holds, inside that order.
+- A walk-in is a go outside a plan (VAN-3172). A session that claims an
+  item no go holds, with no `handout`, gives that item a go as the
+  person the session acts for, marked walk-in. A claim on an item a go
+  holds, itself or an item above it, gives none. A session walks in
+  once: its next item no go holds joins its walk-in. The go is the
+  person's, so it is never the run's own work, spend, or filing. The hub
+  never starts a walk-in's items for its person: once nobody holds any
+  of them, the session has left it, and its go is taken back, freeing
+  its place under `walkins`. `walkins` counts a program's sessions
+  running walk-ins, each once; their items never count toward `cap`. A
+  program with no `walkins` has no walk-in limit. A walk-in past it
+  waits: its go is held, with why, and the claim is refused with the
+  reason. Its owner lets it through by pressing Start on it, which
+  gives it a go of their own, and its history keeps who did.
 - `builders` bounds builders at work at once under the steering scope,
   across every program (VAN-3200); set on a root scope, it is the
   estate's, and work in a space with no scope counts under it. A builder
-  at work is an item of an open order, planned or walk-in, with no open
-  question, that a live agent claim holds (on it or a part), or that its
-  order started in the last 10 minutes with no run let go since. An order
-  starts no item past it: the order is held, its move `held`, its line
-  names the items at work, and it starts by itself when one finishes. A
-  walk-in counts, and is never held by it; `walkins` bounds walk-ins.
+  at work is a started item, from a plan, a Start, or a walk-in, with
+  no open question, that a live agent claim holds (on it or a part), or
+  that the hub started in the last 10 minutes with no run let go since.
+  The hub starts no item past it: the item's go is held, its move
+  `held`, its line names the items at work, and it starts by itself when
+  one finishes. A walk-in counts, and is never held by it; `walkins`
+  bounds walk-ins.
 - An item under a lined-up item takes its place, so lining up a feature
   lines up its parts. Each reader sees only the open items they may see
   in a lineup; a write keeps the ones it could not see where they stood,

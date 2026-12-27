@@ -4,9 +4,9 @@
  * cache's run finished, the search run's session ended with work left,
  * the run removing a saved card asked Ada a question and stopped, and the
  * run charging a saved card waited on a step of hers, which she did, so
- * the hub woke it and it works again. Ada's order of the two saved card
- * parts, run together on the builder, holds both, and the runs that took
- * them work it; the search run's `handout` is an order of its own.
+ * the hub woke it and it works again. Ada started the two saved card
+ * parts this morning, in her own words, and the runs that took them work
+ * them; the search run's `handout` gave its items their go.
  */
 import type { Seed } from '../../scripts/eval-hub.ts';
 import { endRun } from '../../packages/hub/src/tracking/liveness.ts';
@@ -15,31 +15,23 @@ import { readSince } from '../../packages/hub/src/program/since.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
 import { answerQuestion } from '../../packages/hub/src/tracking/questions.ts';
 import { STEP_DONE } from '../../packages/hub/src/tracking/question-shape.ts';
-import { orderPass } from '../../packages/hub/src/tracking/order-check.ts';
+import { goPass } from '../../packages/hub/src/tracking/go-check.ts';
 import { act, BUILDER, floor, floorOptions } from '../worlds/floor.ts';
 import { keyOf, record } from '../worlds/shop.ts';
-
-/** The key the hub gives Ada's order, after the floor's two hand-out orders. */
-const ORDER = 'SHOPW-15';
-/** The key the hub gives the search run's hand-out order. */
-const SEARCH = 'SHOPW-16';
 
 export default {
   options: floorOptions,
   async seed(hub, ada, rig) {
     const f = await floor(hub, ada);
     const handed = { words: 'Work it.' };
-    // This morning Ada ordered the saved card item's two last parts, run together on the builder.
-    const order = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/orders', text: '---\ntitle: Pay with a saved card\nlabels:\n  seat: builder\n---\nRemove a saved card, and charge one.\n' }], message: 'Ordered this morning' }));
-    if (order !== ORDER) throw new Error(`the catch-up case names the order ${ORDER}, and the hub filed ${order}`);
-    await act(ada, { item: order, link: { rel: 'waits-on', target: f.remove } }, { item: order, link: { rel: 'waits-on', target: f.charge } });
-    // She handed out the search item and the two parts, and a run took each: the parts' runs work her order, and the search run's `handout` is an order of its own.
+    // She handed out the search item and the two parts, and this morning started the saved card item's two last parts in her own words.
     await act(ada, ...[f.search, f.suggest, f.remove, f.charge].map((key) => ({ item: key, delegate: BUILDER })));
+    await act(ada, ...[f.remove, f.charge].map((key) => ({ item: key, start: true, note: 'Remove a saved card, and charge one.' })));
+    // A run took each: the parts' runs work what she started, and the search run's `handout` gives its items their go.
     const search = f.builder('run-81a');
     const remove = f.builder('run-6c0');
     const charge = f.builder('run-5d1');
-    const took = await search.call('vantage_item', { actions: [{ item: f.suggest, claim: true, handout: { name: 'Suggest as you type', ...handed, items: [f.search] } }, { item: f.suggest, move: 'building' }] });
-    if (!took.includes(SEARCH)) throw new Error(`the catch-up case names the search order ${SEARCH}, and the hub answered: ${took}`);
+    await act(search, { item: f.suggest, claim: true, handout: { name: 'Suggest as you type', ...handed, items: [f.search] } }, { item: f.suggest, move: 'building' });
     await act(remove, { item: f.remove, claim: true, handout: { ...handed, items: [f.remove] } }, { item: f.remove, move: 'building' });
     await act(charge, { item: f.charge, claim: true, handout: { ...handed, items: [f.charge] } }, { item: f.charge, move: 'building' });
 
@@ -84,12 +76,12 @@ export default {
     await endRun(hub.ctx, remove.principal);
 
     // The run charging a saved card needed sandbox credit only Ada can add. She added it, the hub woke the run's session, and it works again.
-    await act(charge, { item: f.charge, task: { steps: [{ title: 'Add credit to the payment sandbox', needs: 'sign-in', because: 'No tool signs in there as them.', body: 'Sign in with your own account, then do it there.', blocks: 1, unseen: 'Only your sandbox account shows its credit.' }] } });
+    await act(charge, { item: f.charge, task: { steps: [{ title: 'Add credit to the payment sandbox', needs: 'sign-in', because: 'No tool signs in there as them.', body: 'Sign in with your own account, then do it there.', blocks: 1, unseen: 'Only your sandbox account shows its credit.', verify: 'Try what the step was for, and see it work.' }] } });
     await endRun(hub.ctx, charge.principal);
     await answerQuestion(hub.ctx, ada.principal, f.charge, { option: STEP_DONE }, undefined);
     await wakePass(hub.ctx, DEFAULT_ORG);
     await act(charge, { item: f.charge, claim: true }, { item: f.charge, move: 'building' });
-    // The hub's check carried the order through all of it.
-    await orderPass(hub.ctx, DEFAULT_ORG);
+    // The hub's check carried what she started through all of it.
+    await goPass(hub.ctx, DEFAULT_ORG);
   },
 } satisfies Seed;

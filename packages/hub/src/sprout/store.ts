@@ -208,7 +208,7 @@ export async function appendIn(tx: Db, conversationId: string, bodies: readonly 
   // Where it stands, and whether its machine is away, shows on the item it works, by its opening or its claim (VAN-5085).
   if (change.sql || (row.works && bodies.some((b) => b.kind === 'host'))) await tellItemPeople(tx, [conversationId]);
   // A start that failed is its order's to say, so its person may press it again (VAN-3211).
-  if (row.works === 'start' && bodies.some((b) => b.kind === 'state' && b.state === 'failed')) await enqueueJob(tx, { orgId: row.org_id, kind: 'order-pass', payload: { failed: conversationId }, dedupeKey: `start-failed:${conversationId}` });
+  if (row.works === 'start' && bodies.some((b) => b.kind === 'state' && b.state === 'failed')) await enqueueJob(tx, { orgId: row.org_id, kind: 'go-pass', payload: { failed: conversationId }, dedupeKey: `start-failed:${conversationId}` });
   return bodies.map((b, i) => ({ ...b, seq: first + i, at: when }));
 }
 

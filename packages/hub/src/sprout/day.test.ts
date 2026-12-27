@@ -87,8 +87,8 @@ describe("a person's conversation for the day", () => {
     expect(CHIEF_OF_STAFF).toBe(skillBody(skill));
     // Short, in the hub's own terms (VAN-5042 point 17): under 15 lines.
     expect(CHIEF_OF_STAFF.split('\n').filter((l) => l.trim()).length).toBeLessThan(15);
-    // It hands out as an order, wakes nothing itself, and speaks on the four order events only.
-    expect(CHIEF_OF_STAFF).toContain('write an order');
+    // It hands out by starting what its person named, wakes nothing itself, and speaks on the four events only.
+    expect(CHIEF_OF_STAFF).toContain('"start": true, "note": "<their words>"');
     expect(CHIEF_OF_STAFF).toContain('Never find, wake, or restart a stopped run yourself');
     expect(CHIEF_OF_STAFF).toContain('You speak on four events and no others');
     expect(CHIEF_OF_STAFF).toContain('guide#the-chief-of-staff');

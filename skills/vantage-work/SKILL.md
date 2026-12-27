@@ -43,7 +43,7 @@ the closing commit lands, and moves the item on its pipeline and its
 release.
 
 - Never claim, start, note, tick, move, or finish an item your person
-  handed you, and never record an order.
+  handed you.
 - When your work makes another open item's text wrong (it names a thing
   you renamed, or a way you did not build), note that item before your
   closing commit: what changed, and what its builder does differently
@@ -97,7 +97,7 @@ you which comes first; answer it with the link, or with nothing when
 neither waits. Size it with your estimate in
 agent minutes (`size: 40`): the hub sets its band, `XS` under 5 minutes,
 `S` 5 to 15, `M` 15 to 45, `L` 45 minutes to 2 hours, `XL` 2 to 6 hours.
-It refuses work over 6 hours: split that into parts (VAN-3174). File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
+It refuses work over 6 hours: split that into parts (VAN-3174). File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
 
 A small fix made along the way, a thing you noticed, or a leftover line
 never gets an item of its own. Fix it in the same pass.
@@ -151,6 +151,8 @@ Good: run the "Turn on a feature flag" action; its approval goes to them.
 Bad:  ask who owns the group in words, then a step to make it
 Good: one question with fields owners and contact, send "Make the group"
 Bad:  step "Check the page loads after the deploy" (your test is proof)
+Bad:  step "Compare the two builds and say if they differ" (compare them
+      yourself; file each difference)
 Good: step "Plug the new disk into the build host", needs body,
       because "The build host is in their closet.", blocks 1
 ```
@@ -169,7 +171,12 @@ refuses a step a machine can do, naming the path to take, and a step
 that blocks no open Done when line. Your person ends any step with Not
 needed: go on without it. Each step says how the hub can tell it is
 done (`check`), and the hub ends it by itself; send `unseen`, with why,
-only where no machine can see (`guide#a-step-proves-itself`). Check what
+only where no machine can see, and `verify`: what you run yourself after
+the press, and what it must show (`guide#a-step-proves-itself`). The
+press proves nothing: run `verify`, and tick the line with what it
+showed. A person never tests, compares, or judges your work. A line that
+needs one ("a person finds no difference") is a line to rewrite as a test
+you can run, never a step. Check what
 the step is for, never the act: that the sign-in works, not that a
 secret was typed. Name what changes outside the check's own place in
 `watch`, so a change there wakes the look. Where the hub cannot read

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { chainTo, inMiddle, orderPlan, partsOf, runOf, standingOf, waitedBy, waitsOutside, workLeft } from './initiatives.ts';
+import { chainTo, inMiddle, partsOf, runOf, standingOf, startPlan, waitedBy, waitsOutside, workLeft } from './initiatives.ts';
 import { SCHEDULE_FIXTURE } from './schedule-fixture.ts';
 import type { ScheduleProgram } from './schedule.ts';
 
@@ -40,20 +40,20 @@ describe('an initiative on Orchestrate (VAN-3180, VAN-5063)', () => {
     expect(waitedBy(d, 'SW-40')).toEqual([{ part: 'SW-14', key: 'SW-51', title: 'Index the catalog', url: '/w/shop/work/SW-51', stream: 'SW-50' }]);
   });
 
-  test('ordering an initiative whole opens one order whose goal is the initiative', () => {
-    const plan = orderPlan(SCHEDULE_FIXTURE, shop, 'SW-50')!;
+  test('starting an initiative whole starts the initiative, which starts each part', () => {
+    const plan = startPlan(SCHEDULE_FIXTURE, shop, 'SW-50')!;
     expect(plan.parts.map((c) => c.key)).toEqual(['SW-51', 'SW-52']);
     expect(plan.likely).toBe(90);
-    expect(plan.ask).toEqual({ orders: 'shop/orders', title: 'Build Search finds products', goals: ['SW-50'] });
+    expect(plan.ask).toEqual({ title: 'Build Search finds products', goals: ['SW-50'] });
   });
 
-  test('a start from the top orders every part up to the one asked, in order', () => {
-    expect(orderPlan(SCHEDULE_FIXTURE, shop, 'SW-50', 'SW-52')!.ask).toEqual({ orders: 'shop/orders', title: 'Build Search finds products up to SW-52', goals: ['SW-51', 'SW-52'] });
+  test('a start from the top starts every part up to the one asked, in order', () => {
+    expect(startPlan(SCHEDULE_FIXTURE, shop, 'SW-50', 'SW-52')!.ask).toEqual({ title: 'Build Search finds products up to SW-52', goals: ['SW-51', 'SW-52'] });
   });
 
-  test('an initiative an order carries opens no second order, and says which one carries it', () => {
-    const plan = orderPlan(SCHEDULE_FIXTURE, shop, 'SW-40')!;
+  test('an initiative already started is not started twice, and says what started it', () => {
+    const plan = startPlan(SCHEDULE_FIXTURE, shop, 'SW-40')!;
     expect(plan.ask).toBeUndefined();
-    expect(plan.why).toContain('SW-40 (Checkout before the sale) carries work of this epic');
+    expect(plan.why).toContain('SW-40 (Checkout before the sale) started work of this epic');
   });
 });

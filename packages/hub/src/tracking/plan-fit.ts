@@ -18,7 +18,7 @@ import { expectedOn, timeSetting, type TimeSetting } from '../time/settings.ts';
 import { plannedOf } from '../time/planned.ts';
 import { kindById } from './kinds.ts';
 import { sizesIn, SIZE_SAMPLE } from './sizes.ts';
-import { NOT_BUILDERS } from './order-items.ts';
+import { NOT_BUILDERS } from './go.ts';
 import { buildersLimit } from './fuse.ts';
 import { addDays } from './plan-run.ts';
 import type { ItemState } from './state.ts';

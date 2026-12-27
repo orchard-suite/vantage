@@ -13,14 +13,14 @@ import type { GoalsSpace, GoalsView } from '../tracking/goals-view.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import type { Registry, Decision } from '../decisions/types.ts';
 import type { TodayGoals } from './today-model.ts';
-import type { OrdersView } from './orders-model.ts';
+import type { StartedView } from './started-model.ts';
 import type { RoomAsks } from './room.ts';
 import { goalsViewsOf } from '../tracking/goals-view.ts';
 import { linesUp } from '../tracking/kinds.ts';
 import { isGoal } from '../tracking/goal.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { spaceHolds } from '../dashboards/write.ts';
-import { ordersOf } from './orders-model.ts';
+import { startedOf } from './started-model.ts';
 import { paceGoals } from './overview.ts';
 import { roomAsksOf } from './room.ts';
 import { GOALS_AHEAD, spaceMoves, type MovesIn, type SpaceMoves } from './space-moves.ts';
@@ -75,7 +75,7 @@ export function nextYearHeld(keeps: boolean, goals: RoomGoals | undefined, pace:
 }
 
 /** The moves' input, from what the page read. `name` is how the moves name the space: its name on its own page, "it" in the row of the space above. */
-export function movesIn(x: { readonly ws: Pick<AccessibleWorkspace, 'slug' | 'name'>; readonly name?: string; readonly b: MovesBasics; readonly today: string; readonly facts?: ProgramFacts; readonly asks: RoomAsks; readonly orders: OrdersView; readonly pace?: TodayGoals; readonly keepsGoals: boolean; readonly nextYear: boolean; readonly shipped: number; readonly lined: boolean }): MovesIn {
+export function movesIn(x: { readonly ws: Pick<AccessibleWorkspace, 'slug' | 'name'>; readonly name?: string; readonly b: MovesBasics; readonly today: string; readonly facts?: ProgramFacts; readonly asks: RoomAsks; readonly started: StartedView; readonly pace?: TodayGoals; readonly keepsGoals: boolean; readonly nextYear: boolean; readonly shipped: number; readonly lined: boolean }): MovesIn {
   const work = x.b.kinds.filter((k) => !isGoal(k.definition));
   const record = (d: Decision): MovesIn['ruling'][number] => ({ ref: d.ref, title: d.title, on: d.decidedOn ?? d.updatedOn, href: recordUrl(d.workspace, d.ref) });
   return {
@@ -89,7 +89,7 @@ export function movesIn(x: { readonly ws: Pick<AccessibleWorkspace, 'slug' | 'na
     rulingTotal: x.asks.rulingTotal,
     proposed: x.asks.proposed,
     ...(x.asks.review ? { review: x.asks.review } : {}),
-    orders: x.orders,
+    started: x.started,
     ...(x.pace ? { pace: x.pace } : {}),
     goals: { keeps: x.keepsGoals, nextYear: x.nextYear },
     holds: { work: work.length > 0, roadmap: work.some((k) => linesUp(k.definition)), records: x.b.registries.length > 0 },
@@ -114,7 +114,7 @@ export interface FirstMoveOf {
 }
 
 /**
- * The first of each space's moves, from its asks, its orders, and its
+ * The first of each space's moves, from its asks, its started work, and its
  * goals, never the rest of its page; each read once for them all, so the
  * page reads the same however many spaces it names.
  */
@@ -123,16 +123,16 @@ export async function firstMoves(ctx: AppContext, p: Principal, spaces: readonly
   const today = dayOf();
   const year = Number(today.slice(0, 4));
   const keeps = spaces.map((s) => spaceHolds(s.ws, s.b.kinds).goals);
-  const [asks, orders, goals] = await Promise.all([
+  const [asks, started, goals] = await Promise.all([
     roomAsksOf(ctx, p, spaces.map((s) => ({ kinds: s.b.kinds.filter((k) => !isGoal(k.definition)), registries: s.b.registries }))),
-    ordersOf(ctx, p, spaces.map((s) => s.ws.id)),
+    startedOf(ctx, p, spaces.map((s) => s.ws.id)),
     roomGoalsOf(ctx, p, spaces.filter((_, i) => keeps[i]).map((s) => goalsSpace(s.ws)), today),
   ]);
   return spaces.map((s, i) => {
     const g = keeps[i] ? goals.get(s.ws.id) : undefined;
     const pace = g ? paceGoals(g.shown, today) : undefined;
     const nextYear = nextYearHeld(keeps[i]!, g, pace, year);
-    const moves = spaceMoves(movesIn({ ws: s.ws, name: 'it', b: s.b, today, ...(s.facts ? { facts: s.facts } : {}), asks: asks[i]!, orders: orders.get(s.ws.id)!, ...(pace ? { pace } : {}), keepsGoals: keeps[i]!, nextYear, shipped: s.facts?.pulse.shipped ?? 0, lined: s.lined }));
+    const moves = spaceMoves(movesIn({ ws: s.ws, name: 'it', b: s.b, today, ...(s.facts ? { facts: s.facts } : {}), asks: asks[i]!, started: started.get(s.ws.id)!, ...(pace ? { pace } : {}), keepsGoals: keeps[i]!, nextYear, shipped: s.facts?.pulse.shipped ?? 0, lined: s.lined }));
     return moves.lead ? { title: `${moves.lead.title.charAt(0).toUpperCase()}${moves.lead.title.slice(1)}`, more: countOf(moves) - 1 } : undefined;
   });
 }

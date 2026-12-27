@@ -147,7 +147,7 @@ Each step is a proposal the person can change, never a silent choice.
    each one after it); every list, board, and outline shows that order.
    What is next is the hub's lineup: read it at
    `program/<scope>#next` (`guide#the-one-order`), never work it out.
-   An order never contradicts a `waits-on`. Detail follows the horizon:
+   A place never contradicts a `waits-on`. Detail follows the horizon:
    `now` gets parts down to work items, `next` gets parts where they are
    settled, `later` stays one item. An item with no date is `later` until
    someone says otherwise.
@@ -204,7 +204,7 @@ Then the items that still need an answer from the person, and why: only
 a ruling against a record, a choice between two answers that are each the
 best, or a fact only they hold (VAN-3186). Where an item goes, which
 epic it serves, and who owns it are your picks, shown in the table.
-Write only after the person says yes, and only what they agreed to. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run on an order, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
+Write only after the person says yes, and only what they agreed to. File, promote, or split a work item only when your person tells you to in a conversation they opened; when you work by yourself (a run that was handed its work, a building job, a background run, a delegation), the hub refuses it, so write a note on the item you serve, raise a Start card on it for work it cannot go on without that another job owes (guide#start-cards), or write one proposal (VAN-3201).
 
 - A new item: `vantage_write` to the type's list (`shop/work/plan`), with `title` (one
   plain line, at most 80 characters, that a newcomer understands at once,
@@ -227,7 +227,7 @@ Write only after the person says yes, and only what they agreed to. File, promot
   A new body above approved parts is refused until you mark each part
   in the header: `touches: { SW-12: holds }` when it still holds, or
   `reshape` to send it back to be shaped. Read each part first.
-- Links, holders, an order, and a drop: `vantage_item` actions, many in
+- Links, holders, a place, and a drop: `vantage_item` actions, many in
   one call (`waits-on`, `part-of`, `toward`, `decision`, `proof`, `adds`,
   and `place`).
 - Never set a state proof moves. A roadmap item starts and ships by its
@@ -349,7 +349,7 @@ hub so it is true when it is read (VAN-0002). Never draw it from memory.
 
 1. **Gather the keys.** Every item key the conversation named, by you or
    the person, from your own context; with a session claim, the items of
-   your run's order (`vantage_read runs/<run>`) too. Group them by
+   what your run was handed (`vantage_read runs/<run>`) too. Group them by
    hub: a key from another estate's hub is read on that hub, as the
    estate's rules say.
 2. **Track what is untracked.** Work the conversation started or handed

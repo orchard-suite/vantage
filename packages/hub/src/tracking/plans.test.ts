@@ -11,7 +11,7 @@ import { listsFor } from './projects.ts';
 import { runQuery } from './query-read.ts';
 import { undoRun } from './undo.ts';
 import { move, put } from './write.ts';
-import { orderPass } from './order-check.ts';
+import { goPass } from './go-check.ts';
 import { endPlans } from './plan-run.ts';
 import { carriedCounts } from './plans.ts';
 import { hubOrder, ranksFor, type Ranked } from './plan-graph.ts';
@@ -21,7 +21,6 @@ import { buildersAtWork } from './fuse.ts';
 import { link } from './link-write.ts';
 import { abort } from './abort.ts';
 import { startItem } from './start.ts';
-import { orderPageOf } from '../web/order-page.ts';
 import { planPageOf } from '../web/plan-page.ts';
 import { planLines } from '../web/orchestrate-plans.ts';
 import { runAction } from '../mcp/item-tools.ts';
@@ -156,7 +155,7 @@ describe('a plan', () => {
     await link(ctx, w.p, tune, { rel: 'changes', target: box }, 'g3');
     expect(await w.refusal(link(ctx, w.p, tune, { rel: 'changes', target: 'feature:shop/cart' }, 'g4'))).toContain('only adds names a feature');
     for (const k of [lone, page, tune, api]) await put(ctx, w.p, { item: k, plan: w.plan }, `gp-${k}`);
-    await orderPass(ctx, w.p.orgId);
+    await goPass(ctx, w.p.orgId);
     const waits = async (): Promise<string[]> =>
       (await ctx.db.query<{ line: string }>("select i.key || ' on ' || t.key as line from item_links l join items i on i.id = l.item_id join items t on t.id = l.target where l.rel = 'waits-on' and i.plan_id is not null order by i.key", [])).map((r) => r.line);
     expect(await waits()).toEqual([`${page} on ${api}`, `${tune} on ${api}`]);
@@ -176,7 +175,7 @@ describe('a plan', () => {
     await link(ctx, w.p, page, { rel: 'waits-on', target: api, remove: true }, 'g5');
     await put(ctx, w.p, { item: page, plan: w.plan, place: 'first' }, 'g6');
     await put(ctx, w.p, { item: w.one, plan: w.plan }, 'g7');
-    await orderPass(ctx, w.p.orgId);
+    await goPass(ctx, w.p.orgId);
     expect(await waits()).toEqual([`${tune} on ${api}`]);
     expect(await w.inPlan(w.plan)).toEqual([page, api, tune, lone, w.one]);
     // The telemetry counts the wait a person took away against the one the hub still holds.
@@ -205,59 +204,60 @@ describe('a plan', () => {
     expect(ranksFor(items, order)).toEqual([{ id: 'd', rank: '1' }, { id: 'a', rank: '4' }]);
   });
 
-  test('running a plan opens one order that starts its built work in the order given, skips people\'s work, takes what joins, and ends when its work does', async () => {
+  test('running a plan gives its built work a go, which starts in the order given, skips people\'s work, takes what joins, and ends when its work does', async () => {
     const w = await seeded();
     const ctx = w.t.ctx;
     const built: string[] = [];
     for (const title of ['Cache the prices', 'Show the prices', 'Price the shipping']) built.push((await put(ctx, w.p, { kind: 'BW', title, owner: 'me' }, `bw-${title}`)).key);
     const [a, b, c] = built as [string, string, string];
     for (const k of [b, w.one, a]) await put(ctx, w.p, { item: k, plan: w.plan }, `in-${k}`);
-    const pass = () => orderPass(ctx, w.p.orgId);
-    const ordersOf = async (plan: string) => ctx.db.query<{ key: string; state: string; labels: Record<string, string> }>("select o.key, o.state, o.labels from items o join item_links l on l.item_id = o.id join items p on p.id = l.target where p.key = $1 and l.rel = 'waits-on' order by o.key", [plan]);
+    const pass = () => goPass(ctx, w.p.orgId);
+    const gone = async (plan: string): Promise<string[]> => (await ctx.db.query<{ key: string }>("select x.key from items x join items p on p.id = x.go ->> 'plan' where p.key = $1 order by x.key", [plan])).map((r) => r.key);
+    const classOf = async (key: string): Promise<string> => (await findItem(ctx, w.p, key)).item.class;
     const handed = async (keys: string[]) => Promise.all(keys.map(async (k) => Boolean((await findItem(ctx, w.p, k)).item.delegate)));
     await pass();
-    expect(await ordersOf(w.plan)).toEqual([]);
+    expect(await gone(w.plan)).toEqual([]);
     await move(ctx, w.p, w.plan, { to: 'running' }, 'run');
     await pass();
     await pass();
-    const [order, ...more] = await ordersOf(w.plan);
-    expect([more, order?.state]).toEqual([[], 'open']);
+    // Its built work gets a go, and a person's task none.
+    expect(await gone(w.plan)).toEqual([a, b].sort());
     // Built work starts, at once, in the plan's order; a person's task waits for them.
     expect(await handed([b, a, w.one])).toEqual([true, true, false]);
-    const started = (await ctx.db.query<{ started: string[] }>("select e.data -> 'started' as started from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'told' and e.data ? 'started'", [order!.key])).flatMap((r) => r.started);
     const ids = await Promise.all([b, a].map(async (k) => (await findItem(ctx, w.p, k)).item.id));
+    const started = (await ctx.db.query<{ started: string[] }>("select e.data -> 'started' as started from item_events e where e.item_id = any($1::text[]) and e.type = 'told' and e.data ? 'started' order by e.position", [ids])).flatMap((r) => r.started);
     expect(started).toEqual(ids);
-    // Its builders count against the limit, and its work is the order's own where an order's items are read.
+    // Its builders count against the limit.
     expect((await buildersAtWork(ctx.db, w.p.orgId)).map((g) => g.key)).toEqual(expect.arrayContaining([b, a]));
-    expect((await orderPageOf(ctx, w.p, await findItem(ctx, w.p, order!.key))).goals.map((g) => g.key)).toEqual([b, a]);
-    // Work that joins the running plan joins its order; with every item done, the order stays open while the plan runs.
+    // Work that joins the running plan gets its go; with every item done, the plan runs on.
     await put(ctx, w.p, { item: c, plan: w.plan }, 'in-c');
     await pass();
     expect(await handed([c])).toEqual([true]);
     for (const k of [a, b]) await move(ctx, w.p, k, { to: 'declined', note: 'Not needed now.' }, `drop-${k}`);
     await pass();
-    expect((await ordersOf(w.plan))[0]?.state).toBe('open');
-    // Its last open work ships or leaves: the plan finishes, and its order with it.
+    expect(await classOf(w.plan)).toBe('in-progress');
+    // Its last open work ships or leaves: the plan finishes, and what left it loses its go.
     const next = (await put(ctx, w.p, { kind: `${w.own.slug}/plans`, title: 'Sprint 2' }, 'plan-2')).key;
     await move(ctx, w.p, w.one, { to: 'done' }, 'done-one');
     await put(ctx, w.p, { item: c, plan: next }, 'c-leaves');
     await pass();
     await pass();
-    expect((await ordersOf(w.plan))[0]?.state).toBe('done');
+    expect([await classOf(w.plan), await gone(w.plan)]).toEqual(['done', [a, b].sort()]);
     expect([await w.inPlan(w.plan), await w.inPlan(next)]).toEqual([[b, w.one, a], [c]]);
     // Its review is read from the history: three promised at the start, one added while it ran and taken out again, one shipped, and two dropped, in the order that matters.
     const review = (await planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: 'Own' })).sprint.review!;
     expect([review.promised, review.added, review.removed, review.shipped, review.moved]).toEqual([3, 1, 1, 1, 0]);
     expect(review.work.map((x) => [x.key, x.outcome, x.added ?? false])).toEqual([[c, 'removed', true], [b, 'dropped', false], [a, 'dropped', false], [w.one, 'shipped', false]]);
-    // A plan stopped back to a draft stops its order; running it again opens a new one.
+    // A plan stopped back to a draft takes the go from work no builder holds; running it again gives it back.
     await move(ctx, w.p, next, { to: 'running' }, 'run-2');
     await pass();
+    expect(await gone(next)).toEqual([c]);
     await move(ctx, w.p, next, { to: 'draft', note: 'The prices move first.' }, 'stop-2');
     await pass();
-    expect((await ordersOf(next)).map((o) => o.state)).toEqual(['stopped']);
+    expect(await gone(next)).toEqual([]);
     await move(ctx, w.p, next, { to: 'running' }, 'run-3');
     await pass();
-    expect((await ordersOf(next)).map((o) => o.state).sort()).toEqual(['open', 'stopped']);
+    expect(await gone(next)).toEqual([c]);
   });
 
   test('a plan loses no work: a close with work open is refused, an end day that passes ends nothing, one put away comes back whole, and it finishes when its last work does', async () => {
@@ -270,21 +270,21 @@ describe('a plan', () => {
     await move(ctx, w.p, w.three, { to: 'done' }, 'done-three');
     expect(await w.refusal(move(ctx, w.p, w.plan, { to: 'closed' }, 'close'))).toContain('still holds open work');
     await move(ctx, w.p, w.plan, { to: 'aside' }, 'away');
-    await orderPass(ctx, w.p.orgId);
+    await goPass(ctx, w.p.orgId);
     expect([await state(), await w.inPlan(w.plan), await w.inPlan(next)]).toEqual(['aside', [w.two, w.one, w.three], []]);
     await move(ctx, w.p, w.plan, { to: 'draft' }, 'back');
     await move(ctx, w.p, w.plan, { to: 'running' }, 'run');
     expect(await endPlans(ctx, w.p.orgId, '2026-03-16')).toBe(0);
     await move(ctx, w.p, w.one, { to: 'done' }, 'done-one');
-    await orderPass(ctx, w.p.orgId);
+    await goPass(ctx, w.p.orgId);
     expect(await state()).toBe('running');
     // The last open item leaves for another plan: what is left has all shipped.
     await put(ctx, w.p, { item: w.two, plan: next }, 'moves-on');
-    await orderPass(ctx, w.p.orgId);
+    await goPass(ctx, w.p.orgId);
     expect([await state(), await w.inPlan(next)]).toEqual(['closed', [w.two]]);
     await move(ctx, w.p, w.plan, { to: 'draft' }, 'again');
     await put(ctx, w.p, { item: w.two, plan: w.plan }, 'home');
-    await orderPass(ctx, w.p.orgId);
+    await goPass(ctx, w.p.orgId);
     expect([await state(), await w.inPlan(w.plan)]).toEqual(['draft', [w.one, w.three, w.two]]);
   });
 
@@ -299,7 +299,7 @@ describe('a plan', () => {
     expect(await endPlans(ctx, w.p.orgId, '2026-03-16')).toBe(1);
     const closed = (await findItem(ctx, w.p, w.plan)).item;
     expect(closed.state).toBe('closed');
-    await orderPass(ctx, w.p.orgId);
+    await goPass(ctx, w.p.orgId);
     const made = (await runQuery(ctx, w.p, `kind: ${w.own.slug}/plans state: draft`)).rows.map((r) => r.key);
     expect(made).toHaveLength(1);
     const next = (await findItem(ctx, w.p, made[0]!)).item;
@@ -323,11 +323,11 @@ describe('a plan', () => {
     await link(ctx, w.p, waits, { rel: 'waits-on', target: first }, 'wait');
     await put(ctx, w.p, { item: waits, plan: w.plan }, 'in-waits');
     await move(ctx, w.p, w.plan, { to: 'running' }, 'run');
-    const pass = () => orderPass(ctx, w.p.orgId);
+    const pass = () => goPass(ctx, w.p.orgId);
     await pass();
     await pass();
     const started = async (): Promise<string[]> => {
-      const ids = (await ctx.db.query<{ started: string[] }>("select e.data -> 'started' as started from items o join item_links l on l.item_id = o.id join items p on p.id = l.target join item_events e on e.item_id = o.id where p.key = $1 and l.rel = 'waits-on' and e.type = 'told' and e.data ? 'started'", [w.plan])).flatMap((r) => r.started);
+      const ids = (await ctx.db.query<{ started: string[] }>("select e.data -> 'started' as started from items x join items p on p.id = x.plan_id join item_events e on e.item_id = x.id where p.key = $1 and e.type = 'told' and e.data ? 'started'", [w.plan])).flatMap((r) => r.started);
       return (await ctx.db.query<{ key: string }>('select key from items where id = any($1::text[]) order by key', [ids])).map((r) => r.key);
     };
     expect(await started()).toEqual([]);
@@ -337,21 +337,21 @@ describe('a plan', () => {
     const refused = await w.refusal(startItem(ctx, w.p, waits, false, 's1'));
     expect([refused.includes(`It waits on ${first} (Read the queue), which is not in Sprint 1`), refused.includes('Add it to the plan'), refused.includes('"start": "anyway"')]).toEqual([true, true, true]);
     const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
-    expect(await w.refusal(link(ctx, alone, waits, { rel: 'waits-on', target: first, remove: true }, 'a0'))).toContain('takes no wait away from work an open order carries');
+    expect(await w.refusal(link(ctx, alone, waits, { rel: 'waits-on', target: first, remove: true }, 'a0'))).toContain('takes no wait away from work a person started');
     expect(await w.refusal(startItem(ctx, alone, waits, true, 'a1'))).toContain('an agent working by itself never starts an item past a warning');
-    expect((await startItem(ctx, w.p, waits, true, 's2')).line).toBe(`${waits} starts now in Sprint 1, past what it waits on`);
+    expect((await startItem(ctx, w.p, waits, true, 's2')).line).toStartWith(`${waits} starts now in Sprint 1, past what it waits on`);
     await pass();
     expect(await started()).toEqual([waits]);
     // Paused before its turn, work that joins the plan stays down; its person's start sends it.
     await put(ctx, w.p, { item: later, plan: w.plan }, 'in-later');
-    expect((await abort(ctx, w.p, later, 'The floor waits for the store map.', 'pause')).line).toContain('It is paused in its order');
+    expect((await abort(ctx, w.p, later, 'The floor waits for the store map.', 'pause')).line).toContain('It is paused, and starts again when you start it');
     await pass();
     expect(await started()).toEqual([waits]);
     await startItem(ctx, w.p, later, false, 's3');
     await pass();
     expect(await started()).toEqual([later, waits].sort());
     // A sprint's Stop pauses all its open work and keeps it running; only a person's Start again frees it, never an agent's alone.
-    const paused = async (): Promise<string> => (await ctx.db.query<{ p: string | null }>("select o.labels ->> 'paused' as p from items o join item_links l on l.item_id = o.id join items p on p.id = l.target where p.key = $1 and l.rel = 'waits-on' and o.class = 'in-progress'", [w.plan]))[0]?.p ?? '';
+    const paused = async (): Promise<string> => (await ctx.db.query<{ key: string }>("select x.key from items x join items p on p.id = x.plan_id where p.key = $1 and coalesce((x.go ->> 'paused')::boolean, false) order by x.key", [w.plan])).map((r) => r.key).join(',');
     expect((await abort(ctx, w.p, w.plan, 'The store map comes first.', 'stop-plan')).line).toContain('is stopped');
     expect([(await findItem(ctx, w.p, w.plan)).item.class, (await paused()).split(',').sort()]).toEqual(['in-progress', [later, waits].sort()]);
     expect(await w.refusal(startItem(ctx, alone, w.plan, false, 'a2'))).toContain('only a person stops a sprint or starts it again');
@@ -367,25 +367,22 @@ describe('a plan', () => {
     expect(await stands()).toEqual({ working: 2, asked: 0, held_outside: 0, held_plan: 1, free: 0, quiet: 0 });
   });
 
-  test('an epic is never handed to a builder: its start, and an order that names it, carry its open parts, and each that waits on nothing starts', async () => {
+  test('an epic is never handed to a builder: its start gives each open part a go, and each that waits on nothing starts', async () => {
     const w = await seeded();
     const ctx = w.t.ctx;
     const epic = (await put(ctx, w.p, { kind: 'BW', title: 'Baskets weigh themselves', owner: 'me' }, 'e0')).key;
     const part = async (title: string): Promise<string> => (await put(ctx, w.p, { kind: 'BW', title, owner: 'me', parent: epic }, `e-${title}`)).key;
     const [scale, show, price] = [await part('Read the scale'), await part('Show the weight'), await part('Price by weight')];
     await link(ctx, w.p, price, { rel: 'waits-on', target: scale }, 'e-w');
-    const carried = async (): Promise<string[]> =>
-      (await ctx.db.query<{ key: string }>("select t.key from item_links l join items o on o.id = l.item_id join item_kinds k on k.id = o.kind_id join items t on t.id = l.target where k.root = 'order' and l.rel = 'waits-on' and (t.id = $1 or t.parent_id = $1) order by t.key", [(await ctx.db.query<{ id: string }>('select id from items where key = $1', [epic]))[0]!.id])).map((r) => r.key);
-    // An order an agent writes for the epic carries its parts: the hub links each part, never the epic.
-    const order = (await put(ctx, w.session, { kind: `${w.own.slug}/orders`, title: 'Weigh the baskets' }, 'e-order')).key;
-    const linked = (await link(ctx, w.session, order, { rel: 'waits-on', target: epic }, 'e-link')).line;
-    expect(linked).toContain(`${epic} is an epic, so ${order} carries its open work, never the epic (VAN-3211)`);
-    expect(linked).toContain('2 of 3 wait on nothing and start at once, each with a builder of its own');
-    expect(await carried()).toEqual([scale, show, price].sort());
-    // Its person's Start finds nothing left to hand out, and a part filed later goes out by the same start.
-    expect((await startItem(ctx, w.p, epic, false, 'e-s1')).line).toContain(`an order already carries every open part of ${epic}`);
+    const started = async (): Promise<string[]> =>
+      (await ctx.db.query<{ key: string }>("select t.key from items t join items e on e.id = t.parent_id or e.id = t.id where e.key = $1 and t.go is not null order by t.key", [epic])).map((r) => r.key);
+    // Its person's Start gives each part a go, never the epic.
+    expect((await startItem(ctx, w.p, epic, false, 'e-s1', 'Weigh the baskets')).line).toBe(`${epic} is an epic, so its work starts, never the epic: 2 of its 3 open parts start now, each with a builder of its own, and one starts as what it waits on ships`);
+    expect(await started()).toEqual([scale, show, price].sort());
+    // Started again, it finds nothing left to start, and a part filed later goes out by the same start.
+    expect((await startItem(ctx, w.p, epic, false, 'e-s2')).line).toBe(`unchanged: every open part of ${epic} is started already`);
     const late = await part('Print the weight');
-    expect((await startItem(ctx, w.p, epic, false, 'e-s2')).line).toBe(`${epic} is an epic, so its work starts, never the epic: 1 of its 1 open part starts now, each with a builder of its own`);
-    expect(await carried()).toEqual([scale, show, price, late].sort());
+    expect((await startItem(ctx, w.p, epic, false, 'e-s3')).line).toBe(`${epic} is an epic, so its work starts, never the epic: 1 of its 1 open part starts now, each with a builder of its own`);
+    expect(await started()).toEqual([scale, show, price, late].sort());
   });
 });

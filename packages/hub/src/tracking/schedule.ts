@@ -11,9 +11,8 @@ import { minutesText, STUCK_QUIET } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
-import { kindsIn, rootOf, type KindDef, type KindRow } from './kinds.ts';
+import { kindsIn, type KindDef, type KindRow } from './kinds.ts';
 import { openRows, WORK_ROOT, type OpenRow } from './open-rows.ts';
-import { OPEN_ORDER } from './order-measures.ts';
 import { linesFrom, placesIn, streamKinds } from './next.ts';
 import { sizesIn, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
 import { restOf } from './worked.ts';
@@ -24,14 +23,14 @@ import { itemUrl } from '../web/work-views.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { limitsOf, seatsOf, steeringOf, treeOf } from '../steering/rules.ts';
 import { untilOf, type Until } from '../steering/lift.ts';
-import { planProgram, streamsOf, type PlanDone, type PlanItem, type PlanOrder, type PlanRun, type PlanShipped } from './schedule-plan.ts';
+import { planProgram, streamsOf, type PlanDone, type PlanGroup, type PlanItem, type PlanRun, type PlanShipped } from './schedule-plan.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
 import { spaces as spacesOf } from '../shared/facts.ts';
 import { recordsWaitingOn } from '../decisions/rule.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
-import { ORDER_ITEMS } from './order-items.ts';
+import { GO_OPEN, groupOf, WALKED_IN } from './go.ts';
 import { startingOf } from './starting.ts';
 
 /** A program or a space the schedule draws, and the spaces whose items fall in it. */
@@ -100,15 +99,26 @@ async function limitOf(ctx: AppContext, orgId: string): Promise<(program: string
   };
 }
 
+/** The started work as the schedule groups it: each group's items in the order they were started, named by its running plan, else by its first item. */
+function goGroups(rows: readonly { readonly grp: string; readonly key: string; readonly title: string; readonly workspace: string; readonly walk_in: boolean; readonly plan: { readonly key: string; readonly title: string; readonly workspace: string } | null }[]): PlanGroup[] {
+  const by = new Map<string, (typeof rows)[number][]>();
+  for (const r of rows) by.set(r.grp, [...(by.get(r.grp) ?? []), r]);
+  return [...by.entries()].map(([id, its]) => {
+    const first = its[0]!;
+    const plan = first.plan ? { key: first.plan.key, title: first.plan.title, url: itemUrl(first.plan.workspace, first.plan.key) } : undefined;
+    return { id, key: plan?.key ?? first.key, title: plan?.title ?? first.title, url: plan?.url ?? itemUrl(first.workspace, first.key), goals: its.map((r) => r.key), ...(first.walk_in ? { walkIn: true as const } : {}), ...(plan ? { plan } : {}) };
+  });
+}
+
 /** The schedule of these places for one reader. */
 export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], opts: { readonly person: boolean; readonly top?: string }): Promise<ScheduleData> {
   const now = Date.now();
   const reach = await reachOf(ctx, p);
   const spaces = [...new Set(places.flatMap((x) => x.workspaces))];
   const vis = visibleWhere(reach, 3);
-  const visOrders = visibleWhere(reach, 2);
+  const visGos = visibleWhere(reach, 2);
   const today = startOfToday();
-  const [items, done, orders, kindRows, runs, limit] = await Promise.all([
+  const [items, done, started, kindRows, runs, limit] = await Promise.all([
     openRows(ctx, p, spaces),
     ctx.dbRead.query<{ key: string; title: string; workspace: string; workspace_id: string; scope: string | null; run: string | null; release: string | null }>(
       `select i.key, i.title, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run, ${NEWEST_RELEASE} as release
@@ -117,14 +127,14 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
         order by i.state_since desc limit 100`,
       [p.orgId, spaces, ...vis.params, today],
     ),
-    ctx.dbRead.query<{ id: string; key: string; title: string; workspace: string; walk_in: boolean; goals: string[]; plan: { key: string; title: string; workspace: string } | null }>(
-      `select i.id, i.key, i.title, w.slug as workspace, coalesce(i.labels ->> 'walk_in' = 'yes', false) as walk_in,
-              (select jsonb_build_object('key', pl.key, 'title', pl.title, 'workspace', pw.slug) from item_links l join items pl on pl.id = l.target join item_kinds pk on pk.id = pl.kind_id and pk.root = 'plan' join workspaces pw on pw.id = pl.workspace_id
-                where l.item_id = i.id and l.rel = 'waits-on' order by l.ord limit 1) as plan,
-              array(select t.key from ${ORDER_ITEMS} l join items t on t.id = l.item_id where l.order_id = i.id order by l.ord, l.rank collate "C", t.key) as goals
-         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
-        where i.org_id = $1 and i.class = 'in-progress' and k.root = 'order' and ${visOrders.sql}`,
-      [p.orgId, ...visOrders.params],
+    // The work people started, by the group the check carries whole (go.ts): a running plan's, a walk-in, or one conversation's starts.
+    ctx.dbRead.query<{ grp: string; key: string; title: string; workspace: string; walk_in: boolean; run: string | null; plan: { key: string; title: string; workspace: string } | null }>(
+      `select ${groupOf('g')} as grp, g.key, g.title, w.slug as workspace, ${WALKED_IN} as walk_in, case when g.go ->> 'from' like 'run:%' then substr(g.go ->> 'from', 5) end as run,
+              (select jsonb_build_object('key', pl.key, 'title', pl.title, 'workspace', pw.slug) from items pl join workspaces pw on pw.id = pl.workspace_id where pl.id = g.go ->> 'plan') as plan
+         from items g join items i on i.id = g.id join workspaces w on w.id = g.workspace_id
+        where g.org_id = $1 and ${GO_OPEN} and ${visGos.sql}
+        order by g.go ->> 'at', g.key`,
+      [p.orgId, ...visGos.params],
     ),
     kindsIn(ctx.dbRead, p.orgId, spaces),
     floorRuns(ctx, p, { since: today }),
@@ -136,12 +146,11 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   const [order, starts, handouts] = await Promise.all([
     placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId), linesFrom(items)),
     startingOf(ctx, ctx.dbRead, p.orgId, items.filter((i) => !i.claim_run && !i.held && !i.asked).map((i) => i.id)),
-    ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null; order: string | null }>(
-      `select r.id, r.handout, coalesce(r.handout ->> 'order', (select o.key from items o join item_kinds k on k.id = o.kind_id where o.org_id = r.org_id and o.labels ->> 'from' = 'run:' || r.id and ${OPEN_ORDER} order by o.created_at desc limit 1)) as "order"
-         from runs r where r.org_id = $1 and r.id = any($2::text[])`,
-      [p.orgId, runs.map((r) => r.id)],
-    ),
+    ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null }>('select r.id, r.handout from runs r where r.org_id = $1 and r.id = any($2::text[])', [p.orgId, runs.map((r) => r.id)]),
   ]);
+  const groups = goGroups(started);
+  const groupOfKey = new Map(groups.flatMap((g) => g.goals.map((k) => [k, g] as const)));
+  const groupOfRun = new Map(started.flatMap((s) => (s.run ? [[s.run, groupOfKey.get(s.key)!] as const] : [])));
   const drawn = new Set(items.map((i) => i.kind_id));
   const sized = await sizesIn(ctx, p, kindRows.filter((k) => drawn.has(k.id)));
   const handoutOf = new Map(handouts.map((h) => [h.id, h]));
@@ -155,7 +164,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
       waits: r.waits !== null,
       ...(r.claimed && r.item ? { claimed: r.item.key } : {}),
       handout: (h?.handout?.items ?? []).map((k) => k.toUpperCase()),
-      ...(h?.order ? { order: h.order } : {}),
+      ...(groupOfRun.has(r.id) ? { group: groupOfRun.get(r.id)!.key } : {}),
       ...(h?.handout?.name ? { handoutName: h.handout.name } : {}),
     };
   };
@@ -199,27 +208,26 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
         ...(i.claim_run ? { claimRun: i.claim_run } : {}),
         ...(i.claimed_at ? { claimedAt: new Date(i.claimed_at).toISOString() } : {}),
         held: i.held,
-        ...(start ? { starting: start.starting, ...(start.order ? { startedIn: start.order } : {}) } : {}),
+        ...(start ? { starting: start.starting, ...(groupOfKey.has(i.key) ? { startedIn: groupOfKey.get(i.key)!.id } : {}) } : {}),
         ...(i.plan ? { plan: i.plan } : {}),
         time: timeOf(sized.get(i.kind_id) ?? [], i.size ?? undefined),
       };
     });
-    const planOrders: PlanOrder[] = orders.filter((o) => o.goals.some((g) => keys.has(g))).map((o) => ({ id: o.id, key: o.key, title: o.title, url: itemUrl(o.workspace, o.key), goals: o.goals, ...(o.walk_in ? { walkIn: true as const } : {}), ...(o.plan ? { plan: { key: o.plan.key, title: o.plan.title, url: itemUrl(o.plan.workspace, o.plan.key) } } : {}) }));
+    const planGroups = groups.filter((o) => o.goals.some((g) => keys.has(g)));
     const planDone: PlanDone[] = done.filter(owns).map((d) => {
       const rel = releaseUnder(d.release);
       return { key: d.key, title: d.title, url: itemUrl(d.workspace, d.key), ...(rel ? { release: rel.tag } : {}), ...(d.run ? { run: d.run } : {}) };
     });
-    const ordersKind = kindRows.find((k) => mine.has(k.workspace_id) && rootOf(k.definition as KindDef) === 'order');
     const l = limit(place.id);
     const ends = l.until ? untils.get(l.until) : undefined;
     const plan = planProgram({
-      program: { id: place.id, name: place.name, open: place.open, names, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), ...(l.walkins !== undefined ? { walkins: l.walkins } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...(ordersKind ? { orders: ordersKind.address } : {}) },
+      program: { id: place.id, name: place.name, open: place.open, names, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), ...(l.walkins !== undefined ? { walkins: l.walkins } : {}), steer: place.workspaces.some((w) => steerable.has(w)) },
       items: planItems,
       epics,
       parts,
       ...(opts.top ? { top: opts.top } : {}),
-      runs: allRuns.filter((r) => (r.claimed && keys.has(r.claimed)) || r.handout.some((k) => keys.has(k)) || (r.order !== undefined && planOrders.some((o) => o.key === r.order)) || planDone.some((d) => d.run === r.id)),
-      orders: planOrders,
+      runs: allRuns.filter((r) => (r.claimed && keys.has(r.claimed)) || r.handout.some((k) => keys.has(k)) || (r.group !== undefined && planGroups.some((o) => o.key === r.group)) || planDone.some((d) => d.run === r.id)),
+      groups: planGroups,
       done: planDone,
       now,
     });

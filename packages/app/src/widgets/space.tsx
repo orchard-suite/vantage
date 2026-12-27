@@ -33,14 +33,13 @@ import { Segmented } from '../kit/controls.tsx';
 import { AgentFace, KeyChip, Seal } from '../kit/marks.tsx';
 import { Time } from '../kit/time.tsx';
 import { nameOf } from '../lib/people.ts';
-import { movesText, OrderList } from '../views/orders.tsx';
+import { movesText, StartedList } from '../views/started.tsx';
 import { Few, Head, type More } from './frame.tsx';
 import { GoalBars } from './instruments.tsx';
 import { Missing } from './pinned.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
-import { MOVE_CHIP } from '../../../hub/src/web/order-words.ts';
+import { MOVE_CHIP } from '../../../hub/src/web/go-words.ts';
 import { LEAD_DAYS } from '../../../hub/src/web/room-words.ts';
-import { orderAt } from '../views/orders.tsx';
 import { Mini } from './mini.tsx';
 
 /** The space whose page the dashboard is on: its own widgets need not name it. */
@@ -312,11 +311,11 @@ export function NextWidget({ data, size }: { readonly data: WidgetData['space-ne
       )}
       {r.nextTotal > 1 && !r.ordered ? (
         <div className="ov-order">
-          <span>{`None of the ${r.nextTotal} has an order yet, so agents pick the oldest first.`}</span>
+          <span>{`None of the ${r.nextTotal} has a place in line yet, so agents pick the oldest first.`}</span>
           <a className="btn sm" href={work}>
             Put them in order
           </a>
-          <button type="button" className="ov-link" title="Puts the question in Sprout's open conversation, for you to send." onClick={() => dock.handOver(`Propose an order for the ${r.nextTotal} items not started in ${data.space.name}, the most important first, and say why.`)}>
+          <button type="button" className="ov-link" title="Puts the question in Sprout's open conversation, for you to send." onClick={() => dock.handOver(`Put the ${r.nextTotal} items not started in ${data.space.name} in line, the most important first, and say why.`)}>
             Ask Sprout to propose one
           </button>
         </div>
@@ -383,26 +382,26 @@ export function AgentsPart({ data, size }: { readonly data: WidgetData['space-ag
   );
 }
 
-export function OrdersWidget({ data, size }: { readonly data: WidgetData['space-orders']; readonly size: WidgetSize }) {
+export function StartedWidget({ data, size }: { readonly data: WidgetData['space-orders']; readonly size: WidgetSize }) {
   if (isUnread(data)) return <Missing kind="space-orders" size={size} icon="send" why={data.missing} />;
-  const v = data.orders;
+  const v = data.started;
   const more = { href: `${data.space.href}/orchestrate`, text: 'Orchestrate' };
   if (size === 's') {
     const moving = v.rows.filter((o) => o.move && o.move !== 'held').slice(0, SMALL);
     return (
       <Part kind="space-orders" size={size} space={data.space} more={more}>
-        {moving.length ? <Mini rows={moving.map((o) => ({ key: o.key, href: o.href, title: o.title, word: o.move === 'person' ? MOVE_CHIP.person : orderAt(o), tone: o.move === 'person' ? 'ask' : undefined }))} /> : <None>No order moves on its work now.</None>}
+        {moving.length ? <Mini rows={moving.map((o) => ({ key: o.key, href: o.href, title: o.title, word: MOVE_CHIP[o.move!], tone: o.move === 'person' ? 'ask' : undefined }))} /> : <None>Nothing started here moves now.</None>}
       </Part>
     );
   }
   return (
     <Part kind="space-orders" size={size} space={data.space} hint={`on its work: ${movesText(v)}`} more={more}>
       {v.rows.length ? (
-        <Few items={v.rows} keep={keep('space-orders', size, v.rows.length)} word="orders">
-          {(rows) => <OrderList v={{ ...v, rows }} />}
+        <Few items={v.rows} keep={keep('space-orders', size, v.rows.length)} word="started items">
+          {(rows) => <StartedList v={{ ...v, rows }} />}
         </Few>
       ) : (
-        <None>No orders wait on its work.</None>
+        <None>Nothing was started here.</None>
       )}
     </Part>
   );

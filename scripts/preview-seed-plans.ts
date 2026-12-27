@@ -6,7 +6,7 @@
  * its rows read in hours and the fit line adds them up.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
-import { orderPass } from '../packages/hub/src/tracking/order-check.ts';
+import { goPass } from '../packages/hub/src/tracking/go-check.ts';
 import { endPlans } from '../packages/hub/src/tracking/plan-run.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 
@@ -36,7 +36,7 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   await fill(one, [proxy]);
   await call(ada.headers, 'POST', `/items/${one}/move`, { to: 'running' });
   await endPlans(t.ctx, DEFAULT_ORG, day(-14));
-  await orderPass(t.ctx, DEFAULT_ORG);
+  await goPass(t.ctx, DEFAULT_ORG);
   const two = await keyOf('Sprint 2');
   const twoDone = [await work('The Inbox shows each ask once', 'story', 'S'), await work('A read clears its badge', 'bug', 'S')];
   const twoLeft = [await work('The Inbox count stays at 17 after a read', 'bug', 'S', sam.email), proxy];
@@ -50,7 +50,7 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   }
   // Its end day passed, so its cadence finishes it, makes Sprint 3, and carries what is left there.
   await endPlans(t.ctx, DEFAULT_ORG, day(0));
-  await orderPass(t.ctx, DEFAULT_ORG);
+  await goPass(t.ctx, DEFAULT_ORG);
   const three = await keyOf('Sprint 3');
   await call(ada.headers, 'PUT', '/items', { item: three, labels: { goal } });
   // Sprint 3 runs under a limit of four builders, two of them on work outside it: one item shipped, two build, one waits on work outside it, and two wait in line behind it (VAN-3211).
@@ -66,11 +66,11 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   await call(ada.headers, 'POST', `/items/${agents}/links`, { rel: 'waits-on', target: floor });
   await fill(three, [standard, reader, await work('Ask Payments for the proxy test address', 'task', 'S'), floor, agents]);
   await call(ada.headers, 'POST', `/items/${three}/move`, { to: 'running' });
-  await orderPass(t.ctx, DEFAULT_ORG);
+  await goPass(t.ctx, DEFAULT_ORG);
   await call(agent, 'POST', `/items/${standard}/hold`, { claim: 60 });
   for (const to of ['doing', 'done']) await call(agent, 'POST', `/items/${standard}/move`, { to, note: 'Shipped.' });
   await call(agent, 'POST', `/items/${standard}/release`, { run: { summary: 'Built it.', proof: [], seconds: 160 * 60 } }).catch(() => undefined);
-  await orderPass(t.ctx, DEFAULT_ORG);
+  await goPass(t.ctx, DEFAULT_ORG);
   for (const k of [reader, twoLeft[0]!]) await call(agent, 'POST', `/items/${k}/hold`, { claim: 240 }).catch(() => undefined);
   // Sprint 4 is a draft with a graph (VAN-3211): two items start at once, and three wait: one by the hub's own rule (it changes a box another adds), one an agent set with its why, and one a person set on work outside the plan.
   const four = await plan('Sprint 4', { goal, start: day(14), end: day(27), cadence: 'every two weeks' });

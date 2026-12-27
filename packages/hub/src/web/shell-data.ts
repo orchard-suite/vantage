@@ -219,7 +219,8 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
         w,
         p.userId,
         slugOf,
-        kinds.filter((k) => k.workspace_id === w.id).map((k) => {
+        // An orders list from before the go keeps its history and is no longer listed (VAN-3211).
+        kinds.filter((k) => k.workspace_id === w.id && rootOf(k.definition) !== 'order').map((k) => {
           const job = jobOf(k.definition);
           const agent = starts.get(k.id);
           const types = k.definition.labels.find((l) => l.name === 'type' && l.required)?.choices;

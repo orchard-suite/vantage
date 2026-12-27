@@ -211,7 +211,10 @@ describe('a conversation on the shared host', () => {
   test("the runtime reads back Sprout's own text for a sandbox, the person's web, and serves Sprout's tools as the person", async () => {
     const s = await sandbox();
     const [ana, ben] = [await s.chat(ANA), await s.chat(BEN)];
-    const back = (await (await s.runtime(`/sprout/shared/${ben.id}`)).json()) as { sprout: boolean; chat?: string; web?: { on: boolean } };
+    await s.h.t.ctx.db.query("update users set display_name = 'Ben Okafor' where email = 'ben@example.com'");
+    const back = (await (await s.runtime(`/sprout/shared/${ben.id}`)).json()) as { person_name?: string; sprout: boolean; chat?: string; web?: { on: boolean } };
+    // What the person writes there, such as a commit, goes out under their own name.
+    expect(back.person_name).toBe('Ben Okafor');
     expect(back.sprout).toBe(true);
     expect(back.chat).toContain('You work in a sandbox of your own');
     expect(back.web).toMatchObject({ on: expect.any(Boolean) });

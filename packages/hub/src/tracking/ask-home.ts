@@ -8,7 +8,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
-import { runOrder } from './run-order.ts';
+import { runWork } from './go-handout.ts';
 
 /** Whether the run has an open card on some item: a question or a step it asked. */
 async function hasCard(ctx: AppContext, orgId: string, run: string): Promise<boolean> {
@@ -18,8 +18,8 @@ async function hasCard(ctx: AppContext, orgId: string, run: string): Promise<boo
 /** The words that send the turn back, where the run keeps the conversation open with no card for its person; undefined where a card holds the ask. */
 export async function askOnlyHere(ctx: AppContext, p: Pick<Principal, 'orgId'>, run: string): Promise<string | undefined> {
   if (await hasCard(ctx, p.orgId, run)) return undefined;
-  const order = await runOrder(ctx.dbRead, p.orgId, run, null);
-  const where = order ? `on the item the work blocks, or on ${order}, the order this conversation works` : 'on the item the work blocks; a job with no item files one first';
+  const work = await runWork(ctx.dbRead, p.orgId, run);
+  const where = work.length ? `on the item the work blocks, or on ${work[0]}, the work this conversation started` : 'on the item the work blocks; a job with no item files one first';
   return [
     'Your finish tells your person to keep this conversation open, but no step of theirs has a card, so the ask lives only here and is lost when the conversation closes.',
     `Give every step a place now: vantage_item with task and steps, all of them at once, each with what the person does, how, and needs, ${where}. Each becomes a button on one card in their Inbox.`,

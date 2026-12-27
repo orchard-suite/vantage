@@ -2,7 +2,7 @@
  * What the fold of an item's next turn reads beyond the item (VAN-3129,
  * ORC-4026): the items, runs, releases, and records it waits on, its space's steps,
  * whether a standing delegation covers it, whether it is an orphan, the
- * names it says, when it was claimed or its order moved, and its body.
+ * names it says, when it was claimed or its check last moved it, and its body.
  * The card reads one item at a time; a list (the Desk, the catalog) reads
  * many at once, in the same few queries however many items it holds, so a
  * person who owns a thousand items reads their Desk as fast as one who
@@ -21,7 +21,6 @@ import { stepsIn, type SomeLevels } from './steps.ts';
 import { anyCovering, anyInForce } from './standing.ts';
 import { factWhere } from './facts.ts';
 import { ownerLabels } from './owner.ts';
-import { orderMoveOf } from './order.ts';
 import { bodyOf, people } from './item-turn.ts';
 import type { ItemState, Owner } from './state.ts';
 import { onItem, onItems, type OnItem } from '../sprout/on-item.ts';
@@ -44,14 +43,14 @@ export interface TurnReads {
   /** Owners' labels, by `kind:id`. */
   labels(owners: readonly (Owner | null)[]): Promise<Map<string, string>>;
   people(ids: readonly (string | null)[]): Promise<Map<string, string>>;
-  /** When the newest claim on it was made, or an order's newest move. */
+  /** When the newest claim on it was made, or the newest move its check kept on its go. */
   newest(item: ItemState, which: 'claim' | 'move'): Promise<string | undefined>;
   body(item: ItemState): Promise<string>;
   /** The conversations that work it now (VAN-5085). */
   talking(item: ItemState): Promise<OnItem[]>;
 }
 
-const NEWEST = { claim: "type = 'claimed'", move: "type = 'changed' and data -> 'labels' ? 'move'" } as const;
+const NEWEST = { claim: "type = 'claimed'", move: "type = 'go-kept' and data ? 'move'" } as const;
 
 const itemWaits = (item: ItemState): string[] => item.links.filter((l) => l.rel === 'waits-on' && !l.target.includes(':')).map((l) => l.target);
 
@@ -99,8 +98,8 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
   const links = items.flatMap((i) => i.links);
   const waited = [...new Set(items.flatMap(itemWaits))];
   const bodies = items.flatMap((i) => (i.bodyId ? [i.bodyId] : []));
-  // The fold asks when a claim was made only of a claimed item, and when an order moved only of one in progress with a move; nothing else is read.
-  const asked = { claim: items.filter((i) => i.claim).map((i) => i.id), move: items.filter((i) => orderMoveOf(i)).map((i) => i.id) };
+  // The fold asks when a claim was made only of a claimed item, and when its check moved it only of a started item with a move; nothing else is read.
+  const asked = { claim: items.filter((i) => i.claim).map((i) => i.id), move: items.filter((i) => i.go?.move).map((i) => i.id) };
   const newest = (which: 'claim' | 'move') => (asked[which].length ? db.query<{ item_id: string; at: Date }>(`select distinct on (item_id) item_id, at from item_events where item_id = any($1::text[]) and ${NEWEST[which]} order by item_id, position desc`, [asked[which]]) : Promise.resolve([]));
   const [open, runs, records, steps, orphans, labels, names, claims, moves, texts, held, talks, ships, standing] = await Promise.all([
     waited.length ? db.query<{ id: string; key: string }>("select id, key from items where id = any($1::text[]) and class not in ('done', 'parked')", [waited]) : Promise.resolve([]),

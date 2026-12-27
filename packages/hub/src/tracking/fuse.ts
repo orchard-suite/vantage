@@ -1,22 +1,22 @@
 /**
  * The two fuses on starting a builder (VAN-3200). Every start is a
- * person's: an order starts its items because a person gave it. The fuses
+ * person's: the hub starts an item because a person gave it a go. The fuses
  * only hold a start, quiet until one trips:
  *
  * - Builders at once: `builders` on a steering scope's rules, the most
  *   builders at work under it across all its programs; on the root scope,
  *   the estate's. A walk-in counts, and is never held by it.
- * - Spend: the house's cap, or the order's person's limit for all their
+ * - Spend: the house's cap, or the limit of the person who started it, for all their
  *   agents (VAN-3054), read live from each run's own spend reports.
  *
- * Past either, the order check starts nothing and the order is held, with
+ * Past either, the check starts nothing and the item's go is held, with
  * the line this answers; it starts by itself once the fuse lets go.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { seatsOf, steeringOf, treeOf, type Tree } from '../steering/rules.ts';
 import { reached, reachedText, tellAtWork, tellReached, type Standing, type Whose } from './budget.ts';
-import { AT_WORK, ORDER_ITEMS } from './order-items.ts';
+import { AT_WORK, GO_OPEN } from './go.ts';
 
 /** An item a builder works now, as the builder limit counts it. */
 export interface AtWork {
@@ -29,17 +29,14 @@ export interface AtWork {
 }
 
 /**
- * Every builder at work in the organization: an item of an open order,
+ * Every builder at work in the organization: an item with an open go,
  * planned or walk-in, that a builder is at (`AT_WORK`).
  */
 export async function buildersAtWork(db: Db, orgId: string): Promise<AtWork[]> {
   return db.query<AtWork>(
-    `select distinct on (g.id) g.key, g.title, coalesce(g.scope, w.scope) as scope, w.slug as workspace
-       from items o join item_kinds k on k.id = o.kind_id and k.root = 'order'
-       join ${ORDER_ITEMS} l on l.order_id = o.id
-       join items g on g.id = l.item_id
-       join workspaces w on w.id = g.workspace_id
-      where o.org_id = $1 and o.class = 'in-progress' and g.class not in ('done', 'parked') and ${AT_WORK}
+    `select g.key, g.title, coalesce(g.scope, w.scope) as scope, w.slug as workspace
+       from items g join workspaces w on w.id = g.workspace_id
+      where g.org_id = $1 and ${GO_OPEN} and ${AT_WORK}
       order by g.id`,
     [orgId],
   );
@@ -59,7 +56,7 @@ function under(tree: Tree, scope: string | null, root: string): boolean {
 /** A limit that holds a start: spend, or the builders at once of one steering scope. */
 export type Limit = 'spend' | `builders/${string}`;
 
-/** What holds one item: the limit, and the line on its order. */
+/** What holds one item: the limit, and the line on its go. */
 export interface Hold {
   readonly limit: Limit;
   readonly line: string;
@@ -73,13 +70,13 @@ export interface Fuses {
 
 const named = (x: Pick<AtWork, 'key' | 'title'>): string => `${x.key} (${x.title})`;
 
-/** The person's limit or the house's cap, tripped, as the line on a held order. */
+/** The person's limit or the house's cap, tripped, as the line on a held start. */
 function spendLine(whose: Whose, hit: Standing): string {
   return `Paused: ${whose === 'house' ? "the house's spend cap" : "your agents' limit"} is reached, ${reachedText(hit)}. It starts when that lifts (VAN-3200)`;
 }
 
 /**
- * Reads both fuses once for a pass over one order. The spend fuse holds
+ * Reads both fuses once for a pass over the work one person started. The spend fuse holds
  * every item; when it trips, its person hears one line and every builder at
  * work is told, each once in the window. The builder fuse gives out the
  * room left under each steering scope that sets `builders`.

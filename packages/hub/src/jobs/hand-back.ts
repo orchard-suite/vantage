@@ -6,15 +6,15 @@
  * that still stands shipped with a line open and nobody at it is started
  * for its owner, by the same start a person's press makes: in line behind
  * the two limits, held by a wait, and asked about after two tries that
- * gain nothing. An item an order carries already is that order's to start
- * again, and one its owner holds back from agents stays theirs.
+ * gain nothing. An item a go holds already (its own, or one above it) is
+ * the hub's to carry, and one its owner holds back from agents stays theirs.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem } from '../tracking/access.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { factWhere } from '../tracking/facts.ts';
-import { NOT_BUILDERS, ORDER_ITEMS } from '../tracking/order-items.ts';
+import { goesHolding, NOT_BUILDERS } from '../tracking/go.ts';
 import { buildsFor, startItem } from '../tracking/start.ts';
 
 /** Starts a builder on what one run on released work left open; answers the items it started. */
@@ -24,7 +24,7 @@ export async function handBack(ctx: AppContext, orgId: string, run: string): Pro
        from job_fires f cross join lateral jsonb_array_elements(f.cause -> 'released' -> 'items') x join items i on i.org_id = f.org_id and i.key = x ->> 'key' join item_kinds k on k.id = i.kind_id
       where f.org_id = $1 and f.run = $2 and ${factWhere('released')} and i.open_lines > 0 and i.owner_kind = 'user' and jsonb_array_length(i.questions) = 0
         and not i.held_back and coalesce(k.root, '') <> all(array[${NOT_BUILDERS.map((r) => `'${r}'`).join(', ')}]::text[])
-        and not exists (select 1 from items o join item_kinds ok on ok.id = o.kind_id join ${ORDER_ITEMS} oi on oi.order_id = o.id where oi.item_id = i.id and o.class = 'in-progress' and ok.root = 'order')
+        and not exists ${goesHolding('i.id')}
       order by i.number`,
     [orgId, run],
   );

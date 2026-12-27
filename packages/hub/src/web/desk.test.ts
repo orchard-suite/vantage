@@ -92,12 +92,12 @@ describe('the Inbox', () => {
 
   test('an agent that asked and let go reads as stopped, ahead of a lighter question, with what answering frees and what its run spent', async () => {
     const s = await seeded();
-    // The agent asks on ADA-3, then lets go (its claim opened the walk-in order ADA-4); ADA-5 waits on ADA-3.
+    // The agent asks on ADA-3, then lets go; ADA-4 waits on ADA-3.
     await s.call(s.run, 'POST', '/items/ADA-3/move', { ask: 'The mail tools failed. Should I try again?', asks: 'yours', header: 'A question', why: 'The work waits on it.', words: true });
     await s.call(s.run, 'POST', '/items/ADA-3/notes', { text: 'What is left: save the draft.' });
     await s.call(s.run, 'POST', '/items/ADA-3/release', { run: { summary: 'Read through the cache.', proof: ['commit 4242abc'], seconds: 600, cost: { amount: 1.25, currency: 'USD' } } });
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SW', title: 'Send the reply', owner: 'ada@example.com' });
-    await s.call(s.ada.headers, 'POST', '/items/ADA-5/links', { rel: 'waits-on', target: 'ADA-3' });
+    await s.call(s.ada.headers, 'POST', '/items/ADA-4/links', { rel: 'waits-on', target: 'ADA-3' });
     const answers = (await s.desk('/inbox?tab=answer')).desk.rows.filter((r) => r.lane === 'answer');
     expect(answers.map((r) => r.id)).toEqual(['item:ADA-3', 'item:ADA-1']);
     const row = answers[0]!;
@@ -169,28 +169,28 @@ describe('the Inbox', () => {
   test('an insight is dismissed only with a reason, which the stage asks for', async () => {
     const s = await seeded();
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SI', title: 'The cache misses half its reads', owner: 'ada@example.com' });
-    const st = (await s.stage('check:ADA-5'))!;
+    const st = (await s.stage('check:ADA-4'))!;
     const [dismiss] = st.acts;
-    expect(dismiss).toMatchObject({ api: '/api/v1/items/ADA-5/move', body: { to: 'dismissed' }, note: 'note', needsNote: true });
+    expect(dismiss).toMatchObject({ api: '/api/v1/items/ADA-4/move', body: { to: 'dismissed' }, note: 'note', needsNote: true });
     expect(noteLabel(st)?.label).toBe('Why it is fine');
     expect((await s.send(dismiss!)).status).toBe(409);
     expect((await s.send(dismiss!, 'The misses are the warm-up after a deploy.')).status).toBe(200);
-    expect(await s.state('ADA-5')).toBe('dismissed');
-    expect(ids(await s.desk('/inbox'))).not.toContain('check:ADA-5');
+    expect(await s.state('ADA-4')).toBe('dismissed');
+    expect(ids(await s.desk('/inbox'))).not.toContain('check:ADA-4');
   });
 
   test('an insight about an item shows that item in plain words, and following up in it ends the insight as acted on', async () => {
     const s = await seeded();
     const body = 'It was marked done, then opened again.\n\n## Evidence\n\n- reopened on 2026-12-01 (`ADA-3#history`)\n\n## Facts\n\n- item: ADA-3\n';
     await s.call(s.ada.headers, 'PUT', '/items', { kind: 'SI', title: 'ADA-3 was reopened after it was done', owner: 'ada@example.com', labels: { subject: 'ADA-3' }, body });
-    const st = (await s.stage('check:ADA-5'))!;
+    const st = (await s.stage('check:ADA-4'))!;
     if (st.form !== 'insight') throw new Error('not an insight');
     // The item it is about shows in plain words, never as the fact line an agent wrote.
     expect([st.lead, st.about?.title, st.seen]).toEqual(['It was marked done, then opened again.', 'Read through the cache', ['reopened on 2026-12-01']]);
     expect(JSON.stringify(st)).not.toContain('item: ADA-3');
     const [follow] = st.acts;
-    expect(follow).toMatchObject({ api: '/api/v1/items/ADA-3/links', body: { rel: 'came-from', target: 'ADA-5' } });
+    expect(follow).toMatchObject({ api: '/api/v1/items/ADA-3/links', body: { rel: 'came-from', target: 'ADA-4' } });
     expect((await s.send(follow!)).status).toBe(200);
-    expect(await s.state('ADA-5')).toBe('acted');
+    expect(await s.state('ADA-4')).toBe('acted');
   });
 });

@@ -1,4 +1,4 @@
-/** A walk-in is an order of its own, under a limit of its own (VAN-3172 points 3 to 5). */
+/** A walk-in is a go a session's own claim gives, under a limit of its own (VAN-3172 points 3 to 5). */
 import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -7,8 +7,8 @@ import { HttpError } from '../http.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { write } from '../text/change.ts';
 import { scopeFacts } from '../steering/load.ts';
-import { findItem } from './access.ts';
 import { move, put, release } from './write.ts';
+import { startItem } from './start.ts';
 import { claim } from './work.ts';
 import { createWorker } from '../worker/loop.ts';
 
@@ -51,49 +51,49 @@ async function seeded() {
   const item = async (title: string) => (await put(t.ctx, p, { kind: 'WK', title, scope: 'p1', owner: 'me' }, title)).key;
   const session = (run: string): Principal => ({ ...p, agent: { id: agent.id, label: 'claude-code on laptop-1' }, surface: 'mcp', run });
   const steer = (text: string) => write(t.ctx, p, [{ address: 'steering', text }], undefined, { surface: 'mcp' });
-  const orders = () => t.ctx.db.query<{ key: string; state: string; walk: string | null; goals: string[] }>(
-    `select o.key, o.state, o.labels ->> 'walk_in' as walk, array(select g.key from item_links l join items g on g.id = l.target where l.item_id = o.id and l.rel = 'waits-on' order by l.ord) as goals
-       from items o join item_kinds k on k.id = o.kind_id where k.root = 'order' order by o.created_at`,
-  );
-  return { t, p, cache, show, session, steer, orders };
+  /** The walk-in gos, first given first: each item, the session it came from, whether it waits, and who it was given as. */
+  const walks = async () =>
+    (await t.ctx.db.query<{ key: string; from: string; held: boolean; by: string }>(
+      "select i.key, i.go ->> 'from' as from, i.go ? 'held' as held, i.go ->> 'by' as by from items i where coalesce((i.go ->> 'walkIn')::boolean, false) order by i.go ->> 'at', i.key",
+    )).map((r) => ({ key: r.key, from: r.from, held: r.held, by: r.by }));
+  return { t, p, cache, show, session, steer, walks };
 }
 
 describe('a walk-in', () => {
-  test('a claim outside any order opens a walk-in order with that one item as its goal, given by the person the session acts for', async () => {
+  test('a claim on work no go holds gives that one item a walk-in go, as the person the session acts for', async () => {
     const w = await seeded();
     const said = await claim(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'c1');
-    const [order, ...more] = await w.orders();
+    const [walk, ...more] = await w.walks();
     expect(more).toEqual([]);
-    expect(order).toMatchObject({ state: 'open', walk: 'yes', goals: [w.cache] });
-    expect(said.line).toContain(`it runs as the walk-in order ${order!.key}`);
-    expect((await findItem(w.t.ctx, w.p, order!.key)).item.owner).toEqual({ kind: 'user', id: w.p.userId });
-    // Renewed, it opens nothing more; a person's own claim and a claim inside an order open none.
+    expect(walk).toMatchObject({ key: w.cache, held: false, by: w.p.userId });
+    expect(said.line).toContain('it runs as a walk-in');
+    // Renewed, it gives nothing more; a person's own claim gives none.
     await claim(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'c2');
     await claim(w.t.ctx, w.p, w.show, undefined, 'c3');
-    expect((await w.orders()).length).toBe(1);
+    expect((await w.walks()).length).toBe(1);
   });
 
-  test('a session walks in once: its next item outside any order joins its walk-in order', async () => {
+  test('a session walks in once: its next item no go holds joins its walk-in', async () => {
     const w = await seeded();
     await w.steer('scopes:\n  dept:\n    programs:\n      p1:\n        walkins: 1\n');
     await claim(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'c1');
     const said = await claim(w.t.ctx, w.session('run-aaaa1111'), w.show, undefined, 'c2');
-    const [order, ...more] = await w.orders();
-    expect(more).toEqual([]);
-    expect(order).toMatchObject({ state: 'open', goals: [w.cache, w.show] });
-    expect(said.line).toContain(`it runs as the walk-in order ${order!.key}`);
+    const walks = await w.walks();
+    expect(walks.map((x) => [x.key, x.held])).toEqual([[w.cache, false], [w.show, false]]);
+    expect(new Set(walks.map((x) => x.from)).size).toBe(1);
+    expect(said.line).toContain('it runs as a walk-in');
   });
 
-  test('a session that lets go of its walk-in stops it, the worker comes to rest, and the limit has room again', async () => {
+  test('a session that lets go of its walk-in ends it, the worker comes to rest, and the limit has room again', async () => {
     const w = await seeded();
     await w.steer('scopes:\n  dept:\n    programs:\n      p1:\n        walkins: 1\n');
     await claim(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'c1');
     await release(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'r1');
-    // The check never starts a walk-in's goal for its person, so a pass finds nothing new and the worker drains.
+    // The check never starts a walk-in's item for its person, so a pass finds nothing new and the worker drains.
     expect(await createWorker(w.t.ctx).drain()).toBeLessThan(20);
-    expect((await w.orders())[0]).toMatchObject({ state: 'stopped', goals: [w.cache] });
+    expect(await w.walks()).toEqual([]);
     await claim(w.t.ctx, w.session('run-bbbb2222'), w.show, undefined, 'c2');
-    expect((await w.orders()).map((o) => o.state)).toEqual(['stopped', 'open']);
+    expect((await w.walks()).map((x) => [x.key, x.held])).toEqual([[w.show, false]]);
   });
 
   test('a walk-in counts against walkins, never the cap', async () => {
@@ -104,26 +104,22 @@ describe('a walk-in', () => {
     expect((await scopeFacts(w.t.ctx.db, w.p.orgId)).get('p1')?.load ?? 0).toBe(0);
   });
 
-  test('a walk-in past its limit waits and says why; its owner lets it through, and its history says who did', async () => {
+  test('a walk-in past its limit waits and says why; its owner lets it through with Start, and its history says who did', async () => {
     const w = await seeded();
     await w.steer('scopes:\n  dept:\n    programs:\n      p1:\n        walkins: 1\n');
     await claim(w.t.ctx, w.session('run-aaaa1111'), w.cache, undefined, 'c1');
-    const first = (await w.orders())[0]!.key;
     const refused = await claim(w.t.ctx, w.session('run-bbbb2222'), w.show, undefined, 'c2').then(() => undefined, (e: unknown) => e as HttpError);
     expect(refused?.status).toBe(409);
-    expect(refused?.message).toContain(`${w.show} waits: p1 runs 1 walk-in at once, and ${first} (Walk-in: Cache the prices) is running`);
-    const held = (await w.orders())[1]!;
-    expect(held).toMatchObject({ state: 'held', walk: 'yes', goals: [w.show] });
-    expect(refused?.message).toContain(`Its walk-in order ${held.key} is held`);
-    // Asked again, it still waits on the same order.
+    expect(refused?.message).toContain(`${w.show} waits: p1 runs 1 walk-in at once, and ${w.cache} (Cache the prices) is running`);
+    expect((await w.walks()).map((x) => [x.key, x.held])).toEqual([[w.cache, false], [w.show, true]]);
+    // Asked again, it still waits.
     const again = await claim(w.t.ctx, w.session('run-bbbb2222'), w.show, undefined, 'c3').then(() => undefined, (e: unknown) => e as HttpError);
-    expect(again?.message).toContain(held.key);
-    expect((await w.orders()).length).toBe(2);
-    // The owner lets it through; the claim now holds, inside that order.
-    await move(w.t.ctx, w.p, held.key, { to: 'open' }, 'let');
-    const by = await w.t.ctx.db.query<{ actor_id: string; to: string }>("select e.actor_id, e.data ->> 'to' as to from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'moved' order by e.position", [held.key]);
-    expect(by.at(-1)).toEqual({ actor_id: w.p.userId, to: 'open' });
+    expect(again?.message).toContain(`${w.show} waits`);
+    // The owner lets it through by pressing Start: a go of their own, kept in its history; the claim now holds.
+    await startItem(w.t.ctx, w.p, w.show, true, 'let');
+    const by = await w.t.ctx.db.query<{ actor_id: string }>("select e.actor_id from item_events e join items i on i.id = e.item_id where i.key = $1 and e.type = 'go' order by e.position", [w.show]);
+    expect(by.at(-1)).toEqual({ actor_id: w.p.userId });
     await claim(w.t.ctx, w.session('run-bbbb2222'), w.show, undefined, 'c4');
-    expect((await w.orders()).length).toBe(2);
+    expect((await w.walks()).map((x) => x.key)).toEqual([w.cache]);
   });
 });

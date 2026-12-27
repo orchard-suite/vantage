@@ -16,7 +16,7 @@ import { ASKED, AT_A_GATE, DATE_WAIT } from './facts.ts';
 import { kindById, type KindDef } from './kinds.ts';
 import { buildersLimit } from './fuse.ts';
 import { comparePlace, laidOutAt, streamKinds, type Laid, type StreamPlace } from './next.ts';
-import { handsOut } from './order-items.ts';
+import { handsOut } from './go.ts';
 import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type PersonStep } from './path-plan.ts';
 import { timeOf } from './schedule.ts';
 import { sizesIn } from './sizes.ts';

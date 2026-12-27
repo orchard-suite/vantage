@@ -33,7 +33,7 @@ import { feedBound } from './feed.ts';
 import { HttpError } from '../http.ts';
 import { dayOf } from '../day.ts';
 import { stamp } from './stamp.ts';
-import { orderHandout } from './handout-order.ts';
+import { handoutGos } from './go-handout.ts';
 
 /** How many item events one pass reads. */
 export const FIRE_BATCH = 500;
@@ -148,13 +148,13 @@ export async function fire(ctx: AppContext, r: Routine, s: Standing, items: read
       data: { routine: r.number, name: r.name, delegation: s.number, agent: `agent:${s.agentId}`, for: `user:${s.agentUser}`, run, runKind: `routine:${r.number}`, items: items.map((i) => i.key), trigger: { ...r.trigger }, handout: r.handout, cause: { ...cause } },
     });
   });
-  // A job run's items become an order's items, as a `handout`'s do (VAN-3172 point 2): its run is steered like any order.
+  // A job run's items get a go, as a `handout`'s do (VAN-3172 point 2, VAN-3211): the check carries them like any started work.
   if (!held && !r.stamp && items.length) {
     try {
       const as = { ...(await asAgentPerson(ctx.db, s, agent)), run, background: { kind: 'routine' as const, ref: String(r.number) } };
-      await orderHandout(ctx, as, { name: r.name, words: `${ROUTINES}/${r.number} (${r.name}) handed these on ${'event' in cause ? `${cause.type} of ${cause.item}` : 'its schedule'}.`, items: items.map((i) => i.key) }, `routine:${run}`);
+      await handoutGos(ctx, as, { by: as.userId, words: `${ROUTINES}/${r.number} (${r.name}) handed these on ${'event' in cause ? `${cause.type} of ${cause.item}` : 'its schedule'}.`, items: items.map((i) => i.key) });
     } catch (err) {
-      ctx.log.warn('routine.order.failed', { routine: r.number, run, error: err as Error });
+      ctx.log.warn('routine.go.failed', { routine: r.number, run, error: err as Error });
     }
   }
   if (over) await tellReached(ctx, r.orgId, [s.agentUser, s.grantedBy], `${agent} under ${ROUTINES}/${r.number}`, over.standing);

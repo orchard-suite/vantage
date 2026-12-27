@@ -23,7 +23,7 @@ import { itemLink } from '../text/links.ts';
 import type { Found } from './access.ts';
 import { UNCLAIMED, WAITS } from './facts.ts';
 import { linkText } from './links.ts';
-import { builderTakes } from './order-items.ts';
+import { builderTakes } from './go.ts';
 import { isPlan } from './plans.ts';
 import { find, FIND_LIMIT, type Row } from './read.ts';
 import { OPEN_WAIT, STALE, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';

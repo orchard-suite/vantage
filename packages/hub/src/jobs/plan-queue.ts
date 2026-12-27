@@ -1,6 +1,6 @@
 /**
  * The light half of the planner's looks (VAN-3211): queuing one, and what
- * a look hands a run. The plan's graph pass and the order check call it,
+ * a look hands a run. The plan's graph pass and the check of started work call it,
  * so it imports only the job queue; the look itself, which reads the plan
  * and fires its space's installs, lives apart (plan-look.ts).
  */

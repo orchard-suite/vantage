@@ -1,7 +1,7 @@
 /** Firing installed jobs (ORC-0062): a journal day fires once, item events and schedules pass a plain check first, a budget holds a fire back, and each fire waits for the runtime's shared host line, tried again until it is taken or refused. */
 import { describe, expect, test } from 'bun:test';
 import { link, move, put } from '../tracking/write.ts';
-import { orderPass } from '../tracking/order-check.ts';
+import { goPass } from '../tracking/go-check.ts';
 import { workOutAgain } from '../tracking/plan-graph.ts';
 import { planLook } from './plan-look.ts';
 import type { PlanLookJob } from './plan-queue.ts';
@@ -186,7 +186,7 @@ describe('firing jobs', () => {
     const [api, page] = [await made('Build the cart API'), await made('Show the cart')];
     const outside = await made('Pick the cart store', bob.principal);
     for (const k of [api, page]) await put(t.ctx, p, { item: k, plan }, `in-${k}`);
-    await orderPass(t.ctx, org);
+    await goPass(t.ctx, org);
     const looks = async (): Promise<PlanLookJob[]> => (await t.ctx.db.query<{ payload: PlanLookJob }>("select payload from jobs where kind = 'job-plan' and state = 'queued' order by created_at")).map((r) => r.payload);
     const planned = async (): Promise<unknown[]> => (await fires()).filter((f) => f.key?.startsWith('plan:')).map((f) => (f.event as { data: { trigger: unknown } }).data.trigger);
     const [draft, ...more] = await looks();
@@ -200,8 +200,8 @@ describe('firing jobs', () => {
     await link(t.ctx, p, api, { rel: 'waits-on', target: outside }, 'w1');
     await link(t.ctx, p, page, { rel: 'waits-on', target: api }, 'w2');
     await move(t.ctx, p, plan, { to: 'running' }, 'run');
-    await orderPass(t.ctx, org);
-    await orderPass(t.ctx, org);
+    await goPass(t.ctx, org);
+    await goPass(t.ctx, org);
     const stopped = (await looks()).find((l) => l.look === 'stalled');
     expect(stopped?.shape).toMatch(/^[0-9a-f]{16}$/);
     await planLook(t.ctx, org, stopped!);

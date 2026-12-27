@@ -60,11 +60,9 @@ import { startersOf } from '../tracking/stamp.ts';
 import { isRequest } from '../tracking/risk.ts';
 import { requireFiles } from '../filers.ts';
 import { itemUrl } from './work-page.ts';
-import { orderLeadOf } from './item-order.ts';
-import { orderPageOf } from './order-page.ts';
-import { isOrder } from '../tracking/order.ts';
+import { goLeadOf } from './item-go.ts';
 import type { ItemPageModel } from './item-page.ts';
-import { orderSteps, parentTurn } from './item-parent.ts';
+import { goSteps, parentTurn } from './item-parent.ts';
 import { startView } from './item-start.ts';
 import { itemModel } from './item-model.ts';
 import { itemAgents } from './item-runs-data.ts';
@@ -331,8 +329,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       stamp: card.related.partsTotal && !card.goal && f.caller.role === 'author' && !f.locked ? { starter: startersOf(ws?.settings ?? {}).includes(f.item.id) } : undefined,
       steps: card.related.partsTotal && !card.goal ? await stepsOf(ctx, p, f) : undefined,
       run: card.related.partsTotal && !card.goal ? await runSheetOf(ctx, p, f, card.holders[0]) : undefined,
-      order: f.item.class === 'done' || f.item.class === 'parked' ? undefined : await orderLeadOf(ctx, p, f),
-      orderPage: isOrder(f.kind.definition) ? await orderPageOf(ctx, p, f) : undefined,
+      go: f.item.class === 'done' || f.item.class === 'parked' ? undefined : await goLeadOf(ctx, p, f),
       questionKind: f.caller.role === 'author' ? questionOffer(taskKindIn(await kindsIn(ctx.db, p.orgId, [f.item.workspaceId]))) : undefined,
       stops: await stopsFor(ctx, p, f),
       ...(f.caller.role === 'author' && f.item.class !== 'done' && f.item.class !== 'parked' ? { noteReach: (await outcomeOf(ctx, f, { type: 'noted' }, 'note')).before } : {}),
@@ -348,7 +345,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       me: (await people(ctx, [p.userId])).get(p.userId),
       feedback: !f.locked && isOwner(f.item.owner, f.caller) && shippedState(f.kind.definition, f.item.state) ? true : undefined,
       task: rootOf(f.kind.definition) === 'task' || undefined,
-      yourSteps: await orderSteps(ctx, p, f),
+      yourSteps: await goSteps(ctx, p, f),
       doneTo: moves.find((o) => classOf(f.kind.definition, o.to) === 'done' && !asksNote(o.needs))?.to,
       ...(card.goal
         ? {

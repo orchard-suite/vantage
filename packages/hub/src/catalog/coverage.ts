@@ -263,7 +263,7 @@ export const COVERAGE: Readonly<Record<string, Cover>> = {
   job_schedule_keys: none('machinery'),
   schedule_clock: none('machinery'),
   load_copies: none('machinery'),
-  order_cursors: none('machinery'),
+  go_cursors: none('machinery'),
   standing_runs: none('setting'),
   event_broker: none('machinery'),
   event_keys: none('machinery'),

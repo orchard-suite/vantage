@@ -8,7 +8,7 @@
  */
 import type { ItemLine, ProgramFacts } from '../program/facts.ts';
 import type { Grade } from '../program/rollup.ts';
-import type { OrdersView } from './orders-model.ts';
+import type { StartedView } from './started-model.ts';
 import type { TodayGoals } from './today-model.ts';
 import { HIGH_EXPOSURE } from '../program/rollup.ts';
 import { shortDay } from '../day.ts';
@@ -84,7 +84,7 @@ export interface MovesIn {
   readonly proposed: number;
   /** In-progress work in review, as one cluster. */
   readonly review?: { readonly n: number; readonly keys: readonly string[]; readonly ask: string };
-  readonly orders: OrdersView;
+  readonly started: StartedView;
   readonly pace?: TodayGoals;
   /** It keeps goals, and whether next year holds any yet. */
   readonly goals: { readonly keeps: boolean; readonly nextYear: boolean };
@@ -156,16 +156,16 @@ function unstick(f: ProgramFacts, m: MovesIn): Move[] {
   const risky = f.milestones.rows.filter((x) => x.atRisk);
   if (risky.length)
     out.push(make({ id: 'milestones', lane: 'do', weight: 90, title: `${plural(risky.length, 'milestone')} ${are(risky.length)} at risk`, why: 'The forecast says each lands after its date.', story: `${plural(risky.length, 'milestone')} ${are(risky.length)} at risk`, lines: linesOf(risky, (x) => (x.date ? `due ${shortDay(x.date, m.today)}` : undefined)), acts: see('See the path', 'critical-path') }));
-  const waiting = (['machine', 'person'] as const).flatMap((mv) => m.orders.rows.filter((o) => o.move === mv && o.class !== 'done'));
+  const waiting = (['machine', 'person'] as const).flatMap((mv) => m.started.rows.filter((o) => o.move === mv));
   if (waiting.length)
     out.push(
       make({
-        id: 'orders',
+        id: 'started',
         lane: 'do',
         weight: 75,
-        title: `${plural(waiting.length, 'order')} ${are(waiting.length, 'waits', 'wait')} on you or your machine`,
-        why: 'Each was handed out, and nothing moves on it until someone picks it up.',
-        story: `${plural(waiting.length, 'order')} ${are(waiting.length, 'waits', 'wait')} on you`,
+        title: `${plural(waiting.length, 'started item')} ${are(waiting.length, 'waits', 'wait')} on you or your machine`,
+        why: 'Each was started, and nothing moves on it until someone picks it up.',
+        story: `${plural(waiting.length, 'started item')} ${are(waiting.length, 'waits', 'wait')} on you`,
         lines: waiting.slice(0, MOVE_LINES).map((o) => ({ key: o.key, title: o.title, href: o.href })),
         total: waiting.length,
         acts: [{ kind: 'link', label: 'Open Orchestrate', href: '/orchestrate' }],

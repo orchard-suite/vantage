@@ -259,7 +259,7 @@ export interface WidgetData {
   readonly 'space-lead': SpacePart<never, 'lead'> | Unread;
   readonly 'space-next': (SpacePart<'hasWork', 'next' | 'nextTotal' | 'ordered' | 'review'> & Partial<Pick<SpaceFacts, 'lineup' | 'sprintLineup' | 'elsewhere'>>) | Unread;
   readonly 'space-agents': SpacePart<'hasWork', 'agents'> | Unread;
-  readonly 'space-orders': SpacePart<'orders'> | Unread;
+  readonly 'space-orders': SpacePart<'started'> | Unread;
   readonly 'space-docs': SpacePart<'docs' | 'docsTotal' | 'library'> | Unread;
   readonly 'space-start': (SpacePart<never> & Pick<SpaceFacts['moves'], 'start'>) | Unread;
   /** A panel's source read as the person and shaped by its view (VAN-5072). */

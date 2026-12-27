@@ -227,7 +227,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     case 'delegate':
       return typeof a.delegate === 'string' ? delegateTo(ctx, p, a.item, a.delegate, key) : put(ctx, p, { item: a.item, delegate: a.delegate! }, key);
     case 'start':
-      return startItem(ctx, p, a.item, a.start === 'anyway', key);
+      return startItem(ctx, p, a.item, a.start === 'anyway', key, a.note);
     case 'workout':
       return workOutAgain(ctx, p, a.item, key);
     case 'area':

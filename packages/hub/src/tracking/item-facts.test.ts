@@ -11,6 +11,7 @@ import { personalWorkspace } from '../text/workspace-at.ts';
 import { saveDocument } from '../documents/save.ts';
 import { listsFor } from './projects.ts';
 import { link, move, note, put } from './write.ts';
+import { startItem } from './start.ts';
 import { follow } from '../models/model.ts';
 import { factsPass, itemFacts, savedFacts, workOut } from './item-facts.ts';
 import { READINESS, READINESS_RULE } from './facts.ts';
@@ -60,8 +61,7 @@ async function writers(ctx: AppContext, p: Principal, own: string, rounds: numbe
   for (let i = 0; i < 6; i++) parts.push(await item(`Part ${i}`));
   for (const [i, part] of parts.entries()) await link(ctx, p, part, { rel: 'part-of', target: i % 2 ? a : b }, k());
   await link(ctx, p, parts[5]!, { rel: 'part-of', target: parts[0]! }, k());
-  const order = (await put(ctx, p, { kind: `${own}/orders`, title: 'Ship the price cache' }, k())).key;
-  await link(ctx, p, order, { rel: 'waits-on', target: a }, k());
+  await startItem(ctx, p, a, true, k(), 'Ship the price cache');
   const db = ctx.db;
   const lanes = [
     async () => {
@@ -78,7 +78,7 @@ async function writers(ctx: AppContext, p: Principal, own: string, rounds: numbe
     },
     async () => {
       for (let r = 0; r < rounds; r++) {
-        await saved(db, () => link(ctx, p, order, { rel: 'waits-on', target: b, remove: r % 2 === 1 }, k()));
+        await saved(db, () => link(ctx, p, a, { rel: 'waits-on', target: b, remove: r % 2 === 1 }, k()));
         await saved(db, () => link(ctx, p, parts[2]!, { rel: 'waits-on', target: parts[3]!, remove: r % 2 === 1 }, k()));
       }
     },
@@ -90,14 +90,14 @@ async function writers(ctx: AppContext, p: Principal, own: string, rounds: numbe
 }
 
 describe('kept item facts', () => {
-  test('after saves that move, close, reopen, link, and hold work in an order, the kept rows equal rows worked out from nothing', async () => {
+  test('after saves that move, close, reopen, link, and hold started work, the kept rows equal rows worked out from nothing', async () => {
     const t = await shop();
     const ada = t.made.p;
     await writers(t.ctx, ada, t.made.own, 3);
     await settleModels(t.ctx);
     const { kept, fresh } = await keptAndFresh(t.ctx.db);
     expect(kept).toEqual(fresh);
-    expect((kept[0] as unknown[]).length).toBeGreaterThan(8);
+    expect((kept[0] as unknown[]).length).toBeGreaterThan(7);
     // A list narrowed to where items stand, across the organization or in one space, finds the items the rule finds.
     const space = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [t.made.own]))[0]!.id;
     const byRule = (spaces: string[]): Promise<string[][]> =>
@@ -106,7 +106,7 @@ describe('kept item facts', () => {
       Promise.all(READINESS.map(async (r) => (await find(t.ctx, ada, { readiness: [r], ...(spaces.length ? { workspaces: spaces } : {}), limit: 100 })).rows.map((x) => x.key).sort()));
     expect(await byFacts([])).toEqual(await byRule([]));
     expect(await byFacts([space])).toEqual(await byRule([space]));
-    expect((await byRule([space])).flat().length).toBeGreaterThan(8);
+    expect((await byRule([space])).flat().length).toBeGreaterThan(7);
   });
 
   test('a save sees its own change at once, before the pass, and an older result never replaces a newer one', async () => {

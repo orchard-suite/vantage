@@ -12,7 +12,7 @@
  * STKW-3 "Stock reads run on the cluster", STKW-4 "Stock writes run on
  * the cluster", STKW-5 "Remove the old function app", STKW-6 "Retire the
  * old queue", STKW-7 "Plan the reports service move" (work); STKW-8 "Move
- * the stock service to the cluster." (the order the session's hand-out
+ * the stock service to the cluster." (the order the session's handout
  * runs as, VAN-3172); and the record STK-6001 "Every service logs to the
  * shared workspace". Ada's step, "Ask the firewall vendor to allow the
  * cluster IP", is a card on STKW-6.
@@ -67,7 +67,7 @@ export default {
       },
       { item: queue, claim: true },
     );
-    await act(me, { item: queue, task: { steps: [{ title: 'Ask the firewall vendor to allow the cluster IP', needs: 'human', because: 'Only the vendor can change their own firewall.', body: 'Write to the vendor and ask for it.', blocks: 1, unseen: 'The vendor answers you by mail.' }] } });
+    await act(me, { item: queue, task: { steps: [{ title: 'Ask the firewall vendor to allow the cluster IP', needs: 'human', because: 'Only the vendor can change their own firewall.', body: 'Write to the vendor and ask for it.', blocks: 1, unseen: 'The vendor answers you by mail.', verify: 'Try what the step was for, and see it work.' }] } });
     // The session ended with the reads move's last line open.
     await endRun(hub.ctx, me.principal);
 

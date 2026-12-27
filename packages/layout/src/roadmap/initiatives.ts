@@ -124,46 +124,45 @@ export function partsOf(s: ScheduleStream, run: readonly ScheduleCard[]): { read
   return { done: s.shipped, total: s.shipped + Math.max(s.open, run.length) };
 }
 
-/** An order's title, cut to fit a written title: `Build <name>`, or up to the part it stops at. Every start that opens an order names it this way. */
-export const orderTitle = (name: string, upTo?: string): string => {
+/** What a start says, cut to fit a written title: `Build <name>`, or up to the part it stops at. Every start of an epic, whole or from the top, says it this way. */
+export const startTitle = (name: string, upTo?: string): string => {
   const t = upTo ? `Build ${name} up to ${upTo}` : `Build ${name}`;
   return t.length > WRITTEN_TITLE_MAX ? `${t.slice(0, WRITTEN_TITLE_MAX - 1).trimEnd()}…` : t;
 };
 
-/** The order a sheet would open: its kind, its title, and its items in the order they run. */
-export interface OrderAsk {
-  readonly orders: string;
+/** The start a sheet would make (VAN-3211): what the person says as they start it, and the items it starts, in the order they run. */
+export interface StartAsk {
   readonly title: string;
   readonly goals: readonly string[];
 }
 
-/** What ordering an initiative, or starting it from the top up to one part, would do (VAN-5063). */
-export interface OrderPlan {
+/** What starting an initiative whole, or from the top up to one part, would do (VAN-5063). */
+export interface StartPlan {
   readonly stream: ScheduleStream;
-  /** The part a start from the top runs up to; none orders the initiative whole. */
+  /** The part a start from the top runs up to; none starts the initiative whole. */
   readonly upTo?: ScheduleCard;
-  /** The open parts the order runs, in order. */
+  /** The open parts the start runs, in order. */
   readonly parts: readonly ScheduleCard[];
   /** Agent time, likely and late, one part after another. */
   readonly likely: number;
   readonly late: number;
   /** What those parts wait on outside the initiative. */
   readonly outside: readonly Crossing[];
-  /** Parts another order already holds, which stay on it. */
-  readonly held: readonly { readonly key: string; readonly order: string }[];
-  /** The order to open; none when it cannot open one, and `why` says so. */
-  readonly ask?: OrderAsk;
+  /** Parts already started, which go on as they are, by the key of the work that started them. */
+  readonly held: readonly { readonly key: string; readonly by: string }[];
+  /** The start to make; none when it cannot start, and `why` says so. */
+  readonly ask?: StartAsk;
   readonly why?: string;
 }
 
-/** Plans the order for an initiative, whole, or from its top up to `upTo`; none when the schedule has no such initiative. */
-export function orderPlan(d: ScheduleData, p: ScheduleProgram, stream: string, upTo?: string): OrderPlan | undefined {
+/** Plans the start of an initiative, whole, or from its top up to `upTo`; none when the schedule has no such initiative. */
+export function startPlan(d: ScheduleData, p: ScheduleProgram, stream: string, upTo?: string): StartPlan | undefined {
   const s = p.streams.find((x) => x.key === stream);
   if (!s) return undefined;
   const to = upTo ? p.cards[upTo] : undefined;
   const parts = to ? chainTo(p, to.key) : runOf(p, stream);
-  const holder = new Map(p.lanes.flatMap((l) => (l.kind === 'order' && l.key ? l.cards.map((k) => [k, l.key!] as const) : [])));
-  const held = parts.flatMap((c) => (holder.has(c.key) && holder.get(c.key) !== s.order?.key ? [{ key: c.key, order: holder.get(c.key)! }] : []));
+  const holder = new Map(p.lanes.flatMap((l) => (l.kind === 'started' && l.key ? l.cards.map((k) => [k, l.key!] as const) : [])));
+  const held = parts.flatMap((c) => (holder.has(c.key) && holder.get(c.key) !== s.startedBy?.key ? [{ key: c.key, by: holder.get(c.key)! }] : []));
   const mine = new Set(parts.map((c) => c.key));
   const outside = waitsOutside(d, p, stream).filter((w) => mine.has(w.part));
   const { likely, late } = workLeft(parts);
@@ -171,15 +170,13 @@ export function orderPlan(d: ScheduleData, p: ScheduleProgram, stream: string, u
   const name = s.short ?? s.title;
   const why = !p.steer
     ? `You may not steer ${p.name}.`
-    : !p.orders
-      ? `${p.name} keeps no orders, so nothing can be ordered here.`
-      : s.order
-        ? `${s.order.key} (${s.order.title}) carries work of this epic. Each part starts when nothing it waits on is open, with a builder of its own.`
-        : !parts.length
-          ? 'Every part up to it is at work now.'
-          : undefined;
+    : s.startedBy
+      ? `${s.startedBy.key} (${s.startedBy.title}) started work of this epic. Each part starts when nothing it waits on is open, with a builder of its own.`
+      : !parts.length
+        ? 'Every part up to it is at work now.'
+        : undefined;
   if (why) return { ...base, why };
   const goals = to ? parts.filter((c) => !holder.has(c.key)).map((c) => c.key) : [stream];
-  if (!goals.length) return { ...base, why: 'Other orders already hold every part up to it.' };
-  return { ...base, ask: { orders: p.orders!, title: orderTitle(name, to?.key), goals } };
+  if (!goals.length) return { ...base, why: 'Every part up to it is started already.' };
+  return { ...base, ask: { title: startTitle(name, to?.key), goals } };
 }

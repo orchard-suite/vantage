@@ -3,8 +3,8 @@
  * for where it stands, one sentence, what is in its way as rows with the
  * root first, and every act the reader has, at most one of them the main
  * button. Every part that has a say (a question, an approval, a run that
- * stopped, its parent's ask, a proposal, what it was approved on, its
- * order, the run at work, what its start waits on, the moves its gate
+ * stopped, its parent's ask, a proposal, what it was approved on, the
+ * go that holds it, the run at work, what its start waits on, the moves its gate
  * opens) is folded here, once, into one state. The page draws what this
  * answers and decides nothing itself.
  *
@@ -237,9 +237,9 @@ export function oneCard(m: ItemFacts): OneCard {
       const answers = up.asks === 'answer its question';
       return { at: 'parent', pill: [answers ? 'Needs your answer' : 'Needs you', 'ask'], say: answers ? 'The item above it waits on your answer.' : `The item above it waits on you to ${up.asks}.`, rows: [{ id: `up:${up.key}`, dot: 'ask', key: up.key, html: link(up.url, up.title), says: up.question ? `“${up.question}”` : `${up.state.text}.`, open: { href: up.url, label: answers ? `Answer on ${up.key}` : `Open ${up.key}`, tone: 'primary' } }], note: answers ? 'This item goes on once that is answered.' : 'This item goes on once that is done.', bar: [], ends: byClass };
     }
-    // 5. An order's items wait on steps that are the reader's, on other items.
+    // 5. Started work waits on steps that are the reader's, on other items.
     const steps = m.state.steps;
-    if (steps?.length) return { at: 'order-steps', pill: ['Needs you', 'ask'], say: `It waits on you for ${steps.length === 1 ? 'one step' : `${num(steps.length).toLowerCase()} steps. Start at the top`}.`, rows: steps.map((x, i) => ({ id: `s:${x.key}`, dot: 'ask' as const, key: x.key, html: link(x.url, x.title), open: { href: x.url, label: `Open ${x.key}`, tone: i ? ('plain' as const) : ('primary' as const) } })), bar: [], ends: byClass };
+    if (steps?.length) return { at: 'go-steps', pill: ['Needs you', 'ask'], say: `It waits on you for ${steps.length === 1 ? 'one step' : `${num(steps.length).toLowerCase()} steps. Start at the top`}.`, rows: steps.map((x, i) => ({ id: `s:${x.key}`, dot: 'ask' as const, key: x.key, html: link(x.url, x.title), open: { href: x.url, label: `Open ${x.key}`, tone: i ? ('plain' as const) : ('primary' as const) } })), bar: [], ends: byClass };
     // 6. An open proposal: its owner answers on its changes.
     if (m.proposal?.open) return { at: 'proposal', pill: ['Needs your answer', 'ask'], say: m.proposal.ask, ...(m.proposal.reason ? { html2: m.proposal.reason.html } : {}), embed: 'proposal', note: m.proposal.cards.length > 1 ? 'Untick one to accept only some.' : undefined, bar: [{ kind: 'accept' }, ...moves.filter((o) => !o.done || o.way !== 'on').map((o) => mv(o, 'plain'))], ends: 'none' };
     // 7. What it was approved on changed (VAN-3111).
@@ -249,8 +249,8 @@ export function oneCard(m: ItemFacts): OneCard {
       const reshape = moves.find((o) => o.way === 'back' && o.to === 'shaping') ?? backMv;
       return { at: 'stale', pill: ['Stopped', 'stop'], say: 'Out of date. Something it was approved on changed.', say2: `No agent picks it up until ${m.author ? 'you say it still holds, or send' : 'its owner says it still holds, or sends'} it back to be shaped.`, rows: rest ? [...rows, { id: 'm:more', dot: 'plain', html: `${rest} more changed` }] : rows, bar: m.author ? [{ kind: 'holds' }, mv(reshape, 'plain', 'Send it back to be shaped')] : [{ kind: 'watch' }], ends: byClass };
     }
-    // 8. Nothing can start the order that holds it.
-    if (m.order?.stuck && !working) return { at: 'order-stuck', pill: ['Stopped', 'stop'], say: m.order.self ? 'Nothing can start this order.' : 'Nothing can start its order.', say2: m.order.stuck.why, fixes: m.order.stuck.fixes, bar: [m.order.self ? undefined : { kind: 'link', href: m.order.url, label: 'Open the order', tone: 'primary' }, elsewhere], ends: byClass };
+    // 8. Nothing can start the go that holds it.
+    if (m.go?.stuck && !working) return { at: 'go-stuck', pill: ['Stopped', 'stop'], say: m.go.above ? `Nothing can start ${m.go.above.key}, the work it was started with.` : 'It was started, and nothing can start it.', say2: m.go.stuck.why, fixes: m.go.stuck.fixes, bar: [m.go.above ? { kind: 'link', href: m.go.above.url, label: `Open ${m.go.above.key}`, tone: 'primary' } : undefined, elsewhere], ends: byClass };
     // 9. Sprout, working it for the reader, stopped to ask them in its conversation.
     if (mine?.state === 'waiting') return { at: 'sprout-asks', pill: ['Needs your answer', 'ask'], say: 'Sprout stopped to ask you something.', say2: 'It goes on when you answer in the conversation.', bar: [talk('primary')], ends: m.author ? 'done' : 'none' };
     // 9b. A run works it now, or a part of it.
@@ -275,8 +275,8 @@ export function oneCard(m: ItemFacts): OneCard {
     }
     // 10. Delivery failed on a stage's evidence and sent it back (VAN-3064).
     if (m.failed && open) return { at: 'release-failed', pill: ['Stopped', 'stop'], say: `It failed at ${m.failed.stage}, so it went back to ${m.state.text}.`, say2: `Failed at ${m.failed.stage}: ${m.failed.what.replace(/[.\s]+$/, '')}. It clears when a newer try at ${m.failed.stage} succeeds.`, bar: [m.failed.link ? { kind: 'link', href: m.failed.link, label: 'See what failed', tone: 'primary' } : undefined, talk('plain'), start('Start again', m.failed.link ? 'plain' : 'primary')], ends: byClass === 'both' ? 'done' : byClass };
-    // 11. An open order holds it: it starts by itself.
-    if (m.order && !m.order.self && open) return { at: 'in-line', pill: ['Building', 'work'], say: 'It is in line. It starts by itself when its turn comes.', html2: `In the order ${link(m.order.url, m.order.title)}. ${escapeHtml(m.order.says)}`, bar: [{ kind: 'link', href: m.order.url, label: 'Open the order', tone: 'plain' }, start('Start it now', 'ghost')], ends: byClass };
+    // 11. A go on an item above it holds it: it starts by itself.
+    if (m.go?.above && open) return { at: 'in-line', pill: ['Building', 'work'], say: 'It is in line. It starts by itself when its turn comes.', html2: `Started with ${link(m.go.above.url, `${m.go.above.key} (${m.go.above.title})`)}. ${escapeHtml(m.go.says)}`, bar: [{ kind: 'link', href: m.go.above.url, label: `Open ${m.go.above.key}`, tone: 'plain' }, start('Start it now', 'ghost')], ends: byClass };
     // 12. What it waits on was set aside: it cannot be built as written.
     if (m.dropped?.length) return { at: 'blocked-dropped', pill: ['Blocked', 'stop'], say: 'What it waits on was set aside. It cannot be built as written.', rows: m.dropped.map((x) => ({ id: `x:${x.key}`, dot: 'plain' as const, key: x.key, html: link(x.url, x.title ?? x.key), says: `${cap(x.state)}${x.since ? ` ${on(x.since)}` : ''}.`, ...(x.url ? { open: { href: x.url, label: 'Open', tone: 'ghost' as const } } : {}) })), bar: [sprout('primary', 'Change its design'), mv(dropMv, 'plain')], ends: 'done' };
     // 13. It ended: shipped, done on a word, or dropped.
@@ -367,7 +367,7 @@ export function oneCard(m: ItemFacts): OneCard {
     if (offers && m.cls === 'not-started' && !m.task) {
       const frees = (m.links?.groups.find((g) => g.label === 'Frees')?.targets ?? []).filter((t) => t.state?.cls !== 'done' && t.state?.cls !== 'parked').length;
       const span = sb ? `About ${sb.span} of agent time.` : '';
-      const carries = m.run ? (m.run.order ? ` Start runs its ${plural(m.run.next.length + m.run.more, 'open part')}, each with a builder of its own.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : m.run.why ? ` ${m.run.why}` : '') : '';
+      const carries = m.run ? (m.run.whole ? ` Start runs its ${plural(m.run.next.length + m.run.more, 'open part')}, each with a builder of its own.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : m.run.why ? ` ${m.run.why}` : '') : '';
       const says = `${span}${carries}${frees ? ` Starting it frees ${plural(frees, 'other item')}.` : ''}`.trim();
       return { at: 'ready', pill: ['Ready', 'ready'], say: 'Ready to start. Nothing is in its way.', ...(sb?.handout ? { html2: sb.handout.html } : says ? { say2: says } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', 'primary'), elsewhere, sprout('ghost')], ends: byClass };
     }

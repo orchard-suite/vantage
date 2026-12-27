@@ -4,16 +4,16 @@
  * work that turn left running goes on. When the turn ends with neither, the
  * builder rests: the hub lets go of the item for it, as `rested`, with why
  * when its host said why. A builder its machine cut off by starting again
- * is let go of as `restarted`: the order starts it again, and never counts
+ * is let go of as `restarted`: its go starts it again, and never counts
  * that start against the item. So the item never says a builder works it when
  * none does, and whatever moves the item next moves at once:
  *
  * - its Done when is met: the item closed, and nothing is left to let go;
  * - it asked its person, or it waits on a thing the hub sees: the same
  *   conversation is woken once that ends (wake-hosted.ts);
- * - anything else is a stop: the order check starts it again in the same
+ * - anything else is a stop: the check of started work starts it again in the same
  *   conversation, told why and what is left, and after `TRIES` starts with
- *   nothing gained it asks the person (order-check.ts).
+ *   nothing gained it asks the person (go-check.ts).
  *
  * The next turn takes the item back (`claimStarted`).
  *
@@ -108,7 +108,7 @@ export async function rest(ctx: AppContext, conversationId: string, why?: string
         tx,
         `select e.type, e.data ->> 'how' as how from item_events e
           where e.item_id = $1 and e.type in ('claimed', 'released', 'run-ended')
-            and e.at > coalesce((select max(t.at) from item_events t join item_links l on l.item_id = t.item_id and l.rel = 'waits-on' and l.target = $1 where t.type = 'told' and t.data -> 'started' ? $1), (select created_at from sprout_conversations where id = $2))
+            and e.at > coalesce((select max(t.at) from item_events t where t.item_id = $1 and t.type = 'told' and t.data -> 'started' ? $1), (select created_at from sprout_conversations where id = $2))
           order by e.position desc limit 1`,
         [c.item_id, conversationId],
       );
@@ -124,7 +124,7 @@ export async function rest(ctx: AppContext, conversationId: string, why?: string
       if (s?.claim && runs.includes(s.claim.run)) await appendOn(tx, c.org_id, s.id, HUB, () => [release], (x) => `${x.key} is let go of: its builder's turn ended`, told);
     });
   }
-  // What it waited on may have ended while its turn still ran: it is woken here, before the order check reads a stop.
+  // What it waited on may have ended while its turn still ran: it is woken here, before the check of started work reads a stop.
   if (rested) await wakePass(ctx, c.org_id);
   await tellReworked(ctx, told);
   if (rested || others.length) await tellPerson(ctx.db, c.user_id);

@@ -48,8 +48,7 @@ import { showcasePath } from '../tracking/showcase-rules.ts';
 import { forecastOf, type ItemForecast } from './item-forecast.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
-import type { OrderLead } from './item-order.ts';
-import type { OrderPage } from './order-page.ts';
+import type { GoLead } from './item-go.ts';
 import { sideOf } from './item-side.ts';
 import { oneCard, type OneCard } from './item-acts.ts';
 import type { Sited } from '../catalog/features.ts';
@@ -146,7 +145,7 @@ export interface ItemModel {
   /** The day it was filed, as a person says it. */
   readonly filed: string;
   /** Where it stands and the moves open to the reader; for a task that is the reader's, what its Done does (VAN-3139). */
-  readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string; /** The move that leads, by where it goes, when it is not the first move on: Done on a step that is the reader's. */ readonly lead?: string; /** Where the reader's move is, when it is on other items: the steps an order's goals wait on. */ readonly steps?: readonly KeyRef[]; /** Whether the one fold names the reader as who moves next (ORC-4026). */ readonly yours: boolean; /** Where it stands and who works it, in a sentence a person reads at a glance. */ readonly says: string };
+  readonly state: { readonly text: string; readonly moves: readonly MoveModel[]; readonly ask?: string; /** The move that leads, by where it goes, when it is not the first move on: Done on a step that is the reader's. */ readonly lead?: string; /** Where the reader's move is, when it is on other items: the steps a started item waits on. */ readonly steps?: readonly KeyRef[]; /** Whether the one fold names the reader as who moves next (ORC-4026). */ readonly yours: boolean; /** Where it stands and who works it, in a sentence a person reads at a glance. */ readonly says: string };
   /** The day it came to the state it stands in, as a person says it. */
   readonly since: string;
   /** Who moved it to the state it stands in, when its history says. */
@@ -226,10 +225,8 @@ export interface ItemModel {
   readonly findProof?: string;
   /** Its run sheet, when it is an initiative with open parts (VAN-3181). */
   readonly run?: RunSheet;
-  /** The order it is, or the open order that holds it, which the page leads with (VANW-2145). */
-  readonly order?: OrderLead;
-  /** For an order: its own page, in place of a work item's (VAN-5049). */
-  readonly orderPage?: OrderPage;
+  /** The go that holds it, its own or one on an item above it, which the page leads with (VAN-3211). */
+  readonly go?: GoLead;
   readonly steps?: { readonly copies: number; readonly rows: readonly { readonly key: string; readonly href: string; readonly title: string; readonly words: string }[]; readonly hidden: number };
   readonly frontier?: { readonly groups: readonly { readonly title: string; readonly rows: readonly FrontRow[] }[]; readonly more?: More; readonly hidden: number };
   readonly question?: QuestionKind;
@@ -559,8 +556,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.findsProof ? { findProof: `/api/v1/day/proof?item=${encodeURIComponent(c.key)}` } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
     ...(m.run ? { run: m.run } : {}),
-    ...(m.order ? { order: m.order } : {}),
-    ...(m.orderPage ? { orderPage: m.orderPage } : {}),
+    ...(m.go ? { go: m.go } : {}),
     ...(m.steps?.copies
       ? { steps: { copies: m.steps.copies, rows: m.steps.rows.map((s) => ({ key: s.key, href: home(s.key), title: s.title, words: s.cycle ? `${s.runs} run${s.runs === 1 ? '' : 's'}, half within ${days(s.cycle.p50)}, most within ${days(s.cycle.p85)}` : 'no finished run yet' })), hidden: m.steps.hidden } }
       : {}),

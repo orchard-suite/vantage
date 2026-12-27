@@ -14,38 +14,33 @@ const free = shop.lanes[1]!;
 const { held: _held, ...open } = free;
 const unheld: ScheduleProgram = { ...shop, lanes: [order, open] };
 
-test('a drag along a lane writes the place and says when the card starts and which cards move later; a card at work stays on its lane', () => {
+test('a drag along a lane writes the place and says when the card starts and which cards move later; a card at work stays on its lane, and no card moves to another builder', () => {
   const d = dropCard(shop, 'SW-14', order, 0);
   expect(d).toMatchObject({ kind: 'place', key: 'SW-14', place: { before: 'SW-13' } });
   // Nothing goes ahead of the card at work: it lands next.
   expect(d.says).toContain('starts in 20 m, not 2 h 20 m');
   expect(d.says).toContain('SW-13 moves 45 m later');
-  const other: ScheduleProgram = { ...shop, lanes: [order, { ...order, id: 'order:SW-60', key: 'SW-60', title: 'Gift cards', cards: [] }] };
+  // Each started item takes a builder of its own: no card moves onto another builder's lane, a started one or a walk-in.
+  const other: ScheduleProgram = { ...shop, lanes: [order, { ...order, id: 'started:SW-60', key: 'SW-60', title: 'Gift cards', cards: [] }] };
   expect(dropCard(other, 'SW-12', other.lanes[1]!, 0).kind).toBe('refused');
-  expect(dropCard(other, 'SW-13', other.lanes[1]!, 0)).toMatchObject({ kind: 'goal', key: 'SW-13', from: 'SW-40', to: 'SW-60' });
+  expect(dropCard(other, 'SW-13', other.lanes[1]!, 0)).toMatchObject({ kind: 'refused', says: expect.stringContaining('takes a builder of its own') });
+  const walkIn: ScheduleProgram = { ...shop, lanes: [order, { ...order, id: 'run:w', kind: 'walk-in', key: 'SW-61', title: 'Walk-in: Fix the cart', cards: [] }] };
+  expect(dropCard(walkIn, 'SW-13', walkIn.lanes[1]!, 0).kind).toBe('refused');
 });
 
-test('a drop on a free slot opens an order only where the limit leaves room, and any lane with an order takes a card', () => {
+test('a drop on a free slot starts the item only where the limit leaves room, and a card already started is never started twice', () => {
   for (const d of [dropCard(shop, 'SW-13', free, 0), dropLine(shop, shop.tray[0]!, free)]) {
     expect(d).toMatchObject({ kind: 'refused' });
     expect(d.says).toContain('one chain until the audit lifts');
   }
-  const { stream: _stream, ...alone } = unheld.cards['SW-13']!;
-  const loose: ScheduleProgram = { ...unheld, cards: { ...unheld.cards, 'SW-13': alone } };
-  expect(dropCard(loose, 'SW-13', loose.lanes[1]!, 0)).toMatchObject({ kind: 'handout', orders: 'shop/orders', goals: ['SW-13'], from: 'SW-40', title: `Build ${shop.cards['SW-13']!.title}` });
-  // A part in the middle of an initiative never orders alone: it opens the start from the top (VAN-5063).
-  expect(dropCard(unheld, 'SW-51', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'handout', goals: ['SW-51'] });
+  // A card on a started lane is started already: a builder takes it as one frees up.
+  expect(dropCard(unheld, 'SW-13', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'refused', says: expect.stringContaining('started already') });
+  expect(dropCard(unheld, 'SW-51', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'go', goals: ['SW-51'] });
+  // A part in the middle of an initiative never starts alone: it opens the start from the top (VAN-5063).
   expect(dropCard(unheld, 'SW-52', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'start', key: 'SW-52', stream: 'SW-50' });
-  expect(dropCard(unheld, 'SW-13', unheld.lanes[1]!, 0)).toMatchObject({ kind: 'start', key: 'SW-13', stream: 'SW-40' });
   const line = dropLine(unheld, shop.tray[0]!, unheld.lanes[1]!);
-  expect(line).toMatchObject({ kind: 'handout', orders: 'shop/orders', goals: ['SW-50'], title: 'Build Search finds products' });
+  expect(line).toMatchObject({ kind: 'go', goals: ['SW-50'], title: 'Build Search finds products' });
   expect(line.says).toContain('SW-51 (Index the catalog)');
-  // A walk-in lane takes a card as a planned order does; a lane with no order to write to refuses it.
-  const walkIn: ScheduleProgram = { ...shop, lanes: [order, { ...order, id: 'run:w', kind: 'walk-in', key: 'SW-61', title: 'Walk-in: Fix the cart', cards: [] }] };
-  expect(dropCard(walkIn, 'SW-13', walkIn.lanes[1]!, 0)).toMatchObject({ kind: 'goal', key: 'SW-13', from: 'SW-40', to: 'SW-61' });
-  const { key: _key, ...unfiled } = order;
-  const none: ScheduleProgram = { ...shop, lanes: [order, { ...unfiled, id: 'run:x', kind: 'walk-in', title: 'Fix the cart', cards: [] }] };
-  expect(dropCard(none, 'SW-13', none.lanes[1]!, 0)).toMatchObject({ kind: 'refused' });
 });
 
 test('a click hands a line out once and never opens its item, and a drop on a Ranked row writes the place', async () => {

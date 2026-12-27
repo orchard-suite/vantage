@@ -28,7 +28,6 @@ import { GoalSection } from './item-goal.tsx';
 import { Timeline } from './item-timeline.tsx';
 import { ParentLine } from './item-lead.tsx';
 import { NoBody } from './item-write-body.tsx';
-import { OrderCase } from './order-case.tsx';
 import { Rail } from './item-rail.tsx';
 
 /** Under its title: its key, its work type, who filed it and when, how its type flows, and where it sits in the plan. */
@@ -77,11 +76,6 @@ function Lead({ m }: { readonly m: ItemModel }) {
 
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {
-  // An order is not a work item: it has a page of its own (VAN-5049).
-  return m.orderPage ? <OrderCase m={m} p={m.orderPage} /> : <WorkCase m={m} />;
-}
-
-function WorkCase({ m }: { readonly m: ItemModel }) {
   const title = useTitle(m);
   const runs = m.agents?.runs;
   const work = m.body?.kind === 'work' ? m.body : undefined;

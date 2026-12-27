@@ -15,7 +15,7 @@ import { AgentFace, Nobody, PersonFace, PersonLine, Ring } from '../kit/marks.ts
 import { HoldersFact, OwnerFact } from './item-assign.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
 import { Delegation } from './item-runs.tsx';
-import { Fact } from './item-lead.tsx';
+import { Fact, GoFact } from './item-lead.tsx';
 import { Fold } from './item-fold.tsx';
 import { Question } from './item-sections.tsx';
 import { FeatureFact } from './item-feature.tsx';
@@ -308,6 +308,7 @@ export function Rail({ m }: { readonly m: ItemModel }) {
       <dl className="ic-facts">
         <OwnerFact m={m} />
         <HoldersFact m={m} />
+        {m.go ? <GoFact g={m.go} /> : null}
         {ended ? null : planned}
         {size ? <ChoiceFact item={m.key} c={size} /> : <Fact label="Size">{m.size ?? <span className="none">Not sized</span>}</Fact>}
         <TagsFact m={m} />

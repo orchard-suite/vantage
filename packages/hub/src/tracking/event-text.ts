@@ -162,7 +162,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       if (picked === STEP_FOUND) return `found a step done${d.text ? `: ${line(d.text)}` : ''}`;
       // Values are what the asker writes where they belong (ORC-2007 point 3), so they read whole.
       const values = d.values && Object.keys(d.values).length ? ` Values: ${Object.entries(d.values).map(([k, v]) => `${k}: ${v.replace(/\n/g, '; ')}`).join('. ')}.` : '';
-      return `answered${picked !== undefined ? `: ${line(picked)}` : ''}${d.text ? `${picked !== undefined ? '.' : ':'} ${line(d.text)}` : ''}${values && picked !== undefined && !d.text ? '.' : ''}${values}`;
+      return `answered${picked !== undefined ? `: ${line(picked)}` : ''}${d.text ? `${picked !== undefined ? '.' : ':'} ${line(d.text)}` : ''}${values && picked !== undefined && !d.text ? '.' : ''}${values}${d.verify ? `${/[.!?]$/.test(d.text ?? '') ? '' : '.'} The press is no proof: run this now, and meet the line with what it shows: ${line(d.verify)}` : ''}`;
     }
     case 'withdrawn':
       return `withdrew its question: ${line(d.note)}`;
@@ -187,7 +187,13 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `took it off its person's Inbox (${d.rule}): ${line(d.note)}`;
     case 'told':
       if (d.again) return line(d.news);
-      return d.quiet ? `carried the order: ${line(d.news)}` : `told the conversation that wrote it: ${line(d.news)}`;
+      return d.quiet ? `carried it: ${line(d.news)}` : `told the conversation that started it: ${line(d.news)}`;
+    case 'go':
+      return `started it${d.plan ? ' as part of its plan' : d.walkIn ? ' as a walk-in' : ''}${d.past ? ', past what it waits on' : ''}${d.words ? `: ${line(d.words)}` : ''}`;
+    case 'go-off':
+      return `stopped carrying it: ${line(d.note)}`;
+    case 'go-kept':
+      return d.paused ? 'paused it' : d.held ? `held its start: ${line(d.held)}` : d.move ? `made it the move of ${d.move === 'machine' ? 'its machine' : d.move === 'proof' ? 'its proof' : d.move === 'held' ? 'a limit' : d.move === 'run' ? 'a run' : 'its person'}` : 'kept where it stands';
     case 'woke':
       if (d.words) return `sent the run that left it back to work${d.seat?.machine ? ` on ${d.seat.machine}` : ''}, and held it for that run until ${clockOf(d.until)}`;
       return `woke the session that waited on it${d.seat?.machine ? ` on ${d.seat.machine}` : ''}, and held it for that session to resume until ${clockOf(d.until)}`;

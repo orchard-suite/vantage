@@ -6,7 +6,8 @@ import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
 import { listsFor } from './projects.ts';
 import { beat } from './liveness.ts';
-import { link, move, put } from './write.ts';
+import { move, put } from './write.ts';
+import { startItem } from './start.ts';
 import { claim } from './work.ts';
 import { planProgram, type PlanItem, type PlanRun } from './schedule-plan.ts';
 import { builderCount, runOf, type ScheduleData, type Starting } from '@vantage/layout';
@@ -35,15 +36,15 @@ const run = (id: string, over: Partial<PlanRun> = {}): PlanRun => ({ id, name: `
 const program = { id: 'shop', name: 'Shop', open: 6, steer: true };
 
 describe('the plan of one program', () => {
-  test("a builder's lane runs its order in the program's order, from the card it works now", () => {
+  test("a builder's lane runs what it was handed in the program's order, from the card it works now", () => {
     const items = [
       item('SW-1', 0, { title: 'Outcome' }),
       item('SW-2', 1, { parentId: 'sw-1', claimRun: 'r1', claimedAt: ago(20), class: 'in-progress' }),
       item('SW-3', 2, { parentId: 'sw-1', waits: ['SW-2'] }),
       item('SW-4', 3, { title: 'Another', time: { likely: 30, late: 45, from: 'clock' } }),
     ];
-    const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-2', handout: ['SW-1'], handoutName: 'The epic' })], orders: [], done: [], now: NOW });
-    expect(p.lanes.map((l) => [l.kind, l.title, l.cards])).toEqual([['order', 'The epic', ['SW-2', 'SW-3']], ['free', 'Free slot', []]]);
+    const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-2', handout: ['SW-1'], handoutName: 'The epic' })], groups: [], done: [], now: NOW });
+    expect(p.lanes.map((l) => [l.kind, l.title, l.cards])).toEqual([['started', 'The epic', ['SW-2', 'SW-3']], ['free', 'Free slot', []]]);
     // Its card at work took 20 of its likely 60 minutes; the next starts when it likely ends.
     expect([p.cards['SW-2']!.start, p.cards['SW-2']!.end, p.cards['SW-3']!.start]).toEqual([0, 40, 40]);
     expect(p.lanes[0]!.likely).toBe(100);
@@ -58,19 +59,19 @@ describe('the plan of one program', () => {
 
   test('a builder quiet over half an hour and past its size looks stuck', () => {
     const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(90), class: 'in-progress' })];
-    const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-1', heard: ago(45) })], orders: [], done: [], now: NOW });
+    const p = planProgram({ program, items, runs: [run('r1', { claimed: 'SW-1', heard: ago(45) })], groups: [], done: [], now: NOW });
     expect(p.cards['SW-1']!.live).toMatchObject({ quiet: 45, stuck: true });
   });
 
-  test('an order lane runs the goals in the order, and at its limit one free slot stands held', () => {
+  test('a lane of started work runs its goals by rank, and at its limit one free slot stands held', () => {
     const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(5), class: 'in-progress' }), item('SW-2', 1), item('SW-3', 2)];
-    const orders = [{ id: 'o1', key: 'SO-1', title: 'Ship the shop', url: '/w/shop/work/SO-1', goals: ['SW-3', 'SW-1'] }];
+    const groups = [{ id: 'o1', key: 'SW-3', title: 'Ship the shop', url: '/w/shop/work/SW-3', goals: ['SW-3', 'SW-1'] }];
     const runs = [run('r1', { claimed: 'SW-1' })];
     const done = [{ key: 'SW-9', title: 'Cart', url: '/w/shop/work/SW-9', release: 'v1.2.0', run: 'r0' }, { key: 'SW-8', title: 'Other', release: 'v1.1.0' }];
-    const p = planProgram({ program: { ...program, cap: 1, why: 'one chain until SHOP-0011 lifts' }, items, runs, orders, done, now: NOW });
-    // The claimed goal first, then the rest of the order's goals by rank.
+    const p = planProgram({ program: { ...program, cap: 1, why: 'one chain until SHOP-0011 lifts' }, items, runs, groups, done, now: NOW });
+    // The claimed goal first, then the rest of the started goals by rank.
     expect(p.lanes.map((l) => [l.kind, l.key, l.cards, l.held])).toEqual([
-      ['order', 'SO-1', ['SW-1', 'SW-3'], undefined],
+      ['started', 'SW-3', ['SW-1', 'SW-3'], undefined],
       ['free', undefined, [], 'One chain until SHOP-0011 lifts.'],
     ]);
     // What a builder that finished shipped folds into the program's own list.
@@ -79,9 +80,9 @@ describe('the plan of one program', () => {
 
   test('a walk-in lane counts against the walk-in limit, never the cap', () => {
     const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(5), class: 'in-progress' }), item('SW-2', 1)];
-    const orders = [{ id: 'o1', key: 'SO-1', title: 'Walk-in: Item SW-1', url: '/w/shop/work/SO-1', goals: ['SW-1'], walkIn: true as const }];
-    const p = planProgram({ program: { ...program, cap: 1, walkins: 1 }, items, runs: [run('r1', { claimed: 'SW-1' })], orders, done: [], now: NOW });
-    expect(p.lanes.map((l) => [l.kind, l.key, l.held])).toEqual([['walk-in', 'SO-1', undefined], ['free', undefined, undefined]]);
+    const groups = [{ id: 'o1', key: 'SW-1', title: 'Item SW-1', url: '/w/shop/work/SW-1', goals: ['SW-1'], walkIn: true as const }];
+    const p = planProgram({ program: { ...program, cap: 1, walkins: 1 }, items, runs: [run('r1', { claimed: 'SW-1' })], groups, done: [], now: NOW });
+    expect(p.lanes.map((l) => [l.kind, l.key, l.held])).toEqual([['walk-in', 'SW-1', undefined], ['free', undefined, undefined]]);
     expect(p.walkins).toBe(1);
   });
 
@@ -90,7 +91,7 @@ describe('the plan of one program', () => {
     const done = ['a', 'b', 'c', 'd', 'e'].map((r, n) => ({ key: `SW-${10 + n}`, title: `Shipped ${n}`, run: r }));
     // A builder on handed-out work counts against the limit; a walk-in would not.
     const runs = [run('r1', { claimed: 'SW-1', handout: ['SW-1'] })];
-    const free = (cap?: number): string[] => planProgram({ program: { ...program, ...(cap === undefined ? {} : { cap }) }, items, runs, orders: [], done, now: NOW }).lanes.filter((l) => l.kind === 'free').map((l) => l.id);
+    const free = (cap?: number): string[] => planProgram({ program: { ...program, ...(cap === undefined ? {} : { cap }) }, items, runs, groups: [], done, now: NOW }).lanes.filter((l) => l.kind === 'free').map((l) => l.id);
     // Five builders finished today; with no limit, one slot starts another builder.
     expect(free()).toEqual(['slot:0']);
     // A limit of three with one at work leaves two.
@@ -100,16 +101,16 @@ describe('the plan of one program', () => {
   test('a builder on its way holds a slot and a lane of its own', () => {
     const items = [item('SW-1', 0, { claimRun: 'r1', claimedAt: ago(5), class: 'in-progress' }), item('SW-2', 1), item('SW-3', 2)];
     const base = { program: { ...program, cap: 3 }, runs: [run('r1', { claimed: 'SW-1', handout: ['SW-1'] })], done: [], now: NOW };
-    const before = planProgram({ ...base, items, orders: [] });
+    const before = planProgram({ ...base, items, groups: [] });
     const starting: Starting = { step: 'opening', on: 'laptop-1' };
-    const orders = [{ id: 'o1', key: 'SO-1', title: 'Item SW-2', url: '/w/shop/work/SO-1', goals: ['SW-2'] }];
-    const after = planProgram({ ...base, items: items.map((i) => (i.key === 'SW-2' ? { ...i, starting, startedIn: 'o1' } : i)), orders });
+    const groups = [{ id: 'o1', key: 'SW-2', title: 'Item SW-2', url: '/w/shop/work/SW-2', goals: ['SW-2'] }];
+    const after = planProgram({ ...base, items: items.map((i) => (i.key === 'SW-2' ? { ...i, starting, startedIn: 'o1' } : i)), groups });
     const drawn = (p: typeof before): unknown => [p.lanes.map((l) => [l.id, l.kind, l.cards, l.starting?.on]), p.cards['SW-2']!.starting, p.cards['SW-2']!.lane, builderCount({ programs: [p] } as unknown as ScheduleData).working, p.folded];
-    expect(drawn(after)).toEqual([[['run:r1', 'order', ['SW-1'], undefined], ['start:SW-2', 'order', ['SW-2'], 'laptop-1'], ['slot:0', 'free', [], undefined]], starting, 'start:SW-2', 2, false]);
+    expect(drawn(after)).toEqual([[['run:r1', 'started', ['SW-1'], undefined], ['start:SW-2', 'started', ['SW-2'], 'laptop-1'], ['slot:0', 'free', [], undefined]], starting, 'start:SW-2', 2, false]);
   });
 
   test('a program with no builder folds, and its slots up to its cap stand free', () => {
-    const p = planProgram({ program: { ...program, cap: 2 }, items: [item('SW-1', 0), item('SW-2', 1, { waits: ['SW-1'] })], runs: [], orders: [], done: [], now: NOW });
+    const p = planProgram({ program: { ...program, cap: 2 }, items: [item('SW-1', 0), item('SW-2', 1, { waits: ['SW-1'] })], runs: [], groups: [], done: [], now: NOW });
     expect(p.folded).toBe(true);
     expect(p.lanes.map((l) => [l.kind, l.held])).toEqual([['free', undefined], ['free', undefined]]);
     // With none at work, the order runs one after another.
@@ -123,7 +124,7 @@ views: []
 `;
 
 describe('the schedule a reader opens', () => {
-  test("a space's schedule names its builder, its order's goals, the tray, and what waits on the reader", async () => {
+  test("a space's schedule names its builder, its started goals, the tray, and what waits on the reader", async () => {
     const t = await bare();
     const ada = await t.bearer('ada');
     const p = ada.principal;
@@ -145,19 +146,18 @@ describe('the schedule a reader opens', () => {
     await move(t.ctx, p, a0, { to: 'reported', note: 'It loads.' }, 'm0');
     const search = await plan('Search');
     const b1 = await plan('Search by name', search);
-    const { key: order } = await put(t.ctx, session, { kind: `${own.slug}/orders`, title: 'Ship the cart' }, 'o1');
-    for (const g of [a1, a2]) await link(t.ctx, session, order, { rel: 'waits-on', target: g }, `l-${g}`);
+    await startItem(t.ctx, session, cart, true, 's1', 'Ship the cart');
     await claim(t.ctx, session, a1, undefined, 'c1');
 
     const res = await t.json(`/api/v1/schedule?space=${ws.slug}&mode=everything`, { headers: ada.headers });
     expect(res.status).toBe(200);
     const s = res.body as unknown as ScheduleData;
     const shop = s.programs.find((x) => x.id === 'shop')!;
-    expect(shop.lanes.map((l) => [l.kind, l.key, l.cards])).toEqual([['order', order, [a1, a2]], ['free', undefined, []]]);
+    expect(shop.lanes.map((l) => [l.kind, l.key, l.cards])).toEqual([['started', a1, [a1, a2]], ['free', undefined, []]]);
     expect(shop.tray.map((l) => [l.key, l.first?.key])).toEqual([[search, b1]]);
     expect(shop.order).toEqual([a1, a2, b1]);
-    // Each epic names what it shipped, with the day, and the order that carries it (VAN-3180).
-    expect(shop.streams.map((x) => [x.key, x.open, x.shipped, x.recent.map((r) => r.key), x.order?.key])).toEqual([[cart, 2, 1, [a0], order], [search, 1, 0, [], undefined]]);
+    // Each epic names what it shipped, with the day, and the started work that carries it (VAN-3180).
+    expect(shop.streams.map((x) => [x.key, x.open, x.shipped, x.recent.map((r) => r.key), x.startedBy?.key])).toEqual([[cart, 2, 1, [a0], a1], [search, 1, 0, [], undefined]]);
     expect(Date.parse(shop.streams[0]!.recent[0]!.at)).toBeGreaterThan(0);
     expect(shop.cards[a1]!.live?.stuck).toBe(false);
     // Nothing measured yet: every size is drawn at 45 minutes.

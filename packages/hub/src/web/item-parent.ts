@@ -8,9 +8,8 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem, type Found } from '../tracking/access.ts';
-import { standsOf } from '../tracking/order-stands.ts';
+import { standsOf } from '../tracking/go-stands.ts';
 import { itemTurn } from '../tracking/item-turn.ts';
-import { isOrder, orderMoveOf } from '../tracking/order.ts';
 import { relatedOf } from '../tracking/related.ts';
 import { plainText } from '../decisions/lead.ts';
 
@@ -42,8 +41,7 @@ export async function parentTurn(ctx: AppContext, p: Principal, key: string): Pr
   if (!f) return undefined;
   const [{ turn }, related] = await Promise.all([itemTurn(ctx, f.item, f.kind.definition), relatedOf(ctx, p, f, 0)]);
   const who = turn?.person?.who;
-  // An order's move is on the items it waits on, never on the order: a part of one keeps its own move.
-  const asks = f.item.class !== 'done' && !isOrder(f.kind.definition) && turn && who?.kind === 'user' && who.id === p.userId ? parentAsk(f.item.class, turn.text) : undefined;
+  const asks = f.item.class !== 'done' && turn && who?.kind === 'user' && who.id === p.userId ? parentAsk(f.item.class, turn.text) : undefined;
   const text = asks ? f.item.questions.find((q) => q.to.some((o) => o.kind === 'user' && o.id === p.userId))?.text ?? f.item.questions[0]?.text : undefined;
   // A question leads with its ask in bold, then what it does and its risk; the card quotes the ask.
   const question = text ? plainText(text.split(/\n\s*\n/)[0] ?? text) : undefined;
@@ -51,15 +49,14 @@ export async function parentTurn(ctx: AppContext, p: Principal, key: string): Pr
 }
 
 /**
- * For an open order whose move is its person's: each item its items wait
- * on that the reader moves next, so the order's page sends them to the
- * step and never only says it waits. Only items the reader may read.
+ * For a started item whose move is its person's: each item it waits on
+ * that the reader moves next, so its page sends them to the step and
+ * never only says it waits. Only items the reader may read.
  */
-export async function orderSteps(ctx: AppContext, p: Principal, f: Found): Promise<{ readonly key: string; readonly title: string; readonly url: string }[] | undefined> {
-  if (!isOrder(f.kind.definition) || orderMoveOf(f.item) !== 'person') return undefined;
-  const goals = f.item.links.filter((l) => l.rel === 'waits-on' && !l.target.includes(':')).map((l) => l.target);
-  const mine = [...(await standsOf(ctx, f.item.orgId, p.userId, goals)).values()].flat().filter((s) => s.mine);
+export async function goSteps(ctx: AppContext, p: Principal, f: Found): Promise<{ readonly key: string; readonly title: string; readonly url: string }[] | undefined> {
+  if (f.item.go?.move !== 'person' || f.item.class === 'done' || f.item.class === 'parked') return undefined;
+  const mine = (await standsOf(ctx, f.item.orgId, p.userId, [f.item.id])).get(f.item.id)?.filter((s) => s.mine && s.key !== f.item.key) ?? [];
   const out = new Map<string, { key: string; title: string; url: string }>();
   for (const s of mine) if (!out.has(s.key) && (await findItem(ctx, p, s.key).catch(() => undefined))) out.set(s.key, { key: s.key, title: s.title, url: s.url });
-  return [...out.values()];
+  return out.size ? [...out.values()] : undefined;
 }

@@ -44,6 +44,8 @@ export interface Wake {
   readonly userId: string;
   readonly seat: Seat | undefined;
   readonly until: string;
+  /** The words the session hears, for news of work it started (VAN-5041 point 14): no item holds them, so the wake does. */
+  readonly message?: string;
 }
 
 /**
@@ -63,13 +65,31 @@ export async function folds(db: Db, w: Pick<Wake, 'orgId' | 'itemId' | 'run'>): 
   return !!row && (await wakeHolds(db, w.orgId, w.run, row.until.toISOString()));
 }
 
+/**
+ * News for a session that started work folds into its last wake that
+ * still holds with no turn run since: one not picked up yet takes the new
+ * words, and one that landed has its turn read the hub. Answers whether it
+ * folded.
+ */
+export async function foldNews(db: Db, w: Pick<Wake, 'orgId' | 'run'> & { readonly message: string }): Promise<boolean> {
+  const row = await maybe<{ id: string; until: Date; picked: boolean }>(
+    db,
+    `select id, until, picked_at is not null as picked from wake_outcomes where org_id = $1 and run = $2 and message is not null and turn_at is null and (outcome is null or outcome = 'landed')
+      order by woke_at desc limit 1`,
+    [w.orgId, w.run],
+  );
+  if (!row || !(await wakeHolds(db, w.orgId, w.run, row.until.toISOString()))) return false;
+  if (!row.picked) await db.query('update wake_outcomes set message = $3 where org_id = $1 and id = $2', [w.orgId, row.id, w.message]);
+  return true;
+}
+
 /** Keeps a wake as it is made: failed at once when its machine has no listener. */
 export async function noteWake(db: Db, w: Wake): Promise<void> {
   const why = await unwakeable(db, w.orgId, w.userId, w.seat);
   await db.query(
-    `insert into wake_outcomes (org_id, id, item_id, item_key, run, user_id, machine, app, target, until, outcome, reason, outcome_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, case when $11::text is null then null else now() end) on conflict do nothing`,
-    [w.orgId, wakeId({ item: w.key, run: w.run, until: w.until }), w.itemId, w.key, w.run, w.userId, w.seat?.machine ?? null, w.seat?.app ?? null, targetOf(w.seat) ?? null, w.until, why ? 'no-listener' : null, why ?? null],
+    `insert into wake_outcomes (org_id, id, item_id, item_key, run, user_id, machine, app, target, until, outcome, reason, outcome_at, message)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, case when $11::text is null then null else now() end, $13) on conflict do nothing`,
+    [w.orgId, wakeId({ item: w.key, run: w.run, until: w.until }), w.itemId, w.key, w.run, w.userId, w.seat?.machine ?? null, w.seat?.app ?? null, targetOf(w.seat) ?? null, w.until, why ? 'no-listener' : null, why ?? null, w.message ?? null],
   );
 }
 

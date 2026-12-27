@@ -1221,7 +1221,7 @@ export interface IndexTarget {
   own buttons or all at once; the count stays the items'
   (`desk/stack.ts`). What the person may start, and what they own that
   someone else moves next, is work, not an ask, and lives in
-  Orchestrate's List. An order, a request, a follow-up, a question, and
+  Orchestrate's List. Started work, a request, a follow-up, a question, and
   an approval are rows, never parts of their own. Its tabs are Needs you,
   Upkeep, Updates, and Snoozed, each with its count; an admin also has
   Admin.
@@ -1472,7 +1472,10 @@ export interface IndexTarget {
   back to, when an event or a save says the thing changed, and on a
   clock as the net, and ends a step it finds done, so nobody is asked whether
   they did what a machine can see; only a step the hub cannot see has
-  I did it, and a note if they like, and every step has Not needed. They sit
+  I did it, and a note if they like. That press ends the step and proves
+  nothing: the step names what the agent runs after it (`verify`), and
+  the line is met by what that shows. A step that asks its person to
+  test, compare, or judge work is refused, and every step has Not needed. They sit
   beside their own tasks, each ended with Done; Decide: proposed
   records and conflicts they rule on; Upkeep: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is
@@ -1954,7 +1957,7 @@ export interface IndexTarget {
     an agent's own budget stops it: the queue gives no work, a claim is
     refused, and a routine holds back. Both are fuses on every builder
     (VAN-3200): read live from each run's own spend reports, they hold
-    every order start once tripped, tell each builder at work once, and
+    every start once tripped, tell each builder at work once, and
     tell its person in one line with where the cap is raised.
     `/admin/spend` and `/admin/revisions` open Money.
     Money's Jobs tab (`/admin/money?tab=jobs`) reads the same job runs
@@ -2637,9 +2640,9 @@ export interface IndexTarget {
   Sprout follows the chief of staff skill that ships with the hub, the
   plugin's own `orchestrate` skill, one text for both (VAN-5049 point
   19): it starts from the person's Desk and journal, serves every program
-  they run, writes an order of the goals they name and opens a worker on
-  the first, speaks when the hub wakes it on one of an order's four
-  events, and writes news as a note to the run that holds an item. Its title is the
+  they run, starts each item they name on their word, with their words
+  kept on its go, and opens a worker where the hub cannot, speaks when
+  the hub wakes it on one of the four events of the work they started, and writes news as a note to the run that holds an item. Its title is the
   day's ("Chief of staff, Wednesday, December 9"); the list holds today's
   above every section, an earlier day's among the rest, marked, and search
   finds it. One-off conversations stay, and any of them opens in the dock.
@@ -4113,7 +4116,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   otherwise work out as it loads (VAN-3123 point 1): the items above it,
   at every level and through every parent, the scope it falls under (its
   own, else its space's, else its sister space's) and its space's
-  program, whether an open order holds it or an item above it, where it
+  program, whether an open go holds it or an item above it, where it
   stands for a person who wants to start work, and when one of those
   next changes with the clock. One rule works them out, the same rules a
   page reads, and one read model keeps them, in the feed's order: it is
@@ -4394,10 +4397,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   people the move names as its next turn and is never an orphan. One
   fold turns the next turn into who moves next (ORC-4026): a run, a
   person's machine, a person, or a queue (the hub, the owner's agents, a
-  team), with the time it took the item. The card, an order's move, the
+  team), with the time it took the item. The card, a started item's move, the
   Desk's other end, and the catalog row read it; nobody is a fault
   (orphan, unowned), counted by space on the catalog's workspace row,
-  and the check that carries orders gives it an owner by rule (its
+  and the check that carries started work gives it an owner by rule (its
   scope's steward, then the person who asked for it, then its space's
   owner) or, when no rule names one, picks one of the space's people
   itself and asks nobody, in the same pass (VAN-3186), except on an item a
@@ -4718,12 +4721,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person (VAN-2020) and files, promotes, and splits when they tell it to
   (VAN-3201). An agent working by itself makes none: the store refuses
   an agent's `created` event, the one place an item is made, when its
-  run holds an order or names a background kind (a delegation or a
+  run holds a `handout` or names a background kind (a delegation or a
   job), so its split, promote, and plan parts are refused too and
   it writes a note on the item it serves or one proposal. The hub cannot
   read a conversation, so "when the person tells it to" is the agent's
   rule. Any agent still writes what is not work: a request, a proposal,
-  an order, an insight, a goal, an entry on the agent watchlist, and a
+  an insight, a goal, an entry on the agent watchlist, and a
   task on its own person's to-do; and it stamps a copy of a plan a
   person made.
 - **Plans.** A plan is a set of work a person chose, in the order they
@@ -4772,21 +4775,23 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   minutes (`jobs/plan-queue.ts`), and the look fires each install in
   the plan's space once for that set of work (`jobs/plan-look.ts`). The
   run reads the items and their epics' designs and writes the waits a
-  reader would see, each with a `why` on the link's event. The order
+  reader would see, each with a `why` on the link's event. The go
   check queues a second look when a running plan stops: every open item
   waits, none is at work, and nothing is asked. That run writes one
   proposal or one question, and starts nothing. A run working by itself
   never writes a wait a person took away, and never takes one away from
-  work an open order carries; a proposal that takes one away waits for
+  started work; a proposal that takes one away waits for
   its person (VAN-3200). Running a plan
-  opens one order that waits on it and carries its work builders take:
-  every piece that waits on nothing starts, first in the plan's order
+  gives each piece of its work builders take a go, as the person who
+  ran it, with the plan on it (`tracking/plan-run.ts`): every piece that
+  waits on nothing starts, first in the plan's order
   as places open under the builder limit; people's own
-  work in it is theirs. Work that joins a running plan joins its order,
-  which stays open while the plan runs. Stopping the plan stops the
-  order. A plan finishes by itself when its last open work ends or
+  work in it is theirs. Work that joins a running plan gets its go as it
+  joins, and work that leaves before a builder started it loses it.
+  Stopping the plan, or putting it away, takes the go from its work no
+  builder has started. A plan finishes by itself when its last open work ends or
   leaves and something in it shipped (`finishPlans` in
-  `tracking/plan-run.ts`, in the order pass), and its order with it. An
+  `tracking/plan-run.ts`, in the go pass). An
   end day that passes finishes nothing, and a close with open work is
   refused (409), so a plan never loses its work. Only a plan with a
   cadence (`weekly`, `every two weeks`, `monthly`) ends the day after
@@ -4818,27 +4823,27 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   in.
   A person's start wins (VAN-3211): starting an item (`start` on the
   put verb and the item tool) puts it first among the running plan's
-  work no builder holds, else in an order of its own. Its start answer
+  work no builder holds, with the plan's go, else with a go of its own. Its start answer
   names what to know first, each with its fixes (a wait outside the
   plan, another builder on the same parent, a plan that no longer
-  fits); the person starts past them, and the order keeps the start
+  fits); the person starts past them, and the go keeps the start
   under `past`. Only the two hard limits, builders at once and spend,
   hold a start, and then it waits first in line. Where a start stands
   until a run holds the item is worked out on read
   (`tracking/starting.ts`), never stored: opening on its machine, in
   line behind a limit at its place (the newest press first, kept as the
-  order's `held` label), asleep with its machine, or failed with why.
+  go's `held`), asleep with its machine, or failed with why.
   The start answer carries it as `starting`, so a page draws it the
   moment the press is saved. A start whose builder could not open is
-  marked on its order and waits for a person's Start; no pass starts it
+  marked in the item's history and waits for a person's Start; no pass starts it
   again. An agent working by
   itself never starts past a warning. A Stop before the builder came
-  ends its conversation, so nothing takes the item up later. A person's abort pauses the item
-  in every open order carrying it (`paused`) until they start it.
+  ends its conversation, so nothing takes the item up later. A person's abort pauses the item's
+  go (`paused`) until they start it.
   A person's abort of a running plan is its Stop: every open item of it
-  pauses in each open order carrying it, each run on one is aborted with
+  that has a go pauses, each run on one is aborted with
   its work so far kept, and the plan stays running with nobody on it; a
-  start of the plan is Start again, which takes every pause away. A
+  start of the plan is Start again, which gives each open item a fresh go. A
   Swap is a Stop of one plan and a run of a draft, in one batch. Only a
   person stops or starts a plan again; an agent working by itself is
   refused (403).
@@ -4879,25 +4884,43 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Orchestrate zoomed to a running plan draws its console: its day, what
   shipped, its fit, each builder the limit counts, and its work in
   order, each row with its stage, who has it, and one act.
-- **Orders.** What a person asks to have done is an order (VAN-5049):
-  an item of the shipped base `order`, in a space's Orders list. Only the
-  hub and agents file orders, so a personal or team space gets its Orders
-  list with its first order (a new item to `<space>/orders`), never up
-  front as it gets Tasks and Work. Its goals are the items it
-  waits on, in the order they were linked. Its labels: `seat` (an agent
-  template's name, or `machine` for the person's own machine), `from` (the hub stamps where it was
-  written: `sprout:<conversation>` or `run:<run>`), `move` (whose move it
-  is: run, machine, person, proof, or held), and `tries`; the hub keeps the last
-  three, and a writer's are dropped. With no owner named, the person who
-  gave it owns it. Its lifecycle is open (in progress), done, and stopped
-  (parked); only the hub finishes it, and its person stops or restarts it
-  with a note. A plain check in the worker carries it: each item write
-  queues an `order-pass` while an order is open, and the pass reads the
-  item events after its bookmark (`order_cursors`). It starts every
-  open goal that waits on nothing (VAN-3211), each with a builder of its
-  own, as the order's person, delegating it to the seat's template or to
-  their own agents; a goal that closes frees each goal that waited on
-  it, in the same pass, and no label on an order changes that. Each
+- **Starting work.** A person starts work one way (VAN-3211, VAN-5049):
+  running a plan starts all its work, and Start on one item (the item
+  tool's `start`, the page's Start, `PUT /api/v1/items` with `{item,
+  start: true, words?}`) starts that item. Either gives the item a go
+  (`tracking/go.ts`), one fact on it (`go`): who gave it (`by`), when
+  (`at`), the person's words (`words`, the item tool's `note` on a
+  start), where it was given (`from`, `sprout:<conversation>` or
+  `run:<run>`), the running plan (`plan`) when it came from one, and,
+  for a Start from Sprout or a builder template, its `seat`. Giving one
+  and taking one back are events on the item (`go`, `go-off`), and what
+  the check keeps on it (`move`, `tries`, `held`, `paused`) is a third
+  (`go-kept`), so its history says who changed what. A start of an epic
+  gives each open part no go holds yet a go in its place, and each free
+  part starts with a builder of its own: an epic is never a builder's.
+  A run's `handout` gives each item it names that no open go holds a
+  go from the person who handed it out, with the handout's words, from
+  that run, which builds them (`tracking/go-handout.ts`), and a routine's
+  run gets its gos as it fires. A session that claims an item no go
+  holds, with no `handout`, gives it a walk-in go outside any plan,
+  counted against `walkins` (`tracking/walk-in.ts`). An item of the
+  order kind is refused; the check's net gives each item an open order
+  from before the go carried a go from the order's giver, with the
+  order's words, and closes the order with a note naming where its work
+  went (`tracking/go-move.ts`). Done and stopped orders keep their
+  history and are listed nowhere, and `<space>/work/orders` is no list
+  the hub makes.
+  A plain check in the worker carries every started item, with no model
+  call (`tracking/go-check.ts`): each item write queues a `go-pass`,
+  and the pass reads the item events after its bookmark (`go_cursors`)
+  and works out again each group of started work they touch, the work
+  of one running plan, one session's walk-in, or one person's starts
+  from one place on one seat. It starts every open started item that
+  waits on nothing, each with a builder of its own, inside the two
+  limits (`cap` builders at once per program or steering scope,
+  `walkins` for walk-ins, and the spend cap), first in its program's
+  lineup; an item that closes frees each item that waited on it, in
+  the same pass. Each
   builder has a folder of its own: a run of an item names its
   repository to its host (the one its `feature` label names, else the
   one repository its space reads, `sprout/run-repository.ts`), and a
@@ -4913,65 +4936,78 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   plans, `kept` or `removed` by a person, so a rising share removed is
   a hub that derives them poorly; and `vantage.runs.ended` counts the
   last seven days' runs by whether each left a handoff (`left`,
-  `none`). A goal counts as under way only while it or a part
-  of it is held, or the order started it after its last move and no run
-  on it or a part let go since; its state and its delegation say nothing
-  of that. Its `told` event names the goals it started. When a run lets
-  go of a goal or a part with nobody left on it, the pass queues one
-  `order-pass` for the order ten minutes on, which starts the goal again
-  if nobody took it up. A question on a goal's part is the order's news
-  and its person's move, as one on the goal is. A goal past a fuse does not start (VAN-3200): steering's
-  `builders` on a scope above it, or the house's cap or its person's
-  limit; the order's move is held, its line says why, and every pass
-  carries a held order again, so it starts once the fuse lets go. A goal whose every wait is the hub's own (built, its
-  commits waiting on a release) starts no worker: no person or agent
-  moves it, and once every open goal stands so the order's move is
-  `proof`, the hub's, until the proof arrives and the goal finishes. A goal said done is not said again for a move between done
-  states. A run that goes quiet (its claim ended `lost`) is
-  nudged: the hub notes the goal to that run, which hears it if it beats
-  again, and queues one `order-pass` for the order ten minutes on. If
-  nothing holds the goal by then, or its run stopped (ended failed,
-  aborted, or over budget, or its claim lapsed), it starts once more. Stops are counted for each goal
-  since it last gained a met line, a commit, or an answer (`tries` holds them as `KEY:n`), so a goal's second stop with nothing gained asks the person on that goal, in a question that says how each run ended and, where the person named no machine as a host, that the hub had nowhere to start it (VAN-5041 point 11), and holds that goal alone: the order's other free goals start. `Try it again` starts it; `Let it go` takes it off the order and leaves it open. A goal's question makes the order
-  the person's move; once every goal closed, the order is done. A pass
-  speaks on four events only (a goal shipped, a run stopped for good, a
-  question waits, the order is done), and when a worker on the person's
-  machine must be opened or woken and the hub cannot start it itself.
-  The hub starts the next goal itself, on the host it belongs to, so no
-  conversation has to stay open to open a worker (ORC-0077 point 14): a
-  goal on a template is delegated to it, and a goal on the person's
-  machine is delegated to their agents and its conversation started on a
-  machine they named as a host, the one the order was
-  written on, else the first they named. Only where they named none does
-  the conversation that wrote the order open the worker. A speaking pass
-  appends one `told` event and wakes the conversation that wrote the
-  order: a Sprout conversation takes it as a message from
-  the hub (the person's conversation of the day once that one rolled into
-  history), and a session on a machine gets a `woke` event its listener
-  resumes, with the news. A session that works an order itself (its
-  hand-out's order, or a walk-in) is never woken with it: the news is its
-  own work, so the pass logs its line and starts no turn. While an order's move is the machine's, the
-  person's own work reads it as held by their machine. Every pass that acts appends one `told` event, the order's
+  `none`). A started item counts as under way only while it or a part
+  of it is held, or the check started it after its go was given and no
+  run on it or a part let go since; its state and its delegation say
+  nothing of that. Its `told` event names the items it started. When a
+  run lets go of an item or a part with nobody left on it, the pass
+  queues one `go-pass` for it ten minutes on, which starts it again if
+  nobody took it up. A question on a part is its person's move, as one
+  on the item is. An item past a fuse does not start (VAN-3200):
+  steering's `builders` on a scope above it, or the house's cap or its
+  person's limit; its go is held, its move `held`, its line says why,
+  and every pass carries a held item again, so it starts once the fuse
+  lets go. An item whose every wait is the hub's own (built, its
+  commits waiting on a release) starts no worker: its move is `proof`,
+  the hub's, until the proof arrives and the item finishes. An item
+  said done is not said again for a move between done states. A run
+  that goes quiet (its claim ended `lost`) is nudged: the hub notes the
+  item to that run, which hears it if it beats again, and queues one
+  `go-pass` for it ten minutes on. If nothing holds the item by then, or
+  its run stopped (ended failed, aborted, or over budget, or its claim
+  lapsed), it starts once more. Stops are counted for each item since
+  it last gained a met line, a commit, or an answer (`tries`), so an
+  item's second stop with nothing gained asks the person on that item,
+  in a question that says how each run ended and, where the person
+  named no machine as a host, that the hub had nowhere to start it
+  (VAN-5041 point 11), and holds that item alone: the other free items
+  started with it start. `Try it again` starts it; `Let it go` takes its
+  go back and leaves it open. An item's question makes it the person's
+  move. Every started item says whose move it is: `run` (an agent works
+  it), `machine` (it waits on the person's machine), `person` (it waits
+  on the person), `proof` (built, it finishes when the hub sees it
+  released), or `held` (a limit holds it); a plan adds them up on its
+  page. A person pauses started work by aborting it (it keeps its go,
+  `paused`) and starts it again with Start, which gives it a fresh go.
+  A pass speaks on four events only (an item shipped, a run stopped
+  for good, a question waits on the person, the started work is done),
+  and when a worker on the person's machine must be opened or woken and
+  the hub cannot start it itself. The hub starts the next item itself,
+  on the host it belongs to, so no conversation has to stay open to
+  open a worker (ORC-0077 point 14): an item on a template is delegated
+  to it, and an item on the person's machine is delegated to their
+  agents and its conversation started on a machine they named as a
+  host, the one the go was given from, else the first they named. Only
+  where they named none does the conversation that gave the go open
+  the worker. A speaking pass appends one `told` event and wakes the
+  conversation that gave the go with a message that opens `Vantage: the
+  work you started` (`tracking/go-wake.ts`): a Sprout conversation takes
+  it as a message from the hub (the person's conversation of the day
+  once that one rolled into history), and a session on a machine gets a
+  `woke` event its listener resumes, with the news. A session that
+  builds the work itself (a walk-in, or a run a `handout` gave it, a
+  `handed` go) is never woken with it: the news is its own work, so the
+  pass logs its line and starts no turn. While a started item's move is
+  the machine's, the person's own work reads it as held by their
+  machine. Every pass that acts appends one `told` event, the item's
   log line: what it did and why. A pass that does not speak marks its
-  line `quiet`, and only a spoken line reaches the conversation. The log
-  reads at three heights from those events alone: the order's page shows
-  them whole, folded beneath its own view (not a work item's): one
-  sentence on where it stands and whose move it is, a graph of when
-  agents worked its goals with a mark where each reached its state,
-  tiles for its goals, its promises met, and its code shipped, its
-  goals in the order they run with who moves each, and the ways to
-  change its course, each saying what it does and asking why before it
-  acts. A space's Overview lists every order that waits on its work
-  or lives in it. An order is not work to a forecast. The hub's
-  telemetry counts open orders by whose move, their tries, and the
-  longest wait on a machine.
-  A `machine` order with no `from` wakes the standing conversation its
+  line `quiet`, and only a spoken line reaches the conversation. The
+  item page's side column holds a Started fact: by whom, when, in what
+  words, the item above whose go holds it, and whose move it is. A
+  space's Overview lists its started items in its In motion widget, one
+  row per started item with whose move it is and its newest log line.
+  Started work is not work to a forecast of its own. The hub's
+  telemetry counts open started items by whose move
+  (`vantage.started.open`), their tries, the started items nobody is on
+  that wait on nothing (`vantage.started.idle`), and the longest wait on
+  a machine.
+  A `machine` go with no `from` wakes the standing conversation its
   person named for the program (`standing_runs`, one for each person and
   scope; a run on their machine names itself with `stand` on the item
-  tool or `POST /runs/stand`, and naming another replaces it). An order
+  tool or `POST /runs/stand`, and naming another replaces it). A go
   with no `from` and no standing conversation tells the person's
-  conversation of the day in the hub, so every order's news has one
-  chief of staff conversation to reach (VAN-5049 point 14).
+  conversation of the day in the hub, so the news of all started work
+  has one chief of staff conversation to reach (VAN-5049 point 14).
 - **Start on an item.** A run on an item is a conversation whose first
   message is its item (ORC-0077 points 1, 10, 11). Its owner presses
   Start on its page, or calls `POST /items/:item/start` with `template`
@@ -4980,7 +5016,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   template the item's kind names (`template:` on the kind, the program's
   default), else their first machine. The hub sends the first message,
   so the run acts from go. A press while a run of the item still works
-  answers that run. An order is not started from its page.
+  answers that run. The press gives the item its go, with that seat and
+  from that conversation, which builds it, so its news never wakes it.
 - **Start one like this.** Any item with parts copies as a new plan
   (VAN-0007): the item and its parts, with titles, bodies and criteria,
   labels, owners, and the waits among them, and none of their history,
@@ -5287,34 +5324,27 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its acts; a quiet dot is green. It counts the builders at work in the
   programs the filter shows, each once. A drag
   steers the work and says first what it changes: along a lane it writes
-  place and horizon, onto any other lane, an order or a walk-in, it moves
-  the goal to that lane's order, and a card or a tray line on a free slot
-  opens a new order, unless the limit holds the slot (VAN-5055, VAN-3172
-  point 6); each lane reads Order, Walk-in, or Free slot; a click on a free slot or a line's
-  Hand out does the same with no drag, and a drag near the edge scrolls.
-  Work starts at the top of its chain (VAN-5063): a part with an open
-  part of its epic before it, dropped on a free slot, opens the
-  order sheet to start the epic from the top, never an order for
-  the part alone. Epics is each program's epics as rows in
+  place and horizon, and a card or a tray line on a free slot starts
+  it, unless the limit holds the slot (VAN-5055, VAN-3172 point 6), with
+  each warning of its start and its fix shown first; each lane is
+  started work, a walk-in, or a free slot; a free slot's Start starts
+  the next ready item with no drag, and a drag near the edge scrolls. Epics is each program's epics as rows in
   the order they run, grouped by program or by horizon, each its
   standing in a word, its parts done of the total, what it waits on
   outside, and its parts as a chain of chips (its newest shipped, then
   its open parts in run order: the part at work, the next, a part
-  blocked outside), with its agent time left and one act: Open order,
-  Answer for a part that asks a question, or Start. A row opens to what
-  runs next, what shipped and when, and what it crosses. Start opens one
-  order of the program's orders kind for the epic, which carries each
-  of its open parts and never the epic, so each part that waits on
-  nothing starts with a builder of its own (VAN-3211);
-  pressing a chip past the first
-  starts it from the top, one order that waits on every part up to it,
-  in order. One planner answers both for the look, the drag, Timeline's
+  blocked outside), with its agent time left and one act: Answer for a
+  part that asks a question, or Start. A row opens to what runs next,
+  what shipped and when, and what it crosses. Start on the epic gives
+  each of its open parts a go and never the epic, so each part that
+  waits on nothing starts with a builder of its own (VAN-3211); a
+  part's own Start starts that part. One planner answers both for the look, the drag, Timeline's
   sheet, and the item page. An open item with parts opens its page with
   its run sheet (VAN-3181): its standing, parts done, the part at work
   and its builder, the agent time left, what shipped and when, the
   parts to run in order with Start here on each after the first (its
   Parts list offers the same Start on each ready part), what
-  it crosses, and Order it or the order that carries it. `GET
+  it crosses, and Start, or the started work that carries it. `GET
   /schedule?item=<key>` reads it, with that item as an epic of
   its own. Ranked, a roadmap view's look, is each program's open work as
   one list in its order, with rails for its waits, red where an item is
@@ -5396,7 +5426,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   name once a hook has run (VANW-1460). A
   client with no such hook takes the MCP session the hub's door names
   its connection with, which it sends back on every call. An agent the
-  hub runs itself is named a session for each conversation or order it
+  hub runs itself is named a session for each conversation it
   works, so each Sprout conversation is its own run; with neither, the
   agent is the run, and with no agent, the person. A second run is refused while a claim lives, even for the
   same person. A move whose `who` says `people` is refused to an agent
@@ -5413,13 +5443,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   connector or module is an app; the hub is the system. Every event keeps
   the key it came through, and the change feed shows it as `token`.
 - **Runs.** Every item event an agent makes names its run; a person's own
-  act names none. A run may carry its hand-out, sent with its first
+  act names none. A run may carry its `handout`, sent with its first
   claim: who handed it out, the words, and the items or the query it
-  named; it is a field of the run, never a kind of thing. Its items run
-  as an order the hub writes for the run, or the open order of the same
-  person that holds the first of them; a routine's run gets one as it
-  fires (VAN-3172). A run works its hand-out to the end, its order's
-  goals in the program's one order: `GET /api/v1/runs/<run>/left` answers the open
+  named; it is a field of the run, never a kind of thing. Each item it
+  names that no open go holds gets a go from the person who handed it
+  out, with its words, from that run, and that run builds them; a
+  routine's run gets its gos as it fires (VAN-3172). A run works its
+  `handout` to the end, its items in the program's one order: `GET /api/v1/runs/<run>/left` answers the open
   pieces (a parent brings its parts and the work it waits on) as the
   run's turn, after other pieces, or a person's, and the plugin's Stop
   hook sends the session back while any piece is its turn. The text
@@ -5429,7 +5459,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   answers the runs that acted in a scope or workspace in a day or a week,
   newest first, twenty a page, naming the windows beside it and the read
   that goes on; `runs/<run>` answers one run whole: agent, machine,
-  person, times, hand-out, the items it worked with size, time from first
+  person, times, `handout`, the items it worked with size, time from first
   claim to shipped, release, and the proof its run record names, the items
   it filed, and its events, with the runs before and after. The text space,
   `GET /api/v1/runs/<id>`, and the run's page at `/runs/<run>` give the
@@ -5722,15 +5752,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   outcome and its parts, or work under no outcome (VAN-3165), orders
   work and holds none back: `start_limit` is retired, and only builders
   at once and spend hold a start (VAN-3211). An epic only groups work,
-  and no builder is handed one (`tracking/epic-work.ts`): an order a
-  person or their agent links to an epic, and a person's Start on one,
-  carry each of its open parts no order holds yet, and the hub starts
-  each that waits on nothing with a builder of its own. Parts filed
-  later are on no order. A session that takes an epic as an order of
-  its own keeps it whole. The lineup (`tracking/next.ts`) names every
+  and no builder is handed one (`tracking/epic-work.ts`): a person's
+  Start on one gives each of its open parts no go holds yet a go, and
+  the hub starts each that waits on nothing with a builder of its own.
+  Parts filed later have no go. A session that takes an epic as its own
+  keeps it whole. The lineup (`tracking/next.ts`) names every
   free item of each running epic, never one for an epic, and what
-  carries each: an order, so the hub starts it, a run's own order, or
-  nothing, so it waits to be handed out. Every board lists
+  carries each: a go, so the hub starts it, a run that took it, or
+  nothing, so it waits to be started. Every board lists
   what is in flight first, by stream, then how fast the type fills and
   empties: items filed in each of the last four weeks, and how long the
   ones closed lately lived (VAN-3186, `tracking/pulse.ts`). `now` has a gate (VAN-3164 point
@@ -5747,7 +5776,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   item of each running stream, and the program read adds the next goal
   to hand out: the first stream that runs nothing yet and has a next
   item. The board, the queue, the program read (`#next`), the Desk's
-  free to start, and an order's check all call it.
+  free to start, and the check that carries started work all call it.
   A workspace that mirrors a tracker
   is left alone: its tracker holds its items. While a run's claim holds, another agent run's
   writes to the item are refused. After an unfinished end the item is
@@ -5801,7 +5830,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   it from a job that reads the item events since its bookmark, never on
   its own agent's events, and keeps each fire: one `vantage.routine.fired`
   event on the broker names the routine, its items, and the run id the
-  runtime works them under. A hand-out rule on the routine (one item a
+  runtime works them under. A `handout` rule on the routine (one item a
   run, or a pack) says how items group into runs. A budget on an agent or
   a routine, at `budgets`, caps money, tokens, runs, or items in a day, a
   week, or a month: the queue gives nothing past it, a new claim is
@@ -5842,8 +5871,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   never asked, and where an item is filed is the agent's pick, noted on
   the item. What may wait on a person is one table of standing rules
   (`tracking/ask-rules.ts`), read by every item's turn, so a card a rule
-  refuses is on no Inbox from the release that carries the rule: an
-  order never asks its person to hold or stop it; started work nobody
+  refuses is on no Inbox from the release that carries the rule:
+  started work never asks its person to hold or stop it; started work nobody
   holds goes to its owner's agents, and a goal goes on by the work toward
   it (VAN-3188); a plan whose space names no person to approve it is the
   agent's that starts the work (VAN-3186); a follow-up someone else owes
@@ -6023,7 +6052,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person puts before others to accept, is an item of the shipped kind
   `proposal`, and an agent in a session never proposes to its own person
   (VAN-2020). Its body's `proposal` block lists changes
-  (create, a label or a date, a horizon, an order, a link, a drop) with
+  (create, a label or a date, a horizon, a place (`order`), a link, a drop) with
   a reason and evidence addresses, each resolved against the plan when
   it is written. It records the plan it was made against, as an event,
   and goes stale only when what one of its changes reads moves first:
@@ -6068,7 +6097,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   with every line met, the hub meets the request's lines that carry no
   mark. A question or a problem report
   asks for no change and needs no alignment. A space keeps one kind built on each of
-  request, risk, insight, proposal, goal, follow-up, and order (VAN-3103): a kind document
+  request, risk, insight, proposal, goal, and follow-up (VAN-3103): a kind document
   that would add a second is refused, naming the one the space has, and
   the `double-kind` insight finds a space that already holds two. Under a delegation, changing a request
   is triage and accepting one is filing. A module or the estate's
@@ -6478,7 +6507,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   wake to the same session waits unpicked folds into it. `wakes` reads
   the last seven days: the share that started a turn by machine and
   app, each failure, and the machines that cannot be woken. An answer
-  that promises a wake, and a new order, say so when nothing can wake
+  that promises a wake, and a new start, say so when nothing can wake
   the conversation.
   The stage draws the acts that ask nothing or one line of words; the rest open in the owning system. An agent reads the
   same as `vantage_outline @me`, and HTTP as `GET /items?list=mine`
@@ -6490,7 +6519,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   who writes the workspace selects many rows to move, assign, delegate,
   or label: one call per row, each its own event through the same gate.
 - **One list engine** (VAN-5017, VAN-5073). A space's Work tab is one
-  list of all its work, every kind but the agents' watchlist, orders,
+  list of all its work, every kind but the agents' watchlist,
   proposals, insights, goals, and milestones (VAN-3201). A kind is a
   clause of its query, never a place: no panel line, list, or board is
   named for one. Its looks are drawn by one engine from the same rows:
@@ -7112,8 +7141,8 @@ Required additions, in order:
   (run a program for its owner from `program/<scope>#since`: triage,
   insights, replans by proposal, risks, and status drafts), `orchestrate`
   (a person's chief of staff for one program, VAN-5041: it keeps the
-  roadmap from what they say, hands out the next single goal and lets
-  the hub build the hand-out, reads the runs at work, and steers one
+  roadmap from what they say, starts the items they name on their word
+  and lets the hub carry them, reads the runs at work, and steers one
   with a note addressed to it), `align` (weigh a request's problem, or
   a plan's fix, against what its program wrote down, VAN-3151, and write
   the answer on the item), and `roadmap`

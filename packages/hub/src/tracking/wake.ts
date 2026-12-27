@@ -27,7 +27,6 @@ import { membersOf, namedBy } from './gate.ts';
 import { ASKED, UNCLAIMED, WAITS } from './facts.ts';
 import { LOST_SECONDS, WAKE_HOLD_MINUTES, type Seat } from './wake-shape.ts';
 import { WAKE_HELD } from './wake-hold.ts';
-import { wakeWords, type OrderNews } from './order.ts';
 import { missWakes, noteWake, pickWakes } from './wake-outcome.ts';
 import { wakeHosted, type MadeWake } from './wake-hosted.ts';
 
@@ -103,23 +102,18 @@ export interface ListenerWake {
   readonly run: string;
   readonly seat: Seat;
   readonly until: string;
-  /** What moved, when an order's news woke the session that wrote it (VAN-5049): its log line. */
-  readonly news?: string;
   /** How its waits ended, in a line. */
   readonly how?: string;
-  /** The whole wake the session hears for an order's news: what shipped and what waits on its person, to tell them, and what runs next, to act on. */
+  /** The whole wake the session hears: news of work it started (what shipped and what waits on its person, to tell them, and what runs next, to act on), or the words a wake carried. */
   readonly message?: string;
 }
-
-/** The item (aliased `i`, its kind `k`) is an order: its wake is news for the session that wrote it, read even once it is done, and nobody ever claims it. */
-const ORDER = "k.root = 'order'";
 
 /**
  * A listener's beat (ORC-1027): keeps that the listener on this machine is
  * awake, and when it beats after a silence, since when; answers the wakes
  * that hold an item for a session this person started on this machine
- * and that no session has claimed since, and the news of each order a
- * session on this machine wrote.
+ * and that no session has claimed since, and the news of work a session
+ * on this machine started (VAN-5041 point 14), which holds no item.
  */
 export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly userId: string; readonly machine: string; readonly apps: readonly string[] }): Promise<ListenerWake[]> {
   await db.query(
@@ -128,21 +122,22 @@ export async function listenerBeat(db: Db, c: { readonly orgId: string; readonly
          awake_since = case when listeners.seen_at < now() - make_interval(secs => ${LOST_SECONDS}) then now() else listeners.awake_since end`,
     [c.orgId, c.userId, c.machine, JSON.stringify(c.apps)],
   );
-  const rows = await db.query<{ key: string; title: string; run: string; seat: Seat; until: Date; told: { news: string; parts?: OrderNews } | null; words: string | null; how: string | null }>(
-    `select i.key, i.title, i.resume_run as run, r.seat, i.resume_until as until,
-            case when ${ORDER} then (select e.data from item_events e where e.item_id = i.id and e.type = 'told' and not (e.data ? 'quiet') order by e.position desc limit 1) end as told,
-            (select e.data ->> 'words' from item_events e where e.item_id = i.id and e.type = 'woke' order by e.position desc limit 1) as words,
-            (select e.data ->> 'how' from item_events e where e.item_id = i.id and e.type = 'woke' order by e.position desc limit 1) as how
-       from items i join item_kinds k on k.id = i.kind_id join runs r on r.org_id = i.org_id and r.id = i.resume_run
-      where i.org_id = $1 and i.resume_woke and r.user_id = $2 and r.seat ->> 'machine' = $3 and (${ORDER} or (${UNCLAIMED} and i.class not in ('done', 'parked'))) and ${WAKE_HELD}
-      order by i.resume_until limit 50`,
+  const rows = await db.query<{ key: string; title: string; run: string; seat: Seat; until: Date; words: string | null; how: string | null }>(
+    `select * from (
+       select i.key, i.title, i.resume_run as run, r.seat, i.resume_until as until,
+              (select e.data ->> 'words' from item_events e where e.item_id = i.id and e.type = 'woke' order by e.position desc limit 1) as words,
+              (select e.data ->> 'how' from item_events e where e.item_id = i.id and e.type = 'woke' order by e.position desc limit 1) as how
+         from items i join runs r on r.org_id = i.org_id and r.id = i.resume_run
+        where i.org_id = $1 and i.resume_woke and r.user_id = $2 and r.seat ->> 'machine' = $3 and ${UNCLAIMED} and i.class not in ('done', 'parked') and ${WAKE_HELD}
+       union all
+       select w.item_key, coalesce(i.title, w.item_key), w.run, r.seat, w.until, w.message, null
+         from wake_outcomes w join runs r on r.org_id = w.org_id and r.id = w.run left join item_rows i on i.id = w.item_id
+        where w.org_id = $1 and w.user_id = $2 and w.message is not null and w.picked_at is null and w.until > now() and r.seat ->> 'machine' = $3) x
+      order by until limit 50`,
     [c.orgId, c.userId, c.machine],
   );
   await pickWakes(db, c.orgId, c.userId, rows.map((r) => ({ item: r.key, run: r.run, until: r.until.toISOString() })));
-  return rows.map((r) => {
-    const told = r.told ? { news: r.told.news, message: wakeWords(r, r.told.parts ?? { shipped: [], next: [r.told.news], waits: [] }) } : r.words ? { message: r.words } : r.how ? { how: r.how } : {};
-    return { item: r.key, title: r.title, run: r.run, seat: r.seat, until: r.until.toISOString(), ...told };
-  });
+  return rows.map((r) => ({ item: r.key, title: r.title, run: r.run, seat: r.seat, until: r.until.toISOString(), ...(r.words ? { message: r.words } : r.how ? { how: r.how } : {}) }));
 }
 
 /** A listener goes quiet: an admin turned it off, so its machine's sessions no longer hold an item while it sleeps. */

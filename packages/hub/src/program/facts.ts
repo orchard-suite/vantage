@@ -94,7 +94,7 @@ export interface NextLine {
   /** The initiative's key, which reads its whole frontier; none for work under no initiative. */
   readonly top?: string;
   readonly running: boolean;
-  /** Every item free to start now, first to last; `note` says when an open order carries one. */
+  /** Every item free to start now, first to last; `note` says when a go carries one. */
   readonly free: readonly ItemLine[];
   /** Free items the line does not name. */
   readonly freeMore: number;
@@ -384,7 +384,7 @@ export async function linesUpOf(ctx: AppContext, p: Principal, scopes: readonly 
   return new Set((await ctx.dbRead.query<{ top: string }>(`select distinct tops.top from ${w.items('roadmap')} and ${ROOT} = 'roadmap-item'`, w.params)).map((r) => r.top));
 }
 
-/** What a program holds past an order's own items: the next item to hand out, and the open work no initiative reaches. An order that closes says both (VAN-5049 point 15). */
+/** What a program holds past the started work's own items: the next item to hand out, and the open work no initiative reaches. Started work that closes says both (VAN-5049 point 15). */
 export async function programAhead(ctx: AppContext, p: Principal, scope: string): Promise<Pick<ProgramFacts, 'goal' | 'stray'>> {
   const w = await setRead(ctx, p, [scope]);
   const [up, loose] = await Promise.all([nextUp(ctx, w), stray(ctx, w, dayOf())]);

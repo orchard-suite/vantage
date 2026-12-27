@@ -6,7 +6,7 @@ import { RUN_RESUMED } from './about.ts';
 import { until } from './testing.ts';
 import { personPrincipal } from '../models/desk.ts';
 import { findItem } from '../tracking/access.ts';
-import { orderPass } from '../tracking/order-check.ts';
+import { goPass } from '../tracking/go-check.ts';
 import { startItem } from '../tracking/start.ts';
 
 let bench: Awaited<ReturnType<typeof hostBench>> | undefined;
@@ -24,7 +24,7 @@ test("a builder's turn is its hold on the item: one that ends early starts again
   const at = async () => (await findItem(h.t.ctx, p, ITEM.key)).item;
   const id = (await at()).id;
   await startItem(h.t.ctx, p, ITEM.key, false, 'press-1');
-  const pass = () => orderPass(h.t.ctx, h.orgId);
+  const pass = () => goPass(h.t.ctx, h.orgId);
   await pass();
   const chat = async () => db.query<{ id: string }>("select id from sprout_conversations where item_id = $1 and works = 'start'", [id]);
   const [first] = await chat();

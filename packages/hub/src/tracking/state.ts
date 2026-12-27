@@ -16,7 +16,7 @@ import { RESUME_MINUTES, UNFINISHED, type Claim, type ReleaseHow, type Resume } 
 import type { AnswerFor, WaitBy, Waiter, WakeAfter, Woke } from './wake-shape.ts';
 import { shapeIn, type Choice, type QuestionShape, type StepHeard, type StepSaid, type StepVia } from './question-shape.ts';
 import type { Aligned } from './align-shape.ts';
-import type { OrderNews } from './order.ts';
+import { goGiven, goKept, type Go, type GoGiven, type GoKept, type GoNews } from './go.ts';
 import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.ts';
 import type { ItemLink, LinkRel } from './link-shape.ts';
 import { broughtAt, lastActive } from './activity.ts';
@@ -87,6 +87,8 @@ export interface ItemState {
   readonly rank: string | null;
   /** The plan it is in and its place there, in the person's order (VAN-3211); null is the backlog. */
   readonly plan: InPlan | null;
+  /** A person's start (VAN-3211 point 12): who gave it, when, and what they said, with what the check keeps as it carries the item; null when nobody started it. */
+  readonly go: Go | null;
   /** Its tags (VAN-3219): plain words from its space's list, in the order the write gave them. */
   readonly tags: readonly string[];
   readonly position: number;
@@ -255,7 +257,7 @@ export type EventData =
   /** An open question in new words and shape (VAN-3147); whom it asks, who asked, and its run stay. */
   | ({ readonly type: 'reworded'; readonly asked: string; readonly text: string } & QuestionShape)
   /** An open question answered: the option picked, the words, or both; it moves nothing and clears the question. */
-  | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string; /** The values a question that asks for them was answered with (ORC-2007 point 3), by field name. */ readonly values?: Readonly<Record<string, string>>; /** On a step found done: who saw it, and what made them look. */ readonly via?: StepVia; readonly when?: string }
+  | { readonly type: 'answered'; readonly asked: string; readonly answer?: string; readonly picks?: readonly string[]; readonly text?: string; /** The values a question that asks for them was answered with (ORC-2007 point 3), by field name. */ readonly values?: Readonly<Record<string, string>>; /** On a step its person says they did: what the side that asked runs now, since the press is no proof (VAN-3188). */ readonly verify?: string; /** On a step found done: who saw it, and what made them look. */ readonly via?: StepVia; readonly when?: string }
   /** A person pressed Explain on a card (VAN-0014 point 7), and then its explanation came: neither moves anything. The press counts against the card's writer (an agent, a job, a person, or a hub line by its title); `to` is who writes it: the run working the item, or `sprout`. */
   | { readonly type: 'explain-asked'; readonly asked: string; readonly writer: { readonly kind: 'agent' | 'job' | 'person' | 'hub'; readonly name: string }; readonly to: string; /** The card is a card of steps: each open step is explained, or taken back. It keeps how many steps the hub's look at the press found done, and the steps left for Sprout when another writer has the rest. */ readonly steps?: { readonly found: number; readonly sprout?: readonly string[] } }
   | { readonly type: 'explained'; readonly asked: string; readonly text: string; readonly by: 'sprout' | 'agent'; /** On a step, from Sprout: it may not be needed, and only the side that asked takes it back. */ readonly doubt?: true }
@@ -270,7 +272,9 @@ export type EventData =
   | ({ readonly type: 'woke' } & Woke)
   /** The hub took a card off a person's Inbox by a standing rule of what may wait on a person (ask-rules.ts): which rule, and since when it stood, what the card asked, and what the hub did and how to go back. It moves nothing. */
   | { readonly type: 'unasked'; readonly rule: string; readonly since: string; readonly ask: string; readonly note: string }
-  | { readonly type: 'told'; /** What moved on an order and why, its log line (VAN-5049); `quiet` when the conversation that wrote it was not told. */ readonly news: string; /** The same lines in the three parts a woken turn tells. */ readonly parts?: OrderNews; readonly quiet?: true; /** The goals this pass started or started again, by id: a goal at rest counts as under way only after the order started it (VAN-3164). */ readonly started?: readonly string[]; /** The items a start failed on, by id, each with why: each waits for its person to start it again. */ readonly failed?: Readonly<Record<string, string>>; /** The items a person pressed Start on again, by id: the check starts each as new. */ readonly again?: readonly string[] }
+  | { readonly type: 'told'; /** What moved on an item that has a go and why, its log line (VAN-5041 point 16); `quiet` when no conversation was told. */ readonly news: string; /** The same lines in the three parts a woken turn tells. */ readonly parts?: GoNews; readonly quiet?: true; /** The items this pass started or started again, by id. */ readonly started?: readonly string[]; /** The items a start failed on, by id, each with why: each waits for its person to start it again. */ readonly failed?: Readonly<Record<string, string>>; /** Kept from before the go: a person's press on Start again, by id. */ readonly again?: readonly string[] }
+  /** A person's start, its taking back, and what the check keeps on it as it carries the item (VAN-3211 point 12). */
+  | ({ readonly type: 'go' } & GoGiven) | { readonly type: 'go-off'; readonly note: string } | ({ readonly type: 'go-kept' } & GoKept)
   /** Values proposed for a move's needs, with why; it changes nothing (VANR-391). */
   | { readonly type: 'suggested'; readonly from: string; readonly to: string; readonly values: Readonly<Record<string, LabelValue>>; readonly why: Readonly<Record<string, string>>; readonly duplicate?: string; readonly unsure?: string }
   /** The item weighed against what its program wrote down (VAN-3151); it changes nothing. */
@@ -308,10 +312,7 @@ export interface RunRecord {
   readonly cost?: { readonly amount: number; readonly currency: string; readonly tokens?: number };
 }
 
-/** The longest question an item asks a person: the ask and its link, what it does, its risk, and what follows, in short Markdown paragraphs (VAN-0010). */
-export const QUESTION_MAX = 600;
-/** How long a claim lasts unless the claimant renews it. */
-export const CLAIM_MINUTES = 20;
+export * from './item-limits.ts';
 
 export interface ItemEvent {
   readonly position: number;
@@ -329,15 +330,6 @@ function movedGrade(d: Extract<EventData, { type: 'moved' }>, by: ItemEvent['by'
   return d.grade ?? (by === 'system' && !d.submits ? 'proven' : 'attested');
 }
 
-/** The longest note; a longer text is a file on the item. */
-export const NOTE_MAX = 4_000;
-/** The longest text label: room for a list of values joined by the list separator, never a document. */
-export const LABEL_TEXT_MAX = 1_000;
-/** What joins the values of a field with several (a tracker's Labels or Components) into one text label, in the tracker's order. */
-export const LIST_SEPARATOR = ', ';
-/** The longest stored title: room for a title copied from another tracker or system, which is someone else's words. */
-export const TITLE_MAX = 200;
-export { RUN_TEXT_MAX, RUN_TEXT_RULE, WRITTEN_TITLE_MAX, WRITTEN_TITLE_RULE } from '@vantage/model/too-long';
 
 
 /** A question without what was said of it: a new round of Explain starts clean. */
@@ -386,6 +378,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       watchers: [],
       rank: null,
       plan: null,
+      go: null,
       tags: [],
       labels: d.labels,
       revision: d.revision,
@@ -547,6 +540,14 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, rank: d.rank };
     case 'planned':
       return { ...s, plan: d.plan };
+    case 'go': {
+      const { type: _t, ...given } = d;
+      return { ...s, go: goGiven(given, e.at, e.position) };
+    }
+    case 'go-off':
+      return { ...s, go: null };
+    case 'go-kept':
+      return before.go ? { ...s, go: goKept(before.go, d) } : s;
     case 'tagged':
       return { ...s, tags: d.tags };
     case 'linked': {

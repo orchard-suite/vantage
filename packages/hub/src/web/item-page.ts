@@ -20,8 +20,7 @@ import type { StepJob } from '../tracking/plan-ready.ts';
 import type { Alignment } from '../tracking/align.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
-import type { OrderPage } from './order-page.ts';
-import type { OrderLead } from './item-order.ts';
+import type { GoLead } from './item-go.ts';
 
 import type { ParentTurn } from './item-parent.ts';
 
@@ -77,10 +76,8 @@ export interface ItemPageModel {
   readonly steps?: Steps | undefined;
   /** For an open item with open parts: its run sheet, the head of its page (VAN-3181). */
   readonly run?: RunSheet | undefined;
-  /** The open order that holds it, or the order it is, that the page leads with (VANW-2145). */
-  readonly order?: OrderLead | undefined;
-  /** For an order: its own page, in place of a work item's (VAN-5049). */
-  readonly orderPage?: OrderPage | undefined;
+  /** The go that holds it, its own or one on an item above it, that the page leads with (VAN-3211). */
+  readonly go?: GoLead | undefined;
   /** The space's task list, for a person who writes it: they name a question the item waits on, and answer one on the frontier (VAN-0007). */
   readonly questionKind?: QuestionKind | undefined;
   /** For its owner, an open item that takes parts: Shape this hands it to their agents to chart, stamped with its event count (VAN-0007). */
@@ -129,7 +126,7 @@ export interface ItemPageModel {
   readonly mover?: { readonly name: string; readonly checks: boolean } | undefined;
   /** Its kind is a task: one act, started and done, with no decision whether to take it on. */
   readonly task?: true | undefined;
-  /** For an open order: each item its items wait on that the reader moves next (order-stands.ts). */
+  /** For a started item whose move is its person's: each item it waits on that the reader moves next (go-stands.ts). */
   readonly yourSteps?: readonly { readonly key: string; readonly title: string; readonly url: string }[] | undefined;
 }
 

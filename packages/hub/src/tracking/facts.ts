@@ -40,7 +40,7 @@
  */
 import type { Db } from '../db/db.ts';
 import type { KindDef } from './kinds.ts';
-import { ordersHolding } from './order-items.ts';
+import { goesHolding } from './go.ts';
 import { ASKED_OUTSIDE, OPEN_WAIT, STALE, WAIT_LINKS, stepPartSql } from './sql-rules.ts';
 
 export const FACTS = ['backlog', 'stale', 'quiet', 'blocked', 'waiting', 'freed', 'released', 'orphan', 'unproven', 'unclear'] as const;
@@ -151,15 +151,15 @@ export const INCOMING = `(${IN_INBOX} and ${ASKED_OUTSIDE})`;
 /** Not started, and the way on from its state is an approval or a check (VAN-5043): nobody builds it until it has that yes. */
 export const UNAPPROVED = `(i.class = 'not-started' and ${AT_A_GATE})`;
 
-/** An open order holds the item (aliased `i`): it is handed out, and starts by itself when its turn comes. */
-const IN_LINE = `exists ${ordersHolding('i.id')}`;
+/** An open go holds the item (aliased `i`), its own or its parent's: it is started, and the hub starts it when its turn comes. */
+const IN_LINE = `exists ${goesHolding('i.id')}`;
 
 /**
  * Where an item stands for a person who wants to start work (VAN-5084),
  * each item in exactly one:
  * - ready: nothing is in its way, and nobody is on it.
  * - blocked: it waits on something open, by the one waits rule, on an answer to a question open on it, or on the approval that lets it be built.
- * - moving: it is under way, someone holds it or claims it, or it is in line in an open order.
+ * - moving: it is under way, someone holds it or claims it, or it is started and in line.
  * - incoming: a request from outside the team, not answered yet.
  * - aside: dropped, or set aside by its owner.
  * - done.

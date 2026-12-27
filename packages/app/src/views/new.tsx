@@ -25,7 +25,7 @@ function DescribePanel({ limits }: { readonly limits: New['limits'] }) {
         <label className="f-label" htmlFor="new-desc">
           Describe the system
         </label>
-        <textarea className="field new-desc" id="new-desc" maxLength={limits.description} placeholder="Shoppers use a web app that calls an orders API. The API writes to Postgres and puts events on a queue that a worker reads to send email." />
+        <textarea className="field new-desc" id="new-desc" maxLength={limits.description} placeholder="Shoppers use a web app that calls a checkout API. The API writes to Postgres and puts events on a queue that a worker reads to send email." />
         <span className="f-hint">Say what exists, what talks to what, and the questions the diagram should answer.</span>
       </div>
       <details className="new-paste">

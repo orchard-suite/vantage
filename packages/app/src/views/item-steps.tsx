@@ -174,7 +174,10 @@ export function StepList({ card, onDone, back, pressed = false }: { readonly car
                 <b>Changed {heardAt(s.heard.at)}.</b> {s.heard.by} reported a change. The hub cannot read it there, so it still asks for your word.
               </p>
             ) : blindTo(s) ? (
-              <p className="iq-look">The hub cannot check this. {blindTo(s)}</p>
+              <p className="iq-look">
+                The hub cannot check this. {blindTo(s)}
+                {s.verify ? ` Once you press ${did}, the agent checks it: ${s.verify}` : null}
+              </p>
             ) : null}
             {s.needs === 'secret' ? <SecretEntry busy={w.busy} onStore={(value) => answer(s, { value }, 'Stored where only the asker can read it.', secretApi(card.api))} /> : null}
             {s.said ? (

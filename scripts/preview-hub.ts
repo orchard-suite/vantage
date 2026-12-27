@@ -28,7 +28,7 @@ import { JOBS_ENV, jobsEndpoint, seedJobs } from './preview-seed-jobs.ts';
 import { dayEndpoint, seedDay } from './preview-seed-day.ts';
 import { seedJournal } from './preview-seed-journal.ts';
 import { seedShowcases } from './preview-seed-showcases.ts';
-import { seedOrders } from './preview-seed-orders.ts';
+import { seedStarted } from './preview-seed-started.ts';
 import { seedStops } from './preview-seed-stops.ts';
 import { seedPlans } from './preview-seed-plans.ts';
 import { seedConnectors, seedDrift } from './preview-seed-connectors.ts';
@@ -171,7 +171,7 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, holders[0]!.headers, 'POST', `/items/${keys[24]}/move`, { ask: `**${questions[0]}**`, header: 'Keep the old lines?', why: 'The handover is half done, and the next step differs for each answer.', asks: 'choice', choices: [{ label: 'Keep them', line: 'The team sees the old lines until it writes its own.', pick: true, because: 'A page with no lines reads as broken.' }, { label: 'Drop them', line: 'The topic starts empty for the new team.' }, { label: 'Keep them a month', line: 'The old lines show for 30 days, then go.' }] });
   for (let i = 25; i < 27; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { ask: questions[i - 24], header: 'A question for you', why: 'The work waits on the answer.', words: true, asks: 'yours' });
   // A step only Ada can do, as a card on the work it blocks (VAN-3188).
-  await fileStep(t.ctx, ada.principal, keys[4]!, { steps: [{ title: 'Sign in to the diagram store on the build host', body: 'Open the build host, run the sign-in command, and finish the prompt in your browser.', needs: 'sign-in', because: 'No tool signs in there as them.', blocks: 1, unseen: 'Only the build host knows who is signed in.' }] }, crypto.randomUUID());
+  await fileStep(t.ctx, ada.principal, keys[4]!, { steps: [{ title: 'Sign in to the diagram store on the build host', body: 'Open the build host, run the sign-in command, and finish the prompt in your browser.', needs: 'sign-in', because: 'No tool signs in there as them.', blocks: 1, unseen: 'Only the build host knows who is signed in.', verify: 'Try what the step was for, and see it work.' }] }, crypto.randomUUID());
   for (let i = 27; i < 32; i++) await call(t, holders[i % holders.length]!.headers, 'POST', `/items/${keys[i]}/move`, { to: 'done' });
   for (let i = 32; i < 34; i++) await call(t, ada.headers, 'POST', `/items/${keys[i]}/move`, { to: 'dropped', note: 'Folded into a larger item.' });
   for (const k of partKeys.slice(0, 3)) await start(k, ada);
@@ -313,7 +313,7 @@ async function seed(t: TestApp): Promise<void> {
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, spend);
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
-  await seedOrders((h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-orders'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key, done: keys[1]! }, 'comet');
+  await seedStarted((h, m, path, b) => call(t, h, m, path, b), vantage('run-started'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key });
   await seedPlans(t, (h, m, path, b) => call(t, h, m, path, b), ada, sam, vantage('run-plans'), beacon.slug);
   // Parts agents stopped on more than once, under the roadmap's last open item, filed last so every key above keeps its number.
   await seedStops(t, ada, async (title) => ((await call(t, ada.headers, 'PUT', '/items', { kind: 'BCD', title, parent: keys[11], owner: ada.email })) as { key: string }).key, `${keys[11]!} (${TITLES[11]!})`);
