@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.45.0](https://github.com/orchard-suite/vantage/compare/v8.44.2...v8.45.0) (2026-12-27)
+
+### Features
+
+* **vantage:** carried work says how often it moved ([75fa381](https://github.com/orchard-suite/vantage/commit/75fa381140b99e1e57309860c2bf2dce503aed43))
+
 ## [8.44.2](https://github.com/orchard-suite/vantage/compare/v8.44.1...v8.44.2) (2026-12-27)
 
 ### Bug Fixes
