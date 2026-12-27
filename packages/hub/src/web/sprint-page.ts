@@ -28,6 +28,7 @@ import type { Question } from '../tracking/state.ts';
 import { listOf } from '../tracking/order-lists.ts';
 import { startingOf, type ItemStart } from '../tracking/starting.ts';
 import { NOT_BUILDERS } from '../tracking/order-items.ts';
+import { ASIDE } from '../tracking/zoom-read.ts';
 import { OPEN_ORDER } from '../tracking/order-measures.ts';
 import { timeSetting } from '../time/settings.ts';
 import { calendarDay, dayOf } from '../day.ts';
@@ -86,8 +87,6 @@ export interface SprintFacts {
   /** The drafts of its list a Swap may start in its place. */
   readonly swaps: readonly { readonly key: string; readonly title: string }[];
   readonly review?: SprintReview;
-  /** A draft whose work shipped while it never ran: how many of how many, and what Close it does to what is left. */
-  readonly shippedAsDraft?: { readonly shipped: number; readonly of: number; readonly left: string };
   /** The put that makes the next sprint like it: its list, its next name, its dates, its cadence, and its goal. */
   readonly like?: { readonly kind: string; readonly title: string; readonly labels: Readonly<Record<string, string>> };
 }
@@ -204,8 +203,8 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   const day = state === 'running' && start && end && start <= today ? `Day ${Math.max(1, workdays(setting, start, today).length)} of ${workdays(setting, start, end).length}` : undefined;
   const forecast: string[] = [];
   if (state !== 'closed') {
-    const likely = likelyDay(setting, fit, state === 'draft' && start && start > today ? start : today);
-    const when = state === 'draft' ? (start && start > today ? ` if started ${calendarDay(start, today)}` : ' if started today') : '';
+    const likely = likelyDay(setting, fit, state !== 'running' && start && start > today ? start : today);
+    const when = state !== 'running' ? (start && start > today ? ` if started ${calendarDay(start, today)}` : ' if started today') : '';
     forecast.push(likely ? `Likely done ${calendarDay(likely, today)}${when}` : fit.unsized + fit.unmeasured ? 'No likely day yet: its sizes are not measured' : 'No likely day yet: the builders’ pace is not measured');
     const line = longestLine(src.map((s) => s.row));
     forecast.push(line > 1 ? `its longest line of waits is ${line} items` : 'nothing in it waits on other work in it');
@@ -217,12 +216,11 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   const pausable = open.filter((r) => r.act === 'start' || r.act === 'stop' || r.group === 'building');
   const stopped = state === 'running' && counts.building === 0 && pausable.length > 0 && pausable.every((r) => paused.has(r.key));
   const swaps = state === 'closed' ? [] : await ctx.dbRead.query<{ key: string; title: string }>(
-    `select i.key, i.title from items i where i.kind_id = $1 and i.workspace_id = $2 and i.id <> $3 and i.class = 'not-started' order by i.labels ->> 'start' nulls last, i.created_at limit 6`,
+    `select i.key, i.title from items i join item_kinds k on k.id = i.kind_id where i.kind_id = $1 and i.workspace_id = $2 and i.id <> $3 and i.class = 'not-started' and not ${ASIDE} order by i.labels ->> 'start' nulls last, i.created_at limit 6`,
     [plan.kindId, plan.workspaceId, plan.id],
   );
   const read = state === 'closed' ? await planReview(ctx.dbRead, plan.id) : undefined;
   const review = read ? await reviewOf(ctx, p, plan, read, today) : undefined;
-  const asDraft = state === 'draft' && counts.shipped ? { shipped: counts.shipped, of: rows.length, left: leftWords(rows, src) } : undefined;
   const goal = label(plan.labels['goal']);
   const cadence = label(plan.labels['cadence']);
   const like = state === 'closed' ? { kind, title: nextName(plan.title), labels: { ...nextDates(plan.labels, today), ...(cadence ? { cadence } : {}), ...(goal ? { goal } : {}) } } : undefined;
@@ -234,23 +232,8 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
       : {}),
     swaps,
     ...(review ? { review } : {}),
-    ...(asDraft ? { shippedAsDraft: asDraft } : {}),
     ...(like ? { like } : {}),
   };
-}
-
-/** What closing a draft does to what it holds that is not done: work started by hand stays in progress outside any sprint, and the rest goes on to the next draft. */
-function leftWords(rows: readonly SprintRow[], src: readonly SprintSource[]): string {
-  const cls = new Map(src.map((x) => [x.row.key, x.class]));
-  const open = rows.filter((r) => r.group !== 'shipped');
-  const going = open.filter((r) => cls.get(r.key) === 'in-progress').map((r) => r.key);
-  const rest = open.length - going.length;
-  if (!open.length) return 'Close it: nothing in it is left open.';
-  const parts = [
-    ...(going.length ? [`${going.length > 2 ? `its ${going.length} items in progress stay` : `${going.join(' and ')} ${going.length === 1 ? 'stays' : 'stay'}`} in progress outside any sprint`] : []),
-    ...(rest ? [`${rest === 1 ? 'the one not started goes' : `the ${rest} not started go`} to the next draft`] : []),
-  ];
-  return `Close it, and ${parts.join(', and ')}.`;
 }
 
 /** The review's work by key, title, and address, with the day it closed and who closed it. */

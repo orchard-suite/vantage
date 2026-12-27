@@ -8489,10 +8489,9 @@ A plan is a set of work a person chose, in the order they gave
 (`<space>/plans`), which the first plan filed there makes: a name, an
 owner (the person who made it, unless it names another), a goal in one
 line (`goal`), and, for a sprint, a `start` and an `end`. Its states are
-`draft`, `running`, and `closed`, and only a person runs or closes one.
-A new personal or team space starts with two drafts with no dates, `Now`
-and `Next`, its owner's; work in neither is the backlog. A space that
-holds work or plans already gets none.
+`draft`, `running`, `closed` (finished), and `aside` (put away), and
+only a person runs one, puts it away, or brings it back. Work in no plan
+is the backlog.
 
 - Any item may be in a plan: a story, a bug, a task, a person's work
   and an agent's alike, from any space its person writes. An item is in
@@ -8504,7 +8503,7 @@ holds work or plans already gets none.
   proposal.
 - A draft takes work from anyone who writes its space and the item's.
   A running plan takes work only from its owner's own hand, never an
-  agent's: the owner said this work starts. A closed plan takes none.
+  agent's: the owner said this work starts. A finished plan takes none.
   Taking an item out, or moving it inside its plan, asks nobody.
 - One item: `{"actions": [{"item": "SW-12", "plan": "Sprint 4"}]}`. It
   goes last. `place` says where instead: `first`, `last`, `{"before":
@@ -8571,19 +8570,22 @@ holds work or plans already gets none.
   places open under the builder limit (VAN-3200).
   People's own work in it (a task, people's work, a follow-up, a
   request) waits for them: no builder takes it. Work that joins the
-  running plan joins the order; while the plan runs, the order stays
-  open even when all its work is done.
-- Stopping a plan (`stop`, back to `draft`, with a note) stops its
-  order. Closing it (`close`), by its owner or because its `end` day
-  passed, finishes its order and moves its unfinished work to the next
-  plan, first, in the order it had: the plan its `cadence` (`weekly`,
-  `every two weeks`, or `monthly`) makes, dated after it, with the same
-  goal; else the oldest draft in the same list; else out of every plan.
-  Each move is a `planned` event on the item, so its history says where
-  it went. A draft closed without ever running started none of its
-  work: what is in progress in it was started by hand, so it leaves
-  every plan and stays in progress, never carried into a sprint it was
-  not started in. Only what never started goes on.
+  running plan joins the order.
+- A plan finishes by itself when all its work has shipped or was
+  dropped, and its order finishes with it. An `end` day that passes
+  finishes nothing, and a move to `closed` with open work in the plan is
+  refused (409). The hub never moves work from one plan to another, with
+  one exception a person asks for: a plan with a `cadence` (`weekly`,
+  `every two weeks`, or `monthly`) ends the day after its `end` day, and
+  what is left goes first, in its order, to the plan the cadence makes,
+  dated after it, with the same goal. Each move is a `planned` event on
+  the item, so its history says where it went.
+- To stop looking at a plan, its person puts it away (`draft` to
+  `aside`): every item stays in it, in its order, and one move back to
+  `draft` brings it back. A finished plan comes back the same way.
+  Stopping a running plan (`stop`, back to `draft`, with a note) stops
+  its order. Never advise anyone to close a plan or to make it again: a
+  plan that sat is still the plan.
 - A person's `abort` of a running plan is its Stop: every open item
   of it pauses in the orders that carry it, each run on one is aborted
   with its work so far kept, and the plan stays running with nobody on
@@ -8597,15 +8599,14 @@ holds work or plans already gets none.
   answer, a review, an approval), building, ready, waiting (on other
   work or on someone else's answer), and shipped. Its forecast warns and never holds a start: the likely day
   its open work ends at the plan's pace, its longest line of waits,
-  and the questions it likely asks. A closed plan shows its review,
+  and the questions it likely asks. A finished plan shows its review,
   read from history: what it held when it started, what joined and
   left while it ran, what shipped, what moved on, and where its time
   went. A plan that closed without running promised nothing: its review
   says it never ran, and lists its work as still in progress outside
-  any sprint and as shipped outside it, never as its own. A draft
-  whose work shipped while it never ran says so on one line, with what
-  Close it does to what is left. The page's Stop, Swap, and Shelf ask
-  first on the same sheet Orchestrate shows.
+  any sprint and as shipped outside it, never as its own. The page's
+  Stop and Swap ask first on the same sheet Orchestrate shows. Put it
+  away asks nothing, since Bring it back undoes it.
 - A running sprint is one line on Today (each the reader owns or has
   open work in, three at most, the rest in Orchestrate) and on its
   space's Overview: its name, space, day, a bar of its five groups, how
@@ -8699,7 +8700,7 @@ Its owner accepts all of it, or the changes they pick, or changes it.
 Accepting puts each item in the plan as the person who accepts, through
 the same rules a put meets: a running plan takes work only from its
 owner. An epic is never in a plan: plan its work. With a `cadence`, the
-next plan is made as a draft each time a plan ends; draft it the same
+next plan is made as a draft on the plan's end day; draft it the same
 way when its person asks.
 
 ### Orders

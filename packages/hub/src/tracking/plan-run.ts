@@ -8,11 +8,12 @@
  * waits for them. An item that joins the running plan joins the order;
  * one that leaves, leaves it.
  *
- * A plan that stops stops its order. A plan that closes, by a person or
- * because its end day passed, finishes its order, and its unfinished
- * work moves to the next plan, first, in the order it had: the plan the
- * closed one's cadence makes, else the oldest draft in the same list. With
- * no next plan it leaves the plan.
+ * A plan that stops stops its order. A plan finishes by itself when all
+ * its work has shipped or was dropped, as the hub. It never loses work:
+ * an end day that passes finishes nothing, and what a plan holds stays in
+ * it. Only a plan its person gave a cadence hands work on: on its end day
+ * it finishes, and what is left goes first, in its order, to the plan the
+ * cadence makes.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
@@ -26,6 +27,7 @@ import { append, HUB, stateById } from './store.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { ORDER_ITEMS } from './order-items.ts';
 import { put } from './write.ts';
+import { OPEN_WORK } from './plans.ts';
 import { fileOrder } from './order-file.ts';
 import type { EventData, ItemState } from './state.ts';
 
@@ -74,7 +76,7 @@ async function planMoved(ctx: AppContext, orgId: string, planId: string, d: Extr
   const plan = await stateById(ctx.db, planId);
   if (!plan) return;
   if (d.class === 'in-progress' && plan.class === 'in-progress') return runPlan(ctx, plan, position);
-  if (d.class === 'done' || d.class === 'parked') return carryOver(ctx, orgId, plan, position);
+  if (d.class === 'done' || d.class === 'parked') return handOn(ctx, orgId, plan, position);
 }
 
 /** Opens the order that carries a plan that just started running, unless one is open already. */
@@ -112,36 +114,20 @@ export function nextDates(labels: Readonly<Record<string, unknown>>, today: stri
   return { start: from, end: addDays(from, span) };
 }
 
-/**
- * Moves a closed plan's unfinished work to the next plan, first and in its order, or out of plans when there is none.
- * A plan that never ran started none of its work: what is in progress was started by hand outside it, on its own go,
- * so it leaves plans and stays in progress, never carried into a sprint it was not started in.
- */
-async function carryOver(ctx: AppContext, orgId: string, plan: ItemState, position: string): Promise<void> {
-  const ran = await maybe(ctx.db, "select 1 as x from item_events where item_id = $1 and type = 'moved' and data ->> 'class' = 'in-progress' limit 1", [plan.id]);
-  const all = await ctx.db.query<{ id: string; class: string }>("select id, class from items where plan_id = $1 and class not in ('done', 'parked') order by plan_rank, key", [plan.id]);
-  const own = ran ? [] : all.filter((r) => r.class === 'in-progress');
-  const left = all.filter((r) => !own.includes(r));
-  const next = await nextPlan(ctx, plan, position, left.length > 0);
-  const named = `${plan.key} (${plan.title})`;
-  if (own.length)
-    await itemTransaction(ctx.db, async (tx) => {
-      await lockItems(tx, [plan.id, ...own.map((r) => r.id)]);
-      for (const r of own) {
-        const s = await stateById(tx, r.id, true);
-        if (!s || s.plan?.id !== plan.id) continue;
-        const kind = await kindById(tx, s.kindId);
-        if (!kind) continue;
-        const members = await membersOf(tx, orgId, kind.definition);
-        await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'planned', plan: null, named }, actor: HUB, key: undefined, answer: `${s.key}: out of ${named}, which closed without running; it stays in progress outside any sprint`, named: (x) => namedBy(kind.definition, x, members) });
-      }
-    });
-  if (!left.length) return;
+/** Makes the plan a cadence asks for after one that finished, and moves what is left there, first and in its order. A plan with no cadence keeps what it holds. */
+async function handOn(ctx: AppContext, orgId: string, plan: ItemState, position: string): Promise<void> {
+  const cadence = plan.labels['cadence'];
+  if (typeof cadence !== 'string' || !cadence) return;
+  const next = await nextPlan(ctx, plan, cadence, position);
   const nextState = next ? await stateById(ctx.db, next) : undefined;
-  const to = nextState ? `${nextState.key} (${nextState.title})` : undefined;
+  if (!nextState) return;
+  const left = await ctx.db.query<{ id: string }>("select id from items where plan_id = $1 and class not in ('done', 'parked') order by plan_rank, key", [plan.id]);
+  if (!left.length) return;
+  const named = `${plan.key} (${plan.title})`;
+  const to = `${nextState.key} (${nextState.title})`;
   await itemTransaction(ctx.db, async (tx) => {
-    await lockItems(tx, [plan.id, ...(next ? [next] : []), ...left.map((r) => r.id)]);
-    const first = next ? await maybe<{ rank: string }>(tx, 'select plan_rank as rank from items where plan_id = $1 order by plan_rank limit 1', [next]) : undefined;
+    await lockItems(tx, [plan.id, nextState.id, ...left.map((r) => r.id)]);
+    const first = await maybe<{ rank: string }>(tx, 'select plan_rank as rank from items where plan_id = $1 order by plan_rank limit 1', [nextState.id]);
     let rank = '';
     for (const r of left) {
       const s = await stateById(tx, r.id, true);
@@ -149,55 +135,81 @@ async function carryOver(ctx: AppContext, orgId: string, plan: ItemState, positi
       const kind = await kindById(tx, s.kindId);
       if (!kind) continue;
       const members = await membersOf(tx, orgId, kind.definition);
-      const data: EventData = next && to ? { type: 'planned', plan: { id: next, rank: (rank = rankBetween(rank, first?.rank ?? null)) }, named: to, was: named } : { type: 'planned', plan: null, named };
-      await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key}: ${to ? `moved from ${named} to ${to}` : `out of ${named}`}, unfinished when it closed`, named: (x) => namedBy(kind.definition, x, members) });
+      const data: EventData = { type: 'planned', plan: { id: nextState.id, rank: (rank = rankBetween(rank, first?.rank ?? null)) }, named: to, was: named };
+      await append(tx, { orgId, itemId: s.id, before: s, data, actor: HUB, key: undefined, answer: `${s.key}: moved from ${named} to ${to}, unfinished when it ended`, named: (x) => namedBy(kind.definition, x, members) });
     }
   });
 }
 
-/** The plan a closed plan's work goes to: the one its cadence makes now, else the oldest draft in the same list. */
-async function nextPlan(ctx: AppContext, plan: ItemState, position: string, needed: boolean): Promise<string | undefined> {
-  const cadence = plan.labels['cadence'];
-  if (typeof cadence === 'string' && cadence) {
-    // Its owner makes it, and owns it; a team's plan is made by who closed it, and theirs to hand on.
-    const who = plan.owner?.kind === 'user' ? plan.owner.id : await actorOf(ctx, plan, position);
-    const p = who ? await personPrincipal(ctx.db, who) : undefined;
-    const kind = await kindById(ctx.db, plan.kindId);
-    if (p && kind) {
-      const dates = nextDates(plan.labels, new Date().toISOString().slice(0, 10));
-      const goal = plan.labels['goal'];
-      const made = await put(ctx, p, { kind: kind.address, title: nextName(plan.title), labels: { ...dates, cadence, ...(typeof goal === 'string' ? { goal } : {}) }, owner: 'me' }, `plan-next:${plan.id}:${position}`).catch((err: Error) => {
-        ctx.log.warn('plan.next.failed', { plan: plan.key, error: err });
-        return undefined;
-      });
-      if (made) return (await maybe<{ id: string }>(ctx.db, 'select id from items where org_id = $1 and key = $2', [plan.orgId, made.key]))?.id;
-    }
-  }
-  if (!needed) return undefined;
-  const draft = await maybe<{ id: string }>(ctx.db, "select id from items where kind_id = $1 and id <> $2 and class = 'not-started' order by labels ->> 'start' nulls last, created_at limit 1", [plan.kindId, plan.id]);
-  return draft?.id;
+/** The plan a cadence makes: its owner makes it, and owns it; a team's plan is made by who closed it, and theirs to hand on. */
+async function nextPlan(ctx: AppContext, plan: ItemState, cadence: string, position: string): Promise<string | undefined> {
+  const who = plan.owner?.kind === 'user' ? plan.owner.id : await actorOf(ctx, plan, position);
+  const p = who ? await personPrincipal(ctx.db, who) : undefined;
+  const kind = await kindById(ctx.db, plan.kindId);
+  if (!p || !kind) return undefined;
+  const dates = nextDates(plan.labels, new Date().toISOString().slice(0, 10));
+  const goal = plan.labels['goal'];
+  const made = await put(ctx, p, { kind: kind.address, title: nextName(plan.title), labels: { ...dates, cadence, ...(typeof goal === 'string' ? { goal } : {}) }, owner: 'me' }, `plan-next:${plan.id}:${position}`).catch((err: Error) => {
+    ctx.log.warn('plan.next.failed', { plan: plan.key, error: err });
+    return undefined;
+  });
+  if (!made) return undefined;
+  return (await maybe<{ id: string }>(ctx.db, 'select id from items where org_id = $1 and key = $2', [plan.orgId, made.key]))?.id;
 }
 
-/** Closes each running plan whose end day passed before `day`, as the hub, with the note that says why; the order pass carries what follows. */
+/** Finishes one plan as the hub, with the note that says why; false when it moved on meanwhile or `still` no longer holds. */
+async function finish(ctx: AppContext, orgId: string, id: string, note: string, still?: (tx: Db) => Promise<boolean>): Promise<boolean> {
+  return itemTransaction(ctx.db, async (tx) => {
+    await lockItems(tx, [id]);
+    const s = await stateById(tx, id, true);
+    const kind = s && (await kindById(tx, s.kindId));
+    const to = kind?.definition.moves.find((m) => m.from === s?.state && kind.definition.states.find((x) => x.id === m.to)?.class === 'done')?.to;
+    if (!s || !kind || !to || (still && !(await still(tx)))) return false;
+    const members = await membersOf(tx, orgId, kind.definition);
+    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: 'done', note }, actor: HUB, key: undefined, answer: `${s.key} finished: ${note}`, named: (x) => namedBy(kind.definition, x, members) });
+    return true;
+  });
+}
+
+/**
+ * Finishes each plan whose last open work just ended or left, when something in it shipped.
+ * Only news about its work asks: a plan a person brought back, or a draft given finished work, stays open.
+ */
+export async function finishPlans(ctx: AppContext, orgId: string, events: readonly { readonly item_id: string; readonly data: EventData }[]): Promise<number> {
+  const ended: string[] = [];
+  const left: string[] = [];
+  for (const { item_id, data: d } of events) {
+    if (d.type === 'moved' && (d.class === 'done' || d.class === 'parked')) ended.push(item_id);
+    // What left names the plan it was in: `was` when it joined another, `named` when it joined none.
+    if (d.type === 'planned') {
+      const from = d.was ?? (d.plan ? undefined : d.named);
+      if (from) left.push(from.split(' ')[0]!);
+    }
+  }
+  if (!ended.length && !left.length) return 0;
+  const rows = await ctx.db.query<{ id: string }>(
+    `select p.id from items p join item_kinds k on k.id = p.kind_id
+      where p.org_id = $1 and k.root = 'plan' and p.class in ('not-started', 'in-progress')
+        and (p.key = any($2::text[]) or exists (select 1 from items w where w.plan_id = p.id and w.id = any($3::text[])))
+        and exists (select 1 from items w where w.plan_id = p.id and w.class = 'done')
+        and not exists (select 1 from items w where w.plan_id = p.id and w.class not in ('done', 'parked'))
+      order by p.key`,
+    [orgId, left, ended],
+  );
+  let done = 0;
+  for (const r of rows) if (await finish(ctx, orgId, r.id, 'Finished: all its work is done.', async (tx) => !(await maybe(tx, OPEN_WORK, [r.id])))) done++;
+  return done;
+}
+
+/** Finishes each running plan with a cadence whose end day passed before `day`; the order pass hands on what is left. A plan with no cadence runs until its work ships. */
 export async function endPlans(ctx: AppContext, orgId: string, day: string): Promise<number> {
   const rows = await ctx.db.query<{ id: string; end: string }>(
     `select i.id, i.labels ->> 'end' as end from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and k.root = 'plan' and i.class = 'in-progress' and i.labels ->> 'end' ~ '^\\d{4}-\\d{2}-\\d{2}$' and (i.labels ->> 'end')::date < $2::date order by i.key`,
+      where i.org_id = $1 and k.root = 'plan' and i.class = 'in-progress' and coalesce(i.labels ->> 'cadence', '') <> ''
+        and i.labels ->> 'end' ~ '^\\d{4}-\\d{2}-\\d{2}$' and (i.labels ->> 'end')::date < $2::date order by i.key`,
     [orgId, day],
   );
   let ended = 0;
-  for (const r of rows) {
-    const done = await itemTransaction(ctx.db, async (tx) => {
-      const s = await stateById(tx, r.id, true);
-      const kind = s && (await kindById(tx, s.kindId));
-      const to = kind?.definition.moves.find((m) => m.from === s?.state && kind.definition.states.find((x) => x.id === m.to)?.class === 'done')?.to;
-      if (!s || !kind || !to || s.class !== 'in-progress') return false;
-      const members = await membersOf(tx, orgId, kind.definition);
-      const note = `Closed by the hub: its end day, ${r.end}, passed.`;
-      await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'moved', from: s.state, to, class: 'done', note }, actor: HUB, key: undefined, answer: `${s.key} closed: its end day passed`, named: (x) => namedBy(kind.definition, x, members) });
-      return true;
-    });
-    if (done) ended++;
-  }
+  for (const r of rows) if (await finish(ctx, orgId, r.id, `Finished by the hub: its end day, ${r.end}, passed, and its cadence makes the next one.`)) ended++;
   return ended;
 }

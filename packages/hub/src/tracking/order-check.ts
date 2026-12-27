@@ -66,7 +66,7 @@ import { mendMovers } from './mover-mend.ts';
 import { carryWalkIn, isWalkIn } from './walk-in.ts';
 import { fusesFor } from './fuse.ts';
 import { failedStarts, heldLabel, LINE_ORDER, whyOf, type Held } from './starting.ts';
-import { CARRIES_TOUCHED, carriedPlan, endCarried, plansMoved } from './plan-run.ts';
+import { CARRIES_TOUCHED, carriedPlan, endCarried, finishPlans, plansMoved } from './plan-run.ts';
 import { plansChanged } from './plan-graph.ts';
 import { queuePlanLook, standstill } from '../jobs/plan-queue.ts';
 import { ORDER_ITEMS } from './order-items.ts';
@@ -128,9 +128,10 @@ export async function orderPass(ctx: AppContext, orgId: string): Promise<{ read:
         [orgId, news],
       )
     : [];
-  // A plan that runs opens the order that carries it; one that closes hands its unfinished work on (VAN-3211).
+  // A plan that runs opens the order that carries it; one whose work all ended finishes, and one with a cadence hands on what is left (VAN-3211).
   try {
     await plansMoved(ctx, orgId, events);
+    await finishPlans(ctx, orgId, events);
   } catch (err) {
     ctx.log.warn('plan.moved.failed', { error: err as Error });
   }

@@ -12,6 +12,7 @@ import { append, HUB, stateById } from './store.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import type { KindRow } from './kinds.ts';
+import { ASIDE } from './zoom-read.ts';
 
 /** How often the worker looks for work due off the shelf. */
 export const SHELF_MS = 5 * 60_000;
@@ -19,7 +20,6 @@ export const SHELF_MS = 5 * 60_000;
 /** The label that says what brings work set aside back. */
 export const SHELF_LABEL = 'shelf';
 
-const ASIDE = "exists (select 1 from jsonb_array_elements(k.definition -> 'states') s where s ->> 'id' = i.state and coalesce((s ->> 'aside')::boolean, false))";
 
 /** Brings back each item set aside whose day came or whose item ended. Answers how many came back. */
 export async function returnShelved(ctx: AppContext, orgId?: string, today = dayOf()): Promise<number> {
