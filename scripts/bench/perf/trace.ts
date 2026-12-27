@@ -18,6 +18,7 @@ import { BUDGETS, EVEN } from '../../../packages/hub/src/web/surface-budgets.ts'
 import { capacityOf, capacityWords, roomOf, roomWords, type Room } from './floor.ts';
 import type { Manifest } from './manifest.ts';
 import type { Model } from './model.ts';
+import { openChats } from './chat.ts';
 import { Client, subjects } from './run.ts';
 import { SURFACES } from './surfaces.ts';
 
@@ -56,7 +57,8 @@ export async function traceSurfaces(hub: BenchHub, server: string, m: Manifest, 
   if (!chosen.length) throw new Error(`no surface is named ${o.only?.join(', ')}; the surfaces are in scripts/bench/perf/surfaces.ts`);
   // A few people in turn, so no answer one process held for a person a moment ago answers their next load.
   const people = await subjects(hub, m, m.people.slice(0, Math.max(1, Math.min(o.loads, m.people.length))));
-  const clients = people.map((p, i) => new Client(p.subject, hub.urls[i % hub.urls.length]!, hub.url, p.token, p.sessionToken));
+  const chats = chosen.some((s) => s.chat) ? await openChats(hub, m.lead, people.map((p) => p.subject.email), o.log) : undefined;
+  const clients = people.map((p, i) => new Client(p.subject, hub.urls[i % hub.urls.length]!, hub.url, p.token, p.sessionToken, chats?.doors[i]));
   // Straight to the run's own database, past the relay: the counters live where the extension was made.
   const database = new URL(hub.databaseUrl).pathname.slice(1);
   const pg = connectPostgres(Object.assign(new URL(server), { pathname: `/${database}` }).toString(), silentLogger, { max: 1 });
@@ -118,6 +120,7 @@ export async function traceSurfaces(hub: BenchHub, server: string, m: Manifest, 
     }
   } finally {
     await pg.close();
+    await chats?.close();
   }
   return out;
 }

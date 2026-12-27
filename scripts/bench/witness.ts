@@ -36,7 +36,7 @@ import { BUDGETS, EVEN } from '../../packages/hub/src/web/surface-budgets.ts';
 import { budgetOf } from './perf/budgets.ts';
 import { capacityOf, capacityWords, roomOf, roomWords, type Room } from './perf/floor.ts';
 import { answered, MODEL_FILE, type Model } from './perf/model.ts';
-import { SURFACES } from './perf/surfaces.ts';
+import { asked, SURFACES } from './perf/surfaces.ts';
 import type { SurfaceTrace } from './perf/trace.ts';
 
 interface Timed {
@@ -92,10 +92,10 @@ export function witness(l: Ledger, model?: Model): Witnessed[] {
   const split = new Map(l.view.split.map((s) => [s.work.startsWith('tool:') ? `tool ${s.work.slice(5)}` : s.work, s]));
   const out: Witnessed[] = [];
   for (const s of SURFACES) {
-    const used = s.routes.map((r) => timed.get(r)).filter((t): t is Timed => !!t && answered(t) > 0);
+    const used = asked(s).map((r) => timed.get(r)).filter((t): t is Timed => !!t && answered(t) > 0);
     if (!used.length) continue;
     const worst = (k: 'p50' | 'p95' | 'p99'): number => Math.round(Math.max(...used.map((t) => t[k] ?? 0)));
-    const per = s.routes.flatMap((r) => {
+    const per = asked(s).flatMap((r) => {
       const x = split.get(r);
       // The split counts refused calls too, which cost next to nothing, so its sums belong to the answered ones.
       const t = timed.get(r);
@@ -118,7 +118,7 @@ export function witness(l: Ledger, model?: Model): Witnessed[] {
     ];
     const mean = round(Math.max(...used.map((t) => t.ms / answered(t))));
     const room = model?.wire && model.database ? roomOf({ hubMs: mean, trips }, model.wire, model.database.tripMs) : undefined;
-    out.push({ surface: s.id, calls: used.reduce((n, t) => n + answered(t), 0), p50: worst('p50'), p95: worst('p95'), p99: worst('p99'), mean, ...(room ? { room } : {}), trips, statements, poolMs, dbOwn, own, over });
+    out.push({ surface: s.id, calls: s.routes.reduce((n, r) => { const t = timed.get(r); return n + (t ? answered(t) : 0); }, 0), p50: worst('p50'), p95: worst('p95'), p99: worst('p99'), mean, ...(room ? { room } : {}), trips, statements, poolMs, dbOwn, own, over });
   }
   return out.sort((a, b) => b.p99 - a.p99);
 }
@@ -150,7 +150,8 @@ if (import.meta.main) {
   if (opt('bench')) {
     const bench = JSON.parse(readFileSync(opt('bench')!, 'utf8')) as SurfaceTrace[];
     const beside = seen.flatMap((w) => {
-      const r = bench.find((b) => b.surface === w.surface)?.requests.reduce((a, b) => (b.ms > a.ms ? b : a));
+      // A surface that sent no request on the bench, such as a chat timed through its line, has nothing to set beside.
+      const r = bench.find((b) => b.surface === w.surface)?.requests.reduce<SurfaceTrace['requests'][number] | undefined>((a, b) => (!a || b.ms > a.ms ? b : a), undefined);
       return r && w.mean ? [{ surface: w.surface, ms: r.ms, trips: r.trips, w, times: r.ms / w.mean }] : [];
     });
     beside.sort((a, b) => Math.abs(Math.log(b.times)) - Math.abs(Math.log(a.times)));

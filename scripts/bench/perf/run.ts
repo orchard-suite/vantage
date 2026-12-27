@@ -19,7 +19,7 @@ import { connectPostgres } from '../../../packages/hub/src/db/postgres.ts';
 import { silentLogger } from '../../../packages/hub/src/log.ts';
 import type { Manifest } from './manifest.ts';
 import { MODEL_FILE, type Model } from './model.ts';
-import { SURFACES, type Ask, type Subject, type Surface } from './surfaces.ts';
+import { asked, SURFACES, type Ask, type Subject, type Surface } from './surfaces.ts';
 import { RUN_HEADER } from '../../../packages/mcp/src/run-header.ts';
 import { budgetOf, BAR, type Budget } from './budgets.ts';
 import { BUDGETS, EVEN } from '../../../packages/hub/src/web/surface-budgets.ts';
@@ -338,7 +338,7 @@ function overBudgets(chosen: readonly Surface[], splits: readonly Split[]): stri
   const out: string[] = [];
   for (const s of chosen) {
     const b = BUDGETS[s.id] ? BUDGETS[s.id]! : { trips: Infinity, ...EVEN };
-    for (const x of splits.filter((y) => y.level === least && s.routes.includes(y.route.startsWith('tool:') ? `tool ${y.route.slice(5)}` : y.route))) {
+    for (const x of splits.filter((y) => y.level === least && asked(s).includes(y.route.startsWith('tool:') ? `tool ${y.route.slice(5)}` : y.route))) {
       if (x.trips > b.trips) out.push(`${s.id} at ${least}: ${x.trips} trips, over ${b.trips}`);
       if (x.dbOwn !== null && x.dbOwn > b.dbMs) out.push(`${s.id} at ${least}: ${x.dbOwn} ms in the database itself, over ${b.dbMs} ms`);
       if (x.own > b.ownMs) out.push(`${s.id} at ${least}: ${x.own} ms of Vantage's own, over ${b.ownMs} ms`);
@@ -429,7 +429,7 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   }
   const hubView = (await freshLoad(hub, m.lead)).view;
   const hubTimings: HubTiming[] = chosen.flatMap((s) =>
-    s.routes.flatMap((route) => {
+    asked(s).flatMap((route) => {
       const r = route.startsWith('tool ') ? hubView.tools.find((t) => t.name === route.slice(5)) : hubView.routes.find((t) => t.name === route);
       return r ? [{ surface: s.id, route, calls: r.calls, p50: r.p50, p95: r.p95, p99: r.p99 }] : [];
     }),
