@@ -6,6 +6,7 @@ import type { SproutCase } from '../case.ts';
 import actsAsPerson from './acts-as-person.ts';
 import answersAComment from './answers-a-comment.ts';
 import answersLast from './answers-last.ts';
+import offersWhatFits from './offers-what-fits.ts';
 import personaCannotUndo from './persona-cannot-undo.ts';
 import readsTheDesk from './reads-the-desk.ts';
 import saysCannot from './says-cannot.ts';
@@ -20,6 +21,7 @@ export const CASES: Readonly<Record<string, SproutCase>> = {
   'acts-as-person': actsAsPerson,
   'answers-a-comment': answersAComment,
   'answers-last': answersLast,
+  'offers-what-fits': offersWhatFits,
   'persona-cannot-undo': personaCannotUndo,
   'reads-the-desk': readsTheDesk,
   'says-cannot': saysCannot,

@@ -24,7 +24,7 @@ import { SPROUT_API, type Answer, type ConversationEvent, type ConversationSumma
 import { credentialEnv, processEnv } from '../credential.ts';
 import { ESTATE, personaLayer, saveLayer } from '../layers.ts';
 import { DEFAULT_PERSONA } from '../personas.ts';
-import { RUNTIME_ENV, runtimeCatalog } from '../shared-runtime.ts';
+import { catalogOf, RUNTIME_ENV } from '../shared-runtime.ts';
 import { eventsAfter } from '../store.ts';
 import { budgetOf, countGrade, judgeText, MACHINERY, scoreOf, transcriptOf, type Caller, type CaseHub, type SproutCase, type Verdict } from './case.ts';
 import { CASES } from './cases/index.ts';
@@ -142,7 +142,7 @@ export interface RunOptions {
 
 /** One run of one case, on a hub in memory of its own. */
 export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> {
-  const { ctx, hub: served } = await serveHub((url) => scratchContext({ env: { ...o.credential, PUBLIC_URL: url, ...RUNTIME_ENV }, fetch: runtimeCatalog }));
+  const { ctx, hub: served } = await serveHub((url) => scratchContext({ env: { ...o.credential, PUBLIC_URL: url, ...RUNTIME_ENV }, fetch: catalogOf(c.templates) }));
   const hub = caseHub(ctx);
   try {
     // The runtime's own agent is a Platform admin's, who turns the shared host on before the case is seeded.
