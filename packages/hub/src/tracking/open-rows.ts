@@ -40,6 +40,9 @@ export interface OpenRow {
   readonly mine: boolean;
 }
 
+/** What a read of open work reads, so a request that wrote one of them reads it again. */
+const OPEN_READS = ['items', 'item_rows', 'item_events', 'item_links', 'item_kinds', 'workspaces', 'grants'];
+
 const MINE = "((i.owner_kind = 'user' and i.owner_id = $3) or i.holders ? $3)";
 /** The open work of some spaces: the organization is $1, the spaces $2, and the reader $3. */
 const openWhere = (visible: string): string => `i.org_id = $1 and i.workspace_id = any($2::text[]) and i.class in ('not-started', 'in-progress') and ${WORK_ROOT} and ${visible}`;
@@ -56,23 +59,33 @@ export interface OpenCount {
 /** How much open work these spaces hold, for a page that only counts it: never a row an item. `only` keeps what the reader owns or holds, and the keys it names. */
 export async function openCounts(ctx: AppContext, p: Principal, spaces: readonly string[], only?: readonly string[]): Promise<readonly OpenCount[]> {
   if (!spaces.length) return [];
-  const vis = visibleWhere(await reachOf(ctx, p), 5);
-  return ctx.dbRead.query<OpenCount>(
-    `with its as materialized (
-       select i.id, i.parent_id, i.workspace_id, coalesce(i.scope, w.scope) as scope
-         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
-        where ${openWhere(vis.sql)} and ($4::text[] is null or ${MINE} or i.key = any($4::text[]))),
-     parts as (select parent_id, jsonb_agg(distinct jsonb_build_object('workspace', workspace_id, 'scope', scope)) as parts from its where parent_id is not null group by 1)
-     select its.workspace_id, its.scope, count(*)::int as n, parts.parts from its left join parts on parts.parent_id = its.id group by 1, 2, 4`,
-    [p.orgId, [...spaces], p.userId, only ? [...only] : null, ...vis.params],
-  );
+  const ids = [...new Set(spaces)].sort();
+  const keys = only ? [...new Set(only)].sort() : null;
+  return once(`open counts\n${p.userId}\n${ids.join(' ')}\n${keys ? keys.join(' ') : '*'}`, OPEN_READS, async () => {
+    // What the reader owns, holds, or is asked is found by its own index, never by reading every open item of the spaces and keeping a few.
+    const head = keys ? [p.orgId, ids, p.userId, keys] : [p.orgId, ids];
+    const vis = visibleWhere(await reachOf(ctx, p), head.length + 1);
+    const theirs = keys
+      ? `and i.id in (select x.id from items x where x.org_id = $1 and x.owner_kind = 'user' and x.owner_id = $3
+           union select x.id from items x where x.holders ? $3 union select x.id from items x where x.org_id = $1 and x.key = any($4::text[]))`
+      : '';
+    return ctx.dbRead.query<OpenCount>(
+      `with its as materialized (
+         select i.id, i.parent_id, i.workspace_id, coalesce(i.scope, w.scope) as scope
+           from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+          where ${openWhere(vis.sql)} ${theirs}),
+       parts as (select parent_id, jsonb_agg(distinct jsonb_build_object('workspace', workspace_id, 'scope', scope)) as parts from its where parent_id is not null group by 1)
+       select its.workspace_id, its.scope, count(*)::int as n, parts.parts from its left join parts on parts.parent_id = its.id group by 1, 2, 4`,
+      [...head, ...vis.params],
+    );
+  });
 }
 
 /** The open work of these spaces: its claims, its waits, and what it frees are each read once for the whole set, never once an item. */
 export async function openRows(ctx: AppContext, p: Principal, spaces: readonly string[]): Promise<readonly OpenRow[]> {
   if (!spaces.length) return [];
   const ids = [...new Set(spaces)].sort();
-  return once(`open rows\n${p.userId}\n${ids.join(' ')}`, ['items', 'item_rows', 'item_events', 'item_links', 'item_kinds', 'workspaces', 'grants'], async () => {
+  return once(`open rows\n${p.userId}\n${ids.join(' ')}`, OPEN_READS, async () => {
     const vis = visibleWhere(await reachOf(ctx, p), 4);
     return ctx.dbRead.query<OpenRow>(
       `with its as materialized (
