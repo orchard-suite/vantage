@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.41.3](https://github.com/orchard-suite/vantage/compare/v8.41.2...v8.41.3) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** lower the list and map trip budgets to 5 ([e548a40](https://github.com/orchard-suite/vantage/commit/e548a40b0d21b404e4397a83749089d9c3010979))
+
 ## [8.41.2](https://github.com/orchard-suite/vantage/compare/v8.41.1...v8.41.2) (2026-12-27)
 
 ### Bug Fixes
