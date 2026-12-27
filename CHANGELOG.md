@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.38.2](https://github.com/orchard-suite/vantage/compare/v8.38.1...v8.38.2) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** read an order's items from the order ([2f18a9f](https://github.com/orchard-suite/vantage/commit/2f18a9f29a27e1216d263d6ebbbcbcddc17d79a7))
+* **vantage:** read only the trays a page counts ([5e49aae](https://github.com/orchard-suite/vantage/commit/5e49aae0596df367186a034372c312e1bdfe9eee))
+
 ## [8.38.1](https://github.com/orchard-suite/vantage/compare/v8.38.0...v8.38.1) (2026-12-27)
 
 ### Bug Fixes
