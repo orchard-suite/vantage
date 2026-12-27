@@ -9,7 +9,6 @@ import type { ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { TodayWidgets } from '../../../hub/src/prefs/today.ts';
 import { SIZE_WORD, TODAY_KINDS, WIDGETS, sizeOf } from '../../../hub/src/widgets/kinds.ts';
-import { GROUP_WORD, WORK_GROUPS, type WorkGroup } from '../../../hub/src/prefs/orchestrate.ts';
 import { MenuButton, Switch } from '../kit/controls.tsx';
 import { Row, Sec } from '../kit/settings.tsx';
 import { Mark, Pick, Radios, type Choice, type Saver } from './prefs-kit.tsx';
@@ -95,7 +94,7 @@ export function Start({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
       <div className="st-homes" role="group" aria-label="Home">
         <HomeCard pic={HOME_PICTURES.today} label="Today" small="Asks first, then the day" on={start === 'today'} pick={() => s.save('start.page', 'today')} />
         <HomeCard pic={HOME_PICTURES.inbox} label="Inbox" small="Every ask, one at a time" on={start === 'inbox'} pick={() => s.save('start.page', 'inbox')} />
-        <HomeCard pic={HOME_PICTURES.orchestrate} label="Orchestrate" small="All the work, as a map or a list" on={start === 'orchestrate'} pick={() => s.save('start.page', 'orchestrate')} />
+        <HomeCard pic={HOME_PICTURES.orchestrate} label="Orchestrate" small="Your plans, all the work, and a map" on={start === 'orchestrate'} pick={() => s.save('start.page', 'orchestrate')} />
         {first ? <HomeCard pic={HOME_PICTURES.space} label="A program" small={space ? space.name : 'Its space opens first'} on={start.startsWith('space:')} pick={() => (space ? undefined : s.save('start.page', `space:${first.slug}`))} /> : null}
       </div>
       {space ? (
@@ -180,23 +179,6 @@ export function TodayWidgetsPref({ m, s }: { readonly m: Prefs; readonly s: Save
           );
         })}
       </ol>
-    </Sec>
-  );
-}
-
-const GROUP_SMALL: Readonly<Record<WorkGroup, string>> = { program: 'What each program holds.', state: 'What needs you, is building, is ready, waits, or is set aside.', when: 'Now, this week, next, later.' };
-const GROUPINGS: readonly Choice[] = WORK_GROUPS.map((g) => [g, GROUP_WORD[g], GROUP_SMALL[g]]);
-
-/** Orchestrate: how its map and its List group the open work when they open. */
-export function OrchestratePref({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
-  return (
-    <Sec id="orchestrate" title="Orchestrate" lead="All the open work, as a map and as a list. You can switch on the page too, and it keeps what you pick.">
-      <Row label="Group the map by" small="How its tiles sit together." mark={<Mark m={m} s={s} name="orchestrate.map" />}>
-        <Radios s={s} name="orchestrate.map" label="Group the map by" choices={GROUPINGS} current={m.prefs['orchestrate.map']} />
-      </Row>
-      <Row label="Group the List by" small="How its rows sit together." mark={<Mark m={m} s={s} name="orchestrate.list" />}>
-        <Radios s={s} name="orchestrate.list" label="Group the List by" choices={GROUPINGS} current={m.prefs['orchestrate.list']} />
-      </Row>
     </Sec>
   );
 }

@@ -30,7 +30,7 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
     tab: 'needs',
     view: 'inbox',
     upkeep: [],
-    work: { n: 12, href: '/orchestrate?look=list' },
+    work: { n: 12, href: '/orchestrate?tab=work' },
     ...(o.tab === 'updates' || o.tab === 'snoozed' ? {} : { open: stage?.row.id ?? 'item:PROP-1' }),
     stage: stage ? { stage, at: 1, of: 3 } : { empty: true, gone: false },
     told: [],

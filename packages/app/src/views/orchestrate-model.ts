@@ -1,260 +1,426 @@
 /**
- * What Orchestrate's zooms read from one page model (VAN-3180, VAN-0032):
- * each epic with its group, its place in the lineup, its sprint, and what
- * it waits on; the counts of each level line; the one sentence; and the
- * number each stop of the loop shows. Pure, so every zoom and look reads
- * the same words from the same rule.
+ * How Orchestrate reads its page (VAN-3180), pure, so each tab, the bar of
+ * picks, and their tests share one answer: what the address asks for,
+ * which rows that leaves, how a table orders and groups them, what a
+ * filter may pick, and what a set of picks would put in a plan. Work and
+ * Map read the same rows through here, so a count and a tile agree.
  */
-import type { OrchestrateHead, OrchestrateZoom, Stop, ZoomLane } from '../../../hub/src/web/orchestrate-zoom.ts';
-import type { Lens, WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
-import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
-import type { ScheduleCard, ScheduleMove, ScheduleProgram } from '@vantage/layout';
-import { cardGroup, countOf, epicStand, minutesText, startingWords, sumOf, waitsOutside, yourKeys, type Counts, type EpicStand, type Group, type OpenGroup } from '@vantage/layout/groups';
+import { firstPlan, NOW, TABS, type OrchestratePage, type Tab } from '../../../hub/src/web/orchestrate-page-model.ts';
+import { LENSES, type OrchestrateWork, type WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
+import { typeWord as wordOfType } from '../../../hub/src/tracking/kind-words.ts';
+import { judged, narrowedBy, OPEN, picked, readQuery, ticked, viewNamed } from '../../../hub/src/web/orchestrate-filter.ts';
 
-export { minutesText };
+export const count = (n: number, w: string): string => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
+export const and = (l: readonly string[]): string => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** One epic as its line draws it. */
-export interface Epic extends EpicStand {
-  /** Its place in the lineup in view, from 1. */
-  readonly ord?: number;
-  /** The running sprint its open parts are planned in. */
-  readonly sprint?: ZoomSprint;
-  /** Building with no sprint: a builder took it one item at a time. */
-  readonly walkin: boolean;
-  /** What its open parts wait on outside it, by key and name. */
-  readonly waits: readonly { readonly key: string; readonly title: string; readonly url?: string }[];
+/** What a type reads as: a story is a feature to the person who reads it. */
+export const typeWord = (t: string | undefined): string => (t ? wordOfType(t) : '');
+const SIZE_WORD: Readonly<Record<string, string>> = { s: 'Small', m: 'Medium', l: 'Large', xl: 'Extra large' };
+export const sizeWord = (s: string | undefined): string => (!s ? '' : (SIZE_WORD[s.toLowerCase()] ?? cap(s)));
+
+/** Dec 21, with its year when it is not this one. */
+export const dayText = (d: string, today: string): string => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(d.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) });
+
+/** The reader's day, as the hub writes days. */
+export function todayHere(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Everything a zoom draws, read once. */
-export interface Board {
-  readonly m: OrchestrateZoom;
-  readonly yours: ReadonlySet<string>;
-  /** The epics of every place that keeps a roadmap. */
-  readonly epics: readonly Epic[];
-  /** Every top item with parts, one in a plain list among them: what the zoom to one thing reads. */
-  readonly tops: readonly Epic[];
-  /** Each place's line, by id. */
-  readonly lanes: ReadonlyMap<string, ZoomLane>;
-  readonly programs: readonly ScheduleProgram[];
+/** Agent time: 45 min, then 6 h 10 m. */
+export const hours = (minutes: number): string => (minutes < 60 ? `${Math.round(minutes)} min` : `${Math.floor(Math.round(minutes) / 60)} h ${String(Math.round(minutes) % 60).padStart(2, '0')} m`);
+
+/* What the address asks. */
+
+const oneOf = <T extends string>(of: readonly T[], v: string | null): T | undefined => of.find((x) => x === v);
+
+/**
+ * The page as the address in the bar asks for it, before the hub's own
+ * answer: a tab, a filter, or a sort takes at once, and what the page does
+ * not hold yet is left out, for the tab to say it is reading it.
+ */
+export function pageAt(p: OrchestratePage, here: string): OrchestratePage {
+  const u = new URL(here, 'http://hub');
+  if (u.pathname !== p.base) return p;
+  const { at: _at, in: _in, program: _program, view: _view, query: _query, sort: _sort, group: _group, cols: _cols, plan, now, ...held } = p;
+  const q = (k: string): string | undefined => u.searchParams.get(k)?.trim() || undefined;
+  const tab: Tab = oneOf(TABS, u.searchParams.get('tab')) ?? (p.yours ? 'work' : 'plans');
+  const at = q('at') ?? (tab === 'plans' ? firstPlan(p.plans) : undefined);
+  const lens = oneOf(LENSES, u.searchParams.get('lens')) ?? 'state';
+  const named = Object.fromEntries((['in', 'program', 'view', 'query', 'sort', 'group', 'cols'] as const).flatMap((k) => (q(k) ? [[k, q(k)!]] : [])));
+  return { ...held, ...named, tab, lens, ...(at ? { at } : {}), ...(tab === 'plans' && plan && plan.key === at ? { plan } : {}), ...(tab === 'plans' && now && at === NOW ? { now } : {}) };
 }
 
-const byEnd = (a: ZoomSprint, b: ZoomSprint): number => (a.end ?? '9999').localeCompare(b.end ?? '9999') || a.key.localeCompare(b.key);
+/* The rows in view. */
 
-export function boardOf(m: OrchestrateZoom): Board {
-  const d = m.schedule;
-  const yours = yourKeys(d);
-  const order = new Map((m.lineup?.keys ?? []).map((k, i) => [k, i + 1]));
-  const running = m.sprints.filter((s) => s.state === 'running');
-  const lanes = new Map(m.lanes.map((l) => [l.id, l]));
-  const tops = d.programs.flatMap((p) =>
-    p.streams.map((s): Epic => {
-      const e = epicStand(d, p, s, yours);
-      const sprint = running.find((x) => e.run.some((c) => c.plan === x.key));
-      const seen = new Set<string>();
-      const waits = waitsOutside(d, p, s.key).flatMap((c) => (seen.has(c.key) ? [] : (seen.add(c.key), [{ key: c.key, title: c.title ?? c.key, ...(c.url ? { url: c.url } : {}) }])));
-      const ord = order.get(s.key);
-      return { ...e, ...(ord ? { ord } : {}), ...(sprint ? { sprint } : {}), walkin: e.group === 'building' && !sprint, waits };
-    }),
-  );
-  return { m, yours, tops, epics: tops.filter((e) => lanes.get(e.program.id)?.roadmap !== false), lanes, programs: d.programs };
+/** What Work and Map draw: the rows a filter leaves, and what the hub said of the filter. */
+export interface InView {
+  /** The view whose name leads, and the query in force. */
+  readonly view?: string;
+  readonly query: string;
+  readonly rows: readonly WorkRow[];
+  /** The hub's own answer to this very query is in: until then the page judges what it can. */
+  readonly settled: boolean;
+  /** Found, and more than the page draws. */
+  readonly more?: number;
+  readonly error?: string;
 }
 
-/** A place that keeps no roadmap: its work is plain lists, read in items and never in epics. */
-export const plain = (b: Board, lane: string): boolean => b.lanes.get(lane)?.roadmap === false;
-
-/** A place's open work a builder takes, in the order it runs. */
-export const cardsIn = (b: Board, lane: string): ScheduleCard[] => Object.values(b.programs.find((p) => p.id === lane)?.cards ?? {}).sort((x, y) => x.start - y.start || x.rank - y.rank);
-
-/** Every open item of a place, of any type but its sprints, which are said apart. */
-export const openIn = (b: Board, lane: string): number => Math.max(0, (b.programs.find((p) => p.id === lane)?.open ?? 0) - b.m.sprints.filter((s) => s.lane === lane && s.state !== 'closed').length);
-
-/** The epics of one place, or of all. */
-export const epicsIn = (b: Board, lane?: string): Epic[] => b.epics.filter((e) => !lane || e.program.id === lane);
-
-/** Lineup first, then the fewest parts left. */
-export const byLineup = (a: Epic, b: Epic): number => (a.ord ?? 1e6) - (b.ord ?? 1e6) || a.counts.you + a.counts.building + a.counts.ready + a.counts.waiting - (b.counts.you + b.counts.building + b.counts.ready + b.counts.waiting) - (a.unread - b.unread);
-
-/** A place's counts: its epics by group, and the epics it shipped lately; its items where it keeps plain lists. */
-export function laneCounts(b: Board, lane: string): Counts {
-  if (plain(b, lane)) return countOf(cardsIn(b, lane).map((c) => cardGroup(c, b.yours)), b.lanes.get(lane)?.shipped ?? 0);
-  const open = epicsIn(b, lane).filter((e) => e.group !== 'shipped');
-  return countOf(open.map((e) => e.group as OpenGroup), b.lanes.get(lane)?.shipped ?? 0);
+/** The query in force, by a view that ships, one the reader saved, or the filter itself. */
+export function queryOf(p: OrchestratePage): { readonly view?: string; readonly query: string } {
+  const saved = p.saved.find((s) => s.slug === p.view);
+  const n = narrowedBy(p.view, p.query ?? saved?.query);
+  const same = saved ?? p.saved.find((s) => s.query === n.query);
+  return { query: n.query, ...(n.view ? { view: n.view } : same && same.query === n.query ? { view: same.slug } : {}) };
 }
 
-/** The epics of some places by group, or of every place drawn. Plain lists count items, so they are never added to epics. */
-export const allCounts = (b: Board, lanes: readonly string[] = b.m.lanes.map((l) => l.id)): Counts => sumOf(lanes.filter((id) => !plain(b, id)).map((id) => laneCounts(b, id)));
+/** Someone started it, and nobody is on it now. */
+export const resting = (r: WorkRow): boolean => r.started === true && r.state !== 'building' && r.state !== 'you' && r.state !== 'aside' && !r.off;
 
-/** The items of some plain lists by group. */
-export const plainCounts = (b: Board, lanes: readonly string[]): Counts => sumOf(lanes.map((id) => laneCounts(b, id)));
-
-/** The open parts of a sprint by group, with its shipped parts. */
-export function sprintCountsOf(b: Board, s: ZoomSprint): Counts {
-  return countOf(sprintCards(b, s.key).map((c) => cardGroup(c, b.yours)), s.shipped);
-}
-
-/** The open parts a sprint holds, in the order they run. */
-export const sprintCards = (b: Board, key: string): ScheduleCard[] =>
-  b.programs.flatMap((p) => Object.values(p.cards).filter((c) => c.plan === key)).sort((x, y) => x.start - y.start || x.rank - y.rank);
-
-/** How many things a count holds. */
-export const total = (c: Counts): number => c.you + c.building + c.ready + c.waiting + (c.shipped ?? 0);
-
-/** The sprints of some places by state, as a level line says them. */
-export function sprintWords(list: readonly ZoomSprint[]): string {
-  const n = (s: ZoomSprint['state']): number => list.filter((x) => x.state === s).length;
-  const run = n('running');
-  return `${run} sprint${run === 1 ? '' : 's'} running · ${n('draft')} draft · ${n('closed')} closed`;
-}
-
-export const sprintsOf = (b: Board, lane?: string): ZoomSprint[] => b.m.sprints.filter((s) => !lane || s.lane === lane);
-export const runningOf = (b: Board, lane?: string): ZoomSprint[] => sprintsOf(b, lane).filter((s) => s.state === 'running').sort(byEnd);
-export const draftsOf = (b: Board, lane?: string): ZoomSprint[] => sprintsOf(b, lane).filter((s) => s.state === 'draft').sort(byEnd);
-
-/** Which other places' epics wait on work in this place, by place name and count. */
-export function waitedOnBy(b: Board, lane: string): { readonly from: string; readonly n: number }[] {
-  const here = b.programs.find((p) => p.id === lane);
-  if (!here) return [];
-  const by = new Map<string, Set<string>>();
-  for (const e of b.epics)
-    if (e.program.id !== lane && e.group !== 'shipped')
-      for (const w of e.waits)
-        if (here.cards[w.key] || here.streams.some((s) => s.key === w.key)) {
-          const set = by.get(e.program.name) ?? new Set<string>();
-          set.add(e.stream.key);
-          by.set(e.program.name, set);
-        }
-  return [...by].map(([from, set]) => ({ from, n: set.size }));
-}
-
-/** A start under way: its builder is coming, or it waits for one. One that failed is not under way. */
-export const starts = (c: Pick<ScheduleCard, 'starting'>): boolean => c.starting !== undefined && c.starting.step !== 'failed';
-
-/** Where one open part stands, and its line of words. */
-export function partNote(b: Board, c: ScheduleCard): { readonly group: OpenGroup; readonly says: string } {
-  const group = cardGroup(c, b.yours);
-  const move = b.m.schedule.moves.find((x) => x.key === c.key && x.act !== 'nudge');
-  if (c.starting) return { group, says: startingWords(c.starting) };
-  if (group === 'you') return { group, says: move?.says ?? 'Waits on you' };
-  if (group === 'building') return { group, says: c.live ? (c.live.stuck ? `Quiet ${minutesText(c.live.quiet)}, past its size` : `A builder is on it · likely ${minutesText(Math.max(0, c.end - c.start))} left`) : 'Taken, and nobody is at work on it now' };
-  if (group === 'waiting') {
-    const names = c.waitsOn.map((k) => nameOf(b, k));
-    return { group, says: names.length ? `Waits on ${and(names)}` : 'Asks a question of someone else' };
-  }
-  return { group, says: c.class === 'in-progress' ? 'Paused: started, nobody on it' : 'Not started' };
-}
-
-/** A key's name, wherever the schedule knows it. */
-export function nameOf(b: Board, key: string): string {
-  for (const p of b.programs) {
-    const c = p.cards[key];
-    if (c) return c.short ?? c.title;
-    const s = p.streams.find((x) => x.key === key);
-    if (s) return s.short ?? s.title;
-    const n = p.names?.[key];
-    if (n) return n.title;
-  }
-  return key;
-}
-
-/** Words joined as a person lists them: A, B, and C. */
-export const and = (w: readonly string[]): string => (w.length < 2 ? (w[0] ?? '') : w.length === 2 ? `${w[0]} and ${w[1]}` : `${w.slice(0, -1).join(', ')}, and ${w.at(-1)}`);
-
-const SMALL = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
-/** A count that starts a sentence. */
-export const Num = (n: number): string => SMALL[n] ?? String(n);
-/** The reader's own moves, as the Inbox counts them: a builder that looks stuck, or work that waits only for a start, is no ask of theirs. */
-export const asksOf = (moves: readonly ScheduleMove[]): ScheduleMove[] => moves.filter((x) => x.act !== 'nudge' && x.act !== 'start');
-
-/** What waits on the reader, as the end of a sentence: "One thing waits on you." */
-const waitsOnYou = (n: number): string => (n ? `${n === 1 ? 'One thing waits' : `${n} things wait`} on you.` : 'Nothing waits on you.');
-
-/** The one sentence under the crumb of the map and the List: who is at work, what is open in view, and what waits on the reader. */
-export function headline(m: Pick<OrchestrateHead, 'zoom' | 'work' | 'house'>, rows: readonly Pick<WorkRow, 'off' | 'state'>[]): string {
-  const open = rows.filter((r) => !r.off).length;
-  if (m.work.yours) {
-    const n = rows.length;
-    const you = m.work.asks;
-    return `${Num(n)} thing${n === 1 ? ' is' : 's are'} yours. ${you ? `${Num(you)} wait${you === 1 ? 's' : ''} on you.` : 'Nothing waits on you.'}`;
-  }
-  if (m.zoom !== 'all') return `${open} open. ${waitsOnYou(rows.filter((r) => r.state === 'you').length)}`;
-  const { at, of } = m.house;
-  const who = of === undefined ? `${at || 'No'} builder${at === 1 ? ' is' : 's are'} at work` : `${at} of ${of} builder${of === 1 ? '' : 's'} ${of === 1 ? 'is' : 'are'} at work`;
-  return `${who}. ${waitsOnYou(m.work.asks)}`;
-}
-
-/** The one sentence of a sprint and of one item, which the board says. */
-export function sentenceOf(b: Board): string {
-  const m = b.m;
-  if (m.zoom === 'sprint' && m.sprint) {
-    const s = m.sprints.find((x) => x.key === m.sprint);
-    if (!s) return 'This sprint is not one you may see here.';
-    if (s.state === 'draft') return `The ${s.title} is a draft.`;
-    if (s.state === 'closed') return `The ${s.title} is closed.`;
-    const you = sprintCountsOf(b, s).you;
-    return `The ${s.title} is running.${you ? ` ${Num(you)} thing${you === 1 ? '' : 's'} wait${you === 1 ? 's' : ''} on you.` : ' Nothing waits on you.'}`;
-  }
-  if (m.zoom === 'item' && m.item) {
-    const c = cardOf(b, m.item.key);
-    const name = m.item.title;
-    if (!c) return `${name} is not open.`;
-    const n = partNote(b, c);
-    if (c.starting) return c.starting.step === 'opening' ? `${name} is ${c.starting.again ? 'restarting' : 'starting'}.` : `${name} ${n.says.replace(/^./, (x) => x.toLowerCase())}.`;
-    if (n.group === 'you') return `${name} waits on you.`;
-    if (n.group === 'building') return `${name} is building.`;
-    if (n.group === 'waiting') return `${name}: ${n.says.toLowerCase().replace(/^waits/, 'it waits')}.`;
-    return c.class === 'in-progress' ? `${name} is paused. Nobody is on it.` : `${name} is ready. Nothing is in its way.`;
-  }
-  return '';
-}
-
-/** An open part anywhere in the schedule. */
-export function cardOf(b: Board, key: string): ScheduleCard | undefined {
-  for (const p of b.programs) if (p.cards[key]) return p.cards[key];
-  return undefined;
-}
-
-/** What each stop shows as its number: the things that wait at it, where the hub counts them. A stop it does not count shows none. */
-export function loopCounts(m: Pick<OrchestrateHead, 'sprints' | 'lane' | 'waits' | 'work'>): Partial<Record<Stop, number>> {
-  const n: Partial<Record<Stop, number>> = {
-    takein: m.waits.takein,
-    shape: m.waits.shape,
-    plan: m.sprints.filter((s) => s.state === 'draft' && (!m.lane || s.lane === m.lane)).length,
-    run: m.work.asks,
-    prove: m.waits.prove,
-  };
-  return Object.fromEntries(Object.entries(n).filter(([, x]) => x));
-}
-
-/** The marks on an epic's track: one per open part, colored where it stands apart: at work, waiting, the reader's, paused, or next in an epic that builds. */
-export function marksOf(b: Board, e: Epic): readonly ('at' | 'nx' | 'pz' | 'wt' | 'yo' | '')[] {
-  return e.run.map((c) => {
-    const g = cardGroup(c, b.yours);
-    return g === 'building' ? 'at' : g === 'waiting' ? 'wt' : g === 'you' ? 'yo' : c.class === 'in-progress' ? 'pz' : e.group === 'building' ? 'nx' : '';
+export function inView(p: OrchestratePage, today: string): InView {
+  const n = queryOf(p);
+  const w = p.work;
+  if (!w) return { ...n, rows: [], settled: false };
+  const settled = w.filter.query === n.query;
+  const rule = viewNamed(n.view)?.only;
+  const parsed = readQuery(n.query);
+  const keys = settled && w.filter.keys ? new Set(w.filter.keys) : undefined;
+  const plain = n.query === OPEN;
+  const kept = w.rows.filter((r) => {
+    if (p.program && r.lane !== p.program) return false;
+    if (rule === 'you' ? r.state !== 'you' : r.off) return false;
+    if (rule === 'resting' && !resting(r)) return false;
+    // Work set aside is kept out of the way until a filter or its own view asks for it.
+    if (plain) return rule === 'you' || r.state !== 'aside';
+    return keys ? keys.has(r.key) || (r.off === true && rule === 'you') : !parsed || judged(r, parsed, today) !== false;
   });
+  const extra = settled ? (w.filter.extra ?? []).filter((r) => !p.program || r.lane === p.program) : [];
+  return { ...n, rows: [...kept, ...extra], settled, ...(settled && w.filter.more ? { more: w.filter.more } : {}), ...(settled && w.filter.error ? { error: w.filter.error } : {}) };
 }
 
-export type { Counts, Group, OpenGroup };
+/* The table. */
 
-/** The address of a zoom of this page, keeping its mode, its look, what it shows, and its filter; a stop goes along only when asked. */
-export function hrefTo(m: Pick<OrchestrateHead, 'base' | 'mode' | 'look' | 'lens' | 'work'>, to: { readonly at?: string; readonly look?: OrchestrateHead['look']; readonly stop?: Stop; readonly lens?: Lens }): string {
-  const q = new URLSearchParams();
-  if (m.mode !== (m.base.startsWith('/w/') ? 'ours' : 'mine')) q.set('mode', m.mode);
-  if (to.at) q.set('at', to.at);
-  // The look is always said, so an address never opens on the one a person used last.
-  q.set('look', to.look ?? m.look);
-  if (to.stop) q.set('stop', to.stop);
-  const lens = to.lens ?? m.lens;
-  if (lens !== 'everything') q.set('lens', lens);
-  if (m.work.filter) q.set('query', m.work.filter.query);
-  return `${m.base}?${q.toString()}`;
+export const COLUMNS = ['key', 'ref', 'title', 'type', 'priority', 'size', 'state', 'built', 'plan', 'program', 'epic', 'asker', 'tags', 'waits', 'frees', 'lineup', 'moved', 'created'] as const;
+export type Column = (typeof COLUMNS)[number];
+export const COLUMN_WORD: Readonly<Record<Column, string>> = { key: 'Key', ref: 'Ref', title: 'Title', type: 'Type', priority: 'Priority', size: 'Size', state: 'State', built: 'Built by', plan: 'In plan', program: 'Program', epic: 'Epic', asker: 'Asked by', tags: 'Tags', waits: 'Waits on', frees: 'Frees', lineup: 'Lineup', moved: 'Changed', created: 'Filed' };
+const WORK_COLS: readonly Column[] = ['key', 'title', 'type', 'size', 'state', 'plan', 'created'];
+const ASKED_COLS: readonly Column[] = ['ref', 'title', 'type', 'size', 'built', 'plan', 'created'];
+
+/** Every row in view is something a person asked for: the table reads as requests, by the id each came with. */
+export const asksOnly = (rows: readonly WorkRow[]): boolean => rows.length > 0 && rows.every((r) => r.request);
+
+/** The columns drawn: the ones the address names, else the ones that suit the rows. A title is always there. */
+export function columnsOf(cols: string | undefined, asked: boolean): readonly Column[] {
+  const named = (cols ?? '').split(',').flatMap((c) => oneOf(COLUMNS, c.trim()) ?? []);
+  if (!named.length) return asked ? ASKED_COLS : WORK_COLS;
+  return COLUMNS.filter((c) => c === 'title' || named.includes(c));
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** A day as a line says it: Jan 6. */
-export const dayWords = (d: string): string => {
-  const [, mo, da] = d.split('-').map(Number);
-  return mo && da ? `${MONTHS[mo - 1]} ${da}` : d;
-};
+export interface Order {
+  readonly by: Column;
+  readonly desc: boolean;
+}
 
-/** A sprint's days in words: Dec 23 to Jan 6. */
-export const daysOf = (s: Pick<ZoomSprint, 'start' | 'end'>): string => (s.start && s.end ? `${dayWords(s.start)} to ${dayWords(s.end)}` : s.end ? `ends ${dayWords(s.end)}` : s.start ? `starts ${dayWords(s.start)}` : 'no days set');
+/** What the table is sorted by: as the address says, else requests by their id and work by the day it was filed. */
+export function orderOf(sort: string | undefined, asked: boolean): Order {
+  const by = oneOf(COLUMNS, (sort ?? '').replace(/^-/, ''));
+  return by ? { by, desc: sort!.startsWith('-') } : asked ? { by: 'ref', desc: false } : { by: 'created', desc: true };
+}
+
+const PRIORITY: Readonly<Record<string, number>> = { highest: 0, high: 1, medium: 2, low: 3, lowest: 4 };
+const SIZE: Readonly<Record<string, number>> = { s: 0, small: 0, m: 1, medium: 1, l: 2, large: 2, xl: 3 };
+const STATE: Readonly<Record<WorkRow['state'], number>> = { you: 0, building: 1, ready: 2, waiting: 3, aside: 4 };
+export const PRIORITIES = Object.keys(PRIORITY);
+const byName = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+
+/** The names a row's cells read by: its place, its epic, its plan. */
+export interface Names {
+  readonly lane: ReadonlyMap<string, string>;
+  readonly epic: ReadonlyMap<string, string>;
+  readonly plan: Readonly<Record<string, { readonly title: string }>>;
+  readonly byKey: ReadonlyMap<string, WorkRow>;
+  readonly lineup: ReadonlyMap<string, number>;
+}
+
+export function namesOf(p: OrchestratePage): Names {
+  const w = p.work;
+  const rows = [...(w?.rows ?? []).filter((r) => !r.off), ...(w?.filter.extra ?? [])];
+  return {
+    lane: new Map(p.lanes.map((l) => [l.id, l.name])),
+    epic: new Map((w?.epics ?? []).map((e) => [e.key, e.title])),
+    plan: { ...Object.fromEntries(p.plans.map((x) => [x.key, { title: x.title }])), ...(w?.plans ?? {}) },
+    byKey: new Map(rows.map((r) => [r.key, r])),
+    lineup: new Map((p.lineup?.keys ?? []).map((k, i) => [k, i])),
+  };
+}
+
+/** The plans a row is in: its own, or, for a request, the ones its builds are in. */
+export const plansOf = (r: WorkRow, n: Names): readonly string[] => [...new Set(r.request ? (r.built ?? []).flatMap((k) => n.byKey.get(k)?.plan ?? []) : r.plan ? [r.plan] : [])];
+
+/** Its place in the lineup: its own, or its epic's. */
+export const lineOf = (r: WorkRow, n: Names): number | undefined => n.lineup.get(r.key) ?? (r.epic ? n.lineup.get(r.epic) : undefined);
+
+/** Where a row stands, in words. */
+export function stateWord(r: WorkRow): string {
+  if (r.epicItself) return r.says ?? (r.state === 'building' ? 'Building' : 'An epic');
+  if (r.says) return r.says;
+  if (r.state === 'you') return 'Needs you';
+  if (resting(r)) return 'Started, nobody on it';
+  return { building: 'Building', ready: 'Ready', waiting: r.request ? 'Asked for' : 'Waiting', aside: 'Set aside' }[r.state];
+}
+
+/** What a cell sorts by: a number or words, and nothing where the row has none. */
+function valueOf(r: WorkRow, by: Column, n: Names): number | string | undefined {
+  switch (by) {
+    case 'key':
+      return r.key;
+    case 'ref':
+      return r.ref;
+    case 'title':
+      return r.title;
+    case 'type':
+      return typeWord(r.type) || undefined;
+    case 'priority':
+      return r.priority === undefined ? undefined : PRIORITY[r.priority.toLowerCase()];
+    case 'size':
+      return r.size === undefined ? undefined : SIZE[r.size.toLowerCase()];
+    case 'state':
+      return STATE[r.state] * 1000 + (r.rank ?? 999);
+    case 'built':
+      return r.built?.[0];
+    case 'plan':
+      return plansOf(r, n).map((k) => n.plan[k]?.title ?? k)[0];
+    case 'program':
+      return r.lane && n.lane.get(r.lane);
+    case 'epic':
+      return r.epic && (n.epic.get(r.epic) ?? r.epic);
+    case 'asker':
+      return r.asker;
+    case 'tags':
+      return r.tags?.[0];
+    case 'waits':
+      return r.waits?.length || undefined;
+    case 'frees':
+      return r.frees || undefined;
+    case 'lineup':
+      return lineOf(r, n);
+    case 'moved':
+      return r.moved;
+    case 'created':
+      return r.created;
+  }
+}
+
+/** Rows by one column, the ones with nothing there last either way, and the newest key first among equals. */
+export function sorted(rows: readonly WorkRow[], o: Order, n: Names): WorkRow[] {
+  return rows
+    .map((r) => ({ r, v: valueOf(r, o.by, n) }))
+    .sort((a, b) => {
+      if (a.v === undefined || b.v === undefined) return Number(a.v === undefined) - Number(b.v === undefined) || byName(b.r.key, a.r.key);
+      const d = typeof a.v === 'number' && typeof b.v === 'number' ? a.v - b.v : byName(String(a.v), String(b.v));
+      return (o.desc ? -d : d) || byName(b.r.key, a.r.key);
+    })
+    .map((x) => x.r);
+}
+
+export const GROUPS = ['none', 'program', 'epic', 'state', 'plan', 'when', 'type'] as const;
+export type GroupBy = (typeof GROUPS)[number];
+export const GROUP_BY_WORD: Readonly<Record<GroupBy, string>> = { none: 'No groups', program: 'Program', epic: 'Epic', state: 'State', plan: 'Plan', when: 'When', type: 'Type' };
+export const groupOf = (g: string | undefined): GroupBy => oneOf(GROUPS, g ?? null) ?? 'none';
+
+/** When a row moves, now to later: the first of these it is. */
+const WHEN: readonly (readonly [string, (r: WorkRow) => boolean])[] = [
+  ['Needs you', (r) => r.state === 'you'],
+  ['Stopped before it finished', (r) => r.stopped === true],
+  ['Just came free', (r) => r.freed === true],
+  ['Due soon', (r) => r.due !== undefined && r.state !== 'aside'],
+  ['Set aside', (r) => r.state === 'aside'],
+  ['Started', (r) => r.started === true || r.state === 'building'],
+  ['Waits on other work', (r) => r.state === 'waiting'],
+  ['Now', (r) => r.horizon === 'now'],
+  ['Next', (r) => r.horizon === 'next'],
+  ['Later', () => true],
+];
+const whenOf = (r: WorkRow): string => WHEN.find(([, is]) => is(r))![0];
+const WHEN_ORDER = ['Needs you', 'Started', 'Stopped before it finished', 'Due soon', 'Just came free', 'Now', 'Next', 'Waits on other work', 'Later', 'Set aside'];
+const STATE_ORDER = ['Needs you', 'Building', 'Started, nobody on it', 'Ready', 'Waiting', 'Asked for', 'Set aside'];
+
+export interface RowGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly rows: readonly WorkRow[];
+}
+
+/** The state a group stands for, whatever a row's own words say. */
+const stateGroup = (r: WorkRow): string => (r.closed ? 'Closed' : stateWord({ ...r, says: undefined } as unknown as WorkRow));
+
+/** The table's groups, each in the order its rows came in: a set of steps in their order, any other the biggest first with the rest last. */
+export function grouped(rows: readonly WorkRow[], by: GroupBy, n: Names): readonly RowGroup[] {
+  if (by === 'none') return [{ id: '', name: '', rows }];
+  const name = (r: WorkRow): string | undefined => {
+    if (by === 'program') return r.lane && n.lane.get(r.lane);
+    if (by === 'epic') return r.epic && (n.epic.get(r.epic) ?? r.epic);
+    if (by === 'plan') return plansOf(r, n).map((k) => n.plan[k]?.title ?? k)[0];
+    if (by === 'type') return typeWord(r.type) || undefined;
+    return by === 'when' ? whenOf(r) : stateGroup(r);
+  };
+  const none = { program: 'In no program', epic: 'In no epic', plan: 'In no plan', type: 'No type yet', when: 'Later', state: 'Ready' }[by];
+  const out = new Map<string, WorkRow[]>();
+  for (const r of rows) {
+    const k = name(r) ?? none;
+    (out.get(k) ?? out.set(k, []).get(k)!).push(r);
+  }
+  const steps = by === 'when' ? WHEN_ORDER : by === 'state' ? STATE_ORDER : undefined;
+  const place = (k: string): number => (steps ? (steps.indexOf(k) + steps.length + 1) % (steps.length + 1) : k === none ? 1 : 0);
+  return [...out].map(([k, l]) => ({ id: k, name: k, rows: l })).sort((a, b) => place(a.name) - place(b.name) || (steps ? 0 : b.rows.length - a.rows.length || byName(a.name, b.name)));
+}
+
+/* The filter's lists. */
+
+export const FIELDS = ['type', 'priority', 'size', 'start', 'tag', 'scope', 'epic', 'plan', 'asker', 'ref', 'updated', 'link'] as const;
+export type Field = (typeof FIELDS)[number];
+export const FIELD_WORD: Readonly<Record<Field, string>> = { type: 'Type', priority: 'Priority', size: 'Size', start: 'State', tag: 'Tag', scope: 'Program', epic: 'Epic', plan: 'Plan', asker: 'Asked by', ref: 'Ref', updated: 'Updated', link: 'Goal' };
+/** Lists where one pick takes the place of another. */
+export const SINGLE: ReadonlySet<Field> = new Set(['scope', 'epic', 'plan', 'asker', 'ref', 'updated', 'link']);
+const START_WORD: Readonly<Record<string, string>> = { open: 'Open', ready: 'Ready', moving: 'Started', blocked: 'Waiting', incoming: 'Asked for, not answered', aside: 'Set aside', done: 'Done' };
+const UPDATED_WORD: Readonly<Record<string, string>> = { today: 'Today', '-7d': 'In the last 7 days', '-30d': 'In the last 30 days', '-90d': 'In the last 90 days' };
+
+export interface Choice {
+  readonly value: string;
+  readonly text: string;
+  /** How many rows it would leave; none where only the hub can count. */
+  readonly n?: number;
+  readonly on: boolean;
+}
+
+const refStem = (ref: string): string => /^[A-Za-z]+-/.exec(ref)?.[0] ?? ref;
+
+/** What a list of the filter offers: each value the rows hold, with how many of them the rest of the filter leaves. */
+export function choicesOf(p: OrchestratePage, field: Field, query: string, today: string): readonly Choice[] {
+  const w = p.work;
+  if (!w) return [];
+  const n = namesOf(p);
+  const on = new Set((field === 'start' ? [...ticked(query, 'start'), ...ticked(query, 'state')] : ticked(query, field)).map((x) => x.toLowerCase()));
+  const rest = readQuery(picked(query, field, []));
+  const keys = w.filter.query === query && w.filter.keys ? new Set(w.filter.keys) : undefined;
+  const all = [...w.rows.filter((r) => !r.off), ...(w.filter.query === query ? (w.filter.extra ?? []) : [])].filter((r) => {
+    if (p.program && r.lane !== p.program) return false;
+    const is = rest ? judged(r, rest, today) : true;
+    return is ?? (!keys || keys.has(r.key));
+  });
+  const made = new Map<string, { text: string; n: number }>();
+  const put = (value: string | undefined, text: string): void => {
+    if (!value) return;
+    const at = made.get(value) ?? made.set(value, { text, n: 0 }).get(value)!;
+    at.n++;
+  };
+  const none = (text: string, has: (r: WorkRow) => unknown): void => {
+    const left = all.filter((r) => !has(r)).length;
+    if (left) made.set('none', { text, n: left });
+  };
+  const list = (order?: readonly string[]): Choice[] => {
+    for (const v of on) if (![...made.keys()].some((k) => k.toLowerCase() === v)) made.set(v, { text: v, n: 0 });
+    const place = (v: string): number => (v === 'none' ? 1e6 : order ? (order.indexOf(v.toLowerCase()) + 1 || 1e5) : 0);
+    return [...made].map(([value, x]) => ({ value, ...x, on: on.has(value.toLowerCase()) })).sort((a, b) => place(a.value) - place(b.value) || b.n - a.n || byName(a.text, b.text));
+  };
+  /** Values a person says with one word are one choice, which ticks them all: a bug and the problem a request asks about. */
+  const byWord = (of: (r: WorkRow) => string | undefined, say: (v: string) => string, left: string, order?: readonly string[]): Choice[] => {
+    const held = [...new Set([...all.flatMap((r) => of(r)?.toLowerCase() ?? []), ...[...on].filter((v) => v !== 'none')])];
+    const words = [...new Set(held.map(say))].map((text) => {
+      const values = held.filter((v) => say(v) === text);
+      return { value: values.join(','), text, n: all.filter((r) => values.includes(of(r)?.toLowerCase() ?? '')).length, on: values.some((v) => on.has(v)) };
+    });
+    const place = (c: Choice): number => (order ? order.indexOf(c.text) : -c.n!);
+    const bare = all.filter((r) => !of(r)).length;
+    return [...words.sort((a, b) => place(a) - place(b) || byName(a.text, b.text)), ...(bare || on.has('none') ? [{ value: 'none', text: left, n: bare, on: on.has('none') }] : [])];
+  };
+  switch (field) {
+    case 'type':
+      return byWord((r) => r.type, typeWord, 'No type yet');
+    case 'priority':
+      for (const r of all) put(r.priority, cap(r.priority ?? ''));
+      none('No priority', (r) => r.priority);
+      return list(PRIORITIES);
+    case 'size':
+      return byWord((r) => r.size, sizeWord, 'No size', ['s', 'm', 'l', 'xl'].map(sizeWord));
+    case 'start': {
+      for (const r of all) put(r.ready, START_WORD[r.ready ?? ''] ?? '');
+      const words = ['ready', 'moving', 'blocked', 'incoming', 'aside', 'done'];
+      const held = list(words).filter((c) => c.value !== 'open' && c.value !== 'done');
+      return [{ value: 'open', text: 'Open', n: all.filter((r) => !r.closed).length, on: on.has('open') }, ...held, { value: 'done', text: 'Done', on: on.has('done') }];
+    }
+    case 'tag':
+      for (const r of all) for (const t of r.tags ?? []) put(t, t);
+      none('No tag', (r) => r.tags?.length);
+      return list();
+    case 'scope':
+      for (const r of all) if (p.lanes.some((l) => l.id === r.lane && l.program)) put(r.lane, n.lane.get(r.lane!)!);
+      return list();
+    case 'epic':
+      for (const r of all) put(r.epic, n.epic.get(r.epic ?? '') ?? r.epic ?? '');
+      none('In no epic', (r) => r.epic);
+      return list();
+    case 'plan':
+      for (const r of all) put(r.plan, n.plan[r.plan ?? '']?.title ?? r.plan ?? '');
+      none('In no plan', (r) => r.plan);
+      return list();
+    case 'asker':
+      for (const r of all) put(r.asker && w.askers[r.asker], r.asker ?? '');
+      return list();
+    case 'ref':
+      for (const r of all) put(r.ref && `${refStem(r.ref)}*`, r.ref ? refStem(r.ref).replace(/-$/, '') : '');
+      return list();
+    case 'updated': {
+      const q = (v: string) => readQuery(`updated: ${v}`)!;
+      return Object.entries(UPDATED_WORD).map(([value, text]) => ({ value, text, n: all.filter((r) => judged(r, q(value), today)).length, on: on.has(value) }));
+    }
+    case 'link':
+      return p.goals.map((g) => ({ value: `toward=${g.key}`, text: g.title, on: on.has(`toward=${g.key}`.toLowerCase()) }));
+  }
+}
+
+/** A chip's words: the field and what it holds, as a person says them. */
+export function chipText(p: OrchestratePage, field: string, value: string): string {
+  const n = namesOf(p);
+  const lane = (v: string): string => n.lane.get(v) ?? v;
+  const each = (say: (v: string) => string): string => [...new Set(value.split(',').map((v) => (v.trim().toLowerCase() === 'none' ? 'none' : say(v.trim()))))].join(' or ');
+  const lead = field === 'state' ? 'State' : field === 'created' ? 'Filed' : (FIELD_WORD[field as Field] ?? cap(field));
+  if (!field) return value;
+  const words =
+    field === 'state' || field === 'start'
+      ? each((v) => (START_WORD[v] ?? v).toLowerCase())
+      : field === 'type'
+        ? each((v) => typeWord(v))
+        : field === 'size'
+          ? each((v) => sizeWord(v))
+          : field === 'scope'
+            ? each(lane)
+            : field === 'epic'
+              ? each((v) => n.epic.get(v.toUpperCase()) ?? v)
+              : field === 'plan'
+                ? each((v) => n.plan[v.toUpperCase()]?.title ?? v)
+                : field === 'asker'
+                  ? each((v) => Object.entries(p.work?.askers ?? {}).find(([, a]) => a === v)?.[0] ?? v)
+                  : field === 'ref'
+                    ? each((v) => v.replace(/-?\*$/, ''))
+                    : field === 'updated' || field === 'created'
+                      ? (UPDATED_WORD[value] ?? value).toLowerCase()
+                      : field === 'link' && value.startsWith('toward=')
+                        ? (p.goals.find((g) => g.key === value.slice(7))?.title ?? value.slice(7))
+                        : field === 'base'
+                          ? each((v) => ({ request: 'requests', insight: 'found by machines' })[v] ?? v)
+                          : value;
+  return field === 'base' ? cap(words) : `${lead}: ${words}`;
+}
+
+/** What a filter is called when nothing else names it: the one thing it picks by. */
+export function filterName(p: OrchestratePage, v: Pick<InView, 'view' | 'query'>): string | undefined {
+  const named = viewNamed(v.view)?.name ?? p.saved.find((s) => s.slug === v.view)?.name;
+  if (named) return v.view === 'open' ? undefined : named;
+  const own = (readQuery(v.query)?.clauses ?? []).filter((c) => !c.not && c.field !== 'state' && c.field !== 'start');
+  if (own.length !== 1) return undefined;
+  const words = chipText(p, own[0]!.field === 'label' && own[0]!.value.startsWith('size=') ? 'size' : own[0]!.field, own[0]!.value.replace(/^size=/, ''));
+  const [, what] = /^[^:]+: (.+)$/.exec(words) ?? [];
+  return cap(what ?? words);
+}

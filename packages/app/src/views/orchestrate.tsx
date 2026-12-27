@@ -1,0 +1,133 @@
+/**
+ * Orchestrate (VAN-3126, VAN-3180, VAN-0032, VAN-5044 point 4): find work,
+ * put it in a plan, start it, and see it through, on one page of three
+ * tabs. Plans holds the plans and who is at work, Work every open thing in
+ * one table, and Map the same work as a picture. One bar on top says whose
+ * work and which programs, for all three; what is in view lives in the
+ * address. A person who leads no program and has no agent reads their own
+ * work alone.
+ */
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import type { ViewOf } from '../../../hub/src/web/views.ts';
+import { TAB_WORD, TABS, type Tab } from '../../../hub/src/web/orchestrate-page-model.ts';
+import { dock } from '../frame/dock-store.ts';
+import { useDismiss } from '../kit/controls.tsx';
+import { Icon } from '../kit/icon.tsx';
+import { navigate, useHere } from '../lib/router.ts';
+import { inView, namesOf, pageAt, todayHere } from './orchestrate-model.ts';
+import { Drop, hrefOf, Line, OzContext, Toast, useOz, useRuns, type Oz } from './orchestrate-kit.tsx';
+import { MapTab } from './orchestrate-map.tsx';
+import { NewPlan } from './orchestrate-new.tsx';
+import { PlansTab } from './orchestrate-plans.tsx';
+import { WorkTab } from './orchestrate-work.tsx';
+
+const BODY: Readonly<Record<Tab, () => React.ReactNode>> = { plans: PlansTab, work: WorkTab, map: MapTab };
+
+export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
+  const here = useHere();
+  const today = todayHere();
+  const p = useMemo(() => pageAt(view.page, here), [view.page, here]);
+  const v = useMemo(() => inView(p, today), [p, today]);
+  const n = useMemo(() => namesOf(p), [p]);
+  const { busy, told, tell, run, hush } = useRuns();
+  const at = useRef(p);
+  at.current = p;
+  const oz: Oz = useMemo(() => ({ m: view, p, v, n, today, busy, tell, run, go: (change, replace) => navigate(hrefOf(at.current, change), replace ? { replace } : undefined) }), [view, p, v, n, today, busy]);
+  const Body = BODY[p.tab];
+  return (
+    <OzContext.Provider value={oz}>
+      <div className="oz fills">
+        <Top />
+        <div className={`oz-body t-${p.tab}`}>
+          <Body />
+        </div>
+        <Toast told={told} hush={hush} run={run} />
+      </div>
+    </OzContext.Provider>
+  );
+}
+
+/** The one bar: the tabs, whose work, which programs, a search, and New plan. */
+function Top() {
+  const { m, p } = useOz();
+  const lane = p.lanes.find((l) => l.id === p.program);
+  const mode = m.modes.find((x) => x.id === p.mode);
+  const stay = p.tab === 'plans' && p.at ? { at: p.at } : {};
+  return (
+    <header className="top">
+      <h1>
+        {m.space ? <a href={m.space.href}>{m.space.name}</a> : null}
+        {m.title}
+      </h1>
+      {p.yours ? null : (
+        <nav className="otabs" aria-label="Orchestrate">
+          {TABS.map((t) => (
+            <a key={t} href={hrefOf(p, { tab: t, at: undefined, in: undefined })} {...(t === p.tab ? { className: 'on', 'aria-current': 'page' as const } : {})}>
+              {TAB_WORD[t]}
+            </a>
+          ))}
+        </nav>
+      )}
+      <span className="sp" />
+      {p.yours ? null : (
+        <>
+          <Drop label={mode?.text ?? 'Mine'} className="btn g hide" title="Whose work this shows" right>
+            {(close) => m.modes.map((x) => <Line key={x.id} text={x.text} on={x.id === p.mode} href={hrefOf({ ...p, mode: x.id }, stay)} onPick={close} />)}
+          </Drop>
+          <Drop label={lane?.name ?? 'All programs'} className="btn g hide" title="Which programs this shows" right>
+            {(close) => (
+              <div className="oz-list">
+                <Line text="All programs" on={!p.program} href={hrefOf(p, { ...stay, program: undefined })} onPick={close} />
+                {p.lanes.map((l) => (
+                  <Line key={l.id} text={l.name} on={l.id === p.program} href={hrefOf(p, { ...stay, program: l.id })} onPick={close} />
+                ))}
+              </div>
+            )}
+          </Drop>
+        </>
+      )}
+      <Search />
+      {p.newPlan && !p.yours ? <New /> : null}
+    </header>
+  );
+}
+
+const KEY = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
+
+/** Words find work, a key finds one thing, and a question goes to Sprout. */
+function Search() {
+  const { n, go } = useOz();
+  const [text, setText] = useState('');
+  const find = (e: FormEvent): void => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t) return;
+    setText('');
+    if (t.endsWith('?')) return dock.handOver(t);
+    const up = t.toUpperCase();
+    const ref = [...n.byKey.values()].find((r) => r.ref?.toUpperCase() === up);
+    const words = t.replace(/[:"|]/g, ' ').replace(/\s+/g, ' ').trim();
+    const query = ref ? `ref: ${ref.ref}` : KEY.test(t) ? `key: ${up}` : `${words} state: open`;
+    go({ tab: 'work', at: undefined, view: undefined, query });
+  };
+  return (
+    <form className="search hide" role="search" onSubmit={find}>
+      <input type="text" value={text} placeholder="Search or ask" aria-label="Search the work, or ask Sprout with a question mark" onChange={(e) => setText(e.target.value)} />
+    </form>
+  );
+}
+
+function New() {
+  const [open, setOpen] = useState(false);
+  const at = useRef<HTMLSpanElement>(null);
+  useDismiss(open, () => setOpen(false), at);
+  return (
+    <span className="oz-new" ref={at}>
+      <button type="button" className="btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="plus" size={14} />
+        New plan
+      </button>
+      {open ? <NewPlan close={() => setOpen(false)} /> : null}
+    </span>
+  );
+}

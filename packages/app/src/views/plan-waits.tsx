@@ -1,7 +1,6 @@
 /**
- * A plan row's place in the plan's graph (VAN-3211; frontier.ts reads it):
- * the cell that says it starts at once or what it comes after, and the
- * panel under the row that names each wait, who set it and why, and the
+ * What a plan's row waits on (VAN-3211; frontier.ts reads it): the panel
+ * under the row that names each wait, who set it and why, and the
  * fixes for a wait on work outside the plan. Whoever fills the plan adds a
  * wait or takes one away, in one act each; the hub's later passes keep both.
  */
@@ -12,19 +11,6 @@ import { WriteError } from '../kit/controls.tsx';
 
 /** Who set a wait, as its row says it. */
 const setBy = (x: WaitOn): string => (x.by === 'hub' ? 'The hub set it' : x.by === 'agent' ? 'An agent set it' : 'A person set it');
-
-/** The row's cell: a few words, and the way into its waits. */
-export function Starts({ r, state, open, toggle }: { readonly r: PlanRow; readonly state: PlanState; readonly open: boolean; readonly toggle: () => void }) {
-  if (!r.starts) return <span />;
-  const waits = r.waits ?? [];
-  const text = r.starts === 'waits' && waits[0] ? `After ${waits[0].name}${waits.length > 1 ? ` +${waits.length - 1}` : ''}` : r.starts === 'working' ? 'Started' : r.starts === 'own' ? "A person's" : state === 'draft' ? 'At once' : 'Can start';
-  return (
-    <button type="button" className={`pl-go ${r.starts}${waits.some((x) => x.outside) ? ' out' : ''}`} aria-expanded={open} aria-label={`${r.key}: ${text}. Its waits`} onClick={toggle}>
-      {r.starts === 'now' ? <span className="pl-dot" /> : null}
-      <span>{text}</span>
-    </button>
-  );
-}
 
 /** The panel under a row: each wait, and the one field that adds one. */
 export function Waits({ r, plan, state, fills, rows }: { readonly r: PlanRow; readonly plan: string; readonly state: PlanState; readonly fills: boolean; readonly rows: readonly PlanRow[] }) {

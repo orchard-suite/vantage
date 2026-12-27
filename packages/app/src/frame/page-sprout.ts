@@ -9,6 +9,7 @@
 import type { PageActKind, PageThing } from '../../../hub/src/sprout/contract.ts';
 import type { View, ViewKind, ViewOf } from '../../../hub/src/web/views.ts';
 import { todayAsks } from '../../../hub/src/web/today-model.ts';
+import { TAB_WORD } from '../../../hub/src/web/orchestrate-page-model.ts';
 
 /** A page's declaration: its things, its acts, and for a filter, each filter's words and where it goes. */
 export interface PageDecl {
@@ -74,11 +75,13 @@ export const DECLARATIONS: Declarations = {
   plan: page('plan'),
   parts: page('parts'),
   map: (v) => {
-    const { work, lane, item, filter } = v.zoom;
+    const { tab, plan, plans, work } = v.page;
+    const inPlan = plan ? [{ kind: 'plan', title: plan.title, address: plan.key }, ...plan.sprint.rows.filter((r) => r.group !== 'shipped').map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key }))] : [];
     // What asks the reader comes first, then the epics in view.
-    const asks = work.rows.filter((r) => r.state === 'you').slice(0, 5).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key }));
-    const tops = work.epics.filter((e) => !lane || e.lane === lane).slice(0, 6).map((e): PageThing => ({ kind: 'epic', title: e.title, address: e.key }));
-    return { things: [{ kind: 'map', title: v.title }, ...(item ? [{ kind: 'item', title: item.title, address: item.key }] : []), ...asks, ...tops].slice(0, 12), acts: ['go', 'panel', 'filter'], filters: filter.clear ? { 'Clear filters': filter.clear } : {} };
+    const asks = work?.rows.filter((r) => r.state === 'you').slice(0, 5).map((r): PageThing => ({ kind: 'item', title: r.title, address: r.key })) ?? [];
+    const tops = work?.epics.slice(0, 6).map((e): PageThing => ({ kind: 'epic', title: e.title, address: e.key })) ?? [];
+    const lines = plan ? [] : plans.slice(0, 6).map((x): PageThing => ({ kind: 'plan', title: x.title, address: x.key }));
+    return { things: [{ kind: TAB_WORD[tab].toLowerCase(), title: `${v.title}: ${TAB_WORD[tab]}` }, ...inPlan, ...asks, ...tops, ...lines].slice(0, 12), acts: ['go', 'panel', 'filter'], filters: {} };
   },
   goals: page('goals'),
   // The place by the cut and year it shows, then its first goals the reader may open.

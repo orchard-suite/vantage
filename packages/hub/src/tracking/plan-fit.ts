@@ -137,15 +137,3 @@ export function likelyDay(s: TimeSetting, f: Fit, from: string): string | undefi
   for (let d = from, n = 0; n < 400; d = addDays(d, 1), n++) if (expectedOn(s, d) > 0 && --left === 0) return d;
   return undefined;
 }
-
-/** How many questions to people the work of `open` items a builder takes likely asks: the rate the organization's finished work of the last quarter asked at, once enough of it finished. */
-export async function questionsLikely(ctx: AppContext, orgId: string, open: number): Promise<number | undefined> {
-  const [r] = await ctx.dbRead.query<{ items: number; asked: number }>(
-    `with done as (select i.id from items i join item_kinds k on k.id = i.kind_id
-       where i.org_id = $1 and i.class = 'done' and i.state_since > now() - interval '90 days' and coalesce(k.root, '') <> all($2::text[]))
-     select (select count(*)::int from done) as items, (select count(*)::int from item_events e where e.item_id in (select id from done) and e.type = 'asked') as asked`,
-    [orgId, [...NOT_BUILDERS]],
-  );
-  if (!r || r.items < SIZE_SAMPLE) return undefined;
-  return Math.round((r.asked / r.items) * open);
-}

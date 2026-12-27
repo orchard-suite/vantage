@@ -4,10 +4,11 @@ import { personCheck, world, type TestApp } from '../testing.ts';
 import { replaceScopes } from '../scopes/repo.ts';
 import { read } from '../text/read.ts';
 import { hold, move, put } from './write.ts';
-import { mapOf } from './scope-map.ts';
+import { mapOf, mapPlaces } from './scope-map.ts';
 import { link } from './link-write.ts';
 import { looseOf } from '@vantage/layout/groups';
-import { orchestrateBoard, orchestrateZoom } from '../web/orchestrate-zoom.ts';
+import { orchestratePage } from '../web/orchestrate-page.ts';
+import { scheduleOf } from './schedule.ts';
 
 const scope = (id: string, name: string, kind: string, parent?: string) => ({ id, name, kind, ...(parent ? { parent } : {}), steward: 'ada@example.com', facets: [], profile: {}, topics: {} });
 
@@ -133,12 +134,12 @@ test('work under an epic of another program reads as in that epic, never as in n
   await put(t.ctx, ada.principal, { kind: 'DKW', title: 'Mend the crane', owner: 'me' }, 'e2');
   await put(t.ctx, ada.principal, { kind: 'DKW', title: 'Post the tides', owner: 'me' }, 'e3');
   for (const [part, epic] of [['DKR-3', 'SHR-1'], ['DKR-4', 'SHR-4']]) await t.ctx.db.query('update item_rows set parent_id = (select id from item_rows where key = $2) where key = $1', [part, epic]);
-  const page = await orchestrateZoom(t.ctx, ada.principal, personal, '/orchestrate', 'everything', { look: 'epics' });
-  const epicOf = new Map(page.work.rows.map((r) => [r.key, r.epic]));
+  const page = await orchestratePage(t.ctx, ada.principal, personal, '/orchestrate', 'everything', { tab: 'map' });
+  const epicOf = new Map(page.work!.rows.map((r) => [r.key, r.epic]));
   expect(['DKR-2', 'DKR-3', 'DKR-4', 'SHR-4'].map((k) => [k, epicOf.has(k), epicOf.get(k)])).toEqual([['DKR-2', true, undefined], ['DKR-3', true, 'SHR-1'], ['DKR-4', true, 'SHR-4'], ['SHR-4', false, undefined]]);
   // The program's own line counts the same work as in no epic: Second berth and Survey the berth.
-  const board = await orchestrateBoard(t.ctx, ada.principal, personal, 'everything', {});
-  const docks = board.schedule.programs.find((x) => x.id === 'p-docks')!;
+  const { person, places } = await mapPlaces(t.ctx, ada.principal, personal, 'everything');
+  const docks = (await scheduleOf(t.ctx, ada.principal, places, { person })).programs.find((x) => x.id === 'p-docks')!;
   expect([docks.cards['DKR-3']!.under, looseOf(docks)]).toEqual(['SHR-1', 2]);
 });
 

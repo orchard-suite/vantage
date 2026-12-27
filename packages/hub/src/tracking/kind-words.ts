@@ -29,8 +29,11 @@ export function kindWords(name: string, job: BaseKind | undefined): { readonly o
   return { one: name, many: /s$/i.test(name) ? name : `${name}s` };
 }
 
-/** What a piece of work is, as a person reads it: a story is a feature, and any other type is its own word. */
+/** The words for a type whose own name is not how a person says it: a story, and the change or the problem a request asks about. */
+const TYPE_WORD: Readonly<Record<string, string>> = { story: 'Feature', change: 'Feature', problem: 'Bug' };
+
+/** What a piece of work is, as a person reads it: a feature, a bug, or its type's own word. */
 export function typeWord(type: string): string {
   const t = type.trim();
-  return t.toLowerCase() === 'story' ? 'Feature' : t.charAt(0).toUpperCase() + t.slice(1);
+  return TYPE_WORD[t.toLowerCase()] ?? t.charAt(0).toUpperCase() + t.slice(1);
 }

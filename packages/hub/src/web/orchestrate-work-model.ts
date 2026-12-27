@@ -1,18 +1,19 @@
 /**
- * The work Orchestrate's map and its List draw (VAN-3180, VAN-5044 point 4):
+ * The work Orchestrate's Work and Map draw (VAN-3180, VAN-5044 point 4):
  * one thin row for each open item, and one for each epic that holds some.
- * Both looks slice the same rows, so a tile and a group never count apart.
+ * Both tabs slice the same rows, so a tile and a count never disagree.
  * Pure, so the app reads the same words and types.
  */
 import type { OpenGroup } from '@vantage/layout/groups';
 import type { Lane } from '../desk/words.ts';
+import type { Readiness } from '../tracking/facts.ts';
 import type { BulkBar } from './work-bulk.ts';
 
-/** Where the reader's own open work lives: Orchestrate's List. */
-export const WORK_LIST = '/orchestrate?look=list';
+/** Where the reader's own open work lives: Orchestrate's Work tab. */
+export const WORK_LIST = '/orchestrate?tab=work';
 
-/** What a tile and a row show: everything at once, or one thing. */
-export const LENSES = ['everything', 'state', 'sitting', 'blocked', 'friction'] as const;
+/** What the map's color says: where the work stands, how long it sat, what waits, its snags, or when its plan is done. */
+export const LENSES = ['state', 'sitting', 'blocked', 'friction', 'done'] as const;
 export type Lens = (typeof LENSES)[number];
 
 /** Where a row stands: a group of the five, or set aside on the shelf. */
@@ -32,6 +33,26 @@ export interface WorkRow {
   /** The epic it is a part of, by key. */
   readonly epic?: string;
   readonly state: WorkState;
+  /** Where it stands by the rule every list reads (VAN-5084): what a State filter picks by. */
+  readonly ready?: Readiness;
+  /** Its story, bug, or task; a request's question, problem, or change. */
+  readonly type?: string;
+  readonly priority?: string;
+  readonly tags?: readonly string[];
+  /** Its id in the tracker it came from, and the name of who asked for it. */
+  readonly ref?: string;
+  readonly asker?: string;
+  /** The day it was filed. */
+  readonly created?: string;
+  /** What someone asked for, not work: the builds that answer it, by key. */
+  readonly request?: true;
+  readonly built?: readonly string[];
+  /** An epic itself, which the query found: it is never in a plan, its work is. */
+  readonly epicItself?: true;
+  /** It is done or dropped. */
+  readonly closed?: true;
+  /** The state it goes back to, for work set aside. */
+  readonly back?: string;
   /** Someone started it, whether or not anyone is on it now. */
   readonly started?: true;
   /** What a person reads in place of Ready, Building, or Waiting: Shaping, or where its start stands. */
@@ -80,15 +101,23 @@ export interface OrchestrateWork {
   /** The epic of each thing waited on that is no row and no epic here: a part with open parts of its own, or one the filter hides. */
   readonly under?: Readonly<Record<string, string>>;
   /** What the picked rows of one kind may take: its states and its labels, by its address. */
-  readonly kinds: Readonly<Record<string, Pick<BulkBar, 'states' | 'labels' | 'numeric'>>>;
+  readonly kinds: Readonly<Record<string, Pick<BulkBar, 'states' | 'labels' | 'numeric' | 'types'>>>;
   /** What waits on the reader, as the Inbox and its badge count it. */
   readonly asks: number;
   /** How many days of snags a tile adds up. */
   readonly days: number;
   /** The rows are the reader's own and what asks them alone: they lead no program and have no agent. */
   readonly yours?: true;
-  /** The item query that narrows the rows, and what is wrong with it. */
-  readonly filter?: { readonly query: string; readonly error?: string };
+  /** The query in force: the rows it keeps, by key, what it found that is no open row (an epic, closed work, a card a machine raised), how much more of that there is, and what is wrong with it. */
+  readonly filter: { readonly query: string; readonly keys?: readonly string[]; readonly extra?: readonly WorkRow[]; readonly more?: number; readonly error?: string };
+  /** The plans its rows are in, by key: the name, and the day each ends or is likely done where the page asks. */
+  readonly plans: Readonly<Record<string, { readonly title: string; readonly by?: string }>>;
+  /** Who asked for some of it, by name, and the address a filter names them by. */
+  readonly askers: Readonly<Record<string, string>>;
+  /** Minutes of agent time the finished work of each kind took, by the kind's address and the size, where enough was measured. */
+  readonly minutes: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /** Open cards the machines raised, which no list holds until it is asked. */
+  readonly machines: number;
 }
 
 /** A state a person reads as waiting on a review. */

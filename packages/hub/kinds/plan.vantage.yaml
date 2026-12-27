@@ -9,6 +9,10 @@ kind:
     - { name: start, type: date, title: Starts }
     - { name: end, type: date, title: Ends }
     - { name: cadence, type: choice, title: Cadence, choices: [weekly, every two weeks, monthly] }
+    # The day someone, or an agent for them, last read its work against what is true (Refresh).
+    - { name: checked, type: date, title: Last checked }
+    # Where its work was picked from, so Refresh can look there again: `view:` with a view's name, `epic:` with an epic's key, or `query:` with an item query.
+    - { name: from, type: text, title: Filled from }
     # When work set aside comes back (Orchestrate's Shelf): owner, a day as YYYY-MM-DD, or the key of an item whose end brings it back. The hub moves it back to where it was and starts nothing.
     - { name: shelf, type: text, title: Off the shelf when }
   lifecycle: lifecycle

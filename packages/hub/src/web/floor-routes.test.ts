@@ -70,12 +70,12 @@ describe("Builders' Today", () => {
     expect((await t.app.request('/runs/sess-1', { headers: t.made.ada })).status).toBe(200);
   });
 
-  test('an old Agents address opens Builders on Orchestrate, with the same narrowing', async () => {
+  test('an old Agents address opens who is at work now on Orchestrate, with the same narrowing', async () => {
     const t = await shop();
     const at = async (path: string) => (await t.app.request(path, { headers: t.made.ada })).headers.get('location');
-    expect(await at('/floor?owner=me')).toBe('/orchestrate?owner=me&look=builders');
-    expect(await at('/floor?space=shop&day=2026-01-02')).toBe('/w/shop/orchestrate?day=2026-01-02&look=builders');
+    expect(await at('/floor?owner=me')).toBe('/orchestrate?owner=me&tab=plans&at=now');
+    expect(await at('/floor?space=shop&day=2026-01-02')).toBe('/w/shop/orchestrate?day=2026-01-02&tab=plans&at=now');
     // The day's own links stay on the page they sit on.
-    expect((await today(t, t.made.ada, 'at=/orchestrate&mode=ours')).groups[1]?.href).toBe('/orchestrate?mode=ours&look=builders&group=program');
+    expect((await today(t, t.made.ada, 'at=/orchestrate&mode=ours')).groups[1]?.href).toBe('/orchestrate?mode=ours&tab=plans&at=now&group=program');
   });
 });

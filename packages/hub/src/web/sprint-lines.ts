@@ -79,7 +79,7 @@ async function linesOf(ctx: AppContext, p: Principal, reach: Reach, running: rea
     const read = await sprintRead(ctx, p, f, today);
     reads.set(r.key, read);
     const h = read.sprint.head;
-    lines.push({ key: r.key, title: f.item.title, href: itemUrl(r.slug, r.key), space: name(r.slug), ...(h.day ? { day: h.day } : {}), counts: h.counts, ...(h.forecast[0] ? { likely: h.forecast[0] } : {}) });
+    lines.push({ key: r.key, title: f.item.title, href: itemUrl(r.slug, r.key), space: name(r.slug), ...(h.day ? { day: h.day } : {}), counts: h.counts, ...(h.likely ? { likely: h.likely } : {}) });
   }
   return { lines, reads };
 }
@@ -105,7 +105,7 @@ export async function todaySprints(ctx: AppContext, p: Principal, name: (slug: s
       order by i.labels ->> 'start', i.key`,
     [p.orgId, p.userId, ...vis.params, today],
   );
-  return drafts.length ? { lines: [], more: 0, orchestrate, waiting: { names: drafts.map((d) => d.title), href: `${orchestrate}?stop=plan` } } : undefined;
+  return drafts.length ? { lines: [], more: 0, orchestrate, waiting: { names: drafts.map((d) => d.title), href: `${orchestrate}?tab=plans` } } : undefined;
 }
 
 const bandRows = (rows: readonly SprintRow[], says: (r: SprintRow) => string): LineupRow[] =>

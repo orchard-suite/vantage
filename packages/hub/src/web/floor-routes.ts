@@ -38,6 +38,7 @@ const JOB_DAYS = 7;
 import { agentsView, agentView, type AgentStatus } from './agents-page.ts';
 import { agentName, buildersHref } from '../floor/words.ts';
 import { sendSettings } from './settings-send.ts';
+import { NOW } from './orchestrate-page-model.ts';
 
 /** The way back from a run: Builders on Orchestrate, where the day's runs are. */
 const BUILDERS_CRUMB = { label: 'Orchestrate', href: buildersHref() };
@@ -125,7 +126,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     return p;
   };
 
-  // The day of runs is Builders' Today on Orchestrate (VAN-5059 point 4): the page reads it here, for its own address.
+  // The day of runs is Orchestrate's At work now (VAN-5059 point 4): the page reads it here, for its own address.
   app.get('/orchestrate/today', async (c) => {
     const p = who(c);
     const at = c.req.query('at') ?? '/orchestrate';
@@ -135,12 +136,13 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     return c.json(await floorRead(ctx, p, { owner: c.req.query('owner') ?? '', scope: c.req.query('scope') ?? '', space: m[1] ? decodeURIComponent(m[1]) : (c.req.query('space') ?? ''), group: c.req.query('group') ?? '', day: c.req.query('day') ?? '', at: { path: at, keep: mode ? { mode } : {} } }));
   });
 
-  // The Agents page folded into Orchestrate's Builders: an old address opens it there, with the same narrowing.
+  // The Agents page folded into Orchestrate's At work now: an old address opens it there, with the same narrowing.
   app.get('/floor', (c) => {
     const q = new URL(c.req.url).searchParams;
     const space = q.get('space');
     q.delete('space');
-    q.set('look', 'builders');
+    q.set('tab', 'plans');
+    q.set('at', NOW);
     return c.redirect(`${space ? `/w/${encodeURIComponent(space)}/orchestrate` : '/orchestrate'}?${q}`, 301);
   });
 

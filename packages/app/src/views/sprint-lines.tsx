@@ -4,15 +4,16 @@
  * many need the reader, and its likely day, opening the sprint. More than
  * a few fold to Orchestrate. When nothing runs, Today's one quiet line
  * names the reader's drafts that should have started, and opens
- * Orchestrate's Plan tray where Start sprint is.
+ * Orchestrate's Plans, where Start is.
  */
 import type { SprintLines } from '../../../hub/src/web/sprint-lines.ts';
-import { GROUP_ORDER } from './work-groups.tsx';
+
+const GROUPS = ['you', 'building', 'ready', 'waiting', 'shipped'] as const;
 
 function Mini({ counts }: { readonly counts: SprintLines['lines'][number]['counts'] }) {
   return (
     <span className="spl-mini" aria-hidden="true">
-      {GROUP_ORDER.map((g) => (counts[g] ? <span key={g} style={{ flex: counts[g], background: `var(--group-${g})` }} /> : null))}
+      {GROUPS.map((g) => (counts[g] ? <span key={g} style={{ flex: counts[g], background: `var(--group-${g})` }} /> : null))}
     </span>
   );
 }

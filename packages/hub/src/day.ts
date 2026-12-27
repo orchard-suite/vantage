@@ -157,12 +157,15 @@ export function calendarDay(day: string, today: string = dayOf()): string {
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}${day.slice(0, 4) === today.slice(0, 4) ? '' : `, ${d.getUTCFullYear()}`}`;
 }
 
+/** A day inside a line: today, yesterday, Nov 27, or Nov 27, 2025 in another year. */
+export function nearDay(day: string, today: string = dayOf()): string {
+  return NEAR[Math.round((dayMs(day) - dayMs(today)) / DAY_MS)] ?? calendarDay(day, today);
+}
+
 /** A day as a list row says it, short: Today, Yesterday, Nov 27, or Nov 27, 2025 in another year. */
 export function shortDay(day: string, today: string = dayOf()): string {
-  const near = NEAR[Math.round((dayMs(day) - dayMs(today)) / DAY_MS)];
-  if (near) return near.charAt(0).toUpperCase() + near.slice(1);
-  const d = new Date(dayMs(day));
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}${day.slice(0, 4) === today.slice(0, 4) ? '' : `, ${d.getUTCFullYear()}`}`;
+  const near = nearDay(day, today);
+  return near.charAt(0).toUpperCase() + near.slice(1);
 }
 
 /** An instant as a person says it, in the estate's time zone: today, 7:39 PM CST. */
