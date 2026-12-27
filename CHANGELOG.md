@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.39.0](https://github.com/orchard-suite/vantage/compare/v8.38.4...v8.39.0) (2026-12-27)
+
+### Features
+
+* **vantage:** my work is orchestrate's list ([1acf684](https://github.com/orchard-suite/vantage/commit/1acf6844d28981147afac6c7af700635908ef189))
+
 ## [8.38.4](https://github.com/orchard-suite/vantage/compare/v8.38.3...v8.38.4) (2026-12-27)
 
 ### Bug Fixes
