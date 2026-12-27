@@ -118,12 +118,12 @@ function leavesOf(places: readonly SchedulePlace[], items: readonly OpenRow[]): 
 /** Whether a person reads their own work alone: they lead no program and have no agent (VAN-5044 point 4). */
 export const readsYours = (applies: { readonly programs: boolean; readonly agents: boolean }): boolean => !applies.programs && !applies.agents;
 
-/** How much open work a person's own List holds, by the count its groups add up to. */
-export async function openWork(ctx: AppContext, p: Principal, workspaces: readonly AccessibleWorkspace[]): Promise<number> {
+/** How much open work a person's own List holds, by the count its groups add up to; `desk` is their Inbox, which the page that asks has read. */
+export async function openWork(ctx: AppContext, p: Principal, workspaces: readonly AccessibleWorkspace[], desk: { readonly rows: readonly DeskRow[] }): Promise<number> {
   const own = workspaces.find((w) => isMine(w, p.userId));
   if (!own) return 0;
   const [{ places }, applies] = await Promise.all([mapPlaces(ctx, p, own.slug, 'mine'), factsOf(ctx, p)]);
-  const asked = readsYours(applies) ? (await deskOf(ctx, p, (s) => s)).desk.rows.filter((r) => isAsk(r.lane) && ITEM_FORMS.has(r.form)).map((r) => r.key) : undefined;
+  const asked = readsYours(applies) ? desk.rows.filter((r) => isAsk(r.lane) && ITEM_FORMS.has(r.form)).map((r) => r.key) : undefined;
   const laneOf = laneIn(places);
   let n = 0;
   for (const c of await openCounts(ctx, p, spacesIn(places), asked)) {
