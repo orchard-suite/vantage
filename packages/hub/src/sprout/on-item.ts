@@ -92,7 +92,13 @@ export async function onItem(db: Db, orgId: string, itemId: string): Promise<OnI
 export async function tellItemPeople(db: Db, conversationIds: readonly string[]): Promise<void> {
   if (!conversationIds.length) return;
   const rows = await db.query<{ user_id: string }>(
-    `select distinct u.user_id from sprout_conversation_rows c join item_rows i on (i.id = c.item_id and c.works is not null) or (i.org_id = c.org_id and i.claim_run = $2 || c.id and i.claim_until > now())
+    // Each way to the item, its opening and its claim, is a lookup of its own by an index: one join that takes either reads every item.
+    `select distinct u.user_id from sprout_conversation_rows c
+       cross join lateral (
+         select i.id, i.holders, i.watchers, i.claim_user from item_rows i where i.id = c.item_id and c.works is not null
+         union all
+         select i.id, i.holders, i.watchers, i.claim_user from item_rows i where i.claim_run = $2 || c.id and i.org_id = c.org_id and i.claim_until > now() and i.discarded is null
+       ) i
        cross join lateral (
          select c.user_id
          union select n.subject_id from item_named n where n.item_id = i.id and n.subject_kind = 'user'
