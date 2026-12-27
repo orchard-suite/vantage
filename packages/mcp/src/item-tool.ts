@@ -73,7 +73,7 @@ const action = {
     .optional()
     .describe('In place of item: a query, |, and a change, applied to each item the query found (guide#queries): "kind: shop/work/bugs state: todo label: area=api | label: size=M". A change is move (with note), note, label name=value, tag (a word adds a tag, -word takes one off), owner, scope, parent, plan, delegate, watch, hold, release, discard (with note), or restore (on a query with is: discarded); each is its own event through the gate, at most 50 items a call, and the answer names the command for the next 50. It never reports done on a kind its proof moves'),
   move: z.string().optional().describe('The state to move to. A refusal names the moves open to you'),
-  kind: z.string().min(1).optional().describe("Make the item another kind of its space, by the kind's address (shop/work/bugs): its key stands, and it stands in the same state there, or the first of its class"),
+  kind: z.string().min(1).optional().describe("Make the item another kind, by the kind's address (shop/work/bugs): it stands in the same state there, or the first of its class. In its own space its key stands; a kind of another space you write moves the item there with its history and links, under a new key, and the old key still finds it"),
   title: z.string().min(1).max(400).optional().describe("A new title. One a newcomer would not follow is reworded by the hub, and the answer says how"),
   labels: z.record(z.string(), z.string()).optional().describe('Labels to set, by name: {"size": "M"}; none clears one. Labels it does not name stay'),
   owner: z.string().optional().describe('Who answers for it: me, a person by email, or team:<slug>; none leaves it with nobody'),

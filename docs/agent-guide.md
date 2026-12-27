@@ -4178,9 +4178,17 @@ says it.
   keeps its key: `{"item": "SHOP-12", "kind": "shop/work/plans"}`. It
   stands in the state of the same name, or else the first of the same
   class, and one `rekinded` event says so. Send the type alone in its
-  change. The hub refuses a type of another space, a mirrored tracker's
-  type, an app's type, and a type its parent takes no part of or that
-  takes no part of its children's types.
+  change. The hub refuses a mirrored tracker's type, an app's type, and a
+  type its parent takes no part of or that takes no part of its
+  children's types.
+- The same `kind` action with a type of another space moves the item
+  there: `{"item": "SHOP-12", "kind": "depot/work/plans"}`. You write
+  both spaces, and the one it goes to is at its level or higher. It keeps
+  its history, notes, links, parent, and parts, takes the next key of
+  that space, and the old key still finds it. A label or tag the new
+  space has no place for comes off, and the answer names each. Move an
+  item this way when it sits with the wrong team; never file it again and
+  drop the old one.
 
 ### Lifecycle: how a type of item moves {#lifecycle-how-a-kind-of-item-moves}
 

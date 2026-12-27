@@ -199,7 +199,7 @@ export type EventData =
   /** Its kind moved onto another lifecycle (VAN-3071): the state it stood in is no longer drawn, and the kind's restate map put it here; or the state it stands in changed class, and `from` and `to` are the same (VAN-3079). No gate is passed; the save of the kind is the act. */
   /** The item took another number (VAN-3144): it moved to its space's series, or to another space's. `from` is the key it held. */
   | { readonly type: 'renumbered'; readonly series: string; readonly number: number; readonly key: string; readonly from: string }
-  /** The item became another kind and kept its key (VAN-3144): it stands in a state of the new kind's lifecycle. */
+  /** The item became another kind (VAN-3144): it stands in a state of the new kind's lifecycle. `workspaceId` is there when the kind is another space's, and the item moved to it. */
   | { readonly type: 'rekinded'; readonly kindId: string; readonly from: string; readonly state: string; readonly class: StateClass; readonly workspaceId?: string }
   /** It moved into an area of its space, or back out to the space (VAN-2033): only the workspace it sits in changes. */
   | { readonly type: 'relocated'; readonly workspaceId: string; readonly from: string; readonly why?: string }

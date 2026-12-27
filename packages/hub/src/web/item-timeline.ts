@@ -215,7 +215,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push('gave it a new key', change('Key', d.from, d.key));
         break;
       case 'rekinded':
-        push('changed what kind of work it is', change('State', state ?? d.state, d.state));
+        push(d.workspaceId ? 'moved it to another space' : 'changed what kind of work it is', change('State', state ?? d.state, d.state));
         state = d.state;
         break;
       case 'relocated':

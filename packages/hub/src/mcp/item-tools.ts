@@ -221,7 +221,7 @@ export async function runAction(ctx: AppContext, p: Principal, a: Action): Promi
     case 'abort':
       return abort(ctx, p, a.item, a.abort!, key);
     case 'kind':
-      return put(ctx, p, { item: a.item, kind: a.kind! }, key);
+      return put(ctx, p, { item: a.item, kind: a.kind!, why: a.why }, key);
     case 'place':
       return put(ctx, p, { item: a.item, place: a.place! }, key);
     case 'delegate':
