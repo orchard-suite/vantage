@@ -63,9 +63,10 @@ export const SURFACES: readonly CountedSurface[] = [
   { id: 'day', ask: (at) => ({ path: `/api/v1/day?sources=all&day=${at.day}` }) },
   { id: 'frame', ask: () => ({ path: '/api/app/frame' }) },
   { id: 'inbox', ask: () => page('/inbox') },
-  // Orchestrate: its List, and its map.
-  { id: 'mine', ask: () => page('/orchestrate?look=list') },
-  { id: 'map', ask: () => page('/orchestrate?look=epics') },
+  // Orchestrate: its plans, its work, and its map.
+  { id: 'plans', ask: () => page('/orchestrate?tab=plans') },
+  { id: 'mine', ask: () => page('/orchestrate?tab=work') },
+  { id: 'map', ask: () => page('/orchestrate?tab=map') },
   { id: 'space', ask: () => page('/w/beacon') },
   { id: 'journal', ask: (at) => page(`/w/${at.journal}?tab=journal`) },
   { id: 'item', ask: () => page('/w/beacon/work/BCN-2') },
@@ -117,6 +118,7 @@ export const BUDGETS: Readonly<Record<string, Budgets>> = {
   day: at(3),
   frame: at(4),
   inbox: at(12),
+  plans: at(5),
   mine: at(5),
   map: at(5),
   space: at(8),

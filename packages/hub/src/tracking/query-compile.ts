@@ -117,7 +117,7 @@ async function clauseQuery(ctx: AppContext, p: Principal, reach: Reach, c: Claus
       if (value === '*') return { labelSet: { [name]: true } };
       if (value === '') return { labelSet: { [name]: false } };
       if (name === 'size') {
-        const any = sizeWords(value).map((w) => ({ labels: { size: w } }));
+        const any = list(value).flatMap(sizeWords).map((w) => ({ labels: { size: w } }));
         return any.length === 1 ? any[0]! : { not: [{ not: any }] };
       }
       return { labels: { [name]: value } };

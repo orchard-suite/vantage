@@ -77,7 +77,7 @@ export function workCrumbs(ws: Pick<AccessibleWorkspace, 'slug'>, kind: HeadKind
   return [{ label: kind ? kind.name : 'Work', href: viewHref(ws, kind?.address) }, ...(here ? [{ label: here }] : [])];
 }
 
-/** The views a roadmap kind draws in Work (VAN-3125, VAN-3180): its items as a list. Its Initiatives, Builders, and Timeline are Orchestrate's. No board. */
+/** The views a roadmap kind draws in Work (VAN-3125, VAN-3180): its items as a list. Planning them is Orchestrate's. No board. */
 const ROADMAP_VIEWS: readonly ViewId[] = ['list'];
 
 /**

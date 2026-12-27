@@ -1,0 +1,166 @@
+/**
+ * The plans Orchestrate lists on its left (VAN-3211), one line each: what
+ * runs and how far along it is, what is ready to start and when someone
+ * last read it, the last few that finished, and what was put away. A
+ * person's own page lists the plans they or their teams own, wherever
+ * those are; any other lists the plans of the spaces it draws. Beside
+ * them, every builder at work now, by the plan that started it.
+ */
+import { minutesText } from '@vantage/layout';
+import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { findItem, reachOf, visibleWhere } from '../tracking/access.ts';
+import type { SchedulePlace } from '../tracking/schedule.ts';
+import { planName } from '../tracking/plans.ts';
+import { planGroups } from '../tracking/plan-measures.ts';
+import { likelyDay, planFit } from '../tracking/plan-fit.ts';
+import { ASIDE } from '../tracking/zoom-read.ts';
+import type { AtWork } from '../tracking/fuse.ts';
+import type { SavedQuery } from '../tracking/saved-query.ts';
+import { deskOf } from '../desk/held.ts';
+import { ITEM_FORMS } from '../desk/queue.ts';
+import { isAsk } from '../desk/words.ts';
+import { timeSetting } from '../time/settings.ts';
+import { dayOf, nearDay } from '../day.ts';
+import { itemUrl } from './work-views.ts';
+import { readingsOf } from '../sprout/plan-refresh.ts';
+import { viewNamed } from './orchestrate-filter.ts';
+import type { AtWorkGroup, PlanGroup, PlanLine } from './orchestrate-page-model.ts';
+
+/** The most open plans listed, and how many of the finished. */
+const OPEN_PLANS = 60;
+const FINISHED = 3;
+
+interface Row {
+  readonly id: string;
+  readonly key: string;
+  readonly title: string;
+  readonly class: string;
+  readonly aside: boolean;
+  readonly labels: Record<string, unknown>;
+  readonly since: Date;
+  readonly workspace: string;
+  readonly workspace_id: string;
+  readonly scope: string | null;
+  readonly yours: boolean;
+  readonly items: number;
+  readonly shipped: number;
+  readonly open: number;
+  /** When its work was last read against what is true; read for one that has not started. */
+  readonly checked: Date | null;
+}
+
+const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+
+/** Each plan in view, as its line. */
+export async function planLines(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], own: boolean, today: string, views: Promise<readonly SavedQuery[]> | readonly SavedQuery[] = []): Promise<readonly PlanLine[]> {
+  const vis = visibleWhere(await reachOf(ctx, p), 4);
+  const n = 4 + vis.params.length;
+  const which = own ? `((i.owner_kind = 'user' and i.owner_id = $2) or (i.owner_kind = 'team' and i.owner_id = any($3::text[])))` : 'i.workspace_id = any($3::text[])';
+  const list = own ? [...(p.teamIds ?? [])] : [...new Set(places.flatMap((x) => x.workspaces))];
+  const read = (part: string, limit: number): Promise<Row[]> =>
+    ctx.dbRead.query<Row>(
+      `select i.id, i.key, i.title, i.class, ${ASIDE} as aside, i.labels, i.state_since as since, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, (i.owner_kind = 'user' and i.owner_id = $2) is true as yours, c.items, c.shipped, c.open,
+              case when i.labels ? 'checked' and i.class = 'not-started' then (select max(e.at) from item_events e where e.item_id = i.id and e.type = 'changed' and e.data -> 'labels' ? 'checked') end as checked
+         from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
+         cross join lateral (select count(*) filter (where x.class <> 'parked')::int as items, count(*) filter (where x.class = 'done')::int as shipped, count(*) filter (where x.class not in ('done', 'parked'))::int as open from items x where x.plan_id = i.id) c
+        where i.org_id = $1 and k.root = 'plan' and ${which} and ${part} and ${vis.sql} order by i.updated_at desc, i.key limit $${n}`,
+      [p.orgId, p.userId, list, ...vis.params, limit],
+    );
+  const [open, done, { desk }, saved] = await Promise.all([read("i.class in ('not-started', 'in-progress')", OPEN_PLANS), read("i.class = 'done'", FINISHED), deskOf(ctx, p, (s) => s), views]);
+  const running = open.filter((r) => r.class === 'in-progress');
+  const asks = desk.rows.filter((r) => isAsk(r.lane) && ITEM_FORMS.has(r.form)).map((r) => r.key);
+  const [mine, stands, readings] = await Promise.all([
+    running.length && asks.length ? ctx.dbRead.query<{ key: string; plan: string }>("select key, plan_id as plan from items where org_id = $1 and key = any($2::text[]) and plan_id = any($3::text[]) and class not in ('done', 'parked')", [p.orgId, asks, running.map((r) => r.id)]) : [],
+    Promise.all(running.map((r) => planGroups(ctx.dbRead, r.id))),
+    readingsOf(ctx.dbRead, p.orgId, open.map((r) => r.id)),
+  ]);
+  const moved = await Promise.all(done.map((r) => movedOn(ctx, p, r)));
+  const names = new Map(saved.map((q) => [q.slug, q.name]));
+  const lane = (r: Row): string | undefined => places.find((x) => x.workspaces.includes(r.workspace_id) && (!x.holds || x.holds(r.workspace_id, r.scope)))?.id;
+  const line = (r: Row): PlanLine => {
+    const group: PlanGroup = r.class === 'in-progress' ? 'running' : r.class === 'done' ? 'finished' : r.aside ? 'aside' : 'ready';
+    const you = new Set(mine.filter((x) => x.plan === r.id).map((x) => x.key));
+    const at = group === 'running' ? stands[running.indexOf(r)]! : new Map<string, string>();
+    const building = [...at].filter(([k, s]) => !you.has(k) && (s === 'working' || s === 'quiet')).length;
+    const end = text(r.labels['end']);
+    const says = group === 'finished' ? endedWords(r, moved[done.indexOf(r)]!, today) : group !== 'aside' && readings.get(r.id)?.state === 'working' ? 'Reading it now' : group === 'ready' ? readyWords(r, names, today) : undefined;
+    const place = lane(r);
+    return { key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), group, items: r.items, shipped: r.shipped, open: r.open, building, you: you.size, ...(says ? { says } : {}), ...(place ? { lane: place } : {}), ...(end ? { by: end } : {}), yours: r.yours };
+  };
+  return [...open, ...done].map(line);
+}
+
+/** The work a finished plan handed on, which its own count no longer holds, and the plan it went to. */
+async function movedOn(ctx: AppContext, p: Principal, r: Row): Promise<{ readonly n: number; readonly to: string | null }> {
+  const [m] = await ctx.dbRead.query<{ n: number; to: string | null }>(
+    `select count(*)::int as n, min(o.title) as "to" from items i join items o on o.id = i.plan_id
+      where i.org_id = $1 and i.plan_id <> $2 and exists (select 1 from item_events e where e.item_id = i.id and e.type = 'planned' and e.data ->> 'was' = $3)`,
+    [p.orgId, r.id, planName(r)],
+  );
+  return m ?? { n: 0, to: null };
+}
+
+/** What a finished plan did: all of it shipped, or how much, and where the rest went. */
+function endedWords(r: Row, moved: { readonly n: number; readonly to: string | null }, today: string): string {
+  const day = nearDay(dayOf(r.since), today);
+  if (!r.items && !moved.n) return `Ended ${day} with nothing in it`;
+  if (!moved.n) return r.shipped === r.items ? `All ${r.items} shipped by ${day}` : `${r.shipped} of ${r.items} shipped by ${day}`;
+  return `${r.shipped} shipped by ${day}, ${moved.n} moved to ${moved.to}`;
+}
+
+/** A plan checked within the hour reads as just now. */
+const JUST_MS = 3_600_000;
+/** The day a plan was last read against what is true, as a person says it: `at` is the moment its label was set. */
+export const checkedWords = (day: string, at: Date | null | undefined, today: string): string => (day === today && at && Date.now() - new Date(at).getTime() < JUST_MS ? 'just now' : nearDay(day, today));
+
+/** Where a plan came from, and when its work was last read. */
+function readyWords(r: Row, saved: ReadonlyMap<string, string>, today: string): string {
+  if (!r.items) return 'Nothing in it yet';
+  const [, kind, what = ''] = /^(view|epic|query):([\s\S]+)$/.exec(text(r.labels['from']) ?? '') ?? [];
+  const from = kind === 'view' ? `From the view ${viewNamed(what)?.name ?? saved.get(what) ?? what}` : kind === 'epic' ? 'A whole epic' : kind === 'query' ? 'From a filter' : undefined;
+  const day = text(r.labels['checked']);
+  const checked = day ? checkedWords(day, r.checked, today) : undefined;
+  if (from) return `${from}. ${checked ? `Checked ${checked}` : 'Never checked'}`;
+  return checked ? `${checked === 'today' || checked === 'just now' ? 'Checked' : 'Last checked'} ${checked}` : 'Never checked';
+}
+
+/** The plans some work is in, by name; with `days`, the day each open one ends or is likely done. */
+export async function plansNamed(ctx: AppContext, p: Principal, keys: readonly string[], days: boolean): Promise<Record<string, { readonly title: string; readonly by?: string }>> {
+  if (!keys.length) return {};
+  const vis = visibleWhere(await reachOf(ctx, p), 3);
+  const rows = await ctx.dbRead.query<{ key: string; title: string; open: boolean; end: string | null }>(`select i.key, i.title, i.class not in ('done', 'parked') as open, i.labels ->> 'end' as "end" from items i where i.org_id = $1 and i.key = any($2::text[]) and ${vis.sql}`, [p.orgId, [...keys], ...vis.params]);
+  const today = dayOf();
+  const setting = days ? await timeSetting(ctx.dbRead, p.orgId) : undefined;
+  const by = async (r: (typeof rows)[number]): Promise<string | undefined> => {
+    if (!setting || !r.open) return undefined;
+    if (r.end) return r.end;
+    return likelyDay(setting, await planFit(ctx, p, (await findItem(ctx, p, r.key)).item, today), today);
+  };
+  return Object.fromEntries(await Promise.all(rows.map(async (r) => {
+    const day = await by(r);
+    return [r.key, { title: r.title, ...(day ? { by: day } : {}) }] as const;
+  })));
+}
+
+/** Every builder at work the reader may see, by the plan its work is in, longest at it first. */
+export async function atWorkNow(ctx: AppContext, p: Principal, work: readonly AtWork[]): Promise<readonly AtWorkGroup[]> {
+  if (!work.length) return [];
+  const vis = visibleWhere(await reachOf(ctx, p), 3);
+  const rows = await ctx.dbRead.query<{ key: string; title: string; workspace: string; type: string | null; size: string | null; plan: string | null; plan_title: string | null; at: Date | null }>(
+    `select i.key, i.title, w.slug as workspace, i.labels ->> 'type' as type, i.labels ->> 'size' as size, pl.key as plan, pl.title as plan_title,
+            (select max(e.at) from item_events e where e.item_id = i.id and e.type = 'claimed') as at
+       from items i join workspaces w on w.id = i.workspace_id left join items pl on pl.id = i.plan_id where i.org_id = $1 and i.key = any($2::text[]) and ${vis.sql} order by at nulls last, i.key`,
+    [p.orgId, work.map((x) => x.key), ...vis.params],
+  );
+  const groups = new Map<string, { plan?: { key: string; title: string }; rows: AtWorkGroup['rows'][number][] }>();
+  for (const r of rows) {
+    const g = groups.get(r.plan ?? '') ?? groups.set(r.plan ?? '', { ...(r.plan && r.plan_title ? { plan: { key: r.plan, title: r.plan_title } } : {}), rows: [] }).get(r.plan ?? '')!;
+    const minutes = r.at ? Math.max(1, Math.round((Date.now() - new Date(r.at).getTime()) / 60_000)) : undefined;
+    g.rows.push({ key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), says: minutes === undefined ? 'just started' : `${sofar(minutes)} so far`, ...(r.type ? { type: r.type } : {}), ...(r.size ? { size: r.size } : {}) });
+  }
+  return [...groups.values()].sort((a, b) => Number(!a.plan) - Number(!b.plan) || b.rows.length - a.rows.length);
+}
+
+/** Minutes someone has been at a thing: 31 min, then 1 h 04 m. */
+export const sofar = (minutes: number): string => (minutes < 60 ? `${Math.round(minutes)} min` : minutesText(minutes));

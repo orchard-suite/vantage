@@ -1,105 +1,203 @@
 /**
- * Every plan in one place (VAN-3211, Where a plan lives; the deck How
- * Planning Works, "Every plan is in one place"): three bands, running, up
- * next, and past. Running holds each running plan with how many of its items
- * wait on the reader, and the work people started outside a plan as a line
- * of its own. Up next holds each draft by its start day, with its start.
- * Past holds each closed plan, newest first, with its review in four numbers,
- * and each plan put away. The hub answers each line (plan-bands.ts); each
- * row opens Orchestrate zoomed to its plan, where the plan's own page draws.
+ * Plans, the first tab of Orchestrate (VAN-3180): the list of plans on the
+ * left, by where each stands, and the one in view beside it. First in the
+ * list is what is at work now: every builder by the plan that started it,
+ * how many are free, and the day of runs.
  */
+import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import type { BandPlan, Band } from '../../../hub/src/web/plan-bands.ts';
-import { cardGroup } from '@vantage/layout/groups';
-import { hrefTo, sprintCards, type Board } from './orchestrate-model.ts';
-import { StartSprintBtn } from './orchestrate-acts.tsx';
+import type { FloorView } from '../../../hub/src/web/floor-page.ts';
+import { NOW, PLAN_GROUP_WORD, PLAN_GROUPS, type PlanGroup, type PlanLine } from '../../../hub/src/web/orchestrate-page-model.ts';
+import { get, send } from '../lib/api.ts';
+import { useHere } from '../lib/router.ts';
+import { BuildersToday } from './floor.tsx';
+import { count, sizeWord, typeWord } from './orchestrate-model.ts';
+import { Dot, Drop, hrefOf, useOz } from './orchestrate-kit.tsx';
+import { PlanCentre } from './plan-centre.tsx';
 
-const BAND_WORD: Readonly<Record<Band, string>> = { running: 'Running', next: 'Up next', past: 'Past' };
-const NONE: Readonly<Record<Band, string>> = { running: 'No plan is running.', next: 'No plan waits to start.', past: 'No plan has closed yet.' };
-/** Rows a band shows before its More. */
-const SHOWN = 10;
+const NONE: Readonly<Record<PlanGroup, string>> = {
+  running: 'Nothing is running',
+  ready: 'Nothing. New plan fills one.',
+  finished: 'Nothing yet',
+  aside: 'Nothing. A plan you put away keeps its work and comes back in one press.',
+};
 
-function Row({ name, href, says, right }: { readonly name: string; readonly href?: string; readonly says: readonly ReactNode[]; readonly right?: ReactNode }) {
+export function PlansTab() {
+  const { p, run, busy, go } = useOz();
+  const u = new URL(useHere(), 'http://hub');
+  const line = p.plans.find((x) => x.key === p.at);
   return (
-    <div className="oz-plan">
-      {href ? (
-        <a className="nm" href={href}>
-          {name}
-        </a>
-      ) : (
-        <span className="nm">{name}</span>
-      )}
-      <span className="ln">
-        {says.map((x, i) => (
-          <span key={i}>
-            {i ? ' · ' : ''}
-            {x}
+    // On a phone the list and the plan take turns: the list first, and a press opens the plan.
+    <div className={`oz-two${u.searchParams.has('at') ? ' in' : ''}`}>
+      <List />
+      <div className="oz-work">
+        {p.at === NOW ? (
+          <NowTab />
+        ) : p.plan ? (
+          <PlanCentre key={p.plan.key} m={p.plan} run={run} busy={busy} limit={p.house.of} open={(key) => go({ at: key })} />
+        ) : (
+          <div className="ph">
+            <h2>{line?.title ?? 'Opening the plan'}</h2>
+            <p>Reading its work…</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function List() {
+  const { p } = useOz();
+  const { at, of } = p.house;
+  return (
+    <aside className="side" aria-label="Plans">
+      <a className={`sl${p.at === NOW ? ' on' : ''}`} href={hrefOf(p, { at: NOW })} {...(p.at === NOW ? { 'aria-current': 'page' as const } : {})}>
+        <b>
+          At work now<i>{of === undefined ? at : `${at} of ${of}`}</i>
+        </b>
+        <small>Every builder, and today's runs</small>
+      </a>
+      {PLAN_GROUPS.map((g) => {
+        const list = p.plans.filter((x) => x.group === g);
+        return (
+          <section key={g}>
+            <h3>{PLAN_GROUP_WORD[g]}</h3>
+            {list.length ? list.map((x) => <PlanOf key={x.key} x={x} on={x.key === p.at} href={hrefOf(p, { at: x.key })} />) : <div className="none">{NONE[g]}</div>}
+          </section>
+        );
+      })}
+    </aside>
+  );
+}
+
+function PlanOf({ x, on, href }: { readonly x: PlanLine; readonly on: boolean; readonly href: string }) {
+  const live = x.group === 'running';
+  const share = (n: number): string => `${(100 * n) / (x.items || 1)}%`;
+  return (
+    <a className={`sl${on ? ' on' : ''}`} href={href} {...(on ? { 'aria-current': 'page' as const } : {})}>
+      <b>
+        <span>{x.title}</span>
+        <i>{live ? `${x.shipped} of ${x.items}` : x.group === 'finished' ? x.items : x.open}</i>
+      </b>
+      {live ? (
+        <>
+          <small>{x.you ? `${x.you} need${x.you === 1 ? 's' : ''} you` : x.building ? `${count(x.building, 'builder')} at work` : 'Nobody is building'}</small>
+          <span className="bar" aria-hidden="true">
+            <i style={{ width: share(x.shipped), background: 'var(--group-shipped)' }} />
+            <i style={{ width: share(x.building), background: 'var(--group-building)' }} />
+            <i style={{ width: share(x.you), background: 'var(--group-you)' }} />
           </span>
-        ))}
-      </span>
-      <span className="rt">{right}</span>
-    </div>
-  );
-}
-
-/** What a plan's row says: the hub's line, with how many need the reader after a running plan's day. */
-function saysOf(b: Board, s: BandPlan): ReactNode[] {
-  if (!s.says.length) {
-    // Past the hub's first page of a band: what the head already holds of it.
-    const z = b.m.sprints.find((x) => x.key === s.key);
-    return z ? [`${z.items} item${z.items === 1 ? '' : 's'}`, `${z.shipped} shipped`] : [];
-  }
-  if (s.band !== 'running') return [...s.says];
-  const you = sprintCards(b, s.key).filter((c) => cardGroup(c, b.yours) === 'you').length;
-  const [day, ...rest] = s.says;
-  return [...(day ? [day] : []), ...(you ? [<b className="you">{you} need{you === 1 ? 's' : ''} you</b>] : []), ...rest];
-}
-
-function PlanRow({ b, s }: { readonly b: Board; readonly s: BandPlan }) {
-  const right = s.state === 'draft' ? <StartSprintBtn sprint={s.key} primary /> : <span className={`tag${s.state === 'running' ? ' run' : ''}`}>{s.state === 'running' ? 'Running' : s.state === 'aside' ? 'Put away' : 'Closed'}</span>;
-  return <Row name={s.title} href={hrefTo(b.m, { at: s.key })} says={saysOf(b, s)} right={right} />;
-}
-
-/** The work started outside a plan in the places in view: its open items, and the builders at work on it now. */
-function Outside({ b, lane }: { readonly b: Board; readonly lane?: string | undefined }) {
-  const items = (b.m.bands.outside ?? []).filter((o) => !lane || o.lane === lane).reduce((t, o) => t + o.items, 0);
-  const builders = b.programs
-    .filter((p) => !lane || p.id === lane)
-    .flatMap((p) => p.lanes)
-    .filter((l) => l.kind !== 'free' && !l.group?.startsWith('plan:') && (l.builder?.live || l.starting)).length;
-  if (!items && !builders) return null;
-  return <Row name="Outside a plan" says={[`${items} item${items === 1 ? '' : 's'} a person started by hand`]} right={builders ? <span className="tag">{`${builders} builder${builders === 1 ? '' : 's'}`}</span> : null} />;
-}
-
-function BandOf({ b, band, rows, lane }: { readonly b: Board; readonly band: Band; readonly rows: readonly BandPlan[]; readonly lane?: string | undefined }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? rows : rows.slice(0, SHOWN);
-  const outside = band === 'running' ? <Outside b={b} lane={lane} /> : null;
-  return (
-    <section className="oz-band" aria-label={BAND_WORD[band]}>
-      <h3>{BAND_WORD[band]}</h3>
-      {shown.map((s) => (
-        <PlanRow key={s.key} b={b} s={s} />
-      ))}
-      {outside}
-      {!rows.length && !outside ? <div className="none">{NONE[band]}</div> : null}
-      {rows.length > SHOWN && !all ? (
-        <button type="button" className="more" onClick={() => setAll(true)}>
-          {rows.length - SHOWN} more
-        </button>
+        </>
+      ) : x.says ? (
+        <small>{x.says}</small>
       ) : null}
-    </section>
+    </a>
   );
 }
 
-/** Every plan of the places in view, or of one place, in its three bands. */
-export function Plans({ b, lane }: { readonly b: Board; readonly lane?: string }) {
-  const plans = (b.m.bands.plans ?? []).filter((s) => !lane || s.lane === lane);
+/* At work now. */
+
+function NowTab() {
+  const { p } = useOz();
+  const { at, of } = p.house;
+  const drawn = (p.now ?? []).reduce((t, g) => t + g.rows.length, 0);
+  const free = of === undefined ? 0 : Math.max(0, of - at);
+  const ready = p.plans.some((x) => x.group === 'ready' && x.open);
   return (
-    <div className="oz-plans">
-      {(['running', 'next', 'past'] as const).map((band) => (
-        <BandOf key={band} b={b} band={band} rows={plans.filter((s) => s.band === band)} lane={lane} />
+    <>
+      <div className="ph">
+        <div className="r">
+          <h2>{of === undefined ? `${count(at, 'builder')} ${at === 1 ? 'is' : 'are'} at work` : `${at} of ${of} builders ${at === 1 ? 'is' : 'are'} at work`}</h2>
+          <Limit />
+        </div>
+      </div>
+      {p.now?.map((g) => (
+        <section key={g.plan?.key ?? 'none'}>
+          <h3 className="gh">
+            <Dot c="building" />
+            {g.plan ? <a href={hrefOf(p, { at: g.plan.key })}>{g.plan.title}</a> : 'Started on its own'} {g.rows.length}
+          </h3>
+          {g.rows.map((r, i) => (
+            <div className="row" key={r.key}>
+              <span className="n">{i + 1}</span>
+              <a className="k" href={r.href}>
+                {r.key}
+              </a>
+              <span className="t">
+                <a href={r.href}>{r.title}</a>
+              </span>
+              <span className="m">{r.says}</span>
+              <span className="m el">{typeWord(r.type)}</span>
+              <span className="sz" title={sizeWord(r.size)}>
+                {r.size}
+              </span>
+            </div>
+          ))}
+        </section>
       ))}
-    </div>
+      {p.now && at > drawn ? <p className="none pad">{at - drawn} more at work that you may not see.</p> : null}
+      {free ? (
+        <h3 className="gh">
+          {free} free<span>{ready ? 'Start a plan to use them.' : 'Nothing is ready to start. Fill a plan to use them.'}</span>
+        </h3>
+      ) : null}
+      <Day />
+    </>
+  );
+}
+
+/** How many builders the house runs at once, changed in place. */
+function Limit() {
+  const { p, run } = useOz();
+  const [n, setN] = useState(String(p.house.of ?? ''));
+  const scope = p.top?.id;
+  if (!scope) return null;
+  const save = async (): Promise<string> => {
+    const { steering } = await get<{ steering: { scopes?: Record<string, Record<string, unknown>> } }>('/api/v1/steering');
+    const { builders: _was, ...rules } = steering.scopes?.[scope] ?? {};
+    await send('PUT', '/api/v1/steering', { text: JSON.stringify({ ...steering, scopes: { ...steering.scopes, [scope]: n ? { ...rules, builders: Number(n) } : rules } }) });
+    return n ? `${count(Number(n), 'builder')} may work at once.` : 'There is no limit on builders now.';
+  };
+  return (
+    <Drop label="Change the limit" chevron={false} right>
+      {(close): ReactNode => (
+        <form
+          className="oz-ask"
+          onSubmit={(e) => {
+            e.preventDefault();
+            close();
+            void run('Changing the limit', save);
+          }}
+        >
+          <label>
+            Builders at once
+            <input className="oz-find" type="number" min={1} max={1000} step={1} value={n} placeholder="No limit" onChange={(e) => setN(e.target.value)} />
+          </label>
+          <button type="submit" className="btn p">
+            Save
+          </button>
+        </form>
+      )}
+    </Drop>
+  );
+}
+
+const DAY_WORDS = ['owner', 'scope', 'space', 'group', 'day', 'mode'] as const;
+
+/** Every run of the day for this page's address, as a lane with its acts. */
+function Day() {
+  const here = new URL(useHere(), 'http://hub');
+  const q = new URLSearchParams({ at: here.pathname });
+  for (const k of DAY_WORDS) {
+    const v = here.searchParams.get(k);
+    if (v) q.set(k, v);
+  }
+  const url = `/orchestrate/today?${q}`;
+  const today = useQuery({ queryKey: ['builders-today', url], queryFn: ({ signal }) => get<FloorView>(url, signal), staleTime: 30_000, refetchInterval: 60_000 });
+  return (
+    <section className="oz-day" aria-label="Today's runs">
+      <h3 className="gh">Today's runs</h3>
+      {today.data ? <BuildersToday m={today.data} /> : <p className="none pad">{today.error ? 'The day could not be read. Open the page again.' : 'Reading the day…'}</p>}
+    </section>
   );
 }

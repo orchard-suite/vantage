@@ -3,6 +3,7 @@
  * Each commits alone, in one transaction that locks only its items' rows (VAN-3120), appends one event, and answers one line.
  * A write sent twice with the same key answers the first line again and changes nothing.
  */
+import { intakeAsker } from './intake-asker.ts';
 import { kindToFile } from './projects.ts';
 import { rekind } from './rekind.ts';
 import { mint } from './codes.ts';
@@ -44,7 +45,8 @@ import { afterWrite } from './write-after.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
-import { isProposal, planOfProposal } from './proposal.ts';
+import { blockIn, isProposal, planOfProposal } from './proposal.ts';
+import { checkedEvent } from './plan-refresh.ts';
 import { acceptProposal } from './proposal-accept.ts';
 import { isRequest } from './risk.ts';
 import { requireFiles } from '../filers.ts';
@@ -314,7 +316,8 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const waits = await findItems(ctx, p, input.waits ?? []);
   const members = await membersOf(ctx.db, p.orgId, def);
-  const askerId = p.module ? (input.asker ?? null) : p.userId;
+  const brought = isRequest(def) && input.ref && !p.module ? await intakeAsker(ctx, p.orgId, kind.workspace_id, input.ref) : undefined;
+  const askerId = p.module ? (input.asker ?? null) : (brought ?? p.userId);
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
   const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module ? { kind: 'user' as const, id: p.userId } : at.owner);
   const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, owner }, input.delegate) : null;
@@ -329,7 +332,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const { state: start, tookOn } = startOf(def, !p.mirror && (await filedByTeam(tx, kind.workspace_id, askerId)));
     const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, labels, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
-      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
+      { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
       ...(tagged ? [{ id, data: tagged }] : []),
       ...(parent ? [{ id, data: { type: 'linked' as const, rel: 'part-of' as const, target: parent } }] : []),
@@ -462,6 +465,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   const members = await membersOf(ctx.db, p.orgId, def);
   const ground = await groundOf(ctx, f.item);
   const sends = await sending(ctx, p, f, input.to);
+  const read = isProposal(def) ? await checkedEvent(ctx, p, blockIn((await bodyOf(ctx, f.item)) ?? ''), f.item.id) : [];
   const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
@@ -473,7 +477,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     const takes = await takeOn(tx, p, def, s, input.to);
     const taken = takes.length ? `; ${takes[0]!.type === 'held' ? 'you hold it' : 'your run claims it'} while you work it` : '';
     const sent = await sentWith(tx, sends, s.id);
-    return { events: [{ id: s.id, data }, ...takes.map((x) => ({ id: s.id, data: x })), ...sent.events], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    return { events: [{ id: s.id, data }, ...takes.map((x) => ({ id: s.id, data: x })), ...sent.events, ...(gate.move.label === 'decline' ? read : [])], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
   return withFreed(ctx, p, f.item.id, moved);
 }

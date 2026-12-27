@@ -1,12 +1,11 @@
 /**
  * Orchestrate (VAN-3126, VAN-3180, VAN-0032): a person's own at
  * /orchestrate, on the rail, and a space's at /w/<space>/orchestrate, its
- * line in the Spaces panel. It is one page that zooms: all programs, one
- * program, an epic or a sprint, one item, kept in the address as `at`. A
- * person's switches between Mine, Ours, and Everything, a space's between
- * Ours and Everything, and each between the four looks, Epics, Builders,
- * Timeline, and List. The loop's stops pick what its one tray holds. The old /map
- * addresses open the same pages.
+ * line in the Spaces panel. It is one page of three tabs, Plans, Work, and
+ * Map, with what is in view kept in the address. A person's switches
+ * between Mine, Ours, and Everything, a space's between Ours and
+ * Everything. An address of the page as it was, with a look, a stop, or a
+ * zoom, opens the tab that does its job now, and so does the old /map.
  */
 import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
@@ -16,8 +15,12 @@ import { accessibleWorkspaces, type AccessibleWorkspace } from '../authz.ts';
 import { sendPage } from './app-page.ts';
 import { isMine, spaceName } from './library.ts';
 import { mapModeOf, type MapMode } from '../tracking/scope-map.ts';
+import type { Principal } from '../auth/principal.ts';
+import { findItem } from '../tracking/access.ts';
+import { isPlan } from '../tracking/plans.ts';
 import { WORK_LIST } from './orchestrate-work-model.ts';
-import { orchestrateZoom, type OrchestratePage, type ZoomAsk } from './orchestrate-zoom.ts';
+import { orchestratePage, type PageAsk } from './orchestrate-page.ts';
+import { pageHref, type OrchestratePage } from './orchestrate-page-model.ts';
 
 export type MapPageMode = MapMode;
 
@@ -25,11 +28,13 @@ export interface MapModel {
   readonly title: string;
   /** The reader's own Orchestrate, or a space's. */
   readonly whose: 'person' | 'space';
+  /** The space whose Orchestrate this is, when it is a space's. */
+  readonly space?: { readonly name: string; readonly href: string };
   readonly modes: readonly { readonly id: MapPageMode; readonly text: string; readonly href: string; readonly on: boolean }[];
   /** One line under the title: what the mode on draws. */
   readonly about: string;
-  /** The zoom in view and everything it draws. */
-  readonly zoom: OrchestratePage;
+  /** The tab in view and everything it draws. */
+  readonly page: OrchestratePage;
 }
 
 /** Where Orchestrate lives: the reader's own at /orchestrate, a space's under it. */
@@ -52,42 +57,58 @@ const ABOUT: Record<'person' | 'space', Partial<Record<MapPageMode, string>>> = 
 
 const MODE_WORD: Record<MapPageMode, string> = { mine: 'Mine', ours: 'Ours', everything: 'Everything' };
 
-/** The page around a zoom: its title and its modes, each keeping the zoom in view. A space has no Mine: its Mine is its Ours. */
-export function mapModel(ws: AccessibleWorkspace, person: boolean, mode: MapPageMode, title: string, zoom: OrchestratePage): MapModel {
+/** The page around a tab: its title and its modes, each keeping what is in view. A space has no Mine: its Mine is its Ours. */
+export function mapModel(ws: AccessibleWorkspace, person: boolean, mode: MapPageMode, title: string, page: OrchestratePage, name = ws.slug): MapModel {
   const whose = person ? 'person' : 'space';
   const at = person ? undefined : ws;
   const ids: readonly MapPageMode[] = person ? ['mine', 'ours', 'everything'] : ['ours', 'everything'];
+  const { tab, view, query, program, lens, sort, group, cols } = page;
+  const kept = { tab, ...(view ? { view } : {}), ...(query ? { query } : {}), ...(program ? { program } : {}), ...(tab === 'map' && lens !== 'state' ? { lens } : {}), ...(sort ? { sort } : {}), ...(group ? { group } : {}), ...(cols ? { cols } : {}), ...(tab === 'plans' && page.at ? { at: page.at } : {}) };
   return {
     title,
     whose,
-    modes: ids.map((id) => ({ id, text: MODE_WORD[id], href: keepZoom(mapHref(at, id), zoom), on: mode === id })),
+    ...(at ? { space: { name, href: `/w/${encodeURIComponent(at.slug)}` } } : {}),
+    modes: ids.map((id) => ({ id, text: MODE_WORD[id], href: pageHref(mapHref(at, 'ours').split('?')[0]!, id, kept), on: mode === id })),
     about: ABOUT[whose][mode] ?? '',
-    zoom,
+    page,
   };
 }
 
 const modeOf = mapModeOf;
+const PARTS = ['tab', 'at', 'in', 'program', 'view', 'query', 'lens', 'sort', 'group', 'cols'] as const;
 
-/** A mode's address with the zoom, the look, what it shows, and the filter kept. */
-function keepZoom(href: string, z: Pick<OrchestratePage, 'at' | 'look' | 'lens' | 'work'>): string {
-  const [path, query] = href.split('?');
-  const q = new URLSearchParams(query);
-  if (z.at) q.set('at', z.at);
-  q.set('look', z.look);
-  if (z.lens !== 'everything') q.set('lens', z.lens);
-  if (z.work.filter) q.set('query', z.work.filter.query);
-  return `${path}?${q.toString()}`;
+/** What the address asks of the page. */
+const askOf = (q: (k: string) => string | undefined): PageAsk => Object.fromEntries(PARTS.flatMap((k) => (q(k)?.trim() ? [[k, q(k)!.trim()]] : [])));
+
+/** The key of the outermost item above one, the item itself when nothing is. */
+async function topOf(ctx: AppContext, id: string): Promise<string> {
+  const [r] = await ctx.dbRead.query<{ key: string }>(
+    'with recursive up(id, depth) as (select $1::text, 0 union all select i.parent_id, up.depth + 1 from items i join up on i.id = up.id where i.parent_id is not null and up.depth < 12) select i.key from up join items i on i.id = up.id order by up.depth desc limit 1',
+    [id],
+  );
+  return r!.key;
 }
 
-/** What the address asks of the zoom. */
-const askOf = (q: (k: string) => string | undefined): ZoomAsk => {
-  const at = q('at');
-  const look = q('look');
-  const stop = q('stop');
-  const lens = q('lens');
-  const query = q('query');
-  return { ...(at ? { at } : {}), ...(look ? { look } : {}), ...(stop ? { stop } : {}), ...(lens ? { lens } : {}), ...(query ? { query } : {}) };
-};
+const KEY = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
+
+/** Where an address of the page as it was goes: a look, a stop, and a zoom, each to the tab that does its job. */
+async function oldAddress(ctx: AppContext, p: Principal, base: string, mode: MapPageMode, q: (k: string) => string | undefined): Promise<string | undefined> {
+  const [look, stop, at] = [q('look'), q('stop'), q('at')?.trim()];
+  if (q('tab') || !(look || stop || at)) return undefined;
+  const query = q('query')?.trim();
+  const kept = query ? { query } : {};
+  if (at && KEY.test(at)) {
+    const f = await findItem(ctx, p, at);
+    if (isPlan(f.kind.definition)) return pageHref(base, mode, { tab: 'plans', at: f.item.key });
+    const top = await topOf(ctx, f.item.id);
+    return pageHref(base, mode, top === f.item.key ? { tab: 'map', in: top, ...kept } : { tab: 'map', in: top, at: f.item.key, ...kept });
+  }
+  const program = at ? { program: at } : {};
+  if (look === 'builders') return pageHref(base, mode, { tab: 'plans', at: 'now', ...program });
+  if (look === 'list' || query) return pageHref(base, mode, { tab: 'work', ...program, ...kept });
+  if (look === 'timeline' || stop) return pageHref(base, mode, { tab: 'plans', ...program });
+  return pageHref(base, mode, { tab: 'map', ...program });
+}
 
 export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -98,8 +119,11 @@ export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
     const own = (await accessibleWorkspaces(ctx.db, p)).find((w) => isMine(w, p.userId));
     if (!own) throw new HttpError(404, 'you have no personal space yet, so nothing of your own to orchestrate');
     const mode = modeOf(c.req.query('mode'));
-    const zoom = await orchestrateZoom(ctx, p, own.slug, '/orchestrate', mode, askOf((k) => c.req.query(k)));
-    return sendPage(ctx, c, { title: ORCHESTRATE, place: { kind: 'map' }, crumbs: [{ label: ORCHESTRATE }], view: { kind: 'map', ...mapModel(own, true, mode, ORCHESTRATE, zoom) } });
+    const q = (k: string): string | undefined => c.req.query(k);
+    const old = await oldAddress(ctx, p, '/orchestrate', mode, q);
+    if (old) return c.redirect(old);
+    const page = await orchestratePage(ctx, p, own.slug, '/orchestrate', mode, askOf(q));
+    return sendPage(ctx, c, { title: ORCHESTRATE, place: { kind: 'map' }, crumbs: [{ label: ORCHESTRATE }], view: { kind: 'map', ...mapModel(own, true, mode, ORCHESTRATE, page) } });
   });
 
   app.get('/w/:workspace/orchestrate', async (c) => {
@@ -110,7 +134,7 @@ export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
     const asked = modeOf(c.req.query('mode'));
     // A person's own space has their own, on the rail.
     if (isMine(ws, p.userId)) {
-      // The zoom, the look, and the stop asked for come along.
+      // What the address asked for comes along.
       const q = new URL(c.req.url).searchParams;
       q.delete('mode');
       const to = mapHref(undefined, asked);
@@ -121,8 +145,12 @@ export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
     const name = spaceName(ws, p.userId);
     const crumbs = [{ label: name, href: `/w/${encodeURIComponent(ws.slug)}` }, { label: ORCHESTRATE }];
     const mode = asked === 'mine' ? 'ours' : asked;
-    const zoom = await orchestrateZoom(ctx, p, ws.slug, `/w/${encodeURIComponent(ws.slug)}/orchestrate`, mode, askOf((k) => c.req.query(k)));
-    return sendPage(ctx, c, { title: `${ORCHESTRATE} · ${name}`, place: { kind: 'workspace', slug: ws.slug }, node: 'map', crumbs, view: { kind: 'map', ...mapModel(ws, false, mode, ORCHESTRATE, zoom) } });
+    const base = `/w/${encodeURIComponent(ws.slug)}/orchestrate`;
+    const q = (k: string): string | undefined => c.req.query(k);
+    const old = await oldAddress(ctx, p, base, mode, q);
+    if (old) return c.redirect(old);
+    const page = await orchestratePage(ctx, p, ws.slug, base, mode, askOf(q));
+    return sendPage(ctx, c, { title: `${ORCHESTRATE} · ${name}`, place: { kind: 'workspace', slug: ws.slug }, node: 'map', crumbs, view: { kind: 'map', ...mapModel(ws, false, mode, ORCHESTRATE, page, name) } });
   });
 
   // The old Map addresses open Orchestrate, keeping what they asked for.
@@ -130,7 +158,7 @@ export function mapRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get('/map', (c) => c.redirect(moved(c, '/orchestrate'), 301));
   app.get('/w/:workspace/map', (c) => c.redirect(moved(c, `/w/${encodeURIComponent(c.req.param('workspace'))}/orchestrate`), 301));
 
-  // The old addresses of a person's own work open the List, keeping its filter.
+  // The old addresses of a person's own work open the Work tab, keeping its filter.
   for (const old of ['/mine', '/work']) {
     app.get(old, (c) => {
       const query = c.req.query('query')?.trim();

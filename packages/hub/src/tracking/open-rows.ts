@@ -10,6 +10,8 @@ import type { Principal } from '../auth/principal.ts';
 import { once } from '../load/loader.ts';
 import { reachOf, visibleWhere, type Reach } from './access.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
+import { READINESS_SQL } from './item-facts.ts';
+import type { Readiness } from './facts.ts';
 
 /** The kinds whose items are work a builder takes: not an order, a plan, a person's task, a goal, a date, or a card the hub raised. */
 export const WORK_ROOT = "coalesce(k.root, '') not in ('order', 'plan', 'task', 'goal', 'milestone', 'insight', 'proposal', 'risk')";
@@ -36,12 +38,25 @@ export interface OpenRow {
   readonly frees: number;
   readonly plan: string | null;
   readonly updated_at: Date;
+  readonly created_at: Date;
+  /** Its story, bug, or task, and its priority, as written. */
+  readonly type: string | null;
+  readonly priority: string | null;
+  readonly tags: readonly string[];
+  /** Its id in the tracker it came from, and who asked for it, by user id. */
+  readonly ref: string | null;
+  readonly asker: string | null;
+  /** What brings it back, for work set aside, and the state it left. */
+  readonly until: string | null;
+  readonly back: string | null;
+  /** Where it stands for a person who wants to start work, by the one rule every list reads (VAN-5084). */
+  readonly ready: Readiness;
   /** The reader owns it, or holds it. */
   readonly mine: boolean;
 }
 
 /** What a read of open work reads, so a request that wrote one of them reads it again. */
-const OPEN_READS = ['items', 'item_rows', 'item_events', 'item_links', 'item_kinds', 'workspaces', 'grants'];
+const OPEN_READS = ['items', 'item_rows', 'item_events', 'item_links', 'item_kinds', 'item_facts', 'workspaces', 'grants'];
 
 const MINE = "((i.owner_kind = 'user' and i.owner_id = $3) or i.holders ? $3)";
 /** The open work of some spaces: the organization is $1, the spaces $2, and the reader $3. */
@@ -111,7 +126,8 @@ export async function openRows(ctx: AppContext, p: Principal, spaces: readonly s
       `with its as materialized (
          select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, i.labels ->> 'horizon' as horizon, i.parent_id,
                 w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
-                i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked, i.updated_at,
+                i.holders <> '[]'::jsonb as held, jsonb_array_length(i.questions) > 0 as asked, i.updated_at, i.created_at,
+                i.labels ->> 'type' as type, i.labels ->> 'priority' as priority, i.tags, i.ref, i.asker_id as asker, i.labels ->> 'shelf' as until, i.entered_from as back, ${READINESS_SQL} as ready,
                 ${MINE} is true as mine, i.plan_id
            from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
           where ${openWhere(vis.sql)}),

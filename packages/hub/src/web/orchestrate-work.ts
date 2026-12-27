@@ -1,9 +1,11 @@
 /**
- * Reads the rows Orchestrate's map and List draw (orchestrate-work-model.ts):
+ * Reads the rows Orchestrate's Work and Map draw (orchestrate-work-model.ts):
  * the open work of the places in view (tracking/open-rows.ts), what of it
  * waits on the reader, by the one rule of their Inbox (VAN-5044 point 3),
- * and beside each epic when something in it last shipped and its snags.
- * It never reads the schedule: the List opens on this alone.
+ * the builds that answer each request, and beside each epic when something
+ * in it last shipped and its snags. Every open row comes along whatever the
+ * filter, so the page narrows them at a press; what the filter found that
+ * is no open row is read apart (orchestrate-found.ts).
  */
 import { cardGroup, startingWords } from '@vantage/layout/groups';
 import type { AppContext } from '../context.ts';
@@ -11,38 +13,26 @@ import type { Principal } from '../auth/principal.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
-import { kindsIn } from '../tracking/kinds.ts';
+import { kindsIn, rootOf, type KindRow } from '../tracking/kinds.ts';
 import { openCounts, openRows, type OpenRow } from '../tracking/open-rows.ts';
 import { streamsOf } from '../tracking/schedule-plan.ts';
 import { startingOf } from '../tracking/starting.ts';
 import type { SchedulePlace } from '../tracking/schedule.ts';
 import { TOP_DAYS } from '../friction/tops.ts';
-import { reachOf } from '../tracking/access.ts';
-import { itemWhere } from '../tracking/where.ts';
-import { compileQuery } from '../tracking/query-compile.ts';
+import { sizesIn, SIZE_SAMPLE } from '../tracking/sizes.ts';
 import { spaces as spacesOf } from '../shared/facts.ts';
 import { mapPlaces } from '../tracking/scope-map.ts';
 import { factsOf } from '../widgets/applies.ts';
 import type { AccessibleWorkspace } from '../authz.ts';
 import { isMine } from './library.ts';
-import { dayOf } from '../day.ts';
+import { calendarDay, dayOf } from '../day.ts';
 import { itemHref } from './item-href.ts';
 import { bulkBar } from './work-bulk.ts';
-import { REVIEW, tileOf, whenId, type OrchestrateWork, type WorkEpic, type WorkRow, type WorkSum } from './orchestrate-work-model.ts';
-
-/** The keys a query keeps of the places' items, or the words of what is wrong with it. */
-async function foundBy(ctx: AppContext, p: Principal, spaces: readonly string[], query: string): Promise<{ readonly keys?: ReadonlySet<string>; readonly error?: string }> {
-  try {
-    const reach = await reachOf(ctx, p);
-    const { find } = await compileQuery(ctx, p, reach, query);
-    const { sort: _sort, limit: _limit, offset: _offset, countBy: _count, ...q } = find;
-    const { where, params } = await itemWhere(ctx, p, { workspaces: [...spaces], not: [{ not: [q] }] }, reach);
-    const rows = await ctx.dbRead.query<{ key: string }>(`select i.key from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where ${where.join(' and ')}`, params);
-    return { keys: new Set(rows.map((r) => r.key)) };
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : 'That filter did not read.' };
-  }
-}
+import { foundBy, machinesIn } from './orchestrate-found.ts';
+import { plansNamed } from './orchestrate-plans.ts';
+import { OPEN } from './orchestrate-filter.ts';
+import { REST_FROM, restOf } from './orchestrate-rest.ts';
+import { REVIEW, type OrchestrateWork, type WorkEpic, type WorkRow } from './orchestrate-work-model.ts';
 
 /** Snags since the first day the map adds up: each item's own, and each epic's with everything under it. */
 async function snagsOf(ctx: AppContext, orgId: string, spaces: readonly string[]): Promise<{ readonly own: ReadonlyMap<string, number>; readonly under: ReadonlyMap<string, number> }> {
@@ -70,14 +60,42 @@ async function shippedAt(ctx: AppContext, epics: readonly OpenRow[]): Promise<Ma
   return new Map(rows.map((r) => [keyOf.get(r.id)!, Math.max(0, Math.round((today - Date.parse(dayOf(new Date(r.at)))) / 86_400_000))]));
 }
 
+/** The builds that answer each request, by its id: the items its proof names and the ones that came from it (VAN-3155). */
+async function builtBy(ctx: AppContext, requests: readonly OpenRow[]): Promise<Map<string, string[]>> {
+  if (!requests.length) return new Map();
+  const rows = await ctx.dbRead.query<{ request: string; keys: string[] }>(
+    `select x.request, array_agg(distinct i.key order by i.key) as keys
+       from (select l.item_id as request, l.target as build from item_links l where l.rel = 'proof' and l.item_id = any($1::text[])
+             union select l.target, l.item_id from item_links l where l.rel = 'came-from' and l.target = any($1::text[])) x
+       join items i on i.id = x.build group by 1`,
+    [requests.map((r) => r.id)],
+  );
+  return new Map(rows.map((r) => [r.request, r.keys]));
+}
+
+/** Who asked for some of the rows: each name, and the address a filter names them by. */
+async function askersOf(ctx: AppContext, ids: readonly string[]): Promise<Map<string, { readonly name: string; readonly address: string }>> {
+  if (!ids.length) return new Map();
+  const rows = await ctx.dbRead.query<{ id: string; email: string | null; display_name: string | null }>('select id, email, display_name from users where id = any($1::text[])', [[...ids]]);
+  return new Map(rows.flatMap((r) => (r.email ? [[r.id, { name: r.display_name?.trim() || r.email, address: r.email }] as const] : [])));
+}
+
+/** Minutes of agent time a finished item of each kind and size took, where enough of them were timed. */
+export async function minutesOf(ctx: AppContext, p: Principal, kinds: readonly KindRow[]): Promise<Record<string, Record<string, number>>> {
+  const sizes = await sizesIn(ctx, p, kinds);
+  return Object.fromEntries(kinds.map((k) => [k.address, Object.fromEntries((sizes.get(k.id) ?? []).flatMap((s) => (s.time && s.time.timed >= SIZE_SAMPLE ? [[s.size, Math.max(1, Math.round(s.time.median / 60))]] : [])))]));
+}
+
 export interface WorkAsk {
   /** A space's own Orchestrate lists only the asks in its places. */
   readonly person: boolean;
   /** Only what the reader owns, holds, or is asked: a person who leads no program and has no agent. */
   readonly yours?: boolean;
   readonly query?: string;
-  /** Send rows only for what waits on the reader and what `keep` keeps, and count the rest by tile: the all zoom, and a zoom that draws one place. `sprints` are the open sprints By when names. */
-  readonly outline?: { readonly keep: (r: WorkRow) => boolean; readonly sprints: Promise<ReadonlySet<string>>; /** Items a lineup names, by id: their rows come along, so the lineup can name them. */ readonly lined?: Promise<ReadonlySet<string>> };
+  /** Each plan's day comes along: the map colors by it. */
+  readonly days?: boolean;
+  /** What the page is narrowed to, and whether it draws the list: over much open work only its first rows come, and the rest as counts. Without it every row does. */
+  readonly first?: { readonly view?: string; readonly program?: string; readonly list: boolean };
 }
 
 /** The place a thing falls in, by id. */
@@ -129,43 +147,16 @@ export async function openWork(ctx: AppContext, p: Principal, workspaces: readon
 
 const spacesIn = (places: readonly SchedulePlace[]): string[] => [...new Set(places.flatMap((x) => x.workspaces))].sort();
 
-/** The rows an outline sends, the rest counted by tile, and every wait of one epic's open parts on another's. */
-async function outlineOf(rows: readonly WorkRow[], o: NonNullable<WorkAsk['outline']>, epicIn: (key: string) => string | undefined, leaves: Leaves['leaves']): Promise<{ rows: WorkRow[]; sums: WorkSum[]; links: [string, string][] }> {
-  const [open, ids] = await Promise.all([o.sprints, o.lined]);
-  const lined = new Set(ids ? leaves.filter((l) => ids.has(l.i.id)).map((l) => l.i.key) : []);
-  const sent: WorkRow[] = [];
-  const sums = new Map<string, { tile: string; lane: string; n: Record<string, number>; snags: number }>();
-  const links = new Map<string, [string, string]>();
-  for (const r of rows) {
-    for (const w of r.epic ? (r.waits ?? []) : []) {
-      const to = epicIn(w);
-      if (to && to !== r.epic) links.set(`${r.epic} ${to}`, [r.epic!, to]);
-    }
-    if (r.state === 'you' || r.off || !r.lane || lined.has(r.key) || o.keep(r)) {
-      sent.push(r);
-      continue;
-    }
-    const tile = tileOf(r);
-    const at = `${whenId(r, (k) => open.has(k))} ${r.state}`;
-    // An epic that spans programs is a tile in each.
-    const id = `${r.lane}\n${tile}`;
-    const sum = sums.get(id) ?? sums.set(id, { tile, lane: r.lane, n: {}, snags: 0 }).get(id)!;
-    sum.n[at] = (sum.n[at] ?? 0) + 1;
-    sum.snags += r.snags ?? 0;
-  }
-  return { rows: sent, sums: [...sums.values()].map(({ snags, ...s }) => (snags ? { ...s, snags } : s)), links: [...links.values()] };
-}
-
 /** The rows, the epics, and the one count of what waits on the reader. */
 export async function workOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], ask: WorkAsk): Promise<OrchestrateWork> {
   const spaces = spacesIn(places);
-  const [items, { desk, mine }, found, snags, kinds, held] = await Promise.all([
+  const [items, { desk, mine }, snags, kinds, held, machines] = await Promise.all([
     openRows(ctx, p, spaces),
     deskOf(ctx, p, (s) => s),
-    ask.query ? foundBy(ctx, p, spaces, ask.query) : undefined,
     snagsOf(ctx, p.orgId, spaces),
     kindsIn(ctx.dbRead, p.orgId, spaces),
     spacesOf(ctx.dbRead, p.orgId),
+    machinesIn(ctx, p, spaces),
   ]);
   const asks = desk.rows.filter((r) => isAsk(r.lane));
   const askBy = new Map(asks.flatMap((r, i) => (ITEM_FORMS.has(r.form) ? [[r.key, { row: r, rank: i }] as const] : [])));
@@ -177,7 +168,9 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
 
   const laneOf = laneIn(places);
   const { leaves, tops, epicOf } = leavesOf(places, ask.yours ? items.filter((i) => i.mine || yours.has(i.key)) : items);
-  const [starts, shipped] = await Promise.all([startingOf(ctx, ctx.dbRead, p.orgId, leaves.filter(({ i }) => !i.claim_run && !i.held && !i.asked).map(({ i }) => i.id)), shippedAt(ctx, [...tops.values()].map((t) => t.i))]);
+  const isRequest = (i: OpenRow): boolean => rootOf(byKind.get(i.kind_id)?.definition ?? {}) === 'request';
+  const leafKinds = new Set(leaves.map(({ i }) => i.kind_id));
+  const [built, askers, starts, shipped, timed] = await Promise.all([builtBy(ctx, leaves.filter(({ i }) => isRequest(i)).map(({ i }) => i)), askersOf(ctx, [...new Set(leaves.flatMap(({ i }) => i.asker ?? []))]), startingOf(ctx, ctx.dbRead, p.orgId, leaves.filter(({ i }) => !i.claim_run && !i.held && !i.asked).map(({ i }) => i.id)), shippedAt(ctx, [...tops.values()].map((t) => t.i)), minutesOf(ctx, p, kinds.filter((k) => leafKinds.has(k.id)))]);
 
   const rows: WorkRow[] = leaves.map(({ i, lane, epic }) => {
     const kind = byKind.get(i.kind_id);
@@ -187,7 +180,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     const group = cardGroup({ key: i.key, waitsOn: waits, ...(starting ? { starting } : {}), ...(i.held || i.claim_run ? { held: true as const } : {}), ...(i.asked ? { says: ['asks a question'] } : {}) }, yours);
     const aside = state?.aside === true && group !== 'you';
     const a = askBy.get(i.key);
-    const says = starting ? startingWords(starting) : group === 'ready' && i.state === 'shaping' ? (state?.text ?? 'Shaping') : group === 'waiting' && !waits.length ? 'waits on an answer' : undefined;
+    const says = aside ? (i.until && i.until !== 'owner' ? `Back ${/^\d{4}-/.test(i.until) ? `on ${calendarDay(i.until, dayOf())}` : `when ${i.until} is done`}` : undefined) : starting ? startingWords(starting) : group === 'ready' && i.state === 'shaping' ? (state?.text ?? 'Shaping') : group === 'waiting' && !waits.length ? 'waits on an answer' : undefined;
     const frees = Math.max(i.frees, a?.row.weight.frees ?? 0);
     const own = snags.own.get(i.key);
     return {
@@ -199,6 +192,16 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
       ...(kind ? { kind: kind.address } : {}),
       ...(epic ? { epic } : {}),
       state: aside ? 'aside' : group,
+      ready: i.ready,
+      ...(i.type ? { type: i.type } : {}),
+      ...(i.priority ? { priority: i.priority } : {}),
+      ...(i.tags.length ? { tags: i.tags } : {}),
+      ...(i.ref ? { ref: i.ref } : {}),
+      ...(i.asker && askers.has(i.asker) ? { asker: askers.get(i.asker)!.name } : {}),
+      ...(aside && i.back ? { back: i.back } : {}),
+      created: dayOf(new Date(i.created_at)),
+      ...(isRequest(i) ? { request: true as const } : {}),
+      ...(built.has(i.id) ? { built: built.get(i.id)! } : {}),
       ...(starting || i.class === 'in-progress' ? { started: true as const } : {}),
       ...(says ? { says } : {}),
       ...(i.size ? { size: i.size } : {}),
@@ -235,21 +238,30 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     const n = snags.under.get(i.key);
     return { key: i.key, name: i.short ?? i.title, title: i.title, href: itemHref(i.workspace, i.key), lane, ...(age === undefined ? {} : { age }), ...(n ? { snags: n } : {}) };
   });
-  const kept = found?.keys ? all.filter((r) => found.keys!.has(r.key)) : all;
-  const outline = ask.outline ? await outlineOf(kept, ask.outline, (k) => (tops.has(k) ? k : epicOf.get(k)), leaves) : undefined;
-  const sent = outline?.rows ?? kept;
-  const named = new Set([...sent.filter((r) => !r.off).map((r) => r.key), ...tops.keys()]);
-  const under = Object.fromEntries(sent.flatMap((r) => r.waits ?? []).flatMap((k) => (named.has(k) || !epicOf.has(k) ? [] : [[k, epicOf.get(k)!]])));
-  const used = new Set(sent.flatMap((r) => r.kind ?? []));
+  const query = ask.query ?? OPEN;
+  const found = query === OPEN ? undefined : await foundBy(ctx, p, { spaces, query, drawn: new Set(all.map((r) => r.key)), tops: new Set(tops.keys()), kinds: byKind, laneOf, today: dayOf() });
+  const named = new Set([...all.filter((r) => !r.off).map((r) => r.key), ...tops.keys()]);
+  const under = Object.fromEntries(all.flatMap((r) => r.waits ?? []).flatMap((k) => (named.has(k) || !epicOf.has(k) ? [] : [[k, epicOf.get(k)!]])));
+  const used = new Set([...all, ...(found?.extra ?? [])].flatMap((r) => r.kind ?? []));
+  const drawnKinds = kinds.filter((k) => used.has(k.address));
+  // The query may find closed work of a kind no open row has.
+  const more = drawnKinds.filter((k) => !leafKinds.has(k.id));
+  const [plans, late] = await Promise.all([plansNamed(ctx, p, [...new Set([...all, ...(found?.extra ?? [])].flatMap((r) => r.plan ?? []))], ask.days === true), more.length ? minutesOf(ctx, p, more) : {}]);
+  // Two reads of the same work have the same mark, so a page never asks again for rows it holds.
+  const stamp = (): string => `${items.length}.${items.reduce((t, i) => Math.max(t, +i.updated_at), 0)}`;
+  const opened = ask.first && all.length > REST_FROM ? restOf(all, { ...ask.first, query }, found?.keys ? new Set(found.keys) : undefined, dayOf(), stamp()) : { rows: all };
   return {
-    rows: sent,
-    ...(outline ? { sums: outline.sums, links: outline.links } : {}),
+    ...opened,
     epics,
     ...(Object.keys(under).length ? { under } : {}),
-    kinds: Object.fromEntries(kinds.filter((k) => used.has(k.address)).map((k) => { const { states, labels, numeric } = bulkBar(k); return [k.address, { states, labels, numeric }]; })),
+    kinds: Object.fromEntries(drawnKinds.map((k) => { const { states, labels, numeric, types } = bulkBar(k); return [k.address, { states, labels, numeric, ...(types ? { types } : {}) }]; })),
     asks: ask.person ? desk.counts.all : all.filter((r) => r.state === 'you').length,
     days: TOP_DAYS,
     ...(ask.yours ? { yours: true as const } : {}),
-    ...(ask.query ? { filter: { query: ask.query, ...(found?.error ? { error: found.error } : {}) } } : {}),
+    filter: { query, ...(found ?? {}) },
+    plans,
+    askers: Object.fromEntries([...askers.values()].map((a) => [a.name, a.address])),
+    minutes: { ...timed, ...late },
+    machines,
   };
 }

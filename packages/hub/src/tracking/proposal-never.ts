@@ -22,6 +22,7 @@ export function proposedAct(r: Resolved): PolicyAct | undefined {
       return 'horizon';
     case 'order':
     case 'plan':
+    case 'arrange':
       return 'order';
     case 'link':
       return c.rel === 'part-of' ? 'split' : 'link';

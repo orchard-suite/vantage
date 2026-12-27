@@ -1,14 +1,13 @@
 /**
- * A sprint as its zoom of Orchestrate draws it (VAN-3211): its header's
- * facts (its day, its forecast, and its work counted in the five groups)
- * and each row's group, with the one line and the one act it carries. A
+ * A plan's work as Orchestrate draws it (VAN-3211): its facts (its day,
+ * when it is likely done, and its work counted in the five groups) and
+ * each row's group, with the one line and the one act it carries. A
  * builder's work stands where plan-measures.ts puts it, by the rule the
  * telemetry counts with; a person's own work stands by whom it waits on.
- * The forecast warns and never stops anyone: its likely day and its
- * questions are measured (plan-fit.ts), never guessed, and say so until
- * they can be.
+ * The likely day is measured (plan-fit.ts), never guessed, and says so
+ * until it can be.
  */
-import { minutesText, type Starting } from '@vantage/layout';
+import type { Starting } from '@vantage/layout';
 import { startRow } from '@vantage/layout/groups';
 import type { WorkGroup } from '@vantage/render';
 import type { AppContext } from '../context.ts';
@@ -16,7 +15,8 @@ import type { Principal } from '../auth/principal.ts';
 import type { ItemState } from '../tracking/state.ts';
 import type { Who } from '../auth/address.ts';
 import { planGroups, type PlanStand } from '../tracking/plan-measures.ts';
-import { likelyDay, questionsLikely, workdays, type Fit } from '../tracking/plan-fit.ts';
+import { likelyDay, workdays, type Fit } from '../tracking/plan-fit.ts';
+import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { planReview, type PlanReview, type ReviewWork } from '../tracking/plan-review.ts';
 import { nextDates, nextName } from '../tracking/plan-run.ts';
 import { carriedCounts, carriedText } from '../tracking/plans.ts';
@@ -28,9 +28,9 @@ import { questionFor } from '../tracking/questions.ts';
 import type { Question } from '../tracking/state.ts';
 import { startingOf, type ItemStart } from '../tracking/starting.ts';
 import { NOT_BUILDERS } from '../tracking/go.ts';
-import { ASIDE } from '../tracking/zoom-read.ts';
 import { timeSetting } from '../time/settings.ts';
-import { calendarDay, dayOf } from '../day.ts';
+import { calendarDay, dayOf, nearDay } from '../day.ts';
+import { sofar } from './orchestrate-plans.ts';
 import type { PlanRow, PlanState } from './plan-page.ts';
 
 export type { WorkGroup };
@@ -52,19 +52,23 @@ export interface SprintRow extends PlanRow {
   readonly carried?: string;
   /** The same, as a count. */
   readonly carries?: number;
+  /** The work merged into it, by key: one fix does them all. */
+  readonly holds?: readonly string[];
+  /** Minutes its builder has been at it. */
+  readonly spent?: number;
 }
 
 export interface SprintHead {
   /** Day 3 of 12, while it runs. */
   readonly day?: string;
-  /** Its likely day, its longest line of waits, and the questions it likely asks, each a phrase. */
-  readonly forecast: readonly string[];
+  /** When it is likely done, as a phrase; none once it finished. */
+  readonly likely?: string;
   readonly counts: Readonly<Record<WorkGroup, number>>;
   /** It runs with every open builder's item paused and nobody at work: its Stop. */
   readonly stopped?: true;
 }
 
-/** What a Stop or a Swap of the sprint stops and keeps, for the sheet that asks first. */
+/** What a Stop stops and keeps, for the box that asks first. */
 export interface SprintStop {
   readonly building: readonly string[];
   readonly open: number;
@@ -87,11 +91,9 @@ export interface SprintFacts {
   readonly head: SprintHead;
   readonly rows: readonly SprintRow[];
   readonly stop?: SprintStop;
-  /** The drafts of its list a Swap may start in its place. */
-  readonly swaps: readonly { readonly key: string; readonly title: string }[];
   readonly review?: SprintReview;
-  /** The put that makes the next sprint like it: its list, its next name, its dates, its cadence, and its goal. */
-  readonly like?: { readonly kind: string; readonly title: string; readonly labels: Readonly<Record<string, string>> };
+  /** The put that makes one like it: its list, its next name, its goal, where its work came from, and its next dates and cadence where it has them. */
+  readonly like: { readonly kind: string; readonly title: string; readonly labels: Readonly<Record<string, string>> };
 }
 
 /** A plan's row as this read needs it: the page's row with what the hub keeps beside it. */
@@ -103,28 +105,28 @@ export interface SprintSource {
   readonly size?: string;
 }
 
+/** The requests each item answers, by the item's key, each by the id it came with, else its key: the requests its proof closes and the ones it came from (VAN-3155). */
+async function askedIn(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, string[]>> {
+  if (!keys.length) return new Map();
+  const vis = visibleWhere(await reachOf(ctx, p), 3);
+  const rows = await ctx.dbRead.query<{ key: string; asks: string[] }>(
+    `select b.key, array_agg(distinct coalesce(i.ref, i.key)) as asks
+       from items b join lateral (select l.target as id from item_links l where l.item_id = b.id and l.rel = 'came-from'
+                                  union select l.item_id from item_links l where l.target = b.id and l.rel = 'proof') x on true
+       join items i on i.id = x.id join item_kinds k on k.id = i.kind_id
+      where b.org_id = $1 and b.key = any($2::text[]) and k.root = 'request' and ${vis.sql} group by 1`,
+    [p.orgId, [...keys], ...vis.params],
+  );
+  return new Map(rows.map((r) => [r.key, r.asks.sort((x, y) => x.localeCompare(y, 'en', { numeric: true }))]));
+}
+
+/** A few names, and how many more there are. */
+const some = (names: readonly string[], shown: number): string => `${names.slice(0, shown).join(', ')}${names.length > shown ? ` and ${names.length - shown} more` : ''}`;
+
 /** A label's text, trimmed; none when it is empty or no text. */
 const label = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const nameOf = (w: Who | undefined): string | undefined => (w === undefined ? undefined : typeof w === 'string' ? w : w.name);
 const STAND_GROUP: Readonly<Record<PlanStand, WorkGroup>> = { working: 'building', asked: 'waiting', held_outside: 'waiting', held_plan: 'waiting', free: 'ready', quiet: 'building' };
-
-/** The most items in one line of waits among the open rows, each counted once: a row that waits on nothing is a line of one. */
-export function longestLine(rows: readonly PlanRow[]): number {
-  const open = new Map(rows.filter((r) => !r.done).map((r) => [r.key, r]));
-  const memo = new Map<string, number>();
-  const depth = (key: string, seen: Set<string>): number => {
-    const known = memo.get(key);
-    if (known !== undefined) return known;
-    if (seen.has(key)) return 0;
-    seen.add(key);
-    const on = (open.get(key)?.waits ?? []).filter((w) => !w.outside && open.has(w.name));
-    const d = 1 + Math.max(0, ...on.map((w) => depth(w.name, seen)));
-    seen.delete(key);
-    memo.set(key, d);
-    return d;
-  };
-  return Math.max(0, ...[...open.keys()].map((k) => depth(k, new Set())));
-}
 
 /** The sprint's header facts, its rows by group, and, once closed, its review. */
 export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState, kind: string, state: PlanState, src: readonly SprintSource[], fit: Fit, today: string): Promise<SprintFacts> {
@@ -137,12 +139,14 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   // Needs you is the reader's own move, by the one fold that says who moves next: the same the Inbox and Orchestrate read.
   const mine = state === 'closed' ? undefined : await deskOf(ctx, p, (s) => s);
   const yours = new Map((mine?.desk.rows ?? []).flatMap((r) => (isAsk(r.lane) && ITEM_FORMS.has(r.form) ? [[r.key, r] as const] : [])));
-  const extra = await ctx.dbRead.query<{ id: string; key: string; questions: Question[]; claimed: string | null; epic: string | null }>(
-    `select i.id, i.key, i.questions, (select e.title from items e where e.id = i.parent_id) as epic,
+  const [extra, asks] = await Promise.all([ctx.dbRead.query<{ id: string; key: string; questions: Question[]; claimed: string | null; epic: string | null; since: Date; word: string | null; holds: string[] | null }>(
+    `select i.id, i.key, i.questions, (select e.title from items e where e.id = i.parent_id) as epic, i.state_since as since,
+            (select s ->> 'text' from jsonb_array_elements(k.definition -> 'states') s where s ->> 'id' = i.state) as word,
+            (select array_agg(d.key order by d.key) from item_links l join items d on d.id = l.item_id where l.target = i.id and l.rel = 'duplicates') as holds,
             (select max(e.at)::text from item_events e where e.type = 'claimed' and e.item_id = i.id) as claimed
-       from items i where i.org_id = $1 and i.key = any($2::text[])`,
+       from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])`,
     [p.orgId, keys],
-  );
+  ), askedIn(ctx, p, keys)]);
   const by = new Map(extra.map((x) => [x.key, x]));
   const carries = await carriedCounts(ctx.dbRead, extra.map((x) => x.id));
   const carriedOf = (key: string): Pick<SprintRow, 'carried' | 'carries'> => {
@@ -151,21 +155,17 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   };
   const begun = state === 'running' ? await startingOf(ctx, ctx.dbRead, p.orgId, extra.map((x) => x.id)) : new Map<string, ItemStart>();
   const starts = new Map(extra.flatMap((x) => (begun.has(x.id) ? [[x.key, begun.get(x.id)!] as const] : [])));
-  const frees = new Map<string, string[]>();
-  for (const s of src) for (const w of s.row.waits ?? []) if (!w.outside) frees.set(w.name, [...(frees.get(w.name) ?? []), s.row.title]);
   const now = Date.now();
-  let builder = 0;
   const rows: SprintRow[] = [];
   for (const s of src) {
     const x = by.get(s.row.key);
-    const r: PlanRow & Pick<SprintRow, 'tee' | 'epic' | 'carried' | 'carries'> = { ...s.row, ...(s.size ? { tee: s.size } : {}), ...(x?.epic ? { epic: x.epic } : {}), ...carriedOf(s.row.key) };
+    const r: PlanRow & Pick<SprintRow, 'tee' | 'epic' | 'carried' | 'carries' | 'holds'> = { ...s.row, ...(s.size ? { tee: s.size } : {}), ...(x?.epic ? { epic: x.epic } : {}), ...(x?.holds ? { holds: x.holds } : {}), ...carriedOf(s.row.key) };
     const own = (NOT_BUILDERS as readonly string[]).includes(s.root ?? '');
-    const waits = (r.waits ?? []).map((w) => w.title ?? w.name);
-    const freed = frees.get(r.key) ?? [];
-    const freeLine = freed.length ? `Frees ${freed[0]}${freed.length > 1 ? ` and ${freed.length - 1} more` : ''}` : undefined;
+    const waits = (r.waits ?? []).map((w) => w.name);
+    const asked = asks.get(r.key) ?? [];
     if (s.class === 'parked') continue;
     if (s.class === 'done') {
-      rows.push({ ...r, group: 'shipped' });
+      rows.push({ ...r, group: 'shipped', ...(x ? { note: `${(x.word ?? 'done').toLowerCase()} ${nearDay(dayOf(x.since), today)}` } : {}) });
       continue;
     }
     const start = own ? undefined : starts.get(s.row.key)?.starting;
@@ -174,30 +174,29 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
       continue;
     }
     const stand = own ? undefined : stands.get(r.key);
-    const asked = (x?.questions ?? []).length > 0;
+    const asking = (x?.questions ?? []).length > 0;
     const group: WorkGroup = yours.has(r.key)
       ? 'you'
       : own
-        ? r.starts === 'waits' || asked ? 'waiting' : s.class === 'in-progress' ? 'building' : 'ready'
+        ? r.starts === 'waits' || asking ? 'waiting' : s.class === 'in-progress' ? 'building' : 'ready'
         : stand ? STAND_GROUP[stand] : 'ready';
     if (group === 'you') {
       const why = mine?.mine.waiting.why[r.key] ?? [];
       const q = x && why.includes('answer its question') ? questionFor(x, p) : undefined;
-      const note = q ? `Asks: ${q.text}` : yours.get(r.key)!.lane === 'approve' ? 'Waits on your approval' : why.length ? `Your move: ${why.join(', ')}` : 'Your move';
+      const note = q ? `Question: ${q.text}` : yours.get(r.key)!.lane === 'approve' ? 'Waits on your approval' : why.length ? `Your move: ${why.join(', ')}` : 'Your move';
       rows.push({ ...r, group, note, act: q ? 'answer' : 'open' });
     } else if (group === 'building') {
       if (own) rows.push({ ...r, group, note: `${nameOf(r.owner) ?? 'Someone'} has it`, act: 'open' });
       else {
-        builder++;
         const since = x?.claimed ? Math.max(1, (now - Date.parse(x.claimed)) / 60_000) : undefined;
-        rows.push({ ...r, group, note: stand === 'quiet' ? `Builder ${builder} · quiet, nobody at it now` : `Builder ${builder}${since ? ` · on it ${minutesText(since)}` : ''}`, act: 'open' });
+        rows.push({ ...r, group, note: stand === 'quiet' ? 'started, nobody on it now' : since ? `${sofar(since)} so far` : 'just started', ...(since && stand !== 'quiet' ? { spent: since } : {}), act: 'open' });
       }
     } else if (group === 'waiting') {
-      const note = waits.length ? `Waits on ${waits.slice(0, 3).join(', ')}${waits.length > 3 ? ` and ${waits.length - 3} more` : ''}` : asked ? 'Waits on an answer from someone else' : 'Waits on its start day';
+      const note = waits.length ? `waits on ${some(waits, 2)}` : asking ? 'waits on an answer from someone else' : 'waits on its start day';
       rows.push({ ...r, group, note });
     } else {
       const isPaused = paused.has(r.key);
-      const note = isPaused ? 'Paused: starts when you start it' : own ? (r.owner ? `${nameOf(r.owner)}'s` : 'Nobody has it') : freeLine;
+      const note = isPaused ? 'paused until you start it' : own ? (r.owner ? `${nameOf(r.owner)}'s` : 'nobody has it') : asked.length ? `asked in ${some(asked, 1)}` : undefined;
       rows.push({ ...r, group, ...(note ? { note } : {}), ...(state === 'running' && (!own || isPaused) ? { act: 'start' as const } : {}) });
     }
   }
@@ -206,41 +205,26 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   const start = label(plan.labels['start']);
   const end = label(plan.labels['end']);
   const day = state === 'running' && start && end && start <= today ? `Day ${Math.max(1, workdays(setting, start, today).length)} of ${workdays(setting, start, end).length}` : undefined;
-  const forecast: string[] = [];
-  if (state !== 'closed') {
-    const likely = likelyDay(setting, fit, state !== 'running' && start && start > today ? start : today);
-    const when = state !== 'running' ? (start && start > today ? ` if started ${calendarDay(start, today)}` : ' if started today') : '';
-    forecast.push(likely ? `Likely done ${calendarDay(likely, today)}${when}` : fit.unsized + fit.unmeasured ? 'No likely day yet: its sizes are not measured' : 'No likely day yet: the builders’ pace is not measured');
-    const line = longestLine(src.map((s) => s.row));
-    forecast.push(line > 1 ? `its longest line of waits is ${line} items` : 'nothing in it waits on other work in it');
-    const builders = src.filter((s) => s.class !== 'done' && s.class !== 'parked' && !(NOT_BUILDERS as readonly string[]).includes(s.root ?? '')).length;
-    const q = await questionsLikely(ctx, p.orgId, builders);
-    if (q !== undefined) forecast.push(q ? `likely to ask you ${q}${state === 'running' ? ' more' : ''} ${q === 1 ? 'question' : 'questions'}` : 'no questions likely');
-    // Work carried twice is named, so a plan that keeps slipping says so; no ask is raised.
-    const twice = rows.filter((r) => r.group !== 'shipped' && (r.carries ?? 0) >= 2).map((r) => r.title);
-    if (twice.length) forecast.push(`carried twice or more: ${twice.slice(0, 2).join(', ')}${twice.length > 2 ? ` and ${twice.length - 2} more` : ''}`);
-  }
+  const from = state !== 'running' && start && start > today ? start : today;
+  const ends = state === 'closed' ? undefined : likelyDay(setting, fit, from);
+  const likely = state === 'closed' ? undefined : ends ? `Likely done ${calendarDay(ends, today)}${state === 'running' ? '' : from === today ? ' if started today' : ` if started ${calendarDay(from, today)}`}` : fit.unsized + fit.unmeasured ? 'No likely day yet: its sizes are not measured' : 'No likely day yet: the pace of the builders is not measured';
   const open = rows.filter((r) => r.group !== 'shipped');
   const pausable = open.filter((r) => r.act === 'start' || r.act === 'stop' || r.group === 'building');
   const stopped = state === 'running' && counts.building === 0 && pausable.length > 0 && pausable.every((r) => paused.has(r.key));
-  const swaps = state === 'closed' ? [] : await ctx.dbRead.query<{ key: string; title: string }>(
-    `select i.key, i.title from items i join item_kinds k on k.id = i.kind_id where i.kind_id = $1 and i.workspace_id = $2 and i.id <> $3 and i.class = 'not-started' and not ${ASIDE} order by i.labels ->> 'start' nulls last, i.created_at limit 6`,
-    [plan.kindId, plan.workspaceId, plan.id],
-  );
   const read = state === 'closed' ? await planReview(ctx.dbRead, plan.id) : undefined;
   const review = read ? await reviewOf(ctx, p, plan, read, today) : undefined;
   const goal = label(plan.labels['goal']);
   const cadence = label(plan.labels['cadence']);
-  const like = state === 'closed' ? { kind, title: nextName(plan.title), labels: { ...nextDates(plan.labels, today), ...(cadence ? { cadence } : {}), ...(goal ? { goal } : {}) } } : undefined;
+  const source = label(plan.labels['from']);
+  const like = { kind, title: nextName(plan.title), labels: { ...(start || end ? nextDates(plan.labels, today) : {}), ...(cadence ? { cadence } : {}), ...(goal ? { goal } : {}), ...(source ? { from: source } : {}) } };
   return {
-    head: { ...(day ? { day } : {}), forecast, counts, ...(stopped ? { stopped: true as const } : {}) },
+    head: { ...(day ? { day } : {}), ...(likely ? { likely } : {}), counts, ...(stopped ? { stopped: true as const } : {}) },
     rows,
     ...(state === 'running'
       ? { stop: { building: rows.filter((r) => r.group === 'building').map((r) => r.title), open: open.length, shipped: counts.shipped, asks: rows.filter((r) => r.act === 'answer').map((r) => r.title) } }
       : {}),
-    swaps,
     ...(review ? { review } : {}),
-    ...(like ? { like } : {}),
+    like,
   };
 }
 

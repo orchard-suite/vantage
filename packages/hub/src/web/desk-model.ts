@@ -4,7 +4,7 @@
  * card; upkeep in batches apart from it; what the hub told them under
  * Updates; and what they snoozed. A row leads with what to do, and says
  * what it is about under it. Work the reader holds is never here: it is in
- * Orchestrate's List. Pure, so the Inbox in the browser draws it.
+ * Orchestrate's Work tab. Pure, so the Inbox in the browser draws it.
  */
 import type { Desk, DeskRow, PlanFacts } from '../desk/queue.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
@@ -234,7 +234,7 @@ export interface DeskModel {
   readonly upkeep: readonly UpkeepBatch[];
   /** What waits on an admin, worst first, for an admin alone (VAN-5048 point 5). */
   readonly admin?: readonly AdminAsk[];
-  /** The reader's open work, as Orchestrate's List counts it. */
+  /** The reader's open work, as Orchestrate's Work tab counts it. */
   readonly work: { readonly n: number; readonly href: string };
   /** The open row's id, or the open stack's. */
   readonly open?: string;

@@ -9,7 +9,7 @@
  * Arrow keys move, Enter opens, and Tab turns the chosen result into a
  * filter on the list; Enter with nothing chosen opens the full search.
  * Text that reads as a query takes the words every list bar takes: it lists
- * the items the query names, Cmd Enter opens Orchestrate zoomed to the
+ * the items the query names, Cmd Enter opens Orchestrate on the
  * chosen one, where it starts, and Tab puts the query on the list. Above
  * Work, the themes the words name (an epic, a tag, a sprint) each open
  * where that theme's work is (VAN-3180).
@@ -42,7 +42,7 @@ export const COMMANDS: readonly Command[] = [
   { label: 'Go to Today', icon: 'home', href: RAIL.today },
   { label: 'Go to the Inbox', icon: 'inbox', href: RAIL.inbox },
   { label: 'Go to Orchestrate', icon: 'road', href: RAIL.orchestrate },
-  { label: "Go to Orchestrate's List", icon: 'list', href: `${RAIL.orchestrate}?look=list` },
+  { label: 'Go to all work', icon: 'list', href: `${RAIL.orchestrate}?tab=work` },
   { label: 'Go to the Library', icon: 'book', href: RAIL.library },
   { label: 'Open my starred documents', icon: 'star', href: '/library?query=is%3A%20starred' },
   { label: 'Go to Preferences', icon: 'sliders', href: RAIL.settings },
@@ -98,14 +98,14 @@ const GO: readonly Found[] = ['spaces', 'people'];
 const THEMES: readonly (readonly [Found, string])[] = [
   ['epics', 'Epic'],
   ['tags', 'Tag'],
-  ['sprints', 'Sprint'],
+  ['sprints', 'Plan'],
 ];
 
 /** The commands whose words hold what was typed. */
 /** Admin's pages, for a reader who opens Admin: the Control room and each room by name (VAN-5075 point 6). */
 const ADMIN_COMMANDS: readonly Command[] = [{ label: `Open the ${CONTROL_ROOM.label}`, icon: CONTROL_ROOM.icon, href: CONTROL_ROOM.href }, ...ADMIN_LINKS.map(([, label, icon, href]): Command => ({ label: `Open Admin: ${label}`, icon, href }))];
 
-/** Orchestrate across every program the reader may see, zoomed to one item, where it starts. */
+/** Orchestrate across every program the reader may see, opened on one item: its card on the map, where it starts, or its plan. */
 const orchestrateAt = (key: string): string => `${RAIL.orchestrate}?${new URLSearchParams({ mode: 'everything', at: key }).toString()}`;
 
 /** A kind's name for many of it, as the head over a query's items says it. */
@@ -332,7 +332,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       onClose();
       navigate(filterHref(list, clause));
     } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-      // Start, on Orchestrate zoomed to the item, for a query's item a builder may still take.
+      // Start, on the item's card on Orchestrate's map, for a query's item a builder may still take.
       const r = rows[sel];
       if (!r || !('hit' in r) || !r.asked || !startable(r.hit) || !r.hit.key) return;
       e.preventDefault();

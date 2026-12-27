@@ -8,9 +8,8 @@
  * shipped outside it, never as its own, with no time to split.
  */
 import { useState } from 'react';
-import type { ViewOf } from '../../../hub/src/web/views.ts';
+import type { PlanPageModel } from '../../../hub/src/web/plan-page.ts';
 
-type Plan = ViewOf<'plan'>;
 const SHOWN = 4;
 
 const OUTCOME = {
@@ -21,7 +20,7 @@ const OUTCOME = {
   shipped: { word: 'Shipped', c: 'shipped' },
 } as const;
 
-export function SprintReview({ m }: { readonly m: Plan }) {
+export function SprintReview({ m }: { readonly m: PlanPageModel }) {
   const [all, setAll] = useState(false);
   const r = m.sprint.review;
   if (!r) return <div className="sz-blk"><span className="wkg-none">It closed without ever running, so it has nothing to review.</span></div>;
@@ -83,7 +82,7 @@ export function SprintReview({ m }: { readonly m: Plan }) {
 }
 
 /** A sprint closed without running: what was still in progress, then what shipped outside it while it was a draft. */
-function NeverRan({ r }: { readonly r: NonNullable<Plan['sprint']['review']> }) {
+function NeverRan({ r }: { readonly r: NonNullable<PlanPageModel['sprint']['review']> }) {
   const [all, setAll] = useState(false);
   const open = r.work.filter((x) => x.outcome !== 'shipped');
   const shipped = r.work.filter((x) => x.outcome === 'shipped');

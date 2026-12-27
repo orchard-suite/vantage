@@ -10,6 +10,7 @@
  * addresses lead here.
  */
 import { itemHref } from './item-href.ts';
+import { NOW } from './orchestrate-page-model.ts';
 import type { AgentCard } from '../floor/agents.ts';
 import type { FloorRun } from '../floor/read.ts';
 import type { RunMark, RunSpan } from '../floor/spans.ts';
@@ -143,9 +144,9 @@ export const DELIVERED_SHOWN = 8;
 /** Whether the page is a space's Orchestrate, which names its space in its path. */
 const spacePage = (at: FloorAt): boolean => at.path.startsWith('/w/');
 
-/** Builders' address on Orchestrate with one filter of the day changed; an empty value drops it. */
+/** At work now's address on Orchestrate with one filter of the day changed; an empty value drops it. */
 export function floorHref(v: Pick<FloorInput, 'owner' | 'scope' | 'space' | 'group' | 'at'> & { readonly dayKey?: string; readonly todayKey?: string }, change: Partial<Record<'owner' | 'scope' | 'space' | 'group' | 'day', string>>): string {
-  const next = { ...v.at.keep, look: 'builders', owner: v.owner, scope: v.scope, space: spacePage(v.at) ? '' : v.space, group: v.group === 'none' ? '' : v.group, day: v.dayKey && v.dayKey !== v.todayKey ? v.dayKey : '', ...change };
+  const next = { ...v.at.keep, tab: 'plans', at: NOW, owner: v.owner, scope: v.scope, space: spacePage(v.at) ? '' : v.space, group: v.group === 'none' ? '' : v.group, day: v.dayKey && v.dayKey !== v.todayKey ? v.dayKey : '', ...change };
   const q = Object.entries(next).filter(([, x]) => x).map(([k, x]) => `${k}=${encodeURIComponent(x)}`).join('&');
   return `${v.at.path}?${q}`;
 }

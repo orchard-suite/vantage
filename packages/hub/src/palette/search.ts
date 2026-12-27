@@ -22,6 +22,7 @@ import { kindsIn, stateOf } from '../tracking/kinds.ts';
 import { refOf } from '../decisions/repo.ts';
 import { recordUrl } from '../decisions/read.ts';
 import { itemUrl } from '../web/work-views.ts';
+import { pageHref } from '../web/orchestrate-page-model.ts';
 import { spaceName } from '../web/library.ts';
 import { familyFor } from '@vantage/render';
 import { whoOf, type Who } from '../auth/address.ts';
@@ -166,8 +167,9 @@ export async function paletteSearch(ctx: AppContext, p: Principal, typed: string
   };
 }
 
-/** Where Orchestrate opens on one epic or sprint, across everything the reader may see. */
-const zoomTo = (key: string): string => `/orchestrate?mode=everything&at=${encodeURIComponent(key)}`;
+/** Where Orchestrate opens on one epic, on its map, or on one plan, across everything the reader may see. */
+const epicAt = (key: string): string => pageHref('/orchestrate', 'everything', { tab: 'map', in: key });
+const planAt = (key: string): string => pageHref('/orchestrate', 'everything', { tab: 'plans', at: key });
 
 const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`;
 
@@ -203,8 +205,8 @@ async function themesOf(ctx: AppContext, p: Principal, ids: readonly string[], l
   const where = (slug: string): string => names.get(slug) ?? slug;
   const word = (r: { class: StateClass }): string => (r.class === 'done' ? 'closed' : r.class === 'in-progress' ? 'running' : 'draft');
   return {
-    epics: epics.map((r) => ({ key: r.key, title: r.short ?? r.title, href: zoomTo(r.key), where: `${where(r.workspace)} · ${Number(r.done)} of ${plural(Number(r.n), 'part')} shipped`, filter: `under: ${r.key}`, mark: { ring: r.class } })),
-    sprints: sprints.map((r) => ({ key: r.key, title: r.title, href: zoomTo(r.key), where: `${where(r.workspace)} · ${word(r)} · ${plural(Number(r.n), 'item')}`, filter: `plan: ${r.key}`, mark: { ring: r.class } })),
+    epics: epics.map((r) => ({ key: r.key, title: r.short ?? r.title, href: epicAt(r.key), where: `${where(r.workspace)} · ${Number(r.done)} of ${plural(Number(r.n), 'part')} shipped`, filter: `under: ${r.key}`, mark: { ring: r.class } })),
+    sprints: sprints.map((r) => ({ key: r.key, title: r.title, href: planAt(r.key), where: `${where(r.workspace)} · ${word(r)} · ${plural(Number(r.n), 'item')}`, filter: `plan: ${r.key}`, mark: { ring: r.class } })),
     tags: tags.map((r) => ({ title: r.tag, href: `/search?q=${encodeURIComponent(`tag: ${r.tag}`)}`, where: `On ${plural(Number(r.n), 'item')}`, filter: `tag: ${r.tag}`, mark: { icon: 'layers' } })),
   };
 }

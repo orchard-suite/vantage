@@ -21,24 +21,11 @@
   },
   {
     "method": "get",
-    "path": "/orchestrate/board",
-    "params": [],
-    "query": [
-      "space",
-      "mode",
-      "at"
-    ],
-    "body": []
-  },
-  {
-    "method": "get",
     "path": "/orchestrate/work",
     "params": [],
     "query": [
       "space",
-      "mode",
-      "at",
-      "query"
+      "mode"
     ],
     "body": []
   },

@@ -32,6 +32,7 @@ import { isSetup, resolveSetup, type SetupResolved } from './setup-change.ts';
 import { ViewIdSchema } from '../prefs/board-views.ts';
 import { isPlan, planName, planNamed, planPlace, refuseUnplannable } from './plans.ts';
 import { changeCard, type ChangeCard } from './proposal-card.ts';
+import { checkRefresh, planToArrange } from './plan-refresh.ts';
 
 export function isProposal(def: KindDef): boolean {
   return rootOf(def) === 'proposal';
@@ -42,6 +43,10 @@ const PlaceSchema = z.union([z.enum(['first', 'last']), z.object({ before: z.str
 /** The longest kind document a proposal carries. */
 const KIND_YAML_MAX = 100_000;
 const Id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'a change id is short: c1, move-cache');
+/** Why a change is made, in one line. */
+const Why = z.string().trim().min(1).max(200, tooLongError('why', 'why is one line of at most 200 characters'));
+/** The most items one plan's order or refresh names. */
+const PLAN_MAX = 300;
 const PieceSchema = z.object({ title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), body: z.string().max(20_000).optional(), labels: z.record(z.string(), Label).optional(), links: z.array(z.object({ rel: z.string(), target: z.string() }).strict()).max(50).optional() }).strict();
 const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional() }).strict(),
@@ -49,8 +54,10 @@ const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('horizon'), item: z.string(), to: z.string() }).strict(),
   z.object({ id: Id, do: z.literal('order'), item: z.string(), place: PlaceSchema }).strict(),
   // A plan's work (VAN-3211): the plan by its key or name, or the id of the change in this proposal that makes it; null takes the item out.
-  z.object({ id: Id, do: z.literal('plan'), item: z.string(), plan: z.string().min(1).nullable(), place: PlaceSchema.optional() }).strict(),
-  z.object({ id: Id, do: z.literal('link'), item: z.string(), rel: z.enum(LINK_RELS), target: z.string(), remove: z.boolean().optional(), why: z.string().trim().min(1).max(200).optional() }).strict(),
+  z.object({ id: Id, do: z.literal('plan'), item: z.string(), plan: z.string().min(1).nullable(), place: PlaceSchema.optional(), why: Why.optional() }).strict(),
+  // A plan's whole order in one change (plan-refresh.ts): its open work, first to last, counting what this proposal adds.
+  z.object({ id: Id, do: z.literal('arrange'), plan: z.string().min(1), items: z.array(z.string().min(1)).min(1).max(PLAN_MAX), why: Why.optional() }).strict(),
+  z.object({ id: Id, do: z.literal('link'), item: z.string(), rel: z.enum(LINK_RELS), target: z.string(), remove: z.boolean().optional(), why: Why.optional() }).strict(),
   z.object({ id: Id, do: z.literal('drop'), item: z.string(), note: z.string().max(4_000, tooLongError('note', `a note is at most 4000 characters`)).optional() }).strict(),
   z.object({ id: Id, do: z.literal('report'), item: z.string(), note: z.string().trim().min(1, 'a report says why the work is done').max(4_000, tooLongError('note', `a note is at most 4000 characters`)), proof: z.array(z.string().max(300)).max(20).default([]) }).strict(),
   z.object({ id: Id, do: z.literal('promote'), item: z.string(), criterion: z.union([z.number().int().min(1), z.string()]), kind: z.string().optional() }).strict(),
@@ -66,7 +73,7 @@ const ChangeSchema = z.discriminatedUnion('do', [
 /** At most this long, the one line a proposal says it holds up: what stays stuck until it is accepted. */
 export const HOLDS_MAX = 200;
 
-const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), holds: z.string().trim().min(1).max(HOLDS_MAX, tooLongError('holds', `holds is one line of at most ${HOLDS_MAX} characters`)).optional(), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
+const BlockSchema = z.object({ reason: z.string().min(1).max(4_000, tooLongError('reason', `a reason is at most 4000 characters`)), evidence: z.array(z.string().max(300)).max(20).default([]), holds: z.string().trim().min(1).max(HOLDS_MAX, tooLongError('holds', `holds is one line of at most ${HOLDS_MAX} characters`)).optional(), refresh: z.object({ plan: z.string().min(1), read: z.array(z.string().min(1)).min(1).max(PLAN_MAX) }).strict().optional(), changes: z.array(ChangeSchema).min(1).max(50) }).strict();
 
 export type Change = z.infer<typeof ChangeSchema>;
 export type Block = z.infer<typeof BlockSchema>;
@@ -99,19 +106,21 @@ export interface ProposalAsk {
   readonly holds?: string;
 }
 
-/** A proposal's ask, read from its body; undefined for a body whose block does not parse, which its card explains when opened. */
-export function proposalAsk(body: string): ProposalAsk | undefined {
+/** The changes a body holds; undefined for one that holds none, or whose block does not parse. */
+export function blockIn(body: string): Block | undefined {
   const m = BLOCK.exec(body);
   if (!m) return undefined;
-  let raw: unknown;
   try {
-    raw = parse(m[1]!);
+    return BlockSchema.safeParse(parse(m[1]!)).data;
   } catch {
     return undefined;
   }
-  const r = BlockSchema.safeParse(raw);
-  if (!r.success) return undefined;
-  return { changes: r.data.changes.length, adds: r.data.changes.filter((c) => c.do === 'create').length, ...(r.data.holds ? { holds: r.data.holds } : {}) };
+}
+
+/** A proposal's ask, read from its body; undefined for a body whose block does not parse, which its card explains when opened. */
+export function proposalAsk(body: string): ProposalAsk | undefined {
+  const b = blockIn(body);
+  return b && { changes: b.changes.length, adds: b.changes.filter((c) => c.do === 'create').length, ...(b.holds ? { holds: b.holds } : {}) };
 }
 
 /** One change resolved against the plan now: the item it changes, or the kind a new item goes to. */
@@ -229,6 +238,7 @@ async function resolveChange(ctx: AppContext, p: Principal, block: Block, c: Cha
     return { change: c, kind };
   }
   if (isSetup(c)) return { change: c, setup: await resolveSetup(ctx, p, c) };
+  if (c.do === 'arrange') return { change: c, target: await planToArrange(ctx, p, c.plan).catch(named) };
   const target = await findItem(ctx, p, c.item).catch(named);
   const def = target.kind.definition;
   // The value as the kind keeps it, such as an old size word on the scale's band (VAN-3174).
@@ -291,8 +301,10 @@ async function reportProof(ctx: AppContext, p: Principal, f: Found, t: string): 
 
 /** The items a proposal's text changes, once each change resolves against the plan now; a text that does not resolve is refused. */
 export async function planOfProposal(ctx: AppContext, p: Principal, body: string): Promise<string[]> {
-  const resolved = await resolveProposal(ctx, p, parseProposal(body));
+  const block = parseProposal(body);
+  const resolved = await resolveProposal(ctx, p, block);
   if (!ctx.loose) for (const r of resolved) if (r.change.do === 'create' && r.kind) needsLabels(r.kind.definition, r.change.labels ?? {}, `change ${r.change.id}: a new ${r.kind.address} item`);
+  await checkRefresh(ctx, p, block, resolved);
   await refuseNever(ctx, p, resolved);
   return changedIds(resolved);
 }
@@ -320,8 +332,10 @@ export function changeLine(r: Resolved): string {
     case 'plan': {
       const to = r.planning?.to;
       const into = to ? `${to.key ?? `the plan ${to.made} makes`} (${to.title})` : 'no plan';
-      return `${c.id}  ${s.key} plan: ${r.planning?.from ?? 'none'} → ${into}${c.place ? `, ${typeof c.place === 'string' ? c.place : 'before' in c.place ? `before ${c.place.before}` : `after ${c.place.after}`}` : ''}`;
+      return `${c.id}  ${s.key} plan: ${r.planning?.from ?? 'none'} → ${into}${c.place ? `, ${typeof c.place === 'string' ? c.place : 'before' in c.place ? `before ${c.place.before}` : `after ${c.place.after}`}` : ''}${c.why ? `: ${c.why}` : ''}`;
     }
+    case 'arrange':
+      return `${c.id}  ${s.key} order: ${c.items.map((k) => k.trim().toUpperCase()).join(', ')}${c.why ? `: ${c.why}` : ''}`;
     case 'link':
       return `${c.id}  ${s.key} ${c.remove ? 'no longer ' : ''}${c.rel} ${c.target}${c.why ? `: ${c.why}` : ''}`;
     case 'drop':
@@ -356,6 +370,7 @@ function reads(r: Resolved, e: EventData): boolean {
   const c = r.change;
   switch (c.do) {
     case 'create':
+    case 'arrange':
       return false;
     case 'label':
       return label(c.label);

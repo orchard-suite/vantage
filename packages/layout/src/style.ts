@@ -153,9 +153,6 @@ export const DEFAULT_STYLE: LayoutStyle = {
  * not part of the style a caller passes; they live here so every size the
  * engine uses is in one file.
  */
-/** The most marks an epic's track draws, one per open part. */
-export const TRACK_MARKS = 40;
-
 export const RULES = {
   /** Ports on one side keep this far apart, and this far from the side's corners. */
   portGap: 16,

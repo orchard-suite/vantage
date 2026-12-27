@@ -49,5 +49,5 @@ export function spendOf(runs: readonly Pick<FloorRun, 'spend'>[]): { amount: num
   return [...by].map(([currency, amount]) => ({ currency, amount }));
 }
 
-/** Where the day's runs live: Orchestrate's Builders, a person's own or a space's (VAN-5059 point 4). */
-export const buildersHref = (space?: string): string => `${space ? `/w/${encodeURIComponent(space)}/orchestrate` : '/orchestrate'}?look=builders`;
+/** Where the day's runs live: At work now, on Orchestrate's Plans, a person's own or a space's (VAN-5059 point 4). */
+export const buildersHref = (space?: string): string => `${space ? `/w/${encodeURIComponent(space)}/orchestrate` : '/orchestrate'}?tab=plans&at=now`;

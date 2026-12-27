@@ -68,6 +68,8 @@ export function changeCard(r: Resolved): ChangeCard {
   const s = r.target!.item;
   const base = { id: c.id, key: s.key, title: s.title };
   switch (c.do) {
+    case 'arrange':
+      return { ...base, kind: 'order', to: `${c.items.map((k) => k.trim().toUpperCase()).join(', ')}${c.why ? `: ${c.why}` : ''}` };
     case 'label':
       return { ...base, kind: 'field', field: c.label, from: value(s.labels[c.label]), to: value(c.to) };
     case 'horizon':

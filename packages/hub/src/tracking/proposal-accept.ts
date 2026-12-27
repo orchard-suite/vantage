@@ -32,6 +32,7 @@ import { stateById, type Named } from './store.ts';
 import { withRequired } from './labels.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 import { againstOf, changedIds, parseProposal, readChanges, staleKeys, type Resolved } from './proposal.ts';
+import { arrangeEvents, checkedEvent } from './plan-refresh.ts';
 import { requireWrites, reshapeEvents } from './reshape.ts';
 import { applySetup, isSetup } from './setup-change.ts';
 import { against, commit, placedEvents, saveBody, type Pending, type WriteAnswer } from './write.ts';
@@ -96,8 +97,9 @@ export async function eventsOf(tx: Db, r: Resolved, s: ItemState, labels: Record
       const into = classOf(def, r.to!)!;
       return [...linked, e({ type: 'moved', from: s.state, to: r.to!, class: into, note: c.note.trim(), ...(attests(def, gate.move) ? { submits: { userId: f.caller.userId, agentId: null } } : {}), ...(into === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(open.length && passes(def, gate.move) ? { open } : {}) })];
     }
-    // A plan change lands in the accepting act itself, which knows the plans it makes (acceptProposal).
+    // A plan change lands in the accepting act itself, which knows the plans it makes (acceptProposal), and so does a plan's order.
     case 'plan':
+    case 'arrange':
     case 'create':
     case 'promote':
     case 'demote':
@@ -189,6 +191,7 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
   const defaults = new Map<string, { scope: string | null; owner: ItemState['owner'] }>();
   for (const r of resolved) if (r.kind) defaults.set(r.change.id, await defaultsFor(ctx.db, p.orgId, r.kind.workspace_id, null, p.userId));
   const ground = await groundOf(ctx, f.item);
+  const checked = await checkedEvent(ctx, p, block, f.item.id);
   // A change of setup lands as the accepting lead's own save, once the gate lets them accept; a refused one moves nothing (VAN-3179).
   const landed: string[] = [];
   const setups = resolved.filter((r) => r.setup);
@@ -212,7 +215,7 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
     const tail = new Map<string, string>();
     for (const r of resolved) {
       // A change of setup landed before this transaction, as the lead's own save.
-      if (r.setup) continue;
+      if (r.setup || r.change.do === 'arrange') continue;
       if (r.reshape) {
         const x = await reshapeEvents(tx, p, r.reshape, (await stateById(tx, r.target!.item.id, true))!, s.id);
         events.push(...x.events);
@@ -235,6 +238,9 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
       if (!labels.has(id)) labels.set(id, { ...states.get(id)!.labels });
       events.push(...(await eventsOf(tx, r, states.get(id)!, labels.get(id)!, members.get(r.target!.kind.definition.name)!, s.id)));
     }
+    // A plan's order comes last: it places what the rest added, and passes over what the rest took out.
+    for (const r of resolved) if (r.change.do === 'arrange') events.push(...(await arrangeEvents(tx, r.target!, r.change.items, events, s.id)));
+    events.push(...checked);
     const words = `accepted ${ids.length} of ${block.changes.length} change${block.changes.length === 1 ? '' : 's'} (${ids.join(', ')})${stale.length ? ` as it reads now, after ${stale.join(', ')} moved` : ''}${everything && gone.length ? `; left out ${gone.map((g) => `${g.id} (${g.why})`).join(', ')}` : ''}`;
     // The owner's acceptance is a person's approval (VAN-3079).
     events.push({ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: input.note?.trim() || words, accepted: ids, ...(classOf(def, to) === 'done' ? { grade: 'approved' as const } : {}) } });

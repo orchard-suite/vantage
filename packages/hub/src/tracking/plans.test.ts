@@ -1,5 +1,6 @@
 /** Plans (VAN-3211): a person puts any work in a plan, in their own order, and only they say it runs. */
 import { describe, expect, test } from 'bun:test';
+import { dayOf } from '../day.ts';
 import { agent } from '../mcp/testing.ts';
 import { SAMPLE_YAML, world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -22,6 +23,7 @@ import { link } from './link-write.ts';
 import { abort } from './abort.ts';
 import { startItem } from './start.ts';
 import { planPageOf } from '../web/plan-page.ts';
+import { planLines } from '../web/orchestrate-plans.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { rowFacts } from './row-facts.ts';
 
@@ -139,6 +141,27 @@ describe('a plan', () => {
     expect((await findItem(w.t.ctx, w.p, made)).item.owner?.id).toBe(w.p.userId);
   });
 
+  test('a plan read again takes one proposal that read all of it, moves nothing until its person applies it, and is checked by either answer', async () => {
+    const w = await seeded();
+    const ctx = w.t.ctx;
+    const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
+    for (const k of [w.one, w.two, w.three]) await put(ctx, w.p, { item: k, plan: w.plan }, `r-${k}`);
+    const answer = (n: string, read: readonly string[], changes: string) =>
+      put(ctx, alone, { kind: `${w.own.slug}/proposals`, title: 'Read the prices plan again', body: `Read it.\n\n\`\`\`proposal\nreason: Two are one fix.\nrefresh: { plan: ${w.plan}, read: [${read.join(', ')}] }\nchanges:\n${changes}\n\`\`\`\n` }, n);
+    const order = `  - { id: o, do: arrange, plan: ${w.plan}, items: [${w.four}, ${w.three}, ${w.one}] }`;
+    expect(await w.refusal(answer('r1', [w.one, w.two], order))).toContain(`leaves out ${w.three}`);
+    expect(await w.refusal(answer('r2', [w.one, w.two, w.three], order))).toContain(`${w.four} is no open work of`);
+    const all = `  - { id: a, do: plan, item: ${w.four}, plan: ${w.plan} }\n  - { id: d, do: plan, item: ${w.two}, plan: null, why: It is not about prices. }\n${order}`;
+    const checked = async (): Promise<unknown> => (await findItem(ctx, w.p, w.plan)).item.labels['checked'];
+    const first = await answer('r3', [w.one, w.two, w.three], all);
+    expect(await w.inPlan(w.plan)).toEqual([w.one, w.two, w.three]);
+    await move(ctx, w.p, first.key, { to: 'declined', note: 'Left as it is.' }, 'r4');
+    expect([await w.inPlan(w.plan), await checked()]).toEqual([[w.one, w.two, w.three], dayOf()]);
+    await put(ctx, w.p, { item: w.plan, labels: { checked: null } }, 'r5');
+    await runAction(ctx, w.p, { item: (await answer('r6', [w.one, w.two, w.three], all)).key, accept: true });
+    expect([await w.inPlan(w.plan), await checked()]).toEqual([[w.four, w.three, w.one], dayOf()]);
+  });
+
   test('work that joins a plan waits on the open item that adds its box or its feature, and says why; a wait a person took away stays away, and the hub orders a draft around a place a person gave', async () => {
     const w = await seeded();
     const ctx = w.t.ctx;
@@ -187,8 +210,8 @@ describe('a plan', () => {
     expect((await itemPart(ctx, w.p, w.plan, 'frontier'))!).toContain(`; waits on ${w.two} (outside this plan, so nothing here starts it; add it with {"item": "${w.two}", "plan": "${w.plan}"} or start past it with {"item": "${lone}", "start": "anyway"})`);
     // The plan's page draws the same graph: the line under its name, and each open row's place in it. A person's own work is no builder's start.
     const drawn = await planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: 'Own' });
-    expect(drawn.graph).toBe('2 start at once · 2 wait · 1 on work outside this plan');
-    expect(drawn.rows.map((r) => [r.key, r.starts, ...(r.waits ?? []).map((x) => `${x.name} ${x.by ?? 'person'}${x.outside ? ' outside' : ''}`)])).toEqual([[page, 'now'], [api, 'now'], [tune, 'waits', `${api} hub`], [lone, 'waits', `${w.two} person outside`], [w.one, 'own']]);
+    expect(drawn.open).toEqual({ now: 3, waits: 1, outside: 1 });
+    expect(drawn.sprint.rows.map((r) => [r.key, r.starts, ...(r.waits ?? []).map((x) => `${x.name} ${x.by ?? 'person'}${x.outside ? ' outside' : ''}`)])).toEqual([[page, 'now'], [api, 'now'], [tune, 'waits', `${api} hub`], [lone, 'waits', `${w.two} person outside`], [w.one, 'own']]);
     // Work it out again is a person's, and what a person set stays: the page stays free of the API.
     expect((await runAction(ctx, w.session, { item: w.plan, workout: true })).line).toContain(`${w.plan} worked out again`);
     expect(await waits()).not.toContain(`${page} on ${api}`);
@@ -309,8 +332,8 @@ describe('a plan', () => {
     expect([...(await carriedCounts(ctx.db, ids)).values()]).toEqual([1]);
     // The closed plan's page says where its work went, read from the history of items now in another plan (VAN-3122).
     const page = await planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: 'Own' }, '2026-03-16');
-    expect([page.state, page.rows.map((r) => r.key)]).toEqual(['closed', [w.one]]);
-    expect(page.plans.find((c) => c.self)?.line).toEndWith('· 1 shipped · 1 moved to Sprint 2, first.');
+    expect([page.state, page.sprint.rows.map((r) => r.key)]).toEqual(['closed', [w.one]]);
+    expect((await planLines(ctx, w.p, [], true, '2026-03-16')).find((l) => l.key === w.plan)?.says).toContain('1 moved to Sprint 2');
   });
 
   test('a start past a wait is refused once with its fix, then starts on the person\'s word, never an agent\'s alone; a person\'s pause holds work down until they start it again', async () => {
