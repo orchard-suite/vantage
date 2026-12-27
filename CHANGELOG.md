@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.42.1](https://github.com/orchard-suite/vantage/compare/v8.42.0...v8.42.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** give a moved item its new space's scope ([20ec90d](https://github.com/orchard-suite/vantage/commit/20ec90d5cd7b342936895c2133b380bbd6d1bfa7))
+
 ## [8.42.0](https://github.com/orchard-suite/vantage/compare/v8.41.3...v8.42.0) (2026-12-27)
 
 ### Features
