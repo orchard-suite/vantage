@@ -144,6 +144,15 @@ export const NEW = 'new/';
 /** A file's page in the app, beside the chat. */
 export const fileLink = (ctx: Pick<AppContext, 'config'>, id: string): string => `${ctx.config.PUBLIC_URL}/files/${encodeURIComponent(id)}`;
 
+/** A file whose version before came back, as the change it is. */
+export const restoredResult = (ctx: Pick<AppContext, 'config'>, f: { readonly id: string; readonly name: string; readonly version: string }): ChangeResult => ({
+  address: fileAddress(f.id),
+  status: 'saved',
+  version: f.version,
+  link: fileLink(ctx, f.id),
+  message: `saved ${fileAddress(f.id)} version ${f.version} as ${f.name} was before; the version it held stays in the store's history`,
+});
+
 /** Sets each changed cell through the workbook, so the change lands while the workbook is open too; none when the text changes more than cells. */
 async function setCells(call: Call, id: string, base: Read, text: string): Promise<number | undefined> {
   const changes = cellChanges(textOf(base), text);

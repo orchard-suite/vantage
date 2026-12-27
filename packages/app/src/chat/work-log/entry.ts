@@ -38,8 +38,8 @@ export type WorkLogEntry =
 
 export type WorkLogEntryOf<K extends WorkLogEntry['itemType']> = Extract<WorkLogEntry, { readonly itemType: K }>;
 
-/** The name the hub's door has among a conversation's MCP servers. */
-const HUB_SERVER = 'vantage';
+/** The names the hub has among a conversation's MCP servers: its door or the shelf's `vantage` tool, a job's `hub` tool, and its plugin's server. */
+const HUB_SERVERS: ReadonlySet<string> = new Set(['vantage', 'hub', 'plugin_vantage_vantage']);
 /** The hub tool that calls any other by name. */
 const HUB_CALL = 'vantage_tool';
 const MCP_NAME = /^mcp__(.+?)__(.+)$/;
@@ -56,7 +56,7 @@ function sourceName(server: string): string {
 export function resolveToolCall(name: string, input: unknown): Pick<WorkLogEntryOf<'tool'>, 'toolName' | 'hub' | 'source' | 'input'> {
   const [, server, tool] = MCP_NAME.exec(name) ?? [];
   if (server === undefined || tool === undefined) return { toolName: name, hub: false, input };
-  if (server !== HUB_SERVER) return { toolName: tool, hub: false, source: { key: `mcp:${server}`, name: sourceName(server) }, input };
+  if (!HUB_SERVERS.has(server)) return { toolName: tool, hub: false, source: { key: `mcp:${server}`, name: sourceName(server) }, input };
   const inner = tool === HUB_CALL ? asRecord(input) : undefined;
   return typeof inner?.['tool'] === 'string' ? { toolName: inner['tool'], hub: true, input: inner['arguments'] } : { toolName: tool, hub: true, input };
 }

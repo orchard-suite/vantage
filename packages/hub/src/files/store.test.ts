@@ -136,6 +136,25 @@ describe('finding and seeing a file', () => {
   });
 });
 
+describe("Sprout's write through a plain HTTP call", () => {
+  test('answers what its card is drawn from: a file saved, a cell set, and a file made, by any route', async () => {
+    const { t, bob, drive } = await driveWorld();
+    // The gate hands the hub's answer on as its status line and its body.
+    const call = async (path: string, body: unknown) => {
+      const res = await t.app.request(path, { method: 'POST', headers: { ...bob.headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      return madeThings(`${res.status} OK\n${await res.text()}`);
+    };
+    const text = async (id: string) => (await readThing(t.ctx, bob.principal, parseAddress(`files/${id}`))).text;
+    const saved = (id: string) => ({ verb: 'saved' as const, address: `files/${id}`, version: etag(id, drive.get(id)!), link: `http://hub.test/files/${encodeURIComponent(id)}` });
+    const save = (address: string, words: string) => call('/api/v1/text/write', { writes: [{ address, text: words }] });
+    expect(await save('files/DOC1', (await text('DOC1')).replace('every counter', 'each counter'))).toEqual([saved('DOC1')]);
+    expect(await save('files/XL!2', (await text('XL!2')).replace('B3: 80', 'B3: 95'))).toEqual([saved('XL!2')]);
+    expect(await save('files/new/Plan.docx', '# Plan')).toEqual([{ verb: 'created', address: 'files/NEW4', title: 'Plan.docx', link: 'http://hub.test/files/NEW4' }]);
+    expect(await call('/api/v1/files', { name: 'Budget.xlsx' })).toEqual([{ verb: 'created', address: 'files/NEW5', title: 'Budget.xlsx', link: 'http://hub.test/files/NEW5' }]);
+    expect(await call('/api/v1/files/DOC1/restore', { version: '1.0', expected: etag('DOC1', drive.get('DOC1')!) })).toEqual([saved('DOC1')]);
+  });
+});
+
 describe('undo', () => {
   test("puts the version before a change back, only while the file holds the version that change saved", async () => {
     const { t, bob, drive } = await driveWorld();

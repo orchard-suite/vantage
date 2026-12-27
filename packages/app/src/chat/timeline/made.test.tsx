@@ -20,11 +20,13 @@ describe('the things a run of steps made', () => {
       call('c1', 'mcp__vantage__vantage_write', 'saved harbor/berth-deck version 01JXA. https://hub.example.com/w/harbor/berth-deck\ncreated HAR-2001: Berths open at dawn https://hub.example.com/w/harbor/decisions/HAR-2001'),
       call('c2', 'mcp__vantage__vantage_patch', DECK),
       call('c3', 'mcp__vantage__vantage_write', DECK.replace('01JXB', '01JXC'), true),
+      call('c5', 'mcp__vantage__call', `200 OK\n${JSON.stringify({ results: [{ address: 'files/DOC1', status: 'saved', version: '"{D},3"', link: 'https://hub.example.com/files/DOC1', message: 'saved files/DOC1 version "{D},3" as a new version of Rollout.docx' }] })}`),
       call('c4', 'mcp__other__write', 'saved elsewhere/doc version 1. https://other.example.com/doc'),
     ]);
     expect(rows.map((r) => [r.thing.address, r.thing.verb, r.thing.version ?? r.thing.title, r.href])).toEqual([
       ['HAR-2001', 'created', 'Berths open at dawn', '/w/harbor/decisions/HAR-2001'],
       ['harbor/berth-deck', 'saved', '01JXB', '/w/harbor/berth-deck'],
+      ['files/DOC1', 'saved', '"{D},3"', '/files/DOC1'],
     ]);
   });
 });

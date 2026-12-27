@@ -50,6 +50,7 @@ import { withoutReadNotes } from './read-lines.ts';
 import { journalDayForPatch, writeJournalDay } from '../journal/text.ts';
 import { OPS, headingOf, isPagesDocument, pagesYaml, refuseOpsJournal } from '../journal/ops.ts';
 import type { AwayData } from '../documents/away.ts';
+import { changeLine } from './change-lines.ts';
 import { standingTogether } from './together.ts';
 import { markedText, proposalHolds } from '../tracking/held.ts';
 
@@ -586,8 +587,7 @@ function missing(address: string, part: string): never {
 /** What a change answers an agent: one line per thing, its first line ending with the thing's page on the hub when it has one (VAN-0005), and any lines that line carries below it. */
 export function changeText(results: readonly ChangeResult[]): { text: string; isError: boolean } {
   const lines = results.map((r) => {
-    const [head = '', ...rest] = r.message.split('\n');
-    const line = r.link && !r.message.includes(r.link) ? [`${head} ${r.link}`, ...rest].join('\n') : r.message;
+    const line = changeLine(r);
     return r.status === 'conflict' && r.preview ? `${line}\n${r.preview.split('\n').slice(0, 60).join('\n')}` : line;
   });
   const failed = notSaved(results);
