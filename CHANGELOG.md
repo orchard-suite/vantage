@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.39.5](https://github.com/orchard-suite/vantage/compare/v8.39.4...v8.39.5) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** name the kept open counts' scope copies ([a8dd6f5](https://github.com/orchard-suite/vantage/commit/a8dd6f54d2c7e6cee3dee8ad28c28ee3cab924fd))
+
 ## [8.39.4](https://github.com/orchard-suite/vantage/compare/v8.39.3...v8.39.4) (2026-12-27)
 
 ### Bug Fixes
