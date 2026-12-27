@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.42.0](https://github.com/orchard-suite/vantage/compare/v8.41.3...v8.42.0) (2026-12-27)
+
+### Features
+
+* **vantage:** move an item to another space ([b68274c](https://github.com/orchard-suite/vantage/commit/b68274cafccced3005d6bcef527df9d218cd4bc3))
+
 ## [8.41.3](https://github.com/orchard-suite/vantage/compare/v8.41.2...v8.41.3) (2026-12-27)
 
 ### Bug Fixes
