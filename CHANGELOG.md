@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.44.2](https://github.com/orchard-suite/vantage/compare/v8.44.1...v8.44.2) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** end the preview's sprint by its cadence ([eb7acb9](https://github.com/orchard-suite/vantage/commit/eb7acb985c6d68dbb7e0907d2be7de7396976386))
+
 ## [8.44.1](https://github.com/orchard-suite/vantage/compare/v8.44.0...v8.44.1) (2026-12-27)
 
 ### Bug Fixes
