@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.7](https://github.com/orchard-suite/vantage/compare/v11.1.6...v11.1.7) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** fail the backup when the dump fails ([78d2e41](https://github.com/orchard-suite/vantage/commit/78d2e4136623ff1a9b8dd9559ac869e1489148ff))
+
 ## [11.1.6](https://github.com/orchard-suite/vantage/compare/v11.1.5...v11.1.6) (2026-12-27)
 
 ### Bug Fixes
