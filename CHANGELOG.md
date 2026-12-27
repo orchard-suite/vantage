@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.40.1](https://github.com/orchard-suite/vantage/compare/v8.40.0...v8.40.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** read only the lines the items sit in ([a256eca](https://github.com/orchard-suite/vantage/commit/a256ecaa6fa602057e9e26e62d7883b7c496b349))
+* **vantage:** read open work and scopes by index ([3aa90a5](https://github.com/orchard-suite/vantage/commit/3aa90a55fe3ef15119ba8ef0238920f6fdf475ae))
+* **vantage:** find what carries an item from the item ([f243efc](https://github.com/orchard-suite/vantage/commit/f243efc0469a0f3cb53d39a2eae846356ddf1e6d))
+
 ## [8.40.0](https://github.com/orchard-suite/vantage/compare/v8.39.6...v8.40.0) (2026-12-27)
 
 ### Features
