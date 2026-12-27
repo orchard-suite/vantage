@@ -18,6 +18,7 @@ import { addDays } from '../tracking/due.ts';
 import { DATE_WAIT } from '../tracking/facts.ts';
 import { findItem } from '../tracking/access.ts';
 import { requirePerson } from '../tracking/apps.ts';
+import { once } from '../load/loader.ts';
 import { clockOf, dayOf, instantOf } from '../day.ts';
 import type { ItemNoticeKind } from '../tracking/notice-kinds.ts';
 
@@ -152,7 +153,11 @@ export interface Snoozes {
  * that ran out, with when, so the item comes back as new.
  */
 export async function snoozesOf(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 'teamIds'>, candidates: readonly string[]): Promise<Snoozes> {
-  // One statement: every page reads it for the rail's count.
+  // The rail's count, the page, and its map each ask within one request.
+  return once(`snoozes\n${p.userId}\n${candidates.join('\n')}`, ['item_snoozes', 'item_rows', 'item_links'], () => readSnoozes(db, p, candidates));
+}
+
+async function readSnoozes(db: Db, p: Pick<Principal, 'orgId' | 'userId' | 'teamIds'>, candidates: readonly string[]): Promise<Snoozes> {
   const rows = await db.query<{ key: string; title: string; workspace: string; until: Date | null; awake: boolean | null; day: string | null; work: string | null; work_title: string | null }>(
     `with own as (select s.item_id, s.until, s.awake from item_snoozes s where s.user_id = $1),
           auto as (

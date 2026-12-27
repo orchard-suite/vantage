@@ -165,7 +165,7 @@ export async function deskCard(ctx: AppContext, p: Principal, i: DeskAsk): Promi
 export async function deskModel(ctx: AppContext, p: Principal, i: DeskAsk): Promise<DeskModel> {
   const asks = adminAsks(ctx, p);
   const [admin, { desk, mine, tab, lane, row, stage: stageNow }] = await Promise.all([asks, opened(ctx, p, i, asks.then((a) => !!a))]);
-  const [stage, work, told, runs, jobRuns, acts] = await Promise.all([stageNow(), openWork(ctx, p, i.workspaces), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
+  const [stage, work, told, runs, jobRuns, acts] = await Promise.all([stageNow(), openWork(ctx, p, i.workspaces, desk), personNotifications(ctx, p.userId, 20), floorRuns(ctx, p, { person: p.userId }), recentRuns(ctx, p, PANEL_DAYS, TIMELINE_SHOWN), openActs(ctx, p)]);
   const delivered = await deliveriesOf(ctx, p, jobRuns);
   const [shipped, timeline] = await Promise.all([shippedLately(ctx, p), timelineOf(ctx, p, { runs: jobRuns, acts, delivered })]);
   const floor = floorGroups(runs);
