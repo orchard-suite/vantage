@@ -83,6 +83,8 @@ export interface PlanPageModel {
   readonly agent: { readonly minutes: number; readonly unmeasured: number };
   /** While it runs: when it is likely done, today by the hour and else by the day. */
   readonly likely?: string;
+  /** While it runs: who started it, `you` for the reader. */
+  readonly starter?: string;
   readonly moves: readonly PlanMove[];
   /** The plan's item page, where its history and its fields are. */
   readonly edit: string;
@@ -208,6 +210,13 @@ async function checkedOn(ctx: AppContext, planId: string, day: string | undefine
   return { says: checkedWords(day, r?.at, today), shipped: r?.shipped ?? 0 };
 }
 
+/** Who started a running plan, read from the go it gave its work (VAN-3211). */
+async function starterOf(ctx: AppContext, p: Principal, planId: string): Promise<string | undefined> {
+  const [r] = await ctx.dbRead.query<{ by: string }>(`select i.go ->> 'by' as by from items i where i.plan_id = $1 and i.go ->> 'plan' = $1 order by i.go ->> 'at' desc limit 1`, [planId]);
+  if (!r) return undefined;
+  return r.by === p.userId ? 'you' : (await people(ctx, [r.by])).get(r.by);
+}
+
 /** The plan page's model, for an item of a plan kind. */
 export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space: { readonly slug: string; readonly name: string }, today: string = dayOf()): Promise<PlanPageModel> {
   const { item } = f;
@@ -236,6 +245,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     buildersLimit(ctx.dbRead, p.orgId, item.scope),
   ]);
   const cadence = label(item.labels['cadence']);
+  const starter = state === 'running' ? await starterOf(ctx, p, item.id) : undefined;
   const refresh = author && state !== 'closed' ? await planRefresh(ctx, p, item, sprint.rows.filter((r) => r.group !== 'shipped').map((r) => r.key)) : undefined;
   const goal = label(item.labels['goal']);
   const open = sprint.rows.filter((r) => r.group !== 'shipped');
@@ -267,6 +277,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     ...(cadence ? { cadence } : {}),
     ...(goal ? { goal } : {}),
     ...(from ? { from } : {}),
+    ...(starter ? { starter } : {}),
     ...(checked ? { checked } : {}),
     open: { now: open.length - waiting.length, waits: waiting.length - outside, outside },
     agent: { minutes: Math.round(hours.reduce<number>((t, h) => t + (h ?? 0), 0) * 60), unmeasured: hours.filter((h) => typeof h !== 'number').length },

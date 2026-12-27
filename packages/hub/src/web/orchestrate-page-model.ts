@@ -98,20 +98,27 @@ export interface PlanLine {
 /** What Plans opens on when the address names nothing: the first plan that runs, else the first ready one, else who is at work. */
 export const firstPlan = (plans: readonly PlanLine[]): string => (plans.find((x) => x.group === 'running') ?? plans.find((x) => x.group === 'ready'))?.key ?? NOW;
 
-/** A builder at work now. */
+/** A piece of started work: one a builder is at, or one started on its own that waits. */
 export interface AtWorkRow {
   readonly key: string;
   readonly title: string;
   readonly href: string;
+  /** Who started it. */
+  readonly by?: string;
+  /** How long its builder has been at it, or whose move it is. */
   readonly says: string;
+  /** No builder is at it now, so it takes no place under the limit. */
+  readonly waits?: true;
   readonly type?: string;
   readonly size?: string;
 }
 
-/** The builders at work, by the plan that started them; work started by itself last. */
+/** The builders at work, by the plan that started them; last, all the open work started on its own. */
 export interface AtWorkGroup {
   readonly plan?: { readonly key: string; readonly title: string };
   readonly rows: readonly AtWorkRow[];
+  /** How many more started items wait than the rows hold. */
+  readonly more?: number;
 }
 
 /** A view its person saved. */

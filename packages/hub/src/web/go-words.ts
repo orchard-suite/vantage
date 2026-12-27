@@ -1,11 +1,39 @@
-/** How a go's move reads to a person (VAN-3211), pure so the app and the hub share it. */
-import type { GoMove } from '../tracking/go.ts';
+/** How a go reads to a person (VAN-3211), pure so the app and the hub share it: who started the work, and whose move it is, as this reader is told of it. */
+import type { Go, GoMove } from '../tracking/go.ts';
 
-/** Whose move, in words a person reads. */
-export const MOVE_WORD: Readonly<Record<GoMove, string>> = { run: 'an agent works it', machine: 'waits on your machine', person: 'waits on you', proof: 'waits on proof', held: 'paused by a limit' };
+/** A started piece of work, in the words one reader reads. */
+export interface Started {
+  /** Who started it: you, or their name. */
+  readonly by: string;
+  /** Whose move it is: "an agent works it", "waits on you". */
+  readonly turn: string;
+  /** The same in a word or two, for the chip on a small row. */
+  readonly chip: string;
+  /** It waits on this reader, or on their machine. */
+  readonly yours?: true;
+  /** An agent at it, or its proof on the way, is fine; anything that waits is to look at. */
+  readonly tone: 'ok' | 'warn';
+}
 
-/** Whose move, as the short chip on a row of started work. */
-export const MOVE_CHIP: Readonly<Record<GoMove, string>> = { run: 'Building', machine: 'Your machine', person: 'Asks you', proof: 'Built', held: 'Paused' };
+/** It waits on this reader's own hands. */
+export const YOUR_TURN = 'waits on you';
 
-/** The tone of a move: an agent working it, or the hub reading its proof, is fine; anything that waits on the person is theirs to look at. */
-export const MOVE_TONE: Readonly<Record<GoMove, 'ok' | 'warn'>> = { run: 'ok', machine: 'warn', person: 'warn', proof: 'ok', held: 'warn' };
+/** Who started it and whose move it is, by its go; `answer` says whose an open question on it is. */
+export function whoseTurn(by: string, go: Pick<Go, 'move' | 'paused'>, answer?: 'yours' | 'theirs'): Started {
+  const you = by === 'you';
+  const mine = you ? { yours: true as const } : {};
+  const warn = (turn: string, chip: string, yours: { readonly yours?: true } = {}): Started => ({ by, turn, chip, tone: 'warn', ...yours });
+  if (go.paused) return warn('paused', 'Paused');
+  if (answer) return answer === 'yours' ? warn(YOUR_TURN, 'Asks you', { yours: true }) : warn('waits on an answer', 'Asks');
+  const waits: Readonly<Record<GoMove, () => Started>> = {
+    run: () => ({ by, turn: 'an agent works it', chip: 'Building', tone: 'ok' }),
+    machine: () => warn(you ? 'waits on your machine' : `waits on ${by}'s machine`, you ? 'Your machine' : 'Their machine', mine),
+    person: () => warn(you ? YOUR_TURN : `waits on ${by}`, you ? 'Asks you' : 'Asks them', mine),
+    proof: () => ({ by, turn: 'waits on proof', chip: 'Built', tone: 'ok' }),
+    held: () => warn('waits for room under a limit', 'Waits for room'),
+  };
+  return go.move ? waits[go.move]() : { by, turn: 'about to start', chip: 'Starting', tone: 'ok' };
+}
+
+/** The whole line a list says of started work: "Started by you, an agent works it". */
+export const startedText = (s: Pick<Started, 'by' | 'turn'>): string => `Started by ${s.by}, ${s.turn}`;

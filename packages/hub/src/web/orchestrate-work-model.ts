@@ -55,6 +55,8 @@ export interface WorkRow {
   readonly back?: string;
   /** Someone started it, whether or not anyone is on it now. */
   readonly started?: true;
+  /** Who started it and whose move it is, in a line (go-words.ts). */
+  readonly go?: string;
   /** What a person reads in place of Ready, Building, or Waiting: Shaping, or where its start stands. */
   readonly says?: string;
   readonly size?: string;

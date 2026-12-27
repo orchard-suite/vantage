@@ -145,6 +145,11 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
                 <b>{c.you}</b> {c.you === 1 ? 'needs' : 'need'} you
               </span>
             ) : null}
+            {m.starter ? (
+              <span>
+                Started by <b>{m.starter}</b>
+              </span>
+            ) : null}
             {m.likely ? (
               <span>
                 Likely done <b>{m.likely}</b>

@@ -14,6 +14,8 @@ import { reachOf, visibleWhere } from './access.ts';
 import { jobOf } from './kinds.ts';
 import { RUN_GONE_SQL } from './liveness.ts';
 import type { BaseKind } from '@vantage/model';
+import { startedOn } from './started.ts';
+import type { Started } from '../web/go-words.ts';
 
 /** The tone a type chip takes: an epic, a story or feature, a bug, or anything else. */
 export type TypeTone = 'epic' | 'story' | 'bug' | 'plain';
@@ -40,8 +42,10 @@ export interface RowFact {
     readonly all: number;
   };
   readonly plan?: FactPlan;
-  /** Who is on it now: an agent's live claim, a person's, or a person's go the hub carries (VAN-3211). */
-  readonly busy?: 'agent' | 'person' | 'go';
+  /** Who is on it now: an agent's live claim, or a person's. */
+  readonly busy?: 'agent' | 'person';
+  /** Who started it and whose move it is (VAN-3211), while it is open. */
+  readonly started?: Started;
   /** A kind a plan never holds: a plan, or what is not work (a request, a goal). Its word, for the menu's line. */
   readonly never?: string;
 }
@@ -63,7 +67,7 @@ export function typeOf(label: unknown, kindName: string, root: string | null, ep
 export async function rowFacts(ctx: AppContext, p: Principal, keys: readonly string[]): Promise<Map<string, RowFact>> {
   const out = new Map<string, RowFact>();
   if (!keys.length) return out;
-  const rows = await ctx.dbRead.query<{ key: string; id: string; root: string | null; kind_name: string; type: string | null; epic: boolean; plan_id: string | null; place: number | null; of: number | null; claim_agent: boolean | null; claimed: boolean; carried: boolean; holders: boolean; open: boolean; working: boolean }>(
+  const [started, rows] = await Promise.all([startedOn(ctx, p, keys), ctx.dbRead.query<{ key: string; id: string; root: string | null; kind_name: string; type: string | null; epic: boolean; plan_id: string | null; place: number | null; of: number | null; claim_agent: boolean | null; claimed: boolean; holders: boolean; open: boolean; working: boolean }>(
     `select i.key, i.id, k.root, k.name as kind_name, i.labels ->> 'type' as type,
             (i.parent_id is null and exists (select 1 from items c where c.parent_id = i.id)) as epic,
             i.plan_id,
@@ -71,13 +75,12 @@ export async function rowFacts(ctx: AppContext, p: Principal, keys: readonly str
             case when i.plan_id is not null then (select count(*)::int from items x where x.plan_id = i.plan_id) end as of,
             i.claim_agent is not null as claim_agent,
             (i.claim_until > now() and i.claim_user is not null and not coalesce((select ${RUN_GONE_SQL} from runs r where r.org_id = i.org_id and r.id = i.claim_run), false)) as claimed,
-            i.go is not null as carried,
             jsonb_array_length(coalesce(i.holders, '[]'::jsonb)) > 0 as holders,
             i.class in ('not-started', 'in-progress') as open, i.class = 'in-progress' as working
        from items i join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and i.key = any($2::text[])`,
     [p.orgId, [...keys]],
-  );
+  )]);
   const epics = rows.filter((r) => r.epic).map((r) => r.id);
   const plans = [...new Set(rows.flatMap((r) => (r.plan_id ? [r.plan_id] : [])))];
   // The plans and the parts are read as the reader may see them: a plan they may not open is no plan to them.
@@ -96,12 +99,13 @@ export async function rowFacts(ctx: AppContext, p: Principal, keys: readonly str
     const open = parts.filter((s) => s.class === 'not-started' || s.class === 'in-progress');
     const pl = r.plan_id ? planById.get(r.plan_id) : undefined;
     const never = r.root === 'plan' || (NOT_WORK as readonly string[]).includes(r.root ?? '') ? typeOf(null, r.kind_name, r.root, false).text : undefined;
-    const busy = !r.open ? undefined : r.claimed ? (r.claim_agent ? 'agent' : 'person') : r.carried ? 'go' : r.holders && r.working ? 'person' : undefined;
+    const busy = !r.open ? undefined : r.claimed ? (r.claim_agent ? 'agent' : 'person') : r.holders && r.working ? 'person' : undefined;
     out.set(r.key, {
       type: typeOf(r.type, r.kind_name, r.root, r.epic),
       ...(r.epic ? { epic: { free: open.filter((s) => !s.plan_id).map((s) => s.key), planned: open.filter((s) => s.plan_id).length, open: open.length, all: parts.length } } : {}),
       ...(pl && (pl.class === 'not-started' || pl.class === 'in-progress') ? { plan: { key: pl.key, title: pl.title, state: pl.class === 'in-progress' ? ('running' as const) : ('draft' as const), place: r.place ?? 0, of: r.of ?? 0 } } : {}),
       ...(busy ? { busy } : {}),
+      ...(started.has(r.key) ? { started: started.get(r.key)! } : {}),
       ...(never && !r.epic ? { never } : {}),
     });
   }

@@ -199,8 +199,11 @@ export const AT_WORK = `(jsonb_array_length(g.questions) = 0
                     and not exists (select 1 from item_events v where v.item_id = g.id and v.type = 'told' and v.position > t.position and v.data -> 'failed' ? g.id)
                     and not exists (select 1 from item_events r where r.item_id = g.id and r.type in ('released', 'run-ended') and r.position > t.position)))))`;
 
+/** SQL for the same rule on an item under another alias. */
+export const atWork = (a: string): string => `exists (select 1 from items g where g.id = ${a}.id and ${AT_WORK})`;
+
 /** How far up an item's parents a go that holds it is looked for. */
-const GO_DEPTH = 6;
+export const GO_DEPTH = 6;
 
 /**
  * SQL for the ids of the items with an open go that hold the item whose

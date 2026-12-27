@@ -65,6 +65,7 @@ function Row({ r, here, open }: { readonly r: DeskRow; readonly here: Here; read
         ) : null}{' '}
         {sub}
       </span>
+      {r.started ? <span className="dq-about">{r.started}</span> : null}
       {r.holdsUp ? <span className="dq-hold">Holds up: {r.holdsUp}</span> : null}
     </li>
   );

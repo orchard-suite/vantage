@@ -7,10 +7,10 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { goReach, type Unreached } from '../tracking/go-reach.ts';
-import { goesHolding, type Go, type GoMove } from '../tracking/go.ts';
+import { atWork, goesHolding, type Go, type GoMove } from '../tracking/go.ts';
 import { people } from '../tracking/read.ts';
 import { itemUrl } from './work-page.ts';
-import type { Found } from '../tracking/access.ts';
+import { reachOf, visibleWhere, type Found } from '../tracking/access.ts';
 
 /** An item the line names, as a link. */
 interface Named {
@@ -50,14 +50,15 @@ const MOVE_SAYS: Readonly<Record<GoMove, (n: { readonly who: string; readonly wh
 
 /** The go the page leads with, or none for an item nobody started. */
 export async function goLeadOf(ctx: AppContext, p: Principal, f: Found): Promise<GoLead | undefined> {
+  const vis = visibleWhere(await reachOf(ctx, p), 3);
   const row = (
-    await ctx.dbRead.query<{ id: string; key: string; title: string; slug: string; go: Go; plan: { key: string; title: string; slug: string } | null }>(
-      `select g.id, g.key, g.title, w.slug, g.go,
-              (select jsonb_build_object('key', pl.key, 'title', pl.title, 'slug', pw.slug) from items pl join workspaces pw on pw.id = pl.workspace_id where pl.id = g.go ->> 'plan') as plan
+    await ctx.dbRead.query<{ id: string; key: string; title: string; slug: string; seen: boolean; busy: boolean; go: Go; plan: { key: string; title: string; slug: string } | null }>(
+      `select g.id, g.key, g.title, w.slug, g.go, exists (select 1 from items i where i.id = g.id and ${vis.sql}) as seen, (select ${atWork('i')} from items i where i.id = $2) as busy,
+              (select jsonb_build_object('key', i.key, 'title', i.title, 'slug', pw.slug) from items i join workspaces pw on pw.id = i.workspace_id where i.id = g.go ->> 'plan' and ${vis.sql}) as plan
          from items g join workspaces w on w.id = g.workspace_id
         where g.org_id = $1 and g.id in ${goesHolding('$2')}
         order by g.id = $2 desc limit 1`,
-      [p.orgId, f.item.id],
+      [p.orgId, f.item.id, ...vis.params],
     )
   )[0];
   if (!row) return undefined;
@@ -65,9 +66,12 @@ export async function goLeadOf(ctx: AppContext, p: Principal, f: Found): Promise
   const you = go.by === p.userId;
   const name = you ? undefined : (await people(ctx, [go.by])).get(go.by);
   const n = you || !name ? { who: you ? 'you' : 'the person who started it', whose: you ? 'your' : 'their' } : { who: name, whose: `${name}'s` };
-  const stuck = go.move === 'proof' ? undefined : await goReach(ctx.dbRead, { orgId: p.orgId, scope: f.item.scope, go }, n);
-  const says = go.paused ? `${you ? 'You' : n.who.replace(/^./, (x) => x.toUpperCase())} paused it. It starts again only when started again.` : stuck ? stuck.why : go.move ? MOVE_SAYS[go.move](n) : 'It is about to start.';
-  const above = row.id === f.item.id ? undefined : { key: row.key, title: row.title, url: itemUrl(row.slug, row.key) };
+  // A builder at it now is its move, whatever the check last kept.
+  const move = row.busy ? 'run' : go.move;
+  const paused = go.paused && !row.busy;
+  const stuck = row.busy || go.move === 'proof' ? undefined : await goReach(ctx.dbRead, { orgId: p.orgId, scope: f.item.scope, go }, n);
+  const says = paused ? `${you ? 'You' : n.who.replace(/^./, (x) => x.toUpperCase())} paused it. It starts again only when started again.` : stuck ? stuck.why : move ? MOVE_SAYS[move](n) : 'It is about to start.';
+  const above = row.id === f.item.id || !row.seen ? undefined : { key: row.key, title: row.title, url: itemUrl(row.slug, row.key) };
   const plan = row.plan ? { key: row.plan.key, title: row.plan.title, url: itemUrl(row.plan.slug, row.plan.key) } : undefined;
   return {
     by: you ? 'you' : (name ?? 'someone'),
@@ -75,9 +79,9 @@ export async function goLeadOf(ctx: AppContext, p: Principal, f: Found): Promise
     ...(go.words ? { words: go.words } : {}),
     ...(above ? { above } : {}),
     ...(plan ? { plan } : {}),
-    ...(go.move ? { move: go.move } : {}),
+    ...(move ? { move } : {}),
     says,
-    ...(go.paused ? { paused: true as const } : {}),
+    ...(paused ? { paused: true as const } : {}),
     ...(stuck ? { stuck } : {}),
   };
 }

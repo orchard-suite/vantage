@@ -100,7 +100,7 @@ function PlanOf({ x, on, href }: { readonly x: PlanLine; readonly on: boolean; r
 function NowTab() {
   const { p } = useOz();
   const { at, of } = p.house;
-  const drawn = (p.now ?? []).reduce((t, g) => t + g.rows.length, 0);
+  const drawn = (p.now ?? []).reduce((t, g) => t + g.rows.filter((r) => !r.waits).length, 0);
   const free = of === undefined ? 0 : Math.max(0, of - at);
   const ready = p.plans.some((x) => x.group === 'ready' && x.open);
   return (
@@ -115,7 +115,7 @@ function NowTab() {
         <section key={g.plan?.key ?? 'none'}>
           <h3 className="gh">
             <Dot c="building" />
-            {g.plan ? <a href={hrefOf(p, { at: g.plan.key })}>{g.plan.title}</a> : 'Started on its own'} {g.rows.length}
+            {g.plan ? <a href={hrefOf(p, { at: g.plan.key })}>{g.plan.title}</a> : 'Started on its own'} {g.rows.length + (g.more ?? 0)}
           </h3>
           {g.rows.map((r, i) => (
             <div className="row" key={r.key}>
@@ -125,6 +125,7 @@ function NowTab() {
               </a>
               <span className="t">
                 <a href={r.href}>{r.title}</a>
+                {r.by ? <span className="j">Started by {r.by}</span> : null}
               </span>
               <span className="m">{r.says}</span>
               <span className="m el">{typeWord(r.type)}</span>
@@ -133,6 +134,7 @@ function NowTab() {
               </span>
             </div>
           ))}
+          {g.more ? <p className="none pad">{g.more} more started and waiting.</p> : null}
         </section>
       ))}
       {p.now && at > drawn ? <p className="none pad">{at - drawn} more at work that you may not see.</p> : null}

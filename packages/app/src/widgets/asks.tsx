@@ -97,6 +97,7 @@ function Next({ a, total, gone }: { readonly a: TodayAsk; readonly total: number
       <p className="ak-m">
         <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
         <span>{detailOf(r)}</span>
+        {r.started ? <span>{r.started}</span> : null}
         <span>
           waited <Ago at={r.at} />
         </span>
@@ -141,6 +142,7 @@ function Row({ a, gone }: { readonly a: TodayAsk; readonly gone: Gone }) {
         <span className="ak-rm">
           <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
           {detailOf(r)}
+          {r.started ? ` · ${r.started}` : ''}
           <span className="ak-ago">
             {' · '}
             <Ago at={r.at} />
