@@ -154,14 +154,14 @@ export const FRAME_CSS = `
 .pal .none{margin:0;padding:12px 10px;color:var(--muted)}
 .pal mark{background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--r-2xs);padding:0 1px}
 .pal .foot{border-top:1px solid var(--line);padding:8px 14px;display:flex;gap:14px;color:var(--muted);font-size:var(--fs-xs);flex-wrap:wrap}
-.create .sheet{display:flex;flex-direction:column;background:var(--raise);border-radius:var(--r-xl);box-shadow:var(--shadow3);max-height:calc(100dvh - 24vh);overflow-y:auto}
+.create .sheet{display:flex;flex-direction:column;background:var(--raise);border-radius:var(--r-xl);box-shadow:var(--shadow3);max-height:calc(100dvh - 24vh)}
 .create .sh{display:flex;align-items:center;gap:8px;padding:12px 16px 0;flex-wrap:wrap}
 .create .sp{flex:1}
 .create .sh .crumb-sep{color:var(--faint);display:inline-flex}
 .create .selbtn .lbl{display:inline-flex;align-items:center;gap:6px}
 .create .tt,.create .desc{display:block;width:100%;resize:none;border:0;outline:0;background:transparent;color:var(--ink);field-sizing:content}
 .create .tt{font:600 20px/1.3 var(--font);letter-spacing:var(--tight);padding:14px 16px 4px;min-height:44px}
-.create .desc{font:400 var(--fs-m)/1.5 var(--font);color:var(--ink2);padding:2px 16px 10px;min-height:40px}
+.create .desc{font:400 var(--fs-m)/1.5 var(--font);color:var(--ink2);padding:2px 16px 10px;min-height:40px;overflow-y:auto}
 .create .tt::placeholder,.create .desc::placeholder{color:var(--faint)}
 .create .chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 12px}
 .create .chips:empty{display:none}
@@ -219,10 +219,11 @@ kbd{display:none!important}
 .tb-sheet [role=menuitem] .rb-badge{position:static;margin-left:auto;box-shadow:none}
 .tb-sheet [aria-current=page]{background:var(--press)}
 .pal,.create{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}
-.pal{border-radius:0}.create .sheet{border-radius:0;max-height:none;min-height:100dvh}
+.pal{border-radius:0}.create .sheet{border-radius:0;height:100dvh;max-height:none;overflow-y:auto}
 .pal .pin input{min-height:44px}
 .pal .it{min-height:44px}
 .create .typeseg{order:3;width:100%}
+.create .typeseg button{flex:1 0 auto;justify-content:center;padding:0 6px}.create .typeseg button>*{display:none}
 .create .whoseg button,.create .sf .btn{min-height:44px}
 .create .sf .sp{display:none}.create .sf .btn{flex:1;justify-content:center}
 }
