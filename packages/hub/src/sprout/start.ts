@@ -13,6 +13,7 @@ import type { Db } from '../db/db.ts';
 import type { Usable } from '../catalog/templates.ts';
 import { openingOf, RUN_STARTED, STEP_OPENED } from './about.ts';
 import { onItem } from './on-item.ts';
+import { PLAN_REFRESHED } from './plan-refresh.ts';
 import type { AboutRef, Effort, EventBody } from './contract.ts';
 import { advance } from './hosted.ts';
 import { canAt, firstMachine, heldHost, SHARED_HOST, sharedHost } from './hosts.ts';
@@ -41,6 +42,8 @@ export interface Opening {
   /** How hard its model thinks and the persona it follows, picked before its first message; none takes the model's own and the person's default. */
   readonly effort?: Effort | undefined;
   readonly persona?: string | undefined;
+  /** What the person said as they had a plan read again. */
+  readonly says?: string | undefined;
 }
 
 /**
@@ -58,7 +61,7 @@ export async function keptPicks(ctx: AppContext, p: Principal, o: Owner, host: s
 /** A conversation just started, and where it came from, for the count of conversations opened. */
 export interface Started {
   readonly row: ConversationRow;
-  readonly from: 'host' | 'shared' | 'step' | 'item' | 'run' | 'start';
+  readonly from: 'host' | 'shared' | 'step' | 'item' | 'run' | 'start' | 'refresh';
   /** A step's button pressed again: the person's conversation already on the item, and nothing made. */
   readonly again?: true;
 }
@@ -155,6 +158,9 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   const step = open.about !== undefined && 'item' in open.about && open.about.step === true;
   // A run on an item acts from go (ORC-0077 point 11): its first message is its item, and the hub sends it.
   const run = open.about !== undefined && 'item' in open.about && open.about.start === true;
+  // A plan its person had read again: the agent reads from go, and answers with one proposal (VAN-3211).
+  const refresh = open.about !== undefined && 'item' in open.about && open.about.refresh === true;
+  const works = step ? ('step' as const) : run ? ('start' as const) : refresh ? ('refresh' as const) : undefined;
   const itemId = opening?.itemId;
   if (step && itemId) {
     // The person's conversation on the item, on this step or working it, is the one the button opens: never a second.
@@ -165,17 +171,17 @@ export async function startConversation(ctx: AppContext, p: Principal, o: Owner,
   const { host, template } = await placeFor(ctx, p, o, open.host, open.template);
   const { model: pick, events: picked } = await keptPicks(ctx, p, o, host, open);
   const { model } = await pickModel(ctx, p, { pick, template: template?.name });
-  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(step ? { works: 'step' as const } : run ? { works: 'start' as const } : {}) } : undefined);
+  const row = await createConversation(ctx.db, o, model, host, template?.name, undefined, itemId ? { id: itemId, ...(works ? { works } : {}) } : undefined);
   if (picked.length) await append(ctx.db, row.id, picked);
   // It carries the item's key and title as its name on its host, and the item's facts in its first words.
   if (about) await append(ctx.db, row.id, [{ kind: 'about', about }, { kind: 'titled', title: about.title.slice(0, 200) }]);
-  if (about && (step || run)) {
-    await enqueue(ctx.db, row.id, step ? STEP_OPENED : RUN_STARTED, { scheduled: true, ...(open.zone ? { zone: open.zone } : {}) });
+  if (about && works) {
+    await enqueue(ctx.db, row.id, step ? STEP_OPENED : run ? RUN_STARTED : [PLAN_REFRESHED, open.says].filter(Boolean).join('\n\n'), { scheduled: true, ...(open.zone ? { zone: open.zone } : {}) });
     // Its host hears it now, never on the next thing it says.
     await advance(ctx, row.id);
   }
-  const from = run ? 'start' : host !== SHARED_HOST ? 'host' : !open.about ? 'shared' : 'item' in open.about ? (step ? 'step' : 'item') : 'run';
-  ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, host, ...(open.about ? { about: 'item' in open.about ? open.about.item : open.about.run } : {}), ...(row.template ? { template: row.template } : {}), ...(step || run ? { started: true } : {}) });
+  const from = run ? 'start' : refresh ? 'refresh' : host !== SHARED_HOST ? 'host' : !open.about ? 'shared' : 'item' in open.about ? (step ? 'step' : 'item') : 'run';
+  ctx.log.info('sprout.conversation.new', { conversationId: row.id, userId: o.userId, host, ...(open.about ? { about: 'item' in open.about ? open.about.item : open.about.run } : {}), ...(row.template ? { template: row.template } : {}), ...(works ? { started: true } : {}) });
   ctx.metrics.sproutOpened.add(1, { from });
   return { row: about || picked.length ? await ownConversation(ctx.db, o, row.id) : row, from };
 }

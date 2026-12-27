@@ -44,7 +44,8 @@ import { afterWrite } from './write-after.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
 import { noticeRefusal, PolicyRefusal, Underway } from './under.ts';
-import { isProposal, planOfProposal } from './proposal.ts';
+import { blockIn, isProposal, planOfProposal } from './proposal.ts';
+import { checkedEvent } from './plan-refresh.ts';
 import { acceptProposal } from './proposal-accept.ts';
 import { isRequest } from './risk.ts';
 import { requireFiles } from '../filers.ts';
@@ -462,6 +463,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
   const members = await membersOf(ctx.db, p.orgId, def);
   const ground = await groundOf(ctx, f.item);
   const sends = await sending(ctx, p, f, input.to);
+  const read = isProposal(def) ? await checkedEvent(ctx, p, blockIn((await bodyOf(ctx, f.item)) ?? ''), f.item.id) : [];
   const moved = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
@@ -473,7 +475,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     const takes = await takeOn(tx, p, def, s, input.to);
     const taken = takes.length ? `; ${takes[0]!.type === 'held' ? 'you hold it' : 'your run claims it'} while you work it` : '';
     const sent = await sentWith(tx, sends, s.id);
-    return { events: [{ id: s.id, data }, ...takes.map((x) => ({ id: s.id, data: x })), ...sent.events], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    return { events: [{ id: s.id, data }, ...takes.map((x) => ({ id: s.id, data: x })), ...sent.events, ...(gate.move.label === 'decline' ? read : [])], line: `${s.key} moved ${s.state} → ${input.to} (${gate.move.label ?? 'move'})${input.on !== undefined ? `, done on ${input.on}, attested` : graded}${taken}${sent.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
   });
   return withFreed(ctx, p, f.item.id, moved);
 }

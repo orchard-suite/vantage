@@ -23,6 +23,7 @@ import { isAsk } from '../desk/words.ts';
 import { timeSetting } from '../time/settings.ts';
 import { dayOf, nearDay } from '../day.ts';
 import { itemUrl } from './work-views.ts';
+import { readingsOf } from '../sprout/plan-refresh.ts';
 import { viewNamed } from './orchestrate-filter.ts';
 import type { AtWorkGroup, PlanGroup, PlanLine } from './orchestrate-page-model.ts';
 
@@ -45,6 +46,8 @@ interface Row {
   readonly items: number;
   readonly shipped: number;
   readonly open: number;
+  /** When its work was last read against what is true; read for one that has not started. */
+  readonly checked: Date | null;
 }
 
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
@@ -57,7 +60,8 @@ export async function planLines(ctx: AppContext, p: Principal, places: readonly 
   const list = own ? [...(p.teamIds ?? [])] : [...new Set(places.flatMap((x) => x.workspaces))];
   const read = (part: string, limit: number): Promise<Row[]> =>
     ctx.dbRead.query<Row>(
-      `select i.id, i.key, i.title, i.class, ${ASIDE} as aside, i.labels, i.state_since as since, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, (i.owner_kind = 'user' and i.owner_id = $2) is true as yours, c.items, c.shipped, c.open
+      `select i.id, i.key, i.title, i.class, ${ASIDE} as aside, i.labels, i.state_since as since, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, (i.owner_kind = 'user' and i.owner_id = $2) is true as yours, c.items, c.shipped, c.open,
+              case when i.labels ? 'checked' and i.class = 'not-started' then (select max(e.at) from item_events e where e.item_id = i.id and e.type = 'changed' and e.data -> 'labels' ? 'checked') end as checked
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
          cross join lateral (select count(*) filter (where x.class <> 'parked')::int as items, count(*) filter (where x.class = 'done')::int as shipped, count(*) filter (where x.class not in ('done', 'parked'))::int as open from items x where x.plan_id = i.id) c
         where i.org_id = $1 and k.root = 'plan' and ${which} and ${part} and ${vis.sql} order by i.updated_at desc, i.key limit $${n}`,
@@ -66,9 +70,10 @@ export async function planLines(ctx: AppContext, p: Principal, places: readonly 
   const [open, done, { desk }, saved] = await Promise.all([read("i.class in ('not-started', 'in-progress')", OPEN_PLANS), read("i.class = 'done'", FINISHED), deskOf(ctx, p, (s) => s), ownSaved(ctx, p)]);
   const running = open.filter((r) => r.class === 'in-progress');
   const asks = desk.rows.filter((r) => isAsk(r.lane) && ITEM_FORMS.has(r.form)).map((r) => r.key);
-  const [mine, stands] = await Promise.all([
+  const [mine, stands, readings] = await Promise.all([
     running.length && asks.length ? ctx.dbRead.query<{ key: string; plan: string }>("select key, plan_id as plan from items where org_id = $1 and key = any($2::text[]) and plan_id = any($3::text[]) and class not in ('done', 'parked')", [p.orgId, asks, running.map((r) => r.id)]) : [],
     Promise.all(running.map((r) => planGroups(ctx.dbRead, r.id))),
+    readingsOf(ctx.dbRead, p.orgId, open.map((r) => r.id)),
   ]);
   const moved = await Promise.all(done.map((r) => movedOn(ctx, p, r)));
   const names = new Map(saved.map((q) => [q.slug, q.name]));
@@ -79,7 +84,7 @@ export async function planLines(ctx: AppContext, p: Principal, places: readonly 
     const at = group === 'running' ? stands[running.indexOf(r)]! : new Map<string, string>();
     const building = [...at].filter(([k, s]) => !you.has(k) && (s === 'working' || s === 'quiet')).length;
     const end = text(r.labels['end']);
-    const says = group === 'finished' ? endedWords(r, moved[done.indexOf(r)]!, today) : group === 'ready' ? readyWords(r, names, today) : undefined;
+    const says = group === 'finished' ? endedWords(r, moved[done.indexOf(r)]!, today) : group !== 'aside' && readings.get(r.id)?.state === 'working' ? 'Reading it now' : group === 'ready' ? readyWords(r, names, today) : undefined;
     const place = lane(r);
     return { key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), group, items: r.items, shipped: r.shipped, open: r.open, building, you: you.size, ...(says ? { says } : {}), ...(place ? { lane: place } : {}), ...(end ? { by: end } : {}), yours: r.yours };
   };
@@ -104,15 +109,20 @@ function endedWords(r: Row, moved: { readonly n: number; readonly to: string | n
   return `${r.shipped} shipped by ${day}, ${moved.n} moved to ${moved.to}`;
 }
 
+/** A plan checked within the hour reads as just now. */
+const JUST_MS = 3_600_000;
+/** The day a plan was last read against what is true, as a person says it: `at` is the moment its label was set. */
+export const checkedWords = (day: string, at: Date | null | undefined, today: string): string => (day === today && at && Date.now() - new Date(at).getTime() < JUST_MS ? 'just now' : nearDay(day, today));
+
 /** Where a plan came from, and when its work was last read. */
 function readyWords(r: Row, saved: ReadonlyMap<string, string>, today: string): string {
   if (!r.items) return 'Nothing in it yet';
   const [, kind, what = ''] = /^(view|epic|query):([\s\S]+)$/.exec(text(r.labels['from']) ?? '') ?? [];
   const from = kind === 'view' ? `From the view ${viewNamed(what)?.name ?? saved.get(what) ?? what}` : kind === 'epic' ? 'A whole epic' : kind === 'query' ? 'From a filter' : undefined;
   const day = text(r.labels['checked']);
-  const checked = day ? nearDay(day, today) : undefined;
+  const checked = day ? checkedWords(day, r.checked, today) : undefined;
   if (from) return `${from}. ${checked ? `Checked ${checked}` : 'Never checked'}`;
-  return checked ? (checked === 'today' ? 'Checked today' : `Last checked ${checked}`) : 'Never checked';
+  return checked ? `${checked === 'today' || checked === 'just now' ? 'Checked' : 'Last checked'} ${checked}` : 'Never checked';
 }
 
 /** The plans some work is in, by name; with `days`, the day each open one ends or is likely done. */

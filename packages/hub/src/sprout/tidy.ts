@@ -36,10 +36,11 @@ const AT_REST = `c.state <> 'working' and c.job_run is null and c.pinned_at is n
   and not exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken'))
   and not exists (select 1 from item_rows h where h.org_id = c.org_id and h.claim_run = $1 || c.id and h.claim_until > now())`;
 
-/** Its item's work ended since its person last wrote: the step's state moved on, or the item it worked to done closed. */
+/** Its item's work ended since its person last wrote: the step's state moved on, the item it worked to done closed, or the plan it read was checked. */
 const FINISHED = `exists (select 1 from item_rows i where i.id = c.item_id
-  and i.state_since > coalesce(c.sent_at, c.created_at)
-  and ((c.works = 'step' and i.state_since > c.created_at) or (c.works = 'start' and i.class not in ('not-started', 'in-progress'))))`;
+  and ((i.state_since > coalesce(c.sent_at, c.created_at)
+      and ((c.works = 'step' and i.state_since > c.created_at) or (c.works = 'start' and i.class not in ('not-started', 'in-progress'))))
+    or (c.works = 'refresh' and exists (select 1 from item_events e where e.item_id = i.id and e.type = 'changed' and e.data -> 'labels' ? 'checked' and e.at > coalesce(c.sent_at, c.created_at)))))`;
 
 /** What one pass did: the conversations it settled and those it deleted or hid. */
 export interface Tidied {

@@ -66,20 +66,23 @@ const started = (item: ItemState): boolean => item.class === 'in-progress' || (i
 const FILING = new Set(['label', 'horizon', 'order', 'link']);
 /** One change of a proposal as the rules read it. */
 export interface ProposalDoes {
+  /** It is part of a plan read again, which its person answers whole on the plan's page (VAN-3211). */
+  readonly refresh?: true;
   readonly do: string;
   readonly to?: unknown;
   /** A `link` change takes a wait away: what it held may start, so it is its person's to accept (VAN-3200). */
   readonly frees?: true;
 }
-const files = (c: ProposalDoes): boolean => FILING.has(c.do) && !(c.do === 'horizon' && c.to === 'now') && !c.frees;
+const files = (c: ProposalDoes): boolean => !c.refresh && FILING.has(c.do) && !(c.do === 'horizon' && c.to === 'now') && !c.frees;
 
 /** What each change of a proposal's block does, and where a horizon change moves its item; none when the block does not read. */
 export function proposalDoes(body: string): ProposalDoes[] | undefined {
   const m = /```proposal[^\n]*\n([\s\S]*?)\n```/.exec(body);
   if (!m) return undefined;
   try {
-    const changes = (parse(m[1]!) as { changes?: unknown } | null)?.changes;
-    return Array.isArray(changes) && changes.length ? changes.map((c) => change(c as Record<string, unknown>)) : undefined;
+    const block = parse(m[1]!) as { changes?: unknown; refresh?: unknown } | null;
+    const changes = block?.changes;
+    return Array.isArray(changes) && changes.length ? changes.map((c) => ({ ...change(c as Record<string, unknown>), ...(block?.refresh ? { refresh: true as const } : {}) })) : undefined;
   } catch {
     return undefined;
   }

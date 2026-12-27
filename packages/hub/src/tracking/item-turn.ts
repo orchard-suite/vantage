@@ -18,7 +18,7 @@ import { ownerKey, ownerLabels } from './owner.ts';
 import type { ItemState } from './state.ts';
 import { turnOf, type Turn } from './turn.ts';
 import { HUB_QUEUE, type Mover } from './mover.ts';
-import type { Works } from '../sprout/on-item.ts';
+import type { OnWorks } from '../sprout/on-item.ts';
 import type { ConversationState } from '../sprout/contract.ts';
 
 /** Who each actor is: a person by their address or name, or a connector that wrote as its own app by its name. */
@@ -89,7 +89,7 @@ export interface Talking {
   readonly state: ConversationState;
   readonly userId: string;
   readonly by: string;
-  readonly works: Works;
+  readonly works: OnWorks;
   readonly since: string;
   /** When its last turn ended, once one has. */
   readonly ended?: string;

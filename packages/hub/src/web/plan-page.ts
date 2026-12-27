@@ -21,6 +21,8 @@ import { ownSaved } from '../tracking/saved-query.ts';
 import { calendarDay, dayOf, nearDay, whenText } from '../day.ts';
 import { viewNamed } from './orchestrate-filter.ts';
 import { WORK_LIST } from './orchestrate-work-model.ts';
+import { checkedWords } from './orchestrate-plans.ts';
+import { planRefresh, type PlanRefresh } from './plan-refresh.ts';
 import { itemUrl } from './work-views.ts';
 import { sprintFacts, type SprintFacts } from './sprint-page.ts';
 
@@ -86,6 +88,8 @@ export interface PlanPageModel {
   readonly edit: string;
   /** The reader may have it read again against what is true. */
   readonly refreshes?: true;
+  /** Someone had it read again: an agent reads it now, or its changes wait to be ticked. */
+  readonly refresh?: PlanRefresh;
   /** The list a title typed into Add work makes its item in. */
   readonly adds?: string;
   /** The reader may fill it: a draft they write, or a running plan of their own. */
@@ -193,9 +197,6 @@ async function sourceOf(ctx: AppContext, p: Principal, from: string | undefined)
   return { kind: 'query', href: `${WORK_LIST}&query=${encodeURIComponent(what)}` };
 }
 
-/** A plan checked within the hour reads as just now. */
-const JUST_MS = 3_600_000;
-
 /** When a plan's work was last read against what is true, and how much of it shipped since that day. */
 async function checkedOn(ctx: AppContext, planId: string, day: string | undefined, today: string): Promise<PlanPageModel['checked']> {
   if (!day) return undefined;
@@ -204,8 +205,7 @@ async function checkedOn(ctx: AppContext, planId: string, day: string | undefine
             (select count(*)::int from items x where x.plan_id = $1 and x.class = 'done' and x.state_since > coalesce((select max(e.at) from item_events e where e.item_id = $1 and e.type = 'changed' and e.data -> 'labels' ? 'checked'), $2::date)) as shipped`,
     [planId, day],
   );
-  const just = day === today && r?.at && Date.now() - new Date(r.at).getTime() < JUST_MS;
-  return { says: just ? 'just now' : nearDay(day, today), shipped: r?.shipped ?? 0 };
+  return { says: checkedWords(day, r?.at, today), shipped: r?.shipped ?? 0 };
 }
 
 /** The plan page's model, for an item of a plan kind. */
@@ -236,6 +236,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     buildersLimit(ctx.dbRead, p.orgId, item.scope),
   ]);
   const cadence = label(item.labels['cadence']);
+  const refresh = author && state !== 'closed' ? await planRefresh(ctx, p, item, sprint.rows.filter((r) => r.group !== 'shipped').map((r) => r.key)) : undefined;
   const goal = label(item.labels['goal']);
   const open = sprint.rows.filter((r) => r.group !== 'shipped');
   const hours = open.map((r) => needs.get(r.key));
@@ -270,7 +271,8 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     open: { now: open.length - waiting.length, waits: waiting.length - outside, outside },
     agent: { minutes: Math.round(hours.reduce<number>((t, h) => t + (h ?? 0), 0) * 60), unmeasured: hours.filter((h) => typeof h !== 'number').length },
     ...(likely ? { likely } : {}),
-    ...(author && state !== 'closed' ? { refreshes: true as const } : {}),
+    ...(author && state !== 'closed' && open.length ? { refreshes: true as const } : {}),
+    ...(refresh ? { refresh } : {}),
     moves,
     edit: `${itemUrl(space.slug, item.key)}?as=item`,
     ...(adds ? { adds: adds.address } : {}),

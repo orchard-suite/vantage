@@ -21,14 +21,16 @@ import { RUN_GONE_SQL } from '../tracking/wake-shape.ts';
 import { SPROUT_AGENT } from './agent.ts';
 
 /** How a conversation works its item: on a step's button, or to done, from Start or by its claim. */
-export type Works = 'step' | 'start';
+export type OnWorks = 'step' | 'start';
+/** Why a conversation keeps its item: it works it, or, on a plan, it reads the plan again (plan-refresh.ts). One that reads a plan is no run of it, so nothing here counts it. */
+export type Works = OnWorks | 'refresh';
 
 /** One conversation on an item now: whose it is, how it works the item, where it stands, and since when. */
 export interface OnItem {
   readonly id: string;
   readonly itemId: string;
   readonly userId: string;
-  readonly works: Works;
+  readonly works: OnWorks;
   readonly state: ConversationState;
   readonly since: string;
   /** When its last turn ended, once one has. */
@@ -46,7 +48,7 @@ export interface OnItem {
 export async function onItems(db: Db, orgId: string, itemIds: readonly string[]): Promise<Map<string, OnItem[]>> {
   const out = new Map<string, OnItem[]>();
   if (!itemIds.length) return out;
-  const rows = await db.query<{ id: string; item_id: string; user_id: string; works: Works; state: ConversationState; created_at: Date; ended_at: Date | null }>(
+  const rows = await db.query<{ id: string; item_id: string; user_id: string; works: OnWorks; state: ConversationState; created_at: Date; ended_at: Date | null }>(
     // A message the hub queued and no turn took yet is Sprout's to answer: it stands as at work.
     `select c.id, o.item_id, c.user_id, o.works, case when exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state = 'queued') then 'working' else c.state end as state, c.created_at, c.ended_at
        from (

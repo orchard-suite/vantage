@@ -20,6 +20,7 @@ import { useWrite } from '../lib/write.ts';
 import { Icon } from '../kit/icon.tsx';
 import { count, hours, typeWord } from './orchestrate-model.ts';
 import { Dot, Drop, item, Line, put, Toast, useRuns, type Oz } from './orchestrate-kit.tsx';
+import { readAgain, Refresh } from './orchestrate-refresh.tsx';
 import { runFix, StartAsk } from './start-ask.tsx';
 import { SprintReview } from './sprint-review.tsx';
 import { Waits } from './plan-waits.tsx';
@@ -55,6 +56,7 @@ export function PlanCentre(o: PlanProps) {
   return (
     <>
       <Head {...o} total={open.length} adding={adding} setAdding={setAdding} />
+      <Refresh m={m} run={o.run} busy={o.busy} />
       {adding || (empty && m.fills) ? <AddWork m={m} run={o.run} close={() => setAdding(false)} /> : null}
       {m.state === 'closed' ? (
         <div className="oz-review">
@@ -88,6 +90,11 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
         {m.fills ? (
           <button type="button" className="btn" aria-expanded={adding} onClick={() => setAdding(!adding)}>
             Add work
+          </button>
+        ) : null}
+        {m.refreshes ? (
+          <button type="button" className="btn" title="An agent reads every item and its code, and says what to change" disabled={busy !== undefined || m.refresh?.state === 'reading'} onClick={() => void run('Starting to read', async () => void (await readAgain(m.key)))}>
+            Refresh
           </button>
         ) : null}
         {m.state === 'draft' && may('run') ? (
@@ -485,6 +492,7 @@ function Rows({ m, run, busy, limit }: PlanProps) {
         <span className="t">
           <a href={r.url}>{r.title}</a>
           {r.carried ? <span className="j">{r.carried}</span> : null}
+          {r.holds ? <span className="j">Holds {r.holds.length > 1 ? `${r.holds.slice(0, -1).join(', ')} and ${r.holds.at(-1)}` : r.holds[0]} too: one fix for {r.holds.length === 1 ? 'both' : 'all'}</span> : null}
         </span>
         {note(r)}
         <span className="m el">{typeWord(r.type)}</span>

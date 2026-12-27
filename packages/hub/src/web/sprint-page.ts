@@ -52,6 +52,8 @@ export interface SprintRow extends PlanRow {
   readonly carried?: string;
   /** The same, as a count. */
   readonly carries?: number;
+  /** The work merged into it, by key: one fix does them all. */
+  readonly holds?: readonly string[];
   /** Minutes its builder has been at it. */
   readonly spent?: number;
 }
@@ -137,9 +139,10 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   // Needs you is the reader's own move, by the one fold that says who moves next: the same the Inbox and Orchestrate read.
   const mine = state === 'closed' ? undefined : await deskOf(ctx, p, (s) => s);
   const yours = new Map((mine?.desk.rows ?? []).flatMap((r) => (isAsk(r.lane) && ITEM_FORMS.has(r.form) ? [[r.key, r] as const] : [])));
-  const [extra, asks] = await Promise.all([ctx.dbRead.query<{ id: string; key: string; questions: Question[]; claimed: string | null; epic: string | null; since: Date; word: string | null }>(
+  const [extra, asks] = await Promise.all([ctx.dbRead.query<{ id: string; key: string; questions: Question[]; claimed: string | null; epic: string | null; since: Date; word: string | null; holds: string[] | null }>(
     `select i.id, i.key, i.questions, (select e.title from items e where e.id = i.parent_id) as epic, i.state_since as since,
             (select s ->> 'text' from jsonb_array_elements(k.definition -> 'states') s where s ->> 'id' = i.state) as word,
+            (select array_agg(d.key order by d.key) from item_links l join items d on d.id = l.item_id where l.target = i.id and l.rel = 'duplicates') as holds,
             (select max(e.at)::text from item_events e where e.type = 'claimed' and e.item_id = i.id) as claimed
        from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.key = any($2::text[])`,
     [p.orgId, keys],
@@ -156,7 +159,7 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   const rows: SprintRow[] = [];
   for (const s of src) {
     const x = by.get(s.row.key);
-    const r: PlanRow & Pick<SprintRow, 'tee' | 'epic' | 'carried' | 'carries'> = { ...s.row, ...(s.size ? { tee: s.size } : {}), ...(x?.epic ? { epic: x.epic } : {}), ...carriedOf(s.row.key) };
+    const r: PlanRow & Pick<SprintRow, 'tee' | 'epic' | 'carried' | 'carries' | 'holds'> = { ...s.row, ...(s.size ? { tee: s.size } : {}), ...(x?.epic ? { epic: x.epic } : {}), ...(x?.holds ? { holds: x.holds } : {}), ...carriedOf(s.row.key) };
     const own = (NOT_BUILDERS as readonly string[]).includes(s.root ?? '');
     const waits = (r.waits ?? []).map((w) => w.name);
     const asked = asks.get(r.key) ?? [];

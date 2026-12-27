@@ -30,6 +30,7 @@ import { builtOn } from '../tracking/built-on.ts';
 import { climb, climbReach } from '../tracking/climb.ts';
 import { rewordFirst } from '../writing/prove-judge.ts';
 import { itemRepository } from './run-repository.ts';
+import { aboutPlan } from './plan-refresh.ts';
 
 /** The hub's own message that starts Sprout's first turn on a step: the person wrote nothing. */
 export const STEP_OPENED = "The person pressed the step's button.";
@@ -163,6 +164,7 @@ export interface Opening {
 
 /** What a conversation opened from this thing starts with, with its item. */
 export async function openingOf(ctx: AppContext, p: Principal, ref: AboutRef): Promise<Opening> {
+  if ('item' in ref && ref.refresh) return aboutPlan(ctx, p, ref.item);
   return 'item' in ref ? aboutItem(ctx, p, ref.item, ref.step === true, ref.start === true) : { about: await aboutRun(ctx, p, ref.run) };
 }
 
