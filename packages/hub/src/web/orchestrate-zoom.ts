@@ -18,6 +18,7 @@ import { findItem } from '../tracking/access.ts';
 import { QUIET_PROGRAM_DAYS } from '../tracking/map-gaps.ts';
 import { mapPlaces, type MapMode } from '../tracking/scope-map.ts';
 import { scheduleOf, type SchedulePlace } from '../tracking/schedule.ts';
+import { outlineOf } from '../tracking/schedule-outline.ts';
 import { buildersStanding } from '../tracking/fuse.ts';
 import { goalsOf, itemsById, ownGos, placeFacts, type ShelfRow, type ZoomSprint } from '../tracking/zoom-read.ts';
 import { trayFactsOf, type TrayFacts } from '../program/facts.ts';
@@ -31,7 +32,7 @@ import { isMine, spaceName } from './library.ts';
 import { dayOf } from '../day.ts';
 import { planChoices } from '../tracking/plans.ts';
 import { barAt, plansOf, SHARED_ACTS, type BulkBar, type FilterBar } from './work-bulk.ts';
-import { LENSES, type Lens, type OrchestrateWork } from './orchestrate-work-model.ts';
+import { LENSES, type Lens, type OrchestrateWork, type WorkRow } from './orchestrate-work-model.ts';
 import { readsYours, workOf } from './orchestrate-work.ts';
 import { factsOf } from '../widgets/applies.ts';
 import { readPrefs } from '../prefs/repo.ts';
@@ -269,7 +270,7 @@ async function sprintPage(ctx: AppContext, p: Principal, key: string): Promise<P
 }
 
 /** The board of some places: the schedule, the gos that carry its work, the trays of the place in view, and the sprint in view. */
-async function boardIn(ctx: AppContext, p: Principal, person: boolean, places: readonly SchedulePlace[], view: { readonly lane?: string; readonly sprint?: string }): Promise<OrchestrateBoard> {
+async function boardIn(ctx: AppContext, p: Principal, person: boolean, places: readonly SchedulePlace[], view: { readonly zoom: Zoom; readonly lane?: string; readonly sprint?: string }): Promise<OrchestrateBoard> {
   const programs = programsIn(places);
   const [schedule, trays, plan, bands] = await Promise.all([
     scheduleOf(ctx, p, places, { person }),
@@ -279,7 +280,9 @@ async function boardIn(ctx: AppContext, p: Principal, person: boolean, places: r
   ]);
   const started = schedule.programs.flatMap((x) => [...x.streams.map((st) => st.key), ...Object.values(x.cards).filter((c) => c.live || c.class === 'in-progress').map((c) => c.key)]);
   const gos = await ownGos(ctx, p, [...new Set(started)].slice(0, 500));
-  return { schedule, gos, trays, bands, ...(plan ? { plan } : {}) };
+  // Every program but the one in view comes as an outline: its cards come with its zoom (VAN-3180). A sprint may run across programs, so its zoom keeps them all.
+  const outline = view.zoom === 'all' || (view.zoom !== 'sprint' && view.lane !== undefined);
+  return { schedule: outline ? outlineOf(schedule, view.lane) : schedule, gos, trays, bands, ...(plan ? { plan } : {}) };
 }
 
 /** Where an address zooms: a place by its id, or an item by its key, with every level above it. */
@@ -325,6 +328,20 @@ export async function orchestrateBoard(ctx: AppContext, p: Principal, slug: stri
   return boardIn(ctx, p, person, places, await viewOf(ctx, p, places, ask.at?.trim()));
 }
 
+/** One program's open rows, which the page at the all zoom counts by tile and loads when the program opens. */
+export type PlaceWork = Pick<OrchestrateWork, 'rows' | 'under' | 'kinds'>;
+
+/** The open rows of one place of a zoom, for the page that drew it as counts. */
+export async function orchestratePlaceWork(ctx: AppContext, p: Principal, slug: string, mode: MapMode, ask: Pick<ZoomAsk, 'at' | 'query'>): Promise<PlaceWork> {
+  const at = ask.at?.trim();
+  if (!at) throw new HttpError(400, "a place's work names the place: at=<a program's id>");
+  const { person, places } = await mapPlaces(ctx, p, slug, mode);
+  const { lane } = await viewOf(ctx, p, places, at);
+  const query = ask.query?.trim();
+  const work = await workOf(ctx, p, places, { person, ...(query ? { query } : {}), outline: { keep: (r) => r.lane === lane, sprints: Promise.resolve(new Set()) } });
+  return { rows: work.rows.filter((r) => r.lane === lane), ...(work.under ? { under: work.under } : {}), kinds: work.kinds };
+}
+
 const oneOf = <T extends string>(of: readonly T[], v: string | undefined): T | undefined => of.find((x) => x === v);
 
 /** The page model of one zoom of Orchestrate, for a person's own (`slug` their space) or a space's. */
@@ -342,9 +359,14 @@ export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: strin
   const programs = programsIn(places);
   const query = ask.query?.trim();
   const inline = asked !== undefined || look === 'builders' || look === 'timeline' || (look === 'epics' && (view.zoom === 'sprint' || view.zoom === 'item'));
+  const placed = placeFacts(ctx, p, places);
+  // Past the reader's own work, the page sends the rows of the place in view and counts the rest by tile: a program's rows load when it opens.
+  const shown = (r: WorkRow): boolean => (view.lane !== undefined && r.lane === view.lane) || r.epic === view.epic?.key || (view.sprint !== undefined && r.plan === view.sprint) || r.key === view.item?.key;
+  const named = steeringOf(ctx.dbRead, p.orgId).then((st) => new Set([...st.values()].flatMap((s) => s.lineup)));
+  const outline = yours ? {} : { outline: { keep: shown, sprints: placed.then((f) => new Set(f.sprints.filter((s) => s.state !== 'closed').map((s) => s.key))), lined: named } };
   const [work, facts, house, goals, steering, tree, scopes, pf, plans, own, board] = await Promise.all([
-    workOf(ctx, p, places, { person, ...(yours ? { yours } : {}), ...(query ? { query } : {}) }),
-    placeFacts(ctx, p, places),
+    workOf(ctx, p, places, { person, ...(yours ? { yours } : {}), ...(query ? { query } : {}), ...outline }),
+    placed,
     buildersStanding(ctx.dbRead, p.orgId, null),
     goalsOf(ctx, p, places),
     steeringOf(ctx.dbRead, p.orgId),

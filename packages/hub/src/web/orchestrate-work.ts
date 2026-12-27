@@ -28,7 +28,7 @@ import { isMine } from './library.ts';
 import { dayOf } from '../day.ts';
 import { itemHref } from './item-href.ts';
 import { bulkBar } from './work-bulk.ts';
-import { REVIEW, type OrchestrateWork, type WorkEpic, type WorkRow } from './orchestrate-work-model.ts';
+import { REVIEW, tileOf, whenId, type OrchestrateWork, type WorkEpic, type WorkRow, type WorkSum } from './orchestrate-work-model.ts';
 
 /** The keys a query keeps of the places' items, or the words of what is wrong with it. */
 async function foundBy(ctx: AppContext, p: Principal, spaces: readonly string[], query: string): Promise<{ readonly keys?: ReadonlySet<string>; readonly error?: string }> {
@@ -76,6 +76,8 @@ export interface WorkAsk {
   /** Only what the reader owns, holds, or is asked: a person who leads no program and has no agent. */
   readonly yours?: boolean;
   readonly query?: string;
+  /** Send rows only for what waits on the reader and what `keep` keeps, and count the rest by tile: the all zoom, and a zoom that draws one place. `sprints` are the open sprints By when names. */
+  readonly outline?: { readonly keep: (r: WorkRow) => boolean; readonly sprints: Promise<ReadonlySet<string>>; /** Items a lineup names, by id: their rows come along, so the lineup can name them. */ readonly lined?: Promise<ReadonlySet<string>> };
 }
 
 /** The place a thing falls in, by id. */
@@ -126,6 +128,33 @@ export async function openWork(ctx: AppContext, p: Principal, workspaces: readon
 }
 
 const spacesIn = (places: readonly SchedulePlace[]): string[] => [...new Set(places.flatMap((x) => x.workspaces))].sort();
+
+/** The rows an outline sends, the rest counted by tile, and every wait of one epic's open parts on another's. */
+async function outlineOf(rows: readonly WorkRow[], o: NonNullable<WorkAsk['outline']>, epicIn: (key: string) => string | undefined, leaves: Leaves['leaves']): Promise<{ rows: WorkRow[]; sums: WorkSum[]; links: [string, string][] }> {
+  const [open, ids] = await Promise.all([o.sprints, o.lined]);
+  const lined = new Set(ids ? leaves.filter((l) => ids.has(l.i.id)).map((l) => l.i.key) : []);
+  const sent: WorkRow[] = [];
+  const sums = new Map<string, { tile: string; lane: string; n: Record<string, number>; snags: number }>();
+  const links = new Map<string, [string, string]>();
+  for (const r of rows) {
+    for (const w of r.epic ? (r.waits ?? []) : []) {
+      const to = epicIn(w);
+      if (to && to !== r.epic) links.set(`${r.epic} ${to}`, [r.epic!, to]);
+    }
+    if (r.state === 'you' || r.off || !r.lane || lined.has(r.key) || o.keep(r)) {
+      sent.push(r);
+      continue;
+    }
+    const tile = tileOf(r);
+    const at = `${whenId(r, (k) => open.has(k))} ${r.state}`;
+    // An epic that spans programs is a tile in each.
+    const id = `${r.lane}\n${tile}`;
+    const sum = sums.get(id) ?? sums.set(id, { tile, lane: r.lane, n: {}, snags: 0 }).get(id)!;
+    sum.n[at] = (sum.n[at] ?? 0) + 1;
+    sum.snags += r.snags ?? 0;
+  }
+  return { rows: sent, sums: [...sums.values()].map(({ snags, ...s }) => (snags ? { ...s, snags } : s)), links: [...links.values()] };
+}
 
 /** The rows, the epics, and the one count of what waits on the reader. */
 export async function workOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], ask: WorkAsk): Promise<OrchestrateWork> {
@@ -207,11 +236,14 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     return { key: i.key, name: i.short ?? i.title, title: i.title, href: itemHref(i.workspace, i.key), lane, ...(age === undefined ? {} : { age }), ...(n ? { snags: n } : {}) };
   });
   const kept = found?.keys ? all.filter((r) => found.keys!.has(r.key)) : all;
-  const named = new Set([...kept.filter((r) => !r.off).map((r) => r.key), ...tops.keys()]);
-  const under = Object.fromEntries(kept.flatMap((r) => r.waits ?? []).flatMap((k) => (named.has(k) || !epicOf.has(k) ? [] : [[k, epicOf.get(k)!]])));
-  const used = new Set(kept.flatMap((r) => r.kind ?? []));
+  const outline = ask.outline ? await outlineOf(kept, ask.outline, (k) => (tops.has(k) ? k : epicOf.get(k)), leaves) : undefined;
+  const sent = outline?.rows ?? kept;
+  const named = new Set([...sent.filter((r) => !r.off).map((r) => r.key), ...tops.keys()]);
+  const under = Object.fromEntries(sent.flatMap((r) => r.waits ?? []).flatMap((k) => (named.has(k) || !epicOf.has(k) ? [] : [[k, epicOf.get(k)!]])));
+  const used = new Set(sent.flatMap((r) => r.kind ?? []));
   return {
-    rows: kept,
+    rows: sent,
+    ...(outline ? { sums: outline.sums, links: outline.links } : {}),
     epics,
     ...(Object.keys(under).length ? { under } : {}),
     kinds: Object.fromEntries(kinds.filter((k) => used.has(k.address)).map((k) => { const { states, labels, numeric } = bulkBar(k); return [k.address, { states, labels, numeric }]; })),

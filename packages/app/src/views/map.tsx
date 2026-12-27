@@ -20,17 +20,18 @@ import { useHere } from '../lib/router.ts';
 import { SheetContext, type SheetAsk } from './orchestrate-acts.tsx';
 import { AllLine, LaneLine, SprintLine, ZoomAll, ZoomEpic, ZoomItem, ZoomProgram, ZoomSprint } from './orchestrate-board.tsx';
 import { useKeep, WorkControls } from './orchestrate-controls.tsx';
-import { fieldOf, groupIn, inPlace, isPart, pickOf, regionsOf, rowsIn, type Cell, type Place } from './orchestrate-field.ts';
-import { headAt, useBoard } from './orchestrate-head.ts';
+import { tileOf } from '../../../hub/src/web/orchestrate-work-model.ts';
+import { fieldOf, groupIn, inPlace, isPart, pickOf, regionsOf, rowsIn, sumsIn, type Cell, type Place, type Tile } from './orchestrate-field.ts';
+import { headAt, useBoard, usePlaceWork } from './orchestrate-head.ts';
 import { Key } from './orchestrate-lines.tsx';
-import { WorkList } from './orchestrate-list.tsx';
+import { PLACE, WorkList } from './orchestrate-list.tsx';
 import { BuildersDay, BuildersLook, TimelineLook } from './orchestrate-looks.tsx';
 import { WorkMap } from './orchestrate-map.tsx';
 import { boardOf, headline, hrefTo, loopCounts, sentenceOf, type Board } from './orchestrate-model.ts';
 import { LineupPanel, PicksPanel } from './orchestrate-panel.tsx';
 import { Sheet } from './orchestrate-sheet.tsx';
 import { Tray } from './orchestrate-tray.tsx';
-import { useVisit } from './orchestrate-visit.ts';
+import { useVisit, visit, type Visit } from './orchestrate-visit.ts';
 
 const LOOK_WORD = { epics: 'Epics', builders: 'Builders', timeline: 'Timeline', list: 'List' } as const;
 const STOP_WORD = { takein: 'Take in', shape: 'Shape', lineup: 'Line up', plan: 'Plan', run: 'Run', prove: 'Prove', review: 'Review', shelf: 'Shelf' } as const;
@@ -134,12 +135,24 @@ function usePicksWin(m: OrchestratePage, picks: ReadonlySet<string>): boolean {
   return picks.size > 0 && (!m.stopped || picks !== opened.current.picks);
 }
 
+/** The places whose rows the visit wants: each opened in the List, and each a picked tile waits on. */
+function wantedPlaces(v: Visit): string[] {
+  return [...new Set([...Object.keys(v.full).flatMap((k) => (k.startsWith(PLACE) ? [k.slice(PLACE.length)] : [])), ...Object.values(v.wants).flat()])].sort();
+}
+
 export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
-  const f = useMemo(() => fieldOf(view.zoom), [view.zoom]);
+  const v = useVisit();
+  const wanted = useMemo(() => wantedPlaces(v), [v]);
+  const places = usePlaceWork(view.zoom, wanted);
+  const f = useMemo(() => fieldOf(view.zoom, places.loaded), [view.zoom, places.loaded]);
   const here = useHere();
   const m = useMemo(() => headAt(view.zoom, f, here), [view.zoom, f, here]);
   const { prefs } = useFrame().shell;
-  const v = useVisit();
+  // A tile picked before its rows came is picked once they do.
+  useEffect(() => {
+    const came = Object.entries(v.wants).filter(([, lanes]) => lanes.every((l) => places.loaded.has(l)));
+    if (came.length) visit.took(Object.fromEntries(came.map(([tile]) => [tile, f.rows.filter((r) => !r.off && tileOf(r) === tile).map((r) => r.key)])));
+  }, [v.wants, places.loaded, f]);
   const keep = useKeep();
   const [ask, open] = useState<SheetAsk | null>(null);
   // A new zoom, look, or stop puts the panel back.
@@ -149,24 +162,32 @@ export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
   const place: Place = useMemo(() => ({ zoom: m.zoom, ...(m.at ? { at: m.at } : {}), ...(m.lane ? { lane: m.lane } : {}) }), [m.zoom, m.at, m.lane]);
   const deep = m.zoom === 'sprint' || m.zoom === 'item';
   const look = m.look === 'list' ? 'list' : m.look === 'epics' && !deep ? 'map' : undefined;
-  const { board, error } = useBoard(m, look !== 'list');
+  const { board, error } = useBoard(m, look !== 'list', m.zoom === 'all' ? undefined : m.at);
   const b = useMemo(() => (board ? boardOf({ ...m, ...board }) : undefined), [m, board]);
+  // A sheet on a card, an epic, or a sprint the board drew only as an outline reads the board of its place.
+  const asked = useBoard(m, !!ask && !!board, ask?.key, board).board;
+  const sb = useMemo(() => (asked ? (asked === board ? b : boardOf({ ...m, ...asked })) : undefined), [m, asked, board, b]);
 
   const by = groupIn(place, look === 'list' ? (v.group.list ?? prefs['orchestrate.list']) : (v.group.map ?? prefs['orchestrate.map']));
   const rows = useMemo(() => (look ? rowsIn(f, place, v, look) : []), [f, place, v, look]);
-  const regions = useMemo(() => (look === 'map' ? regionsOf(f, place, rows, by) : []), [f, place, rows, by, look]);
+  const regions = useMemo(() => (look === 'map' ? regionsOf(f, place, rows, by, sumsIn(f, place, v.hidden)) : []), [f, place, rows, by, look, v.hidden]);
   const zoomTo = (at: string): string => hrefTo(m, { at });
-  const tileHref = (c: Cell): string => (isPart(c) ? (c.row.off ? c.row.href : zoomTo(c.key)) : !c.loose ? zoomTo(c.key) : c.rows[0]?.lane && m.at !== c.rows[0].lane ? zoomTo(c.rows[0].lane) : hrefTo(m, { ...(m.at ? { at: m.at } : {}), look: 'list' }));
+  const laneOf = (c: Tile): string | undefined => c.rows[0]?.lane ?? c.counted?.[0];
+  const tileHref = (c: Cell): string => {
+    if (isPart(c)) return c.row.off ? c.row.href : zoomTo(c.key);
+    const lane = laneOf(c);
+    return !c.loose ? zoomTo(c.key) : lane && m.at !== lane ? zoomTo(lane) : hrefTo(m, { ...(m.at ? { at: m.at } : {}), look: 'list' });
+  };
 
   const picksWin = usePicksWin(m, v.picks);
   const picked = !!look && picksWin && pickOf(f, v.picks).rows.length > 0;
   const tray = !yours && (m.stopped || !look);
-  const none = m.zoom === 'all' && !m.work.filter && !m.work.rows.length;
+  const none = m.zoom === 'all' && !m.work.filter && !m.work.rows.length && !m.work.sums?.length;
   const inView = useMemo(() => m.work.rows.filter(inPlace(place)), [m.work.rows, place]);
   const say = deep && b ? sentenceOf(b) : headline(m, inView);
 
-  const side = ask && b ? <Sheet b={b} /> : picked ? <PicksPanel m={m} f={f} picks={v.picks} /> : tray ? b ? <Tray b={b} /> : null : yours ? null : <LineupPanel m={m} f={f} />;
-  const sheet = ask && b;
+  const side = ask && sb ? <Sheet b={sb} /> : picked ? <PicksPanel m={m} f={f} picks={v.picks} /> : tray ? b ? <Tray b={b} /> : null : yours ? null : <LineupPanel m={m} f={f} />;
+  const sheet = ask && sb;
   return (
     <SheetContext.Provider value={{ ask, open }}>
       <div className={`oz${yours ? ' few' : ''}`}>
@@ -212,7 +233,7 @@ export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
               <div className="om-main">
                 {look ? <WorkControls m={m} f={f} p={place} look={look} by={by} v={v} /> : null}
                 {look === 'map' ? <WorkMap f={f} regions={regions} by={by} lens={m.lens} deep={m.zoom === 'epic'} picks={v.picks} zoomTo={zoomTo} tileHref={tileHref} /> : null}
-                {look === 'list' ? <WorkList f={f} p={place} rows={rows} by={by} lens={m.lens} v={v} yours={yours} zoomTo={zoomTo} /> : <BoardOf m={m} b={b} error={error} />}
+                {look === 'list' ? <WorkList f={f} p={place} rows={rows} by={by} lens={m.lens} v={v} yours={yours} zoomTo={zoomTo} loading={places.loading} /> : <BoardOf m={m} b={b} error={error} />}
               </div>
               {side ? (
                 <aside className={sheet || (tray && !picked) ? `oz-tray${sheet || m.stopped ? ' first' : ''}` : `om-tray${picked ? '' : ' idle'}`} aria-label={sheet ? 'Move sheet' : picked ? 'What starting them would do' : tray ? STOP_WORD[m.stop] : 'Lineup'}>

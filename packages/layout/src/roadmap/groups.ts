@@ -10,8 +10,9 @@
  * counts as finished; a schedule holds only open work, so it is never
  * counted here.
  */
+import { TRACK_MARKS } from '../style.ts';
 import { runOf, standingOf, workLeft, type Standing } from './initiatives.ts';
-import { startingWords, type ScheduleCard, type ScheduleData, type ScheduleProgram, type ScheduleStream, type Starting } from './schedule.ts';
+import { startingWords, type TrackMark, type ScheduleCard, type ScheduleData, type ScheduleProgram, type ScheduleStream, type Starting } from './schedule.ts';
 
 export { manned, minutesText, startingWords } from './schedule.ts';
 export { waitsOutside, waitedBy, type Crossing } from './initiatives.ts';
@@ -83,12 +84,24 @@ export interface EpicStand {
   readonly likely: number;
 }
 
-/** Where an epic stands: the reader's move if any part needs them, building if any part builds, waiting when every open part waits, else ready. */
+/** Where an epic stands: the reader's move if any part needs them, building if any part builds, waiting when every open part waits, else ready. An outline says it from parts it left out. */
 export function epicStand(d: ScheduleData, p: ScheduleProgram, s: ScheduleStream, yours = yourKeys(d)): EpicStand {
   const run = runOf(p, s.key);
+  const o = s.stand;
+  if (o) return { stream: s, program: p, run, group: o.group, standing: o.standing, counts: { ...o.counts, shipped: s.shipped }, unread: Math.max(0, o.open - run.length), likely: o.likely };
   const counts = countOf(run.map((c) => cardGroup(c, yours)), s.shipped);
   const group: Group = !run.length && !s.open ? 'shipped' : counts.you ? 'you' : counts.building || s.held ? 'building' : run.length && !counts.ready ? 'waiting' : 'ready';
   return { stream: s, program: p, run, group, standing: standingOf(run, s), counts, unread: Math.max(0, s.open - run.length), likely: workLeft(run).likely };
+}
+
+/** The marks on an epic's track: one per open part, colored where it stands apart: at work, waiting, the reader's, paused, or next in an epic that builds; a part the schedule did not draw stands apart in none. An outline carries them. */
+export function marksOf(e: EpicStand, yours: ReadonlySet<string>): readonly TrackMark[] {
+  if (e.stream.stand) return e.stream.stand.marks;
+  const drawn = e.run.map((c): TrackMark => {
+    const g = cardGroup(c, yours);
+    return g === 'building' ? 'at' : g === 'waiting' ? 'wt' : g === 'you' ? 'yo' : c.class === 'in-progress' ? 'pz' : e.group === 'building' ? 'nx' : '';
+  });
+  return [...drawn, ...Array.from({ length: e.unread }, () => '' as const)].slice(0, TRACK_MARKS);
 }
 
 /** Every epic of a schedule, program by program. */
@@ -105,6 +118,8 @@ export function looseOf(p: ScheduleProgram): number {
 
 /** The open parts planned in a sprint, by group. */
 export function sprintCounts(d: ScheduleData, plan: string, shipped?: number): Counts {
+  const counted = d.outline ? (d.sprints?.[plan] ?? NO_COUNTS) : undefined;
+  if (counted) return shipped === undefined ? counted : { ...counted, shipped };
   const yours = yourKeys(d);
   return countOf(
     d.programs.flatMap((p) => Object.values(p.cards).filter((c) => c.plan === plan)).map((c) => cardGroup(c, yours)),

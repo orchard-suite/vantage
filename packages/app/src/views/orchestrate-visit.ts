@@ -16,6 +16,8 @@ export interface Visit {
   /** The List's groups opened past their first rows, and how far; a reload folds them again. */
   readonly full: Readonly<Record<string, Opened>>;
   readonly group: { readonly map?: WorkGroup; readonly list?: WorkGroup };
+  /** Tiles picked whose rows are on the way, each with the places they load with: picked once they come. */
+  readonly wants: Readonly<Record<string, readonly string[]>>;
 }
 
 /** How far a group is open: a screen of rows, or all of them. */
@@ -23,12 +25,12 @@ export type Opened = 'some' | 'all';
 
 const KEY = 'orchestrate.visit';
 const NONE: ReadonlySet<string> = new Set();
-const FRESH: Visit = { hidden: NONE, picks: NONE, only: false, full: {}, group: {} };
+const FRESH: Visit = { hidden: NONE, picks: NONE, only: false, full: {}, group: {}, wants: {} };
 
 function read(): Visit {
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { hidden?: string[]; picks?: string[]; only?: boolean; group?: Visit['group'] } | null;
-    return v ? { hidden: new Set(v.hidden), picks: new Set(v.picks), only: v.only === true, full: {}, group: v.group ?? {} } : FRESH;
+    return v ? { hidden: new Set(v.hidden), picks: new Set(v.picks), only: v.only === true, full: {}, group: v.group ?? {}, wants: {} } : FRESH;
   } catch {
     return FRESH;
   }
@@ -79,6 +81,22 @@ export const visit = {
   open(id: string): void {
     const v = current();
     set({ ...v, full: { ...v.full, [id]: v.full[id] ? 'all' : 'some' } });
+  },
+  /** Opens a fold of the List, or closes it. */
+  toggle(id: string): void {
+    const { [id]: was, ...rest } = current().full;
+    set({ ...current(), full: was ? rest : { ...rest, [id]: 'some' } });
+  },
+  /** Picks a tile whose rows load with its place, once they come. */
+  want(tile: string, lanes: readonly string[]): void {
+    const v = current();
+    set({ ...v, wants: { ...v.wants, [tile]: lanes } });
+  },
+  /** Picks the wanted tiles whose rows came, by their keys. */
+  took(tiles: Readonly<Record<string, readonly string[]>>): void {
+    const v = current();
+    const wants = Object.fromEntries(Object.entries(v.wants).filter(([t]) => !tiles[t]));
+    set({ ...v, wants, picks: new Set([...v.picks, ...Object.values(tiles).flat()]) });
   },
   group(look: 'map' | 'list', by: WorkGroup): void {
     const v = current();

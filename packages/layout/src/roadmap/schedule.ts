@@ -205,6 +205,28 @@ export interface ScheduleStream {
   readonly held?: true;
   /** The initiative itself was started. */
   readonly started?: true;
+  /** Where it stands from every open part, in an answer that leaves its parts out (an outline, ScheduleData.outline). */
+  readonly stand?: StreamStand;
+}
+
+/** The marks of an initiative's track: at work, waiting, the reader's, paused, next in one that builds, or a part that stands apart in none. */
+export type TrackMark = 'at' | 'nx' | 'pz' | 'wt' | 'yo' | '';
+
+/** An initiative as an outline carries it: what its parts would say, worked out where they were read. */
+export interface StreamStand {
+  readonly group: 'you' | 'building' | 'ready' | 'waiting' | 'shipped';
+  readonly standing: { readonly word: 'Moving' | 'Paused' | 'Blocked' | 'Not started'; readonly tone: 'ok' | 'warn' | 'bad' | 'quiet' };
+  /** Its open parts by group. */
+  readonly counts: { readonly you: number; readonly building: number; readonly ready: number; readonly waiting: number };
+  /** Its open parts, the ones the schedule drew and the rest. */
+  readonly open: number;
+  readonly likely: number;
+  /** A mark per open part, in the order they run, as many as a track draws. */
+  readonly marks: readonly TrackMark[];
+  /** The sprints its parts are planned in, by key. */
+  readonly plans: readonly string[];
+  /** What its parts wait on outside it, each once, with the program that holds it where one does. */
+  readonly waits: readonly { readonly key: string; readonly title: string; readonly url?: string; readonly program?: string }[];
 }
 
 /** One program, or a space that serves none. */
@@ -240,6 +262,8 @@ export interface ScheduleProgram {
   readonly more: number;
   /** Whether the reader may steer it: place, move an item, and hand a line out. */
   readonly steer: boolean;
+  /** In an outline, its open items by group, counted from every card. */
+  readonly counts?: StreamStand['counts'];
 }
 
 /** What the reader does on one gate. */
@@ -264,6 +288,15 @@ export interface ScheduleData {
   readonly moves: readonly ScheduleMove[];
   /** How each size's time was measured, in one line. */
   readonly times: string;
+  /**
+   * The schedule of every program at once, as an outline: each program
+   * keeps only the cards a builder holds or the reader is asked about, and
+   * each initiative, each program, and each sprint carries what the rest
+   * would say (`stand`, `counts`, `sprints`).
+   */
+  readonly outline?: true;
+  /** In an outline, the open parts of each sprint by group, by its key. */
+  readonly sprints?: Readonly<Record<string, StreamStand['counts']>>;
 }
 
 /** Minutes as a person reads them: 45 m, 2 h 05 m. */

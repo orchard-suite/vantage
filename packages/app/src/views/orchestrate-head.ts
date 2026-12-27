@@ -6,10 +6,11 @@
  * follows and says the same. The board, which the epic lines under the map
  * need, is read apart (VAN-3180).
  */
-import { useQuery } from '@tanstack/react-query';
+import { useRef } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { LENSES } from '../../../hub/src/web/orchestrate-work-model.ts';
 import type { FilterBar } from '../../../hub/src/web/work-bulk.ts';
-import type { OrchestrateBoard, OrchestrateHead, OrchestratePage } from '../../../hub/src/web/orchestrate-zoom.ts';
+import type { OrchestrateBoard, OrchestrateHead, OrchestratePage, PlaceWork } from '../../../hub/src/web/orchestrate-zoom.ts';
 import { get } from '../lib/api.ts';
 import { BOARDS } from '../lib/started.ts';
 import { placeAt, type Field } from './orchestrate-field.ts';
@@ -58,8 +59,15 @@ export function headAt(z: OrchestratePage, f: Field, href: string): OrchestrateP
   return { ...head, crumbs: path.map((c, i) => (i === path.length - 1 ? { label: c.label } : { label: c.label, href: hrefTo(head, c.at ? { at: c.at } : {}) })) };
 }
 
-/** Where one board sits in the cache. */
-const boardKey = (space: string, mode: string): readonly [...typeof BOARDS, string, string] => [...BOARDS, space, mode];
+/** Where one board sits in the cache: the board of all programs, or of the place a key names. */
+const boardKey = (space: string, mode: string, at: string): readonly [...typeof BOARDS, string, string, string] => [...BOARDS, space, mode, at];
+
+/** Whether a board draws a key's whole program: a board of every program draws the all zoom, and an outline (VAN-3180) only the program it kept whole. */
+export function covers(b: OrchestrateBoard, key: string | undefined): boolean {
+  if (!b.schedule.outline || key === undefined) return true;
+  const p = b.schedule.programs.find((x) => x.id === key || x.cards[key] || x.streams.some((s) => s.key === key));
+  return p !== undefined && p.counts === undefined;
+}
 
 export interface BoardRead {
   readonly board?: OrchestrateBoard;
@@ -67,15 +75,44 @@ export interface BoardRead {
   readonly error?: string;
 }
 
-/** The board of a page that opened without it, read once it is wanted. */
-export function useBoard(z: OrchestratePage, wanted: boolean): BoardRead {
+/** The board that draws a key's place (none for the all zoom), read once it is wanted unless the page's own board or the one at hand draws it. */
+export function useBoard(z: OrchestratePage, wanted: boolean, at: string | undefined, near?: OrchestrateBoard): BoardRead {
+  const held = [z.board, near].find((b) => b && covers(b, at));
   const q = useQuery({
-    queryKey: boardKey(z.space, z.mode),
-    queryFn: ({ signal }) => get<OrchestrateBoard>(`/api/v1/orchestrate/board?${new URLSearchParams({ space: z.space, mode: z.mode }).toString()}`, signal),
-    enabled: wanted && !z.board,
+    queryKey: boardKey(z.space, z.mode, at ?? ''),
+    queryFn: ({ signal }) => get<OrchestrateBoard>(`/api/v1/orchestrate/board?${new URLSearchParams({ space: z.space, mode: z.mode, ...(at ? { at } : {}) }).toString()}`, signal),
+    enabled: wanted && !held,
     staleTime: 30_000,
     retry: false,
   });
-  const board = z.board ?? q.data;
+  const board = held ?? q.data;
   return { ...(board ? { board } : {}), ...(!board && q.error ? { error: q.error.message } : {}) };
+}
+
+/** The places whose rows were read since the page opened, and the ones still on the way. */
+export interface PlacesRead {
+  readonly loaded: ReadonlyMap<string, PlaceWork>;
+  readonly loading: ReadonlySet<string>;
+}
+
+/** The rows of each place the page drew as counts and a person opened (VAN-3180): read once a place opens, and again with the page. */
+export function usePlaceWork(z: OrchestratePage, lanes: readonly string[]): PlacesRead {
+  const query = z.work.filter?.query ?? '';
+  const qs = useQueries({
+    queries: (z.work.sums ? lanes : []).map((at) => ({
+      // Under the page's own key, so a reload of the page reads them again.
+      queryKey: ['page', 'place', z.space, z.mode, query, at],
+      queryFn: ({ signal }: { signal: AbortSignal }) => get<PlaceWork>(`/api/v1/orchestrate/work?${new URLSearchParams({ space: z.space, mode: z.mode, at, ...(query ? { query } : {}) }).toString()}`, signal),
+      staleTime: 30_000,
+      retry: false,
+    })),
+  });
+  // The same rows read keep the same answer, so the work drawn from them is not worked out again.
+  const held = useRef<{ key: string; data: readonly (PlaceWork | undefined)[]; read: PlacesRead }>({ key: '', data: [], read: { loaded: new Map(), loading: new Set() } });
+  const data = qs.map((q) => q.data);
+  const loading = new Set(qs.flatMap((q, i) => (q.isPending ? [lanes[i]!] : [])));
+  const key = `${lanes.join('\n')}\n${[...loading].join('\n')}`;
+  const same = key === held.current.key && data.length === held.current.data.length && data.every((d, i) => d === held.current.data[i]);
+  if (!same) held.current = { key, data, read: { loaded: new Map(data.flatMap((d, i) => (d ? [[lanes[i]!, d] as const] : []))), loading } };
+  return held.current.read;
 }
