@@ -145,7 +145,7 @@ describe('agent templates on an item', () => {
     const r = await runAction(s.t.ctx, s.bob.principal, { item: fix, delegate: 'brief-writer' });
     expect(r).toMatchObject({ status: 'done', line: `${fix} runs on brief-writer` });
     const sent = await s.t.ctx.db.query<{ command: { do: string; template?: string } }>('select q.command from sprout_host_commands q join sprout_conversations c on c.id = q.conversation_id order by q.id');
-    expect(sent.map((x) => x.command)).toEqual([expect.objectContaining({ do: 'start', template: 'brief-writer' })]);
+    expect(sent.map((x) => x.command)).toEqual([expect.objectContaining({ do: 'start', template: 'brief-writer' }), expect.objectContaining({ do: 'send' })]);
     expect(await runAction(s.t.ctx, s.bob.principal, { item: fix, delegate: 'brief-writer' })).toMatchObject({ status: 'unchanged' });
     // A name that is no template of the reader's is an agent here, and none is.
     await expect(runAction(s.t.ctx, s.bob.principal, { item: fix, delegate: 'new-writer' })).rejects.toThrow();
