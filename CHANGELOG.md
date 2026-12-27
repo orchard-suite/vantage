@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.38.3](https://github.com/orchard-suite/vantage/compare/v8.38.2...v8.38.3) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** send a chat's first message at once ([0c6b7cb](https://github.com/orchard-suite/vantage/commit/0c6b7cbff67cd0c8650b60592a799f38a77bf4bd))
+
 ## [8.38.2](https://github.com/orchard-suite/vantage/compare/v8.38.1...v8.38.2) (2026-12-27)
 
 ### Bug Fixes
