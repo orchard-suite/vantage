@@ -74,7 +74,9 @@ const MARK = `select t.at, t.data -> 'failed' ->> i.id as why, case when t.data 
  * Where each of these items' starts stands, by item id; an item nobody
  * started, one a run or a person holds, and one that asks a question have
  * none. One statement reads the conversations and one the gos, sent as
- * one trip, whatever the number of items.
+ * one trip, whatever the number of items. Both read the organization's
+ * few open starts and gos by their own conditions and keep the asked
+ * items here, so a read of every open item never sends every id.
  */
 export async function startingOf(ctx: AppContext, db: Db, orgId: string, itemIds: readonly string[]): Promise<Map<string, ItemStart>> {
   const out = new Map<string, ItemStart>();
@@ -84,25 +86,27 @@ export async function startingOf(ctx: AppContext, db: Db, orgId: string, itemIds
     db.query<OpenedRow>(
       `select distinct on (i.id) i.id, c.host, h.away, ${untouched('c.created_at')} as untouched
          from items i join sprout_conversations c on c.item_id = i.id and c.org_id = $1 and c.works = 'start' and c.settled_at is null join sprout_hosted h on h.conversation_id = c.id
-        where i.org_id = $1 and i.id = any($2::text[]) and ${FREE}
+        where i.org_id = $1 and ${FREE}
           and (c.state in ('working', 'waiting') or (c.state <> 'failed' and exists (select 1 from sprout_queue q where q.conversation_id = c.id and q.state in ('queued', 'taken'))))
         order by i.id, c.created_at desc`,
-      [orgId, itemIds],
+      [orgId],
     ),
     db.query<CarriedRow>(
       `select i.id, i.key, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope, i.org_id, i.go, ${WAITS} as waits,
               m.mark, m.why, coalesce(m.at, (i.go ->> 'at')::timestamptz) > now() - make_interval(mins => ${NUDGE_MINUTES}) as fresh, ${untouched("coalesce(m.at, (i.go ->> 'at')::timestamptz)")} as untouched,
               (select case when e.type in ('released', 'run-ended') and e.at > now() - make_interval(mins => ${NUDGE_MINUTES}) then e.data end from item_events e where e.item_id = i.id and e.type in ('claimed', 'released', 'run-ended') order by e.position desc limit 1) as ending
          from items i left join lateral (${MARK}) m on true
-        where i.org_id = $1 and i.id = any($2::text[]) and i.go is not null and not coalesce((i.go ->> 'walkIn')::boolean, false) and not coalesce((i.go ->> 'paused')::boolean, false) and ${FREE}`,
-      [orgId, itemIds],
+        where i.org_id = $1 and i.go is not null and not coalesce((i.go ->> 'walkIn')::boolean, false) and not coalesce((i.go ->> 'paused')::boolean, false) and ${FREE}`,
+      [orgId],
     ),
   ]);
   const at = new Map(opened.map((r) => [r.id, r]));
   const gos = new Map(carried.map((r) => [r.id, r]));
+  const asked = new Set(itemIds);
   let line: Held[] | undefined;
   const room = roomFor(ctx, db, orgId);
-  for (const id of itemIds) {
+  for (const id of new Set([...at.keys(), ...gos.keys()])) {
+    if (!asked.has(id)) continue;
     const r = gos.get(id);
     const c = at.get(id);
     // One a run already worked in is starting again only when its check says so: its person may only be writing in it.
