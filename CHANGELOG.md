@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.39.6](https://github.com/orchard-suite/vantage/compare/v8.39.5...v8.39.6) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** run one page reload at a time ([daac829](https://github.com/orchard-suite/vantage/commit/daac829ce938ec0886f0c49e6d5726c6af011ea1))
+* **vantage:** read only the lines a path reaches ([dcb019f](https://github.com/orchard-suite/vantage/commit/dcb019f457629fae61ddc387214d7ab8a53a3a15))
+
 ## [8.39.5](https://github.com/orchard-suite/vantage/compare/v8.39.4...v8.39.5) (2026-12-27)
 
 ### Bug Fixes
