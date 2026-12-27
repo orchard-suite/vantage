@@ -182,8 +182,9 @@ async function withPlans(ctx: AppContext, rows: readonly Read[]): Promise<OpenRo
       else known.set(r.id, r);
     }
   }
-  return rows.map(({ plan_id: _, ...r }) => {
+  // Each row as read, given its plan: tens of thousands of rows are never copied.
+  return rows.map((r) => {
     const plan = planOf(r.id);
-    return { ...r, plan: plan ? (keys.get(plan) ?? null) : null };
+    return Object.assign(r, { plan: plan ? (keys.get(plan) ?? null) : null });
   });
 }

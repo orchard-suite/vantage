@@ -66,8 +66,8 @@ export interface PlaceFacts {
 /** The state of the item (aliased `i`) is the one its type keeps work set aside in. */
 export const ASIDE = "exists (select 1 from jsonb_array_elements(k.definition -> 'states') s where s ->> 'id' = i.state and coalesce((s ->> 'aside')::boolean, false))";
 
-/** The same rule for a read of many items, from the held kinds' states: the kinds are `$n` and their states `$n+1`, pair by pair. */
-const setAside = (n: number): string => `(i.kind_id, i.state) in (select * from unnest($${n}::text[], $${n + 1}::text[]))`;
+/** The same rule for a read of many items, from the held kinds' states: the few state names that set work aside are `$n`, which an item's state is checked against first, and each kind with its state is `$n+1`, as `kind:state`. */
+const setAside = (n: number): string => `i.state = any($${n}::text[]) and (i.kind_id || ':' || i.state) = any($${n + 1}::text[])`;
 
 interface Placed {
   readonly workspace_id: string;
@@ -94,7 +94,7 @@ export async function placeFacts(ctx: AppContext, p: Principal, places: readonly
   const head = 'from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.workspace_id = any($2::text[])';
   const args = [p.orgId, spaces, ...vis.params];
   const planned = await kinds(ctx.dbRead, p.orgId);
-  const aside = planned.rows.flatMap((k) => k.definition.states.filter((s) => s.aside).map((s) => [k.id, s.id] as const));
+  const aside = planned.rows.flatMap((k) => k.definition.states.filter((s) => s.aside).map((s) => ({ kind: k.id, state: s.id })));
   type Base = Placed & { key: string; title: string; workspace: string };
   const [plans, shipped, shelf, touched] = await Promise.all([
     ctx.dbRead.query<Base & { class: string; start: string | null; end: string | null; n: string | number; done: string | number }>(
@@ -118,7 +118,7 @@ export async function placeFacts(ctx: AppContext, p: Principal, places: readonly
               i.labels ->> 'shelf' as until
          ${head} and i.class = 'not-started' and ${setAside(args.length + 1)} and ${vis.sql}
         order by i.state_since desc limit 200`,
-      [...args, aside.map((a) => a[0]), aside.map((a) => a[1])],
+      [...args, [...new Set(aside.map((a) => a.state))], aside.map((a) => `${a.kind}:${a.state}`)],
     ),
     ctx.dbRead.query<Placed & { last: string }>(
       `select i.workspace_id, coalesce(i.scope, w.scope) as scope, max(i.updated_at)::date::text as last
