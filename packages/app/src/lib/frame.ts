@@ -5,7 +5,7 @@
  */
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { FrameModel } from '../../../hub/src/web/frame-model.ts';
-import { get, setCsrf } from './api.ts';
+import { getUnlessHeld, setCsrf } from './api.ts';
 import { builtFor } from './release.ts';
 import { setPeople } from './people.ts';
 import { setTimeZone } from '../../../hub/src/day.ts';
@@ -33,11 +33,13 @@ export function adopt(f: FrameModel): FrameModel {
 }
 
 /**
- * Reads the frame. One another release of the hub answered is not taken in: this app's code may not know it, so the
+ * Reads the frame, sending the version of the one shown: an unchanged frame comes back as nothing, and the one shown
+ * stays (VAN-3123). One another release of the hub answered is not taken in: this app's code may not know it, so the
  * frame shown stays, and the reader hears of the newer release from the answer itself.
  */
 export async function fetchFrame(shown?: FrameModel): Promise<FrameModel> {
-  const f = await get<FrameModel>(FRAME_PATH);
+  const f = await getUnlessHeld<FrameModel>(FRAME_PATH, shown?.tag);
+  if (!f) return shown!;
   return shown && f.version !== shown.version ? shown : adopt(f);
 }
 

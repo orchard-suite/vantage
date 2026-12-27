@@ -92,6 +92,19 @@ export async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
   return j;
 }
 
+/**
+ * Reads JSON the hub versions (shared/tag.ts) unless the version held is still
+ * current: then the hub answers 304 with nothing, and so does this. The app
+ * holds the answer itself, so the browser's own cache stays out of it.
+ */
+export async function getUnlessHeld<T>(url: string, held: string | undefined, signal?: AbortSignal): Promise<T | undefined> {
+  const r = await hubFetch(url, { headers: { accept: 'application/json', ...(held ? { 'if-none-match': held } : {}) }, cache: 'no-store', ...(signal ? { signal } : {}) });
+  if (r.status === 304) return undefined;
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string; details?: { say?: string } };
+  if (!r.ok) throw refusal(r.status, j);
+  return j;
+}
+
 /** Reads text from the hub, such as a conversation's transcript; a refusal throws. */
 export async function getText(url: string, signal?: AbortSignal): Promise<string> {
   const r = await hubFetch(url, { headers: { accept: 'text/*' }, ...(signal ? { signal } : {}) });

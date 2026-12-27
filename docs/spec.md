@@ -4182,6 +4182,26 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   sets change a few times a day, the first request after a change reads
   each moved set once, and a listener every process must keep would add
   a way to fail without changing any answer.
+- **Answers that have not changed.** The frame around every page carries
+  a version (VAN-3123), and a browser that holds the current one is
+  answered 304, with nothing built. The version is made of numbers that
+  move when what the frame shows moves, and stand still otherwise: the
+  organization's numbers for every set the frame reads (the held facts,
+  and its settings, reach, documents, records, and journals, each moved
+  by a trigger in the writer's own transaction, and only for a change a
+  page shows), the `items` number, which the worker moves as it folds
+  the feed when a stretch changed a count, a title, a key, a state, a
+  label, or who an item names (an item's own write moves no shared row),
+  the reader's own number (their preferences, favorites, stars, visits,
+  snoozes, and approvals held elsewhere), their Inbox row's number, the
+  soonest of their snoozes to run out, the release, the day, and the
+  session's token. A session's or a token's sign-in reads them in its
+  own statement, so an unchanged frame costs that one statement. A
+  reader whose Inbox is read from its sources, an admin viewing as
+  someone, and an agent's run get no version. The app holds the frame
+  and sends its version back; the browser's own cache stays out of it.
+  A test reads every table the frame reads, and fails one with no number
+  in the version.
 - **A request holds two connections.** One piece of work (a request, a
   job, a pass) holds at most two of its process's connections to each
   database at once, its transaction counted among them, so a page that

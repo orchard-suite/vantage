@@ -27,8 +27,9 @@ import { orgPeople } from '../auth/people.ts';
 import type { Who } from '../auth/address.ts';
 import { photoPath, readPhoto } from '../auth/photos.ts';
 import { requestPeople } from './people.ts';
-import { timeZone } from '../day.ts';
+import { dayOf, timeZone } from '../day.ts';
 import { chatsOn, sproutSettings } from '../sprout/settings.ts';
+import { answerTag, holds, tagHeaders, type Versioned } from '../shared/tag.ts';
 
 /** A space as the frame lists it. */
 export interface FrameWorkspace {
@@ -84,10 +85,28 @@ export interface FrameModel {
   readonly version: string;
   /** Sprout's dock on every page (VAN-5042): whether the hub holds a model credential, so a message can be sent. */
   readonly sprout: { readonly configured: boolean };
+  /** The frame's version (shared/tag.ts): the app sends it back, and an unchanged frame is answered 304. Absent where none can be trusted. */
+  readonly tag?: string;
+}
+
+/** Every set the frame reads from. */
+const FRAME_SETS: readonly Versioned[] = ['kinds', 'scopes', 'spaces', 'teams', 'people', 'access', 'reach', 'settings', 'documents', 'records', 'journals', 'items'];
+
+/**
+ * The frame's version (VAN-3123): the numbers of everything it reads, and
+ * what else it depends on: the release, the hub's zone and day (a journal's
+ * today, a delegation's end, the year's goals), the session's token, and
+ * the hub's own setup. Read on the read copy, as the frame's slowest parts
+ * are, so a frame is never older than its version.
+ */
+export function frameTag(ctx: AppContext, p: Principal, csrf: string | undefined): Promise<string | undefined> {
+  return answerTag(ctx.dbRead, p, FRAME_SETS, [HUB_VERSION, timeZone(), dayOf(), new Date().getUTCFullYear(), csrf ?? null, ctx.config.PUBLIC_URL, ctx.config.AGENT_SETUP ?? null, ctx.config.TEAM_WORKSPACES ?? null], { inbox: true });
 }
 
 /** The reader's frame. desk is the Desk's counts when the page read it already, so the rail's badge asks nothing again. */
 export async function frameModel(ctx: AppContext, p: Principal, csrf: string | undefined, desk?: DeskCount): Promise<FrameModel> {
+  // The version is read before anything it covers, so what follows is at least as new.
+  const tag = await frameTag(ctx, p, csrf);
   const [workspaces, beyond] = await Promise.all([memberWorkspaces(ctx.db, p), beyondWorkspaces(ctx.db, p)]);
   const [identity, counts, makes, favorites, shell, viewing, people] = await Promise.all([
     readerIdentity(ctx.db, p),
@@ -114,6 +133,7 @@ export async function frameModel(ctx: AppContext, p: Principal, csrf: string | u
     zone: timeZone(),
     version: HUB_VERSION,
     sprout: { configured: chatsOn(await sproutSettings(ctx.db, p.orgId)) },
+    ...(tag ? { tag } : {}),
   };
 }
 
@@ -136,7 +156,9 @@ export function frameRoutes(ctx: AppContext): Hono<HubEnv> {
   app.get(FRAME_PATH, async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
-    return c.json(await frameModel(ctx, p, c.get('csrf')), 200, { 'cache-control': 'no-store' });
+    const tag = await frameTag(ctx, p, c.get('csrf'));
+    if (holds(c, tag)) return c.body(null, 304, tagHeaders(tag));
+    return c.json(await frameModel(ctx, p, c.get('csrf')), 200, tagHeaders(tag));
   });
   // A person's photo, for a reader in their organization. Its name is its hash, so the reader keeps it for good.
   app.get(photoPath(':name'), async (c) => {
