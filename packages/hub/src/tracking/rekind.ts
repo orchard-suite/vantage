@@ -1,17 +1,25 @@
 /**
- * An item becomes another kind of its space and keeps its key (VAN-3144).
- * A kind is a field of the item, so the change is one event: the item
- * stands in the new kind's lifecycle, in the state of the same name, or
- * else the first of the same class. It stays in its space, under the
- * space's code, so nothing that names it breaks.
+ * An item becomes another kind (VAN-3144). A kind is a field of the item,
+ * so in its own space the change is one event: the item stands in the new
+ * kind's lifecycle, in the state of the same name, or else the first of
+ * the same class, and its key stands. A kind of another space moves the
+ * item there with its history, its links, and its parts' ties: it takes
+ * the next key of that space, and every key it held still finds it.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { badRequest } from '../http.ts';
+import { requireWorkspaceById } from '../authz.ts';
+import { auditCrossing, inSession, mayGo } from '../areas/area.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 import { listAddress } from '../text/address.ts';
 import { requireAuthor, type Found } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
+import { mint } from './codes.ts';
 import { takesPart, type KindRow } from './kinds.ts';
+import { checkLabels } from './labels.ts';
+import type { EventData, ItemState } from './state.ts';
+import { spaceTags, tagEvent } from './tags.ts';
 import { commit, type WriteAnswer } from './write.ts';
 
 /** The state an item of one kind stands in when it becomes another: the same state, else the first of its class, else the kind's first. */
@@ -22,11 +30,24 @@ export function stateIn(kind: Pick<KindRow, 'address' | 'definition'>, state: st
   return { id: s.id, class: s.class };
 }
 
-/** Changes an item's kind: an author of its space, to a kind of the same space. */
-export async function rekind(ctx: AppContext, p: Principal, f: Found, kind: KindRow, key: string | undefined): Promise<WriteAnswer> {
+/** The labels an item holds that a kind has no place for: a name it does not declare, or a value it does not take. */
+function strayLabels(kind: Pick<KindRow, 'definition'>, labels: ItemState['labels']): string[] {
+  return Object.entries(labels)
+    .filter(([name, value]) => {
+      try {
+        checkLabels(kind.definition, { [name]: value });
+        return false;
+      } catch {
+        return true;
+      }
+    })
+    .map(([name]) => name);
+}
+
+/** Changes an item's kind: an author of its space, to a kind of the same space, or of another space they write. `why` is kept with a move out of an area. */
+export async function rekind(ctx: AppContext, p: Principal, f: Found, kind: KindRow, key: string | undefined, why?: string): Promise<WriteAnswer> {
   requireAuthor(f);
   const from = f.kind;
-  if (kind.workspace_id !== f.item.workspaceId) throw badRequest(`${f.item.key} becomes another kind of its own space, so its key stands; ${listAddress(kind.address)} is another space's`);
   if (from.series_id || kind.series_id) throw badRequest(`${f.item.key} keeps its kind: a kind that keeps numbers of its own, like a mirrored tracker's, neither gives nor takes items`);
   if (from.definition.owner || kind.definition.owner) throw badRequest(`${f.item.key} keeps its kind: an app keeps ${from.definition.owner ? 'its' : `${kind.definition.name}'s`} items, so the hub does not move them between kinds`);
   // What it is part of, and what is part of it, must still fit.
@@ -41,6 +62,8 @@ export async function rekind(ctx: AppContext, p: Principal, f: Found, kind: Kind
   const misfit = rows.filter((r) => r.child && !takesPart(kind, { id: r.kind_id }));
   if (misfit.length) throw badRequest(`${kind.definition.name} takes no part of the kind of ${misfit.slice(0, 5).map((r) => r.key).join(', ')}; move ${misfit.length === 1 ? 'it' : 'them'} out of ${f.item.key} first`);
   const members = await membersOf(ctx.db, p.orgId, kind.definition);
+  // An item kept in an area of its space changes kind there; a kind of any other space takes the item along.
+  if (kind.workspace_id !== from.workspace_id) return across(ctx, p, f, kind, members, key, why);
   return commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;
     const to = stateIn(kind, s.state, s.class);
@@ -51,4 +74,37 @@ export async function rekind(ctx: AppContext, p: Principal, f: Found, kind: Kind
       named: (x) => namedBy(kind.definition, x, members),
     };
   });
+}
+
+/** Moves an item to a kind of another space, in one act: its mover writes both spaces, and the space it goes to is at its level or higher (VAN-2015). */
+async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, members: Awaited<ReturnType<typeof membersOf>>, key: string | undefined, why: string | undefined): Promise<WriteAnswer> {
+  const here = (await workspaceById(ctx.db, f.item.workspaceId))!;
+  const to = await requireWorkspaceById(ctx.db, p, kind.workspace_id, 'author');
+  const exit = await mayGo(ctx.db, p.orgId, { userId: p.userId, inSession: inSession(p), why }, f.item.key, here, to);
+  const kept = new Set((await spaceTags(ctx.db, to.id)).map((t) => t.name));
+  const answer = await commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+    const s = before!;
+    const at = stateIn(kind, s.state, s.class);
+    const m = await mint(tx, kind);
+    const stray = strayLabels(kind, s.labels);
+    const tagged = tagEvent(s.tags, s.tags.filter((t) => kept.has(t)));
+    const lost = [...stray, ...(tagged?.removed ?? []).map((t) => `tag ${t}`)];
+    const events: EventData[] = [
+      // What the new space has no place for comes off first, while the old kind still reads it; the history keeps each value.
+      ...(stray.length ? [{ type: 'changed' as const, labels: Object.fromEntries(stray.map((l) => [l, null])) }] : []),
+      ...(tagged ? [tagged] : []),
+      // Its rank was among its old space's items, so it goes after the ranked ones until it is placed.
+      ...(s.rank !== null ? [{ type: 'placed' as const, rank: null }] : []),
+      { type: 'rekinded', kindId: kind.id, from: f.kind.id, state: at.id, class: at.class, workspaceId: to.id },
+      { type: 'renumbered', series: m.series, number: m.number, key: m.key, from: s.key },
+    ];
+    return {
+      events: events.map((data) => ({ id: s.id, data })),
+      line: `${s.key} moved to ${listAddress(kind.address)} as ${m.key}, in ${at.id}; its old key still finds it${lost.length ? `; ${to.slug} has no place for ${lost.join(', ')}, which its history keeps` : ''}`,
+      key: m.key,
+      named: (x) => namedBy(kind.definition, x, members),
+    };
+  });
+  await auditCrossing(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, surface: p.surface }, exit, to.slug);
+  return answer;
 }

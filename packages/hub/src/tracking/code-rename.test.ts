@@ -7,6 +7,7 @@ import { findItem } from './access.ts';
 import { find } from './read.ts';
 import { compileQuery } from './query-compile.ts';
 import { reachOf } from './access.ts';
+import { rebuild } from './store.ts';
 import { put } from './write.ts';
 
 
@@ -136,12 +137,43 @@ describe("a space's key code", () => {
     expect(await hub.call('vantage_read', { addresses: ['SHOP-1#history'] })).toContain('became another kind of work');
     // The next item of either kind takes the next number of the space.
     expect((await put(t.ctx, ada.principal, { kind: 'shop/shop-plan', title: 'Open the shop' }, 'k1')).key).toBe('SHOP-3');
-    // Another space's kind is refused, and so are other fields in the same change.
+    // Other fields in the same change are refused.
     const write = (body: unknown) => t.json('/api/v1/items', { method: 'PUT', headers: { ...ada.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
-    expect((await send(ada, 'POST', '/api/v1/workspaces/ada/documents', { yaml: KIND.replace(/Shop work/g, 'Chores') })).status).toBe(201);
-    const other = await write({ item: 'SHOP-2', kind: 'ada/chores' });
-    expect([other.status, String(other.body['error'])]).toEqual([400, "SHOP-2 becomes another kind of its own space, so its key stands; ada/work/chores is another space's"]);
     expect((await write({ item: 'SHOP-2', kind: 'shop/shop-plan', title: 'New' })).status).toBe(400);
+  });
+
+  test('an item moved to another space loses no history, link, or old key, and goes only where its mover writes and its level holds', async () => {
+    const { t, ada, bob, send, first } = await seeded();
+    const doc = async (space: string, yaml: string) => expect((await send(ada, 'POST', `/api/v1/workspaces/${space}/documents`, { yaml })).status).toBe(201);
+    expect((await send(ada, 'POST', '/api/v1/workspaces', { name: 'Depot' })).status).toBe(201);
+    await doc('depot', KIND.replace(/Shop work/g, 'Depot work'));
+    await doc('shop', 'title: Shop plan\nkind: { name: Shop plan, base: roadmap-item, parts: [shop/shop-work, depot/depot-work], labels: [{ name: owes, type: text }] }\nviews: []\n');
+    const plan = (await put(t.ctx, ada.principal, { kind: 'shop/shop-plan', title: 'Open the shop' }, 'm1')).key;
+    await put(t.ctx, ada.principal, { item: first, parent: plan }, 'm2');
+    const hub = await agent(t, ada.headers);
+    const act = (action: unknown) => hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [action] } });
+    await act({ item: first, note: 'The shelves came on Monday' });
+    expect(await act({ item: first, kind: 'depot/work/depot-work' })).toMatch(/moved to depot\/work\/depot-work as \[?DEPO-1/);
+    const f = await findItem(t.ctx, ada.principal, first);
+    expect([f.item.key, f.kind.address, f.item.notes, f.item.links.filter((l) => l.rel === 'part-of').length]).toEqual(['DEPO-1', 'depot/depot-work', 1, 1]);
+    expect(await hub.call('vantage_read', { addresses: ['DEPO-1#history'] })).toContain('moved to another space');
+    // A label the new type lacks comes off by name; a part in the space it left keeps it from a type that takes no such part.
+    await doc('depot', 'title: Depot plan\nkind: { name: Depot plan, base: roadmap-item, parts: [depot/depot-work] }\nviews: []\n');
+    await put(t.ctx, ada.principal, { item: plan, labels: { owes: 'Depot', horizon: 'later' } }, 'm3');
+    expect(await act({ item: plan, kind: 'depot/work/depot-plan' })).toContain('depot has no place for owes');
+    expect((await findItem(t.ctx, ada.principal, plan)).item.labels).toEqual({ horizon: 'later' });
+    // The folded state is the stored one, so the log explains the move.
+    const r = await rebuild(t.ctx.db, f.item.id);
+    expect(r.folded).toEqual(r.stored);
+    // A lower level, and a space the mover does not write, take nothing.
+    const write = (who: typeof ada, body: unknown) => t.json('/api/v1/items', { method: 'PUT', headers: { ...who.headers, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify(body) });
+    await t.ctx.db.query("update workspaces set level = 'restricted' where slug = 'shop'");
+    const down = await write(ada, { item: 'SHOP-2', kind: 'depot/depot-work' });
+    expect([down.status, String(down.body['error'])]).toEqual([400, expect.stringContaining('only into a space at its level or higher')]);
+    await t.ctx.db.query("update workspaces set level = null where slug = 'shop'");
+    await doc('ada', KIND.replace(/Shop work/g, 'Chores'));
+    expect((await write(bob, { item: 'SHOP-2', kind: 'ada/chores' })).status).toBeGreaterThanOrEqual(403);
+    expect((await findItem(t.ctx, ada.principal, 'SHOP-2')).item.key).toBe('SHOP-2');
   });
 
   test('a saved query, a link in text, and a search that name an old key still find its item', async () => {

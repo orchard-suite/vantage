@@ -194,6 +194,8 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
 export interface PutInput {
   /** The kind's prefix, for a new item or one named by the owner's key. */
   readonly kind?: string | undefined;
+  /** With another kind alone: why the item leaves an area of its space (VAN-2033). */
+  readonly why?: string | undefined;
   /** An item to change, by its key (VAN-12) or owner's key (VAN:forms/1842). */
   readonly item?: string | undefined;
   /** The owner's own key for an item another system keeps: put by it is safe to send twice. */
@@ -260,13 +262,13 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   };
   if (found) {
     await judged(found.kind);
-    // An item named with another kind of its space becomes that kind and keeps its key (VAN-3144).
+    // An item named with another kind becomes that kind, and moves when the kind is another space's (VAN-3144).
     const next = input.item && input.kind ? await kindNamed(ctx.db, p.orgId, input.kind, found.kind.address.slice(0, found.kind.address.indexOf('/'))) : undefined;
     if (input.item && input.kind && !next) throw new HttpError(404, `no kind ${input.kind}; a kind is a document with a kind block (guide#kinds-and-items)`);
     if (next && next.id !== found.kind.id) {
-      const more = (Object.keys(input) as (keyof PutInput)[]).filter((k) => k !== 'item' && k !== 'kind' && input[k] !== undefined);
+      const more = (Object.keys(input) as (keyof PutInput)[]).filter((k) => k !== 'item' && k !== 'kind' && k !== 'why' && input[k] !== undefined);
       if (more.length) throw badRequest(`change ${found.item.key}'s kind alone, then its ${more.join(', ')}: its labels and states are the new kind's`);
-      return rekind(ctx, p, found, next, key);
+      return rekind(ctx, p, found, next, key, input.why);
     }
     // A new body for an item approved work rests on marks each item it shakes (VAN-3111).
     const grounds = input.edits || (input.body !== undefined && input.body !== (await bodyOf(ctx, found.item))) ? [{ kind: 'item' as const, id: found.item.id, key: found.item.key }] : [];

@@ -97,7 +97,7 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
     case 'renumbered':
       return `took the key ${d.key}; it was ${d.from}`;
     case 'rekinded':
-      return `became another kind of work, now ${stateWords(d.state)}`;
+      return d.workspaceId ? `moved to another space, now ${stateWords(d.state)}` : `became another kind of work, now ${stateWords(d.state)}`;
     case 'relocated':
       return `moved it to another part of its space${d.why ? `: ${line(d.why)}` : ''}`;
     case 'restated':

@@ -3912,7 +3912,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   rename confirms it, ending its old keys, and the hub writes its own
   text that named them with their items' keys now. A space with a registry takes
   its prefix plus W for its work. The kind is a field of the
-  item, and changes without changing the key. A kind, a
+  item, and changes without changing the key; a kind of another space
+  moves the item there under a new key. A kind, a
   workspace, a state, who asked, who holds it, dates, notes, files about
   the work, links (came from, part of, a box, a view, a decision), and a
   history. For an item another system owns: that system's own key, the

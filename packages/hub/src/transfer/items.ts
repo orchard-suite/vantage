@@ -113,7 +113,7 @@ async function placeItem(ctx: AppContext, orgId: string, workspaceId: string, ki
   if (clash) return { status: 'refused', why: clash };
   const events = item.events.map((e): KeptEvent => {
     const data = people.map(e.data);
-    return { ...e, actorId: e.actorId === null ? null : people.map(e.actorId), data: data.type === 'created' ? { ...data, kindId: kind.id, workspaceId, series } : data.type === 'renumbered' ? { ...data, series } : data.type === 'rekinded' ? { ...data, kindId: kind.id } : data };
+    return { ...e, actorId: e.actorId === null ? null : people.map(e.actorId), data: data.type === 'created' ? { ...data, kindId: kind.id, workspaceId, series } : data.type === 'renumbered' ? { ...data, series } : data.type === 'rekinded' ? { ...data, kindId: kind.id, ...(data.workspaceId ? { workspaceId } : {}) } : data };
   });
   const members = await membersOf(db, orgId, kind.definition);
   // Its history keeps its own times, so the log's months for them are made first (VAN-3122).
