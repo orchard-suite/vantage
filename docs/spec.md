@@ -4210,7 +4210,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   door), else from the moment its caller is known, so a check-in waits
   and stops as a check-in, even while the hub reads who sent it.
 - **Each kind of caller has its share of the database.** The whole hub
-  holds three connections for each of its database's cores, and each
+  holds eight connections for each of its database's cores, and each
   process takes its share, sized for the most processes of each role the
   hub runs, so the sum the database sees stays the same as processes are
   added (VAN-3123). Of the hub's connections, people's pages keep 30%,

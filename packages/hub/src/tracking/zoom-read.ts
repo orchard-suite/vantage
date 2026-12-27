@@ -66,8 +66,8 @@ export interface PlaceFacts {
 /** The state of the item (aliased `i`) is the one its type keeps work set aside in. */
 export const ASIDE = "exists (select 1 from jsonb_array_elements(k.definition -> 'states') s where s ->> 'id' = i.state and coalesce((s ->> 'aside')::boolean, false))";
 
-/** The same rule for a read of many items: each type's states are read once, never once an item. The organization is $1. */
-const SET_ASIDE = "(i.kind_id, i.state) in (select a.id, s ->> 'id' from item_kinds a cross join lateral jsonb_array_elements(a.definition -> 'states') s where a.org_id = $1 and coalesce((s ->> 'aside')::boolean, false))";
+/** The same rule for a read of many items, from the held kinds' states: the kinds are `$n` and their states `$n+1`, pair by pair. */
+const setAside = (n: number): string => `(i.kind_id, i.state) in (select * from unnest($${n}::text[], $${n + 1}::text[]))`;
 
 interface Placed {
   readonly workspace_id: string;
@@ -93,8 +93,10 @@ export async function placeFacts(ctx: AppContext, p: Principal, places: readonly
   const lane = laneOf(places);
   const head = 'from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.workspace_id = any($2::text[])';
   const args = [p.orgId, spaces, ...vis.params];
+  const planned = await kinds(ctx.dbRead, p.orgId);
+  const aside = planned.rows.flatMap((k) => k.definition.states.filter((s) => s.aside).map((s) => [k.id, s.id] as const));
   type Base = Placed & { key: string; title: string; workspace: string };
-  const [plans, shipped, shelf, touched, planned] = await Promise.all([
+  const [plans, shipped, shelf, touched] = await Promise.all([
     ctx.dbRead.query<Base & { class: string; start: string | null; end: string | null; n: string | number; done: string | number }>(
       `select i.key, i.title, i.class, i.labels ->> 'start' as start, i.labels ->> 'end' as end, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope,
               (select count(*) from items x where x.plan_id = i.id) as n, (select count(*) from items x where x.plan_id = i.id and x.class = 'done') as done
@@ -114,16 +116,15 @@ export async function placeFacts(ctx: AppContext, p: Principal, places: readonly
       `select i.key, i.title, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, k.root, i.state_since as since,
               i.entered_from as back, (select bs ->> 'text' from jsonb_array_elements(k.definition -> 'states') bs where bs ->> 'id' = i.entered_from) as back_text,
               i.labels ->> 'shelf' as until
-         ${head} and i.class = 'not-started' and ${SET_ASIDE} and ${vis.sql}
+         ${head} and i.class = 'not-started' and ${setAside(args.length + 1)} and ${vis.sql}
         order by i.state_since desc limit 200`,
-      args,
+      [...args, aside.map((a) => a[0]), aside.map((a) => a[1])],
     ),
     ctx.dbRead.query<Placed & { last: string }>(
       `select i.workspace_id, coalesce(i.scope, w.scope) as scope, max(i.updated_at)::date::text as last
          ${head} and i.class in ('not-started', 'in-progress') and ${vis.sql} group by 1, 2`,
       args,
     ),
-    kinds(ctx.dbRead, p.orgId),
   ]);
   // The spaces with a roadmap kind, from the kinds every process holds.
   const inSpaces = new Set(spaces);

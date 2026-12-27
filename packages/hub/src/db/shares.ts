@@ -25,8 +25,14 @@ export type Kind = (typeof KINDS)[number];
 export const ROLES = ['web', 'worker'] as const;
 export type Role = (typeof ROLES)[number];
 
-/** Connections the database answers well for each of its cores: on the speed bench at 200 people, the hub answered the most with three for each core, and fewer with six. */
-export const PER_CORE = 3;
+/**
+ * Connections the database answers well for each of its cores. A trip to
+ * the database spends most of its time on the wire, where a held connection
+ * does no work, so a core keeps busy only with several in flight: on the
+ * speed bench at 200 people, with every surface loaded, eight for each core
+ * left the fewest surfaces past the bar, and three left the most.
+ */
+export const PER_CORE = 8;
 
 /** Each part of the hub's connections. `shared` is the web processes' room that people, agents, and check-ins borrow. */
 const PARTS = { people: 0.3, agents: 0.15, in: 0.15, shared: 0.15, worker: 0.25 } as const;
