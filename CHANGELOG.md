@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.38.4](https://github.com/orchard-suite/vantage/compare/v8.38.3...v8.38.4) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** expect a run's message behind its start ([29d63a1](https://github.com/orchard-suite/vantage/commit/29d63a17b08fa6c38fd6dd48341d322e202cf3f3))
+
 ## [8.38.3](https://github.com/orchard-suite/vantage/compare/v8.38.2...v8.38.3) (2026-12-27)
 
 ### Bug Fixes
