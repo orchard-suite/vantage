@@ -105,10 +105,11 @@ export async function inFlight(db: Db, orgId: string, kindIds: readonly string[]
 }
 
 async function readInFlight(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ readonly top: StreamTop | null; readonly items: readonly Started[] }[]> {
+  // Each step up reads one parent by its key, never every item hashed on a guess at how many started.
   const rows = await db.query<StartedRow>(
     `with recursive up(start, id, parent_id) as (
        select i.id, i.id, i.parent_id from items i where i.org_id = $1 and i.kind_id = any($2::text[]) and ${STARTED_LEAF}
-       union all select up.start, p.id, p.parent_id from items p join up on p.id = up.parent_id)
+       union all select up.start, p.id, p.parent_id from up cross join lateral (select p.id, p.parent_id from items p where p.id = up.parent_id offset 0) p)
      select ${STARTED_COLUMNS}, t.id as top_id, t.key as top_key, t.title as top_title, (select w.slug from workspaces w where w.id = t.workspace_id) as top_workspace
        from items i join up on up.start = i.id and up.parent_id is null left join items t on t.id = up.id and t.id <> i.id
       order by t.key nulls last, i.key`,

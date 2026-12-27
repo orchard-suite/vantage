@@ -144,7 +144,7 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   const behind = await drawRoadmap(ctx, p, reach, kinds, { ...narrowed, ...done }, undefined, title);
   const room = Math.max(0, ROADMAP_MAX - ahead.items.length);
   const data = { ...ahead, items: [...ahead.items, ...behind.items.slice(0, room)], more: ahead.more + behind.more + Math.max(0, behind.items.length - room) };
-  const placed = await placesOf(ctx, data.items.map((i) => i.key));
+  const placed = await placesOf(ctx, p.orgId, data.items.map((i) => i.key));
   const items = data.items
     .map((i) => {
       const at = placed.get(i.key);
@@ -252,11 +252,12 @@ async function laneWork(ctx: AppContext, p: Principal, reach: Awaited<ReturnType
 }
 
 /** Where each item sits, by key. */
-async function placesOf(ctx: AppContext, keys: readonly string[]): Promise<Map<string, Place>> {
+async function placesOf(ctx: AppContext, orgId: string, keys: readonly string[]): Promise<Map<string, Place>> {
   if (!keys.length) return new Map();
+  // A key is unique within its organization, and its index starts there.
   const rows = await ctx.dbRead.query<Place & { key: string }>(
-    'select i.key, coalesce(i.scope, w.scope) as scope, w.program, w.slug, w.name from items i join workspaces w on w.id = i.workspace_id where i.key = any($1::text[])',
-    [[...keys]],
+    'select i.key, coalesce(i.scope, w.scope) as scope, w.program, w.slug, w.name from items i join workspaces w on w.id = i.workspace_id where i.org_id = $1 and i.key = any($2::text[])',
+    [orgId, [...keys]],
   );
   return new Map(rows.map((r) => [r.key, r]));
 }
