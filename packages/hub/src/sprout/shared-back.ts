@@ -52,6 +52,8 @@ export interface SharedBack {
   readonly id: string;
   /** Who it runs for, by sign-in address. */
   readonly person: string;
+  /** Its person's name, for what they write there under their own name, such as a commit; none for a job, or a person the sign-in gave no name. */
+  readonly person_name?: string;
   /** Whether it still runs on the shared host: its person has not deleted it, nor moved it. */
   readonly open: boolean;
   /** What its person may still spend on the model, in US dollars; Graft holds the sandbox's agent to it at the gate. */
@@ -86,13 +88,14 @@ export async function sharedBack(ctx: AppContext, p: Principal, id: string): Pro
   const person = job ? undefined : await sproutPrincipal(ctx.db, r.user_id, id);
   const stack = person ? await personStack(ctx, person, { persona: r.persona }) : undefined;
   const web = person ? (await sproutSettings(ctx.db, r.org_id)).web : undefined;
-  const who = person ? await maybe<{ name: string; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, email, system_role = 'platform' as admin from users where id = $1", [r.user_id]) : undefined;
+  const who = person ? await maybe<{ name: string; display_name: string | null; email: string | null; admin: boolean }>(ctx.db, "select coalesce(display_name, subject) as name, display_name, email, system_role = 'platform' as admin from users where id = $1", [r.user_id]) : undefined;
   const chat = person ? sproutKernel({ name: who?.name ?? 'a person', email: who?.email ?? undefined, admin: who?.admin ?? false, standing: '', layers: NO_LAYERS, web: web?.on ?? false, chief: r.day !== null ? await chiefOfStaff(ctx, person, id) : undefined }) : undefined;
   // An admin's lock holds from the next session on, and a conversation that picked none takes its person's default as it is now.
   const model = person ? (await pickModel(ctx, person, { pick: r.model, template: r.template ?? undefined })).model : r.model;
   return {
     id,
     person: await personOf(ctx.db, r.user_id),
+    ...(who?.display_name ? { person_name: who.display_name } : {}),
     open: r.host === SHARED_HOST,
     budget_usd: usd,
     model,

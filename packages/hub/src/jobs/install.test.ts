@@ -1,6 +1,8 @@
 /** Job installs (VAN-3106): who installs and switches, the read-back the runtime takes, and a template agent that reaches only where its template is installed. */
 import { describe, expect, test } from 'bun:test';
 import { seeded } from './fixture.ts';
+import { agentById, agentForClient, unnamed } from '../auth/agents.ts';
+import { nameAgents, unnamedOrgs } from '../catalog/agent-names.ts';
 import type { HttpError } from '../http.ts';
 import { installJob, switchInstall } from './install-write.ts';
 import { rebuildInstall } from './install.ts';
@@ -101,5 +103,21 @@ describe('job installs', () => {
     // Once its maker is no longer an admin, the token signs in no more.
     await t.ctx.db.query('update users set system_role = null where id = $1', [ada.principal.userId]);
     expect((await t.json('/api/v1/workspaces', { headers: agent })).status).toBe(401);
+  });
+
+  test("an agent that signed in by its application's id alone takes its template's name, and one its person named keeps it", async () => {
+    const { t, net, ada, bob } = await seeded();
+    const orgId = ada.principal.orgId;
+    const app = 'app-of-builder';
+    const made = await agentForClient(t.ctx.db, { orgId, userId: ada.principal.userId, name: unnamed(app), client: app });
+    const kept = await agentForClient(t.ctx.db, { orgId, userId: bob.principal.userId, name: 'My builder', client: app });
+    expect(await unnamedOrgs(t.ctx.db)).toEqual([orgId]);
+    // Until the catalog says whose identity it is, it stays as it was.
+    expect(await nameAgents(t.ctx, orgId)).toBe(0);
+    net.templates.push({ blueprint: 'agent_template', key: 'shop-builder', title: 'shop-builder', fields: { version: 1, identity: app } });
+    expect(await nameAgents(t.ctx, orgId)).toBe(1);
+    expect((await agentById(t.ctx.db, made.id))!.name).toBe('shop-builder');
+    expect((await agentById(t.ctx.db, kept.id))!.name).toBe('My builder');
+    expect(await unnamedOrgs(t.ctx.db)).toEqual([]);
   });
 });
