@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.43.1](https://github.com/orchard-suite/vantage/compare/v8.43.0...v8.43.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** leave set aside work on the shelf ([c513afc](https://github.com/orchard-suite/vantage/commit/c513afcc1acf8955a5664abaef110222cd1aad34))
+
 ## [8.43.0](https://github.com/orchard-suite/vantage/compare/v8.42.2...v8.43.0) (2026-12-27)
 
 ### Features
