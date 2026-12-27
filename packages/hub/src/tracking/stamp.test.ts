@@ -19,7 +19,7 @@ const install = world(async (t) => {
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
   for (const yaml of KINDS) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const p = ada.principal;
-  await put(t.ctx, p, { kind: 'INST', title: 'Install the tills at the north store', owner: 'me', body: BODY, labels: { start: '2026-01-05', end: '2026-01-30', horizon: 'now' } }, 'i1');
+  await put(t.ctx, p, { kind: 'INST', title: 'Install the tills at the north store', owner: 'me', body: BODY, labels: { start: '2026-01-05', end: '2026-01-30' } }, 'i1');
   await put(t.ctx, p, { kind: 'STEP', title: 'Order the tills', owner: 'me', parent: 'ADA-1', labels: { due: '2026-01-09' }, body: 'Two tills.\n\n## Done when\n\n- The order is placed.\n' }, 's1');
   await put(t.ctx, p, { kind: 'STEP', title: 'Train the staff', owner: 'me', parent: 'ADA-1', labels: { due: '2026-01-23' } }, 's2');
   await put(t.ctx, p, { kind: 'STEP', title: 'Book the electrician', owner: 'me' }, 'outside');
@@ -46,7 +46,7 @@ describe('Start one like this', () => {
     const r = await batch([{ verb: 'stamp', item: 'ADA-1', key: 'k1', start: '2026-03-02', title: 'Install the tills at the south store' }]);
     const line = (r.body['results'] as { status: string; key: string; line: string }[])[0]!;
     expect(line).toMatchObject({ status: 'done', key: 'ADA-5' });
-    expect(line.line).toBe('ADA-5 is a new plan like ADA-1, with 2 parts: ADA-6, ADA-7; its dates moved 56 days, so it starts 2026-03-02. Fix now: ADA-5 is in now with no size, and Installs items are sized: set its size (XS, S, M, L, XL) so the forecast counts it.');
+    expect(line.line).toBe('ADA-5 is a new plan like ADA-1, with 2 parts: ADA-6, ADA-7; its dates moved 56 days, so it starts 2026-03-02');
     const rows = await t.ctx.db.query<{ key: string; title: string; state: string; labels: Record<string, string>; owner_id: string; notes: number; ticks: unknown[]; body: string | null }>(
       "select i.key, i.title, i.state, i.labels, i.owner_id, i.notes, i.ticks, b.text as body from items i left join item_bodies b on b.id = i.body_id where i.key in ('ADA-5', 'ADA-6', 'ADA-7') order by i.key",
     );
@@ -57,7 +57,6 @@ describe('Start one like this', () => {
     ]);
     expect(rows.every((x) => x.owner_id === p.userId)).toBe(true);
     expect([rows[0]!.body, rows[1]!.body]).toEqual([BODY, 'Two tills.\n\n## Done when\n\n- The order is placed.\n']);
-    expect(rows[0]!.labels['horizon']).toBe('now');
     // The copy hangs together on its own: parts under it, its own wait kept, the wait on outside work left behind, and a link back.
     const links = await t.ctx.db.query<{ key: string; rel: string; target: string }>("select i.key, l.rel, t.key as target from item_links l join items i on i.id = l.item_id join item_rows t on t.id = l.target where i.key in ('ADA-5', 'ADA-6', 'ADA-7') order by i.key, l.rel, t.key");
     expect(links.map((l) => `${l.key} ${l.rel} ${l.target}`)).toEqual(['ADA-5 came-from ADA-1', 'ADA-6 came-from ADA-2', 'ADA-6 part-of ADA-5', 'ADA-7 came-from ADA-3', 'ADA-7 part-of ADA-5', 'ADA-7 waits-on ADA-6']);

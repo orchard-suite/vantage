@@ -37,6 +37,7 @@ import { LINEUP_KINDS, workLineups } from './lineups.ts';
 import { LEAD_DAYS } from '../web/room-words.ts';
 import { AGING, ASKS, BASIC, line, OPEN, ORPHANS, OVERDUE, OVERRUNS, PROPOSALS, ROADMAP_ORDER, ROOT, STRAY, UNPROVEN, WAITS, WORK } from './parts.ts';
 import type { ClosingLag, ProgramFacts, RoadmapHorizon } from './facts.ts';
+import { horizonSql } from '../tracking/item-facts.ts';
 
 export const CELLS_MODEL = 'program-cells';
 /** The shape of the kept rows; a change works every space out again. */
@@ -96,12 +97,12 @@ async function cellsOf(db: Db, r: SetRead, today: string): Promise<Map<string, C
     for (const [top, pg] of pages) if (pg.total > 0) cell(top).pages[name] = { rows: pg.rows, total: pg.total };
   }
   const road = `${r.items('roadmap')} and ${ROOT} = 'roadmap-item'`;
-  for (const [top, rows] of await byTop<{ top: string; h: string | null; state: string; n: number }>(db, r, `select tops.top, i.labels ->> 'horizon' as h, i.state, count(*)::int as n from ${road} group by 1, 2, 3`))
+  for (const [top, rows] of await byTop<{ top: string; h: string | null; state: string; n: number }>(db, r, `select tops.top, ${horizonSql('i')} as h, i.state, count(*)::int as n from ${road} group by 1, 2, 3`))
     cell(top).roadmap = { counts: rows.map((x) => ({ h: x.h ?? '', state: x.state, n: Number(x.n) })), open: {} };
   const open = await byTop<{ top: string; h: string | null } & Raw>(
     db,
     r,
-    `select * from (select tops.top, i.labels ->> 'horizon' as h, ${BASIC}, ${keySql(ROADMAP_ORDER)} as key_, row_number() over (partition by tops.top, i.labels ->> 'horizon' order by ${orderSql(ROADMAP_ORDER)}) as n_ from ${road} and ${OPEN}) x where n_ <= ${CELL_ROWS} order by top, n_`,
+    `select * from (select tops.top, ${horizonSql('i')} as h, ${BASIC}, ${keySql(ROADMAP_ORDER)} as key_, row_number() over (partition by tops.top, ${horizonSql('i')} order by ${orderSql(ROADMAP_ORDER)}) as n_ from ${road} and ${OPEN}) x where n_ <= ${CELL_ROWS} order by top, n_`,
   );
   for (const [top, rows] of open) for (const { top: _t, h, n_: _n, ...row } of rows as ({ top: string; h: string | null; n_: unknown } & Raw)[]) (cell(top).roadmap!.open[h ?? ''] ??= []).push(row as Raw);
   const done = `i.class = 'done' and i.state_since > now() - make_interval(days => ${PULSE_DAYS})`;

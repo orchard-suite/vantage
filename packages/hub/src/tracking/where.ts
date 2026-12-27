@@ -17,7 +17,7 @@ import { checkScope, ownerOf, scopeArgs, scopeSql, scopeTree } from './owner.ts'
 import { dueWhere, type DueFilter } from './due.ts';
 import { instantOf } from '../day.ts';
 import { factWhere, type Fact, type Readiness } from './facts.ts';
-import { factsKept, readinessIn, underIds } from './item-facts.ts';
+import { factsKept, horizonSql, readinessIn, underIds } from './item-facts.ts';
 import { showcaseWhere, type ShowcaseState } from './showcase-rules.ts';
 import { dayOf } from '../day.ts';
 import { LIST_SEPARATOR, type ItemState, type LinkRel } from './state.ts';
@@ -227,13 +227,14 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     return name;
   };
   // A text label may hold a list joined by the list separator (a mirror's Labels or Components): it matches any one of its values too.
-  for (const [name, value] of Object.entries(q.labels ?? {})) add((n) => `(i.labels ->> '${labelName(name)}' = $${n} or $${n} = any(string_to_array(i.labels ->> '${labelName(name)}', '${LIST_SEPARATOR}')))`, value);
+  // The horizon reads as a label, but the hub works it out from plans (VAN-3211): `horizon: now` is the work of the running plans.
+  for (const [name, value] of Object.entries(q.labels ?? {})) add((n) => (name === 'horizon' ? `${horizonSql('i')} = $${n}` : `(i.labels ->> '${labelName(name)}' = $${n} or $${n} = any(string_to_array(i.labels ->> '${labelName(name)}', '${LIST_SEPARATOR}')))`), value);
   if (q.year !== undefined) {
     params.push(String(q.year), `${q.year}-01-01`, `${q.year}-12-31`);
     const n = params.length;
     where.push(`(i.labels ->> 'year' = $${n - 2} or (i.labels ->> 'start' <= $${n} and i.labels ->> 'end' >= $${n - 1}))`);
   }
-  for (const [name, set] of Object.entries(q.labelSet ?? {})) where.push(`${set ? '' : 'not '}(i.labels ? '${labelName(name)}')`);
+  for (const [name, set] of Object.entries(q.labelSet ?? {})) where.push(name === 'horizon' ? `${horizonSql('i')} is ${set ? 'not ' : ''}null` : `${set ? '' : 'not '}(i.labels ? '${labelName(name)}')`);
   if (q.tags?.length) add((n) => `i.tags && $${n}::text[]`, [...q.tags]);
   if (q.tagged !== undefined) where.push(q.tagged ? "i.tags <> '{}'" : "i.tags = '{}'");
   if (q.parent === 'none') where.push('i.parent_id is null');

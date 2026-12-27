@@ -141,7 +141,7 @@ async function seed(t: TestApp): Promise<void> {
   // A roadmap kind with items in every state, owned and held by people and agents. It walks the work item's states, so a move below can put an item in each of them.
   const shippedWork = await Bun.file(new URL('../packages/hub/kinds/work-item.vantage.yaml', import.meta.url)).text();
   const workStates = shippedWork.slice(shippedWork.indexOf('views:'));
-  const kindYaml = `title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: roadmap-item, lifecycle: lifecycle, labels: [{ name: size, type: choice, title: Size, choices: [S, M, L, XL] }, { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }], parts: [BCD] }\n${workStates}`;
+  const kindYaml = `title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: roadmap-item, lifecycle: lifecycle, labels: [{ name: size, type: choice, title: Size, choices: [S, M, L, XL] }], parts: [BCD] }\n${workStates}`;
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon roadmap kind', yaml: kindYaml });
   await call(t, sam.headers, 'POST', `/workspaces/${payments.slug}/documents`, { name: 'Payments work kind', yaml: 'title: Payments work\nkind: { prefix: PAY, name: Payments work, base: work-item }\nviews: []\n' });
   const owners = [ada, sam, bob, cy, ada, dee];
@@ -149,7 +149,7 @@ async function seed(t: TestApp): Promise<void> {
   for (const [i, title] of TITLES.entries()) {
     // The three that will ask Ada a question are hers.
     const owner = i >= 24 && i < 27 ? ada : owners[i % owners.length]!;
-    const r = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title, owner: owner.email, ...(i === 4 ? { body: '## Done when\n- The build host draws the diagrams.' } : {}), labels: { size: ['S', 'M', 'L', 'XL'][i % 4], horizon: ['now', 'next', 'later'][i % 3] } })) as { key: string };
+    const r = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title, owner: owner.email, ...(i === 4 ? { body: '## Done when\n- The build host draws the diagrams.' } : {}), labels: { size: ['S', 'M', 'L', 'XL'][i % 4] } })) as { key: string };
     keys.push(r.key);
   }
   // A kind of delivery parts under the roadmap's items, so the tree and the parts counts have something to show.
@@ -220,17 +220,17 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, comets('run-held'), 'POST', '/runs/end', {});
   // A roadmap change an agent proposes for Ada to accept in parts, and work of hers coming due.
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon proposals kind', yaml: 'title: Beacon proposals\nkind: { prefix: BCNP, name: Beacon proposals, base: proposal }\nviews: []\n' });
-  const plan = `Move the Desk work up and split it.\n\n\`\`\`proposal\nreason: ${keys[9]} is the next thing people meet, and it is too large for one pass.\nevidence: [${keys[9]}#history]\nchanges:\n  - { id: c1, do: horizon, item: ${keys[9]}, to: now }\n  - { id: c2, do: create, kind: BCN, title: The Desk groups what waits by what the reader must do, labels: { size: S, horizon: now } }\n  - { id: c3, do: create, kind: BCN, title: The review stage draws a proposal on what it changes, labels: { size: M, horizon: next } }\n  - { id: c4, do: label, item: ${keys[10]}, label: size, to: S }\n\`\`\`\n`;
+  const plan = `Move the Desk work up and split it.\n\n\`\`\`proposal\nreason: ${keys[9]} is the next thing people meet, and it is too large for one pass.\nevidence: [${keys[9]}#history]\nchanges:\n  - { id: c1, do: label, item: ${keys[9]}, label: priority, to: high }\n  - { id: c2, do: create, kind: BCN, title: The Desk groups what waits by what the reader must do, labels: { size: S, priority: high } }\n  - { id: c3, do: create, kind: BCN, title: The review stage draws a proposal on what it changes, labels: { size: M } }\n  - { id: c4, do: label, item: ${keys[10]}, label: size, to: S }\n\`\`\`\n`;
   await call(t, sam.headers, 'PUT', '/items', { kind: 'BCNP', title: `Move ${keys[9]} to now and split it into parts`, owner: ada.email, body: plan });
   // One that holds work up says so, and leads the Approve lane with its line (VANW-6609).
-  const held = `The beta group cannot start until the Desk has a sign-in page.\n\n\`\`\`proposal\nreason: The beta group waits on a page to sign in from.\nholds: the beta group cannot start until this is accepted\nchanges:\n  - { id: c1, do: create, kind: BCN, title: People sign in to the Desk beta from one page, labels: { size: S, horizon: now } }\n\`\`\`\n`;
+  const held = `The beta group cannot start until the Desk has a sign-in page.\n\n\`\`\`proposal\nreason: The beta group waits on a page to sign in from.\nholds: the beta group cannot start until this is accepted\nchanges:\n  - { id: c1, do: create, kind: BCN, title: People sign in to the Desk beta from one page, labels: { size: S, priority: high } }\n\`\`\`\n`;
   await call(t, sam.headers, 'PUT', '/items', { kind: 'BCNP', title: 'People in the beta group can sign in to the Desk', owner: ada.email, body: held });
   // Work Sam asked for that Cy finished: it waits in review for Ada, who owns it, to approve.
-  const asked = (await call(t, sam.headers, 'PUT', '/items', { kind: 'BCN', title: 'A key chip opens its hover card on focus', owner: ada.email, labels: { size: 'S', horizon: 'now' } })) as { key: string };
+  const asked = (await call(t, sam.headers, 'PUT', '/items', { kind: 'BCN', title: 'A key chip opens its hover card on focus', owner: ada.email, labels: { size: 'S' } })) as { key: string };
   await start(asked.key, cy);
   await call(t, cy.headers, 'POST', `/items/${asked.key}/move`, { to: 'review', note: 'Ready for a look.' });
   const soon = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'The beta group gets the Desk first', owner: ada.email, labels: { due: soon, size: 'S', horizon: 'now' } });
+  await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'The beta group gets the Desk first', owner: ada.email, labels: { due: soon, size: 'S' } });
   // What an answer frees (VAN-5024): open items wait on Ada's questions, and some work toward a milestone with a date.
   await call(t, ada.headers, 'POST', `/workspaces/${beacon.slug}/documents`, { name: 'Beacon milestones kind', yaml: 'title: Beacon milestones\nkind: { prefix: BCNM, name: Beacon milestones, base: milestone }\nviews: []\n' });
   const beta = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCNM', title: 'Desk beta', labels: { date: new Date(Date.now() + 8 * 86_400_000).toISOString().slice(0, 10) } })) as { key: string };
@@ -240,7 +240,7 @@ async function seed(t: TestApp): Promise<void> {
   for (const waiter of [keys[24]!, keys[3]!, keys[4]!]) await call(t, ada.headers, 'POST', `/items/${waiter}/links`, { rel: 'waits-on', target: step.key });
   for (const k of [keys[9], keys[10]]) await call(t, ada.headers, 'POST', `/items/${k}/links`, { rel: 'toward', target: beta.key });
   // An agent asked Ada and let go of the item: the Desk reads it as stopped, with its last note.
-  const drafted = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'Draft a reply to the newest message in the inbox', owner: ada.email, labels: { size: 'S', horizon: 'next' } })) as { key: string };
+  const drafted = (await call(t, ada.headers, 'PUT', '/items', { kind: 'BCN', title: 'Draft a reply to the newest message in the inbox', owner: ada.email, labels: { size: 'S' } })) as { key: string };
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/hold`, { claim: 60 });
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/move`, { to: 'doing' });
   await call(t, comets('run-asked'), 'POST', `/items/${drafted.key}/notes`, { text: 'Read the newest message. Saving the draft failed: the mail service answered 502.' });

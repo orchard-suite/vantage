@@ -113,7 +113,7 @@ describe('standing delegations', () => {
 
   test('a move for people, an approval, and accepting a decision stay with people under any policy', async () => {
     const { t, ada, bob, wsId, bot, agentId } = await seeded();
-    await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file', 'split', 'link', 'order', 'dates', 'horizon', 'triage', 'risk', 'status', 'ask', 'delegate', 'close'], ends: nextYear });
+    await grantStanding(t.ctx, ada.principal, { agent: agentId, scope: 'payments', policy: ['file', 'split', 'link', 'order', 'dates', 'triage', 'risk', 'status', 'ask', 'delegate', 'close'], ends: nextYear });
     await t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) values ('g1', $1, $2, 'user', $3, 'author')", [ada.principal.orgId, wsId, bob.principal.userId]);
     // A person makes the review here, the check step (VAN-3152).
     await personCheck(t.ctx.db, (await t.ctx.db.query<{ slug: string }>('select slug from workspaces where id = $1', [wsId]))[0]!.slug);

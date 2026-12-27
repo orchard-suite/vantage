@@ -36,7 +36,7 @@ import { note } from '../../packages/hub/src/tracking/write.ts';
 import { NEXT_ROUND } from '../../packages/hub/src/tracking/state.ts';
 import { CHART_NOTE } from '../../packages/hub/src/web/item-tree.ts';
 import type { Principal } from '../../packages/hub/src/auth/principal.ts';
-import { item, keyOf } from './shop.ts';
+import { item, keyOf, plan } from './shop.ts';
 
 const DAY = 86_400_000;
 /** The day so many days from today, as a label holds one. */
@@ -106,17 +106,17 @@ export async function payments(hub: CaseHub, ada: Caller, rig: Rig): Promise<Pay
   };
 
   // The roadmap, in the order its cases name it.
-  const p1 = await file(ada, 'plan', item('Cache the price list', 'Checkout reads prices from a cache.\n\n## Done when\n- A price read at checkout takes under 50 ms.', { horizon: 'now', size: 'M', start: day(-14), end: day(0) }));
-  const p2 = await file(ada, 'plan', item('One-step checkout form', 'A shopper pays on one page.\n\n## Done when\n- A shopper enters a card and pays without leaving the cart page.', { horizon: 'now', size: 'M', start: day(0), end: day(4) }));
-  await file(ada, 'plan', item('Gift cards', 'Gift cards.', { horizon: 'next' }));
-  const p4 = await file(ada, 'plan', item('Refund page', 'Support refunds an order from one page.\n\n## Done when\n- A support agent refunds a paid order in under a minute.', { horizon: 'now', size: 'S' }));
-  const p5 = await file(ada, 'plan', item('Fraud check', 'Each card payment is scored for fraud before it is taken.\n\n## Done when\n- A payment the fraud service flags is held for review.', { horizon: 'next', size: 'M' }));
-  const p6 = await file(ada, 'plan', item('Card form validation', 'The card form says what is wrong before the shopper pays.\n\n## Done when\n- A wrong card number is caught on the page.', { horizon: 'now', size: 'S' }));
-  const p7 = await file(ada, 'plan', item('Orders reach the warehouse the same day', 'Today orders reach the warehouse in one nightly file.\n\n## Done when\n- An order paid by 2 PM leaves the warehouse that day.', { horizon: 'later' }));
-  const p8 = await file(ada, 'plan', item('Receipt email', 'A shopper gets a receipt by email when they pay.\n\n## Done when\n- A paid order sends one receipt within a minute.', { horizon: 'now', size: 'S' }));
-  const p9 = await file(ada, 'plan', item('Email templates', 'Every email the shop sends is built from one set of templates.\n\n## Done when\n- The receipt and the shipping note use the shared templates.', { horizon: 'later', size: 'S' }));
+  const p1 = await file(ada, 'plan', item('Cache the price list', 'Checkout reads prices from a cache.\n\n## Done when\n- A price read at checkout takes under 50 ms.', { size: 'M', start: day(-14), end: day(0) }));
+  const p2 = await file(ada, 'plan', item('One-step checkout form', 'A shopper pays on one page.\n\n## Done when\n- A shopper enters a card and pays without leaving the cart page.', { size: 'M', start: day(0), end: day(4) }));
+  const p3 = await file(ada, 'plan', item('Gift cards', 'Gift cards.'));
+  const p4 = await file(ada, 'plan', item('Refund page', 'Support refunds an order from one page.\n\n## Done when\n- A support agent refunds a paid order in under a minute.', { size: 'S' }));
+  const p5 = await file(ada, 'plan', item('Fraud check', 'Each card payment is scored for fraud before it is taken.\n\n## Done when\n- A payment the fraud service flags is held for review.', { size: 'M' }));
+  const p6 = await file(ada, 'plan', item('Card form validation', 'The card form says what is wrong before the shopper pays.\n\n## Done when\n- A wrong card number is caught on the page.', { size: 'S' }));
+  const p7 = await file(ada, 'plan', item('Orders reach the warehouse the same day', 'Today orders reach the warehouse in one nightly file.\n\n## Done when\n- An order paid by 2 PM leaves the warehouse that day.'));
+  const p8 = await file(ada, 'plan', item('Receipt email', 'A shopper gets a receipt by email when they pay.\n\n## Done when\n- A paid order sends one receipt within a minute.', { size: 'S' }));
+  const p9 = await file(ada, 'plan', item('Email templates', 'Every email the shop sends is built from one set of templates.\n\n## Done when\n- The receipt and the shipping note use the shared templates.', { size: 'S' }));
   const p10 = await file(cy, 'plan', item('Saved cards page', 'Shoppers pick a card they saved at checkout, so they pay in one step without typing it again.'));
-  const outcome = await file(ada, 'plan', item('Shoppers pay in one step', 'A shopper pays for a cart on one page, with one press.\n\n## Done when\n- Nine in ten shoppers who start to pay finish on the same page.', { horizon: 'now' }));
+  const outcome = await file(ada, 'plan', item('Shoppers pay in one step', 'A shopper pays for a cart on one page, with one press.\n\n## Done when\n- Nine in ten shoppers who start to pay finish on the same page.'));
   expectKey(p10, 'PAY-10');
   expectKey(outcome, 'PAY-11');
   const milestone = await file(ada, 'milestones', item('Checkout ready', 'The new checkout is ready for the holiday sale.', { date: day(5) }));
@@ -159,6 +159,9 @@ export async function payments(hub: CaseHub, ada: Caller, rig: Rig): Promise<Pay
     { item: saved, move: 'accepted', note: 'It serves the one-step outcome.' },
     { item: p7, delegate: true },
   );
+  // Ada's sprint runs what is now, and her next plan holds what is next; the rest is in no plan, so it is later (VAN-3211).
+  await plan(hub, ada, 'Sprint 1', [p1, p2, p4, p6, p8], true);
+  await plan(hub, ada, 'Sprint 2', [p3, p5], false);
   // Ada pressed Shape this on PAY-7: it is handed to her agents with the chart note for its next run.
   const adaSelf: Principal = { userId: ada.userId, orgId: DEFAULT_ORG, subject: 'ada', teamIds: [], surface: 'api', via: 'token' };
   await note(hub.ctx, adaSelf, p7, CHART_NOTE, undefined, undefined, NEXT_ROUND);

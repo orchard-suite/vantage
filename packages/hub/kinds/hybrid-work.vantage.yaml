@@ -5,8 +5,6 @@ kind:
   prefix: HWORK
   name: Hybrid work
   base: work-item
-  labels:
-    - { name: horizon, type: choice, title: Horizon, choices: [now, next, later] }
   stale_days: 14
   lifecycle: lifecycle
 views:

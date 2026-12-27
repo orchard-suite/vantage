@@ -47,7 +47,7 @@ const large = world(async (t) => {
   let n = 0;
   const key = () => `k${n++}`;
   for (let i = 0; i < 4; i++) await put(t.ctx, a, { kind: 'SW', title: long(`Overdue work ${i}`), copied: true, labels: { due: '2026-01-05' }, scope: PROGRAMS[i % 3]! }, key());
-  for (let i = 0; i < 6; i++) await put(t.ctx, a, { kind: 'PLAN', title: long(`Roadmap item ${i}`), copied: true, labels: { horizon: (['now', 'next', 'later'] as const)[i % 3]! }, scope: PROGRAMS[i % 3]! }, key());
+  for (let i = 0; i < 6; i++) await put(t.ctx, a, { kind: 'PLAN', title: long(`Roadmap item ${i}`), copied: true, labels: { priority: (['high', 'medium', 'low'] as const)[i % 3]! }, scope: PROGRAMS[i % 3]! }, key());
   for (let i = 0; i < 4; i++) await put(t.ctx, a, { kind: 'PLANM', title: long(`Milestone ${i}`), copied: true, labels: { date: '2026-02-01' }, scope: 'payments' }, key());
   for (let i = 0; i < 25; i++) await put(t.ctx, a, { kind: 'RSK', title: long(`Risk ${i}`), copied: true, labels: { likelihood: 1 + (i % 5), impact: 5 }, scope: 'checkout' }, key());
   for (let i = 0; i < 4; i++) await put(t.ctx, a, { kind: 'ASK', title: long(`Request ${i}`), copied: true, scope: 'search' }, key());

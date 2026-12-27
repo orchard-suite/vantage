@@ -85,14 +85,24 @@ export const keyOf = (answer: string): string => {
   return key;
 };
 
-/** The cost a roadmap item placed in now or next names, so it stays where the world puts it: one with none lands in later (ORC-0072). */
-const SEEN = '## Seen in use\n\nPeople lost time to it last week, and said so.';
+/** An item's text: its title, its labels, and its body. */
+export const item = (title: string, opening: string, labels: Readonly<Record<string, string>> = {}): string =>
+  ['---', `title: ${title}`, ...(Object.keys(labels).length ? ['labels:', ...Object.entries(labels).map(([k, v]) => `  ${k}: ${v}`)] : []), '---', opening, ''].join('\n');
 
-/** An item's text: its title, its labels, and its body. A body placed in now or next names its cost seen in use. */
-export const item = (title: string, opening: string, labels: Readonly<Record<string, string>> = {}): string => {
-  const placed = (labels['horizon'] === 'now' || labels['horizon'] === 'next') && !/^#+ seen in use/im.test(opening);
-  return ['---', `title: ${title}`, ...(Object.keys(labels).length ? ['labels:', ...Object.entries(labels).map(([k, v]) => `  ${k}: ${v}`)] : []), '---', opening, ...(placed ? ['', SEEN] : []), ''].join('\n');
-};
+/**
+ * Puts work in a plan its person makes in their own space, so the world's
+ * horizon is worked out as the hub works it out (VAN-3211): a running plan
+ * makes its work now, a draft next. The plan sits in the person's own space
+ * so it takes none of the keys a case names. Answers the plan's key.
+ */
+export async function plan(hub: CaseHub, who: Caller, title: string, keys: readonly string[], runs: boolean): Promise<string> {
+  const own = (await hub.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1 and disabled_at is null limit 1", [who.userId]))[0]?.slug;
+  if (!own) throw new Error(`${who.email} has no space of their own to plan in`);
+  const key = keyOf(await who.call('vantage_write', { writes: [{ address: `${own}/work/plans`, text: item(title, 'The work its person put in order.') }] }));
+  for (const k of keys) await who.call('vantage_item', { actions: [{ item: k, plan: key }] });
+  if (runs) await who.call('vantage_item', { actions: [{ item: key, move: 'running' }] });
+  return key;
+}
 
 /** An accepted record's text. */
 export const record = (title: string, category: number, body: { context: string; decision: string; position?: string; governs?: readonly string[] }): string =>
@@ -183,15 +193,18 @@ export async function shop(hub: CaseHub, ada: Caller, opts: ShopOptions = {}): P
     ],
     message: 'How the platform tracks its commitments',
   });
-  const checkout = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/shop-roadmap', text: item('Checkout shows prices at once', 'Shoppers see their order total as soon as the cart page opens.\n\n## Done when\n- The cart page shows the order total in under 300 ms at the 95th percentile.', { horizon: 'now', size: 'M' }) }] }));
-  const cart = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/shop-roadmap', text: item('Shoppers can save a cart', "A shopper's cart is still there when they come back.", { horizon: 'next', size: 'S' }) }] }));
+  const checkout = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/shop-roadmap', text: item('Checkout shows prices at once', 'Shoppers see their order total as soon as the cart page opens.\n\n## Done when\n- The cart page shows the order total in under 300 ms at the 95th percentile.', { size: 'M' }) }] }));
+  const cart = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/shop-roadmap', text: item('Shoppers can save a cart', "A shopper's cart is still there when they come back.", { size: 'S', priority: 'high' }) }] }));
   const cache = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/shop-work', text: item('Cache the price list', opts.cache ?? 'The price list is read from a cache, so checkout never waits on the database.') }] }));
   await ada.call('vantage_item', { actions: [{ item: cache, link: { rel: 'part-of', target: checkout } }] });
   if (opts.cache === undefined) {
     await ada.call('vantage_item', { actions: [{ item: cache, hold: bob.email }] });
     await bob.call('vantage_item', { actions: [{ item: cache, move: 'doing' }] });
   }
-  const pipeline = keyOf(await lead.call('vantage_write', { writes: [{ address: 'platform/work/platform-roadmap', text: item('Every program ships through one pipeline', 'Every program lands and releases the same way.', { horizon: 'now' }) }] }));
+  const pipeline = keyOf(await lead.call('vantage_write', { writes: [{ address: 'platform/work/platform-roadmap', text: item('Every program ships through one pipeline', 'Every program lands and releases the same way.') }] }));
+  // What is now runs in a plan: the cache, and with it the checkout it is part of, and the pipeline.
+  await plan(hub, ada, 'Sprint 1', [cache], true);
+  await plan(hub, lead, 'Platform sprint', [pipeline], true);
   return { lead, bob, checkout, cart, cache, pipeline };
 }
 

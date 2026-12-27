@@ -1404,8 +1404,9 @@ forecast, and a link to its page. Its looks:
   its size; a quiet line shows after 10 minutes. Times are agent time
   where five or more runs of the size were timed, else clock time marked
   `*`, else 45 minutes likely and 90 late. A person who may steer the
-  program drags: along a lane it writes the card's place, and its horizon
-  when it lands among another horizon's cards; a card or a line from the
+  program drags: along a lane it writes the card's place among its
+  horizon's cards, and a drop among another horizon's cards is refused,
+  since only a plan moves work nearer (VAN-3211); a card or a line from the
   tray dropped on a free slot starts it, unless the limit holds the slot,
   and a start that warns (it waits on work outside its plan, or a builder
   is on another part of its epic) shows each warning and its fix first. A
@@ -1444,7 +1445,8 @@ forecast, and a link to its page. Its looks:
 - `timeline`: one calendar of the epics. Each top item is a lane, with
   its parts as bars inside it, a lane under it for each part that has
   parts of its own, and a last lane for items under no epic. A roadmap
-  with no epic at all gets a lane per horizon instead. A lane's
+  with no epic at all gets a lane per horizon instead, each worked out
+  from plans (guide#plans). A lane's
   head shows its name, parts done of total, and the day it lands. A done
   bar runs from when it began to when it finished. An open bar runs from
   when it began, or a little before its 50% forecast, to its 85% forecast,
@@ -1956,7 +1958,8 @@ in one act from Create.
 
 #### Roadmap {#word-roadmap}
 
-A program's epics in the order they come, each in now, next, or later.
+A program's epics in the order they come, each now, next, or later,
+as its work's plans say.
 
 #### Epic {#word-epic}
 
@@ -2033,17 +2036,20 @@ A dated point that work gathers toward.
 
 #### Now, next, later {#word-now-next-later}
 
-When an epic is planned to happen.
+When work happens, worked out from plans and never typed. Work in a
+running plan is now, in a draft plan is next, and in no plan is later.
+An epic is as near as its nearest open work.
 
-- **In files:** `horizon`
+- **In files:** `horizon`, a fact the hub works out
 
 #### Backlog {#word-backlog}
 
-Approved work with no time set yet.
+Approved work in no plan, not started, and toward no milestone.
 
 #### Lineup {#word-lineup}
 
-The order of what is next: a program's, horizon first and then place,
+The order of what is next: a program's, now, next, and later first
+(worked out from plans) and then place,
 and a department's across its programs. Every reader that names a next
 item follows it.
 
@@ -3948,7 +3954,8 @@ views: []
   space you can read.
   Build a program's work type on `agentic-work`, the workflow for
   agentic engineering (VAN-3071): it builds on `work-item`, so it keeps
-  `type`, `due`, `size`, and `priority`, and adds `horizon`. Build work people do
+  `type`, `due`, `size`, and `priority`; its horizon is worked out from
+  plans, never a label (VAN-3211). Build work people do
   by hand on `people-work`, a tracker's workflow (VAN-3154,
   guide#the-base-for-peoples-work). Build work agents and people share
   on `hybrid-work` (VAN-3063, guide#the-base-for-hybrid-work). `work-item` stays for the types
@@ -4030,7 +4037,7 @@ views: []
   (VAN-3164).
 - A save that takes a label off a type, by itself or by moving onto
   another base, names where its items' values go: `type.relabel: {
-  horizon: drop, promised: due }`. Each label the type no longer has goes
+  promised: due, area: drop }`. Each label the type no longer has goes
   to a label it has, which takes the value when the item has none there,
   or to `drop`, which takes it off. Each item that held one changes by one
   `relabeled` event. A label items hold that the map leaves out, or a
@@ -4605,9 +4612,9 @@ the least friction to the most (VAN-3134, VAN-3135):
   goal goes on by the work toward it. A plan whose space names no person
   for it is approved by the agent that starts the work. A follow-up
   someone else owes waits on them until its due date. A proposal an
-  agent files only to set labels, horizons, order, or links is applied
-  by the hub within minutes; one that moves work into `now` waits on
-  its owner. The hub
+  agent files only to set labels, order, or links is applied by the
+  hub within minutes; one that puts work in a plan waits on its owner.
+  The hub
   tells the person once, under Updates on their Inbox, with the way
   back. Never ask your person for any of these.
 - When the hub started passing the check on proof, it judged every item
@@ -4729,8 +4736,9 @@ the item that replaced it.
 - `vantage_outline SW` lists the type: its states with a live count, its
   moves, its labels, and its items in the type's order (`SW#doing` for one
   state, `SW#done` for one class). Every list, board, and outline of a
-  type shows the same order: by horizon in its choice order when the type
-  has one, then by each item's place, then newest first. An item nobody
+  type shows the same order: by horizon, now, next, then later, worked
+  out from plans (guide#plans), then by each item's place, then newest
+  first. An item nobody
   placed comes after the placed ones, so a type nobody orders reads newest
   first.
 - Every type has two more parts: `SW#overdue` and
@@ -4740,7 +4748,7 @@ the item that replaced it.
   takes `due: overdue` and `due: soon`.
 - The hub works out these facts and never stores them (VAN-3071):
   `SW#backlog` (in a state not started that an approval leads to, such
-  as `ready`, with no horizon and no milestone), `SW#stale` (approved,
+  as `ready`, in no plan, with no go and no milestone), `SW#stale` (approved,
   open, and something its approval rests on moved since, VAN-3111: an
   item above it whose text changed, a record that changed in substance
   (a write marked `minor` never counts), a box that says something new
@@ -5101,17 +5109,18 @@ the item that replaced it.
   horizon: `{"item": "SW-12", "place": "first"}`, `"last"`, `{"before":
   "SW-9"}`, or `{"after": "SW-9"}`. It is an event on the item, and it
   needs the author role in the item's space. A place beside an item
-  in another horizon is refused; over HTTP, a `put` with `labels.horizon`
-  and `place` moves it there in one write. A horizon changed alone puts
-  the item after the placed ones there. On the board a person drags a
-  card, or uses its Up and Down buttons, which call the same put.
+  in another horizon is refused: the horizon is worked out from plans,
+  so to move work nearer, put it in a plan (guide#plans). On the board
+  a person drags a card, or uses its Up and Down buttons, which call
+  the same put.
 - A person works an item from the board and the list as you do, through
   the same verbs. A section of the list and a column of the board add an
   item with their values. On a focused row or card, `[` and `]` send it to
   the group before or after it in the grouping shown (a move, or a
   label), `1` to `5` set its priority and `0` clears it, and `c` adds an
   item where it stands. The item's page, and the peek that draws it, set
-  each choice label (priority, size, horizon) in place, rename it, and
+  each choice label (priority, size) in place, show its horizon as a
+  fact worked out from its plan, rename it, and
   remove a closed one (`discard`). The command bar offers the moves of the
   item in view and Rename. The shipped types `roadmap-item`, `task`, and
   `work-item` (so `agentic-work` and `people-work`) carry `priority`:
@@ -5174,9 +5183,9 @@ the item that replaced it.
   the item going overdue brings it back early. An item they own whose
   open parts all wait on their start day snoozes itself until the first
   of those days. A task takes its timing from the work it frees: while
-  every open item it is part of or that waits on it sits in `next` or
-  `later` (its own horizon, else its nearest parent's), it snoozes itself
-  until one moves to `now`. Its person may still open and finish it
+  every open item it is part of or that waits on it is in no running
+  plan (guide#plans) and not started, it snoozes itself until one joins
+  a running plan or starts. Its person may still open and finish it
   early (VAN-3183). `vantage_outline @me` lists what is snoozed. Over HTTP
   it is `POST /items/SW-12/hold` with `{"snooze": "Tomorrow"}`, and
   `release` with `{"snooze": true}`.
@@ -5853,7 +5862,8 @@ note you may change has Edit or retract under it.
 ### Agents on items
 
 - `vantage_queue` (through `vantage_tool`) lists what you may pick up
-  in its owner's order (VAN-3061): by horizon, then priority, highest
+  in its owner's order (VAN-3061): by horizon (a running plan's work,
+  then a draft's, then the rest, guide#plans), then priority, highest
   first, then its place on the board, the oldest first only to break a
   tie. A person's change to any of them is in the next read. Each card
   comes with what to read first, the last handoff note, each finished
@@ -5870,9 +5880,10 @@ note you may change has Edit or retract under it.
   offered until that ticket is closed. A stale item (`SW#stale`) is
   not offered, and a claim of it is refused with what moved, until its
   owner says it still holds or sends it back to be shaped. The backlog
-  (`SW#backlog`: approved, with no horizon and no milestone yet) is not
-  offered either; the answer counts it (`2 more are in the backlog`),
-  and its owner gives an item a horizon when it should be worked.
+  (`SW#backlog`: approved, in no plan, with no go and no milestone yet)
+  is not offered either; the answer counts it (`2 more are in the
+  backlog`), and its owner puts an item in a plan, or starts it, when it
+  should be worked.
 - Where a scope above the items steers (guide#steering-a-department),
   the queue offers them in its order, not its owners': a program below
   its floor first, then the lineup, then each program in turn, the one
@@ -7561,7 +7572,7 @@ never an approval.
   ---
   agent: agt_...            # an agent's id, or the name of one of your agents
   scope: payments           # or kind: PLAN
-  policy: [file, split, link, order, dates, horizon, triage, risk, status, ask, delegate, close]
+  policy: [file, split, link, order, dates, triage, risk, status, ask, delegate, close]
   quiet: 30                 # days with no change before it may close an item
   ends: 2027-03-31          # the last day it is in force
   ---
@@ -7573,7 +7584,7 @@ never an approval.
   part: a background run makes neither, under any policy, so each is a
   proposal; `split` still covers a `part-of` link between items that
   stand), `link`, `order` (a place inside a
-  horizon), `dates` (date labels), `horizon`, `triage` (any change to a
+  horizon), `dates` (date labels), `triage` (any change to a
   request), `risk` (filing or changing a risk), `status` (a note), `ask`,
   `delegate` (hand an item to an agent), and `close` (move an item you do
   not hold to a done or parked state, only when it has no proof and no
@@ -7625,9 +7636,9 @@ so an outline that finds no list is no reason to look elsewhere.
   reason: The cache work slipped two weeks.
   evidence: [PLAN-1#history, standard/payments@4]
   changes:
-    - { id: c1, do: horizon, item: PLAN-2, to: now }
+    - { id: c1, do: plan, item: PLAN-2, plan: Sprint 4 }
     - { id: c2, do: label, item: PLAN-1, label: end, to: 2026-12-20 }
-    - { id: c3, do: create, kind: PLAN, title: Warm the cache, labels: { type: story, horizon: now }, parent: PLAN-1 }
+    - { id: c3, do: create, kind: PLAN, title: Warm the cache, labels: { type: story, priority: high }, parent: PLAN-1 }
     - { id: c4, do: order, item: PLAN-2, place: first }
     - { id: c5, do: link, item: PLAN-3, rel: waits-on, target: PLAN-1 }
     - { id: c6, do: drop, item: PLAN-7, note: Nobody reads them. }
@@ -7642,7 +7653,7 @@ so an outline that finds no list is no reason to look elsewhere.
   ````
 
   `do` is `create` (a new item: kind, title, labels, parent, body),
-  `label` (a label or a date; `to: null` takes it away), `horizon`,
+  `label` (a label or a date; `to: null` takes it away),
   `order` (`place` as in `vantage_item`), `plan` (VAN-3211: the
   item into a plan, named by its key or its name, or by the id of an
   earlier `create` in the same proposal that makes a plan in a
@@ -7682,7 +7693,7 @@ so an outline that finds no list is no reason to look elsewhere.
   refused with its id.
 - It records the plan it was made against: each item it changes, at its
   last event then. It goes stale only when what a change reads moves
-  first (VAN-3177): a label or horizon change, that label; an `order`
+  first (VAN-3177): a label change, that label; an `order`
   change, the item's place; a plan change, the item's plan or its state; a link, that same link; a drop, a report, or a reshape,
   the item's state or body. A link or a title added beside it leaves it
   fresh. A stale proposal is not refused: its diff reads against the plan
@@ -7692,7 +7703,7 @@ so an outline that finds no list is no reason to look elsewhere.
   shipped, was dropped, or was discarded) is left out, with why, and the
   owner accepts the rest. Once it is answered, its diff says what such a
   change asked, never that it was left out: its history says what was
-  accepted. Closed work takes no `horizon`, `order`,
+  accepted. Closed work takes no `order`,
   `plan`, new `waits-on`, or reshape.
 - When nothing in it is left to accept, the hub withdraws it, with a note
   that says why, and it leaves the Inbox: in the same write when every
@@ -7736,7 +7747,7 @@ never a role the person lacks. Without one, the refusal says so: hand
 the act to your person as a step with `needs: act` and `act`. No grant
 reaches approving, accepting a proposal, granting an exception
 (VAN-2010), answering a question, granting a delegation or an act,
-minting a token, or putting an item into now (VAN-3164). An agent never
+minting a token, or running a plan (VAN-3211). An agent never
 grants itself an act, and a job's agent is never covered.
 
 ### Delegation jobs {#routines}
@@ -8532,6 +8543,14 @@ line (`goal`), and, for a sprint, a `start` and an `end`. Its states are
 `draft`, `running`, `closed` (finished), and `aside` (put away), and
 only a person runs one, puts it away, or brings it back. Work in no plan
 is the backlog.
+
+- A plan says when its work happens (VAN-3211). Work in a running plan
+  is `now`, work in a draft plan is `next`, and work in no plan is
+  `later`. An epic's horizon is its nearest open work's, and each epic
+  names the plans that hold its work. Nobody types a horizon: a write
+  that sets one is refused, and a search for `horizon: now` answers the
+  work of the running plans. A plan put away (`aside`) makes nothing
+  nearer.
 
 - Any item may be in a plan: a story, a bug, a task, a person's work
   and an agent's alike, from any space its person writes. An item is in
@@ -9666,12 +9685,15 @@ The whole look job reads a program whole and says which decisions it would keep 
 ### Roadmaps
 
 A roadmap is items of a type built on the shipped roadmap item. Its
-items are epics: they keep the horizons now, next, and later, and the
-states their proof moves. The work under them is a type built on
-`agentic-work`, `part-of` the roadmap item it serves. Dated commitments
-are milestones; there are no sprints or cycles on the base. A work item
-that is approved but has no horizon and no milestone is in its type's
-backlog (`SW#backlog`), worked out by the hub, never a horizon:
+items are epics, with the states their proof moves. The work under
+them is a type built on `agentic-work`, `part-of` the roadmap item it
+serves. Dated commitments are milestones; sprints are plans
+(guide#plans). Nobody types now, next, or later: the hub works each
+item's horizon out from plans (VAN-3211). Work in a running plan is
+`now`, work in a draft plan is `next`, and work in no plan is `later`.
+An epic is never in a plan, so its horizon is its nearest open work's.
+A work item that is approved, in no plan, with no go and no milestone
+is in its type's backlog (`SW#backlog`), worked out by the hub:
 
 ```yaml
 kind: { name: Platform roadmap, base: roadmap-item, parts: [shop/shop-work] }
@@ -9687,9 +9709,10 @@ Orchestrate's own order, and the check that carries started work
 
 - An epic groups its parts as one line of the lineup. Work under no
   epic is one line of its own, last.
-- Epics go horizon first (now, next, later), then place. Parts inside
-  one go the same way, at every depth: horizon first, then place, as every
-  list shows them. A place is only written against its own horizon.
+- Epics go horizon first (now, next, later, worked out from plans),
+  then place. Parts inside one go the same way, at every depth: horizon
+  first, then place, as every list shows them. A place is only written
+  against its own horizon.
 - An item with open parts is never free to start; its open parts are.
 - An item held, blocked, or waiting on its question's answer is
   skipped, and the answer says why. Every other item of the epic is free
@@ -9795,7 +9818,8 @@ perspective: a saved query at `/queries/<slug>`, shown as a board or a
 timeline, or a roadmap view with its own `query` in any page, deck, or
 document.
 
-- An item's result is its body. `horizon` is `now`, `next`, or `later`.
+- An item's result is its body. Its `horizon` is `now`, `next`, or
+  `later`, worked out from plans, never written (guide#plans).
   `promised` is a date, set only for a real promise. `start` and `end` are
   the plan: when the work starts and ends, set from a person or from
   capacity the estate's rules state, never invented. An end before its
@@ -10077,23 +10101,24 @@ document.
   Epics, and Timeline (`&view=schedule`, `initiatives`,
   `timeline`), or a list.
 - Read a roadmap as rows: `vantage_outline PLAN#now` (a state, a class, or
-  a label choice narrows it). Move one item's horizon with a patch of
-  `horizon: next`, and its order inside the horizon with `place`.
-- `now` has a gate (VAN-3164, ORC-0072). Use pulls the roadmap: an item
-  is worked now only when its body has a `## Seen in use` section that
-  names a cost seen in use (time a person lost, work that waited,
-  something that broke, something nobody was told), in plain words.
-  - A new roadmap item with no such section lands in `later`, whatever
-    horizon it names, and the answer says so.
-  - A move into `now` is its owner's yes. When you set `horizon: now`,
-    the hub keeps the item where it is and files a proposal, `Move PLAN-4
-    into now`, for its owner: one card in their Inbox, which one press
-    accepts. The answer names it. Asked again, it names the one that
-    waits. A new item you file into `now` lands in `next` and asks the
-    same way. You never make the move, and never accept it.
-  - `now` holds every epic its owner moves in; its old cap is retired
-    (VAN-3211). A part goes into `now` beside its epic.
-  - A move out of `now` asks nobody.
+  a label choice narrows it), or search `horizon: now` for the work of
+  the running plans. Move an item's order inside its horizon with
+  `place`.
+- The horizon is worked out, never set (VAN-3211). A write that sets
+  `horizon` is refused with the way to move work nearer: put it in a
+  plan (guide#plans). A new item lands in the backlog, in no plan. An
+  agent that files one for a cost seen in use sets `priority: high`
+  (ORC-0072), and its owner plans it.
+  - Only a person runs a plan, and once it runs only its owner adds
+    work, so work becomes `now` only on a person's word. An agent says
+    what it would plan in a proposal (`do: plan`), which its owner
+    accepts.
+  - An epic is `now` while any of its open work is in a running plan,
+    `next` while any is in a draft, and `later` otherwise.
+  - Work marked `now` before the horizon was worked out joined a draft
+    plan named Now, owned by its space's owner, which runs only when a
+    person runs it. Work marked `next` took `priority: high` where it
+    had no priority. Work marked `later` kept its place.
 - The timeline draws an item with a start and an end as a bar, a parent
   as a bar over its parts' span, an item with one date as a point, and
   each milestone its items link toward as a marker at its date.
@@ -10871,14 +10896,14 @@ views: []
     queries, or shared dashboards nobody used in 90 days; its act is a clean-up proposal to
     the space's leads (guide#unused-setup). It ends on its own once
     each piece is used or gone.
-  - Roadmap health (VAN-3067), on every type with a horizon:
+  - Roadmap health (VAN-3067), on every type with a horizon, read from
+    the running plans and the drafts (guide#plans):
     `wait-order`, an item planned after items that wait on it, in a
     later horizon or placed after them: one card for the item that holds
     the others up, however many wait, since one move of it fixes them
     all; `wait-broken`, waits that loop, or
-    a wait on a dropped item; `now-unready`, an item in now with no size
-    or no change for a week; `now-unordered`, a type with two or more
-    items in now and none placed; `seamless-record`, a record filed
+    a wait on a dropped item; `now-unready`, an item in a running plan
+    with no size or no change for a week; `seamless-record`, a record filed
     since the spine that sits on none of its seams (only an idea that
     adds or changes a seam needs a record; any other is an item under
     its epic). Each ends itself once the roadmap no longer shows
@@ -11137,6 +11162,11 @@ change the plan in the same turn. Their words are the yes.
   type first, and widen an item that covers it rather than add a second.
 - **Order.** Place it where they said (`place`: first, last, or beside
   another item). The `roadmap` skill shapes, sizes, and splits.
+- **When.** Nobody types now, next, or later (VAN-3211): work in a
+  running plan is now, in a draft plan next, and in no plan later, and
+  an epic is as near as its nearest open work. Work they want sooner
+  goes in a plan they name (`plan`). Only a person runs a plan: stage
+  its `run` for them to confirm in one press.
 - **Dropped or changed work** is a move or a patch on the item, with a
   note that says why. Then steer the runs the change touches.
 

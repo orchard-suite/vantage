@@ -17,7 +17,7 @@ import { workspaceById } from '../workspace-by-id.ts';
 import { underSql } from './item-facts.ts';
 
 /** The acts VAN-2010 names, which a policy lists. Every other act an agent may only propose. */
-export const POLICY_ACTS = ['file', 'split', 'link', 'order', 'dates', 'horizon', 'triage', 'risk', 'status', 'ask', 'delegate', 'close', 'rule'] as const;
+export const POLICY_ACTS = ['file', 'split', 'link', 'order', 'dates', 'triage', 'risk', 'status', 'ask', 'delegate', 'close', 'rule'] as const;
 export type PolicyAct = (typeof POLICY_ACTS)[number];
 
 /** Each act in the words a refusal and the delegation pages use. */
@@ -25,9 +25,8 @@ export const ACT_WORDS: Readonly<Record<PolicyAct, string>> = {
   file: 'file an item',
   split: 'split an item into parts',
   link: 'link items',
-  order: 'order items inside a horizon',
+  order: 'order items in their list',
   dates: 'set dates',
-  horizon: 'move an item to another horizon',
   triage: 'triage a request or an item in an inbox',
   risk: 'raise or track a risk',
   status: 'write a status update (an edition at status/<scope>, or a note)',
@@ -104,10 +103,10 @@ export function foldStanding(before: Standing | undefined, e: StandingEvent, org
   const d = e.data;
   if (d.type === 'granted') {
     if (before) throw new Error(`delegation ${e.delegationId} is granted twice`);
-    return { id: e.delegationId, orgId, number: d.number, agentId: d.agentId, agentUser: d.agentUser, grantedBy: e.actorId ?? '', over: d.over, policy: d.policy, never: d.never ?? [], quietDays: d.quietDays, ends: d.ends, note: d.note, grantedAt: e.at, revokedAt: null, revokedBy: null, position: e.position };
+    return { id: e.delegationId, orgId, number: d.number, agentId: d.agentId, agentUser: d.agentUser, grantedBy: e.actorId ?? '', over: d.over, policy: known(d.policy), never: known(d.never ?? []), quietDays: d.quietDays, ends: d.ends, note: d.note, grantedAt: e.at, revokedAt: null, revokedBy: null, position: e.position };
   }
   if (!before) throw new Error(`event ${e.id} comes before delegation ${e.delegationId} was granted`);
-  if (d.type === 'changed') return { ...before, policy: d.policy, never: d.never, quietDays: d.quietDays, ends: d.ends, position: e.position };
+  if (d.type === 'changed') return { ...before, policy: known(d.policy), never: known(d.never), quietDays: d.quietDays, ends: d.ends, position: e.position };
   if (d.type === 'moved') return { ...before, over: { scope: d.scope }, position: e.position };
   return { ...before, revokedAt: before.revokedAt ?? e.at, revokedBy: before.revokedBy ?? e.actorId, position: e.position };
 }
@@ -143,6 +142,9 @@ interface Row {
 
 const dateText = (d: string | Date): string => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
 
+/** The acts of a policy the hub still names: a retired act (the horizon, worked out since VAN-3211) is read as nothing. */
+const known = (acts: readonly string[]): PolicyAct[] => acts.filter((a): a is PolicyAct => (POLICY_ACTS as readonly string[]).includes(a));
+
 const fromRow = (r: Row): Standing => ({
   id: r.id,
   orgId: r.org_id,
@@ -151,8 +153,8 @@ const fromRow = (r: Row): Standing => ({
   agentUser: r.agent_user,
   grantedBy: r.granted_by,
   over: r.scope !== null ? { scope: r.scope } : { kindId: r.kind_id! },
-  policy: r.policy,
-  never: r.never ?? [],
+  policy: known(r.policy),
+  never: known(r.never ?? []),
   quietDays: Number(r.quiet_days),
   ends: dateText(r.ends),
   note: r.note,

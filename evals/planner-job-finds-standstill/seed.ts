@@ -37,7 +37,7 @@ export default {
   async seed(hub, ada) {
     const { lead, bob } = await shop(hub, ada);
     await jobSecrets(hub);
-    const epic = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/shop-roadmap', text: item('Shoppers see where each order is', DESIGN, { horizon: 'next', size: 'M' }) }] }));
+    const epic = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/shop-roadmap', text: item('Shoppers see where each order is', DESIGN, { size: 'M', priority: 'high' }) }] }));
 
     // The planner is installed and on, and its agent holds Ada's delegation over the shop: it links and asks alone, and proposes the rest.
     const install = await installJob(hub.ctx, lead.principal, { workspace: 'shop', template: TEMPLATE, acts: 'do', trigger: { on: 'plan' } });

@@ -24,6 +24,7 @@ import { steered } from '../steering/queue.ts';
 import { anySteering } from '../steering/rules.ts';
 import { budgetStop } from './budget.ts';
 import { inOneOrder, placesIn, streamKinds } from './next.ts';
+import { horizonSql } from './item-facts.ts';
 
 /** The most rows the queue orders under steering before it cuts to the limit. */
 const CANDIDATES = 1000;
@@ -38,8 +39,8 @@ const RUNNING = `((select pl.class = 'in-progress' from items pl where pl.id = i
 /** Work in a plan that runs, in the person's rank there (VAN-3211); the rest after it. */
 const PLAN_FIRST = `${RUNNING} desc, i.plan_rank collate "C" nulls last`;
 
-/** The owner's order (VAN-3061, VAN-3211): a running plan's work first, in its rank; then horizon in the kind's choice order, then priority, highest first, then place on the board, then oldest. */
-export const OWNER_ORDER = `${PLAN_FIRST}, ${choiceAt('horizon')}, ${choiceAt('priority')}, i.rank collate "C" nulls last, i.updated_at asc, i.key`;
+/** The owner's order (VAN-3061, VAN-3211): a running plan's work first, in its rank; then a draft plan's, then priority, highest first, then place on the board, then oldest. */
+export const OWNER_ORDER = `${PLAN_FIRST}, coalesce(array_position(array['now', 'next', 'later'], ${horizonSql('i')}), 4), ${choiceAt('priority')}, i.rank collate "C" nulls last, i.updated_at asc, i.key`;
 
 /** What the queue answers: the cards, how many the caller may take now, and under steering how many a cap holds back. */
 export interface QueueAnswer {
@@ -55,7 +56,7 @@ export interface QueueAnswer {
   readonly limited?: number;
   /** Items with open parts: their parts are the work, and are offered in their place. */
   readonly turn?: number;
-  /** Approved items left out because they are in the backlog: no horizon and no milestone yet (VAN-3060). */
+  /** Approved items left out because they are in the backlog: in no plan, not started, and toward no milestone (VAN-3060, VAN-3211). */
   readonly backlog?: number;
 }
 
@@ -115,10 +116,10 @@ export interface QueueCard {
  * owner's people started, with a line of its Done when open that a commit
  * or a check meets, is already work the owner's agents may finish
  * (VAN-3129), unless the owner held it back. Any other item nobody
- * delegated is never offered, nor the backlog: approved work nobody gave a
- * horizon or a milestone yet (VAN-3060). In the owner's order (VAN-3061):
+ * delegated is never offered, nor the backlog: approved work in no plan
+ * that nobody started (VAN-3060, VAN-3211). In the owner's order (VAN-3061):
  * a running plan's work first, in the person's rank there (VAN-3211), then
- * horizon, then priority, then place, oldest first only to break a tie,
+ * a draft plan's, then priority, then place, oldest first only to break a tie,
  * unless a scope above the items steers (VAN-3086): then floors, its
  * lineup, and a rotation across its programs set the order, and a program
  * at its cap holds back new work. An item whose work would start in a state
@@ -161,7 +162,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
         or (${STARTED} and coalesce(i.open_work, 0) > 0 and not i.held_back and i.delegated_by is null and ${OWNED})
         or ${ANSWERED}
         or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $3) or (n.subject_kind = 'team' and n.subject_id = any($4::text[]))))${covered})`;
-  // The backlog is never offered (VAN-3060): it waits until its owner gives it a horizon or a milestone.
+  // The backlog is never offered (VAN-3060): it waits until a person plans it or starts it.
   const backlog = factWhere('backlog');
   const where = `${open} and not ${limited} and not ${backlog}`;
   const total = Number((await ctx.db.query<{ n: number }>(`select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where ${where}`, params))[0]?.n ?? 0);
@@ -207,9 +208,9 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
 /** A queue answer as an agent reads it: one card a few lines long, and the call that takes one. */
 export function queueText(q: QueueAnswer): string {
   if (q.budget) return `nothing to pick up: ${q.budget}. Note on each item you hold what you did so far, and stop; your owner is told, and a budget is raised at vantage_read budgets`;
-  const held = [q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '', q.limited ? `${q.limited} more wait: the state their work starts in is at its limit on work in flight` : '', q.turn ? `${q.turn} more have open parts, which are the work and are offered in their place (guide#the-one-order)` : '', q.backlog ? `${q.backlog} more are in the backlog: approved, with no horizon or milestone, so not offered until their owner gives them one` : ''].filter(Boolean).join('; ');
+  const held = [q.held ? `${q.held} more wait: their program is at its cap (vantage_read steering)` : '', q.limited ? `${q.limited} more wait: the state their work starts in is at its limit on work in flight` : '', q.turn ? `${q.turn} more have open parts, which are the work and are offered in their place (guide#the-one-order)` : '', q.backlog ? `${q.backlog} more are in the backlog: approved, in no plan, and not started, so not offered until a person plans or starts them` : ''].filter(Boolean).join('; ');
   if (!q.cards.length) return held ? `nothing to pick up now; ${held}` : 'nothing to pick up: every item you may take is done, waiting for a person, or claimed';
-  const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, ${q.steered ? 'in the order steering sets: programs below their floor, then the lineup, then each program in turn' : 'in their owner\'s order (a running plan\'s work first, in its rank; then horizon, priority, and place), and a program\'s items in its one order'}:`];
+  const lines = [`${q.total} item${q.total === 1 ? '' : 's'} you may pick up, ${q.steered ? 'in the order steering sets: programs below their floor, then the lineup, then each program in turn' : "in their owner's order (a running plan's work first, in its rank; then a draft plan's, then priority and place), and a program's items in its one order"}:`];
   if (held) lines.push(held);
   for (const c of q.cards) {
     lines.push('', `${c.key}  ${c.state}  ${c.title}`, `  read first: ${c.read.join('; ')}`);

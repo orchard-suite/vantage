@@ -16,7 +16,6 @@ import { ulid } from '../decisions/ulid.ts';
 import { namedBy, type Members } from '../tracking/gate.ts';
 import type { KindDef } from '../tracking/kinds.ts';
 import { checkLabels } from '../tracking/labels.ts';
-import { landsIn } from '../tracking/now-gate.ts';
 import { fold, type ItemState, type LabelValue } from '../tracking/state.ts';
 import { openIn } from '../tracking/open-lines.ts';
 import { ITEM_COLUMNS, makeMonths, rowOf, searchSql } from '../tracking/store.ts';
@@ -138,7 +137,6 @@ function planOf(sp: SpacePlan, i: number, shape: Shape, now: number, textBytes: 
   const kind = road ? space.road : space.work;
   const text = body(i, Math.round(shape.textBytes * textScale));
   const labels: Record<string, LabelValue> = Object.fromEntries(Object.entries(checkLabels(kind.def, {})).filter((e): e is [string, LabelValue] => e[1] !== null));
-  landsIn(kind.def, labels, text, false);
   const parent = sp.parents[i]! >= 0 ? sp.ids[sp.parents[i]!] : undefined;
   const plan: ItemPlan = {
     i,

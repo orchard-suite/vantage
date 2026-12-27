@@ -1,7 +1,9 @@
 /**
  * An existing roadmap comes in by path (VAN-3009): a Markdown
  * table, or bullets under Now, Next, and Later headings, become items of a
- * kind. A status column is never typed in: a row it says is done comes in
+ * kind in its backlog: a horizon is worked out from plans, never typed in
+ * (VAN-3211), so a row under Now or Next comes in with priority high where
+ * it has none. A status column is never typed in either: a row it says is done comes in
  * reported done, with a note saying so. Each row's key is made from the
  * kind and its title, so a second import of the same file changes nothing.
  */
@@ -69,7 +71,7 @@ export async function importRoadmap(ctx: AppContext, caller: Principal, prefix: 
   if (!kind) throw new HttpError(404, `no kind ${prefix}`);
   const rows = parseRoadmap(text);
   if (!rows.length) throw new HttpError(400, 'no roadmap found: give a Markdown table with an epic column, or bullets under Now, Next, and Later headings');
-  const horizon = kind.definition.labels.find((l) => l.name === 'horizon' && l.type === 'choice');
+  const priority = kind.definition.labels.find((l) => l.name === 'priority' && l.type === 'choice' && l.choices?.includes('high'));
   const reported = kind.definition.states.find((s) => s.id === 'reported');
   const out: string[] = [];
   for (const r of rows) {
@@ -78,7 +80,7 @@ export async function importRoadmap(ctx: AppContext, caller: Principal, prefix: 
       out.push(`would make ${kind.address} item: ${title}${r.horizon ? ` (${r.horizon})` : ''}${r.done ? ', reported done' : ''}`);
       continue;
     }
-    const labels = horizon && r.horizon && horizon.choices?.includes(r.horizon) ? { horizon: r.horizon } : {};
+    const labels = priority && (r.horizon === 'now' || r.horizon === 'next') ? { priority: 'high' } : {};
     const body = r.rest.length ? r.rest.join('\n\n') : undefined;
     const made = await put(ctx, p, { kind: kind.address, title, copied: true, labels, ...(body !== undefined && !kind.definition.owner ? { body } : {}) }, keyFor(kind.address, title, 'put'));
     let line = made.line;

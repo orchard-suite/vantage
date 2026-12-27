@@ -57,6 +57,7 @@ import { plansChanged } from './plan-graph.ts';
 import { queuePlanLook, standstill } from '../jobs/plan-queue.ts';
 import { programAhead } from '../program/facts.ts';
 import { moveOrders } from './go-move.ts';
+import { moveHorizons } from './horizon-move.ts';
 
 /** How many item events one pass reads. */
 const PASS_BATCH = 500;
@@ -294,10 +295,12 @@ export async function startFailed(ctx: AppContext, orgId: string, conversationId
  * The net under the check: every group of open started work in the
  * organization is worked out again. It starts what a start nothing took up
  * left behind, which no event tells of. The orders from before the go
- * become gos first (go-move.ts).
+ * become gos first (go-move.ts), and the horizon labels from before plans
+ * worked it out move into plans (horizon-move.ts).
  */
 export async function goNet(ctx: AppContext, orgId: string): Promise<void> {
   await moveOrders(ctx, orgId);
+  await moveHorizons(ctx, orgId);
   const rows = await ctx.db.query<{ grp: string }>(`select ${groupOf('g')} as grp from items g where g.org_id = $1 and ${GO_OPEN} group by 1 order by max(g.go ->> 'at') desc`, [orgId]);
   for (const r of rows) {
     try {
@@ -308,12 +311,13 @@ export async function goNet(ctx: AppContext, orgId: string): Promise<void> {
   }
 }
 
-/** The organizations with open started work, or an open order from before the go. */
+/** The organizations with open started work, an open order from before the go, or a horizon label from before plans worked it out. */
 export async function goOrgs(db: Db): Promise<string[]> {
   return (
     await db.query<{ org_id: string }>(
       `select distinct g.org_id from items g where ${GO_OPEN}
-       union select distinct o.org_id from items o join item_kinds k on k.id = o.kind_id where k.root = 'order' and o.class in ${OPEN}`,
+       union select distinct o.org_id from items o join item_kinds k on k.id = o.kind_id where k.root = 'order' and o.class in ${OPEN}
+       union select distinct h.org_id from item_rows h where h.labels ? 'horizon'`,
     )
   ).map((r) => r.org_id);
 }

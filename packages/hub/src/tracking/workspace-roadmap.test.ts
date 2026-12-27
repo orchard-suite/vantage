@@ -44,7 +44,7 @@ describe("a workspace's roadmap", () => {
     const r = (await t.json(`/api/v1/roadmap?query=${encodeURIComponent('workspace: author parent: none')}`, { headers: me.headers })).body as { items: { key: string; partList?: { key: string }[] }[]; lanes: { id: string }[] };
     expect(r.items.map((i) => i.key).sort()).toEqual(['AUTH-1', 'AUTH-3']);
     expect(r.items.find((i) => i.key === 'AUTH-1')?.partList?.map((x) => x.key)).toEqual(['AUTH-2']);
-    expect(r.lanes.map((l) => l.id)).toEqual(['not-started', 'in-progress', 'done', 'parked']);
+    expect(r.lanes.map((l) => l.id)).toEqual(['now', 'next', 'later']);
     const stranger = await t.bearer('stranger');
     expect(((await t.json(`/api/v1/roadmap?query=${encodeURIComponent('workspace: author')}`, { headers: stranger.headers })).body['items'] as unknown[]).length).toBe(0);
   });

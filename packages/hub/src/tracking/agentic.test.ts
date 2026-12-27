@@ -47,7 +47,7 @@ describe('the shipped base for agentic engineering', () => {
     expect(base.binding).toBe(true);
     expect(base.staleDays).toBe(14);
     expect(base.root).toBe('work-item');
-    expect(base.labels.map((l) => l.name)).toEqual(['type', 'feature', 'domain', 'due', 'size', 'priority', 'shelf', 'start', 'horizon']);
+    expect(base.labels.map((l) => l.name)).toEqual(['type', 'feature', 'domain', 'due', 'size', 'priority', 'shelf', 'start']);
     expect(isInbox(base, 'triage')).toBe(true);
   });
 
@@ -175,11 +175,12 @@ describe('an item on the base, end to end', () => {
 
   test('backlog, stale, and blocked are worked out, as filters and outline parts, and blocked work names the work to start first', async () => {
     const { t, ws, owner } = await seeded();
-    for (const [i, title] of ['Approved, no horizon', 'Approved, for now', 'Waits on the first', 'Quiet for weeks'].entries()) await put(t.ctx, owner.principal, { kind: 'TW', title, owner: 'me', labels: { size: 'small' }, body: SHAPED }, `p${i}`);
+    for (const [i, title] of ['Approved, in no plan', 'Approved, in a plan', 'Waits on the first', 'Quiet for weeks'].entries()) await put(t.ctx, owner.principal, { kind: 'TW', title, owner: 'me', labels: { size: 'small' }, body: SHAPED }, `p${i}`);
     for (const key of ['AUTH-1', 'AUTH-2']) {
       await move(t.ctx, owner.principal, key, { to: 'ready' }, `r${key}`);
     }
-    await put(t.ctx, owner.principal, { item: 'AUTH-2', labels: { horizon: 'now' } }, 'h2');
+    const sprint = (await put(t.ctx, owner.principal, { kind: `${ws}/plans`, title: 'Sprint 1' }, 'sprint')).key;
+    await put(t.ctx, owner.principal, { item: 'AUTH-2', plan: sprint }, 'h2');
     await link(t.ctx, owner.principal, 'AUTH-3', { rel: 'waits-on', target: 'AUTH-1' }, 'l3');
     await t.ctx.db.query("update items set updated_at = now() - interval '20 days', active_at = now() - interval '20 days' where key = 'AUTH-4'");
     const keys = async (fact: 'backlog' | 'quiet' | 'blocked') => (await find(t.ctx, owner.principal, { kinds: ['TW'], fact })).rows.map((r) => r.key);
@@ -187,7 +188,7 @@ describe('an item on the base, end to end', () => {
     expect(await keys('blocked')).toEqual(['AUTH-3']);
     expect(await keys('quiet')).toEqual(['AUTH-4']);
     const outline = await kindOutline(t.ctx, owner.principal, 'TW', undefined);
-    expect(outline).toContain('1 backlog (author/work/team-work#backlog: in ready with no horizon and no milestone)');
+    expect(outline).toContain('1 backlog (author/work/team-work#backlog: in ready, in no plan, not started, and toward no milestone)');
     expect(outline).toContain('1 quiet (author/work/team-work#quiet: open with no activity for 14 days)');
     expect(await kindOutline(t.ctx, owner.principal, 'TW', 'blocked')).toContain('AUTH-3');
     expect((await runQuery(t.ctx, owner.principal, 'kind: TW is: blocked')).rows.map((r) => r.key)).toEqual(['AUTH-3']);

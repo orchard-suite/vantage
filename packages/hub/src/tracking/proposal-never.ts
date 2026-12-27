@@ -18,8 +18,6 @@ export function proposedAct(r: Resolved): PolicyAct | undefined {
       return 'file';
     case 'label':
       return r.target?.kind.definition.labels.find((l) => l.name === c.label)?.type === 'date' ? 'dates' : undefined;
-    case 'horizon':
-      return 'horizon';
     case 'order':
     case 'plan':
     case 'arrange':

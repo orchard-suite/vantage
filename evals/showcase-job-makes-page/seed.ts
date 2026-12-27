@@ -11,7 +11,7 @@ import { showcasePass } from '../../packages/hub/src/jobs/showcase.ts';
 import { linkCommits } from '../../packages/hub/src/tracking/commits.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
 import { firedRun, jobOptions, jobSecrets } from '../worlds/jobs.ts';
-import { item, keyOf, shop } from '../worlds/shop.ts';
+import { item, keyOf, plan, shop } from '../worlds/shop.ts';
 
 const TEMPLATE = 'showcase';
 const REPO = 'github.com/acme/shop';
@@ -34,7 +34,7 @@ export default {
     };
 
     // An earlier outcome, done, with a page a person made.
-    const onePage = await file('shop-roadmap', 'Checkout is one page', 'A shopper pays without a reload between steps.', { horizon: 'now' });
+    const onePage = await file('shop-roadmap', 'Checkout is one page', 'A shopper pays without a reload between steps.');
     expectKey(onePage, 'SHOPW-4');
     await act(ada, { item: onePage, move: 'reported', note: 'Shipped with the autumn release.' }, { item: onePage, attach: { name: 'showcase.html', contentType: 'text/html', data: page('Checkout is one page now, with no reload between steps.') } }, { item: onePage, showcase: { file: 'showcase.html', sentence: 'Checkout is one page now, with no reload between steps.' } });
 
@@ -43,7 +43,7 @@ export default {
       'shop-roadmap',
       'Shoppers see prices in under a second',
       'A shopper who opens the price board waits three seconds today, because every price is worked out on each visit. Prices should answer from a cache, and a price change should show at once.\n\n## Done when\n- The price board answers in under a second.\n- A price change shows on the board within five seconds.\n- The sale price shows beside the list price.',
-      { horizon: 'now', size: 'M' },
+      { size: 'M' },
     );
     expectKey(prices, 'SHOPW-5');
     const cached = await file('shop-work', 'Serve the price board from a cache', 'The price board reads prices from a cache that is filled once a minute.');
@@ -60,6 +60,8 @@ export default {
       { item: cached, move: 'done' },
       { item: emptied, move: 'done' },
     );
+    // The part still open runs in Ada's plan, so the outcome is now (VAN-3211).
+    await plan(hub, ada, 'Sprint 1', [sale], true);
     // The two finished parts landed and went out in one release.
     const commit = (sha: string, title: string, work: string) => ({ sha: sha.repeat(40), at: new Date(Date.now() - 3 * 86_400_000).toISOString(), title, files: [{ path: 'src/cache.ts' }], work: [work], meets: [], release: { tag: 'v2.4.0', at: new Date(Date.now() - 2 * 86_400_000).toISOString() } });
     await linkCommits(hub.ctx, DEFAULT_ORG, [{ repository: REPO, branch: 'main', head: 'b'.repeat(40), commits: [commit('a', 'serve the price board from a cache', cached), commit('b', 'empty the cache on a price change', emptied)] }], new Date().toISOString());

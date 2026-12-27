@@ -1,7 +1,8 @@
 /**
  * Each item's kept facts (VAN-3123 point 1): the items above it, the scope
  * and program it falls under, the space it sits in, whether an open go
- * holds it (its own or one above it), and where it stands for a person who wants to start work. They are worked out once,
+ * holds it (its own or one above it), where it stands for a person who wants to start work, and its
+ * horizon (horizon.ts). They are worked out once,
  * when what they read changes, and every page reads them.
  *
  * `workOut` is the one function that writes them, from the rules a row
@@ -23,10 +24,11 @@ import { feedBound } from './feed.ts';
 import { DATE_WAIT, READINESS_RULE, type Readiness } from './facts.ts';
 import { goesHolding } from './go.ts';
 import { PART_CLOCK, PARTS_SQL } from './item-parts.ts';
+import { horizonFrom, horizonRule } from './horizon.ts';
 
 export const FACTS_MODEL = 'item-facts';
 /** The shape the rows are kept in; a change works every row out again. */
-const FACTS_VERSION = 5;
+const FACTS_VERSION = 6;
 /** The rows a save works out itself before it answers; past this, its own items, and the pass the rest. */
 export const SAVE_ROWS = 50;
 /** Items worked out in one statement. */
@@ -81,6 +83,9 @@ export const placeSql = (a = 'i'): string => `coalesce((select pf.scope from ite
  */
 export const READINESS_SQL = `coalesce((select rf.ready from item_facts rf where rf.item_id = i.id and ${KEPT}), ${READINESS_RULE})`;
 
+/** The horizon of the item aliased `a` (horizon.ts): its kept fact, else the rule. */
+export const horizonSql = (a = 'i'): string => horizonFrom(KEPT, a);
+
 /**
  * Whether the facts are kept at this shape or a later one. A later shape
  * still keeps where each item stands, so a process a deploy has not yet
@@ -126,7 +131,7 @@ type Writer = 'pass' | 'save';
 
 /** Each item's facts, from the rules a page reads, for the items in `free`: the columns of `item_facts`, then the parts it is a candidate of (item-parts.ts). */
 const FRESH = `select i.id as item_id, i.org_id, coalesce(i.scope, w.scope, s.scope) as scope, coalesce(w.program, s.program) as program,
-    exists ${goesHolding('i.id')} as held, ${READINESS_RULE} as ready,
+    exists ${goesHolding('i.id')} as held, ${READINESS_RULE} as ready, ${horizonRule('i')} as horizon,
     least(case when i.claim_until > now() then i.claim_until end, case when ${DATE_WAIT} then hub_day_starts(i.labels ->> 'start') end, ${PART_CLOCK}) as due_at,
     i.workspace_id,
     ${PARTS_SQL} as parts
@@ -144,7 +149,7 @@ const WAIT_REF = `case when l.target like 'ticket:%' then split_part(l.target, '
 
 /**
  * Everything each item written reads, as (thing, ref): itself and each
- * item above it, its space and its sister, its asker, the item it came
+ * item above it, the plan it is in, its space and its sister, its asker, the item it came
  * from and that item's space and asker, what it
  * waits on, and the records it rests on. Its kind is read through its own
  * row, so a kind's change finds its items by their kind.
@@ -152,6 +157,7 @@ const WAIT_REF = `case when l.target like 'ticket:%' then split_part(l.target, '
 const READS = `select distinct i.id as item_id, r.thing, r.ref from items i cross join lateral (
     select 'item' as thing, i.id as ref
     union select 'item', a.above_id from above a where a.item_id = i.id
+    union select 'item', i.plan_id where i.plan_id is not null
     union select 'space', i.workspace_id
     union select 'space', w.sister_id from workspaces w where w.id = i.workspace_id and w.sister_id is not null
     union select 'user', i.asker_id where i.asker_id is not null
@@ -184,8 +190,8 @@ const workOutSql = (by: Writer): string => {
     free as (${free}),
     gone as (delete from item_facts f where f.item_id in (select item_id from free) and f.position ${guard} $2::bigint and not exists (select 1 from items i where i.id = f.item_id) returning f.item_id),
     fresh as (${FRESH}),
-    w as (insert into item_facts (item_id, org_id, scope, program, held, ready, due_at, workspace_id, position) select f.item_id, f.org_id, f.scope, f.program, f.held, f.ready, f.due_at, f.workspace_id, $2::bigint from fresh f order by f.item_id
-      on conflict (item_id) do update set org_id = excluded.org_id, scope = excluded.scope, program = excluded.program, held = excluded.held, ready = excluded.ready, due_at = excluded.due_at, workspace_id = excluded.workspace_id, position = excluded.position
+    w as (insert into item_facts (item_id, org_id, scope, program, held, ready, horizon, due_at, workspace_id, position) select f.item_id, f.org_id, f.scope, f.program, f.held, f.ready, f.horizon, f.due_at, f.workspace_id, $2::bigint from fresh f order by f.item_id
+      on conflict (item_id) do update set org_id = excluded.org_id, scope = excluded.scope, program = excluded.program, held = excluded.held, ready = excluded.ready, horizon = excluded.horizon, due_at = excluded.due_at, workspace_id = excluded.workspace_id, position = excluded.position
       where item_facts.position ${guard} excluded.position returning item_id),
     parts as (select f.item_id, x.part, f.org_id, f.scope, f.program, f.workspace_id from fresh f cross join unnest(f.parts) x(part) where f.item_id in (select item_id from w)),
     parts_out as (delete from item_parts p where p.item_id in (select item_id from gone) or (p.item_id in (select item_id from w) and not exists (select 1 from parts x where x.item_id = p.item_id and x.part = p.part))),
@@ -225,7 +231,9 @@ export async function workOut(db: Db, ids: readonly string[], position: number, 
 /**
  * The items whose facts read what moved: items written (each itself, and
  * each row that reads it, as every item under it does), and the things a
- * mark names.
+ * mark names; then every item above each of them, by its links now and as
+ * the facts last kept them, since an epic's horizon is read from the work
+ * under it.
  */
 export async function reaching(db: Db, items: readonly string[], marks: readonly { readonly thing: string; readonly ref: string }[] = []): Promise<string[]> {
   const by = (thing: string): string[] => [...new Set(marks.filter((m) => m.thing === thing).map((m) => m.ref))];
@@ -239,7 +247,16 @@ export async function reaching(db: Db, items: readonly string[], marks: readonly
      union select r.item_id from item_fact_reads r join unnest($5::text[], $6::text[]) m(thing, ref) on r.thing = m.thing and r.ref = m.ref`,
     [touched, by('kind'), by('space'), by('user'), marks.filter((m) => m.thing !== 'item').map((m) => m.thing), marks.filter((m) => m.thing !== 'item').map((m) => m.ref)],
   );
-  return rows.map((r) => r.id);
+  const ids = rows.map((r) => r.id);
+  if (!ids.length) return ids;
+  const above = await db.query<{ id: string }>(
+    `with recursive up (id, depth) as (
+       select l.target, 1 from item_links l where l.rel = 'part-of' and l.item_id = any($1::text[])
+       union select l.target, up.depth + 1 from up join item_links l on l.item_id = up.id and l.rel = 'part-of' where up.depth < ${DEPTH})
+     select id from up union select a.above_id from item_above a where a.item_id = any($1::text[])`,
+    [ids],
+  );
+  return [...new Set([...ids, ...above.map((r) => r.id)])];
 }
 
 /** The read model: each stretch of the feed works out the rows that read what it touched. */

@@ -22,7 +22,7 @@ export const nowUnready: Detector = {
               subject: x.key,
               scope: r.scope,
               title: `${x.key} is planned for ${x.horizon} but ${why}`,
-              lead: [unsized ? 'Size it, so the forecast can count it.' : '', still ? `Start it, give it to an agent, or move it out of ${x.horizon}.` : ''].filter(Boolean).join(' '),
+              lead: [unsized ? 'Size it, so the forecast can count it.' : '', still ? `Start it, or take it out of its plan.` : ''].filter(Boolean).join(' '),
               severity: 'low',
               evidence: [...(unsized ? [{ line: `${x.key} has no size`, address: x.key }] : []), ...(still ? [{ line: `last changed on ${x.last}`, address: `${x.key}#history` }] : [])],
               facts: { unsized: unsized ? 1 : 0, still: still ? 1 : 0 },

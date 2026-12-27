@@ -1,7 +1,7 @@
 /**
  * A drag on the Schedule steers real work (VAN-3166 point 8, VAN-5055).
- * Along a lane it writes the card's place, and its horizon when it lands
- * among another horizon's cards. Onto a free slot, a card or a line from
+ * Along a lane it writes the card's place among its horizon's cards; a
+ * horizon only a plan changes (VAN-3211). Onto a free slot, a card or a line from
  * the tray starts it (VAN-3211), when the program's limit allows (VAN-3172
  * point 6); a part in the middle of an initiative opens the start from the
  * top instead (VAN-5063). Each started item takes a builder of its own, so
@@ -16,7 +16,7 @@ import type { Place } from './source.ts';
 
 /** What a drop does, with the words that say so first. */
 export type Drop =
-  | { readonly kind: 'place'; readonly says: string; readonly key: string; readonly place: Place; readonly horizon?: string }
+  | { readonly kind: 'place'; readonly says: string; readonly key: string; readonly place: Place }
   | { readonly kind: 'go'; readonly says: string; readonly title: string; readonly goals: readonly string[] }
   | { readonly kind: 'start'; readonly says: string; readonly key: string; readonly stream: string }
   | { readonly kind: 'refused'; readonly says: string };
@@ -59,7 +59,8 @@ export function dropCard(p: ScheduleProgram, key: string, to: ScheduleLane, inde
   if (from === to) {
     if (!place || (to.cards.indexOf(key) === at && to.cards.length === next.length)) return { kind: 'refused', says: `${key} stays where it is.` };
     const horizon = before?.horizon ?? after?.horizon;
-    return { kind: 'place', key, place, ...(horizon && horizon !== card.horizon ? { horizon } : {}), says: `Dragging ${key} ${where}: the builder takes it ${at === 1 && live ? 'next' : 'in this place'}${takesIt}. ${said.join(' ')}${horizon && horizon !== card.horizon ? ` It moves to ${horizon}.` : ''}` };
+    if (horizon && horizon !== card.horizon) return { kind: 'refused', says: `${key} is ${card.horizon ?? 'later'}, and ${before?.key ?? after?.key} is ${horizon}. Its plan sets when it is worked: put it in a plan to move it.` };
+    return { kind: 'place', key, place, says: `Dragging ${key} ${where}: the builder takes it ${at === 1 && live ? 'next' : 'in this place'}${takesIt}. ${said.join(' ')}` };
   }
   if (card.live) return { kind: 'refused', says: `${key} is at work now; its builder finishes it where it is.` };
   if (to.kind !== 'free') return { kind: 'refused', says: `Each started item takes a builder of its own. Drop ${key} on a free slot to start it.` };

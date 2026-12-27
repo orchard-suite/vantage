@@ -27,8 +27,6 @@ export function alreadySo(c: Change, s: ItemState, linkedId?: string): boolean {
   switch (c.do) {
     case 'label':
       return same(s.labels[c.label], c.to);
-    case 'horizon':
-      return same(s.labels['horizon'], c.to);
     case 'link': {
       const held = s.links.some((l) => l.rel === c.rel && (l.target === linkedId || l.target.toUpperCase() === c.target.trim().toUpperCase()));
       return c.remove ? !held : held;

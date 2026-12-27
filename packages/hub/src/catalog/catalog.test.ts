@@ -17,7 +17,7 @@ import { decideApproval } from './approvals.ts';
 import { writeEdition } from '../standards/repo.ts';
 import { EMPTY_BODY } from '../standards/model.ts';
 
-/** A roadmap item's cost seen in use, which the gate into now asks for (ORC-0072). */
+/** A roadmap item's cost seen in use, as ORC-0072 asks of work filed from use. */
 const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
 
 const KINDS = [
@@ -26,7 +26,7 @@ const KINDS = [
 ];
 const DOC = 'title: Checkout\nnodes:\n  - { name: Shop API, type: api }\nviews: []\n';
 const nextYear = `${new Date().getUTCFullYear() + 1}-06-30`;
-const PROPOSAL = 'Move the cache work.\n\n```proposal\nreason: It slipped.\nevidence: [PLAN-1#history]\nchanges:\n  - { id: c1, do: horizon, item: PLAN-1, to: next }\n```\n';
+const PROPOSAL = 'Move the cache work.\n\n```proposal\nreason: It slipped.\nevidence: [PLAN-1#history]\nchanges:\n  - { id: c1, do: label, item: PLAN-1, label: priority, to: high }\n```\n';
 
 /** A catalog's ingest that takes every call and answers a run's id, refusing one entity once told to, and taking sightings once told to. */
 function catalog() {
@@ -60,7 +60,7 @@ const shop = world(async (t) => {
   const row = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'vantage', client: 'vantage', host: 'node-1' });
   const bot: Principal = { ...ada.principal, agent: { id: row.id, label: 'vantage on node-1' }, surface: 'mcp' };
   await grantStanding(t.ctx, ada.principal, { agent: row.id, scope: 'payments', policy: ['file'], ends: nextYear });
-  await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Cache the prices', body: SEEN, labels: { horizon: 'now' }, owner: 'me' }, 'r1');
+  await put(t.ctx, ada.principal, { kind: 'PLAN', title: 'Cache the prices', body: SEEN, owner: 'me' }, 'r1');
   await link(t.ctx, ada.principal, 'PLAN-1', { rel: 'box', target: `${ws.slug}/checkout#shop-api` }, 'l1');
   return { ada, bot, ws, wsId };
 });
@@ -103,7 +103,7 @@ describe('the catalog push', () => {
     expect(plan.fields['stages']).toContain('planned (not-started)');
     expect(String(plan.fields['lifecycle'])).toContain('Planned to Building (work starts): proof');
     // An item carries its state and labels, never its body, and links the boxes it changes.
-    expect(one('item', `${org}/PLAN-1`)).toMatchObject({ title: 'PLAN-1 Cache the prices', fields: { state: 'planned', scope: 'payments', owner: 'ada@example.com', labels: ['horizon=now'], stage: 'backlog' }, relations: { kind: `${PREFIX}kind:${plan.key}`, boxes: [`${PREFIX}document:${org}/${ws.slug}/checkout`] } });
+    expect(one('item', `${org}/PLAN-1`)).toMatchObject({ title: 'PLAN-1 Cache the prices', fields: { state: 'planned', scope: 'payments', owner: 'ada@example.com', stage: 'backlog' }, relations: { kind: `${PREFIX}kind:${plan.key}`, boxes: [`${PREFIX}document:${org}/${ws.slug}/checkout`] } });
     expect(typeof one('item', `${org}/PLAN-1`)!.fields['since_at']).toBe('string');
     expect(one('delegation', `${org}/delegation/1`)).toMatchObject({ fields: { scope: 'payments', agent: 'vantage', granted_by: 'ada@example.com', policy: ['file'], state: 'in force' } });
     // Each person's load goes on a person of its own, related to the estate's people by email (VAN-3088).
@@ -259,7 +259,7 @@ describe('steward items as approvals', () => {
     const refused = await decideApproval(t.ctx, bot, key, { decision: 'approve' }).catch((e: unknown) => e as HttpError);
     expect((refused as HttpError).message).toContain("a person's act");
     expect(await decideApproval(t.ctx, ada.principal, key, { decision: 'approve' })).toContain('PLAN-2');
-    expect((await findItem(t.ctx, ada.principal, 'PLAN-1')).item.labels['horizon']).toBe('next');
+    expect((await findItem(t.ctx, ada.principal, 'PLAN-1')).item.labels['priority']).toBe('high');
     net.calls.length = 0;
     await pushCatalog(t.ctx, ada.principal.orgId);
     expect(entities().some((e) => e.blueprint === 'it_approval')).toBe(false);

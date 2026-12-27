@@ -136,12 +136,13 @@ Each step is a proposal the person can change, never a silent choice.
    type, or the level is a register of whole commitments by its own
    rule.
 6. **Order it.** A `waits-on` link says an item cannot start before
-   another. `horizon` says when: `now` is being worked or next to start,
-   `next` follows it, `later` is everything else. `now` is gated
-   (`guide#roadmaps`): an item goes there only with a `## Seen in use`
-   section and its owner's yes, so setting `horizon: now` files the
-   proposal the owner accepts, and a new item with no such section
-   lands in `later`. Inside `now` and `next`,
+   another. The horizon says when, and the hub works it out from plans
+   (`guide#plans`): work in a running plan is `now`, in a draft plan
+   `next`, and in no plan `later`; an epic is as near as its nearest
+   open work. Nobody types it. Work comes nearer only in a plan, which
+   a person names, and only a person runs one. A new item lands in the
+   backlog; one filed for a cost seen in use takes `priority: high`
+   (ORC-0072). Inside `now` and `next`,
    put the items in the order they should be worked with `place`
    (`{"item": "PLAN-4", "place": "first"}`, then `{"after": "PLAN-4"}` for
    each one after it); every list, board, and outline shows that order.
@@ -149,8 +150,7 @@ Each step is a proposal the person can change, never a silent choice.
    `program/<scope>#next` (`guide#the-one-order`), never work it out.
    A place never contradicts a `waits-on`. Detail follows the horizon:
    `now` gets parts down to work items, `next` gets parts where they are
-   settled, `later` stays one item. An item with no date is `later` until
-   someone says otherwise.
+   settled, `later` stays one item.
 7. **Dates only from people.** `promised` is set only when someone
    promised it. `start` and `end` are the plan, set only from what a
    person said or from capacity the estate's rules state (how much each
@@ -160,7 +160,7 @@ Each step is a proposal the person can change, never a silent choice.
    the estate's rules name a date nothing may start before, nothing in the
    plan may start earlier, and that date is a floor, never a value to copy
    onto everything. When they name how much each owner can carry, check
-   the `now` horizon against it and say which owner is over. Without such
+   the running plans' work against it and say which owner is over. Without such
    a number, say that capacity was not checked, and set no `start` or
    `end` a person did not give.
 8. **Phases are milestones.** Where a set of items must land together by
@@ -195,7 +195,7 @@ Each step is a proposal the person can change, never a silent choice.
 
 Show the whole change as one table before writing anything:
 
-| Item | Level | Change | Horizon | Place | Start to end | Size | Waits on | Part of | Toward |
+| Item | Level | Change | Plan | Place | Start to end | Size | Waits on | Part of | Toward |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 A cell with nothing to say holds `none`, never a dash.
@@ -244,8 +244,8 @@ Write only after the person says yes, and only what they agreed to. File, promot
 
 Make one in the program's space (a program with no space gets one
 first, `vantage_workspaces`): a document with a `kind` block, `base:
-roadmap-item`, and the label `size` (the base brings `horizon`, `promised`, `start`, and
-`end`). Add its work type to `parts` when it has one; a program with no work
+roadmap-item`, and the label `size` (the base brings `promised`, `start`, and
+`end`; the horizon is worked out from plans). Add its work type to `parts` when it has one; a program with no work
 type makes one on `base: agentic-work` (VAN-3071), and names it by its
 address as `work:` in `vantage.yaml`. Both take the space's code: a type
 has no prefix of its own (VAN-3144). A
@@ -279,8 +279,8 @@ work, and open insights below, and names the read for each part.
   forecast's 85th percentile passes its date, with its critical path
   (`<KIND>#critical-path`);
 - items no proof has moved in a long time while `now`;
-- on the work type below: its `#backlog` (approved, with no horizon and
-  no milestone), `#stale` (something its approval rests on moved since:
+- on the work type below: its `#backlog` (approved, in no plan, with no
+  go and no milestone), `#stale` (something its approval rests on moved since:
   its owner says it still holds with the `holds` action, or sends it
   back to be shaped),
   `#quiet` (no event in a long time), and `#blocked` items, each with

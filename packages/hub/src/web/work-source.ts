@@ -289,7 +289,6 @@ export function placeShaped<D extends { readonly view: string; readonly group: s
 /** What a list of items can show and what it opens on: the list by the day filed, for a kind and for all of a space's work alike (VAN-5073); the board and the plan are a tab away. */
 export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], props: readonly Prop[], groupings: readonly Grouping[]): DisplayOptions {
   const def = k?.definition;
-  const horizon = def?.labels.some((l) => l.name === 'horizon' && l.type === 'choice');
   const has = (id: string): boolean => props.some((p) => p.id === id);
   const base = (keep: readonly string[]): string[] => keep.filter(has);
   return {
@@ -304,8 +303,7 @@ export function itemOptions(k: KindRow | undefined, views: readonly ViewId[], pr
       // The list opens on what came in: by the day filed, newest first, each row with its kind, filer, state, and holder (VAN-5073).
       base: { group: 'created', order: 'created', props: base(['kind', 'asker', 'state', 'holder']), density: 'compact' },
       views: {
-        // A roadmap's horizons ride across its lifecycle as swimlanes (VAN-3101).
-        board: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base(['l-size', 'l-priority', 'due', 'forecast', 'waits', 'failed', 'holder', 'age']), density: 'comfortable', ...(horizon ? { lanes: 'l-horizon' } : {}) },
+        board: { group: def ? 'state' : 'class', order: def ? 'rank' : 'updated', props: base(['l-size', 'l-priority', 'due', 'forecast', 'waits', 'failed', 'holder', 'age']), density: 'comfortable' },
       },
     },
   };

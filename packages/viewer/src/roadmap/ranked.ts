@@ -29,8 +29,8 @@ export interface RankedHost {
   /** Only cards of this kind, by address: a kind's Work tab shows its own items. */
   readonly kind?: string;
   open(key: string): void;
-  /** Puts a row in its place, in the horizon of the row it was dropped by; none when the reader may not order. */
-  place?(key: string, horizon: string | undefined, place: Place): void;
+  /** Puts a row in its place beside the row it was dropped by, in the same horizon; none when the reader may not order. */
+  place?(key: string, place: Place): void;
 }
 
 export function renderRanked(host: RankedHost): HTMLElement {
@@ -82,7 +82,7 @@ function programList(host: RankedHost, p: ScheduleProgram): HTMLElement {
     }
     ys.push(y + ROW / 2);
     y += ROW;
-    table.appendChild(row(host, c));
+    table.appendChild(row(host, c, p));
   }
   if (rails.length) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -104,7 +104,7 @@ function programList(host: RankedHost, p: ScheduleProgram): HTMLElement {
   return sec;
 }
 
-function row(host: RankedHost, c: ScheduleCard): HTMLElement {
+function row(host: RankedHost, c: ScheduleCard, p: ScheduleProgram): HTMLElement {
   const el = h('div', `rk-row${c.critical ? ' crit' : ''}${c.live ? ' live' : ''}`);
   el.setAttribute('role', 'row');
   el.tabIndex = 0;
@@ -120,15 +120,15 @@ function row(host: RankedHost, c: ScheduleCard): HTMLElement {
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') host.open(c.key);
   });
-  if (host.place) orderable(el, c, host.place);
+  if (host.place) orderable(el, c, p, host.place);
   return el;
 }
 
 /** The key a row drag carries. */
 const DRAGGED = 'application/x-vantage-key';
 
-/** A row a person drags to its place: dropped on the top half of a row it goes before it, on the bottom half after. */
-function orderable(el: HTMLElement, c: ScheduleCard, place: NonNullable<RankedHost['place']>): void {
+/** A row a person drags to its place: dropped on the top half of a row it goes before it, on the bottom half after. A row of another horizon takes no drop: only a plan moves work between them (VAN-3211). */
+function orderable(el: HTMLElement, c: ScheduleCard, p: ScheduleProgram, place: NonNullable<RankedHost['place']>): void {
   el.draggable = true;
   const half = (e: DragEvent): 'before' | 'after' => (e.offsetY < el.offsetHeight / 2 ? 'before' : 'after');
   const clear = (): void => el.classList.remove('drop-before', 'drop-after');
@@ -146,9 +146,9 @@ function orderable(el: HTMLElement, c: ScheduleCard, place: NonNullable<RankedHo
   el.addEventListener('drop', (e) => {
     const key = e.dataTransfer?.getData(DRAGGED);
     clear();
-    if (!key || key === c.key) return;
+    if (!key || key === c.key || (p.cards[key]?.horizon ?? '') !== (c.horizon ?? '')) return;
     e.preventDefault();
-    place(key, c.horizon, half(e) === 'before' ? { before: c.key } : { after: c.key });
+    place(key, half(e) === 'before' ? { before: c.key } : { after: c.key });
   });
 }
 

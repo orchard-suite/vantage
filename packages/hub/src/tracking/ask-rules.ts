@@ -62,8 +62,8 @@ export interface AskRule {
 
 const started = (item: ItemState): boolean => item.class === 'in-progress' || (item.class === 'not-started' && item.began !== null);
 
-/** The changes a proposal does only to file and size work: an agent's to make alone (VAN-3186 point 2). A move into now is never one: it waits on the owner (VAN-3164). */
-const FILING = new Set(['label', 'horizon', 'order', 'link']);
+/** The changes a proposal does only to file and size work: an agent's to make alone (VAN-3186 point 2). A move into a plan is never one: a person fills a plan (VAN-3211). */
+const FILING = new Set(['label', 'order', 'link']);
 /** One change of a proposal as the rules read it. */
 export interface ProposalDoes {
   /** It is part of a plan read again, which its person answers whole on the plan's page (VAN-3211). */
@@ -73,9 +73,9 @@ export interface ProposalDoes {
   /** A `link` change takes a wait away: what it held may start, so it is its person's to accept (VAN-3200). */
   readonly frees?: true;
 }
-const files = (c: ProposalDoes): boolean => !c.refresh && FILING.has(c.do) && !(c.do === 'horizon' && c.to === 'now') && !c.frees;
+const files = (c: ProposalDoes): boolean => !c.refresh && FILING.has(c.do) && !c.frees;
 
-/** What each change of a proposal's block does, and where a horizon change moves its item; none when the block does not read. */
+/** What each change of a proposal's block does; none when the block does not read. */
 export function proposalDoes(body: string): ProposalDoes[] | undefined {
   const m = /```proposal[^\n]*\n([\s\S]*?)\n```/.exec(body);
   if (!m) return undefined;

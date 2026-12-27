@@ -193,6 +193,8 @@ export interface ScheduleStream {
   readonly short?: string;
   readonly url?: string;
   readonly horizon?: string;
+  /** The open plans that hold its open work, running first (VAN-3211): what puts it in Now or Next. */
+  readonly plans?: readonly { readonly key: string; readonly title: string; readonly state: 'draft' | 'running' }[];
   /** How many of its parts are open, counted past the cards the answer draws. */
   readonly open: number;
   /** How many of its parts shipped. */

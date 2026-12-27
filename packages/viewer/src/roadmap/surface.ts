@@ -270,7 +270,7 @@ export class RoadmapSurface {
       this.look === 'flow' && this.outcome === undefined
         ? renderFlow({ data, item })
         : this.look === 'lanes'
-        ? renderLanes({ data, item, shelves: this.shelves, ...this.pickOf(), place: (k, lane, place) => void this.place(k, data.byHorizon ? lane : undefined, place), redraw: () => this.draw() })
+        ? renderLanes({ data, item, shelves: this.shelves, ...this.pickOf(), place: (k, place) => void this.place(k, place), redraw: () => this.draw() })
         : timeline
           ? renderTimeline({ data, item, ...this.pickOf(), scale: this.scale ?? scaleFor(data), ...(keep ? { at: keep.left } : {}), open: (k) => this.follow(k), ...(data.byPlace ? { openPlace: (id: string) => void this.openPlace(id) } : {}), zoom: (step) => this.zoom(step), date: (k, s, e) => void this.date(k, s, e), scales: this.seg('Scale', SCALES, this.scale ?? scaleFor(data), (id) => ((this.scale = id), this.draw())) }, this.body)
           : renderPath({ data, item, ...((this.outcome ?? this.opts.outcome) ? { outcome: (this.outcome ?? this.opts.outcome)! } : {}), ...(this.look !== 'path' ? { back: () => this.follow(undefined) } : {}) });
@@ -290,7 +290,7 @@ export class RoadmapSurface {
     const keep = as === this.drawnAs ? { left: this.body.scrollLeft, top: this.body.scrollTop } : undefined;
     this.drawnAs = as;
     const kind = this.opts.view?.kind;
-    const order = this.source.steer ? { place: (k: string, horizon: string | undefined, place: Place) => void this.place(k, horizon, place) } : {};
+    const order = this.source.steer ? { place: (k: string, place: Place) => void this.place(k, place) } : {};
     const hand = this.source.steer ? { hand: (d: Exclude<Drop, { kind: 'refused' }>) => void this.drop(d) } : {};
     const open = recall(SHIPPED_KEY) === 'open';
     const shipped = { shippedOpen: open, toggleShipped: () => (remember(SHIPPED_KEY, open ? 'closed' : 'open'), this.drawSchedule()) };
@@ -421,7 +421,7 @@ export class RoadmapSurface {
     const steer = this.source.steer;
     const why =
       d.kind === 'place'
-        ? await this.source.place(d.key, d.horizon, d.place)
+        ? await this.source.place(d.key, d.place)
         : !steer
           ? 'This page cannot steer the work.'
           : await steer.start(d.goals, d.title);
@@ -513,7 +513,7 @@ export class RoadmapSurface {
     this.sheet.scrollTop = top;
   }
 
-  /** For a person who writes the workspace: up and down among the open items of its lane, and to another horizon. */
+  /** For a person who writes the workspace: up and down among the open items of its lane. Its lane is its horizon, which only a plan changes (VAN-3211). */
   private movesOf(i: RoadmapItem): SheetMoves | undefined {
     const data = this.data;
     if (!data?.author || !isOpen(i)) return undefined;
@@ -522,9 +522,8 @@ export class RoadmapSurface {
     const before = lane[n - 1];
     const after = lane[n + 1];
     return {
-      ...(before ? { up: () => void this.place(i.key, undefined, { before: before.key }) } : {}),
-      ...(after ? { down: () => void this.place(i.key, undefined, { after: after.key }) } : {}),
-      lanes: data.byHorizon ? data.lanes.filter((l) => l.id !== i.lane).map((l) => ({ text: l.text, go: () => void this.place(i.key, l.id, 'last') })) : [],
+      ...(before ? { up: () => void this.place(i.key, { before: before.key }) } : {}),
+      ...(after ? { down: () => void this.place(i.key, { after: after.key }) } : {}),
     };
   }
 
@@ -536,8 +535,8 @@ export class RoadmapSurface {
     this.sheet.hidden = true;
   }
 
-  private async place(key: string, lane: string | undefined, place: Place): Promise<void> {
-    const why = await this.source.place(key, lane, place, this.data?.lineup);
+  private async place(key: string, place: Place): Promise<void> {
+    const why = await this.source.place(key, place, this.data?.lineup);
     if (why) return this.say(why);
     await this.load();
   }

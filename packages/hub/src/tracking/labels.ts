@@ -14,10 +14,14 @@ import { sizeValue } from './size-scale.ts';
 import { valuesWithHints } from './label-guide.ts';
 import { LABEL_TEXT_MAX, type LabelValue } from './state.ts';
 
+/** Why a write may not set the horizon: the hub works it out from plans (VAN-3211). */
+export const HORIZON_WORKED = 'horizon is worked out, never set (VAN-3211): work in a running plan is now, in a draft plan is next, and in no plan is later. To move work nearer, put it in a plan: {"item": "<KEY>", "plan": "<plan name or key>"}; to move it back, take it out: {"plan": null}';
+
 /** Checks label values against the kind: a declared name, its type, a choice it offers, a size it keeps. `null` removes one. */
 export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknown>>): Record<string, LabelValue | null> {
   const out: Record<string, LabelValue | null> = {};
   for (const [name, value] of Object.entries(labels)) {
+    if (name === 'horizon') throw badRequest(HORIZON_WORKED);
     const l = def.labels.find((x) => x.name === name);
     if (!l) throw badRequest(`${def.name} has no label ${name}; its labels: ${def.labels.map((x) => `${x.name} (${x.type})`).join(', ') || 'none'}`);
     if (value === null) {

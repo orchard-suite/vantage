@@ -261,10 +261,6 @@ function decide(m: MovesIn): Move[] {
 function tidy(f: ProgramFacts, m: MovesIn): Move[] {
   const out: Move[] = [];
   const part = (p: string, label: string): MoveAct[] => (m.program ? [{ kind: 'link', label, href: `/program/${encodeURIComponent(m.program)}?part=${p}` }] : []);
-  const none = f.roadmap.find((h) => h.horizon === 'none');
-  const all = f.roadmap.reduce((s, h) => s + h.total, 0);
-  if (none && none.open.length)
-    out.push(make({ id: 'horizon', lane: 'tidy', weight: 30, title: `${none.total} of ${plural(all, 'epic')} ${none.total === 1 ? 'is' : 'are'} not planned yet`, why: 'So the lineup cannot tell what comes after Next. Sprout places each one in Now, Next, or Later from its goal; you approve the list.', story: 'its roadmap is not placed', lines: linesOf(none.open), total: none.total, acts: [{ kind: 'sprout', label: `Place ${them(none.total)} with Sprout`, ask: `${plural(none.total, 'epic')} on ${m.name}'s roadmap ${none.total === 1 ? 'is' : 'are'} not planned for Now, Next, or Later. Place each in one from its goal, and show me the list before you save it.` }] }));
   if (f.requests.total)
     out.push(make({ id: 'requests', lane: 'tidy', weight: 35, title: `${plural(f.requests.total, 'request')} ${are(f.requests.total, 'waits', 'wait')} to be sorted`, story: `${plural(f.requests.total, 'request')} ${are(f.requests.total, 'waits', 'wait')}`, lines: f.requests.rows.slice(0, MOVE_LINES).map((r) => ({ key: r.key, title: r.title, note: `since ${shortDay(r.asked.slice(0, 10), m.today)}` })), total: f.requests.total, acts: [{ kind: 'sprout', label: `Sort ${them(f.requests.total)} with Sprout`, ask: `Help me sort these new requests: ${keysText(f.requests.rows.map((r) => r.key))}.` }, ...part('requests', `See ${them(f.requests.total)}`)] }));
   if (f.stray.total)

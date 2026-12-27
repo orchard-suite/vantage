@@ -5,14 +5,14 @@ import { kindOf } from './kinds.ts';
 const kind = (block: string) => kindOf(parseDocumentText(`title: Slices\nkind:\n${block}views: []\n`).document!)!;
 
 describe('a kind built on a shipped base', () => {
-  test('adds its own labels to the base labels, and one it names again takes the base label place', () => {
-    const k = kind(`  prefix: KS\n  name: Slices\n  base: roadmap-item\n  labels:\n    - { name: slice, type: number }\n    - { name: horizon, type: choice, choices: [now, later] }\n`);
-    expect(k.labels.map((l) => l.name)).toEqual(['short', 'type', 'feature', 'domain', 'priority', 'promised', 'start', 'end', 'shelf', 'due', 'slice', 'horizon', 'size']);
-    expect(k.labels.find((l) => l.name === 'horizon')?.choices).toEqual(['now', 'later']);
+  test('adds its own labels to the base labels, one it names again takes the base label place, and a horizon it names is dropped', () => {
+    const k = kind(`  prefix: KS\n  name: Slices\n  base: roadmap-item\n  labels:\n    - { name: slice, type: number }\n    - { name: priority, type: choice, choices: [high, low] }\n    - { name: horizon, type: choice, choices: [now, later] }\n`);
+    expect(k.labels.map((l) => l.name)).toEqual(['short', 'type', 'feature', 'domain', 'promised', 'start', 'end', 'shelf', 'due', 'slice', 'priority', 'size']);
+    expect(k.labels.find((l) => l.name === 'priority')?.choices).toEqual(['high', 'low']);
   });
 
   test('with no labels of its own, it takes the base labels', () => {
-    expect(kind(`  prefix: KS\n  name: Slices\n  base: roadmap-item\n`).labels.map((l) => l.name)).toEqual(['short', 'type', 'feature', 'domain', 'horizon', 'priority', 'promised', 'start', 'end', 'shelf', 'due', 'size']);
+    expect(kind(`  prefix: KS\n  name: Slices\n  base: roadmap-item\n`).labels.map((l) => l.name)).toEqual(['short', 'type', 'feature', 'domain', 'priority', 'promised', 'start', 'end', 'shelf', 'due', 'size']);
   });
 });
 
@@ -55,7 +55,7 @@ views:
     for (const base of ['delivery-expedited', 'delivery-gated']) {
       const built = kindOf(parseDocumentText(`title: Built\nkind: { prefix: BLT, name: Built, base: ${base} }\nviews: []\n`).document!)!;
       expect(built.root).toBe('roadmap-item');
-      expect(built.labels.map((l) => l.name)).toContain('horizon');
+      expect(built.labels.map((l) => l.name)).not.toContain('horizon');
       expect(built.states.some((s) => s.evidence?.length)).toBe(true);
     }
   });

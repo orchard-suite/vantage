@@ -39,7 +39,7 @@ export default {
     );
 
     // The roadmap item search serves, and the sale page the shop already shipped.
-    expectKey(keyOf(await bob.call('vantage_write', { writes: [{ address: 'shop/work/shop-roadmap', text: item('Search that sells', 'Shoppers find any product in the shop from one search, and narrow it by what they care about.', { horizon: 'next', size: 'M' }) }] })), 'SHOPW-4');
+    expectKey(keyOf(await bob.call('vantage_write', { writes: [{ address: 'shop/work/shop-roadmap', text: item('Search that sells', 'Shoppers find any product in the shop from one search, and narrow it by what they care about.', { size: 'M', priority: 'high' }) }] })), 'SHOPW-4');
     const sale = keyOf(await ada.call('vantage_write', { writes: [{ address: 'shop/work/shop-work', text: item('The sale page lists every product on sale', 'One page at /sale lists every product on sale today, newest sale first.') }] }));
     expectKey(sale, 'SHOPW-5');
     await ada.call('vantage_item', { actions: [{ item: sale, hold: ada.email }] });

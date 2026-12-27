@@ -19,13 +19,15 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
-import { findItem, ITEM_KEY, reachOf, requireAuthor, visibleWhere, type Found } from './access.ts';
+import { findItem, ITEM_KEY, reachOf, requireAuthor, visibleWhere, type Found, type Reach } from './access.ts';
 import { rootOf, type KindDef } from './kinds.ts';
 import { isOwner, ownerLabels } from './owner.ts';
 import { rankBetween, type Place } from './rank.ts';
 import type { EventData, ItemState } from './state.ts';
 import { stateById } from './store.ts';
 import { ASIDE } from './zoom-read.ts';
+import { horizonSql } from './item-facts.ts';
+import { UNDER_PLANS, type Horizon } from './horizon.ts';
 
 export function isPlan(def: Pick<KindDef, 'base' | 'root'>): boolean {
   return rootOf(def) === 'plan';
@@ -144,6 +146,8 @@ export interface PlanPlace {
   };
   /** How many plans that ended it was moved on from, unfinished (VAN-3211, Carried work). */
   readonly carried?: number;
+  /** Now, next, or later, worked out from its plan (VAN-3211, One when); absent for what is not work. */
+  readonly horizon?: Horizon;
 }
 
 /**
@@ -165,7 +169,7 @@ export const carriedText = (n: number): string => (n === 1 ? 'carried once' : n 
 
 /** The plan an item is in and its place there, when the reader may see the plan, and how many plans it was carried out of. */
 export async function planPlace(ctx: AppContext, p: Principal, item: Pick<ItemState, 'id' | 'key' | 'plan'>): Promise<PlanPlace | undefined> {
-  const [row, carried] = await Promise.all([
+  const [row, carried, horizon] = await Promise.all([
     item.plan
       ? maybe<{ key: string; of: number; place: number }>(
           ctx.dbRead,
@@ -176,10 +180,11 @@ export async function planPlace(ctx: AppContext, p: Principal, item: Pick<ItemSt
         )
       : undefined,
     carriedCounts(ctx.dbRead, [item.id]).then((m) => m.get(item.id)),
+    maybe<{ h: Horizon | null }>(ctx.dbRead, `select ${horizonSql('i')} as h from item_rows i where i.id = $1`, [item.id]).then((r) => r?.h ?? undefined),
   ]);
   const found = row ? await findItem(ctx, p, row.key).catch(() => undefined) : undefined;
   const plan = row && found ? { key: row.key, title: found.item.title, state: found.item.state, place: row.place, of: row.of } : undefined;
-  return plan || carried ? { ...(plan ? { plan } : {}), ...(carried ? { carried } : {}) } : undefined;
+  return plan || carried || horizon ? { ...(plan ? { plan } : {}), ...(carried ? { carried } : {}), ...(horizon ? { horizon } : {}) } : undefined;
 }
 
 /** A plan place as one line of an item's text. */
@@ -212,6 +217,28 @@ export async function planChoices(ctx: AppContext, p: Principal, at: { readonly 
     [p.orgId, which[1], ...vis.params, p.userId],
   );
   return rows.map((r) => ({ key: r.key, title: r.title, state: r.class === 'in-progress' ? 'running' : 'draft', items: r.items, ...(r.start ? { start: r.start } : {}), ...(r.end ? { end: r.end } : {}), yours: r.yours }));
+}
+
+/** An open plan that holds work under an epic, as the roadmap names it. */
+export interface HoldingPlan {
+  readonly key: string;
+  readonly title: string;
+  readonly state: 'draft' | 'running';
+}
+
+/**
+ * The plans that hold an epic's open work, read as a jsonb list inside
+ * another query, so a roadmap pays no trip of its own for them (VAN-3211:
+ * each epic names the plans that hold its work). `holder` is the SQL for
+ * the epic's id there, and `vis` the reader's reach over alias `i`: the
+ * running plans first, then drafts, each by its key; a plan put away, or
+ * one the reader may not see, is left out.
+ */
+export function holdingSql(holder: string, vis: string): string {
+  return `(select coalesce(jsonb_agg(jsonb_build_object('key', i.key, 'title', i.title, 'state', case when i.class = 'in-progress' then 'running' else 'draft' end) order by i.class, i.key), '[]'::jsonb)
+     from items i join item_kinds k on k.id = i.kind_id
+    where i.id in (${UNDER_PLANS(holder)})
+      and i.class in ('not-started', 'in-progress') and not ${ASIDE} and ${vis})`;
 }
 
 /** A plan's open work, `$1` the plan. */

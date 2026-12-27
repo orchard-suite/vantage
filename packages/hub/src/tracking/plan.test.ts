@@ -12,7 +12,7 @@ import { rankBetween } from './rank.ts';
 import { relayKinds } from './register.ts';
 import { kindOutline } from '../text/items.ts';
 
-/** A roadmap item's cost seen in use, which the gate into now asks for (ORC-0072). */
+/** A roadmap item's cost seen in use, as ORC-0072 asks of work filed from use. */
 const SEEN = '## Seen in use\n\nA buyer waited on the prices.\n';
 
 const ROADMAP = `title: Shop roadmap
@@ -74,11 +74,16 @@ describe('a rank fits between any two', () => {
   });
 });
 
+/** A draft plan in the seeded space: what joins it is next (VAN-3211). */
+const draft = async (s: Awaited<ReturnType<typeof seeded>>): Promise<string> => (await put(s.t.ctx, s.p, { kind: `${s.ws.slug}/plans`, title: 'Sprint 1' }, 'sprint')).key;
+
 describe('items keep an order inside a horizon', () => {
   test('a place rewrites one row, and every list of the kind shows horizon, then place, then newest', async () => {
     const s = await seeded();
     const { t, p } = s;
-    for (const [i, h] of (['now', 'now', 'now', 'next'] as const).entries()) await put(t.ctx, p, { kind: 'RM', title: `Outcome ${i + 1}`, owner: 'me', body: SEEN, labels: { horizon: h } }, `r${i}`);
+    for (const i of [0, 1, 2, 3]) await put(t.ctx, p, { kind: 'RM', title: `Outcome ${i + 1}`, owner: 'me', body: SEEN }, `r${i}`);
+    const sprint = await draft(s);
+    for (const key of ['AUTH-1', 'AUTH-2', 'AUTH-3']) await put(t.ctx, p, { item: key, plan: sprint }, `in-${key}`);
     expect(await keys(s, 'RM')).toEqual(['AUTH-3', 'AUTH-2', 'AUTH-1', 'AUTH-4']);
     await put(t.ctx, p, { item: 'AUTH-1', place: 'first' }, 'p1');
     expect(await keys(s, 'RM')).toEqual(['AUTH-1', 'AUTH-3', 'AUTH-2', 'AUTH-4']);
@@ -93,27 +98,27 @@ describe('items keep an order inside a horizon', () => {
     expect(outline.indexOf('[AUTH-3 ')).toBeLessThan(outline.indexOf('[AUTH-2 '));
   });
 
-  test('a place beside an item in another horizon is refused, and with the horizon in the same put it moves there', async () => {
+  test('a place beside an item in another horizon is refused with the plan that moves it there', async () => {
     const s = await seeded();
     const { t, p } = s;
-    await put(t.ctx, p, { kind: 'RM', title: 'Now', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'r1');
-    await put(t.ctx, p, { kind: 'RM', title: 'Next', owner: 'me', body: SEEN, labels: { horizon: 'next' } }, 'r2');
-    expect((await refused(put(t.ctx, p, { item: 'AUTH-2', place: { before: 'AUTH-1' } }, 'p1'))).message).toContain('set horizon in the same put');
+    await put(t.ctx, p, { kind: 'RM', title: 'Next', owner: 'me', body: SEEN }, 'r1');
+    await put(t.ctx, p, { kind: 'RM', title: 'Later', owner: 'me', body: SEEN }, 'r2');
+    const sprint = await draft(s);
+    await put(t.ctx, p, { item: 'AUTH-1', plan: sprint }, 'in-1');
+    expect((await refused(put(t.ctx, p, { item: 'AUTH-2', place: { before: 'AUTH-1' } }, 'p1'))).message).toContain('put it in a plan to move it nearer');
     expect((await refused(put(t.ctx, p, { item: 'AUTH-2', place: { before: 'AUTH-2' } }, 'p2'))).message).toContain('beside itself');
-    await put(t.ctx, p, { item: 'AUTH-2', labels: { horizon: 'now' }, place: { before: 'AUTH-1' } }, 'p3');
+    await put(t.ctx, p, { item: 'AUTH-2', plan: sprint }, 'p3');
+    await put(t.ctx, p, { item: 'AUTH-2', place: { before: 'AUTH-1' } }, 'p4');
     expect(await keys(s, 'RM')).toEqual(['AUTH-2', 'AUTH-1']);
-    // A horizon set alone puts the item after the ranked ones there, until it is placed.
-    await put(t.ctx, p, { item: 'AUTH-2', labels: { horizon: 'next' } }, 'p4');
-    expect((await findItem(t.ctx, p, 'AUTH-2')).item.rank).toBeNull();
   });
 
   test('vantage_item and an HTTP put place an item, and a reader who may not edit is refused', async () => {
     const s = await seeded();
     const { t, p, me, ws } = s;
-    await put(t.ctx, p, { kind: 'RM', title: 'One', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'r1');
-    await put(t.ctx, p, { kind: 'RM', title: 'Two', owner: 'me', body: SEEN, labels: { horizon: 'now' } }, 'r2');
+    await put(t.ctx, p, { kind: 'RM', title: 'One', owner: 'me', body: SEEN }, 'r1');
+    await put(t.ctx, p, { kind: 'RM', title: 'Two', owner: 'me', body: SEEN }, 'r2');
     const hub = await agent(t, me.headers);
-    expect(await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', place: 'first' }] } })).toContain('placed first in now');
+    expect(await hub.call('vantage_tool', { tool: 'vantage_item', arguments: { actions: [{ item: 'AUTH-1', place: 'first' }] } })).toContain('placed first in later');
     await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': 'h1' }, body: JSON.stringify({ item: 'AUTH-2', place: { before: 'AUTH-1' } }) });
     expect(await keys(s, 'RM')).toEqual(['AUTH-2', 'AUTH-1']);
     const viewer = await t.bearer('viewer');
@@ -144,8 +149,8 @@ describe('an item has a start and an end', () => {
     await put(t.ctx, p, { kind: 'RM', title: 'Promised alone', labels: { promised: '2026-02-10' } }, 'r5');
     const c = await card(s, 'AUTH-1');
     expect(c.span).toEqual({ start: '2026-01-05', end: '2026-03-01', parts: 3 });
-    // Filed with no cost seen in use, it lands in later (VAN-3164).
-    expect(c.labels).toEqual({ horizon: 'later' });
+    // Filed, it lands in the backlog with no horizon of its own to set (VAN-3211).
+    expect(c.labels).toEqual({});
     const hub = await agent(t, me.headers);
     const text = await hub.call('vantage_read', { addresses: ['AUTH-1'] });
     expect(text).toContain('2026-01-05 to 2026-03-01');
@@ -164,7 +169,7 @@ describe('an item has a start and an end', () => {
     await t.ctx.db.query("update item_kinds set definition = jsonb_set(definition, '{labels}', (select jsonb_agg(l) from jsonb_array_elements(definition -> 'labels') l where l ->> 'name' not in ('start', 'end'))) where address like '%/shop-roadmap'");
     expect(await relayKinds(t.ctx.db, silentLogger)).toBe(1);
     const def = (await t.ctx.db.query<{ definition: { labels: { name: string }[] } }>("select definition from item_kinds where id = (select kind_id from key_codes where code = 'RM')"))[0]!.definition;
-    expect(def.labels.map((l) => l.name)).toEqual(['short', 'type', 'feature', 'domain', 'horizon', 'priority', 'promised', 'start', 'end', 'shelf', 'due', 'size']);
+    expect(def.labels.map((l) => l.name)).toEqual(['short', 'type', 'feature', 'domain', 'priority', 'promised', 'start', 'end', 'shelf', 'due', 'size']);
     expect(await relayKinds(t.ctx.db, silentLogger)).toBe(0);
   });
 });

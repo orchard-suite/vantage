@@ -200,6 +200,7 @@ function row(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: 
   name.append(title, meta);
   // Two parts that wait on one thing name it once.
   const named = [...new Map(waits.map((w) => [w.key, w])).values()];
+  if (s.plans?.length) name.appendChild(h('p', 'in-waits', `In ${s.plans.map((x) => `${x.key} (${x.title}), ${x.state}`).join('; ')}`));
   if (named.length) name.appendChild(h('p', 'in-waits', `Waits on ${named.slice(0, NAMED).map((w) => (w.title ? `${w.key} (${w.title})` : w.key)).join(', ')}${named.length > NAMED ? `, and ${named.length - NAMED} more` : ''}`));
   li.appendChild(name);
 

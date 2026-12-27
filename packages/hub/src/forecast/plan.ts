@@ -26,6 +26,7 @@ import { eventOf, keyed } from '../models/event-keys.ts';
 import { firstAt } from '../models/event-tallies.ts';
 import { enqueue } from '../worker/jobs.ts';
 import { once } from '../load/loader.ts';
+import { horizonSql } from '../tracking/item-facts.ts';
 
 /** A wait on something outside the plan: a ticket in another tracker, a catalog run, or a record. */
 const OUTSIDE = /^(ticket|run|record):/;
@@ -89,7 +90,7 @@ export async function openPlan(db: Db, orgId: string, today = dayOf(), lines?: R
             (select min(e.at) from item_events e where e.item_id = i.id and e.type in ('created', 'moved') and e.data ->> 'class' = 'in-progress') as started
        from items i join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and i.class in ('not-started', 'in-progress') and ${WORK} and ${inService('i.workspace_id')}
-      order by case i.labels ->> 'horizon' when 'now' then 0 when 'next' then 1 when 'later' then 2 else 3 end, i.rank nulls last, i.created_at, i.key`,
+      order by case ${horizonSql('i')} when 'now' then 0 when 'next' then 1 when 'later' then 2 else 3 end, i.rank nulls last, i.created_at, i.key`,
     [orgId],
   );
   const all = found.map((r) => ({ ...r, definition: kinds.get(r.kind_id)! }));

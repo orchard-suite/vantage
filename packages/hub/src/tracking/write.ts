@@ -67,7 +67,6 @@ import { shapeOfKind } from '../writing/title-judge.ts';
 import { sending, sentWith } from './checkpoint-sent.ts';
 import type { MoveInput } from './move-shape.ts';
 import { shapeLines } from './roadmap-shape.ts';
-import { judgeNow, landsIn, throughNow } from './now-gate.ts';
 import { stillAsked } from './still-asked.ts';
 import { indexItem } from '../decisions/citations.ts';
 
@@ -104,7 +103,7 @@ export interface Commit {
   readonly key: string | undefined;
   /** An import brings history that already happened across, so nobody is told about it again. */
   readonly quiet?: true;
-  /** It brings an item from elsewhere as it stands there (an import, a door): its horizon passes the gate into now as it is. */ readonly brought?: true;
+  /** It brings an item from elsewhere as it stands there (an import, a door): what it already says is not weighed again. */ readonly brought?: true;
   /** It copies a plan a person already made (Start one like this, VAN-0007): an agent's copy passes the filing door (VAN-3201). */ readonly copy?: true;
 }
 
@@ -169,7 +168,6 @@ async function written(c: Commit, itemId: string | undefined, act: Parameters<ty
       const prior = states.has(e.id) ? states.get(e.id) : await stateById(tx, e.id, true);
       await refuseLocked(tx, c.p, prior?.workspaceId ?? (e.data.type === 'created' ? e.data.workspaceId : undefined), prior, locks);
       const under = await underway?.judge(e.id, prior, e.data, out.events);
-      await judgeNow(tx, c.p, prior, e, out.events, c.quiet || c.brought);
       // The key rides on the first event: a repeat finds it and answers the line, and the rest of the write is already in.
       const after = await append(tx, { orgId: c.p.orgId, itemId: e.id, before: prior, data: e.data, actor: actorOf(c.p), key: i === 0 ? c.key : undefined, answer: out.line, named: e.named ?? out.named, under, proposal: e.proposal, ...(c.copy ? { copy: true as const } : {}) }, pending);
       states.set(e.id, after);
@@ -240,7 +238,7 @@ const onlyDelegates = (input: PutInput): boolean => input.delegate !== undefined
 export async function put(ctx: AppContext, p: Principal, input: PutInput, key: string | undefined): Promise<WriteAnswer> {
   // What the hub said of the title it kept, when it reworded the agent's.
   const heard = { said: '' };
-  const a = await throughNow(ctx, p, input, key, (i) => putItem(ctx, p, i, key, heard));
+  const a = await putItem(ctx, p, input, key, heard);
   return a.status === 'done' && !p.mirror && !p.module && !input.copied ? { ...a, line: `${a.line}${heard.said}${await readsHard(ctx, p, a.key, heard.said ? { ...input, title: undefined } : input)}` } : a;
 }
 
@@ -311,7 +309,6 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   if (!ctx.loose && !p.mirror) needsLabels(def, labels, `a new ${kind.address} item`);
   goalLabels(def, `a new ${kind.address} item`, labels);
   if (rootOf(def) === 'order' && !input.copied) throw badRequest(NO_NEW_ORDER);
-  const lands = p.mirror || input.copied ? '' : landsIn(def, labels, input.body, !!input.parent);
   checkDates(def, labels);
   const parent = input.parent ? await parentLink(ctx, p, kind, input.parent, kind.workspace_id) : undefined;
   const waits = await findItems(ctx, p, input.waits ?? []);
@@ -330,7 +327,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
     const bodyId = input.body !== undefined ? await saveBody(tx, p.orgId, id, input.body) : null;
     // Work its own team files is taken on by its filing (VAN-3214); what a tracker's mirror brings keeps the state its tracker gives it.
     const { state: start, tookOn } = startOf(def, !p.mirror && (await filedByTeam(tx, kind.workspace_id, askerId)));
-    const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, labels, input.place) : undefined;
+    const placed = input.place && input.plan === undefined ? await placement(tx, kind, { id, key: itemKey }, input.place) : undefined;
     const events: { id: string; data: EventData }[] = [
       { id, data: { type: 'created', key: itemKey, number, series, kindId: kind.id, workspaceId: kind.workspace_id, ref: input.ref ?? null, title: input.title!.trim(), state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId, ...(!p.module && p.agent && !brought ? { askerAgent: p.agent.id } : {}), labels, revision: input.revision ?? null, bodyId, owner, scope: at.scope } },
       ...(delegation ? [{ id, data: { type: 'delegated' as const, to: delegation } }] : []),
@@ -341,7 +338,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
       ...(plan ? [{ id, data: await against(tx, plan) }] : []),
     ];
     const inPlan = await planned(tx, ctx, p, def, { id, key: itemKey, plan: null, workspaceId: kind.workspace_id, links: [] }, input, events);
-    return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text}${tookOn ? ', taken on by its filing' : ''})${placed ? `, placed ${placed.words}` : ''}${inPlan.map((w) => `, ${w}`).join('')}${lands}`, key: itemKey, named: (s) => namedBy(def, s, members) };
+    return { events, line: `created ${itemKey}: ${input.title!.trim()} (${start.text}${tookOn ? ', taken on by its filing' : ''})${placed ? `, placed ${placed.words}` : ''}${inPlan.map((w) => `, ${w}`).join('')}`, key: itemKey, named: (s) => namedBy(def, s, members) };
   });
   return afterWrite(ctx, p, made, input.labels, true);
 }
@@ -396,11 +393,8 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     }
     const after = mergeLabels(s.labels, set.labels ?? {});
     if (set.labels) checkDates(def, after);
-    // A new horizon without a place puts the item after the ranked ones there, until it is placed.
-    const placed = input.place && input.plan === undefined ? await placement(tx, f.kind, s, after, input.place) : undefined;
-    const moved = set.labels && 'horizon' in set.labels && s.rank !== null;
+    const placed = input.place && input.plan === undefined ? await placement(tx, f.kind, s, input.place) : undefined;
     if (placed) events.push(...placedEvents(s.id, placed));
-    else if (moved) events.push({ id: s.id, data: { type: 'placed', rank: null } });
     const inPlan = await planned(tx, ctx, p, def, s, input, events);
     const what = [...Object.keys(set).map((k) => (k === 'bodyId' ? 'body' : k)), ...(tagged ? ['tags'] : []), ...who.what, ...(parent !== undefined && parent !== oldParent ? ['parent'] : []), ...(placed ? [`placed ${placed.words}`] : []), ...inPlan];
     return { events, line: what.length ? `saved ${s.key} (${what.join(', ')})` : `unchanged: ${s.key}`, key: s.key, named: (x) => namedBy(def, x, members) };

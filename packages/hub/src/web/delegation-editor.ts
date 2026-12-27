@@ -17,8 +17,8 @@ import { actWords } from './agents-page.ts';
 /** The presets a person starts from: everything asked first, keeping a board, or running the work. */
 export const PRESETS: Readonly<Record<'ask' | 'board' | 'work', { readonly label: string; readonly alone: readonly PolicyAct[] }>> = {
   ask: { label: 'Asks first for everything', alone: [] },
-  board: { label: 'Keeps the board', alone: ['file', 'link', 'order', 'dates', 'horizon', 'triage', 'status', 'ask'] },
-  work: { label: 'Runs the work', alone: ['file', 'split', 'link', 'order', 'dates', 'horizon', 'triage', 'risk', 'status', 'ask'] },
+  board: { label: 'Keeps the board', alone: ['file', 'link', 'order', 'dates', 'triage', 'status', 'ask'] },
+  work: { label: 'Runs the work', alone: ['file', 'split', 'link', 'order', 'dates', 'triage', 'risk', 'status', 'ask'] },
 };
 
 /** A place a new delegation may cover. */

@@ -2,8 +2,10 @@
  * The lanes look: one column per lane, open items as cards in their place,
  * done and parked folded into a shelf the reader opens. On a phone the
  * columns become pages swiped between, with a tab per lane. A person who
- * writes the workspace drags a card to its place or its lane; the item's
+ * writes the workspace drags a card to its place in its lane; the item's
  * sheet moves it from the keyboard or a phone. Each is one put with a place.
+ * A lane is a horizon, which only a plan changes (VAN-3211), so a card
+ * dropped in another lane stays where it was.
  */
 import { finishWords, isOpen, proofWords, toneOf, type RoadmapData, type RoadmapItem } from '@vantage/layout/core';
 import { h } from '../dom.ts';
@@ -17,7 +19,7 @@ export interface LanesHost {
   /** The page's picks, when cards carry a box for its acts on many items. */
   readonly picks?: Picks;
   item(key: string): void;
-  place(key: string, lane: string | undefined, place: Place): void;
+  place(key: string, place: Place): void;
   redraw(): void;
 }
 
@@ -27,6 +29,9 @@ function duePill(i: RoadmapItem): HTMLElement | undefined {
   if (i.due?.soon) return h('span', 'rm-pill warn', 'Due soon');
   return undefined;
 }
+
+/** The plans that hold an epic's work, as a card and its sheet name them (VAN-3211). */
+export const plansWords = (plans: NonNullable<RoadmapItem['plans']>): string => `In ${plans.map((x) => `${x.key} (${x.title}), ${x.state}`).join('; ')}`;
 
 /** One item as a card: its key and state, title, question, parts, and how it stands. */
 export function card(i: RoadmapItem, data: RoadmapData, host: Pick<LanesHost, 'item'>): HTMLElement {
@@ -40,6 +45,7 @@ export function card(i: RoadmapItem, data: RoadmapData, host: Pick<LanesHost, 'i
   head.append(h('span', 'rm-key', i.key), h('span', `rm-pill rm-t-${i.class}`, i.stateText));
   el.append(head, h('b', undefined, i.title));
   if (i.note) el.appendChild(h('div', 'rm-note', i.note));
+  if (i.plans?.length) el.appendChild(h('div', 'rm-note', plansWords(i.plans)));
   if (i.parts.total) {
     const meter = h('div', 'rm-meter');
     const track = h('i');
@@ -172,6 +178,6 @@ function drag(cols: HTMLElement, host: LanesHost): void {
       const r = over.getBoundingClientRect();
       place = e.clientY < r.top + r.height / 2 ? { before: over.dataset['key'] } : { after: over.dataset['key'] };
     }
-    host.place(dragged.dataset['key']!, to === from ? undefined : to, place);
+    if (to === from) host.place(dragged.dataset['key']!, place);
   });
 }

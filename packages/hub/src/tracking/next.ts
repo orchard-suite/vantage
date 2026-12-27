@@ -36,6 +36,7 @@ import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { itemLink, titledLink } from '../text/links.ts';
 import { GO_OPEN, WALKED_IN } from './go.ts';
 import type { StreamTop } from './streams.ts';
+import { horizonSql } from './item-facts.ts';
 
 /** The most skipped items an answer names for one initiative; it counts the rest. */
 export const SKIPPED_MAX = 5;
@@ -123,7 +124,7 @@ const treeSql = (tops: string, before = ''): string => `with recursive ${before}
     union select a.item_id from item_above a join items c on c.id = a.item_id where ${KEPT} and a.above_id = any(array(select id from tops)) and c.class in ('not-started', 'in-progress')),
   open_waits as (select n.item_id, array_agg(n.name order by n.name) as names from (select l.item_id, ${WAIT_NAME} as name from ${WAIT_LINKS} l where l.item_id in (select id from t) and ${OPEN_WAIT}) n group by 1)
   select i.id, i.parent_id, i.key, i.title, i.state, i.class, i.kind_id, ws.slug as workspace,
-    i.labels ->> 'horizon' as horizon, i.rank, i.updated_at, coalesce((select true from items c where c.parent_id = i.id limit 1), false) as parts, i.holders,
+    ${horizonSql('i')} as horizon, i.rank, i.updated_at, coalesce((select true from items c where c.parent_id = i.id limit 1), false) as parts, i.holders,
     case when i.claim_until > now() then i.claim_agent end as claim_agent, (${DATE_WAIT} or ow.names is not null) as blocked, ${ASKED} as asked,
     coalesce(ow.names, '{}') as waits
   from items i left join workspaces ws on ws.id = i.workspace_id left join open_waits ow on ow.item_id = i.id where i.id in (select id from t)`;

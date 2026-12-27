@@ -22,7 +22,7 @@ export interface ChangeCard {
   readonly proof?: readonly string[];
   /** A new item's list, by its name. */
   readonly where?: string;
-  /** A new item's labels as a person reads them: its horizon bare, any other as its name and value. */
+  /** A new item's labels as a person reads them: each as its name and value. */
   readonly tags?: readonly string[];
   /** A new item's description: its opening words, and the rest. */
   readonly lead?: string;
@@ -58,7 +58,7 @@ export function changeCard(r: Resolved): ChangeCard {
       id: c.id,
       kind: 'new',
       title: c.title,
-      ...(labels.length ? { field: labels.map(([k, v]) => `${k} ${v}`).join(', '), tags: labels.map(([k, v]) => (k === 'horizon' ? cap(String(v)) : `${cap(k)}: ${v}`)) } : {}),
+      ...(labels.length ? { field: labels.map(([k, v]) => `${k} ${v}`).join(', '), tags: labels.map(([k, v]) => `${cap(k)}: ${v}`) } : {}),
       ...(c.parent ? { to: `part of ${c.parent}` } : {}),
       ...(r.kind ? { where: r.kind.name } : {}),
       ...(c.body ? opening(c.body) : {}),
@@ -72,8 +72,6 @@ export function changeCard(r: Resolved): ChangeCard {
       return { ...base, kind: 'order', to: `${c.items.map((k) => k.trim().toUpperCase()).join(', ')}${c.why ? `: ${c.why}` : ''}` };
     case 'label':
       return { ...base, kind: 'field', field: c.label, from: value(s.labels[c.label]), to: value(c.to) };
-    case 'horizon':
-      return { ...base, kind: 'field', field: 'horizon', from: value(s.labels['horizon']), to: c.to };
     case 'plan': {
       const to = r.planning?.to;
       return { ...base, kind: 'field', field: 'plan', from: r.planning?.from ?? 'none', to: to ? (to.key ? `${to.key} (${to.title})` : `${to.title}, a new plan`) : 'none' };

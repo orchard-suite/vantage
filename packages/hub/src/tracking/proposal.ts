@@ -22,7 +22,7 @@ import { namedCommit } from './commit-check.ts';
 import { parseCommitTarget } from './commit-target.ts';
 import { bodyOf } from './read.ts';
 import { groundOf, type Ground } from './ground.ts';
-import { horizonOf, type Place } from './rank.ts';
+import type { Place } from './rank.ts';
 import { checkLabels, needsLabels } from './labels.ts';
 import { LINK_RELS, WRITTEN_TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { proposalLenses, type Lens } from './proposal-lens.ts';
@@ -51,7 +51,6 @@ const PieceSchema = z.object({ title: z.string().min(1).max(WRITTEN_TITLE_MAX, t
 const ChangeSchema = z.discriminatedUnion('do', [
   z.object({ id: Id, do: z.literal('create'), kind: z.string(), title: z.string().min(1).max(WRITTEN_TITLE_MAX, tooLongError('title', WRITTEN_TITLE_RULE)), labels: z.record(z.string(), Label).optional(), parent: z.string().optional(), body: z.string().max(20_000).optional() }).strict(),
   z.object({ id: Id, do: z.literal('label'), item: z.string(), label: z.string(), to: Label.nullable() }).strict(),
-  z.object({ id: Id, do: z.literal('horizon'), item: z.string(), to: z.string() }).strict(),
   z.object({ id: Id, do: z.literal('order'), item: z.string(), place: PlaceSchema }).strict(),
   // A plan's work (VAN-3211): the plan by its key or name, or the id of the change in this proposal that makes it; null takes the item out.
   z.object({ id: Id, do: z.literal('plan'), item: z.string(), plan: z.string().min(1).nullable(), place: PlaceSchema.optional(), why: Why.optional() }).strict(),
@@ -91,6 +90,7 @@ export function parseProposal(body: string): Block {
   } catch (err) {
     throw badRequest(`the proposal block does not parse: ${(err as Error).message}`);
   }
+  if (Array.isArray((raw as { changes?: unknown } | null)?.changes) && (raw as { changes: unknown[] }).changes.some((c) => (c as { do?: unknown } | null)?.do === 'horizon')) throw badRequest(`a horizon is worked out, never set (VAN-3211): move work into a draft plan, or out of one, with do: plan (plan: <plan name or key>, or null for the backlog)`);
   const r = BlockSchema.safeParse(raw);
   if (!r.success) throw badRequest(`the proposal block: ${r.error.issues.map((i) => `${i.path.join('.') || 'block'} ${i.message}`).join('; ')}`);
   const ids = r.data.changes.map((c) => c.id);
@@ -223,7 +223,7 @@ export async function readChanges(ctx: AppContext, p: Principal, block: Block): 
 }
 
 /** Whether a change says when or in what order its item is worked, which closed work no longer has. */
-const plansWork = (c: Change): boolean => c.do === 'horizon' || c.do === 'order' || (c.do === 'plan' && c.plan !== null && c.plan.trim().toLowerCase() !== 'none') || (c.do === 'link' && c.rel === 'waits-on' && !c.remove);
+const plansWork = (c: Change): boolean => c.do === 'order' || (c.do === 'plan' && c.plan !== null && c.plan.trim().toLowerCase() !== 'none') || (c.do === 'link' && c.rel === 'waits-on' && !c.remove);
 
 /** One change of a proposal, resolved against the plan now. */
 async function resolveChange(ctx: AppContext, p: Principal, block: Block, c: Change): Promise<Resolved> {
@@ -244,10 +244,6 @@ async function resolveChange(ctx: AppContext, p: Principal, block: Block, c: Cha
   // The value as the kind keeps it, such as an old size word on the scale's band (VAN-3174).
   if (c.do === 'label') return { change: { ...c, to: checkLabels(def, { [c.label]: c.to })[c.label] ?? null }, target };
   if (plansWork(c) && (target.item.class === 'done' || target.item.class === 'parked')) throw refused(`${target.item.key} is ${target.item.state}, which is closed; only open work is planned`);
-  if (c.do === 'horizon') {
-    if (!horizonOf(def)) throw refused(`${target.item.key}'s kind has no horizon`);
-    checkLabels(def, { horizon: c.to });
-  }
   const act = reshapeOf(c);
   if (act) return { change: c, target, reshape: await planReshape(ctx, p, target, act).catch(named) };
   if (c.do === 'link') return { change: c, target, linked: c.remove ? await heldLink(ctx, p, target, c.rel as LinkRel, c.target) : await linkTarget(ctx, p, target, c.rel as LinkRel, c.target) };
@@ -313,7 +309,7 @@ export async function planOfProposal(ctx: AppContext, p: Principal, body: string
 export const changedIds = (r: readonly Resolved[]): string[] => [...new Set(r.flatMap((x) => [...(x.target ? [x.target.item.id] : []), ...(x.reshape?.also.map((a) => a.f.item.id) ?? [])]))];
 
 const value = (v: LabelValue | null | undefined): string => (v === undefined || v === null ? 'none' : String(v));
-const placeText = (p: Place): string => (p === 'first' || p === 'last' ? `${p} in its horizon` : 'before' in p ? `before ${p.before}` : `after ${p.after}`);
+const placeText = (p: Place): string => (p === 'first' || p === 'last' ? `${p} in its list` : 'before' in p ? `before ${p.before}` : `after ${p.after}`);
 
 /** One change as a line of the diff against the plan now. */
 export function changeLine(r: Resolved): string {
@@ -325,8 +321,6 @@ export function changeLine(r: Resolved): string {
   switch (c.do) {
     case 'label':
       return `${c.id}  ${s.key} ${c.label}: ${value(s.labels[c.label])} → ${value(c.to)}${same(s.labels[c.label], c.to)}`;
-    case 'horizon':
-      return `${c.id}  ${s.key} horizon: ${value(s.labels['horizon'])} → ${c.to}${same(s.labels['horizon'], c.to)}`;
     case 'order':
       return `${c.id}  ${s.key} placed ${placeText(c.place)}`;
     case 'plan': {
@@ -374,10 +368,8 @@ function reads(r: Resolved, e: EventData): boolean {
       return false;
     case 'label':
       return label(c.label);
-    case 'horizon':
-      return label('horizon');
     case 'order':
-      return e.type === 'placed' || label('horizon');
+      return e.type === 'placed';
     case 'plan':
       return e.type === 'planned' || e.type === 'moved';
     case 'link':

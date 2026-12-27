@@ -1,6 +1,6 @@
 /**
  * An item its roadmap puts after items that wait on it (VAN-3067): in a
- * later horizon, or after them in the same horizon of the same kind. The
+ * later horizon (in a draft plan or none while they run), or after them in the same horizon of the same kind. The
  * plan says they start before what they need. One finding for each item
  * that holds others up, however many wait on it: the fix is one move of
  * that item, so it is one card, never one for each item that waits.
@@ -47,7 +47,7 @@ export const waitOrder: Detector = {
           scope: r.scope,
           // The title names only the item to move, so its own title fits whole; the lead and the evidence name what waits.
           title: one ? `${w.key} is planned after an item that waits on it` : `${w.key} is planned after ${waiters.length} items that wait on it`,
-          lead: waiters.some((x) => x.later) ? `${cannot} Move ${w.key} up to ${first}, or move ${them} back to ${w.horizon}.` : `${cannot} Place ${w.key} before ${them}.`,
+          lead: waiters.some((x) => x.later) ? `${cannot} ${first === 'now' ? `Add ${w.key} to the running plan ${them === 'them' ? 'they are' : 'it is'} in` : `Put ${w.key} in the draft plan ${them === 'them' ? 'they are' : 'it is'} in`}, or take ${them} out of ${one ? 'its' : 'their'} plan.` : `${cannot} Place ${w.key} before ${them}.`,
           severity: 'medium',
           evidence: [
             ...keys.slice(0, LISTED).map((k) => ({ line: `${k} waits on ${w.key}`, address: `${k}#links` })),
