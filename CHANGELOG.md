@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.39.4](https://github.com/orchard-suite/vantage/compare/v8.39.3...v8.39.4) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** count a person's own open work by index ([2041a8a](https://github.com/orchard-suite/vantage/commit/2041a8a01da1a10de87a400fe9412e74464acafc))
+* **vantage:** keep the open work counts by place ([e012a44](https://github.com/orchard-suite/vantage/commit/e012a445cb57b0833084bf17e4bdbf9d7b2d6b43))
+* **vantage:** find a person's own work by index ([f064040](https://github.com/orchard-suite/vantage/commit/f064040ce92e864256b37428effadaa970c8cfeb))
+
 ## [8.39.3](https://github.com/orchard-suite/vantage/compare/v8.39.2...v8.39.3) (2026-12-27)
 
 ### Bug Fixes
