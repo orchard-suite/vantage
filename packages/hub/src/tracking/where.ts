@@ -17,7 +17,7 @@ import { checkScope, ownerOf, scopeArgs, scopeSql, scopeTree } from './owner.ts'
 import { dueWhere, type DueFilter } from './due.ts';
 import { instantOf } from '../day.ts';
 import { factWhere, type Fact, type Readiness } from './facts.ts';
-import { factsKept, readinessIn } from './item-facts.ts';
+import { factsKept, readinessIn, underIds } from './item-facts.ts';
 import { showcaseWhere, type ShowcaseState } from './showcase-rules.ts';
 import { dayOf } from '../day.ts';
 import { LIST_SEPARATOR, type ItemState, type LinkRel } from './state.ts';
@@ -218,7 +218,8 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
   if (q.scope) {
     const n = params.length + 1;
     params.push(...scopeArgs(await scopeTree(ctx.db, p.orgId, await checkScope(ctx.db, p.orgId, q.scope))));
-    where.push(scopeSql(1, n));
+    // Where the facts are kept, the scope's items are read first by index and found by their key: never every item of the organization tested against the set.
+    where.push((await factsKept(ctx.dbRead)) ? `i.id = any(${underIds('$1', `$${n}::text[]`, `array[$${n + 1}::text]`)})` : scopeSql(1, n));
   }
   if (q.delegated !== undefined) where.push(q.delegated ? 'i.delegated_by is not null' : 'i.delegated_by is null');
   const labelName = (name: string): string => {

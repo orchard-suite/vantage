@@ -118,7 +118,7 @@ export async function openRows(ctx: AppContext, p: Principal, spaces: readonly s
                  select pk.key from up join items pk on pk.id = up.plan_id limit 1) as plan
            from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
           where ${openWhere(vis.sql)}),
-       claims as (select c.item_id, max(c.at) as at from item_events c where c.item_id in (select id from its) and c.type = 'claimed' group by 1),
+       claims as (select its.id as item_id, (select max(c.at) from item_events c where c.item_id = its.id and c.type = 'claimed') as at from its where its.claim_run is not null),
        waits as (select l.item_id, array_agg(${WAIT_NAME}) as names from ${WAIT_LINKS} l where l.item_id in (select id from its) and ${OPEN_WAIT} group by 1),
        frees as (select l.target, count(*)::int as n from item_links l join items x on x.id = l.item_id join item_kinds xk on xk.id = x.kind_id
                   where l.target in (select id from its) and l.rel = 'waits-on' and x.class in ('not-started', 'in-progress') and coalesce(xk.root, '') <> 'order' group by 1)

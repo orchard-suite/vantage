@@ -139,17 +139,18 @@ async function seenItems(ctx: AppContext, reach: Reach, orgId: string, ids: read
 
 /** The chain of parents above an item, top first, stopping below the first one the reader may not see. */
 async function chainOf(ctx: AppContext, reach: Reach, item: ItemState): Promise<Related['chain']> {
-  const up = await ctx.dbRead.query<{ id: string; depth: number }>(
-    `with recursive up(id, depth) as (select parent_id, 1 from items where id = $1 and parent_id is not null
+  const vis = visibleWhere(reach, 3);
+  // One read walks up and reads each parent with whether the reader may see it.
+  const up = await ctx.dbRead.query<ItemRow & { depth: number; seen: boolean }>(
+    `with recursive up(id, depth) as (select parent_id, 1 from items where id = $2 and parent_id is not null
        union all select i.parent_id, up.depth + 1 from items i join up on i.id = up.id where i.parent_id is not null and up.depth < ${CHAIN_MAX})
-     select id, depth from up order by depth`,
-    [item.id],
+     select ${ITEM_COLUMNS}, up.depth, (${vis.sql}) as seen from up join ${ITEM_FROM} on i.id = up.id where i.org_id = $1 order by up.depth`,
+    [item.orgId, item.id, ...vis.params],
   );
-  const seen = await seenItems(ctx, reach, item.orgId, up.map((u) => u.id));
   const chain: Related['chain'][number][] = [];
-  for (const u of up) {
-    const r = seen.get(u.id);
-    if (!r) break;
+  for (const [n, r] of up.entries()) {
+    // A parent missing from the read, or one the reader may not see, ends the chain.
+    if (r.depth !== n + 1 || !r.seen) break;
     chain.push({ key: r.key, title: r.title, url: itemLink(ctx, r.workspace, r.key), workspace: r.workspace, state: stateWords(r) });
   }
   return chain.reverse();
@@ -227,15 +228,20 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
   const { item } = f;
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 3);
-  const [ws, chain, all, partsRead, incoming] = await Promise.all([
+  const [ws, chain, partsRead, linked] = await Promise.all([
     workspaceById(ctx.dbRead, item.workspaceId),
     chainOf(ctx, reach, item),
-    // Parts are every item linked part-of this one: a goal is part of several goals (VAN-3104), and work's one link is its parent.
-    ctx.dbRead.query<{ n: number }>("select count(*)::int as n from item_links where rel = 'part-of' and target = $1", [item.id]),
     // One read takes the parts the reader sees and, by their state alone, those in an area of a space the reader is not cleared for.
     ctx.dbRead.query<ItemRow & { seen: boolean }>(`select ${ITEM_COLUMNS}, (${vis.sql}) as seen from ${ITEM_FROM} where i.org_id = $1 and i.id in (select l.item_id from item_links l where l.rel = 'part-of' and l.target = $2) and ((${vis.sql}) or (w.area_of is not null and w.owner_user_id is null)) order by i.key`, [item.orgId, item.id, ...vis.params]),
-    ctx.dbRead.query<{ rel: LinkRel; item_id: string }>("select rel, item_id from item_links where target = $1 and rel <> 'part-of'", [item.id]),
+    // The links in, each with its item as the reader may see it, and beside them how many parts there are in all: parts are every item linked part-of this one, as a goal is part of several goals (VAN-3104) and work's one link is its parent.
+    ctx.dbRead.query<{ parts: number } & Partial<ItemRow & { rel: LinkRel; link_from: string; seen: boolean }>>(
+      `select c.n as parts, x.* from (select count(*)::int as n from item_links where rel = 'part-of' and target = $2) c
+         left join lateral (select l.rel, l.item_id as link_from, ${ITEM_COLUMNS}, coalesce(${vis.sql}, false) as seen from item_links l left join (${ITEM_FROM}) on i.id = l.item_id and i.org_id = $1 where l.target = $2 and l.rel <> 'part-of') x on true`,
+      [item.orgId, item.id, ...vis.params],
+    ),
   ]);
+  const partsAll = linked[0]?.parts ?? 0;
+  const incoming = linked.flatMap((l) => (l.link_from && l.rel ? [{ rel: l.rel, row: l.seen && l.id ? (l as ItemRow) : undefined }] : []));
   const partRows = partsRead.filter((r) => r.seen);
   const sealedRows = partsRead.filter((r) => !r.seen);
   const fc = await forecastOf(ctx.db, item.orgId);
@@ -261,14 +267,10 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
   const last = open.reduce<PartRow | undefined>((a, b) => (!a || b.forecast!.p85 > a.forecast!.p85 || (b.forecast!.p85 === a.forecast!.p85 && b.forecast!.p50 > a.forecast!.p50) ? b : a), undefined);
   const parts = rows.map((r) => (r === last ? { ...r, setsDate: true as const } : r));
   const outgoing = item.links.filter((l) => OUT[l.rel] && !isReleaseTarget(l.target) && !isCarrierTarget(l.target) && !isVerifiedTarget(l.target));
-  const fromItems = await seenItems(ctx, reach, item.orgId, incoming.map((l) => l.item_id));
   const out = await targetsOf(ctx, p, reach, item.id, outgoing);
   const entries = [
     ...outgoing.flatMap((l, i) => (out.targets[i] ? [{ label: OUT[l.rel]!, target: out.targets[i]! }] : [])),
-    ...incoming.flatMap((l) => {
-      const r = fromItems.get(l.item_id);
-      return r && IN[l.rel] ? [{ label: IN[l.rel]!, target: { text: r.key, url: itemLink(ctx, r.workspace, r.key), title: r.title, state: stateWords(r) } }] : [];
-    }),
+    ...incoming.flatMap(({ rel, row: r }) => (r && IN[rel] ? [{ label: IN[rel]!, target: { text: r.key, url: itemLink(ctx, r.workspace, r.key), title: r.title, state: stateWords(r) } }] : [])),
   ];
   return {
     workspace: ws?.slug ?? '',
@@ -277,8 +279,8 @@ export async function relatedOf(ctx: AppContext, p: Principal, f: Found, limit: 
     partsTotal: rows.length,
     partsDone: rows.filter((r) => r.class === 'done').length,
     partsSealed: sealedRows.map((r) => ({ stateText: stateOf(r.definition, r.state)?.text ?? r.state, class: r.class })),
-    partsHidden: (all[0]?.n ?? 0) - rows.length - sealedRows.length,
+    partsHidden: partsAll - rows.length - sealedRows.length,
     links: grouped(entries),
-    linksHidden: out.hidden + incoming.filter((l) => IN[l.rel] && !fromItems.has(l.item_id)).length,
+    linksHidden: out.hidden + incoming.filter((l) => IN[l.rel] && !l.row).length,
   };
 }
