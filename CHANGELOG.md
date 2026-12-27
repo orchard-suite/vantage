@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.44.1](https://github.com/orchard-suite/vantage/compare/v8.44.0...v8.44.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** show an epic's work in every program ([131cf80](https://github.com/orchard-suite/vantage/commit/131cf80d5f920605f50d6612204bbd1826df405b))
+
 ## [8.44.0](https://github.com/orchard-suite/vantage/compare/v8.43.2...v8.44.0) (2026-12-27)
 
 ### Features
