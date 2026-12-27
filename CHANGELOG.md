@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.40.0](https://github.com/orchard-suite/vantage/compare/v8.39.6...v8.40.0) (2026-12-27)
+
+### Features
+
+* **vantage:** answer an unchanged frame with 304 ([d88ff54](https://github.com/orchard-suite/vantage/commit/d88ff54219fc63de3bf51ae14830752d1e63a913))
+
 ## [8.39.6](https://github.com/orchard-suite/vantage/compare/v8.39.5...v8.39.6) (2026-12-27)
 
 ### Bug Fixes
