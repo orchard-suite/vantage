@@ -53,9 +53,10 @@ spec:
                 - -c
                 - |
                   set -e
+                  # pg_dump compresses the file itself: in a pipe, sh would take gzip's success for the dump's.
                   file="/dumps/vantage-$(date +%Y%m%d-%H%M%S).sql.gz"
-                  pg_dump "$DATABASE_URL" --no-owner --no-acl | gzip > "$file.part"
-                  mv "$file.part" "$file"
+                  pg_dump "$DATABASE_URL" --no-owner --no-acl --compress=gzip --file=/dumps/new.part
+                  mv /dumps/new.part "$file"
                   ls -t /dumps/vantage-*.sql.gz | tail -n +{{ add $d.keep 1 }} | xargs -r rm --
                   ls -la /dumps
               env:
