@@ -13,6 +13,7 @@ import { TAB_WORD, TABS, type Tab } from '../../../hub/src/web/orchestrate-page-
 import { dock } from '../frame/dock-store.ts';
 import { useDismiss } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
+import { BarTitle } from '../kit/marks.tsx';
 import { get } from '../lib/api.ts';
 import { navigate, useHere } from '../lib/router.ts';
 import { inView, namesOf, pageAt, todayHere } from './orchestrate-model.ts';
@@ -57,10 +58,7 @@ function Top() {
   const stay = p.tab === 'plans' && p.at ? { at: p.at } : {};
   return (
     <header className="top">
-      <h1>
-        {m.space ? <a href={m.space.href}>{m.space.name}</a> : null}
-        {m.title}
-      </h1>
+      <BarTitle title={m.title} space={m.space ?? undefined} />
       {p.yours ? null : (
         <nav className="otabs" aria-label="Orchestrate">
           {TABS.map((t) => (

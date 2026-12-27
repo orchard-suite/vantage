@@ -8,6 +8,8 @@ kind:
     - { name: size, type: choice, title: Size, choices: [small, medium, large] }
     # What the asker wants (VAN-3155): an answer, a fix, or a change. Only a change is weighed against the program's lines.
     - { name: type, type: choice, title: Type, choices: [question, problem, change] }
+    # How much it matters, in the same words every other kind of work uses, so one list sorts them together.
+    - { name: priority, type: choice, title: Priority, choices: [highest, high, medium, low, lowest] }
   lifecycle: lifecycle
   # A question is a fact on the request, never a state (VAN-3137): one that waited on its asker goes back to the state it was asked in (New when that is gone), its question still open.
   restate: { waiting: new }
@@ -28,7 +30,7 @@ views:
       - { id: withdrawn, text: Withdrawn, class: parked, description: "Its asker no longer needs it" }
     moves:
       - { from: new, to: triaging, label: triage, who: [author, owner], job: triage }
-      - { from: triaging, to: triaged, label: triage, who: [job], needs: [owner, scope, label:size], job: triage }
+      - { from: triaging, to: triaged, label: triage, who: [job], needs: [owner, scope, label:size, label:type], job: triage }
       - { from: triaging, to: duplicate, label: duplicate, who: [job], needs: [link:duplicates], job: triage }
       - { from: triaging, to: new, label: hand back, who: [job], needs: [note], job: triage }
       - { from: triaging, to: declined, label: decline, who: [job], needs: [note, cited], job: triage }

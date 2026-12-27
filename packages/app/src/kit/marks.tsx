@@ -292,3 +292,13 @@ export function WaitsLine({ w }: { readonly w: Waits }) {
 export function ControlLine({ children }: { readonly children: ReactNode }) {
   return <div className="ctl">{children}</div>;
 }
+
+/** The title of a page whose one bar holds it beside the page's tabs and controls, after a link to the space it belongs to. */
+export function BarTitle({ title, space }: { readonly title: string; readonly space?: { readonly name: string; readonly href: string } | undefined }) {
+  return (
+    <h1>
+      {space ? <a href={space.href}>{space.name}</a> : null}
+      {title}
+    </h1>
+  );
+}

@@ -9649,7 +9649,7 @@ page.
 
 ### The triage job
 
-The triage job works each request sent to the space: duplicates, a question for the asker, or its scope, owner, and size. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/triage`.
+The triage job works each request sent to the space: duplicates, a question for the asker, or its type, priority, scope, owner, and size. It names the type before the request leaves triage. Vantage ships it (VAN-3216): its instructions and the rubric its runs are graded by are at `jobs/triage`.
 
 ### The program job
 
