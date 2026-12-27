@@ -16,6 +16,7 @@ import { named } from './marks.ts';
 import { trackerName } from '../tracking/mirrored.ts';
 import { AGENT_LABELS } from './insight-view.ts';
 import { CONFIDENCE_LABELS } from '../tracking/goal-owner.ts';
+import { carriedText } from '../tracking/plans.ts';
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** A scope the tree does not name, as a person says it: "program:shop" is "shop, a program". */
@@ -52,6 +53,8 @@ export function sideOf(m: ItemPageModel): Pick<ItemModel['side'], 'who' | 'plan'
     row('State', { kind: 'state', cls: c.class, text: c.stateText, since: dayText(c.since) }),
     ...(c.due ? [row('Due', { kind: 'text', text: dueText(c.due), ...(c.due.overdue ? { bad: 'Overdue' } : {}) })] : []),
     ...shown.map(([k, v]) => row(cap(k), keyed(String(v)))),
+    // Work a sprint's cadence moved on unfinished says how often (VAN-3211, Carried work).
+    ...(c.inPlan?.carried ? [row('Carried', { kind: 'text', text: cap(`${carriedText(c.inPlan.carried)}, unfinished when its sprint ended`) })] : []),
     ...(c.span ? [row('Dates', { kind: 'text', text: spanText(c.span) })] : []),
     ...(c.partDays ? [row('Parts', { kind: 'text', text: partDaysText(c.partDays) })] : []),
     ...(c.milestone ? [row('Milestone', { kind: 'text', text: rollupText(c.milestone) })] : []),

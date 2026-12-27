@@ -1,6 +1,6 @@
 /**
- * The preview hub's plans (VAN-3211): Beacon's sprints, one its cadence
- * finished the day after its end with two items carried on, one running, and the next as a
+ * The preview hub's plans (VAN-3211): Beacon's sprints, two its cadence
+ * finished the day after their end with work carried on (one item twice), one running, and the next as a
  * draft, each with stories, bugs, and a task, so the plan page draws its
  * three states and Orchestrate opens on the one that runs. Small and medium work is measured from finished runs, so
  * its rows read in hours and the fit line adds them up.
@@ -29,10 +29,18 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
     for (const k of items) await call(ada.headers, 'PUT', '/items', { item: k, plan: key });
   };
   const goal = 'A reader sees what waits on them the moment they sign in';
-  const two = await plan('Sprint 2', { goal: 'The Inbox reads true', start: day(-14), end: day(-1), cadence: 'every two weeks' });
+  const keyOf = async (title: string): Promise<string> => (await t.ctx.db.query<{ key: string }>('select key from items where org_id = $1 and title = $2', [DEFAULT_ORG, title]))[0]!.key;
+  // Sprint 1 ended by its cadence with the proxy story open, so Sprint 2 took it on: by Sprint 3 it is carried twice.
+  const proxy = await work('Sign in works behind the estate proxy', 'story', 'M');
+  const one = await plan('Sprint 1', { goal: 'The Inbox reads true', start: day(-28), end: day(-15), cadence: 'every two weeks' });
+  await fill(one, [proxy]);
+  await call(ada.headers, 'POST', `/items/${one}/move`, { to: 'running' });
+  await endPlans(t.ctx, DEFAULT_ORG, day(-14));
+  await orderPass(t.ctx, DEFAULT_ORG);
+  const two = await keyOf('Sprint 2');
   const twoDone = [await work('The Inbox shows each ask once', 'story', 'S'), await work('A read clears its badge', 'bug', 'S')];
-  const twoLeft = [await work('The Inbox count stays at 17 after a read', 'bug', 'S', sam.email), await work('Sign in works behind the estate proxy', 'story', 'M')];
-  await fill(two, [...twoDone, ...twoLeft]);
+  const twoLeft = [await work('The Inbox count stays at 17 after a read', 'bug', 'S', sam.email), proxy];
+  await fill(two, [...twoDone, twoLeft[0]!]);
   await call(ada.headers, 'POST', `/items/${two}/move`, { to: 'running' });
   // Each shipped item reports its builder's time, so the review splits where the time went.
   for (const [i, k] of twoDone.entries()) {
@@ -43,7 +51,7 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   // Its end day passed, so its cadence finishes it, makes Sprint 3, and carries what is left there.
   await endPlans(t.ctx, DEFAULT_ORG, day(0));
   await orderPass(t.ctx, DEFAULT_ORG);
-  const three = (await t.ctx.db.query<{ key: string }>("select key from items where org_id = $1 and title = 'Sprint 3'", [DEFAULT_ORG]))[0]!.key;
+  const three = await keyOf('Sprint 3');
   await call(ada.headers, 'PUT', '/items', { item: three, labels: { goal } });
   // Sprint 3 runs under a limit of four builders, two of them on work outside it: one item shipped, two build, one waits on work outside it, and two wait in line behind it (VAN-3211).
   const scope = (await t.ctx.db.query<{ scope: string | null }>('select scope from workspaces where slug = $1', [space]))[0]?.scope;
@@ -51,7 +59,6 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
   const standard = await work('A standard is built from the accepted records that bind', 'story', 'M', sam.email);
   const reader = await work('A reader sees what waits on them the moment they sign in', 'story', 'L');
   const queue = await work('The first queue read', 'story', 'S');
-  const proxy = twoLeft[1]!;
   await call(ada.headers, 'POST', `/items/${proxy}/links`, { rel: 'waits-on', target: queue });
   const floor = await work('The store floor opens on Beacon', 'bug', 'S');
   const agents = await work('The Floor shows every agent at work with its step and time', 'story', 'M', sam.email);

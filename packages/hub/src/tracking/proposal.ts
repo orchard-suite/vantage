@@ -254,7 +254,7 @@ async function resolveChange(ctx: AppContext, p: Principal, block: Block, c: Cha
 
 /** Where a plan change moves its item: out of the plan it is in, into a plan that is open, or one an earlier change of the proposal makes. */
 async function planningOf(ctx: AppContext, p: Principal, block: Block, c: Extract<Change, { do: 'plan' }>, target: Found): Promise<NonNullable<Resolved['planning']>> {
-  const was = await planPlace(ctx, p, target.item);
+  const was = (await planPlace(ctx, p, target.item))?.plan;
   const from = was ? planName(was) : undefined;
   if (c.plan === null || c.plan.trim().toLowerCase() === 'none') return from ? { from } : {};
   const made = block.changes.findIndex((x) => x.id === c.plan);

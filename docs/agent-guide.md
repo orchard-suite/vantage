@@ -8579,7 +8579,11 @@ is the backlog.
   `every two weeks`, or `monthly`) ends the day after its `end` day, and
   what is left goes first, in its order, to the plan the cadence makes,
   dated after it, with the same goal. Each move is a `planned` event on
-  the item, so its history says where it went.
+  the item, so its history says where it went, and the item counts how
+  many times a sprint moved it on: its card says `carried: carried
+  twice, unfinished when its sprint ended`, and its row in a plan and
+  its page say the same. Only the hub's own move counts; a person's
+  move between plans is never a carry.
 - To stop looking at a plan, its person puts it away (`draft` to
   `aside`): every item stays in it, in its order, and one move back to
   `draft` brings it back. A finished plan comes back the same way.
@@ -8599,10 +8603,11 @@ is the backlog.
   answer, a review, an approval), building, ready, waiting (on other
   work or on someone else's answer), and shipped. Its forecast warns and never holds a start: the likely day
   its open work ends at the plan's pace, its longest line of waits,
-  and the questions it likely asks. A finished plan shows its review,
+  and the questions it likely asks, and it names work carried twice or
+  more, with no ask. A finished plan shows its review,
   read from history: what it held when it started, what joined and
-  left while it ran, what shipped, what moved on, and where its time
-  went. A plan that closed without running promised nothing: its review
+  left while it ran, what shipped, what moved on (naming work carried
+  twice or more), and where its time went. A plan that closed without running promised nothing: its review
   says it never ran, and lists its work as still in progress outside
   any sprint and as shipped outside it, never as its own. The page's
   Stop and Swap ask first on the same sheet Orchestrate shows. Put it

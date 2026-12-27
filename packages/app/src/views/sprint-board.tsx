@@ -98,7 +98,7 @@ export function SprintBoard({ m }: { readonly m: Plan }) {
   };
   const line = (r: SprintRow) => {
     const waits = r.group === "waiting";
-    const note = [r.epic, r.note].filter((n): n is string => Boolean(n));
+    const note = [r.epic, r.carried, r.note].filter((n): n is string => Boolean(n));
     return (
       <Fragment key={r.key}>
         <ItemLine

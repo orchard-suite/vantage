@@ -60,7 +60,7 @@ export function SprintReview({ m }: { readonly m: Plan }) {
           const o = OUTCOME[x.outcome];
           const word = x.added ? 'Added' : o.word;
           const c = x.added ? 'building' : o.c;
-          const line = x.outcome === 'moved' ? `to ${r.next ?? 'the next sprint'}` : x.outcome === 'removed' ? 'taken out while it ran' : x.outcome === 'dropped' ? 'dropped, not built' : x.outcome === 'shipped' ? (x.added ? 'added while it ran, and shipped' : undefined) : 'still open';
+          const line = x.outcome === 'moved' ? `to ${r.next ?? 'the next sprint'}${x.carried ? `, ${x.carried}` : ''}` : x.outcome === 'removed' ? 'taken out while it ran' : x.outcome === 'dropped' ? 'dropped, not built' : x.outcome === 'shipped' ? (x.added ? 'added while it ran, and shipped' : undefined) : 'still open';
           return (
             <div key={x.key} className="wkg-il no-act">
               <span>

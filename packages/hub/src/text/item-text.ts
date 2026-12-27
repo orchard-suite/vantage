@@ -23,7 +23,7 @@ import { goalText } from '../tracking/goal.ts';
 import { proposalSummary } from '../tracking/proposal.ts';
 import { movedLines } from '../tracking/footing-read.ts';
 import { planLine } from '../tracking/plan-ready.ts';
-import { planPlaceLine } from '../tracking/plans.ts';
+import { planPlaceLine, carriedText } from '../tracking/plans.ts';
 import { marksOf, type Marks } from '../tracking/footing.ts';
 import { relatedFields } from './item-related.ts';
 import { moneyLine } from '../money/outcome.ts';
@@ -126,7 +126,8 @@ export function itemText(c: Card, body: string, url?: string): string {
     ...(Object.keys(c.labels).length ? { labels: { ...c.labels } } : {}),
     ...(c.tags.length ? { tags: [...c.tags] } : {}),
     ...(c.parent ? { parent: c.parent } : {}),
-    ...(c.inPlan ? { plan: c.inPlan.key, planned: planPlaceLine(c.inPlan) } : {}),
+    ...(c.inPlan?.plan ? { plan: c.inPlan.plan.key, planned: planPlaceLine(c.inPlan.plan) } : {}),
+    ...(c.inPlan?.carried ? { carried: `${carriedText(c.inPlan.carried)}, unfinished when its sprint ended` } : {}),
     ...relatedFields(c.key, c.related),
     ...(c.ref ? { ref: c.ref } : {}),
     ...(c.source ? { source: `${c.source.tracker} ${c.source.ticket}` } : {}),

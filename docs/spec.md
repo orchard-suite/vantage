@@ -4853,7 +4853,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   forecast warns and never holds: the likely day its open work ends at
   the plan's pace, its longest line of waits inside it, and the
   questions it likely asks, at the rate the last quarter's finished
-  builder work asked. A finished plan is its review
+  builder work asked, and it names work carried twice or more. Each
+  item counts how many times a sprint's cadence moved it on, read from
+  the hub's own `planned` events (`carriedCounts` in
+  `tracking/plans.ts`), on its row, its page, and its card; a person's
+  move between plans is never a carry, and no ask is raised. A finished plan is its review
   (`tracking/plan-review.ts`), read from history alone: the work it held
   the moment it started is its promise, then what joined and left while
   it ran, what shipped, what moved on, and where its time went (built,
