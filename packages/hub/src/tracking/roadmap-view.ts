@@ -35,6 +35,7 @@ import { programNext } from './next.ts';
 import { restOf } from './worked.ts';
 import { pulseOf, pulseWords } from './pulse.ts';
 import { once } from '../load/loader.ts';
+import { kinds } from '../shared/facts.ts';
 
 /** The most items one roadmap draws; a kind past it is read as a list. */
 export const ROADMAP_MAX = 400;
@@ -137,6 +138,7 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
   const lineup = find.sort?.by === 'lineup' ? (find.sort.scope ?? find.scope) : undefined;
   const ahead = lineup ? `${lineupSql(await lineupPlaces(ctx.db, await lineupOf(ctx.db, p.orgId, lineup)), params)}, ` : '';
   const order = `${ahead}${orderSql(horizons ? params.length - (lineup ? 3 : 0) : undefined)}`;
+  // The items drawn are picked and ordered first, and only they are worked out with their kind: never every item that matches.
   const rows = await ctx.dbRead.query<ItemRow>(
     `select i.id, i.kind_id, i.parent_id, i.key, i.title, i.state, i.class, i.labels, i.state_since, i.began, i.attested::text as attested, i.grade, ${factWhere('unproven')} as awaits, ${factWhere('waiting')} as asking, ${factWhere('stale')} as stale, ${factWhere('quiet')} as quiet,
             (select w.slug from workspaces w where w.id = i.workspace_id) as workspace,
@@ -148,8 +150,8 @@ export async function drawRoadmap(ctx: AppContext, p: Principal, reach: ReachOf,
             ) as proof_at,
             exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'came-from' and l.target like 'ticket:%') as ticket,
             i.owner_kind, i.owner_id, k.root as root, ${spanSql('i.id')} as span
-       from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')}
-       order by ${order} limit ${ROADMAP_MAX + 1}`,
+       from (select i.* from items i join item_kinds k on k.id = i.kind_id where ${where.join(' and ')} order by ${order} limit ${ROADMAP_MAX + 1}) i join item_kinds k on k.id = i.kind_id
+       order by ${order}`,
     params,
   );
   const shown = rows.slice(0, ROADMAP_MAX).filter((r) => defs.has(r.kind_id));
@@ -261,13 +263,18 @@ async function partsOf(ctx: AppContext, reach: ReachOf, orgId: string, ids: read
   const out = new Map<string, RoadmapPart[]>();
   if (!ids.length) return out;
   const vis = visibleWhere(reach, 3);
-  const rows = await ctx.dbRead.query<{ parent_id: string; key: string; title: string; state: string; class: StateClass; definition: KindDef; workspace: string }>(
-    `select i.parent_id, i.key, i.title, i.state, i.class, k.definition, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.parent_id = any($2::text[]) and ${vis.sql} order by i.number`,
-    [orgId, ids, ...vis.params],
-  );
+  // Each part's kind comes from the kinds every process holds, never its definition sent again with every row.
+  const [rows, held] = await Promise.all([
+    ctx.dbRead.query<{ parent_id: string; key: string; title: string; state: string; class: StateClass; kind_id: string; workspace: string }>(
+      `select i.parent_id, i.key, i.title, i.state, i.class, i.kind_id, (select w.slug from workspaces w where w.id = i.workspace_id) as workspace from items i where i.org_id = $1 and i.parent_id = any($2::text[]) and ${vis.sql} order by i.number`,
+      [orgId, ids, ...vis.params],
+    ),
+    kinds(ctx.dbRead, orgId),
+  ]);
   for (const r of rows) {
     const list = out.get(r.parent_id) ?? [];
-    list.push({ key: r.key, title: r.title, class: r.class, stateText: stateTextOf(r.definition, r.state), url: itemUrl(r.workspace, r.key) });
+    const def = held.byId.get(r.kind_id)?.definition;
+    list.push({ key: r.key, title: r.title, class: r.class, stateText: def ? stateTextOf(def, r.state) : r.state, url: itemUrl(r.workspace, r.key) });
     out.set(r.parent_id, list);
   }
   return out;
