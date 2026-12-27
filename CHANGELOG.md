@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [9.3.1](https://github.com/orchard-suite/vantage/compare/v9.3.0...v9.3.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** open parts say what is left ([5b24582](https://github.com/orchard-suite/vantage/commit/5b245825ff10a8cb3b1caebf5d02f6d8b72612f1))
+
 ## [9.3.0](https://github.com/orchard-suite/vantage/compare/v9.2.1...v9.3.0) (2026-12-27)
 
 ### Features
