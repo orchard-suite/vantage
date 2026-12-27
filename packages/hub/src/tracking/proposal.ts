@@ -406,7 +406,7 @@ export interface ProposalView {
   readonly changes: readonly { readonly id: string; readonly line: string }[];
   /** Each change drawn on what it changes, for a person (VAN-5017). */
   readonly cards: readonly ChangeCard[];
-  /** The changes that cannot be made any more, each with why; accepting leaves them out. */
+  /** The changes that cannot be made any more, each with why; accepting leaves them out. None once it is answered: work that closed since says nothing of what was accepted. */
   readonly gone: readonly Gone[];
   /** The items where what a change reads moved since it was made; its owner accepts it as it reads now. */
   readonly stale: readonly string[];
@@ -414,7 +414,7 @@ export interface ProposalView {
   readonly lenses: readonly { readonly name: string; readonly lines: readonly string[] }[];
 }
 
-/** A proposal's diff, as the caller sees the plan; each change that can no longer be made says why in place of its line. */
+/** A proposal's diff, as the caller sees the plan; each change that can no longer be made says why in place of its line. One already answered says what it asked: its changes were made, or declined, on the plan of that day. */
 export async function proposalView(ctx: AppContext, p: Principal, item: ItemState, body: string, lenses: readonly Lens[] = proposalLenses): Promise<ProposalView> {
   let block: Block;
   try {
@@ -423,13 +423,19 @@ export async function proposalView(ctx: AppContext, p: Principal, item: ItemStat
     return { reason: '', evidence: [], changes: [{ id: '-', line: `its changes do not read: ${(err as Error).message}` }], cards: [], gone: [], stale: [], lenses: [] };
   }
   const { resolved, gone } = await readChanges(ctx, p, block);
-  const stale = item.class === 'not-started' ? await staleKeys(ctx.db, await againstOf(ctx.db, item.id), resolved) : [];
+  const waits = item.class === 'not-started';
+  const asked = (id: string): string => {
+    const c = block.changes.find((x) => x.id === id)!;
+    return 'item' in c && c.item ? `${c.do} ${c.item}` : c.do;
+  };
+  const goneLine = (g: Gone): string => (waits ? `${g.id}  left out, it can no longer be made: ${g.why}` : `${g.id}  ${asked(g.id)}, as it was proposed; the plan moved on since: ${g.why}`);
+  const stale = waits ? await staleKeys(ctx.db, await againstOf(ctx.db, item.id), resolved) : [];
   const read: { name: string; lines: string[] }[] = [];
   for (const l of lenses) {
     const lines = await l.read(ctx, resolved);
     if (lines.length) read.push({ name: l.name, lines });
   }
-  return { reason: block.reason, evidence: block.evidence, changes: [...resolved.map((r) => ({ id: r.change.id, line: changeLine(r) })), ...gone.map((g) => ({ id: g.id, line: `${g.id}  left out, it can no longer be made: ${g.why}` }))], cards: resolved.map(changeCard), gone, stale, lenses: read };
+  return { reason: block.reason, evidence: block.evidence, changes: [...resolved.map((r) => ({ id: r.change.id, line: changeLine(r) })), ...gone.map((g) => ({ id: g.id, line: goneLine(g) }))], cards: resolved.map(changeCard), gone: waits ? gone : [], stale, lenses: read };
 }
 
 /** A proposal's diff as text, for an agent: its reason, each change, what the lenses read, and how to answer it. */
