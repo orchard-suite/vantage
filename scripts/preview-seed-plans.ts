@@ -1,12 +1,13 @@
 /**
- * The preview hub's plans (VAN-3211): Beacon's sprints, one closed the day
- * after its end with two items carried on, one running, and the next as a
+ * The preview hub's plans (VAN-3211): Beacon's sprints, one its cadence
+ * finished the day after its end with two items carried on, one running, and the next as a
  * draft, each with stories, bugs, and a task, so the plan page draws its
  * three states and Orchestrate opens on the one that runs. Small and medium work is measured from finished runs, so
  * its rows read in hours and the fit line adds them up.
  */
 import type { TestApp } from '../packages/hub/src/testing.ts';
 import { orderPass } from '../packages/hub/src/tracking/order-check.ts';
+import { endPlans } from '../packages/hub/src/tracking/plan-run.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 
 type Call = (headers: Record<string, string>, method: string, path: string, body?: unknown) => Promise<Record<string, unknown>>;
@@ -28,15 +29,22 @@ export async function seedPlans(t: TestApp, call: Call, ada: { readonly headers:
     for (const k of items) await call(ada.headers, 'PUT', '/items', { item: k, plan: key });
   };
   const goal = 'A reader sees what waits on them the moment they sign in';
-  const two = await plan('Sprint 2', { goal: 'The Inbox reads true', start: day(-14), end: day(-1) });
+  const two = await plan('Sprint 2', { goal: 'The Inbox reads true', start: day(-14), end: day(-1), cadence: 'every two weeks' });
   const twoDone = [await work('The Inbox shows each ask once', 'story', 'S'), await work('A read clears its badge', 'bug', 'S')];
   const twoLeft = [await work('The Inbox count stays at 17 after a read', 'bug', 'S', sam.email), await work('Sign in works behind the estate proxy', 'story', 'M')];
   await fill(two, [...twoDone, ...twoLeft]);
   await call(ada.headers, 'POST', `/items/${two}/move`, { to: 'running' });
-  for (const k of twoDone) await call(ada.headers, 'POST', `/items/${k}/move`, { to: 'done', note: 'Shipped.' }).catch(() => undefined);
-  const three = await plan('Sprint 3', { goal, start: day(0), end: day(13), cadence: 'every two weeks' });
-  await call(ada.headers, 'POST', `/items/${two}/move`, { to: 'closed' });
+  // Each shipped item reports its builder's time, so the review splits where the time went.
+  for (const [i, k] of twoDone.entries()) {
+    await call(agent, 'POST', `/items/${k}/hold`, { claim: 60 });
+    await call(agent, 'POST', `/items/${k}/release`, { run: { summary: 'Built it.', proof: [], seconds: (90 + i * 40) * 60 } });
+    await call(ada.headers, 'POST', `/items/${k}/move`, { to: 'done', note: 'Shipped.' }).catch(() => undefined);
+  }
+  // Its end day passed, so its cadence finishes it, makes Sprint 3, and carries what is left there.
+  await endPlans(t.ctx, DEFAULT_ORG, day(0));
   await orderPass(t.ctx, DEFAULT_ORG);
+  const three = (await t.ctx.db.query<{ key: string }>("select key from items where org_id = $1 and title = 'Sprint 3'", [DEFAULT_ORG]))[0]!.key;
+  await call(ada.headers, 'PUT', '/items', { item: three, labels: { goal } });
   // Sprint 3 runs under a limit of four builders, two of them on work outside it: one item shipped, two build, one waits on work outside it, and two wait in line behind it (VAN-3211).
   const scope = (await t.ctx.db.query<{ scope: string | null }>('select scope from workspaces where slug = $1', [space]))[0]?.scope;
   if (scope) await t.ctx.db.query(`insert into steering (org_id, scope, rules, lineup) values ($1, $2, '{"builders": 4}', '{}') on conflict (org_id, scope) do update set rules = excluded.rules`, [DEFAULT_ORG, scope]);
