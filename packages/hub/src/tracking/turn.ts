@@ -11,7 +11,7 @@
  * with a line a commit or a check meets, the agents acting for its owner
  * (unless the owner held it back); a state that only proof moves on, the
  * hub, once that proof arrives; a check, by whoever the space's check step
- * names (VAN-3152); work not started that is delegated, the
+ * names (VAN-3152); for started work, its open parts; work not started that is delegated, the
  * agents it is delegated to; and otherwise its owner. Shipped work with none
  * of these is an orphan, and says so. The card and the Desk read it from
  * here alone, so they never disagree on whose turn it is (VANR-398).
@@ -244,6 +244,9 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   if (check) return check;
   const proof = proofOnly(t);
   if (proof.length) return { whose: 'proof', text: `the hub, to ${[...new Set(proof)].join(' or ')} once its proof arrives: no person or agent moves it on` };
+  // What is left of started work with open parts is in them: each has a turn of its own, and nobody is asked about the whole.
+  const parts = started ? await r.openParts(item) : [];
+  if (parts.length) return { whose: 'waits', text: `its open parts: ${parts.join(', ')}`, waits: parts };
   if (started && (await r.orphan(item))) return { whose: 'orphan', text: `nobody: an orphan; a release carries every commit, and no line says what is left (${item.key}#criteria)` };
   if (item.class === 'not-started' && item.delegate && !item.heldBack) return { whose: 'agents', text: `the agents it is delegated to, to start it` };
   const theirs = t.owner ? { person: mine } : {};
