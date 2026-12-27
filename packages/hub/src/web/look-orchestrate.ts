@@ -17,7 +17,7 @@ export const ORCHESTRATE_CSS = `
 .oz a{color:inherit;text-decoration:none}
 .oz .top{display:flex;align-items:center;gap:18px;height:52px;padding:0 18px;border-bottom:1px solid var(--line);min-width:0}
 .oz .top h1{margin:0;font:400 23px/1 var(--display);letter-spacing:0;white-space:nowrap;display:flex;align-items:baseline;gap:8px}
-.oz .top h1 a{color:var(--muted)}
+.oz .top h1 a{color:var(--muted);padding:2px 0}
 .oz .top h1 a:hover{color:var(--ink)}
 .oz .top h1 a:after{content:"/";margin-left:8px;color:var(--faint)}
 .oz .otabs{display:flex;gap:2px;height:100%}
