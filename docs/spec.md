@@ -1456,6 +1456,10 @@ export interface IndexTarget {
 - Orchestrate's List (VAN-5044; `/mine` and `/work` open it) is what
   is coming for the person, as rows they group by when, by state, or by
   program (see Orchestrate, below).
+  At All programs it brings programs, epics, counts, and the person's
+  own asks, never every open row: a program's rows come when it opens
+  (VAN-3180, `GET /api/v1/orchestrate/work`), and the board sends every
+  program but the one in view as an outline of counts.
 - The Inbox's queue (VAN-5017, VAN-5024) holds what waits on the
   person by what they must do, with tabs and counts, in the order that
   unblocks the most (Approve: approvals from other systems and, for an
