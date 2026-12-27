@@ -80,7 +80,7 @@ export async function driveWorld(tools: readonly { id: string; tier: string }[] 
     if (!f) return answer('failed', '404 Not Found\n{"error":{"code":"itemNotFound"}}');
     const at = rest.join('/');
     if (tool === 'save') {
-      if (rt.locked) return answer('refused', '423 Locked: the file is open somewhere, so it cannot be saved over now.');
+      if (rt.locked) return answer('refused', '423 Locked: the file is open somewhere, so it cannot be saved over now. Tell the person: a change to a file open in its app is made there');
       if (inputs.stamp !== etag(id!, f)) return answer('refused', '412 Precondition Failed: the file changed since it was read.');
       change(f, Uint8Array.from(Buffer.from(inputs.file!.data, 'base64')));
       return ok(id!, f, item(id!, f));

@@ -60,7 +60,7 @@ describe('a Word file open somewhere', () => {
     rt.locked = true;
     const [r] = await patch(t.ctx, bob.principal, [{ address: 'files/DOC1', old: 'every counter', new: 'each counter' }], mcp);
     expect(r!.message).toContain('423');
-    expect(r!.message).toContain("Sprout's pane in Word or PowerPoint");
+    expect(r!.message).toContain("is made there. Open Sprout's pane in Word or PowerPoint");
   });
 });
 

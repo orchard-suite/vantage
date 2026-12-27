@@ -101,7 +101,7 @@ export function refused(said: GateSaid): HttpError {
   const why = said.text.split('\n')[0] ?? 'the store refused it';
   if (status === 404) return new HttpError(404, 'no such file in your store');
   // A file open in its app is changed there: in Word or PowerPoint through Sprout's pane.
-  if (status === 423) return conflict(`${why} Open Sprout's pane in Word or PowerPoint to change it there.`);
+  if (status === 423) return conflict(`${/[.!?]$/.test(why) ? why : `${why}.`} Open Sprout's pane in Word or PowerPoint to change it there.`);
   if (said.state === 'refused' || status === 412) return conflict(why);
   return new HttpError(502, `the store answered ${why}${body ? `: ${body.slice(0, 200)}` : ''}`);
 }
