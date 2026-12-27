@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [9.3.2](https://github.com/orchard-suite/vantage/compare/v9.3.1...v9.3.2) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** read starts without every open id ([4652cca](https://github.com/orchard-suite/vantage/commit/4652ccac12973bb5117d1a1a3744e5ad5dd31549))
+
 ## [9.3.1](https://github.com/orchard-suite/vantage/compare/v9.3.0...v9.3.1) (2026-12-27)
 
 ### Bug Fixes
