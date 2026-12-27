@@ -6951,6 +6951,9 @@ same anchors the page draws).
   month reset; `EMBED_ORIGINS` lists the
   organization's allowed origins: the sites that may frame an embed, and
   that a published HTML copy may fetch the live bundle from.
+  `SPROUT_FILES_PREVIEWS` lists the origins a person's file store serves
+  its previews from (`https://*.sharepoint.com` unless set): the only
+  sites the app's own pages may frame.
 
 ### Scalability
 

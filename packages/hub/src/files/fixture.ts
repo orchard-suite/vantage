@@ -31,7 +31,7 @@ const HUB_ONLY = new Set(['files.preview', 'files.share']);
 export const etag = (id: string, f: Stored): string => `"{${id.replace(/\W/g, '')}},${f.tag}"`;
 
 export async function driveWorld(tools: readonly { id: string; tier: string }[] = ALL_TOOLS) {
-  const s = await seeded({ JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
+  const s = await seeded({ SPROUT_FILES_PREVIEWS: 'https://*.example.com', JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
   s.net.templates.push(template('files'));
   expect((await s.t.json('/api/v1/switches/files', { method: 'PUT', headers: s.ada.headers, body: JSON.stringify({ on: true, version: 1 }) })).status).toBe(200);
   const drive = new Map<string, Stored>([

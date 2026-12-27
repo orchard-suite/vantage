@@ -8,7 +8,7 @@ import { wordText } from '../../../office/src/docx.ts';
 import { excelText } from '../../../office/src/xlsx.ts';
 import { cellBody, cellChanges } from './cells.ts';
 import { ALL_TOOLS, driveWorld, etag } from './fixture.ts';
-import { makeFile } from './store.ts';
+import { makeFile, servedBy } from './store.ts';
 
 const mcp = { surface: 'mcp' } as const;
 
@@ -133,6 +133,20 @@ describe('finding and seeing a file', () => {
     expect(pdf.headers.get('content-type')).toBe('application/pdf');
     expect(await pdf.text()).toStartWith('%PDF-');
     expect(rt.calls.at(-1)!.inputs).toMatchObject({ path: '/v1.0/me/drive/items/DOC1/content', query: { format: 'pdf' }, save: true });
+  });
+});
+
+describe("a file's page", () => {
+  test("may frame the store's previews and the hub's PDF copy from any page the app opened at, and no other site; a preview from elsewhere is never shown", async () => {
+    const { t, bob } = await driveWorld();
+    for (const path of ['/files/DOC1', '/files']) {
+      const policy = (await t.app.request(path, { headers: bob.headers })).headers.get('content-security-policy');
+      expect(policy).toContain("; frame-src 'self' https://*.example.com;");
+      expect(policy).toContain("frame-ancestors 'none'");
+    }
+    expect((await t.app.request('/api/v1/files/DOC1/pdf', { headers: bob.headers })).headers.get('content-security-policy')).toBe("frame-ancestors 'self'");
+    const store = ['https://*.sharepoint.com'];
+    expect(['https://shop-my.sharepoint.com/embed?key=1', 'http://shop.sharepoint.com/', 'https://sharepoint.com.example.com/', 'https://evilsharepoint.com/', 'no link'].map((l) => servedBy(store, l))).toEqual([true, false, false, false, false]);
   });
 });
 

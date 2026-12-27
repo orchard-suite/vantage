@@ -74,8 +74,9 @@ export function fileRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   reg.add({ method: 'get', path: '/files/{id}/pdf', summary: 'A PDF copy of a file, as its store converts it', tag, params: ['id'] });
   app.get('/files/:id/pdf', async (c) => {
     const bytes = await filePdf(ctx, principal(c), c.req.param('id'));
+    // The file's page shows it in a frame.
     const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-    return c.body(ab, 200, { 'content-type': 'application/pdf', 'content-disposition': 'inline', 'cache-control': 'private, no-store' });
+    return c.body(ab, 200, { 'content-type': 'application/pdf', 'content-disposition': 'inline', 'cache-control': 'private, no-store', 'content-security-policy': "frame-ancestors 'self'" });
   });
 
   reg.add({ method: 'post', path: '/files/{id}/restore', summary: 'Put a version from before back as the newest, while the file still holds the version expected; the version it held stays in its history', tag, params: ['id'], body: { version: 'a version id the card lists', expected: 'the version the file holds now, as the card read it' }, responses: { '409': 'the file changed since' } });

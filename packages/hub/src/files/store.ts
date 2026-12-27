@@ -108,6 +108,12 @@ export interface FileView {
   readonly pdf: string;
 }
 
+/** Whether a link is served by one of `origins`, read as a content security policy reads them: `*.` is every host under it. */
+export function servedBy(origins: readonly string[], link: string): boolean {
+  const u = URL.parse(link);
+  return u !== null && origins.some((o) => (o.startsWith('https://*.') ? u.protocol === 'https:' && u.host.endsWith(o.slice('https://*'.length).toLowerCase()) : u.origin === o.toLowerCase()));
+}
+
 export async function fileView(ctx: AppContext, p: Principal, id: string): Promise<FileView> {
   requireFileId(id);
   return withStore(ctx, p, async (call) => {
@@ -115,8 +121,9 @@ export async function fileView(ctx: AppContext, p: Principal, id: string): Promi
     if (!item) throw badRequest(`${fileAddress(id)} is a folder, not a file`);
     const said = await call('preview', { method: 'POST', path: `${DRIVE}/items/${id}/preview`, body: {} });
     const url = said.state === 'succeeded' ? (JSON.parse(answerOf(said.text).body || '{}') as { getUrl?: string }).getUrl : undefined;
-    // A preview is shown only from the store itself.
-    const preview = url && /^https:\/\//.test(url) ? url : undefined;
+    // A preview is shown only from the store itself, which is all the page's policy lets it frame.
+    const preview = url && servedBy(ctx.config.SPROUT_FILES_PREVIEWS, url) ? url : undefined;
+    if (url && !preview) ctx.log.warn('files.preview.elsewhere', { host: new URL(url).host });
     return { file: item, ...(preview ? { preview } : {}), pdf: `/api/v1/files/${encodeURIComponent(id)}/pdf` };
   });
 }
