@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.3](https://github.com/orchard-suite/vantage/compare/v11.1.2...v11.1.3) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** name each moved plan for its space ([fcda728](https://github.com/orchard-suite/vantage/commit/fcda728d1ee32c7ce1ffc16b68b27716493ffd71))
+
 ## [11.1.2](https://github.com/orchard-suite/vantage/compare/v11.1.1...v11.1.2) (2026-12-27)
 
 ### Bug Fixes
