@@ -22,7 +22,7 @@ import { findItem, requireAuthor, type Found } from './access.ts';
 import { classOf, kindNamed, stateOf, type KindDef, type KindRow } from './kinds.ts';
 import { filedByTeam, startOf } from './took-on.ts';
 import { checkMove, membersOf, namedBy, openMoves, type Members } from './gate.ts';
-import { checkLabels } from './labels.ts';
+import { checkLabels, withRequired } from './labels.ts';
 import { defaultsFor } from './owner.ts';
 import { groundOf, type Ground } from './ground.ts';
 import { linkTarget } from './links.ts';
@@ -164,15 +164,16 @@ export function closePath(def: KindDef, s: Pick<ItemState, 'state' | 'key'>, mer
   return { via, to: then };
 }
 
-/** A new item made by a reshape: the next key of its kind, at its first state. */
-async function made(tx: Db, p: Principal, kind: NonNullable<Plan['kind']>, title: string, body: string | undefined, labels: Readonly<Record<string, LabelValue>>, then: (id: string) => EventData[], proposal: string | undefined): Promise<{ events: Pending[]; key: string }> {
+/** A new item made by a reshape: the next key of its kind, at its first state. It is the type of the item it came `from` unless its own labels say. */
+async function made(tx: Db, p: Principal, kind: NonNullable<Plan['kind']>, title: string, body: string | undefined, labels: Readonly<Record<string, LabelValue>>, from: ItemState['labels'], then: (id: string) => EventData[], proposal: string | undefined): Promise<{ events: Pending[]; key: string }> {
   const def = kind.row.definition;
   const { series, number: n, key } = await mint(tx, kind.row);
   const id = randomId();
+  const kept = withRequired(def, labels, typeof from['type'] === 'string' ? from['type'] : undefined);
   const { state: start, tookOn } = startOf(def, await filedByTeam(tx, kind.row.workspace_id, p.userId));
   const bodyId = body?.trim() ? await saveBody(tx, p.orgId, id, body) : null;
   const named = (x: ItemState): Named[] => namedBy(def, x, kind.members);
-  const created: EventData = { type: 'created', key, number: n, series, kindId: kind.row.id, workspaceId: kind.row.workspace_id, ref: null, title, state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId: p.userId, labels, revision: null, bodyId, owner: kind.at.steward, scope: kind.at.scope };
+  const created: EventData = { type: 'created', key, number: n, series, kindId: kind.row.id, workspaceId: kind.row.workspace_id, ref: null, title, state: start.id, class: start.class, ...(tookOn ? { tookOn } : {}), askerId: p.userId, labels: kept, revision: null, bodyId, owner: kind.at.steward, scope: kind.at.scope };
   return { key, events: [created, ...then(id)].map((data) => ({ id, data, named, ...(proposal ? { proposal } : {}) })) };
 }
 
@@ -226,7 +227,7 @@ export async function reshapeEvents(tx: Db, p: Principal, plan: Plan, s: ItemSta
       if (!c) throw badRequest(`${s.key} has no criterion ${act.criterion}; vantage_read ${s.key}#criteria lists them`);
       if (c.tick) throw new HttpError(409, `${s.key}'s criterion ${c.n} is met already, so there is no part to make of it`);
       const t = titleOf(c.text);
-      const part = await made(tx, p, plan.kind!, t.title, t.body, {}, () => [{ type: 'linked', rel: 'part-of', target: s.id }], proposal);
+      const part = await made(tx, p, plan.kind!, t.title, t.body, {}, s.labels, () => [{ type: 'linked', rel: 'part-of', target: s.id }], proposal);
       const bodyId = await saveBody(tx, p.orgId, s.id, withoutCriterion(body, c.n));
       return { events: [on(s.id, { type: 'changed', bodyId }), ...part.events], line: `${s.key}'s criterion ${c.n} is now ${part.key}, a part of it`, made: [part.key] };
     }
@@ -241,7 +242,7 @@ export async function reshapeEvents(tx: Db, p: Principal, plan: Plan, s: ItemSta
       const keys: string[] = [];
       for (const [i, piece] of act.into.entries()) {
         const links = plan.links![i]!;
-        const m = await made(tx, p, plan.kind!, piece.title.trim(), piece.body, piece.labels ?? {}, () => [{ type: 'split', from: s.id, key: s.key, links }], proposal);
+        const m = await made(tx, p, plan.kind!, piece.title.trim(), piece.body, piece.labels ?? {}, s.labels, () => [{ type: 'split', from: s.id, key: s.key, links }], proposal);
         events.push(...m.events);
         keys.push(m.key);
       }

@@ -116,3 +116,8 @@ export async function scratchContext(opts: ScratchOptions = {}): Promise<AppCont
 export function noNetwork(): typeof fetch {
   return Object.assign(async (_input: string | URL | Request, _init?: RequestInit) => new Response('no network in a hub in memory', { status: 599 }), { preconnect: () => undefined });
 }
+
+/** From here on the hub holds a new item to the labels its kind requires, as a real one does; its world, made before, may have left them out. */
+export function tighten(ctx: AppContext): void {
+  delete (ctx as { loose?: true | undefined }).loose;
+}

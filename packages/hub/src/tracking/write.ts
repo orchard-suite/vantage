@@ -41,7 +41,7 @@ import { planned, refuseOpenClose } from './plans.ts';
 import { checkTags, spaceTags, tagEvent } from './tags.ts';
 import { ownership } from './ownership.ts';
 import { checkDates } from './dates.ts';
-import { checkLabels, goalLabels } from './labels.ts';
+import { checkLabels, goalLabels, needsLabels, withRequired } from './labels.ts';
 import { afterWrite } from './write-after.ts';
 import { checkScope, defaultsFor, delegationOf, isOwner, ownerOf } from './owner.ts';
 import { noticeWrite, type Appended } from './notify-items.ts';
@@ -302,7 +302,10 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   if (input.body !== undefined && def.owner) throw badRequest(`${kind.address} items are kept by ${def.owner}; the hub holds no body for them, only their state`);
   if (input.edits) throw badRequest('a new item has no body to edit; send its body');
   if (input.body !== undefined && !input.copied) await provable(ctx, p, `a new ${kind.address} item`, '', input.body);
-  const labels = Object.fromEntries(Object.entries(checkLabels(def, input.labels ?? {})).filter((e): e is [string, LabelValue] => e[1] !== null));
+  const given = Object.fromEntries(Object.entries(checkLabels(def, input.labels ?? {})).filter((e): e is [string, LabelValue] => e[1] !== null));
+  // A mirror says only what its tracker says; work a person or an import copies in is filled.
+  const labels = input.copied ? withRequired(def, given) : given;
+  if (!ctx.loose && !p.mirror) needsLabels(def, labels, `a new ${kind.address} item`);
   goalLabels(def, `a new ${kind.address} item`, labels);
   orderLabels(def, p, labels);
   const lands = p.mirror || input.copied ? '' : landsIn(def, labels, input.body, !!input.parent);

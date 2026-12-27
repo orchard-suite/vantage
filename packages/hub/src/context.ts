@@ -47,4 +47,6 @@ export interface AppContext {
   readonly issuerTokens?: IssuerTokens | undefined;
   /** App-only access tokens connectors' own clients get from the issuer, when the hub has an issuer and an audience for them. */
   readonly connectorTokens?: ConnectorTokens | undefined;
+  /** Set only by a test's hub, whose worlds name only what they prove: a new item may leave out a label its kind requires. */
+  readonly loose?: true | undefined;
 }

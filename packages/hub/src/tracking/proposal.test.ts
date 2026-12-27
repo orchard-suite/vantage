@@ -1,6 +1,6 @@
 /** Proposals (VAN-3028): an agent proposes what its delegation does not let it do alone; the hub shows it as a diff with the milestones before and after; its owner accepts all, some, or declines; it goes stale when an item it changes moves first. */
 import { describe, expect, test } from 'bun:test';
-import { world } from '../testing.ts';
+import { tighten, world } from '../testing.ts';
 import { HttpError } from '../http.ts';
 import { replaceScopes, setWorkspaceScope } from '../scopes/repo.ts';
 import { createAgent } from '../auth/agents.ts';
@@ -80,6 +80,20 @@ describe('proposals', () => {
     expect(told.map((n) => n.title)).toEqual(['ADA-5 needs you: Move the cache work']);
     // A change that names nothing is refused at the write.
     expect((await refusal(put(t.ctx, bot, { kind: 'PROP', title: 'Bad', body: proposal('  - { id: c1, do: horizon, item: PLAN-99, to: now }') }, 'p2'))).message).toContain('change c1: no item PLAN-99');
+  });
+
+  test('work with no type gets in by no door: a new item, a proposal of one, and a change that clears it are refused, and a split takes its source\'s', async () => {
+    const { t, ada, bot } = await seeded();
+    tighten(t.ctx);
+    const a = ada.principal;
+    const none = await refusal(put(t.ctx, a, { kind: 'PLAN', title: 'Warm the cache' }, 'w1'));
+    expect([none.status, none.message]).toEqual([400, expect.stringMatching(/needs its type: story .*, bug .*, task .*labels: \{ type: story \}/)]);
+    expect((await refusal(put(t.ctx, bot, { kind: 'PROP', title: 'Warm it', body: proposal(CHANGES) }, 'w2'))).message).toContain('change c3: a new');
+    const made = (await put(t.ctx, a, { kind: 'PLAN', title: 'Warm the cache', labels: { type: 'bug' } }, 'w3')).key;
+    expect((await refusal(put(t.ctx, a, { item: made, labels: { type: null } }, 'w4'))).message).toContain('never cleared');
+    await runAction(t.ctx, a, { item: made, split: { into: [{ title: 'Warm the list prices' }, { title: 'Warm the sale prices', labels: { type: 'task' } }], note: 'Two caches.' } });
+    const types = await t.ctx.db.query<{ type: string }>("select labels ->> 'type' as type from items where title like 'Warm the % prices' order by number");
+    expect(types.map((r) => r.type)).toEqual(['bug', 'task']);
   });
 
   test('the owner accepts some changes by id; each lands as an ordinary event naming the proposal, and an agent never accepts', async () => {

@@ -11,6 +11,7 @@
 import { WriteError } from '../kit/controls.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { docYaml, type CreateSpace } from '../../../hub/src/web/create-model.ts';
+import { typeWord } from '../../../hub/src/tracking/kind-words.ts';
 import { PROJECT_STARTERS, type ProjectStarter } from '../../../hub/src/tracking/project-starters.ts';
 import { Icon } from '../kit/icon.tsx';
 import { Seal, SpaceTile } from '../kit/marks.tsx';
@@ -28,6 +29,10 @@ export interface CreateOpen {
   readonly kind?: string;
   readonly title?: string;
   readonly desc?: string;
+  /** Labels the new item takes from where it was added, such as the column of a board. */
+  readonly labels?: Readonly<Record<string, string>>;
+  /** What to do with the new item's key in place of opening its page. */
+  readonly made?: (key: string) => Promise<void>;
 }
 
 const FORMS: readonly (readonly [CreateAs, string, ReactNode])[] = [
@@ -73,16 +78,20 @@ function Pick({ label, list, cur, space, onPick }: { readonly label: string; rea
   );
 }
 
-/** Where a project, an item, a record, or a document lands once made. */
-async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; reg: string; cat: string; as: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; key: string }): Promise<string> {
+/** Where a project, an item, a record, or a document lands once made; null when whoever asked for it stays where they are. */
+async function make(o: { form: CreateAs; title: string; desc: string; space: string; kind: string; reg: string; cat: string; as: string; who: 'self' | 'agent'; agent: string | undefined; starter: ProjectStarter; labels: Readonly<Record<string, string>>; made: CreateOpen['made']; key: string }): Promise<string | null> {
   const ws = encodeURIComponent(o.space);
   if (o.form === 'project') {
     const j = await send<{ space: string; kinds: { kind: string }[] }>('POST', '/api/v1/projects', { name: o.title, starter: o.starter, ...(o.space ? { space: o.space } : {}) });
     return `/w/${encodeURIComponent(j.space)}?tab=work&kind=${encodeURIComponent((j.kinds[0]?.kind ?? '').replace(/^[^/]*\//, ''))}`;
   }
   if (o.form === 'item') {
-    const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, owner: 'me', ...(o.desc ? { body: o.desc } : {}), ...(o.who === 'agent' && o.agent ? { delegate: o.agent } : {}) }, { 'idempotency-key': o.key });
+    const j = await send<{ key?: string; line?: string }>('PUT', '/api/v1/items', { kind: o.kind, title: o.title, owner: 'me', ...(Object.keys(o.labels).length ? { labels: o.labels } : {}), ...(o.desc ? { body: o.desc } : {}), ...(o.who === 'agent' && o.agent ? { delegate: o.agent } : {}) }, { 'idempotency-key': o.key });
     if (!j.key) throw new Error(j.line ?? 'Could not save. Try again.');
+    if (o.made) {
+      await o.made(j.key);
+      return null;
+    }
     return `/w/${ws}/work/${encodeURIComponent(j.key)}`;
   }
   if (o.form === 'record') {
@@ -104,6 +113,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   const [reg, setReg] = useState('');
   const [cat, setCat] = useState('');
   const [what, setWhat] = useState('');
+  const [type, setType] = useState('');
   const [who, setWho] = useState<'self' | 'agent'>('self');
   const [starter, setStarter] = useState<ProjectStarter>(PROJECT_STARTERS[0].id);
   const [title, setTitle] = useState('');
@@ -122,6 +132,7 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
       if (open.title !== undefined) setTitle(open.title);
       if (open.desc !== undefined) setDesc(open.desc);
       if (open.kind) setKind(open.kind);
+      setType(open.labels?.['type'] ?? '');
       if (open.space && spaces.some((s) => s.slug === open.space)) setSpace(open.space);
       else if (f === 'project' && !open.space) setSpace(makesSpaces ? '' : (spaces[0]?.slug ?? ''));
       else if (f !== 'project' && !space) setSpace(spaces[0]?.slug ?? '');
@@ -133,6 +144,9 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
   const s = spaces.find((x) => x.slug === space) ?? NEW_SPACE;
   const kindRow = s.kinds.find((x) => x.address === kind) ?? s.kinds[0];
   const k = kindRow?.address ?? '';
+  // Work says what it is before it is made (VAN-3211): the person picks, and nothing is picked for them.
+  const types = form === 'item' ? kindRow?.types : undefined;
+  const typed = types?.includes(type) ? type : undefined;
   // Hand to an agent shows only where a delegation covers the kind, so an agent will start (VAN-5043).
   const starts = kindRow?.starts;
   const handing = who === 'agent' && !!starts;
@@ -155,16 +169,22 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
       titleAt.current?.focus();
       return;
     }
+    if (types && !typed) {
+      setSay('Pick what it is first.');
+      formAt.current?.querySelector<HTMLButtonElement>('#create-type button')?.focus();
+      return;
+    }
     setBusy(true);
     setSay(null);
     key.current ??= crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`;
-    make({ form, title: t, desc: desc.trim(), space, kind: k, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, key: key.current })
+    make({ form, title: t, desc: desc.trim(), space, kind: k, reg: r?.prefix ?? '', cat: c, as: held?.kind ?? '', who: handing ? 'agent' : 'self', agent: starts?.agent, starter, labels: { ...(open?.labels ?? {}), ...(typed ? { type: typed } : {}) }, made: open?.made, key: key.current })
       .then((href) => {
         setTitle('');
         setDesc('');
         setBusy(false);
+        setType('');
         onClose();
-        navigate(href);
+        if (href !== null) navigate(href);
       })
       .catch((x: Error) => {
         setSay(x.message);
@@ -222,6 +242,15 @@ export function Create({ spaces, makesSpaces, open, onClose }: { readonly spaces
         <textarea className="desc" id="create-desc" name="desc" rows={2} maxLength={20000} placeholder={PLACEHOLDER[form]} value={desc} onChange={(e) => setDesc(e.target.value)} />
         <div className="chips">
           {form === 'item' ? <Pick label="kinds of work" list={s.kinds.map((x) => ({ value: x.address, name: x.name }))} cur={k} space={s.name} onPick={setKind} /> : null}
+          {types ? (
+            <div className="whoseg" id="create-type" role="group" aria-label="What it is">
+              {types.map((t) => (
+                <button key={t} type="button" aria-pressed={typed === t} onClick={() => setType(t)}>
+                  {typeWord(t)}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {form === 'record' ? <Pick label="decision registries" list={s.registries.map((x) => ({ value: x.prefix, code: x.prefix, name: x.name }))} cur={r?.prefix ?? ''} space={s.name} onPick={setReg} /> : null}
           {form === 'record' && r ? <Pick label="categories" list={cats} cur={c} space={s.name} onPick={setCat} /> : null}
           {holds ? <Pick label="kinds it holds" list={holds.map((x) => ({ value: x.kind, name: x.kind }))} cur={held?.kind ?? ''} space={s.name} onPick={setWhat} /> : null}

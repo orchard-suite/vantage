@@ -9,7 +9,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { NOT_WORK } from '../forecast/not-work.ts';
-import { kindWords } from './kind-words.ts';
+import { kindWords, typeWord } from './kind-words.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { jobOf } from './kinds.ts';
 import { RUN_GONE_SQL } from './liveness.ts';
@@ -52,7 +52,7 @@ const TONES: Readonly<Record<string, TypeTone>> = { story: 'story', feature: 'st
 export function typeOf(label: unknown, kindName: string, root: string | null, epic: boolean): RowFact['type'] {
   if (epic) return { text: 'Epic', tone: 'epic' };
   const t = typeof label === 'string' ? label.trim() : '';
-  if (t) return { text: t.charAt(0).toUpperCase() + t.slice(1), tone: TONES[t.toLowerCase()] ?? 'plain' };
+  if (t) return { text: typeWord(t), tone: TONES[t.toLowerCase()] ?? 'plain' };
   const job = root ? jobOf({ root: root as BaseKind }) : undefined;
   if (job) return { text: kindWords(kindName, job).one, tone: 'plain' };
   const other = root && (NOT_WORK as readonly string[]).includes(root);

@@ -23,7 +23,7 @@ export const guided = (l: KindLabel): boolean => !!(l.hint || (l.hints && Object
 
 /** What a label takes, in a few words: `one of: api, web`, `number from 1 to 5`. */
 export function labelShape(l: KindLabel): string {
-  if (l.type === 'choice') return `one of: ${(l.choices ?? []).join(', ')}`;
+  if (l.type === 'choice') return `${l.required ? 'required, ' : ''}one of: ${(l.choices ?? []).join(', ')}`;
   if (l.type === 'number' && (l.min !== undefined || l.max !== undefined)) return `number from ${l.min ?? 'any'} to ${l.max ?? 'any'}`;
   return l.type;
 }
@@ -84,7 +84,8 @@ export function templateComments(l: KindLabel): string[] {
  * kind guides no label.
  */
 export function labelsAnswer(at: string, labels: readonly KindLabel[], set: Readonly<Record<string, LabelValue | null>>, made: boolean): string {
-  const guide = labels.filter(guided);
+  // One its kind requires was named on purpose, so nothing needs saying of it.
+  const guide = labels.filter((l) => guided(l) && !l.required);
   if (!guide.length) return '';
   const echoes = guide.flatMap((l) => {
     const v = set[l.name];

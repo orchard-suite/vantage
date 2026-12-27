@@ -97,7 +97,7 @@ export function useList(): ListActs {
 }
 
 export function ListProvider({ src, d, peek, open, picked, pick, clear, say, children }: Pick<ListActs, 'src' | 'd' | 'peek' | 'open' | 'picked' | 'pick' | 'clear' | 'say'> & { readonly children: React.ReactNode }) {
-  const { refresh } = useActs();
+  const { refresh, create } = useActs();
   const dragged = useRef<{ key: string; from: readonly Drop[] } | null>(null);
   const [over, setOver] = useState<Over>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -190,29 +190,22 @@ export function ListProvider({ src, d, peek, open, picked, pick, clear, say, chi
     (drop: Group['drop']): void => {
       const a = src.add;
       if (!a) return;
-      const title = (prompt('Title of the new item') ?? '').trim();
-      if (!title) return;
       const labels: Record<string, string> = {};
       let to: string | null = null;
       for (const x of drops(drop)) {
         if ('move' in x) to = x.move;
         else if (x.value !== '') labels[x.label] = x.value;
       }
-      void (async () => {
-        try {
-          const made = await send<{ key?: string }>('PUT', '/api/v1/items', { kind: a.kind, title, labels });
-          if (to && made.key && to !== a.start) {
-            await send('POST', `${item(made.key)}/move`, { to }).catch((e: unknown) => {
-              throw new Error(`${made.key} was made in ${a.start}; it did not move to ${to}: ${e instanceof Error ? e.message : 'refused'}`);
-            });
-          }
-          await refresh();
-        } catch (e) {
-          say(e instanceof Error ? e.message : 'That item was not made.');
+      const made = async (key: string): Promise<void> => {
+        if (to && to !== a.start) {
+          const at = to;
+          await send('POST', `${item(key)}/move`, { to: at }).catch((e: unknown) => say(`${key} was made in ${a.start}; it did not move to ${at}: ${e instanceof Error ? e.message : 'refused'}`));
         }
-      })();
+        await refresh();
+      };
+      create({ form: 'item', space: a.kind.slice(0, a.kind.indexOf('/')), kind: a.kind, labels, made });
     },
-    [src.add, refresh, say],
+    [src.add, create, refresh, say],
   );
 
   const change = useCallback((key: string, from: Group['drop'], to: Group['drop']): void => void land(changes(key, drops(from), drops(to))), [land]);

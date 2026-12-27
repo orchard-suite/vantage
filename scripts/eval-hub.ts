@@ -30,7 +30,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { INSTALL_HEADER, RUN_HEADER, RUN_KIND_HEADER } from '../packages/mcp/src/bridge.ts';
-import { testApp, type TestApp, type TestOptions } from '../packages/hub/src/testing.ts';
+import { testApp, tighten, type TestApp, type TestOptions } from '../packages/hub/src/testing.ts';
 import { createAgent } from '../packages/hub/src/auth/agents.ts';
 import { createToken } from '../packages/hub/src/auth/tokens.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
@@ -131,6 +131,7 @@ export async function seeded(seed: Seed): Promise<Seeded> {
     return made;
   };
   const signIn = (await seed.seed(hub, ada, { agent })) ?? {};
+  tighten(t.ctx);
   const who = signIn.who ?? ada;
   const headers = { ...(signIn.run ? { [RUN_HEADER]: signIn.run } : {}), ...(signIn.runKind ? { [RUN_KIND_HEADER]: signIn.runKind } : {}), ...(signIn.install ? { [INSTALL_HEADER]: signIn.install } : {}) };
   return { t, hub, token: await tokenOf(t, signIn, who, agent), headers, files: signIn.files ?? {} };

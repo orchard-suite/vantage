@@ -17,7 +17,7 @@ import { requireAuthor, type Found } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { mint } from './codes.ts';
 import { takesPart, type KindRow } from './kinds.ts';
-import { checkLabels } from './labels.ts';
+import { checkLabels, withRequired } from './labels.ts';
 import type { EventData, ItemState } from './state.ts';
 import { spaceTags, tagEvent } from './tags.ts';
 import { commit, type WriteAnswer } from './write.ts';
@@ -44,6 +44,13 @@ function strayLabels(kind: Pick<KindRow, 'definition'>, labels: ItemState['label
     .map(([name]) => name);
 }
 
+/** The labels a kind requires that an item becoming it lacks, once the ones in `off` came off: the kind's last choice, which anyone may change. */
+function filled(kind: Pick<KindRow, 'definition'>, labels: ItemState['labels'], off: readonly string[]): EventData[] {
+  const kept = Object.fromEntries(Object.entries(labels).filter(([l]) => !off.includes(l)));
+  const add = Object.fromEntries(Object.entries(withRequired(kind.definition, kept)).filter(([l]) => !(l in kept)));
+  return Object.keys(add).length ? [{ type: 'changed', labels: add }] : [];
+}
+
 /** Changes an item's kind: an author of its space, to a kind of the same space, or of another space they write. `why` is kept with a move out of an area. */
 export async function rekind(ctx: AppContext, p: Principal, f: Found, kind: KindRow, key: string | undefined, why?: string): Promise<WriteAnswer> {
   requireAuthor(f);
@@ -68,7 +75,7 @@ export async function rekind(ctx: AppContext, p: Principal, f: Found, kind: Kind
     const s = before!;
     const to = stateIn(kind, s.state, s.class);
     return {
-      events: [{ id: s.id, data: { type: 'rekinded', kindId: kind.id, from: from.id, state: to.id, class: to.class } }],
+      events: [{ id: s.id, data: { type: 'rekinded' as const, kindId: kind.id, from: from.id, state: to.id, class: to.class } }, ...filled(kind, s.labels, []).map((data) => ({ id: s.id, data }))],
       line: `${s.key} is now ${kind.definition.name} (${listAddress(kind.address)}), in ${to.id}; its key stands`,
       key: s.key,
       named: (x) => namedBy(kind.definition, x, members),
@@ -100,6 +107,7 @@ async function across(ctx: AppContext, p: Principal, f: Found, kind: KindRow, me
       ...(serves ? [{ type: 'scoped' as const, scope: to.scope }] : []),
       { type: 'rekinded', kindId: kind.id, from: f.kind.id, state: at.id, class: at.class, workspaceId: to.id },
       { type: 'renumbered', series: m.series, number: m.number, key: m.key, from: s.key },
+      ...filled(kind, s.labels, stray),
     ];
     return {
       events: events.map((data) => ({ id: s.id, data })),
