@@ -22,7 +22,7 @@ import type { ConnectorTokens } from './connector-token.ts';
 import type { Principal, SystemRole } from './principal.ts';
 import { openedIn, opensAreas } from '../areas/open.ts';
 import { DOOR_HEADER, IMPORT_HEADER, INSTALL_HEADER, LISTENER_KEY_BEARER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
-import { agentForClient, agentLabel } from './agents.ts';
+import { agentForClient, agentLabel, unnamed } from './agents.ts';
 import { shippedJob } from '../jobs/shipped.ts';
 import { appOf } from '../tracking/apps.ts';
 import { keyedRun } from '../tracking/run-key.ts';
@@ -217,7 +217,7 @@ async function issuerBearer(db: Db, config: Config, log: Logger, issuer: IssuerT
 async function clientAgent(db: Db, config: Config, user: UserRow, signIn: SignIn) {
   const client = signIn.client;
   if (!client || client === config.OIDC_CLIENT_ID || (await appOf(db, user.org_id, client))) return undefined;
-  return agentForClient(db, { orgId: user.org_id, userId: user.id, name: signIn.clientName ?? `an app (${client})`, client });
+  return agentForClient(db, { orgId: user.org_id, userId: user.id, name: signIn.clientName ?? unnamed(client), client });
 }
 
 /**

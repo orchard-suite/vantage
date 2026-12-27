@@ -33,6 +33,7 @@ import { keptOrgs } from '../catalog/waits.ts';
 import { waitingOrgs } from '../catalog/runs.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { switchedOrgs } from '../live/switches.ts';
+import { unnamedOrgs } from '../catalog/agent-names.ts';
 import { stepNet } from '../tracking/step-wake.ts';
 import { orderOrgs } from '../tracking/order-check.ts';
 import { askWholePush } from '../catalog/push.ts';
@@ -115,6 +116,8 @@ export async function scheduleDue(ctx: AppContext, at: Date): Promise<ScheduleOu
   if (cronMatches(NET_CRON, at)) for (const orgId of await shipOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'ship-waits', payload: {}, dedupeKey: `ship-waits:${orgId}` });
   // Each minute, the version the catalog offers of every switch that is on, so a newer one that serves nobody reaches the admins at once (ORC-0067).
   if (ctx.config.CATALOG_ASK) for (const orgId of await switchedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'tool-switches', payload: {}, dedupeKey: `tool-switches:${orgId}` });
+  // An agent that signed in with no name takes its template's, once the catalog says whose identity it is.
+  if (ctx.config.CATALOG_ASK && cronMatches(NET_CRON, at)) for (const orgId of await unnamedOrgs(ctx.db)) await enqueue(ctx.db, { orgId, kind: 'agent-names', payload: {}, dedupeKey: `agent-names:${orgId}` });
   // A typed secret whose time has ended is taken away within the minute (VAN-2044).
   if (ctx.drop) for (const orgId of await dueDropOrgs(ctx.db, at)) await enqueue(ctx.db, { orgId, kind: 'secret-sweep', payload: {}, dedupeKey: `secret-sweep:${orgId}` });
   // The net under the order check: every open order is worked out again, so a start nothing took up is tried again.

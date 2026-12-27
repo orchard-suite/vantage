@@ -16,6 +16,7 @@ import { endPlans } from '../tracking/plan-run.ts';
 import { returnShelved, SHELF_MS } from '../tracking/shelf.ts';
 import { sweepDrops } from '../tracking/step-secret.ts';
 import { switchNet } from '../live/switches.ts';
+import { nameAgents } from '../catalog/agent-names.ts';
 import { runBundleNotices } from '../bundles/notify.ts';
 import { applyRules } from '../jobs/rules.ts';
 import { fireRoutines, fireScheduled } from '../tracking/routine-fire.ts';
@@ -216,6 +217,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'forecast') return keepForecast(ctx.db, job.org_id);
     // The version the catalog offers of each switch that is on; an admin hears once of one that serves nobody (ORC-0067).
     if (job.kind === 'tool-switches') return switchNet(ctx, job.org_id).then(() => undefined);
+    // An agent that signed in with no name takes its template's.
+    if (job.kind === 'agent-names') return nameAgents(ctx, job.org_id).then(() => undefined);
     if (job.kind === 'secret-sweep') return sweepDrops(ctx, job.org_id).then(() => undefined);
     // The steps that look at this hub, looked at again (VAN-3188): after a save, or as the clock's net.
     if (job.kind === 'step-look') return stepPass(ctx, job.org_id, job.payload['when'] === 'net' ? 'net' : 'saved');

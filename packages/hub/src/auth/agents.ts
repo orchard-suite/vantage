@@ -33,6 +33,9 @@ export interface NewAgent {
   readonly host?: string | null | undefined;
 }
 
+/** What the hub calls an agent whose sign-in named its application by id alone, until its template's catalog entry names it (catalog/agent-names.ts). */
+export const unnamed = (client: string): string => `an app (${client})`;
+
 const clean = (s: string, max: number): string => s.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 
 export async function createAgent(db: Db, a: NewAgent): Promise<AgentRow> {
