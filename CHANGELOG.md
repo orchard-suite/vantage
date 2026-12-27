@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.47.0](https://github.com/orchard-suite/vantage/compare/v8.46.0...v8.47.0) (2026-12-27)
+
+### Features
+
+* **vantage:** a person never checks an agent's work ([e1e8286](https://github.com/orchard-suite/vantage/commit/e1e82860b35d33bc1cf7798d1784b2144ec552a6))
+
 ## [8.46.0](https://github.com/orchard-suite/vantage/compare/v8.45.0...v8.46.0) (2026-12-27)
 
 ### Features
