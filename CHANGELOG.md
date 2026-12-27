@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.44.0](https://github.com/orchard-suite/vantage/compare/v8.43.2...v8.44.0) (2026-12-27)
+
+### Features
+
+* **vantage:** a plan never loses its work ([e60b209](https://github.com/orchard-suite/vantage/commit/e60b2094c08a233b9df3d988548617ae32ec606c))
+
+### Bug Fixes
+
+* **vantage:** lower the today and inbox trip budgets ([0b25a69](https://github.com/orchard-suite/vantage/commit/0b25a69addee4e178f7372d5cef4f1b96d039cc9))
+
 ## [8.43.2](https://github.com/orchard-suite/vantage/compare/v8.43.1...v8.43.2) (2026-12-27)
 
 ### Bug Fixes
