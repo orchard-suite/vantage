@@ -335,6 +335,17 @@ export async function placesIn(db: Db, orgId: string, kindIds: readonly string[]
   return out;
 }
 
+/**
+ * The fewest ids to name for `placesIn` to lay out the lines of all these
+ * items: each that has no parent, and each parent outside them. An item
+ * whose parent is among them sits in its parent's line, so the walk up to
+ * the tops starts only where the items stop.
+ */
+export function linesFrom(items: readonly { readonly id: string; readonly parent_id: string | null }[]): string[] {
+  const ids = new Set(items.map((i) => i.id));
+  return [...new Set(items.flatMap((i) => (!i.parent_id ? [i.id] : ids.has(i.parent_id) ? [] : [i.parent_id])))];
+}
+
 /** Where an item stands in its program's lineup, and why it may not start now, when it may not; `at` only orders two places. */
 export interface Place {
   readonly key: string;
