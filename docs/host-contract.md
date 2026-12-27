@@ -52,7 +52,7 @@ A host names what it can do beyond those verbs with `can`, by name:
 | `fork` | A conversation goes on from another's session, as a side conversation. |
 | `background` | A send runs its turn with its person away (`away`): it never waits on them. |
 | `secrets` | The agent asks its person for a secret on a card. |
-| `model`, `effort`, `persona` | The picks a conversation takes before its first message. |
+| `model`, `effort`, `persona` | The picks a conversation takes before its first message. A start or a resume on a person's machine names the model and the effort. |
 | `worktree` | A start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone. |
 | `hold` | A conversation stays in its person's list until the hub settles it, and a turn's end says whether work it left goes on (see An item's builder). |
 
@@ -62,8 +62,8 @@ conversation. The hub asks a host only for what it named, and what the
 hub itself carries: a command never carries a field for an ability its
 host did not name. A person who asks a conversation for something its
 place did not name is told so in plain words. The message box shows the
-picks the place named. Where a host names neither, a machine's agent keeps
-its own model and persona.
+picks the place named. A machine whose host names no `model` keeps its
+agent's own model, and one that names no `persona` its own persona.
 
 Each side passes over what it does not know, so a hub and a host of
 different releases still run a conversation together. A host takes a
@@ -95,8 +95,8 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 
 | `do` | More fields | What the host does |
 |---|---|---|
-| `start` | `person`, `name`, `template`, `repository` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
-| `resume` | `person`, `name`, `session`, `template`, `from`, `repository` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
+| `start` | `person`, `name`, `template`, `model`, `effort`, `repository` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
+| `resume` | `person`, `name`, `session`, `template`, `model`, `effort`, `from`, `repository` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
 | `send` | `turn`, `message`, `words`, `files`, `limits`, `away`, `hold` | Hands the agent one message, with the files it carries, to a host that named `files`, what its turn may take, to one that named `limits`, `away: true` for a turn in the background, to one that named `background`, and `hold: true` for an item's builder, to one that named `hold`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
 | `answer` | `call`, `answer` | The person's answer to the question the agent asked in `call` (an `asked` event). The turn goes on with it. |
@@ -110,6 +110,17 @@ runs on (ORC-0077 point 10): the hub held it to one its person may use.
 The host runs that template's model, instructions, and tools, and refuses
 a template it does not know as `failed`. A person's own machine runs its
 own agent and gets no `template`.
+
+`model` and `effort`, to a person's machine whose host named each, are what
+the hub decided the conversation runs on (ORC-0080 point 6): the model an
+admin locked, else the one picked in it, else its person's default, else
+the hub's. So work the hub sends to a machine costs and answers as the hub
+expects, whatever the machine's own default is. `model` is an id, or a
+family's name for its newest model, as `opus` is; `default` is the
+machine's own. A host that cannot run the model refuses the start and says
+why, and never runs another in its place. A session the person moved to
+another model on the machine may keep it through a resume. The shared host
+reads both back from the hub instead.
 
 `repository`, to a host that named `worktree`, is the repository the
 conversation builds in, as `host/owner/name`. The hub names it for a run

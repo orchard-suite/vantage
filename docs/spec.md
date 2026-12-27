@@ -2797,8 +2797,10 @@ export interface IndexTarget {
   was set when the chat began, and a later pick is refused (409). A place
   takes only the picks it named in its host's hello (`sprout/abilities.ts`,
   `docs/host-contract.md`): the hub takes all three, the shared host those
-  Graft names, and a person's own machine runs its agent's own, so its box
-  shows none. A pick made for a place that does not take it is let go, and
+  Graft names, and a person's own machine the model and the level its
+  runner names. The start on a machine carries them, so work the hub sends
+  there runs on the hub's model, never the machine's default; an older
+  runner names neither, runs its agent's own, and its box shows none. A pick made for a place that does not take it is let go, and
   a person who asks a conversation for anything its place did not name is
   told so in plain words. The box names where a conversation runs only
   when its person picked a machine of their own. A conversation's model

@@ -35,6 +35,7 @@ import { sessionStart } from './rewind.ts';
 import { lanesOf } from './hosted-lanes.ts';
 import { recallBefore } from './hosted-recall.ts';
 import { keep, lock, put, type Hosted } from './hosted-row.ts';
+import { pickModel } from './model-pick.ts';
 import { runRepository } from './run-repository.ts';
 import { claimStarted } from '../tracking/liveness.ts';
 import { rest } from '../tracking/rest.ts';
@@ -93,6 +94,12 @@ async function handedTo(o: Sending, at: Hosted, m: Handed): ReturnType<typeof ha
   return handed(o.ctx, o.tx, at, m, at.host === SHARED_HOST, past);
 }
 
+/** What a conversation on its person's machine runs on, by the hub's own order (model-pick.ts), so work the hub sends there runs on the model the hub means and not on the machine's default. The shared host reads its own back (shared-back.ts). */
+async function runsOn(tx: Db, at: Hosted): Promise<{ readonly model?: string; readonly effort?: string }> {
+  const { model } = await pickModel({ db: tx }, { orgId: at.org_id, userId: at.user_id }, { pick: at.model });
+  return { ...(model ? { model } : {}), ...(at.effort ? { effort: at.effort } : {}) };
+}
+
 /** Opens the conversation on its host: in the session the host kept, or a new one (always, `anew`), and says it opens there until the host says it is open, not that its agent works. One its person has no place for waits, closed, until one of theirs goes quiet. */
 async function open(o: Sending, at: Hosted, text: string, anew = false): Promise<'start' | 'resume' | undefined> {
   const { tx } = o;
@@ -104,7 +111,7 @@ async function open(o: Sending, at: Hosted, text: string, anew = false): Promise
   const name = await hostName(tx, at, text);
   // The shared host runs each conversation on the template it was started on; a machine runs the one agent it has.
   const repository = await runRepository(o.ctx, tx, at.id);
-  const on = { ...(at.host === SHARED_HOST && at.template ? { template: at.template } : {}), ...(repository ? { repository } : {}) };
+  const on = { ...(at.host === SHARED_HOST ? (at.template ? { template: at.template } : {}) : await runsOn(tx, at)), ...(repository ? { repository } : {}) };
   const from = anew ? undefined : await resumeFrom(tx, at);
   // Gone back to before the first message: the session that follows knows nothing said.
   if (from && from.at === null && !from.fork) await keep(tx, at, { session: null });
