@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.47.1](https://github.com/orchard-suite/vantage/compare/v8.47.0...v8.47.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** name a builder in Graft for its template ([45a8572](https://github.com/orchard-suite/vantage/commit/45a857214edfaf237bae1d1c67d3e219d28e78a4))
+
 ## [8.47.0](https://github.com/orchard-suite/vantage/compare/v8.46.0...v8.47.0) (2026-12-27)
 
 ### Features
