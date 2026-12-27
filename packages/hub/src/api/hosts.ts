@@ -15,7 +15,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { forbidden } from '../http.ts';
 import { eventStream, follower } from '../web/event-stream.ts';
-import { commandsAfter, hostSaid } from '../sprout/hosted.ts';
+import { commandsUnsent, hostSaid } from '../sprout/hosted.ts';
 import { hostLine } from '../sprout/hosted-line.ts';
 import { heldHost, hostsOf, MACHINE_MAX, nameHost, personOf, sharedLine, unnameHost, type HostKey, type Line } from '../sprout/hosts.ts';
 import { isRunner } from '../jobs/view.ts';
@@ -41,12 +41,11 @@ export function hostRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   const app = new Hono<HubEnv>();
   /** A line's commands as server-sent events: every one not yet answered, then each as it is put. */
   const frames = (c: Context<HubEnv>, key: Line): Response | Promise<Response> => {
-    let sent = 0;
+    const sent = new Set<number>();
     return eventStream(c, ctx, async (write, end) => {
       const push = follower(ctx, 'host frames', async () => {
-        const rows = await commandsAfter(ctx.db, key, sent);
+        const rows = await commandsUnsent(ctx.db, key, sent);
         for (const r of rows) write(`id: ${r.row}\ndata: ${r.frame}\n\n`);
-        sent = rows.at(-1)?.row ?? sent;
         return rows.length > 0;
       });
       // Listen first, then read: a command put between the two is read either way, and never twice.

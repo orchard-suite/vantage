@@ -1,0 +1,57 @@
+/**
+ * Where a conversation stands on its host, as one row (`sprout_hosted`) that
+ * every step locks, and the commands the hub puts on their way to the host
+ * (`sprout_host_commands`), each a row until the host answers it.
+ */
+import { fitTo } from '@vantage/host/contract';
+import { maybe, type Db } from '../db/db.ts';
+import { canAt } from './hosts.ts';
+import { hostLine, lineOf, type Order } from './hosted-line.ts';
+
+export interface Hosted {
+  readonly id: string;
+  readonly org_id: string;
+  readonly user_id: string;
+  readonly host: string;
+  readonly title: string;
+  readonly template: string | null;
+  /** The fired job's run it is, whose turns its install's budget pays for (ORC-0077 point 1). */
+  readonly job_run: string | null;
+  /** How it works its item: `start` is an item's builder. */
+  readonly works: string | null;
+  /** Seconds since the ask that opens the conversation on its host, while the hub still times its start. */
+  waited: number | null;
+  state: 'closed' | 'opening' | 'open';
+  /** The most conversations its person holds open on the shared host at once (ORC-0077 point 15). */
+  readonly cap: number;
+  session: string | null; n: number;
+  turn: string | null; held: string | null;
+  /** Its session is new to it: the next message it is handed carries what was said before (hosted-recall.ts). */
+  recall: boolean;
+}
+
+/** The conversation's place on its host, held until the transaction ends. Nothing when it runs in the hub, or is gone. */
+export async function lock(tx: Db, id: string, cap: number): Promise<Hosted | undefined> {
+  return maybe<Hosted>(
+    tx,
+    `select c.id, c.org_id, c.user_id, c.host, c.title, c.template, c.job_run, c.works, extract(epoch from clock_timestamp() - h.asked_at)::float8 as waited, h.state, h.session, h.n, h.turn, h.held, h.recall, $2::int as cap
+       from sprout_hosted h join sprout_conversations c on c.id = h.conversation_id
+      where h.conversation_id = $1 and c.host is not null for update of h`,
+    [id, cap],
+  );
+}
+
+/** Changes the conversation's row, and the copy the step holds. */
+export async function keep(tx: Db, at: Hosted, change: Partial<Pick<Hosted, 'state' | 'session' | 'n' | 'turn' | 'held' | 'recall'>>): Promise<void> {
+  const keys = Object.keys(change) as (keyof typeof change)[];
+  if (keys.length === 0) return;
+  Object.assign(at, change);
+  await tx.query(`update sprout_hosted set ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} where conversation_id = $1`, [at.id, ...keys.map((k) => change[k])]);
+}
+
+/** Puts a command on its way to the conversation's host, with only what the host named it can do. */
+export async function put(tx: Db, at: Pick<Hosted, 'id' | 'org_id' | 'user_id' | 'host'>, order: Order): Promise<void> {
+  const fit = fitTo(order, await canAt(tx, { orgId: at.org_id, userId: at.user_id }, at.host));
+  await tx.query('insert into sprout_host_commands (org_id, user_id, machine, conversation_id, command) values ($1, $2, $3, $4, $5)', [at.org_id, at.user_id, at.host, at.id, JSON.stringify(fit)]);
+  await tx.notify(hostLine(lineOf(at)), at.id);
+}
