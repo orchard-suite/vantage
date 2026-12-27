@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [9.2.0](https://github.com/orchard-suite/vantage/compare/v9.1.0...v9.2.0) (2026-12-27)
+
+### Features
+
+* **vantage:** send a machine the hub's model ([8d5dec2](https://github.com/orchard-suite/vantage/commit/8d5dec272c078fc3d774fbf495e9236105207007))
+
 ## [9.1.0](https://github.com/orchard-suite/vantage/compare/v9.0.0...v9.1.0) (2026-12-27)
 
 ### Features
