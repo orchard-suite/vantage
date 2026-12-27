@@ -9,6 +9,7 @@
 import type { AppContext } from '../../context.ts';
 import type { Caller, CaseHub } from '../../evals/case-hub.ts';
 import type { EventBody, PageRef } from '../contract.ts';
+import type { ListedTemplate } from '../shared-runtime.ts';
 import { isProgressLine } from '../progress-line.ts';
 
 /**
@@ -57,6 +58,8 @@ export interface SproutCase {
   readonly estate?: string;
   /** The persona's text the case runs under, as the organization's default (VAN-5046); a check of a layer runs only the cases that name neither. */
   readonly persona?: string;
+  /** The agent templates the catalog lists beside the chat's own, each held by everyone. */
+  readonly templates?: readonly ListedTemplate[];
   /** The person Sprout works for: ada@example.com, a member unless `admin`. */
   readonly admin?: boolean;
   /** What the hub holds before Sprout starts. */
