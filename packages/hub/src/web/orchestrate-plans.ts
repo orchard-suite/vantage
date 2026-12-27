@@ -150,7 +150,7 @@ const WAITING_SHOWN = 30;
 
 /**
  * Every builder at work the reader may see, by the plan its work is in,
- * longest at it first; then the work of these spaces started on its own
+ * longest at it first; then the walk-ins of these spaces, work a person started outside a running plan,
  * that no builder is at, the reader's own moves first, then the newest.
  * Each says who started it, and whose move it is. A plan's own page holds
  * the rest of a plan's work.

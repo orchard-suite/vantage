@@ -98,7 +98,7 @@ export interface PlanLine {
 /** What Plans opens on when the address names nothing: the first plan that runs, else the first ready one, else who is at work. */
 export const firstPlan = (plans: readonly PlanLine[]): string => (plans.find((x) => x.group === 'running') ?? plans.find((x) => x.group === 'ready'))?.key ?? NOW;
 
-/** A piece of started work: one a builder is at, or one started on its own that waits. */
+/** A piece of started work: one a builder is at, or a walk-in that waits. */
 export interface AtWorkRow {
   readonly key: string;
   readonly title: string;
@@ -113,7 +113,7 @@ export interface AtWorkRow {
   readonly size?: string;
 }
 
-/** The builders at work, by the plan that started them; last, all the open work started on its own. */
+/** The builders at work, by the plan that started them; last, the walk-ins: open work a person started outside a running plan. */
 export interface AtWorkGroup {
   readonly plan?: { readonly key: string; readonly title: string };
   readonly rows: readonly AtWorkRow[];
