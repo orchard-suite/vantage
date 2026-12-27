@@ -115,7 +115,7 @@ function NowTab() {
         <section key={g.plan?.key ?? 'none'}>
           <h3 className="gh">
             <Dot c="building" />
-            {g.plan ? <a href={hrefOf(p, { at: g.plan.key })}>{g.plan.title}</a> : 'Started on its own'} {g.rows.length + (g.more ?? 0)}
+            {g.plan ? <a href={hrefOf(p, { at: g.plan.key })}>{g.plan.title}</a> : 'Walk-ins'} {g.rows.length + (g.more ?? 0)}
           </h3>
           {g.rows.map((r, i) => (
             <div className="row" key={r.key}>

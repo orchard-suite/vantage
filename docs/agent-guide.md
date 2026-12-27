@@ -10627,7 +10627,7 @@ At work now over them. A plan opens beside the list:
 - A finished plan shows its review.
 - Put it away keeps a plan and its work, and one press brings it back.
 - At work now is every builder at work, by plan, with how many may work
-  at once, over today's runs. Under "Started on its own" it also lists the
+  at once, over today's runs. Under "Walk-ins" it also lists the
   started work in no running plan that no builder is at, each with whose
   move it is. Every row says who started it.
 

@@ -3833,8 +3833,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   view in view, and the filter (`web/orchestrate-page-model.ts`).
   Plans, the first, lists the reader's plans by where each is in its
   life (running, ready to start, finished, put away), with At work now,
-  every builder by plan, then the work started on its own that waits,
-  over the day of runs, on top
+  every builder by plan, then the walk-ins (work a person started
+  outside a running plan) that wait, over the day of runs, on top
   (`web/orchestrate-plans.ts`); the plan picked draws beside the list as
   its own page does. Work is every open thing in one table
   (`web/orchestrate-work.ts`): views that ship, the reader's saved ones,
