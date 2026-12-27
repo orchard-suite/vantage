@@ -20,7 +20,8 @@
  * - released: under way in a state proof alone never moves on, nobody
  *   holds it or claims it, and a release carries every commit that names
  *   it: its work shipped and nobody closed it. The close-shipped job fires
- *   on it (VAN-3129), with lines of its Done when open or none.
+ *   on it (VAN-3129), with lines of its Done when open or none. Work its
+ *   owner set aside is never released: it waits for them, on the shelf.
  * - orphan: released, and nothing names whose turn it is (VAN-3129): no open line of its
  *   Done when, no item it waits on, no question waiting. Its work shipped,
  *   but nobody will move it. `unreported`, its old name, reads the same set.
@@ -126,8 +127,11 @@ export const UNCLAIMED = "(i.holders = '[]'::jsonb and not (i.claim_until is not
 /** A question is open on the item (aliased `i`) (VAN-3137): the person it asks has the turn. */
 export const ASKED = "(i.class <> 'done' and jsonb_array_length(i.questions) > 0)";
 
-/** Shipped work nobody closed (VAN-3129): open, nobody at it, and a release carries every commit that names it. Landed work is progress, not a start (VAN-3136), so an item nobody ever held counts too. */
-const RELEASED = `(${OPEN} and not ${WAITS_ON_PROOF} and ${UNCLAIMED} and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
+/** The item (aliased `i`, its kind `k`) stands in a state its lifecycle marks: set aside, or started and at rest. */
+const marked = (mark: 'aside' | 'rest'): string => `exists (select 1 from jsonb_array_elements(k.definition -> 'states') ms where ms ->> 'id' = i.state and coalesce((ms ->> '${mark}')::boolean, false))`;
+
+/** Shipped work nobody closed (VAN-3129): open, not set aside by its owner, nobody at it, and a release carries every commit that names it. Landed work is progress, not a start (VAN-3136), so an item nobody ever held counts too. */
+const RELEASED = `(${OPEN} and not ${WAITS_ON_PROOF} and ${UNCLAIMED} and not ${marked('aside')} and exists (select 1 from item_links c where c.item_id = i.id and c.rel = 'proof' and c.target like 'commit:%') and not ${UNRELEASED})`;
 
 /** A state with a gate out: an approval, a check, or a review by someone who did not work it, whose turn names who makes it (VAN-3152). */
 export const AT_A_GATE = "exists (select 1 from jsonb_array_elements(k.definition -> 'moves') mg where mg ->> 'from' = i.state and (coalesce((mg ->> 'approval')::boolean, false) or mg ->> 'step' = 'check' or coalesce((mg ->> 'independent')::boolean, false)))";
@@ -137,9 +141,6 @@ const ORPHAN = `(${RELEASED} and coalesce(i.open_lines, 0) = 0 and not ${WAITS} 
 
 /** Free to start: not started, nobody at it, not stale, and every item it waits on done or parked, with at least one wait that ended well (VAN-0007, VAN-3156), or the day it starts has come (VAN-3140). */
 const FREED = `(i.class = 'not-started' and ${UNCLAIMED} and not ${WAITS} and not ${STALE} and (${START_DAY} or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'waits-on' and (exists (select 1 from catalog_runs cr where l.target like 'run:%' and cr.run_id = split_part(l.target, '#', 2) and cr.state = 'succeeded') or exists (select 1 from decisions d where l.target like 'record:%' and d.id = substr(l.target, 8) and d.status = 'accepted') or exists (select 1 from items w where w.id = l.target)))))`;
-
-/** The item (aliased `i`, its kind `k`) stands in a state its lifecycle marks: set aside, or started and at rest. */
-const marked = (mark: 'aside' | 'rest'): string => `exists (select 1 from jsonb_array_elements(k.definition -> 'states') ms where ms ->> 'id' = i.state and coalesce((ms ->> '${mark}')::boolean, false))`;
 
 /** The item stands in its kind's inbox, as the gate reads one: its first state, not started, with a move on to another state not started. */
 const IN_INBOX = `(i.class = 'not-started' and i.state = k.definition -> 'states' -> 0 ->> 'id' and exists (select 1 from jsonb_array_elements(k.definition -> 'moves') im join jsonb_array_elements(k.definition -> 'states') ib on ib ->> 'id' = im ->> 'to' where im ->> 'from' = i.state and ib ->> 'class' = 'not-started'))`;

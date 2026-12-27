@@ -4590,7 +4590,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   there.
 - **The close-shipped job.** A workspace job on `{"on": "released"}`
   closes shipped work nobody closed (VAN-3118, VAN-3129). The `released`
-  fact is open work, nobody at it, and a release carries every
+  fact is open work, not set aside by its owner, nobody at it, and a release carries every
   commit that names it; an orphan is released work with nothing naming
   its turn. Every item event queues one pass, held back thirty seconds;
   the pass fires each install once with every released item it has not
