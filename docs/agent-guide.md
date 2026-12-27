@@ -1912,8 +1912,8 @@ mention. Three or more items that ask one question are one row there. An item "w
 
 The one page where a person runs the work: every program down to one
 item, each piece in the five groups, the loop's stops with what waits at
-each, its builders, and its timeline. The Epics look draws the work as a
-map, and the List as rows, by when each comes.
+each, its builders, and its timeline. The Epics look draws the work as a map, and the List
+as rows, by when each comes.
 
 - **In files:** `/orchestrate`, `/orchestrate?at=<program or key>`,
   `#orchestrate`, `/map`; `/mine` and `/work` open the List
