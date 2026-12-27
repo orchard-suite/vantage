@@ -4,7 +4,7 @@
  * why), whether it fits, the backlog it fills from, and the plans beside it.
  * A plan is filled by hand: a row is dragged to a new place, a backlog card
  * dragged in or added last, a key or a title typed, or a query run with
- * `| plan:`. Only a person runs, stops, closes, or reopens one.
+ * `| plan:`. Only a person runs one, stops it, puts it away, or brings it back.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -28,8 +28,10 @@ const PLAN_ROWS = 300;
 /** Kinds whose items are never in a plan's backlog: they are no work. */
 const NOT_WORK = ['plan', 'order', 'goal', 'milestone', 'insight', 'proposal', 'risk'];
 
-export type PlanMove = 'run' | 'stop' | 'close' | 'reopen';
-export type PlanState = 'draft' | 'running' | 'closed';
+/** What its reader may do with a plan: start it, stop it back to a draft, put it away, or bring it back from there or from finished. */
+export type PlanMove = 'run' | 'stop' | 'away' | 'back';
+/** Where a plan is in its life. One put away keeps its work and is read as a draft is. */
+export type PlanState = 'draft' | 'running' | 'closed' | 'aside';
 
 /** One piece of work, as a row of the plan or a card of the backlog. */
 export interface PlanRow {
@@ -95,15 +97,15 @@ export interface PlanPageModel {
   readonly sprint: SprintFacts;
 }
 
-export const stateOf = (cls: string): PlanState => (cls === 'in-progress' ? 'running' : cls === 'done' || cls === 'parked' ? 'closed' : 'draft');
-const MOVE_OF: Record<string, PlanMove> = { running: 'run', closed: 'close' };
+export const stateOf = (plan: { readonly class: string; readonly state: string }): PlanState => (plan.class === 'in-progress' ? 'running' : plan.class === 'done' || plan.class === 'parked' ? 'closed' : plan.state === 'aside' ? 'aside' : 'draft');
+const MOVE_OF: Record<string, PlanMove> = { running: 'run', aside: 'away' };
 export const label = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 /** The moves the reader may make on a plan, by the words its page says. */
 async function movesOn(ctx: AppContext, p: Principal, f: Found): Promise<PlanMove[]> {
   if (f.locked || p.module) return [];
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
-  return openMoves(f.kind.definition, f.item, f.caller, members).flatMap((m): PlanMove[] => (m.to === 'draft' ? [f.item.state === 'closed' ? 'reopen' : 'stop'] : MOVE_OF[m.to] ? [MOVE_OF[m.to]!] : []));
+  return openMoves(f.kind.definition, f.item, f.caller, members).flatMap((m): PlanMove[] => (m.to === 'draft' ? [f.item.class === 'in-progress' ? 'stop' : 'back'] : MOVE_OF[m.to] ? [MOVE_OF[m.to]!] : []));
 }
 
 export interface ItemRow {
@@ -145,8 +147,9 @@ export async function rowsOf(ctx: AppContext, p: Principal, rows: readonly ItemR
 export const fitItem = (r: ItemRow): FitItem => ({ kindId: r.kind_id, root: r.root, size: label(r.labels['size']) ?? null, ownerUser: r.owner_user });
 
 /** What a plan of the strip says under its name. */
-async function cardLine(ctx: AppContext, orgId: string, plan: { readonly id: string; readonly key: string; readonly title: string; readonly class: string; readonly labels: Record<string, unknown>; readonly since: string }, owner: string | undefined, today: string): Promise<string> {
-  const state = stateOf(plan.class);
+async function cardLine(ctx: AppContext, orgId: string, plan: { readonly id: string; readonly key: string; readonly title: string; readonly class: string; readonly state: string; readonly labels: Record<string, unknown>; readonly since: string }, owner: string | undefined, today: string): Promise<string> {
+  const state = stateOf(plan);
+  if (state === 'aside') return 'Put away, with its work in it.';
   if (state === 'draft') return 'Anyone who writes the space fills it. Nothing in it starts.';
   const [n] = await ctx.dbRead.query<{ total: number; shipped: number }>("select count(*)::int as total, count(*) filter (where class = 'done')::int as shipped from items where plan_id = $1", [plan.id]);
   const start = label(plan.labels['start']);
@@ -165,20 +168,20 @@ async function cardLine(ctx: AppContext, orgId: string, plan: { readonly id: str
     [orgId, plan.id, planName(plan)],
   );
   const next = moved?.next;
-  return `Closed ${calendarDay(closed, today)}${after} · ${n?.shipped ?? 0} shipped${moved?.n && next ? ` · ${moved.n} moved to ${next}, first.` : '.'}`;
+  return `Finished ${calendarDay(closed, today)}${after} · ${n?.shipped ?? 0} shipped${moved?.n && next ? ` · ${moved.n} moved to ${next}, first.` : '.'}`;
 }
 
 /** The plans beside this one in its list: a draft, the one running, and the last closed, this plan standing for its own state. */
 async function stripOf(ctx: AppContext, p: Principal, f: Found, today: string): Promise<PlanCard[]> {
   const vis = visibleWhere(await reachOf(ctx, p), 3);
-  const all = await ctx.dbRead.query<{ id: string; key: string; title: string; class: string; labels: Record<string, unknown>; since: string; workspace: string }>(
-    `select i.id, i.key, i.title, i.class, i.labels, i.state_since::text as since, w.slug as workspace from items i join workspaces w on w.id = i.workspace_id
+  const all = await ctx.dbRead.query<{ id: string; key: string; title: string; class: string; state: string; labels: Record<string, unknown>; since: string; workspace: string }>(
+    `select i.id, i.key, i.title, i.class, i.state, i.labels, i.state_since::text as since, w.slug as workspace from items i join workspaces w on w.id = i.workspace_id
       where i.org_id = $1 and i.kind_id = $2 and ${vis.sql}
       order by coalesce(i.labels ->> 'start', '9999') desc, i.created_at desc limit 60`,
     [p.orgId, f.item.kindId, ...vis.params],
   );
-  const self = (state: PlanState) => all.find((x) => x.id === f.item.id && stateOf(x.class) === state);
-  const of = (state: PlanState) => all.filter((x) => stateOf(x.class) === state);
+  const self = (state: PlanState) => all.find((x) => x.id === f.item.id && stateOf(x) === state);
+  const of = (state: PlanState) => all.filter((x) => stateOf(x) === state);
   // The next draft is the one that starts first; the last closed is the one closed last.
   const draft = self('draft') ?? of('draft').sort((a, b) => String(a.labels['start'] ?? '9999').localeCompare(String(b.labels['start'] ?? '9999')))[0];
   const closed = self('closed') ?? of('closed').sort((a, b) => b.since.localeCompare(a.since))[0];
@@ -190,7 +193,7 @@ async function stripOf(ctx: AppContext, p: Principal, f: Found, today: string): 
     if (!own) continue;
     const ownerId = own.item.owner?.kind === 'user' ? own.item.owner.id : null;
     const name = ownerId === p.userId ? 'you' : ownerId ? (owners.get(ownerId) ?? (await people(ctx, [ownerId])).get(ownerId)) : undefined;
-    cards.push({ key: x.key, title: x.title, url: itemUrl(x.workspace, x.key), state: stateOf(x.class), line: await cardLine(ctx, p.orgId, x, name, today), moves: await movesOn(ctx, p, own), ...(x.id === f.item.id ? { self: true as const } : {}) });
+    cards.push({ key: x.key, title: x.title, url: itemUrl(x.workspace, x.key), state: stateOf(x), line: await cardLine(ctx, p.orgId, x, name, today), moves: await movesOn(ctx, p, own), ...(x.id === f.item.id ? { self: true as const } : {}) });
   }
   return cards;
 }
@@ -211,7 +214,7 @@ async function graphOf(ctx: AppContext, p: Principal, f: Found, state: PlanState
   const built = g.now.filter((x) => !x.own).length;
   const held = new Map(g.waits.map((x) => [x.row.key, x.set]));
   const outside = g.waits.filter((x) => x.set.some((w) => w.outside)).length;
-  const starts = state === 'draft' ? count(built, 'starts at once', 'start at once') : count(built, 'can start now', 'can start now');
+  const starts = state !== 'running' ? count(built, 'starts at once', 'start at once') : count(built, 'can start now', 'can start now');
   const line = now.size + held.size ? [starts, ...(held.size ? [count(held.size, 'waits', 'wait')] : []), ...(outside ? [`${outside} on work outside this plan`] : [])].join(' · ') : undefined;
   return {
     rows: rows.map((r): PlanRow => (r.done ? r : held.has(r.key) ? { ...r, starts: 'waits', waits: held.get(r.key)! } : { ...r, starts: now.get(r.key) ? 'own' : now.has(r.key) ? 'now' : 'working' })),
@@ -230,7 +233,7 @@ export async function sprintRead(ctx: AppContext, p: Principal, f: Found, today:
   const start = label(item.labels['start']);
   const end = label(item.labels['end']);
   const fit = await fitOf(ctx, p, { scope: item.scope, ...(start ? { start } : {}), ...(end ? { end } : {}) }, open.map((o) => fitItem(o.r)), today, open.map((o) => o.need));
-  const state = stateOf(item.class);
+  const state = stateOf(item);
   const graph = await graphOf(ctx, p, f, state, await rowsOf(ctx, p, rows, needs));
   const sprint = await sprintFacts(ctx, p, item, f.kind.address, state, rows.map((r, i) => ({ row: graph.rows[i]!, root: r.root, class: r.class, ownerUser: r.owner_user, ...(label(r.labels['size']) ? { size: label(r.labels['size'])! } : {}) })), fit, today);
   return { reach, rows, fit, state, graph, sprint };
@@ -273,7 +276,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     ...(start && end ? { dates: datesText(start, end, today) } : end ? { dates: `to ${calendarDay(end, today)}` } : {}),
     ...(cadence ? { cadence } : {}),
     ...(goal ? { goal } : {}),
-    fit: state === 'closed' ? { head: 'Closed', hours: `${rows.filter((r) => r.class === 'done').length} of ${rows.length} shipped` } : fitLine(fit),
+    fit: state === 'closed' ? { head: 'Finished', hours: `${rows.filter((r) => r.class === 'done').length} of ${rows.length} shipped` } : fitLine(fit),
     rows: graph.rows,
     ...(graph.line ? { graph: graph.line } : {}),
     ...(author && state !== 'closed' ? { again: true as const } : {}),

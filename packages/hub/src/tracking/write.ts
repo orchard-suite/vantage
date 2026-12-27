@@ -37,7 +37,7 @@ import { appKindIds, requireApp, requirePerson } from './apps.ts';
 import { dependents, rework } from './worked.ts';
 import { takeOn } from './take-on.ts';
 import { placement, type Place, type Placement } from './rank.ts';
-import { planned } from './plans.ts';
+import { planned, refuseOpenClose } from './plans.ts';
 import { checkTags, spaceTags, tagEvent } from './tags.ts';
 import { ownership } from './ownership.ts';
 import { checkDates } from './dates.ts';
@@ -463,6 +463,7 @@ export async function move(ctx: AppContext, p: Principal, ref: string, input: Mo
     if (s.state === input.to) return { events: [], line: `unchanged: ${s.key} is already ${input.to}`, key: s.key, named: (x) => namedBy(def, x, members) };
     const gate = checkMove(def, s, input.to, f.caller, members, { ...input, ground });
     if (!gate.ok) throw new HttpError(409, `${s.key} did not move: ${gate.why}`, { open: gate.open, say: gate.say });
+    if (rootOf(def) === 'plan' && classOf(def, input.to) === 'done') await refuseOpenClose(tx, s);
     const data: EventData = { type: 'moved', from: s.state, to: input.to, class: classOf(def, input.to)!, ...(input.note?.trim() ? { note: input.note.trim() } : {}), ...(input.revision ? { revision: input.revision } : {}), ...(input.on !== undefined ? { on: input.on } : {}), ...(attests(def, gate.move) ? { submits: { userId: p.userId, agentId: p.agent?.id ?? null } } : {}), ...(classOf(def, input.to) === 'done' ? { grade: gradeOfMove(gate.move) } : {}), ...(gate.move.approval ? { pin: await pinOf(tx, p.orgId, s) } : {}), ...(isProofClose(gate.move) ? { onProof: gate.move.onProof } : {}), ...(ground.open.length && passes(def, gate.move) ? { open: ground.open } : {}) };
     const graded = data.type === 'moved' && data.grade ? `, done, ${data.grade}` : '';
     const takes = await takeOn(tx, p, def, s, input.to);

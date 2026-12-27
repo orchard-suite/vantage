@@ -7,7 +7,8 @@
  * Who fills one. A draft takes work from anyone who writes both the
  * item's space and the plan's. A running plan is its owner's word that
  * the work starts, so only its owner adds to it, by their own hand, never
- * an agent. A closed plan keeps its history and takes nothing. Leaving a
+ * an agent. A finished plan keeps its history and takes nothing, and neither
+ * does one put away until its person brings it back. Leaving a
  * plan asks nobody. An agent working by itself changes no plan (the
  * store refuses its `planned` event, `refuseAgentPlanning`).
  *
@@ -24,6 +25,7 @@ import { isOwner, ownerLabels } from './owner.ts';
 import { rankBetween, type Place } from './rank.ts';
 import type { EventData, ItemState } from './state.ts';
 import { stateById } from './store.ts';
+import { ASIDE } from './zoom-read.ts';
 
 export function isPlan(def: Pick<KindDef, 'base' | 'root'>): boolean {
   return rootOf(def) === 'plan';
@@ -99,7 +101,7 @@ export async function planned(tx: Db, ctx: AppContext, p: Principal, def: KindDe
   await tx.query('select 1 from item_rows where id = $1 for update', [found.item.id]);
   const plan = (await stateById(tx, found.item.id)) ?? found.item;
   const named = planName(plan);
-  if (plan.class === 'done' || plan.class === 'parked') throw badRequest(`${named} is closed; a closed plan keeps its history and takes no work. Name a plan that is a draft or running`);
+  if (plan.class === 'done' || plan.class === 'parked') throw badRequest(`${named} is finished; a finished plan keeps its history and takes no work. Name a plan that is a draft or running`);
   const joins = s.plan?.id !== plan.id;
   if (joins && plan.class === 'in-progress' && !(!p.module && !isAgent(p) && isOwner(plan.owner, p))) {
     const owner = plan.owner ? ((await ownerLabels(tx, [plan.owner])).get(`${plan.owner.kind}:${plan.owner.id}`) ?? 'its owner') : 'nobody';
@@ -179,9 +181,17 @@ export async function planChoices(ctx: AppContext, p: Principal, at: { readonly 
     `select i.key, i.title, i.class, (select count(*)::int from items x where x.plan_id = i.id) as items, i.labels ->> 'start' as start, i.labels ->> 'end' as end,
             (i.owner_kind = 'user' and i.owner_id = $${vis.params.length + 3}) as yours
        from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and ${which[0]} and k.root = 'plan' and i.class in ('not-started', 'in-progress') and ${vis.sql}
+      where i.org_id = $1 and ${which[0]} and k.root = 'plan' and i.class in ('not-started', 'in-progress') and not ${ASIDE} and ${vis.sql}
       order by i.class = 'not-started' desc, coalesce(i.labels ->> 'start', ''), i.key limit 8`,
     [p.orgId, which[1], ...vis.params, p.userId],
   );
   return rows.map((r) => ({ key: r.key, title: r.title, state: r.class === 'in-progress' ? 'running' : 'draft', items: r.items, ...(r.start ? { start: r.start } : {}), ...(r.end ? { end: r.end } : {}), yours: r.yours }));
+}
+
+/** A plan's open work, `$1` the plan. */
+export const OPEN_WORK = "select 1 as x from items where plan_id = $1 and class not in ('done', 'parked') limit 1";
+
+/** Refuses a person's close of a plan that still holds open work: putting it away keeps the work, and nothing is lost. */
+export async function refuseOpenClose(tx: Db, plan: Pick<ItemState, 'id' | 'key' | 'title'>): Promise<void> {
+  if (await maybe(tx, OPEN_WORK, [plan.id])) throw new HttpError(409, `${plan.key} (${plan.title}) still holds open work, so it is not finished. It finishes by itself when all its work ships. To stop looking at it, put it away (move it to aside): its work stays in it, and one move brings it back`);
 }

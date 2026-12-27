@@ -4727,17 +4727,14 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   gave (VAN-3211). The hub ships the type `plan`, and a space keeps its
   plans in one Plans list, made with its first plan: a name, an owner, a
   goal in one line, and, for a sprint, a start and an end. A plan is a
-  draft, running, or closed, and only a person runs or closes one. A new
-  personal or team space starts with two undated drafts, Now and Next,
-  its owner's, made by the job that gives it its lists
-  (`tracking/space-plans.ts`); a space that holds work or plans gets
-  none. Any item may be in a plan, a person's work and an agent's alike, and an
+  draft, running, finished, or put away, and only a person runs one,
+  puts it away, or brings it back. Any item may be in a plan, a person's work and an agent's alike, and an
   item is in one plan at a time; a plan is never in a plan, and an epic
   never is, its work is. Joining a plan, leaving it, and moving in it
   are one event on the item, `planned`, so its history tells it and an
   undo reverses it. A draft takes work from anyone who writes its space
   and the item's; a running plan takes it only from its owner's own
-  hand; a closed plan takes none; an agent working by itself changes no
+  hand; a finished plan takes none; an agent working by itself changes no
   plan. An item is put in a plan through the put verb (`plan`, with
   `place`), the item tool, its text (`plan:`), or a command (`| plan:`).
   In a browser, rows picked on any list, Orchestrate's too, join a plan
@@ -4784,17 +4781,20 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   as places open under the builder limit; people's own
   work in it is theirs. Work that joins a running plan joins its order,
   which stays open while the plan runs. Stopping the plan stops the
-  order; closing it, by its owner or the day after its end, finishes
-  the order and moves its unfinished work, first and in its order, to
-  the plan its cadence makes (`weekly`, `every two weeks`, `monthly`),
-  else the oldest draft in the same list, else out of every plan. A
-  draft that closes without ever running carries none of its work in
-  progress: that was started by hand, so it leaves every plan and stays
-  in progress; only what never started goes on.
+  order. A plan finishes by itself when its last open work ends or
+  leaves and something in it shipped (`finishPlans` in
+  `tracking/plan-run.ts`, in the order pass), and its order with it. An
+  end day that passes finishes nothing, and a close with open work is
+  refused (409), so a plan never loses its work. Only a plan with a
+  cadence (`weekly`, `every two weeks`, `monthly`) ends the day after
+  its end day, and hands what is left, first and in its order, to the
+  plan the cadence makes. A plan put away stands in the shelf's state
+  with its work in it, and one move brings it back a draft; so does a
+  finished one.
   A plan opens on its work: its rows in order, dragged into place, beside
   its space's backlog; a fit line of its sized work against the
   builders' measured pace and its people's free hours; and the space's
-  draft, running, and closed plans side by side. Each open row says
+  draft, running, and finished plans side by side. Each open row says
   whether it starts at once or the item it comes after, and opens on
   its waits: who set each, why, and the fixes for a wait on work
   outside the plan; whoever fills the plan adds a wait or takes one
@@ -4851,17 +4851,15 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   forecast warns and never holds: the likely day its open work ends at
   the plan's pace, its longest line of waits inside it, and the
   questions it likely asks, at the rate the last quarter's finished
-  builder work asked. A closed plan is its review
+  builder work asked. A finished plan is its review
   (`tracking/plan-review.ts`), read from history alone: the work it held
   the moment it started is its promise, then what joined and left while
   it ran, what shipped, what moved on, and where its time went (built,
   waiting on an answer, waiting on other work). A plan that closed
   without running promised nothing: its review says it never ran and
   lists its work as still in progress outside any sprint and as shipped
-  outside it. A draft whose work shipped while it never ran says so on
-  one line, with what Close it does to what is left. The plan page's
-  Stop, Swap, and Shelf ask first on Orchestrate's own sheet, read from
-  Orchestrate zoomed to the plan.
+  outside it. The plan page's Stop and Swap ask first on Orchestrate's
+  own sheet, read from Orchestrate zoomed to the plan.
   A running sprint is one line on Today (each the reader owns or has
   open work in, three at most, the rest folded to Orchestrate) and on
   its space's Overview, read from the same zoom (`web/sprint-lines.ts`):

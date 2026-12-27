@@ -1,6 +1,6 @@
 vantage: 1
 title: Plan
-description: The kind of plan the hub ships (VAN-3211). A plan is a set of work a person filled by hand, in the order they gave. It has a name, an owner (a person or a team), a goal in one line, and its work. Any item may join, and an item is in one plan at a time. A plan with a start and an end is a sprint, and it closes itself the day after its end; one with neither stays open until its owner closes it. A plan with a cadence makes the next one as a draft when it closes. Running a plan opens one order that carries its work; closing it moves its unfinished work to the next plan, first, in its order. A draft takes work from anyone who writes its space; a running plan takes it only from its owner's own hand; a closed plan keeps its history. An epic is never in a plan, its work is. A space keeps one Plans list, made with its first plan.
+description: The kind of plan the hub ships (VAN-3211). A plan is a set of work a person filled by hand, in the order they gave. It has a name, an owner (a person or a team), a goal in one line, and its work. Any item may join, and an item is in one plan at a time. A plan with a start and an end is a sprint. A plan finishes by itself when all its work ships, and an end day that passes finishes nothing. A plan with a cadence ends on its end day, makes the next one as a draft, and hands it what is left, first, in its order. Running a plan opens one order that carries its work. Putting a plan away keeps its work in it, and one move brings it back. A draft takes work from anyone who writes its space; a running plan takes it only from its owner's own hand; a finished plan keeps its history. An epic is never in a plan, its work is. A space keeps one Plans list, made with its first plan.
 kind:
   prefix: PLAN
   name: Plan
@@ -16,18 +16,18 @@ views:
   - id: lifecycle
     kind: lifecycle
     title: How a plan moves
-    question: When does a plan run, and who closes it?
+    question: When does a plan run, and how does it end?
     direction: down
     states:
       - { id: draft, text: Draft, class: not-started, sprout: Draft it with Sprout, guide: 'guide#drafting-a-plan', description: "Being filled; nothing in it starts. A planner agent drafts its work from the goal as a proposal its owner accepts; it adds no work and starts nothing" }
       - { id: running, text: Running, class: in-progress, description: "Its owner said it runs; from here only its owner adds work to it" }
-      - { id: closed, text: Closed, class: done, description: "Its end came, or its owner closed it; its history stays" }
-      - { id: aside, text: Set aside, class: not-started, aside: true, description: 'On the shelf: its owner set the draft aside, with its work and order. It comes back a draft when its shelf label says, by its own owner, a day, or an item that ends. A running sprint stops first' }
+      - { id: closed, text: Finished, class: done, description: "All its work ended, or its cadence made the next one; its history stays" }
+      - { id: aside, text: Put away, class: not-started, aside: true, description: 'On the shelf: its owner put the plan away, with its work and order in it. It comes back a draft when its shelf label says, by its own owner, a day, or an item that ends. A running sprint stops first' }
     moves:
       - { from: draft, to: running, label: run, who: [owner, people] }
       - { from: running, to: draft, label: stop, who: [owner, people], needs: [note] }
-      - { from: running, to: closed, label: close, who: [owner, people] }
-      - { from: draft, to: closed, label: close, who: [owner, people] }
-      - { from: closed, to: draft, label: reopen, who: [owner, people], needs: [note] }
-      - { from: draft, to: aside, label: set aside, who: [owner, people], needs: [note] }
+      - { from: running, to: closed, label: finish, who: [owner, people] }
+      - { from: draft, to: closed, label: finish, who: [owner, people] }
+      - { from: closed, to: draft, label: bring back, who: [owner, people] }
+      - { from: draft, to: aside, label: put away, who: [owner, people] }
       - { from: aside, to: draft, label: bring back, who: [owner, people] }

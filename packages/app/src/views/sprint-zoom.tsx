@@ -11,7 +11,6 @@ import { useState, type ReactNode } from "react";
 import type { ViewOf } from "../../../hub/src/web/views.ts";
 import { useWrite } from "../lib/write.ts";
 import { WriteError } from "../kit/controls.tsx";
-import { Alert } from "../kit/alert.tsx";
 import { dock } from "../frame/dock-store.ts";
 import { GroupBar } from "./work-groups.tsx";
 import { SprintBoard, addFieldId } from "./sprint-board.tsx";
@@ -38,12 +37,13 @@ function Head({
   const s = m.sprint;
   const h = s.head;
   const r = s.review;
-  const warn = m.state === "draft" ? s.shippedAsDraft : undefined;
   const tag =
     m.state === "draft"
       ? "draft"
+      : m.state === "aside"
+        ? "put away"
       : m.state === "closed"
-        ? "closed"
+        ? "finished"
         : h.stopped
           ? "stopped, paused"
           : undefined;
@@ -51,7 +51,7 @@ function Head({
     m.space,
     m.dates,
     m.state === "running" ? h.day : undefined,
-    r ? `closed ${r.closed}${r.byHub ? " by the hub" : r.byYou ? " by you" : ""}` : undefined,
+    r ? `finished ${r.closed}${r.byHub ? " by the hub" : r.byYou ? " by you" : ""}` : undefined,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -65,10 +65,8 @@ function Head({
         `asked you ${r.asked} ${r.asked === 1 ? "question" : "questions"}`,
       ].join(" · ")
     : h.forecast.join(" · ");
-  const run = (): void =>
-    void w.run("POST", `/api/v1/items/${encodeURIComponent(m.key)}/move`, {
-      to: "running",
-    });
+  const move = (to: string): void => void w.run("POST", `/api/v1/items/${encodeURIComponent(m.key)}/move`, { to });
+  const run = (): void => move("running");
   const add = (): void => document.getElementById(addFieldId(m.key))?.focus();
   const acts: ReactNode[] = [];
   if (m.state === "draft") {
@@ -105,10 +103,10 @@ function Head({
           Draft it with Sprout
         </button>,
       );
-    if (m.moves.includes("close"))
+    if (m.moves.includes("away"))
       acts.push(
-        <button key="shelf" type="button" className="btn" onClick={() => sheet("shelf")}>
-          Shelf
+        <button key="away" type="button" className="btn" disabled={w.busy} onClick={() => move("aside")}>
+          Put it away
         </button>,
       );
   } else if (m.state === "running") {
@@ -154,8 +152,15 @@ function Head({
           Stop
         </button>,
       );
-  } else if (s.like) {
+  } else {
+    if (m.moves.includes("back"))
+      acts.push(
+        <button key="back" type="button" className="btn primary" disabled={w.busy} onClick={() => move("draft")}>
+          Bring it back
+        </button>,
+      );
     const like = s.like;
+    if (like)
     acts.push(
       <button
         key="like"
@@ -211,30 +216,6 @@ function Head({
       ) : (
         <GroupBar counts={h.counts} />
       )}
-      {warn ? (
-        <Alert
-          tone="warn"
-          act={
-            m.moves.includes("close") ? (
-              <button
-                type="button"
-                className="btn sm"
-                disabled={w.busy}
-                onClick={() =>
-                  void w.run("POST", `/api/v1/items/${encodeURIComponent(m.key)}/move`, { to: "closed" })
-                }
-              >
-                Close it
-              </button>
-            ) : undefined
-          }
-        >
-          <b>
-            {warn.shipped} of {warn.of} shipped
-          </b>{" "}
-          while a draft. {warn.left}
-        </Alert>
-      ) : null}
       {m.goal && m.state === "draft" ? (
         <div className="goal">Goal: {m.goal}</div>
       ) : null}
@@ -259,7 +240,7 @@ export function SprintZoom({
     <div className="sz">
       <Head m={m} sheet={ask} />
       {sheet}
-      {m.state === "draft" ? (
+      {m.state === "draft" || m.state === "aside" ? (
         <SprintBoard m={m} />
       ) : m.state === "running" ? (
         <SprintConsole m={m} />

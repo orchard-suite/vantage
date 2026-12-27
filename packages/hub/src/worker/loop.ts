@@ -66,7 +66,6 @@ import { readRun, runCause, runsNet } from '../catalog/runs.ts';
 import { shipsNet } from '../tracking/ship-waits.ts';
 import { runIndex } from '../indexing/feed.ts';
 import { continueHeld, reconcileIndex } from '../indexing/reconcile.ts';
-import { startingPlans } from '../tracking/space-plans.ts';
 import { backfillLists, listsFor } from '../tracking/projects.ts';
 import { rekeySpace } from '../tracking/rekey.ts';
 import { relayShipped } from '../tracking/register.ts';
@@ -177,7 +176,7 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
   const dayPass = async (ctx: AppContext, orgId: string, day: string): Promise<number> => {
     const found = await duePass(ctx, orgId, await lastDuePass(ctx.db, orgId, day), day);
     await fileAsks(ctx, orgId, day);
-    // A running plan whose end day passed closes (VAN-3211).
+    // A running plan with a cadence ends on its end day (VAN-3211).
     await endPlans(ctx, orgId, day);
     return found;
   };
@@ -255,7 +254,7 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
     if (job.kind === 'load-census') return runCensus(ctx);
     if (job.kind === 'bundle-notices') return runBundleNotices(ctx, job);
     // A new space keeps its lists, and starts with its Now and Next plans (VAN-3211).
-    if (job.kind === 'space-lists') return listsFor(ctx, String(job.payload['workspace'])).then(async (made) => [...made, ...(await startingPlans(ctx, String(job.payload['workspace'])))]);
+    if (job.kind === 'space-lists') return listsFor(ctx, String(job.payload['workspace']));
     if (job.kind === 'rekey') return rekeySpace(ctx, String(job.payload['workspace']));
     if (job.kind === 'exception-end') return endException(ctx, job.org_id, Number(job.payload['number']), String(job.payload['ends']));
     return Promise.reject(new Error(`unknown job kind ${String(job.kind)}`));
