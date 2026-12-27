@@ -5,6 +5,7 @@
  * and lock. Every surface (REST, MCP, the admin console) calls these.
  */
 import { spaceGone } from './models/kind-counts.ts';
+import { openSpaceGone } from './models/open-leaves.ts';
 import { wantReaders } from './models/desk.ts';
 import type { AppContext } from './context.ts';
 import type { Principal } from './auth/principal.ts';
@@ -96,6 +97,7 @@ export async function dropTrackedWork(tx: Db, workspaceId: string): Promise<stri
   await wantReaders(tx, (await tx.query<{ key: string }>('select key from item_rows where workspace_id = $1', [workspaceId])).map((r) => r.key));
   await spaceGone(tx, workspaceId);
   await tx.query('delete from item_rows where workspace_id = $1', [workspaceId]);
+  await openSpaceGone(tx, workspaceId);
   await tx.query('delete from item_apps where workspace_id = $1', [workspaceId]);
   await tx.query('delete from item_kinds where workspace_id = $1', [workspaceId]);
   await tx.query('delete from style_editions where version_id in (select v.id from versions v join documents d on d.id = v.document_id where d.workspace_id = $1)', [workspaceId]);

@@ -158,9 +158,10 @@ better: every session pays for every test, on every landing.
   has one person load each surface and prints why it is slow (each
   request's trips and parts, the database's own time, the costliest
   statements, each budget it misses) in under a minute. Trace, change,
-  trace again until one person is inside every budget. Only then `bun
-  scripts/bench/speed.ts [--only <surfaces>]` loads them with 200 people
-  and answers with one number, the worst p99, and the `speed` climb
+  trace again: the budgets say what to cut next, and they guide, never
+  gate. `bun scripts/bench/speed.ts [--only <surfaces>]` loads them with
+  200 people and answers with one number, the worst p99, which decides
+  whether the fix is done against the bar, and the `speed` climb
   (`.climb/speed.json`, `SPEED_ONLY=<surfaces>`) scores every try with
   it. Speed is measured only on your own machine, never on a copy of a
   hub in use. The witness is the busiest hub's own load ledger (`bun

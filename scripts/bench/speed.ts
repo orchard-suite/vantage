@@ -14,8 +14,8 @@
  * each surface named a few times, and it prints why each is slow (each
  * request's trips and parts, the database's own time, the statements that
  * cost most, and each budget it misses) in about half a minute. Trace,
- * change, trace again; load 200 people only once one person is inside
- * every budget.
+ * change, trace again: the budgets say what to cut next, and the
+ * 200-person score against the bar says when the fix is done.
  *
  * `--browser` times each page a person opens whole, in Chromium, as one
  * person on the idle hub (browser.ts), until every panel holds its data,

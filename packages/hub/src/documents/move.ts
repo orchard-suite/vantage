@@ -19,6 +19,7 @@
  * old workspace's level or higher.
  */
 import { kindsMoved } from '../models/kind-counts.ts';
+import { openKindsMoved } from '../models/open-leaves.ts';
 import { spaceSeries } from '../tracking/codes.ts';
 import { intoSeries } from '../tracking/rekey.ts';
 import { wantReaders } from '../models/desk.ts';
@@ -113,6 +114,7 @@ export async function moveDocument(ctx: AppContext, actor: MoveActor, document: 
     }
     // The items move with no event, so the read models that hold them are told here (VAN-3123).
     await kindsMoved(tx, kinds.map((k) => k.id));
+    await openKindsMoved(tx, kinds.map((k) => k.id));
     await wantReaders(tx, items.map((i) => i.key));
     const details = { documentId: document.id, slug: document.slug, newSlug: slug, name: document.name, from: document.workspace_id, to: to.id, icons: named.length, items: items.length };
     if (!actor.quiet) await audit(tx, ctx.log, { orgId: actor.orgId, who: actor.who, what: 'document.move', surface: actor.surface, target: `workspace:${document.workspace_id}`, details });

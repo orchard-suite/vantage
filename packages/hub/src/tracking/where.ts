@@ -293,11 +293,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     const spaces = kept && within.spaces ? `$${params.length}::text[]` : undefined;
     add((n) => readinessIn(kept, '$1', `$${n}::text[]`, spaces), [...q.readiness]);
   }
-  if (q.involves) {
-    params.push([...q.involves.users], [...q.involves.teams]);
-    const [u, t] = [params.length - 1, params.length];
-    where.push(`((i.owner_kind = 'user' and i.owner_id = any($${u}::text[])) or (i.owner_kind = 'team' and i.owner_id = any($${t}::text[])) or i.holders ?| $${u}::text[] or i.asker_id = any($${u}::text[]))`);
-  }
+  if (q.involves) where.push(`i.id in (${namedIds(q.involves, params)})`);
   if (q.any?.length) where.push(await anyOf(ctx, p, q.any, reach, params, within));
   // A clause that does not hold, null included: a missing label is not the label.
   for (const n of q.not ?? []) {
@@ -315,12 +311,45 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
 
 /** One of these filters holds. */
 async function anyOf(ctx: AppContext, p: Principal, any: readonly FindQuery[], reach: Reach, params: unknown[], within: Within): Promise<string> {
+  // Each branch that names a person or keys is a few items found by index: their union is read, never every item tested against each.
+  if (any.every(narrow)) {
+    const sets: string[] = [];
+    for (const n of any) sets.push(await idsOf(ctx, p, n, reach, params, within));
+    return `i.id in (${sets.join(' union ')})`;
+  }
   const subs: string[] = [];
   for (const n of any) {
     const sub = await conditions(ctx, p, n, reach, params, within);
     subs.push(sub.length ? `coalesce((${sub.join(' and ')}), false)` : 'true');
   }
   return `(${subs.join(' or ')})`;
+}
+
+/** The ids of the items a narrow query holds; the query that reads them joins the items, so a branch read from its own index needs no second read of them. */
+async function idsOf(ctx: AppContext, p: Principal, q: FindQuery, reach: Reach, params: unknown[], within: Within): Promise<string> {
+  const only = Object.keys(q).filter((k) => q[k as keyof FindQuery] !== undefined);
+  if (only.length === 1 && q.involves) return namedIds(q.involves, params);
+  if (only.length === 1 && q.keys) {
+    params.push([...q.keys]);
+    return `select x.item_id from item_keys x where x.org_id = $1 and x.key = any($${params.length}::text[])`;
+  }
+  return `select i.id from items i where i.org_id = $1 and ${(await conditions(ctx, p, q, reach, params, within)).join(' and ')}`;
+}
+
+/** The items that name these people or teams as owner, holder, or asker: kept by person beside each item (namedBy), so a read finds them by index, never by testing every item. */
+function namedIds(who: NonNullable<FindQuery['involves']>, params: unknown[]): string {
+  params.push([...who.users], [...who.teams]);
+  const [u, t] = [params.length - 1, params.length];
+  return `select n.item_id from item_named n where n.why in ('owner', 'holder', 'asker') and ((n.subject_kind = 'user' and n.subject_id = any($${u}::text[])) or (n.subject_kind = 'team' and n.subject_id = any($${t}::text[])))`;
+}
+
+/** The clauses that each find a few items by who they name or by key. */
+const NARROW: ReadonlySet<string> = new Set(['involves', 'working', 'resuming', 'keys', 'ids']);
+
+/** Whether a query only names a person or keys, so the items it holds are few and found by index. */
+function narrow(q: FindQuery): boolean {
+  const set = Object.entries(q).filter(([, v]) => v !== undefined);
+  return set.length > 0 && set.every(([k]) => NARROW.has(k));
 }
 
 /** Whether a query names where it reads: a space, a scope, a kind, or items by key or place in a tree. */

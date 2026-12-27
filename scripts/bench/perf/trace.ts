@@ -7,8 +7,8 @@
  * most, and each of the surface's three budgets it misses
  * (surface-budgets.ts), and how much of a caller's wait is the wire and how
  * much is left to tune (floor.ts). It is the inner loop of a speed fix (VAN-0020):
- * trace, change, trace again; the 200-person run only once one person is
- * inside every budget.
+ * trace, change, trace again. The budgets say what to cut next; the
+ * 200-person score against the bar says when the fix is done.
  */
 import type { BenchHub } from '../hub-process.ts';
 import { connectPostgres } from '../../../packages/hub/src/db/postgres.ts';
