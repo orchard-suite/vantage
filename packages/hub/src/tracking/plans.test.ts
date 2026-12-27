@@ -197,6 +197,12 @@ describe('a plan', () => {
     await put(ctx, w.p, { item: w.plan, labels: { checked: null } }, 'r5');
     await runAction(ctx, w.p, { item: (await answer('r6', [w.one, w.two, w.three], all)).key, accept: true });
     expect([await w.inPlan(w.plan), await checked()]).toEqual([[w.four, w.three, w.one], dayOf()]);
+    // A piece of work the refresh splits stays in the plan, where the order put the work it came from.
+    const five = (await put(ctx, w.p, { kind: 'BW', title: 'Weigh the goods', owner: 'me', labels: { type: 'story' }, plan: w.plan }, 'r8')).key;
+    const split = `  - { id: s, do: split, item: ${five}, into: [{ title: Weigh the fruit }, { title: Weigh the tins }] }\n  - { id: o, do: arrange, plan: ${w.plan}, items: [${w.three}, ${five}, ${w.one}, ${w.four}] }`;
+    const cut = await runAction(ctx, w.p, { item: (await answer('r7', [w.one, w.three, w.four, five], split)).key, accept: true });
+    const pieces = cut.line.match(/and made (\S+), ([A-Z]+-\d+)/)!.slice(1);
+    expect((await w.inPlan(w.plan)).filter((k) => k !== five)).toEqual([w.three, ...pieces, w.one, w.four]);
   });
 
   test('work that joins a plan waits on the open item that adds its box or its feature, and says why; a wait a person took away stays away, and the hub orders a draft around a place a person gave', async () => {

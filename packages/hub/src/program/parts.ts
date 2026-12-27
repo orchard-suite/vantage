@@ -54,9 +54,12 @@ const named = (t: string | null): string => (t === null ? 'an item' : t.startsWi
 
 export const WAITS: PartSpec<ItemLine> = {
   part: 'waits',
-  cond: () => `${OPEN} and exists (select 1 from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT})`,
+  // The waits are read once for every candidate: what a waiting decision holds is worked out whole each time it is read, so a read of it for each item runs past any limit.
+  head: (items) => `with on_waits as materialized (select l.item_id, json_agg(json_build_object('on', ${WAIT_NAME}, 'unreadable', l.target like 'ticket:%' and ${TICKET_UNREADABLE}) order by l.target) as on_
+     from ${WAIT_LINKS} l where l.item_id = any(array(select i.id from ${items} and ${OPEN})) and ${OPEN_WAIT} group by 1)`,
+  cond: () => `${OPEN} and i.id in (select item_id from on_waits)`,
   order: SINCE,
-  select: `${BASIC}, (select json_agg(json_build_object('on', ${WAIT_NAME}, 'unreadable', l.target like 'ticket:%' and ${TICKET_UNREADABLE}) order by l.target) from ${WAIT_LINKS} l where l.item_id = i.id and ${OPEN_WAIT}) as on_`,
+  select: `${BASIC}, (select o.on_ from on_waits o where o.item_id = i.id) as on_`,
   row: (x) => line(x, waitsText(((x['on_'] ?? []) as readonly WaitOn[]).map((o) => ({ key: named(o.on), unreadable: o.unreadable })))),
 };
 

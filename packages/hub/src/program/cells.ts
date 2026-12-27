@@ -31,7 +31,7 @@ import { FACTS_MODEL } from '../tracking/item-facts.ts';
 import { CLOSING_DAYS, FILED_DAYS, PULSE_DAYS } from '../tracking/item-parts.ts';
 import { LINES_UP } from '../tracking/kinds.ts';
 import { RISKS, REQUESTS, type RequestRow, type RiskRow } from '../tracking/risk.ts';
-import { cellRead, compareKeys, keySql, orderSql, ownLabel, pagesIn, scopeSetOf, type PartSpec, type ScopeSet, type SetPage, type SetRead } from '../tracking/scope-set.ts';
+import { cellRead, compareKeys, keySql, orderSql, ownLabel, pagesIn, scopeSetOf, specQuery, type PartSpec, type ScopeSet, type SetPage, type SetRead } from '../tracking/scope-set.ts';
 import { INSIGHTS, type InsightRow } from '../insights/insight.ts';
 import { LINEUP_KINDS, workLineups } from './lineups.ts';
 import { LEAD_DAYS } from '../web/room-words.ts';
@@ -93,7 +93,7 @@ async function cellsOf(db: Db, r: SetRead, today: string): Promise<Map<string, C
   const out = new Map<string, CellData>();
   const cell = (top: string): CellData => out.get(top) ?? (out.set(top, { pages: {} }), out.get(top)!);
   for (const [name, spec] of Object.entries(PAGES) as unknown as [PageName, PartSpec<unknown>][]) {
-    const pages = await pagesIn<Raw>(db, r, { part: spec.part, cond: spec.cond(today), order: orderSql(spec.order), select: spec.select, limit: CELL_ROWS, key: keySql(spec.order) });
+    const pages = await pagesIn<Raw>(db, r, { ...specQuery(r, spec, today), limit: CELL_ROWS, key: keySql(spec.order) });
     for (const [top, pg] of pages) if (pg.total > 0) cell(top).pages[name] = { rows: pg.rows, total: pg.total };
   }
   const road = `${r.items('roadmap')} and ${ROOT} = 'roadmap-item'`;

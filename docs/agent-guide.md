@@ -5029,7 +5029,9 @@ the item that replaced it.
     {"title": "Cache the sale prices"}], "note": "why"}}` makes 2 to 10
     items of its type under its parent. Each carries a `split` event that
     names SW-12 and the links of SW-12 it keeps (only links SW-12 holds;
-    link others after), and a came-from link to it. SW-12 is dropped.
+    link others after), and a came-from link to it. SW-12 is dropped. In a
+    plan, the pieces take its place there; a running plan takes them only
+    when its owner splits it by hand.
     Move its open parts first.
   - `{"item": "SW-15", "merge": {"into": "SW-12", "note": "why"}}` carries
     SW-15's notes and links over to SW-12 of the same type, links SW-15 to
@@ -8794,7 +8796,8 @@ Apply.
      says it best, with a note that names the cause. Two items that
      touch one file are not one item. Merge only where one change would
      finish both.
-   - One item holds two pieces that can ship apart: `split`.
+   - One item holds two pieces that can ship apart: `split`. The pieces
+     take its place in the plan, where your `arrange` puts it.
    - It stands: propose nothing for it.
 4. Look for what the plan lacks. A plan filled from a view, an epic, or a
    filter names it on its `from` label: read that again, and add what now
