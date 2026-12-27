@@ -9,7 +9,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { whoseTurn, type Started } from '../web/go-words.ts';
 import { atWork, GO_DEPTH, GO_OPEN, type Go } from './go.ts';
-import { people } from './item-turn.ts';
+import { labelOf, people } from '../shared/facts.ts';
 import { asks } from './questions.ts';
 import type { ItemState } from './state.ts';
 
@@ -19,6 +19,12 @@ interface Row {
   readonly questions: ItemState['questions'];
   /** A builder is at it now, by the rule the builders limit counts by. */
   readonly busy: boolean;
+}
+
+/** What each person who may have started work goes by, by id: their name, else their address. */
+export async function starterNames(ctx: AppContext, orgId: string): Promise<ReadonlyMap<string, string>> {
+  const { byId } = await people(ctx.dbRead, orgId);
+  return new Map([...byId].map(([id, u]) => [id, u.displayName?.trim() || labelOf(u)]));
 }
 
 /** Each of these items someone started, by key, as this reader is told of it. An item nobody started, or a closed one, has none. */
@@ -32,7 +38,7 @@ export async function startedOn(ctx: AppContext, p: Principal, keys: readonly st
     [p.orgId],
   );
   const kept = rows.filter((r) => asked.has(r.key));
-  const names = await people(ctx, kept.map((r) => (r.go.by === p.userId ? null : r.go.by)));
+  const names = await starterNames(ctx, p.orgId);
   return new Map(kept.map((r) => [r.key, startedBy(p, r, names)]));
 }
 

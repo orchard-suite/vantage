@@ -233,7 +233,7 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
     if (!lane && !ask.person) return [];
     // A challenge's key is a search, so its row opens the challenge.
     const href = r.keyHref.startsWith('/?') ? r.href : r.keyHref;
-    return [{ key: r.key, title: r.title, href, ...(lane ? { lane } : {}), ...(top ? { epic: top.i.key } : {}), state: 'you', ...(r.weight.frees ? { frees: r.weight.frees } : {}), ask: r.lane, rank, ...(r.at ? { moved: r.at.slice(0, 10) } : {}), off: true }];
+    return [{ key: r.key, title: r.title, href, ...(lane ? { lane } : {}), ...(top ? { epic: top.i.key } : {}), state: 'you', ...(r.weight.frees ? { frees: r.weight.frees } : {}), ask: r.lane, rank, ...(r.started ? { go: r.started } : {}), ...(r.at ? { moved: r.at.slice(0, 10) } : {}), off: true }];
   };
   const all = [...rows, ...asks.flatMap(offRow)];
   const epics: WorkEpic[] = [...tops.values()].map(({ i, lane }) => {

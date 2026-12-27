@@ -8,7 +8,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { goReach, type Unreached } from '../tracking/go-reach.ts';
 import { atWork, goesHolding, type Go, type GoMove } from '../tracking/go.ts';
-import { people } from '../tracking/read.ts';
+import { starterNames } from '../tracking/started.ts';
 import { itemUrl } from './work-page.ts';
 import { reachOf, visibleWhere, type Found } from '../tracking/access.ts';
 
@@ -64,7 +64,7 @@ export async function goLeadOf(ctx: AppContext, p: Principal, f: Found): Promise
   if (!row) return undefined;
   const go = row.go;
   const you = go.by === p.userId;
-  const name = you ? undefined : (await people(ctx, [go.by])).get(go.by);
+  const name = you ? undefined : (await starterNames(ctx, p.orgId)).get(go.by);
   const n = you || !name ? { who: you ? 'you' : 'the person who started it', whose: you ? 'your' : 'their' } : { who: name, whose: `${name}'s` };
   // A builder at it now is its move, whatever the check last kept.
   const move = row.busy ? 'run' : go.move;

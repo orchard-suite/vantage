@@ -16,6 +16,8 @@ import { READINESS_SQL } from '../tracking/item-facts.ts';
 import type { Readiness } from '../tracking/facts.ts';
 import type { KindRow } from '../tracking/kinds.ts';
 import { dayOf } from '../day.ts';
+import { startedOn } from '../tracking/started.ts';
+import { startedText } from './go-words.ts';
 import { itemHref } from './item-href.ts';
 import { leavesAside } from './orchestrate-filter.ts';
 import type { OrchestrateWork, WorkRow, WorkState } from './orchestrate-work-model.ts';
@@ -72,6 +74,7 @@ export async function countOf(ctx: AppContext, p: Principal, spaces: readonly st
 
 /** Rows for items the page draws nowhere else, in the order given. */
 async function apartRows(ctx: AppContext, p: Principal, f: Find, keys: readonly string[]): Promise<WorkRow[]> {
+  const gos = await startedOn(ctx, p, keys);
   const rows = await ctx.dbRead.query<{ key: string; title: string; short: string | null; state: string; class: string; labels: Record<string, unknown>; tags: string[]; ref: string | null; workspace: string; workspace_id: string; scope: string | null; kind_id: string; created_at: Date; updated_at: Date; ready: Readiness; plan: string | null; epic: string | null }>(
     `select i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels, i.tags, i.ref, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.kind_id, i.created_at, i.updated_at, ${READINESS_SQL} as ready,
             (select x.key from items x where x.id = i.plan_id) as plan, (select x.key from items x where x.id = i.parent_id) as epic
@@ -90,7 +93,7 @@ async function apartRows(ctx: AppContext, p: Principal, f: Find, keys: readonly 
     const says = closed ? (kind?.definition.states.find((s) => s.id === r.state)?.text ?? r.state) : undefined;
     return [{
       key, title: r.title, ...(r.short ? { short: r.short } : {}), href: itemHref(r.workspace, key), ...(lane ? { lane } : {}), ...(kind ? { kind: kind.address } : {}), ...(r.epic ? { epic: r.epic } : {}),
-      state: f.tops.has(key) && r.class === 'in-progress' ? 'building' : STATE[r.ready], ready: r.ready, ...(says ? { says } : {}),
+      state: f.tops.has(key) && r.class === 'in-progress' ? 'building' : STATE[r.ready], ready: r.ready, ...(says ? { says } : {}), ...(gos.has(key) ? { go: startedText(gos.get(key)!) } : {}),
       ...(type ? { type } : {}), ...(priority ? { priority } : {}), ...(size ? { size } : {}), ...(r.tags.length ? { tags: r.tags } : {}), ...(r.ref ? { ref: r.ref } : {}), ...(r.plan ? { plan: r.plan } : {}),
       created: dayOf(new Date(r.created_at)), moved: dayOf(new Date(r.updated_at)), ...(f.tops.has(key) ? { epicItself: true as const } : {}), ...(closed ? { closed: true as const } : {}),
     }];

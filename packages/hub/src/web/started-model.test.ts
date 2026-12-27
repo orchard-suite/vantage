@@ -13,6 +13,7 @@ import { readDesk } from '../desk/read.ts';
 import { rowFacts } from '../tracking/row-facts.ts';
 import { startedOn } from '../tracking/started.ts';
 import { startedText } from './go-words.ts';
+import { foundBy } from './orchestrate-found.ts';
 import { atWorkNow } from './orchestrate-plans.ts';
 import { startedOf, startedView } from './started-model.ts';
 
@@ -60,7 +61,11 @@ test("a list never tells one reader that another person's move is theirs: each s
   const lines = async (who: typeof p) => new Map([...(await startedOn(ctx, who, [one, two, three]))].map(([k, s]) => [k, startedText(s)]));
   const mine = await lines(p);
   expect(mine).toEqual(new Map([[one, 'Started by you, waits on your machine'], [two, 'Started by you, waits on you']]));
+  // Another person is named as they go by, never by their address.
+  await ctx.db.query("update users set display_name = 'Ada Example' where id = $1", [p.userId]);
+  await settleModels(ctx);
   const name = (await startedOn(ctx, bob, [one])).get(one)!.by;
+  expect(name).toBe('Ada Example');
   expect(await lines(bob)).toEqual(new Map([[one, `Started by ${name}, waits on ${name}'s machine`], [two, `Started by ${name}, waits on an answer`]]));
   // The List, the Inbox, and Orchestrate's At work now read the same fact.
   expect((await rowFacts(ctx, p, [one, three])).get(one)?.started?.by).toBe('you');
@@ -69,6 +74,9 @@ test("a list never tells one reader that another person's move is theirs: each s
   const [loose, ...rest] = await atWorkNow(ctx, bob, [], [here]);
   expect(rest).toEqual([]);
   expect(loose!.rows.map((r) => [r.key, r.by, r.says, r.waits]).sort()).toEqual([[one, name, `waits on ${name}'s machine`, true], [two, name, 'waits on an answer', true]]);
+  // A row a filter reads apart, such as an epic, says it too.
+  const found = await foundBy(ctx, bob, { spaces: [here], query: 'state:open', drawn: new Set(), tops: new Set(), kinds: new Map(), laneOf: () => undefined, today: '2026-01-02' });
+  expect(found.extra?.find((r) => r.key === one)?.go).toBe(`Started by ${name}, waits on ${name}'s machine`);
   // A builder at it now is the move, before the check's next pass writes so.
   const agent = await createAgent(ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
   await claim(ctx, { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' }, one, undefined, 'c1');
