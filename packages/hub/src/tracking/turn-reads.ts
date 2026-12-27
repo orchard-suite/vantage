@@ -9,6 +9,8 @@
  * owns ten. Both answer through the same seam, so they never disagree.
  */
 import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { neighboursOf } from './neighbours.ts';
 import { maybe } from '../db/db.ts';
 import { runsWaitedOn, type KeptRun } from '../catalog/runs.ts';
 import { recordsWaitedOn, type WaitedRecord } from './record-waits.ts';
@@ -53,12 +55,19 @@ const NEWEST = { claim: "type = 'claimed'", move: "type = 'changed' and data -> 
 
 const itemWaits = (item: ItemState): string[] => item.links.filter((l) => l.rel === 'waits-on' && !l.target.includes(':')).map((l) => l.target);
 
-/** One item's reads, each its own query. */
-export function oneByOne(ctx: AppContext): TurnReads {
+/** One item's reads, each its own query; with the reader, what it waits on comes from the items around it, read once for its card (neighbours.ts). */
+export function oneByOne(ctx: AppContext, reader?: Principal): TurnReads {
   return {
     async waitingOn(item) {
       const ids = itemWaits(item);
       if (!ids.length) return [];
+      if (reader) {
+        const out = (await neighboursOf(ctx, reader, item)).out;
+        return ids.flatMap((id) => {
+          const n = out.get(id);
+          return n && !n.discarded && n.class !== 'done' && n.class !== 'parked' ? [n.key] : [];
+        }).sort();
+      }
       return (await ctx.dbRead.query<{ key: string }>("select key from items where id = any($1::text[]) and class not in ('done', 'parked') order by key", [ids])).map((r) => r.key);
     },
     runsWaitedOn: (item) => runsWaitedOn(ctx.dbRead, item.orgId, item.links),

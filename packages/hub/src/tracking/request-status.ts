@@ -6,7 +6,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { reachOf, visibleWhere } from './access.ts';
+import { neighboursOf, shown } from './neighbours.ts';
 import { people } from './item-turn.ts';
 import type { KindDef } from './kinds.ts';
 import { waitsOnWork } from './request-work.ts';
@@ -27,16 +27,16 @@ export async function requestStage(ctx: AppContext, p: Principal, def: KindDef, 
  * first. A request the reader may not see names nobody, and a request
  * withdrawn or declined no longer asks.
  */
-export async function askedFor(ctx: AppContext, p: Principal, item: Pick<ItemState, 'id' | 'links'>): Promise<string[]> {
-  const from = item.links.filter((l) => l.rel === 'came-from').map((l) => l.target);
-  const vis = visibleWhere(await reachOf(ctx, p), 4);
-  const rows = await ctx.dbRead.query<{ asker: string }>(
-    `select i.asker_id as asker from items i join item_kinds k on k.id = i.kind_id
-      where i.org_id = $1 and k.root = 'request' and i.asker_id is not null and i.class <> 'parked'
-        and (i.id = any($3::text[]) or exists (select 1 from item_links l where l.item_id = i.id and l.rel = 'proof' and l.target = $2)) and ${vis.sql}
-      group by i.asker_id order by min(i.created_at)`,
-    [p.orgId, item.id, from, ...vis.params],
-  );
-  const names = await people(ctx, rows.map((r) => r.asker));
-  return rows.map((r) => names.get(r.asker) ?? 'a person');
+export async function askedFor(ctx: AppContext, p: Principal, item: ItemState): Promise<string[]> {
+  const from = new Set(item.links.filter((l) => l.rel === 'came-from').map((l) => l.target));
+  const near = await neighboursOf(ctx, p, item);
+  const asking = new Map<string, Date>();
+  for (const n of [...[...near.out.values()].filter((o) => from.has(o.id)), ...near.into.filter((i) => i.rel === 'proof')]) {
+    if (!shown(n) || n.root !== 'request' || !n.asker_id || n.class === 'parked') continue;
+    const first = asking.get(n.asker_id);
+    if (!first || n.created_at < first) asking.set(n.asker_id, n.created_at);
+  }
+  const askers = [...asking].sort((a, b) => a[1].getTime() - b[1].getTime()).map(([id]) => id);
+  const names = await people(ctx, askers);
+  return askers.map((id) => names.get(id) ?? 'a person');
 }

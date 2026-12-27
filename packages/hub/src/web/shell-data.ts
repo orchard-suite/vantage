@@ -188,7 +188,7 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
   // The spaces estate reach opens beyond the reader's own (VAN-3203) draw in the panel too, so their lines and scopes come along; nothing of the reader's own reads them.
   const listed = [...workspaces, ...beyond];
   const read = readPrefs(ctx.dbRead, p.userId);
-  const [scopes, prefs, kinds, registries, starred, badges, facts, empty, defs, recent] = await Promise.all([
+  const [scopes, prefs, kinds, registries, starred, badges, facts, empty, defs, recent, jobs, written] = await Promise.all([
     readerScopes(ctx, p.orgId, listed),
     read,
     kindsIn(ctx.dbRead, p.orgId, listed.map((w) => w.id)),
@@ -199,13 +199,17 @@ export async function shellNav(ctx: AppContext, p: Principal, desk?: DeskCount):
     emptyFor(ctx.dbRead, p.orgId),
     listed.some(spaceArea) ? areaDefinitions(ctx.dbRead, p.orgId) : [],
     recentThings(ctx, p.userId, workspaces),
+    jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id)),
+    writtenToday(ctx, workspaces.filter(keepsJournal)),
   ]);
-  const held = await heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id));
-  const starters = await startersFor(ctx.dbRead, workspaces.filter((w) => w.role === 'author'));
   const authored = new Set(workspaces.filter((w) => w.role === 'author').map((w) => w.id));
-  const starts = await startersOf(ctx.dbRead, p.orgId, kinds.filter((k) => authored.has(k.workspace_id)));
+  const [held, starters, starts, counts] = await Promise.all([
+    heldIn(ctx, p, workspaces.filter((w) => w.mirror_live).map((w) => w.id)),
+    startersFor(ctx.dbRead, workspaces.filter((w) => w.role === 'author')),
+    startersOf(ctx.dbRead, p.orgId, kinds.filter((k) => authored.has(k.workspace_id))),
+    spaceCounts(ctx, p, kinds, registries.map((r) => r.id)),
+  ]);
   const startNames = await agentLabels(ctx.dbRead, [...starts.values()]);
-  const [counts, jobs, written] = await Promise.all([spaceCounts(ctx, p, kinds, registries.map((r) => r.id)), jobCounts(ctx.dbRead, p.orgId, p.userId, workspaces.map((w) => w.id)), writtenToday(ctx, workspaces.filter(keepsJournal))]);
   const ids = new Set(scopes.map((s) => s.id));
   const slugOf = new Map(listed.map((w) => [w.id, w.slug]));
   const spaces = Object.fromEntries(

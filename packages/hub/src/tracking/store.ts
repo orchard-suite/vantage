@@ -6,7 +6,6 @@
  * the state, its links, and who it names, with the event's copy for the estate's
  * broker. Nothing else writes these tables.
  */
-import type { Failed } from './failed-shape.ts';
 import { wrote, wroteAt } from '../load/work.ts';
 import { queueRoutines } from './routine.ts';
 import { queueJobPass } from '../jobs/fire.ts';
@@ -17,16 +16,13 @@ import { queueReleasedPass } from '../jobs/released-queue.ts';
 import { queueShowcasePass } from '../jobs/showcase-queue.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { byId } from '../load/loader.ts';
 import { HttpError } from '../http.ts';
 import type { Surface } from '../audit.ts';
-import { fold, parentOf, replay, type Discarded, type EventData, type ItemEvent, type ItemLink, type ItemState, type LabelValue, type LinkRel, type LiveRun, type Question, type Submitted } from './state.ts';
-import type { AnswerFor, Waiter } from './wake-shape.ts';
-import type { Grade } from './grade.ts';
-import type { Footing } from './footing.ts';
-import type { Tick } from './criteria.ts';
+import { fold, parentOf, replay, type EventData, type ItemEvent, type ItemState } from './state.ts';
 import { openLines, type OpenLines } from './open-lines.ts';
 import { ulid } from '../decisions/ulid.ts';
+import { stateById } from './state-read.ts';
+export { stateById, stateByKeyRead, stateRead, statesByIds } from './state-read.ts';
 import { toOutbox } from '../events/outbox.ts';
 import { openWrite, VersionConflict } from './feed.ts';
 import { itemOutboxEvent } from '../events/item-events.ts';
@@ -67,74 +63,6 @@ export interface Named {
   readonly why: string;
 }
 
-interface ItemRow {
-  readonly id: string;
-  readonly org_id: string;
-  readonly kind_id: string;
-  readonly workspace_id: string;
-  readonly series_id: string;
-  readonly number: number;
-  readonly key: string;
-  readonly ref: string | null;
-  readonly title: string;
-  readonly state: string;
-  readonly class: ItemState['class'];
-  readonly asker_id: string | null;
-  readonly asker_agent: string | null;
-  readonly submitted: Submitted | null;
-  readonly entered_from: string | null;
-  readonly holders: string[];
-  readonly labels: Record<string, LabelValue>;
-  readonly revision: string | null;
-  readonly body_id: string | null;
-  readonly claim_user: string | null;
-  readonly claim_until: Date | null;
-  readonly claim_agent: string | null;
-  readonly claim_run: string | null;
-  readonly resume_agent: string | null;
-  readonly resume_run: string | null;
-  readonly resume_until: Date | null;
-  readonly resume_woke: boolean;
-  readonly waiter: Waiter | null;
-  readonly answer: AnswerFor | null;
-  readonly failed: Failed | null;
-  readonly showcase: ItemState['showcase'];
-  readonly live: LiveRun | null;
-  readonly owner_kind: 'user' | 'team' | null;
-  readonly owner_id: string | null;
-  readonly delegated_agent: string | null;
-  readonly delegated_user: string | null;
-  readonly delegated_by: string | null;
-  readonly held_back: boolean;
-  readonly scope: string | null;
-  readonly worked_by: string[];
-  readonly worked_in: Record<string, string> | null;
-  readonly watchers: string[];
-  readonly runs: number;
-  readonly rank: string | null;
-  readonly plan_id: string | null;
-  readonly plan_rank: string | null;
-  readonly tags: string[] | null;
-  readonly position: string | number;
-  readonly events: number;
-  readonly notes: number;
-  readonly files: number;
-  readonly state_since: Date;
-  readonly began: Date | null;
-  /** The attested day, read as text so no time zone touches it. */
-  readonly attested_day: string | null;
-  readonly grade: Grade | null;
-  readonly discarded: Discarded | null;
-  readonly footing: Footing | null;
-  readonly ticks: readonly Tick[] | null;
-  readonly questions: readonly Question[] | null;
-  readonly created_at: Date;
-  readonly updated_at: Date;
-  readonly tracked_at: Date | null;
-  readonly active_at: Date;
-}
-
-const iso = (d: Date | string): string => (d instanceof Date ? d.toISOString() : new Date(d).toISOString());
 
 /**
  * The answer a write with this key already gave, when one did. A key is the
@@ -149,95 +77,8 @@ export async function answered(tx: Db, orgId: string, key: string | undefined, a
   return { answer: row.answer, itemId: row.item_id, key: row.item_key ?? '' };
 }
 
-type LinkRow = { item_id: string; rel: LinkRel; target: string; share: number | null };
-const linkOf = (l: LinkRow): ItemLink => ({ rel: l.rel, target: l.target, ...(l.share !== null ? { share: Number(l.share) } : {}) });
 
-export async function stateById(db: Db, id: string, lock = false): Promise<ItemState | undefined> {
-  const row = await maybe<ItemRow>(db, `select *, to_char(attested, 'YYYY-MM-DD') as attested_day from item_rows where id = $1${lock ? ' for update' : ''}`, [id]);
-  if (!row) return undefined;
-  const links = await db.query<LinkRow>('select item_id, rel, target, share from item_links where item_id = $1 order by ord', [id]);
-  return stateOf(row, links.map(linkOf));
-}
-
-/** One item's state, read with the request's other states in one pair of statements (VAN-3123). A read's state: a write reads its own inside its transaction. */
-export async function stateRead(db: Db, id: string): Promise<ItemState | undefined> {
-  return byId('item-state', id, ['item_rows', 'item_links'], async (ids) => new Map((await statesByIds(db, ids)).map((s) => [s.id, s])));
-}
-
-/** Many items' states in one read, each row with its links in their order, in the order of the ids asked; an id with no item is left out. */
-export async function statesByIds(db: Db, ids: readonly string[]): Promise<ItemState[]> {
-  if (!ids.length) return [];
-  const rows = await db.query<ItemRow & { item_links: LinkRow[] }>(
-    `select r.*, to_char(r.attested, 'YYYY-MM-DD') as attested_day,
-            coalesce((select json_agg(json_build_object('item_id', l.item_id, 'rel', l.rel, 'target', l.target, 'share', l.share) order by l.ord) from item_links l where l.item_id = r.id), '[]'::json) as item_links
-       from item_rows r where r.id = any($1::text[])`,
-    [[...ids]],
-  );
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  return ids.flatMap((id) => {
-    const row = byId.get(id);
-    return row ? [stateOf(row, row.item_links.map(linkOf))] : [];
-  });
-}
-
-function stateOf(row: ItemRow, links: ItemLink[]): ItemState {
-  return {
-    id: row.id,
-    orgId: row.org_id,
-    kindId: row.kind_id,
-    workspaceId: row.workspace_id,
-    series: row.series_id,
-    number: Number(row.number),
-    key: row.key,
-    ref: row.ref,
-    title: row.title,
-    state: row.state,
-    class: row.class,
-    askerId: row.asker_id,
-    askerAgent: row.asker_agent,
-    submitted: row.submitted,
-    enteredFrom: row.entered_from,
-    holders: row.holders,
-    labels: row.labels,
-    revision: row.revision,
-    bodyId: row.body_id,
-    claim: row.claim_user && row.claim_until ? { userId: row.claim_user, agentId: row.claim_agent, run: row.claim_run ?? `user:${row.claim_user}`, until: iso(row.claim_until) } : null,
-    resume: row.resume_agent && row.resume_run && row.resume_until ? { agentId: row.resume_agent, run: row.resume_run, until: iso(row.resume_until), ...(row.resume_woke ? { woke: true as const } : {}) } : null,
-    waiter: row.waiter,
-    answer: row.answer ?? null,
-    failed: row.failed ?? null,
-    showcase: row.showcase ?? null,
-    owner: row.owner_kind && row.owner_id ? { kind: row.owner_kind, id: row.owner_id } : null,
-    delegate: row.delegated_by ? { agentId: row.delegated_agent, userId: row.delegated_user, by: row.delegated_by } : null,
-    heldBack: row.held_back,
-    live: row.live ?? null,
-    scope: row.scope,
-    workedBy: row.worked_by ?? [],
-    workedIn: row.worked_in ?? {},
-    watchers: row.watchers ?? [],
-    runs: Number(row.runs),
-    rank: row.rank,
-    plan: row.plan_id ? { id: row.plan_id, rank: row.plan_rank ?? '' } : null,
-    tags: row.tags ?? [],
-    links,
-    position: Number(row.position),
-    events: Number(row.events),
-    notes: Number(row.notes),
-    files: Number(row.files),
-    stateSince: iso(row.state_since),
-    began: row.began ? iso(row.began) : null,
-    attested: row.attested_day,
-    grade: row.grade,
-    discarded: row.discarded ?? null,
-    footing: row.footing ?? null,
-    ticks: row.ticks ?? [],
-    questions: row.questions ?? [],
-    createdAt: iso(row.created_at),
-    updatedAt: iso(row.updated_at),
-    trackedAt: row.tracked_at ? iso(row.tracked_at) : null,
-    activeAt: iso(row.active_at),
-  };
-}
+const iso = (d: Date | string): string => (d instanceof Date ? d.toISOString() : new Date(d).toISOString());
 
 export interface AppendInput {
   readonly orgId: string;

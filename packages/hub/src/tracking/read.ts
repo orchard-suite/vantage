@@ -6,14 +6,14 @@
  */
 import type { Mover } from './mover.ts';
 import { EDITED, NOTE_EVENT, RESTATED, UNRETRACTED, withNote } from './note-sql.ts';
-import { accessibleWorkspaces, readerOf } from '../authz.ts';
-import { movedUnder, staleCard, type StaleCard } from './footing-read.ts';
+import { readerOf } from '../authz.ts';
+import { staleOfItem, type StaleCard } from './footing-read.ts';
 import { TIME_SEEN, timeSeenBy } from './time-seen.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { badRequest } from '../http.ts';
-import { kindIsNamed, kindNamed, kindNames, kindsIn, onPeopleWork, rootOf, stateOf, type KindRow } from './kinds.ts';
+import { kindIsNamed, kindNamed, kindNames, kindsIn, onPeopleWork, stateOf, type KindRow } from './kinds.ts';
 import { membersOf, moveText, openMoves } from './gate.ts';
 import { findItem, reachOf, visibleWhere, type Found, type Reach } from './access.ts';
 import { linkText } from './links.ts';
@@ -30,7 +30,7 @@ import { itemWhere, type FindQuery } from './where.ts';
 import { countsOf, type Count } from './counts.ts';
 
 export type { FindQuery } from './where.ts';
-import { dueOf, dueWhere, type Due, type DueFilter } from './due.ts';
+import { dueOf, type Due } from './due.ts';
 import { DELEGATIONS } from './standing.ts';
 import { isProposal, proposalView, type ProposalView } from './proposal.ts';
 import { exposureOf, exposureText, isRequest, isRisk } from './risk.ts';
@@ -55,6 +55,7 @@ import { orderOf } from './list-order.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
 import { eventWhat } from './event-text.ts';
 import { actingText, askText, bodyOf, itemTurn, moverLine, people, type Talking, type Working } from './item-turn.ts';
+import { oneByOne } from './turn-reads.ts';
 export { actingText, bodyOf, people, type Working } from './item-turn.ts';
 import { suggestedOf } from './suggest.ts';
 import { alignedLine, alignmentOn, type Alignment } from './align.ts';
@@ -210,36 +211,48 @@ async function resumeOf(ctx: AppContext, item: ItemState): Promise<{ resume: { a
   return { resume: { agent: (await agentLabels(ctx.dbRead, [r.agentId])).get(r.agentId) ?? 'its agent', until: r.until } };
 }
 
-/** What moved under a stale item, as its card says it. */
-async function staleOf(ctx: AppContext, p: Principal, item: ItemState): Promise<{ stale?: StaleCard }> {
-  if (!item.footing) return {};
-  const m = await movedUnder(ctx, item, new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id)));
-  return m.moved.length || m.hidden ? { stale: staleCard(m) } : {};
-}
-
 /** One item's card; `parts` caps the parts it lists, a page by default, and `known` carries what its caller already read of the item, so it is read once. */
 export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: number = PART_PAGE, known?: { readonly alignment: Alignment | undefined }): Promise<Card> {
   const { item, kind } = f;
   const def = kind.definition;
-  const who = await people(ctx, item.watchers);
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
-  const members = await membersOf(ctx.db, item.orgId, def);
-  const { span, partDays } = await daysUnder(ctx.db, item.id);
-  const delegated = await delegationText(ctx.db, item);
-  const scope = item.scope ?? (await workspaceById(ctx.db, item.workspaceId))?.scope ?? null;
-  const forecast = await cardForecast(ctx, p, item, def);
-  const unreadable = await unreadableLines(ctx.db, item);
-  const related = await relatedOf(ctx, p, f, parts);
-  const source = await mirroredSource(ctx.db, item);
-  const { turn, parts: said } = await itemTurn(ctx, item, def);
+  // Every read the card makes is asked at once, so the loader sends what it can together (VAN-3123 point 6).
+  const [who, members, { span, partDays }, delegated, scope, forecast, unreadable, related, source, { turn, parts: said }, plan, inPlan, showcased, stage, askedBy, sited, askerStands, parent, proof, release, awaitsProof, stale, suggested, alignment, resume, money] = await Promise.all([
+    people(ctx, item.watchers),
+    membersOf(ctx.db, item.orgId, def),
+    daysUnder(ctx.db, item.id),
+    delegationText(ctx.db, item),
+    item.scope ?? workspaceById(ctx.db, item.workspaceId).then((w) => w?.scope ?? null),
+    cardForecast(ctx, p, item, def),
+    unreadableLines(ctx.db, item),
+    relatedOf(ctx, p, f, parts),
+    mirroredSource(ctx.db, item),
+    itemTurn(ctx, item, def, oneByOne(ctx, p)),
+    planOfItem(ctx, def, item),
+    planPlace(ctx, p, item),
+    item.class === 'done' || item.showcase ? showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined,
+    requestStage(ctx, p, def, item),
+    isWork(def) ? askedFor(ctx, p, item) : [],
+    sitedOf(ctx, p, item.labels),
+    isRequest(def) && item.askerId ? askerStanding(ctx.db, item.workspaceId, item.askerId) : undefined,
+    parentId ? linkText(ctx, 'part-of', parentId) : null,
+    isWorked(def) && !isInsight(def) ? proofLine(ctx.db, item, isRequest(def)) : undefined,
+    item.class === 'done' ? releaseField(ctx.db, item.id, isRequest(def)) : {},
+    item.grade && item.grade !== 'proven' ? hasFact(ctx.db, item.id, 'unproven') : false,
+    staleOfItem(ctx, p, item),
+    suggestedOf(ctx.dbRead, item),
+    known ? known.alignment : alignmentOn(ctx.dbRead, item),
+    resumeOf(ctx, item),
+    moneyOf(ctx, p, item, def),
+  ]);
   const { owner, asker, holders, claim, criteria, talking } = said;
-  const plan = await planOfItem(ctx, def, item);
-  const inPlan = await planPlace(ctx, p, item);
-  const showcased = item.class === 'done' || item.showcase ? await showcaseLine(ctx.db, ctx.config.PUBLIC_URL, item) : undefined;
-  const stage = await requestStage(ctx, p, def, item);
-  const askedBy = isWork(def) ? await askedFor(ctx, p, item) : [];
-  const sited = await sitedOf(ctx, p, item.labels);
   const masked = source ? Number((await maybe<{ n: string | null }>(ctx.db, "select sum((data ->> 'count')::int) as n from item_events where item_id = $1 and type = 'masked'", [item.id]))?.n ?? 0) : 0;
+  const [mover, milestone, goal, proposal] = await Promise.all([
+    turn ? moverLine(ctx, turn.mover) : undefined,
+    isMilestone(def) ? rollupOf(ctx.db, item, forecast.range) : undefined,
+    isGoal(def) ? goalOf(ctx, p, item) : undefined,
+    isProposal(def) ? bodyOf(ctx, item).then((body) => proposalView(ctx, p, item, body)) : undefined,
+  ]);
   return {
     key: item.key,
     kind: kind.address,
@@ -255,7 +268,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     filed: dayOf(item.createdAt),
     asker,
     ...(onPeopleWork(def) ? { trackerWords: true as const } : {}),
-    ...(isRequest(def) && item.askerId ? { askerStands: await askerStanding(ctx.db, item.workspaceId, item.askerId) } : {}),
+    ...(askerStands ? { askerStands } : {}),
     owner,
     scope,
     ...(delegated ? { delegated } : {}),
@@ -268,41 +281,41 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     ...(source ? { source } : {}),
     ...(mirrorFields(source) ? { mirrored: mirrorFields(source)! } : {}),
     revision: item.revision,
-    parent: parentId ? await linkText(ctx, 'part-of', parentId) : null,
+    parent,
     counts: { notes: item.notes, files: item.files, links: item.links.length, events: item.events },
     ...(masked ? { masked } : {}),
     moves: openMoves(def, item, f.caller, members).map(moveText),
     version: item.position,
     hasBody: !def.owner,
-    ...(isWorked(def) && !isInsight(def) ? { proof: `${await proofLine(ctx.db, item, isRequest(def))}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
+    ...(proof !== undefined ? { proof: `${proof}${item.attested ? `; ${attestedText(item.attested)}` : ''}` } : {}),
     ...(item.attested ? { attested: item.attested } : {}),
     ...(item.grade ? { grade: item.grade } : {}),
-    ...(item.class === 'done' ? await releaseField(ctx.db, item.id, isRequest(def)) : {}),
-    ...(item.grade && item.grade !== 'proven' && (await hasFact(ctx.db, item.id, 'unproven')) ? { awaitsProof: true } : {}),
+    ...release,
+    ...(awaitsProof ? { awaitsProof: true } : {}),
     ...(showcased ? { showcase: showcased } : {}),
     ...criteria,
     ...(plan ? { plan } : {}),
     ...(inPlan ? { inPlan } : {}),
-    ...(await staleOf(ctx, p, item)),
+    ...stale,
     ...(item.failed ? { failed: item.failed } : {}),
     ...claim, ...talking,
-    ...(turn ? { turn: turn.text, mover: await moverLine(ctx, turn.mover), moving: turn.mover } : {}),
+    ...(turn ? { turn: turn.text, mover: mover!, moving: turn.mover } : {}),
     ...(item.class !== 'done' && item.questions.length ? { asks: item.questions.map(askText) } : {}),
-    ...(await suggestedOf(ctx.dbRead, item)),
-    ...alignedLine(item.key, known ? known.alignment : await alignmentOn(ctx.dbRead, item)),
-    ...(await resumeOf(ctx, item)),
+    ...suggested,
+    ...alignedLine(item.key, alignment),
+    ...resume,
     runs: item.runs,
     ...(span ? { span } : {}),
     ...(partDays ? { partDays } : {}),
-    ...(isMilestone(def) ? { milestone: await rollupOf(ctx.db, item, forecast.range) } : {}),
-    ...(isGoal(def) ? { goal: await goalOf(ctx, p, item) } : {}),
+    ...(milestone ? { milestone } : {}),
+    ...(goal ? { goal } : {}),
     ...(forecast.line ? { forecast: forecast.line } : {}),
     ...(forecast.outlook ? { outlook: forecast.outlook } : {}),
-    ...(await moneyOf(ctx, p, item, def).then((money) => (money ? { money } : {}))),
+    ...(money ? { money } : {}),
     ...(unreadable.length ? { unreadable } : {}),
     ...withDue(dueOf(item.labels, item.class, dayOf(), ctx.config.DUE_SOON_DAYS)),
     ...(isRisk(def) && exposureText(item.labels) ? { exposure: exposureText(item.labels)! } : {}),
-    ...(isProposal(def) ? { proposal: await proposalView(ctx, p, item, await bodyOf(ctx, item)) } : {}),
+    ...(proposal ? { proposal } : {}),
     related,
   };
 }
