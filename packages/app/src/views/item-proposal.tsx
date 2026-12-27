@@ -85,13 +85,12 @@ export function ProposalCards({ p, off, set }: { readonly p: P; readonly off: Re
             <Card key={c.id} c={c} tick={tick} on={!off.has(c.id)} set={(on) => set(c.id, on)} />
           ))}
         </div>
-      ) : (
-        p.view.changes.map((c) => (
-          <p key={c.id} className="ic-says">
-            {c.line}
-          </p>
-        ))
-      )}
+      ) : null}
+      {p.view.changes.filter((c) => !p.cards.length || !(p.cards.some((x) => x.id === c.id) || p.view.gone.some((g) => g.id === c.id))).map((c) => (
+        <p key={c.id} className="ic-says">
+          {c.line}
+        </p>
+      ))}
       {p.view.lenses.map((l) => (
         <div key={l.name} className="ip-lens">
           <h3>{l.name.charAt(0).toUpperCase() + l.name.slice(1)}</h3>

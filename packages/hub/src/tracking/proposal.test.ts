@@ -151,6 +151,10 @@ describe('proposals', () => {
     expect((await itemPart(t.ctx, ada.principal, 'ADA-6', 'diff'))!).toContain('c1  left out, it can no longer be made: ADA-4 is dropped');
     expect((await refusal(runAction(t.ctx, ada.principal, { item: 'ADA-6', accept: ['c1'] }))).message).toContain('change c1: ADA-4 is dropped');
     expect((await runAction(t.ctx, ada.principal, { item: 'ADA-6', accept: true })).line).toContain('accepted 1 of 2 changes (c2)');
+    // Work that closes after it was accepted is no change left out: its diff says what was asked.
+    const answered = (await itemPart(t.ctx, ada.principal, 'ADA-6', 'diff'))!;
+    expect(answered).toContain('c1  split ADA-4, as it was proposed; the plan moved on since: ADA-4 is dropped');
+    expect(answered).not.toContain('left out');
     expect((await settleAsks(t.ctx))['spent-proposals']).toBeUndefined();
   });
 

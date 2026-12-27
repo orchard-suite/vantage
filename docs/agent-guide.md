@@ -7643,7 +7643,9 @@ so an outline that finds no list is no reason to look elsewhere.
   reads now"), or declines it.
 - Each change is read by itself. One that can no longer be made (its item
   shipped, was dropped, or was discarded) is left out, with why, and the
-  owner accepts the rest. Closed work takes no `horizon`, `order`,
+  owner accepts the rest. Once it is answered, its diff says what such a
+  change asked, never that it was left out: its history says what was
+  accepted. Closed work takes no `horizon`, `order`,
   `plan`, new `waits-on`, or reshape.
 - When nothing in it is left to accept, the hub withdraws it, with a note
   that says why, and it leaves the Inbox: in the same write when every
