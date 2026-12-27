@@ -8,7 +8,7 @@ import { linkCommits } from '../tracking/commits.ts';
 import { criteriaOf } from '../tracking/criteria.ts';
 import { find, bodyOf } from '../tracking/read.ts';
 import { tick } from '../tracking/tick.ts';
-import { put } from '../tracking/write.ts';
+import { move, put } from '../tracking/write.ts';
 import { jobsWorld } from './fixture.ts';
 import { installJob, switchInstall } from './install-write.ts';
 import { handBack } from './hand-back.ts';
@@ -81,15 +81,17 @@ describe('the released trigger', () => {
     expect((await s.fires()).at(-1)!.cause.released.items).toEqual([{ key: 'PLAN-2', release: `${REPO}@v1.1.0`, orphan: true }]);
   });
 
-  test('once its run ends, a line it left open goes to a builder in an order of its own; an item held back from agents, one an order carries, and one it finished start nothing', async () => {
+  test('once its run ends, a line it left open goes to a builder in an order of its own; an item held back from agents, one an order carries, one its owner set aside, and one it finished start nothing', async () => {
     const s = await world();
     const owner = 'me';
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices answer from a cache', owner, body: TWO }, 'r1');
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices show in euros', owner, body: TWO }, 'r2');
     await put(s.t.ctx, s.p, { item: 'PLAN-2', delegate: false }, 'r2-held');
     await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices round to cents', owner, body: '## Done when\n\n- Prices round.\n' }, 'r3');
-    await s.ship('a', ['PLAN-1', 'PLAN-2', 'PLAN-3'], 'v1.0.0');
+    await put(s.t.ctx, s.p, { kind: 'PLAN', title: 'Prices show their tax', owner, body: TWO }, 'r4');
+    await s.ship('a', ['PLAN-1', 'PLAN-2', 'PLAN-3', 'PLAN-4'], 'v1.0.0');
     await releasedPass(s.t.ctx, s.p.orgId);
+    await move(s.t.ctx, s.p, 'PLAN-4', { to: 'aside', note: 'Not now.' }, 'm4');
     const run = (await s.fires())[0]!.run;
     const job = { ...asPerson(s.p), run, surface: 'mcp' as const, agent: { id: 'tidy-up', label: 'Tidy up' }, background: { kind: 'routine' as const, ref: s.install.id } };
     await tick(s.t.ctx, job, 'PLAN-1', { criterion: 1, commit: sha('a') }, 't1');
@@ -97,6 +99,10 @@ describe('the released trigger', () => {
     expect(await handBack(s.t.ctx, s.p.orgId, run)).toEqual(['PLAN-1']);
     // The order carries it now, so the same run's end starts it no second time.
     expect(await handBack(s.t.ctx, s.p.orgId, run)).toEqual([]);
+    // A new release of work set aside fires nothing: it is its owner's to bring back.
+    await s.ship('b', ['PLAN-4'], 'v1.1.0', '2026-11-04T09:00:00Z');
+    await releasedPass(s.t.ctx, s.p.orgId);
+    expect((await s.fires()).length).toBe(1);
   });
 
   test('an install that is off fires nothing, and only a space job takes the trigger', async () => {

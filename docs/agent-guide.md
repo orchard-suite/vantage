@@ -8170,8 +8170,9 @@ never fires a run (ORC-4007):
   ships and nobody closed it (`is: released`, VAN-3129), 30 seconds
   after the write that made it, once with every item it has not handed
   the install before. An item comes again only with a new release, or
-  when it becomes an orphan; the run's own ticks never fire it. Its
-  trigger names `items` (each `key`, `release`, and `orphan`) and `read`
+  when it becomes an orphan; the run's own ticks never fire it. Work its
+  owner set aside is never released: nothing hands it out until they
+  bring it back. Its trigger names `items` (each `key`, `release`, and `orphan`) and `read`
   (guide#the-close-shipped-job).
 - `{"on": "intake"}`, for a space job: each request filed on another
   hub for the space that no item here answers yet, as its `vantage-hub`
