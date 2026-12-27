@@ -2,20 +2,21 @@
  * The Inbox's model (VAN-5017, VAN-5024, VAN-5044): only what asks the
  * reader for something, by lane, heaviest first, beside the open row's
  * card; upkeep in batches apart from it; what the hub told them under
- * Updates; what they snoozed; and one line of what is ahead. A row says
- * what it is by its mark and one colored word, and why it sits where it
- * does. Pure, so the Inbox in the browser draws it.
+ * Updates; and what they snoozed. A row leads with what to do, and says
+ * what it is about under it. Work the reader holds is never here: it is in
+ * Orchestrate's List. Pure, so the Inbox in the browser draws it.
  */
-import type { Desk, DeskRow, Effort } from '../desk/queue.ts';
+import type { Desk, DeskRow, PlanFacts } from '../desk/queue.ts';
 import type { UpkeepBatch } from '../desk/upkeep.ts';
 import type { AdminAsk } from '../desk/admin-asks.ts';
 import type { FloorRun } from '../floor/read.ts';
 import { isAsk, type Lane } from '../desk/words.ts';
+import { calendarDay } from '../day.ts';
 import type { StageAt } from './desk-stage-model.ts';
 import { runStand, STAND_WORD } from '../jobs/run-state.ts';
 
-/** The Inbox's tabs (VAN-5044 point 2): the reader's move, what they wait on (ORC-4026 point 6), an admin's own (VAN-5048 point 5), upkeep, news, and what is snoozed. */
-export const INBOX_TABS = ['needs', 'waits', 'admin', 'upkeep', 'updates', 'snoozed'] as const;
+/** The Inbox's tabs (VAN-5044 point 2): the reader's move, upkeep, news, what is snoozed, and an admin's own (VAN-5048 point 5). */
+export const INBOX_TABS = ['needs', 'upkeep', 'updates', 'snoozed', 'admin'] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 
 /** How the Inbox shows, kept for each person (`inbox.view`): the list beside the card, the card alone, or the list alone. */
@@ -40,16 +41,8 @@ export function deskHref(tab: InboxTab, open?: string, o: { readonly lane?: Lane
 export function rowsOf(desk: Desk, tab: InboxTab, lane?: Lane): readonly DeskRow[] {
   if (tab === 'upkeep') return desk.rows.filter((r) => r.lane === 'check');
   if (tab === 'updates') return desk.mentioned;
-  if (tab === 'snoozed' || tab === 'admin' || tab === 'waits') return [];
-  return desk.rows.filter((r) => r.lane !== 'check' && (!lane || r.lane === lane));
-}
-
-/** One fact on the line of what is ahead: a number, what it counts, and where it opens; `over` when it reads as too much. */
-export interface AheadFact {
-  readonly n: string;
-  readonly text: string;
-  readonly href: string;
-  readonly over?: true;
+  if (tab === 'snoozed' || tab === 'admin') return [];
+  return desk.rows.filter((r) => isAsk(r.lane) && (!lane || r.lane === lane));
 }
 
 /**
@@ -73,7 +66,7 @@ export const FOLD_MIN = 3;
 
 /** Where a lane folds: after its last row that frees something or reaches a milestone, and never before FOLD_MIN. */
 export function foldAt(rows: readonly DeskRow[], lane: Lane): number {
-  if (lane !== 'check' && lane !== 'start') return rows.length;
+  if (lane !== 'check') return rows.length;
   let last = 0;
   rows.forEach((r, n) => {
     if (r.weight.frees || r.weight.milestone) last = n + 1;
@@ -82,10 +75,7 @@ export function foldAt(rows: readonly DeskRow[], lane: Lane): number {
 }
 
 /** What each lane's heading says of its order. */
-export const HINT: Record<Lane, string> = { approve: 'First, what holds up the most', answer: 'First, the answer that frees the most work', do: 'By what finishing frees', decide: 'By what waits on it', start: 'Nobody is on these yet: start one, or hand it to your agents', check: 'By what it frees' };
-
-/** How a row's effort reads: one press, a pick, or a decision to think through (VANW-6609). */
-export const EFFORT_WORD: Record<Effort['kind'], string> = { press: 'One press', pick: 'A pick', thought: 'Needs thought' };
+export const HINT: Record<Lane, string> = { approve: 'First, what holds up the most', answer: 'First, the answer that frees the most work', do: 'Only you can do these', decide: '', start: '', check: 'By what it frees' };
 
 export type Glyph = 'approve' | 'waiting' | 'stopped' | 'decide' | 'review' | 'freed' | 'noticed' | 'mention' | 'task';
 export type Tone = 'amber' | 'red' | 'vio' | 'blue' | 'green' | 'slate';
@@ -131,6 +121,35 @@ function kindLook(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone; rea
       return { glyph: 'noticed', tone: 'slate', word: 'Noticed' };
     case 'unasked':
       return { glyph: 'review', tone: 'green', word: 'Off your Inbox' };
+  }
+}
+
+const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/** A sprint's days and how much of it shipped, as one line. */
+function planLine(p: PlanFacts): string {
+  const days = p.start && p.end ? `${calendarDay(p.start)} to ${calendarDay(p.end)}` : p.end ? `to ${calendarDay(p.end)}` : '';
+  return [days, p.shipped ? `${p.shipped} of ${p.items} shipped` : plural(p.items, 'item')].filter(Boolean).join(', ');
+}
+
+/** A row in two lines: what to do, then what it is about. */
+export function leadOf(r: DeskRow): { readonly lead: string; readonly sub: string } {
+  const { word } = lookOf(r);
+  switch (r.form) {
+    case 'question': {
+      const lead = r.head ?? r.asks;
+      return lead ? { lead, sub: r.title } : { lead: r.title, sub: detailOf(r) };
+    }
+    case 'move':
+      return r.plan ? { lead: `Run ${r.title}?`, sub: planLine(r.plan) } : { lead: r.title, sub: `${word}, ${detailOf(r)}` };
+    case 'task':
+      return { lead: r.title, sub: 'mark it done when it is' };
+    case 'proposal': {
+      const space = r.space === 'Your space' ? 'your space' : (r.space ?? r.where);
+      return { lead: r.title, sub: r.effort?.detail ? `${r.effort.detail} to ${space}` : `a proposal for ${space}` };
+    }
+    default:
+      return { lead: r.title, sub: `${word}, ${detailOf(r)}` };
   }
 }
 
@@ -215,9 +234,9 @@ export interface DeskModel {
   readonly upkeep: readonly UpkeepBatch[];
   /** What waits on an admin, worst first, for an admin alone (VAN-5048 point 5). */
   readonly admin?: readonly AdminAsk[];
-  /** What is ahead, one quiet line above the list. */
-  readonly ahead: readonly AheadFact[];
-  /** The open row's id. */
+  /** The reader's open work, as Orchestrate's List counts it. */
+  readonly work: { readonly n: number; readonly href: string };
+  /** The open row's id, or the open stack's. */
   readonly open?: string;
   readonly stage: StageAt;
   readonly told: readonly Told[];

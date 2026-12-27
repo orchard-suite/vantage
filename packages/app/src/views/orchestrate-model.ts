@@ -5,7 +5,8 @@
  * number each stop of the loop shows. Pure, so every zoom and look reads
  * the same words from the same rule.
  */
-import type { OrchestrateZoom, Stop, ZoomLane } from '../../../hub/src/web/orchestrate-zoom.ts';
+import type { OrchestrateHead, OrchestrateZoom, Stop, ZoomLane } from '../../../hub/src/web/orchestrate-zoom.ts';
+import type { Lens, WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import type { ZoomSprint } from '../../../hub/src/tracking/zoom-read.ts';
 import type { ScheduleCard, ScheduleMove, ScheduleProgram } from '@vantage/layout';
 import { cardGroup, countOf, epicStand, minutesText, startingWords, sumOf, waitsOutside, yourKeys, type Counts, type EpicStand, type Group, type OpenGroup } from '@vantage/layout/groups';
@@ -164,43 +165,26 @@ export const Num = (n: number): string => SMALL[n] ?? String(n);
 /** The reader's own moves, as the Inbox counts them: a builder that looks stuck, or work that waits only for a start, is no ask of theirs. */
 export const asksOf = (moves: readonly ScheduleMove[]): ScheduleMove[] => moves.filter((x) => x.act !== 'nudge' && x.act !== 'start');
 
-const things = (n: number): string => `${Num(n)} thing${n === 1 ? '' : 's'} wait${n === 1 ? 's' : ''} on you.`;
+/** What waits on the reader, as the end of a sentence: "One thing waits on you." */
+const waitsOnYou = (n: number): string => (n ? `${n === 1 ? 'One thing waits' : `${n} things wait`} on you.` : 'Nothing waits on you.');
 
-/** The one sentence under the crumb: where this zoom stands, and what waits on the reader. */
+/** The one sentence under the crumb of the map and the List: who is at work, what is open in view, and what waits on the reader. */
+export function headline(m: Pick<OrchestrateHead, 'zoom' | 'work' | 'house'>, rows: readonly Pick<WorkRow, 'off' | 'state'>[]): string {
+  const open = rows.filter((r) => !r.off).length;
+  if (m.work.yours) {
+    const n = rows.length;
+    const you = m.work.asks;
+    return `${Num(n)} thing${n === 1 ? ' is' : 's are'} yours. ${you ? `${Num(you)} wait${you === 1 ? 's' : ''} on you.` : 'Nothing waits on you.'}`;
+  }
+  if (m.zoom !== 'all') return `${open} open. ${waitsOnYou(rows.filter((r) => r.state === 'you').length)}`;
+  const { at, of } = m.house;
+  const who = of === undefined ? `${at || 'No'} builder${at === 1 ? ' is' : 's are'} at work` : `${at} of ${of} builder${of === 1 ? '' : 's'} ${of === 1 ? 'is' : 'are'} at work`;
+  return `${who}. ${waitsOnYou(m.work.asks)}`;
+}
+
+/** The one sentence of a sprint and of one item, which the board says. */
 export function sentenceOf(b: Board): string {
   const m = b.m;
-  const moves = asksOf(m.schedule.moves);
-  if (m.zoom === 'all') {
-    const run = runningOf(b).length;
-    const building = b.epics.filter((e) => e.group === 'building').length;
-    const head = run ? `${Num(run)} sprint${run === 1 ? ' runs' : 's run'}` : building ? `${Num(building)} epic${building === 1 ? ' is' : 's are'} building` : 'Nothing is moving';
-    if (moves.length) return `${head}. ${things(moves.length)}`;
-    return m.lineup ? `${head}. Nothing waits on you.` : `${head}, and you have set no lineup.`;
-  }
-  if (m.zoom === 'program' && m.lane) {
-    const name = b.lanes.get(m.lane)?.name ?? m.lane;
-    if (plain(b, m.lane)) {
-      const c = laneCounts(b, m.lane);
-      const n = openIn(b, m.lane);
-      return `${name}: ${n} open item${n === 1 ? '' : 's'}, ${c.building ? `${c.building} moving` : 'none moving'}.${c.you ? ` ${Num(c.you)} wait${c.you === 1 ? 's' : ''} on you.` : ''}`;
-    }
-    const mine = epicsIn(b, m.lane);
-    const you = mine.filter((e) => e.group === 'you').length;
-    const run = runningOf(b, m.lane);
-    const walk = mine.find((e) => e.walkin);
-    const tail = you ? ` ${Num(you)} wait${you === 1 ? 's' : ''} on you.` : '';
-    if (run.length) return `${name}: the ${run[0]!.title} runs${walk ? `, and ${walk.stream.short ?? walk.stream.title} is building one item at a time` : ''}.${tail}`;
-    const moving = mine.filter((e) => e.group === 'building').length;
-    return `${name}: ${mine.length} epic${mine.length === 1 ? '' : 's'}, ${moving ? `${moving} moving` : 'none moving'}.${tail}`;
-  }
-  if (m.zoom === 'epic' && m.epic) {
-    const e = b.tops.find((x) => x.stream.key === m.epic!.key);
-    const name = m.epic.title;
-    if (!e) return `${name} has nothing open.`;
-    const open = e.run.length + e.unread;
-    const head = e.counts.building ? `${e.counts.building} part${e.counts.building === 1 ? '' : 's'} building.` : `${e.counts.shipped ?? 0} of ${(e.counts.shipped ?? 0) + open} parts shipped. Nobody is on the other ${open}.`;
-    return `${e.stream.short ?? name}: ${head}${e.counts.you ? ` ${Num(e.counts.you)} wait${e.counts.you === 1 ? 's' : ''} on you.` : ''}`;
-  }
   if (m.zoom === 'sprint' && m.sprint) {
     const s = m.sprints.find((x) => x.key === m.sprint);
     if (!s) return 'This sprint is not one you may see here.';
@@ -230,17 +214,15 @@ export function cardOf(b: Board, key: string): ScheduleCard | undefined {
 }
 
 /** What each stop shows as its number: the things that wait at it, where the hub counts them. A stop it does not count shows none. */
-export function loopCounts(b: Board): Partial<Record<Stop, number>> {
-  const m = b.m;
-  const drafts = draftsOf(b, m.lane).length;
-  const moves = asksOf(m.schedule.moves).length;
-  const out: Partial<Record<Stop, number>> = {};
-  if (m.trays.takein.total) out.takein = m.trays.takein.total;
-  if (m.trays.shape.total) out.shape = m.trays.shape.total;
-  if (drafts) out.plan = drafts;
-  if (moves) out.run = moves;
-  if (m.trays.prove.total) out.prove = m.trays.prove.total;
-  return out;
+export function loopCounts(m: Pick<OrchestrateHead, 'sprints' | 'lane' | 'waits' | 'work'>): Partial<Record<Stop, number>> {
+  const n: Partial<Record<Stop, number>> = {
+    takein: m.waits.takein,
+    shape: m.waits.shape,
+    plan: m.sprints.filter((s) => s.state === 'draft' && (!m.lane || s.lane === m.lane)).length,
+    run: m.work.asks,
+    prove: m.waits.prove,
+  };
+  return Object.fromEntries(Object.entries(n).filter(([, x]) => x));
 }
 
 /** The marks on an epic's track: one per open part, colored where it stands apart: at work, waiting, the reader's, paused, or next in an epic that builds. */
@@ -253,17 +235,18 @@ export function marksOf(b: Board, e: Epic): readonly ('at' | 'nx' | 'pz' | 'wt' 
 
 export type { Counts, Group, OpenGroup };
 
-/** The address of a zoom of this page, keeping its mode and look; a stop and a map's lens go along only when asked. */
-export function hrefTo(m: Pick<OrchestrateZoom, 'base' | 'mode' | 'look'>, to: { readonly at?: string; readonly look?: OrchestrateZoom['look']; readonly stop?: Stop; readonly lens?: OrchestrateZoom['lens'] }): string {
+/** The address of a zoom of this page, keeping its mode, its look, what it shows, and its filter; a stop goes along only when asked. */
+export function hrefTo(m: Pick<OrchestrateHead, 'base' | 'mode' | 'look' | 'lens' | 'work'>, to: { readonly at?: string; readonly look?: OrchestrateHead['look']; readonly stop?: Stop; readonly lens?: Lens }): string {
   const q = new URLSearchParams();
-  const space = m.base.startsWith('/w/');
-  if (m.mode !== (space ? 'ours' : 'mine')) q.set('mode', m.mode);
+  if (m.mode !== (m.base.startsWith('/w/') ? 'ours' : 'mine')) q.set('mode', m.mode);
   if (to.at) q.set('at', to.at);
-  const look = to.look ?? m.look;
-  if (look !== 'epics') q.set('look', look);
+  // The look is always said, so an address never opens on the one a person used last.
+  q.set('look', to.look ?? m.look);
   if (to.stop) q.set('stop', to.stop);
-  if (to.lens && to.lens !== 'state') q.set('lens', to.lens);
-  return q.size ? `${m.base}?${q.toString()}` : m.base;
+  const lens = to.lens ?? m.lens;
+  if (lens !== 'everything') q.set('lens', lens);
+  if (m.work.filter) q.set('query', m.work.filter.query);
+  return `${m.base}?${q.toString()}`;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

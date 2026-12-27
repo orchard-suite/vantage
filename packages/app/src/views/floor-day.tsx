@@ -38,7 +38,7 @@ export function RestartButton({ r, small = true }: { readonly r: Restart; readon
   const [said, setSaid] = useState('');
   const go = (): void => {
     setBusy(true);
-    send(r.method, r.url, r.body, { 'idempotency-key': crypto.randomUUID() })
+    send(r.method, r.url, r.body)
       .then(() => refresh())
       .catch((e: unknown) => setSaid(e instanceof Error ? e.message : 'It did not restart.'))
       .finally(() => setBusy(false));

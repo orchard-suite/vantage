@@ -8,7 +8,7 @@ import { Hono } from 'hono';
 import type { AppContext } from '../context.ts';
 import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
-import { principal, who } from './common.ts';
+import { body, principal, who } from './common.ts';
 import { badRequest } from '../http.ts';
 import { z } from 'zod';
 import { feedbackPlan, ROWS_MAX, sendFeedback, type FeedbackRow } from '../desk/feedback.ts';
@@ -17,6 +17,9 @@ import { dismissAct, look, undoAct } from '../desk/acts.ts';
 import { lookAt, undoDelivery, undoPreview } from '../desk/delivery.ts';
 import { clearUpkeep, UPKEEP_FORMS } from '../desk/upkeep.ts';
 import { randomId } from '../crypto.ts';
+
+/** The rows to clear: every row of the batch, or these alone. A post with no body clears them all. */
+const UpkeepBody = z.object({ keys: z.array(z.string().min(1).max(64)).min(1).max(500).optional() }).strict().default({});
 
 export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
@@ -33,8 +36,11 @@ export function deskActRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEn
     return c.json({ state: 'dismissed' });
   });
 
-  reg.add({ method: 'post', path: '/desk/upkeep/:form', summary: `Clear one kind of upkeep in one call (VAN-5044 point 3): every row of it in your Inbox's Upkeep tab, each by its own act as yours. form is one of ${UPKEEP_FORMS.join(', ')}: start what is free, close what shipped, give back stopped runs, dismiss what Vantage noticed, or snooze due work`, tag: 'desk', params: ['form'], auth: 'viewer', responses: { '200': 'how many cleared, and a line for each that would not', '400': 'not a kind of upkeep' } });
-  app.post('/desk/upkeep/:form', async (c) => c.json(await clearUpkeep(ctx, principal(c), c.req.param('form'), c.req.header('idempotency-key')?.trim() || randomId())));
+  reg.add({ method: 'post', path: '/desk/upkeep/:form', summary: `Clear one kind of upkeep in one call (VAN-5044 point 3): every row of it in your Inbox's Upkeep tab, each by its own act as yours. form is one of ${UPKEEP_FORMS.join(', ')}: start what is free, close what shipped, give back stopped runs, dismiss what Vantage noticed, or snooze due work. keys clears those alone`, tag: 'desk', params: ['form'], auth: 'viewer', responses: { '200': 'how many cleared, and a line for each that would not', '400': 'not a kind of upkeep' } });
+  app.post('/desk/upkeep/:form', async (c) => {
+    const { keys } = await body(c, UpkeepBody);
+    return c.json(await clearUpkeep(ctx, principal(c), c.req.param('form'), c.req.header('idempotency-key')?.trim() || randomId(), keys));
+  });
 
   reg.add({ method: 'post', path: '/desk/look', summary: 'Say you have seen your job runs: your Inbox lists only later ones (VAN-5022)', tag: 'jobs', auth: 'viewer', responses: { '200': 'kept' } });
   app.post('/desk/look', async (c) => {

@@ -16,7 +16,7 @@ import type { EmptyChanges } from '../widgets/empty.ts';
 import type { ViewTab } from './view-tabs.ts';
 import type { Footprint } from './admin-data.ts';
 import { settingsOf, type HubPolicy, type HubSettings, type PolicyKey } from '../hub-settings.ts';
-import { LENS_WORD } from '../prefs/mine.ts';
+import { GROUP_WORD } from '../prefs/orchestrate.ts';
 import { CHAT_FOLDS, CHAT_FOLDS_WORDS, CHAT_TOOLS, CHAT_TOOLS_WORDS } from '../sprout/chat-view.ts';
 import { APPROVAL_RULE } from './admin-work.ts';
 import { clockOf } from '../day.ts';
@@ -77,13 +77,15 @@ const shown: readonly Choice[] = [
 ];
 const badged: readonly Choice[] = [{ value: 'show', label: 'Shown' }, { value: 'badged', label: 'Shown while it holds something' }, { value: 'hide', label: 'Hidden' }];
 const applies: readonly Choice[] = [{ value: 'applies', label: 'Shown once it applies to the person' }, { value: 'show', label: 'Always shown' }, { value: 'hide', label: 'Hidden' }];
+const grouped: readonly Choice[] = Object.entries(GROUP_WORD).map(([value, label]) => ({ value, label: `By ${label.toLowerCase()}` }));
 
 /** The preferences an organization may set for everyone, in the order Preferences shows them. */
 const DEFAULTS: readonly (readonly [PrefName, string, readonly Choice[]])[] = [
   ['start.page', 'What opening the hub shows', [{ value: 'today', label: 'Today' }, { value: 'inbox', label: 'Inbox' }, { value: 'mine', label: 'My work' }]],
   ['inbox.view', 'How the Inbox shows', [{ value: 'inbox', label: 'The list beside the open card' }, { value: 'focus', label: 'The card alone' }, { value: 'list', label: 'The list alone' }]],
   ['badge.counts', "What the Inbox's badge counts", [{ value: 'asks', label: 'Asks alone' }, { value: 'all', label: 'Asks and upkeep' }]],
-  ['mine.lens', 'How My work lays out', Object.entries(LENS_WORD).map(([value, label]) => ({ value, label: `By ${label.toLowerCase()}` }))],
+  ['orchestrate.map', "How Orchestrate's map groups work", grouped],
+  ['orchestrate.list', "How Orchestrate's List groups work", grouped],
   ['look.density', 'How tall rows are', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]],
   ['look.read', 'How wide a page of text grows', [{ value: 'comfortable', label: 'Comfortable' }, { value: 'wide', label: 'Wide' }, { value: 'full', label: 'Full' }]],
   ['rail.inbox', 'Inbox in the rail', badged],

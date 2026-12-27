@@ -3,13 +3,13 @@
  * (VAN-5044 point 5): Home as four cards with a small picture each, the
  * Inbox (shown or not, how it opens, what its badge counts), Today's
  * sections in an order the reader drags with each one on or off, and how
- * My work lays out. Each pick saves at once to the account.
+ * Orchestrate groups the work. Each pick saves at once to the account.
  */
 import type { ReactNode } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { TodayWidgets } from '../../../hub/src/prefs/today.ts';
 import { SIZE_WORD, TODAY_KINDS, WIDGETS, sizeOf } from '../../../hub/src/widgets/kinds.ts';
-import { LENS_WORD, MINE_LENSES, type MineLens } from '../../../hub/src/prefs/mine.ts';
+import { GROUP_WORD, WORK_GROUPS, type WorkGroup } from '../../../hub/src/prefs/orchestrate.ts';
 import { MenuButton, Switch } from '../kit/controls.tsx';
 import { Row, Sec } from '../kit/settings.tsx';
 import { Mark, Pick, Radios, type Choice, type Saver } from './prefs-kit.tsx';
@@ -184,14 +184,18 @@ export function TodayWidgetsPref({ m, s }: { readonly m: Prefs; readonly s: Save
   );
 }
 
-const LENS_SMALL: Readonly<Record<MineLens, string>> = { when: 'Now, this week, next, later.', move: 'You, your agents, others, nobody.', program: 'One column per program you work in.' };
+const GROUP_SMALL: Readonly<Record<WorkGroup, string>> = { program: 'What each program holds.', state: 'What needs you, is building, is ready, waits, or is set aside.', when: 'Now, this week, next, later.' };
+const GROUPINGS: readonly Choice[] = WORK_GROUPS.map((g) => [g, GROUP_WORD[g], GROUP_SMALL[g]]);
 
-/** My work: the lens it opens in. */
-export function MineLens({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
+/** Orchestrate: how its map and its List group the open work when they open. */
+export function OrchestratePref({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
   return (
-    <Sec id="mine" title="My work" lead="Your items across every program, by when they land.">
-      <Row label="Lay it out by" small="You can switch on the page too. This is where it starts." mark={<Mark m={m} s={s} name="mine.lens" />}>
-        <Radios s={s} name="mine.lens" label="Lay My work out by" choices={MINE_LENSES.map((l) => [l, LENS_WORD[l], LENS_SMALL[l]] as const)} current={m.prefs['mine.lens']} />
+    <Sec id="orchestrate" title="Orchestrate" lead="All the open work, as a map and as a list. You can switch on the page too, and it keeps what you pick.">
+      <Row label="Group the map by" small="How its tiles sit together." mark={<Mark m={m} s={s} name="orchestrate.map" />}>
+        <Radios s={s} name="orchestrate.map" label="Group the map by" choices={GROUPINGS} current={m.prefs['orchestrate.map']} />
+      </Row>
+      <Row label="Group the List by" small="How its rows sit together." mark={<Mark m={m} s={s} name="orchestrate.list" />}>
+        <Radios s={s} name="orchestrate.list" label="Group the List by" choices={GROUPINGS} current={m.prefs['orchestrate.list']} />
       </Row>
     </Sec>
   );

@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { PERSONA_NAME } from '../sprout/personas.ts';
 import { CHAT_FOLDS, CHAT_TOOLS } from '../sprout/chat-view.ts';
 import { TODAY_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
-import { MINE_LENSES } from './mine.ts';
+import { WORK_GROUPS } from './orchestrate.ts';
 import { DAY_LANES } from '../day/lanes.ts';
 import { DayLanesSchema } from '../day/lanes-schema.ts';
 import { PlacedBoardViewsSchema, PlacedDisplaysSchema, PlacedViewsSchema } from './display.ts';
@@ -74,8 +74,11 @@ export const PREFS = {
   'dashboards.hidden': { schema: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)).max(200), fallback: [] },
   /** How the Inbox shows (VAN-5044 point 2): its list beside the open card, the card alone, or the list alone. A phone opens in Focus whatever this says. */
   'inbox.view': { schema: z.enum(['inbox', 'focus', 'list']), fallback: 'inbox' },
-  // How My work lays out the reader's work: by when, by whose move, or by program (VAN-5044 point 4).
-  'mine.lens': { schema: z.enum(MINE_LENSES), fallback: 'when' },
+  /** The look of Orchestrate the person opened last (VAN-5044 point 4); empty until they pick one, which opens the Epics for a person who leads a program and the List for anyone else. */
+  'orchestrate.look': { schema: z.enum(['', 'epics', 'builders', 'timeline', 'list']), fallback: '' },
+  /** How Orchestrate's map and its List group the open work, each its own. */
+  'orchestrate.map': { schema: z.enum(WORK_GROUPS), fallback: 'program' },
+  'orchestrate.list': { schema: z.enum(WORK_GROUPS), fallback: 'when' },
   /** Inbox in the rail: shown, shown only while it holds something (its badge), or hidden. My work, Goals, and Orchestrate: shown once they apply to the person (VAN-5066 point 2), always, or never. Library, and Starred in the Spaces panel: shown or hidden. */
   'rail.inbox': { schema: z.enum(['show', 'badged', 'hide']), fallback: 'show' },
   /** What the Inbox's badge counts (VAN-5044 point 3): the real asks alone, or the asks and the upkeep the hub noticed. */

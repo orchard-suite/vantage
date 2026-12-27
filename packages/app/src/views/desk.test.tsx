@@ -30,7 +30,7 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
     tab: 'needs',
     view: 'inbox',
     upkeep: [],
-    ahead: [],
+    work: { n: 12, href: '/orchestrate?look=list' },
     ...(o.tab === 'updates' || o.tab === 'snoozed' ? {} : { open: stage?.row.id ?? 'item:PROP-1' }),
     stage: stage ? { stage, at: 1, of: 3 } : { empty: true, gone: false },
     told: [],
@@ -83,11 +83,11 @@ describe('the Inbox', () => {
     const upkeep = [{ form: 'orphan' as const, n: 7, title: 'shipped, and nobody closed them', line: 'SW-1, SW-2, SW-3, and 4 more', act: 'Close all 7', result: 'each is reported done', keys, cards: keys.map((key) => ({ key, open: `check:${key}` })) }];
     const { container, getByText } = drawIn(
       <ActsContext.Provider value={acts({ say: (t) => void said.push(t), refresh: async () => void refreshed++ })}>
-        <DeskView view={desk({ upkeep })} />
+        <DeskView view={desk({ upkeep, tab: 'upkeep' })} />
       </ActsContext.Provider>,
     );
     expect(container.querySelector('.ib-batch')?.textContent).toBe('7shipped, and nobody closed themSW-1, SW-2, SW-3, and 4 moreClose all 7');
-    expect([...container.querySelectorAll('.ib-bl a')].map((x) => x.getAttribute('href'))).toEqual(['/inbox?open=check%3ASW-1', '/inbox?open=check%3ASW-2', '/inbox?open=check%3ASW-3']);
+    expect([...container.querySelectorAll('.ib-bl a')].map((x) => x.getAttribute('href'))).toEqual(['/inbox?tab=upkeep&open=check%3ASW-1', '/inbox?tab=upkeep&open=check%3ASW-2', '/inbox?tab=upkeep&open=check%3ASW-3']);
     fireEvent.click(getByText('Close all 7'));
     await settle();
     expect(sent).toHaveLength(1);
@@ -102,6 +102,27 @@ describe('the stage', () => {
   const card = { id: 'q1', header: 'Cache life', text: '**Should the cache live a week?**\n\n[Run 4](https://ci.example.com/runs/4) shows the hit rate.', choices: [{ label: 'A day', line: 'Prices stay fresh.', pick: true as const }, { label: 'A week', line: 'The fewest calls.' }], multi: false, api: '/api/v1/items/SW-1/answer' };
   const question: StageView = { ask: 'Can you answer this?', form: 'question', row: row('item:SW-1'), card, by: { kind: 'person', name: 'bob@example.com' }, at: AT, item: item(), note: null, acts: [], end: { where: 'person', line: 'bob@example.com asked this. No agent is on SW-1.' }, closed: [] };
   const choices = (c: HTMLElement): string[] => [...c.querySelectorAll('.iq [role="group"] button')].map((b) => b.textContent ?? '');
+
+  test('a stack answers each item with its own question, and the act for all sends only the ones not answered yet', async () => {
+    const { sent } = wire({ state: 'done' });
+    const labels = ['Try it again', 'Let it go'];
+    const rows = ['SW-1', 'SW-2', 'SW-3'].map((k) => row(`item:${k}`, { head: 'Try again, or let it go?', labels }));
+    const id = `stack:${['Try again, or let it go?', ...labels].join('|')}`;
+    const stack = { id, lane: 'answer' as const, who: { kind: 'hub' as const }, ask: 'Try these again, or let them go?', said: 'stopped starting them.', choices: [{ label: 'Try it again', each: 'Try again', all: { label: 'Try all 3 again', result: 'each starts' } }, { label: 'Let it go', each: 'Let it go', all: { label: 'Let all 3 go', result: 'each stays open' } }], items: rows.map((r) => ({ row: r.id, key: r.key, title: r.title, href: r.href, question: `q-${r.key}` })) };
+    const { container, getByText, getAllByText } = drawIn(<DeskView view={desk({ desk: { rows, mentioned: [], counts: { all: 3, approve: 0, answer: 3, do: 0, decide: 0, start: 0, check: 0 }, more: 0 }, open: id, stage: { stack, at: 1, to: 3, of: 3, snooze: [] } })} />);
+    // Three asks are one row, and the lane still counts three.
+    expect([container.querySelectorAll('.dq-row').length, container.querySelector('.dq-gc')?.textContent]).toEqual([1, '3']);
+    fireEvent.click(getAllByText('Let it go')[1]!);
+    await settle();
+    fireEvent.click(getByText('Try again, for the 2 left'));
+    await settle();
+    await settle();
+    expect(sent.filter((x) => x.method === 'POST').map((x) => [x.url, x.body])).toEqual([
+      ['/api/v1/items/SW-2/answer', { question: 'q-SW-2', option: 'Let it go' }],
+      ['/api/v1/items/SW-1/answer', { question: 'q-SW-1', option: 'Try it again' }],
+      ['/api/v1/items/SW-3/answer', { question: 'q-SW-3', option: 'Try it again' }],
+    ]);
+  });
 
   test('takes words in place of a choice, and several picks on a question that allows them', async () => {
     const { sent } = wire({ state: 'done' });

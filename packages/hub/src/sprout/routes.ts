@@ -472,7 +472,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     const { row } = await joinedConversation(ctx, person(c), c.req.param('id'));
     let held = placeOf(c.req.header('last-event-id') ?? c.req.query('after'));
     return eventStream(c, ctx, async (write, end) => {
-      const catchUp = follower(ctx, 'sprout stream', async () => {
+      const catchUp = follower(ctx, 'sprout chat', async () => {
         const events: ConversationEvent[] = await eventsAfter(ctx.db, row.id, held, PAGE);
         for (const e of events) write(`id: ${e.seq}\nevent: ${STREAM_EVENT}\ndata: ${JSON.stringify(e)}\n\n`);
         held = events.at(-1)?.seq ?? held;

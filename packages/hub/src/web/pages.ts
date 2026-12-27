@@ -60,12 +60,11 @@ import { spacePages, recordsHref, recordListOrder } from './space-routes.ts';
 import { spacePage } from './room-page.ts';
 import { recordSteps } from './records-page.ts';
 import { personNotifications } from '../notify/notify.ts';
-import { deskCard, deskModel, inboxAsk } from './desk-routes.ts';
+import { deskCard, deskModel, inboxAsk, leftInbox } from './desk-routes.ts';
 import { CARD_HEADER } from './app-paths.ts';
-import { mineRoutes } from './mine-page.ts';
 import { goalsPlaceRoutes } from './goals-place-page.ts';
 import { INBOX, type DeskModel } from './desk-model.ts';
-import { MINE } from './inbox-ahead.ts';
+import { WORK_LIST } from './orchestrate-work-model.ts';
 import { deskCount } from './rail-badges.ts';
 import { todayModel } from './today.ts';
 import { dashboardModel, openDashboard } from './dashboard.ts';
@@ -125,7 +124,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       const slug = start.startsWith('space:') ? start.slice(6) : undefined;
       if (slug && workspaces.some((w) => w.slug === slug)) return c.redirect(`/w/${encodeURIComponent(slug)}`);
       if (start === 'inbox') return c.redirect(INBOX);
-      if (start === 'mine') return c.redirect(MINE);
+      if (start === 'mine') return c.redirect(WORK_LIST);
     }
     // Mentions are the Inbox's now, and an old Desk address names a row or a tab of it.
     if (show === 'mentions') return c.redirect('/inbox?tab=mentioned', 301);
@@ -153,6 +152,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.get(INBOX, async (c) => {
     const p = c.get('principal');
     if (!p) throw unauthorized();
+    if (leftInbox(c.req.query('tab'), c.req.query('lane'))) return c.redirect(WORK_LIST, 302);
     const workspaces = await memberWorkspaces(ctx.db, p);
     // A move from row to row reads only the card it opens (VANW-1179).
     if (c.req.header(CARD_HEADER)) return c.json(await deskCard(ctx, p, inboxAsk(c, workspaces, 'inbox')));
@@ -288,7 +288,6 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
   app.route('/', fileRoutes(ctx));
   app.route('/', governanceRoutes(ctx));
   app.route('/', homesRoutes(ctx));
-  app.route('/', mineRoutes(ctx));
   app.route('/', goalsPlaceRoutes(ctx));
 
   app.get('/import/:workspace', async (c) => {

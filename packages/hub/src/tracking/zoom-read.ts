@@ -8,7 +8,8 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
-import { WORK_ROOT, type SchedulePlace } from './schedule.ts';
+import { WORK_ROOT } from './open-rows.ts';
+import type { SchedulePlace } from './schedule.ts';
 import { itemUrl } from '../web/work-views.ts';
 
 /** Days of finished epics a place counts as shipped, as the map keeps them (MAP_DAYS). */
@@ -63,6 +64,9 @@ export interface PlaceFacts {
 /** The state of the item (aliased `i`) is the one its type keeps work set aside in. */
 export const ASIDE = "exists (select 1 from jsonb_array_elements(k.definition -> 'states') s where s ->> 'id' = i.state and coalesce((s ->> 'aside')::boolean, false))";
 
+/** The same rule for a read of many items: each type's states are read once, never once an item. The organization is $1. */
+const SET_ASIDE = "(i.kind_id, i.state) in (select a.id, s ->> 'id' from item_kinds a cross join lateral jsonb_array_elements(a.definition -> 'states') s where a.org_id = $1 and coalesce((s ->> 'aside')::boolean, false))";
+
 interface Placed {
   readonly workspace_id: string;
   readonly scope: string | null;
@@ -108,7 +112,7 @@ export async function placeFacts(ctx: AppContext, p: Principal, places: readonly
       `select i.key, i.title, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, k.root, i.state_since as since,
               i.entered_from as back, (select bs ->> 'text' from jsonb_array_elements(k.definition -> 'states') bs where bs ->> 'id' = i.entered_from) as back_text,
               i.labels ->> 'shelf' as until
-         ${head} and i.class = 'not-started' and ${ASIDE} and ${vis.sql}
+         ${head} and i.class = 'not-started' and ${SET_ASIDE} and ${vis.sql}
         order by i.state_since desc limit 200`,
       args,
     ),

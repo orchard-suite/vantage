@@ -1,9 +1,7 @@
 /**
- * The Desk's queue (VAN-5017): two lists from one fold (ORC-4026 point 6).
- * The first is the reader's move: every open thing whose mover is them,
- * grouped by what they must do, in the order that unblocks the most
- * (VAN-5024). The second is what they wait on: what they own or asked for
- * that someone else moves next, each with who holds it and since when.
+ * The Desk's queue (VAN-5017): the reader's move, every open thing whose
+ * mover is them (ORC-4026 point 6), grouped by what they must do, in the
+ * order that unblocks the most (VAN-5024).
  * Approve: approvals from other systems and connectors and publications that
  * wait for an admin (VAN-2028) first, then proposals and moves that wait on
  * their yes. Answer: questions agents and people asked them, on
@@ -23,7 +21,6 @@
  * real thing and leaves the queue when the thing stops waiting.
  */
 import type { Mine, Unasked } from '../tracking/mine.ts';
-import type { Holder } from '../tracking/holder.ts';
 import type { Row } from '../tracking/read.ts';
 import type { MentionItem } from '../mentions.ts';
 import type { WaitingRecord } from '../decisions/rule.ts';
@@ -77,6 +74,11 @@ export interface DeskRow {
   readonly agent?: 'working' | 'stopped';
   /** For a question: its first words, so the row says what is stuck. */
   readonly asks?: string;
+  /** For a question: the ask in a few words, and the choices it offers, by label. */
+  readonly head?: string;
+  readonly labels?: readonly string[];
+  /** For a sprint: its days, and how much of it shipped. */
+  readonly plan?: PlanFacts;
   /** For an item: its state's class, which tells work under way from work not started (order.ts). */
   readonly class?: Row['class'];
   /** For a row that stands for several findings: the others, by key, so an act on the batch reaches every one. */
@@ -111,6 +113,18 @@ export interface Question {
   readonly step?: true;
   /** How many choices it offers; none when it asks for the reader's own words. */
   readonly choices?: number;
+  /** The ask in a few words: the header it was asked with, or a step's title. */
+  readonly head?: string;
+  /** The choices it offers, by label. */
+  readonly labels?: readonly string[];
+}
+
+/** A sprint that waits on the reader to run it: its days, and how much of it shipped. */
+export interface PlanFacts {
+  readonly start?: string;
+  readonly end?: string;
+  readonly items: number;
+  readonly shipped: number;
 }
 
 export interface DeskInput {
@@ -139,32 +153,17 @@ export interface DeskInput {
   readonly weights?: ReadonlyMap<string, Weight>;
   /** The newest question on each item that waits on the reader's answer, by its key. */
   readonly questions?: ReadonlyMap<string, Question>;
+  /** The sprints among what waits on the reader, by key. */
+  readonly plans?: ReadonlyMap<string, PlanFacts>;
   /** The connectors and publications that wait for the reader's approval as a Platform admin. */
   readonly gates?: readonly Gate[];
   /** The work each ruling of the reader's holds, by key (VAN-0025), keyed by a record's citation or `conflict:<n>`. */
   readonly holds?: ReadonlyMap<string, readonly string[]>;
 }
 
-/** A thing the reader waits on (ORC-4026 point 6): theirs, or asked for by them, and someone else moves it next. */
-export interface WaitRow {
-  /** `wait:<key>`. */
-  readonly id: string;
-  readonly key: string;
-  readonly title: string;
-  /** The space it sits in, by name. */
-  readonly space: string;
-  /** Who moves it next, by name, what they do, and since when. */
-  readonly holder: Holder;
-  /** Its own page. */
-  readonly href: string;
-  readonly class: Row['class'];
-}
-
 export interface Desk {
   /** The reader's move: every row to act on, by lane in the order of what they must do; plain mentions are left out. */
   readonly rows: readonly DeskRow[];
-  /** What the reader waits on, the longest wait first, and how many there are in all. */
-  readonly waits?: { readonly rows: readonly WaitRow[]; readonly total: number };
   /** Mentions that ask nothing, for the mentions filter. */
   readonly mentioned: readonly DeskRow[];
   /** Each lane's rows; `all` counts every ask (approve, answer, do, decide), those past a list's page too, never what to start or upkeep (`check`). */
@@ -272,17 +271,17 @@ export function firstWords(text: string, max = 90): string {
   return one.length > max ? `${one.slice(0, max - 3).trimEnd()}...` : one;
 }
 
-function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval: boolean, names: DeskInput['names'], q?: Question): Bare {
+function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval: boolean, names: DeskInput['names'], q?: Question, plan?: PlanFacts): Bare {
   const base = { key: r.key, keyHref: itemHref(r), title: r.title, who: itemAsker(r), at: r.updated, href: itemHref(r), space: names(r.workspace), class: r.class };
   if (why.includes('answer its question')) {
     // The one who asked wants the answer; an agent that asked and let go reads as stopped, not as at work (VAN-5024).
-    const asked = q ? { who: q.by, asks: firstWords(q.text), ...(q.by.kind === 'agent' ? { agent: q.working ? ('working' as const) : ('stopped' as const) } : {}) } : {};
+    const asked = q ? { who: q.by, asks: firstWords(q.text), ...(q.head ? { head: q.head } : {}), ...(q.labels && !q.step ? { labels: q.labels } : {}), ...(q.by.kind === 'agent' ? { agent: q.working ? ('working' as const) : ('stopped' as const) } : {}) } : {};
     // A step is a thing to do: it sits under Do, as a card of the work it blocks (VAN-3188).
     return { ...base, ...asked, id: `item:${r.key}`, lane: q?.step ? 'do' : 'answer', form: 'question', what: q?.step ? 'to do' : 'question', where: names(r.workspace) };
   }
   if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'roadmap change', where: `${names(r.workspace)}, needs your OK` };
   // An approval waits on the reader's yes; any other move of theirs (a triage, a start) is a choice they make, under Decide.
-  return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace) };
+  return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace), ...(plan ? { plan } : {}) };
 }
 
 /** A task of the reader's own: what it frees is its weight's, and Done is its one act. */
@@ -335,7 +334,7 @@ export function deskQueue(i: DeskInput): Desk {
   // Each open question is one row: a step under Do, any other under Answer (VAN-3188).
   const questions = w.rows.filter(asked).map((r) => waitingRow(r, w.why[r.key] ?? [], false, false, i.names, i.questions?.get(r.key)));
   const todo = once([...questions.filter((r) => r.lane === 'do'), ...w.rows.filter((r) => tasks.has(r.key) && !asked(r)).map((r) => taskRow(r, i.names))]);
-  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) && !i.stepped?.has(r.key)).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names)), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
+  const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) && !i.stepped?.has(r.key)).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key))), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
   const answer = once([...questions.filter((r) => r.lane === 'answer'), ...mentions.filter((m) => !m.plain)]);
   // One row per workspace and detector, so a detector's first run never buries the rest.
@@ -367,7 +366,7 @@ export function deskQueue(i: DeskInput): Desk {
   // The asks a person acts on count; what they start and upkeep keep their own counts and never reach the badge (VAN-5044 point 3).
   const counts = { all: rows.length - check.length - start.length + unread, decide: decide.length, approve: approve.length, answer: answer.length, do: todo.length, start: start.length, check: check.length };
   const more = unread + left(starts) + left(i.mine.stopped);
-  return { rows, mentioned: [...mentions.filter((m) => m.plain), ...(w.conflicts.news ?? []).map(settledRow), ...(w.unasked ?? []).map((u) => unaskedRow(u, i.names))].map((m) => weigh(m)).sort(byAge), counts, more, waits: waitsOf(i.mine, i.names) };
+  return { rows, mentioned: [...mentions.filter((m) => m.plain), ...(w.conflicts.news ?? []).map(settledRow), ...(w.unasked ?? []).map((u) => unaskedRow(u, i.names))].map((m) => weigh(m)).sort(byAge), counts, more };
 }
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -398,14 +397,4 @@ function askOf(r: Bare, i: DeskInput): Pick<DeskRow, 'effort' | 'holdsUp'> {
     default:
       return {};
   }
-}
-
-/** What the reader waits on, as the Desk's second list: each with who holds it, the longest wait first, as the fold named them. */
-function waitsOf(m: Mine, names: DeskInput['names']): NonNullable<Desk['waits']> {
-  const held = m.waits ?? { rows: [], total: 0, holders: {} };
-  const rows = held.rows.flatMap((r): WaitRow[] => {
-    const holder = held.holders[r.key];
-    return holder ? [{ id: `wait:${r.key}`, key: r.key, title: r.title, space: names(r.workspace), holder, href: itemHref(r), class: r.class }] : [];
-  });
-  return { rows: rows.sort((a, b) => a.holder.since.localeCompare(b.holder.since)), total: held.total };
 }

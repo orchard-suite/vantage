@@ -79,7 +79,7 @@ describe('the Inbox', () => {
     expect(ids(home)).toEqual(['item:ADA-2', 'item:ADA-1', 'record:SHOP-3001']);
     expect([home.desk.counts.all, home.desk.rows[0]!.lane, home.open]).toEqual([3, 'approve', 'item:ADA-2']);
     expect((await s.desk('/inbox?tab=answer')).desk.rows.filter((r) => r.lane === 'answer').map((r) => r.id)).toEqual(['item:ADA-1']);
-    for (const [from, to] of [['/work', '/mine'], ['/?show=mentions', '/inbox?tab=mentioned'], ['/?tab=answer&open=item%3AADA-1', '/inbox?tab=answer&open=item%3AADA-1']] as const) {
+    for (const [from, to] of [['/work', '/orchestrate?look=list'], ['/?show=mentions', '/inbox?tab=mentioned'], ['/?tab=answer&open=item%3AADA-1', '/inbox?tab=answer&open=item%3AADA-1']] as const) {
       const r = await s.t.app.request(from, { headers: BROWSER });
       expect([from, r.status, r.headers.get('location')]).toEqual([from, 301, to]);
     }

@@ -12,6 +12,7 @@
  * work and no initiatives shows as one. It reads through the one item filter,
  * so it holds only what the reader may see.
  */
+import { spaceName } from '../web/library.ts';
 import type { RoadmapData } from '@vantage/layout';
 import { workspaceById } from '../workspace-by-id.ts';
 import { scopeRows } from '../scopes/repo.ts';
@@ -24,7 +25,7 @@ import { reachOf } from './access.ts';
 import { itemWhere, type FindQuery } from './where.ts';
 import type { KindRow } from './kinds.ts';
 import { drawRoadmap, ROADMAP_MAX } from './roadmap-view.ts';
-import { asksOf, waitingOnMe } from './mine.ts';
+import { askedItems } from '../desk/held.ts';
 import { treeOf, type Tree } from '../steering/rules.ts';
 import { planGaps } from './map-gaps.ts';
 import type { SchedulePlace } from './schedule.ts';
@@ -43,9 +44,6 @@ const OUTCOMES: readonly BaseKind[] = ['roadmap-item', 'milestone'];
 
 /** Days of finished work a map keeps behind today. */
 export const MAP_DAYS = 90;
-
-/** The most items read to find what waits on the reader. */
-const WAIT_SCAN = 200;
 
 export interface MapQuery {
   readonly mode: MapMode;
@@ -106,7 +104,7 @@ async function placeOf(ctx: AppContext, p: Principal, ws: AccessibleWorkspace, p
 /** What a map's lanes read: a person's own work for their Mine, else the place's. */
 async function baseOf(ctx: AppContext, p: Principal, place: FindQuery, person: boolean, mode: MapMode): Promise<{ readonly base: FindQuery; readonly waits: readonly string[] }> {
   if (!person || mode !== 'mine') return { base: place, waits: [] };
-  const waits = asksOf(await waitingOnMe(ctx, p, WAIT_SCAN));
+  const waits = await askedItems(ctx, p);
   // A person's Mine is the work that names them in the spaces they belong to: an admin's reach is never their plan.
   return { base: { ...place, any: [{ involves: { users: [p.userId], teams: [...p.teamIds] } }, { working: 'me' }, { resuming: 'me' }, ...(waits.length ? [{ keys: waits }] : [])] }, waits };
 }
@@ -124,7 +122,7 @@ export async function mapOf(ctx: AppContext, p: Principal, slug: string, q: MapQ
   const place = await placeOf(ctx, p, ws, person, mode);
   const { base, waits } = await baseOf(ctx, p, place, person, mode);
   // What waits on a person shows in every mode, so a plan never hides their move.
-  const asks = person && mode !== 'mine' ? asksOf(await waitingOnMe(ctx, p, WAIT_SCAN)) : waits;
+  const asks = person && mode !== 'mine' ? await askedItems(ctx, p) : waits;
   const done: FindQuery = { classes: ['done'], dates: [{ field: 'moved', from: since }] };
   // A person's Mine and a space's Ours draw every level; a space's Ours is the work that serves it, never its members' work elsewhere.
   const deep = mode === 'mine' || (mode === 'ours' && !person);
@@ -197,7 +195,9 @@ export async function mapPlaces(ctx: AppContext, p: Principal, slug: string, mod
   const names = new Map((await scopeRows(ctx.dbRead, p.orgId)).map((r) => [r.id, r.name]));
   const lanes = await laneWork(ctx, p, reach, base, tree, names);
   const ids = [...new Set([...lanes.values()].flatMap((l) => l.places))];
-  const homes = new Map((await Promise.all(ids.map((id) => workspaceById(ctx.dbRead, id)))).flatMap((w) => (w ? [[w.id, { id: w.id, program: w.program, slug: w.slug, name: w.name }] as const] : [])));
+  const homes = new Map((await Promise.all(ids.map((id) => workspaceById(ctx.dbRead, id)))).flatMap((w) => (w ? [[w.id, { id: w.id, program: w.program, slug: w.slug, name: spaceName(w, p.userId) }] as const] : [])));
+  // The reader's own space goes by the name every page gives it.
+  const texts = new Map([...homes.values()].map((h) => [`space:${h.slug}`, h.name]));
   // A space can serve several programs: each place holds only the items whose scope falls in its lane.
   const laneIn = (workspace: string, scope: string | null): string | undefined => {
     const home = homes.get(workspace);
@@ -206,7 +206,7 @@ export async function mapPlaces(ctx: AppContext, p: Principal, slug: string, mod
   return {
     person,
     places: [...lanes.values()]
-      .map((l) => ({ id: l.id, name: l.text, workspaces: [...new Set(l.places)], open: l.work, holds: (workspace: string, scope: string | null) => laneIn(workspace, scope) === l.id }))
+      .map((l) => ({ id: l.id, name: texts.get(l.id) ?? l.text, workspaces: [...new Set(l.places)], open: l.work, holds: (workspace: string, scope: string | null) => laneIn(workspace, scope) === l.id }))
       .sort((a, b) => b.open - a.open || a.name.localeCompare(b.name)),
   };
 }

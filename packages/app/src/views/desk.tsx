@@ -1,9 +1,11 @@
 /**
  * The Inbox (VAN-5017, VAN-5024, VAN-5044): only what asks the reader for
- * something, grouped by lane, beside the open row's card. Upkeep sits apart
- * in batches, each cleared by one act; Updates holds what the hub told the
- * reader and what their agents and jobs did; Snoozed what comes back
- * later. One quiet line above keeps what is ahead in sight. Each person
+ * something, grouped by lane, beside the open row's card; items that ask
+ * one question are one row and one card. Upkeep is a tab of batches, each
+ * cleared by one act; Updates holds what the hub told the reader and what
+ * their agents and jobs did; Snoozed what comes back later. An admin reads
+ * in one line that something waits on an admin, and the Admin tab holds it.
+ * The head links to all their work, which Orchestrate's List holds. Each person
  * keeps how it shows: the list beside the card, the card alone (Focus), or
  * the list alone; with too little room it shows as Focus. A row opens its
  * card in place and keeps the address, so a reload or a shared link opens
@@ -14,11 +16,11 @@ import { EmptyState } from '../kit/empty-state.tsx';
 import { Fragment, useEffect, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
+import { lineId, linesOf } from '../../../hub/src/desk/stack.ts';
 import type { UpkeepBatch } from '../../../hub/src/desk/upkeep.ts';
 import type { AdminAsk } from '../../../hub/src/desk/admin-asks.ts';
-import { LANES, LANE_WORD, type Lane } from '../../../hub/src/desk/words.ts';
-import { EFFORT_WORD, HINT, INBOX_VIEWS, deskHref, detailOf, foldAt, lookOf, rowsOf, withoutRows, type DeskModel, type InboxTab, type InboxView } from '../../../hub/src/web/desk-model.ts';
-import { MINE } from '../../../hub/src/web/inbox-ahead.ts';
+import { isAsk, LANES } from '../../../hub/src/desk/words.ts';
+import { INBOX_TABS, INBOX_VIEWS, rowsOf, withoutRows, type DeskModel, type InboxTab, type InboxView } from '../../../hub/src/web/desk-model.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { useFrame } from '../lib/frame.ts';
@@ -27,109 +29,15 @@ import { navigate } from '../lib/router.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip, PageHeader } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
-import { Ago, AskerLine, DeskGlyph, WhyTokens } from './desk-marks.tsx';
+import { Ago } from './desk-marks.tsx';
+import { hrefOf, LaneGroup, LineRow, type Here } from './desk-rows.tsx';
 import { DeskStage, SaidLine, type Said } from './desk-stage.tsx';
 import { typing } from '../lib/keys.ts';
 import { DeskSide, firstPart, type SidePart } from './desk-side.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
-import { Waits } from './desk-waits.tsx';
 import { dock } from '../frame/dock-store.ts';
 import { DeskPeek, peekable, usePeek } from './desk-peek.tsx';
 import { useCardMove } from './desk-move.ts';
-
-/** Where a row, a tab, or a lane opens: the visit's own view rides along when it is not the reader's kept one. */
-interface Here {
-  readonly tab: InboxTab;
-  readonly lane?: Lane | undefined;
-  readonly view?: InboxView | undefined;
-}
-
-const hrefOf = (h: Here, open?: string): string => deskHref(h.tab, open, { lane: h.lane, view: h.view });
-
-/** One row: its mark, what it asks, how long it waited, its key and state, who asked, and why it sits here. */
-function Row({ r, here, open }: { readonly r: DeskRow; readonly here: Here; readonly open: string | undefined }) {
-  const move = useCardMove();
-  const look = lookOf(r);
-  const detail = detailOf(r);
-  const href = hrefOf(here, r.id);
-  return (
-    <li className="dq-row" data-row={r.id} data-lane={r.lane} aria-current={r.id === open ? 'true' : undefined}>
-      <DeskGlyph g={look.glyph} tone={look.tone} />
-      <a
-        className="dq-open"
-        href={href}
-        onClick={(e) => {
-          if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
-          e.preventDefault();
-          move(href);
-        }}
-      >
-        {r.title}
-      </a>
-      <Ago at={r.at} />
-      <span className="dq-sub">
-        {r.form === 'approval' ? (
-          <span className="dq-src">{r.key}</span>
-        ) : (
-          <>
-            <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />
-            {r.also ? (
-              <>
-                <span className="dq-and">and</span>
-                <KeyChip k={r.also.key} {...(r.also.href ? { href: r.also.href } : {})} />
-              </>
-            ) : null}
-          </>
-        )}
-        {r.effort ? <span className={`dq-eff e-${r.effort.kind}`}>{EFFORT_WORD[r.effort.kind]}</span> : <span className={`dq-st t-${look.tone}`}>{look.word}</span>}
-        {(r.effort?.detail ?? detail) ? <span className={r.effort ? 'dq-ed' : 'dq-d'}>{r.effort?.detail ?? detail}</span> : null}
-      </span>
-      {r.holdsUp ? <span className="dq-hold">Holds up: {r.holdsUp}</span> : null}
-      {r.form === 'question' && r.asks ? (
-        <span className="dq-ask">
-          <AskerLine a={r.who} />
-          <span className="dq-q">{r.asks}</span>
-        </span>
-      ) : null}
-      <WhyTokens w={r.weight} />
-    </li>
-  );
-}
-
-/** One lane: its diamond, its name and count, its order, its rows, and its tail folded. */
-function LaneGroup({ lane, rows, here, open, name }: { readonly lane: Lane; readonly rows: readonly DeskRow[]; readonly here: Here; readonly open: string | undefined; readonly name?: string }) {
-  if (!rows.length) return null;
-  const at = foldAt(rows, lane);
-  const rest = rows.slice(at);
-  return (
-    <section className={`dq-grp ln-${lane}`} aria-label={LANE_WORD[lane]}>
-      <h2 className="dq-gh">
-        <i className="dq-gd" />
-        {lane === 'check' || here.lane ? <span className="dq-gn">{name ?? LANE_WORD[lane]}</span> : <a className="dq-gn" href={hrefOf({ ...here, lane })}>{LANE_WORD[lane]}</a>}
-        <span className="dq-gc">{rows.length}</span>
-        <span className="dq-gs">{HINT[lane]}</span>
-      </h2>
-      <ol className="dq-list">
-        {rows.slice(0, at).map((r) => (
-          <Row key={r.id} r={r} here={here} open={open} />
-        ))}
-      </ol>
-      {rest.length ? (
-        <details className="dq-fold" open={rest.some((r) => r.id === open) || undefined}>
-          <summary>
-            <Icon name="right" size={12} />
-            <span>{lane === 'start' ? `${rest.length} more yours to start` : `${rest.length} more that nothing waits on`}</span>
-          </summary>
-          <ol className="dq-list">
-            {rest.map((r) => (
-              <Row key={r.id} r={r} here={here} open={open} />
-            ))}
-          </ol>
-        </details>
-      ) : null}
-    </section>
-  );
-}
 
 /** Upkeep in batches: how many of each kind, the keys, each opening its own card with its acts, and one act that clears them all in one call; a page with its own heading leaves out this one. */
 export function Upkeep({ batches, here, head = true }: { readonly batches: readonly UpkeepBatch[]; readonly here: Here; readonly head?: boolean }) {
@@ -139,7 +47,7 @@ export function Upkeep({ batches, here, head = true }: { readonly batches: reado
   const n = batches.reduce((a, b) => a + b.n, 0);
   const clear = (b: UpkeepBatch): void => {
     setBusy(b.form);
-    send<{ done: number; refused: readonly string[] }>('POST', `/api/v1/desk/upkeep/${b.form}`, {}, { 'idempotency-key': crypto.randomUUID() })
+    send<{ done: number; refused: readonly string[] }>('POST', `/api/v1/desk/upkeep/${b.form}`, {})
       .then((a) => {
         say(a.refused.length ? `${a.done} cleared; ${a.refused.length} would not: ${a.refused[0]}` : `${a.done} cleared.`);
         return refresh();
@@ -184,18 +92,28 @@ export function Upkeep({ batches, here, head = true }: { readonly batches: reado
   );
 }
 
-/** What waits on an admin (VAN-5048 point 5), worst first: each kind one ask, its act, and what the act leads to, said before it runs; the Admin tab lists them under its own heading. */
-export function AdminAsks({ asks, here, head = true }: { readonly asks: readonly AdminAsk[]; readonly here: Here; readonly head?: boolean }) {
+/** One line that something waits on an admin: the worst of it, how many more, and the tab that holds them. */
+function AdminLine({ asks, here }: { readonly asks: readonly AdminAsk[]; readonly here: Here }) {
+  const more = asks.length - 1;
+  return (
+    <a className={`ib-adl ${asks[0]!.tone}`} href={hrefOf({ tab: 'admin', view: here.view })}>
+      <span>
+        <b>{asks[0]!.title}</b>
+        {more ? `, and ${more} more for an admin` : ', for an admin'}
+      </span>
+      <span className="ib-go">
+        Open
+        <Icon name="right" size={12} />
+      </span>
+    </a>
+  );
+}
+
+/** What waits on an admin (VAN-5048 point 5), worst first: each kind one ask, its act, and what the act leads to, said before it runs. */
+export function AdminAsks({ asks }: { readonly asks: readonly AdminAsk[] }) {
   if (!asks.length) return null;
   return (
     <section className="ib-up ib-adm" aria-label="Admin">
-      {head ? (
-        <h2 className="dq-gh">
-          {here.tab === 'admin' ? <span className="dq-gn">Admin</span> : <a className="dq-gn" href={hrefOf({ tab: 'admin', view: here.view })}>Admin</a>}
-          <span className="dq-gc">{asks.length}</span>
-          <span className="dq-gs">Only an admin can clear these</span>
-        </h2>
-      ) : null}
       <ul className="ib-batches">
         {asks.map((a) => (
           <li key={a.id} className={`ib-batch ${a.tone}`} data-ask={a.id}>
@@ -260,17 +178,17 @@ function SnoozedList({ m }: { readonly m: DeskModel }) {
 
 /** How many each tab holds. */
 function tabCounts(m: DeskModel): Readonly<Record<InboxTab, number>> {
-  return { needs: m.desk.counts.all, waits: m.desk.waits?.total ?? 0, admin: m.admin?.length ?? 0, upkeep: m.desk.counts.check, updates: m.told.length + m.desk.mentioned.length, snoozed: m.snoozed.length };
+  return { needs: m.desk.counts.all, upkeep: m.desk.counts.check, updates: m.told.length + m.desk.mentioned.length, snoozed: m.snoozed.length, admin: m.admin?.length ?? 0 };
 }
 
-const TAB_WORD: Readonly<Record<InboxTab, string>> = { needs: 'Needs you', waits: 'You wait on', admin: 'Admin', upkeep: 'Upkeep', updates: 'Updates', snoozed: 'Snoozed' };
+const TAB_WORD: Readonly<Record<InboxTab, string>> = { needs: 'Needs you', upkeep: 'Upkeep', updates: 'Updates', snoozed: 'Snoozed', admin: 'Admin' };
 
 /** The tabs, each with its count. */
 function Tabs({ m, here }: { readonly m: DeskModel; readonly here: Here }) {
   const n = tabCounts(m);
   return (
     <nav className="ib-tabs" aria-label="Inbox">
-      {(Object.keys(TAB_WORD) as InboxTab[]).filter((t) => t !== 'admin' || m.admin).map((t) => (
+      {INBOX_TABS.filter((t) => t !== 'admin' || m.admin).map((t) => (
         <a key={t} href={hrefOf({ tab: t, view: here.view })} aria-current={m.tab === t ? 'page' : undefined}>
           {TAB_WORD[t]}
           <span>{n[t]}</span>
@@ -295,18 +213,15 @@ function List({ m, list, here }: { readonly m: DeskModel; readonly list: readonl
               </a>
             </p>
           ) : null}
-          {m.lane || !m.admin ? null : <AdminAsks asks={m.admin} here={here} />}
-          {LANES.filter((l) => l !== 'check').map((l) => (
+          {m.lane || !m.admin?.length ? null : <AdminLine asks={m.admin} here={here} />}
+          {LANES.filter(isAsk).map((l) => (
             <LaneGroup key={l} lane={l} rows={list.filter((r) => r.lane === l)} here={here} open={m.open} />
           ))}
           {list.length ? null : <p className="dq-none">Nothing asks you for anything.</p>}
-          {m.lane ? null : <Upkeep batches={m.upkeep} here={here} />}
         </>
-      ) : m.tab === 'waits' ? (
-        <Waits waits={d.waits} />
       ) : m.tab === 'admin' ? (
         <>
-          <AdminAsks asks={m.admin ?? []} here={here} head={false} />
+          <AdminAsks asks={m.admin ?? []} />
           {m.admin?.length ? <p className="dq-none">Cleared asks leave on their own once their cause is gone.</p> : <p className="dq-none">Nothing waits on an admin.</p>}
         </>
       ) : m.tab === 'upkeep' ? (
@@ -326,8 +241,8 @@ function List({ m, list, here }: { readonly m: DeskModel; readonly list: readonl
                 <span className="dq-gs">No reply needed</span>
               </h2>
               <ol className="dq-list">
-                {list.map((r) => (
-                  <Row key={r.id} r={r} here={here} open={m.open} />
+                {linesOf(list).map((l) => (
+                  <LineRow key={lineId(l)} l={l} here={here} open={m.open} />
                 ))}
               </ol>
             </section>
@@ -337,7 +252,7 @@ function List({ m, list, here }: { readonly m: DeskModel; readonly list: readonl
       ) : (
         <SnoozedList m={m} />
       )}
-      {d.more && m.tab !== 'waits' ? (
+      {d.more ? (
         <p className="dq-more">
           <Icon name="chevron" size={12} />
           {`${d.more} more not shown`}
@@ -345,27 +260,6 @@ function List({ m, list, here }: { readonly m: DeskModel; readonly list: readonl
       ) : null}
       {m.elsewhere ? <EmptyState spot="inbox" size="s" failed /> : null}
     </section>
-  );
-}
-
-/** What is ahead, one quiet line above the list (VAN-5044 point 1). */
-function Ahead({ m }: { readonly m: DeskModel }) {
-  if (!m.ahead.length) return null;
-  return (
-    <nav className="ib-ahead" aria-label="Ahead of you">
-      <span className="ib-al">Also yours</span>
-      {m.ahead.map((f) => (
-        <a key={f.text} href={f.href} className={f.over ? 'over' : undefined}>
-          <b>{f.n}</b>
-          <span>{f.text}</span>
-        </a>
-      ))}
-      {m.ahead.length > 2 ? (
-        <a className="ib-more" href={MINE}>
-          <span>{`${m.ahead.length - 2} more ahead`}</span>
-        </a>
-      ) : null}
-    </nav>
   );
 }
 
@@ -388,8 +282,15 @@ function Head({ m, here, open }: { readonly m: DeskModel; readonly here: Here; r
     <PageHeader
       tile={{ form: 'desk' }}
       title="Inbox"
-      sub={[<Ahead key="a" m={m} />]}
-      actions={<Segmented label="How the Inbox shows, kept for you" className="ib-views" options={INBOX_VIEWS.map((v) => ({ label: VIEW_WORD[v], value: v, pressed: m.view === v }))} onPick={pick} />}
+      actions={
+        <span className="ib-head">
+          <a className="ib-all" href={m.work.href}>
+            All your work <b>{m.work.n.toLocaleString('en-US')} open</b>
+            <Icon name="right" size={12} />
+          </a>
+          <Segmented label="How the Inbox shows, kept for you" className="ib-views" options={INBOX_VIEWS.map((v) => ({ label: VIEW_WORD[v], value: v, pressed: m.view === v }))} onPick={pick} />
+        </span>
+      }
     />
   );
 }
@@ -397,11 +298,14 @@ function Head({ m, here, open }: { readonly m: DeskModel; readonly here: Here; r
 export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   const { refresh } = useActs();
   const kept = useFrame().shell.prefs['inbox.view'];
+  // The stack whose last item was answered: its card leaves at once, though a read straight after may still hold it.
+  const [leaving, setLeaving] = useState<string>();
   const gone = useGone([...view.desk.rows, ...view.desk.mentioned].map((r) => r.id));
-  const held = 'stage' in view.stage && gone.has(view.stage.stage.row.id);
+  const held = ('stage' in view.stage && gone.has(view.stage.stage.row.id)) || ('stack' in view.stage && leaving === view.stage.stack.id);
   const m: DeskModel = { ...view, desk: withoutRows(view.desk, gone.ids), ...(held ? { stage: { empty: true, gone: false } } : {}) };
   const plain = 'stage' in m.stage && m.stage.stage.row.plain;
   const list = rowsOf(m.desk, plain ? 'updates' : m.tab, m.lane);
+  const lines = linesOf(list).map(lineId);
   // A row opened from the list alone opens as Focus for this visit; the reader's kept view stays as it is.
   const here: Here = { tab: m.tab, lane: m.lane, view: m.view !== kept ? m.view : undefined };
   const rowHere: Here = m.view === 'list' ? { ...here, view: 'focus' } : here;
@@ -411,15 +315,15 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   useEffect(() => {
     const press = (e: KeyboardEvent): void => {
       if ((e.key !== 'j' && e.key !== 'k') || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
-      const i = list.findIndex((r) => r.id === m.open);
-      const next = list[Math.max(0, Math.min(list.length - 1, i + (e.key === 'j' ? 1 : -1)))];
-      if (!next || next.id === m.open) return;
+      const i = m.open ? lines.indexOf(m.open) : -1;
+      const next = lines[Math.max(0, Math.min(lines.length - 1, i + (e.key === 'j' ? 1 : -1)))];
+      if (!next || next === m.open) return;
       e.preventDefault();
-      move(hrefOf(here, next.id));
+      move(hrefOf(here, next));
     };
     document.addEventListener('keydown', press);
     return () => document.removeEventListener('keydown', press);
-  }, [list, m.open, here.tab, here.lane, here.view]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lines.join('\n'), m.open, here.tab, here.lane, here.view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The row that went through leaves; the one after it opens, or the one before when it was last.
   const [said, setSaid] = useState<Said | null>(null);
@@ -431,11 +335,16 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   }, [asked]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = (what: Said): void => {
     setSaid(what);
-    const i = list.findIndex((r) => r.id === m.open);
-    const next = list[i + 1] ?? list[i - 1];
-    if (m.open) gone.hide(m.open);
+    // A stack answered to its last item has already left the list, so what stands first is next.
+    const i = m.open ? lines.indexOf(m.open) : -1;
+    const next = i < 0 ? lines[0] : (lines[i + 1] ?? lines[i - 1]);
+    if ('stack' in m.stage) {
+      const { stack } = m.stage;
+      setLeaving(stack.id);
+      for (const x of stack.items) gone.hide(x.row);
+    } else if (m.open) gone.hide(m.open);
     // An act changed the queue, so the next card comes with the whole page read again.
-    navigate(hrefOf(here, next?.id), { replace: true });
+    navigate(hrefOf(here, next), { replace: true });
     void refresh();
   };
 
@@ -451,8 +360,6 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
         <section className="ib-pane" aria-label={m.tab === 'updates' && !m.open ? 'What happened' : 'The open card'}>
           {m.tab === 'updates' && !m.open ? (
             <DeskSide m={m} part={part} onPart={setPart} />
-          ) : m.tab === 'waits' ? (
-            <p className="dq-none">Each opens its item. When one comes back to you, it moves to Needs you.</p>
           ) : m.tab === 'snoozed' ? (
             <p className="dq-none">Each comes back to your Inbox on its day.</p>
           ) : m.tab === 'admin' ? (
@@ -470,7 +377,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
               }}
             >
               {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
-              <DeskStage at={m.stage} onDone={done} />
+              <DeskStage at={m.stage} onDone={done} onEach={gone.hide} onOpen={(row) => move(hrefOf(here, row))} />
             </div>
           )}
         </section>

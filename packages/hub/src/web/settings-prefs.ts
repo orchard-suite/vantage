@@ -85,7 +85,7 @@ export function prefsSections(o: { readonly org: boolean; readonly sprout: boole
     { label: 'Where you start', id: 'start' },
     { label: 'Inbox', id: 'inbox' },
     { label: 'Today', id: 'today' },
-    { label: 'My work', id: 'mine' },
+    { label: 'Orchestrate', id: 'orchestrate' },
     { label: 'Appearance', id: 'appearance' },
     { label: 'Language and time', id: 'time' },
     { label: 'Keyboard', id: 'keys' },

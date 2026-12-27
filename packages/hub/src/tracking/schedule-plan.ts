@@ -122,7 +122,7 @@ function ordered(items: readonly PlanItem[]): PlanItem[] {
 }
 
 /** The outermost open ancestor of each item: its initiative (VAN-3165), or `top` for the items under it. An item with no parent and no parts is work under no initiative. */
-function streamsOf(items: readonly PlanItem[], stop?: string): Map<string, string | undefined> {
+export function streamsOf(items: readonly Pick<PlanItem, 'id' | 'key' | 'parentId'>[], stop?: string): Map<string, string | undefined> {
   const byId = new Map(items.map((i) => [i.id, i]));
   const parents = new Set(items.flatMap((i) => (i.parentId && byId.has(i.parentId) ? [i.parentId] : [])));
   const out = new Map<string, string | undefined>();

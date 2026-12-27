@@ -89,14 +89,15 @@ async function clear(ctx: AppContext, p: Principal, r: DeskRow, key: string): Pr
   await move(ctx, p, r.key, { to: want.to, note: r.form === 'insight' ? 'Nothing to do, dismissed with its batch.' : undefined }, key);
 }
 
-/** Clears every row of one upkeep batch the reader holds now, in one call; a row that will not clear is named, and the rest still clear. */
-export async function clearUpkeep(ctx: AppContext, p: Principal, form: string, idem: string): Promise<UpkeepAnswer> {
+/** Clears every row of one upkeep batch the reader holds now, or those of `only`, in one call; a row that will not clear is named, and the rest still clear. */
+export async function clearUpkeep(ctx: AppContext, p: Principal, form: string, idem: string, only?: readonly string[]): Promise<UpkeepAnswer> {
   if (!isUpkeepForm(form)) throw badRequest(`upkeep is one of ${UPKEEP_FORMS.join(', ')}`);
   const { desk } = await readDesk(ctx, p, (slug) => slug, { elsewhere: false });
   const rows = desk.rows.filter((r) => r.form === form);
   const refused: string[] = [];
   let done = 0;
-  for (const r of rows.flatMap((x) => [x, ...(x.more ?? []).map((key) => ({ ...x, key }))])) {
+  const each = rows.flatMap((x) => [x, ...(x.more ?? []).map((key) => ({ ...x, key }))]);
+  for (const r of only ? each.filter((x) => only.includes(x.key)) : each) {
     try {
       await clear(ctx, p, r, `${idem}:${r.key}`);
       done++;

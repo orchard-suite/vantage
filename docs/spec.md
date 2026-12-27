@@ -1213,21 +1213,19 @@ export interface IndexTarget {
   template and outcome). Ask on a run opens Sprout seeded with the run:
   how it ended, what it made and moved, and what the person undid, so
   they correct it as themselves (VAN-5039).
-- The Inbox (`/inbox`, VAN-5044) is two lists from the one fold of who
-  moves next (ORC-4026 point 6). Needs you is the person's move: every
-  open thing whose mover is them (or a team of theirs), by what they must
-  do: Approve, Answer, Do, and Decide, each lane under its colored
-  diamond, beside the open row's card, then Start (what came free, then
-  work nobody holds and nobody was handed, which moves only when they
-  start it or hand it to their agents; folded past its first rows and
-  never on the badge). You wait on is the second: everything they own or
-  asked for whose mover is someone else, the longest wait first, each
-  row saying who holds it (an agent's run, a machine, a person, or a
-  queue: the hub, their agents, a team), what that one does next, and
-  for how long; it opens the item, and asks no act. An order, a request,
-  a follow-up, a question, and an approval are rows of these two lists,
-  never parts of their own. Its tabs are Needs you, You wait on, Upkeep,
-  Updates, and Snoozed, each with its count; an admin also has Admin.
+- The Inbox (`/inbox`, VAN-5044) holds only what asks the person for
+  something, from the one fold of who moves next (ORC-4026 point 6): by
+  what they must do, Approve, Answer, Do, and Decide, each lane under its
+  colored diamond, beside the open row's card. A row leads with what to
+  do, then what it is about. When three or more items ask one question
+  with the same choices they are one row, and its card answers each by its
+  own buttons or all at once; the count stays the items'
+  (`desk/stack.ts`). What the person may start, and what they own that
+  someone else moves next, is work, not an ask, and lives in
+  Orchestrate's List. An order, a request, a follow-up, a question, and
+  an approval are rows, never parts of their own. Its tabs are Needs you,
+  Upkeep, Updates, and Snoozed, each with its count; an admin also has
+  Admin.
   Upkeep (what the hub found to
   tidy: shipped and unclosed, runs that stopped,
   what Vantage noticed, and due soon) shows as
@@ -1247,11 +1245,7 @@ export interface IndexTarget {
   Needs you, and their count is the tab's own, apart from the badge. Each person keeps how it shows (`inbox.view`): the list beside the
   card, the card alone (Focus, the list under it), or the list alone, where
   a row opens as Focus for that visit; with too little room every view is
-  Focus, so a phone opens on the card. One quiet line above the list says
-  what is ahead: agents at work, what is free to start, what is due, runs
-  that stopped, how many things they wait on, what the person
-  owns, and their load in weeks at their
-  pace, each opening where it lives. An old Desk address (`/?tab=<lane>`,
+  Focus, so a phone opens on the card. An old Desk address (`/?tab=<lane>`,
   `/?tab=check`, `/?tab=mentioned`, `/?open=`) opens the Inbox tab that
   holds it now.
 - Home is Today (`/`, VAN-5044, VAN-5057): one line, then the widgets
@@ -1460,29 +1454,9 @@ export interface IndexTarget {
   copies it to their own. A
   dashboard is text at `<workspace>/dashboards/<slug>`, read and changed
   with the five verbs.
-- My work (`/mine`, VAN-5044) shows what is coming for the person, from
-  now to later. Three small cards sit on top: how much is the person's
-  move, how much is coming up (ready now, due soon, or next, that
-  neither they nor their agents move yet), each with a bar for its share
-  of everything they hold, and their orders that move, each with the
-  item it is on or that it asks them, which opens Orchestrate, where
-  orders live. Under them the year's goals sit in one line, behind pace
-  counted, that opens to every goal against pace. Then the work as one
-  list with the row every list shares, under the query bar every list
-  has (an item query that narrows it), grouped by a lens kept for each
-  person (`mine.lens`): by when (Now: each running sprint they have work
-  in, its asks of them first with their act, then their asks outside a
-  sprint, then work started by hand outside one; This week: freed,
-  stopped, due soon, and ready now; Next: each draft sprint, one group
-  each, then the horizon next in no sprint; Later: the rest not started,
-  by priority), by whose move (theirs,
-  their agents', someone else's, nobody's yet), or by program. Each item
-  shows once, and a row opens in the peek: an ask opens what it is about,
-  with its question. Two or more items in review rise as one sentence on
-  their group with one act that hands them to Sprout as a set. Later
-  says what its pile lacks (a size, an area, a horizon), how long it
-  lasts at the person's pace, and has an act that hands Sprout the
-  sorting. `/work` opens it.
+- My work (`/mine` and `/work`, VAN-5044) opens Orchestrate's List: what
+  is coming for the person, as rows they group by when, by state, or by
+  program (see Orchestrate, below).
 - The Inbox's queue (VAN-5017, VAN-5024) holds what waits on the
   person by what they must do, with tabs and counts, in the order that
   unblocks the most (Approve: approvals from other systems and, for an
@@ -1753,7 +1727,7 @@ export interface IndexTarget {
     real asks alone or the upkeep too, each choice with the number it
     would show); Today's widgets, each one switched on or off with the
     sizes its kind offers; and the
-    lens My work opens in. Each pick saves at once to the account. Then
+    way Orchestrate's map and its List are grouped. Each pick saves at once to the account. Then
     the look (on the account), and
     in the preference store density, the reading width (how wide a page
     of text grows: comfortable, wide, or full), My work, Goals, Orchestrate, and
@@ -3862,18 +3836,43 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   ready again with why it could not start. Each epic, sprint, and item says
   in a few words where it stands and what it waits on, and one sentence
   under the header says where the whole zoom stands. The header holds
-  three looks (`look=epics`, the default; `builders`, each program's
-  builder slots over the day of runs; and `timeline`, each epic as a bar
-  of the agent time it likely takes from now) and the loop's stops, each
+  four looks (`look=epics`; `builders`, each program's
+  builder slots over the day of runs; `timeline`, each epic as a bar
+  of the agent time it likely takes from now; and `list`) and the loop's stops, each
   with what waits there (`stop=`): Take in, Shape, Line up, Plan, Run,
   Prove, Review, and Shelf. The stop in view fills a tray beside the
   board. A sprint zooms to its own face, its planning board, console, or
-  review. At the zoom of every program the Epics look opens with a map:
-  each program a region, each epic and each section of its work in no
-  epic a tile sized by its open parts, colored by one of four lenses
-  (`lens=`): state, days sitting since a part shipped, the share blocked,
-  and friction, the snags of the last 30 days the worker keeps per top
-  epic each day. Stop, Swap, and Shelf open a sheet in the tray's place that
+  review. With no look in the address the page opens the
+  way the person last left it (`orchestrate.look`), the first time on
+  Epics for a person who leads a program and on List for anyone else.
+  Epics and List are one pair over one read of the open work
+  (`web/orchestrate-work.ts`): one control row (Group by, Show, and a
+  filter, which is an item query), one zoom, one set of picks, and one
+  set of hidden tiles, kept for the visit. How each is grouped is its
+  own and kept on the account (`orchestrate.map`, `orchestrate.list`).
+  The map leads Epics at every zoom, over the epic lines: programs as
+  regions and epics as tiles sized by open items, work in no epic a
+  striped tile per section, and inside an epic one tile per item; it
+  groups by program, by state, or by when. Show colors it and never
+  moves it: everything, state, days sitting since a part shipped, the
+  share blocked, or friction, the snags of the last 30 days the worker
+  keeps per item each day. Arrows run from a pick to the work that waits
+  on it. A tile is hidden for now with one press and comes back from the
+  row of hidden names; the List leaves a hidden tile's rows out, never
+  one that asks the reader for something. The List groups its rows by
+  when (Now: what needs the reader, each running sprint with their work,
+  then what started outside one; This week: freed, stopped, due soon,
+  and marked for now; Next: each draft sprint, then the horizon next;
+  Waiting; Later; Set aside), by state, or by program and epic. Each item
+  shows once, under the first group it fits. Just came free starts whole
+  with one press, and two or more items in review rise as one sentence
+  whose act hands them to Sprout as a set; Later hands Sprout its sorting.
+  The picks fill a panel in the
+  tray's place, a sheet on a phone: how many start now and how many wait,
+  and why, then the acts a list's picks have. The count of what waits on
+  the person is the Inbox's, on every page. A person who leads no program
+  and whose agents build nothing sees their own work alone, with List and
+  Timeline and neither loop nor tray. The List never reads the schedule. Stop, Swap, and Shelf open a sheet in the tray's place that
   says what stops, what is kept, what starts, the builder limits, and
   where the work goes before anything moves; a Stop is a pause, and a
   sprint stopped stays running with its work paused. Gaps
@@ -4721,9 +4720,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   hand; a closed plan takes none; an agent working by itself changes no
   plan. An item is put in a plan through the put verb (`plan`, with
   `place`), the item tool, its text (`plan:`), or a command (`| plan:`).
-  In a browser, rows picked on any list, My work's too, join a plan
+  In a browser, rows picked on any list, Orchestrate's too, join a plan
   from the bar's Plan menu: one that is open, or a new one made there in
-  the space's Plans list (My work's in the reader's own space), with a
+  the space's Plans list (Orchestrate's in the reader's own space), with a
   name and, for a sprint, its dates; the page then opens the plan, where
   it runs. A row that is no item draws no box. Before the menu writes
   anything it asks about each pick a plan cannot simply take: an epic
@@ -4927,7 +4926,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   resumes, with the news. A session that works an order itself (its
   hand-out's order, or a walk-in) is never woken with it: the news is its
   own work, so the pass logs its line and starts no turn. While an order's move is the machine's, the
-  Desk lists it under You wait on, held by the person's machine. Every pass that acts appends one `told` event, the order's
+  person's own work reads it as held by their machine. Every pass that acts appends one `told` event, the order's
   log line: what it did and why. A pass that does not speak marks its
   line `quiet`, and only a spoken line reaches the conversation. The log
   reads at three heights from those events alone: the order's page shows
@@ -4937,10 +4936,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   tiles for its goals, its promises met, and its code shipped, its
   goals in the order they run with who moves each, and the ways to
   change its course, each saying what it does and asking why before it
-  acts, a space's Overview lists every order that waits on its work
-  or lives in it, and My work lists the reader's own orders across every
-  program, each with whose move it is, its goals so far, and its newest
-  line. An order is not work to a forecast. The hub's
+  acts. A space's Overview lists every order that waits on its work
+  or lives in it. An order is not work to a forecast. The hub's
   telemetry counts open orders by whose move, their tries, and the
   longest wait on a machine.
   A `machine` order with no `from` wakes the standing conversation its

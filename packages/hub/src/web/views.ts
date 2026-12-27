@@ -11,7 +11,6 @@ import type { BundleView } from '../bundles/view.ts';
 import type { DeskModel } from './desk-model.ts';
 import type { TodayModel } from './today-model.ts';
 import type { DashboardModel } from './dashboard-model.ts';
-import type { MineModel } from './mine-model.ts';
 import type { GoalsPlaceModel } from './goals-place-model.ts';
 import type { EmptySpaceView, RoomView } from './room-page.ts';
 import type { SpaceHead } from './space-head.ts';
@@ -81,7 +80,6 @@ export type View =
   | ({ readonly kind: 'desk' } & DeskModel)
   | ({ readonly kind: 'today' } & TodayModel)
   | ({ readonly kind: 'dashboard' } & DashboardModel)
-  | ({ readonly kind: 'mine' } & MineModel)
   | ({ readonly kind: 'goals-place' } & GoalsPlaceModel)
   | ({ readonly kind: 'room' } & RoomView)
   | ({ readonly kind: 'space-empty' } & EmptySpaceView)

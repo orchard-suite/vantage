@@ -20,7 +20,9 @@ import { likelyDay, questionsLikely, workdays, type Fit } from '../tracking/plan
 import { planReview, type PlanReview, type ReviewWork } from '../tracking/plan-review.ts';
 import { nextDates, nextName } from '../tracking/plan-run.ts';
 import { itemUrl } from './work-views.ts';
-import { asksOf, waitingOnMe } from '../tracking/mine.ts';
+import { deskOf } from '../desk/held.ts';
+import { ITEM_FORMS } from '../desk/queue.ts';
+import { isAsk } from '../desk/words.ts';
 import { questionFor } from '../tracking/questions.ts';
 import type { Question } from '../tracking/state.ts';
 import { listOf } from '../tracking/order-lists.ts';
@@ -102,9 +104,6 @@ export interface SprintSource {
 /** A label's text, trimmed; none when it is empty or no text. */
 const label = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const nameOf = (w: Who | undefined): string | undefined => (w === undefined ? undefined : typeof w === 'string' ? w : w.name);
-/** The most of the reader's own moves read for one sprint. */
-const YOURS_MAX = 500;
-
 const STAND_GROUP: Readonly<Record<PlanStand, WorkGroup>> = { working: 'building', asked: 'waiting', held_outside: 'waiting', held_plan: 'waiting', free: 'ready', quiet: 'building' };
 
 /** The most items in one line of waits among the open rows, each counted once: a row that waits on nothing is a line of one. */
@@ -137,8 +136,8 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   const paused = order ? listOf(order.labels, 'paused') : new Set<string>();
   const keys = src.map((s) => s.row.key);
   // Needs you is the reader's own move, by the one fold that says who moves next: the same the Inbox and Orchestrate read.
-  const mine = state === 'closed' ? undefined : await waitingOnMe(ctx, p, YOURS_MAX);
-  const yours = new Set(mine ? asksOf(mine) : []);
+  const mine = state === 'closed' ? undefined : await deskOf(ctx, p, (s) => s);
+  const yours = new Map((mine?.desk.rows ?? []).flatMap((r) => (isAsk(r.lane) && ITEM_FORMS.has(r.form) ? [[r.key, r] as const] : [])));
   const extra = await ctx.dbRead.query<{ id: string; key: string; questions: Question[]; claimed: string | null; epic: string | null }>(
     `select i.id, i.key, i.questions, (select e.title from items e where e.id = i.parent_id) as epic,
             (select max(e.at)::text from item_events e where e.type = 'claimed' and e.item_id = i.id) as claimed
@@ -178,9 +177,9 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
         ? r.starts === 'waits' || asked ? 'waiting' : s.class === 'in-progress' ? 'building' : 'ready'
         : stand ? STAND_GROUP[stand] : 'ready';
     if (group === 'you') {
-      const why = mine?.why[r.key] ?? [];
+      const why = mine?.mine.waiting.why[r.key] ?? [];
       const q = x && why.includes('answer its question') ? questionFor(x, p) : undefined;
-      const note = q ? `Asks: ${q.text}` : mine?.approvals.includes(r.key) ? 'Waits on your approval' : why.length ? `Your move: ${why.join(', ')}` : 'Your move';
+      const note = q ? `Asks: ${q.text}` : yours.get(r.key)!.lane === 'approve' ? 'Waits on your approval' : why.length ? `Your move: ${why.join(', ')}` : 'Your move';
       rows.push({ ...r, group, note, act: q ? 'answer' : 'open' });
     } else if (group === 'building') {
       if (own) rows.push({ ...r, group, note: `${nameOf(r.owner) ?? 'Someone'} has it`, act: 'open' });

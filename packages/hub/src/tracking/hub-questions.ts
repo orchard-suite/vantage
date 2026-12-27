@@ -17,18 +17,23 @@ export interface Candidate {
 /** The most people one question offers. */
 export const CANDIDATES_MAX = 8;
 
+/** The header the hub asks whether shipped work is done with, and its two answers. */
+export const ORPHAN_HEAD = 'Done, or what is left?';
+export const DONE = 'It is done';
+export const LEFT = 'Work is left';
+
 /** Whether work is left on an item whose commits all shipped, when it has no Done when list to answer that (VAN-3129, VAN-3191). */
 export function orphanQuestion(key: string): HubQuestion {
   return {
     text: `**Is ${key} done?** Everything made for it has gone out in a release. It has no list that says when it is done, so the hub cannot tell whether work is left.`,
     shape: {
-      header: 'Done, or what is left?',
+      header: ORPHAN_HEAD,
       why: 'It has no next step, so no person or agent picks it up until you say.',
       before: `Every change made for ${key} went out in a release. Nobody marked it done. With a list of what done means, the hub would close it itself; it has none.`,
       silent: `With no answer, ${key} stays open and nobody works on it.`,
       choices: [
-        { label: 'It is done', line: 'Close it as shipped.', then: `Your agents read your answer the next time one starts, and close ${key}.`, pick: true, because: 'Everything made for it has shipped.' },
-        { label: 'Work is left', line: 'Say what is left in the box below.', then: `Your agents read your answer the next time one starts, add what you said to ${key}, and go on with it.` },
+        { label: DONE, line: 'Close it as shipped.', then: `Your agents read your answer the next time one starts, and close ${key}.`, pick: true, because: 'Everything made for it has shipped.' },
+        { label: LEFT, line: 'Say what is left in the box below.', then: `Your agents read your answer the next time one starts, add what you said to ${key}, and go on with it.` },
       ],
     },
   };
@@ -69,8 +74,12 @@ export function personLineQuestion(key: string, words: string): HubQuestion {
   };
 }
 
+/** The header the hub asks about an item its agents stopped on with. */
+export const STOPPED_HEAD = 'Try again, or let it go?';
 /** The answer that starts a stopped item once more. */
 export const TRY_AGAIN = 'Try it again';
+/** What the hub does with that answer, where it has a machine to start the item on. */
+export const STARTS_NOW = 'The hub starts the item again at once.';
 /** The answer that takes a stopped item off its order, which finishes without it. */
 export const LET_GO = 'Let it go';
 
@@ -86,14 +95,22 @@ export function stoppedQuestion(order: string, goal: string, tries: number, ends
   return {
     text: `**Try ${goal} again, or let it go?** An agent started work on it ${tries} times and stopped each time.${how}`,
     shape: {
-      header: 'Try again, or let it go?',
+      header: STOPPED_HEAD,
       why: 'No agent starts this item again until you say.',
       before: `This item is one piece of ${order}. Agents stopped on it ${tries} times, so the hub starts it no more. The other pieces go on without waiting.`,
       silent: `With no answer, the item is not started again, and ${order} stays open for it.`,
       choices: [
-        { label: TRY_AGAIN, line: again, then: host ? 'The hub starts the item again at once.' : `The agent that runs ${order} reads your answer and starts the item again.` },
+        { label: TRY_AGAIN, line: again, then: host ? STARTS_NOW : `The agent that runs ${order} reads your answer and starts the item again.` },
         { label: LET_GO, line: `The item leaves ${order}, which is finished without it. The item itself stays open.`, then: `The hub takes the item off ${order} at once. No agent works on it until you start it again.` },
       ],
     },
   };
+}
+
+/** How often a question of `stoppedQuestion` says its item stopped, and how the last run on it ended: read from the words that builder writes. */
+export function stopsIn(text: string): { readonly tries: number; readonly last?: string } | undefined {
+  const n = /work on it (\d+) times/.exec(text)?.[1];
+  if (!n) return undefined;
+  const last = text.split('\n').filter((l) => l.startsWith('- ')).at(-1)?.replace(/^- .*?\d\d [AP]M(?: [A-Z]{2,4})?: /, '');
+  return { tries: Number(n), ...(last ? { last: last.charAt(0).toLowerCase() + last.slice(1) } : {}) };
 }

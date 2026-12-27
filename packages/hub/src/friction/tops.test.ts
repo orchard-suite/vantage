@@ -1,4 +1,4 @@
-/** Friction on a piece of work (VAN-3180 point 10): snags count against the top item, read through the people's events, never the log across items (VAN-3122). */
+/** Friction on a piece of work (VAN-3180 point 10): snags count against the item they are on, read through the people's events, never the log across items (VAN-3122). */
 import { expect, test } from 'bun:test';
 import { settleModels, world } from '../testing.ts';
 import { put } from '../tracking/write.ts';
@@ -14,7 +14,7 @@ const hub = world(async (t) => {
   return { me };
 });
 
-test('a question on a part counts against its top epic, a loose item counts its own, and a second pass replaces the day', async () => {
+test('a question counts against its own item, never the epic over it, and a second pass replaces the day', async () => {
   const t = await hub();
   const { me } = t.made;
   await put(t.ctx, me.principal, { kind: 'PLAN', title: 'Prices answer fast', owner: 'me' }, 'p1');
@@ -29,7 +29,7 @@ test('a question on a part counts against its top epic, a loose item counts its 
   await settleModels(t.ctx);
   await keepTops(t.ctx.db, me.principal.orgId, new Date(Date.now() - 86_400_000));
   const rows = await t.ctx.db.query<{ key: string; n: number }>('select i.key, sum(t.n)::int as n from top_days t join items i on i.id = t.item_id group by 1 order by 1');
-  expect(rows).toEqual([{ key: epic, n: 2 }, { key: loose, n: 1 }].sort((a, b) => a.key.localeCompare(b.key)));
+  expect(rows).toEqual([{ key: part, n: 2 }, { key: loose, n: 1 }].sort((a, b) => a.key.localeCompare(b.key)));
   // A second pass replaces, never adds.
   await keepTops(t.ctx.db, me.principal.orgId, new Date(Date.now() - 86_400_000));
   expect(await t.ctx.db.query('select i.key, sum(t.n)::int as n from top_days t join items i on i.id = t.item_id group by 1 order by 1')).toEqual(rows);

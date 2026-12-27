@@ -47,7 +47,7 @@ export function CardMenu({ m, press, starts, open, title }: { readonly m: ItemMo
       </summary>
       <div className="menu" role="menu">
         {snoozing && m.snooze ? (
-          <SnoozeChoices item={m.key} choices={m.snooze.choices} onDone={shut} />
+          <SnoozeChoices items={[m.key]} choices={m.snooze.choices} onDone={shut} />
         ) : (
           <>
             {c.menuStart && (m.builds || m.start?.default) ? item('Start', starts.press, 'Start it: it says what to know first, and you decide') : null}

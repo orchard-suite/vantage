@@ -244,7 +244,7 @@ export function App() {
 
   // An item command from the palette lands through the same verbs as its page, then the page reads again.
   const itemAct = (c: ItemCall): void =>
-    void send(c.method, c.url, c.body, { 'idempotency-key': crypto.randomUUID() })
+    void send(c.method, c.url, c.body)
       .then(() => acts.refresh())
       .then(() => toast.say(c.done))
       .catch((e: unknown) => toast.say(e instanceof Error ? e.message : 'That did not land.'));

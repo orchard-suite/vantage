@@ -2,11 +2,13 @@
  * Orchestrate as one page that zooms (VAN-3180 point 1, VAN-0032): all
  * programs, one program, an epic or a sprint, one item. The zoom lives in
  * the address as `at` (a program's place, or an item's key), with the look
- * and the stop of the loop in view. The page reads one schedule of every
- * place (VAN-3166), and beside it what the schedule cannot hold: each
- * place's sprints, shipped epics, shelf, and last touch; the lineup of the
- * highest scope that steers; the house's builder limit; the reader's goals;
- * and the trays of Take in, Shape, and Prove from the programs' facts.
+ * and the stop of the loop in view. The page reads in two parts. Its head
+ * is what every look draws: the open work as thin rows (orchestrate-work.ts),
+ * each place's sprints, shipped epics, shelf, and last touch, the lineup of
+ * the highest scope that steers, the house's builders, and the reader's
+ * goals. Its board is the schedule of every place (VAN-3166), its orders,
+ * and the trays of Take in, Shape, and Prove. The List never reads the
+ * board, and the map draws from the head while its board is on the way.
  */
 import type { ScheduleData } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
@@ -24,17 +26,22 @@ import { scopeRows } from '../scopes/repo.ts';
 import { itemUrl } from './work-views.ts';
 import { planPageOf, type PlanPageModel } from './plan-page.ts';
 import { accessibleWorkspaces } from '../authz.ts';
-import { spaceName } from './library.ts';
+import { isMine, spaceName } from './library.ts';
 import { dayOf } from '../day.ts';
-import { LENSES, terrainOf, type Lens, type ZoomTerrain } from './orchestrate-terrain.ts';
+import { planChoices } from '../tracking/plans.ts';
+import { barAt, plansOf, SHARED_ACTS, type BulkBar, type FilterBar } from './work-bulk.ts';
+import { LENSES, type Lens, type OrchestrateWork } from './orchestrate-work-model.ts';
+import { readsYours, workOf } from './orchestrate-work.ts';
+import { factsOf } from '../widgets/applies.ts';
+import { readPrefs } from '../prefs/repo.ts';
 
 export const ZOOMS = ['all', 'program', 'epic', 'sprint', 'item'] as const;
 export type Zoom = (typeof ZOOMS)[number];
 /** The loop's seven stops and the shelf (VAN-0032), each a tray. */
 export const STOPS = ['takein', 'shape', 'lineup', 'plan', 'run', 'prove', 'review', 'shelf'] as const;
 export type Stop = (typeof STOPS)[number];
-/** The three looks (VAN-3180): the planning face, the building face, and when. */
-export const LOOKS = ['epics', 'builders', 'timeline'] as const;
+/** The four looks (VAN-3180, VAN-5044 point 4): the map and its epics, the builders, when, and every open item as a list. */
+export const LOOKS = ['epics', 'builders', 'timeline', 'list'] as const;
 export type Look = (typeof LOOKS)[number];
 
 /** A row of a tray read from the programs' facts. */
@@ -87,19 +94,40 @@ export interface ZoomFold {
   readonly parent?: string;
 }
 
-export interface OrchestrateZoom {
+/** What only the schedule can say: who builds what and when, and the tray of each stop. */
+export interface OrchestrateBoard {
+  readonly schedule: ScheduleData;
+  /** The open order of its own that carries an epic or an item started one at a time, by its key: Stop stops it. */
+  readonly orders: Readonly<Record<string, string>>;
+  readonly trays: { readonly takein: ZoomTray; readonly shape: ZoomTray; readonly prove: ZoomTray };
+  /** The sprint in view as its own page reads it (VAN-3211), which the sprint zoom draws under its level lines. */
+  readonly plan?: PlanPageModel;
+}
+
+/** What every look draws. */
+export interface OrchestrateHead {
   readonly zoom: Zoom;
   /** What the address asked to zoom to: a place's id or an item's key. */
   readonly at?: string;
   readonly mode: MapMode;
   readonly look: Look;
+  /** The looks this reader may open: a person who leads no program and has no agent has the List and the Timeline of their own work. */
+  readonly looks: readonly Look[];
   readonly stop: Stop;
-  /** How the map colors its tiles: state, sitting, blocked, or friction (VAN-3180 point 10). */
+  /** The address named the stop, so its tray is open. */
+  readonly stopped?: true;
+  /** What the map's tiles and the List's rows show (VAN-3180 point 10). */
   readonly lens: Lens;
-  /** What the map reads beside the schedule; only every program's Epics look draws it. */
-  readonly terrain?: ZoomTerrain;
+  /** The open work in view, and what of it waits on the reader. */
+  readonly work: OrchestrateWork;
+  /** The bar that narrows the work drawn, keeping the zoom in view. */
+  readonly filter: FilterBar;
+  /** What the picked tiles and rows may take beside a start: the reader's own sprints, and where a new one goes. */
+  readonly acts: BulkBar;
   /** The page's own path, which every zoom's address starts from. */
   readonly base: string;
+  /** The space whose Orchestrate this is, by slug: the reader's own for theirs. */
+  readonly space: string;
   /** The place in view, from the program zoom in. */
   readonly lane?: string;
   /** The epic in view, at the epic and item zooms. */
@@ -108,10 +136,7 @@ export interface OrchestrateZoom {
   readonly item?: ZoomThing;
   /** The sprint in view, by key. */
   readonly sprint?: string;
-  /** The sprint in view as its own page reads it (VAN-3211), which the sprint zoom draws under its level lines. */
-  readonly plan?: PlanPageModel;
   readonly crumbs: readonly { readonly label: string; readonly href?: string }[];
-  readonly schedule: ScheduleData;
   readonly lanes: readonly ZoomLane[];
   readonly sprints: readonly ZoomSprint[];
   readonly shelf: readonly ShelfRow[];
@@ -125,12 +150,19 @@ export interface OrchestrateZoom {
   readonly folds: readonly ZoomFold[];
   /** The fold each place sits right under, by place id. */
   readonly foldOf: Readonly<Record<string, string>>;
-  /** The open order of its own that carries an epic or an item started one at a time, by its key: Stop stops it. */
-  readonly orders: Readonly<Record<string, string>>;
-  /** Builders at work, and the most the house lets run at once. */
+  /** Builders at work in the house, and the most it lets run at once. */
   readonly house: { readonly at: number; readonly of?: number };
   readonly goals: readonly { readonly key: string; readonly title: string; readonly href: string }[];
-  readonly trays: { readonly takein: ZoomTray; readonly shape: ZoomTray; readonly prove: ZoomTray };
+  /** How many things wait at the stops the programs' facts count. */
+  readonly waits: { readonly takein: number; readonly shape: number; readonly prove: number };
+}
+
+/** The head with its board: what the zooms of the epics, the Builders, the Timeline, and the trays draw. */
+export interface OrchestrateZoom extends OrchestrateHead, OrchestrateBoard {}
+
+/** The page as it opens: its board comes along where the look cannot draw without it. */
+export interface OrchestratePage extends OrchestrateHead {
+  readonly board?: OrchestrateBoard;
 }
 
 export interface ZoomAsk {
@@ -138,17 +170,19 @@ export interface ZoomAsk {
   readonly look?: string;
   readonly stop?: string;
   readonly lens?: string;
+  /** An item query that narrows the work drawn. */
+  readonly query?: string;
 }
 
 const KEY = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
 const TRAY_ROWS = 8;
 
-/** The address of a zoom of this page, keeping its mode; the look and stop go along only when they are not the page's own. */
+/** The address of a zoom of this page, keeping its mode; the stop goes along only when it is asked. */
 export function zoomHref(base: string, mode: MapMode, to: { readonly at?: string; readonly look?: Look; readonly stop?: Stop }): string {
   const q = new URLSearchParams();
   if (mode !== 'mine') q.set('mode', mode);
   if (to.at) q.set('at', to.at);
-  if (to.look && to.look !== 'epics') q.set('look', to.look);
+  if (to.look) q.set('look', to.look);
   if (to.stop) q.set('stop', to.stop);
   return q.size ? `${base}?${q.toString()}` : base;
 }
@@ -193,64 +227,138 @@ async function hrefsOf(ctx: AppContext, orgId: string, keys: readonly string[]):
   return new Map(rows.map((r) => [r.key, { href: itemUrl(r.workspace, r.key), workspace_id: r.workspace_id, scope: r.scope }]));
 }
 
-/** The page model of one zoom of Orchestrate, for a person's own (`slug` their space) or a space's. */
-export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: string, base: string, mode: MapMode, ask: ZoomAsk): Promise<OrchestrateZoom> {
-  const look: Look = (LOOKS as readonly string[]).includes(ask.look ?? '') ? (ask.look as Look) : 'epics';
-  const lens: Lens = (LENSES as readonly string[]).includes(ask.lens ?? '') ? (ask.lens as Lens) : 'state';
-  const { person, places } = await mapPlaces(ctx, p, slug, mode);
-  const [schedule, facts, house, goals, steering, tree, scopes] = await Promise.all([
+type Facts = Awaited<ReturnType<typeof programFactsOf>>;
+type Fact = NonNullable<ReturnType<Facts['get']>>;
+type FactRow = { readonly key: string; readonly title: string; readonly note?: string; readonly asked?: string; readonly state?: string };
+const programsIn = (places: readonly SchedulePlace[], lane?: string): string[] => places.filter((x) => !x.id.startsWith('space:') && (!lane || x.id === lane)).map((x) => x.id);
+
+/** The trays of Take in, Shape, and Prove, from each program's facts. */
+async function traysOf(ctx: AppContext, p: Principal, pf: Facts, programs: readonly string[]): Promise<OrchestrateBoard['trays']> {
+  const rowsOf = (pick: (f: Fact) => { readonly rows: readonly FactRow[]; readonly total: number }, says?: (r: FactRow) => string | undefined): { total: number; rows: Omit<ZoomRow, 'href'>[] } => {
+    const rows: Omit<ZoomRow, 'href'>[] = [];
+    let total = 0;
+    for (const id of programs) {
+      const f = pf.get(id);
+      if (!f) continue;
+      const part = pick(f);
+      total += part.total;
+      for (const r of part.rows) {
+        const s = says?.(r);
+        rows.push({ key: r.key, title: r.title, lane: id, ...(s ? { says: s } : {}) });
+      }
+    }
+    return { total, rows };
+  };
+  const takein = rowsOf((f) => f.requests, (r) => (r.asked ? `Asked ${r.asked}` : undefined));
+  const shape = rowsOf((f) => f.proposals, (r) => r.note);
+  const done = rowsOf((f) => f.orphan, () => 'Shipped, and nobody has looked');
+  const word = rowsOf((f) => f.unproven, () => 'Done on a word; its proof has not certified it');
+  const prove = { total: done.total + word.total, rows: [...done.rows.map((r) => ({ ...r, works: true as const })), ...word.rows] };
+  const where = await hrefsOf(ctx, p.orgId, [takein, shape, prove].flatMap((t) => t.rows.slice(0, TRAY_ROWS).map((r) => r.key)));
+  const tray = (t: { readonly total: number; readonly rows: readonly Omit<ZoomRow, 'href'>[] }): ZoomTray => ({ total: t.total, rows: t.rows.slice(0, TRAY_ROWS).map((r) => ({ ...r, href: where.get(r.key)?.href ?? '' })) });
+  return { takein: tray(takein), shape: tray(shape), prove: tray(prove) };
+}
+
+/** The sprint an address names, as its own page reads it. */
+async function sprintPage(ctx: AppContext, p: Principal, key: string): Promise<PlanPageModel | undefined> {
+  const f = await findItem(ctx, p, key);
+  const space = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
+  return space ? planPageOf(ctx, p, f, { slug: space.slug, name: spaceName(space, p.userId) }) : undefined;
+}
+
+/** The board of some places: the schedule, the orders that carry its work, the trays of the place in view, and the sprint in view. */
+async function boardIn(ctx: AppContext, p: Principal, person: boolean, places: readonly SchedulePlace[], view: { readonly lane?: string; readonly sprint?: string }): Promise<OrchestrateBoard> {
+  const programs = programsIn(places);
+  const [schedule, trays, plan] = await Promise.all([
     scheduleOf(ctx, p, places, { person }),
+    programFactsOf(ctx, p, programs).then((pf) => traysOf(ctx, p, pf, programsIn(places, view.lane))),
+    view.sprint ? sprintPage(ctx, p, view.sprint) : undefined,
+  ]);
+  const started = schedule.programs.flatMap((x) => [...x.streams.map((st) => st.key), ...Object.values(x.cards).filter((c) => c.live || c.class === 'in-progress').map((c) => c.key)]);
+  const orders = await ownOrders(ctx, p, [...new Set(started)].slice(0, 500));
+  return { schedule, orders, trays, ...(plan ? { plan } : {}) };
+}
+
+/** Where an address zooms: a place by its id, or an item by its key, with every level above it. */
+interface View {
+  readonly zoom: Zoom;
+  readonly lane?: string;
+  readonly epic?: ZoomThing;
+  readonly item?: ZoomThing;
+  readonly sprint?: string;
+  /** The levels from the top down to the thing in view, each with what `at` opens it. */
+  readonly path: readonly { readonly label: string; readonly at?: string }[];
+}
+
+async function viewOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], at: string | undefined): Promise<View> {
+  const names = new Map(places.map((x) => [x.id, x.name]));
+  if (!at) return { zoom: 'all', path: [] };
+  if (!KEY.test(at)) {
+    if (!names.has(at)) throw new HttpError(404, `${at} is not a program this Orchestrate draws; it draws ${[...names.keys()].join(', ') || 'none'}`);
+    return { zoom: 'program', lane: at, path: [{ label: names.get(at)!, at }] };
+  }
+  const f = await findItem(ctx, p, at);
+  const chain = await chainOf(ctx, f.item.id);
+  const self = chain[0]!;
+  const lane = placeOfItem(places, self);
+  const up = lane ? [{ label: names.get(lane) ?? lane, at: lane }] : [];
+  const here = { label: self.title, at: self.key };
+  if (self.root === 'plan') return { zoom: 'sprint', ...(lane ? { lane } : {}), sprint: self.key, path: [...up, here] };
+  const top = [...chain].reverse().find((c) => c.root === 'roadmap-item') ?? chain.at(-1)!;
+  const whole = top.key === self.key && self.parts;
+  return {
+    zoom: whole ? 'epic' : 'item',
+    ...(lane ? { lane } : {}),
+    // An item part of nothing, with no part of its own, stands under no epic.
+    ...(top.key !== self.key || self.parts ? { epic: thing(top) } : {}),
+    ...(whole ? {} : { item: thing(self) }),
+    path: [...up, ...(top.key !== self.key ? [{ label: top.title, at: top.key }] : []), here],
+  };
+}
+
+/** The board of a zoom alone, for the page that opened without it. */
+export async function orchestrateBoard(ctx: AppContext, p: Principal, slug: string, mode: MapMode, ask: Pick<ZoomAsk, 'at'>): Promise<OrchestrateBoard> {
+  const { person, places } = await mapPlaces(ctx, p, slug, mode);
+  return boardIn(ctx, p, person, places, await viewOf(ctx, p, places, ask.at?.trim()));
+}
+
+const oneOf = <T extends string>(of: readonly T[], v: string | undefined): T | undefined => of.find((x) => x === v);
+
+/** The page model of one zoom of Orchestrate, for a person's own (`slug` their space) or a space's. */
+export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: string, base: string, mode: MapMode, ask: ZoomAsk): Promise<OrchestratePage> {
+  const at = ask.at?.trim() || undefined;
+  const [{ person, places }, prefs, applies] = await Promise.all([mapPlaces(ctx, p, slug, mode), readPrefs(ctx.dbRead, p.userId), factsOf(ctx, p)]);
+  const view = await viewOf(ctx, p, places, at);
+  // A person who leads no program and has no agent reads their own work alone, as a list or by when (VAN-5044 point 4); Everything still draws it all.
+  const yours = person && mode === 'mine' && readsYours(applies);
+  const looks: readonly Look[] = yours ? ['list', 'timeline'] : LOOKS;
+  const kept = oneOf(looks, ask.look) ?? oneOf(looks, prefs['orchestrate.look']) ?? (applies.programs || !person ? 'epics' : 'list');
+  // One item is nothing to list: its own zoom draws it.
+  const look: Look = kept === 'list' && view.zoom === 'item' ? 'epics' : kept;
+  const asked = oneOf(STOPS, ask.stop);
+  const programs = programsIn(places);
+  const query = ask.query?.trim();
+  const inline = asked !== undefined || look === 'builders' || look === 'timeline' || (look === 'epics' && (view.zoom === 'sprint' || view.zoom === 'item'));
+  const [work, facts, house, goals, steering, tree, scopes, pf, plans, own, board] = await Promise.all([
+    workOf(ctx, p, places, { person, ...(yours ? { yours } : {}), ...(query ? { query } : {}) }),
     placeFacts(ctx, p, places),
     buildersStanding(ctx.dbRead, p.orgId, null),
     goalsOf(ctx, p, places),
     steeringOf(ctx.dbRead, p.orgId),
     treeOf(ctx.dbRead, p.orgId),
     scopeRows(ctx.dbRead, p.orgId),
+    programFactsOf(ctx, p, programs),
+    planChoices(ctx, p, { owner: p.userId }),
+    accessibleWorkspaces(ctx.db, p).then((all) => all.find((w) => isMine(w, p.userId))),
+    inline ? boardIn(ctx, p, person, places, view) : undefined,
   ]);
-  const names = new Map(places.map((x) => [x.id, x.name]));
-  const href = (at?: string): string => zoomHref(base, mode, { ...(at ? { at } : {}), look });
-  const crumbs: { label: string; href?: string }[] = [{ label: 'All programs', href: href() }];
-
-  // The zoom: a place by its id, or an item by its key, with every level above it.
-  let zoom: Zoom = 'all';
-  let lane: string | undefined;
-  let epic: ZoomThing | undefined;
-  let item: ZoomThing | undefined;
-  let sprint: string | undefined;
-  let plan: PlanPageModel | undefined;
-  const at = ask.at?.trim();
-  if (at && KEY.test(at)) {
-    const f = await findItem(ctx, p, at);
-    const chain = await chainOf(ctx, f.item.id);
-    const self = chain[0]!;
-    lane = placeOfItem(places, self);
-    if (lane) crumbs.push({ label: names.get(lane) ?? lane, href: href(lane) });
-    if (self.root === 'plan') {
-      zoom = 'sprint';
-      sprint = self.key;
-      const space = (await accessibleWorkspaces(ctx.db, p)).find((w) => w.id === f.item.workspaceId);
-      if (space) plan = await planPageOf(ctx, p, f, { slug: space.slug, name: spaceName(space, p.userId) });
-    } else {
-      const top = [...chain].reverse().find((c) => c.root === 'roadmap-item') ?? chain.at(-1)!;
-      if (top.key === self.key && self.parts) zoom = 'epic';
-      else {
-        zoom = 'item';
-        item = thing(self);
-      }
-      // An item part of nothing, with no part of its own, stands under no epic.
-      if (top.key !== self.key || self.parts) epic = thing(top);
-      if (top.key !== self.key) crumbs.push({ label: top.title, href: href(top.key) });
-    }
-    crumbs.push({ label: self.title });
-  } else if (at) {
-    if (!names.has(at)) throw new HttpError(404, `${at} is not a program this Orchestrate draws; it draws ${[...names.keys()].join(', ') || 'none'}`);
-    zoom = 'program';
-    lane = at;
-    crumbs.push({ label: names.get(at)! });
-  }
+  const { lane } = view;
+  const href = (to?: string): string => zoomHref(base, mode, { ...(to ? { at: to } : {}), look });
+  const path = [{ label: yours ? 'Your work' : 'All programs' }, ...view.path] as readonly { readonly label: string; readonly at?: string }[];
+  const crumbs = path.map((c, i) => (i === path.length - 1 ? { label: c.label } : { label: c.label, href: href(c.at) }));
   // A running sprint in view turns the tray to Run, a draft to Plan; else it opens on the lineup.
-  const inView = sprint ? facts.sprints.find((s) => s.key === sprint) : undefined;
-  const stop: Stop = (STOPS as readonly string[]).includes(ask.stop ?? '') ? (ask.stop as Stop) : inView?.state === 'running' || zoom === 'item' ? 'run' : inView ? 'plan' : 'lineup';
+  const inView = view.sprint ? facts.sprints.find((s) => s.key === view.sprint) : undefined;
+  const stop: Stop = asked ?? (inView?.state === 'running' || view.zoom === 'item' ? 'run' : inView ? 'plan' : 'lineup');
 
   // The lineup of the highest scope that steers; a program in view reads its own, else its department's.
   const steers = [...steering.values()].filter((s) => s.lineup.length);
@@ -259,40 +367,10 @@ export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: strin
     for (let up = tree.parents.get(scope); up; up = tree.parents.get(up)) n++;
     return n;
   };
-  const own = lane ? steering.get(lane) : undefined;
+  const steered = lane ? steering.get(lane) : undefined;
   const above = lane ? steers.filter((s) => { for (let up: string | null | undefined = lane; up; up = tree.parents.get(up)) if (up === s.scope) return true; return false; }) : steers;
-  const top = own?.lineup.length ? own : [...above].sort((a, b) => depth(a.scope) - depth(b.scope) || a.scope.localeCompare(b.scope))[0];
+  const top = steered?.lineup.length ? steered : [...above].sort((a, b) => depth(a.scope) - depth(b.scope) || a.scope.localeCompare(b.scope))[0];
   const lined = top ? await itemsById(ctx, p, top.lineup) : [];
-
-  // Take in, Shape, and Prove come from each program's facts.
-  const programs = places.filter((x) => !x.id.startsWith('space:')).map((x) => x.id);
-  const pf = await programFactsOf(ctx, p, programs);
-  const rowsOf = (pick: (f: NonNullable<ReturnType<typeof pf.get>>) => readonly { key: string; title: string; note?: string; asked?: string; state?: string }[], total: (f: NonNullable<ReturnType<typeof pf.get>>) => number, says?: (r: { note?: string; asked?: string; state?: string }) => string | undefined) => {
-    const rows: { key: string; title: string; lane: string; says?: string }[] = [];
-    let n = 0;
-    for (const id of programs.filter((x) => !lane || x === lane)) {
-      const f = pf.get(id);
-      if (!f) continue;
-      n += total(f);
-      for (const r of pick(f)) {
-        const s = says?.(r);
-        rows.push({ key: r.key, title: r.title, lane: id, ...(s ? { says: s } : {}) });
-      }
-    }
-    return { total: n, rows };
-  };
-  const takein = rowsOf((f) => f.requests.rows, (f) => f.requests.total, (r) => (r.asked ? `Asked ${r.asked}` : undefined));
-  const shape = rowsOf((f) => f.proposals.rows, (f) => f.proposals.total, (r) => r.note);
-  const proveDone = rowsOf((f) => f.orphan.rows, (f) => f.orphan.total, () => 'Shipped, and nobody has looked');
-  const proveWord = rowsOf((f) => f.unproven.rows, (f) => f.unproven.total, () => 'Done on a word; its proof has not certified it');
-  const listed = [...takein.rows, ...shape.rows, ...proveDone.rows, ...proveWord.rows].slice(0, 200);
-  const where = await hrefsOf(ctx, p.orgId, listed.map((r) => r.key));
-  const tray = (t: { total: number; rows: readonly { key: string; title: string; lane: string; says?: string; works?: true }[] }): ZoomTray => ({
-    total: t.total,
-    rows: t.rows
-      .slice(0, TRAY_ROWS)
-      .map((r) => ({ key: r.key, title: r.title, href: where.get(r.key)?.href ?? '', lane: r.lane, ...(r.says ? { says: r.says } : {}), ...(r.works ? { works: true as const } : {}) })),
-  });
 
   const today = dayOf(new Date());
   const quietLine = (id: string): number => {
@@ -323,25 +401,30 @@ export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: strin
   });
   const foldOf = Object.fromEntries(chains.flatMap((c) => (c.up.length && c.up.at(-1) !== root ? [[c.id, c.up.at(-1)!]] : [])));
   const steer = top?.scope ?? lane ?? root;
-  const started = schedule.programs.flatMap((x) => [...x.streams.map((st) => st.key), ...Object.values(x.cards).filter((c) => c.live || c.class === 'in-progress').map((c) => c.key)]);
-  const [orders, terrain] = await Promise.all([ownOrders(ctx, p, [...new Set(started)].slice(0, 500)), zoom === 'all' && look === 'epics' ? terrainOf(ctx, p, places, schedule) : undefined]);
+  const lens = oneOf(LENSES, ask.lens) ?? 'everything';
+  const keep = { ...(mode === 'mine' ? {} : { mode }), at, look, ...(lens === 'everything' ? {} : { lens }) };
+  const filter = barAt(base, keep, query, 'Filter, or type a field like state:', [], { ...(query ? { clear: href(at) } : {}), error: work.filter?.error });
+  const count = (n: (f: Fact) => number): number => programsIn(places, lane).reduce((sum, id) => sum + (pf.get(id) ? n(pf.get(id)!) : 0), 0);
 
   return {
-    zoom,
+    zoom: view.zoom,
     ...(at ? { at } : {}),
     mode,
     look,
+    looks,
     stop,
+    ...(asked ? { stopped: true as const } : {}),
     lens,
-    ...(terrain ? { terrain } : {}),
+    work,
+    filter,
+    acts: { ...SHARED_ACTS, plans, ...(own ? { newPlan: plansOf(own.slug) } : {}) },
     base,
+    space: slug,
     ...(lane ? { lane } : {}),
-    ...(epic ? { epic } : {}),
-    ...(item ? { item } : {}),
-    ...(sprint ? { sprint } : {}),
-    ...(plan ? { plan } : {}),
+    ...(view.epic ? { epic: view.epic } : {}),
+    ...(view.item ? { item: view.item } : {}),
+    ...(view.sprint ? { sprint: view.sprint } : {}),
     crumbs,
-    schedule,
     lanes,
     sprints: facts.sprints,
     shelf: facts.shelf,
@@ -350,10 +433,9 @@ export async function orchestrateZoom(ctx: AppContext, p: Principal, slug: strin
     ...(root ? { top: { id: root, name: byId.get(root)?.name ?? root } } : {}),
     folds,
     foldOf,
-    orders,
-    // At work counts the builders the schedule draws as lanes, one on its way among them, so the page never counts one it does not draw; the limit is the house's own.
-    house: { at: new Set(schedule.programs.flatMap((x) => x.lanes.flatMap((l) => (l.builder ? [l.builder.run] : l.starting ? [l.id] : [])))).size, ...(house.of !== undefined ? { of: house.of } : {}) },
+    house: { at: house.at, ...(house.of !== undefined ? { of: house.of } : {}) },
     goals,
-    trays: { takein: tray(takein), shape: tray(shape), prove: tray({ total: proveDone.total + proveWord.total, rows: [...proveDone.rows.map((r) => ({ ...r, works: true as const })), ...proveWord.rows] }) },
+    waits: { takein: count((f) => f.requests.total), shape: count((f) => f.proposals.total), prove: count((f) => f.orphan.total + f.unproven.total) },
+    ...(board ? { board } : {}),
   };
 }

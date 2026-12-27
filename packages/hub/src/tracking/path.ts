@@ -19,7 +19,7 @@ import { laidOut, streamKinds } from './next.ts';
 import { handsOut } from './order-items.ts';
 import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type PersonStep } from './path-plan.ts';
 import { timeOf } from './schedule.ts';
-import { sizesOf, type SizeRow } from './sizes.ts';
+import { sizesIn } from './sizes.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
@@ -107,11 +107,8 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
   const holders = [...rows.values()].flatMap((r) => r.holders);
   const people = holders.length ? await personLabels(ctx.dbRead, holders) : new Map<string, string>();
   // Only a kind with a sized item on the path reads its sizes; an item with no size is drawn at the default.
-  const sized = new Map<string, readonly SizeRow[]>();
-  for (const kindId of new Set([...rows.values()].filter((r) => r.size).map((r) => r.kind_id))) {
-    const k = await kindById(ctx.dbRead, kindId);
-    sized.set(kindId, k ? await sizesOf(ctx, p, k) : []);
-  }
+  const kinds = await Promise.all([...new Set([...rows.values()].filter((r) => r.size).map((r) => r.kind_id))].map((id) => kindById(ctx.dbRead, id)));
+  const sized = await sizesIn(ctx, p, kinds.filter((k) => k !== undefined));
 
   const open = (r: Row): boolean => r.class === 'not-started' || r.class === 'in-progress';
   const kids = new Map<string, string[]>();

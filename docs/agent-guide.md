@@ -1908,20 +1908,21 @@ work and agents stand.
 #### Inbox {#word-inbox}
 
 Everything that waits on a person: a question, a review, an approval, a
-mention. An item "waits on nobody" when it is in no one's Inbox.
+mention. Three or more items that ask one question are one row there. An item "waits on nobody" when it is in no one's Inbox.
 
 - **In files:** `desk`
 - **Replaces:** Desk
 
 #### My work {#word-my-work}
 
-What a person owns, holds, or asked for, and what is coming.
+Orchestrate's List: what a person owns, holds, or asked for, by when it
+comes. `/mine` and `/work` open it.
 
 #### Orchestrate {#word-orchestrate}
 
 The one page where a person runs the work: every program down to one
-item, each piece in the five groups, the loop's stops with what waits
-at each, its builders, and its timeline.
+item, each piece in the five groups, as a map or as a list, the loop's
+stops with what waits at each, its builders, and its timeline.
 
 - **In files:** `/orchestrate`, `/orchestrate?at=<program or key>`,
   `#orchestrate`, `/map`
@@ -5926,17 +5927,17 @@ note you may change has Edit or retract under it.
   is the same fold. The catalog row of each open item carries `mover`,
   `mover_id`, and `mover_since_at`, and each team space counts its
   faults (`no_mover`, `faults`). You never set a mover: act on the item.
-- A person's Inbox is two lists from that fold. **Needs you** holds every
-  open thing whose mover is them, by what they must do: approve, answer,
-  do, decide, then **Start** (what came free, then work nobody holds and
-  nobody was handed: they start it or hand it to their agents), then
-  upkeep. **You wait on** holds everything they own or asked for whose
-  mover is someone else, each row naming who holds it and since when. An
-  order, a request, a follow-up, a question, and an approval are rows of
-  these lists. `vantage_outline @me` reads both. So to take a thing off
-  your person's first list, move it to someone else (claim it, delegate
-  it, ask its question of the one who knows): it then shows under what
-  they wait on, held by you.
+- A person's work is two lists from that fold. **Needs you** is their
+  Inbox: every open thing whose mover is them, by what they must do:
+  approve, answer, do, decide, then upkeep. **You wait on** holds
+  everything they own or asked for whose mover is someone else, each row
+  naming who holds it and since when. On the hub that list, and the work
+  they may start (what came free, then work nobody holds and nobody was
+  handed), is Orchestrate's List. An order, a request, a follow-up, a
+  question, and an approval are rows of these lists. `vantage_outline
+  @me` reads both. So to take a thing off your person's first list, move
+  it to someone else (claim it, delegate it, ask its question of the one
+  who knows): it then shows under what they wait on, held by you.
 - `{"item": "SW-12", "claim": true}` takes the item. On a laptop the
   plugin beats for your session every 15 seconds, and the claim lasts
   while the beats arrive: you never renew it, and never send a heartbeat
@@ -8597,9 +8598,8 @@ holds work or plans already gets none.
   reader owns drafts dated to start by today, Today says how many wait
   to start. A space's lineup card reads its sprints: Now is the running
   sprint's work, Next the first draft's, Later the backlog by priority.
-- My work's By when lens leads Now with each running sprint the reader
-  has work in, its asks of the reader first with their act (Answer,
-  Approve), then their asks outside a sprint, then work started by
+- Orchestrate's List, by when, leads Now with what needs the reader,
+  then each running sprint the reader has work in, then work started by
   hand outside one. Next is each draft sprint, one group each, then
   work up next in no sprint. An item shows once, in the sprint that
   holds it.
@@ -9540,7 +9540,7 @@ views: []
 
 A program has one lineup, and every reader that names a next item reads
 it (VAN-3164, VAN-3165): the board, `vantage_queue`, the program read,
-the Inbox's free to start, and an order's check (VAN-5055).
+Orchestrate's own order, and an order's check (VAN-5055).
 
 - An epic groups its parts as one line of the lineup. Work under no
   epic is one line of its own, last.
@@ -10428,8 +10428,10 @@ for that line. An old `/map` address opens the same page.
 The page is one picture that zooms (VAN-3180): all programs, one
 program, one epic or sprint, one item. The address carries the zoom as
 `at` (a program's lane id, or an item's key), the look as `look`
-(`epics`, the default, `builders`, or `timeline`), and the loop's stop
-in view as `stop`. Every level above the zoom stays as one line with
+(`epics`, `builders`, `timeline`, or `list`), and the loop's stop
+in view as `stop`. With no look named it opens the way the reader last
+left it; the first time, on Epics for a person who leads a program and
+on List for anyone else. Every level above the zoom stays as one line with
 its counts, so one press zooms out. Every piece of work stands in one
 of five groups, each with its own color, and each line counts them:
 
@@ -10450,7 +10452,7 @@ own, and the page never says it lacks an epic.
 An epic, a sprint, or an item says in a few words where it stands and
 what it waits on. Under the header one sentence says where the whole
 zoom stands, counting what waits on the reader as the Inbox does: a
-question, a review, an approval, a ruling, or an apply, never a start. The header holds the three looks and the loop's stops, each
+question, a review, an approval, a ruling, or an apply, never a start. The header holds the four looks and the loop's stops, each
 with how many wait there: Take in (requests not answered), Shape
 (proposals), Line up (the lineup of the highest scope that steers, by
 drag), Plan (draft sprints), Run (the reader's own asks, then work that
@@ -10475,29 +10477,56 @@ what each runs now and next, its free slot, and its two limits, over the
 day of runs. Timeline draws each epic as a bar of the agent time it
 likely takes if it started now.
 
-At the zoom of every program, the Epics look opens with a map of all
-the work. Each program, or space that serves none, is a region, and
-each epic a tile sized by its open parts. Its work in no epic is a
-striped tile too: one per section where its items carry the `section`
-label (the six biggest, then the rest as one), else one. A place that
-keeps plain work lists draws its items the same way, as open work.
-Spaces that
-serve no program and hold under 10 open items fold into one region.
-The shape never moves; the lens (`lens=`) only colors it:
+Epics and List are one pair: the same open work, as a picture or as
+lines. Both hold one control row: Group by, Show, and a filter (an item
+query that narrows both). The zoom, the filter, Show, what is picked,
+and what is hidden carry from one to the other; how each is grouped is
+its own.
 
-- **State** (the default): the five groups.
+**The map** leads the Epics look at every zoom, over the epic lines. A
+region is a program and a tile an epic, sized by its open items; inside
+an epic a region is a state and a tile one item. Work in no epic is a
+striped tile: one per section where its items carry the `section` label
+(the six biggest, then the rest as one), else one. Spaces that serve no
+program and hold under 10 open items fold into one region. The stripe
+at the foot of a tile splits its work by state. Group by cuts the same
+work by program, by state, or by when it comes. A big tile lists its
+facts, a small one says its name, and its tip holds the rest. Show
+colors the tiles and never moves them:
+
+- **Everything** (the default): the tile's most pressing state, with
+  every fact: what needs the reader, what is building, what waits, what
+  it holds up, how long it sat, and its snags.
+- **State**: the five groups.
 - **Sitting**: days since a part last shipped, calm under 3, amber to
   14, red past it; work in no epic counts its last item shipped in 90
   days.
-- **Blocked**: the share of open parts that wait on other work, amber
+- **Blocked**: the share of open items that wait on other work, amber
   under a third, red from a third.
 - **Friction**: snags in the last 30 days, amber from 2, red from 5. A
   snag is a question or a step asked on an item, a run's claim that
   ended unfinished, or a run sent back. The worker counts them each day
-  against the item's top epic, and the map reads those counts.
+  against their own item.
 
-A tile's tip holds every lens's facts, and pressing it zooms in: an
-epic to itself, work in no epic to its program.
+Pressing a tile zooms in. Its tick picks it, and arrows run from what
+is picked to the work that waits on it. Its eye hides it for now: the
+tile leaves the map and its rows leave the List until the reader brings
+it back from the row of hidden names, or closes the tab. An ask of the
+reader is never hidden from the List.
+
+**The List** holds the same work as rows, by when it comes (Now, This
+week, Next, Waiting, Later, Set aside), by state, or by program and
+epic. Now opens with what needs the reader, by its act. A row opens the
+item's page, and a tick picks it, or a whole group.
+
+What is picked fills the panel beside both, in the tray's place: Start
+says how many builders are free and which picks wait, and the rest acts
+on every pick at once (a plan, a state, a label, an owner). On a phone
+the panel is a sheet at the foot of the screen.
+
+A person who leads no program and whose agents build nothing sees their
+own work alone: List and Timeline, no loop, no tray, and each row with
+the program it is in.
 
 The palette finds a theme in one step: an epic (by its title, short
 name, or key, with how many of its parts shipped), a sprint (running,
