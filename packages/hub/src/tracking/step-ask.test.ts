@@ -68,7 +68,7 @@ describe('a step a person must do', () => {
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
     const count = async () => Number((await t.ctx.db.query<{ n: string }>('select count(*) as n from item_rows'))[0]!.n);
     const before = await count();
-    const filed = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen: UNSEEN }] }, 's1');
+    const filed = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }] }, 's1');
     expect(filed.line).toContain('they are one card on ADA-1, a row for each, with no item of their own');
     expect(await count()).toBe(before);
     const work = await item('ADA-1');
@@ -80,10 +80,10 @@ describe('a step a person must do', () => {
     // The card an agent reads carries the step whole, so an agent asked about the item can say what it wants.
     expect(card.asks).toEqual([`step "${work.questions[0]!.header}": **Run the setup script elevated on the build host**\n\nOpen a shell as an admin and run it.`]);
     // The same step again changes nothing; a step needs words.
-    expect((await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen: UNSEEN }] }, 's2')).status).toBe('unchanged');
-    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: '  ', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN }] }, 's3'))).status).toBe(400);
+    expect((await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Run the setup script elevated on the build host', body: 'Open a shell as an admin and run it.', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }] }, 's2')).status).toBe('unchanged');
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: '  ', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }] }, 's3'))).status).toBe(400);
     // A step its person does away from the card says where and how: a card that is only its heading leaves them nothing to do.
-    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Change two lines of your settings', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen: UNSEEN }] }, 's4'))).message).toContain('where to do the act and how');
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Change two lines of your settings', needs: 'body', because: 'Only a person at the build host can do it.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }] }, 's4'))).message).toContain('where to do the act and how');
   });
 
   test('a step that names what its rulers are already asked in their Inbox is refused with the link, so a ruling is never a chore beside its own page', async () => {
@@ -97,12 +97,12 @@ describe('a step a person must do', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', body: '## Done when\n- The build host builds.', owner: 'me' }, 'p1');
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1');
     // By its address, whatever the step says it needs; by its record, when the step says the act is the hub's own.
-    const byAddress = await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Close the challenge at conflicts/1', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN }] }, 's1'));
+    const byAddress = await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Close the challenge at conflicts/1', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }] }, 's1'));
     expect(byAddress.status).toBe(409);
     expect(byAddress.message).toContain('http://hub.test/conflicts/1');
-    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Rule on the open challenge to ARC-3001', needs: 'act', blocks: 1, unseen: UNSEEN }] }, 's2'))).message).toContain('http://hub.test/conflicts/1');
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Rule on the open challenge to ARC-3001', needs: 'act', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }] }, 's2'))).message).toContain('http://hub.test/conflicts/1');
     // A step of their own hands that only mentions the record is theirs to do.
-    expect((await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the reports store ARC-3001 names, for ADA-1', needs: 'sign-in', because: 'No tool signs in there as them.', body: 'Sign in with your own account, then do it there.', blocks: 1, unseen: UNSEEN }] }, 's3')).status).not.toBe('unchanged');
+    expect((await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the reports store ARC-3001 names, for ADA-1', needs: 'sign-in', because: 'No tool signs in there as them.', body: 'Sign in with your own account, then do it there.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }] }, 's3')).status).not.toBe('unchanged');
   });
 
   test('a secret typed for a step goes to the store for the asker alone, and nothing the hub keeps holds its value', async () => {
@@ -137,7 +137,7 @@ describe('a step a person must do', () => {
     const { t, ada, session, runHeaders, item, desk, stage } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', body: '## Done when\n- The build host builds.', owner: 'me' }, 'p1');
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1', { words: 'build ADA-1', items: ['ADA-1'] });
-    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Delete the old snapshot by hand', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN }] }, 's1');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Delete the old snapshot by hand', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }] }, 's1');
     await t.json('/api/v1/runs/beat', { method: 'POST', headers: { ...runHeaders, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({}) });
     const d = await desk('/inbox?tab=do');
     const row = d.desk.rows.find((r) => r.id === 'item:ADA-1')!;
@@ -157,7 +157,7 @@ describe('a step a person must do', () => {
     await put(t.ctx, ada.principal, { kind: 'SW', title: 'Set up the build host', body: '## Done when\n- The build host builds.', owner: 'me' }, 'p1');
     await claim(t.ctx, session, 'ADA-1', undefined, 'c1', { words: 'build ADA-1', items: ['ADA-1'] });
     expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the registry' }] }, 's0'))).message).toContain('says which presence only the person can give');
-    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the registry', needs: 'sign-in', because: 'No tool signs in there as them.', body: 'Sign in with your own account, then do it there.', blocks: 1, unseen: UNSEEN }, { title: 'Publish the status edition', needs: 'act', blocks: 1, act: 'status' }] }, 's1');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Sign in to the registry', needs: 'sign-in', because: 'No tool signs in there as them.', body: 'Sign in with your own account, then do it there.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }, { title: 'Publish the status edition', needs: 'act', blocks: 1, act: 'status' }] }, 's1');
     await t.json('/api/v1/runs/beat', { method: 'POST', headers: { ...runHeaders, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({}) });
     const s = (await stage('item:ADA-1'))!;
     if (s.form !== 'question') throw new Error(`the steps drew as ${s.form}`);
@@ -170,8 +170,8 @@ describe('a step a person must do', () => {
     expect((await t.json(s.card.api, { method: 'POST', headers: { ...t.made.browser, 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ question: first.id, option: 'I did it' }) })).status).toBe(200);
     expect((await item('ADA-1')).questions.map((q) => q.text)).toEqual(['**Publish the status edition**']);
     // The same run comes back for one more: it says why it could not be known at the start, and the card shows it.
-    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN }] }, 's2'))).message).toContain('say why this one could not be known then');
-    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN }], late: 'The registry asked for it after the sign-in.' }, 's3');
+    expect((await refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }] }, 's2'))).message).toContain('say why this one could not be known then');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Approve the firewall rule', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }], late: 'The registry asked for it after the sign-in.' }, 's3');
     expect((await item('ADA-1')).questions.find((q) => q.text.includes('firewall'))?.late).toBe('The registry asked for it after the sign-in.');
     // The side that asked takes one step back by its title, the only name it ever saw; a wrong title is refused with the titles to pick from.
     expect((await refusal(withdrawQuestion(t.ctx, session, 'ADA-1', { note: 'Replaced.', question: 'Sign in' }, 'w0'))).message).toContain('"Publish the status edition"');
@@ -206,10 +206,10 @@ describe('a step a person must do', () => {
     const last = await t.ctx.db.query<{ data: Record<string, unknown>; by: string }>("select data, actor_kind as by from item_events where type = 'answered' order by position desc limit 1");
     expect(last[0]).toMatchObject({ data: { answer: 'The hub found it done', text: 'The spare disk arrived.' }, by: 'system' });
     // A step written before today's rules for words takes its proof when it is sent again as it stands: it is never asked a second time, and its run is not asked why it is late.
-    await fileStep(t.ctx, session, 'ADA-1', { late: 'The host was swapped after the first steps.', steps: [{ title: 'Read the host log', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN }] }, 's2');
+    await fileStep(t.ctx, session, 'ADA-1', { late: 'The host was swapped after the first steps.', steps: [{ title: 'Read the host log', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }] }, 's2');
     const old = '**Read ADA-2 at https://host.example/logs**\n\nAt the build host, by hand.';
     await t.ctx.db.query("update item_rows set questions = jsonb_set(questions #- '{0,unseen}', '{0,text}', to_jsonb($1::text)) where key = 'ADA-1'", [old]);
-    const again = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Read ADA-2 at https://host.example/logs', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN }] }, 's3');
+    const again = await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Read ADA-2 at https://host.example/logs', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' }] }, 's3');
     expect(again.line).toContain('now says how the hub can tell');
     expect((await item('ADA-1')).questions.map((q) => [q.text, q.unseen])).toEqual([[old, UNSEEN]]);
     // A check reads the whole text, never only a read's first page or up to a line of its own that opens with dashes: words past either are still there, so a step that waits on their going is asked.
@@ -254,7 +254,7 @@ describe('a step a person must do', () => {
     expect(await t.ctx.db.query('select how, via, woke, user_id from step_ends order by position')).toEqual([{ how: 'found', via: 'hub', woke: 'event', user_id: ada.principal.userId }, { how: 'found', via: 'hub', woke: 'saved', user_id: ada.principal.userId }]);
 
     // A step the hub cannot read keeps the report on its row, once however often it is delivered, and the run that asked is told to try.
-    await fileStep(t.ctx, session, 'ADA-1', { late: 'The vendor asked for a new key after the first steps.', steps: [{ title: 'Rotate the disk key', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN, watch: ['https://vault.example/secrets/disk-key'] }] }, 's2');
+    await fileStep(t.ctx, session, 'ADA-1', { late: 'The vendor asked for a new key after the first steps.', steps: [{ title: 'Rotate the disk key', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.', watch: ['https://vault.example/secrets/disk-key'] }] }, 's2');
     expect(await changed('e4', 'https://vault.example/secrets/disk-key/v3')).toMatchObject({ steps: 1, found: 0, kept: 1 });
     expect(await changed('e4', 'https://vault.example/secrets/disk-key/v3')).toMatchObject({ steps: 1, kept: 0 });
     expect((await item('ADA-1')).questions[0]!.heard).toMatchObject({ by: 'Forwarder', thing: 'https://vault.example/secrets/disk-key/v3' });

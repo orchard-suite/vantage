@@ -19,7 +19,7 @@ import { rootOf, type KindDef } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { NOTE_MAX, QUESTION_MAX, type Choice, type EventData, type ItemState, type Owner, type Question, type QuestionShape } from './state.ts';
 import type { StartAsk } from './question-shape.ts';
-import { ASKS, headOf, STEP_FOUND, STEP_NOT_NEEDED, type Asks, type HubQuestion, type StepSaid } from './question-shape.ts';
+import { ASKS, headOf, STEP_DONE, STEP_FOUND, STEP_NOT_NEEDED, VERIFY_ANYWAY, type Asks, type HubQuestion, type StepSaid } from './question-shape.ts';
 import { thingName } from './event-text.ts';
 import { findItem, requireNotManaged, requireWorker } from './access.ts';
 import { requirePerson } from './apps.ts';
@@ -163,6 +163,8 @@ export interface StepCard {
   readonly late?: string | undefined;
   /** Why no machine can see whether it is done, so its person's word ends it. */
   readonly unseen?: string | undefined;
+  /** What the agent runs itself after the press. */
+  readonly verify?: string | undefined;
   /** What the hub last saw of it, when it says how the hub can tell it is done: its person's word ends it only where the hub cannot see. */
   readonly look?: StepLook | undefined;
   /** What the asking side said of it since its person pressed Explain: why it is still needed, or, from Sprout, why it may not be. */
@@ -175,7 +177,7 @@ export interface StepCard {
 
 /** The open steps on an item that ask this person, oldest first, as a step card lists them. */
 export function stepsFor(s: Pick<ItemState, 'questions'>, who: { readonly userId: string; readonly teamIds: readonly string[] }): StepCard[] {
-  return s.questions.filter((q) => q.step && asks(q, who)).map((q) => ({ id: q.id, text: q.text, ...(q.needs ? { needs: q.needs } : {}), ...(q.because ? { because: q.because } : {}), ...(q.act ? { act: { act: q.act, words: GRANT_WORDS[q.act] } } : {}), ...(q.late ? { late: q.late } : {}), ...(q.unseen ? { unseen: q.unseen } : {}), ...(q.said ? { said: q.said } : {}), ...(q.agent ? {} : { byPerson: true as const }), ...(q.heard ? { heard: { at: q.heard.at, by: q.heard.by, thing: thingName(q.heard.thing) } } : {}) }));
+  return s.questions.filter((q) => q.step && asks(q, who)).map((q) => ({ id: q.id, text: q.text, ...(q.needs ? { needs: q.needs } : {}), ...(q.because ? { because: q.because } : {}), ...(q.act ? { act: { act: q.act, words: GRANT_WORDS[q.act] } } : {}), ...(q.late ? { late: q.late } : {}), ...(q.unseen ? { unseen: q.unseen } : {}), ...(q.verify ? { verify: q.verify } : {}), ...(q.said ? { said: q.said } : {}), ...(q.agent ? {} : { byPerson: true as const }), ...(q.heard ? { heard: { at: q.heard.at, by: q.heard.by, thing: thingName(q.heard.thing) } } : {}) }));
 }
 
 /** What a card shows of its Explain: the words and who wrote them, who is writing them now (the agent working the item, or Sprout), or that Sprout could not. */
@@ -493,7 +495,9 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
       values = got.values;
     }
     const chosen = chose.length ? (q.multi ? { picks: chose } : { answer: chose[0]! }) : {};
-    const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...(values && Object.keys(values).length ? { values } : {}) };
+    // A press says the act is done, never that it worked (VAN-3188): the side that asked hears what to run now. A secret is seen as it is stored.
+    const verify = q.step && chose[0] === STEP_DONE && q.needs !== 'secret' ? { verify: q.verify ?? VERIFY_ANYWAY } : {};
+    const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...verify, ...(values && Object.keys(values).length ? { values } : {}) };
     // The hub's own question of who owns the item acts on its answer: the person picked owns it (VAN-0014 point 4).
     const owner = !s.owner && q.by === null && chose.length === 1 ? q.choices?.find((c) => c.label === chose[0])?.owner : undefined;
     const events: EventData[] = owner ? [data, { type: 'assigned', owner }] : [data];

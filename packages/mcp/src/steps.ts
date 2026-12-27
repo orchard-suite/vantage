@@ -24,7 +24,16 @@ export type HeldStepNeeds = StepNeeds | 'hands';
 export const PRESENCE_NEEDS: readonly StepNeeds[] = ['body', 'sign-in', 'human'];
 
 /** Where each kind of need goes when it is not a presence (ORC-2007): what a refusal names. */
-export const NOT_A_STEP = 'A step is only for a presence: the person\'s body, their own sign-in or passkey, a secret only they hold, or another human (ORC-2007). An act a machine can do that needs only their yes is an approval: ask for the run of the Orrery action that does it, and its approval goes to them; with no action for it, ask them a yes or no question (asks yes) and do it yourself on their yes. A fact only they hold, such as names a setting needs, is a question with fields (ask with fields): their answer is the yes, and you write the values. Your own test of what you built is your proof, never a step. Work the item does not need is never asked';
+export const NOT_A_STEP = 'A step is only for a presence: the person\'s body, their own sign-in or passkey, a secret only they hold, or another human (ORC-2007). An act a machine can do that needs only their yes is an approval: ask for the run of the Orrery action that does it, and its approval goes to them; with no action for it, ask them a yes or no question (asks yes) and do it yourself on their yes. A fact only they hold, such as names a setting needs, is a question with fields (ask with fields): their answer is the yes, and you write the values. A test, a comparison, or a judgment of whether work is right is yours to run, and what it shows is your proof, never a step (VAN-3188). Work the item does not need is never asked';
+
+/** A title that opens by asking its person to check work, in place of an act that changes something. */
+const CHECKING = /^(?:please\s+)?(?:re-?|double-?\s?)?(?:check(?!\s+(?:in|out|into)\b)|compare|verify|validate|test|try|inspect|judge|review|confirm|make sure|see (?:if|whether|that)|look (?:at|over|through|whether)|(?:say|tell)\b.*\b(?:if|whether))\b/i;
+
+/** Whether a step asks its person to check work (VAN-3188): an agent's part, whatever presence the step claims. */
+export const asksToCheck = (title: string): boolean => CHECKING.test(title.trim());
+
+/** What an agent does in place of a step that asks its person to check: what the refusal says. */
+export const CHECK_IT_YOURSELF = 'A person never checks work (VAN-3188, VAN-3135): set the test up, run it, compare what it shows, and tick the line with that. When only a sign-in, a device, or another human stands in the way of your test, the step is that one act, named as what they do ("Sign in to the ops console"), with verify saying what you run after it. Whether they like the result is feedback they give after it ships, and blocks nothing';
 
 export const GRANT_ACTS = ['fold', 'status', 'undo-run', 'run', 'job', 'reorganize'] as const;
 export type GrantAct = (typeof GRANT_ACTS)[number];

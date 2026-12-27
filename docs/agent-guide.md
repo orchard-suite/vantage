@@ -6237,7 +6237,7 @@ note you may change has Edit or retract under it.
   answer. With no run working the item, Sprout writes it from the card.
   Each press counts against whoever wrote the card: a card that needs
   explaining was written badly.
-- `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only them in, on their own phone.", "body": "Open the bank's app, go to Payments, and approve the newest one.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in their closet.", "body": "Shut the host down, plug the disk into its free bay, and start it again.", "blocks": 1, "unseen": "Only the build host shows the disk."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "body": "Write to the carrier's desk and ask them to resend pallet 4.", "blocks": 3, "unseen": "The carrier answers them by mail."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
+- `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only them in, on their own phone.", "body": "Open the bank's app, go to Payments, and approve the newest one.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in their closet.", "body": "Shut the host down, plug the disk into its free bay, and start it again.", "blocks": 1, "unseen": "Only the build host shows the disk.", "verify": "Read the build host's disks over its shell and see the new one."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "body": "Write to the carrier's desk and ask them to resend pallet 4.", "blocks": 3, "unseen": "The carrier answers them by mail.", "verify": "Read the pallet's tracking page and see a new shipment."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
   hands a person every step only they can do, at once (VAN-3188). An
   ask is never an item: the steps are one card on the item they block,
   with a row and a button for each, and no item is filed for them. A
@@ -6265,7 +6265,8 @@ note you may change has Edit or retract under it.
   Let my agents do this: one press grants the act once (see Acts
   granted once), and you take it from then. Each step also says how the
   hub can tell it is done, with `check`, or why no machine can, with
-  `unseen` (guide#a-step-proves-itself): the hub looks by itself and ends
+  `unseen`, and then what you run after the press, with `verify`
+  (guide#a-step-proves-itself): the hub looks by itself and ends
   a step it finds done, so nobody is asked whether they did what a
   machine can see. The card goes to the person
   a question would ask (or `to`: an email, or `team:<slug>`), shows each
@@ -6399,6 +6400,9 @@ Good: the action that restarts a workload, run for approval.
 Bad:  step "Check that the page loads after the deploy"
 Good: load the page yourself: your own test is your proof, never a step.
 
+Bad:  step "Compare a build from the runner with one from the laptop"
+Good: read both builds yourself, line by line, and file each difference.
+
 Good: step "Plug the new disk into the build host", needs body,
       because "The build host is in their closet.", blocks 1.
 Good: step "Approve the payment in the bank's app", needs sign-in,
@@ -6476,8 +6480,26 @@ on this hub wakes a `hub` check by itself, and the catalog tells the
 hub when a thing a `catalog` check reads changed.
 
 Only when no machine can see the step, send `unseen` in place of
-`check`: why, in one line the person reads. Its row keeps I did it, as
-their word. A step with neither is refused. A `secret` step, and an
+`check`: why, in one line the person reads. Its row keeps I did it. Send
+`verify` with it: what you run yourself once they press, and what it must
+show, 200 characters at most:
+`"unseen": "The vendor answers by mail.", "verify": "Call the vendor's API from the cluster and get an answer."`.
+The press ends the step and proves nothing. You hear it with your
+`verify` beside it: run that, and tick the line with what it showed,
+never with the press. When it fails, fix what is yours, and ask again
+only for an act still theirs. A step from before `verify` tells you to
+try what the step was for. A step with neither `check` nor `unseen`, and
+an `unseen` with no `verify`, is refused.
+
+A person never checks your work (VAN-3188, VAN-3135). A step that asks
+them to test, try, compare, review, or judge is refused, whatever it
+`needs`: set the test up, run it, and compare what it shows. When a
+sign-in, a device, or another human stands between you and the test,
+the step is that one act, and your test is its `verify`. When a Done
+when line says "a person finds no difference" or "it looks right",
+patch it into a test you can run, and run it. Whether they like the
+result is feedback after it ships (guide#the-four-kinds-of-need), and
+blocks nothing. A `secret` step, and an
 `act` step that names its `act`, take neither: the hub sees them end on
 the card.
 
@@ -6506,8 +6528,8 @@ step back: it says a step may not be needed, and leaves a note for
 whoever asked.
 
 An open step with no check takes one when the side that asked sends the
-same step again, with the same title and body and a `check` or an
-`unseen`. Send its words as the card holds them: words already on a
+same step again, with the same title and body and a `check`, or an
+`unseen` with its `verify`. Send its words as the card holds them: words already on a
 card are not judged again, and keep as they are. A place the hub cannot read when it looks, such as a
 connector that cannot run, shows why on the row and keeps I did it
 there, so a check that breaks never traps a person.

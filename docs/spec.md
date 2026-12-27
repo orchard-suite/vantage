@@ -1472,7 +1472,10 @@ export interface IndexTarget {
   back to, when an event or a save says the thing changed, and on a
   clock as the net, and ends a step it finds done, so nobody is asked whether
   they did what a machine can see; only a step the hub cannot see has
-  I did it, and a note if they like, and every step has Not needed. They sit
+  I did it, and a note if they like. That press ends the step and proves
+  nothing: the step names what the agent runs after it (`verify`), and
+  the line is met by what that shows. A step that asks its person to
+  test, compare, or judge work is refused, and every step has Not needed. They sit
   beside their own tasks, each ended with Done; Decide: proposed
   records and conflicts they rule on; Upkeep: what the hub noticed (an
   insight, shown with what it means, what it saw, and the item it is

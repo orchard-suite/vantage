@@ -15,6 +15,10 @@ import { put } from './write.ts';
 import { tick } from './tick.ts';
 import { claim } from './work.ts';
 import { answerQuestion } from './questions.ts';
+import { asksToCheck } from '@vantage/mcp';
+import { criteriaOf } from './criteria.ts';
+import { eventWhat } from './event-text.ts';
+import type { EventData } from './state.ts';
 import { fileStep } from './step-ask.ts';
 import { steps } from './step-wake.ts';
 import { actionFor } from './step-paths.ts';
@@ -22,7 +26,7 @@ import { actionFor } from './step-paths.ts';
 const KINDS = ['title: Shop work\nkind: { prefix: SW, name: Shop work, base: work-item }\nviews: []\n'];
 const DONE_WHEN = '## Done when\n- The build host builds.\n- The flag is on in production.';
 const UNSEEN = 'Only the build host shows it.';
-const BODY = { needs: 'body' as const, because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', unseen: UNSEEN };
+const BODY = { needs: 'body' as const, because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', unseen: UNSEEN, verify: 'Try what the step was for, and see it work.' };
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask', web: 'https://orrery.example.com' };
 const CATALOG = [{ match: '/v1/actions?', json: { actions: [{ id: 'flag-set', title: 'Turn on a feature flag', group: 'Settings', lastRun: null }, { id: 'restart', title: 'Restart a workload', lastRun: null }] } }];
@@ -51,7 +55,7 @@ async function seeded(opts: { catalog?: boolean; body?: string } = {}) {
 describe('a step is only for a presence', () => {
   test('a step with no presence, or one a machine can do, is refused with the paths to take; a presence says why only the person can give it', async () => {
     const { t, session } = await seeded();
-    const sent = (step: Record<string, unknown>) => refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Turn the flag on', blocks: 2, unseen: UNSEEN, ...step }] } as Parameters<typeof fileStep>[3], crypto.randomUUID()));
+    const sent = (step: Record<string, unknown>) => refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Turn the flag on', blocks: 2, unseen: UNSEEN, verify: 'Try what the step was for, and see it work.', ...step }] } as Parameters<typeof fileStep>[3], crypto.randomUUID()));
     const none = (await sent({})).message;
     expect(none).toContain('says which presence only the person can give');
     expect(none).toContain('ask for the run of the Orrery action that does it');
@@ -91,6 +95,19 @@ describe('a step is only for a presence', () => {
     // One shared word is never enough, and a title of one word names nothing.
     expect(actionFor('Plug in the workload rack', actions)).toBeUndefined();
     expect(actionFor('Restart', [{ title: 'Restart' }])).toBeUndefined();
+  });
+
+  test('a step that asks a person to check work, or that leaves its agent nothing to run after the press, is refused; the press hands the check to whoever asked', async () => {
+    const { t, ada, session } = await seeded();
+    const sent = (step: Record<string, unknown>) => refusal(fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Plug the build host into the rack', blocks: 1, ...BODY, ...step }] }, crypto.randomUUID()));
+    for (const title of ['Compare one build on the host with one on the laptop', 'Try the send button in the mail app', 'Recheck the logs after a week', 'Make sure the page loads', 'Say whether the two look the same']) expect((await sent({ title })).message).toContain('A person never checks work');
+    for (const title of ['Check in the laptop at the front desk', 'Sign in to the ops console', 'Tell the carrier to resend the pallet']) expect(asksToCheck(title)).toBe(false);
+    expect((await sent({ verify: undefined })).message).toContain('what you run yourself once its person has done it');
+    await fileStep(t.ctx, session, 'ADA-1', { steps: [{ title: 'Plug the build host into the rack', blocks: 1, ...BODY, verify: 'Build the shop on the host and see it pass.' }] }, 's1');
+    await answerQuestion(t.ctx, ada.principal, 'ADA-1', { option: 'I did it' }, 'a1');
+    const said = (await t.ctx.db.query<{ data: EventData }>("select data from item_events where type = 'answered'"))[0]!.data;
+    expect(eventWhat(said)).toBe('answered: I did it. The press is no proof: run this now, and meet the line with what it shows: Build the shop on the host and see it pass.');
+    expect(criteriaOf(DONE_WHEN, (await findItem(t.ctx, ada.principal, 'ADA-1')).item.ticks).some((c) => c.tick)).toBe(false);
   });
 
   test('Not needed ends any step with one press, the work goes on, and the end is counted as not needed', async () => {

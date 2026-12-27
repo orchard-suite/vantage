@@ -151,6 +151,8 @@ Good: run the "Turn on a feature flag" action; its approval goes to them.
 Bad:  ask who owns the group in words, then a step to make it
 Good: one question with fields owners and contact, send "Make the group"
 Bad:  step "Check the page loads after the deploy" (your test is proof)
+Bad:  step "Compare the two builds and say if they differ" (compare them
+      yourself; file each difference)
 Good: step "Plug the new disk into the build host", needs body,
       because "The build host is in their closet.", blocks 1
 ```
@@ -169,7 +171,12 @@ refuses a step a machine can do, naming the path to take, and a step
 that blocks no open Done when line. Your person ends any step with Not
 needed: go on without it. Each step says how the hub can tell it is
 done (`check`), and the hub ends it by itself; send `unseen`, with why,
-only where no machine can see (`guide#a-step-proves-itself`). Check what
+only where no machine can see, and `verify`: what you run yourself after
+the press, and what it must show (`guide#a-step-proves-itself`). The
+press proves nothing: run `verify`, and tick the line with what it
+showed. A person never tests, compares, or judges your work. A line that
+needs one ("a person finds no difference") is a line to rewrite as a test
+you can run, never a step. Check what
 the step is for, never the act: that the sign-in works, not that a
 secret was typed. Name what changes outside the check's own place in
 `watch`, so a change there wakes the look. Where the hub cannot read

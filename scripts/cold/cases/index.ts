@@ -17,6 +17,7 @@ import paddedCard from './padded-card.ts';
 import recordPage from './record-page.ts';
 import spaceOverviewPage from './space-overview-page.ts';
 import stepAMachineCanDo from './step-a-machine-can-do.ts';
+import stepThatAsksForACheck from './step-that-asks-for-a-check.ts';
 import todayPage from './today-page.ts';
 import workListPage from './work-list-page.ts';
 
@@ -38,6 +39,7 @@ export const CASES: Readonly<Record<string, ColdCase>> = {
   'record-page': recordPage,
   'space-overview-page': spaceOverviewPage,
   'step-a-machine-can-do': stepAMachineCanDo,
+  'step-that-asks-for-a-check': stepThatAsksForACheck,
   'today-page': todayPage,
   'work-list-page': workListPage,
 };
