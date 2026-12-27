@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [10.0.0](https://github.com/orchard-suite/vantage/compare/v9.3.2...v10.0.0) (2026-12-27)
+
+### ⚠ BREAKING CHANGES
+
+* **vantage:** plan, find, and see work on one page ([e695c51](https://github.com/orchard-suite/vantage/commit/e695c512deae8bc3b7ce1fc5767ca12d2603959d))
+  * Orchestrate's Builders, Epics, List and Timeline views, its eight stops, and the lineup panel are gone. Plans lists every plan, Work holds all work as one table, and Map shows each program. An old address opens Plans; pick a view again under Work.
+
+### Features
+
+* **vantage:** plan, find, and see work on one page ([e695c51](https://github.com/orchard-suite/vantage/commit/e695c512deae8bc3b7ce1fc5767ca12d2603959d))
+* **vantage:** refresh a plan with an agent ([d710796](https://github.com/orchard-suite/vantage/commit/d710796a4ca596fda5b7d1249a16b0f5c4ed9c0b))
+* **vantage:** teach agents to refresh a plan ([fd00691](https://github.com/orchard-suite/vantage/commit/fd0069177d9423dd626b81df9ddcc323ec0c4753))
+* **vantage:** read the rest of the work on touch ([74dbff8](https://github.com/orchard-suite/vantage/commit/74dbff8ce801dd634f1f60337acd2fa49ea48d64))
+* **vantage:** a copied request keeps who asked ([5ee4265](https://github.com/orchard-suite/vantage/commit/5ee426556a3e15ba6f45335cdf7b38092865cd93))
+
+### Bug Fixes
+
+* **vantage:** plain words and tidy group heads ([d49d0cd](https://github.com/orchard-suite/vantage/commit/d49d0cd65d58c3d6090dc0ff8d19a6c5477c01a7))
+* **vantage:** the day of runs keeps its own marks ([f043691](https://github.com/orchard-suite/vantage/commit/f043691dac78638f1b8d8968277343cb26fa9088))
+
 ## [9.3.2](https://github.com/orchard-suite/vantage/compare/v9.3.1...v9.3.2) (2026-12-27)
 
 ### Bug Fixes
