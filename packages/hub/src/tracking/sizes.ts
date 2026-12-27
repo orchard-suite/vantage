@@ -85,43 +85,56 @@ export const ITEM_TIME_SQL = (i: string): string =>
           sum(t.estimate) filter (where t.seconds > 0) / nullif(sum(t.seconds) filter (where t.estimate is not null and t.seconds > 0), 0) as ratio
      from item_events e cross join lateral (${RUN_SQL('e')}) t where e.item_id = ${i}.id and e.type = 'ran'`;
 
-/** The sizes of one kind as the caller may see its items, in the order its size label lists them. */
 /** A size's band edge in minutes, in SQL, for item `i`: `from` or `to`. */
 const EDGE_SQL = (edge: 'from' | 'to'): string => `(case i.labels ->> 'size' ${SIZE_BANDS.map((b) => `when '${b.size}' then ${b[edge]}`).join(' ')} end)`;
 
-export async function sizesOf(ctx: AppContext, p: Principal, kind: { readonly id: string; readonly definition: KindDef }): Promise<SizeRow[]> {
+type SizedKind = { readonly id: string; readonly definition: KindDef };
+
+/** The sizes of one kind as the caller may see its items, in the order its size label lists them. */
+export const sizesOf = async (ctx: AppContext, p: Principal, kind: SizedKind): Promise<SizeRow[]> => (await sizesIn(ctx, p, [kind])).get(kind.id)!;
+
+/** The sizes of several kinds, by kind id, in one read for all of them. */
+export async function sizesIn(ctx: AppContext, p: Principal, kinds: readonly SizedKind[]): Promise<Map<string, SizeRow[]>> {
+  if (!kinds.length) return new Map();
   const reach = await reachOf(ctx, p);
   // A kind on the scale counts only items sized on it; an old word is read into the scale as the hub starts (VAN-3174).
-  const scaled = onScale(kind.definition);
-  const sized = `i.kind_id = $1 and i.labels ? 'size'${scaled ? ` and i.labels ->> 'size' in (${SIZES.map((x) => `'${x}'`).join(', ')})` : ''}`;
+  const sized = `i.kind_id = any($1::text[]) and i.labels ? 'size' and (i.kind_id <> all($2::text[]) or i.labels ->> 'size' in (${SIZES.map((x) => `'${x}'`).join(', ')}))`;
+  const of = [kinds.map((k) => k.id), kinds.filter((k) => onScale(k.definition)).map((k) => k.id)];
   const minutes = 'r.seconds / 60.0';
-  const [vd, vo] = [visibleWhere(reach, 3), visibleWhere(reach, 2)];
+  const [vd, vo] = [visibleWhere(reach, 4), visibleWhere(reach, 3)];
   const [done, open] = await Promise.all([
-    ctx.dbRead.query<{ size: string; finished: number; over: number; median: number; timed: number; t50: number | null; t85: number | null; clocked: number; c50: number | null; c85: number | null; scored: number; ratio: number | null; below: number; within: number; above: number }>(
-      `select i.labels ->> 'size' as size, count(*)::int as finished, count(*) filter (where i.runs > 1)::int as over, percentile_disc(0.5) within group (order by i.runs) as median,
+    ctx.dbRead.query<{ kind: string; size: string; finished: number; over: number; median: number; timed: number; t50: number | null; t85: number | null; clocked: number; c50: number | null; c85: number | null; scored: number; ratio: number | null; below: number; within: number; above: number }>(
+      `select i.kind_id as kind, i.labels ->> 'size' as size, count(*)::int as finished, count(*) filter (where i.runs > 1)::int as over, percentile_disc(0.5) within group (order by i.runs) as median,
               count(r.seconds) filter (where r.measured)::int as timed, percentile_cont(0.5) within group (order by r.seconds) filter (where r.measured) as t50, percentile_cont(0.85) within group (order by r.seconds) filter (where r.measured) as t85,
               count(r.seconds) filter (where not r.measured)::int as clocked, percentile_cont(0.5) within group (order by r.seconds) filter (where not r.measured) as c50, percentile_cont(0.85) within group (order by r.seconds) filter (where not r.measured) as c85,
               count(r.ratio)::int as scored, percentile_cont(0.5) within group (order by r.ratio) as ratio,
               count(*) filter (where r.measured and ${minutes} < ${EDGE_SQL('from')})::int as below, count(*) filter (where r.measured and ${minutes} >= ${EDGE_SQL('from')} and ${minutes} < ${EDGE_SQL('to')})::int as within, count(*) filter (where r.measured and ${minutes} >= ${EDGE_SQL('to')})::int as above
          from items i left join lateral (${ITEM_TIME_SQL('i')}) r on true
-        where ${sized} and i.runs > 0 and i.class = 'done' and i.state_since > now() - make_interval(days => $2) and ${vd.sql} group by 1`,
-      [kind.id, SIZE_DAYS, ...vd.params],
+        where ${sized} and i.runs > 0 and i.class = 'done' and i.state_since > now() - make_interval(days => $3) and ${vd.sql} group by 1, 2`,
+      [...of, SIZE_DAYS, ...vd.params],
     ),
-    ctx.dbRead.query<{ size: string; key: string; title: string; state: string; runs: number }>(
-      `select i.labels ->> 'size' as size, i.key, i.title, i.state, i.runs from items i where ${sized} and i.runs > 1 and i.class in ('not-started', 'in-progress') and ${vo.sql} order by i.runs desc, i.key limit ${OPEN_ROWS}`,
-      [kind.id, ...vo.params],
+    ctx.dbRead.query<{ kind: string; size: string; key: string; title: string; state: string; runs: number }>(
+      `select kind, size, key, title, state, runs
+         from (select i.kind_id as kind, i.labels ->> 'size' as size, i.key, i.title, i.state, i.runs, row_number() over (partition by i.kind_id order by i.runs desc, i.key) as nth
+                 from items i where ${sized} and i.runs > 1 and i.class in ('not-started', 'in-progress') and ${vo.sql}) o
+        where nth <= ${OPEN_ROWS} order by runs desc, key`,
+      [...of, ...vo.params],
     ),
   ]);
-  const choices = kind.definition.labels.find((l) => l.name === 'size')?.choices ?? [];
-  const sizes = [...new Set([...done.map((d) => d.size), ...open.map((o) => o.size)])].sort((a, b) => rank(choices, a) - rank(choices, b) || a.localeCompare(b));
-  return sizes.map((size) => {
-    const d = done.find((x) => x.size === size);
-    const time = d && Number(d.timed) ? { timed: Number(d.timed), median: Number(d.t50), p85: Number(d.t85) } : null;
-    const clock = d && Number(d.clocked) ? { timed: Number(d.clocked), median: Number(d.c50), p85: Number(d.c85) } : null;
-    const estimates = d && Number(d.scored) ? { scored: Number(d.scored), ratio: Number(d.ratio) } : null;
-    const band = scaled && d && Number(d.timed) ? { below: Number(d.below), within: Number(d.within), above: Number(d.above) } : null;
-    return { size, finished: d?.finished ?? 0, over: d?.over ?? 0, median: Number(d?.median ?? 0), time, clock, estimates, band, open: open.filter((o) => o.size === size).map(({ size: _, ...o }) => ({ ...o, runs: Number(o.runs) })) };
-  });
+  return new Map(kinds.map((k) => [k.id, rowsOf(k.definition, done.filter((d) => d.kind === k.id), open.filter((o) => o.kind === k.id))]));
+
+  function rowsOf(def: KindDef, ended: typeof done, past: typeof open): SizeRow[] {
+    const choices = def.labels.find((l) => l.name === 'size')?.choices ?? [];
+    const sizes = [...new Set([...ended.map((d) => d.size), ...past.map((o) => o.size)])].sort((a, b) => rank(choices, a) - rank(choices, b) || a.localeCompare(b));
+    return sizes.map((size) => {
+      const d = ended.find((x) => x.size === size);
+      const time = d && Number(d.timed) ? { timed: Number(d.timed), median: Number(d.t50), p85: Number(d.t85) } : null;
+      const clock = d && Number(d.clocked) ? { timed: Number(d.clocked), median: Number(d.c50), p85: Number(d.c85) } : null;
+      const estimates = d && Number(d.scored) ? { scored: Number(d.scored), ratio: Number(d.ratio) } : null;
+      const band = onScale(def) && d && Number(d.timed) ? { below: Number(d.below), within: Number(d.within), above: Number(d.above) } : null;
+      return { size, finished: d?.finished ?? 0, over: d?.over ?? 0, median: Number(d?.median ?? 0), time, clock, estimates, band, open: past.filter((o) => o.size === size).map(({ key, title, state, runs }) => ({ key, title, state, runs: Number(runs) })) };
+    });
+  }
 }
 
 const scaledSize = (def: KindDef, size: string): boolean => onScale(def) && (SIZES as readonly string[]).includes(size);

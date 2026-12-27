@@ -15,7 +15,7 @@ import { kindsIn, rootOf, type KindDef, type KindRow } from './kinds.ts';
 import { openRows, WORK_ROOT, type OpenRow } from './open-rows.ts';
 import { OPEN_ORDER } from './order-measures.ts';
 import { placesIn, streamKinds } from './next.ts';
-import { sizesOf, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
+import { sizesIn, SIZE_SAMPLE, type SizeRow } from './sizes.ts';
 import { restOf } from './worked.ts';
 import { floorRuns, startOfToday, type FloorRun } from '../floor/read.ts';
 import { laneRunOf, type LaneWindow } from '../floor/lane.ts';
@@ -142,9 +142,8 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
       [p.orgId, runs.map((r) => r.id)],
     ),
   ]);
-  // Every kind's sizes at once, so what each reads goes in one statement for all of them.
-  const drawn = [...new Set(items.map((i) => i.kind_id))].flatMap((id) => kindRows.filter((x) => x.id === id));
-  const sized = new Map<string, SizeRow[]>(await Promise.all(drawn.map(async (k) => [k.id, await sizesOf(ctx, p, k)] as const)));
+  const drawn = new Set(items.map((i) => i.kind_id));
+  const sized = await sizesIn(ctx, p, kindRows.filter((k) => drawn.has(k.id)));
   const handoutOf = new Map(handouts.map((h) => [h.id, h]));
   const planRun = (r: (typeof runs)[number]): PlanRun => {
     const h = handoutOf.get(r.id);
