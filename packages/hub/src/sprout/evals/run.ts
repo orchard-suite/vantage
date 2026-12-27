@@ -19,7 +19,7 @@ import type { Config } from '../../config.ts';
 import { DEFAULT_ORG } from '../../auth/authenticate.ts';
 import { currentKey } from '../../ai-key.ts';
 import { caseHub } from '../../evals/case-hub.ts';
-import { scratchContext } from '../../scratch.ts';
+import { scratchContext, tighten } from '../../scratch.ts';
 import { SPROUT_API, type Answer, type ConversationEvent, type ConversationSummary } from '../contract.ts';
 import { credentialEnv, processEnv } from '../credential.ts';
 import { ESTATE, personaLayer, saveLayer } from '../layers.ts';
@@ -142,7 +142,7 @@ export interface RunOptions {
 
 /** One run of one case, on a hub in memory of its own. */
 export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> {
-  const { ctx, hub: served } = await serveHub((url) => scratchContext({ env: { ...o.credential, PUBLIC_URL: url, ...RUNTIME_ENV }, fetch: catalogOf(c.templates) }));
+  const { ctx, hub: served } = await serveHub(async (url) => ({ ...(await scratchContext({ env: { ...o.credential, PUBLIC_URL: url, ...RUNTIME_ENV }, fetch: catalogOf(c.templates) })), loose: true as const }));
   const hub = caseHub(ctx);
   try {
     // The runtime's own agent is a Platform admin's, who turns the shared host on before the case is seeded.
@@ -151,6 +151,7 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
     if (c.estate) await saveLayer(ctx.db, DEFAULT_ORG, ESTATE, c.estate, null);
     if (c.persona) await saveLayer(ctx.db, DEFAULT_ORG, personaLayer(DEFAULT_PERSONA), c.persona, null);
     await c.seed(hub, ada);
+    tighten(ctx);
     const transcript = c.act ? await c.act(hub, ada) : transcriptOf(await converse(hub, served, ada, c, o.model));
     const verdicts: Verdict[] = [];
     let judging = 0;

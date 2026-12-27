@@ -21,6 +21,7 @@ export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknow
     const l = def.labels.find((x) => x.name === name);
     if (!l) throw badRequest(`${def.name} has no label ${name}; its labels: ${def.labels.map((x) => `${x.name} (${x.type})`).join(', ') || 'none'}`);
     if (value === null) {
+      if (l.required) throw badRequest(`${name} is never cleared, only changed: ${valuesWithHints(l)}`);
       out[name] = null;
       continue;
     }
@@ -57,6 +58,17 @@ export function checkLabels(def: KindDef, labels: Readonly<Record<string, unknow
     }
   }
   return out;
+}
+
+/** Refuses a new item that leaves out a label its kind requires, with the values it may take and how to send one. `what` opens the sentence: `a new shop/work item`. */
+export function needsLabels(def: Pick<KindDef, 'labels'>, labels: Readonly<Record<string, unknown>>, what: string): void {
+  for (const l of def.labels) if (l.required && (labels[l.name] === undefined || labels[l.name] === null)) throw badRequest(`${what} needs its ${l.name}: ${valuesWithHints(l)}; send it in labels: { ${l.name}: ${l.choices![0]} }`);
+}
+
+/** Labels with every one the kind requires: work that is brought in or that the hub writes never fails for want of one, and takes `want` where the kind offers it, else the last choice. */
+export function withRequired(def: Pick<KindDef, 'labels'>, labels: Readonly<Record<string, LabelValue>>, want?: string): Record<string, LabelValue> {
+  const left = def.labels.filter((l) => l.required && labels[l.name] === undefined);
+  return { ...labels, ...Object.fromEntries(left.map((l) => [l.name, want !== undefined && l.choices!.includes(want) ? want : l.choices!.at(-1)!])) };
 }
 
 /** What ends a text label cut to fit. */

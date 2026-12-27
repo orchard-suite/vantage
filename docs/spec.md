@@ -4337,8 +4337,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   backlog, to do, in progress, in review, done, canceled, with `tags`
   and `estimate` beside the root's `type`, `size`, `priority`, `start`,
   and `due`. Type (story, bug, task) is on the work item itself, so
-  every type of work carries it (VAN-3211), and so are `feature` and
-  `domain`; the roadmap item carries all three as well: the catalog keys of the features it changes, or of a domain
+  every type of work carries it, and it is required: no new item is
+  made without one and nobody clears it (VAN-3211). It carries `feature` and
+  `domain` as well; the roadmap item carries all three as well: the catalog keys of the features it changes, or of a domain
   while no feature fits (VAN-3211, ORC-1030). The hub keeps no list of
   domains and features; each page that names one reads it live from the
   catalog (`catalog/features.ts`) as its reader, and the list groups by

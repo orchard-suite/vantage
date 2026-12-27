@@ -165,7 +165,7 @@ describe("a space's key code", () => {
     expect(await act({ item: plan, kind: 'depot/work/depot-plan' })).toContain('depot has no place for owes');
     const moved = (await findItem(t.ctx, ada.principal, plan)).item;
     // It serves the scope of the space it is in, not the one it left.
-    expect([moved.labels, moved.scope]).toEqual([{ horizon: 'later' }, 'program:depot']);
+    expect([moved.labels, moved.scope]).toEqual([{ horizon: 'later', type: 'task' }, 'program:depot']);
     // The folded state is the stored one, so the log explains the move.
     const r = await rebuild(t.ctx.db, f.item.id);
     expect(r.folded).toEqual(r.stored);

@@ -12,6 +12,7 @@ import { Fragment, useState, type DragEvent, type FormEvent } from "react";
 import type { ViewOf } from "../../../hub/src/web/views.ts";
 import type { SprintRow } from "../../../hub/src/web/sprint-page.ts";
 import { useWrite } from "../lib/write.ts";
+import { useActs } from "../lib/acts.tsx";
 import { WriteError } from "../kit/controls.tsx";
 import { Waits } from "./plan-waits.tsx";
 import { Group, GROUP_ORDER, ItemLine } from "./work-groups.tsx";
@@ -27,6 +28,7 @@ export const addFieldId = (key: string): string => `sz-add-${key}`;
 /** Add work: a key joins, a query's items join, and a title makes new work in the space's list. */
 export function AddWork({ m }: { readonly m: Plan }) {
   const w = useWrite();
+  const { create } = useActs();
   const [text, setText] = useState("");
   const add = (e: FormEvent<HTMLFormElement>): void => {
     e.preventDefault();
@@ -44,9 +46,16 @@ export function AddWork({ m }: { readonly m: Plan }) {
         })
         .then(done);
     else if (m.adds)
-      void w
-        .run("PUT", "/api/v1/items", { kind: m.adds, title: t, plan: m.key })
-        .then(done);
+      create({
+        form: "item",
+        space: m.adds.slice(0, m.adds.indexOf("/")),
+        kind: m.adds,
+        title: t,
+        made: async (key) =>
+          done(
+            await w.run("PUT", "/api/v1/items", { item: key, plan: m.key }),
+          ),
+      });
     else
       w.fail(
         "Type a key or a query: this space has no list to make new work in.",

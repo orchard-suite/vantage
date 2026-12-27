@@ -3928,6 +3928,14 @@ views: []
   flat values the hub shows, sorts, and filters; a nested value or a
   document is never a label. A type's labels and roles add to its base's;
   a label it names again takes the base label's place.
+- A choice marked `required: true` is one every new item names and
+  nobody clears (VAN-3211): a write that leaves it out is refused with
+  the values, and a proposal that makes an item is checked when it is
+  written. The shipped `work-item` and `roadmap-item` require `type`, so
+  every type built on them does, whatever values it lists. An import, a
+  mirror, or a copy that brings none takes the last choice, a split's
+  pieces and a promoted criterion take the type of the item they came
+  from, and an item that becomes a type that requires one takes the last.
 - A label holds one value. A plain word an item carries, such as
   `performance`, is a tag its space keeps, never a label
   (guide#tags).
@@ -5112,7 +5120,8 @@ the item that replaced it.
   item in view and Rename. The shipped types `roadmap-item`, `task`, and
   `work-item` (so `agentic-work` and `people-work`) carry `priority`:
   highest, high, medium, low, lowest. Every type built on `work-item`
-  also carries `type`: story, bug, or task (VAN-3211). Work for agents
+  also carries `type`: story (a feature), bug, or task (VAN-3211), and
+  every new item names one. Work for agents
   and work for people have it alike, and a type of your own may name
   `type` again with its own list.
 - Where a piece of work sits in the product is the catalog's (VAN-3211,
@@ -7595,7 +7604,7 @@ so an outline that finds no list is no reason to look elsewhere.
   changes:
     - { id: c1, do: horizon, item: PLAN-2, to: now }
     - { id: c2, do: label, item: PLAN-1, label: end, to: 2026-12-20 }
-    - { id: c3, do: create, kind: PLAN, title: Warm the cache, labels: { horizon: now }, parent: PLAN-1 }
+    - { id: c3, do: create, kind: PLAN, title: Warm the cache, labels: { type: story, horizon: now }, parent: PLAN-1 }
     - { id: c4, do: order, item: PLAN-2, place: first }
     - { id: c5, do: link, item: PLAN-3, rel: waits-on, target: PLAN-1 }
     - { id: c6, do: drop, item: PLAN-7, note: Nobody reads them. }

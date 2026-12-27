@@ -28,10 +28,10 @@ import { FRAME_PATH, PAGE_HEADER } from './web/app-paths.ts';
 import type { PageModel } from './web/app-page.ts';
 import type { FrameModel } from './web/frame-model.ts';
 import type { ViewKind, ViewOf } from './web/views.ts';
-import { noNetwork, scratchContext } from './scratch.ts';
+import { noNetwork, scratchContext, tighten } from './scratch.ts';
 import { testPool } from './db/test-pool.ts';
 
-export { noNetwork };
+export { noNetwork, tighten };
 
 export const TEST_CONNECTOR_ISSUER = 'https://login.example/tenant/v2.0';
 export const TEST_CONNECTOR_AUDIENCE = 'api://hub-client-id';
@@ -128,8 +128,9 @@ export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
   return contextOn((await testPool.take()).db, opts);
 }
 
-function contextOn(db: Db, opts: TestOptions): Promise<AppContext> {
-  return scratchContext({ ...opts, env: { ...TEST_ENV, ...(opts.env ?? {}) }, db, wrap: (lent) => eventReadsChecked(scoped(lent), () => testPool.planning()) });
+async function contextOn(db: Db, opts: TestOptions): Promise<AppContext> {
+  const ctx = await scratchContext({ ...opts, env: { ...TEST_ENV, ...(opts.env ?? {}) }, db, wrap: (lent) => eventReadsChecked(scoped(lent), () => testPool.planning()) });
+  return { ...ctx, loose: true };
 }
 
 /** One request a fakeFetch saw; header names are lowercase. */

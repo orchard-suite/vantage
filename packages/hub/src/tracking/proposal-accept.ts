@@ -29,6 +29,7 @@ import { defaultsFor } from './owner.ts';
 import { bodyOf } from './read.ts';
 import { groundOf } from './ground.ts';
 import { stateById, type Named } from './store.ts';
+import { withRequired } from './labels.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 import { againstOf, changedIds, parseProposal, readChanges, staleKeys, type Resolved } from './proposal.ts';
 import { requireWrites, reshapeEvents } from './reshape.ts';
@@ -118,7 +119,8 @@ async function created(tx: Db, p: Principal, r: Resolved, members: Members, prop
   const def = kind.definition;
   const { series, number: n, key } = await mint(tx, kind);
   const id = randomId();
-  const labels = { ...(c.labels ?? {}) };
+  // A proposal is checked for these when it is made; one from before the kind required them still lands.
+  const labels = withRequired(def, c.labels ?? {});
   landsIn(def, labels, c.body, !!c.parent);
   checkDates(def, labels);
   const { state: start, tookOn } = startOf(def, await filedByTeam(tx, kind.workspace_id, p.userId));

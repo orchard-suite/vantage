@@ -22,6 +22,7 @@ import { badRequest, forbidden, HttpError } from '../http.ts';
 import { findItem, reachOf, requireAuthor, type Found } from './access.ts';
 import { membersOf, namedBy, type Members } from './gate.ts';
 import { filedByTeam, startOf } from './took-on.ts';
+import { withRequired } from './labels.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
 import { WRITTEN_TITLE_MAX } from './state.ts';
 import { commit, saveBody, type Pending, type WriteAnswer } from './write.ts';
@@ -137,7 +138,7 @@ export async function stamp(ctx: AppContext, p: Principal, ref: string, given: S
       const { series, number, key: itemKey } = await mint(tx, f.kind);
       keys.push(itemKey);
       const dated = new Set(dateLabels(f));
-      const labels: Record<string, LabelValue> = Object.fromEntries(Object.entries(s.labels).map(([k, v]) => [k, dated.has(k) && typeof v === 'string' && days ? moved(v, days) : v]));
+      const labels = withRequired(def, Object.fromEntries(Object.entries(s.labels).map(([k, v]) => [k, dated.has(k) && typeof v === 'string' && days ? moved(v, days) : v])));
       const text = await bodyText(tx, s);
       // A copy is new work: it passes the gate into now as any new item does (VAN-3164), and an outcome only its owner puts in now waits in next.
       landsIn(def, labels, text ?? undefined, parent !== null);

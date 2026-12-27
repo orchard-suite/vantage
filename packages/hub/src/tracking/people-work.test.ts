@@ -138,7 +138,7 @@ describe('a plain import', () => {
     const states = await t.ctx.db.query<{ ref: string; state: string }>('select ref, state from items where ref is not null order by ref');
     expect(states.map((r) => [r.ref, r.state])).toEqual([['SHOP-1', 'todo'], ['SHOP-2', 'in-progress'], ['SHOP-3', 'done'], ['SHOP-4', 'canceled']]);
     const labels = await t.ctx.db.query<{ ref: string; labels: Record<string, string> }>('select ref, labels from items where ref is not null order by ref');
-    expect(labels.map((r) => [r.labels.type, r.labels.priority, r.labels.tags])).toEqual([['bug', 'highest', 'dock, night'], ['story', 'low', 'dock, night'], ['task', 'medium', 'dock, night'], [undefined, 'medium', 'dock, night']]);
+    expect(labels.map((r) => [r.labels.type, r.labels.priority, r.labels.tags])).toEqual([['bug', 'highest', 'dock, night'], ['story', 'low', 'dock, night'], ['task', 'medium', 'dock, night'], ['task', 'medium', 'dock, night']]);
     await t.ctx.db.query("update item_kinds set builtin = 'task', definition = $1::jsonb where address = $2", [JSON.stringify(builtinDef('task', 'Tasks')), `${ws}/tasks`]);
     await expect(runImport(t.ctx, ada.principal, { kind: `${ws}/tasks`, reader: 'jira', tickets, phase: 'items', dryRun: false })).rejects.toThrow('a real run needs its mapping file, unless its kind is on people-work');
   });

@@ -23,7 +23,7 @@ import { parseCommitTarget } from './commit-target.ts';
 import { bodyOf } from './read.ts';
 import { groundOf, type Ground } from './ground.ts';
 import { horizonOf, type Place } from './rank.ts';
-import { checkLabels } from './labels.ts';
+import { checkLabels, needsLabels } from './labels.ts';
 import { LINK_RELS, WRITTEN_TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel } from './state.ts';
 import { proposalLenses, type Lens } from './proposal-lens.ts';
 import { refuseNever } from './proposal-never.ts';
@@ -292,6 +292,7 @@ async function reportProof(ctx: AppContext, p: Principal, f: Found, t: string): 
 /** The items a proposal's text changes, once each change resolves against the plan now; a text that does not resolve is refused. */
 export async function planOfProposal(ctx: AppContext, p: Principal, body: string): Promise<string[]> {
   const resolved = await resolveProposal(ctx, p, parseProposal(body));
+  if (!ctx.loose) for (const r of resolved) if (r.change.do === 'create' && r.kind) needsLabels(r.kind.definition, r.change.labels ?? {}, `change ${r.change.id}: a new ${r.kind.address} item`);
   await refuseNever(ctx, p, resolved);
   return changedIds(resolved);
 }

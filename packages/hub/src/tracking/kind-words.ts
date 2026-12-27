@@ -28,3 +28,9 @@ export function kindWords(name: string, job: BaseKind | undefined): { readonly o
   if (/^work$/i.test(name)) return { one: 'Work item', many: 'Work items', common: true };
   return { one: name, many: /s$/i.test(name) ? name : `${name}s` };
 }
+
+/** What a piece of work is, as a person reads it: a story is a feature, and any other type is its own word. */
+export function typeWord(type: string): string {
+  const t = type.trim();
+  return t.toLowerCase() === 'story' ? 'Feature' : t.charAt(0).toUpperCase() + t.slice(1);
+}

@@ -198,8 +198,8 @@ export function kindOf(doc: Document, built?: KindDef, shipped?: BaseKind): Kind
   const own = k.lifecycle ? lifecycleOf(doc, k.lifecycle) : undefined;
   if (k.lifecycle && !own) throw badRequest(`kind ${k.name} follows ${k.lifecycle}, which is not a lifecycle view in its file`);
   if (!own && !base) throw badRequest(`kind ${k.name} names no lifecycle; name a lifecycle view with lifecycle: <view id>, or build on a shipped kind with base: work-item`);
-  // A kind adds its labels, roles, and parts to its base's; a label or a role it names again takes the base's place.
-  const ownLabels = k.labels ?? [];
+  // A kind adds its labels, roles, and parts to its base's; a label or a role it names again takes the base's place, and a label the base requires stays required.
+  const ownLabels = (k.labels ?? []).map((l) => (l.type === 'choice' && !l.required && base?.labels.some((b) => b.name === l.name && b.required) ? { ...l, required: true as const } : l));
   const laid = [...(base?.labels ?? []).filter((b) => !ownLabels.some((l) => l.name === b.name)), ...ownLabels];
   // Every item carries the day it starts and the day it is due (VAN-3140), whether or not its kind names them.
   const labels = [...laid, ...DAY_LABELS.filter((d) => !laid.some((l) => l.name === d.name))];

@@ -9,6 +9,7 @@
  * answers the card and files nothing.
  */
 import type { AppContext } from '../context.ts';
+import { withRequired } from '../tracking/labels.ts';
 import { isAgent, type Principal } from '../auth/principal.ts';
 import { forbidden, HttpError } from '../http.ts';
 import { randomId } from '../crypto.ts';
@@ -55,7 +56,7 @@ async function fileWork(ctx: AppContext, p: Principal, f: Found, work: StartAsk,
   const item = { title: work.title, body: startBody(work, f.item.key), owner: 'me', ...(f.item.scope ? { scope: f.item.scope } : {}) };
   if (!isOrder(f.kind.definition)) {
     try {
-      return (await put(ctx, p, { kind: f.kind.address, ...item }, key)).key;
+      return (await put(ctx, p, { kind: f.kind.address, ...item, labels: withRequired(f.kind.definition, {}) }, key)).key;
     } catch (err) {
       if (!(err instanceof HttpError) || err.status !== 403) throw err;
     }
@@ -63,7 +64,7 @@ async function fileWork(ctx: AppContext, p: Principal, f: Found, work: StartAsk,
   const own = await personalWorkspace(ctx, p, 'author');
   const tasks = (await kindsFor(ctx, p)).find((k) => k.workspace_id === own.id && rootOf(k.definition) === 'task');
   if (!tasks) throw new HttpError(409, `${f.item.key}'s list takes no new item from you, and your own space keeps no task list to file it in`);
-  return (await put(ctx, p, { kind: tasks.address, ...item }, key)).key;
+  return (await put(ctx, p, { kind: tasks.address, ...item, labels: withRequired(tasks.definition, {}) }, key)).key;
 }
 
 /** The press: file the work, make the card's item wait on it, start it, and answer the card, each write keyed from the press so a press sent twice files once. */

@@ -31,6 +31,7 @@ import { isWorked } from './worked.ts';
 import { stateById } from './store.ts';
 import { NOTE_MAX, TITLE_MAX, type EventData, type ItemState, type LabelValue, type LinkRel, type Owner } from './state.ts';
 import { inKindTerms } from './import-kinds.ts';
+import { withRequired } from './labels.ts';
 import { addUnmapped, keepLabels, personKey, placeTicket, type Mapping, type Section, type Unmapped } from './import-map.ts';
 import { plainMapping } from './import-plain.ts';
 import { trackedOf, trackerPeople } from './tracker-people.ts';
@@ -231,7 +232,7 @@ export async function importTickets(ctx: AppContext, caller: Principal, given: T
       addUnmapped(u, `state ${placed.kind}`, `${placed.from} → ${state} (a ${placed.kind} item is done only by its proof; map it to reported)`);
       state = undefined;
     }
-    const labels = keepLabels(def, placed.labels, t.key, u);
+    const labels = withRequired(def, keepLabels(def, placed.labels, t.key, u));
     let scope: string | null = null;
     if (placed.scope) {
       scope = (await scopeFor(ctx, p, hub, placed.scope.id)) ?? null;
