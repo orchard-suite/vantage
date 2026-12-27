@@ -10,10 +10,12 @@ import { createAgent } from '../auth/agents.ts';
 import { claim, finish } from './work.ts';
 import { hold, move, put, release } from './write.ts';
 import { ask } from './questions.ts';
+import { ORPHAN_HEAD } from './hub-questions.ts';
+import { mendMovers } from './mover-mend.ts';
 
 const PLAN = `title: Platform roadmap
 # These tests hold several items at once; an initiative's start limit is tested beside initiatives.ts.
-kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, start_limit: 0 }
+kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, start_limit: 0, parts: [shop-work] }
 views: []
 `;
 const WORK = `title: Shop work
@@ -28,7 +30,7 @@ const V1 = { tag: 'v1.0.0', at: '2026-11-02T12:00:00Z' };
 const base = world(async (t) => {
   const me = await t.bearer('author', { admin: true });
   const ws = ((await t.json('/api/v1/workspaces', { headers: me.headers })).body['workspaces'] as { slug: string }[])[0]!;
-  for (const yaml of [PLAN, WORK]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
+  for (const yaml of [WORK, PLAN]) expect((await t.json(`/api/v1/workspaces/${ws.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
   const created = await t.json(`/api/v1/workspaces/${ws.slug}/connectors`, { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Shop code', slug: 'shop-code', connector: 'push', clientId: 'c-git' }) });
   const sourceId = created.body['id'] as string;
   const push = async (commits: { sha: string }[]): Promise<void> => {
@@ -116,6 +118,28 @@ describe('an orphan', () => {
     expect(await turn('AUTH-3')).toContain('nobody: an orphan');
     expect(((await t.json('/api/v1/items?fact=unreported&kind=PLAN', { headers })).body['rows'] as { key: string }[]).map((x) => x.key)).toEqual(['AUTH-3']);
     expect((await runQuery(t.ctx, p, 'kind: PLAN is: unreported')).rows.map((r) => r.key)).toEqual(['AUTH-3']);
+  });
+});
+
+describe('the hub asks whether shipped work is done', () => {
+  test('never while a part of it is open, and it takes the question back once a part or a line says what is left', async () => {
+    const { t, p, push, orphan } = await seeded();
+    for (const [i, title] of ['Prices answer from a cache', 'Orders retry a failed payment', 'Baskets keep their items'].entries()) await put(t.ctx, p, { kind: 'PLAN', title, owner: 'me' }, `r${i}`);
+    await put(t.ctx, p, { kind: 'SHOPW', title: 'Baskets survive a new phone', owner: 'me', parent: 'AUTH-3' }, 'part');
+    for (const k of ['AUTH-1', 'AUTH-2', 'AUTH-3']) await hold(t.ctx, p, k, 'me', `h-${k}`);
+    await push([commit('a', '2026-11-01T10:00:00Z', ['AUTH-1'], V1), commit('b', '2026-11-01T11:00:00Z', ['AUTH-2'], V1), commit('c', '2026-11-01T12:00:00Z', ['AUTH-3'], V1)]);
+    for (const k of ['AUTH-1', 'AUTH-2', 'AUTH-3']) await release(t.ctx, p, k, 'me', `x-${k}`);
+    const at = async (key: string) => (await findItem(t.ctx, p, key)).item;
+    const asks = async (key: string) => (await at(key)).questions.map((q) => q.header);
+    expect(await orphan()).toEqual(['AUTH-1', 'AUTH-2']);
+    await mendMovers(t.ctx, p.orgId, [(await at('AUTH-1')).id, (await at('AUTH-2')).id, (await at('AUTH-3')).id]);
+    expect([await asks('AUTH-1'), await asks('AUTH-2'), await asks('AUTH-3')]).toEqual([[ORPHAN_HEAD], [ORPHAN_HEAD], []]);
+    expect((await cardOf(t.ctx, p, await findItem(t.ctx, p, 'AUTH-3'))).turn).toBe('its open parts: AUTH-4');
+    // A part filed under one, and a line written on the other, say what is left.
+    await put(t.ctx, p, { kind: 'SHOPW', title: 'The cache empties on a price change', owner: 'me', parent: 'AUTH-1' }, 'late');
+    await put(t.ctx, p, { item: 'AUTH-2', body: '## Done when\n\n- Payments retry once.\n' }, 'line');
+    await mendMovers(t.ctx, p.orgId, []);
+    expect([await asks('AUTH-1'), await asks('AUTH-2')]).toEqual([[], []]);
   });
 });
 

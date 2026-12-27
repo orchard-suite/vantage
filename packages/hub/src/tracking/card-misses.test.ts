@@ -70,7 +70,7 @@ describe('misses on cards', () => {
     // The telemetry reads the same week by kind of writer: questions beside misses, so a board draws misses per hundred, and the reading each asked (VAN-0028).
     expect(await cardMeasures(t.ctx.db)).toEqual([
       { org, writer: 'agent', questions: 2, words: expect.any(Number), misses: { explain: 0, 'question-back': 1, 'refused-ask': 1, 'cold-read': 0, 'cold-title': 0 } },
-      { org, writer: 'hub', questions: 1, words: 152, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 } },
+      { org, writer: 'hub', questions: 1, words: 146, misses: { explain: 0, 'question-back': 0, 'refused-ask': 0, 'cold-read': 0, 'cold-title': 0 } },
     ]);
     // The insight names that writer.
     const found = cardMisses.detect(await gatherFacts(t.ctx.db, org));

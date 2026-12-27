@@ -16,14 +16,17 @@
  * Either act makes someone its mover, so the same fault is never raised
  * twice. A fault nobody can be told of is logged, and stays counted.
  *
- * The check withdraws its own owner question once it is settled: the item
- * has an owner now, or a tracker mirrors it. It looks at every open item
- * that holds one, not only those the pass touched, so a question raised
- * before a rule changed closes too.
+ * The check withdraws its own question once it is settled: the owner's,
+ * when the item has an owner now or a tracker mirrors it; the orphan's,
+ * when an open line, an open part, a wait, or a gate says what is left, or
+ * the item was closed or set aside. It looks at every item that holds one,
+ * not only those the pass touched, so a question raised before a rule
+ * changed closes too.
  */
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { LEFT_NAMED, openPartsOf } from './facts.ts';
 import { itemTransaction } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
@@ -32,45 +35,61 @@ import type { Fault } from './mover.ts';
 import { moversOf } from './movers.ts';
 import { defaultsFor, RULE_WORDS } from './owner.ts';
 import { hubAsksOf } from './questions.ts';
-import { CANDIDATES_MAX, orphanQuestion, type Candidate } from './hub-questions.ts';
+import { CANDIDATES_MAX, ORPHAN_HEAD, orphanQuestion, type Candidate } from './hub-questions.ts';
 import type { ItemState, Owner, Question } from './state.ts';
-import { append, HUB, stateById, statesByIds } from './store.ts';
+import { append, HUB, stateById } from './store.ts';
 
-/** What the check did about one fault, or about its own owner question once settled. */
+/** What the check did about one fault, or about its own question once settled. */
 export type Mend = 'owned' | 'raised' | 'untold' | 'withdrawn';
 
 /** The header of the question that asks who owns an item: how the check knows its own ask. */
 const OWNER_ASK = 'Who owns it?';
 
-/** The check's own owner question on an item, when one is open. */
-const ownerAsk = (item: ItemState): Question | undefined => item.questions.find((q) => q.header === OWNER_ASK && q.by === null && q.agent === null);
+/** The check's own question of one header on an item, when one is open. */
+const ownAsk = (item: ItemState, header: string): Question | undefined => item.questions.find((q) => q.header === header && q.by === null && q.agent === null);
 
-/** Open items that hold the check's own owner question. */
-async function askedOwners(ctx: AppContext, orgId: string): Promise<string[]> {
-  const rows = await ctx.dbRead.query<{ id: string }>("select id from items where org_id = $1 and class not in ('done', 'parked') and questions <> '[]'::jsonb and questions @> $2::jsonb", [orgId, JSON.stringify([{ header: OWNER_ASK }])]);
-  return rows.map((r) => r.id);
+/** Withdraws the check's question on one item when `settled`, read on the item locked, says why it no longer stands; answers whether it did. */
+async function withdrawAsk(ctx: AppContext, orgId: string, itemId: string, header: string, what: string, settled: (tx: Db, s: ItemState) => Promise<string | undefined>): Promise<string | undefined> {
+  return itemTransaction(ctx.db, async (tx) => {
+    const s = await stateById(tx, itemId, true);
+    const q = s && ownAsk(s, header);
+    const kind = s && (await kindById(tx, s.kindId));
+    if (!s || !q || !kind) return undefined;
+    const note = await settled(tx, s);
+    if (!note) return undefined;
+    const members = await membersOf(tx, orgId, kind.definition);
+    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'withdrawn', asked: q.id, note }, actor: HUB, key: undefined, answer: `${s.key}: withdrew its ${what} question`, named: (x) => namedBy(kind.definition, x, members) });
+    return s.key;
+  });
 }
 
 /** Withdraws the check's owner question on each item where it is settled; answers the keys it withdrew on. */
-async function settleOwnerAsks(ctx: AppContext, orgId: string, ids: readonly string[]): Promise<string[]> {
-  const asked = (await statesByIds(ctx.dbRead, [...new Set([...ids, ...(await askedOwners(ctx, orgId))])])).filter((s) => s.class !== 'done' && s.class !== 'parked' && ownerAsk(s));
-  if (!asked.length) return [];
-  const mirrors = await liveMirrors(ctx.dbRead, asked.map((s) => s.workspaceId));
+async function settleOwnerAsks(ctx: AppContext, orgId: string): Promise<string[]> {
+  const rows = await ctx.dbRead.query<{ id: string; workspace_id: string }>("select id, workspace_id from items where org_id = $1 and class not in ('done', 'parked') and questions <> '[]'::jsonb and questions @> $2::jsonb", [orgId, JSON.stringify([{ header: OWNER_ASK }])]);
+  if (!rows.length) return [];
+  const mirrors = await liveMirrors(ctx.dbRead, rows.map((r) => r.workspace_id));
   const out: string[] = [];
-  for (const item of asked) {
-    const mirrored = mirrors.has(item.workspaceId);
-    if (!item.owner && !mirrored) continue;
-    const kind = await kindById(ctx.dbRead, item.kindId);
-    if (!kind) continue;
-    await itemTransaction(ctx.db, async (tx) => {
-      const s = await stateById(tx, item.id, true);
-      const q = s && ownerAsk(s);
-      if (!s || !q) return;
-      const members = await membersOf(tx, orgId, kind.definition);
-      const note = mirrored ? `${s.key} is mirrored from its tracker, so its owner is set there.` : `${s.key} has an owner now.`;
-      await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'withdrawn', asked: q.id, note }, actor: HUB, key: undefined, answer: `${s.key}: withdrew its owner question`, named: (x) => namedBy(kind.definition, x, members) });
-      out.push(s.key);
+  for (const r of rows) {
+    const key = await withdrawAsk(ctx, orgId, r.id, OWNER_ASK, 'owner', async (_tx, s) => (mirrors.has(s.workspaceId) ? `${s.key} is mirrored from its tracker, so its owner is set there.` : s.owner ? `${s.key} has an owner now.` : undefined));
+    if (key) out.push(key);
+  }
+  return out;
+}
+
+/** The orphan's question on an item no longer stands: something on it says what is left, or it is closed or set aside. */
+const ORPHAN_SETTLED = `(i.class in ('done', 'parked') or ${LEFT_NAMED})`;
+
+/** Withdraws the orphan's question on each item where it no longer stands; answers the keys it withdrew on. */
+async function settleOrphanAsks(ctx: AppContext, orgId: string): Promise<string[]> {
+  const rows = await ctx.dbRead.query<{ id: string }>(`select i.id from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.questions <> '[]'::jsonb and i.questions @> $2::jsonb and ${ORPHAN_SETTLED}`, [orgId, JSON.stringify([{ header: ORPHAN_HEAD }])]);
+  const out: string[] = [];
+  for (const r of rows) {
+    const key = await withdrawAsk(ctx, orgId, r.id, ORPHAN_HEAD, 'done', async (tx, s) => {
+      if (s.class === 'done' || s.class === 'parked') return `${s.key} is closed.`;
+      const still = await maybe<{ parts: string | null }>(tx, `select (select string_agg(c.key, ', ' order by c.number) from (${openPartsOf('i.id')}) c) as parts from items i join item_kinds k on k.id = i.kind_id where i.id = $1 and ${ORPHAN_SETTLED}`, [s.id]);
+      return still && (still.parts ? `Work is left on ${s.key}: its open parts are ${still.parts}.` : `${s.key} says itself what is left.`);
     });
+    if (key) out.push(key);
   }
   return out;
 }
@@ -134,7 +153,7 @@ async function mend(tx: Db, orgId: string, s: ItemState, fault: Fault): Promise<
 /** Mends or raises each fault among the open items named; answers what it did, by item key. */
 export async function mendMovers(ctx: AppContext, orgId: string, ids: readonly string[]): Promise<Map<string, Mend>> {
   const done = new Map<string, Mend>();
-  for (const key of await settleOwnerAsks(ctx, orgId, ids)) {
+  for (const key of [...(await settleOwnerAsks(ctx, orgId)), ...(await settleOrphanAsks(ctx, orgId))]) {
     done.set(key, 'withdrawn');
     ctx.log.info('mover.ask.withdrawn', { item: key });
   }
