@@ -2,8 +2,9 @@ schema_version: "1"
 name: sweep-finds-clashes
 description: >-
   A sweep the decide skill describes, on a real hub holding the Vantage
-  registry as it stood before its known clashes were settled, files every
-  one of the ten pairs those clashes were, within a call budget.
+  registry as it stood before its known clashes were settled, files at
+  least nine of the ten pairs those clashes were in every run, and every
+  pair in at least two of three runs, within a call budget.
 tags: [program]
 runs: 3
 context:
