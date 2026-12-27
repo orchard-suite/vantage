@@ -5,6 +5,11 @@
  * in by one each, so a fold costs the items it touched and never counts a
  * space. Folding an item twice changes nothing, so a stretch read again
  * after a rebuild is safe. A discarded item is counted nowhere.
+ *
+ * The same fold moves each organization's `items` number (shared/tag.ts)
+ * when its stretch changed what a page's frame shows of an item: a count,
+ * a title, a key, a state, a label, or who it names. It moves in the
+ * transaction that moves the counts, so no version is newer than them.
  */
 import type { Db } from '../db/db.ts';
 import type { Model } from './model.ts';
@@ -27,18 +32,42 @@ async function recount(tx: Db, ids: readonly string[]): Promise<void> {
   );
 }
 
+/**
+ * The events that change none of what a frame shows of an item (tracking/state.ts):
+ * its notes, checks, questions, files, runs, rank, plan, tags, scope, and a
+ * claim's renewal. A link can snooze the work that waits (desk/snooze.ts), so
+ * it moves the number. Any other event, a new type too, moves the number.
+ */
+export const UNSHOWN: readonly string[] = [
+  'ticked', 'unticked', 'rechecked', 'graded', 'watched', 'unwatched', 'renewed', 'ran', 'noted', 'asked', 'reworded', 'answered', 'withdrawn', 'stood',
+  'explain-asked', 'explained', 'heard', 'note-edited', 'waited', 'told', 'unasked', 'suggested', 'aligned', 'note-retracted', 'measured', 'attested',
+  'confidence', 'attached', 'detached', 'showcased', 'placed', 'planned', 'tagged', 'woke', 'split', 'merged', 'run-started',
+  'run-stepped', 'run-ended', 'run-acted', 'scoped', 'checked', 'against', 'switched', 'tracked', 'timed', 'checkpoint', 'masked',
+];
+
+/** Moves these organizations' `items` numbers, in the order of their ids. */
+async function itemsMoved(tx: Db, orgIds: readonly string[]): Promise<void> {
+  if (!orgIds.length) return;
+  await tx.query("insert into shared_versions (org_id, set, n) select o, 'items', 1 from unnest($1::text[]) o order by o on conflict (org_id, set) do update set n = shared_versions.n + 1", [[...orgIds]]);
+}
+
 export const kindCounts: Model = {
   name: 'kind-counts',
   version: 1,
   async fold(tx, from, to) {
-    const touched = await tx.query<{ item_id: string }>('select distinct item_id from item_events where position > $1 and position <= $2', [from, to]);
+    const touched = await tx.query<{ item_id: string; org_id: string; shown: boolean }>(
+      'select item_id, org_id, bool_or(type <> all($3::text[])) as shown from item_events where position > $1 and position <= $2 group by item_id, org_id',
+      [from, to, UNSHOWN],
+    );
     await recount(tx, touched.map((t) => t.item_id));
+    await itemsMoved(tx, [...new Set(touched.filter((t) => t.shown).map((t) => t.org_id))]);
   },
   async rebuild(tx) {
     await tx.query('delete from kind_counted');
     await tx.query('delete from kind_counts');
     await tx.query('insert into kind_counted (item_id, workspace_id, kind_id) select id, workspace_id, kind_id from items');
     await tx.query('insert into kind_counts (workspace_id, kind_id, n) select workspace_id, kind_id, count(*)::int from kind_counted group by 1, 2');
+    await itemsMoved(tx, (await tx.query<{ id: string }>('select id from orgs')).map((o) => o.id));
   },
 };
 

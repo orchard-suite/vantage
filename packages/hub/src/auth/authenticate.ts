@@ -13,6 +13,7 @@ import type { Logger } from '../log.ts';
 import type { Surface } from '../audit.ts';
 import { accountAddress, ensureUser, memberTeams, type Identity, type SignIn, type UserRow } from './identity.ts';
 import { carriedNumbers, fresh, numbersColumn, sharedAt } from '../shared/held.ts';
+import { carriedReader, readerColumn } from '../shared/tag.ts';
 import { carriedSession, openSession, readCookie, SESSION_COOKIE, type Session } from './session.ts';
 import { tokenSignIn } from './tokens.ts';
 import { decodeJwt } from 'jose';
@@ -117,16 +118,16 @@ async function signIn(db: Db, config: Config, log: Logger, req: Request, surface
   return {};
 }
 
-/** The person a session or a hub token names, with the request's shared numbers read in the same statement (VAN-3123 point 4). */
+/** The person a session or a hub token names, with the request's shared numbers and the person's own read in the same statement (VAN-3123 point 4; shared/tag.ts). */
 async function signedInUser(db: Db, id: string): Promise<UserRow | undefined> {
-  const row = await maybe<UserRow & { shared_numbers: Record<string, number | string> }>(db, `select u.*, ${numbersColumn('u.org_id')} from users u where u.id = $1`, [id]);
+  const row = await maybe<UserRow & { shared_numbers: Record<string, number | string>; reader_numbers: Record<string, unknown> }>(db, `select u.*, ${numbersColumn('u.org_id')}, ${readerColumn('u.id')} from users u where u.id = $1`, [id]);
   return row ? carried(db, row) : undefined;
 }
 
-/** A person read with the organization's shared numbers: the numbers become the request's own, and the person is answered without them. */
-async function carried(db: Db, row: UserRow & { readonly shared_numbers: Record<string, number | string> }): Promise<UserRow> {
-  const { shared_numbers, ...user } = row;
-  await carriedNumbers(db, user.org_id, shared_numbers);
+/** A person read with the organization's shared numbers and their own: the numbers become the request's own, and the person is answered without them. */
+async function carried(db: Db, row: UserRow & { readonly shared_numbers: Record<string, number | string>; readonly reader_numbers: Record<string, unknown> }): Promise<UserRow> {
+  const { shared_numbers, reader_numbers, ...user } = row;
+  await Promise.all([carriedNumbers(db, user.org_id, shared_numbers), carriedReader(db, user.id, reader_numbers)]);
   return user;
 }
 

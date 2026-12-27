@@ -10,6 +10,7 @@ import { defaultEnd } from './token-ends.ts';
 import type { UserRow } from './identity.ts';
 import type { AgentRow } from './agents.ts';
 import { numbersColumn } from '../shared/held.ts';
+import { readerColumn } from '../shared/tag.ts';
 
 export interface TokenRow {
   readonly id: string;
@@ -67,7 +68,7 @@ const SELECT = 'select id, org_id, user_id, kind, scope, name, expires_at, revok
 /** A live token as a sign-in reads it: the token, its person with the organization's shared numbers, and the agent it signs in. */
 export interface TokenSignIn {
   readonly token: TokenRow;
-  readonly user: (UserRow & { readonly shared_numbers: Record<string, number | string> }) | undefined;
+  readonly user: (UserRow & { readonly shared_numbers: Record<string, number | string>; readonly reader_numbers: Record<string, unknown> }) | undefined;
   readonly agent: AgentRow | undefined;
 }
 
@@ -86,7 +87,7 @@ export async function tokenSignIn(db: Db, plaintext: string): Promise<TokenSignI
   const row = await maybe<Record<string, unknown>>(
     db,
     `with used as (update tokens set last_used_at = now() where hash = $1 and revoked_at is null and (expires_at is null or expires_at > now()) and (last_used_at is null or last_used_at < now() - interval '1 minute') returning id)
-     select u.*, ${numbersColumn('u.org_id')}, ${TOKEN_COLUMNS.map((c) => `t.${c} as tok_${c}`).join(', ')}, ${AGENT_COLUMNS.map((c) => `a.${c} as agt_${c}`).join(', ')}
+     select u.*, ${numbersColumn('u.org_id')}, ${readerColumn('u.id')}, ${TOKEN_COLUMNS.map((c) => `t.${c} as tok_${c}`).join(', ')}, ${AGENT_COLUMNS.map((c) => `a.${c} as agt_${c}`).join(', ')}
        from tokens t left join users u on u.id = t.user_id left join agents a on a.id = t.agent_id
       where t.hash = $1 and t.revoked_at is null and (t.expires_at is null or t.expires_at > now())`,
     [await sha256(plaintext)],

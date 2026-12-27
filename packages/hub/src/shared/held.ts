@@ -83,6 +83,13 @@ export async function sharedAt(db: Db, orgId: string, sets: readonly SharedSet[]
   return sets.map((s) => n.get(s) ?? 0);
 }
 
+/** The request's numbers for any sets by name, held facts or not, for an answer's version (tag.ts); none for work that is no request. */
+export async function numbersAt(db: Db, orgId: string, names: readonly string[]): Promise<readonly number[] | undefined> {
+  if (!currentWork()?.loader) return undefined;
+  const n = await numbers(db, orgId);
+  return names.map((s) => n.get(s) ?? 0);
+}
+
 /** Whether what was kept at `kept` is as new as `now`. */
 export const fresh = (kept: readonly number[], now: readonly number[]): boolean => now.every((x, i) => kept[i]! >= x);
 
