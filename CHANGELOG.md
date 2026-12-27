@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.1](https://github.com/orchard-suite/vantage/compare/v11.1.0...v11.1.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** the day's runs show whole ([0a09981](https://github.com/orchard-suite/vantage/commit/0a099812c7b8acd9d5de2776c72aa92fe0374a96))
+* **vantage:** set-aside work leaves every open list ([24e36ff](https://github.com/orchard-suite/vantage/commit/24e36ffe1974a4894514f0a9ede0960b237ded4a))
+
 ## [11.1.0](https://github.com/orchard-suite/vantage/compare/v11.0.2...v11.1.0) (2026-12-27)
 
 ### Features
