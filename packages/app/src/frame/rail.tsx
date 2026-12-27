@@ -1,15 +1,15 @@
 /**
- * The narrow rail in three parts (VAN-5075): at the top, Today, Inbox, and
- * My work, pinned, with Goals, Orchestrate, Agents, and Library scrolling
- * under them; in the middle, Spaces and Sprout (the dock, VAN-5042); at the
- * bottom, Recent; and at the foot the reader's face, whose menu opens
- * Preferences and Admin. On a phone the bottom bar takes its place: Today,
- * Inbox, My work, Goals, Orchestrate, Sprout, and More, which holds Agents,
- * Library, Admin, Preferences, the Spaces sheet, and New.
- * My work, Goals, Orchestrate, and Agents show once they apply to the
- * reader, unless the reader chose otherwise (VAN-5066 point 2); on a phone
- * one that does not show moves into More, so every place stays a press
- * away. Each place's address is one constant.
+ * The narrow rail in three parts (VAN-5075): at the top, Today and Inbox,
+ * pinned, with Orchestrate, Goals, and Library scrolling under them; in the
+ * middle, Spaces and Sprout (the dock, VAN-5042); at the bottom, Recent;
+ * and at the foot the reader's face, whose menu opens Preferences and
+ * Admin. On a phone the bottom bar takes its place, five equal places:
+ * Today, Inbox, Orchestrate, Sprout, and More, which holds Goals, Library,
+ * Admin, Preferences, the Spaces sheet, and New.
+ * Orchestrate and Goals show once they apply to the reader, unless the
+ * reader chose otherwise (VAN-5066 point 2); on a phone Orchestrate moves
+ * into More when it does not show, so every place stays a press away. Each
+ * place's address is one constant.
  */
 import { useRef, useState, type ReactNode } from 'react';
 import type { FramePlace } from '../../../hub/src/web/app-page.ts';
@@ -30,12 +30,12 @@ import { RailTip, RailTips } from './rail-tip.tsx';
 import { Recent, useMoreBelow } from './recent.tsx';
 
 /** Where each rail place opens. */
-export const RAIL = { today: '/', inbox: '/inbox', mine: '/mine', goals: '/goals', orchestrate: '/orchestrate', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
+export const RAIL = { today: '/', inbox: '/inbox', orchestrate: '/orchestrate', goals: '/goals', library: '/library', sprout: SPROUT_PAGE, hub: '/hub', search: '/search', settings: '/settings' } as const;
 
 export type RailPlace = keyof typeof RAIL;
 
 /** The places the phone's More holds; More is lit on each. */
-const IN_MORE: readonly RailPlace[] = ['library', 'hub', 'settings'];
+const IN_MORE: readonly RailPlace[] = ['goals', 'library', 'hub', 'settings'];
 
 /** Whether an address is Sprout's full-screen view or one of its conversations. */
 export const atSprout = (path: string): boolean => path === SPROUT_PAGE || path.startsWith(`${SPROUT_PAGE}/`) || path.startsWith(`${SPROUT_PAGE}?`);
@@ -50,10 +50,9 @@ export function railOf(place: FramePlace, searching: boolean, path = ''): RailPl
     case 'inbox':
     case 'mentions':
       return 'inbox';
-    case 'work':
-      return 'mine';
     case 'goals':
       return 'goals';
+    case 'work':
     case 'map':
     case 'runs':
       return 'orchestrate';
@@ -226,7 +225,7 @@ function MeMenu({ frame, on }: { readonly frame: FrameModel; readonly on: RailPl
 }
 
 /** The places a reader may keep off the rail. */
-type Optional = 'inbox' | 'mine' | 'goals' | 'orchestrate' | 'library';
+type Optional = 'inbox' | 'orchestrate' | 'goals' | 'library';
 
 /**
  * Whether a place shows: the place the reader is on always does; else as
@@ -254,7 +253,7 @@ export function Rail({ frame, on, sprout, spaces, recent, path }: { readonly fra
   const badges = frame.shell.badges;
   const shown = (place: Optional): boolean => showsPlace(frame.shell, place, on);
   const more = useMoreBelow<HTMLDivElement>();
-  const lower = [shown('goals') ? <RailLink key="goals" place="goals" icon="target" label="Goals" on={on} /> : null, shown('orchestrate') ? <RailLink key="orchestrate" place="orchestrate" icon="road" label="Orchestrate" on={on} badge={badges.agents} says="of your agents at work" /> : null, shown('library') ? <RailLink key="library" place="library" icon="book" label="Library" on={on} /> : null].filter(Boolean);
+  const lower = [shown('orchestrate') ? <RailLink key="orchestrate" place="orchestrate" icon="road" label="Orchestrate" on={on} badge={badges.agents} says="of your agents at work" /> : null, shown('goals') ? <RailLink key="goals" place="goals" icon="target" label="Goals" on={on} /> : null, shown('library') ? <RailLink key="library" place="library" icon="book" label="Library" on={on} /> : null].filter(Boolean);
   const names = new Map(frame.workspaces.map((w) => [w.slug, w.name]));
   return (
     <RailTips>
@@ -262,7 +261,6 @@ export function Rail({ frame, on, sprout, spaces, recent, path }: { readonly fra
         <a className="logo" href={RAIL.today} aria-label="Vantage, Today" dangerouslySetInnerHTML={{ __html: MARK }} />
         <RailLink place="today" icon="home" label="Today" on={on} />
         {shown('inbox') ? <RailLink place="inbox" icon="inbox" label="Inbox" on={on} badge={badges.inbox} says="wait on you" /> : null}
-        {shown('mine') ? <RailLink place="mine" icon="clock" label="My work" on={on} /> : null}
         {lower.length ? (
           <div className="rail-more rail-scroll" ref={more}>
             {lower}
@@ -300,19 +298,12 @@ const tabBadge = (n: number) =>
     </span>
   ) : null;
 
-/** The places the phone's bar holds when they show; one that does not moves into More. */
-const BAR = [
-  ['mine', 'clock', 'My work'],
-  ['goals', 'target', 'Goals'],
-  ['orchestrate', 'road', 'Orchestrate'],
-] as const satisfies readonly (readonly [RailPlace, IconName, string])[];
-
-/** More on the phone's bar: the bar's places that do not show, Library, Admin for those who open it, and Preferences, then the Spaces sheet and New. */
-function More({ on, away, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly away: readonly (typeof BAR)[number][]; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
+/** More on the phone's bar: Orchestrate when the bar does not hold it, Goals, Library, Admin for those who open it, and Preferences, then the Spaces sheet and New. */
+function More({ on, away, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly away: boolean; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const [open, setOpen] = useState(false);
   const at = useRef<HTMLDivElement>(null);
   useDismiss(open, () => setOpen(false), at);
-  const lit = on !== undefined && (IN_MORE.includes(on) || away.some(([p]) => p === on));
+  const lit = on !== undefined && (IN_MORE.includes(on) || (away && on === 'orchestrate'));
   const go = (fn: () => void) => () => {
     setOpen(false);
     fn();
@@ -332,7 +323,8 @@ function More({ on, away, hub, creates, onPanel, onCreate }: { readonly on: Rail
       </button>
       {open ? (
         <div className="menu tb-sheet open" role="menu" aria-label="More">
-          {away.map(([place, icon, label]) => link(place, icon, label))}
+          {away ? link('orchestrate', 'road', 'Orchestrate') : null}
+          {link('goals', 'target', 'Goals')}
           {link('library', 'book', 'Library')}
           {hub ? link('hub', 'shield', 'Admin') : null}
           {link('settings', 'sliders', 'Preferences')}
@@ -353,11 +345,11 @@ function More({ on, away, hub, creates, onPanel, onCreate }: { readonly on: Rail
   );
 }
 
-/** The phone's bottom bar, the same on every page: Today, Inbox, My work, Goals, Orchestrate (each that shows), Sprout, and More. */
+/** The phone's bottom bar, the same on every page: Today, Inbox, Orchestrate (when it shows), Sprout, and More. */
 export function TabBar({ on, shell, sprout, hub, creates, onPanel, onCreate }: { readonly on: RailPlace | undefined; readonly shell: FrameModel['shell']; readonly sprout: ReactNode; readonly hub: boolean; readonly creates: boolean; readonly onPanel: () => void; readonly onCreate: () => void }) {
   const badges = shell.badges;
-  // The bar holds a place where the rail would show it; the page it is on keeps it where it was, so the bar does not jump.
-  const away = BAR.filter(([place]) => !showsPlace(shell, place, undefined));
+  // The bar holds Orchestrate where the rail would show it; its own page keeps it where it was, so the bar does not jump.
+  const away = !showsPlace(shell, 'orchestrate', undefined);
   const tab = (place: RailPlace, icon: IconName, label: string, badge = 0) => (
     <a key={place} href={RAIL[place]} {...(on === place ? { 'aria-current': 'page' as const } : {})}>
       <Icon name={icon} size={20} />
@@ -369,7 +361,7 @@ export function TabBar({ on, shell, sprout, hub, creates, onPanel, onCreate }: {
     <nav className="tabbar" aria-label="Main">
       {tab('today', 'home', 'Today')}
       {tab('inbox', 'inbox', 'Inbox', badges.inbox)}
-      {BAR.filter((b) => !away.includes(b)).map(([place, icon, label]) => tab(place, icon, label, place === 'orchestrate' ? badges.agents : 0))}
+      {away ? null : tab('orchestrate', 'road', 'Orchestrate', badges.agents)}
       {sprout}
       <More on={on} away={away} hub={hub} creates={creates} onPanel={onPanel} onCreate={onCreate} />
     </nav>

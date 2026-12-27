@@ -1002,9 +1002,8 @@ export interface IndexTarget {
   person's own work, holds what a person without it would see (VAN-3132).
 - The hub's pages share one shell (VAN-5010, VAN-5017, VAN-5044, VAN-5075):
   a narrow rail in three parts above the person's face. The top keeps
-  Today, Inbox, and My work pinned, and Goals (`/goals`, VAN-5054),
-  Orchestrate (`/orchestrate`, VAN-3180), and Library
-  scroll under them, fading where more waits. The middle pins two large
+  Today and Inbox pinned, and Orchestrate (`/orchestrate`, VAN-3180),
+  Goals (`/goals`, VAN-5054), and Library scroll under them, fading where more waits. The middle pins two large
   buttons: Spaces, which shows and hides the Spaces panel (lit while it
   shows; `[` does the same), and Sprout, which opens and shuts the dock
   (VAN-5042) and wears Sprout's working face while the dock is shut. The
@@ -1013,12 +1012,12 @@ export interface IndexTarget {
   Opening one again moves it to the top; it is never kept twice. The hub
   keeps the last 30 per person (`recent_visits`), reads them through the
   spaces the person may open now, and keeps no visit made while viewing
-  as someone else. A rail label's popup opens after 300 ms. My work, Goals, and Orchestrate
-  show once they apply to the person (VAN-5066 point 2): My work once
-  they own or hold an item, Goals once a goal they may see is set this
-  year, Orchestrate once they lead a program or an agent works for them;
+  as someone else. A rail label's popup opens after 300 ms. Orchestrate and Goals
+  show once they apply to the person (VAN-5066 point 2): Orchestrate once
+  they own or hold an item, lead a program, or an agent works for them,
+  Goals once a goal they may see is set this year;
   each person, or an admin for everyone, may show one always or hide it
-  (`rail.mine`, `rail.goals`, `rail.orchestrate`), and the place the
+  (`rail.orchestrate`, `rail.goals`), and the place the
   person is on always shows. There is no Agents place (VANW-1516): the
   agents' day is Builders' Today on Orchestrate, and the list of agents is
   under Settings. Nothing floats over the content; beside it the Spaces panel, a flat list: the
@@ -1049,14 +1048,14 @@ export interface IndexTarget {
   that opens create (not on Preferences or Admin). On a narrow screen the breadcrumb
   keeps only the page's name, with a way back to its parent, and the
   search field is its icon. On a phone a bottom bar, the same on every
-  page, holds Today, Inbox, My work, Goals, Orchestrate, Sprout, and More,
-  each of the three that shows by the same rule; More opens those that do
-  not show, Library, Admin for those who open it, and Preferences, then Spaces (the panel as a
+  page, holds five equal places: Today, Inbox, Orchestrate, Sprout, and
+  More. Orchestrate shows by the same rule, and More opens it when the bar
+  does not; More opens Goals, Library, Admin for those who open it, and Preferences, then Spaces (the panel as a
   sheet) and New, and is lit on each of them, so every place stays a
   press away.
 - An empty spot says what would be there, how it fills, and one act
-  (VAN-5066 point 1): every widget kind, and the Inbox, My work, Goals,
-  Orchestrate, and Library, carries its words in the hub
+  (VAN-5066 point 1): every widget kind, and the Inbox, Orchestrate, its
+  List, Goals, and Library, carries its words in the hub
   (`widgets/empty.ts`), a full record over its keys so a new one cannot
   build without them. The act hands Sprout's open conversation a question
   for the person to send, or links a page. An empty widget never draws a
@@ -1383,7 +1382,7 @@ export interface IndexTarget {
   controls (More widgets, which lists what is hidden and what does not
   apply yet, then Undo and Reset) sit on the date line beside Done, and
   its one line of help closes for good on that browser. The start page (`start.page`) is Today
-  by default; a person may pick the Inbox, My work, or a program's space,
+  by default; a person may pick the Inbox, Orchestrate, or a program's space,
   which opens when they come from outside the hub. A first visit meets
   Today too, with what applies and each empty spot's words.
 - Dashboards sit beside Today (VAN-5058 as VAN-5059 points 5, 11,
@@ -1454,7 +1453,7 @@ export interface IndexTarget {
   copies it to their own. A
   dashboard is text at `<workspace>/dashboards/<slug>`, read and changed
   with the five verbs.
-- My work (`/mine` and `/work`, VAN-5044) opens Orchestrate's List: what
+- Orchestrate's List (VAN-5044; `/mine` and `/work` open it) is what
   is coming for the person, as rows they group by when, by state, or by
   program (see Orchestrate, below).
 - The Inbox's queue (VAN-5017, VAN-5024) holds what waits on the
@@ -1721,7 +1720,7 @@ export interface IndexTarget {
   `/settings` lists every page, and on a phone the nav gives way to it.
   - Preferences (`/settings/preferences`, VAN-5044 point 5) opens on
     where the person starts and the pages they open first: Home as four
-    cards with a small picture each (Today, the Inbox, My work, or a
+    cards with a small picture each (Today, the Inbox, Orchestrate, or a
     program's space); the Inbox (shown in the rail or not, always or only
     while something waits, how it opens, and whether its badge counts the
     real asks alone or the upkeep too, each choice with the number it
@@ -1730,8 +1729,8 @@ export interface IndexTarget {
     way Orchestrate's map and its List are grouped. Each pick saves at once to the account. Then
     the look (on the account), and
     in the preference store density, the reading width (how wide a page
-    of text grows: comfortable, wide, or full), My work, Goals, Orchestrate, and
-    Library in the rail (the first three also "once it applies", the
+    of text grows: comfortable, wide, or full), Orchestrate, Goals, and
+    Library in the rail (the first two also "once it applies", the
     default) and Starred in
     the Spaces panel, the date form, the clock, the time zone (the hub's,
     the device's, or a named one), the first day of a week, how names
@@ -4682,7 +4681,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   An entry is a wait the person's agents keep: something someone else
   owes the person. What the person owes is a task, so the kind offers no
   `owe` and each hub moved the owed entries it kept to their Tasks once
-  (VAN-3201). An entry never counts in the person's My work, due list,
+  (VAN-3201). An entry never counts in the person's own work, due list,
   due notices, or Inbox, and a forecast does not count it as work. A
   watch whose check day passed with nothing moving since is dropped by
   the hub with a note, at each worker start and each maintenance pass.
@@ -6143,7 +6142,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   its pace reads behind; a goal with no period has no pace and is never
   behind, and no goal is judged against the calendar year (VAN-3159).
   One function works the pace out for every reader: the card, the text,
-  Today, My work, a space's Overview, and the goals page. Share
+  Today, a space's Overview, and the goals page. Share
   alone rolls a goal up, and with no share set each child counts the
   same; a child's weight never enters a rollup. The shares under one
   parent, and one owner's review weights for a year across every
@@ -6178,7 +6177,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   categories, whether personal goals may contribute, its
   checkpoints, or the months of its two reviews when it lists none, and
   its words for a goal by its shape. The Goals place (VAN-5054) at
-  `/goals`, on the rail after My work, is goals across every workspace
+  `/goals`, on the rail after Orchestrate, is goals across every workspace
   the reader may see, cut by a switch: everyone, which goes by the
   tree's one root's name where the chain reaches it, then each scope on
   the reader's own chain in the scope tree by its own name, from the top
@@ -6370,7 +6369,7 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   person of the hub who files into the space (VAN-2027), in the scope it names; one source and id files once
   (VAN-3029). `vantage.tracker.changed` has each live mirror of the
   tickets it names read them again from the tracker (VAN-3076).
-- **My work.** A person's own work, drawn on the Desk (VAN-5017): what waits on them (a proposed record they rule on, VAN-3069,
+- **A person's own work** (`@me`), drawn on the Desk (VAN-5017): what waits on them (a proposed record they rule on, VAN-3069,
   naming what it supersedes; a review, a question for the
   owner, a move a role of theirs names, less an approval of their own ask
   and a review of their own work), their agents' live runs, what they own and is not

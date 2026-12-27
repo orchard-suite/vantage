@@ -1,7 +1,7 @@
 /**
  * Each person's load as the catalog's `vantage_person` (VAN-3088): one
  * entity per person who owns open work, keyed by the organization and
- * their email, with the numbers My work shows them. The estate's catalog
+ * their email, with the numbers their own work shows them. The estate's catalog
  * links it to its own person by email and opens it only to that person and
  * their manager.
  */

@@ -9,7 +9,7 @@ import { EMPTY_SPOTS, emptyWords, type EmptyChanges, type EmptySpot, type EmptyW
 import { WIDGETS, type WidgetKind } from '../../../hub/src/widgets/kinds.ts';
 import { CallButton, Sec, useCall } from '../kit/settings.tsx';
 
-const HOME_NAME: Readonly<Record<string, string>> = { inbox: 'Inbox', mine: 'My work', 'goals-page': 'Goals page', orchestrate: 'Orchestrate', 'agents-page': 'Agents page', library: 'Library' };
+const HOME_NAME: Readonly<Record<string, string>> = { inbox: 'Inbox', mine: "Orchestrate's List", 'goals-page': 'Goals page', orchestrate: 'Orchestrate', 'agents-page': 'Agents page', library: 'Library' };
 const nameOf = (s: EmptySpot): string => HOME_NAME[s] ?? WIDGETS[s as WidgetKind].name;
 const isHome = (s: EmptySpot): boolean => s in HOME_NAME;
 

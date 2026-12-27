@@ -17,7 +17,7 @@
  * row that moves the most work: its weight (weight.ts), then the nearest
  * milestone, then the longest wait.
  * The queue keeps nothing of its own: it is one pure fold over what the hub
- * already answers (My work, the mentions, the facts), so a row is always a
+ * already answers (their own work, the mentions, the facts), so a row is always a
  * real thing and leaves the queue when the thing stops waiting.
  */
 import type { Mine, Unasked } from '../tracking/mine.ts';

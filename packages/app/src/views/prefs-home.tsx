@@ -18,8 +18,8 @@ type Prefs = ViewOf<'prefs'>;
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** A small picture of what each home gives: Today's stack, the Inbox's list beside its card, My work's columns, a program's page. */
-const HOME_PICTURES: Readonly<Record<'today' | 'inbox' | 'mine' | 'space', ReactNode>> = {
+/** A small picture of what each home gives: Today's stack, the Inbox's list beside its card, Orchestrate's columns, a program's page. */
+const HOME_PICTURES: Readonly<Record<'today' | 'inbox' | 'orchestrate' | 'space', ReactNode>> = {
   today: (
     <span className="st-hm">
       <i className="a" />
@@ -42,7 +42,7 @@ const HOME_PICTURES: Readonly<Record<'today' | 'inbox' | 'mine' | 'space', React
       </span>
     </span>
   ),
-  mine: (
+  orchestrate: (
     <span className="st-hm st-hm-cols">
       <span>
         <i className="a" />
@@ -95,7 +95,7 @@ export function Start({ m, s }: { readonly m: Prefs; readonly s: Saver }) {
       <div className="st-homes" role="group" aria-label="Home">
         <HomeCard pic={HOME_PICTURES.today} label="Today" small="Asks first, then the day" on={start === 'today'} pick={() => s.save('start.page', 'today')} />
         <HomeCard pic={HOME_PICTURES.inbox} label="Inbox" small="Every ask, one at a time" on={start === 'inbox'} pick={() => s.save('start.page', 'inbox')} />
-        <HomeCard pic={HOME_PICTURES.mine} label="My work" small="Now, this week, next, later" on={start === 'mine'} pick={() => s.save('start.page', 'mine')} />
+        <HomeCard pic={HOME_PICTURES.orchestrate} label="Orchestrate" small="All the work, as a map or a list" on={start === 'orchestrate'} pick={() => s.save('start.page', 'orchestrate')} />
         {first ? <HomeCard pic={HOME_PICTURES.space} label="A program" small={space ? space.name : 'Its space opens first'} on={start.startsWith('space:')} pick={() => (space ? undefined : s.save('start.page', `space:${first.slug}`))} /> : null}
       </div>
       {space ? (

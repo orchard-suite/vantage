@@ -16,7 +16,7 @@ describe('the cold reader', () => {
 
 // The verdict follows from the judge's points and the page's own lines, so an unchanged page is judged the same way each time.
 describe('the cold reader verdict', () => {
-  const page = ['Goals [Search, filter, or ask]', 'Goals', '0 goals for 2026', '[Whose goals Commerce] 2025 2026', '[All goals] (box: Add a filter)', 'No goal for 2026.', 'Today Inbox 1 My work [More]'].join('\n');
+  const page = ['Goals [Search, filter, or ask]', 'Goals', '0 goals for 2026', '[Whose goals Commerce] 2025 2026', '[All goals] (box: Add a filter)', 'No goal for 2026.', 'Today Inbox 1 Orchestrate [More]'].join('\n');
 
   test('a point fails only on words the page truly has, never on the bars every page shares', () => {
     expect(verdictOfPoints('page', page, [{ n: 4, met: false, words: ['words the page never had', 'Inbox 1'] }]).pass).toBe(true);

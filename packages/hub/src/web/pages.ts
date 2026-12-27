@@ -124,7 +124,7 @@ export function pageRoutes(ctx: AppContext, apiReference: readonly RouteDoc[]): 
       const slug = start.startsWith('space:') ? start.slice(6) : undefined;
       if (slug && workspaces.some((w) => w.slug === slug)) return c.redirect(`/w/${encodeURIComponent(slug)}`);
       if (start === 'inbox') return c.redirect(INBOX);
-      if (start === 'mine') return c.redirect(WORK_LIST);
+      if (start === 'orchestrate') return c.redirect('/orchestrate');
     }
     // Mentions are the Inbox's now, and an old Desk address names a row or a tab of it.
     if (show === 'mentions') return c.redirect('/inbox?tab=mentioned', 301);

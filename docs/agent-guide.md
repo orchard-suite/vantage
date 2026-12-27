@@ -1913,19 +1913,16 @@ mention. Three or more items that ask one question are one row there. An item "w
 - **In files:** `desk`
 - **Replaces:** Desk
 
-#### My work {#word-my-work}
-
-Orchestrate's List: what a person owns, holds, or asked for, by when it
-comes. `/mine` and `/work` open it.
-
 #### Orchestrate {#word-orchestrate}
 
 The one page where a person runs the work: every program down to one
-item, each piece in the five groups, as a map or as a list, the loop's
-stops with what waits at each, its builders, and its timeline.
+item, each piece in the five groups, the loop's stops with what waits at
+each, its builders, and its timeline. The Epics look draws the work as a
+map, and the List as rows, by when each comes.
 
 - **In files:** `/orchestrate`, `/orchestrate?at=<program or key>`,
-  `#orchestrate`, `/map`
+  `#orchestrate`, `/map`; `/mine` and `/work` open the List
+- **Replaces:** My work
 
 #### Agents {#word-agents}
 
@@ -8449,7 +8446,7 @@ kind: { name: Agent watchlist, base: follow-up }
   shows it on a line of its own, below the space's boards, whatever the
   type is named, and one thing on it reads as an agent watch. Say "your agent watchlist" to a person, never "your
   follow-ups".
-- Its entries never count in the person's My work, due list, or Inbox
+- Its entries never count in the person's own work, due list, or Inbox
   (VAN-3201). You read the watchlist and act on it; the person does not.
 - Its labels: `way` (`waiting`: someone owes the person), `who` (the
   other side, in words), `due` (the day to check), and `from` (where it
@@ -8985,7 +8982,7 @@ the goal's own page, under Line of sight.
   goal for one quarter is judged on the quarter, never on the calendar
   year. A goal with no period has no pace and is never behind. The
   card's `goal:` line says it after the parts, `pace 51% of its period,
-  behind`, and Today, My work, a space's Overview, the goals page, and
+  behind`, and Today, a space's Overview, the goals page, and
   the goal's own page all read that same pace.
 - The card's `goal:` line is worked out on each read: the total, then
   each part, `80% (65% attributed by measure, 15% attested)`. On a goal
@@ -9075,7 +9072,7 @@ the goal's own page, under Line of sight.
   year=2027`). No goal has a type: one with child goals reads as an
   objective, one with a measure and no child goals as a key result, and
   one with neither as a goal, in the type's own words (`words:` below).
-  People read the same at `/goals`, on the rail after My work. It opens
+  People read the same at `/goals`, on the rail after Orchestrate. It opens
   on a picture, the goal tree of a goals view (guide#goals-view): cut to
   Mine, every line from your goals to the top, each hop with its share,
   and the goals of other owners beside yours, drawn quiet; cut to a
@@ -11724,7 +11721,7 @@ to that link.
   nobody holds becomes a pending person, shown by their Jira name and
   known by their Jira account, so every ticket that names them finds the
   same person: they own, hold, ask, and comment like anyone, and Load and
-  My work count them. Jira hides most emails, so to join someone to their
+  each person's own work count them. Jira hides most emails, so to join someone to their
   account, map their account id to their email under `people`; their
   first sign-in by it makes the pending row theirs, and when someone who
   already signed in holds that email, the pending person and their items

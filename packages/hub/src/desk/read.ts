@@ -1,5 +1,5 @@
 /**
- * What the Desk reads for a person (VAN-5017): their own work (My work,
+ * What the Desk reads for a person (VAN-5017): their own work (`@me`,
  * VAN-3024), which waiting items are proposals, the mentions they have not
  * answered, the connectors and publications an admin must approve, and the items of theirs a release carried or a proof owes. Every
  * list reads through find or the mentions, so a row is one the reader may see.
