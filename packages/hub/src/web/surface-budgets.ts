@@ -113,10 +113,10 @@ const at = (trips: number): Budgets => ({ trips, ...EVEN });
 
 /** Each surface's budgets. */
 export const BUDGETS: Readonly<Record<string, Budgets>> = {
-  today: at(8),
+  today: at(4),
   day: at(3),
   frame: at(4),
-  inbox: at(15),
+  inbox: at(12),
   mine: at(5),
   map: at(5),
   space: at(8),
