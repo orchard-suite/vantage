@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.5](https://github.com/orchard-suite/vantage/compare/v11.1.4...v11.1.5) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** keep undated drafts off the Inbox ([703b08b](https://github.com/orchard-suite/vantage/commit/703b08b23ef4ee7a0a991787cbd384e9a19f8658))
+
 ## [11.1.4](https://github.com/orchard-suite/vantage/compare/v11.1.3...v11.1.4) (2026-12-27)
 
 ### Bug Fixes
