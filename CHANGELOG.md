@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.46.0](https://github.com/orchard-suite/vantage/compare/v8.45.0...v8.46.0) (2026-12-27)
+
+### Features
+
+* **vantage:** require a type on every new item ([3eb51bf](https://github.com/orchard-suite/vantage/commit/3eb51bf1568305cdabe64e3fbce39f3e65ebed04))
+
 ## [8.45.0](https://github.com/orchard-suite/vantage/compare/v8.44.2...v8.45.0) (2026-12-27)
 
 ### Features
