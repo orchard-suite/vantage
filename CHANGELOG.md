@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.38.0](https://github.com/orchard-suite/vantage/compare/v8.37.3...v8.38.0) (2026-12-27)
+
+### Features
+
+* **vantage:** one map and one List of all the work ([2f56f78](https://github.com/orchard-suite/vantage/commit/2f56f78d7d3bf15f19334b07f19ee622b802b550))
+
+### Bug Fixes
+
+* **vantage:** name a chat's reads by its own word ([634b68e](https://github.com/orchard-suite/vantage/commit/634b68ebd268322e8c61eba11917357547a30fbe))
+* **vantage:** give every write its own key ([24558f9](https://github.com/orchard-suite/vantage/commit/24558f9df744ce13d95003071c46e362011df010))
+* **vantage:** count open work without its rows ([48ba23f](https://github.com/orchard-suite/vantage/commit/48ba23f6ab28c22e7e56e054b0b4c2d6df3cdf33))
+* **vantage:** read every kind's sizes at once ([2d4d8d8](https://github.com/orchard-suite/vantage/commit/2d4d8d8923bbdbbc4a5410ed6ee1b092fc7c7f17))
+
 ## [8.37.3](https://github.com/orchard-suite/vantage/compare/v8.37.2...v8.37.3) (2026-12-26)
 
 ### Bug Fixes
