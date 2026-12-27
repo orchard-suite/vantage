@@ -134,7 +134,7 @@ export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly
   const defs = new Map(kindRows.map((k) => [k.id, k.definition as KindDef]));
   const kindAddress = new Map(kindRows.map((k) => [k.id, k.address]));
   const [order, starts, handouts] = await Promise.all([
-    placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId)),
+    placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId), items.map((i) => i.id)),
     startingOf(ctx, ctx.dbRead, p.orgId, items.filter((i) => !i.claim_run && !i.held && !i.asked).map((i) => i.id)),
     ctx.dbRead.query<{ id: string; handout: { name?: string; items?: string[] } | null; order: string | null }>(
       `select r.id, r.handout, coalesce(r.handout ->> 'order', (select o.key from items o join item_kinds k on k.id = o.kind_id where o.org_id = r.org_id and o.labels ->> 'from' = 'run:' || r.id and ${OPEN_ORDER} order by o.created_at desc limit 1)) as "order"

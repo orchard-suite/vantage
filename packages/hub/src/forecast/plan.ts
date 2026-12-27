@@ -206,30 +206,31 @@ export function forecastOf(db: Db, orgId: string, now = new Date(), version = HU
 
 async function readForecast(db: Db, orgId: string, now: Date, version: string): Promise<Forecast> {
   const day = dayOf(now);
-  const position = await feedHead(db, orgId);
   const mine = memo.get(db) ?? memo.set(db, new Map()).get(db)!;
   const hit = mine.get(orgId);
-  const current = (k: Kept): boolean => k.position === position && k.day === day && k.version === version;
-  if (hit && current(hit)) return hit.forecast;
-  const kept = await maybe<{ position: string; day: string; version: string | null }>(db, 'select position, day, version from forecasts where org_id = $1', [orgId]);
-  let forecast: Forecast;
-  let at: Kept;
-  if (kept?.version === version) {
-    at = { position: Number(kept.position), day: kept.day, version };
-    // The body holds every open item, so it is read only when this process holds another.
-    forecast = hit && hit.position === at.position && hit.day === at.day && hit.version === version ? hit.forecast : (await maybe<{ body: Forecast }>(db, 'select body from forecasts where org_id = $1', [orgId]))!.body;
-    if (!current(at)) {
-      await askRefresh(db, orgId, `${position}/${day}`);
-      mine.set(orgId, { ...at, forecast });
-      return withMilestonesNow(db, orgId, forecast);
-    }
-  } else {
-    at = { position, day, version };
-    forecast = await computeForecast(db, orgId, now);
+  // One read: the kept forecast's mark, its body only when this process holds another, and the feed's newest event, which says whether it is behind.
+  const kept = await maybe<{ position: string; day: string; version: string | null; body: Forecast | null; head: string | null }>(
+    db,
+    `select f.position, f.day, f.version, case when (f.position, f.day, f.version) is distinct from ($2::bigint, $3::text, $4::text) then f.body end as body,
+            (select max(e.position) from item_events e where e.org_id = $1)::text as head
+       from forecasts f where f.org_id = $1`,
+    [orgId, hit?.position ?? null, hit?.day ?? null, hit?.version ?? null],
+  );
+  if (kept?.version !== version) {
+    const at = { position: await feedHead(db, orgId), day, version };
+    const forecast = await computeForecast(db, orgId, now);
     await store(db, orgId, at, forecast);
+    mine.set(orgId, { ...at, forecast });
+    return forecast;
   }
+  const at = { position: Number(kept.position), day: kept.day, version };
+  // The body holds every open item, so it is read only when this process holds another.
+  const forecast = kept.body ?? hit!.forecast;
   mine.set(orgId, { ...at, forecast });
-  return forecast;
+  const head = Number(kept.head ?? 0);
+  if (at.position >= head && at.day === day) return forecast;
+  await askRefresh(db, orgId, `${head}/${day}`);
+  return withMilestonesNow(db, orgId, forecast);
 }
 
 /** The organization's open milestones, each with its own date and the items toward it. */

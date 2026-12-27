@@ -164,16 +164,19 @@ export async function stateRead(db: Db, id: string): Promise<ItemState | undefin
   return byId('item-state', id, ['item_rows', 'item_links'], async (ids) => new Map((await statesByIds(db, ids)).map((s) => [s.id, s])));
 }
 
-/** Many items' states in two reads, in the order of the ids asked; an id with no item is left out. */
+/** Many items' states in one read, each row with its links in their order, in the order of the ids asked; an id with no item is left out. */
 export async function statesByIds(db: Db, ids: readonly string[]): Promise<ItemState[]> {
   if (!ids.length) return [];
-  const rows = await db.query<ItemRow>(`select *, to_char(attested, 'YYYY-MM-DD') as attested_day from item_rows where id = any($1::text[])`, [[...ids]]);
-  const links = new Map<string, ItemLink[]>();
-  for (const l of await db.query<LinkRow>('select item_id, rel, target, share from item_links where item_id = any($1::text[]) order by item_id, ord', [[...ids]])) (links.get(l.item_id) ?? links.set(l.item_id, []).get(l.item_id)!).push(linkOf(l));
+  const rows = await db.query<ItemRow & { item_links: LinkRow[] }>(
+    `select r.*, to_char(r.attested, 'YYYY-MM-DD') as attested_day,
+            coalesce((select json_agg(json_build_object('item_id', l.item_id, 'rel', l.rel, 'target', l.target, 'share', l.share) order by l.ord) from item_links l where l.item_id = r.id), '[]'::json) as item_links
+       from item_rows r where r.id = any($1::text[])`,
+    [[...ids]],
+  );
   const byId = new Map(rows.map((r) => [r.id, r]));
   return ids.flatMap((id) => {
     const row = byId.get(id);
-    return row ? [stateOf(row, links.get(id) ?? [])] : [];
+    return row ? [stateOf(row, row.item_links.map(linkOf))] : [];
   });
 }
 

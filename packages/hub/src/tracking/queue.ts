@@ -176,7 +176,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
     params,
   );
   // A program's items come in its lineup; an item with open parts gives way to them.
-  const places = await placesIn(ctx.db, p.orgId, await streamKinds(ctx.db, p.orgId));
+  const places = await placesIn(ctx.db, p.orgId, await streamKinds(ctx.db, p.orgId), found.map((r) => r.id));
   const may = found.filter((r) => !places.get(r.id)?.skip);
   const skipped = found.length - may.length;
   // Under steering the order is worked out over every row the agent may take, then cut to the limit.

@@ -121,10 +121,10 @@ export interface Node {
 const treeSql = (tops: string, before = ''): string => `with recursive ${before}tops(id) as (${tops}),
   walked(id) as (select id from tops where not ${KEPT} union all select c.id from items c join walked on c.parent_id = walked.id where not ${KEPT} and c.class in ('not-started', 'in-progress')),
   t(id) as (select id from tops union select id from walked
-    union select a.item_id from item_above a join items c on c.id = a.item_id where ${KEPT} and a.above_id in (select id from tops) and c.class in ('not-started', 'in-progress')),
+    union select a.item_id from item_above a join items c on c.id = a.item_id where ${KEPT} and a.above_id = any(array(select id from tops)) and c.class in ('not-started', 'in-progress')),
   open_waits as (select n.item_id, array_agg(n.name order by n.name) as names from (select l.item_id, ${WAIT_NAME} as name from ${WAIT_LINKS} l where l.item_id in (select id from t) and ${OPEN_WAIT}) n group by 1)
   select i.id, i.parent_id, i.key, i.title, i.state, i.class, i.kind_id, ws.slug as workspace,
-    i.labels ->> 'horizon' as horizon, i.rank, i.updated_at, exists (select 1 from items c where c.parent_id = i.id) as parts, i.holders,
+    i.labels ->> 'horizon' as horizon, i.rank, i.updated_at, coalesce((select true from items c where c.parent_id = i.id limit 1), false) as parts, i.holders,
     case when i.claim_until > now() then i.claim_agent end as claim_agent, (${DATE_WAIT} or ow.names is not null) as blocked, ${ASKED} as asked,
     coalesce(ow.names, '{}') as waits
   from items i left join workspaces ws on ws.id = i.workspace_id left join open_waits ow on ow.item_id = i.id where i.id in (select id from t)`;
@@ -142,9 +142,9 @@ const TREE = treeSql(`select i.id from items i where ${OPEN_TOP}`);
  * reads it here, never every line of the program.
  */
 const TREE_AT = treeSql(
-  `select i.id from items i where ${OPEN_TOP} and (i.id in (select id from up where parent_id is null)
-     or (i.kind_id in (select r.kind_id from up join items r on r.id = up.id where up.parent_id is null and not exists (select 1 from items c where c.parent_id = r.id))
-       and not exists (select 1 from items c where c.parent_id = i.id)))`,
+  `select i.id from items i where ${OPEN_TOP} and i.id = any(array(select id from up where parent_id is null))
+   union select i.id from items i where ${OPEN_TOP} and not exists (select 1 from items c where c.parent_id = i.id)
+     and i.kind_id = any(array(select r.kind_id from up join items r on r.id = up.id where up.parent_id is null and not exists (select 1 from items c where c.parent_id = r.id)))`,
   'up(id, parent_id) as (select i.id, i.parent_id from items i where i.id = any($3::text[]) union select p.id, p.parent_id from items p join up on p.id = up.parent_id), ',
 );
 
@@ -320,8 +320,9 @@ export function goalOf(all: readonly StreamNext[]): { readonly goal: Pick<NextIt
  * (its top's kind) and its place in it, parents before their parts. An
  * item in no roadmap tree of these kinds is left out.
  */
-export async function placesIn(db: Db, orgId: string, kindIds: readonly string[]): Promise<Map<string, Place>> {
-  const { streams } = await laidOut(db, orgId, kindIds);
+export async function placesIn(db: Db, orgId: string, kindIds: readonly string[], itemIds?: readonly string[]): Promise<Map<string, Place>> {
+  // Asked for some items, only the lines they sit in are laid out: a place is only ever compared with another's, and the lines keep their order.
+  const { streams } = itemIds ? await laidOutAt(db, orgId, kindIds, itemIds) : await laidOut(db, orgId, kindIds);
   const out = new Map<string, Place>();
   let at = 0;
   for (const s of streams) {
@@ -334,7 +335,7 @@ export async function placesIn(db: Db, orgId: string, kindIds: readonly string[]
   return out;
 }
 
-/** Where an item stands in its program's lineup, and why it may not start now, when it may not. */
+/** Where an item stands in its program's lineup, and why it may not start now, when it may not; `at` only orders two places. */
 export interface Place {
   readonly key: string;
   readonly program: string;
