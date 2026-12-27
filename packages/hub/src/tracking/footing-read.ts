@@ -5,6 +5,8 @@
  * call (VAN-0007): it is links and versions.
  */
 import type { AppContext } from '../context.ts';
+import type { Principal } from '../auth/principal.ts';
+import { accessibleWorkspaces } from '../authz.ts';
 import type { Db } from '../db/db.ts';
 import { bindingOf } from '../standards/inherit.ts';
 import { scopeKey, scopeName } from '../standards/model.ts';
@@ -159,6 +161,13 @@ export const staleCard = (m: { readonly moved: readonly Moved[]; readonly hidden
 });
 
 /** What moved, as lines a text card or a refusal shows. */
+/** What moved under a stale item, as its card says it, among what the reader may open. */
+export async function staleOfItem(ctx: AppContext, p: Principal, item: ItemState): Promise<{ stale?: StaleCard }> {
+  if (!item.footing) return {};
+  const m = await movedUnder(ctx, item, new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id)));
+  return m.moved.length || m.hidden ? { stale: staleCard(m) } : {};
+}
+
 export function movedLines(s: StaleCard, key: string): string[] {
   const lines = s.moved.map((x) => `${x.name} ${x.change}${x.url ? ` ${x.url}` : ''}`);
   if (s.more) lines.push(`${s.more} more moved; vantage_read ${key}#footing lists them all`);

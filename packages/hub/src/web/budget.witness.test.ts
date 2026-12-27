@@ -172,6 +172,31 @@ test('a surface over its budget, sending a statement twice, or sending more as d
   // Only a hang reaches this; a busy machine stretches the run past two minutes.
 }, 300_000);
 
+test('an agent that reads an item again at the version it holds is told it has not changed, for one small statement', async () => {
+  const t = await hub();
+  const ask = asker(t, t.made);
+  const path = '/api/v1/items/BCN-2';
+  const { card } = (await (await ask({ path, agent: true })).json()) as { card: { version: number } };
+  let last: Work | undefined;
+  const ended = t.ctx.load.endRequest.bind(t.ctx.load);
+  t.ctx.load.endRequest = (work, r) => ((last = work), ended(work, r));
+  const sent: { work: Work | undefined; text: string }[] = [];
+  const { db, dbRead } = t.ctx;
+  const seen = (d: typeof db): typeof db => ({ ...d, query: ((text: string, params?: readonly unknown[]) => (sent.push({ work: currentWork(), text }), d.query(text, params))) as typeof d.query, transaction: (fn) => d.transaction((tx) => fn(seen(tx))) });
+  Object.assign(t.ctx, { db: seen(db), dbRead: seen(dbRead) });
+  try {
+    const again = await ask({ path: `${path}?held=${card.version}`, agent: true });
+    expect(await again.json()).toEqual({ item: 'BCN-2', unchanged: card.version });
+  } finally {
+    Object.assign(t.ctx, { db, dbRead });
+    t.ctx.load.endRequest = ended;
+  }
+  // Past its sign-in, which writes when the token was last used, the one statement reads the item by its key.
+  const mine = sent.filter((x) => x.work === last && !changeOf(x.text)).map((x) => x.text);
+  expect(mine).toHaveLength(1);
+  expect(mine[0]).toContain('from item_keys');
+});
+
 /** Each budget in a version of the budgets file. */
 function budgetsIn(text: string): Map<string, number> {
   const block = text.slice(text.indexOf('export const BUDGETS'), text.indexOf('};', text.indexOf('export const BUDGETS')));

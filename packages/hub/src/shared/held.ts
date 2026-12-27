@@ -37,6 +37,24 @@ export type SharedSet = keyof typeof SETS;
 /** Every table of every set. */
 export const SHARED_TABLES: readonly string[] = Object.values(SETS).flat();
 
+/**
+ * Every set with a number, and the tables whose writes move each: the held
+ * facts, and the sets an answer's version reads (tag.ts), which a process
+ * may hold a small fact under too. `items` moves as the worker folds the
+ * feed (models/kind-counts.ts).
+ */
+export const NUMBERED = {
+  ...SETS,
+  reach: ['person_managers', 'analytics_grants'],
+  settings: ['orgs', 'org_prefs', 'agents', 'standing_delegations', 'job_installs', 'decision_registries'],
+  documents: ['documents', 'folders', 'things', 'restrictions', 'sensitive_marks', 'bundle_members'],
+  records: ['decisions', 'standard_editions'],
+  journals: ['journal_days'],
+  items: ['item_rows', 'item_events', 'item_links', 'kind_counts'],
+} as const satisfies Record<string, readonly string[]>;
+
+export type NumberedSet = keyof typeof NUMBERED;
+
 interface Held {
   /** The number of each set it was read at, in the order its holder names them. */
   readonly at: readonly number[];
@@ -96,13 +114,15 @@ export const fresh = (kept: readonly number[], now: readonly number[]): boolean 
 /**
  * A fact worked out from one or more sets, by its name: from what the
  * process holds when it is as new as the request's numbers, else from
- * `load`, which reads only those sets' tables.
+ * `load`, which reads only those sets' tables. A set outside the held
+ * facts holds a small fact the same way: who a person manages under
+ * `reach`, the jobs each space runs under `settings`.
  */
-export async function shared<T>(db: Db, orgId: string, sets: readonly SharedSet[], name: string, load: () => Promise<T>): Promise<T> {
+export async function shared<T>(db: Db, orgId: string, sets: readonly NumberedSet[], name: string, load: () => Promise<T>): Promise<T> {
   const work = currentWork();
   const loader = work?.loader;
   const held = work?.holding;
-  if (!loader || !held || sets.some((s) => loader.wrote(SETS[s]))) return load();
+  if (!loader || !held || sets.some((s) => loader.wrote(NUMBERED[s]))) return load();
   const n = await numbers(db, orgId);
   const at = sets.map((s) => n.get(s) ?? 0);
   const key = `${dbOf(db)}\n${orgId}\n${name}`;

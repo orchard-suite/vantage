@@ -26,6 +26,7 @@ import type { Config } from './config.ts';
 import { forbidden, notFound, unauthorized } from './http.ts';
 import { workspaceStatus } from './in-service.ts';
 import { grants, people, spaces, type HeldGrant } from './shared/facts.ts';
+import { shared } from './shared/held.ts';
 import { heldSpacesOf } from './workspace-by-id.ts';
 import { scopesUnder } from './scopes/repo.ts';
 import { auditRow } from './audit.ts';
@@ -399,9 +400,9 @@ export interface PeopleReach {
 
 export const readerOf = (p: Principal): Reader => ({ orgId: p.orgId, userId: p.userId, teamIds: p.teamIds, estate: readsEstate(p) });
 
-/** The people a person manages, read once a request: whether they manage anyone and whose numbers they see both come from it. */
+/** The people a person manages, held by the process under the organization's `reach` number (VAN-3123 point 4): whether they manage anyone and whose numbers they see both come from it. */
 export function reportsOf(db: Db, orgId: string, userId: string): Promise<string[]> {
-  return once(`reports\n${orgId}\n${userId}`, ['person_managers'], async () => (await db.query<{ user_id: string }>('select user_id from person_managers where org_id = $1 and manager_id = $2', [orgId, userId])).map((x) => x.user_id));
+  return shared(db, orgId, ['reach'], `reports\n${userId}`, async () => (await db.query<{ user_id: string }>('select user_id from person_managers where org_id = $1 and manager_id = $2', [orgId, userId])).map((x) => x.user_id));
 }
 
 export async function peopleReach(db: Db, r: Reader): Promise<PeopleReach> {

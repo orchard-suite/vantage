@@ -26,20 +26,12 @@ import type { Context } from 'hono';
 import type { Db } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { currentWork } from '../load/work.ts';
-import { carriedNumbers, numbersAt, numbersColumn, SETS } from './held.ts';
+import { carriedNumbers, NUMBERED, numbersAt, numbersColumn, type NumberedSet } from './held.ts';
 
-/** Every set an answer's version may read, and the tables whose writes move each. `items` moves as the worker folds the feed (models/kind-counts.ts). */
-export const VERSIONED = {
-  ...SETS,
-  reach: ['person_managers', 'analytics_grants'],
-  settings: ['orgs', 'org_prefs', 'agents', 'standing_delegations', 'job_installs', 'decision_registries'],
-  documents: ['documents', 'folders', 'things', 'restrictions', 'sensitive_marks', 'bundle_members'],
-  records: ['decisions', 'standard_editions'],
-  journals: ['journal_days'],
-  items: ['item_rows', 'item_events', 'item_links', 'kind_counts'],
-} as const satisfies Record<string, readonly string[]>;
+/** Every set an answer's version may read, and the tables whose writes move each. */
+export const VERSIONED = NUMBERED;
 
-export type Versioned = keyof typeof VERSIONED;
+export type Versioned = NumberedSet;
 
 /** The tables whose writes move the reader's own numbers. */
 export const READER_TABLES: readonly string[] = ['person_prefs', 'workspace_favorites', 'stars', 'recent_visits', 'item_snoozes', 'catalog_waits', 'desk_rows', 'desk_wanted'];

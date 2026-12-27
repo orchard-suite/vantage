@@ -1,8 +1,8 @@
 /**
  * The newest event of one sort on an item: its last note, its last run,
- * the suggestion that stands. Asks for the same sort made side by side in
- * a request are read in one statement, each item by its own index walk
- * (VAN-3123), so a page of cards reads each sort once.
+ * the suggestion that stands. Asks made side by side in a request, of any
+ * sorts, are read in one statement, each item by its own index walk
+ * (VAN-3123), so a page of cards reads them once.
  */
 import type { Db } from '../db/db.ts';
 import { byId } from '../load/loader.ts';
@@ -19,15 +19,23 @@ const SORTS = {
 
 export type EventSort = keyof typeof SORTS;
 
-/** The newest event of a sort on the item, as the sort reads it; undefined when it has none. */
+/** The newest event of a sort on the item, as the sort reads it; undefined when it has none. Every sort asked side by side goes in the one statement. */
 export function newestEvent<T extends object>(db: Db, sort: EventSort, itemId: string): Promise<T | undefined> {
-  const { where, cols } = SORTS[sort];
-  return byId(`newest-event\n${sort}`, itemId, ['item_events'], async (ids) => {
-    const rows = await db.query<T & { item_id: string }>(
-      `select x.id as item_id, n.* from unnest($1::text[]) as x(id)
-         cross join lateral (select ${cols} from item_events e where e.item_id = x.id and ${where} order by e.position desc limit 1) n`,
-      [[...ids]],
+  return byId(`newest-event`, `${sort}\t${itemId}`, ['item_events'], async (asks) => {
+    const by = new Map<EventSort, string[]>();
+    for (const a of asks) {
+      const [s, id] = a.split('\t') as [EventSort, string];
+      (by.get(s) ?? by.set(s, []).get(s)!).push(id);
+    }
+    const sorts = [...by];
+    const rows = await db.query<{ sort: EventSort; item_id: string; row: Record<string, unknown> }>(
+      sorts
+        .map(([s], i) => `select '${s}' as sort, x.id as item_id, row_to_json(n) as row from unnest($${i + 1}::text[]) as x(id)
+         cross join lateral (select ${SORTS[s].cols} from item_events e where e.item_id = x.id and ${SORTS[s].where} order by e.position desc limit 1) n`)
+        .join('\nunion all\n'),
+      sorts.map(([, ids]) => ids),
     );
-    return new Map(rows.map((r) => [r.item_id, r]));
-  });
+    // A time comes back as text in the row's JSON; it reads as the time it was.
+    return new Map(rows.map((r) => [`${r.sort}\t${r.item_id}`, { ...r.row, ...(typeof r.row['at'] === 'string' ? { at: new Date(r.row['at']) } : {}) }]));
+  }) as Promise<T | undefined>;
 }

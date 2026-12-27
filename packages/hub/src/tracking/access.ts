@@ -21,7 +21,7 @@ import { maybe } from '../db/db.ts';
 import { itemByKeyRead } from './keys.ts';
 import { HttpError, forbidden } from '../http.ts';
 import { kindById, kindNamed, type KindRow } from './kinds.ts';
-import { stateRead } from './store.ts';
+import { stateByKeyRead, stateRead } from './state-read.ts';
 import { appKindIds, appOf } from './apps.ts';
 import type { ItemState } from './state.ts';
 import { discardedLine } from './discarded.ts';
@@ -35,6 +35,7 @@ import { isOwner, stewardsOf } from './owner.ts';
 import { scopesUnder } from '../scopes/repo.ts';
 import { heldSpacesOf } from '../workspace-by-id.ts';
 import { teams } from '../shared/facts.ts';
+import { shared } from '../shared/held.ts';
 
 /** `VAN-12`, the hub's key. */
 export const ITEM_KEY = /^([A-Z][A-Z0-9]{1,11})-(\d{1,9})$/;
@@ -208,9 +209,7 @@ export async function findItems(ctx: AppContext, p: Principal, refs: readonly st
  */
 export async function findItem(ctx: AppContext, p: Principal, ref: string, r?: Reach, discarded?: 'discarded'): Promise<Found> {
   const reach = r ?? (await reachOf(ctx, p));
-  const id = await itemIdOf(ctx, p.orgId, ref.trim());
-  if (!id) throw missing(ref);
-  const item = await stateRead(ctx.db, id);
+  const item = await itemOf(ctx, p.orgId, ref.trim());
   if (!item || item.orgId !== p.orgId) throw missing(ref);
   const role = reach.roles.get(item.workspaceId);
   const app = reach.appKinds?.includes(item.kindId) === true;
@@ -251,9 +250,17 @@ async function itemSpace(ctx: AppContext, workspaceId: string): Promise<ItemSpac
   if (!held || !w) {
     return once(`item-space\n${workspaceId}`, ['workspaces', 'workspace_mirrors', 'job_installs'], () => maybe<ItemSpace>(ctx.db, "select (settings->'approvals'->>'self_approve')::boolean as on, jsonb_build_object('steps', settings->'steps') as steps, id, slug, read_only, disabled_at, exists (select 1 from workspace_mirrors m where m.workspace_id = w.id and m.live) as mirror_live, (select array_agg(distinct j.trigger->>'on') from job_installs j where j.workspace_id = w.id and j.removed_at is null and j.on_by is not null and j.trigger->>'on' = any($2::text[])) as jobs from workspaces w where id = $1", [workspaceId, JOB_ACTS]));
   }
-  const jobs = await once(`item-space-jobs\n${workspaceId}`, ['job_installs'], async () => (await maybe<{ jobs: JobAct[] | null }>(ctx.db, "select array_agg(distinct j.trigger->>'on') as jobs from job_installs j where j.workspace_id = $1 and j.removed_at is null and j.on_by is not null and j.trigger->>'on' = any($2::text[])", [workspaceId, JOB_ACTS]))?.jobs ?? null);
+  const jobs = (await spaceJobs(ctx, w.org_id)).get(workspaceId) ?? null;
   const self = (w.settings['approvals'] as Record<string, unknown> | undefined)?.['self_approve'];
   return { on: self === undefined || self === null ? null : String(self) !== 'false', steps: { steps: w.settings['steps'] ?? null }, id: w.id, slug: w.slug, read_only: w.read_only, disabled_at: w.disabled_at, mirror_live: held.mirrored.has(w.id), jobs };
+}
+
+/** The moves each of the organization's spaces runs a job for, held by the process under its `settings` number (VAN-3123 point 4). */
+function spaceJobs(ctx: AppContext, orgId: string): Promise<ReadonlyMap<string, JobAct[]>> {
+  return shared(ctx.db, orgId, ['settings'], 'space-jobs', async () => {
+    const rows = await ctx.db.query<{ workspace_id: string; jobs: JobAct[] }>("select j.workspace_id, array_agg(distinct j.trigger->>'on') as jobs from job_installs j join workspaces w on w.id = j.workspace_id where w.org_id = $1 and j.removed_at is null and j.on_by is not null and j.trigger->>'on' = any($2::text[]) group by j.workspace_id", [orgId, JOB_ACTS]);
+    return new Map(rows.map((r) => [r.workspace_id, r.jobs]));
+  });
 }
 
 /** Whether a delegation that gives the agent the item was granted by its owner: the person, or one in the owning team. */
@@ -319,6 +326,13 @@ async function isNamed(ctx: AppContext, item: ItemState, r: Reach): Promise<bool
 }
 
 /** The id behind a hub key or an owner's key, whoever may see it. */
+/** The item a reference names, its key read with its state in one statement. */
+async function itemOf(ctx: AppContext, orgId: string, ref: string): Promise<ItemState | undefined> {
+  if (ITEM_KEY.test(ref)) return stateByKeyRead(ctx.db, orgId, ref);
+  const id = await itemIdOf(ctx, orgId, ref);
+  return id ? stateRead(ctx.db, id) : undefined;
+}
+
 export async function itemIdOf(ctx: AppContext, orgId: string, ref: string): Promise<string | undefined> {
   if (ITEM_KEY.test(ref)) return itemByKeyRead(ctx.db, orgId, ref);
   const m = OWNER_KEY.exec(ref);
