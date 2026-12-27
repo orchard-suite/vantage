@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.0.0](https://github.com/orchard-suite/vantage/compare/v10.0.0...v11.0.0) (2026-12-27)
+
+### ⚠ BREAKING CHANGES
+
+* **vantage:** work out now, next, later from plans ([7c5f44a](https://github.com/orchard-suite/vantage/commit/7c5f44a9612b24ca397ba273c7527ce33d925790))
+  * the horizon label is no longer written; a write or a proposal that sets it is refused. Put work in a plan instead: a running plan makes it now, a draft plan next, no plan later. On upgrade each space's work marked now joins a draft plan named Now that its owner runs, work marked next takes priority high where it has none, and later keeps its place.
+
+### Features
+
+* **vantage:** a request carries a priority ([738e5c1](https://github.com/orchard-suite/vantage/commit/738e5c185864236b6b52024c7b1100bed1ea4ecd))
+* **vantage:** triage names a request's type ([b171b61](https://github.com/orchard-suite/vantage/commit/b171b61871be41d130b6f655fcf0a6f8678f7883))
+* **vantage:** work out now, next, later from plans ([7c5f44a](https://github.com/orchard-suite/vantage/commit/7c5f44a9612b24ca397ba273c7527ce33d925790))
+
+### Bug Fixes
+
+* **vantage:** a space's link is easy to tap ([49f1684](https://github.com/orchard-suite/vantage/commit/49f1684f453dbed176b4d39f2f6216babbf78108))
+* **vantage:** one home for the bar's page title ([dae38d5](https://github.com/orchard-suite/vantage/commit/dae38d5836b59986c64753c4375cd0bf9b296fc8))
+
 ## [10.0.0](https://github.com/orchard-suite/vantage/compare/v9.3.2...v10.0.0) (2026-12-27)
 
 ### ⚠ BREAKING CHANGES
