@@ -23,7 +23,7 @@ import { workspaceAreaProps } from '../chat/keys/workspace-focus.ts';
 import { ChatView } from '../chat/thread/chat-view.tsx';
 import { cn } from '../chat/ui/cn.ts';
 import { ToastProvider } from '../chat/ui/toast.tsx';
-import { pageKey } from '../lib/api.ts';
+import { reloadPage } from '../lib/page-reload.ts';
 import { navigate, useHere } from '../lib/router.ts';
 import { DockButton, openDocked } from '../frame/dock.tsx';
 import { OpenThingCtx } from '../chat/timeline/made-row.tsx';
@@ -62,7 +62,7 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
   }, [id, parent]);
   const known = summary?.title;
   useEffect(() => {
-    if (title && known !== undefined && title !== known) void client.invalidateQueries({ queryKey: pageKey(here) });
+    if (title && known !== undefined && title !== known) void reloadPage(client);
   }, [title, known, here, client]);
 
   return (

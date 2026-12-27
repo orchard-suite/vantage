@@ -10,6 +10,8 @@ import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere } from './access.ts';
 import { WORK_ROOT } from './open-rows.ts';
 import type { SchedulePlace } from './schedule.ts';
+import { kinds } from '../shared/facts.ts';
+import { linesUp } from './kinds.ts';
 import { itemUrl } from '../web/work-views.ts';
 
 /** Days of finished epics a place counts as shipped, as the map keeps them (MAP_DAYS). */
@@ -121,9 +123,11 @@ export async function placeFacts(ctx: AppContext, p: Principal, places: readonly
          ${head} and i.class in ('not-started', 'in-progress') and ${vis.sql} group by 1, 2`,
       args,
     ),
-    ctx.dbRead.query<{ workspace_id: string }>("select distinct workspace_id from item_kinds where root = 'roadmap-item' and workspace_id = any($1::text[])", [spaces]),
+    kinds(ctx.dbRead, p.orgId),
   ]);
-  const plannedIn = new Set(planned.map((r) => r.workspace_id));
+  // The spaces with a roadmap kind, from the kinds every process holds.
+  const inSpaces = new Set(spaces);
+  const plannedIn = new Set(planned.rows.filter((k) => linesUp(k.definition) && inSpaces.has(k.workspace_id)).map((k) => k.workspace_id));
   const untilKeys = [...new Set(shelf.flatMap((r) => (r.until && KEY.test(r.until) ? [r.until] : [])))];
   const untilBy = new Map(
     untilKeys.length

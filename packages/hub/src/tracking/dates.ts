@@ -36,12 +36,6 @@ export function spanSql(idSql: string): string {
      select case when count(*) = 0 then null else jsonb_build_object('start', min(d.labels ->> 'start') filter (where d.labels ->> 'start' ~ ${DATE}), 'end', max(d.labels ->> 'end') filter (where d.labels ->> 'end' ~ ${DATE}), 'parts', count(*)) end from d)`;
 }
 
-/** The span of one item's parts, or undefined when no part has a date to give it. */
-export async function spanOf(db: Db, itemId: string): Promise<Span | undefined> {
-  const row = (await db.query<{ span: Span | null }>(`select ${spanSql('$1')} as span`, [itemId]))[0];
-  return spanFrom(row?.span ?? null);
-}
-
 /** A span as the query answered it, kept only when a part gives it a date. */
 export function spanFrom(raw: Span | null): Span | undefined {
   if (!raw || (raw.start === null && raw.end === null)) return undefined;
@@ -54,17 +48,24 @@ export interface PartDays {
   readonly due?: string;
 }
 
-/** The days a parent's open parts roll up to, at any depth; undefined when no open part names one. */
-export async function partDaysOf(db: Db, itemId: string): Promise<PartDays | undefined> {
-  const row = (await db.query<{ start: string | null; due: string | null }>(
+/**
+ * What an item's parts say of its days, in one read of the parts at any
+ * depth: the span every part gives it, and the days its open parts roll up
+ * to (VAN-3140), the earliest day one that waits on the date starts and the
+ * latest day one is due.
+ */
+export async function daysUnder(db: Db, itemId: string): Promise<{ span: Span | undefined; partDays: PartDays | undefined }> {
+  const open = "i.class not in ('done', 'parked')";
+  const row = (await db.query<{ span: Span | null; start: string | null; due: string | null }>(
     `with recursive d(id) as (select c.id from items c where c.parent_id = $1 union select c.id from items c join d on c.parent_id = d.id)
-     select min(i.labels ->> 'start') filter (where i.labels ->> 'start' ~ ${DATE} and i.labels ->> 'start' > hub_today() and i.class = 'not-started' and i.began is null) as start,
-            max(i.labels ->> 'due') filter (where i.labels ->> 'due' ~ ${DATE}) as due
-       from items i where i.id in (select id from d) and i.class not in ('done', 'parked')`,
+     select case when count(*) = 0 then null else jsonb_build_object('start', min(i.labels ->> 'start') filter (where i.labels ->> 'start' ~ ${DATE}), 'end', max(i.labels ->> 'end') filter (where i.labels ->> 'end' ~ ${DATE}), 'parts', count(*)) end as span,
+            min(i.labels ->> 'start') filter (where i.labels ->> 'start' ~ ${DATE} and i.labels ->> 'start' > hub_today() and i.class = 'not-started' and i.began is null) as start,
+            max(i.labels ->> 'due') filter (where i.labels ->> 'due' ~ ${DATE} and ${open}) as due
+       from items i where i.id in (select id from d)`,
     [itemId],
   ))[0];
-  if (!row?.start && !row?.due) return undefined;
-  return { ...(row.start ? { start: row.start } : {}), ...(row.due ? { due: row.due } : {}) };
+  const partDays = row?.start || row?.due ? { ...(row.start ? { start: row.start } : {}), ...(row.due ? { due: row.due } : {}) } : undefined;
+  return { span: spanFrom(row?.span ?? null), partDays };
 }
 
 /** A parent's part days in one line: `the first waiting part starts 2026-12-11; the last part is due 2026-12-20`. */

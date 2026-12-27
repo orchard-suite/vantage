@@ -115,9 +115,10 @@ export interface Node {
  * than the tree holds (an open part under a closed one), which `laidOut`
  * leaves out; until the facts are first kept, the tree is walked. Their
  * open waits are read and grouped once for the whole tree, by `WAITS`'s
- * rule, never once an item.
+ * rule, never once an item. `tops` is the statement that names the tops:
+ * every one of the kinds, or only the ones some items sit under.
  */
-const TREE = `with recursive tops(id) as (select i.id from items i where i.org_id = $1 and i.kind_id = any($2::text[]) and i.parent_id is null and i.class in ('not-started', 'in-progress')),
+const treeSql = (tops: string, before = ''): string => `with recursive ${before}tops(id) as (${tops}),
   walked(id) as (select id from tops where not ${KEPT} union all select c.id from items c join walked on c.parent_id = walked.id where not ${KEPT} and c.class in ('not-started', 'in-progress')),
   t(id) as (select id from tops union select id from walked
     union select a.item_id from item_above a join items c on c.id = a.item_id where ${KEPT} and a.above_id in (select id from tops) and c.class in ('not-started', 'in-progress')),
@@ -127,6 +128,25 @@ const TREE = `with recursive tops(id) as (select i.id from items i where i.org_i
     case when i.claim_until > now() then i.claim_agent end as claim_agent, (${DATE_WAIT} or ow.names is not null) as blocked, ${ASKED} as asked,
     coalesce(ow.names, '{}') as waits
   from items i left join workspaces ws on ws.id = i.workspace_id left join open_waits ow on ow.item_id = i.id where i.id in (select id from t)`;
+
+/** An open top of the kinds `$2`, aliased `i`. */
+const OPEN_TOP = "i.org_id = $1 and i.kind_id = any($2::text[]) and i.parent_id is null and i.class in ('not-started', 'in-progress')";
+
+/** Every top of the kinds. */
+const TREE = treeSql(`select i.id from items i where ${OPEN_TOP}`);
+
+/**
+ * Only the lines the items `$3` sit in: the top each sits under, laid out
+ * whole, and for an item that is a top with no parts, every such top of
+ * its kind, which share one line. A page that needs an item's own line
+ * reads it here, never every line of the program.
+ */
+const TREE_AT = treeSql(
+  `select i.id from items i where ${OPEN_TOP} and (i.id in (select id from up where parent_id is null)
+     or (i.kind_id in (select r.kind_id from up join items r on r.id = up.id where up.parent_id is null and not exists (select 1 from items c where c.parent_id = r.id))
+       and not exists (select 1 from items c where c.parent_id = i.id)))`,
+  'up(id, parent_id) as (select i.id, i.parent_id from items i where i.id = any($3::text[]) union select p.id, p.parent_id from items p join up on p.id = up.parent_id), ',
+);
 
 /** What the tree reads, so a request that wrote one of them reads it again. */
 const TREE_READS = ['items', 'item_rows', 'item_links', 'item_above', 'item_facts', 'workspaces'];
@@ -170,12 +190,32 @@ export interface Laid {
 }
 
 /** The initiatives of these kinds, in the lineup, each with its items laid out; the path to an item reads the same lines. */
-export async function laidOut(db: Db, orgId: string, kindIds: readonly string[]): Promise<{ streams: Laid[]; defs: Map<string, KindDef | undefined>; nodes: Node[]; horizon: (n: Node) => number }> {
+export async function laidOut(db: Db, orgId: string, kindIds: readonly string[]): Promise<Lineup> {
   const ids = [...new Set(kindIds)].sort();
   // Read once a request: the item page and a roadmap drawn twice ask for the same tree.
   const found = ids.length ? await once(`tree\n${orgId}\n${ids.join(',')}`, TREE_READS, () => db.query<Node>(TREE, [orgId, ids])) : [];
+  return layOut(found, [...new Set(kindIds)], await kinds(db, orgId));
+}
+
+/** Only the lines these items sit in, laid out as `laidOut` lays out every line of the kinds. */
+export async function laidOutAt(db: Db, orgId: string, kindIds: readonly string[], itemIds: readonly string[]): Promise<Lineup> {
+  const ids = [...new Set(kindIds)].sort();
+  const at = [...new Set(itemIds)].sort();
+  const found = ids.length && at.length ? await once(`tree-at\n${orgId}\n${ids.join(',')}\n${at.join(',')}`, TREE_READS, () => db.query<Node>(TREE_AT, [orgId, ids, at])) : [];
+  return layOut(found, [...new Set(kindIds)], await kinds(db, orgId));
+}
+
+/** The lineup of some kinds: its initiatives laid out, each kind's definition, every item in it, and an item's horizon as a place. */
+export interface Lineup {
+  readonly streams: Laid[];
+  readonly defs: Map<string, KindDef | undefined>;
+  readonly nodes: Node[];
+  readonly horizon: (n: Node) => number;
+}
+
+/** `kindIds` in the order the caller named them: work under no initiative is laid out kind by kind in it. */
+function layOut(found: readonly Node[], kindIds: readonly string[], held: Awaited<ReturnType<typeof kinds>>): Lineup {
   const nodes = inTree(found);
-  const held = await kinds(db, orgId);
   const defs = new Map<string, KindDef | undefined>([...new Set(nodes.map((n) => n.kind_id))].map((k) => [k, held.byId.get(k)?.definition]));
   const horizon = (n: Node): number => {
     const def = defs.get(n.kind_id);
