@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.43.2](https://github.com/orchard-suite/vantage/compare/v8.43.1...v8.43.2) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** let a lone database pod be drained ([4e271de](https://github.com/orchard-suite/vantage/commit/4e271dec6524fe1bae58288ff57c720604de9114))
+
 ## [8.43.1](https://github.com/orchard-suite/vantage/compare/v8.43.0...v8.43.1) (2026-12-27)
 
 ### Bug Fixes
