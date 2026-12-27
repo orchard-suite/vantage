@@ -172,7 +172,7 @@ const waitBand = (waiting: number, open: number): Band => (!waiting ? 'calm' : w
 
 /** One epic, or a place's work in no epic, as the map draws it: how its rows in view stand. */
 export interface Tile {
-  /** Its own id on the map: an epic sits in more than one region when they are states or times. */
+  /** Its own id on the map: an epic sits in more than one region when they are states or times, or programs it spans. */
   readonly id: string;
   readonly key: string;
   readonly name: string;
@@ -228,7 +228,7 @@ function tile(f: Field, key: string, rows: readonly WorkRow[], region: string, w
   const open = rows.filter((r) => !r.off).length;
   const name = e || !whole ? tileName(f, key) : 'In no epic';
   return {
-    id: whole ? key : `${region}|${key}`,
+    id: whole && (!e || e.lane === region) ? key : `${region}|${key}`,
     key,
     name,
     title: e?.title ?? tileName(f, key),

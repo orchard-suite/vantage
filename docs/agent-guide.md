@@ -10500,7 +10500,8 @@ its own.
 
 **The map** leads the Epics look at every zoom, over the epic lines. A
 region is a program and a tile an epic, sized by its open items; inside
-an epic a region is a state and a tile one item. Work in no epic is a
+an epic a region is a state and a tile one item. An epic whose parts sit
+in more than one program has a tile in each. Work in no epic is a
 striped tile: one per section where its items carry the `section` label
 (the six biggest, then the rest as one), else one. Spaces that serve no
 program and hold under 10 open items fold into one region. The stripe

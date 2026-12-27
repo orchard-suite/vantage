@@ -81,6 +81,8 @@ export interface ScheduleCard {
   readonly horizon?: string;
   /** The initiative it runs in: its initiative, none for work under no initiative. */
   readonly stream?: string;
+  /** Its epic, by key, where another program holds the epic or its parts (VAN-3211): it runs in no initiative here, and it is in an epic. */
+  readonly under?: string;
   /** The open items it waits on, by key. */
   readonly waitsOn: readonly string[];
   /** How many open items wait on it. */
@@ -158,6 +160,8 @@ export interface ScheduleLine {
   readonly url?: string;
   readonly horizon?: string;
   readonly open: number;
+  /** On the line of work under no initiative here: how many of its items another program's epic holds. */
+  readonly across?: number;
   /** Minutes its open items likely take, one after another. */
   readonly likely: number;
   readonly atRest: number;

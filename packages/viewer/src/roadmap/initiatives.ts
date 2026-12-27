@@ -168,7 +168,7 @@ function band(host: InitiativesHost, p: ScheduleProgram): HTMLElement {
   const rows = h('ol', 'in-rows');
   lines.forEach((e, n) => rows.appendChild(row(host, p, e.s, e.run, n + 1, false)));
   sec.appendChild(rows);
-  const loose = Object.values(p.cards).filter((c) => !c.stream).length;
+  const loose = Object.values(p.cards).filter((c) => !c.stream && !c.under).length;
   if (loose && !host.words) sec.appendChild(h('p', 'in-loose', `${plural(loose, 'open item')} ${loose === 1 ? 'sits' : 'sit'} under no epic. Builders shows ${loose === 1 ? 'it' : 'them'}.`));
   return sec;
 }

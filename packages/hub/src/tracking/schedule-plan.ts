@@ -97,6 +97,8 @@ export interface PlanShipped {
 export interface PlanInput {
   readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'walkins' | 'steer' | 'orders' | 'names'>;
   readonly items: readonly PlanItem[];
+  /** Each item's epic across every program in view, by key: an epic may span programs (VAN-3211). */
+  readonly epics?: ReadonlyMap<string, string | undefined>;
   /** What each initiative shipped, by its top item's key. */
   readonly parts?: ReadonlyMap<string, PlanShipped>;
   /** An item a run sheet reads as an initiative of its own, though it sits under another (VAN-3181). */
@@ -257,6 +259,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
   const cardOf = (i: PlanItem): ScheduleCard => {
     const says = [...(i.resting ? ['paused'] : []), ...(i.asked ? ['asks a question'] : [])];
     const s = stream.get(i.key);
+    const under = input.epics?.get(i.key);
     const l = live.get(i.key);
     return {
       key: i.key,
@@ -271,7 +274,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
       stateText: i.stateText,
       class: i.class,
       ...(i.horizon ? { horizon: i.horizon } : {}),
-      ...(s ? { stream: s } : {}),
+      ...(s ? { stream: s } : under ? { under } : {}),
       waitsOn: i.waits,
       frees: i.frees,
       critical: critical.has(i.key),
@@ -294,7 +297,7 @@ export function planProgram(input: PlanInput): ScheduleProgram {
     ...own,
     ...(Object.keys(names).length ? { names } : {}),
     lanes: placed,
-    tray: trayOf(leaves, stream, byKey, inLane, rank),
+    tray: trayOf(leaves, stream, byKey, inLane, rank, input.epics),
     streams: streamsIn(leaves, stream, byKey, placed, input),
     shipped: input.done.filter((d) => !d.run || !laneRuns.has(d.run)).map(shipped),
     folded: !placed.some((l) => l.builder?.live || l.starting),
@@ -359,7 +362,7 @@ function streamsIn(leaves: readonly PlanItem[], stream: ReadonlyMap<string, stri
 }
 
 /** Each initiative no builder carries, in the order its first item stands, with what it holds and what keeps it waiting. */
-function trayOf(leaves: readonly PlanItem[], stream: ReadonlyMap<string, string | undefined>, byKey: ReadonlyMap<string, PlanItem>, inLane: ReadonlyMap<string, string>, rank: ReadonlyMap<string, number>): ScheduleLine[] {
+function trayOf(leaves: readonly PlanItem[], stream: ReadonlyMap<string, string | undefined>, byKey: ReadonlyMap<string, PlanItem>, inLane: ReadonlyMap<string, string>, rank: ReadonlyMap<string, number>, epics: PlanInput['epics']): ScheduleLine[] {
   const lines = new Map<string, PlanItem[]>();
   const carried = new Set<string>();
   for (const l of leaves) {
@@ -375,9 +378,11 @@ function trayOf(leaves: readonly PlanItem[], stream: ReadonlyMap<string, string 
     const top = s ? byKey.get(s) : undefined;
     const first = open.find((i) => !blockOf(i));
     const why = first ? undefined : blockOf(open[0]!);
+    const across = top ? 0 : open.filter((i) => epics?.get(i.key)).length;
     out.push({
-      ...(top ? { key: top.key, title: top.title, url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}) } : { title: 'Work under no epic' }),
+      ...(top ? { key: top.key, title: top.title, url: top.url, ...(top.horizon ? { horizon: top.horizon } : {}) } : { title: across ? 'Work under no epic of this program' : 'Work under no epic' }),
       open: open.length,
+      ...(across ? { across } : {}),
       likely: open.reduce((n, i) => n + i.time.likely, 0),
       atRest: open.filter((i) => i.resting).length,
       ...(first ? { first: { key: first.key, title: first.short ?? first.title, rank: rank.get(first.key) ?? 0, url: first.url } } : {}),

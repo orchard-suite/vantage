@@ -3852,7 +3852,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   The map leads Epics at every zoom, over the epic lines: programs as
   regions and epics as tiles sized by open items, work in no epic a
   striped tile per section, and inside an epic one tile per item; it
-  groups by program, by state, or by when. Show colors it and never
+  groups by program, by state, or by when. An epic may span programs
+  (VAN-3211): each program draws a tile for its own part of it, and only
+  work in no epic anywhere reads as in no epic. Show colors it and never
   moves it: everything, state, days sitting since a part shipped, the
   share blocked, or friction, the snags of the last 30 days the worker
   keeps per item each day. Arrows run from a pick to the work that waits

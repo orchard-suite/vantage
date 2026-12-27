@@ -97,8 +97,11 @@ export const epicsOf = (d: ScheduleData): EpicStand[] => {
   return d.programs.flatMap((p) => p.streams.map((s) => epicStand(d, p, s, yours)));
 };
 
-/** Open parts in no epic: the line of a program's work under none. */
-export const looseOf = (p: ScheduleProgram): number => p.tray.find((l) => !l.key)?.open ?? Object.values(p.cards).filter((c) => !c.stream).length;
+/** Open parts in no epic, here or in another program. */
+export function looseOf(p: ScheduleProgram): number {
+  const line = p.tray.find((l) => !l.key);
+  return line ? line.open - (line.across ?? 0) : Object.values(p.cards).filter((c) => !c.stream && !c.under).length;
+}
 
 /** The open parts planned in a sprint, by group. */
 export function sprintCounts(d: ScheduleData, plan: string, shipped?: number): Counts {
