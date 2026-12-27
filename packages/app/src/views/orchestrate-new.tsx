@@ -13,6 +13,7 @@ import { count, inView, namesOf } from './orchestrate-model.ts';
 import { Drop, hrefOf, Line, useOz, usePlans } from './orchestrate-kit.tsx';
 import { pickedOf } from './orchestrate-picks.ts';
 import { picks } from './orchestrate-visit.ts';
+import { wholePage } from './orchestrate-whole.ts';
 
 /** The most a view puts in a plan at one press. A longer one is picked from on Work. */
 const MOST = 60;
@@ -21,7 +22,7 @@ const MOST = 60;
 async function pageOf(href: string, signal?: AbortSignal): Promise<OrchestratePage> {
   const f = await fetchPage(href, signal);
   if (f.kind !== 'page' || f.model.view.kind !== 'map') throw new Error('The work could not be read. Try again.');
-  return f.model.view.page;
+  return wholePage(f.model.view.page, signal);
 }
 
 export function NewPlan({ close }: { readonly close: () => void }) {
@@ -29,8 +30,8 @@ export function NewPlan({ close }: { readonly close: () => void }) {
   const plans = usePlans();
   const [text, setText] = useState('');
   const all = hrefOf(p, { tab: 'work', program: undefined, at: undefined, view: undefined, query: undefined, sort: undefined, group: undefined, cols: undefined });
-  const read = useQuery({ queryKey: ['new-plan', all], queryFn: ({ signal }) => pageOf(all, signal), staleTime: 30_000, enabled: !p.work });
-  const w = p.work ? p : read.data;
+  const read = useQuery({ queryKey: ['new-plan', all], queryFn: ({ signal }) => pageOf(all, signal), staleTime: 30_000, enabled: !p.work || p.work.rest !== undefined });
+  const w = p.work && !p.work.rest ? p : read.data;
   const epics = useMemo(() => {
     if (!w?.work) return [];
     const n = namesOf(w);

@@ -28,7 +28,7 @@ import { plansOf } from './work-bulk.ts';
 import { narrowedBy, viewNamed } from './orchestrate-filter.ts';
 import { countOf } from './orchestrate-found.ts';
 import { atWorkNow, planLines } from './orchestrate-plans.ts';
-import { LENSES, type Lens } from './orchestrate-work-model.ts';
+import { LENSES, type Lens, type OrchestrateWork } from './orchestrate-work-model.ts';
 import { readsYours, workOf } from './orchestrate-work.ts';
 import { firstPlan, NOW, TABS, type OrchestratePage, type PageAt, type PageFold, type PageLane, type SavedView, type Tab } from './orchestrate-page-model.ts';
 
@@ -103,6 +103,12 @@ async function treeAbove(ctx: AppContext, p: Principal, places: readonly Schedul
   };
 }
 
+/** Every open row of an Orchestrate, for a page that opened on the first of them (orchestrate-rest.ts). */
+export async function orchestrateRows(ctx: AppContext, p: Principal, slug: string, mode: MapMode): Promise<OrchestrateWork> {
+  const [{ person, places }, applies] = await Promise.all([mapPlaces(ctx, p, slug, mode), factsOf(ctx, p)]);
+  return workOf(ctx, p, places, { person, ...(person && mode === 'mine' && readsYours(applies) ? { yours: true } : {}) });
+}
+
 /** The page model of an address of Orchestrate, for a person's own (`slug` their space) or a space's. */
 export async function orchestratePage(ctx: AppContext, p: Principal, slug: string, base: string, mode: MapMode, ask: PageAsk): Promise<OrchestratePage> {
   const today = dayOf();
@@ -126,7 +132,10 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
     opens(),
     tab === 'plans' ? opens().then((k) => (k && k !== NOW ? planAt(ctx, p, k) : undefined)) : undefined,
     tab === 'plans' ? opens().then(async (k) => (k === NOW ? atWorkNow(ctx, p, (await standing).work) : undefined)) : undefined,
-    tab === 'plans' ? undefined : asked().then((query) => workOf(ctx, p, places, { person, ...(yours ? { yours } : {}), query: narrowedBy(ask.view, query).query, days: tab === 'map' && lens === 'done' })),
+    tab === 'plans' ? undefined : asked().then((asks) => {
+      const { query, view } = narrowedBy(ask.view, asks);
+      return workOf(ctx, p, places, { person, ...(yours ? { yours } : {}), query, days: tab === 'map' && lens === 'done', first: { list: tab === 'work', ...(view && viewNamed(view)?.only ? { view } : {}), ...(program ? { program } : {}) } });
+    }),
     placeFacts(ctx, p, places),
     tab === 'plans' ? [] : goalsOf(ctx, p, places),
   ]);

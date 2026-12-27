@@ -8,6 +8,7 @@
 import { firstPlan, NOW, TABS, type OrchestratePage, type Tab } from '../../../hub/src/web/orchestrate-page-model.ts';
 import { LENSES, type OrchestrateWork, type WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import { typeWord as wordOfType } from '../../../hub/src/tracking/kind-words.ts';
+import { resting, rowsIn } from '../../../hub/src/web/orchestrate-rest.ts';
 import { judged, narrowedBy, OPEN, picked, readQuery, ticked, viewNamed } from '../../../hub/src/web/orchestrate-filter.ts';
 
 export const count = (n: number, w: string): string => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
@@ -60,6 +61,8 @@ export interface InView {
   readonly view?: string;
   readonly query: string;
   readonly rows: readonly WorkRow[];
+  /** How many there are: more than the rows while a page over much open work holds only the first of them. */
+  readonly n: number;
   /** The hub's own answer to this very query is in: until then the page judges what it can. */
   readonly settled: boolean;
   /** Found, and more than the page draws. */
@@ -75,28 +78,20 @@ export function queryOf(p: OrchestratePage): { readonly view?: string; readonly 
   return { query: n.query, ...(n.view ? { view: n.view } : same && same.query === n.query ? { view: same.slug } : {}) };
 }
 
-/** Someone started it, and nobody is on it now. */
-export const resting = (r: WorkRow): boolean => r.started === true && r.state !== 'building' && r.state !== 'you' && r.state !== 'aside' && !r.off;
+export { resting };
 
 export function inView(p: OrchestratePage, today: string): InView {
   const n = queryOf(p);
   const w = p.work;
-  if (!w) return { ...n, rows: [], settled: false };
-  const settled = w.filter.query === n.query;
-  const rule = viewNamed(n.view)?.only;
-  const parsed = readQuery(n.query);
-  const keys = settled && w.filter.keys ? new Set(w.filter.keys) : undefined;
-  const plain = n.query === OPEN;
-  const kept = w.rows.filter((r) => {
-    if (p.program && r.lane !== p.program) return false;
-    if (rule === 'you' ? r.state !== 'you' : r.off) return false;
-    if (rule === 'resting' && !resting(r)) return false;
-    // Work set aside is kept out of the way until a filter or its own view asks for it.
-    if (plain) return rule === 'you' || r.state !== 'aside';
-    return keys ? keys.has(r.key) || (r.off === true && rule === 'you') : !parsed || judged(r, parsed, today) !== false;
-  });
+  if (!w) return { ...n, rows: [], n: 0, settled: false };
+  const at = { query: n.query, ...(viewNamed(n.view)?.only ? { view: n.view! } : {}), ...(p.program ? { program: p.program } : {}) };
+  // The first rows stand for what they were narrowed by alone: another filter waits for the rest.
+  const fits = !w.rest || (w.rest.query === at.query && w.rest.view === at.view && w.rest.program === at.program);
+  const settled = w.filter.query === n.query && fits;
+  const kept = rowsIn(w.rows, at, settled && w.filter.keys ? new Set(w.filter.keys) : undefined, today);
   const extra = settled ? (w.filter.extra ?? []).filter((r) => !p.program || r.lane === p.program) : [];
-  return { ...n, rows: [...kept, ...extra], settled, ...(settled && w.filter.more ? { more: w.filter.more } : {}), ...(settled && w.filter.error ? { error: w.filter.error } : {}) };
+  const rows = [...kept, ...extra];
+  return { ...n, rows, n: w.rest && fits ? w.rest.n + extra.length : rows.length, settled, ...(settled && w.filter.more ? { more: w.filter.more } : {}), ...(settled && w.filter.error ? { error: w.filter.error } : {}) };
 }
 
 /* The table. */

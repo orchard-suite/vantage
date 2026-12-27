@@ -10619,6 +10619,12 @@ from what is in none, open its page). Look inside gives one epic the
 whole map, a tile for each item. A tick picks a tile, and the bar at the
 foot is the same one Work has.
 
+Over 2,000 open things the page opens on what waits on the reader and the
+first 400 rows of the list, with the rest counted, so the map is whole
+from the start. Every other row comes at the reader's first touch, from
+`GET /api/v1/orchestrate/work?space=<space>&mode=mine|ours|everything`.
+Ask for a few items with `GET /api/v1/items?query=` instead.
+
 Every piece of work stands in one of five groups, each with its own
 color, by one rule on every page:
 

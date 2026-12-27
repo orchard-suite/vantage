@@ -13,12 +13,14 @@ import { TAB_WORD, TABS, type Tab } from '../../../hub/src/web/orchestrate-page-
 import { dock } from '../frame/dock-store.ts';
 import { useDismiss } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
+import { get } from '../lib/api.ts';
 import { navigate, useHere } from '../lib/router.ts';
 import { inView, namesOf, pageAt, todayHere } from './orchestrate-model.ts';
 import { Drop, hrefOf, Line, OzContext, Toast, useOz, useRuns, type Oz } from './orchestrate-kit.tsx';
 import { MapTab } from './orchestrate-map.tsx';
 import { NewPlan } from './orchestrate-new.tsx';
 import { PlansTab } from './orchestrate-plans.tsx';
+import { useWhole } from './orchestrate-whole.ts';
 import { WorkTab } from './orchestrate-work.tsx';
 
 const BODY: Readonly<Record<Tab, () => React.ReactNode>> = { plans: PlansTab, work: WorkTab, map: MapTab };
@@ -26,7 +28,7 @@ const BODY: Readonly<Record<Tab, () => React.ReactNode>> = { plans: PlansTab, wo
 export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
   const here = useHere();
   const today = todayHere();
-  const p = useMemo(() => pageAt(view.page, here), [view.page, here]);
+  const { page: p, touch } = useWhole(useMemo(() => pageAt(view.page, here), [view.page, here]));
   const v = useMemo(() => inView(p, today), [p, today]);
   const n = useMemo(() => namesOf(p), [p]);
   const { busy, told, tell, run, hush } = useRuns();
@@ -36,7 +38,7 @@ export function MapView({ view }: { readonly view: ViewOf<'map'> }) {
   const Body = BODY[p.tab];
   return (
     <OzContext.Provider value={oz}>
-      <div className="oz fills">
+      <div className="oz fills" onPointerMove={touch} onPointerDown={touch} onKeyDown={touch}>
         <Top />
         <div className={`oz-body t-${p.tab}`}>
           <Body />
@@ -96,8 +98,9 @@ const KEY = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
 
 /** Words find work, a key finds one thing, and a question goes to Sprout. */
 function Search() {
-  const { n, go } = useOz();
+  const { n, go, run } = useOz();
   const [text, setText] = useState('');
+  const show = (query: string): void => go({ tab: 'work', at: undefined, view: undefined, query });
   const find = (e: FormEvent): void => {
     e.preventDefault();
     const t = text.trim();
@@ -105,10 +108,13 @@ function Search() {
     setText('');
     if (t.endsWith('?')) return dock.handOver(t);
     const up = t.toUpperCase();
-    const ref = [...n.byKey.values()].find((r) => r.ref?.toUpperCase() === up);
-    const words = t.replace(/[:"|]/g, ' ').replace(/\s+/g, ' ').trim();
-    const query = ref ? `ref: ${ref.ref}` : KEY.test(t) ? `key: ${up}` : `${words} state: open`;
-    go({ tab: 'work', at: undefined, view: undefined, query });
+    if (!KEY.test(t)) return show(`${t.replace(/[:"|]/g, ' ').replace(/\s+/g, ' ').trim()} state: open`);
+    if (n.byKey.has(up)) return show(`key: ${up}`);
+    // Not a key in view: the number its asker's own tracker gave it, or a thing the page holds no row of.
+    void run('Looking it up', async () => {
+      const found = await get<{ readonly rows: readonly unknown[] }>(`/api/v1/items?${new URLSearchParams({ query: `ref: ${up} limit: 1` })}`);
+      show(`${found.rows.length ? 'ref' : 'key'}: ${up}`);
+    });
   };
   return (
     <form className="search hide" role="search" onSubmit={find}>

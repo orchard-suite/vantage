@@ -36,12 +36,14 @@ export function Card({ t, frame, close }: { readonly t: Tile; /** The map it ope
   const ref = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState(false);
   const at = useBeside(ref, frame, t.key, menu);
-  const c = cardOf(t.rows, n);
+  const c = cardOf(t.sum, n);
   const from = new Set([t.key]);
   const loose = !t.item && !t.href;
-  const lane = t.rows[0]?.lane ? n.lane.get(t.rows[0].lane) : undefined;
-  const take = pickedOf(p, n, new Set(c.free.map((r) => r.key)));
-  const stay = t.rows.length - c.free.length;
+  const lane = t.lane ? n.lane.get(t.lane) : undefined;
+  const take = pickedOf(p, n, new Set(t.rows.filter((r) => !(r.plan && n.plan[r.plan])).map((r) => r.key)));
+  const stay = t.sum.open - c.free;
+  // The rows behind its counts may still be on their way.
+  const wait = busy !== undefined || !t.rows.length;
   const add = menu ? (
     <div className="sub">
       <PlanMenu keys={take.go} from={from} close={() => setMenu(false)} />
@@ -82,7 +84,7 @@ export function Card({ t, frame, close }: { readonly t: Tile; /** The map it ope
               </>
             )}
             {lane ? `${lane} · ` : ''}
-            {t.rows.length} open
+            {t.sum.open} open
           </span>
           <dl>
             {c.stands.map(([word, num, color]) => (
@@ -108,7 +110,7 @@ export function Card({ t, frame, close }: { readonly t: Tile; /** The map it ope
             ))}
             <div>
               <dd>In no plan</dd>
-              <dd className="v">{c.free.length}</dd>
+              <dd className="v">{c.free}</dd>
             </div>
           </dl>
         </>
@@ -118,16 +120,16 @@ export function Card({ t, frame, close }: { readonly t: Tile; /** The map it ope
           <>
             <button type="button" onClick={() => go({ in: t.key })}>
               <b>Look inside</b>
-              <small>{t.rows.length === 1 ? 'Its one item takes the whole map' : `Its ${count(t.rows.length, 'item')} take the whole map`}</small>
+              <small>{t.sum.open === 1 ? 'Its one item takes the whole map' : `Its ${count(t.sum.open, 'item')} take the whole map`}</small>
             </button>
-            <a href={hrefOf(p, { tab: 'work', view: undefined, ...(loose ? { program: t.rows[0]?.lane, query: 'epic: none state: open' } : { query: `epic: ${t.key} state: open` }) })}>
+            <a href={hrefOf(p, { tab: 'work', view: undefined, ...(loose ? { program: t.lane, query: 'epic: none state: open' } : { query: `epic: ${t.key} state: open` }) })}>
               <b>See them as a list</b>
             </a>
           </>
         )}
-        {!t.item && c.free.length ? (
-          <button type="button" disabled={busy !== undefined} onClick={() => void plans.make(newPlanOf(p, v, n, from).title, newPlanOf(p, v, n, from).from, take.go)}>
-            <b>Make a plan from the {c.free.length === 1 ? 'one' : c.free.length} in no plan</b>
+        {!t.item && c.free ? (
+          <button type="button" disabled={wait} onClick={() => void plans.make(newPlanOf(p, v, n, from).title, newPlanOf(p, v, n, from).from, take.go)}>
+            <b>Make a plan from the {c.free === 1 ? 'one' : c.free} in no plan</b>
             {stay ? (
               <small>
                 The {stay} in {c.plans.length === 1 ? c.plans[0]![1] : 'other plans'} {stay === 1 ? 'stays' : 'stay'} there
@@ -135,11 +137,11 @@ export function Card({ t, frame, close }: { readonly t: Tile; /** The map it ope
             ) : null}
           </button>
         ) : null}
-        {c.free.length ? (
+        {c.free ? (
           <>
-            <button type="button" aria-expanded={menu} disabled={busy !== undefined} onClick={() => setMenu(!menu)}>
+            <button type="button" aria-expanded={menu} disabled={wait} onClick={() => setMenu(!menu)}>
               <b>
-                {t.item ? 'Add it to a plan' : `Add the ${c.free.length} to a plan`} <Icon name="chevron" size={11} />
+                {t.item ? 'Add it to a plan' : `Add the ${c.free} to a plan`} <Icon name="chevron" size={11} />
               </b>
             </button>
             {add}

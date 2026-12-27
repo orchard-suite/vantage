@@ -31,6 +31,7 @@ import { bulkBar } from './work-bulk.ts';
 import { foundBy, machinesIn } from './orchestrate-found.ts';
 import { plansNamed } from './orchestrate-plans.ts';
 import { OPEN } from './orchestrate-filter.ts';
+import { REST_FROM, restOf } from './orchestrate-rest.ts';
 import { REVIEW, type OrchestrateWork, type WorkEpic, type WorkRow } from './orchestrate-work-model.ts';
 
 /** Snags since the first day the map adds up: each item's own, and each epic's with everything under it. */
@@ -93,6 +94,8 @@ export interface WorkAsk {
   readonly query?: string;
   /** Each plan's day comes along: the map colors by it. */
   readonly days?: boolean;
+  /** What the page is narrowed to, and whether it draws the list: over much open work only its first rows come, and the rest as counts. Without it every row does. */
+  readonly first?: { readonly view?: string; readonly program?: string; readonly list: boolean };
 }
 
 /** The place a thing falls in, by id. */
@@ -244,8 +247,11 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   // The query may find closed work of a kind no open row has.
   const more = drawnKinds.filter((k) => !leafKinds.has(k.id));
   const [plans, late] = await Promise.all([plansNamed(ctx, p, [...new Set([...all, ...(found?.extra ?? [])].flatMap((r) => r.plan ?? []))], ask.days === true), more.length ? minutesOf(ctx, p, more) : {}]);
+  // Two reads of the same work have the same mark, so a page never asks again for rows it holds.
+  const stamp = (): string => `${items.length}.${items.reduce((t, i) => Math.max(t, +i.updated_at), 0)}`;
+  const opened = ask.first && all.length > REST_FROM ? restOf(all, { ...ask.first, query }, found?.keys ? new Set(found.keys) : undefined, dayOf(), stamp()) : { rows: all };
   return {
-    rows: all,
+    ...opened,
     epics,
     ...(Object.keys(under).length ? { under } : {}),
     kinds: Object.fromEntries(drawnKinds.map((k) => { const { states, labels, numeric, types } = bulkBar(k); return [k.address, { states, labels, numeric, ...(types ? { types } : {}) }]; })),

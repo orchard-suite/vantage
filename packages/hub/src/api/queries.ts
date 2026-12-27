@@ -21,6 +21,7 @@ import { scheduleOf } from '../tracking/schedule.ts';
 import { kindPlace, mapModeOf, mapPlaces } from '../tracking/scope-map.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { findItem } from '../tracking/access.ts';
+import { orchestrateRows } from '../web/orchestrate-page.ts';
 
 const CommandBody = z.object({ command: z.string().min(1).max(QUERY_MAX) }).strict();
 const SavedBody = z.object({ name: z.string().min(1).max(200).optional(), query: z.string().max(QUERY_MAX), space: z.string().trim().min(1).max(64).optional() }).strict();
@@ -43,6 +44,13 @@ export function queryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const query = c.req.query('query');
     if (!query) throw badRequest('a roadmap of a query names its query: /roadmap?query=workspace:shop parent:none');
     return c.json(await queryRoadmap(ctx, principal(c), query, { toward: c.req.query('toward'), title: c.req.query('title') }));
+  });
+
+  reg.add({ method: 'get', path: '/orchestrate/work', summary: "Every open row of an Orchestrate, as its Work and Map draw them. Over much open work the page itself opens on the first rows and counts the rest; this is the rest. space and mode (mine, ours, or everything) are Orchestrate's own. For a few items, ask GET /items?query=", tag: 'items', query: ['space', 'mode'], auth: 'user' });
+  app.get('/orchestrate/work', async (c) => {
+    const space = c.req.query('space')?.trim();
+    if (!space) throw badRequest('it names the space whose Orchestrate it is: /orchestrate/work?space=shop');
+    return c.json(await orchestrateRows(ctx, principal(c), space, mapModeOf(c.req.query('mode'))));
   });
 
   reg.add({ method: 'get', path: '/schedule', summary: "A roadmap's schedule (VAN-3166): each program's builders and the cards each runs next in the program's lineup, in agent time from now, with likely and late ends; what each shipped today and its release; the lines no builder carries; its limit and why; and every gate that waits on the reader, with its act. space and mode (mine, ours, or everything) read a space's Orchestrate; kind reads one kind's program; item reads the program of an item's kind with that item as an epic of its own, for its run sheet (VAN-3181)", tag: 'items', query: ['space', 'mode', 'kind', 'item'], auth: 'user' });

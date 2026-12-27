@@ -3839,7 +3839,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   filters picked from lists with counts, columns that sort, the lineup
   as one sort whose rows are dragged, and one bar at the foot for what is
   picked. A filter is stored as an item query and nobody types one
-  (`web/orchestrate-filter.ts`). Map draws the same rows: a program a box,
+  (`web/orchestrate-filter.ts`). Over 2,000 open things the page sends the
+  first 400 rows and counts the rest by tile, and the whole set comes in
+  one read, `GET /orchestrate/work`, at the first touch
+  (`web/orchestrate-rest.ts`). Map draws the same rows: a program a box,
   an epic a tile sized by its open items, work in no epic a tile of its
   own, colored by state, days since a part shipped, the share that waits,
   friction (the snags of the last 30 days the worker keeps per item each

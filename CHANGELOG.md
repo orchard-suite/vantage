@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [9.3.0](https://github.com/orchard-suite/vantage/compare/v9.2.1...v9.3.0) (2026-12-27)
+
+### Features
+
+* **vantage:** open orchestrate on programs first ([b45b2dc](https://github.com/orchard-suite/vantage/commit/b45b2dcbcd5a567425193054c0a2d76ee6f2bb38))
+
 ## [9.2.1](https://github.com/orchard-suite/vantage/compare/v9.2.0...v9.2.1) (2026-12-27)
 
 ### Bug Fixes

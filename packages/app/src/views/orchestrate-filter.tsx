@@ -76,7 +76,8 @@ function Picks() {
   const fields = FIELDS.filter((f) => (f !== 'link' || p.goals.length > 0) && (f !== 'scope' || p.lanes.filter((l) => l.program).length > 1));
   const [at, setAt] = useState<Field>(fields[0]!);
   const [find, setFind] = useState('');
-  const all = choicesOf(p, at, v.query, today);
+  // Each choice is counted over every row, so a list waits for them.
+  const all = p.work?.rest ? [] : choicesOf(p, at, v.query, today);
   const words = find.trim().toLowerCase();
   const shown = words ? all.filter((c) => c.text.toLowerCase().includes(words)) : all;
   return (
@@ -94,7 +95,7 @@ function Picks() {
         {shown.map((c) => (
           <Line key={c.value} text={c.text} n={c.n} on={c.on} tick onPick={() => set(toggled(v.query, at, c))} />
         ))}
-        {shown.length ? null : <p className="none">{all.length ? 'Nothing matches.' : `Nothing here has a ${FIELD_WORD[at].toLowerCase()}.`}</p>}
+        {shown.length ? null : p.work?.rest ? <p className="none">Reading the work…</p> : <p className="none">{all.length ? 'Nothing matches.' : `Nothing here has a ${FIELD_WORD[at].toLowerCase()}.`}</p>}
       </div>
     </Panes>
   );
@@ -131,7 +132,7 @@ export function Views({ close }: { readonly close?: () => void }) {
   };
   const known = p.saved.some((s) => s.query === v.query) || (v.query === OPEN && !v.view) || [...VIEWS, ...APART].some((x) => x.query === v.query);
   const machines = p.work?.machines;
-  const aside = p.work?.rows.filter((r) => r.state === 'aside').length;
+  const aside = p.work?.rest?.aside ?? p.work?.rows.filter((r) => r.state === 'aside').length;
   return (
     <>
       <h3>Views</h3>

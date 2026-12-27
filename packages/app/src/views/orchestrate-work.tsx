@@ -7,6 +7,7 @@
  */
 import { Fragment, useState, type DragEvent, type ReactNode } from 'react';
 import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
+import { FIRST_ROWS } from '../../../hub/src/web/orchestrate-rest.ts';
 import { send } from '../lib/api.ts';
 import { Icon } from '../kit/icon.tsx';
 import { and, asksOnly, COLUMN_WORD, COLUMNS, columnsOf, count, dayText, GROUP_BY_WORD, grouped, groupOf, GROUPS, lineOf, orderOf, plansOf, sizeWord, sorted, stateWord, typeWord, type Column, type Names } from './orchestrate-model.ts';
@@ -16,7 +17,7 @@ import { Dock } from './orchestrate-dock.tsx';
 import { picks, usePicks } from './orchestrate-visit.ts';
 
 /** Rows drawn before the reader asks for the rest. */
-const FIRST = 400;
+const FIRST = FIRST_ROWS;
 
 function cell(r: WorkRow, c: Column, n: Names, today: string): ReactNode {
   switch (c) {
@@ -76,7 +77,11 @@ export function WorkTab() {
   const order = orderOf(p.sort, asked);
   const by = groupOf(p.group);
   const list = v.view === 'you' && !p.sort ? [...v.rows].sort((a, b) => (a.rank ?? 1e6) - (b.rank ?? 1e6)) : sorted(v.rows, order, n);
-  const shown = all || by !== 'none' ? list : list.slice(0, FIRST);
+  // A page over much open work holds its first rows as it opens: they are the first only in the order they came in.
+  const part = p.work?.rest !== undefined && v.n > v.rows.length;
+  const early = part && (!!p.sort || by !== 'none');
+  const shown = early ? [] : all || by !== 'none' ? list : list.slice(0, FIRST);
+  const left = early ? 0 : v.n - shown.length;
   const keys = list.map((r) => r.key);
   const every = keys.length > 0 && keys.every((k) => on.has(k));
   const lineup = order.by === 'lineup' && !order.desc && by === 'none' && p.steer !== undefined;
@@ -126,7 +131,7 @@ export function WorkTab() {
       ))}
     </tr>
   );
-  const words = asked ? count(v.rows.length, 'request') : count(v.rows.length, 'item');
+  const words = count(v.n, asked ? 'request' : 'item');
   return (
     <>
       <aside className="side">
@@ -179,7 +184,7 @@ export function WorkTab() {
             <thead>
               <tr>
                 <th>
-                  <Tick on={every} label="Pick all" onPick={() => picks.toggle(keys)} />
+                  <Tick on={every && !part} label="Pick all" onPick={() => (part ? undefined : picks.toggle(keys))} />
                 </th>
                 {cols.map((c) => {
                   const is = order.by === c && !(v.view === 'you' && !p.sort);
@@ -210,10 +215,10 @@ export function WorkTab() {
               ))}
             </tbody>
           </table>
-          {!p.work || (!v.rows.length && !v.settled) ? <p className="oz-empty">Reading the work…</p> : v.rows.length || v.error ? null : <p className="oz-empty">Nothing here now.</p>}
-          {list.length > shown.length ? (
-            <button type="button" className="oz-more" onClick={() => setAll(true)}>
-              Show the other {(list.length - shown.length).toLocaleString('en-US')}
+          {!p.work || early || (!v.rows.length && !v.settled) ? <p className="oz-empty">Reading the work…</p> : v.rows.length || v.error ? null : <p className="oz-empty">Nothing here now.</p>}
+          {left > 0 ? (
+            <button type="button" className="oz-more" disabled={all} onClick={() => setAll(true)}>
+              {all ? 'Reading the other' : 'Show the other'} {left.toLocaleString('en-US')}
             </button>
           ) : null}
           {lineup ? (

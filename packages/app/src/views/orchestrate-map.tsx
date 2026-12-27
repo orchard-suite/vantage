@@ -13,7 +13,7 @@ import { Tick, useOz } from './orchestrate-kit.tsx';
 import { Filters } from './orchestrate-filter.tsx';
 import { Dock } from './orchestrate-dock.tsx';
 import { Card } from './orchestrate-card.tsx';
-import { itemsOf, onMap, programsOf, type Box, type Region, type Tile } from './orchestrate-tiles.ts';
+import { itemsOf, programsOf, sumsOf, type Box, type Region, type Tile } from './orchestrate-tiles.ts';
 import { picks, usePicks } from './orchestrate-visit.ts';
 
 const LENS_WORD: Readonly<Record<Lens, string>> = { state: 'State', sitting: 'Sitting', blocked: 'Blocked', friction: 'Friction', done: 'Done by' };
@@ -49,9 +49,8 @@ function TileBox({ t, box, on, picked, open }: { readonly t: Tile; readonly box:
   const letGo = (): void => clearTimeout(hold.current);
   const sub = box.w > 96;
   const lines = Math.floor((box.h - (sub ? 32 : 14)) / 16);
-  const share = (n: number): string => `${(100 * n) / t.rows.length}%`;
-  const building = t.rows.filter((r) => r.state === 'building').length;
-  const planned = t.rows.filter((r) => r.plan).length;
+  const share = (n: number): string => `${(100 * n) / t.sum.open}%`;
+  const planned = Object.values(t.sum.plans).reduce((a, b) => a + b, 0);
   return (
     <div
       role="button"
@@ -94,7 +93,7 @@ function TileBox({ t, box, on, picked, open }: { readonly t: Tile; readonly box:
       <Tick on={picked} label={`Pick ${t.title}`} onPick={() => picks.toggle([t.key])} />
       {t.item ? null : (
         <span className="bar" aria-hidden="true">
-          <i style={{ width: share(building), background: 'var(--group-building)' }} />
+          <i style={{ width: share(t.sum.building), background: 'var(--group-building)' }} />
           <i style={{ width: share(planned), background: 'var(--accent)' }} />
         </span>
       )}
@@ -178,7 +177,7 @@ export function MapTab() {
             <TileBox key={t.tile.key} t={t.tile} box={t.box} on={t.tile.key === p.at} picked={on.has(t.tile.key)} open={open} />
           ))}
           {at && w > PHONE ? <Card key={at.tile.key} t={at.tile} frame={frame} close={shut} /> : null}
-          {w && !tiles.length ? <p className="oz-empty">{p.work && v.settled ? 'No open work here.' : 'Reading the work…'}</p> : null}
+          {w && !tiles.length ? <p className="oz-empty">{p.work && v.settled && !(p.in && p.work.rest) ? 'No open work here.' : 'Reading the work…'}</p> : null}
         </div>
         {p.in ? null : <Teams />}
       </div>
@@ -194,11 +193,11 @@ function Teams() {
   if (!p.folds.length) return null;
   const up = new Map(p.folds.map((f) => [f.id, f.parent]));
   const n = new Map<string, { open: number; building: number }>();
-  for (const r of onMap(v)) {
-    for (let f = r.lane ? p.foldOf[r.lane] : undefined; f; f = up.get(f)) {
+  for (const { lane, sum } of sumsOf(p, v)) {
+    for (let f = lane ? p.foldOf[lane] : undefined; f; f = up.get(f)) {
       const t = n.get(f) ?? n.set(f, { open: 0, building: 0 }).get(f)!;
-      t.open++;
-      if (r.state === 'building') t.building++;
+      t.open += sum.open;
+      t.building += sum.building;
     }
   }
   return (

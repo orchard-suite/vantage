@@ -95,8 +95,30 @@ export interface WorkEpic {
   readonly snags?: number;
 }
 
+/** What some open work adds up to: all a tile of the map, and its card, count. */
+export interface WorkSum {
+  readonly open: number;
+  readonly you: number;
+  readonly building: number;
+  /** Started, and nobody is on it. */
+  readonly rest: number;
+  readonly waiting: number;
+  readonly snags: number;
+  /** How many of it each plan holds, by the plan's key. */
+  readonly plans: Readonly<Record<string, number>>;
+}
+
+/** One epic's open work in one place, or a place's work in no epic, counted. */
+export interface WorkTile {
+  readonly epic?: string;
+  readonly lane?: string;
+  readonly sum: WorkSum;
+}
+
 export interface OrchestrateWork {
   readonly rows: readonly WorkRow[];
+  /** Over a great deal of open work the page sends only its first rows (orchestrate-rest.ts): what they were narrowed by, how many rows that leaves in all, the map's tiles as counts, and the mark of the work they were read from. */
+  readonly rest?: { readonly stamp: string; readonly view?: string; readonly query: string; readonly program?: string; readonly n: number; readonly aside: number; readonly tiles: readonly WorkTile[] };
   readonly epics: readonly WorkEpic[];
   /** The epic of each thing waited on that is no row and no epic here: a part with open parts of its own, or one the filter hides. */
   readonly under?: Readonly<Record<string, string>>;
