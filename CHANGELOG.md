@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.0.1](https://github.com/orchard-suite/vantage/compare/v11.0.0...v11.0.1) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** the create box's menus open whole ([e6327cc](https://github.com/orchard-suite/vantage/commit/e6327cca6b8e5c9fd69d73213fdb3dad2e82c6c7))
+
 ## [11.0.0](https://github.com/orchard-suite/vantage/compare/v10.0.0...v11.0.0) (2026-12-27)
 
 ### ⚠ BREAKING CHANGES
