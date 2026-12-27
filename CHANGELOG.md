@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [8.39.2](https://github.com/orchard-suite/vantage/compare/v8.39.1...v8.39.2) (2026-12-27)
+
+### Bug Fixes
+
+* **vantage:** find a chat's item people by index ([9e4c68e](https://github.com/orchard-suite/vantage/commit/9e4c68e1193e2a80f778f34bf7db61c0dabdf402))
+
 ## [8.39.1](https://github.com/orchard-suite/vantage/compare/v8.39.0...v8.39.1) (2026-12-27)
 
 ### Bug Fixes
