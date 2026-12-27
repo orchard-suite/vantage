@@ -74,8 +74,10 @@ export interface QuestionShape {
   readonly late?: string;
   /** On a step: how the hub tells it is done by itself, so its person is never asked whether they did it. */
   readonly check?: StepCheck;
-  /** On a step no machine can see: why, so its person's word ends it. */
+  /** On a step no machine can see: why, so its person's press ends it. */
   readonly unseen?: string;
+  /** On a step no machine can see: what the side that asked runs itself after the press, and what that must show. The press is never the proof. */
+  readonly verify?: string;
   /** On a step no machine can see: what its person will change, so a report that one changed shows on its row and wakes the run that waits. */
   readonly watch?: readonly string[];
   /** Which of the three things it asks, on a question an agent asked (VAN-3186). */
@@ -90,6 +92,9 @@ export interface QuestionShape {
 
 /** The one choice a step offers: the person did it. */
 export const STEP_DONE = 'I did it';
+
+/** What the side that asked runs after a press on a step that never said: one from before every step had to. */
+export const VERIFY_ANYWAY = 'try what the step was for, and see that it works';
 
 /** The way out every step offers (VAN-3188 point 6): the person ends it with no act, the work goes on, and it counts against whoever wrote it. */
 export const STEP_NOT_NEEDED = 'Not needed';
@@ -129,7 +134,7 @@ export const stepCheckName = (questionId: string): string => `${STEP_CHECK}${que
 export const stepOfCheck = (name: string): string | undefined => (name.startsWith(STEP_CHECK) ? name.slice(STEP_CHECK.length) : undefined);
 
 /** The shape of a step a person does for the item (VAN-3188): a card on the work it blocks, ended by its one choice. */
-export const stepShape = (key: string, s: { readonly needs?: StepNeeds; readonly act?: GrantAct; readonly late?: string; readonly check?: StepCheck; readonly unseen?: string; readonly watch?: readonly string[]; readonly because?: string; readonly blocks?: number } = {}): QuestionShape => ({ header: 'A step for you', why: `${key} goes on when you have done this.`, choices: [{ label: STEP_DONE, line: 'It is done. What waits on it goes on.' }, { label: STEP_NOT_NEEDED, line: 'Ends it with nothing done. The work goes on, and it counts against whoever asked.' }], asks: 'yours', step: true, ...(s.needs ? { needs: s.needs } : {}), ...(s.act ? { act: s.act } : {}), ...(s.late ? { late: s.late } : {}), ...(s.check ? { check: s.check } : {}), ...(s.unseen ? { unseen: s.unseen } : {}), ...(s.watch?.length ? { watch: s.watch } : {}), ...(s.because ? { because: s.because } : {}), ...(s.blocks ? { blocks: s.blocks } : {}) });
+export const stepShape = (key: string, s: { readonly needs?: StepNeeds; readonly act?: GrantAct; readonly late?: string; readonly check?: StepCheck; readonly unseen?: string; readonly verify?: string; readonly watch?: readonly string[]; readonly because?: string; readonly blocks?: number } = {}): QuestionShape => ({ header: 'A step for you', why: `${key} goes on when you have done this.`, choices: [{ label: STEP_DONE, line: 'You did it. The agent checks that it worked, and goes on.' }, { label: STEP_NOT_NEEDED, line: 'Ends it with nothing done. The work goes on, and it counts against whoever asked.' }], asks: 'yours', step: true, ...(s.needs ? { needs: s.needs } : {}), ...(s.act ? { act: s.act } : {}), ...(s.late ? { late: s.late } : {}), ...(s.check ? { check: s.check } : {}), ...(s.unseen ? { unseen: s.unseen } : {}), ...(s.verify ? { verify: s.verify } : {}), ...(s.watch?.length ? { watch: s.watch } : {}), ...(s.because ? { because: s.because } : {}), ...(s.blocks ? { blocks: s.blocks } : {}) });
 
 /** A choice of a question the hub writes: it always says what picking it starts. */
 export type HubChoice = Choice & { readonly then: string };
@@ -151,7 +156,7 @@ export interface HubQuestion {
 }
 
 /** The shape's fields an event carries, with none it leaves out. */
-export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.start ? { start: d.start } : {}) });
+export const shapeIn = (d: QuestionShape): QuestionShape => ({ ...(d.header ? { header: d.header } : {}), ...(d.why ? { why: d.why } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true as const } : {}), ...(d.words ? { words: true as const } : {}), ...(d.step ? { step: true as const } : {}), ...(d.needs ? { needs: d.needs } : {}), ...(d.act ? { act: d.act } : {}), ...(d.late ? { late: d.late } : {}), ...(d.check ? { check: d.check } : {}), ...(d.unseen ? { unseen: d.unseen } : {}), ...(d.verify ? { verify: d.verify } : {}), ...(d.watch?.length ? { watch: d.watch } : {}), ...(d.because ? { because: d.because } : {}), ...(d.blocks ? { blocks: d.blocks } : {}), ...(d.fields?.length ? { fields: d.fields } : {}), ...(d.asks ? { asks: d.asks } : {}), ...(d.before ? { before: d.before } : {}), ...(d.silent ? { silent: d.silent } : {}), ...(d.start ? { start: d.start } : {}) });
 
 /** A question in one line, for a list: what it asks, its choices, and the asker's pick with its reason. */
 /** A question in a few words, for a line that points at its card: its first sentence, its choices, and the asker's pick. */

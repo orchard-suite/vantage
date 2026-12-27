@@ -132,8 +132,8 @@ describe('Explain on a card', () => {
     const { t, ada, agent, item, card, press, events, said, shown, write } = await world();
     const bob = await t.bearer('bob');
     const unseen = 'Only the cache host shows it.';
-    await fileStep(t.ctx, agent, 'ADA-1', { steps: [{ title: 'Add the cache key', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen }, { title: 'Open the cache port', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen }] }, 's1');
-    await fileStep(t.ctx, agent, 'ADA-1', { to: 'bob@example.com', steps: [{ title: 'Sign the cache order', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen }] }, 's2');
+    await fileStep(t.ctx, agent, 'ADA-1', { steps: [{ title: 'Add the cache key', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen, verify: 'Try what the step was for, and see it work.' }, { title: 'Open the cache port', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen, verify: 'Try what the step was for, and see it work.' }] }, 's1');
+    await fileStep(t.ctx, agent, 'ADA-1', { to: 'bob@example.com', steps: [{ title: 'Sign the cache order', needs: 'body', because: 'Only a person at the build host can do it.', body: 'At the build host, by hand.', blocks: 1, unseen, verify: 'Try what the step was for, and see it work.' }] }, 's2');
     const titles = async () => (await item()).questions.map((q) => q.text);
 
     // Nobody who asked is there, so Sprout reads them. It says why one is needed. Of the other it may only say it looks unneeded: the step stays open.

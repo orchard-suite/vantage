@@ -86,6 +86,10 @@ another. A step is only for what the reader alone can give: their body,
 their own sign-in or secret, or another human (ORC-2007). Name the act:
 it should have reached them as one press, an approval of the run that
 does it, or a question whose answer is the values.
+A step that asks the reader to check work fails too, whatever its button
+says: to test it, try it, compare two things, look whether it is right,
+or report what happened (VAN-3188). The agent runs the test. Quote the
+words that ask for the check.
 
 ## Judging a page
 

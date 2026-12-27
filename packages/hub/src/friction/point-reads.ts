@@ -62,6 +62,7 @@ export function cardWords(c: Pick<Card, 'key' | 'title' | 'data'>): string {
     ...(str(d['why']) ? [`Why: ${str(d['why'])}`] : []),
     ...(str(d['needs']) ? [`Why only the person: ${str(d['needs'])}`] : []),
     ...(str(d['unseen']) ? [`Why no machine can see it done: ${str(d['unseen'])}`] : []),
+    ...(str(d['verify']) ? [`What the agent runs after the press: ${str(d['verify'])}`] : []),
     ...(check ? [`How the hub tells it is done: ${check}`] : []),
   ];
   return lines.join('\n').slice(0, TEXT_MAX);
