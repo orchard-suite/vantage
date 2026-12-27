@@ -16,6 +16,7 @@ import { createSpaces } from '../../hub/src/web/create-model.ts';
 import { errorWords, signInUrl } from '../../hub/src/web/page-error-words.ts';
 import { pageKey, readPage, send, type Fetched } from './lib/api.ts';
 import { refreshFrame, useFrame, type FrameModel } from './lib/frame.ts';
+import { reloadPage } from './lib/page-reload.ts';
 import { settle, useHere } from './lib/router.ts';
 import { pageFailed, pageRefused, pageShown } from './lib/telemetry.ts';
 import { Rail, TabBar, atSprout, railOf, wearTheme } from './frame/rail.tsx';
@@ -131,7 +132,7 @@ function useLive(): void {
     const stop = hearPerson('items', () => {
       clearTimeout(t);
       t = setTimeout(() => {
-        void client.invalidateQueries({ queryKey: ['page'] });
+        void reloadPage(client);
         void refreshFrame(client);
       }, SETTLE_MS);
     });
@@ -213,12 +214,12 @@ export function App() {
       else if (verb === 'star' && what) {
         const on = !model?.actions?.find((x) => x.act === a)?.pressed;
         send(on ? 'PUT' : 'DELETE', `/api/v1/documents/${encodeURIComponent(what)}/star`)
-          .then(() => client.invalidateQueries({ queryKey: pageKey(href) }))
+          .then(() => reloadPage(client))
           .then(() => refreshFrame(client))
           .catch(() => undefined);
       }
     },
-    [model, client, href],
+    [model, client],
   );
 
   const toast = useToast();
@@ -235,7 +236,7 @@ export function App() {
       create: setCreate,
       say: toast.say,
       refresh: async () => {
-        await client.invalidateQueries({ queryKey: ['page'] });
+        await reloadPage(client);
         await refreshFrame(client);
       },
     }),
