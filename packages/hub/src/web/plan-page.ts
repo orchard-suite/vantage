@@ -14,6 +14,7 @@ import { findItem, reachOf, visibleWhere, type Found } from '../tracking/access.
 import { frontierOf, type WaitOn } from '../tracking/frontier.ts';
 import { membersOf, openMoves } from '../tracking/gate.ts';
 import { people } from '../tracking/item-turn.ts';
+import { starterNames } from '../tracking/started.ts';
 import { fitOf, hoursText, needsOf, type FitItem } from '../tracking/plan-fit.ts';
 import { minutesLeft } from '../tracking/plan-likely.ts';
 import { buildersLimit } from '../tracking/fuse.ts';
@@ -214,7 +215,7 @@ async function checkedOn(ctx: AppContext, planId: string, day: string | undefine
 async function starterOf(ctx: AppContext, p: Principal, planId: string): Promise<string | undefined> {
   const [r] = await ctx.dbRead.query<{ by: string }>(`select i.go ->> 'by' as by from items i where i.plan_id = $1 and i.go ->> 'plan' = $1 order by i.go ->> 'at' desc limit 1`, [planId]);
   if (!r) return undefined;
-  return r.by === p.userId ? 'you' : (await people(ctx, [r.by])).get(r.by);
+  return r.by === p.userId ? 'you' : (await starterNames(ctx, p.orgId)).get(r.by);
 }
 
 /** The plan page's model, for an item of a plan kind. */
