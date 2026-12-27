@@ -132,32 +132,58 @@ export async function planned(tx: Db, ctx: AppContext, p: Principal, def: KindDe
   return [`${joins ? 'in' : 'moved in'} ${named}, ${where} of ${peers.length + 1}`];
 }
 
-/** Where an item stands in its plan, as its card says it. */
+/** Where an item stands in its plan, as its card says it, and how many sprints it was carried out of. */
 export interface PlanPlace {
-  readonly key: string;
-  readonly title: string;
-  readonly state: string;
-  /** Its place in the plan's order, from 1, and how many items the plan holds. */
-  readonly place: number;
-  readonly of: number;
+  readonly plan?: {
+    readonly key: string;
+    readonly title: string;
+    readonly state: string;
+    /** Its place in the plan's order, from 1, and how many items the plan holds. */
+    readonly place: number;
+    readonly of: number;
+  };
+  /** How many plans that ended it was moved on from, unfinished (VAN-3211, Carried work). */
+  readonly carried?: number;
 }
 
-/** The plan an item is in and its place there, when the reader may see the plan. */
-export async function planPlace(ctx: AppContext, p: Principal, item: Pick<ItemState, 'key' | 'plan'>): Promise<PlanPlace | undefined> {
-  if (!item.plan) return undefined;
-  const row = await maybe<{ key: string; of: number; place: number }>(
-    ctx.dbRead,
-    `select pl.key, (select count(*)::int from items x where x.plan_id = pl.id) as of,
-            (select count(*)::int from items x where x.plan_id = pl.id and (x.plan_rank, x.key) <= ($2::text collate "C", $3::text)) as place
-       from items pl where pl.id = $1`,
-    [item.plan.id, item.plan.rank, item.key],
-  );
+/**
+ * A carry is a `planned` event the hub wrote that names the plan the item
+ * left: only a plan that ends by its cadence hands its work on, and a
+ * person's own move between plans is theirs, never a carry.
+ */
+export const CARRIES = `e.type = 'planned' and e.actor_kind = 'system' and e.data ? 'was' and not e.data ? 'moved'`;
+
+/** How many plans each item was carried out of, by id; an item never carried is left out. */
+export async function carriedCounts(db: Db, ids: readonly string[]): Promise<Map<string, number>> {
+  if (!ids.length) return new Map();
+  const rows = await db.query<{ id: string; n: number }>(`select e.item_id as id, count(*)::int as n from item_events e where e.item_id = any($1::text[]) and ${CARRIES} group by e.item_id`, [ids]);
+  return new Map(rows.map((r) => [r.id, r.n]));
+}
+
+/** A carry count as a person reads it. */
+export const carriedText = (n: number): string => (n === 1 ? 'carried once' : n === 2 ? 'carried twice' : `carried ${n} times`);
+
+/** The plan an item is in and its place there, when the reader may see the plan, and how many plans it was carried out of. */
+export async function planPlace(ctx: AppContext, p: Principal, item: Pick<ItemState, 'id' | 'key' | 'plan'>): Promise<PlanPlace | undefined> {
+  const [row, carried] = await Promise.all([
+    item.plan
+      ? maybe<{ key: string; of: number; place: number }>(
+          ctx.dbRead,
+          `select pl.key, (select count(*)::int from items x where x.plan_id = pl.id) as of,
+                  (select count(*)::int from items x where x.plan_id = pl.id and (x.plan_rank, x.key) <= ($2::text collate "C", $3::text)) as place
+             from items pl where pl.id = $1`,
+          [item.plan.id, item.plan.rank, item.key],
+        )
+      : undefined,
+    carriedCounts(ctx.dbRead, [item.id]).then((m) => m.get(item.id)),
+  ]);
   const found = row ? await findItem(ctx, p, row.key).catch(() => undefined) : undefined;
-  return row && found ? { key: row.key, title: found.item.title, state: found.item.state, place: row.place, of: row.of } : undefined;
+  const plan = row && found ? { key: row.key, title: found.item.title, state: found.item.state, place: row.place, of: row.of } : undefined;
+  return plan || carried ? { ...(plan ? { plan } : {}), ...(carried ? { carried } : {}) } : undefined;
 }
 
 /** A plan place as one line of an item's text. */
-export const planPlaceLine = (x: PlanPlace): string => `${x.place} of ${x.of} in ${x.key} (${x.title}), ${x.state}`;
+export const planPlaceLine = (x: NonNullable<PlanPlace['plan']>): string => `${x.place} of ${x.of} in ${x.key} (${x.title}), ${x.state}`;
 
 /** An open plan as a menu names it: drafts first, then the running one. */
 export interface PlanChoice {

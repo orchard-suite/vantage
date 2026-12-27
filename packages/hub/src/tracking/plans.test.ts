@@ -13,6 +13,7 @@ import { undoRun } from './undo.ts';
 import { move, put } from './write.ts';
 import { orderPass } from './order-check.ts';
 import { endPlans } from './plan-run.ts';
+import { carriedCounts } from './plans.ts';
 import { hubOrder, ranksFor, type Ranked } from './plan-graph.ts';
 import { planReview } from './plan-review.ts';
 import { planMeasures } from './plan-measures.ts';
@@ -303,6 +304,9 @@ describe('a plan', () => {
     const next = (await findItem(ctx, w.p, made[0]!)).item;
     expect([next.title, next.labels, next.owner]).toEqual(['Sprint 2', { start: '2026-03-16', end: '2026-03-29', cadence: 'every two weeks', goal: 'Prices come from one cache' }, { kind: 'user', id: w.p.userId }]);
     expect(await w.inPlan(next.key)).toEqual([w.two]);
+    // The work it handed on counts the carry, and the one that shipped none (VAN-3211, Carried work).
+    const ids = await Promise.all([w.two, w.one].map(async (k) => (await findItem(ctx, w.p, k)).item.id));
+    expect([...(await carriedCounts(ctx.db, ids)).values()]).toEqual([1]);
     // The closed plan's page says where its work went, read from the history of items now in another plan (VAN-3122).
     const page = await planPageOf(ctx, w.p, await findItem(ctx, w.p, w.plan), { slug: w.own.slug, name: 'Own' }, '2026-03-16');
     expect([page.state, page.rows.map((r) => r.key)]).toEqual(['closed', [w.one]]);

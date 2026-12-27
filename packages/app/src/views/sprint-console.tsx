@@ -70,7 +70,7 @@ export function SprintConsole({ m }: { readonly m: Plan }) {
           <Group key={g} g={g} count={of.length} empty={EMPTY[g]}>
             {of.map((r) => (
               <Fragment key={r.key}>
-                <ItemLine itemKey={r.key} title={r.title} url={r.url} size={r.tee} act={act(r)} note={r.note ? <span className={tone(r)}>{r.note}</span> : undefined} />
+                <ItemLine itemKey={r.key} title={r.title} url={r.url} size={r.tee} act={act(r)} note={r.note || r.carried ? <>{r.carried ? `${r.carried}${r.note ? ' · ' : ''}` : null}{r.note ? <span className={tone(r)}>{r.note}</span> : null}</> : undefined} />
                 {asked?.item === r.key ? <StartAsk a={asked} close={() => setAsked(null)} /> : null}
               </Fragment>
             ))}

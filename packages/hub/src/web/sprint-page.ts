@@ -19,6 +19,7 @@ import { planGroups, type PlanStand } from '../tracking/plan-measures.ts';
 import { likelyDay, questionsLikely, workdays, type Fit } from '../tracking/plan-fit.ts';
 import { planReview, type PlanReview, type ReviewWork } from '../tracking/plan-review.ts';
 import { nextDates, nextName } from '../tracking/plan-run.ts';
+import { carriedCounts, carriedText } from '../tracking/plans.ts';
 import { itemUrl } from './work-views.ts';
 import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS } from '../desk/queue.ts';
@@ -49,6 +50,10 @@ export interface SprintRow extends PlanRow {
   readonly act?: 'answer' | 'open' | 'start' | 'stop';
   /** Its builder is on its way, or its start waits or failed: its line says so, in the words every page uses. */
   readonly starting?: Starting;
+  /** How often a sprint that ended moved it on unfinished, in words, when it did (VAN-3211, Carried work). */
+  readonly carried?: string;
+  /** The same, as a count. */
+  readonly carries?: number;
 }
 
 export interface SprintHead {
@@ -77,7 +82,7 @@ export interface SprintReview extends Omit<PlanReview, 'work' | 'lastShipped'> {
   /** The reader closed it. */
   readonly byYou?: true;
   readonly lastShipped?: string;
-  readonly work: readonly { readonly key: string; readonly title: string; readonly url: string; readonly outcome: ReviewWork['outcome']; readonly added?: true; /** The day it shipped, for a sprint that never ran, whose work shipped outside it. */ readonly shipped?: string }[];
+  readonly work: readonly { readonly key: string; readonly title: string; readonly url: string; readonly outcome: ReviewWork['outcome']; readonly added?: true; /** How often it was carried, counting this sprint, in words, when twice or more. */ readonly carried?: string; /** The day it shipped, for a sprint that never ran, whose work shipped outside it. */ readonly shipped?: string }[];
 }
 
 export interface SprintFacts {
@@ -144,6 +149,11 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
     [p.orgId, keys],
   );
   const by = new Map(extra.map((x) => [x.key, x]));
+  const carries = await carriedCounts(ctx.dbRead, extra.map((x) => x.id));
+  const carriedOf = (key: string): Pick<SprintRow, 'carried' | 'carries'> => {
+    const n = carries.get(by.get(key)?.id ?? '');
+    return n ? { carried: carriedText(n), carries: n } : {};
+  };
   const begun = state === 'running' ? await startingOf(ctx, ctx.dbRead, p.orgId, extra.map((x) => x.id)) : new Map<string, ItemStart>();
   const starts = new Map(extra.flatMap((x) => (begun.has(x.id) ? [[x.key, begun.get(x.id)!] as const] : [])));
   const frees = new Map<string, string[]>();
@@ -153,7 +163,7 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
   const rows: SprintRow[] = [];
   for (const s of src) {
     const x = by.get(s.row.key);
-    const r: PlanRow & Pick<SprintRow, 'tee' | 'epic'> = { ...s.row, ...(s.size ? { tee: s.size } : {}), ...(x?.epic ? { epic: x.epic } : {}) };
+    const r: PlanRow & Pick<SprintRow, 'tee' | 'epic' | 'carried' | 'carries'> = { ...s.row, ...(s.size ? { tee: s.size } : {}), ...(x?.epic ? { epic: x.epic } : {}), ...carriedOf(s.row.key) };
     const own = (NOT_BUILDERS as readonly string[]).includes(s.root ?? '');
     const waits = (r.waits ?? []).map((w) => w.title ?? w.name);
     const freed = frees.get(r.key) ?? [];
@@ -211,6 +221,9 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
     const builders = src.filter((s) => s.class !== 'done' && s.class !== 'parked' && !(NOT_BUILDERS as readonly string[]).includes(s.root ?? '')).length;
     const q = await questionsLikely(ctx, p.orgId, builders);
     if (q !== undefined) forecast.push(q ? `likely to ask you ${q}${state === 'running' ? ' more' : ''} ${q === 1 ? 'question' : 'questions'}` : 'no questions likely');
+    // Work carried twice is named, so a plan that keeps slipping says so; no ask is raised.
+    const twice = rows.filter((r) => r.group !== 'shipped' && (r.carries ?? 0) >= 2).map((r) => r.title);
+    if (twice.length) forecast.push(`carried twice or more: ${twice.slice(0, 2).join(', ')}${twice.length > 2 ? ` and ${twice.length - 2} more` : ''}`);
   }
   const open = rows.filter((r) => r.group !== 'shipped');
   const pausable = open.filter((r) => r.act === 'start' || r.act === 'stop' || r.group === 'building');
@@ -243,6 +256,7 @@ async function reviewOf(ctx: AppContext, p: Principal, plan: ItemState, r: PlanR
     [r.work.map((w) => w.id)],
   );
   const by = new Map(items.map((i) => [i.id, i]));
+  const carries = await carriedCounts(ctx.dbRead, items.map((i) => i.id));
   const [closed] = await ctx.dbRead.query<{ at: string; hub: boolean; by: string | null }>(
     `select to_json(at) #>> '{}' as at, actor_kind = 'system' as hub, actor_id as by from item_events where item_id = $1 and type = 'moved' order by position desc limit 1`,
     [plan.id],
@@ -255,7 +269,7 @@ async function reviewOf(ctx: AppContext, p: Principal, plan: ItemState, r: PlanR
     ...(lastShipped ? { lastShipped: calendarDay(dayOf(lastShipped), today) } : {}),
     work: work.flatMap((w) => {
       const i = by.get(w.id);
-      return i ? [{ key: i.key, title: i.title, url: itemUrl(i.workspace, i.key), outcome: w.outcome, ...(w.added ? { added: true as const } : {}), ...(r.never && w.outcome === 'shipped' ? { shipped: calendarDay(dayOf(i.since), today) } : {}) }] : [];
+      return i ? [{ key: i.key, title: i.title, url: itemUrl(i.workspace, i.key), outcome: w.outcome, ...(w.added ? { added: true as const } : {}), ...(w.outcome === 'moved' && (carries.get(w.id) ?? 0) >= 2 ? { carried: carriedText(carries.get(w.id)!) } : {}), ...(r.never && w.outcome === 'shipped' ? { shipped: calendarDay(dayOf(i.since), today) } : {}) }] : [];
     }),
   };
 }
