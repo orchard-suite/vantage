@@ -118,6 +118,9 @@ export function readQuery(text: string): ParsedQuery | undefined {
   }
 }
 
+/** Whether a query asks for open work and says no more of where it stands: work set aside is then kept out of the way, until a filter or its own view asks for it. */
+export const leavesAside = (q: ParsedQuery | undefined): boolean => !!q && q.clauses.some((c) => c.field === 'state' && c.value === 'open' && !c.not) && !q.clauses.some((c) => c.field === 'start');
+
 /** The clause on a field, by the picker's own name for it: size is a label. */
 const isOn = (field: string) => (c: Clause): boolean => (field === 'size' ? c.field === 'label' && c.value.startsWith('size=') : c.field === field);
 

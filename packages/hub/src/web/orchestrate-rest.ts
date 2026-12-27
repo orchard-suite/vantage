@@ -7,7 +7,7 @@
  * every row and none of this. Pure, so the app draws a tile the same from
  * its counts as from its rows.
  */
-import { judged, OPEN, readQuery, viewNamed } from './orchestrate-filter.ts';
+import { judged, leavesAside, OPEN, readQuery, viewNamed } from './orchestrate-filter.ts';
 import type { OrchestrateWork, WorkRow, WorkSum, WorkTile } from './orchestrate-work-model.ts';
 
 /** Open items a page holds before it stops sending each one, and the rows of the list it sends then. */
@@ -32,12 +32,13 @@ export function rowsIn(rows: readonly WorkRow[], at: Narrow, keys: ReadonlySet<s
   const rule = viewNamed(at.view)?.only;
   const parsed = readQuery(at.query);
   const plain = at.query === OPEN;
+  const leaves = rule !== 'you' && leavesAside(parsed);
   return rows.filter((r) => {
     if (at.program && r.lane !== at.program) return false;
     if (rule === 'you' ? r.state !== 'you' : r.off) return false;
     if (rule === 'resting' && !resting(r)) return false;
-    // Work set aside is kept out of the way until a filter or its own view asks for it.
-    if (plain) return rule === 'you' || r.state !== 'aside';
+    if (leaves && r.state === 'aside') return false;
+    if (plain) return true;
     return keys ? keys.has(r.key) || (r.off === true && rule === 'you') : !parsed || judged(r, parsed, today) !== false;
   });
 }

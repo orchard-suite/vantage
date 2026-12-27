@@ -9,7 +9,7 @@ import { firstPlan, NOW, TABS, type OrchestratePage, type Tab } from '../../../h
 import { LENSES, type OrchestrateWork, type WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import { typeWord as wordOfType } from '../../../hub/src/tracking/kind-words.ts';
 import { resting, rowsIn } from '../../../hub/src/web/orchestrate-rest.ts';
-import { judged, narrowedBy, OPEN, picked, readQuery, ticked, viewNamed } from '../../../hub/src/web/orchestrate-filter.ts';
+import { judged, leavesAside, narrowedBy, OPEN, picked, readQuery, ticked, viewNamed } from '../../../hub/src/web/orchestrate-filter.ts';
 
 export const count = (n: number, w: string): string => `${n.toLocaleString('en-US')} ${w}${n === 1 ? '' : 's'}`;
 export const and = (l: readonly string[]): string => (l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
@@ -298,9 +298,11 @@ export function choicesOf(p: OrchestratePage, field: Field, query: string, today
   const n = namesOf(p);
   const on = new Set((field === 'start' ? [...ticked(query, 'start'), ...ticked(query, 'state')] : ticked(query, field)).map((x) => x.toLowerCase()));
   const rest = readQuery(picked(query, field, []));
+  const leaves = leavesAside(rest);
   const keys = w.filter.query === query && w.filter.keys ? new Set(w.filter.keys) : undefined;
   const all = [...w.rows.filter((r) => !r.off), ...(w.filter.query === query ? (w.filter.extra ?? []) : [])].filter((r) => {
     if (p.program && r.lane !== p.program) return false;
+    if (leaves && r.state === 'aside' && !r.closed) return false;
     const is = rest ? judged(r, rest, today) : true;
     return is ?? (!keys || keys.has(r.key));
   });
@@ -343,7 +345,7 @@ export function choicesOf(p: OrchestratePage, field: Field, query: string, today
       for (const r of all) put(r.ready, START_WORD[r.ready ?? ''] ?? '');
       const words = ['ready', 'moving', 'blocked', 'incoming', 'aside', 'done'];
       const held = list(words).filter((c) => c.value !== 'open' && c.value !== 'done');
-      return [{ value: 'open', text: 'Open', n: all.filter((r) => !r.closed).length, on: on.has('open') }, ...held, { value: 'done', text: 'Done', on: on.has('done') }];
+      return [{ value: 'open', text: 'Open', n: all.filter((r) => !r.closed && r.state !== 'aside').length, on: on.has('open') }, ...held, { value: 'done', text: 'Done', on: on.has('done') }];
     }
     case 'tag':
       for (const r of all) for (const t of r.tags ?? []) put(t, t);
