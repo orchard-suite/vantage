@@ -3,8 +3,9 @@
  * changes they name by id, in one act. A person does; an agent never
  * does. Each accepted change lands as the ordinary event a put, a link, or
  * a move would make, naming the proposal, and the proposal moves to its
- * accepted state, in one transaction. A proposal whose items moved since
- * it was made is stale and is refused whole. A change of a space's setup
+ * accepted state, in one transaction. A stale proposal is accepted as it
+ * reads now, and a change that can no longer be made is left out
+ * (VAN-3177). A change of a space's setup
  * (VAN-3179) lands first, as the accepting lead's own save.
  */
 import { mint } from './codes.ts';
@@ -29,7 +30,7 @@ import { bodyOf } from './read.ts';
 import { groundOf } from './ground.ts';
 import { stateById, type Named } from './store.ts';
 import type { EventData, ItemState, LabelValue } from './state.ts';
-import { againstOf, changedIds, parseProposal, resolveProposal, staleKeys, type Resolved } from './proposal.ts';
+import { againstOf, changedIds, parseProposal, readChanges, staleKeys, type Resolved } from './proposal.ts';
 import { requireWrites, reshapeEvents } from './reshape.ts';
 import { applySetup, isSetup } from './setup-change.ts';
 import { against, commit, placedEvents, saveBody, type Pending, type WriteAnswer } from './write.ts';
@@ -158,12 +159,15 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
   const def = f.kind.definition;
   const to = input.to || acceptState(def, f.item);
   const block = parseProposal(await bodyOf(ctx, f.item));
-  const ids = input.accept === undefined || input.accept === true ? block.changes.map((c) => c.id) : [...new Set(input.accept)];
+  // The whole proposal is judged against the plan now, though only some of it is accepted. A change that can no longer be made is left out.
+  const { resolved: all, gone } = await readChanges(ctx, p, block);
+  const everything = input.accept === undefined || input.accept === true;
+  const ids = everything ? all.map((r) => r.change.id) : [...new Set(input.accept as readonly string[])];
   const unknown = ids.filter((id) => !block.changes.some((c) => c.id === id));
   if (unknown.length) throw badRequest(`${f.item.key} has no change ${unknown.join(', ')}; its changes: ${block.changes.map((c) => c.id).join(', ')}`);
+  const over = gone.filter((g) => everything ? !all.length : ids.includes(g.id));
+  if (over.length) throw new HttpError(409, `${f.item.key} was not accepted: ${over.map((g) => `change ${g.id}: ${g.why}`).join('; ')}`);
   if (!ids.length) throw badRequest('accept names at least one change; to accept none, decline it with a note');
-  // The whole proposal is judged against the plan now, though only some of it is accepted.
-  const all = await resolveProposal(ctx, p, block);
   const resolved = all.filter((r) => ids.includes(r.change.id));
   // The person who accepts writes every item a change touches, as the put, link, or move it makes would need.
   const writes = new Set((await accessibleWorkspaces(ctx.db, p)).filter((w) => w.role === 'author').map((w) => w.id));
@@ -229,7 +233,7 @@ export async function acceptProposal(ctx: AppContext, p: Principal, f: Found, in
       if (!labels.has(id)) labels.set(id, { ...states.get(id)!.labels });
       events.push(...(await eventsOf(tx, r, states.get(id)!, labels.get(id)!, members.get(r.target!.kind.definition.name)!, s.id)));
     }
-    const words = `accepted ${ids.length} of ${block.changes.length} change${block.changes.length === 1 ? '' : 's'} (${ids.join(', ')})${stale.length ? ` as it reads now, after ${stale.join(', ')} moved` : ''}`;
+    const words = `accepted ${ids.length} of ${block.changes.length} change${block.changes.length === 1 ? '' : 's'} (${ids.join(', ')})${stale.length ? ` as it reads now, after ${stale.join(', ')} moved` : ''}${everything && gone.length ? `; left out ${gone.map((g) => `${g.id} (${g.why})`).join(', ')}` : ''}`;
     // The owner's acceptance is a person's approval (VAN-3079).
     events.push({ id: s.id, data: { type: 'moved', from: s.state, to, class: classOf(def, to)!, note: input.note?.trim() || words, accepted: ids, ...(classOf(def, to) === 'done' ? { grade: 'approved' as const } : {}) } });
     return { events, line: `${s.key} ${words}; each landed as its own event naming ${s.key}${made.length ? `, and made ${made.join(', ')}` : ''}${landed.length ? `; ${landed.join('; ')}` : ''}`, key: s.key, named: (x) => namedBy(def, x, members.get(def.name)!) };

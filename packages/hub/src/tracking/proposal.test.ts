@@ -130,6 +130,30 @@ describe('proposals', () => {
     expect(p.state).toBe('withdrawn');
   });
 
+  test('a change whose work closed is left out, the rest is still accepted, and a proposal with nothing left withdraws itself (VAN-3177)', async () => {
+    const { t, ada, bot } = await seeded();
+    const split = '{ id: c1, do: split, item: ADA-4, into: [{ title: Retire the sales report }, { title: Retire the stock report }] }';
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Split the reports', body: proposal(`  - ${split}\n  - { id: c2, do: horizon, item: ADA-4, to: now }`) }, 'p1');
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Split the reports, warm the cache', body: proposal(`  - ${split}\n  - { id: c2, do: create, kind: PLAN, title: Warm the cache }`) }, 'p2');
+    // A change its owner may not see is never read as over.
+    await t.bearer('bob');
+    await put(t.ctx, bot, { kind: 'PROP', title: 'Split them for Bob', owner: 'bob@example.com', body: proposal(`  - ${split}`) }, 'p3');
+    await settleMoved(t.ctx);
+    expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.state).toBe('open');
+    await move(t.ctx, ada.principal, 'ADA-4', { to: 'dropped', note: 'Nobody reads them.' }, 'd1');
+    // Both its changes are over: the pass that follows the feed closes it, and says why.
+    expect((await settleMoved(t.ctx))?.['spent-proposals']).toEqual({ acted: 1, told: 0 });
+    expect((await findItem(t.ctx, ada.principal, 'ADA-7')).item.state).toBe('open');
+    expect((await findItem(t.ctx, ada.principal, 'ADA-5')).item.state).toBe('withdrawn');
+    expect((await history(t.ctx, await findItem(t.ctx, ada.principal, 'ADA-5'))).lines.join('\n')).toContain('nothing in it is left to accept (VAN-3177): c1, ADA-4 is dropped, which is closed');
+    // One change still fits: it waits for its owner, who accepts what is left in one press.
+    expect((await findItem(t.ctx, ada.principal, 'ADA-6')).item.state).toBe('open');
+    expect((await itemPart(t.ctx, ada.principal, 'ADA-6', 'diff'))!).toContain('c1  left out, it can no longer be made: ADA-4 is dropped');
+    expect((await refusal(runAction(t.ctx, ada.principal, { item: 'ADA-6', accept: ['c1'] }))).message).toContain('change c1: ADA-4 is dropped');
+    expect((await runAction(t.ctx, ada.principal, { item: 'ADA-6', accept: true })).line).toContain('accepted 1 of 2 changes (c2)');
+    expect((await settleAsks(t.ctx))['spent-proposals']).toBeUndefined();
+  });
+
   test('an agent\'s proposal to file or size work waits on nobody: the hub applies it and keeps a value set since, and one with a move into now waits on its owner (VAN-3186)', async () => {
     const { t, ada, bot } = await seeded();
     await put(t.ctx, ada.principal, { kind: 'SHOPW', title: 'Warm the cache' }, 'w1');

@@ -7641,10 +7641,15 @@ so an outline that finds no list is no reason to look elsewhere.
   fresh. A stale proposal is not refused: its diff reads against the plan
   now, and its owner accepts it as it reads, in one press ("Approve as it
   reads now"), or declines it.
-- When every change it makes is already so (a person made them by hand),
-  the hub withdraws it in the same write, with a note that says so, and
-  it leaves the Inbox. A create, an order, or a reshape is never already
-  so, so such a proposal waits for its owner.
+- Each change is read by itself. One that can no longer be made (its item
+  shipped, was dropped, or was discarded) is left out, with why, and the
+  owner accepts the rest. Closed work takes no `horizon`, `order`,
+  `plan`, new `waits-on`, or reshape.
+- When nothing in it is left to accept, the hub withdraws it, with a note
+  that says why, and it leaves the Inbox: in the same write when every
+  change is already so (a person made them by hand), and within a minute
+  when the last change that fit can no longer be made. A create is
+  never already so, so a proposal with one waits for its owner.
 - `vantage_read PROP-3#diff` is the diff: each change beside the value
   it replaces (`c2  PLAN-1 end: 2026-12-10 → 2026-12-20`), then each
   milestone the changes reach whose risk they change, before and after

@@ -25,8 +25,8 @@ import { askedOf, cardOf, questionFor, stepsFor, type AskCard, type QuestionCard
 import { foundSteps, stepLooks } from '../tracking/step-checks.ts';
 import { asksNote, membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
 import { isTriageMove, movesOnFirst } from '../tracking/triage-states.ts';
-import { parseProposal, resolveProposal, staleKeys, againstOf } from '../tracking/proposal.ts';
-import { changeCard, type ChangeCard } from '../tracking/proposal-card.ts';
+import { proposalView } from '../tracking/proposal.ts';
+import type { ChangeCard } from '../tracking/proposal-card.ts';
 
 export type { ChangeCard };
 import { agentLabels } from '../auth/agents.ts';
@@ -118,7 +118,7 @@ type BareStage =
   | { readonly form: 'conflict'; readonly row: DeskRow; readonly view: ConflictView; readonly acts: readonly Act[] }
   | { readonly form: 'batch'; readonly row: DeskRow; readonly batch: string; readonly rows: readonly BatchRow[]; readonly acts: readonly Act[] }
   | ({ readonly form: 'question'; readonly row: DeskRow; readonly card: AskCard; readonly by: Asker; readonly at: string; readonly item: ItemFacts; readonly note: LastNote | null; readonly acts: readonly Act[] } & Ends)
-  | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; readonly stale: readonly string[]; readonly item: ItemFacts; readonly acts: readonly Act[] } & Ends)
+  | ({ readonly form: 'proposal'; readonly row: DeskRow; readonly reason: string; readonly evidence: readonly string[]; readonly cards: readonly ChangeCard[]; /** Why each change that can no longer be made is left out. */ readonly gone: readonly string[]; readonly stale: readonly string[]; readonly item: ItemFacts; readonly acts: readonly Act[] } & Ends)
   | { readonly form: 'insight'; readonly row: DeskRow; readonly lead: string; readonly seen: readonly string[]; readonly about: ItemFacts | null; readonly acts: readonly Act[] }
   | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemFacts; readonly moves: readonly string[]; readonly acts: readonly Act[]; /** The item it may repeat, read side by side, for work nobody started. */ readonly repeat: Repeat | null; /** It sits in its kind's first state, not started: new work its reader takes on or turns down. */ readonly opening: boolean } & Ends)
   | { readonly form: 'approval'; readonly row: DeskRow; readonly approval: Approval; readonly acts: readonly Act[]; readonly elsewhere: boolean }
@@ -304,20 +304,11 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     return { form: 'question', row, card, by: q.by, at: q.at, item, note: await x.note(f), acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, q.by)) };
   }
   if (row.form === 'proposal') {
-    let cards: ChangeCard[] = [];
-    let reason = '';
-    let evidence: readonly string[] = [];
-    let stale: string[] = [];
-    try {
-      const block = parseProposal(await bodyOf(ctx, f.item));
-      const resolved = await resolveProposal(ctx, p, block);
-      cards = resolved.map(changeCard);
-      reason = block.reason;
-      evidence = block.evidence;
-      stale = f.item.class === 'not-started' ? await staleKeys(ctx.dbRead, await againstOf(ctx.dbRead, f.item.id), resolved) : [];
-    } catch {
-      reason = 'This roadmap change no longer fits the roadmap.';
-    }
+    const v = await proposalView(ctx, p, f.item, await bodyOf(ctx, f.item), []);
+    const { cards, stale } = v;
+    const gone = v.gone.map((g) => g.why);
+    // With nothing left to approve, the worker's pass withdraws it (proposal-spent.ts); the card says so until it does.
+    const reason = cards.length ? v.reason : 'Nothing in this roadmap change is left to approve.';
     const decline = moves.find((m) => classOf(f.kind.definition, m.to) === 'parked');
     const acts: Act[] = [
       // A stale one is approved as it reads now (VAN-3177): each card shows its change against the plan now.
@@ -325,7 +316,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
       ...(decline ? [{ label: 'Send back with a note', key: 'd' as const, icon: 'left' as const, method: 'POST' as const, api: move, body: { to: decline.to }, note: 'note', needsNote: true }] : []),
       { label: 'Ask', icon: 'chat' as const, method: 'POST' as const, api: move, body: {}, note: 'ask', needsNote: true, result: 'moves nothing' },
     ];
-    return { form: 'proposal', row, reason, evidence, cards, stale, item, acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, row.who)) };
+    return { form: 'proposal', row, reason, evidence: v.evidence, cards, gone, stale, item, acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, row.who)) };
   }
   if (row.form === 'task') {
     // A step is finished in one act (VAN-3139): Done, with a note if the reader likes one. Nobody waits on an answer.

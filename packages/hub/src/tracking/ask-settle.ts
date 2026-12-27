@@ -6,6 +6,8 @@
  * - a rule that settles by a write makes it as the hub: started work goes
  *   to its owner's agents, and an agent's proposal to file, size, or place
  *   work is applied and closed;
+ * - an open proposal with nothing left to accept is withdrawn, whoever
+ *   filed it (proposal-spent.ts);
  * - the person it waited on is told once, by an `unasked` event on the
  *   item: why it left their Inbox and how they go back. A card the rule
  *   took off with no write is told only when it stood before the rule's
@@ -38,7 +40,8 @@ import { LINK_RELS } from './link-shape.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { itemTurn } from './item-turn.ts';
 import { classOf, kindById, rootOf, stateOf, type KindDef } from './kinds.ts';
-import { parseProposal, resolveProposal, type Resolved } from './proposal.ts';
+import { parseProposal, readChanges, type Resolved } from './proposal.ts';
+import { closeSpent } from './proposal-spent.ts';
 import { eventsOf } from './proposal-accept.ts';
 import { bodyOf } from './read.ts';
 import type { ItemState, LabelValue } from './state.ts';
@@ -85,16 +88,9 @@ async function planOf(ctx: AppContext, s: ItemState): Promise<Plan | undefined> 
   if (!p) return undefined;
   const body = await bodyOf(ctx, s);
   if (!proposalDoes(body)) return undefined;
-  const block = parseProposal(body);
-  const left: string[] = [];
-  const resolved: Resolved[] = [];
-  for (const c of block.changes) {
-    // A change that no longer reads against the plan (its item closed or gone) is left out, and the rest go on.
-    const r = await resolveProposal(ctx, p, { ...block, changes: [c] }).catch(() => undefined);
-    if (r?.[0]?.target) resolved.push(r[0]);
-    else left.push(`${c.id}, which no longer reads against the plan`);
-  }
-  return { resolved, left };
+  // A change that no longer reads against the plan (its item closed or gone) is left out, and the rest go on.
+  const { resolved, gone } = await readChanges(ctx, p, parseProposal(body));
+  return { resolved: resolved.filter((r) => r.target), left: [...gone.map((g) => g.id), ...resolved.filter((r) => !r.target).map((r) => r.change.id)].map((id) => `${id}, which no longer reads against the plan`) };
 }
 
 /** Applies a proposal's plan as the hub, change by change, and closes it. */
@@ -182,9 +178,12 @@ export async function settleAsks(ctx: AppContext): Promise<Settled> {
 /** The bookmark of the worker's pass: the feed position it has read to, and the version of the rules it settled by. */
 export const ASKS_MARK = 'asks';
 
+/** The pass's step that closes a proposal with nothing left to accept (VAN-3177). */
+const SPENT = 'spent-proposals';
+
 /** The rules as this release holds them: what each refuses and how it settles, as a number that moves when any of it does. */
 export const RULES_VERSION = createHash('sha256')
-  .update(JSON.stringify(ASK_RULES.map((r) => [r.id, r.since, r.settle ?? null, String(r.refuses), String(r.instead)])))
+  .update(JSON.stringify([...ASK_RULES.map((r) => [r.id, r.since, r.settle ?? null, String(r.refuses), String(r.instead)]), SPENT]))
   .digest()
   .readUInt32BE(0) >>> 1;
 
@@ -230,6 +229,8 @@ async function settleOpen(ctx: AppContext, ids: readonly string[] | undefined): 
   if (ids && !ids.length) return out;
   const back = await takeBackGoals(ctx, ids);
   if (back) out['goals-taken-back'] = { acted: back, told: 0 };
+  const spent = await closeSpent(ctx, ids);
+  if (spent) out[SPENT] = { acted: spent, told: 0 };
   const rows = await ctx.db.query<{ id: string }>(
     `select id from items where class in ('not-started', 'in-progress') and (claim_until is null or claim_until < now())${ids ? ' and id = any($1::text[])' : ''} order by org_id, id`,
     ids ? [ids] : [],
