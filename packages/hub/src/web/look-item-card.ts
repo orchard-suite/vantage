@@ -124,20 +124,19 @@ export const ITEM_CARD_CSS = `
 .oi-checks>li>span{min-width:0;overflow-wrap:anywhere}
 .oi-checks small{display:block;color:var(--muted);font-size:13px}
 .oi-checks small>.oi-link{margin-left:10px}
-.oi-parts{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:20px 18px minmax(0,1fr) auto auto auto auto;column-gap:10px}
+.oi-parts{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:18px minmax(0,1fr) auto auto auto auto;column-gap:10px}
 .oi-parts>li{display:grid;grid-column:1 / -1;grid-template-columns:subgrid;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.45}
-.oi-pn{grid-column:1;color:var(--faint);font:12.5px var(--mono)}
-.oi-parts>li>.ring{grid-column:2}
-.oi-pt{grid-column:3;min-width:0;color:var(--ink);overflow-wrap:anywhere}
+.oi-parts>li>.ring{grid-column:1}
+.oi-pt{grid-column:2;min-width:0;color:var(--ink);overflow-wrap:anywhere}
 .oi-key{margin-right:8px;color:var(--muted);font:12.5px var(--mono);text-decoration:none;white-space:nowrap}
 a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .oi-away{margin-left:8px;color:var(--muted);font-size:13px}
 .oi-m{color:var(--muted);font-size:13px;white-space:nowrap}
-.oi-parts .oi-m{grid-column:4}
+.oi-parts .oi-m{grid-column:3}
 .oi-parts .oi-m.live{color:var(--path-blue)}
-.oi-parts .oi-m.who{grid-column:5}
-.oi-parts .oi-m.when,.oi-parts .oi-go{grid-column:6;justify-self:end}
-.oi-pm{grid-column:7}
+.oi-parts .oi-m.who{grid-column:4}
+.oi-parts .oi-m.when{grid-column:5;justify-self:end}
+.oi-parts .oi-pm{grid-column:6}
 .oi-add{display:block;padding:10px 0 0;border:0;background:none;color:var(--muted);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
 .oi-add:hover{color:var(--ink)}
 .oi-quiet{margin:8px 0 0;color:var(--muted);font-size:13px}
@@ -188,10 +187,9 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .oi-side>form{margin-top:8px}
 @container main (max-width:952px){
 .oi-cols{grid-template-columns:minmax(0,1fr)}
-.oi-parts{grid-template-columns:20px 18px minmax(0,1fr) auto auto auto}
+.oi-parts{grid-template-columns:18px minmax(0,1fr) auto auto}
 .oi-parts .oi-m.who,.oi-parts .oi-m.when{display:none}
-.oi-parts .oi-go{grid-column:5}
-.oi-pm{grid-column:6}
+.oi-parts .oi-pm{grid-column:4}
 }
 @container main (max-width:640px){
 /* The line under the title wraps like a sentence; each link's tap area reaches past its words. */
@@ -220,13 +218,6 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .oi-head>*{flex:none}
 .oi-head>.oi-bar{flex:1 1 40px;max-width:120px}
 .oi-head>.oi-n{flex:0 1 auto;min-width:0}
-.oi-parts{grid-template-columns:18px minmax(0,1fr) auto auto}
-.oi-pn{display:none}
-.oi-parts>li>.ring{grid-column:1}
-.oi-pt{grid-column:2}
-.oi-parts .oi-m{grid-column:3}
-.oi-pm{grid-column:4}
-.oi-parts .oi-go{grid-column:2 / -1;grid-row:2;justify-self:start}
 .nw-note,.oi-n,.oi-m,.fo-n,.fo-r,.oi-quiet,.oi-add,.oi-link{font-size:13px}
 }
 @container main (min-width:641px){.nw-menu .on-phone{display:none}}

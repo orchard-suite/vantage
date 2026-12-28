@@ -38,6 +38,8 @@ export interface StartStep {
   readonly dot: StepDot;
   /** The item it is, by key, when it is one the reader may see. */
   readonly key?: string;
+  /** The item a person's step is on, by key, when the reader may see it. */
+  readonly about?: string;
   /** Where it stands, in a line under it. */
   readonly says?: string;
   /** The reader may start it from here: a builder takes it, and nothing is in its way. */
@@ -151,6 +153,7 @@ async function moverOf(ctx: AppContext, p: Principal, it: PathItem | undefined):
 
 async function stepOf(ctx: AppContext, p: Principal, s: Exclude<PersonStep, { kind: 'handout' }>, items: ReadonlyMap<string, PathItem>, link: (id: string) => string, f: Found): Promise<StartStep> {
   const at = (id: string): PathItem | undefined => (items.get(id)?.visible ? items.get(id) : undefined);
+  const about = 'id' in s && at(s.id) ? { about: at(s.id)!.key } : {};
   switch (s.kind) {
     case 'record': {
       const own = s.for === f.item.id;
@@ -160,21 +163,21 @@ async function stepOf(ctx: AppContext, p: Principal, s: Exclude<PersonStep, { ki
     }
     case 'question': {
       // The item's own question leads its card already (VAN-3147).
-      if (s.id === f.item.id) return { id: `q:${s.id}`, html: 'Answer its question, on this card.', dot: 'ask', wait: true };
+      if (s.id === f.item.id) return { id: `q:${s.id}`, ...about, html: 'Answer its question, on this card.', dot: 'ask', wait: true };
       const it = at(s.id);
       const mine = it ? await questionCard(ctx, p, it) : undefined;
-      return { id: `q:${s.id}`, html: mine ? `Answer the question on ${link(s.id)}` : `${link(s.id)} waits on an answer to its question`, dot: mine ? 'ask' : 'wait', ...(it ? { open: { href: itemUrl(it.workspace, it.key), label: mine ? `Answer on ${it.key}` : `Open ${it.key}` } } : { wait: true as const }), ...(mine ? { card: mine, ...YOURS } : {}) };
+      return { id: `q:${s.id}`, ...about, html: mine ? `Answer the question on ${link(s.id)}` : `${link(s.id)} waits on an answer to its question`, dot: mine ? 'ask' : 'wait', ...(it ? { open: { href: itemUrl(it.workspace, it.key), label: mine ? `Answer on ${it.key}` : `Open ${it.key}` } } : { wait: true as const }), ...(mine ? { card: mine, ...YOURS } : {}) };
     }
     case 'gate': {
       const it = at(s.id);
       // Who approves is the one fold's answer (ORC-4026): a person's press, or agents nobody has started.
       const { person, mine } = await moverOf(ctx, p, it);
-      return { id: `g:${s.id}`, html: person ? `Approve ${link(s.id)}` : link(s.id), dot: mine ? 'ask' : 'wait', says: mine ? 'It waits on your approval.' : person ? "It waits on a person's approval." : 'It is not approved yet.', ...(it ? { open: { href: itemUrl(it.workspace, it.key), label: person ? 'Open it to approve' : `Open ${it.key}` } } : { wait: true as const }), ...(mine ? YOURS : {}) };
+      return { id: `g:${s.id}`, ...about, html: person ? `Approve ${link(s.id)}` : link(s.id), dot: mine ? 'ask' : 'wait', says: mine ? 'It waits on your approval.' : person ? "It waits on a person's approval." : 'It is not approved yet.', ...(it ? { open: { href: itemUrl(it.workspace, it.key), label: person ? 'Open it to approve' : `Open ${it.key}` } } : { wait: true as const }), ...(mine ? YOURS : {}) };
     }
     case 'held':
-      return { id: `h:${s.id}`, html: `${escapeHtml(s.by)} is on ${link(s.id)}`, dot: 'wait', says: 'It moves when they let it go.', wait: true };
+      return { id: `h:${s.id}`, ...about, html: `${escapeHtml(s.by)} is on ${link(s.id)}`, dot: 'wait', says: 'It moves when they let it go.', wait: true };
     case 'day':
-      return { id: `d:${s.id}`, html: `${link(s.id)} starts on ${escapeHtml(s.day)}`, dot: 'plain', says: 'Nothing to do but wait.', wait: true };
+      return { id: `d:${s.id}`, ...about, html: `${link(s.id)} starts on ${escapeHtml(s.day)}`, dot: 'plain', says: 'Nothing to do but wait.', wait: true };
   }
 }
 
