@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../style/deck.css"><style>
+.ep{background:var(--van-solid);color:#fff;border-radius:16px;padding:18px 28px;display:flex;align-items:baseline;gap:18px}
+.ep b{font-family:"Bricolage";font-size:36px}
+.lvl{font-family:"Mono";font-size:17px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.st{background:#fff;border:2px solid var(--van-line);border-radius:14px;padding:18px 22px;margin-top:18px}
+.st .t{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.st b{font-size:27px;font-weight:600;display:block}
+.dn{text-align:center;font-family:"Mono";font-size:19px;font-weight:600;color:var(--navy);padding:8px 0 6px;line-height:1.2}
+.dn span{display:block;font-size:30px;line-height:1}
+.dm{border-radius:14px;padding:16px 22px 18px}
+.dm .h{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}
+.dm .h b{font-family:"Bricolage";font-size:32px}
+.ft{background:#fff;border:1px solid var(--orr-line);border-radius:10px;padding:9px 14px;font-size:24px;font-weight:500}
+.read{margin-top:24px;display:flex;align-items:center;gap:16px;border:2px dashed var(--line2);border-radius:16px;padding:16px 24px;font-size:25px}
+.read .pill{font-size:20px;padding:6px 14px}
+</style></head><body><div class="slide">
+<div class="eyebrow">The work</div>
+<h1>An epic is work that ends, and it may cross domains</h1>
+<p class="lede">Its stories each name the features they change. So the epic knows which domains it touches without anyone typing them.</p>
+<div class="stage">
+<div class="ep"><span class="lvl">Epic</span><b>Ship with the postal service's new API</b><span style="margin-left:auto;font-size:23px">3 stories &middot; a builder each &middot; done when they are</span></div>
+<div class="g3">
+<div><div class="st"><div class="t"><span class="pill">Story</span><span class="key">SHOP-401</span></div><b>Check the address at checkout</b></div>
+<div class="dn">changes<span>&darr;</span></div>
+<div class="dm orr-b"><div class="h"><span class="lvl orr-t">Domain</span><b>Ordering</b></div><div class="ft"><i class="dot d-rel"></i>Address check</div></div></div>
+<div><div class="st"><div class="t"><span class="pill">Story</span><span class="key">SHOP-405</span></div><b>Hold stock until the label prints</b></div>
+<div class="dn">changes<span>&darr;</span></div>
+<div class="dm orr-b"><div class="h"><span class="lvl orr-t">Domain</span><b>Inventory</b></div><div class="ft"><i class="dot d-rel"></i>Stock hold</div></div></div>
+<div><div class="st"><div class="t"><span class="pill">Story</span><span class="key">SHOP-398</span></div><b>Look up postal rates</b></div>
+<div class="dn">adds<span>&darr;</span></div>
+<div class="dm orr-b"><div class="h"><span class="lvl orr-t">Domain</span><b>Shipping</b></div><div class="ft"><i class="dot d-plan"></i>Rate lookup <span class="muted" style="font-weight:400">&middot; planned</span></div></div></div>
+</div>
+<div class="read"><span>Read from its stories, never typed:</span><span class="pill orr">3 domains touched</span><span class="pill orr">2 features changed</span><span class="pill orr">1 feature added</span><span style="margin-left:auto" class="muted">Progress: 2 of 3 building</span></div>
+</div>
+<div class="foot"><span>Vantage guide</span><img src="../assets/vantage-lockup-color-ink.svg" alt=""></div></div></body></html>

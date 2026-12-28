@@ -1,0 +1,22 @@
+task: Pick how Sprout answers, then ask it something with those settings.
+at: /settings/sprout
+steps:
+  - press: button "Hide Spaces"
+    maybe: true
+  - start: true
+  - hold: 0.6
+  - press: link "How to talk to me..."
+  - hold: 1
+  - press: button "B Last night..."
+  - hold: 0.6
+  - press: button "A The..."
+  - still: true
+  - hold: 0.8
+  - press: link "Your Sprout" in navigation "Preferences"
+  - press: button "Try it"
+  - type: What should I do first?
+    into: textbox "Message Sprout"
+  - press: button "Submit message"
+  - see: text "Answer the two questions..."
+    within: 30
+  - hold: 2

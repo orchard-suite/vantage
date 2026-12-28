@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../style/deck.css"><style>
+.fl{display:grid;grid-template-columns:400px auto 250px auto 1fr;gap:16px;align-items:center}
+.asks{display:flex;flex-direction:column;gap:12px}
+.q{background:#fff;border:1px solid var(--line2);border-radius:14px 14px 14px 2px;padding:12px 18px;font-size:22px;color:var(--ink2)}
+.q b{display:block;font-family:"Mono";font-size:16px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.door{background:var(--navy);color:#fff;border-radius:18px;padding:26px 22px;text-align:center}
+.door b{display:block;font-family:"Bricolage";font-size:32px;line-height:1.1;margin-bottom:8px}
+.door span{font-size:21px;color:#c8cee0;display:block;line-height:1.3}
+.wk{padding:24px 28px}
+.wk .t{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.wk h2{font-size:34px;margin-bottom:14px}
+.trk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.trk div{font-family:"Mono";font-size:17px;font-weight:600;text-align:center;padding:9px 4px;border-radius:8px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+.trk .on{background:var(--ok-bg);border-color:#bfe0cc;color:var(--ok)}
+.same{margin-top:12px;font-size:22px;color:var(--ink2)}
+.two{margin-top:30px;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.k{border-radius:14px;padding:18px 22px;font-size:24px;color:var(--ink2)}
+.k b{display:block;font-family:"Bricolage";font-size:29px;color:var(--ink)}
+.k.pl{border:2px solid var(--line2)}
+</style></head><body><div class="slide">
+<div class="eyebrow">The run</div>
+<h1>One ask, one status</h1>
+<p class="lede">A request keeps the asker's words. Once it becomes work, its status is the work's status.</p>
+<div class="stage">
+<div class="fl">
+<div class="asks"><div class="q"><b>Request</b>"Our labels print the old address."</div><div class="q"><b>Request</b>"Label address is wrong after an edit."</div><div class="q"><b>Request</b>"Wrong address on reprints."</div></div>
+<div class="arrow">&rarr;</div>
+<div class="door"><b>Weighed at the door</b><span>Accepted, joined to work that exists, or answered</span></div>
+<div class="arrow">&rarr;</div>
+<div class="card wk"><div class="t"><span class="pill bug">Bug</span><span class="key">SHOP-412</span><span class="pill plain" style="margin-left:auto">3 people asked</span></div>
+<h2>Labels print the old address</h2>
+<div class="trk"><div>Backlog</div><div>In a plan</div><div class="on">Building</div><div>Shipped</div></div>
+<p class="same">All three requests read <b>Building</b>, because the work does.</p></div>
+</div>
+<div class="two">
+<div class="k van-b"><b>Many asks, one piece of work</b>The work shows who asked and how many. That is the plainest sign of what matters.</div>
+<div class="k van-b"><b>Proof reaches the asker</b>When the work ships, each asker hears, with the proof.</div>
+<div class="k pl"><b>Answered with no work</b>A request the team answers itself never becomes work. It keeps its own status and reply.</div>
+</div>
+</div>
+<div class="foot"><span>Vantage guide</span><img src="../assets/vantage-lockup-color-ink.svg" alt=""></div></div></body></html>
