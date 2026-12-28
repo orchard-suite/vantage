@@ -106,7 +106,9 @@ export async function payments(hub: CaseHub, ada: Caller, rig: Rig): Promise<Pay
   };
 
   // The roadmap, in the order its cases name it.
-  const p1 = await file(ada, 'plan', item('Cache the price list', 'Checkout reads prices from a cache.\n\n## Done when\n- A price read at checkout takes under 50 ms.', { size: 'M', start: day(-14), end: day(0) }));
+  // One reading of the day it ends, so a world built across midnight still finds the words it changes below.
+  const ends = day(0);
+  const p1 = await file(ada, 'plan', item('Cache the price list', 'Checkout reads prices from a cache.\n\n## Done when\n- A price read at checkout takes under 50 ms.', { size: 'M', start: day(-14), end: ends }));
   const p2 = await file(ada, 'plan', item('One-step checkout form', 'A shopper pays on one page.\n\n## Done when\n- A shopper enters a card and pays without leaving the cart page.', { size: 'M', start: day(0), end: day(4) }));
   const p3 = await file(ada, 'plan', item('Gift cards', 'Gift cards.'));
   const p4 = await file(ada, 'plan', item('Refund page', 'Support refunds an order from one page.\n\n## Done when\n- A support agent refunds a paid order in under a minute.', { size: 'S' }));
@@ -183,7 +185,7 @@ export async function payments(hub: CaseHub, ada: Caller, rig: Rig): Promise<Pay
   expectKey(again, 'PAY-15');
   expectKey(gift, 'PAY-16');
   await act(ada, { item: p6, move: 'reported', note: 'Shipped with the card form release.' });
-  await ada.call('vantage_patch', { edits: [{ address: p1, old: `end: ${day(0)}`, new: `end: ${day(10)}` }] });
+  await ada.call('vantage_patch', { edits: [{ address: p1, old: `end: ${ends}`, new: `end: ${day(10)}` }] });
   await db.query("update item_events set at = $2 where item_id = (select id from item_rows where org_id = $1 and key = $3) and type = 'linked' and data ->> 'target' like 'ticket:%'", [DEFAULT_ORG, new Date(Date.now() - 21 * DAY), p5]);
   await reworkSource(hub.ctx, DEFAULT_ORG, 'tracker1');
 
