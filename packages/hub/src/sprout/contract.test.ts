@@ -25,6 +25,7 @@ const EVERY: readonly EventBody[] = [
   { kind: 'act.settled', act: 'act_1', outcome: 'sent', text: 'Sent.' },
   { kind: 'ask.answered', ask: 'a1', answer: { answers: { 'Which?': 'One' }, note: 'thanks' } },
   { kind: 'todos', turn: 'trn_1', todos: [{ content: 'Read', status: 'in_progress', activeForm: 'Reading' }] },
+  { kind: 'turn.grew', turn: 't1', usd: 20, steps: 400, costUsd: 4.1 },
   { kind: 'task.started', task: 't1', description: 'Look around', call: 'c2', background: false },
   { kind: 'task.ended', task: 't1', status: 'completed', summary: 'Looked' },
   { kind: 'compacted', trigger: 'auto', before: 100, after: 10 },

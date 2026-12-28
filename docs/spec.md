@@ -1895,7 +1895,8 @@ export interface IndexTarget {
     deployment once fixed: whether connectors and publications wait for
     an admin, how many versions each document keeps, how many days a
     deleted workspace waits for its purge, and what one Sprout turn, and
-    one sent to the background, may cost and how many steps it may take.
+    one that turns out to be a big job, may cost and how many steps it
+    may take.
     The deployment's values are the defaults; what an admin sets wins,
     with no redeploy, and every reader asks the hub, never the
     deployment. Save first shows who the change touches and saves
@@ -3083,28 +3084,18 @@ export interface IndexTarget {
   when the turn goes on, when its person puts it away (`resume.drop`), or
   when they begin a fresh session or go back to before it; a newer cut
   turn takes its place.
-- A turn sent to the background (ORC-0071 point 6). The person sends a
-  message with a card's budget (`background`: US dollars and steps, up to
-  `SPROUT_BACKGROUND_USD` and `SPROUT_BACKGROUND_STEPS`), and its turn
-  takes that budget in place of every turn's own, still never past what
-  the person or the organization has left. It runs in a process of its
-  own, whose seat Graft holds to the card: one and a half times its money
-  at the gate, and its steps and three more as Claude Code's own limit, so
-  Graft stops a turn that goes on past the meter. It never waits for its
-  person: a question or a plan is refused with words that tell Sprout to
-  end with what it did and what it needs, and the person answers in the
-  conversation. Its process, and its computer, go when it ends. A turn
-  Claude Code ends at its steps says so. On a host (ORC-0063), the send
-  carries the card as its `limits` and says `away` to a host that named
-  `background`; the host refuses each ask as a step that failed, takes
-  no steer, and the hub stops the conversation when the turn ends, so its
-  sandbox goes. The chat's composer offers the card beside the pickers
-  where the conversation's place can do it, up to what the hub allows
-  (`background` on `/api/sprout/hosts`), and its next message carries
-  it. The conversation draws the turn as one: a line before it says what
-  its card let it take, and a line after it says why it ended (done,
-  spent its money, took its steps, needed its person, stopped, or
-  failed).
+- A big job gets more room by itself (ORC-0063 point 6). Every turn starts
+  on the limits above. Its send also names a big job's budget
+  (`limits.more`: `SPROUT_BIG_JOB_USD` and `SPROUT_BIG_JOB_STEPS`, which an
+  admin sets in Sprout's settings, still never past what the person or the
+  organization has left). A turn that nears a limit and still gets
+  somewhere moves to that budget once, in the same turn, with no stop; the
+  host decides it from the turn's own calls: one that makes the same few
+  calls over again, or whose calls all fail, ends at its first limits.
+  `turn.grew` says it did, with what it had spent by then, and the chat
+  says so in one line over the message box while the turn works, with a
+  Stop. A turn that spends the bigger budget too ends at its limit as any
+  other does.
 - What Sprout is told (VAN-5031, `packages/hub/src/sprout/instructions.ts`).
   A session's instructions say who it works for (their name, their
   address, and whether they are an admin or a member), and they stay the

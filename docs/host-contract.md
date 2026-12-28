@@ -50,7 +50,7 @@ A host names what it can do beyond those verbs with `can`, by name:
 | `limits` | A send says what its turn may spend. |
 | `rewind` | A conversation goes on from an earlier point of its session, or a turn cut short goes on. |
 | `fork` | A conversation goes on from another's session, as a side conversation. |
-| `background` | A send runs its turn with its person away (`away`): it never waits on them. |
+| `grow` | A send's limits may name a bigger budget (`more`), which a turn that nears them moves to by itself. |
 | `secrets` | The agent asks its person for a secret on a card. |
 | `model`, `effort`, `persona` | The picks a conversation takes before its first message. A start or a resume on a person's machine names the model and the effort. |
 | `worktree` | A start or a resume names the repository the conversation builds in (`repository`), and the host runs it in a worktree of that repository made for it alone. |
@@ -97,7 +97,7 @@ Each command has `do`, an `id` of its own, and the `conversation`.
 |---|---|---|
 | `start` | `person`, `name`, `template`, `model`, `effort`, `repository` | Opens the conversation in a new session. One that is open already answers as it stands, with the session it has. |
 | `resume` | `person`, `name`, `session`, `template`, `model`, `effort`, `from`, `repository` | Opens the conversation in a session the host kept. The agent goes on knowing what was said. `from`, to a host that named `rewind`, goes on from an earlier point instead (see Going back). |
-| `send` | `turn`, `message`, `words`, `files`, `limits`, `away`, `hold` | Hands the agent one message, with the files it carries, to a host that named `files`, what its turn may take, to one that named `limits`, `away: true` for a turn in the background, to one that named `background`, and `hold: true` for an item's builder, to one that named `hold`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
+| `send` | `turn`, `message`, `words`, `files`, `limits`, `hold` | Hands the agent one message, with the files it carries, to a host that named `files`, what its turn may take, to one that named `limits`, and `hold: true` for an item's builder, to one that named `hold`. It begins the turn the hub named. A send that names a turn the host took already, since the conversation was opened, is answered as taken and begins nothing. |
 | `steer` | `turn`, `message`, `words` | Hands the agent one more message of its person's during the turn named, which it reads as an instruction between its steps, as on the person's own machine (ORC-0077 point 12). The turn goes on with it. A steer the host took already is answered as taken. |
 | `answer` | `call`, `answer` | The person's answer to the question the agent asked in `call` (an `asked` event). The turn goes on with it. |
 | `interrupt` | | Stops the turn under way. The session stays open. |
@@ -193,6 +193,7 @@ host drops, it sends `stream` with that place and takes what it missed.
 | `tool.ended` | `call`, `output`, `error`, `pictures` | The call ended. `output` is text, cut where it is very long. `pictures` are those the tool handed the agent, each a file at the hub (see No bytes on the line). |
 | `todos` | `turn`, `todos` | The agent's list of what it is doing. |
 | `asked` | `turn`, `call`, `ask` | The agent waits on its person, in the tool call `call`: `ask` is `{"kind": "question", "questions": [...]}`, each with `question`, `header`, `options` (each a `label` and a `description`), and `multiSelect`; or `{"kind": "plan", "plan": "..."}`; or, from a host that named `secrets`, `{"kind": "secret", "name": "...", "label": "...", "reason": "..."}` (see A secret for the agent). |
+| `turn.grew` | `turn`, `why`, `usd`, `steps`, `costUsd` | The turn neared the limit `why` (`cost` or `steps`) and goes on, on the bigger budget its send named (see Limits on a turn). `costUsd`, when present, is what it had spent by then. |
 | `turn.ended` | `turn`, `outcome`, `model`, `tokens`, `costUsd`, `ms`, `error`, `point`, `limit`, `resumable`, `running` | The turn ended: `done`, `stopped` by an interrupt or a stop, or `failed` with `error`. `point` is where the session stood after it, `limit` (`cost` or `steps`) the limit that stopped it, `resumable` a turn the host cut short, which its person may go on with, and `running`, from a host that named `hold`, that a command or a subagent the agent left going still runs. |
 | `suggestion` | `turn`, `text` | What the person might say next, after the turn ended. |
 | `task.started` | `task`, `description`, `call`, `background` | The agent set work going in a subagent or in the background. |
@@ -291,17 +292,13 @@ host lets a turn at either limit say what it did and what is left, and
 stops one that goes on past that. Its `turn.ended` says
 `outcome: "stopped"`, the `limit` it reached, and `resumable`.
 
-## A turn in the background
-
-A send to a host that named `background` may say `away: true`: its
-person sent it to the background, on the limits its card set, and is
-not there. The turn never waits on them. A call that would (a question,
-a plan, a secret) is refused with words that tell the agent to end with
-what it did and what it needs, and shows as a `tool.started` and a
-`tool.ended` with `error`, never an `asked`. The hub sends no `steer`
-into it: a message the person sends meanwhile waits for the next turn.
-When it ends, the hub stops the conversation, so its process goes, and
-the next message opens it again in its session.
+To a host that named `grow`, the limits may carry `more`, a bigger budget
+in the same form: `{"usd": 5, "steps": 40, "more": {"usd": 20, "steps":
+400}}`. When the turn nears a limit and still gets somewhere, the host
+moves it to `more` once, by itself, says `turn.grew`, and the turn goes on
+with no stop. A turn that goes in circles (it makes the same few calls
+over again, or every call fails) ends at its first limits. The hub sends
+only a `more` its person has the money left for, so a host never asks.
 
 ## An item's builder
 

@@ -243,19 +243,17 @@ export const CASES: readonly Case[] = [
     },
   ],
   [
-    'a host that named background runs a turn sent away without waiting on its person',
+    'a host that named grow takes a send whose limits name a bigger budget',
     async (t) => {
-      if (!t.can('background')) return;
+      if (!t.can('grow')) return;
       const c = t.fresh();
       await t.start(c);
-      const turn = `trn_away_${t.fresh()}`;
-      const sent = await t.bench.ask({ do: 'send', conversation: c, turn, message: `msg_${turn}`, words: ASKS.question('FIG', 'LIME'), away: true });
-      expect(sent.ok, `a send to the background was refused: ${sent.ok ? '' : `${sent.why}: ${sent.says}`}`);
+      const turn = `trn_grow_${t.fresh()}`;
+      const sent = await t.bench.ask({ do: 'send', conversation: c, turn, message: `msg_${turn}`, words: ASKS.reply('FIG'), limits: { usd: 1, steps: 40, more: { usd: 2, steps: 80 } } });
+      expect(sent.ok, `a send with a bigger budget was refused: ${sent.ok ? '' : `${sent.why}: ${sent.says}`}`);
       const end = await t.ended(c, turn);
-      expect(end.outcome === 'done', `the turn in the background ended ${end.outcome}`);
-      const heard = t.bench.heard(c);
-      expect(!heard.some((f) => f.event.kind === 'asked'), 'a turn in the background waited on its person');
-      expect(heard.some((f) => f.event.kind === 'tool.ended' && f.event.error), 'the question a turn in the background could not ask shows as no step that failed');
+      expect(end.outcome === 'done', `the turn with a bigger budget ended ${end.outcome}`);
+      expect(!t.bench.heard(c).some((f) => f.event.kind === 'turn.grew'), 'a turn of one answer said it grew');
     },
   ],
   [

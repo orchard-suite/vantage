@@ -20,7 +20,6 @@ import { providerStatusBannerKey, providerStatusItem, useProviderStatusBannerDis
 import { readModels, useSproutModels, type ReadModels } from '../model/use-models.ts';
 import { readPersonas, useSproutPersonas, type ReadPersonas } from '../composer/persona-picker.tsx';
 import { readHosts, useSproutHosts, type ReadHosts } from '../composer/host-picker.tsx';
-import { useBackgroundCards } from '../composer/background-card.tsx';
 import { layoutMotion } from '../lib/layout-motion.ts';
 import { observeResize } from '../lib/observe-resize.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
@@ -43,6 +42,7 @@ import { toastManager } from '../ui/toast.tsx';
 import { ChatComposer, type ChatComposerHandle } from '../composer/chat-composer.tsx';
 import { composerDrafts, type DraftStore } from '../composer/draft-store.ts';
 import { planApprovalBannerItem } from '../composer/plan-approval.tsx';
+import { useGrownCard } from '../composer/grown-card.tsx';
 import { useLimitCard } from '../composer/limit-card.tsx';
 import { freshSessionArms, freshSessionBannerItem, isClearComposerCommand, useFreshSessionArmed, type FreshSessionArms } from '../composer/fresh-session.ts';
 import type { PageScrollKeys } from '../composer/prompt-editor.tsx';
@@ -185,7 +185,6 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const [newPlace, setNewPlace] = useState<SproutPlace>({ host: '' });
   const newHost = newPlace.host;
   const hostList = useSproutHosts(hosts);
-  const awayCards = useBackgroundCards();
   const personaList = useSproutPersonas(personas);
   const { models: modelList, refreshing: refreshingModels, refresh: refreshModels } = useSproutModels(models);
   const providerDismissed = useProviderStatusBannerDismissed(providerStatusBannerKey(modelList));
@@ -345,7 +344,6 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     const sendKey = `send-${++sends.current}`;
     // A hand-in goes as it was asked, without the files that wait in the box; any other message points at what the pane's app has open.
     const sending = points ? [] : files.take(key);
-    const card = points ? undefined : awayCards.take(key);
     const pointing = points ?? pointsNow?.(shown);
     const from0 = shown;
     const wasNew = isNewChatState;
@@ -385,7 +383,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         // Each file goes up first, and the message names what the hub kept.
         const attachments = await Promise.all(sending.map((f) => api.attach(on!, f.file)));
         const at = page?.();
-        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(at ? { page: at } : {}), ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}), ...(attachments.length ? { attachments } : {}), ...(pointing ? { points: pointing } : {}), ...(card ? { background: card } : {}) });
+        const answer = await api.send(on, { type: 'send', text: said, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(at ? { page: at } : {}), ...(now ? { now: true } : {}), ...(arm !== undefined ? { fresh: true } : {}), ...(attachments.length ? { attachments } : {}), ...(pointing ? { points: pointing } : {}) });
         sent.current.push(...sending);
         if (arm !== undefined) freshArms.disarm(on, arm);
         if (answer.id !== undefined) setPending((all) => all.map((p) => (p.key === sendKey ? { ...p, id: answer.id! } : p)));
@@ -397,7 +395,6 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
         // The words go back in the box, unless the person has typed others since; the files go back beside them.
         if (!drafts.read(at).prompt) drafts.setPrompt(at, said);
         files.restore(at, sending);
-        if (card) awayCards.set(at, card);
         toastManager.add({ type: 'error', title: 'The message was not sent', description: words(error) });
       }
     })();
@@ -439,14 +436,15 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const acts = useConversationActs({ shown, conversation, api, newChat: { setModel: setNewModel, setEffort: setNewEffort, setPersona: setNewPersona } });
   const { stop, resumable, resume } = acts;
   const limitCard = useLimitCard(conversation, acts);
+  const grownCard = useGrownCard(conversation, stop);
 
   const keepSession = useStableCallback(() => freshArms.disarm(key));
   const notices = useMemo(() => {
     if (queued.editingId !== null) return undefined;
     const provider = providerStatusItem({ models: modelList, dismissed: providerDismissed, refreshing: refreshingModels, onRefresh: refreshModels });
-    const all = [...(provider ? [provider] : []), ...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession)] : []), ...(limitCard ? [limitCard] : [])];
+    const all = [...(provider ? [provider] : []), ...(planAsk !== undefined ? [planApprovalBannerItem(approvePlan, approving === planAsk)] : []), ...(freshArmed ? [freshSessionBannerItem(keepSession)] : []), ...(limitCard ? [limitCard] : []), ...(grownCard ? [grownCard] : [])];
     return all.length > 0 ? all : undefined;
-  }, [limitCard, freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving, modelList, providerDismissed, refreshingModels, refreshModels]);
+  }, [limitCard, grownCard, freshArmed, queued.editingId, keepSession, planAsk, approvePlan, approving, modelList, providerDismissed, refreshingModels, refreshModels]);
 
   const secretAsk = waitingOn?.body.kind === 'secret' ? waitingOn.id : undefined;
   const onSecret = useMemo(() => ({ waiting: secretAsk, save: acts.saveAsked, decline: acts.declineAsked }), [secretAsk, acts.saveAsked, acts.declineAsked]);
@@ -566,7 +564,6 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       {...(modelList?.locked ? {} : { modelPicker: { models: modelList, model, effort, locked: began, onModel: acts.changeModel, onEffort: acts.changeEffort } })}
                       personaPicker={{ list: personaList, persona, locked: began, onPersona: acts.changePersona }}
                       hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, shared: hostList.shared, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace } : {}) }}
-                      backgroundCard={hostList.background ? { most: hostList.background, card: awayCards.of(key), onCard: (c) => awayCards.set(key, c) } : undefined}
                       onSend={send}
                       onStop={stop}
                       pageKeys={pageKeys}

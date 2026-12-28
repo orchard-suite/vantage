@@ -7064,9 +7064,11 @@ The addresses:
   writes them. `people` sets a person's default model, by sign-in
   address: `- person: <address>`, `model: <id>`, and `lock: true` to
   keep them to it. `turns` says what one turn may spend: `turn_usd`,
-  `turn_steps`, `background_usd`, and `background_steps`; a turn stops at
-  its cap, says what it did and what is left, and waits on a card over the
-  message box until its person resumes it. `skills.marketplace` names the forge, the repository, and its
+  `turn_steps`, `big_job_usd`, and `big_job_steps`; a turn that nears
+  its cap and still gets somewhere moves to a big job's by itself, and
+  one that does not, or spends that too, stops, says what it did and what
+  is left, and waits on a card over the message box until its person
+  resumes it. `skills.marketplace` names the forge, the repository, and its
   ref, and signs in as the git connector does (`token` or `app`, a secret
   reference). `skills.workspaces` lists the team spaces that write
   skills; one may not take the name of a marketplace plugin, `estate`,

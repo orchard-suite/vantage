@@ -234,7 +234,6 @@ describe('a conversation on a machine of its person', () => {
     const told = (what: string) => ({ error: `This chat runs on ${MACHINE}, which cannot ${what} yet.` });
     expect((await send({ type: 'model', model: 'harbor-large' })).body).toMatchObject(told('change its model'));
     expect((await send({ type: 'rewind', message: 'msg_1' })).body).toMatchObject(told('go back to an earlier message, or go on with a turn cut short'));
-    expect((await send({ type: 'send', text: 'in the background', background: { usd: 1, steps: 5 } })).body).toMatchObject(told('run a turn in the background'));
     // A press on a card reaches the card: the shared host holds its acts for Send (GRF-2014).
     expect((await send({ type: 'act', act: 'act_1', send: false })).body).toMatchObject({ error: 'that act no longer waits' });
     expect((await h.call(ANA, `${SPROUT_API}/${c.id}/fork`, 'POST', { turn: 'trn_1' })).body).toMatchObject(told('open a side chat'));
