@@ -195,4 +195,13 @@ describe("the wake of started work says where each open item stands", () => {
     expect(out.parts.waits).toEqual([]);
     expect(out.parts.next).toEqual([`SB-1 (Cache the prices) waits on ${proof}.`]);
   });
+
+  test('work says it is done once: proof that reaches a done item later wakes nobody', () => {
+    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'done', go: GO, held: false, busy: false, asked: false, waits: false, run: null, ordered: false, lapsed: false, settling: false, starts: 0, resumes: false, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [] };
+    const group = { seat: MACHINE };
+    const shipped = workOut(group, [goal], [{ item_id: 'g1', position: '1', data: { type: 'moved', from: 'doing', to: 'done', class: 'done' } }], new Set(), 'laptop-1');
+    expect([shipped.speaks, shipped.done, shipped.parts.shipped]).toEqual([true, true, ['SB-1 (Cache the prices) is done.', 'Every item you started is done.']]);
+    const later = workOut(group, [goal], [{ item_id: 'g1', position: '2', data: { type: 'linked', rel: 'proof', target: 'release:git.example.com/shop/api@v1' } }], new Set(), 'laptop-1');
+    expect([later.speaks, later.done, later.log]).toEqual([false, true, []]);
+  });
 });
