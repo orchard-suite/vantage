@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.17.0](https://github.com/orchard-suite/vantage/compare/v11.16.0...v11.17.0) (2026-12-28)
+
+### Features
+
+* **vantage:** draw an infra approval as orrery does ([d3a8633](https://github.com/orchard-suite/vantage/commit/d3a8633623a9cfd8dc85094927171ef606b8d4e4))
+* **vantage:** show where a plan lands on its approval ([cc3433d](https://github.com/orchard-suite/vantage/commit/cc3433d3663bdd2b961d488b3a5fbdc1ef13cf00))
+
 ## [11.16.0](https://github.com/orchard-suite/vantage/compare/v11.15.0...v11.16.0) (2026-12-28)
 
 ### Features
