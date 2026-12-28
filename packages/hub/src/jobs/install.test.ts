@@ -152,5 +152,17 @@ describe('job installs', () => {
     await t.ctx.db.query("insert into job_fires (id, org_id, install_id, person, run, at, cause, sent_at) values ('f1', $1, $2, $3, 'r1', now(), '{}', now())", [ada.principal.orgId, coach.id, bob.principal.userId]);
     expect((await when(bob))[0]![1]).toStartWith('Ran ');
     expect(await when(ada)).toEqual([['goal-coach', 'No work on record']]);
+    // Once a week passed, a job that is off moves to the unused, one that is on stays, and one that works for a space stands apart, for the admin whose key it runs on.
+    const tidy = await installJob(t.ctx, ada.principal, { workspace: 'shop-floor', template: 'tidy-up' });
+    await switchInstall(t.ctx, ada.principal, tidy.id, true);
+    await switchInstall(t.ctx, bob.principal, coach.id, true);
+    expect((await t.json('/api/v1/tokens', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'tidy', kind: 'automation', workspace: 'installs', role: 'author', agent: 'tidy-up' }) })).status).toBe(201);
+    await t.ctx.db.query("update agents set created_at = now() - interval '9 days'");
+    const groups = async (who: typeof ada) => {
+      const { view } = await pageModel(t, '/settings/agents', who.headers, 'agents');
+      return [view.sentence, view.unused.map((x) => [x.title, x.why.split('.')[0]]), view.helpers.map((h) => h.title), view.spaceHelpers.map((h) => [h.title, h.does])];
+    };
+    expect(await groups(bob)).toEqual(['1 agent acts for you. None is working now.', [], ['goal-coach'], []]);
+    expect(await groups(ada)).toEqual(['1 agent acts for you, and 1 works for spaces on your keys. None is working now.', [['goal-coach', 'Its job is not on for you']], [], [['tidy-up', 'Runs a job, in 1 space']]]);
   });
 });

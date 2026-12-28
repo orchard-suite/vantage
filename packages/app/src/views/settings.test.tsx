@@ -51,11 +51,11 @@ describe('Tokens and connections', () => {
 });
 
 describe('Agents', () => {
-  const app = { id: 'a-1', title: 'harbor', status: 'idle', when: 'Used Dec 1', end: 'harbor stops reaching Vantage at once.', reach: 'Can do everything you can', appId: null, work: null } as const;
+  const app = { id: 'a-1', title: 'harbor', status: 'idle', when: 'Used Dec 1', end: 'harbor stops reaching Vantage at once.', reach: 'Can do everything you can', about: null, appId: null, work: null } as const;
   const view: ViewOf<'agents'> = {
     kind: 'agents',
     sentence: '3 agents act for you. None is working now.',
-    owners: [], statuses: [], computers: [], helpers: [], others: [], otherLead: '', empty: null, none: false,
+    owners: [], statuses: [], computers: [], helpers: [], spaceHelpers: [], others: [], otherLead: '', empty: null, none: false,
     unused: [{ id: 'a-2', title: 'beacon', why: 'Never used.' }, { id: 'a-3', title: 'comet', why: 'Never used.' }],
     apps: [{ title: 'harbor', rows: [app] }], appCount: '1 key', appLead: '',
   };

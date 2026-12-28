@@ -5674,15 +5674,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and never its own. Agents under Settings (`/settings/agents`; the old
   `/agents` leads there) sorts the reader's agents
   by what each is: their computers, with the work and this month's spend
-  of each; their apps, with what each can touch; and Vantage's helpers,
-  with what each does and when its job last ran for the reader, as Your
+  of each; their apps, with what each is and can touch; their helpers
+  (Sprout, a builder, and the jobs they have on); and, for the admin
+  whose keys they run on, the helpers that work for a space (VAN-3082),
+  with what each helper does and when its job last ran for the reader, as Your
   jobs has it. An app that came through the company sign-in under its id
   alone takes its name from the catalog, by the thing there whose `app_id`
   it is, and follows that name; only one the catalog does not know asks its
   person for a name. Its person disconnects a computer or an app there
   in two presses, the second after the page says what it ends, and a
   helper on its own page. Agents that look unused (their sign-in ended, a
-  newer one took their place, or nobody heard from them for 30 days) wait
+  newer one took their place, their job is on nowhere, or nobody heard from them for 30 days) wait
   in one line, to remove together or keep
   (`PATCH /api/v1/agents/<agent>` with `keep`). The Owner filter adds
   other people's agents the reader may see (those whose runs they can
