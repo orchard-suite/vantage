@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.30.0](https://github.com/orchard-suite/vantage/compare/v11.29.0...v11.30.0) (2026-12-28)
+
+### Features
+
+* **vantage:** group helpers by whom they serve ([e48dbf9](https://github.com/orchard-suite/vantage/commit/e48dbf93a1d2b72a4fa646f9784fa9fbff559c1d))
+
 ## [11.29.0](https://github.com/orchard-suite/vantage/compare/v11.28.3...v11.29.0) (2026-12-28)
 
 ### Features
