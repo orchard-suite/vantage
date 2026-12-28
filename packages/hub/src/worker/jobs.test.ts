@@ -307,10 +307,11 @@ describe('a resting worker', () => {
     await clock.advance(120_000, () => worker.idle());
     db.reset();
     read.reset();
-    await clock.advance(60_000, () => worker.idle());
+    // Five minutes hold one of every net the schedule runs, whatever minute the test starts in.
+    await clock.advance(300_000, () => worker.idle());
     await worker.stop();
     // Under one a second across the workers of a hub that runs two.
-    expect(db.statements() + read.statements()).toBeLessThan(30);
+    expect((db.statements() + read.statements()) / 5).toBeLessThan(30);
   });
 
   test('a change is folded within a second of its notice, and one whose notice was lost by the slow pass', async () => {
