@@ -23,6 +23,11 @@ export function pageShown(kind: string, first: boolean, ms: number): void {
   if (!first) f.pushEvent('route.change', { view: kind, ms: String(Math.round(ms)) });
 }
 
+/** A person pressed something a new chat offers to start from: which app's, and its name, never its words. */
+export function starterPicked(app: string, starter: string): void {
+  faro()?.pushEvent('sprout.starter', { app, starter });
+}
+
 /** The hub answered a page with an error: its status, never the address. */
 export function pageRefused(status: number): void {
   faro()?.pushEvent('route.error', { status: String(status) });

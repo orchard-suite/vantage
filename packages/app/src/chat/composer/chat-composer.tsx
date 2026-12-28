@@ -67,6 +67,8 @@ import { Button } from '../ui/button.tsx';
 export interface ChatComposerHandle extends RedirectTarget {
   focus(): void;
   focusAtEnd(): void;
+  /** Opens a box folded to one row, with the caret at the end. */
+  open(): void;
   /** Opens or presses the control a chord names. */
   openControl(command: ComposerControlCommand): void;
   /** Steps the thinking level up or down the model's levels. */
@@ -145,7 +147,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
   const surface = useRef<HTMLDivElement>(null);
-  const handleOf = (): ChatComposerHandle => ({ focus: () => editor.current?.focus(), focusAtEnd: () => editor.current?.focusAtEnd(), insertTextAtEnd: (text) => editor.current?.insertTextAtEnd(text) ?? false, pasteTextAtEnd: (data) => editor.current?.pasteAtEnd(data) ?? false, openControl: (command) => openControlNow(command), stepEffort: (direction) => stepEffortNow(direction), isCaretAtStart: () => editor.current?.readSnapshot().cursor === 0, citeQuote: (quote, anchor) => citeNow(quote, anchor) });
+  const handleOf = (): ChatComposerHandle => ({ focus: () => editor.current?.focus(), focusAtEnd: () => editor.current?.focusAtEnd(), open: () => collapse.expand(), insertTextAtEnd: (text) => editor.current?.insertTextAtEnd(text) ?? false, pasteTextAtEnd: (data) => editor.current?.pasteAtEnd(data) ?? false, openControl: (command) => openControlNow(command), stepEffort: (direction) => stepEffortNow(direction), isCaretAtStart: () => editor.current?.readSnapshot().cursor === 0, citeQuote: (quote, anchor) => citeNow(quote, anchor) });
   useImperativeHandle(ref, handleOf, []);
   useImperativeHandle(handle, handleOf, []);
   const [history, setHistory] = useState<{ readonly key: string; readonly position: ComposerPromptHistoryPosition | null }>({ key: draftKey, position: null });

@@ -27,7 +27,7 @@ export const AREA = "Sprout's own";
 const NO_RECORD = 'No record decides it yet; the owner chooses whether Sprout builds it';
 
 export const OWN: readonly OwnFeature[] = [
-  { id: 'own.starters', name: 'Prompts to start from in an empty chat, for the work a person runs', undecided: NO_RECORD, ours: [] },
+  { id: 'own.starters', name: 'Prompts to start from in an empty chat, for the work a person runs', record: 'VAN-5095', ours: ['packages/app/src/chat/thread/starters.tsx', 'packages/app/src/office/starters.ts'] },
   { id: 'own.sources', name: 'An answer names what it rests on, each as a link', record: 'VAN-5031', ours: ['packages/hub/src/sprout/instructions.ts'] },
   { id: 'own.share-answer', name: 'Share one answer with someone, without the conversation', undecided: NO_RECORD, ours: [] },
   { id: 'own.file-card', name: 'An office file Sprout opened or saved shows as a card, opens beside the chat, and undoes', record: 'VAN-5028', ours: [] },
