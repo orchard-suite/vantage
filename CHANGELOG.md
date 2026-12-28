@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.18.1](https://github.com/orchard-suite/vantage/compare/v11.18.0...v11.18.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** keep the test server while it is used ([f7c4f8b](https://github.com/orchard-suite/vantage/commit/f7c4f8b18138dec4f938e5e07282ae4f9e6e85e1))
+
 ## [11.18.0](https://github.com/orchard-suite/vantage/compare/v11.17.0...v11.18.0) (2026-12-28)
 
 ### Features
