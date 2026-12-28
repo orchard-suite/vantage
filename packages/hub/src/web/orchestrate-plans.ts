@@ -28,6 +28,7 @@ import { dayOf, nearDay } from '../day.ts';
 import { itemUrl } from './work-views.ts';
 import { readingsOf } from '../sprout/plan-refresh.ts';
 import { checkedSoFar, locksOf, type Lock } from '../tracking/lock.ts';
+import { reviewOpen, type Review } from '../tracking/review-shape.ts';
 import { openKeys } from '../tracking/plan-refresh.ts';
 import { viewNamed } from './orchestrate-filter.ts';
 import { highAt, highName, viewAt, type AtWorkGroup, type AtWorkRow, type PlanGroup, type PlanLine } from './orchestrate-page-model.ts';
@@ -49,6 +50,7 @@ interface Row {
   readonly workspace_id: string;
   readonly scope: string | null;
   readonly yours: boolean;
+  readonly review: Review | null;
   readonly items: number;
   readonly shipped: number;
   readonly open: number;
@@ -66,11 +68,11 @@ export async function planLines(ctx: AppContext, p: Principal, places: readonly 
   const list = own ? [...(p.teamIds ?? [])] : [...new Set(places.flatMap((x) => x.workspaces))];
   const read = (part: string, limit: number): Promise<Row[]> =>
     ctx.dbRead.query<Row>(
-      `select i.id, i.key, i.title, i.class, ${ASIDE} as aside, i.labels, i.state_since as since, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, (i.owner_kind = 'user' and i.owner_id = $2) is true as yours, c.items, c.shipped, c.open,
+      `select i.id, i.key, i.title, i.class, ${ASIDE} as aside, i.labels, i.state_since as since, w.slug as workspace, i.workspace_id, coalesce(i.scope, w.scope) as scope, i.review, (i.owner_kind = 'user' and i.owner_id = $2) is true as yours, c.items, c.shipped, c.open,
               case when i.labels ? 'checked' and i.class = 'not-started' then (select max(e.at) from item_events e where e.item_id = i.id and e.type = 'changed' and e.data -> 'labels' ? 'checked') end as checked
          from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id
          cross join lateral (select count(*) filter (where x.class <> 'parked')::int as items, count(*) filter (where x.class = 'done')::int as shipped, count(*) filter (where x.class not in ('done', 'parked'))::int as open from items x where x.plan_id = i.id) c
-        where i.org_id = $1 and k.root = 'plan' and ${which} and ${part} and ${vis.sql} order by i.updated_at desc, i.key limit $${n}`,
+        where i.org_id = $1 and k.root = 'plan' and ${which} and ${part} and ${vis.sql} order by (i.review is not null and i.review -> 'ended' is null) desc, i.updated_at desc, i.key limit $${n}`,
       [p.orgId, p.userId, list, ...vis.params, limit],
     );
   const [open, done, { desk }, saved] = await Promise.all([read("i.class in ('not-started', 'in-progress')", OPEN_PLANS), read("i.class = 'done'", FINISHED), deskOf(ctx, p, (s) => s), views]);
@@ -91,9 +93,10 @@ export async function planLines(ctx: AppContext, p: Principal, places: readonly 
     const at = group === 'running' ? stands[running.indexOf(r)]! : new Map<string, string>();
     const building = [...at].filter(([k, s]) => !you.has(k) && (s === 'working' || s === 'quiet')).length;
     const end = text(r.labels['end']);
-    const says = group === 'finished' ? endedWords(r, moved[done.indexOf(r)]!, today) : checks.get(r.id) ?? (group === 'ready' ? readyWords(r, names, today) : undefined);
+    const asks = group === 'finished' && r.yours && reviewOpen(r.review);
+    const says = group === 'finished' ? reviewWords(r, today) ?? endedWords(r, moved[done.indexOf(r)]!, today) : checks.get(r.id) ?? (group === 'ready' ? readyWords(r, names, today) : undefined);
     const place = lane(r);
-    return { key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), group, items: r.items, shipped: r.shipped, open: r.open, building, you: you.size, ...(says ? { says } : {}), ...(place ? { lane: place } : {}), ...(end ? { by: end } : {}), yours: r.yours };
+    return { key: r.key, title: r.title, href: itemUrl(r.workspace, r.key), group, items: r.items, shipped: r.shipped, open: r.open, building, you: you.size, ...(says ? { says } : {}), ...(asks ? { asks: true as const } : {}), ...(place ? { lane: place } : {}), ...(end ? { by: end } : {}), yours: r.yours };
   };
   return [...open, ...done].map(line);
 }
@@ -125,6 +128,14 @@ async function movedOn(ctx: AppContext, p: Principal, r: Row): Promise<{ readonl
     [p.orgId, r.id, planName(r)],
   );
   return m ?? { n: 0, to: null };
+}
+
+/** Where a finished plan's review is (VAN-3211); none for a plan that asks for none. */
+function reviewWords(r: Row, today: string): string | undefined {
+  if (!r.review) return undefined;
+  const { ended } = r.review;
+  if (!ended) return r.yours ? 'In review: waits on you' : 'In review';
+  return `${r.shipped} shipped, ${ended.how === 'finished' ? 'reviewed' : 'review skipped'} ${nearDay(dayOf(ended.at), today)}`;
 }
 
 /** What a finished plan did: all of it shipped, or how much, and where the rest went. */

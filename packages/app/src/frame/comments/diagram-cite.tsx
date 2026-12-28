@@ -55,7 +55,7 @@ export function useDiagramCite(file: string): { readonly host: CiteHost; readonl
     ],
     [layer],
   );
-  const marks = useMemo<readonly CiteMark[]>(() => placed.flatMap((p) => (p.comment.anchor.kind === 'passage' ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }])), [placed]);
+  const marks = useMemo<readonly CiteMark[]>(() => placed.flatMap((p) => (p.comment.anchor.kind === 'passage' || p.comment.anchor.kind === 'picture' || p.comment.anchor.kind === 'epic' ? [] : [{ key: p.key, n: p.n, anchor: p.comment.anchor, result: p.batch && 'result' in p.comment ? p.comment.result : undefined }])), [placed]);
 
   // C comments on the selected box or line, ahead of the app's own C.
   useEffect(() => {

@@ -87,6 +87,8 @@ export interface PlanLine {
   readonly you: number;
   /** One line under its name. */
   readonly says?: string;
+  /** That line asks the reader for something: their review of it waits. */
+  readonly asks?: true;
   /** The place it falls in, by id. */
   readonly lane?: string;
   /** The day it ends or is likely done: what the map colors its work by. */

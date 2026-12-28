@@ -172,7 +172,14 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
         order by i.updated_at desc limit ${n}`,
       [p.orgId, p.userId, [...p.teamIds], insight, ...vis.params],
     );
-  const ids = [...(await scan(false, OWN_SCAN)), ...(await scan(true, INSIGHT_SCAN))];
+  // A finished plan asks for its review (VAN-3211): the one closed thing that waits on its owner, read through an index of its own.
+  const reviews = await ctx.dbRead.query<{ id: string }>(
+    `select i.id from items i where i.org_id = $1 and i.review is not null and not (i.review ? 'ended')
+        and ((i.owner_kind = 'user' and i.owner_id = $2) or (i.owner_kind = 'team' and i.owner_id = any($3::text[]))) and ${visibleWhere(await reachOf(ctx, p), 4).sql}
+      order by i.updated_at desc limit ${WAITS_PAGE}`,
+    [p.orgId, p.userId, [...p.teamIds], ...vis.params],
+  );
+  const ids = [...(await scan(false, OWN_SCAN)), ...(await scan(true, INSIGHT_SCAN)), ...reviews];
   const kinds = new Map<string, { kind: KindRow; members: Members } | undefined>();
   let address: Promise<string | null> | undefined;
   const email = (): Promise<string | null> => (address ??= maybe<{ email: string | null }>(ctx.dbRead, 'select email from users where id = $1', [p.userId]).then((r) => r?.email ?? null));
@@ -218,11 +225,11 @@ export async function waitingOnMe(ctx: AppContext, p: Principal, limit: number):
     const mover = turn.mover;
     if (moverIsReader(mover, p)) {
       // A turn a standing rule made is not the moves the kind draws for the reader (ask-rules.ts): it asks only what the rule says.
-      const own = turn.ruled ? [] : moves;
+      const own = turn.ruled || turn.guess === 'review' ? [] : moves;
       const labels = own.length ? own : [askOfTurn(item, turn)];
       (labels[0] === START_IT && !own.length ? start : asks).push(item.key);
       why[item.key] = labels;
-      if (approves && !turn.ruled) approvals.push(item.key);
+      if (approves && own.length) approvals.push(item.key);
     } else if (mover.kind !== 'nobody' && ((item.owner?.kind === 'user' && item.owner.id === p.userId) || item.askerId === p.userId)) {
       held.push({ key: item.key, mover, line: turn.text, agent: parts.claim.claim?.split(' for ')[0], since: mover.since });
     }

@@ -7,6 +7,7 @@ import type { ItemLock } from './item-lock.ts';
 import type { StartOffer } from '../sprout/item-start.ts';
 import type { BaseKind, KeyLinks } from '@vantage/model';
 import type { Snoozed } from '../desk/snooze.ts';
+import type { AskedGot } from '../review/contract.ts';
 import type { Card } from '../tracking/read.ts';
 import type { MoveOption } from '../tracking/gate.ts';
 import type { GoalPage } from './goal-view.ts';
@@ -47,6 +48,8 @@ export interface ItemPageModel {
   readonly author: boolean;
   /** A builder takes its kind, so its lines are met by commits first (VAN-3211). */
   readonly code?: true;
+  /** For its asker, once the work their request became shipped: what they got (VAN-3211). */
+  readonly got?: AskedGot | undefined;
   /** Whether the reader adds notes: an author, or the asker of their own request (VAN-3155 point 12). */
   readonly notes?: true;
   /** Whether an agent will read a note sent now, said before it is sent (VAN-5039). */

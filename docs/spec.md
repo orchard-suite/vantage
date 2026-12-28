@@ -4829,7 +4829,20 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   leaves and something in it shipped (`finishPlans` in
   `tracking/plan-run.ts`, in the go pass). An
   end day that passes finishes nothing, and a close with open work is
-  refused (409), so a plan never loses its work. Only a plan with a
+  refused (409), so a plan never loses its work. A plan that ran and
+  shipped something opens its review as it finishes (`review` on the plan,
+  `review` events, `packages/hub/src/review/`): a fact on a finished plan,
+  never a state, so its work, its release, and the next plan go on. Its
+  owner has one card until they finish the review or skip it
+  (`POST /api/v1/plans/:key/review`). The plan's page is the review: what
+  does not match what was approved, what the owner said last time beside
+  what was done, each epic's screens before and after, and each changed
+  screen with no picture. A comment there is a page comment (VAN-5068)
+  whose anchor is a picture, a part of one, or an epic; one send ends the
+  review and files each as an item with its words and its picture, in the
+  owner's next draft plan or in none, with no go. The hub holds each
+  finished screen against its drawing, or its program's standard, in one
+  pass of its own (`review/check.ts`), one call for a screen, never twice. Only a plan with a
   cadence (`weekly`, `every two weeks`, `monthly`) ends the day after
   its end day, and hands what is left, first and in its order, to the
   plan the cadence makes. A plan put away stands in the shelf's state

@@ -11,18 +11,19 @@ import { Button } from '../../chat/ui/button.tsx';
 import { addLeaveStop } from '../../lib/router.ts';
 import { bare, freshVisit, touchedHere, useComments } from './model.ts';
 
-export function LeaveAsk({ page, drafts }: { readonly page: string; readonly drafts: number }) {
+/** `here` is the address the comments are drawn at, where it is not their page's own; `onSend` sends them another way than to Sprout. */
+export function LeaveAsk({ page, drafts, here = page, sendLabel = 'Send to Sprout', onSend }: { readonly page: string; readonly drafts: number; readonly here?: string; readonly sendLabel?: string; readonly onSend?: () => Promise<void> }) {
   const [going, setGoing] = useState<(() => void) | null>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const comments = useComments();
-  const held = useRef({ page, drafts });
-  held.current = { page, drafts };
+  const held = useRef({ page, drafts, here });
+  held.current = { page, drafts, here };
 
   useEffect(() => {
     const asks = (): boolean => held.current.drafts > 0 && touchedHere(held.current.page);
     const stop = addLeaveStop((to, go) => {
-      if (!asks() || bare(`${to.pathname}${to.search}`) === held.current.page) return false;
+      if (!asks() || bare(`${to.pathname}${to.search}`) === held.current.here) return false;
       setProblem(null);
       setGoing(() => go);
       return true;
@@ -45,7 +46,7 @@ export function LeaveAsk({ page, drafts }: { readonly page: string; readonly dra
   const send = async (): Promise<void> => {
     setSending(true);
     try {
-      await comments.send(page, '');
+      await (onSend ? onSend() : comments.send(page, ''));
       leave();
     } catch (e) {
       setProblem(e instanceof Error ? e.message : 'The comments did not send.');
@@ -77,7 +78,7 @@ export function LeaveAsk({ page, drafts }: { readonly page: string; readonly dra
             Keep for later
           </Button>
           <Button disabled={sending} onClick={() => void send()}>
-            {sending ? 'Sending' : 'Send to Sprout'}
+            {sending ? 'Sending' : sendLabel}
           </Button>
         </AlertDialogFooter>
       </AlertDialogPopup>

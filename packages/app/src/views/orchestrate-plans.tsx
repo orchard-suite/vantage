@@ -96,7 +96,7 @@ function PlanOf({ x, on, href }: { readonly x: PlanLine; readonly on: boolean; r
           </span>
         </>
       ) : x.says ? (
-        <small>{x.says}</small>
+        <small {...(x.asks ? { className: 'you' } : {})}>{x.says}</small>
       ) : null}
     </a>
   );

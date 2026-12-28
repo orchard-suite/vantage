@@ -359,6 +359,17 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
         </>
       );
     }
+    case 'review':
+      return s.review.pictures.length ? (
+        <div className="rc-strip">
+          {s.review.pictures.map((x) => (
+            <figure key={x.src}>
+              <img src={x.src} alt="" />
+              <figcaption>{x.name}</figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : null;
     case 'mention':
       return (
         <>

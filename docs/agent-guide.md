@@ -3058,7 +3058,9 @@ and `Comment <n> answer:`, one patch for every comment. A result is
 and the answer says why), or `needs-you` (the answer is the question the
 person must answer). Every other line of the batch is what was sent, and
 a write that changes one is refused. The page draws each result on its
-comment's mark. `comments` alone lists the person's batches and the pages
+comment's mark. A finished sprint's review is the one page whose send
+starts no conversation: each comment there becomes a piece of work
+(guide#plans). `comments` alone lists the person's batches and the pages
 that hold comments not sent; it is read only.
 
 ## Decision records in a hub
@@ -4695,7 +4697,9 @@ its end:
   `"attach": {"file": "/abs/path/board.png", "shot": {"screen": "Price board", "when": "after", "data": "Demo shop"}}`.
   The item's `#files` lists it (`picture: after, Price board (on Demo
   shop)`), and the item's showcase tells the change with it
-  (guide#showcases). Over HTTP they are the `screen`, `when`, and
+  (guide#showcases). The review of its sprint shows the two side by side
+  when they name the same screen (guide#plans), so give both one name.
+  Over HTTP they are the `screen`, `when`, and
   `data` query parameters of the upload.
 - Only these two are pictures to a showcase: an image attached with a
   `shot`, and an image a tick names. Any other image may be a mockup or
@@ -8476,7 +8480,10 @@ kind: { name: Payments risks, base: risk }
   its pieces: `Backlog`, `In a plan`, `Building`, or `Shipped`. Many
   requests may join one piece of work, each naming it as its work, and
   the work's card names everyone who asked (`asked for by`); when it
-  ships, each request resolves and each asker hears. The same proof meets
+  ships, each request resolves and each asker hears. Their request then
+  shows them their words beside what they got: the work's own sentence
+  and its screens before and after, with an answer back for one that is
+  not what they meant. The same proof meets
   the request's own Done when (VAN-3206): once every ticket it names is
   proven on its hub with every line met, the hub meets each of the
   request's lines that has no mark. A line only this side can prove is
@@ -8723,7 +8730,22 @@ is the backlog.
   work or on someone else's answer), and shipped. It says about how much
   agent work is open and, while it runs, when it is likely done; neither
   holds a start. A row says when a sprint carried its work on
-  unfinished. A finished plan shows its review,
+  unfinished. A plan that ran and shipped something is In review as it
+  finishes: its owner has one card under Needs you, `Review what shipped`,
+  until they finish the review or skip it. The state stays `closed`:
+  the shipped work stays shipped, the next sprint starts as it would, and
+  nothing waits on the review. An agent never finishes or skips one.
+- The review shows, on the plan's own page, what does not match first: a
+  screen held against the drawing its item or epic carries, or against
+  its program's standard, by one pass of the hub's own. Then what the
+  owner said in the review before, beside a picture of what was done;
+  each epic with its screens before and after; and each changed screen
+  with no picture, with its builder's `No picture:` reason
+  (guide#pictures-as-proof). The owner comments on a picture, a part of
+  one, or an epic. One send finishes the review and files each comment as
+  a piece of work with its words and its picture, in the owner's next
+  draft plan, or in no plan when there is none. Nothing starts by itself.
+- Under it a finished plan shows how it went,
   read from history: what it held when it started, what joined and
   left while it ran, what shipped, what moved on (naming work carried
   twice or more), and where its time went. A plan that closed without running promised nothing: its review
@@ -10777,7 +10799,8 @@ At work now over them. A plan opens beside the list:
   reader, who started it, and when it is likely done, with its work in five groups:
   Needs you, Building, Ready, Waiting, and Shipped. Stop asks first, and
   says what stops and what is kept.
-- A finished plan shows its review.
+- A finished plan shows its review: what shipped, in pictures, to comment
+  on (guide#plans).
 - Put it away keeps a plan and its work, and one press brings it back.
 - At work now is every builder at work, by plan, with how many may work
   at once, over today's runs. Under "Walk-ins" it also lists the

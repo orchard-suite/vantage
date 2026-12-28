@@ -90,8 +90,9 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
         <div className="oi-main">
           <LockNote m={m} />
           <ItemCard m={m} title={title} />
-          <Lead m={m} />
-          {m.parts ? null : unwritten}
+          {/* A request that shipped says its words on its card, beside what they got. */}
+          {m.got ? null : <Lead m={m} />}
+          {m.parts || m.got ? null : unwritten}
           {m.goal ? <GoalSection g={m.goal} /> : null}
           <Parts m={m} />
           {m.parts ? unwritten : null}
