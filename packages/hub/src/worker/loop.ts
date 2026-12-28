@@ -149,8 +149,9 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
       // A session that waited is named when its wait ends, and the item is held for it (ORC-1021).
       await named('wakes', () => wakePass(ctx));
       // An answer whose session is gone starts a new one (tracking/answer-go.ts).
-      await named('answers', () => answerPass(ctx));
-      runsAt = (await named('runs', () => runsLive(ctx.db))) ? lastPass + PASS_MS : undefined;
+      const left = await named('runs', () => runsLive(ctx.db));
+      if (left.answers) await named('answers', () => answerPass(ctx));
+      runsAt = left.live ? lastPass + PASS_MS : undefined;
     }
     // What the database itself spent on each statement, read from its own counters (VAN-3107).
     if (clock.now() - lastOwn >= DB_OWN_MS) {

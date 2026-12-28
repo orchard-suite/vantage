@@ -307,13 +307,14 @@ export async function endRun(ctx: AppContext, p: Principal): Promise<{ released:
  * that waits to start its item. With none,
  * only a write starts one, and the worker rests until it hears of it.
  */
-export async function runsLive(db: Db): Promise<boolean> {
-  const row = await db.query<{ live: boolean }>(
+export async function runsLive(db: Db): Promise<{ live: boolean; answers: boolean }> {
+  const row = await db.query<{ live: boolean; answers: boolean }>(
     `select exists (select 1 from runs where beats and ended is null) or exists (select 1 from items where claim_user is not null)
-         or exists (select 1 from items where waiter is not null) or exists (select 1 from wake_outcomes where picked_at is null and outcome is null)
-         or exists (select 1 from items i where ${ANSWER_WAITS}) as live`,
+         or exists (select 1 from items where waiter is not null) or exists (select 1 from wake_outcomes where picked_at is null and outcome is null) as live,
+         exists (select 1 from items i where ${ANSWER_WAITS}) as answers`,
   );
-  return row[0]?.live === true;
+  const answers = row[0]?.answers === true;
+  return { live: answers || row[0]?.live === true, answers };
 }
 
 /**

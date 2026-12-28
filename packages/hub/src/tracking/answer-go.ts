@@ -26,10 +26,8 @@ import { WAKE_HELD } from './wake-hold.ts';
 /** SQL: nothing holds the item (aliased `i`) any more, and no session may still resume it. */
 const FREE = `${ANSWER_WAITS} and i.waiter is null and not ${WAKE_HELD} and not ${WAITS} and not ${ASKED} and ${UNCLAIMED}`;
 
-/** Queues the start of each item an answer starts, inside the fuses; one a fuse holds is asked for again by the next pass. Answers how many it queued. */
+/** Queues the start of each item an answer starts, inside the fuses; one a fuse holds is asked for again by the next pass. Answers how many it queued. The rule is a costly one to ask, so the worker asks it only while an answer waits (`runsLive`). */
 export async function answerPass(ctx: AppContext, orgId?: string): Promise<number> {
-  // Most passes find no answer to start on, and the full rule is a costly one to ask.
-  if (!(await maybe(ctx.db, `select 1 as x from items i where ${ANSWER_WAITS} and ($1::text is null or i.org_id = $1) limit 1`, [orgId ?? null]))) return 0;
   const due = await ctx.db.query<{ id: string; org_id: string; by: string; scope: string | null }>(
     `select i.id, i.org_id, i.answer ->> 'go' as by, coalesce(i.scope, (select w.scope from workspaces w where w.id = i.workspace_id)) as scope
        from items i where ${FREE} and ($1::text is null or i.org_id = $1) and ${inService('i.workspace_id')} order by i.answer ->> 'at' limit 50`,
