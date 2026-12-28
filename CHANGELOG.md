@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.14.0](https://github.com/orchard-suite/vantage/compare/v11.13.0...v11.14.0) (2026-12-28)
+
+### Features
+
+* **vantage:** draw what waits on what today ([faace84](https://github.com/orchard-suite/vantage/commit/faace84cf55a7b04a075b7fe41e41bf75fd34191))
+* **vantage:** open orchestrate on at work now ([9c77c4c](https://github.com/orchard-suite/vantage/commit/9c77c4c6d9fe5cdbfca5128408584f06afec4a20))
+
+## [11.13.0](https://github.com/orchard-suite/vantage/compare/v11.12.3...v11.13.0) (2026-12-28)
+
+### Features
+
+* **vantage:** open an item's files in place ([da07a3b](https://github.com/orchard-suite/vantage/commit/da07a3b8a4410d2fbad846a32c6bf34777587b3f))
+
 ## [11.12.3](https://github.com/orchard-suite/vantage/compare/v11.12.2...v11.12.3) (2026-12-28)
 
 ### Bug Fixes

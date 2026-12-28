@@ -47,6 +47,7 @@ import { goalModel, type GoalModel } from './goal-model.ts';
 import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
 import { itemUrl } from './work-views.ts';
 import { showcasePath } from '../tracking/showcase-rules.ts';
+import { fileHref, fileLink, type PreviewKind } from '../tracking/file-preview.ts';
 import { forecastOf, type ItemForecast } from './item-forecast.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
@@ -241,8 +242,8 @@ export interface ItemModel {
   readonly when: { readonly label: string; readonly text: string };
   /** What proves it done, for work that ended. */
   readonly proof?: Prose;
-  /** Each file, and for the reader who may remove it, the address its remove control sends DELETE to. */
-  readonly files: readonly { readonly name: string; readonly href: string; readonly size: string; readonly remove?: string }[];
+  /** Each file, how it opens in place when it does, and for the reader who may remove it, the address its remove control sends DELETE to. */
+  readonly files: readonly { readonly name: string; readonly href: string; readonly preview?: PreviewKind; readonly size: string; readonly remove?: string }[];
   readonly timeline: TimelineModel;
   /** When it should be done, leading the page (item-forecast.ts). */
   readonly forecast?: ItemForecast;
@@ -259,11 +260,11 @@ const list = (parts: readonly string[]): string => (parts.length < 3 ? parts.joi
 const days = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;
 
 /** The runs as the page draws them: each round with what it brought; the question goes to the chat's question card as it was asked (VAN-3142). */
-function runsShown(r: RunsPanel, m: ItemPageModel, api: string): RunsShown {
+function runsShown(r: RunsPanel, m: ItemPageModel): RunsShown {
   // Newest first by when the hub last heard from each: a round that still reports leads one started after it and gone quiet.
   const heard = (x: RunsPanel['rounds'][number]): string => [x.at, x.end?.at, x.acted?.at, x.steps[x.steps.length - 1]?.at].filter((t): t is string => !!t).sort().pop() ?? x.at;
   const rounds = [...r.rounds].sort((a, b) => heard(b).localeCompare(heard(a)));
-  return { ...r, rounds: rounds.map((x) => ({ ...x, result: runResult(x, m.files, m.keys, api) })) };
+  return { ...r, rounds: rounds.map((x) => ({ ...x, result: runResult(x, m.files, m.keys, m.card.key) })) };
 }
 
 /** An item's alignment as its page draws it. */
@@ -512,7 +513,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     watching: m.watching,
     ...(c.class === 'done' || c.class === 'parked' ? {} : { snooze: { choices: choicesOf(ws?.settings).map((x) => x.label), ...(m.snoozed?.until ? { until: untilText(m.snoozed.until), ...(m.snoozed.auto ? { auto: true } : {}) } : {}), ...(m.snoozed?.follows ? { follows: `${m.snoozed.follows.key} ${m.snoozed.follows.title}` } : {}) } }),
     move: { open: (c.criteria ?? []).filter((x) => !x.tick).map((x) => x.text), ...(m.doneTo ? { done: m.doneTo } : {}) },
-    ...(m.agents ? { agents: { runs: runsShown(m.agents.runs, m, api), ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
+    ...(m.agents ? { agents: { runs: runsShown(m.agents.runs, m), ...(m.agents.floor ? { floor: m.agents.floor } : {}) } } : {}),
     reader: m.reader ?? '',
     ...(m.me ? { me: m.me } : {}),
     ...(c.stale ? { stale: c.stale } : {}),
@@ -572,8 +573,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     },
     when: whenOf(c, m, forecast, droppedOf(c).length > 0),
     ...(c.proof && (c.class === 'done' || c.class === 'parked') ? { proof: { html: keyedHtml(c.proof, m.keys) } } : {}),
-    // Its showcase opens inside Vantage, where it downloads too; every other file downloads.
-    files: m.files.map((x) => ({ name: x.name, href: x.id === m.showcaseFile ? showcasePath(r.workspace, c.key) : `${api}/files/${encodeURIComponent(x.id)}`, size: `${x.size.toLocaleString('en-US')} bytes`, ...(x.removable ? { remove: `${api}/files/${encodeURIComponent(x.id)}` } : {}) })),
+    // Its showcase opens on its own page inside Vantage; every other file opens in place when a browser can draw it, and downloads when not.
+    files: m.files.map((x) => ({ name: x.name, ...(x.id === m.showcaseFile ? { href: showcasePath(r.workspace, c.key) } : fileLink(c.key, x)), size: `${x.size.toLocaleString('en-US')} bytes`, ...(x.removable ? { remove: fileHref(c.key, x.id) } : {}) })),
     timeline: timelineModel(entries, m.older, m.keys, m.me, (id) => {
       const t = m.lifecycle.states.find((s) => s.id === id)?.text;
       return t ? cap(t) : undefined;

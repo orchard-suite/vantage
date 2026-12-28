@@ -14,6 +14,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ItemModel } from '../../../hub/src/web/item-model.ts';
 import { toWho } from '../../../hub/src/auth/address.ts';
 import { Icon } from '../kit/icon.tsx';
+import { useFileViewer } from '../kit/file-viewer.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { whoName } from '../lib/people.ts';
 import { ItemTitle, useTitle } from './item-title.tsx';
@@ -78,71 +79,75 @@ function Lead({ m }: { readonly m: ItemModel }) {
 /** The page of one item; a peek draws it too. */
 export function ItemCase({ m }: { readonly m: ItemModel }) {
   const title = useTitle(m);
+  const { onClick, viewer } = useFileViewer(m.files.flatMap((f) => (f.preview ? [{ name: f.name, href: f.href, preview: f.preview }] : [])));
   const runs = m.agents?.runs;
   const work = m.body?.kind === 'work' ? m.body : undefined;
   // Nobody wrote what the work is: one line asks for it, after the parts of a parent, which say more than it does.
   const unwritten = work && !work.lead && !work.sections.length && !work.agent ? <NoBody item={m.days.edit ? m.key : undefined} /> : null;
   const under = m.frontier?.groups.reduce((n, g) => n + g.rows.length, 0);
   return (
-    <div className="case item-case">
-      <ItemTitle m={m} title={title} {...(m.partOf ? { above: <ParentLine p={m.partOf} /> } : {})} sub={sub(m)} />
-      <div className="oi-cols">
-        <div className="oi-main">
-          <LockNote m={m} />
-          <ItemCard m={m} title={title} />
-          {/* A request that shipped says its words on its card, beside what they got. */}
-          {m.got ? null : <Lead m={m} />}
-          {m.parts || m.got ? null : unwritten}
-          {m.goal ? <GoalSection g={m.goal} /> : null}
-          <Parts m={m} />
-          {m.parts ? unwritten : null}
-          <DoneWhen m={m} />
-          <div className="oi-folds">
-            {work?.sections.map((s) => (
-              <Fold key={s.id} id={s.id} anchor={s.id.replace(':', '-')} title={s.title} n={s.n} right={s.first}>
-                <div className="rec-body" dangerouslySetInnerHTML={{ __html: s.html }} />
+    <>
+      <div className="case item-case" onClick={onClick}>
+        <ItemTitle m={m} title={title} {...(m.partOf ? { above: <ParentLine p={m.partOf} /> } : {})} sub={sub(m)} />
+        <div className="oi-cols">
+          <div className="oi-main">
+            <LockNote m={m} />
+            <ItemCard m={m} title={title} />
+            {/* A request that shipped says its words on its card, beside what they got. */}
+            {m.got ? null : <Lead m={m} />}
+            {m.parts || m.got ? null : unwritten}
+            {m.goal ? <GoalSection g={m.goal} /> : null}
+            <Parts m={m} />
+            {m.parts ? unwritten : null}
+            <DoneWhen m={m} />
+            <div className="oi-folds">
+              {work?.sections.map((s) => (
+                <Fold key={s.id} id={s.id} anchor={s.id.replace(':', '-')} title={s.title} n={s.n} right={s.first}>
+                  <div className="rec-body" dangerouslySetInnerHTML={{ __html: s.html }} />
+                </Fold>
+              ))}
+              {work?.agent ? (
+                <Fold id="agent" title="For the agent">
+                  <div className="rec-body" dangerouslySetInnerHTML={{ __html: work.agent.html }} />
+                </Fold>
+              ) : null}
+              {m.files.length ? (
+                <Fold id="files" title="Files" n={m.files.length} right={m.folds.files}>
+                  <Files files={m.files} />
+                </Fold>
+              ) : null}
+              {m.standing ? (
+                <Fold id="commits" title="Where its commits went" n={m.standing.rows.length} right={m.folds.commits}>
+                  <Standing s={m.standing} />
+                </Fold>
+              ) : null}
+              {m.alignment ? (
+                <Fold id="alignment" title={m.alignment.stands ? 'Alignment' : 'Alignment, out of date'} right={m.alignment.words}>
+                  <Alignment a={m.alignment} />
+                </Fold>
+              ) : null}
+              {m.frontier ? (
+                <Fold id="frontier" title="Open work around it" n={under}>
+                  <Frontier f={m.frontier} />
+                </Fold>
+              ) : null}
+              {m.steps ? (
+                <Fold id="steps" title={`Each step across ${m.steps.copies} cop${m.steps.copies === 1 ? 'y' : 'ies'}`} n={m.steps.rows.length}>
+                  <Steps s={m.steps} />
+                </Fold>
+              ) : null}
+              {/* The agent's runs sit in the activity, newest heard first, never as a card of their own. */}
+              <Fold id="activity" title="Activity" n={m.timeline.total} right={m.folds.activity}>
+                {runs ? <Runs p={runs} /> : null}
+                <Timeline t={m.timeline} api={m.api} notes={!!m.notes} reach={m.noteReach} />
               </Fold>
-            ))}
-            {work?.agent ? (
-              <Fold id="agent" title="For the agent">
-                <div className="rec-body" dangerouslySetInnerHTML={{ __html: work.agent.html }} />
-              </Fold>
-            ) : null}
-            {m.files.length ? (
-              <Fold id="files" title="Files" n={m.files.length} right={m.folds.files}>
-                <Files files={m.files} />
-              </Fold>
-            ) : null}
-            {m.standing ? (
-              <Fold id="commits" title="Where its commits went" n={m.standing.rows.length} right={m.folds.commits}>
-                <Standing s={m.standing} />
-              </Fold>
-            ) : null}
-            {m.alignment ? (
-              <Fold id="alignment" title={m.alignment.stands ? 'Alignment' : 'Alignment, out of date'} right={m.alignment.words}>
-                <Alignment a={m.alignment} />
-              </Fold>
-            ) : null}
-            {m.frontier ? (
-              <Fold id="frontier" title="Open work around it" n={under}>
-                <Frontier f={m.frontier} />
-              </Fold>
-            ) : null}
-            {m.steps ? (
-              <Fold id="steps" title={`Each step across ${m.steps.copies} cop${m.steps.copies === 1 ? 'y' : 'ies'}`} n={m.steps.rows.length}>
-                <Steps s={m.steps} />
-              </Fold>
-            ) : null}
-            {/* The agent's runs sit in the activity, newest heard first, never as a card of their own. */}
-            <Fold id="activity" title="Activity" n={m.timeline.total} right={m.folds.activity}>
-              {runs ? <Runs p={runs} /> : null}
-              <Timeline t={m.timeline} api={m.api} notes={!!m.notes} reach={m.noteReach} />
-            </Fold>
+            </div>
           </div>
+          <Rail m={m} />
         </div>
-        <Rail m={m} />
       </div>
-    </div>
+      {viewer}
+    </>
   );
 }
 

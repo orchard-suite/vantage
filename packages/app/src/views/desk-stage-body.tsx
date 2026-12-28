@@ -11,7 +11,8 @@ import { Fragment, type ReactNode } from 'react';
 import type { ChangeCard, ItemView, StageView } from '../../../hub/src/web/desk-stage-model.ts';
 import { SureMeter } from './conflict.tsx';
 import { evidenceText, pictureSrc, type Criterion } from '../../../hub/src/tracking/criteria.ts';
-import { CritPicture } from './crit-picture.tsx';
+import { useFileViewer } from '../kit/file-viewer.tsx';
+import { CritPicture, picturesOf } from './crit-picture.tsx';
 import { dayOf } from '../../../hub/src/day.ts';
 import { shortWhen } from '../../../hub/src/floor/words.ts';
 import { named } from '../lib/people.ts';
@@ -70,31 +71,35 @@ const metWords = (list: readonly Criterion[]): string => {
 
 /** A check's item: its key and state, then what done means, or its first lines when it does not say. */
 function CheckCard({ i }: { readonly i: ItemView }) {
+  const { onClick, viewer } = useFileViewer(picturesOf(i.done.flatMap((c) => (c.tick && 'picture' in c.tick.evidence ? [{ src: pictureSrc(i.key, c.tick.evidence)!, name: c.tick.evidence.name }] : []))));
   return (
-    <section className="sg-card">
-      <ItemHead i={i} />
-      {i.done.length ? (
-        <>
-          <h3>
-            Done when <span className="ct">{metWords(i.done)}</span>
-          </h3>
-          <ol className="crit-list">
-            {i.done.map((c) => (
-              <li key={c.n} className={`crit${c.tick ? ' met' : ''}`}>
-                <span className="crit-mark" aria-hidden="true">
-                  {c.tick ? <Icon name="check" size={14} /> : null}
-                </span>
-                <span className="crit-t">{c.text}</span>
-                <span className="crit-ev">{c.tick ? `${evidenceText(c.tick.evidence)}, ${dayOf(c.tick.at)}` : 'open'}</span>
-                {c.tick && 'picture' in c.tick.evidence ? <CritPicture src={pictureSrc(i.key, c.tick.evidence)} name={c.tick.evidence.name} /> : null}
-              </li>
-            ))}
-          </ol>
-        </>
+    <>
+      <section className="sg-card" onClick={onClick}>
+        <ItemHead i={i} />
+        {i.done.length ? (
+          <>
+            <h3>
+              Done when <span className="ct">{metWords(i.done)}</span>
+            </h3>
+            <ol className="crit-list">
+              {i.done.map((c) => (
+                <li key={c.n} className={`crit${c.tick ? ' met' : ''}`}>
+                  <span className="crit-mark" aria-hidden="true">
+                    {c.tick ? <Icon name="check" size={14} /> : null}
+                  </span>
+                  <span className="crit-t">{c.text}</span>
+                  <span className="crit-ev">{c.tick ? `${evidenceText(c.tick.evidence)}, ${dayOf(c.tick.at)}` : 'open'}</span>
+                  {c.tick && 'picture' in c.tick.evidence ? <CritPicture src={pictureSrc(i.key, c.tick.evidence)} name={c.tick.evidence.name} /> : null}
+                </li>
+              ))}
+            </ol>
+    </>
       ) : i.excerpt ? (
         <p className="sg-ex">{i.excerpt}</p>
       ) : null}
     </section>
+    {viewer}
+    </>
   );
 }
 
