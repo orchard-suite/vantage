@@ -5,9 +5,10 @@
  * the plan that started it, how many are free, and the day of runs.
  */
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { FloorView } from '../../../hub/src/web/floor-page.ts';
 import { NOW, PLAN_GROUP_WORD, PLAN_GROUPS, type PlanGroup, type PlanLine } from '../../../hub/src/web/orchestrate-page-model.ts';
+import { ActsContext, useActs } from '../lib/acts.tsx';
 import { get, send } from '../lib/api.ts';
 import { useHere } from '../lib/router.ts';
 import { BuildersToday } from './floor.tsx';
@@ -133,7 +134,7 @@ function NowTab() {
                 <a href={r.href}>{r.title}</a>
                 {r.by ? <span className="j">Started by {r.by}</span> : null}
               </span>
-              <span className="m">{r.says}</span>
+              <span className={r.next ? 'm nxt' : 'm'}>{r.says}</span>
               <span className="m el">{typeWord(r.type)}</span>
               <span className="sz" title={sizeWord(r.size)}>
                 {r.size}
@@ -202,10 +203,18 @@ function Day() {
   }
   const url = `/orchestrate/today?${q}`;
   const today = useQuery({ queryKey: ['builders-today', url], queryFn: ({ signal }) => get<FloorView>(url, signal), staleTime: 30_000, refetchInterval: 60_000 });
+  // An act on the day reads the day again too, beside the page it sits on.
+  const acts = useActs();
+  const { refetch } = today;
+  const both = useMemo(() => ({ ...acts, refresh: async () => void (await Promise.all([acts.refresh(), refetch()])) }), [acts, refetch]);
   return (
     <section className="oz-day" aria-label="Today's runs">
       <h3 className="gh">Today's runs</h3>
-      {today.data ? <BuildersToday m={today.data} /> : <p className="none pad">{today.error ? 'The day could not be read. Open the page again.' : 'Reading the day…'}</p>}
+      {today.data ? (
+        <ActsContext.Provider value={both}>
+          <BuildersToday m={today.data} />
+        </ActsContext.Provider>
+      ) : <p className="none pad">{today.error ? 'The day could not be read. Open the page again.' : 'Reading the day…'}</p>}
     </section>
   );
 }

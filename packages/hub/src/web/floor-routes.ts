@@ -27,6 +27,7 @@ import { chainOf, policyRows, resolve, type Layer } from '../decisions/policy.ts
 import { type Policy } from '../decisions/policy-schema.ts';
 import { FLOOR_MOST, floorDays, floorRuns, startOfToday } from '../floor/read.ts';
 import { dayEnd } from './floor-day.ts';
+import { nextUp } from '../floor/next.ts';
 import { runMarks, runSpans } from '../floor/spans.ts';
 import { deskRun, recentRuns } from '../desk/acts.ts';
 import { jobRun } from '../widgets/read.ts';
@@ -94,10 +95,11 @@ export async function floorRead(ctx: AppContext, p: Principal, q: FloorAsk): Pro
   const filter = { person, scope: scope || undefined, workspace: ws?.id };
   const end = dayEnd(day);
   // The day's runs; today also the runs that stopped on a day before, for the side panel.
-  const [ofDay, before, active] = await Promise.all([
+  const [ofDay, before, active, next] = await Promise.all([
     floorRuns(ctx, p, { ...filter, since: day, before: end, limit: FLOOR_MOST }),
     dayKey === todayKey ? floorRuns(ctx, p, { ...filter, before: day, limit: 200 }) : Promise.resolve([]),
     floorDays(ctx, p, filter),
+    dayKey === todayKey ? nextUp(ctx, p, filter, Date.now()) : undefined,
   ]);
   const runs = [...ofDay, ...before.filter((r) => !ofDay.some((o) => o.id === r.id))];
   const ids = runs.map((r) => r.id);
@@ -112,7 +114,7 @@ export async function floorRead(ctx: AppContext, p: Principal, q: FloorAsk): Pro
   };
   const under = new Map(spaces.map((w) => [w.slug, programIn(w.program) ?? programIn(w.scope)]));
   const choices: FloorChoice[] = programs.map((s) => ({ label: s.name, value: s.id }));
-  return floorView({ runs, spans, marks, ...(ofDay.length >= FLOOR_MOST ? { cut: true } : {}), programOf: (slug) => under.get(slug) ?? null, jobs: jobs.map(jobRun), reader: p.userId, owner, scope, space, group, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}), day, dayKey, todayKey, active, now: Date.now(), at: q.at });
+  return floorView({ runs, spans, marks, ...(ofDay.length >= FLOOR_MOST ? { cut: true } : {}), programOf: (slug) => under.get(slug) ?? null, jobs: jobs.map(jobRun), reader: p.userId, owner, scope, space, group, owners: ownerChoices(cards, runs, p.userId), programs: choices, ...(ws ? { spaceName: ws.name } : {}), day, dayKey, todayKey, active, now: Date.now(), at: q.at, ...(next ? { next } : {}) });
 }
 
 export function floorRoutes(ctx: AppContext): Hono<HubEnv> {

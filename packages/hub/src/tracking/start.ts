@@ -13,7 +13,9 @@
  * Only the two hard limits hold a start (VAN-3200): builders at once, and
  * spend. Past either, the start queues, first in line, and the hub starts
  * it the moment the limit lets go; that is `queue`, which never asks for
- * `anyway`. An agent that works by itself never starts past a warning.
+ * `anyway`. An agent that works by itself never starts past a warning. A
+ * start sent `now` goes past everything it waits on, work a builder is on
+ * too: it is the day's Start now, on a row that says what it waits on.
  *
  * A start gives the item a fresh go (go.ts): who started it, when, from
  * where, and past its wait when they said so, so whatever became of the
@@ -273,8 +275,8 @@ export const AGENT_STARTS_NO_WAIT = 'an agent working by itself never starts an 
 /** What an agent working by itself is told when it starts an item that stopped and asks its person what to do. */
 export const AGENT_NEVER_RETRIES = 'this item stopped more than once with nothing gained, and asks its person whether to try again or let it go. Only they answer, on its card or by pressing Start';
 
-/** Starts an item for the caller: past its warnings when `anyway`, first in line in its running plan, with a fresh go that keeps what they said. */
-export async function startItem(ctx: AppContext, p: Principal, ref: string, anyway: boolean, key: string | undefined, words?: string): Promise<WriteAnswer> {
+/** Starts an item for the caller: past its warnings when `anyway`, past all it waits on too when that is `now`, first in line in its running plan, with a fresh go that keeps what they said. */
+export async function startItem(ctx: AppContext, p: Principal, ref: string, anyway: boolean | 'now', key: string | undefined, words?: string): Promise<WriteAnswer> {
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const f = await findItem(ctx, p, ref);
@@ -291,9 +293,11 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   const actor = actorOf(p);
   const person = await inPersonsConversation(ctx.db, p.orgId, actor);
   if (a.warnings.length && !anyway) throw refusal(a);
-  if (a.warnings.length && !person) throw new HttpError(403, AGENT_STARTS_NO_WAIT);
+  // Now goes past every open wait, one a builder is on too; anyway goes only past what nobody works.
+  const skips = anyway === 'now' && !!(await maybe(ctx.db, `select 1 from ${WAIT_LINKS} l where l.item_id = $1 and ${OPEN_WAIT} limit 1`, [s.id]));
+  if ((a.warnings.length || skips) && !person) throw new HttpError(403, AGENT_STARTS_NO_WAIT);
   if (!person && retryAsked(s)) throw new HttpError(403, AGENT_NEVER_RETRIES);
-  const past = a.warnings.some((w) => w.id === 'waits');
+  const past = skips || a.warnings.some((w) => w.id === 'waits');
   const plan = await runningPlan(ctx.db, s);
   if (plan && person) {
     const first = await maybe<{ key: string }>(
@@ -367,7 +371,7 @@ export async function pauseGo(ctx: AppContext, p: Principal, s: ItemState): Prom
 }
 
 /** A put that may carry a start, or a plan's Work it out again: the fields it changes first, then the act on the item it names. */
-export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput & { readonly start?: true | 'anyway' | undefined; readonly workout?: true | undefined; readonly words?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
+export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput & { readonly start?: true | 'anyway' | 'now' | undefined; readonly workout?: true | undefined; readonly words?: string | undefined }, key: string | undefined): Promise<WriteAnswer> {
   const { start, workout, words, ...rest } = input;
   if (workout) {
     if (!rest.item || start !== undefined || words !== undefined || Object.entries(rest).some(([k, v]) => v !== undefined && k !== 'item')) throw badRequest('workout stands alone: it names the plan to work out again, as item');
@@ -379,7 +383,7 @@ export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput 
   }
   if (!rest.item) throw badRequest('a start names the item it starts, as item');
   if (Object.entries(rest).some(([k, v]) => v !== undefined && k !== 'item')) await put(ctx, p, rest, key ? `${key}:put` : undefined);
-  return startItem(ctx, p, rest.item, start === 'anyway', key, words);
+  return startItem(ctx, p, rest.item, start === 'now' ? 'now' : start === 'anyway', key, words);
 }
 
 /** Whether a builder takes this kind of item, so a person may start it. */

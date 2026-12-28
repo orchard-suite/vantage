@@ -160,6 +160,24 @@ async function finishedIn(ctx: AppContext, p: Principal, kinds: readonly SizedKi
   });
 }
 
+/** What each size of the scale of agent time took across every kind on it, in minutes: the usual time of a size its own kind has not measured yet. A size with too few measured items has none. */
+export async function usualMinutes(ctx: AppContext, p: Principal): Promise<ReadonlyMap<string, number>> {
+  return once(`sizes usual\n${p.userId}`, ['items', 'item_rows', 'item_events', 'item_kinds', 'grants'], async () => {
+    const kinds = (await ctx.dbRead.query<SizedKind>('select id, definition from item_kinds where org_id = $1', [p.orgId])).filter((k) => onScale(k.definition));
+    if (!kinds.length) return new Map();
+    const { sized, of } = sizedWhere(kinds);
+    const vis = visibleWhere(await reachOf(ctx, p), 5);
+    const rows = await ctx.dbRead.query<{ size: string; median: number }>(
+      `select i.labels ->> 'size' as size, percentile_cont(0.5) within group (order by r.seconds) / 60.0 as median
+         from items i cross join lateral (${ITEM_TIME_SQL('i')}) r
+        where ${sized} and i.runs > 0 and i.class = 'done' and i.state_since > now() - make_interval(days => $3) and r.measured and r.seconds is not null and ${vis.sql}
+        group by 1 having count(*) >= $4`,
+      [...of, SIZE_DAYS, SIZE_SAMPLE, ...vis.params],
+    );
+    return new Map(rows.map((r) => [r.size, Number(r.median)]));
+  });
+}
+
 /** Each kind's open items already past one run, the most runs first. */
 async function pastOneRun(ctx: AppContext, p: Principal, kinds: readonly SizedKind[]): Promise<readonly Past[]> {
   const { sized, of } = sizedWhere(kinds);

@@ -8776,7 +8776,9 @@ is the backlog.
   two hard limits: builders at once, and spend. An item's page says all
   of it on its card before the press, and a row under it after one. A start with warnings answers 409 with the answer in
   `details.start`; the person's `"start": "anyway"` starts it past them,
-  and its go remembers it under `past`. Only three things hold a
+  and its go remembers it under `past`. A person's `"start": "now"`, on
+  `PUT /api/v1/items` alone, also goes past the work it waits on that a
+  builder is at, which every other start waits for. Only three things hold a
   start, and never as a warning: the two limits, and a lock while an
   agent of the hub's checks the work (guide#locked-work), which refuses
   it. As for a limit, past one it waits first in line
@@ -10780,7 +10782,15 @@ At work now over them. A plan opens beside the list:
 - At work now is every builder at work, by plan, with how many may work
   at once, over today's runs. Under "Walk-ins" it also lists the
   started work in no running plan that no builder is at, each with whose
-  move it is. Every row says who started it.
+  move it is, or "starts after" the work it waits on. Every row says who
+  started it.
+- Up next, on today's runs, is the started work that waits for other
+  work or for a free builder, under the builders at work. Each piece has
+  a dashed bar where it is likely to start, as long as work of its size
+  usually takes, and the times move as work ends. "No time yet" means
+  nobody can say, and its tooltip says why. Start now starts one at once.
+  A plan nobody started that holds work a builder is at says how much
+  more it holds, and that it starts only when the plan does.
 
 New plan starts from a sentence Sprout turns into a plan, from a view,
 from an epic, from work picked by hand, or empty. Nothing in it starts

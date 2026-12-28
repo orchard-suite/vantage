@@ -123,7 +123,7 @@ export const ORCHESTRATE_CSS = `
 .oz :is(.row,tr).after{box-shadow:inset 0 -2px 0 var(--accent)}
 .oz .k{font:12px/1.3 var(--mono);color:var(--muted);white-space:nowrap}
 .oz .n{color:var(--faint);font-variant-numeric:tabular-nums;text-align:right}
-.oz .m{color:var(--muted);font-size:var(--fs-s)}
+.oz .m{color:var(--muted);font-size:var(--fs-s)}.oz .m.nxt{color:var(--accent-ink)}
 .oz button.m{border:0;background:none;padding:0;text-align:left;font-family:inherit;color:var(--muted);cursor:pointer}
 .oz .m.you{color:color-mix(in srgb,var(--group-you) 76%,var(--ink))}
 .oz .sz{color:var(--muted);text-align:center}

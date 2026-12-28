@@ -88,7 +88,7 @@ export const onProof = (g: Goal): boolean => !g.asked && g.stands.length > 0 && 
 type GoalRow = Omit<Goal, 'doneStates' | 'paused' | 'fused' | 'limit' | 'broke' | 'place' | 'stands'> & { readonly kind_id: string; readonly org_id: string; readonly broke: string | null; readonly plan_id: string | null };
 
 /**
- * The items asked after, in a plan's order and then by key, each with
+ * The items asked after, in a plan's order, then the newest go first, each with
  * whether it rests, its kind's done states, what its person said of it,
  * and who moves it next as told to `person`. An item its person started
  * past its wait no longer waits (VAN-3211). `failed` are starts whose
@@ -131,7 +131,7 @@ export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], p
                            where (n.item_id = i.id or n.item_id in (select pl.item_id from item_links pl where pl.rel = 'part-of' and pl.target = i.id))
                              and (n.type in ('ticked', 'linked', 'answered', 'waited', 'attached') or (n.type = 'moved' and n.actor_kind <> 'system'))) gain on true
       where i.id = any($1::text[]) and i.go is not null
-      order by i.plan_rank collate "C" nulls last, i.key`,
+      order by i.plan_rank collate "C" nulls last, i.go ->> 'at' desc, i.key`,
     [[...ids], machine],
   );
   const defs = new Map<string, KindDef | undefined>();

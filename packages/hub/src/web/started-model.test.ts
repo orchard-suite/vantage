@@ -14,6 +14,8 @@ import { rowFacts } from '../tracking/row-facts.ts';
 import { startedOn } from '../tracking/started.ts';
 import { startedText } from './go-words.ts';
 import { foundBy } from './orchestrate-found.ts';
+import { link } from '../tracking/link-write.ts';
+import { nextUp } from '../floor/next.ts';
 import { atWorkNow } from './orchestrate-plans.ts';
 import { startedOf, startedView } from './started-model.ts';
 
@@ -24,8 +26,9 @@ const shop = world(async (t) => {
   const ada = await t.bearer('ada');
   const bob = await t.bearer('bob');
   const p = ada.principal;
-  const spaces = (await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; kind: string }[];
-  await listsFor(t.ctx, spaces.find((w) => w.kind === 'personal')!.id);
+  const spaces = (await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[];
+  const own = spaces.find((w) => w.kind === 'personal')!;
+  await listsFor(t.ctx, own.id);
   const made = (await t.json('/api/v1/workspaces', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'Shop' }) })).body as { id?: string; slug?: string; workspace?: { id: string; slug: string } };
   const { id, slug } = made.workspace ?? (made as { id: string; slug: string });
   await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml: WORK }) });
@@ -35,7 +38,7 @@ const shop = world(async (t) => {
   const three = (await put(t.ctx, p, { kind: 'SB', title: 'Weigh the basket', owner: 'me' }, 'g3')).key;
   await startItem(t.ctx, p, one, true, 's1', 'Ship the price cache');
   await startItem(t.ctx, p, two, true, 's2');
-  return { p, bob: bob.principal, shop: id, one, two, three };
+  return { p, bob: bob.principal, own: own.slug, shop: id, one, two, three };
 });
 
 test("several spaces' started work read together is each space's own, and names who started it", async () => {
@@ -52,7 +55,7 @@ test("several spaces' started work read together is each space's own, and names 
 
 test("a list never tells one reader that another person's move is theirs: each says who started the work and whose move it is", async () => {
   const w = await shop();
-  const { p, bob, shop: here, one, two, three } = w.made;
+  const { p, bob, own, shop: here, one, two, three } = w.made;
   const { ctx } = w;
   const id = (await ctx.db.query<{ id: string }>('select id from items where key = $1', [one]))[0]!.id;
   await itemTransaction(ctx.db, (tx) => keepGo(tx, p.orgId, id, { move: 'machine' }, actorOf(p)));
@@ -81,6 +84,13 @@ test("a list never tells one reader that another person's move is theirs: each s
   const agent = await createAgent(ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
   await claim(ctx, { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' }, one, undefined, 'c1');
   expect((await lines(p)).get(one)).toBe('Started by you, an agent works it');
+  // Work that waits on other work says what it starts after, and names it only to a reader who may see it, there and on the day.
+  const secret = (await put(ctx, p, { kind: `${own}/tasks`, title: 'Name the buyer', owner: 'me' }, 'g4')).key;
+  await startItem(ctx, p, three, true, 's3');
+  await link(ctx, p, three, { rel: 'waits-on', target: secret }, 'l1');
+  await settleModels(ctx);
+  const told = async (who: typeof p) => [(await atWorkNow(ctx, who, [], [here]))[0]!.rows.find((r) => r.key === three)?.says, (await nextUp(ctx, who, {}, Date.now())).items.find((x) => x.key === three)?.after];
+  expect([await told(p), await told(bob)]).toEqual([[`starts after ${secret}`, { name: secret, open: 'idle' }], ['starts after other work', { open: 'idle' }]]);
   // Work in a space the page does not draw is not listed.
   expect(await atWorkNow(ctx, bob, [], [])).toEqual([]);
 });

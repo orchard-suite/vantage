@@ -55,6 +55,13 @@ function under(tree: Tree, scope: string | null, root: string): boolean {
   return false;
 }
 
+/** Every builder limit of the organization by the scope that sets it, and the ones work in a scope takes a place under. */
+export async function builderSeats(db: Db, orgId: string): Promise<{ readonly limits: ReadonlyMap<string, number>; readonly seats: (scope: string | null) => readonly string[] }> {
+  const [steering, tree] = await Promise.all([steeringOf(db, orgId), treeOf(db, orgId)]);
+  const limits = new Map([...steering].flatMap(([d, s]) => (s.rules.builders === undefined ? [] : [[d, s.rules.builders] as const])));
+  return { limits, seats: (scope) => [...limits.keys()].filter((d) => under(tree, scope, d)) };
+}
+
 /** What holds a start: spend, the builders at once of one steering scope, or the lock of an agent of the hub's at work on the item (lock.ts). */
 export type Limit = 'spend' | 'lock' | `builders/${string}`;
 
