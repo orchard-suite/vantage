@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.33.1](https://github.com/orchard-suite/vantage/compare/v11.33.0...v11.33.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** call t3 T3 Code on the Agents page ([e5dda28](https://github.com/orchard-suite/vantage/commit/e5dda2823f820661747e0a08b4ceaab0909d8a29))
+
 ## [11.33.0](https://github.com/orchard-suite/vantage/compare/v11.32.0...v11.33.0) (2026-12-28)
 
 ### Features
