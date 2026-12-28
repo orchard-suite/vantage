@@ -9,6 +9,7 @@
  */
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { shared } from '../shared/held.ts';
 import { ulid } from '../decisions/ulid.ts';
 import { toOutbox } from '../events/outbox.ts';
 import { randomId } from '../crypto.ts';
@@ -173,7 +174,7 @@ export async function routineById(db: Db, id: string, lock = false): Promise<Rou
 
 /** The routines in force in an organization: not ended, not paused. */
 export async function liveRoutines(db: Db, orgId: string): Promise<Routine[]> {
-  return (await db.query<Row>('select * from routines where org_id = $1 and ended_at is null and not paused order by number', [orgId])).map(fromRow);
+  return (await shared(db, orgId, ['rules'], 'routines', () => db.query<Row>('select * from routines where org_id = $1 and ended_at is null and not paused order by number', [orgId]))).map(fromRow);
 }
 
 /** The routines on delegations a person may read: those they granted, those to their own agents, and every one for an admin; newest first. */

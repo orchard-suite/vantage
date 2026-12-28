@@ -123,7 +123,7 @@ export const BUDGETS: Readonly<Record<string, Budgets>> = {
   map: at(5),
   space: at(8),
   journal: at(4),
-  item: at(17),
+  item: at(15),
   schedule: at(8),
   record: at(16),
   document: at(7),

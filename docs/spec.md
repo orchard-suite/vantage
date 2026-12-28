@@ -4189,7 +4189,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
 - **Facts every process holds.** The facts nearly every request reads
   (the kinds, the scope tree and its governance, the spaces, the teams
   and who is in each, the people and their addresses, and the grants)
-  are held by each process, for each organization (VAN-3123 point 4).
+  are held by each process, for each organization (VAN-3123 point 4),
+  and so are the rules its work runs by: steering, budgets, and routines.
   Each set has a number in the database that a trigger moves in the
   writer's own transaction, and only when a row really changes. A
   request reads its organization's numbers once, in the statement that

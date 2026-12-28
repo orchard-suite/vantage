@@ -51,7 +51,8 @@ const candidates = (plan: boolean): string => `${plan ? PLANNED : UNDER},
   beyond as (select w.id from item_links l join items w on w.id = l.target where (l.item_id in (select id from tree) or l.item_id = $1) and l.rel = 'waits-on' and w.class not in ('done', 'parked') and w.id not in (select id from t))
   select i.id, i.key, k.root, i.id in (select id from tree) as inside, ${UNCLAIMED} as unclaimed, ${STALE} as stale, ${WAITS} as blocked, ${UNSHAPED} as unshaped, i.plan_rank as rank,
     ${plan ? 'false' : "exists (select 1 from items c where c.parent_id = i.id and c.class not in ('done', 'parked'))"} as parent, ${OPEN_WAITS} as waits,
-    ${plan ? '(select x.key from items x where x.id = i.parent_id)' : 'null'} as epic
+    ${plan ? '(select x.key from items x where x.id = i.parent_id)' : 'null'} as epic,
+    (select coalesce(json_agg(json_build_object('rel', l.rel, 'target', l.target) order by l.target), '[]'::json) from item_links l where l.item_id = i.id and l.rel in ('adds', 'changes', 'retires') and l.target not like 'feature:%') as boxes
   from items i join item_kinds k on k.id = i.kind_id where i.id in (select id from tree union select id from beyond)`;
 
 /** Each open wait an item wrote itself, with the newest event that set it: who, and the one line of why. */
@@ -78,6 +79,8 @@ interface Candidate {
   readonly waits: readonly string[];
   /** In a plan: the key of the epic the item sits in, whose design says what it needs. */
   readonly epic: string | null;
+  /** The boxes of a diagram it adds, changes, or retires. */
+  readonly boxes: readonly { readonly rel: 'adds' | 'changes' | 'retires'; readonly target: string }[];
 }
 
 export interface FrontierRow {
@@ -181,15 +184,10 @@ export async function frontierOf(ctx: AppContext, p: Principal, f: Found, max: n
 async function sharesOf(ctx: AppContext, free: readonly Candidate[], seen: ReadonlyMap<string, Row>, held: readonly Candidate[]): Promise<Map<string, Share[]>> {
   const out = new Map<string, Share[]>();
   if (free.length < 2) return out;
-  const keyOf = new Map(free.map((c) => [c.id, c.key]));
   // What each names, by the words a reader would use for it.
   const names = new Map<string, Set<string>>();
   const name = (what: string, key: string): void => void names.set(what, (names.get(what) ?? new Set()).add(key));
-  const boxes = await ctx.dbRead.query<{ item_id: string; rel: 'adds' | 'changes' | 'retires'; target: string }>(
-    "select item_id, rel, target from item_links where item_id = any($1::text[]) and rel in ('adds', 'changes', 'retires') and target not like 'feature:%' order by target",
-    [free.map((c) => c.id)],
-  );
-  for (const b of boxes) name(await linkText(ctx, b.rel, b.target), keyOf.get(b.item_id)!);
+  for (const c of free) for (const b of c.boxes) name(await linkText(ctx, b.rel, b.target), c.key);
   for (const c of free) {
     const feature = seen.get(c.key)?.labels['feature'];
     if (typeof feature === 'string') for (const k of keysOf(feature)) name(`the feature ${lastPart(k)}`, c.key);

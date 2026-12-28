@@ -54,10 +54,12 @@ interface Row {
   readonly waits: { target: string; name: string; item: boolean; held: boolean }[];
 }
 
-/** These items and every open item under them, with what each waits on and is not closed, and whether the reader may see it. */
+/** These items, every open item under them, and the open items any of those wait on, however far, with what each waits on and is not closed, and whether the reader may see it. */
 async function rowsOf(ctx: AppContext, orgId: string, ids: readonly string[], vis: { readonly sql: string; readonly params: readonly unknown[] }): Promise<Row[]> {
   return ctx.dbRead.query<Row>(
-    `with recursive t(id) as (select unnest($2::text[]) union select c.id from items c join t on c.parent_id = t.id where c.class in ('not-started', 'in-progress'))
+    `with recursive t(id) as (select unnest($2::text[]) union select n.id from t cross join lateral (
+         select c.id from items c where c.parent_id = t.id and c.class in ('not-started', 'in-progress')
+         union all select w.id from item_links l join items w on w.id = l.target where l.item_id = t.id and l.rel = 'waits-on' and w.class not in ('done', 'parked')) n)
      select i.id, i.key, i.title, i.state, i.class, i.parent_id, i.kind_id, k.root, i.workspace_id as space, w.slug as workspace, i.labels ->> 'size' as size,
             case when ${DATE_WAIT} then i.labels ->> 'start' end as day, i.holders, i.owner_kind, i.owner_id, ${ASKED} as asked, ${AT_A_GATE} as gate, (${vis.sql}) as visible,
             (select coalesce(json_agg(json_build_object('target', l.target, 'name', ${WAIT_NAME}, 'item', exists (select 1 from items x where x.id = l.target), 'held', l.rel = 'held') order by l.target), '[]'::json)
@@ -100,7 +102,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
 
   const reach = await reachOf(ctx, p);
   const vis = visibleWhere(reach, 3);
-  // Read outward from the item: each round reads what the last one reached, its line's other items and its waits.
+  // Read outward from the item: each round reads whole chains of waits, and the next the other items of the lines they cross.
   // The item's own line is known already, so the first round reads it too.
   const rows = new Map<string, Row>();
   const asked = new Set<string>();

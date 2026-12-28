@@ -7,7 +7,7 @@
  * the steering scope, the scopes directly under it. An item belongs to the
  * program whose tree holds its scope (its own, else its workspace's).
  */
-import { once } from '../load/loader.ts';
+import { shared } from '../shared/held.ts';
 import { z } from 'zod';
 import { scopeRows } from '../scopes/repo.ts';
 import type { Db } from '../db/db.ts';
@@ -59,8 +59,7 @@ export interface Steering {
 
 /** Every scope that steers, by id. */
 export async function steeringOf(db: Db, orgId: string): Promise<Map<string, Steering>> {
-  // Read once a request: a page and the parts it draws each ask for it.
-  const rows = await once(`steering\n${orgId}`, ['steering'], () => db.query<{ scope: string; rules: unknown; lineup: string[] }>('select scope, rules, lineup from steering where org_id = $1 order by scope', [orgId]));
+  const rows = await shared(db, orgId, ['rules'], 'steering', () => db.query<{ scope: string; rules: unknown; lineup: string[] }>('select scope, rules, lineup from steering where org_id = $1 order by scope', [orgId]));
   return new Map(rows.map((r) => [r.scope, { scope: r.scope, rules: RulesSchema.catch({}).parse(r.rules), lineup: r.lineup }]));
 }
 

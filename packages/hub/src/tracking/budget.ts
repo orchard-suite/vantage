@@ -15,6 +15,7 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { shared } from '../shared/held.ts';
 import { dayStart, instantOf, monthStart, wallOf } from '../day.ts';
 import { notifyPerson } from '../notify/notify.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -63,7 +64,9 @@ const fromRow = (r: Row): Budget => ({ subject: subjectOf(r.subject), measure: r
 /** The budgets on these subjects. */
 export async function budgetsOn(db: Db, orgId: string, subjects: readonly Subject[]): Promise<Budget[]> {
   if (!subjects.length) return [];
-  return (await db.query<Row>('select * from budgets where org_id = $1 and subject = any($2::text[]) order by subject, measure', [orgId, subjects.map(subjectKey)])).map(fromRow);
+  const all = await shared(db, orgId, ['rules'], 'budgets', () => db.query<Row>('select * from budgets where org_id = $1 order by subject, measure', [orgId]));
+  const on = new Set(subjects.map(subjectKey));
+  return all.filter((r) => on.has(r.subject)).map(fromRow);
 }
 
 /** Sets one budget, or takes it off with an amount of null. */
