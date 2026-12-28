@@ -3,6 +3,9 @@ import { describe, expect, test } from 'bun:test';
 import { pageModel, world, type TestApp } from '../testing.ts';
 import { sealSession } from './session.ts';
 import { agent } from '../mcp/testing.ts';
+import { agentForClient } from './agents.ts';
+import { DEFAULT_ORG } from './authenticate.ts';
+import { unusedWhy, type Seen } from '../floor/agent-list.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -74,6 +77,39 @@ describe('agents act for a person', () => {
     const [other] = (await t.json('/api/v1/agents', { headers: ada.headers })).body['agents'] as { id: string }[];
     expect((await t.app.request(`/api/v1/agents/${other!.id}`, { method: 'DELETE', headers: t.made.other })).status).toBe(404);
     expect((await t.json('/api/v1/me', { headers: { authorization: `Bearer ${second}` } })).status).toBe(200);
+  });
+});
+
+describe('the Agents page', () => {
+  test('two first calls at once through the company sign-in make one agent, listed as used and kept when its person keeps it', async () => {
+    const t = await signedIn();
+    const { ada, other } = t.made;
+    const call = () => agentForClient(t.ctx.db, { orgId: DEFAULT_ORG, userId: ada.userId, name: 'shop-helper', client: 'app-of-shop' });
+    const [a, b] = await Promise.all([call(), call()]);
+    expect(b.id).toBe(a.id);
+    const page = async () => (await pageModel(t, '/settings/agents', ada.headers, 'agents')).view;
+    const [app] = (await page()).apps;
+    expect([(await page()).apps.length, app?.rows.length, app?.rows[0]?.when.startsWith('Used ')]).toEqual([1, 1, true]);
+    await t.ctx.db.query("update agents set created_at = now() - interval '90 days', last_used_at = now() - interval '60 days'");
+    expect((await page()).unused.map((x) => x.id)).toEqual([a.id]);
+    const keep = (headers: Record<string, string>) => t.app.request(`/api/v1/agents/${a.id}`, { method: 'PATCH', headers: { ...headers, 'content-type': 'application/json' }, body: '{"keep":true}' });
+    expect((await keep(other)).status).toBe(404);
+    expect((await keep(ada.headers)).status).toBeLessThan(300);
+    expect((await page()).unused).toEqual([]);
+  });
+
+  test('never offers to remove an agent that works, that was kept, or that is only quiet by its nature', () => {
+    const now = Date.parse('2026-03-01T12:00:00Z');
+    const old: Seen = { id: 'a', name: 'shop', host: null, since: '2026-01-01T00:00:00Z', called: '2026-01-05T00:00:00Z', kind: 'app', keyed: false, busy: false, kept: false, ended: false, signIn: false };
+    const why = (x: Partial<Seen>, others: Partial<Seen>[] = []) => unusedWhy({ ...old, ...x }, [{ ...old, ...x }, ...others.map((o) => ({ ...old, id: 'b', ...o }))], now);
+    expect(why({})).toStartWith('Nobody heard from it for 30 days.');
+    expect(why({ ended: true, called: '2026-02-28T00:00:00Z' })).toStartWith('Its sign-in has ended.');
+    const newer = { since: '2026-02-01T00:00:00Z' };
+    expect(why({ kind: 'helper' }, [newer])).toStartWith('A newer shop took its place.');
+    for (const x of [{ busy: true }, { kept: true }, { kind: 'helper' }, { signIn: true, called: null }, { called: '2026-02-20T00:00:00Z' }] as Partial<Seen>[]) expect([x, why(x)]).toEqual([x, null]);
+    // Two keys by one name are two ways in, and one still in use was not replaced.
+    expect(why({ called: '2026-02-20T00:00:00Z' }, [newer])).toBeNull();
+    expect(why({ kind: 'helper' }, [{ ...newer, keyed: true }])).toBeNull();
   });
 });
 

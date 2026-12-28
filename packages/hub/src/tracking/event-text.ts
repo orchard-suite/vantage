@@ -162,7 +162,10 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       if (picked === STEP_FOUND) return `found a step done${d.text ? `: ${line(d.text)}` : ''}`;
       // Values are what the asker writes where they belong (ORC-2007 point 3), so they read whole.
       const values = d.values && Object.keys(d.values).length ? ` Values: ${Object.entries(d.values).map(([k, v]) => `${k}: ${v.replace(/\n/g, '; ')}`).join('. ')}.` : '';
-      return `answered${picked !== undefined ? `: ${line(picked)}` : ''}${d.text ? `${picked !== undefined ? '.' : ':'} ${line(d.text)}` : ''}${values && picked !== undefined && !d.text ? '.' : ''}${values}${d.verify ? `${/[.!?]$/.test(d.text ?? '') ? '' : '.'} The press is no proof: run this now, and meet the line with what it shows: ${line(d.verify)}` : ''}`;
+      const said = `${picked !== undefined ? `: ${line(picked)}` : ''}${d.text ? `${picked !== undefined ? '.' : ':'} ${line(d.text)}` : ''}${values && picked !== undefined && !d.text ? '.' : ''}${values}${d.verify ? `${/[.!?]$/.test(d.text ?? '') ? '' : '.'} The press is no proof: run this now, and meet the line with what it shows: ${line(d.verify)}` : ''}`;
+      if (!d.files?.length) return `answered${said}`;
+      const pictures = `${d.files.length === 1 ? 'a picture' : `${d.files.length} pictures`}: vantage_read this item's ${d.files.map((x) => `#files/${x.id}`).join(', ')} to look`;
+      return said ? `answered${said}${/[.!?]$/.test(said) ? '' : '.'} It came with ${pictures}` : `answered with ${pictures}`;
     }
     case 'withdrawn':
       return `withdrew its question: ${line(d.note)}`;
@@ -194,6 +197,8 @@ export function eventWhat(d: EventData, renewals?: Renewals | null): string {
       return `stopped carrying it: ${line(d.note)}`;
     case 'go-kept':
       return d.paused ? 'paused it' : d.held ? `held its start: ${line(d.held)}` : d.move ? `made it the move of ${d.move === 'machine' ? 'its machine' : d.move === 'proof' ? 'its proof' : d.move === 'held' ? 'a limit' : d.move === 'run' ? 'a run' : 'its person'}` : 'kept where it stands';
+    case 'review':
+      return `${d.act === 'open' ? 'opened its review' : d.act === 'skip' ? 'skipped its review' : `finished its review${d.made?.length ? `, and ${d.made.length} comment${d.made.length === 1 ? '' : 's'} became work` : ''}`}${d.note ? `: ${line(d.note)}` : ''}`;
     case 'woke':
       if (d.words) return `sent the run that left it back to work${d.seat?.machine ? ` on ${d.seat.machine}` : ''}, and held it for that run until ${clockOf(d.until)}`;
       return `woke the session that waited on it${d.seat?.machine ? ` on ${d.seat.machine}` : ''}, and held it for that session to resume until ${clockOf(d.until)}`;

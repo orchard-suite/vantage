@@ -29,6 +29,8 @@ import { abort } from '../tracking/abort.ts';
 import { putOrStart, startAnswer, startsWork } from '../tracking/start.ts';
 import { claim, finish, renew } from '../tracking/work.ts';
 import { ask, ASK_SHAPE, withdrawQuestion } from '../tracking/questions.ts';
+import { Picture } from '../page-comments/picture.ts';
+import { PICTURES_PER_ANSWER } from '../tracking/answer-pictures.ts';
 import { answerCard } from '../sprout/start-card.ts';
 import { SECRET_MAX, storeSecret } from '../tracking/step-secret.ts';
 import { lookAtSteps } from '../tracking/step-checks.ts';
@@ -60,6 +62,7 @@ import { importRoadmap } from '../tracking/import.ts';
 import { roadmapOf } from '../tracking/roadmap-view.ts';
 import { runQuery } from '../tracking/query-read.ts';
 import { ImportBody, runImport } from '../tracking/import-verb.ts';
+import { endedOf } from '../tracking/ended.ts';
 import { pick, CARD_FIELDS, ROW_FIELDS } from '../tracking/fields.ts';
 import { STATE_CLASSES } from '@vantage/model';
 import { listApps, registerApp } from '../tracking/apps.ts';
@@ -92,7 +95,7 @@ const NoteEditBody = z.object({ text: z.string() }).strict();
 const NoteRetractBody = z.object({ reason: z.string().optional() }).strict();
 const SuggestBody = z.object({ move: z.string(), values: z.record(z.string(), z.string()).optional(), why: z.record(z.string(), z.string()).optional(), duplicate: z.string().optional(), unsure: z.string().optional() }).strict();
 const AlignBody = z.object({ verdict: z.string(), brief: z.string(), line: z.object({ record: z.string(), quote: z.string() }).strict().optional() }).strict();
-const AnswerBody = z.object({ start: StartWork.optional(), option: z.string().max(200).optional(), options: z.array(z.string().max(200)).min(1).max(8).optional(), text: z.string().optional(), question: z.string().max(64).optional(), values: z.record(z.string().max(40), z.string().max(2_000)).optional() }).strict();
+const AnswerBody = z.object({ start: StartWork.optional(), option: z.string().max(200).optional(), options: z.array(z.string().max(200)).min(1).max(8).optional(), text: z.string().optional(), question: z.string().max(64).optional(), values: z.record(z.string().max(40), z.string().max(2_000)).optional(), pictures: z.array(Picture).max(PICTURES_PER_ANSWER).optional() }).strict();
 const SecretBody = z.object({ question: z.string().min(1).max(64), value: z.string().min(1).max(SECRET_MAX) }).strict();
 const WithdrawBody = z.object({ note: z.string(), question: z.string().max(200).optional(), done: z.boolean().optional() }).strict();
 const RunActBody = z.object({ act: z.enum(RUN_ACTS), text: z.string().optional() }).strict();
@@ -299,7 +302,7 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   // The live run on an item (VAN-3065): a runtime reports it, and a person answers it and acts on how it ended.
   reg.add({ method: 'post', path: '/items/:item/runs', summary: "report: a runtime's run on the item as it goes, one event at a time, in one shape for every runtime (ORC-4007). started: runtime, agent, stage, lane, round, trigger. stepped: step, status (started, done, failed, skipped), links. ended: epic (done, failed, waiting, aborted, budget), retry (whether trying again can help), summary, commits, pulls, pipelines, tests, evidence [{line, proof}], files, report (the one of its files that is its summary page), seconds, cost. run names it, or the run header the session sends. Only an agent or a module reports", tag: 'items', params: ['item'], body: { event: 'started|stepped|ended', run: 'optional: the run id', runtime: 'started: the runtime, such as graft', agent: 'optional', stage: 'optional', lane: 'optional', round: 'optional: the next by default', trigger: 'optional: person, event, or clock', step: 'stepped: its name', status: 'stepped', links: 'optional', outcome: 'ended', retry: 'optional', summary: 'optional', commits: 'optional', pulls: 'optional', pipelines: 'optional', tests: 'optional: {passed, failed}', evidence: 'optional', files: 'optional: file ids on the item', report: 'optional: one of files, the run\'s summary page', seconds: 'optional', cost: 'optional: {amount, currency, tokens?}' }, auth: 'author' });
   app.post('/items/:item/runs', async (c) => answer(c, await reportRun(ctx, principal(c), item(c), await body(c, RunReportSchema), idempotencyKey(c))));
-  reg.add({ method: 'post', path: '/items/:item/answer', summary: 'answer: a question open on the item, with a choice it offers (option; options for a question that takes several), words (text), or both; it clears the question, moves nothing, and tells who asked and who holds it. A person answers; an agent asks. Start on a Start card files the work it names, makes the item wait on it, and starts it', tag: 'items', params: ['item'], body: { option: 'optional: a choice offered, by its label', options: 'optional: several choices, for a question that takes several', text: 'optional: words', question: 'optional: which open question, by id; else the newest that asks you', values: 'optional: {name: value} for a question that asks for values; sending them is the yes', start: 'optional, with option Start on a Start card: the work as the person changed it, {title, done, template}' }, auth: 'viewer' });
+  reg.add({ method: 'post', path: '/items/:item/answer', summary: 'answer: a question open on the item, with a choice it offers (option; options for a question that takes several), words (text), pictures, or any of them together; it clears the question, moves nothing, and tells who asked and who holds it. A person answers; an agent asks. Start on a Start card files the work it names, makes the item wait on it, and starts it', tag: 'items', params: ['item'], body: { option: 'optional: a choice offered, by its label', options: 'optional: several choices, for a question that takes several', text: 'optional: words', question: 'optional: which open question, by id; else the newest that asks you', values: 'optional: {name: value} for a question that asks for values; sending them is the yes', pictures: 'optional: pictures the person pasted, up to 4, each as POST /me/comments/pictures answered it; they land on the item as files with the answer', start: 'optional, with option Start on a Start card: the work as the person changed it, {title, done, template}' }, auth: 'viewer' });
   app.post('/items/:item/answer', async (c) => answer(c, await answerCard(ctx, principal(c), item(c), await body(c, AnswerBody), idempotencyKey(c))));
   reg.add({ method: 'post', path: '/items/:item/secret', summary: "secret: the value a step of needs secret asks its person for (VAN-2044). The hub hands it once to the store it names, which keeps it for a short time and lets only the person whose agent asked read it, as themselves; the step ends with where it is, and nothing the hub keeps carries the value. A person types it; an agent never sends one", tag: 'items', params: ['item'], body: { question: 'the open step, by id', value: 'the secret' }, auth: 'viewer', responses: { '409': 'the hub names no store, the step is not open, or the hub does not hold the reader\'s id at the sign-in provider' } });
   app.post('/items/:item/secret', async (c) => answer(c, await storeSecret(ctx, principal(c), item(c), await body(c, SecretBody), idempotencyKey(c))));
@@ -475,6 +478,9 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const withBody = card.hasBody && (!fields || fields.includes('body'));
     return c.json({ card: pick(card, fields?.filter((x) => x !== 'body'), CARD_FIELDS), ...(withBody ? { body: await bodyOf(ctx, f.item) } : {}) });
   });
+
+  reg.add({ method: 'get', path: '/items/:item/ended', summary: 'How a dropped item ended: its state, the day, the reason written on the move, and the work that took its place, which another hub reads for a request that waited on it; null while it is not dropped', tag: 'items', params: ['item'], auth: 'viewer' });
+  app.get('/items/:item/ended', async (c) => c.json({ ended: await endedOf(ctx, principal(c), await findItem(ctx, principal(c), item(c))) }));
 
   reg.add({ method: 'get', path: '/items/:item/history', summary: "An item's events, newest first, a page at a time", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
   app.get('/items/:item/history', async (c) => c.json(await history(ctx, await findItem(ctx, principal(c), item(c)), { ...(intParam(c.req.query('before'), 'before') ? { before: intParam(c.req.query('before'), 'before')! } : {}), ...(intParam(c.req.query('limit'), 'limit') ? { limit: intParam(c.req.query('limit'), 'limit')! } : {}) })));

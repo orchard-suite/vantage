@@ -2,6 +2,84 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.25.0](https://github.com/orchard-suite/vantage/compare/v11.24.1...v11.25.0) (2026-12-28)
+
+### Features
+
+* **vantage:** draw folds and safe html in answers ([61e2776](https://github.com/orchard-suite/vantage/commit/61e27768a64979bd5f18d8e065a95f36ca721704))
+
+### Bug Fixes
+
+* **vantage:** judge the ported html fix as here ([a22e558](https://github.com/orchard-suite/vantage/commit/a22e558d4d65b1fb2a5dca76ca726083ad06c0f9))
+
+## [11.24.1](https://github.com/orchard-suite/vantage/compare/v11.24.0...v11.24.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** name the amber swatch as the rule asks ([8fe03b5](https://github.com/orchard-suite/vantage/commit/8fe03b5d802fe5cec7a83fab0107c6a6c9f26cc1))
+
+## [11.24.0](https://github.com/orchard-suite/vantage/compare/v11.23.0...v11.24.0) (2026-12-28)
+
+### Features
+
+* **vantage:** answer a card with a picture ([7319c8d](https://github.com/orchard-suite/vantage/commit/7319c8dd7eb85a4b7ef6997ac0a494bbe484d693))
+
+### Bug Fixes
+
+* **vantage:** ask cheaply if an answer waits ([aa1abb3](https://github.com/orchard-suite/vantage/commit/aa1abb316ca530bcec63719c0fa452e3ed334854))
+* **vantage:** ask for waiting answers just once ([88be57c](https://github.com/orchard-suite/vantage/commit/88be57cb79007316a44abff9ca845724cfaa266f))
+
+## [11.23.0](https://github.com/orchard-suite/vantage/compare/v11.22.0...v11.23.0) (2026-12-28)
+
+### Features
+
+* **vantage:** sort agents by what each one is ([cdb6c8f](https://github.com/orchard-suite/vantage/commit/cdb6c8fec4d53db74c404cd61beb3454bffade42))
+
+## [11.22.0](https://github.com/orchard-suite/vantage/compare/v11.21.0...v11.22.0) (2026-12-28)
+
+### Features
+
+* **vantage:** the chief's news, one line each ([469210e](https://github.com/orchard-suite/vantage/commit/469210ec41a63c7fdea9a1ef2732e81e4deeaa38))
+
+## [11.21.0](https://github.com/orchard-suite/vantage/compare/v11.20.0...v11.21.0) (2026-12-28)
+
+### Features
+
+* **vantage:** say why a request's work was dropped ([6ae5a45](https://github.com/orchard-suite/vantage/commit/6ae5a458722d00eec13636d07c0f045c36f5d971))
+* **vantage:** add the ended read to the contract ([8872553](https://github.com/orchard-suite/vantage/commit/8872553c6bdf3e04c612780cc41fa671747a9a91))
+
+### Bug Fixes
+
+* **vantage:** leave a session's pulse out of its stop test ([5b912ef](https://github.com/orchard-suite/vantage/commit/5b912ef7f25b225504b6e6e29ebaf06949eba186))
+
+## [11.20.0](https://github.com/orchard-suite/vantage/compare/v11.19.0...v11.20.0) (2026-12-28)
+
+### Features
+
+* **vantage:** review a finished sprint on one page ([4780c3c](https://github.com/orchard-suite/vantage/commit/4780c3cdaba0820e056e8c3f20f68f539c0150e4))
+
+## [11.19.0](https://github.com/orchard-suite/vantage/compare/v11.18.2...v11.19.0) (2026-12-28)
+
+### Features
+
+* **vantage:** give each health number its own bar ([38c6091](https://github.com/orchard-suite/vantage/commit/38c60917a1dcfa22c8ffb0d7eebd04bc9385ba25))
+
+### Bug Fixes
+
+* **vantage:** match the health rows to the drawing ([260bf17](https://github.com/orchard-suite/vantage/commit/260bf173b939aae0ee4646d7a0ac4908c77edf71))
+
+## [11.18.2](https://github.com/orchard-suite/vantage/compare/v11.18.1...v11.18.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** say a wait on a run in words ([b581242](https://github.com/orchard-suite/vantage/commit/b58124284af500d1d1c0644aede3435bc55f664f))
+
+## [11.18.1](https://github.com/orchard-suite/vantage/compare/v11.18.0...v11.18.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** keep the test server while it is used ([f7c4f8b](https://github.com/orchard-suite/vantage/commit/f7c4f8b18138dec4f938e5e07282ae4f9e6e85e1))
+
 ## [11.18.0](https://github.com/orchard-suite/vantage/compare/v11.17.0...v11.18.0) (2026-12-28)
 
 ### Features

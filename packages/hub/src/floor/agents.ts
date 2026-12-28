@@ -17,6 +17,7 @@ import { spentByAgent } from '../tracking/spend.ts';
 import { acts } from '../models/agent-acts.ts';
 import { eventOf, keyed } from '../models/event-keys.ts';
 import { overrides } from '../roles.ts';
+import { lastUsedSql } from '../auth/agents.ts';
 
 const DAY = 86_400_000;
 /** How far back an agent's page reads its runs. */
@@ -70,7 +71,7 @@ export async function agentCards(ctx: AppContext, p: Principal, only?: string): 
   const since = new Date(Date.now() - AGENT_DAYS * DAY);
   const rows = await ctx.dbRead.query<Row>(
     `select a.id, a.name, a.host, a.client, a.user_id, coalesce(u.display_name, u.email, u.subject, 'a person') as person, a.created_at,
-            greatest((select max(t.last_used_at) from tokens t where t.agent_id = a.id), (select max(g.last_used_at) from oauth_grants g where g.agent_id = a.id)) as last_used_at
+            ${lastUsedSql('a')} as last_used_at
        from agents a left join users u on u.id = a.user_id
       where a.org_id = $1 and a.revoked_at is null ${only ? `and a.id = $${5 + vis.params.length}` : ''}
         and ($2::boolean or a.user_id = $3 or exists (select 1 from runs r where r.org_id = $1 and r.agent_id = a.id and r.last_at >= $${4 + vis.params.length}
@@ -82,7 +83,10 @@ export async function agentCards(ctx: AppContext, p: Principal, only?: string): 
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const runs = await floorRuns(ctx, p, { since, limit: 200 });
-  const [holds, handed, month] = await Promise.all([
+  // The Floor's read stops at its newest runs, so each agent's last run is asked for by itself: of the reader's own, every run; of another's, those the Floor shows.
+  const own = rows.filter((r) => r.user_id === p.userId).map((r) => r.id);
+  const [last, holds, handed, month] = await Promise.all([
+    ctx.dbRead.query<{ agent: string; at: Date }>('select agent_id as agent, max(greatest(seen_at, last_at)) as at from runs where org_id = $1 and agent_id = any($2::text[]) group by agent_id', [p.orgId, own]),
     ctx.dbRead.query<{ agent: string; key: string }>(`select i.claim_agent as agent, i.key from items i where i.org_id = $1 and i.claim_agent = any($2::text[]) and i.claim_until > now() and ${visibleWhere(blended(await reachOf(ctx, p)), 3).sql} order by i.key`, [p.orgId, ids, ...vis.params]),
     ctx.dbRead.query<{ agent: string; key: string; title: string }>(`select i.delegated_agent as agent, i.key, i.title from items i where i.org_id = $1 and i.delegated_agent = any($2::text[]) and i.class in ('not-started', 'in-progress') and (i.claim_until is null or i.claim_until < now()) and ${visibleWhere(blended(await reachOf(ctx, p)), 3).sql} order by i.key`, [p.orgId, ids, ...vis.params]),
     ctx.dbRead.query<{ agent: string; amount: number; currency: string }>(
@@ -94,6 +98,7 @@ export async function agentCards(ctx: AppContext, p: Principal, only?: string): 
   ]);
   // What runs reported they spent (VAN-3065) adds to what their finishes priced, in US dollars.
   const reported = await spentByAgent(ctx.dbRead, p.orgId, ids, monthStart(), timeZone());
+  const lastOf = new Map(last.map((r) => [r.agent, new Date(r.at).toISOString()]));
   return rows.map((a): AgentCard => {
     const mine = runs.filter((r) => r.agent.id === a.id);
     const m = withReported(month.find((x) => x.agent === a.id), reported.filter((x) => x.agent === a.id));
@@ -107,7 +112,7 @@ export async function agentCards(ctx: AppContext, p: Principal, only?: string): 
       lastCalled: a.last_used_at ? new Date(a.last_used_at).toISOString() : null,
       working: mine.filter((r) => r.state === 'working').length,
       stopped: mine.filter((r) => r.state === 'stopped').length,
-      lastRun: mine[0]?.heard ?? null,
+      lastRun: lastOf.get(a.id) ?? mine[0]?.heard ?? null,
       holds: holds.filter((h) => h.agent === a.id).map((h) => h.key),
       handed: handed.filter((h) => h.agent === a.id).map((h) => ({ key: h.key, title: h.title })),
       month: m,

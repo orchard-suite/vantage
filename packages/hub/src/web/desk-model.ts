@@ -119,6 +119,8 @@ function kindLook(r: DeskRow): { readonly glyph: Glyph; readonly tone: Tone; rea
       return { glyph: 'approve', tone: r.what === 'overdue' ? 'red' : 'amber', word: r.what === 'overdue' ? 'Overdue' : 'Due soon' };
     case 'insight':
       return { glyph: 'noticed', tone: 'slate', word: 'Noticed' };
+    case 'review':
+      return { glyph: 'waiting', tone: 'vio', word: 'Sprint review' };
     case 'unasked':
       return { glyph: 'review', tone: 'green', word: 'Off your Inbox' };
   }
@@ -142,6 +144,8 @@ export function leadOf(r: DeskRow): { readonly lead: string; readonly sub: strin
     }
     case 'move':
       return r.plan ? { lead: `Run ${r.title}?`, sub: planLine(r.plan) } : { lead: r.title, sub: `${word}, ${detailOf(r)}` };
+    case 'review':
+      return { lead: r.title, sub: r.asks ?? detailOf(r) };
     case 'task':
       return { lead: r.title, sub: 'mark it done when it is' };
     case 'proposal': {

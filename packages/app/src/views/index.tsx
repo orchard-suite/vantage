@@ -67,7 +67,7 @@ import { ConflictView } from './conflict.tsx';
 import { FlowView, NewKindView } from './flow.tsx';
 import { ImportView } from './import.tsx';
 import { ApiView } from './api.tsx';
-import { AgentsView } from './floor.tsx';
+import { AgentsView } from './agents.tsx';
 import { AgentView } from './agent.tsx';
 import { DelegationView } from './delegation.tsx';
 import { RunView } from './run.tsx';

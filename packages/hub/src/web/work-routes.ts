@@ -5,6 +5,7 @@
  * and a person who may not see it is answered as if it did not exist.
  */
 import { spaceTags } from '../tracking/tags.ts';
+import { askedGot } from '../review/asked.ts';
 import { itemHref } from './item-href.ts';
 import { startOffer } from '../sprout/item-start.ts';
 import { buildsFor, startAhead, startsWork } from '../tracking/start.ts';
@@ -316,6 +317,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       showcaseFile: f.item.showcase?.verdict === 'made' ? f.item.showcase.fileId : undefined,
       author: f.caller.role === 'author',
       ...(f.caller.role === 'author' || notesAsAsker(f) ? { notes: true as const } : {}),
+      got: await askedGot(ctx, p, f),
       held: f.item.holders.includes(p.userId),
       watching: f.item.watchers.includes(p.userId),
       snoozed: (await snoozedFor(ctx.dbRead, p, [f.item.key])).get(f.item.key),

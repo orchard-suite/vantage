@@ -385,6 +385,7 @@
       "text",
       "question",
       "values",
+      "pictures",
       "start"
     ]
   },
@@ -679,6 +680,15 @@
       "held",
       "fields"
     ],
+    "body": []
+  },
+  {
+    "method": "get",
+    "path": "/items/:item/ended",
+    "params": [
+      "item"
+    ],
+    "query": [],
     "body": []
   },
   {

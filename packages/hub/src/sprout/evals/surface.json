@@ -1,9 +1,9 @@
 {
   "kernel": {
-    "member": "d44149e8fa4c6083",
-    "admin": "b12bc99edc1efb1d",
-    "web": "1fd0b6f52396e591",
-    "chief": "a2fe9fd45df6371a"
+    "member": "edc48d762bf18c79",
+    "admin": "e4223f427a025c9b",
+    "web": "0ec5f39986572870",
+    "chief": "06104a9fad43209a"
   },
   "web": [
     "WebSearch",

@@ -22,6 +22,7 @@ import { asAgentPerson, matching } from '../tracking/routine-fire.ts';
 import { runHref } from '../floor/words.ts';
 import type { Asker } from './queue.ts';
 import { aheadLine, aheadOf, becomes } from './ahead.ts';
+import { answerStarts } from '../tracking/answer-starts.ts';
 import { isOwner } from '../tracking/owner.ts';
 import { freesOnClose } from '../tracking/facts.ts';
 import { workerOf } from '../tracking/mover.ts';
@@ -156,21 +157,33 @@ export async function outcomeOf(ctx: AppContext, f: Found, e: ActEffect, what: '
 /**
  * Where an answer goes when no run holds the item (VAN-3146): back to the
  * agent that asked. The session that asked wakes once its last question
- * closes (ORC-1021); otherwise the item waits first in that agent's queue.
- * When the hub asked, the owner's agents read it. A person who asked is
- * told, and the answer reaches no agent.
+ * closes (ORC-1021), and one that is gone gives way to a new one, which
+ * starts with the answer (answer-go.ts). Where the reader's answer starts
+ * nobody, the item waits first in that agent's queue, or, when the hub
+ * asked, in the owner's agents'. A person who asked is told, and the
+ * answer reaches no agent.
  */
-async function answerGoes(ctx: AppContext, s: ItemState, word: string): Promise<Outcome | undefined> {
+async function answerGoes(ctx: AppContext, f: Found, word: string): Promise<Outcome | undefined> {
+  const s = f.item;
   const q = s.questions.at(-1);
   if (!q) return undefined;
+  const carried = !!s.go && !s.go.walkIn && !s.go.paused;
+  const starts = carried || (await answerStarts(ctx.dbRead, f, s, q, { ...f.caller, orgId: s.orgId }));
+  const left = s.questions.length - 1;
+  if (left && starts) return { reach: 'queue', before: `${word} is kept on ${s.key}. The work goes on once the ${left === 1 ? 'other question on it is' : `other ${left} questions on it are`} answered.`, after: `Kept on ${s.key}. The work goes on once the rest is answered.` };
   if (q.agent) {
     const who = (await agentLabels(ctx.dbRead, [q.agent])).get(q.agent) ?? 'the agent that asked';
-    if (s.waiter?.run === q.run && s.questions.length === 1) return { reach: 'run', before: `${word} wakes the session of ${who} that asked, and it goes on with ${s.key}. If that session cannot resume, ${s.key} waits first in ${who}'s queue.`, after: `Sent. The session that asked wakes and goes on with ${s.key}.` };
+    if (s.waiter?.run === q.run && !left) return { reach: 'run', before: `${word} wakes the session of ${who} that asked, and it goes on with ${s.key}. ${starts ? 'If that session is gone, a new one starts with your answer.' : `If that session cannot resume, ${s.key} waits first in ${who}'s queue.`}`, after: `Sent. The session that asked wakes and goes on with ${s.key}.` };
+    if (starts) return begins(s.key, word, 'The session that asked is gone. ');
     return { reach: 'queue', before: `${word} goes back to ${who}, which asked. ${s.key} waits first in its queue, and its next session reads your answer.`, after: `Sent back to ${who}. ${s.key} waits first in its queue.` };
   }
+  if (q.by === null && starts) return begins(s.key, word);
   if (q.by === null && s.owner) return { reach: 'queue', before: `${word} goes to the agents that work for the owner of ${s.key}. They read it the next time one starts, and take up ${s.key} first.`, after: `Sent. The owner's agents take up ${s.key} first, the next time one starts.` };
   return undefined;
 }
+
+/** An answer that starts a new session on the item, as that session's first words. */
+const begins = (key: string, word: string, why = ''): Outcome => ({ reach: 'run', before: `${why}${word} starts ${why ? 'a new one' : 'an agent'} on ${key}, and it reads your answer first.`, after: `Sent. An agent starts on ${key} with your answer.` });
 
 /** Where the act's words go and who works next; `done` when the move ends the item. */
 async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' | 'note' | 'move', now: number): Promise<Outcome & { readonly done?: true }> {
@@ -186,7 +199,7 @@ async function reachOf(ctx: AppContext, f: Found, e: ActEffect, what: 'answer' |
   const fires = await routineFor(ctx, f, e);
   if (fires) return { reach: 'routine', before: `${word} starts ${fires.agent} on ${s.key} now, by ${fires.r.name}.`, after: `${fires.agent} starts on ${s.key}. Watch it on Orchestrate, under Builders.`, href: buildersHref() };
   if (e.type === 'answered') {
-    const back = await answerGoes(ctx, s, word);
+    const back = await answerGoes(ctx, f, word);
     if (back) return back;
   }
   const ends = e.type === 'moved' ? classOf(f.kind.definition, e.to) : undefined;

@@ -65,7 +65,10 @@ describe("Builders' Today", () => {
     expect((await today(t, t.made.ada)).day.rows.find((r) => r.id === 'run-b')?.claimed).toBe(false);
     const v = await today(t, t.made.grace);
     expect([v.day.rows, v.day.jobs, v.earlier, v.programs]).toEqual([[], [], [], []]);
-    expect((await pageModel(t, '/settings/agents', t.made.grace, 'agents')).view.rows).toEqual([]);
+    // Not even when Grace asks for everyone's.
+    for (const q of ['', '?owner=all']) expect((await pageModel(t, `/settings/agents${q}`, t.made.grace, 'agents')).view).toMatchObject({ none: true, computers: [], apps: [], helpers: [], others: [] });
+    const [mine] = (await pageModel(t, '/settings/agents', t.made.ada, 'agents')).view.computers;
+    expect([mine?.title, mine?.status, mine?.work.holds, mine?.when]).toEqual(['laptop-1', 'working', ['ADA-1'], 'Now']);
     for (const path of [`/agents/${t.made.agent}`, '/runs/sess-1', '/runs/run-a']) expect([path, (await t.app.request(path, { headers: t.made.grace })).status]).toEqual([path, 404]);
     expect((await t.app.request('/runs/sess-1', { headers: t.made.ada })).status).toBe(200);
   });

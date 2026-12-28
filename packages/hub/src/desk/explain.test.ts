@@ -136,6 +136,10 @@ describe('Explain on a card', () => {
     expect(line).toContain('the question stays open');
     expect((await card()).explained).toEqual({ text: SAID, by: 'agent' });
     expect((await item()).questions.map((q) => q.id)).toEqual([id]);
+    // The question in new words is a new card to read: the explanation of the old words is gone from it, and Explain is offered again.
+    await ask(t.ctx, agent, 'ADA-1', '**How long may a price be old?**', 'r1', { header: 'Cache life', why: 'The deploy waits on it.', asks: 'choice', choices: CHOICES, reword: true });
+    expect((await card()).id).toBe(id);
+    expect((await card()).explained).toBeUndefined();
     // One that is not in the three parts, or not plain, is refused with what is wrong.
     expect(ask(t.ctx, agent, 'ADA-1', 'I need to know how long a price may be kept.', 'x3', { explain: true })).rejects.toThrow('What is left');
     expect(ask(t.ctx, agent, 'ADA-1', SAID.replace('An agent', 'The mover'), 'x4', { explain: true })).rejects.toThrow('"mover" is an inside word');

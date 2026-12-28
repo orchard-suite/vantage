@@ -19,7 +19,7 @@ import { readPrefs } from '../prefs/repo.ts';
 import type { Counted } from '../revise/prices.ts';
 import { credentialEnv, processEnv, sproutConfigured } from './credential.ts';
 import { readModel } from './read-model.ts';
-import { READ_OUT_TOKENS, readDeskOf, type ReadAnswer, type ReadAsk } from './desk-read.ts';
+import { READ_OUT_TOKENS, readDeskOf, type AskImage, type ReadAnswer, type ReadAsk } from './desk-read.ts';
 
 /** The hour of a person's own morning from which their Desk is read. */
 export const READ_FROM = '06:00';
@@ -30,6 +30,19 @@ const RETRY_MINUTES = 30;
 
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+type Said = Extract<Parameters<typeof query>[0]['prompt'], AsyncIterable<unknown>>;
+const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
+
+/** A prompt with its pictures, as the one message of the call. */
+async function* shown(prompt: string, images: readonly AskImage[]): Said {
+  const content = images.flatMap((i) => {
+    const type = PICTURE_TYPES.find((t) => t === i.type);
+    if (!type) throw new Error(`${i.label} is ${i.type}, which the model does not see`);
+    return [{ type: 'text' as const, text: i.label }, { type: 'image' as const, source: { type: 'base64' as const, media_type: type, data: Buffer.from(i.bytes).toString('base64') } }];
+  });
+  yield { type: 'user', message: { role: 'user', content: [...content, { type: 'text', text: prompt }] }, parent_tool_use_id: null };
+}
 
 /** One call through Claude Code, with no tools and one turn, on the hub's credential. */
 export function sdkAsk(ctx: Pick<AppContext, 'config'>): ReadAsk {
@@ -52,7 +65,7 @@ export function sdkAsk(ctx: Pick<AppContext, 'config'>): ReadAsk {
       };
       const stopped = (): Error => new Error(`the read was stopped${said.length ? `; it last said: ${said.join(' | ')}` : ', and it said nothing'}`);
       try {
-        for await (const m of query({ prompt: req.prompt, options: { model: req.model, tools: [], settingSources: [], maxTurns: 1, cwd: home, env, systemPrompt: req.system, abortController, stderr } })) {
+        for await (const m of query({ prompt: req.images?.length ? shown(req.prompt, req.images) : req.prompt, options: { model: req.model, tools: [], settingSources: [], maxTurns: 1, cwd: home, env, systemPrompt: req.system, abortController, stderr } })) {
           if (m.type !== 'result') continue;
           if (m.subtype !== 'success') throw new Error(`the read ended with ${m.subtype}`);
           const u = m.usage as Record<string, unknown>;

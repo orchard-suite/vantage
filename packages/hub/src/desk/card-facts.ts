@@ -156,7 +156,7 @@ export async function cardFactsOf(ctx: AppContext, f: Found, q: Question, reader
 /** Where a card's ways out that are not an answer are pressed: `explain`, or `back` for leaving to a conversation. */
 const cardApi = (key: string, way: 'explain' | 'back'): string => `/api/v1/cards/${encodeURIComponent(key)}/${way}`;
 
-/** What a card shows of its Explain, read from the item's own events: the newest explanation of this card, or who was asked to write one and has not yet. */
+/** What a card shows of its Explain, read from the item's own events: the newest explanation of this card, or who was asked to write one and has not yet. An explanation of words the card no longer says is not shown. */
 export async function explainedOf(ctx: AppContext, item: Pick<ItemState, 'id' | 'claim'>, cardId: string): Promise<Explained | undefined> {
   type Said = { item_id: string; card: string; type: string; text: string | null; by: string | null; to: string | null };
   // Read with the request's other cards' in one statement, each card by its item's own walk (VAN-3123).
@@ -164,7 +164,8 @@ export async function explainedOf(ctx: AppContext, item: Pick<ItemState, 'id' | 
     const split = pairs.map((x) => x.split('\n') as [string, string]);
     const rows = await ctx.dbRead.query<Said>(
       `select x.item_id, x.card, n.* from unnest($1::text[], $2::text[]) as x(item_id, card)
-         cross join lateral (select type, data ->> 'text' as text, data ->> 'by' as by, data ->> 'to' as to from item_events e where e.item_id = x.item_id and e.type in ('explain-asked', 'explained') and e.data ->> 'asked' = x.card order by e.position desc limit 1) n`,
+         cross join lateral (select type, data ->> 'text' as text, data ->> 'by' as by, data ->> 'to' as to, position from item_events e where e.item_id = x.item_id and e.type in ('explain-asked', 'explained') and e.data ->> 'asked' = x.card order by e.position desc limit 1) n
+        where n.type <> 'explained' or not exists (select 1 from item_events r where r.item_id = x.item_id and r.type = 'reworded' and r.data ->> 'asked' = x.card and r.position > n.position)`,
       [split.map((x) => x[0]), split.map((x) => x[1])],
     );
     return new Map(rows.map((r) => [`${r.item_id}\n${r.card}`, r]));

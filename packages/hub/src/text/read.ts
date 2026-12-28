@@ -18,6 +18,7 @@ import { outline, workspaceDocuments } from './outline.ts';
 import { taught, topicOf } from './teach.ts';
 import { partOfThing } from './parts.ts';
 import { NoOwnText, readThing } from './things.ts';
+import { fileIn, itemFile, PICTURES_PER_READ, type ReadImage } from './item-file.ts';
 import { itemPart, placeAddress } from './items.ts';
 import { itemStage, recordStage, STAGE } from './stage-text.ts';
 import { standingActs } from '../tracking/standing-text.ts';
@@ -78,6 +79,8 @@ export async function specialText(ctx: AppContext, p: Principal, a: Address): Pr
 export interface ReadAnswer {
   readonly text: string;
   readonly isError: boolean;
+  /** The pictures the addresses name, in their order. */
+  readonly images: readonly ReadImage[];
 }
 
 /** The most keys one read titles: a text that names more is a list, and its first ones are enough. */
@@ -109,6 +112,7 @@ async function namedLine(ctx: AppContext, p: Principal, body: string, own: strin
 
 export async function read(ctx: AppContext, p: Principal, addresses: readonly string[], held: Readonly<Record<string, string>> = {}, limit: number = BUDGET.readChars): Promise<ReadAnswer> {
   const out: string[] = [];
+  const images: ReadImage[] = [];
   let room = limit;
   let failed = 0;
   const later: string[] = [];
@@ -123,6 +127,14 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
       const a = await placeAddress(ctx, p, parseAddress(raw));
       placed = a;
       const part = partOf(a);
+      const file = a.kind === 'item' ? fileIn(part) : undefined;
+      if (a.kind === 'item' && file) {
+        const shown = await itemFile(ctx, p, a.key, file, images.length < PICTURES_PER_READ);
+        out.push(`=== ${raw} ===\n${shown.text}`);
+        if (shown.image) images.push(shown.image);
+        room -= shown.text.length;
+        continue;
+      }
       const special = await specialText(ctx, p, a);
       if (special !== undefined) {
         const body = special.length > room ? `${special.slice(0, room)}\n--- stopped at the size limit ---` : special;
@@ -193,5 +205,5 @@ export async function read(ctx: AppContext, p: Principal, addresses: readonly st
     }
   }
   if (later.length) out.push(`--- not read, the answer was full. more: vantage_read {"addresses":${JSON.stringify(later)}} ---`);
-  return { text: out.join('\n\n'), isError: failed === addresses.length };
+  return { text: out.join('\n\n'), isError: failed === addresses.length, images };
 }

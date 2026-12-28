@@ -1,5 +1,6 @@
 name: showcase
 version: 1
+does: Writes a page that shows off finished work
 runs: workspace
 trigger: { on: showcase }
 budget: { run: 2, window: 40, per: 7d }

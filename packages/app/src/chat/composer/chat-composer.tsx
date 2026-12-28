@@ -8,7 +8,7 @@
  * that says so stands in the box's place.
  */
 import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
-import { trimMessageText, type Answer, type Question } from '../../../../hub/src/sprout/contract.ts';
+import { trimMessageText, type Answer, type AskedQuestion, type Question } from '../../../../hub/src/sprout/contract.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { openTurn, type Conversation } from '../state/conversation.ts';
 import { LockIcon, PaperclipIcon } from '../ui/icons.tsx';
@@ -64,6 +64,7 @@ import type { Quote } from '../../../../hub/src/sprout/quotes.ts';
 import type { QuoteSourceAnchor } from '../quote/text-selection.ts';
 import { SIDE_CHAT_REASONS } from '../panel/side-chat.ts';
 import { Button } from '../ui/button.tsx';
+import { WaitsStrip } from './waits-strip.tsx';
 
 export interface ChatComposerHandle extends RedirectTarget {
   focus(): void;
@@ -119,6 +120,8 @@ export interface ChatComposerProps {
   readonly onMoveQueuedToStash?: () => Promise<boolean>;
   /** The owner's notices about the next send, above the box's own. */
   readonly notices?: readonly ComposerBannerStackItem[];
+  /** The questions that wait on the person from earlier in the talk, over the box; a question Sprout stops on comes first. */
+  readonly waits?: readonly AskedQuestion[];
   /** Goes on with the last turn, which the hub cut short; offered from an empty box when present. */
   readonly onResume?: (() => void) | undefined;
   /** The questions Sprout waits on: a card above the box shows them, and the box takes the person's own answer. */
@@ -142,10 +145,11 @@ interface QuestionDrafts {
 
 export const NOT_CONFIGURED = 'Sprout is off';
 const NO_NOTICES: readonly ComposerBannerStackItem[] = [];
+const NO_WAITS: readonly AskedQuestion[] = [];
 const NO_ASKS: readonly string[] = [];
 const NOT_CONFIGURED_STATUS = 'Ask an admin of this hub to turn it on.';
 
-export function ChatComposer({ ref, draftKey, conversation, configured, off, roomy, modelPicker, personaPicker, hostPicker, backgroundCard, onSend, onStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
+export function ChatComposer({ ref, draftKey, conversation, configured, off, roomy, modelPicker, personaPicker, hostPicker, backgroundCard, onSend, onStop, pageKeys, drafts = composerDrafts, files: fileStore = draftFiles, editingQueued = false, onMoveQueuedToStash, draft = false, shortcutContext, notices: given = NO_NOTICES, waits = NO_WAITS, onResume, question: incoming, onAnswer, planChanges = false, onFreshSession, sideChatDisabledReason = SIDE_CHAT_REASONS.first }: ChatComposerProps) {
   const prompt = useComposerDraft(draftKey, drafts).prompt;
   const editor = useRef<PromptEditorHandle>(null);
   const handle = useRef<ChatComposerHandle | null>(null);
@@ -166,7 +170,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
   const running = conversation?.state === 'working';
   const turn = (conversation && openTurn(conversation)?.id) ?? null;
   const stopRequest = useStopRequest(turn, running);
-  const entries = useMemo(() => buildComposerPromptHistoryEntries((conversation?.entries ?? []).flatMap((e) => (e.kind === 'message' && !e.resumes ? [{ id: e.id, text: e.text }] : []))), [conversation?.entries]);
+  const entries = useMemo(() => buildComposerPromptHistoryEntries((conversation?.entries ?? []).flatMap((e) => (e.kind === 'message' && !e.resumes && !e.hub ? [{ id: e.id, text: e.text }] : []))), [conversation?.entries]);
   const attached = useDraftFiles(draftKey, fileStore);
   const shownFiles = useMemo(() => shownDraftFiles(attached), [attached]);
   const hasSendableContent = prompt.trim().length > 0 || attached.length > 0;
@@ -360,9 +364,11 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
     return walk(key === 'arrow-up' ? 'backward' : 'forward');
   };
 
+  const strip = waits.length ? <WaitsStrip key={draftKey} questions={waits} /> : null;
   if (!configured) {
     return (
       <div className="pb-[calc(var(--dock-inset,env(safe-area-inset-bottom))+0.75rem)]" data-chat-message-box="true">
+        {strip}
         <ReadOnlyComposerBar>
           <ReadOnlyComposerLead>
             <LockIcon />
@@ -416,11 +422,12 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
           <>
             {stash.entries.length > 0 ? (
               // The tab tucks under the first notice, or under the box when there is none.
-              <div className={cn('mx-3 flex', notices.length > 0 ? '-mb-4' : '-mb-3')}>
+              <div className={cn('mx-3 flex', notices.length > 0 || strip ? '-mb-4' : '-mb-3')}>
                 <ComposerStashBadge count={stash.entries.length} menuOpen={false} pulseKey={stash.pulseKey} onToggleMenu={stash.toggleMenu} />
               </div>
             ) : null}
-            <ComposerBannerStack items={notices} />
+            {strip}
+            <ComposerBannerStack items={notices} joined={strip !== null} />
           </>
         )}
         <div ref={mainSurface} data-chat-composer-main-surface="true" data-inline-resting-controls="true">

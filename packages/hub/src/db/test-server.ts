@@ -70,8 +70,23 @@ function bootDir(): string {
 }
 
 function readBoot(): string {
-  const boot = process.platform === 'linux' ? readFileSync('/proc/sys/kernel/random/boot_id', 'utf8') : Bun.spawnSync(['/usr/sbin/sysctl', '-n', 'kern.bootsessionuuid']).stdout.toString();
-  return join(HOME, `boot-${createHash('sha256').update(`${VERSION} ${boot.trim()}`).digest('hex').slice(0, 12)}`);
+  const read = (): string => (process.platform === 'linux' ? readFileSync('/proc/sys/kernel/random/boot_id', 'utf8') : Bun.spawnSync(['/usr/sbin/sysctl', '-n', 'kern.bootsessionuuid']).stdout.toString()).trim();
+  // On a busy machine Bun now and then hands back nothing of what a short program printed. A run that took nothing for the id would use a server of its own.
+  for (let tries = 0; tries < 50; tries++) {
+    const boot = read();
+    if (/^[0-9a-f-]{36}$/i.test(boot)) return join(HOME, `boot-${createHash('sha256').update(`${VERSION} ${boot}`).digest('hex').slice(0, 12)}`);
+  }
+  throw new Error('this machine did not say which start it is on, so the tests cannot find their Postgres');
+}
+
+/** Whether a server still runs on the files in `dir`: its own note names its process. */
+function serves(dir: string): boolean {
+  try {
+    process.kill(Number(readFileSync(join(dir, 'data', 'postmaster.pid'), 'utf8').split('\n')[0]), 0);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The server's programs, fetched once for a machine and checked against the hash above. */
@@ -143,7 +158,7 @@ async function start(): Promise<void> {
     if (made.exitCode !== 0) throw new Error(`the tests' Postgres could not make its files: ${made.stderr.toString()}`);
     moveInto(part, data);
     rmSync(part, { recursive: true, force: true });
-    for (const old of readdirSync(HOME)) if (old.startsWith('boot-') && join(HOME, old) !== dir) rmSync(join(HOME, old), { recursive: true, force: true });
+    for (const old of readdirSync(HOME)) if (old.startsWith('boot-') && join(HOME, old) !== dir && !serves(join(HOME, old))) rmSync(join(HOME, old), { recursive: true, force: true });
   }
   const log = openSync(join(dir, 'log'), 'a');
   const settings = Object.entries({ ...SETTINGS, unix_socket_directories: dir }).flatMap(([k, v]) => ['-c', `${k}=${v}`]);
@@ -219,10 +234,12 @@ export async function templateOf(key: string, fill: (db: Db) => Promise<void>, p
   const { sql } = await hold();
   const names: Template = { rows: `tmpl_${key}`, plans: `plan_${key}` };
   const ready = async (): Promise<boolean> => (await sql`update templates set used_at = now() where key = ${key} returning key`).length > 0;
-  await sql.unsafe('create table if not exists templates (key text primary key, used_at timestamptz not null default now())');
-  if (await ready()) return names;
+  const [list] = await sql<{ made: boolean }[]>`select to_regclass('templates') is not null as made`;
+  if (list?.made && (await ready())) return names;
   await sql`select pg_advisory_lock(${MAKING})`;
   try {
+    // Made under the lock: two processes on a new server that make it at once are not kept apart by `if not exists`, and one of them fails.
+    await sql.unsafe('create table if not exists templates (key text primary key, used_at timestamptz not null default now())');
     if (await ready()) return names;
     for (const { old } of await sql<{ old: string }[]>`delete from templates where used_at < now() - interval '1 day' returning key as old`) for (const kind of ['tmpl', 'plan']) await sql.unsafe(`drop database if exists ${kind}_${old} with (force)`);
     // One a process died in the middle of is in no list, so its name is cleared first.
@@ -255,6 +272,9 @@ export async function blankDatabase(): Promise<Db> {
 
 /** Drops the databases whose process is gone, and stops the server when no process uses it. A run calls it once its test processes have ended. */
 export async function leaveServer(): Promise<void> {
+  // This run's own hold goes first: it would keep the server up as any other's does.
+  await held?.then((h) => h.sql.end({ timeout: 1 })).catch(() => undefined);
+  held = undefined;
   if (!(await answers())) return;
   const sql = admin();
   try {
