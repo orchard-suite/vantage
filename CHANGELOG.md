@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.36.0](https://github.com/orchard-suite/vantage/compare/v11.35.6...v11.36.0) (2026-12-28)
+
+### Features
+
+* **vantage:** add a guide to a document ([d56a6c2](https://github.com/orchard-suite/vantage/commit/d56a6c2b2d79c228a5dc7c8c804099c624411ee5))
+* **vantage:** draw films and guide links in pages ([3108631](https://github.com/orchard-suite/vantage/commit/3108631c8d741448aac0cc272564bfe35057cc58))
+* **vantage:** film a task from its script ([3ba2235](https://github.com/orchard-suite/vantage/commit/3ba2235f33a6e653ac5d46c46287d2f48753c818))
+* **vantage:** script an agent in the preview ([7781c56](https://github.com/orchard-suite/vantage/commit/7781c56100420e19cce6376f5c21ae73e397412a))
+* **vantage:** keep a program guide and coverage ([2fdd0d1](https://github.com/orchard-suite/vantage/commit/2fdd0d1547ce95c2c8e5023650c0566d4414ede6))
+* **vantage:** show the guide and its help marks ([df18d44](https://github.com/orchard-suite/vantage/commit/df18d447b823dd41c1c0f36a44a875025e98a110))
+* **vantage:** add vantage film ([7c6bb00](https://github.com/orchard-suite/vantage/commit/7c6bb00cad3703e351a47bf582c04460f940c913))
+* **vantage:** make guide films beside releases ([614c48c](https://github.com/orchard-suite/vantage/commit/614c48c240e45852a9b8a87b3fe82ef827f273cf))
+* **vantage:** match the guide to its drawings ([d1e4c6e](https://github.com/orchard-suite/vantage/commit/d1e4c6e2b8498828808b7752d169b0e65501cb0e))
+* **vantage:** find the guide in search ([069989b](https://github.com/orchard-suite/vantage/commit/069989bb2c28260fbc08b1eaa283af567f53f626))
+* **vantage:** draft guide pages left behind ([8254f48](https://github.com/orchard-suite/vantage/commit/8254f480b6b45371449f5a5fe7465a9816cab1e8))
+
 ## [11.35.6](https://github.com/orchard-suite/vantage/compare/v11.35.5...v11.35.6) (2026-12-28)
 
 ### Bug Fixes
