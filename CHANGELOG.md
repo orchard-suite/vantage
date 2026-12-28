@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.18.2](https://github.com/orchard-suite/vantage/compare/v11.18.1...v11.18.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** say a wait on a run in words ([b581242](https://github.com/orchard-suite/vantage/commit/b58124284af500d1d1c0644aede3435bc55f664f))
+
 ## [11.18.1](https://github.com/orchard-suite/vantage/compare/v11.18.0...v11.18.1) (2026-12-28)
 
 ### Bug Fixes
