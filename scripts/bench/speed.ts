@@ -292,6 +292,7 @@ async function ripen(server: string): Promise<void> {
   const first = connectPostgres(kept, silentLogger, { max: 1 });
   const now = await ripeness(first).finally(() => first.close());
   if (ripe(now)) return;
+  await clockNow(server, KEPT);
   const hub = await startHub(server, SETUP, undefined, { webs: 2, database: KEPT, files: FILES_KEPT });
   hubs.push(hub);
   const db = connectPostgres(hub.databaseUrl, silentLogger, { max: 1 });
@@ -362,12 +363,13 @@ async function fresh(server: string): Promise<void> {
 }
 
 /**
- * Sets the run's schedule clock to this minute. A worker that starts catches
+ * Sets a hub's schedule clock to this minute. A worker that starts catches
  * up on the time every worker was down, so a copy whose clock stopped before
- * the nightly jobs would start on them, and a run would time their locks.
+ * the nightly jobs would start on them, and a run would time their locks;
+ * a kept hub that did would hand them to every run.
  */
-async function clockNow(server: string): Promise<void> {
-  const run = connectPostgres(Object.assign(new URL(server), { pathname: `/${RUN}` }).toString(), silentLogger, { max: 1 });
+async function clockNow(server: string, database: string): Promise<void> {
+  const run = connectPostgres(Object.assign(new URL(server), { pathname: `/${database}` }).toString(), silentLogger, { max: 1 });
   await run.query('update schedule_clock set minute = $1', [minuteKey(new Date())]);
   await run.close();
 }
@@ -428,7 +430,7 @@ async function main(): Promise<number> {
   const ready = existsSync(FRESH) && readFileSync(FRESH, 'utf8') === stamp && (await holds(server, RUN));
   rmSync(FRESH, { force: true });
   if (!ready) await fresh(server);
-  await clockNow(server);
+  await clockNow(server, RUN);
 
   const outsidePort = await freePort();
   const outside = `http://127.0.0.1:${outsidePort}`;

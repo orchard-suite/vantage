@@ -12,7 +12,7 @@ import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';
 import { documentsBindingAny, documentsBoundTo } from '../documents/repo.ts';
 import { enqueueDraw } from '../worker/jobs.ts';
-import { reworkSource } from '../tracking/worked.ts';
+import { reworkSource } from '../tracking/rework-passes.ts';
 import { measureFromSource } from '../tracking/measure.ts';
 import { keepDeployments, reworkFailed, readNewDeployments } from '../tracking/deployments.ts';
 import { orgTiers, unmapped } from '../tracking/tiers.ts';

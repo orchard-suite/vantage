@@ -24,7 +24,7 @@
 import { youtrackConnector, type Connector } from '../../packages/connectors/src/index.ts';
 import type { Caller, CaseHub, Rig } from '../../scripts/eval-hub.ts';
 import type { TestOptions } from '../../packages/hub/src/testing.ts';
-import { reworkSource } from '../../packages/hub/src/tracking/worked.ts';
+import { reworkSource } from '../../packages/hub/src/tracking/rework-passes.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
 import { runDetectors } from '../../packages/hub/src/insights/run.ts';
 import { milestoneLate } from '../../packages/hub/src/insights/detectors/milestone-late.ts';

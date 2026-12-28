@@ -4,7 +4,7 @@ import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { get } from './read.ts';
 import { hold, move, put, release } from './write.ts';
-import { reworkUnheld } from './worked.ts';
+import { reworkUnheld } from './rework-passes.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
