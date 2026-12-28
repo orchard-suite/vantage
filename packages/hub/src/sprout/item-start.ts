@@ -214,8 +214,9 @@ export async function startText(ctx: AppContext, p: Principal, ref: string): Pro
   if (why) return `${key} agent templates: none to start here, ${why.message}`;
   const { picks, default: first, says } = await picksFor(ctx, p, f);
   if (!picks.length) return `${key} agent templates: none. ${says ?? ''}`.trim();
+  const yes = (await mayStart(ctx.db, p.userId, f.item.workspaceId)) ? undefined : await asksWho(ctx, f.item.workspaceId);
   const rows = picks.map((x) => `  ${x.template ?? x.host}  ${x.title}${x === first ? '  (the default)' : ''}`);
-  return [`${key} agent templates and machines: ${picks.length} may run it for you`, ...rows, ...(says ? [says] : []), `start a run on one: {"item": "${key}", "delegate": "<name>"}, or POST /api/v1/items/${key}/start; with no name it runs on the default`].join('\n');
+  return [`${key} agent templates and machines: ${picks.length} may run it for you`, ...rows, ...(says ? [says] : []), ...(yes ? [`a start of yours waits for a yes from ${yes}, who may start builders in its space (guide#who-may-start-builders)`] : []), `start a run on one: {"item": "${key}", "delegate": "<name>"}, or POST /api/v1/items/${key}/start; with no name it runs on the default`].join('\n');
 }
 
 /**
