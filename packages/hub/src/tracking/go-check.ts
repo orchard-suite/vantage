@@ -122,7 +122,7 @@ export async function goPass(ctx: AppContext, orgId: string): Promise<{ read: nu
   }
   // A builder's chat leaves its person's list once its item closed, asks, or waits (sprout/put-away.ts).
   try {
-    await putAway(ctx, orgId, news);
+    await putAway(ctx, orgId, { items: news });
   } catch (err) {
     ctx.log.warn('sprout.put-away.failed', { error: err as Error });
   }
@@ -318,6 +318,7 @@ export async function startFailed(ctx: AppContext, orgId: string, conversationId
 export async function goNet(ctx: AppContext, orgId: string): Promise<void> {
   await moveOrders(ctx, orgId);
   await moveHorizons(ctx, orgId);
+  await putAway(ctx, orgId).catch((err: unknown) => ctx.log.warn('sprout.put-away.failed', { error: err as Error }));
   const rows = await ctx.db.query<{ grp: string }>(`select ${groupOf('g')} as grp from items g where g.org_id = $1 and ${GO_OPEN} group by 1 order by max(g.go ->> 'at') desc`, [orgId]);
   for (const r of rows) {
     try {
@@ -328,13 +329,14 @@ export async function goNet(ctx: AppContext, orgId: string): Promise<void> {
   }
 }
 
-/** The organizations with open started work, an open order from before the go, or a horizon label from before plans worked it out. */
+/** The organizations with open started work, an open order from before the go, a horizon label from before plans worked it out, or a builder's chat its host keeps in view. */
 export async function goOrgs(db: Db): Promise<string[]> {
   return (
     await db.query<{ org_id: string }>(
       `select distinct g.org_id from items g where ${GO_OPEN}
        union select distinct o.org_id from items o join item_kinds k on k.id = o.kind_id where k.root = 'order' and o.class in ${OPEN}
-       union select distinct h.org_id from item_rows h where h.labels ? 'horizon'`,
+       union select distinct h.org_id from item_rows h where h.labels ? 'horizon'
+       union select distinct c.org_id from sprout_hosted v join sprout_conversations c on c.id = v.conversation_id where v.in_view`,
     )
   ).map((r) => r.org_id);
 }

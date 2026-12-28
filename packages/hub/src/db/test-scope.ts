@@ -1,8 +1,8 @@
 /**
- * Closes each test's databases when the test ends. An in-memory Postgres
- * holds about 250 MB, and a process holds about ninety before the next one
- * fails to start; left to the garbage collector, a run passes or fails by
- * when it collects. `test-hooks.ts`, which `bunfig.toml` preloads, opens and
+ * Closes each test's databases when the test ends. A
+ * pooled one goes back to its pool to be wiped and lent again; an in-memory
+ * Postgres holds about 250 MB, and left to the garbage collector a run
+ * passes or fails by when it collects. `test-hooks.ts`, which `bunfig.toml` preloads, opens and
  * closes a scope around every test. A database opened outside a test (in a
  * beforeAll, or in a script run outside the test runner) lives until the
  * process ends.
