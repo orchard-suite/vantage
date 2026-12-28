@@ -45,6 +45,8 @@ describe('Today', () => {
     const m = (await pageModel(t, '/', t.made.ada, 'today')).view;
     expect(m.counts).toMatchObject({ asks: 2, goals: 3 });
     expect(slot(m, 'asks')!.rows.map((a) => a.row.key).sort()).toEqual(['SW-1', 'SW-2']);
+    // Each ask about an item offers its space's snooze choices.
+    expect(slot(m, 'asks')!.rows.map((a) => a.snooze)).toEqual(Array(2).fill(['Later today', 'Tomorrow', 'Next week']));
     const rows = new Map(slot(m, 'goals')!.rows.map((r) => [r.title, r]));
     expect(rows.get('Paint the sign')).toMatchObject({ pace: 1, behind: true });
     expect(rows.get('Plan the fair')!.pace).toBeLessThan(0.01);
