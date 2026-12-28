@@ -3063,10 +3063,26 @@ export interface IndexTarget {
   its host as the turn's `limits` (`docs/host-contract.md`), and the host
   stops a turn past either, which ends as `stopped`.
   `turn.ended` names the limit (`limit`: `steps`, `cost`, or
-  `allowance`), the chat says it under the turn until the next message,
-  and the turn's row keeps it. Two turns of one person running at once
+  `allowance`), and the turn's row keeps it. Two turns of one person running at once
   each start from what the person has left, so together they can pass a
   person's limit by at most one turn's cost limit.
+- The turn a limit cut short waits for its person
+  (`packages/hub/src/sprout/cut.ts`, one fold the hub and the chat share;
+  VAN-5033 point 6). The chat pins an amber card over the message box: the
+  limit it reached, Resume, and Snooze for the conversation. The card stays
+  through every message and turn that comes after it, and names the
+  message the work began on once that is out of sight. Resume names the
+  turn (`{"type": "resume", "turn"}`), so the hub goes on with that one and
+  no other. A message whose first words say to keep going ("keep going",
+  "continue") goes on with it too, and keeps what else it says. Either way
+  Sprout is told which limit stopped it, the message the work began on,
+  and what every turn on it has done, and nothing of the turns between. A
+  turn that reached its person's allowance says when that resets
+  (`resetsAt`): Resume at reset has the hub go on by itself then
+  (`resume.later`, `sprout_resumes`, looked at each minute). The card goes
+  when the turn goes on, when its person puts it away (`resume.drop`), or
+  when they begin a fresh session or go back to before it; a newer cut
+  turn takes its place.
 - A turn sent to the background (ORC-0071 point 6). The person sends a
   message with a card's budget (`background`: US dollars and steps, up to
   `SPROUT_BACKGROUND_USD` and `SPROUT_BACKGROUND_STEPS`), and its turn
@@ -7163,9 +7179,13 @@ same anchors the page draws).
   keeps loading its own code while a release rolls out and after it. A
   release retired 30 days is cleared, with the files no kept release names.
   Every answer carries `x-vantage-release`. An open page never reloads on
-  its own: it keeps the page drawn, says in one line that a newer release
-  is out with a Reload, and loads it on the reader's next move to another
-  page.
+  its own: it says in one line that a newer release is out with a Reload,
+  and loads it on the reader's next move to another page. Until then it
+  goes on updating with the code it has: each page and the frame answer the
+  shape of their data, which the app's build prints from their types, and
+  the app draws a newer release's answer when that shape is the one it was
+  built for. Where a release changed the shape, the page keeps what it
+  shows, says it stopped updating, and shuts an answer already sent.
 - Configuration by environment variables, validated at start with a schema;
   the process refuses to start on a missing or malformed value.
 

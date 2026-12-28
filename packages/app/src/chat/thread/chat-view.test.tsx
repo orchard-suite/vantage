@@ -228,6 +228,43 @@ describe('the chat page', () => {
     expect(page().queryByRole('button', { name: 'Resume conversation' })).toBeNull();
   });
 
+  test('a turn a limit cut short holds a card over the box through what comes after it, whose Resume names that turn', async () => {
+    const { f, h } = mount({ id: 'c1' });
+    const ended = { kind: 'turn.ended', outcome: 'done', model: 'harbor-large', tokens: { input: 1, output: 0, cacheRead: 0, cacheWrite: 0 }, costUsd: 5, ms: 1 } as const;
+    const done = { kind: 'state', state: 'done' } as const;
+    f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { ...ended, turn: 't1', outcome: 'stopped', limit: 'cost', resumable: true }, done]));
+    await nextFrame();
+    expect(page().getByRole('alert').textContent).toContain('Press Resume, or tell Sprout to keep going.');
+
+    // While Sprout answers something else it waits, and says which message it was on.
+    f.last().sends(...events([{ kind: 'sent', id: 'm2', text: 'What is due?' }, { kind: 'turn.started', turn: 't2', model: 'harbor-large' }, { kind: 'state', state: 'working' }], 5));
+    await nextFrame();
+    expect(page().getByRole('alert').textContent).toContain('It was working on “Draw the shop”.');
+    expect(page().getByRole('button', { name: 'Resume' }).hasAttribute('disabled')).toBe(true);
+    f.last().sends(...events([{ ...ended, turn: 't2' }, done], 8));
+    await nextFrame();
+    fireEvent.click(page().getByRole('button', { name: 'Resume' }));
+    await nextFrame();
+    fireEvent.click(page().getByRole('button', { name: 'Put this turn away' }));
+    await nextFrame();
+    expect(h.calls).toEqual(['resume c1 t1', 'resume.drop c1 t1']);
+    f.last().sends(...events([{ kind: 'resume.dropped', turn: 't1' }], 10));
+    await nextFrame();
+    expect(page().queryAllByRole('alert').map((x) => x.textContent)).toEqual([]);
+
+    // One that reached its person's allowance goes on by itself once that resets, when they ask.
+    const at = new Date(Date.now() + 3_600_000).toISOString();
+    f.last().sends(...events([{ kind: 'sent', id: 'm3', text: 'Count it' }, { kind: 'turn.started', turn: 't3', model: 'harbor-large' }, { ...ended, turn: 't3', outcome: 'stopped', limit: 'allowance', resumable: true, resetsAt: at }, done], 11));
+    await nextFrame();
+    fireEvent.click(page().getByRole('button', { name: 'Resume at reset' }));
+    f.last().sends(...events([{ kind: 'resume.set', turn: 't3', until: at }], 15));
+    await nextFrame();
+    expect(page().getByRole('alert').textContent).toContain('Sprout goes on by itself then.');
+    fireEvent.click(page().getByRole('button', { name: 'Do not resume' }));
+    await nextFrame();
+    expect(h.calls.slice(2)).toEqual(['resume.later c1 t3 true', 'resume.later c1 t3 false']);
+  });
+
   test('Edit from here asks first, then goes back before the message and returns its words and files to the box', async () => {
     const { f, h, files } = mount({ id: 'c1' });
     const notes = { id: `${'b'.repeat(64)}.md`, name: 'notes.md', mimeType: 'text/markdown', size: 8 };

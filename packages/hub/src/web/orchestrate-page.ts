@@ -134,7 +134,7 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
     opens(),
     tab === 'plans' ? opens().then((k) => (k && k !== NOW && !viewOf(k) ? planAt(ctx, p, k) : undefined)) : undefined,
     tab === 'plans' ? opens().then(async (k) => (viewOf(k) ? viewBatch(ctx, p, places, await listed, k!) : undefined)) : undefined,
-    tab === 'plans' ? opens().then(async (k) => (k === NOW ? atWorkNow(ctx, p, (await standing).work, places.flatMap((x) => x.workspaces)) : undefined)) : undefined,
+    tab === 'plans' ? standing.then(({ work }) => atWorkNow(ctx, p, work, places.flatMap((x) => x.workspaces))) : undefined,
     tab === 'plans' ? undefined : asked().then((asks) => {
       const { query, view } = narrowedBy(ask.view, asks);
       return workOf(ctx, p, places, { person, ...(yours ? { yours } : {}), query, days: tab === 'map' && lens === 'done', first: { list: tab === 'work', ...(view && viewNamed(view)?.only ? { view } : {}), ...(program ? { program } : {}) } });
@@ -165,12 +165,12 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
     lens,
     lanes,
     ...above,
-    house: { at: house.at, ...(house.of !== undefined ? { of: house.of } : {}) },
+    house: { at: house.at, ...(house.of !== undefined ? { of: house.of } : {}), ...(now ? { you: now.you.rows.length + (now.you.more ?? 0) } : {}) },
     plans,
     views,
     ...(plan ? { plan } : {}),
     ...(batch ? { batch } : {}),
-    ...(now ? { now } : {}),
+    ...(now && at === NOW ? { now } : {}),
     ...(work ? { work } : {}),
     saved,
     goals,

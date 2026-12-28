@@ -130,16 +130,17 @@ Then set it in any of these ways; the first one set wins:
    vantage@<marketplace>` in Claude Code, or pipe `{"hub_token": "..."}` to
    `claude plugin configure vantage@<marketplace> --values-stdin`. It is kept
    in the system's secure store, never in a settings file.
-3. The token `vantage login` saved in `~/.config/vantage/hub.json`, when that
-   file names the same hub.
-4. On a managed machine, the person's own token from the machine's sign-in
+3. On a managed machine, the person's own token from the machine's sign-in
    broker, through Tender's `tender token <hub origin>`, when the estate's
    Tender settings name this hub's origin as a service. The person does
    nothing. The hub takes it as an issuer token when its `OIDC_API_SCOPE`
    is the scope the estate named.
+4. The token `vantage login` saved in `~/.config/vantage/hub.json`, when that
+   file names the same hub.
 
-A token from the first two that the hub refuses falls back to signing in. A
-saved login the hub refuses stops with an error: run `vantage login` again.
+A token from the first two that the hub refuses falls back to signing in. One
+from the last two that the hub refuses stops with an error. For a saved login,
+run `vantage login` again.
 
 The hub's `/mcp` serves the authoring tools and the hub's own, so the remote
 plugin needs no bun and no checkout. An estate that must not point its

@@ -25,6 +25,7 @@ import { cannotAt } from './hosts.ts';
 import type { Background, PageRef, SproutAttachment } from './contract.ts';
 import { titleFrom, withPlace, zoneOf } from './instructions.ts';
 import { expandQuotesForModel, quotesToPlainText } from './quotes.ts';
+import { askOf } from './resume.ts';
 import { resumeText, turnSoFar } from './takeover.ts';
 
 /** A message as its host is handed it. */
@@ -73,8 +74,11 @@ export interface HandedIn {
 /** The words for a message. `shared` is a conversation on the shared host, which runs Sprout: its words read as Sprout's own always have. `past` is what was said before, for a session that knows none of it (hosted-recall.ts). */
 export async function wordsFor(ctx: Pick<AppContext, 'config'>, tx: Db, at: HandedIn, m: Handed, shared: boolean, past?: string): Promise<string> {
   const [about, told] = [await untoldAbout(tx, at.id), await untoldActs(tx, at.id)];
-  const words = withPoints(shared ? expandQuotesForModel(m.text) : quotesToPlainText(m.text), m.points);
-  const said = m.resumes ? resumeText(words, await turnSoFar(tx, at.id, m.resumes)) : words;
+  const read = (x: Pick<Handed, 'text' | 'points'>): string => withPoints(shared ? expandQuotesForModel(x.text) : quotesToPlainText(x.text), x.points);
+  const from = m.resumes ? await askOf(tx, at.id, m.resumes) : undefined;
+  // A person who pressed Resume wrote nothing: the message is the one that turn answers. One who told Sprout to keep going wrote their own, which goes after it.
+  const own = from && m.text !== from.ask.text ? read(m) : undefined;
+  const said = from ? resumeText(read(from.ask), await turnSoFar(tx, at.id, from.turns), own) : read(m);
   const text = [past ?? '', about ? aboutText(about) : '', told ?? '', said].filter((x) => x).join('\n\n');
   // A job's brief is its first words: no person looks at a page for it.
   if (at.job_run !== null) return text;

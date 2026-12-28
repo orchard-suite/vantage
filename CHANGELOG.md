@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.12.2](https://github.com/orchard-suite/vantage/compare/v11.12.1...v11.12.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** keep open pages live across releases ([3699702](https://github.com/orchard-suite/vantage/commit/36997026e5273a09e47bf2536c35e18f7cb6471a))
+* **vantage:** read only the options for page shapes ([8ba500a](https://github.com/orchard-suite/vantage/commit/8ba500a4b68204d20ef707b39019ea01497dc56d))
+
+## [11.12.1](https://github.com/orchard-suite/vantage/compare/v11.12.0...v11.12.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** ask tender before the saved login ([3ece52d](https://github.com/orchard-suite/vantage/commit/3ece52dc6033a119b0280a7be79973b1966370b6))
+
+## [11.12.0](https://github.com/orchard-suite/vantage/compare/v11.11.3...v11.12.0) (2026-12-28)
+
+### Features
+
+* **vantage:** hold a turn at its limit on a card ([44238af](https://github.com/orchard-suite/vantage/commit/44238afe885b3a1d90e1d8e0bf2935cf3a25cb12))
+
+## [11.11.3](https://github.com/orchard-suite/vantage/compare/v11.11.2...v11.11.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** end a pulse shipper with its session ([30247fd](https://github.com/orchard-suite/vantage/commit/30247fd2f63660e0d04523d476f78189afe0b28c))
+
+## [11.11.2](https://github.com/orchard-suite/vantage/compare/v11.11.1...v11.11.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** count only builders as at work ([79e03da](https://github.com/orchard-suite/vantage/commit/79e03da071e9010601b8ae32447bc3f75158b4d4))
+
 ## [11.11.1](https://github.com/orchard-suite/vantage/compare/v11.11.0...v11.11.1) (2026-12-28)
 
 ### Bug Fixes

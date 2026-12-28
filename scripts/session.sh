@@ -283,7 +283,8 @@ if [ "$cmd" = ship ]; then
       # The newest seconds go when the hub has not taken them for a while: the hub passes over any older than an hour anyway.
       seconds="$(sort -n "$dir/pulse.$$" | uniq -c | tail -600 | awk '{ printf "%s[%s,%s]", (NR > 1 ? "," : ""), $2, $1 }')"
       if [ -n "$seconds" ] && ! post pulse "{\"seconds\":[$seconds]}" 5 >/dev/null; then
-        tail -20000 "$dir/pulse.$$" >> "$dir/pulse"
+        # Kept to try again only while the session lives: once it is gone, a hub that never answers would hold this open forever.
+        kill -0 "$pid" 2>/dev/null && tail -20000 "$dir/pulse.$$" >> "$dir/pulse"
       fi
       rm -f "$dir/pulse.$$"
     else

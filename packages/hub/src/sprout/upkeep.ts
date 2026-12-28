@@ -6,7 +6,8 @@
  * titles while its admin has it on (desk/title-backlog.ts), the rewording
  * of what records' people said (decisions/said-words.ts), the judge of
  * friction points counted by judgment (friction/point-reads.ts), each person's
- * conversation list kept to what they use (tidy.ts), and, as hosts go
+ * conversation list kept to what they use (tidy.ts), the turns a person
+ * asked to have resumed once their allowance resets (resume.ts), and, as hosts go
  * quiet, which conversations wait on one (hosted-away.ts). Each is safe
  * on every copy of the worker at once.
  */
@@ -18,6 +19,8 @@ import { titleBacklog } from '../desk/title-backlog.ts';
 import { saidWords } from '../decisions/said-words.ts';
 import { tellAway } from './hosted-away.ts';
 import { tidyConversations } from './tidy.ts';
+import { resumeDue } from './resume.ts';
+import { advance } from './hosted.ts';
 import { forgetAttachments } from './attachments.ts';
 import { pointReads } from '../friction/point-reads.ts';
 
@@ -25,6 +28,8 @@ import { pointReads } from '../friction/point-reads.ts';
 const AWAY_MS = 15_000;
 /** How often a copy tidies its people's conversation lists. */
 const TIDY_MS = 60_000;
+/** How often a copy looks for turns to resume now that their person's allowance reset. */
+const RESUME_MS = 60_000;
 
 export interface SproutUpkeep {
   start(): Promise<void>;
@@ -51,6 +56,9 @@ export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
     saidWords(ctx),
     pointReads(ctx),
     every(ctx, 'sprout away', AWAY_MS, async () => void (await tellAway(ctx))),
+    every(ctx, 'sprout resume', RESUME_MS, async () => {
+      for (const id of await resumeDue(ctx)) await advance(ctx, id);
+    }),
     every(ctx, 'sprout tidy', TIDY_MS, async () => {
       const done = await tidyConversations(ctx);
       await forgetAttachments(ctx.blob, done.removed);

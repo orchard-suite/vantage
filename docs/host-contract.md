@@ -285,8 +285,10 @@ reads as the message's words.
 ## Limits on a turn
 
 A send to a host that named `limits` says what its turn may take:
-`{"usd": 2, "steps": 40}`, its model spend in US dollars and its tool
-calls. A turn past either is stopped, and its `turn.ended` says
+`{"usd": 5, "steps": 40}`, its model spend in US dollars and its
+steps. A step is one answer of the model, with the tools it calls. The
+host lets a turn at either limit say what it did and what is left, and
+stops one that goes on past that. Its `turn.ended` says
 `outcome: "stopped"`, the `limit` it reached, and `resumable`.
 
 ## A turn in the background

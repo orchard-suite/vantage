@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { fakeFetch, bare, type TestApp } from '../testing.ts';
 import { randomId } from '../crypto.ts';
 import { monthStart, setTimeZone } from '../day.ts';
-import { allowance, left, refusal, type Allowance } from './limits.ts';
+import { allowance, left, refusal, resetsAt, type Allowance } from './limits.ts';
 
 const AI_ENV = { AI_BASE_URL: 'https://gateway.test/v1', AI_API_KEY: 'org-key', AI_MODEL: 'claude-test', AI_DAILY_USD: '5' };
 
@@ -180,6 +180,12 @@ describe('limits', () => {
     expect(left({ ...a, daily: null, monthly: null, orgMonthly: null })).toBe(Infinity);
     expect(left({ ...a, month: 3 })).toBe(0);
     expect(left({ ...a, blocked: true })).toBe(0);
+    // What it leaves comes back when that limit resets: a monthly one with the month, a daily one at midnight.
+    const now = new Date('2026-01-14T18:00:00Z');
+    expect(resetsAt({ ...a, month: 3 }, now)?.toISOString()).toBe('2026-02-01T00:00:00.000Z');
+    expect(resetsAt({ ...a, today: 5, monthly: null }, now)?.toISOString()).toBe('2026-01-15T00:00:00.000Z');
+    expect(resetsAt({ ...a, today: 5, month: 3 }, now)?.toISOString()).toBe('2026-02-01T00:00:00.000Z');
+    expect(resetsAt({ ...a, blocked: true }, now)).toBeUndefined();
   });
 
 });

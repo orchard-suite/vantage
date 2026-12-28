@@ -7085,7 +7085,8 @@ The addresses:
   address: `- person: <address>`, `model: <id>`, and `lock: true` to
   keep them to it. `turns` says what one turn may spend: `turn_usd`,
   `turn_steps`, `background_usd`, and `background_steps`; a turn stops at
-  its cap and says so. `skills.marketplace` names the forge, the repository, and its
+  its cap, says what it did and what is left, and waits on a card over the
+  message box until its person resumes it. `skills.marketplace` names the forge, the repository, and its
   ref, and signs in as the git connector does (`token` or `app`, a secret
   reference). `skills.workspaces` lists the team spaces that write
   skills; one may not take the name of a marketplace plugin, `estate`,
@@ -10802,10 +10803,12 @@ At work now over them. A plan opens beside the list:
 - A finished plan shows its review.
 - Put it away keeps a plan and its work, and one press brings it back.
 - At work now is every builder at work, by plan, with how many may work
-  at once, over today's runs. Under "Walk-ins" it also lists the
-  started work in no running plan that no builder is at, each with whose
-  move it is, or "starts after" the work it waits on. Every row says who
-  started it.
+  at once, over today's runs. "Walk-ins" are the builders on work started
+  outside a plan. Started work no builder is at is never under a builder's
+  group: "Needs you" is what stops until the reader acts, in a plan or
+  not, with its question and Answer, and "Waiting" is the rest, a walk-in
+  as a row with whose move it is or what it "starts after", and a running
+  plan's as a count that opens the plan.
 - Up next, on today's runs, is the started work that waits for other
   work or for a free builder, under the builders at work. Each piece has
   a dashed bar where it is likely to start, as long as work of its size
