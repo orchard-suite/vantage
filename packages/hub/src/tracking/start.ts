@@ -51,6 +51,7 @@ import { noStart, startReach, whoStarts, type StartReach, type Yes } from '../st
 import { answerRetry, retryAsked } from './retry.ts';
 import { lockedWhile, lockOf, requireFree } from './lock.ts';
 import { fitLine, planFit } from './plan-fit.ts';
+import { startOf } from './start-asks.ts';
 import { workOutAgain } from './plan-graph.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { startingOf } from './starting.ts';
@@ -163,7 +164,8 @@ interface Stands {
 const afterWords = (keys: readonly string[]): string => `Start after ${keys.length === 1 ? keys[0]! : keys.length === 2 ? 'both' : `all ${keys.length}`}`;
 
 /** What to know before the item starts, and each way to start it, whether or not it may start now. */
-async function standing(ctx: AppContext, p: Principal, s: ItemState): Promise<Stands> {
+async function standing(ctx: AppContext, p: Principal, f: Found): Promise<Stands> {
+  const s = f.item;
   const db = ctx.dbRead;
   const atWork = buildersAtWork(db, p.orgId);
   const [plan, facts, waits, work, spent, reach] = await Promise.all([
@@ -179,7 +181,7 @@ async function standing(ctx: AppContext, p: Principal, s: ItemState): Promise<St
     ),
     atWork,
     standings(db, p.orgId, [{ person: p.userId }, { house: true }]),
-    startReach(db, p.userId, [s.id]).then((m) => m.get(s.id)),
+    startOf(ctx, p, f),
   ]);
   const yes = reach === 'starts' ? undefined : (await whoStarts(db, [s.workspaceId])).get(s.workspaceId);
   const builders = await buildersStanding(db, p.orgId, facts?.scope ?? null, atWork);
@@ -252,14 +254,14 @@ async function standing(ctx: AppContext, p: Principal, s: ItemState): Promise<St
 /** What an item's own page says before a start: nothing for work that is over, or that a builder is on now. */
 export async function startAhead(ctx: AppContext, p: Principal, f: Found): Promise<StartAhead | undefined> {
   if (f.item.class === 'done' || f.item.class === 'parked') return undefined;
-  const at = await standing(ctx, p, f.item);
+  const at = await standing(ctx, p, f);
   return at.working.has(f.item.key) || !at.reach ? undefined : at.ahead;
 }
 
 /** What starting the item now would do: the warnings, the two hard limits, and each way to start it. */
 export async function startAnswer(ctx: AppContext, p: Principal, f: Found): Promise<StartAnswer> {
   const s = f.item;
-  const [{ plan, working, limits, ahead, reach, yes }, begun] = await Promise.all([standing(ctx, p, s), startsUnder(ctx, p, s)]);
+  const [{ plan, working, limits, ahead, reach, yes }, begun] = await Promise.all([standing(ctx, p, f), startsUnder(ctx, p, s)]);
   const own = begun[s.key];
   const base = { item: s.key, ...(Object.keys(begun).length ? { starting: begun } : {}), limits, ...(plan ? { plan: { key: plan.key, title: plan.title } } : {}) };
   const no = (not: string): StartAnswer => ({ ...base, can: false, not, warnings: [], go: { label: 'Start', call: startCall(s.key, false) } });

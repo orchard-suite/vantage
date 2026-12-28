@@ -17,15 +17,15 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { forbidden } from '../http.ts';
-import { mayStart, startsIn, whoStarts, type Yes } from '../starters.ts';
+import { mayStart, startsIn, whoStarts, type StartReach, type Yes } from '../starters.ts';
 import { spaces as spacesOf } from '../shared/facts.ts';
-import { reachOf } from './access.ts';
+import { reachOf, type Found } from './access.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { closed, named, type Goal } from './go-goals.ts';
 import type { Go } from './go.ts';
 import { mayStartQuestion, TRY_AGAIN } from './hub-questions.ts';
 import { kindById } from './kinds.ts';
-import { ownerKey } from './owner.ts';
+import { isOwner, ownerKey } from './owner.ts';
 import { askedEvent } from './questions.ts';
 import { retryAsked } from './retry.ts';
 import { NOT_NOW, type HubQuestion } from './question-shape.ts';
@@ -166,6 +166,13 @@ export async function startsAt(ctx: AppContext, p: Principal): Promise<(workspac
     const ws = held.byId.get(id);
     return !!ws && starts(ws);
   };
+}
+
+/** What a press on Start does for the caller of an item they found, from the facts the request holds: a page asks it as often as it likes and pays no trip. A write reads the same answer where it writes. */
+export async function startOf(ctx: AppContext, p: Principal, f: Pick<Found, 'item' | 'caller'>): Promise<StartReach | undefined> {
+  if (p.module || p.connector) return undefined;
+  if ((await startsAt(ctx, p))(f.item.workspaceId)) return 'starts';
+  return f.caller.role === 'author' || isOwner(f.item.owner, f.caller) ? 'asks' : undefined;
 }
 
 /** What a press on Start does for the reader in each of these spaces; a space where they start builders themselves is left out. */

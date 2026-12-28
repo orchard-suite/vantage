@@ -12,6 +12,7 @@ import { goNet, goPass } from './tracking/go-check.ts';
 import { listsFor } from './tracking/projects.ts';
 import { link } from './tracking/link-write.ts';
 import { answerQuestion } from './tracking/questions.ts';
+import { startOf } from './tracking/start-asks.ts';
 import { startAnswer, startItem } from './tracking/start.ts';
 import { claim } from './tracking/work.ts';
 import { move, put } from './tracking/write.ts';
@@ -78,6 +79,15 @@ describe('who may start builders in a space', () => {
       said[slug] = may;
     }
     expect(said).toEqual({ shop: ['ada', 'di', 'eve', 'root'], dock: ['finn', 'root'] });
+    // An item's page says what a press does as the write that takes it would: start, ask, or neither.
+    const presses = await Promise.all((['ada', 'bo', 'cy', 'di'] as const).map(async (name) => {
+      const p = w[name].principal;
+      const f = await findItem(w.t.ctx, p, w.two);
+      const page = await startOf(w.t.ctx, p, f);
+      expect([name, (await startReach(w.t.ctx.db, p.userId, [f.item.id])).get(f.item.id)]).toEqual([name, page]);
+      return page;
+    }));
+    expect(presses).toEqual(['starts', 'asks', undefined, 'starts']);
     // A space opened to the whole organization gives its writers no start, and an app never starts.
     await w.t.ctx.db.query("insert into grants (id, org_id, workspace_id, subject_kind, subject_id, role) select 'g-all', org_id, id, 'org', org_id, 'author' from workspaces where slug = 'shop'");
     await w.t.ctx.db.query("update grants set starts = true where id = 'g-all'");

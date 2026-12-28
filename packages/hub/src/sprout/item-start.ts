@@ -32,8 +32,8 @@ import { itemTransaction } from '../tracking/feed.ts';
 import { giveGo, markStarted } from '../tracking/go-give.ts';
 import { requireFree } from '../tracking/lock.ts';
 import { planOfStart } from '../tracking/start.ts';
-import { mayStart, noStart, startReach, whoStarts } from '../starters.ts';
-import { asksWho } from '../tracking/start-asks.ts';
+import { mayStart, noStart, whoStarts } from '../starters.ts';
+import { asksWho, startOf } from '../tracking/start-asks.ts';
 
 /** One place a run may go: an agent template on the shared host, or a machine of the person's own with the agent it has. */
 export interface StartPick {
@@ -67,7 +67,7 @@ export interface StartOffer {
 async function barred(ctx: AppContext, p: Principal, f: Found): Promise<HttpError | undefined> {
   const s = f.item;
   if (s.class === 'done' || s.class === 'parked') return badRequest(`${s.key} is closed`);
-  if (!(await startReach(ctx.db, p.userId, [s.id])).size) return forbidden(noStart(s.key, (await whoStarts(ctx.db, [s.workspaceId])).get(s.workspaceId)));
+  if (!(await startOf(ctx, p, f))) return forbidden(noStart(s.key, (await whoStarts(ctx.db, [s.workspaceId])).get(s.workspaceId)));
   if (f.locked || f.managed || f.bundled) return badRequest(`${s.key} is read only here`);
   return undefined;
 }
