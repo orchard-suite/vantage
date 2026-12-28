@@ -1,11 +1,13 @@
 /**
- * The landing line: runs a command when this machine's turn for a check
- * comes, one at a time, first come, first served, from every checkout.
- * `make check` runs through it, so a landing has the build, the typecheck,
- * and the tests to itself, ends in the time its own work takes, and the
- * next one starts. A few landings at once would share the cores and the
- * memory, and all of them would end late. A test run that names no file is
- * as big as a landing's, so `test.ts` waits in the line for it too.
+ * The landing line: runs a command when this machine's turn for it comes,
+ * one at a time, first come, first served, from every checkout. `make land`
+ * runs through it whole, from its merge with main to its push: a landing
+ * that merged first and then waited would check a main that has moved, and
+ * would check again. `make check` by itself waits in it too, and inside a
+ * landing's turn it runs at once. So a landing has the build, the
+ * typecheck, and the tests to itself, ends in the time its own work takes,
+ * and the next one starts. A test run that names no file is as big as a
+ * landing's, so `test.ts` waits in the line for it too.
  *
  *   bun scripts/turn.ts <command> [arguments]
  *

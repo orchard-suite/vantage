@@ -229,10 +229,11 @@ Agents push to main and land with `make land` (`make land BRANCH=<branch>`
 from a worktree): it runs `release-damnit land`, which runs the config's
 check (`make check`) on exactly what lands and signs a landing proof
 that the release verifies. Landings on one machine take turns, one at a
-time, first come, first served (`scripts/turn.ts`): `make check` waits in
-the line, says how many are ahead, and starts by itself. Leave a landing
-that waits running; stopping it and starting again goes to the back of
-the line. CI verifies that proof and builds at once,
+time, first come, first served (`scripts/turn.ts`): `make land` waits in
+the line, says how many are ahead, and starts by itself. Its turn runs
+from its merge with main to its push, so no other landing moves main under
+its check. Leave a landing that waits running; stopping it and starting
+again goes to the back of the line. CI verifies that proof and builds at once,
 through the pipeline kit (`orchard-suite/pipelines`, at `@v2`). The
 landing's check runs the tests the change reaches; GitHub runs every test
 (`.github/workflows/test.yml`, `make check PART=n/6`), in six parts at
