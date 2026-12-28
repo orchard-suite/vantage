@@ -25,6 +25,7 @@ import cjkFriendly from 'markdown-it-cjk-friendly';
 import type Token from 'markdown-it/lib/token.mjs';
 import { asideOf, isDocumentPath, KEYS_MAX, splitKeys, termKey, type KeyLinks } from '@vantage/model';
 import { awayHref, splitAway } from './away.ts';
+import { isFilm, stillOf } from './hrefs.ts';
 import { restrictedBlocks } from './doc-restricted.ts';
 import { ansiHtml, hasAnsi, stripAnsi } from './ansi.ts';
 
@@ -377,6 +378,13 @@ function build(): MarkdownIt {
       return missing;
     }
     note(env.files, path, (f) => f === path);
+    // A film plays where it stands, and its still is the picture of its own name; a page with no still shows the first frame.
+    if (isFilm(path)) {
+      const film = env.draw?.(path);
+      if (film === undefined) return missing;
+      const still = env.draw?.(stillOf(path));
+      return `<span class="v-film" data-film="${esc(path)}"><video controls muted playsinline preload="${still === undefined ? 'metadata' : 'none'}"${still === undefined ? '' : ` poster="${esc(still)}"`} src="${esc(film)}" aria-label="${esc(alt)}"></video>${alt ? `<span class="v-film-says">${esc(alt)}</span>` : ''}</span>`;
+    }
     const href = env.draw?.(path);
     return href === undefined ? missing : `<img class="v-file" src="${esc(href)}" alt="${esc(alt)}" data-file="${esc(path)}" loading="lazy">`;
   };

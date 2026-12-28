@@ -69,11 +69,17 @@ export function mimeOf(ref: string): string | undefined {
   return MIME[ref.slice(ref.lastIndexOf('.') + 1).toLowerCase()];
 }
 
+/** A film: a short silent recording a page plays where it stands. */
+export const isFilm = (ref: string): boolean => /\.mp4$/i.test(ref);
+/** The still a film shows before it plays: the picture of its own name beside it. */
+export const stillOf = (film: string): string => film.replace(/\.mp4$/i, '.png');
+
 /** Content type of any file a document may carry: a picture, or the Markdown of a doc view. */
 export function fileTypeOf(ref: string): string | undefined {
   // A style's face is a TrueType file the hub measures and draws with (VAN-3034); a deck's rows may sit in a JSON file (VAN-3035).
   // An HTML slide and its stylesheets are kept as plain text: the hub serves an author's markup as a page only as the slide's own page, under its locked policy (VAN-3033).
   if (/\.(html?|css)$/i.test(ref)) return 'text/plain; charset=utf-8';
+  if (isFilm(ref)) return 'video/mp4';
   return /\.md$/i.test(ref) ? 'text/markdown; charset=utf-8' : /\.ttf$/i.test(ref) ? 'font/ttf' : /\.otf$/i.test(ref) ? 'font/otf' : /\.woff2$/i.test(ref) ? 'font/woff2' : /\.woff$/i.test(ref) ? 'font/woff' : /\.json$/i.test(ref) ? 'application/json' : mimeOf(ref);
 }
 
@@ -91,7 +97,7 @@ export function dataUrl(mime: string, bytes: Uint8Array): string {
 /** A picture reference as an href: URLs and data URLs pass through, a file the source serves by address takes it, and any other file is inlined. Undefined when the file is missing or not a picture. */
 export function assetHref(ref: string, assets: AssetSource | undefined): string | undefined {
   if (REMOTE.test(ref)) return ref;
-  const mime = mimeOf(ref);
+  const mime = isFilm(ref) ? 'video/mp4' : mimeOf(ref);
   if (!mime) return undefined;
   const at = assets?.href?.(ref);
   if (at !== undefined) return at;

@@ -6,8 +6,8 @@
  * would point at nothing. So is a picture path that leaves the document's
  * folder: a page reads only its own document's files.
  */
-import { assetRefs, citableRef, isLiveView, elsewhereDocument, glossaryProblems, parseGlossary, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
-import { assetHref, mimeOf, type AssetSource, type DeckResources } from './hrefs.ts';
+import { assetRefs, citableRef, earlyWords, isLiveView, elsewhereDocument, glossaryProblems, parseGlossary, type Diagnostic, type KeyLinks, type Model, type ResolvedProseView, type ResolvedView } from '@vantage/model';
+import { assetHref, isFilm, mimeOf, stillOf, type AssetSource, type DeckResources } from './hrefs.ts';
 import { renderDoc, type DocAway, type DocPage } from './doc.ts';
 import { awayBox, awayHref, awayPicture, awayView, splitAway, type AwaySource } from './away.ts';
 import type { ThemeName } from './theme.ts';
@@ -86,7 +86,10 @@ export function documentFiles(model: Model, assets: AssetSource | undefined): st
   const refs = new Set(assetRefs(model));
   for (const v of model.views) {
     if (v.kind !== 'doc') continue;
-    for (const path of docPage(v, assets)?.files ?? []) refs.add(docFileRef(v, path));
+    for (const path of docPage(v, assets)?.files ?? []) {
+      refs.add(docFileRef(v, path));
+      if (isFilm(path)) refs.add(docFileRef(v, stillOf(path)));
+    }
   }
   for (const path of deckFiles(model, { ...(assets ? { assets } : {}) })) refs.add(path);
   // A style keeps its faces, its logo, and its cover picture.
@@ -150,11 +153,14 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
   }
   for (const [id, page] of pages) {
     const found: string[] = [];
+    const unmade: string[] = [];
     const view = views.get(id) as DocView;
     for (const f of page.files) {
-      if (!mimeOf(f)) found.push(`file ${f} (not a picture; use svg, png, jpg, gif, or webp)`);
-      else if (assets?.read(docFileRef(view, f)) === undefined) found.push(`file ${f}`);
+      if (!mimeOf(f) && !isFilm(f)) found.push(`file ${f} (not a picture or a film; use svg, png, jpg, gif, webp, or mp4)`);
+      // A guide's films are made after its words, from the walks beside them, and a page stands without one until then.
+      else if (assets?.read(docFileRef(view, f)) === undefined) (model.guide && isFilm(f) ? unmade : found).push(`file ${f}`);
     }
+    if (unmade.length) out.push({ severity: 'info', code: 'guide-film-unmade', message: `page ${id} shows a film that is not made yet: ${unmade.join(', ')}`, path: `views.${id}`, hint: 'The page is read without it. Make it with vantage film' });
     if (page.refused.length) {
       out.push({ severity: 'error', code: 'doc-file-outside', message: `page ${id} reads pictures outside its document: ${page.refused.slice(0, LISTED).join(', ')}${page.refused.length > LISTED ? ` and ${page.refused.length - LISTED} more` : ''}`, hint: 'A page embeds a web address or a file attached to its document, by a path inside the document folder (assets/screen.png); no `..`, no leading `/`' });
     }
@@ -180,7 +186,7 @@ export function docDiagnostics(model: Model, res: { readonly assets?: AssetSourc
     out.push({ severity: 'error', code: 'docs-page-missing', message: `the contract asks for page ${id}, and ${away.model(at.document) ? `document ${at.document} has no doc view ${at.ref}` : `no document of this space has the slug ${at.document}`}`, path: `docs.pages[${i}]`, hint: 'Write the page in that document as a kind: doc view, or take it out of docs.pages' });
   });
   const readers = readerPages(model, away, (theirs, document) => docPages(theirs, away?.resources(document).assets));
-  return [...out, ...glossaryDiagnostics(model, assets), ...elsewhere(model), ...docCoverage(model, pages, readers)];
+  return [...out, ...glossaryDiagnostics(model, assets), ...guideWords(model, assets), ...(model.guide ? [] : elsewhere(model)), ...docCoverage(model, pages, readers)];
 }
 
 /** A picture of the model: any view but a page, a deck, or a roadmap. */
@@ -205,6 +211,19 @@ function elsewhere(model: Model): Diagnostic[] {
   return model.views
     .filter((v) => v.kind === 'doc')
     .map((v) => ({ severity: 'warning' as const, code: 'doc-elsewhere', message: `page ${v.id} sits in a diagram's document, and a document holds one form`, path: `views.${v.id}`, hint: 'Move the page to a document of its own: name this document\'s boxes as [[document>box]] and keep a picture beside it with beside: document>view' }));
+}
+
+/** A chapter of a guide that uses a word no chapter before it taught, on any path a reader may take. */
+function guideWords(model: Model, assets: AssetSource | undefined): Diagnostic[] {
+  if (!model.guide) return [];
+  const chapters = new Map(model.views.flatMap((v) => (v.kind === 'doc' && v.chapter ? [[v.id, { text: `${v.line ?? ''}\n\n${docText(v, assets) ?? ''}`, teaches: v.chapter.teaches ?? [] }] as const] : [])));
+  return earlyWords(model.guide, chapters).map((e) => ({
+    severity: 'error',
+    code: 'guide-early-word',
+    message: `chapter ${e.chapter} uses "${e.word}" before the reader of "${e.path}" was taught it${e.taughtIn ? `; ${e.taughtIn} teaches it later` : ', and no chapter of that path teaches it'}`,
+    path: `views.${e.chapter}`,
+    hint: 'Say it in words the reader knows by then, link the words to the page that explains them, or teach the word earlier',
+  }));
 }
 
 /** A glossary page's terms that one word names twice, and terms that say nothing (VAN-3099). */
