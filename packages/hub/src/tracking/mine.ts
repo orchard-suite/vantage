@@ -255,6 +255,8 @@ export async function mine(ctx: AppContext, p: Principal, limit = MINE_PAGE, opt
   const asks = opts.asks ?? limit;
   // The approvals of other systems, as last read (VAN-5013).
   const asked = opts.elsewhere === false ? Promise.resolve(undefined) : waitingElsewhere(ctx, p);
+  // A list below that fails first never leaves this read unheard: a failure nobody hears ends the process.
+  asked.catch(() => undefined);
   const list = async (rows: { rows: Row[]; total: number }): Promise<MineList> => ({ rows: rows.rows, total: rows.total });
   // Insight cards are owned too, but they wait under their own fold; here they would bury the work. An old order is closed, and its items are listed. The agent watchlist is the agents' own, never the person's work (VAN-3201).
   const owned = await list(await find(ctx, p, { owner: 'me', open: true, not: [{ bases: ['insight', 'order', 'plan', 'follow-up'] }], ...page }));

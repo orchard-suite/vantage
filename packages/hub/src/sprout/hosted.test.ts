@@ -113,7 +113,7 @@ describe('a conversation on a machine of its person', () => {
 
   test('a message sent while a turn runs reaches the agent in that turn, and on a host that cannot steer it waits; stop ends the turn on the machine', async () => {
     const h = await hub();
-    const line = h.connect(ANA);
+    const line = h.connect(ANA, { endless: true });
     const c = await h.open(ANA);
     await h.say(ANA, c.id, ASKS.long);
     await h.when(c.id, (e) => e.some((x) => x.kind === 'text'));
@@ -127,7 +127,7 @@ describe('a conversation on a machine of its person', () => {
 
     // A host that has no way to steer holds one turn at a time: the message waits for it to end.
     await line.close();
-    const old = h.connect(ANA, { cannot: ['steer'] });
+    const old = h.connect(ANA, { cannot: ['steer'], endless: true });
     const d = await h.open(ANA);
     await h.say(ANA, d.id, ASKS.long);
     await h.when(d.id, (x) => x.some((y) => y.kind === 'text'));
@@ -397,7 +397,9 @@ describe('a machine that sleeps', () => {
 
   test('a machine that goes quiet in the middle of a turn is said to be waited on', async () => {
     const h = await hub();
-    const line = h.connect(ANA);
+    const line = h.connect(ANA, { endless: true });
+    // The machine is here before it is asked, so nothing waits on it yet.
+    await until(async () => hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body), (x) => x[0]?.agent !== undefined);
     const c = await h.open(ANA);
     await h.say(ANA, c.id, ASKS.long);
     await h.when(c.id, (e) => e.some((x) => x.kind === 'text'));
@@ -506,7 +508,7 @@ describe('the shared host', () => {
   });
   test('a shared host that starts again keeps each conversation its hello holds, with its turn and its commands, and closes the rest (GRF-1005)', async () => {
     const h = await hub({ shared: true });
-    const line = h.connect(SHARED);
+    const line = h.connect(SHARED, { endless: true });
     const kept = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
     const lost = (await h.call(ANA, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
     for (const c of [kept, lost]) {

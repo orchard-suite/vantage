@@ -1286,6 +1286,18 @@ nightly checks.
   how many loads a second the hub could answer; a plain run loads 200 people and
   their agents (`--people 1,10,200` for each level), with bulk redraws
   beside them, and keeps p50, p95, and p99 for each surface;
+  `--people 500` and `--people 1000` measure the room past the bar
+  (VAN-0012): they are never the bar, they run on a hub of their own, the
+  same shape held by a thousand people, and each says what ran out first
+  (the database's processor, its connections, the trips to it, or one of
+  Vantage's own processes) and whether the bench met a limit of its own.
+  `--cores` and `--webs` ask the same of a larger database and of more web
+  processes. The people are readied once, on the kept hub, and their Inbox
+  and Today with them, as on a hub people work from each day; so a run
+  only measures, and takes about two minutes. It lets the hub warm up for
+  20 seconds it does not count, takes every place of the machine's test
+  pool while it measures, and on macOS runs as a job of its own, since
+  the system slows what an agent starts by an amount that changes;
   `--browser` times every page whole in Chromium as one person, until
   every panel holds its data, with the request that ended last, over a
   second relay that holds each request for the wire, and splits the

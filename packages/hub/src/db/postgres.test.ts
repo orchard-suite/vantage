@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { Socket } from 'node:net';
 import { connectPostgres, stopAfter } from './postgres.ts';
-import { dropped, givenUp } from './lanes.ts';
+import { dropped, givenUp, PoolWait } from './lanes.ts';
 import { silentLogger } from '../log.ts';
 import { migrate, readMigrations } from './migrate.ts';
 import type { Db } from './db.ts';
+import type { AppContext } from '../context.ts';
+import { linksFor } from '../text/links.ts';
 
 const url = process.env['VANTAGE_TEST_DATABASE_URL'];
 
@@ -324,6 +326,27 @@ test('a cancel that cannot reach the server fails its statement, never the proce
       throw new Error('write CONNECT_TIMEOUT');
     };
     await expect(stopAfter(Object.assign(statement.promise, { cancel }), 1)).rejects.toThrow('CANCEL_UNANSWERED');
+    expect(escaped).toEqual([]);
+  } finally {
+    process.off('unhandledRejection', keep);
+  }
+});
+
+test('a database too busy for the links in a text fails the read that asked, never the process', async () => {
+  const escaped: unknown[] = [];
+  const keep = (err: unknown): void => void escaped.push(err);
+  process.on('unhandledRejection', keep);
+  try {
+    // Both reads are refused, whichever comes first.
+    for (const first of ['item_keys', 'decision_registries']) {
+      const query = async (text: string): Promise<never> => {
+        if (!text.includes(first)) await new Promise((r) => setImmediate(r));
+        throw new PoolWait(100);
+      };
+      const ctx = { dbRead: { query } } as unknown as AppContext;
+      await expect(linksFor(ctx, { orgId: 'o', copy: true }, ['SHOP-1'])).rejects.toBeInstanceOf(PoolWait);
+      await new Promise((r) => setTimeout(r, 0));
+    }
     expect(escaped).toEqual([]);
   } finally {
     process.off('unhandledRejection', keep);

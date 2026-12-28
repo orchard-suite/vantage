@@ -63,9 +63,10 @@ eval-schedule:
 # Lands main: release-damnit land runs the config's check (make check) on
 # exactly what lands and signs its proof, which the release verifies. It
 # starts no eval run: the daily run judges what landed. From a worktree:
-# make land BRANCH=<branch>.
+# make land BRANCH=<branch>. It holds its turn in the landing line from the
+# merge to the push, so no other landing moves main under a check.
 land:
-	release-damnit land $(BRANCH)
+	@bun scripts/turn.ts release-damnit land $(BRANCH)
 
 # The proofs that need a real Postgres (VAN-3006, VAN-3010, VAN-2009, VAN-0001), on a
 # throwaway container; CI runs them on its own Postgres service. A proof is any

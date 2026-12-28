@@ -5230,8 +5230,9 @@ the item that replaced it.
   with `{"watch": true}`, and `release` with the same to stop.
 - `{"item": "SW-12", "snooze": "Tomorrow"}` takes the item off your
   person's own Inbox and lists until one of its space's choices (by
-  default `Later today`, `Tomorrow`, `Next week`) or a day
-  (`"2026-12-20"`); `"snooze": false` brings it back now (VAN-3141).
+  default `Later today`, `Tomorrow`, `Next week`), a day
+  (`"2026-12-20"`), or a time (`"2026-12-20T09:00"`, on the hub's clock
+  unless it names a zone); `"snooze": false` brings it back now (VAN-3141).
   Snooze only when your person asks. It is theirs alone: the item, its
   history, and everyone else's view stay as they were. A question to
   them, a task or a move that waits on them, a mention, a stopped run, or

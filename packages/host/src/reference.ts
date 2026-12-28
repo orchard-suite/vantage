@@ -23,6 +23,8 @@ export interface ReferenceOptions {
   readonly laterMs?: number;
   /** The scripted agent's pause between two pieces of a long answer, in milliseconds: a bench sets a model's pace. */
   readonly pieceMs?: number;
+  /** A long answer goes on until it is steered or stopped, for a test of either: however slow the machine, the turn is still under way when the steer or the stop comes. */
+  readonly endless?: boolean;
 }
 
 /** A session the host keeps past its process: its id, and what its person said in it. */
@@ -165,8 +167,9 @@ export class ReferenceHost {
           later(this.o.laterMs ?? LATER_SECONDS * 1000, () => wake(c.conversation, at, word));
           return end('done', true);
         }
-        if (next > script.count) return end('done');
-        const last = Math.min(script.count, next + LINES_PER_PIECE - 1);
+        const count = this.o.endless ? Infinity : script.count;
+        if (next > count) return end('done');
+        const last = Math.min(count, next + LINES_PER_PIECE - 1);
         emit(c.conversation, at, { kind: 'text', turn: c.turn, block: 0, delta: Array.from({ length: last - next + 1 }, (_, i) => `${next + i}\n`).join('') });
         later(this.o.pieceMs ?? TICK_MS, () => step(last + 1));
       };

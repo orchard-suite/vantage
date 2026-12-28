@@ -37,7 +37,7 @@ export interface Answer {
 export interface TestLine {
   /** Every command the hub sent down, in order, one sent again included. */
   readonly down: Command[];
-  /** The line drops and the host's process goes on: nothing crosses until `mend`, and what the host says waits. */
+  /** The line drops and the host's process goes on: once what was crossing is through, nothing crosses until `mend`, and what the host says waits. */
   drop(): Promise<void>;
   /** The line is back: the hub sends again every command the host has not answered. */
   mend(): void;
@@ -231,9 +231,9 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
     start();
     const line: TestLine = {
       down,
-      drop: async () => {
+      drop: () => {
         live = false;
-        await turn;
+        return turn;
       },
       mend: () => {
         sent.clear();
