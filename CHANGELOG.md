@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.9.4](https://github.com/orchard-suite/vantage/compare/v11.9.3...v11.9.4) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** give a start one button, not six ([215c31b](https://github.com/orchard-suite/vantage/commit/215c31b678086d9705ffd60d876b240f2c1d010d))
+
 ## [11.9.3](https://github.com/orchard-suite/vantage/compare/v11.9.2...v11.9.3) (2026-12-28)
 
 ### Bug Fixes
