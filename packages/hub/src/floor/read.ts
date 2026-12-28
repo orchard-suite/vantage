@@ -154,7 +154,7 @@ interface RunRow {
 }
 
 /** The reach a Floor read sees through: the whole Floor reads as its person's own; estate reach opens a scope, a space, or an item it names (VAN-3132). */
-async function floorReach(ctx: AppContext, p: Principal, f: FloorFilter) {
+export async function floorReach(ctx: AppContext, p: Principal, f: FloorFilter) {
   const wide = await reachOf(ctx, p);
   return f.scope || f.workspace || f.item ? wide : blended(wide);
 }

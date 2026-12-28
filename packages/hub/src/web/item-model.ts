@@ -41,6 +41,7 @@ import { CONFIDENCE_LABELS } from '../tracking/goal-owner.ts';
 import { CHART_NOTE, partsHref, type QuestionKind } from './item-tree.ts';
 import type { ItemPageModel } from './item-page.ts';
 import type { Alignment } from '../tracking/align.ts';
+import type { StartAhead } from '../tracking/start.ts';
 import { goalModel, type GoalModel } from './goal-model.ts';
 import { timelineModel, type TimelineModel } from './item-timeline-model.ts';
 import { itemUrl } from './work-views.ts';
@@ -184,6 +185,8 @@ export interface ItemModel {
   readonly start?: StartOffer;
   /** A builder takes this work, and the reader may start one on it (VAN-3211). */
   readonly builds?: true;
+  /** What to know before the reader starts it, and each way to start it: its card says it before a press (VAN-5084). */
+  readonly ahead?: StartAhead;
   /** An agent of the hub's works on it now, so the reader changes and starts nothing here until it ends (tracking/lock.ts). */
   readonly locked?: ItemLock;
   /** Its one card: where it stands, what is in its way, and every act the reader has (item-acts.ts). The page draws this at its top and nothing else. */
@@ -497,7 +500,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.blockers ? { blockers: m.blockers } : {}),
     // Nobody works a proposal: its owner answers it, so no run starts from it.
     ...(m.start && !c.proposal ? { start: m.start } : {}),
-    ...(m.builds && !c.proposal ? { builds: true as const } : {}),
+    ...(m.builds && !c.proposal ? { builds: true as const, ...(m.ahead && !m.locked ? { ahead: m.ahead } : {}) } : {}),
     ...(m.locked ? { locked: m.locked } : {}),
     author: m.author,
     ...(m.notes ? { notes: true as const } : {}),

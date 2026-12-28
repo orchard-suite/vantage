@@ -273,7 +273,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
       ? minutesLeft(
           open.map((r) => {
             const h = needs.get(r.key);
-            return { key: r.key, ...(typeof h === 'number' ? { minutes: h * 60 } : {}), ...(r.spent !== undefined ? { spent: r.spent } : {}), waits: (r.waits ?? []).filter((w) => !w.outside).map((w) => w.name), ...(r.waits?.some((w) => w.outside) ? { outside: true as const } : {}) };
+            return { key: r.key, ...(typeof h === 'number' ? { minutes: h * 60 } : {}), ...(r.spent !== undefined ? { spent: r.spent } : {}), waits: (r.waits ?? []).filter((w) => !w.outside).map((w) => w.name), outside: (r.waits ?? []).filter((w) => w.outside).map((w) => w.name) };
           }),
           limit ?? open.length,
         )

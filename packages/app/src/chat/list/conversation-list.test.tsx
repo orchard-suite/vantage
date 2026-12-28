@@ -21,6 +21,16 @@ describe('the conversation list', () => {
     expect(all).toEqual(['pinned', 'active', 'active', 'snoozed', 'settled']);
   });
 
+  test("the chief of staff's place opens today's chat before its first message, and an item's key stays off its row until a search", async () => {
+    seen.sent = wire((url) => (url === SPROUT_API ? { configured: true, conversations: [...LIST, { ...LIST[2]!, id: 'quay', title: 'SHOP-12: Paint the quay' }] } : { matches: [] }));
+    await draw();
+    fireEvent.click(page().getByRole('button', { name: /Chief of staff/ }));
+    expect(seen.opened).toEqual(['today']);
+    expect(page().getByText('Paint the quay')).toBeTruthy();
+    fireEvent.change(page().getByRole('searchbox'), { target: { value: 'SHOP-12' } });
+    await waitFor(() => expect(document.querySelector('[data-conversation="quay"]')?.textContent).toContain('SHOP-12: Paint the quay'));
+  });
+
   test('Cmd-click selects, and the menu acts on every selected row', async () => {
     await draw();
     fireEvent.click(rowOf('till'), { metaKey: true });

@@ -9,7 +9,8 @@
  * before it finished. The lanes are one list, or grouped under their
  * programs. The runs no person started, the jobs, are a group of their own
  * under the sessions (VAN-3167): one line of when each ran, which opens to
- * a lane each.
+ * a lane each. When work comes next (floor-next.tsx), the lanes at work
+ * stand first, then what comes next, then the lanes not at work.
  */
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import type { DayLine, DayRow, LaneState, Restart } from '../../../hub/src/web/floor-day.ts';
@@ -18,18 +19,22 @@ import { Icon } from '../kit/icon.tsx';
 import { PersonFace } from '../kit/marks.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
+import { LATE, UpNext } from './floor-next.tsx';
 
 const pct = (n: number): string => `${(n * 100).toFixed(3)}%`;
 const HOUR = 1 / 24;
 /** How much of each side of the working hours shows when the day opens, in hours. */
 const MARGIN = 0.75;
+/** How much of what comes next stays in view as the day opens, and how much shows left of now on a phone, in hours. */
+const AHEAD = 3;
+const NOW_LEFT = 0.25;
 /** Below this width the day opens on the last few hours instead, so now shows. */
 const NARROW = 700;
 /** The room the acts after a bar at work take, in pixels: with their words, and as icons on a phone. */
 const ROOM = 220;
 const ROOM_NARROW = 160;
 
-const STATE_WORDS: Record<LaneState, string> = { working: 'working', waits: 'waits', idle: 'idle', stopped: 'stopped', finished: 'done' };
+const STATE_WORDS: Record<LaneState | 'next', string> = { working: 'working', next: 'next', waits: 'waits', idle: 'idle', stopped: 'stopped', finished: 'done' };
 
 /** Starts a stopped run's work again, then the page reads again. */
 export function RestartButton({ r, small = true }: { readonly r: Restart; readonly small?: boolean }) {
@@ -162,7 +167,7 @@ const spanTone = (r: DayRow, open: boolean, last: boolean): LaneState => (open ?
 function Lane({ r, steering, onSteer }: { readonly r: DayRow; readonly steering: boolean; readonly onSteer: () => void }) {
   const end = Math.max(r.life.to, ...r.spans.map((s) => s.to));
   // Acts sit after the bar; near the end of the day they sit before it.
-  const late = end > 0.82;
+  const late = end > LATE;
   const at: CSSProperties = late ? { right: `calc(${pct(1 - end)} + ${r.state === 'stopped' ? 30 : 8}px)` } : { left: `calc(${pct(end)} + ${r.state === 'stopped' ? 30 : 8}px)` };
   return (
     <div className={`dy-row ${r.state}`} data-run={r.id} title={r.words}>
@@ -203,6 +208,23 @@ function groups(rows: readonly DayRow[]): { readonly name: string; readonly rows
   return [...by]
     .sort((a, b) => (a[0] ? (b[0] ? a[0].localeCompare(b[0]) : -1) : 1))
     .map(([name, rows]) => ({ name: name || 'No program', rows }));
+}
+
+/** Someone is at it: it works, or waits on its person. */
+const atWork = (r: DayRow): boolean => r.state === 'working' || r.state === 'waits';
+
+/** The lanes nobody is at, under what comes next: idle, stopped, and done. */
+function NotAtWork({ rows, lane }: { readonly rows: readonly DayRow[]; readonly lane: (r: DayRow) => ReactNode }) {
+  if (!rows.length) return null;
+  return (
+    <section className="dy-grp" aria-label="Not at work">
+      <h2>
+        <span>Not at work</span>
+        <span className="dy-gn">{rows.length}</span>
+      </h2>
+      {rows.map(lane)}
+    </section>
+  );
 }
 
 /** The jobs of the day: one line of when each ran, in its state's color; the line opens to a lane each, and a lane leads to its run. */
@@ -248,14 +270,19 @@ function Jobs({ jobs, lane }: { readonly jobs: readonly DayRow[]; readonly lane:
  * that is over opens on its working hours, or an hour before its first run
  * when none ran in them.
  */
-export function opening(d: Pick<DayLine, 'work' | 'now'> & { readonly rows: readonly Pick<DayRow, 'life' | 'spans'>[]; readonly jobs?: readonly Pick<DayRow, 'life' | 'spans'>[] }, w: number, shown: number, narrow: boolean): number {
+export function opening(d: Pick<DayLine, 'work' | 'now' | 'next'> & { readonly rows: readonly Pick<DayRow, 'life' | 'spans'>[]; readonly jobs?: readonly Pick<DayRow, 'life' | 'spans'>[] }, w: number, shown: number, narrow: boolean): number {
   const room = (narrow ? ROOM_NARROW : ROOM) / w;
   const width = shown / w;
   const from = narrow ? d.work.from : d.work.from - MARGIN * HOUR;
   if (d.now !== null) {
-    const end = d.now - width + room;
+    // What comes next is read right of now: up to a few hours of it stay in view, and on a phone now opens at the left.
+    const bars = (d.next?.rows ?? []).flatMap((r) => (r.bar ? [r.bar.to] : []));
+    const ahead = bars.length ? Math.min(AHEAD * HOUR, Math.max(...bars) - d.now) : 0;
+    if (narrow && bars.length) return Math.max(0, Math.min(1 - width, d.now - NOW_LEFT * HOUR));
+    const end = Math.min(1, d.now + ahead + room) - width;
     if (narrow) return Math.max(d.now - 2.5 * HOUR, end);
-    return d.now < from ? Math.max(0, d.now - MARGIN * HOUR) : Math.max(from, end);
+    // What is at work now shows a little of its bar, early in the working hours too.
+    return Math.max(0, Math.min(from, d.now - MARGIN * HOUR), d.now < from ? 0 : end);
   }
   const marks = [...d.rows, ...(d.jobs ?? [])].flatMap((r) => [r.life, ...r.spans]).filter((m) => m.to > m.from || m.from > 0);
   if (!marks.length || marks.some((m) => m.to >= d.work.from && m.from <= d.work.to)) return from;
@@ -336,11 +363,11 @@ export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readon
   );
   return (
     <div className="dy-box">
-      <div className="dy" id="day" ref={scroller} style={{ '--vis': vis } as CSSProperties}>
+      <div className={d.next ? 'dy ahead' : 'dy'} id="day" ref={scroller} style={{ '--vis': vis } as CSSProperties}>
         <div className="dy-grid">
           <div className="dy-head">
             <div className="dy-corner" aria-hidden="true">
-              {(['working', 'waits', 'stopped', 'finished'] as const).map((s) => (
+              {(['working', ...(d.next ? (['next'] as const) : []), 'waits', 'stopped', 'finished'] as const).map((s) => (
                 <span key={s}>
                   <i className={`dy-bar ${s}`} />
                   {STATE_WORDS[s]}
@@ -367,8 +394,12 @@ export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readon
             ))}
             {d.now === null ? null : <i className="dy-now" style={{ left: pct(d.now) }} />}
           </div>
-          {d.rows.length || d.jobs.length ? null : <p className="dy-empty">{empty}</p>}
-          {group === 'program'
+          {d.rows.length || d.jobs.length || d.next ? null : <p className="dy-empty">{empty}</p>}
+          {d.next && group !== 'program' ? d.rows.filter(atWork).map(lane) : null}
+          {d.next ? <UpNext n={d.next} /> : null}
+          {d.next && group !== 'program' ? (
+            <NotAtWork rows={d.rows.filter((r) => !atWork(r))} lane={lane} />
+          ) : group === 'program'
             ? groups(d.rows).map((g) => (
                 <section key={g.name} className="dy-grp" aria-label={g.name}>
                   <h2>

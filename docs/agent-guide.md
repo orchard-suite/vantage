@@ -8770,11 +8770,15 @@ is the backlog.
   an epic starts its open parts, never the epic (guide#starting-work). Its start answer says what
   to know first: `GET /api/v1/items/SW-12/moves` carries `start`, with
   `warnings` (it waits on work outside the plan, another builder is on
-  the same parent, or the plan no longer fits), each with its `fixes`
-  as calls or pages, and `limits`, the two hard limits: builders at
-  once, and spend. A start with warnings answers 409 with the answer in
+  the same parent, or the plan no longer fits), each with what it is
+  `about` and its `fixes` as calls or pages; the ways to start it, `go`
+  now and `after` once the builders beside it finish; and `limits`, the
+  two hard limits: builders at once, and spend. An item's page says all
+  of it on its card before the press, and a row under it after one. A start with warnings answers 409 with the answer in
   `details.start`; the person's `"start": "anyway"` starts it past them,
-  and its go remembers it under `past`. Only three things hold a
+  and its go remembers it under `past`. A person's `"start": "now"`, on
+  `PUT /api/v1/items` alone, also goes past the work it waits on that a
+  builder is at, which every other start waits for. Only three things hold a
   start, and never as a warning: the two limits, and a lock while an
   agent of the hub's checks the work (guide#locked-work), which refuses
   it. As for a limit, past one it waits first in line
@@ -9936,8 +9940,12 @@ what no answer does, Explain, and Something else open with one press of
 "More about this", on the same card. The Inbox and Today draw the card
 whole. Start is on the card's
 bar whenever a builder takes the work and no run works it, whatever the
-card asks and whatever it waits on: a press says what to know first, and
-the person decides (VAN-3211). On an epic nobody has handed out yet, the
+card asks and whatever it waits on: the card says what to know first,
+each way to start it is one button (Start, and Start after the work a
+builder is on beside it), and one press starts it (VAN-3211). An item
+started already, that waits only for its turn, says who started it and
+that it starts by itself, and its Start sits in the menu. The
+reader's other places to run it are in the menu. On an epic nobody has handed out yet, the
 one Start opens one order that runs its open parts in order. A move that
 ends the work is always on the card too: on its bar, or in its menu
 while an answer is owed. Every act the card offers is one answer of the
@@ -10774,7 +10782,15 @@ At work now over them. A plan opens beside the list:
 - At work now is every builder at work, by plan, with how many may work
   at once, over today's runs. Under "Walk-ins" it also lists the
   started work in no running plan that no builder is at, each with whose
-  move it is. Every row says who started it.
+  move it is, or "starts after" the work it waits on. Every row says who
+  started it.
+- Up next, on today's runs, is the started work that waits for other
+  work or for a free builder, under the builders at work. Each piece has
+  a dashed bar where it is likely to start, as long as work of its size
+  usually takes, and the times move as work ends. "No time yet" means
+  nobody can say, and its tooltip says why. Start now starts one at once.
+  A plan nobody started that holds work a builder is at says how much
+  more it holds, and that it starts only when the plan does.
 
 New plan starts from a sentence Sprout turns into a plan, from a view,
 from an epic, from work picked by hand, or empty. Nothing in it starts

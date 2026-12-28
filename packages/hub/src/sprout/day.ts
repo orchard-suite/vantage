@@ -2,7 +2,8 @@
  * A person's conversation for the day (VAN-5042 point 5): one a day, made
  * at their first message of it, in their own time zone. A message sent the
  * next day makes the next one; a turn under way in yesterday's goes on
- * there, so a new day never cuts a turn in half.
+ * there, so a new day never cuts a turn in half. Once its day ends, the hub
+ * settles it (tidy.ts).
  */
 import type { AppContext } from '../context.ts';
 import { clockIn } from '../day.ts';
@@ -17,10 +18,15 @@ export function dayTitle(day: string): string {
   return `Chief of staff, ${new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(at)}`;
 }
 
-/** The person's day where they are: the zone their preference names, or the device's the chat sent. */
-export async function dayOfPerson(ctx: AppContext, userId: string, sent: string | undefined, at: Date = new Date()): Promise<string> {
+/** The time zone a person's day is read in: the one their preference names, or the device's the chat sent. */
+export async function zoneOfPerson(ctx: AppContext, userId: string, sent: string | undefined): Promise<string> {
   const prefs = await readPrefs(ctx.db, userId);
-  return clockIn(zoneOf(prefs['time.zone'], ctx.config.TIME_ZONE, sent && knownZone(sent) ? sent : undefined), at).day;
+  return zoneOf(prefs['time.zone'], ctx.config.TIME_ZONE, sent && knownZone(sent) ? sent : undefined);
+}
+
+/** The person's day where they are. */
+export async function dayOfPerson(ctx: AppContext, userId: string, sent: string | undefined, at: Date = new Date()): Promise<string> {
+  return clockIn(await zoneOfPerson(ctx, userId, sent), at).day;
 }
 
 /** Today's conversation for the person, found or made now. */

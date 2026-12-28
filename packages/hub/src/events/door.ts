@@ -27,6 +27,7 @@
  * only on what that look reads (`tracking/step-wake.ts`).
  */
 import { z } from 'zod';
+import { CatalogThingSchema } from '@vantage/mcp';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
@@ -82,7 +83,7 @@ const ForgeData = z
 const ThingsData = z.object({ things: z.array(z.string().min(3).max(500)).min(1).max(1_000) }).strict();
 
 /** The things the catalog keeps that changed, each by its kind and key. */
-const EntitiesData = z.object({ entities: z.array(z.string().regex(/^[a-z][a-z0-9_]*\/\S+$/, 'kind/key').max(300)).min(1).max(1_000) }).strict();
+const EntitiesData = z.object({ entities: z.array(CatalogThingSchema).min(1).max(1_000) }).strict();
 
 const TrackerData = z.object({ site: z.url().max(500), keys: z.array(z.string().min(3).max(100)).min(1).max(1_000) }).strict();
 

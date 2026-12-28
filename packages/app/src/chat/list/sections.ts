@@ -1,18 +1,19 @@
 // upstream: t3code sidebar.list@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 /**
  * The conversation list's sections, from T3's thread list: pinned at the
- * top in the order the person placed them, then the rest, newest first
- * unless the person moved them, then two shelves that open and close:
+ * top in the order the person placed them, then the rest under the day the
+ * person last wrote, newest first unless they moved them, then two shelves that open and close:
  * snoozed, soonest to wake first, and settled, the most recently settled
  * first, a page at a time. A side chat shows beside its conversation, never
  * here. The conversation on screen stays in view on a closed shelf. Above
- * them all, today's conversation, where Sprout is the person's chief of
- * staff (VAN-5042 point 4); an earlier day's sits among the rest.
+ * them all, the conversation that stands for today, where Sprout is the
+ * person's chief of staff (VAN-5042 point 4). The hub settles an earlier
+ * day's, which sits among the rest once its person brings it back.
  */
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
-import { dayOf } from '../../../../hub/src/day.ts';
+import { dayOf, dayStart, shortDay } from '../../../../hub/src/day.ts';
 import { effectiveSnoozed } from './snooze.ts';
-import { sortActive, sortPinned, sortSettled } from './sort.ts';
+import { activeAt, sortActive, sortPinned, sortSettled } from './sort.ts';
 
 export const SETTLED_INITIAL_COUNT = 10;
 export const SETTLED_PAGE_COUNT = 25;
@@ -30,8 +31,19 @@ export function sectionOf(c: ConversationSummary, now: string): ListSection {
   return resolveListSection({ snoozed: effectiveSnoozed(c, { now }), settled: c.settledAt !== undefined, pinned: c.pinnedAt !== undefined });
 }
 
+/**
+ * The conversation that stands for today: the one the person's first
+ * message of the day made, or, until then, yesterday's while its turn is
+ * still at work or waits on them, so a new day never cuts a turn in half.
+ * None is the new chat whose first message makes today's.
+ */
+export function todayOf<T extends ConversationSummary>(list: readonly T[], day: string): T | undefined {
+  const days = list.filter((c) => c.day !== undefined && !c.side);
+  return days.find((c) => c.day === day) ?? days.filter((c) => c.day! < day && (c.state === 'working' || c.state === 'waiting')).sort((a, b) => b.day!.localeCompare(a.day!))[0];
+}
+
 export interface ListPartition<T> {
-  /** Today's conversation, pinned above every section, once the person's first message of the day made it. */
+  /** The conversation that stands for today, above every section; none until the person's first message of the day makes it. */
   readonly today: T | undefined;
   readonly pinned: readonly T[];
   readonly active: readonly T[];
@@ -50,14 +62,53 @@ const firstValidMs = (iso: string | undefined): number => {
 
 export function partitionList<T extends ConversationSummary>(conversations: readonly T[], now: string): ListPartition<T> {
   const groups: Record<ListSection, T[]> = { pinned: [], active: [], snoozed: [], settled: [] };
-  const day = dayOf(now);
-  const today = conversations.find((c) => c.day === day && !c.side);
+  const today = todayOf(conversations, dayOf(now));
   for (const c of conversations) if (!c.side && c !== today) groups[sectionOf(c, now)].push(c);
   const pinned = sortPinned(groups.pinned);
   const active = sortActive(groups.active);
   const snoozed = [...groups.snoozed].sort((a, b) => firstValidMs(a.snoozedUntil) - firstValidMs(b.snoozedUntil));
   const settled = sortSettled(groups.settled);
   return { today, pinned, active, snoozed, settled, ordered: [...(today ? [today] : []), ...pinned, ...active, ...snoozed, ...settled], nextWakeAt: snoozed.find((c) => c.snoozedUntil !== undefined)?.snoozedUntil ?? null };
+}
+
+const dayName = (day: string, options: Intl.DateTimeFormatOptions): string => new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
+const DAY_MS = 86_400_000;
+
+/** A calendar day in full, as the row of a chief of staff's day says it: Sunday, December 27, with the year when it is not this one. */
+export const longDay = (day: string, today: string = dayOf()): string => dayName(day, { weekday: 'long', month: 'long', day: 'numeric', ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) });
+
+/** A day over its conversations: Today, Yesterday, a weekday within the week, else its date. */
+export function dayLabel(day: string, today: string): string {
+  const ago = Math.round((Date.parse(today) - Date.parse(day)) / DAY_MS);
+  return ago > 1 && ago < 7 ? dayName(day, { weekday: 'long' }) : shortDay(day, today);
+}
+
+export interface DayGroup<T> {
+  readonly day: string;
+  readonly label: string;
+  readonly conversations: readonly T[];
+  /** The instants the day's order runs between, newest first: a conversation dropped at either end stays in the day. */
+  readonly from: number;
+  readonly to: number;
+}
+
+/** The unpinned under the day each stands at, the newest day first. Today is there while it is empty when nothing else is, so a drop has a place to land. */
+export function groupByDay<T extends ConversationSummary>(active: readonly T[], now: string): DayGroup<T>[] {
+  const today = dayOf(now);
+  const byDay = new Map<string, T[]>(active.length ? [] : [[today, []]]);
+  for (const c of active) {
+    const at = dayOf(activeAt(c));
+    // A clock a little ahead of this one is still today.
+    const day = at > today ? today : at;
+    byDay.set(day, [...(byDay.get(day) ?? []), c]);
+  }
+  return [...byDay].map(([day, conversations]) => {
+    const first = conversations[0];
+    const start = +dayStart(Math.min(Date.parse(now), first ? activeAt(first) : Date.parse(now)));
+    // Room is left at the top of today for the conversations written in later.
+    const end = day === today ? Math.max(Date.parse(now), first ? activeAt(first) + 1 : 0) : +dayStart(start + 1.5 * DAY_MS);
+    return { day, label: dayLabel(day, today), conversations, from: end, to: start };
+  });
 }
 
 export interface ShelvesInput<T> {

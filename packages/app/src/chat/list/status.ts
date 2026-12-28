@@ -49,7 +49,7 @@ export function isUnread(c: StatusInput): boolean {
 }
 
 export function resolveStatusPill(c: StatusInput): StatusPill | null {
-  if (c.state === 'waiting') return { kind: 'waiting', label: 'Awaiting input', colorClass: 'text-warn-ink', dotClass: 'bg-warn-ink' };
+  if (c.state === 'waiting') return { kind: 'waiting', label: 'Needs your answer', colorClass: 'text-warn-ink', dotClass: 'bg-warn-ink' };
   if (c.state === 'working') return { kind: 'working', label: 'Working', colorClass: 'text-accent-ink', dotClass: 'bg-accent' };
   if (hasUnseenFailure(c)) return { kind: 'failed', label: 'Failed', colorClass: 'text-bad-ink', dotClass: 'bg-bad-ink' };
   if (hasUnseenCompletion(c)) return { kind: 'completed', label: 'Completed', colorClass: 'text-ok-ink', dotClass: 'bg-ok-ink' };

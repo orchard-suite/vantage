@@ -37,7 +37,7 @@ export const OWN: readonly OwnFeature[] = [
   { id: 'own.made-card', name: 'What Sprout made is a card to open beside the chat, undo, or keep in a space', record: 'VAN-5042 point 11', ours: ['packages/app/src/chat/timeline/made-row.tsx', 'packages/app/src/chat/timeline/made.ts', 'packages/app/src/lib/thing-drag.ts'] },
   { id: 'own.fold-choice', name: 'Pick what a finished turn folds: its steps and notes, its steps alone, or nothing', record: 'VAN-5086', ours: ['packages/hub/src/sprout/chat-view.ts', 'packages/app/src/chat/timeline/turn-folds.ts', 'packages/app/src/views/prefs.tsx'] },
   { id: 'own.dock', name: 'A dock beside every page, and a pill that opens it', record: 'VAN-5042 points 1 to 3', ours: ['packages/app/src/frame/dock.tsx', 'packages/app/src/frame/dock-store.ts'] },
-  { id: 'own.chief', name: 'One conversation a day, where Sprout is the chief of staff', record: 'VAN-5042 point 5', ours: ['packages/app/src/frame/dock-store.ts'] },
+  { id: 'own.chief', name: 'One conversation a day, where Sprout is the chief of staff', record: 'VAN-5042 point 5', ours: ['packages/app/src/frame/dock-store.ts', 'packages/app/src/chat/list/sections.ts'] },
   { id: 'own.hand-over', name: 'Ask on a card hands its thing to the open conversation', record: 'VAN-5042 point 7', ours: ['packages/app/src/frame/sprout-start.tsx'] },
   { id: 'own.hand-in', name: 'A link from another app asks, as a question card, whether to send the email, page, or item it points at; the message shows it as a card', record: 'VAN-5076', ours: ['packages/app/src/chat/hand-in/hand-in.ts', 'packages/app/src/chat/hand-in/point-tiles.tsx', 'packages/hub/src/go/acts.ts'] },
   { id: 'own.page-acts', name: 'Sprout reads the page beside it and marks, scrolls, or filters it', record: 'VAN-5042 point 10', ours: ['packages/app/src/frame/page-acts.ts', 'packages/app/src/frame/page-sprout.ts'] },
@@ -47,7 +47,7 @@ export const OWN: readonly OwnFeature[] = [
   { id: 'own.host', name: "A chat runs on a machine of its person's own, says where it runs, and says when it waits on the machine", record: 'ORC-0077', ours: ['packages/app/src/chat/composer/host-picker.tsx', 'packages/app/src/chat/timeline/status-line.logic.ts'] },
   { id: 'own.tool-card', name: "A slow tool's calls share one live card: the running call in front with its time and Stop, each answer's rows in a grid to keep as Excel", record: 'ORC-0085', ours: ['packages/app/src/chat/timeline/tool-card-row.tsx', 'packages/app/src/chat/timeline/tool-card.ts', 'packages/app/src/chat/timeline/tool-card-grid.tsx', 'packages/app/src/chat/timeline/tool-card-drawer.tsx', 'packages/hub/src/sprout/tool-progress.ts', 'packages/hub/src/sprout/tool-rows.ts'] },
   { id: 'own.face', name: "Sprout's face, one drawing for each state", record: 'VAN-5025', ours: ['packages/app/src/frame/sprout-face.tsx'] },
-  { id: 'own.tidy', name: 'The hub puts away chats nobody touched for a week, says so once with Undo, and labels each one it put away', record: 'VAN-5087', ours: ['packages/hub/src/sprout/tidy.ts', 'packages/app/src/chat/list/put-away.tsx'] },
+  { id: 'own.tidy', name: 'The hub puts away chats nobody touched for three days and each chief of staff chat once its day ends, says so once with Undo, and labels each one it put away', record: 'VAN-5087', ours: ['packages/hub/src/sprout/tidy.ts', 'packages/app/src/chat/list/put-away.tsx'] },
 ];
 
 export type OwnState = 'have' | 'missing' | 'undecided';

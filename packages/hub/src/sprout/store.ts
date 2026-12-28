@@ -169,7 +169,7 @@ function summaryChange(bodies: readonly EventBody[]): { sql: string; params: unk
   // The times the list reads. A message brings a settled conversation back, from the time it came back.
   const times = new Set<string>();
   for (const b of bodies) {
-    if (b.kind === 'sent' || b.kind === 'queued') times.add(', sent_at = now(), unsettled_at = case when settled_at is null then unsettled_at else now() end, settled_at = null, settled_why = null');
+    if (b.kind === 'sent' || b.kind === 'queued') times.add(', sent_at = now(), unsettled_at = case when settled_at is null then unsettled_at else now() end, settled_at = null, settled_why = null, active_key = null');
     else if (b.kind === 'turn.ended') times.add(', ended_at = now()');
     else if (b.kind === 'state') times.add(', state_at = now()');
   }

@@ -15,8 +15,9 @@ import { beat } from './liveness.ts';
 import { goPass } from './go-check.ts';
 import { link } from './link-write.ts';
 import { listsFor } from './projects.ts';
-import { startItem } from './start.ts';
+import { startAnswer, startItem } from './start.ts';
 import { startingOf } from './starting.ts';
+import { nextUp } from '../floor/next.ts';
 import { append, HUB, stateById } from './store.ts';
 import { claim } from './work.ts';
 import { move, note, put } from './write.ts';
@@ -114,6 +115,47 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     expect([await w.at(w.one), (await w.chats(w.one)).length]).toEqual([asleep, 3]);
   });
 
+  test('beside a builder on another part of its parent, "Start after" holds the start until that work ends, and a plain start does not', async () => {
+    const w = await pressed();
+    for (const part of [w.one, w.two]) await link(w.t.ctx, w.p, part, { rel: 'part-of', target: w.three }, `part-${part}`);
+    await w.press(w.one);
+    await w.pass();
+    const answer = async () => startAnswer(w.t.ctx, w.p, await findItem(w.t.ctx, w.p, w.two));
+    const a = await answer();
+    expect([a.warnings.map((x) => [x.id, x.about.key]), a.after?.label, a.go]).toEqual([[['parent', w.one]], `Start after ${w.one}`, { label: 'Start', call: { method: 'PUT', url: '/api/v1/items', body: { item: w.two, start: 'anyway' } } }]);
+    const sent = await w.t.json(a.after!.call!.url, { method: a.after!.call!.method, headers: w.as, body: JSON.stringify(a.after!.call!.body) });
+    expect([sent.status, JSON.stringify(sent.body).includes('"status":"refused"')]).toEqual([200, false]);
+    await w.pass();
+    expect(await w.chats(w.two)).toEqual([]);
+    // It waits on that work now, and nothing asks about it again.
+    const held = await answer();
+    expect([held.warnings, held.after, held.go.label]).toEqual([[], undefined, `Start after ${w.one}`]);
+    // The day says it comes next, and after what. A plain start keeps the wait; Start now goes past it.
+    const next = async () => (await nextUp(w.t.ctx, w.p, {}, Date.now())).items.map((x) => [x.key, x.after?.name, x.start]);
+    expect(await next()).toEqual([[w.two, w.one, undefined]]);
+    await w.press(w.two, 2);
+    expect(await next()).toEqual([[w.two, w.one, undefined]]);
+    await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd1');
+    await w.pass();
+    expect(await w.chats(w.two)).toHaveLength(1);
+  });
+
+  test('Start now goes past work a builder is on, and only a person sends it', async () => {
+    const w = await pressed();
+    await link(w.t.ctx, w.p, w.two, { rel: 'waits-on', target: w.one }, 'wait');
+    await w.press(w.one);
+    await w.pass();
+    await w.press(w.two);
+    await w.pass();
+    expect(await w.chats(w.two)).toEqual([]);
+    const alone: Principal = { ...w.session, background: { kind: 'routine', ref: 'r1' } };
+    expect(await startItem(w.t.ctx, alone, w.two, 'now', 'n0').then(() => 'started', (e: Error) => e.message)).toContain('only a person');
+    const sent = await w.t.json('/api/v1/items', { method: 'PUT', headers: { ...w.as, 'idempotency-key': 'n1' }, body: JSON.stringify({ item: w.two, start: 'now' }) });
+    expect(sent.body['line']).toContain(`${w.two} starts now, past what it waits on`);
+    await w.pass();
+    expect(await w.chats(w.two)).toHaveLength(1);
+  });
+
   test('past the builder limit each start says its place, the newest press first, and takes the room in that order', async () => {
     const w = await pressed();
     await w.t.ctx.db.query("insert into scopes (org_id, id, name, kind, facets, profile, origin) values ($1, 'shop', 'Shop', 'department', '{}', '{}', 'hub')", [w.p.orgId]);
@@ -126,6 +168,8 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
       await w.pass();
     }
     expect([await w.at(w.one), await w.at(w.two), await w.at(w.three)]).toEqual([asleep, line(2), line(1)]);
+    // The day lists the line in the order the check takes it, never the one at work.
+    expect((await nextUp(w.t.ctx, w.p, {}, Date.now())).items.map((x) => [x.key, x.after])).toEqual([[w.three, undefined], [w.two, undefined]]);
     await w.press(w.two, 2);
     await w.pass();
     expect([await w.at(w.two), await w.at(w.three)]).toEqual([line(1), line(2)]);

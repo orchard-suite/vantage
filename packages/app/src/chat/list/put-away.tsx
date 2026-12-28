@@ -15,6 +15,7 @@ export const PUT_AWAY_SEEN_KEY = 'sprout.putAway.seenAt';
 export const SETTLED_WHY_LABEL: Record<SettledWhy, string> = {
   quiet: `Quiet for ${SETTLE_AFTER_DAYS} days`,
   finished: 'Work done',
+  day: 'Its day ended',
 };
 
 /** The quiet conversations the hub settled since the person last saw the notice; all of them on a device that never saw it. */

@@ -2,6 +2,44 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.11.1](https://github.com/orchard-suite/vantage/compare/v11.11.0...v11.11.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** hear catalog keys that hold a space ([723e332](https://github.com/orchard-suite/vantage/commit/723e3329a8d695e38b0ba068744e70dafbef7bb1))
+
+## [11.11.0](https://github.com/orchard-suite/vantage/compare/v11.10.0...v11.11.0) (2026-12-28)
+
+### Features
+
+* **vantage:** show the work that starts next today ([1223cf6](https://github.com/orchard-suite/vantage/commit/1223cf6bd70c2bf026f36ba9c1af80d9a17b4de6))
+
+## [11.10.0](https://github.com/orchard-suite/vantage/compare/v11.9.5...v11.10.0) (2026-12-28)
+
+### Features
+
+* **vantage:** list sprout chats by day, tidy nightly ([36364e4](https://github.com/orchard-suite/vantage/commit/36364e43dabf44ddf0cd1a9948cd860a1b388304))
+
+## [11.9.5](https://github.com/orchard-suite/vantage/compare/v11.9.4...v11.9.5) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** say an item in line is started ([6e954fe](https://github.com/orchard-suite/vantage/commit/6e954fe2945014e1708bec7f2a2f00a3f6eebd8b))
+
+## [11.9.4](https://github.com/orchard-suite/vantage/compare/v11.9.3...v11.9.4) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** give a start one button, not six ([215c31b](https://github.com/orchard-suite/vantage/commit/215c31b678086d9705ffd60d876b240f2c1d010d))
+
+## [11.9.3](https://github.com/orchard-suite/vantage/compare/v11.9.2...v11.9.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** rework each item in its own transaction ([610ca5d](https://github.com/orchard-suite/vantage/commit/610ca5dde7c8fadd40302d16b5bfe8a26cd11501))
+* **vantage:** keep nightly jobs off the bench's hub ([5462234](https://github.com/orchard-suite/vantage/commit/5462234be6ba084b816cdf3cad04fec594983b2d))
+* **vantage:** tell a retried rework once ([68e1c26](https://github.com/orchard-suite/vantage/commit/68e1c263f1bd4939050ff65e686582ab1e7d23a6))
+
 ## [11.9.2](https://github.com/orchard-suite/vantage/compare/v11.9.1...v11.9.2) (2026-12-28)
 
 ### Bug Fixes

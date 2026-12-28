@@ -6,22 +6,10 @@
  * (VAN-5042 point 5); `NEW_CHAT` is a new one-off.
  */
 import { useSyncExternalStore } from 'react';
-import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import type { HandIn } from '../chat/hand-in/hand-in.ts';
 
 /** The dock's new one-off conversation, apart from today's. */
 export const NEW_CHAT = 'new';
-
-/**
- * The conversation that stands for today: the one the person's first
- * message of the day made, or, until then, yesterday's while its turn is
- * still at work or waits on them, so a new day never cuts a turn in half.
- * None is the new chat whose first message makes today's.
- */
-export function todayOf(list: readonly ConversationSummary[], day: string): ConversationSummary | undefined {
-  const days = list.filter((c) => c.day !== undefined && !c.side);
-  return days.find((c) => c.day === day) ?? days.filter((c) => c.day! < day && (c.state === 'working' || c.state === 'waiting')).sort((a, b) => b.day!.localeCompare(a.day!))[0];
-}
 
 export interface DockState {
   readonly open: boolean;

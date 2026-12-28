@@ -26,6 +26,8 @@ export interface AtWork {
   readonly scope: string | null;
   /** Its workspace, for its link. */
   readonly workspace: string;
+  /** The item it is a part of, by id. */
+  readonly parent: string | null;
 }
 
 /**
@@ -34,7 +36,7 @@ export interface AtWork {
  */
 export async function buildersAtWork(db: Db, orgId: string): Promise<AtWork[]> {
   return db.query<AtWork>(
-    `select g.key, g.title, coalesce(g.scope, w.scope) as scope, w.slug as workspace
+    `select g.key, g.title, coalesce(g.scope, w.scope) as scope, w.slug as workspace, g.parent_id as parent
        from items g join workspaces w on w.id = g.workspace_id
       where g.org_id = $1 and ${GO_OPEN} and ${AT_WORK}
       order by g.id`,
@@ -51,6 +53,13 @@ function under(tree: Tree, scope: string | null, root: string): boolean {
     seen.add(at);
   }
   return false;
+}
+
+/** Every builder limit of the organization by the scope that sets it, and the ones work in a scope takes a place under. */
+export async function builderSeats(db: Db, orgId: string): Promise<{ readonly limits: ReadonlyMap<string, number>; readonly seats: (scope: string | null) => readonly string[] }> {
+  const [steering, tree] = await Promise.all([steeringOf(db, orgId), treeOf(db, orgId)]);
+  const limits = new Map([...steering].flatMap(([d, s]) => (s.rules.builders === undefined ? [] : [[d, s.rules.builders] as const])));
+  return { limits, seats: (scope) => [...limits.keys()].filter((d) => under(tree, scope, d)) };
 }
 
 /** What holds a start: spend, the builders at once of one steering scope, or the lock of an agent of the hub's at work on the item (lock.ts). */
@@ -120,8 +129,8 @@ export async function buildersLimit(db: Db, orgId: string, scope: string | null)
 }
 
 /** How full the builder limit over a scope is now: the builders at work under its tightest seat, and that seat's number; with no seat, every builder at work. */
-export async function buildersStanding(db: Db, orgId: string, scope: string | null): Promise<{ readonly at: number; readonly of?: number; readonly work: readonly AtWork[] }> {
-  const [steering, tree, atWork] = await Promise.all([steeringOf(db, orgId), treeOf(db, orgId), buildersAtWork(db, orgId)]);
+export async function buildersStanding(db: Db, orgId: string, scope: string | null, held: Promise<AtWork[]> = buildersAtWork(db, orgId)): Promise<{ readonly at: number; readonly of?: number; readonly work: readonly AtWork[] }> {
+  const [steering, tree, atWork] = await Promise.all([steeringOf(db, orgId), treeOf(db, orgId), held]);
   const depts = scope === null ? [...steering.keys()].filter((d) => tree.parents.get(d) === null) : seatsOf(scope, tree, steering).map((s) => s.dept);
   let best: { at: number; of: number; work: AtWork[] } | undefined;
   for (const d of depts) {

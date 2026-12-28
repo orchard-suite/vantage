@@ -51,6 +51,10 @@ export const ITEM_CARD_CSS = `
 .nw-t>code{margin-right:8px;white-space:nowrap}
 .nw-s{grid-column:2;color:var(--muted);font-size:13px;line-height:1.45}
 .nw-go{grid-column:3;grid-row:1 / span 2;display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+.nw-way>li:has(.pr-ask)>.nw-go{display:contents}
+.nw-go:has(.pr-ask)>.btn{grid-column:3;grid-row:1 / span 2}
+.nw-go>.pr-ask{grid-column:2 / -1}
+.nw-in>.pr-ask{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .nw-fixes{margin:10px 0 0;padding-left:18px;color:var(--ink2);font-size:14px;line-height:1.6}
 .nw-fixes code{padding:1px 5px;border-radius:var(--r-xs);background:var(--sunken);font:12.5px var(--mono)}
 .nw-nums{display:flex;flex-wrap:wrap;gap:16px 26px;margin-top:14px}
@@ -200,6 +204,7 @@ a.oi-key:hover{color:var(--ink);text-decoration:underline}
 .nw-go{grid-column:2;grid-row:auto;justify-content:flex-start;margin-top:6px}
 /* A row's link is as wide as its words, like its Start. */
 .nw-way a.nw-go{justify-self:start}
+.nw-go:has(.pr-ask)>.btn{grid-column:2;grid-row:auto;justify-self:start;margin-top:6px}
 .nw-nums{gap:16px}
 .item-case .nw .btn,.item-case .oi-parts .btn,.item-case .oi-side .btn{min-height:44px;min-width:44px}
 .item-case .oi-link,.item-case a.oi-key{display:inline-flex;align-items:center;min-height:44px;min-width:44px}

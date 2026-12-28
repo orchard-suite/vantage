@@ -1,9 +1,10 @@
 // upstream: t3code sidebar.list@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 /**
  * The person's conversations beside the chat, as T3 Code lists threads:
- * a search across titles and what was said, an unsent draft, the pinned in
- * the order the person placed them, the rest, then the snoozed and settled
- * shelves. Rows select with Cmd and Shift, drag to a new place, and open a
+ * a search across titles and what was said, an unsent draft, the chief of
+ * staff's conversation for today, the pinned in the order the person placed
+ * them, the rest under the day they last wrote, then the snoozed and
+ * settled shelves. Rows select with Cmd and Shift, drag to a new place, and open a
  * menu on a right click. An act that takes a row away offers to undo it;
  * settling or snoozing the one on screen moves on to the next.
  */
@@ -18,10 +19,10 @@ import { Input } from '../ui/input.tsx';
 import { SharedTooltipProvider, SharedTooltipTrigger } from '../ui/shared-tooltip.tsx';
 import { PARKS, planAct } from './acts.ts';
 import { DraftBlock, useDraftKeys } from './draft-block.tsx';
-import { dropChanges, insertAt, planDrop, type DropSection } from './drag.ts';
+import { dayDrop, dropChanges, insertAt, planDrop, type DropSection } from './drag.ts';
 import { DeleteDialog, ListMenu, type MenuTarget } from './list-menu.tsx';
-import { ListRow, type RowAct } from './list-row.tsx';
-import { adjacentAfterRemoval, deriveShelves, partitionList, SETTLED_INITIAL_COUNT, SETTLED_PAGE_COUNT, type ListSection } from './sections.ts';
+import { ChiefNotStarted, ListRow, type RowAct } from './list-row.tsx';
+import { adjacentAfterRemoval, deriveShelves, groupByDay, partitionList, SETTLED_INITIAL_COUNT, SETTLED_PAGE_COUNT, type DayGroup, type ListSection } from './sections.ts';
 import { searchList } from './search.ts';
 import { selection, useSelection } from './selection.ts';
 import { CustomSnoozeDialog } from './snooze-menu.tsx';
@@ -43,12 +44,20 @@ export interface ConversationListProps {
   readonly openId: string | null;
   readonly onOpen: (id: string | null) => void;
   readonly onNew: () => void;
+  /** Opens the chat that stands for today before its first message. */
+  readonly onToday: () => void;
+  /** That chat is on screen. */
+  readonly atToday?: boolean;
 }
 
 interface Placed {
   readonly conversation: ConversationSummary;
   readonly section: ListSection;
 }
+
+/** Where a drop would land: a section, and among the unpinned one of its days. */
+type DropAt = { readonly to: 'pinned' | 'settled'; readonly rows: readonly ConversationSummary[] } | { readonly to: 'active'; readonly group: DayGroup<ConversationSummary> };
+const dropKey = (at: DropAt): string => (at.to === 'active' ? at.group.day : at.to);
 
 function SectionHeader({ label, count, open, onToggle }: { readonly label: string; readonly count?: number; readonly open?: boolean; readonly onToggle?: () => void }) {
   const inner = (
@@ -59,15 +68,15 @@ function SectionHeader({ label, count, open, onToggle }: { readonly label: strin
     </>
   );
   return onToggle ? (
-    <button type="button" aria-expanded={open} className="mx-1 mt-2 flex cursor-pointer items-center gap-1 rounded-xs border-0 bg-transparent px-2 py-1 font-sans text-muted text-xs hover:text-ink" onClick={onToggle}>
+    <button type="button" aria-expanded={open} className="mx-1 mt-2.5 flex cursor-pointer items-center gap-1 rounded-xs border-0 bg-transparent px-2 py-1 font-sans text-muted text-xs hover:text-ink" onClick={onToggle}>
       {inner}
     </button>
   ) : (
-    <div className="mx-1 mt-2 flex items-center gap-1 px-2 py-1 text-muted text-xs">{inner}</div>
+    <div data-section-header className="mx-1 mt-2.5 flex items-center gap-1 px-2 py-1 text-muted text-xs">{inner}</div>
   );
 }
 
-export function ConversationList({ openId, onOpen, onNew }: ConversationListProps) {
+export function ConversationList({ openId, onOpen, onNew, onToday, atToday = false }: ConversationListProps) {
   const { conversations, loading } = useConversationList();
   const actions = useListActions();
   const { selected } = useSelection();
@@ -81,10 +90,11 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
   const [renaming, setRenaming] = useState<string | null>(null);
   const [doomed, setDoomed] = useState<readonly ConversationSummary[]>([]);
   const [snoozing, setSnoozing] = useState<readonly string[]>([]);
-  const [dropAt, setDropAt] = useState<DropSection | null>(null);
+  const [dropAt, setDropAt] = useState<string | null>(null);
 
   const now = useListClock(conversations);
   const list = useMemo(() => partitionList(conversations, now), [conversations, now]);
+  const days = useMemo(() => groupByDay(list.active, now), [list.active, now]);
   const shelves = deriveShelves({ snoozed: list.snoozed, settled: list.settled, snoozedExpanded: snoozedOpen, settledExpanded: settledOpen, shown: openId, settledLimit });
   const byId = useMemo(() => new Map(conversations.map((c) => [c.id, c])), [conversations]);
   const sectionById = useMemo(() => {
@@ -180,7 +190,8 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
     e.dataTransfer.effectAllowed = 'move';
   }, []);
 
-  const drop = (to: DropSection, rows: readonly ConversationSummary[]) => (e: DragEvent) => {
+  const drop = (at: DropAt) => (e: DragEvent) => {
+    const to: DropSection = at.to;
     setDropAt(null);
     const moved = e.dataTransfer.getData(DRAG_TYPE);
     const from = sectionById.get(moved);
@@ -188,22 +199,20 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
     e.preventDefault();
     const over = (e.target as Element).closest('[data-conversation]');
     const overId = over?.getAttribute('data-conversation');
-    const ids = rows.map((c) => c.id).filter((id) => id !== moved);
-    let index = ids.length;
+    const ids = (at.to === 'active' ? at.group.conversations : at.rows).map((c) => c.id).filter((id) => id !== moved);
+    // Off the rows, a day's name is its top and the space under it its end.
+    let index = (e.target as Element).closest('[data-section-header]') ? 0 : ids.length;
     if (over && overId) {
       const box = over.getBoundingClientRect();
       index = ids.indexOf(overId) + (e.clientY > box.top + box.height / 2 ? 1 : 0);
     }
-    const keys = (rs: readonly ConversationSummary[], key: (c: ConversationSummary) => string | undefined) => new Map(rs.map((c) => [c.id, key(c)]));
     const plan = planDrop({
       moved,
       from,
       to,
-      order: insertAt(ids, moved, index),
       pinnedOrder: list.pinned.map((c) => c.id),
-      pinnedKeys: keys(list.pinned, (c) => c.pinKey),
-      activeOrder: list.active.map((c) => c.id),
-      activeKeys: keys(list.active, (c) => c.activeKey),
+      pinnedKeys: new Map(list.pinned.map((c) => [c.id, c.pinKey])),
+      ...(at.to === 'active' ? dayDrop(at.group, moved, index) : { order: insertAt(ids, moved, index), activeOrder: [], activeKeys: new Map<string, string>() }),
     });
     const changes = dropChanges(plan, moved);
     if (plan.kind === 'settle') {
@@ -211,25 +220,26 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
       void actions.change(changes, planAct({ kind: 'settle' })?.undo).then((ok) => ok && go?.());
     } else void actions.change(changes);
   };
-  const dropZone = (to: DropSection, rows: readonly ConversationSummary[]) => ({
+  const dropZone = (at: DropAt) => ({
     onDragOver: (e: DragEvent) => {
       if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
-      if (dropAt !== to) setDropAt(to);
+      if (dropAt !== dropKey(at)) setDropAt(dropKey(at));
     },
     onDragLeave: (e: DragEvent) => {
       if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null);
     },
-    onDrop: drop(to, rows),
-    'data-drop': dropAt === to || undefined,
+    onDrop: drop(at),
+    'data-drop': dropAt === dropKey(at) || undefined,
   });
 
-  const row = (c: ConversationSummary, section: ListSection) => (
+  const row = (c: ConversationSummary, section: ListSection, chief = false) => (
     <ListRow
       key={c.id}
       conversation={c}
       section={section}
+      chief={chief}
       open={c.id === openId}
       selected={selected.has(c.id)}
       query={deferred}
@@ -248,25 +258,26 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
   );
   const rows = (placed: readonly Placed[]) => placed.map((p) => row(p.conversation, p.section));
   const placed = (cs: readonly ConversationSummary[], section: ListSection): Placed[] => cs.map((conversation) => ({ conversation, section }));
-  const ZONE = 'm-0 flex flex-col gap-px p-0 data-drop:rounded-m data-drop:bg-accent-soft';
+  const ZONE = 'm-0 flex flex-col p-0 data-drop:rounded-m data-drop:bg-accent-soft';
   const empty = !loading && list.ordered.length === 0;
 
   return (
     <SharedTooltipProvider>
       <nav aria-label="Conversations" className="flex h-full min-h-0 w-full flex-col border-line border-r bg-sunken">
         <div className="flex items-center gap-1 px-2 pt-2">
-          <span className="flex-1 px-1 font-medium text-ink text-s">Conversations</span>
+          <span className="flex-1 px-1 font-medium text-ink text-m">Conversations</span>
           <NotificationMenu />
           <SharedTooltipTrigger render={<Button size="icon-sm" variant="ghost" aria-label="New conversation" onClick={onNew} />} label="New conversation">
-            <SquarePenIcon className="size-4" />
+            <SquarePenIcon className="size-4 text-ink2" />
           </SharedTooltipTrigger>
         </div>
-        <div className="relative mx-2 my-2 flex items-center rounded-s border border-line bg-bg text-s focus-within:border-accent">
+        <div className="relative mx-2 my-2 flex items-center rounded-s border border-line bg-bg text-m focus-within:border-accent">
           <SearchIcon className="pointer-events-none ml-2 size-3.5 shrink-0 text-muted" />
           <Input
             unstyled
             type="search"
             size="compact"
+            className="[&_input]:text-m [&_input]:placeholder:text-muted"
             aria-label="Search conversations"
             placeholder="Search conversations"
             value={query}
@@ -279,8 +290,8 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
             }}
           />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-          <DraftBlock open={openId === null} onOpen={() => onOpen(null)} undo={undoStore} />
+        <div className="min-h-0 flex-1 overflow-y-auto pt-0.5 pb-2">
+          <DraftBlock open={openId === null && !atToday} onOpen={() => onOpen(null)} undo={undoStore} />
           {found ? (
             <ul className={ZONE} aria-label="Search results">
               {rows([...found.titleMatches, ...found.contentMatches].map((c) => ({ conversation: c, section: sectionById.get(c.id) ?? 'active' })))}
@@ -288,27 +299,29 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
             </ul>
           ) : (
             <>
-              {list.today ? (
-                <>
-                  <SectionHeader label="Today: chief of staff" />
-                  <ul className={ZONE} aria-label="Today">
-                    {rows(placed([list.today], 'active'))}
-                  </ul>
-                  <div className="mx-3 my-1 border-line border-t" />
-                </>
-              ) : null}
+              <ul className={ZONE} aria-label="Today">
+                {list.today ? (
+                  row(list.today, 'active', true)
+                ) : loading ? null : (
+                  <li className="flex list-none flex-col">
+                    <ChiefNotStarted open={atToday} onOpen={onToday} />
+                  </li>
+                )}
+              </ul>
               {list.pinned.length > 0 ? (
                 <>
                   <SectionHeader label="Pinned" />
-                  <ul className={ZONE} aria-label="Pinned" {...dropZone('pinned', list.pinned)}>
+                  <ul className={ZONE} aria-label="Pinned" {...dropZone({ to: 'pinned', rows: list.pinned })}>
                     {rows(placed(list.pinned, 'pinned'))}
                   </ul>
-                  <div className="mx-3 my-1 border-line border-t" />
                 </>
               ) : null}
-              <ul className={cn(ZONE, 'min-h-6')} aria-label="Conversations" {...dropZone('active', list.active)}>
-                {rows(placed(list.active, 'active'))}
-              </ul>
+              {days.map((group) => (
+                <section key={group.day} aria-label={`Conversations, ${group.label}`} className="data-drop:rounded-m data-drop:bg-accent-soft" {...dropZone({ to: 'active', group })}>
+                  {group.conversations.length > 0 ? <SectionHeader label={group.label} /> : null}
+                  <ul className={cn(ZONE, 'min-h-6')}>{rows(placed(group.conversations, 'active'))}</ul>
+                </section>
+              ))}
               {empty ? <p className="px-3 py-2 text-muted text-s">No conversations yet. Start one with the pen above.</p> : null}
               {list.snoozed.length > 0 ? (
                 <>
@@ -321,7 +334,7 @@ export function ConversationList({ openId, onOpen, onNew }: ConversationListProp
               {list.settled.length > 0 ? (
                 <>
                   <SectionHeader label="Settled" count={list.settled.length} open={settledOpen} onToggle={() => setSettledOpen((o) => !o)} />
-                  <ul className={cn(ZONE, 'min-h-4')} aria-label="Settled" {...dropZone('settled', shelves.visibleSettled)}>
+                  <ul className={cn(ZONE, 'min-h-4')} aria-label="Settled" {...dropZone({ to: 'settled', rows: shelves.visibleSettled })}>
                     {rows(placed(shelves.visibleSettled, 'settled'))}
                   </ul>
                   {shelves.hiddenSettledCount > 0 ? (

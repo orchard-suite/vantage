@@ -20,7 +20,7 @@ import { dock } from '../frame/dock-store.ts';
 import { SproutStart } from '../frame/sprout-start.tsx';
 import { PinDialog } from '../widgets/pin.tsx';
 import { STEP_SAYS } from './desk-stage-ends.tsx';
-import { useStart } from './start-ask.tsx';
+import { useCardStart, useStart } from './start-ask.tsx';
 import { hasMore, ItemQuestion } from './item-question.tsx';
 import { AcceptChanges, ProposalCards } from './item-proposal.tsx';
 import { ProofSheet } from './item-proof.tsx';
@@ -40,6 +40,10 @@ export type Panel = { readonly kind: 'note'; readonly to: string } | { readonly 
 /** Start, from an item's own page: the one press, and a run on a place the reader picks. */
 export interface Starts {
   readonly press: () => void;
+  /** Start it once the builders on other parts of its parent finish. */
+  readonly after: () => void;
+  /** Start from the menu, where the card says nothing of a start: what to know first opens on the card. */
+  readonly menu: () => void;
   /** Resume: the reader's own run of it carries on from where it rests. The page says so as the run takes its next turn. */
   readonly again: () => void;
   readonly on: (pick: StartPick) => void;
@@ -49,9 +53,8 @@ export interface Starts {
 }
 
 /**
- * A person's start (VAN-3211). The press reads what to know first: with
- * nothing, it starts; with anything, it opens the start ask, and the
- * person's start wins. Work no builder takes runs as a conversation on the
+ * A person's start (VAN-3211), which wins: the card says what to know
+ * first, and a press starts it. Work no builder takes runs as a conversation on the
  * reader's own place, which opens beside the page already at work.
  */
 function useItemStart(m: ItemModel): Starts & { readonly error: string | null; readonly ask: ReactNode } {
@@ -65,11 +68,12 @@ function useItemStart(m: ItemModel): Starts & { readonly error: string | null; r
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
   };
-  const go = useStart(m.key, () => on());
+  const go = useCardStart(m.key, m.ahead, () => on());
+  const menu = useStart(m.key, () => on(), true);
   const w = useWrite();
   const first = m.start?.default;
   const others = (m.start?.picks ?? []).filter((x) => !(first && x.host === first.host && x.template === first.template));
-  return { press: () => void go.press(), again: () => void w.run('POST', `${m.api}/start`, {}), on, others, busy: busy || go.busy || w.busy, error: error ?? go.error ?? w.error, ask: go.ask };
+  return { press: () => void go.press(), after: () => void go.press(true), menu: () => void menu.press(), again: () => void w.run('POST', `${m.api}/start`, {}), on, others, busy: busy || go.busy || menu.busy || w.busy, error: error ?? go.error ?? menu.error ?? w.error, ask: menu.ask };
 }
 
 /** The work type's road to done: what it passed, where it stands, what is ahead. */
@@ -105,9 +109,9 @@ function RowStart({ r }: { readonly r: NonNullable<CardRow['start']> }) {
   const go = useStart(r.key, () => void w.run('POST', `${r.api}/start`, {}));
   return (
     <span className="nw-go">
-      <button type="button" className={r.tone === 'primary' ? 'btn primary' : 'btn sm'} disabled={go.busy || w.busy} onClick={() => void go.press()}>
-        <Icon name="play" size={14} />
-        {`Start ${r.key}`}
+      <button type="button" className={r.tone === 'primary' && !go.open ? 'btn primary' : 'btn sm'} aria-expanded={go.open} disabled={go.busy || w.busy} onClick={() => void go.press()}>
+        {go.open ? null : <Icon name="play" size={14} />}
+        {go.open ? 'Cancel' : `Start ${r.key}`}
       </button>
       <WriteError text={go.error ?? w.error} />
       {go.ask}
@@ -198,8 +202,14 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
         );
       case 'start':
         return (
-          <button key="start" type="button" className={TONES[b.tone]} disabled={starts.busy || held} title={b.own ? 'Its conversation carries on from where it stopped' : b.waits ? 'Start it: it says what to know first, and you decide' : 'Start it now'} onClick={b.own ? starts.again : starts.press}>
+          <button key="start" type="button" className={TONES[b.tone]} disabled={starts.busy || held} title={b.own ? 'Its conversation carries on from where it stopped' : 'Start it now'} onClick={b.own ? starts.again : starts.press}>
             <Icon name="play" size={14} />
+            {b.label}
+          </button>
+        );
+      case 'after':
+        return (
+          <button key="after" type="button" className="btn sm" disabled={starts.busy || held} onClick={starts.after}>
             {b.label}
           </button>
         );

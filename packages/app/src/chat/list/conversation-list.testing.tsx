@@ -52,7 +52,7 @@ export async function draw(openId: string | null = 'shop') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <ConversationList openId={openId} onOpen={(id) => seen.opened.push(id)} onNew={() => seen.opened.push(null)} />
+      <ConversationList openId={openId} onOpen={(id) => seen.opened.push(id)} onNew={() => seen.opened.push(null)} onToday={() => seen.opened.push('today')} />
     </QueryClientProvider>,
   );
   await waitFor(() => expect(page().getByText('Shop opening hours')).toBeTruthy());
