@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.12.2](https://github.com/orchard-suite/vantage/compare/v11.12.1...v11.12.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** keep open pages live across releases ([3699702](https://github.com/orchard-suite/vantage/commit/36997026e5273a09e47bf2536c35e18f7cb6471a))
+* **vantage:** read only the options for page shapes ([8ba500a](https://github.com/orchard-suite/vantage/commit/8ba500a4b68204d20ef707b39019ea01497dc56d))
+
 ## [11.12.1](https://github.com/orchard-suite/vantage/compare/v11.12.0...v11.12.1) (2026-12-28)
 
 ### Bug Fixes
