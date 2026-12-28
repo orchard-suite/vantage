@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.1.11](https://github.com/orchard-suite/vantage/compare/v11.1.10...v11.1.11) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** build the test world across midnight ([ae508bf](https://github.com/orchard-suite/vantage/commit/ae508bf0ad0a20f2ea91b4cdd2ad3f69ce69c4f8))
+
 ## [11.1.10](https://github.com/orchard-suite/vantage/compare/v11.1.9...v11.1.10) (2026-12-28)
 
 ### Bug Fixes
