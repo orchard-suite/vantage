@@ -5,14 +5,16 @@
  * the items it names and its acts, then the ways to start something new,
  * unless the board holds those as a part of their own (`StartWidget`).
  * A start goes through the item's own start ask (VAN-3211), one item at a
- * time; a question hands Sprout's open conversation the words to send.
+ * time; a question about its work hands the chief of staff the words to
+ * send, and making something new opens a conversation of its own.
  */
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { StartAnswer } from '../../../hub/src/tracking/start.ts';
 import type { Move, MoveAct, MoveLine } from '../../../hub/src/web/space-moves.ts';
 import { LANES, type Lane } from '../../../hub/src/web/space-moves.ts';
 import { isUnread, type WidgetData } from '../../../hub/src/web/today-model.ts';
-import { dock } from '../frame/dock-store.ts';
+import { AskChief } from '../frame/ask-chief.tsx';
+import { dock, NEW_CHAT } from '../frame/dock-store.ts';
 import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
@@ -26,7 +28,7 @@ import { SpaceHere } from './space.tsx';
 export const StartApart = createContext<ReadonlySet<string>>(new Set());
 
 const LANE_WORD: Readonly<Record<Lane, string>> = { do: 'Unstick', decide: 'Decide', tidy: 'Tidy, in batches' };
-const HANDS = "Puts the words in Sprout's open conversation, for you to send.";
+const HANDS = "Puts the words in a new Sprout conversation, for you to send.";
 
 /** Starts each item as its own page would: with nothing to know first it starts; with anything, its ask opens, and the rest wait for it. */
 function StartAll({ act, primary }: { readonly act: Extract<MoveAct, { kind: 'start' }>; readonly primary: boolean }) {
@@ -81,9 +83,15 @@ function Act({ act, slug, ghost, lead }: { readonly act: MoveAct; readonly slug:
           {act.label}
         </a>
       );
+    case 'chief':
+      return (
+        <AskChief className={cls} ask={act.ask} size={13}>
+          {act.label}
+        </AskChief>
+      );
     case 'sprout':
       return (
-        <button type="button" className={cls} title={HANDS} onClick={() => dock.handOver(act.ask)}>
+        <button type="button" className={cls} title={HANDS} onClick={() => dock.handOver(act.ask, NEW_CHAT)}>
           <Icon name="chat" size={13} />
           {act.label}
         </button>

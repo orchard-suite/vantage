@@ -25,6 +25,11 @@ export const DOCK_CSS = `
 .sdock-acts .chief{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;min-width:28px;padding:0 6px;color:var(--leaf)}
 .chief-n{min-width:16px;padding:0 4px;border-radius:var(--r-pill);background:var(--warn-fill);color:light-dark(var(--ink),var(--bg));font-size:var(--fs-s);font-weight:var(--w-strong);line-height:16px;text-align:center}
 .chief-new{position:absolute;top:calc(50% - 10px);left:calc(50% + 4px);width:8px;height:8px;border:1.5px solid var(--panel);border-radius:var(--r-pill);background:var(--leaf)}
+.to-chief>svg{flex:none;color:var(--leaf)}
+.to-chief:is(.p,.primary)>svg{color:inherit}
+.rb .chief-new{top:6px;left:auto;right:9px}
+.tab-face{position:relative;display:inline-grid}
+.tab-face .chief-new{top:-2px;left:auto;right:-4px}
 .sdock-chat{position:relative;display:flex;flex-direction:column;flex:1;min-height:0}
 .sdock .chat-lane{padding-inline:.75rem}
 ::highlight(sprout-mark){background:var(--accent-soft);color:var(--ink)}

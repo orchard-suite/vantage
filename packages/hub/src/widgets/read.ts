@@ -223,7 +223,7 @@ export const READS: { readonly [K in WidgetKind]: (env: WidgetEnv, size: WidgetS
   },
   sprout: async (env) => {
     const [programs, agents, goals, { desk }] = await Promise.all([programsToday(env), agentsToday(env), goalsToday(env), env.inbox()]);
-    return { questions: questionsOf({ counts: { asks: desk.counts.all, behind: goals.rows.filter((g) => g.behind).length }, programs, agents, upkeep: upkeepBatches(desk.rows) }) };
+    return { working: agents.working, questions: questionsOf({ counts: { asks: desk.counts.all, behind: goals.rows.filter((g) => g.behind).length }, programs, agents, upkeep: upkeepBatches(desk.rows) }) };
   },
   journal: (env) => journalToday(env),
   agents: (env) => agentsToday(env),

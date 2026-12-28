@@ -150,7 +150,7 @@ export const FRAME_CSS = `
 .pal .it .t small{display:block;color:var(--muted);font-size:var(--fs-s)}
 .pal .it .r{color:var(--muted);font-size:var(--fs-s);white-space:nowrap}
 .pal .it>.mk{display:grid;place-items:center;color:var(--muted)}
-.pal .it>.mk.ask{color:var(--accent-ink)}
+.pal .it>.mk.ask{color:var(--leaf)}
 .pal .it>kbd.r{justify-self:end}
 .pal .none{margin:0;padding:12px 10px;color:var(--muted)}
 .pal mark{background:var(--accent-soft);color:var(--accent-ink);border-radius:var(--r-2xs);padding:0 1px}

@@ -3,9 +3,9 @@
  * reader's dashboards, the date, and the counts that matter, each a link;
  * then the widgets the person keeps, each at its
  * size, placed by the hub. The day at its large size is the stage across
- * the top; the next ask leads the main column with the queue and Ask
- * Sprout under it; the instruments sit beside them, and on a phone they
- * stack under the asks. An instrument that would run the side past the
+ * the top; the next ask leads the main column with the queue
+ * under it; the chief of staff heads the instruments beside them, and on
+ * a phone it follows the asks and the rest stack under the day. An instrument that would run the side past the
  * asks moves to a row under both columns, so neither column ends in a
  * void. Customize hides a widget or picks its size, and
  * the hub keeps it (`today.widgets`); each change saves at once, and Undo
@@ -195,8 +195,9 @@ function useSideFit(count: number, again: unknown, held: boolean) {
     const s = side.current;
     if (kept || held || !m || !s) return;
     const all = Array.from({ length: count }, () => true);
-    if (s.offsetTop > m.offsetTop) return setKept(all);
     const css = getComputedStyle(s);
+    // On a phone the instruments stand in the page's one column, with no box of their own around them.
+    if (css.display === 'contents' || s.offsetTop > m.offsetTop) return setKept(all);
     const gap = parseFloat(css.rowGap) || 0;
     // Past 1500 pixels the side takes two columns, so it holds about twice the asks' height.
     const room = (m.offsetHeight + SLACK) * (parseInt(css.columnCount, 10) || 1);

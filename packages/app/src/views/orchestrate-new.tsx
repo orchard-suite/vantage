@@ -1,6 +1,6 @@
 /**
- * New plan (VAN-3180, VAN-3211): say what should get done and Sprout fills
- * a plan for its person to read, or start from a view, an epic, work picked
+ * New plan (VAN-3180, VAN-3211): say what should get done and the
+ * chief of staff fills a plan for its person to read, or start from a view, an epic, work picked
  * by hand, or nothing. Nothing here starts any work.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react';
 import { VIEWS } from '../../../hub/src/web/orchestrate-filter.ts';
 import type { OrchestratePage } from '../../../hub/src/web/orchestrate-page-model.ts';
 import { fetchPage } from '../lib/api.ts';
-import { dock } from '../frame/dock-store.ts';
+import { AskChief } from '../frame/ask-chief.tsx';
 import { count, inView, namesOf } from './orchestrate-model.ts';
 import { Drop, hrefOf, Line, useOz, usePlans } from './orchestrate-kit.tsx';
 import { pickedOf } from './orchestrate-picks.ts';
@@ -66,18 +66,10 @@ export function NewPlan({ close }: { readonly close: () => void }) {
       <label htmlFor="oz-new">What do you want done?</label>
       <textarea id="oz-new" className="ta" autoFocus rows={3} value={text} placeholder="The open bugs, highest first, about 3 hours" onChange={(e) => setText(e.target.value)} />
       <div className="r">
-        <span className="m">Sprout finds the work and fills the plan. You read it, then start it.</span>
-        <button
-          type="button"
-          className="btn p"
-          disabled={!text.trim()}
-          onClick={() => {
-            close();
-            dock.handOver(`Make me a plan: ${text.trim()}\n\nFind the open work that fits, put it in a new plan in the order it should run, and start nothing. Then tell me what you left out, and why.`);
-          }}
-        >
+        <span className="m">Your chief of staff finds the work and fills the plan. You read it, then start it.</span>
+        <AskChief className="btn p" disabled={!text.trim()} before={close} ask={`Make me a plan: ${text.trim()}\n\nFind the open work that fits, put it in a new plan in the order it should run, and start nothing. Then tell me what you left out, and why.`}>
           Draft it
-        </button>
+        </AskChief>
       </div>
       <hr />
       <span className="m">Or start from</span>

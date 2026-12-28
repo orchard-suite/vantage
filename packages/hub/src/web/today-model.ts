@@ -230,7 +230,7 @@ export interface WidgetData {
    * however far down the queue they sit.
    */
   readonly asks: { readonly rows: readonly TodayAsk[]; readonly shown: number; readonly total: number; readonly lanes: Readonly<Record<AskLane, number>> };
-  readonly sprout: { readonly questions: readonly string[] };
+  readonly sprout: { readonly questions: readonly string[]; /** How many agents work for the reader now. */ readonly working: number };
   /** The reader's journal today (VAN-5080): the day's subjects in order, where the day opens, and when it was last written; absent while the day has no page. */
   readonly journal: TodayJournal;
   readonly agents: TodayAgents;
@@ -348,7 +348,7 @@ export function withoutAsks(asks: WidgetData['asks'], done: ReadonlySet<string>)
   return { ...asks, rows: asks.rows.filter((a) => !done.has(a.row.id)), total: asks.total - gone.length, lanes };
 }
 
-/** Questions for Sprout from the page's own numbers, the most pressing first; one plain question when nothing stands out. */
+/** Questions for the chief of staff from the page's own numbers, the most pressing first; one plain question when nothing stands out. */
 export function questionsOf(m: { readonly counts: Pick<TodayModel['counts'], 'asks' | 'behind'>; readonly programs: readonly TodayProgram[]; readonly agents: TodayAgents; readonly upkeep: readonly UpkeepBatch[] }): string[] {
   const out: string[] = [];
   if (m.counts.behind) out.push(`Why ${m.counts.behind === 1 ? 'is 1 goal' : `are ${m.counts.behind} goals`} behind pace?`);

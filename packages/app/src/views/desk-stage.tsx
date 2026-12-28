@@ -13,6 +13,7 @@
  * and n pick a verdict, r opens a note, Escape closes a verdict's form, and
  * Enter opens the full page; none of them fires while the reader types.
  */
+import { AskChief } from '../frame/ask-chief.tsx';
 import { WriteError } from '../kit/controls.tsx';
 import { useFrame } from '../lib/frame.ts';
 import { EmptyState } from '../kit/empty-state.tsx';
@@ -28,7 +29,6 @@ import { LANE_WORD } from '../../../hub/src/desk/words.ts';
 import type { Line } from '../../../hub/src/desk/stack.ts';
 import { send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
-import { dock } from '../frame/dock-store.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Ago, AskerLine, DeskGlyph, WhereChip } from './desk-marks.tsx';
@@ -355,9 +355,8 @@ export function SaidLine({ said, onClose }: { readonly said: Said; readonly onCl
   );
 }
 
-/** The question an empty Desk hands Sprout, and what pressing it does. */
+/** The question an empty Desk hands the chief of staff. */
 const EMPTY_ASK = 'Nothing waits on me. What should I work on next?';
-const EMPTY_SAYS = "Puts the question in Sprout's open conversation, for you to send.";
 
 /** The card for the open row, or the line that says all is clear, or that the row stopped waiting. */
 export function DeskStage({ at, unread, onDone, onEach, onOpen }: { readonly at: StageAt; /** Why approvals from other systems are not in the list, when they are not. */ readonly unread?: string | undefined; readonly onDone: (said: Said) => void; /** One item of a stack was answered: its row leaves, and the card stays. */ readonly onEach: (row: string) => void; /** One item of a stack opens on a card of its own. */ readonly onOpen: (row: string) => void }) {
@@ -414,10 +413,9 @@ function Clear({ gone, unread }: { readonly gone: boolean; readonly unread: stri
       </p>
       {gone ? null : (
         <p className="sg-end">
-          <button type="button" className="btn sm" title={EMPTY_SAYS} onClick={() => dock.handOver(EMPTY_ASK)}>
-            <Icon name="chat" size={14} />
-            <span className="lbl">Ask Sprout what is next</span>
-          </button>
+          <AskChief ask={EMPTY_ASK}>
+            <span className="lbl">Ask my chief of staff what is next</span>
+          </AskChief>
         </p>
       )}
     </article>

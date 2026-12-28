@@ -29,6 +29,8 @@ export interface EmptyWords {
 }
 
 export type EmptySpot = WidgetKind | Home;
+/** The spots whose question is about the reader's day or many things at once, so it goes to their chief of staff (VAN-5021 point 7). */
+export const CHIEF_SPOTS: ReadonlySet<EmptySpot> = new Set(['sprout', 'inbox', 'programs', 'orchestrate']);
 export const EMPTY_SPOTS: readonly EmptySpot[] = [...WIDGET_KINDS, ...HOMES];
 
 const ask = (label: string, question: string): EmptyAct => ({ label, ask: question });
@@ -37,7 +39,7 @@ const again = (what: string): string => `${what} could not be read just now. Van
 export const WIDGET_EMPTY: Readonly<Record<WidgetKind, EmptyWords>> = {
   day: { what: 'Your meetings, mail, and calls today, on one line.', start: 'Fills in once Vantage can read your Microsoft 365.', failed: again('Your day') },
   asks: { what: 'Anything that waits on your answer or your yes.', start: 'When someone needs you, it shows here first.', failed: again('What waits on you') },
-  sprout: { what: 'Sprout, the assistant that knows your work.', start: 'Ask it anything about your day.', act: ask('Ask Sprout', 'What should I look at today?'), failed: again('Sprout') },
+  sprout: { what: 'Your chief of staff: what it is doing, its news, and a button to start, catch up on, or wrap up your day.', start: 'Ask it anything about your day.', act: ask('Ask my chief of staff', 'What should I look at today?'), failed: again('Your chief of staff') },
   journal: { what: 'Your journal: what happened today, what was learned, and what was decided.', start: 'Your agents write it as you work with them, or write it yourself.', failed: again('Your journal') },
   agents: { what: 'The agents that work for you, and what each did since yesterday.', start: 'Shows once an agent works for you.', act: ask('What could an agent do?', 'What could an agent do for me here?'), failed: again('Your agents') },
   runs: { what: "Each run of your agents today, one bar from its start to its end, colored by how it stands.", start: 'Shows once an agent works for you.', act: ask('What could an agent do?', 'What could an agent do for me here?'), failed: again('Runs today') },
@@ -72,7 +74,7 @@ export const WIDGET_EMPTY: Readonly<Record<WidgetKind, EmptyWords>> = {
 };
 
 export const HOME_EMPTY: Readonly<Record<Home, EmptyWords>> = {
-  inbox: { what: 'Anything that waits on your answer or your yes: approvals, questions, and decisions.', start: 'When someone needs you, it lands here, and the Inbox shows how many.', act: ask('Ask Sprout what is next', 'What should I look at today?'), failed: again('Approvals from other systems') },
+  inbox: { what: 'Anything that waits on your answer or your yes: approvals, questions, and decisions.', start: 'When someone needs you, it lands here, and the Inbox shows how many.', act: ask('Ask my chief of staff what is next', 'What should I look at today?'), failed: again('Approvals from other systems') },
   mine: { what: 'The work you hold, from what is due now to what comes later.', start: 'Shows once someone hands you a task, or you write one.', act: ask('Write a task with Sprout', 'Help me write down my first task.'), failed: again('Your work') },
   'goals-page': { what: "Goals for the year, from the company's down to each team's, and how each is going.", start: 'Shows once you, or someone in your part of the company, sets a goal.', act: ask('Set a goal with Sprout', 'Help me set my first goal for this year.'), failed: again('Goals') },
   orchestrate: { what: 'The bigger efforts under way, who works on each, and what is stuck.', start: 'Shows once you hold work, lead a program, or hand work to an agent.', act: ask('Which programs run here?', 'Which programs run here, and who leads each one?'), failed: again('The work under way') },

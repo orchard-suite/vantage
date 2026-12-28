@@ -94,7 +94,7 @@ function Top() {
 
 const KEY = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
 
-/** Words find work, a key finds one thing, and a question goes to Sprout. */
+/** Words find work, a key finds one thing, and a question goes to the chief of staff. */
 function Search() {
   const { n, go, run } = useOz();
   const [text, setText] = useState('');
@@ -104,7 +104,7 @@ function Search() {
     const t = text.trim();
     if (!t) return;
     setText('');
-    if (t.endsWith('?')) return dock.handOver(t);
+    if (t.endsWith('?')) return dock.toChief(t);
     const up = t.toUpperCase();
     if (!KEY.test(t)) return show(`${t.replace(/[:"|]/g, ' ').replace(/\s+/g, ' ').trim()} state: open`);
     if (n.byKey.has(up)) return show(`key: ${up}`);
@@ -116,7 +116,7 @@ function Search() {
   };
   return (
     <form className="search hide" role="search" onSubmit={find}>
-      <input type="text" value={text} placeholder="Search or ask" aria-label="Search the work, or ask Sprout with a question mark" onChange={(e) => setText(e.target.value)} />
+      <input type="text" value={text} placeholder="Search or ask" aria-label="Search the work, or ask your chief of staff with a question mark" onChange={(e) => setText(e.target.value)} />
     </form>
   );
 }

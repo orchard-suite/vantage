@@ -163,7 +163,7 @@ export const ORCHESTRATE_CSS = `
 .oz tr.gr .ck{display:inline-grid;vertical-align:-3px}
 .oz-more{border:0;background:none;color:var(--accent-ink);font:inherit;padding:14px 18px;cursor:pointer}
 .oz .tray{background:var(--raise);border-top:1px solid var(--line2);display:flex;align-items:center;gap:10px;padding:11px 18px;flex-wrap:wrap}
-.oz .tray>div{flex:1 1 300px}
+.oz .tray>div:first-child{flex:1 1 0;min-width:min(130px,100%)}
 .oz .tray small{display:block;color:var(--muted);font-size:var(--fs-s)}
 .oz-drop{position:relative;display:inline-flex}
 .oz-pop{position:absolute;z-index:12;top:calc(100% + 6px);left:0;display:grid;gap:1px;align-content:start;width:max-content;min-width:210px;max-width:320px;padding:6px;background:var(--raise);border:1px solid var(--line2);border-radius:var(--r-ml);box-shadow:var(--shadow3);white-space:normal;font-weight:400}
@@ -279,7 +279,7 @@ export const ORCHESTRATE_CSS = `
 .oz-ln{min-height:44px}
 .oz .np{right:10px;left:10px;width:auto;max-width:none}
 .oz .tray{position:absolute;left:10px;right:10px;bottom:10px;z-index:10;border:1px solid var(--line2);border-radius:var(--r-l);padding:12px}
-.oz .tray>div{flex:1 1 100%}
+.oz .tray>div:first-child{flex:1 1 100%}
 .oz-ts{left:10px;right:10px;bottom:10px;max-width:none}
 .oz:has(.tray) .oz-ts{bottom:10px}
 .oz .oz-find,.oz .save :is(input,select){height:44px}
