@@ -131,6 +131,25 @@ describe('kept item facts', () => {
     expect(await workOut(t.ctx.db, [bId], at - 1, 'pass')).toEqual([]);
   });
 
+  test('a save that waits for a row the pass is adding holds no row the pass still needs, so neither loses a deadlock', async () => {
+    const t = await shop();
+    const { db } = t.ctx;
+    const keys = [(await put(t.ctx, t.made.p, { kind: 'SW', title: 'Cache the prices', owner: 'me' }, 'a')).key, (await put(t.ctx, t.made.p, { kind: 'SW', title: 'Warm the cache', owner: 'me' }, 'b')).key];
+    await settleModels(t.ctx);
+    const ids = (await db.query<{ id: string }>('select id from items where key = any($1::text[]) order by id', [keys])).map((r) => r.id) as [string, string];
+    await db.query('delete from item_facts where item_id = $1', [ids[0]]);
+    const at = Number((await db.query<{ position: string }>('select position from item_facts where item_id = $1', [ids[1]]))[0]!.position) + 1;
+    let save: Promise<string[]> | undefined;
+    await db.transaction(async (tx) => {
+      expect(await workOut(tx, [ids[0]], at, 'pass')).toEqual([ids[0]]);
+      save = workOut(db, ids, at, 'save');
+      // Each look is a transaction of its own: one never sees the wait change, and a plain read may queue behind the save.
+      while (!(await db.transaction((look) => look.query("select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'"))).length);
+      expect(await workOut(tx, [ids[1]], at, 'pass')).toEqual([ids[1]]);
+    });
+    expect(await save).toEqual([ids[1]]);
+  });
+
   test('a day come, a kind changed, and a row deleted reach the facts that read them with no event on the feed', async () => {
     const t = await shop();
     const ada = t.made.p;

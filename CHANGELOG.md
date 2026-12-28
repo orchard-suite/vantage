@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.27.3](https://github.com/orchard-suite/vantage/compare/v11.27.2...v11.27.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** a save holds no row the pass needs ([a4a775b](https://github.com/orchard-suite/vantage/commit/a4a775bb9b04b91739d8a96ff0bdc1ca25558193))
+
+## [11.27.2](https://github.com/orchard-suite/vantage/compare/v11.27.1...v11.27.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** a settled move stops asking for you ([d1a337e](https://github.com/orchard-suite/vantage/commit/d1a337e741d6e3a28234cf8b50b5748bba29aba3))
+
 ## [11.27.1](https://github.com/orchard-suite/vantage/compare/v11.27.0...v11.27.1) (2026-12-28)
 
 ### Bug Fixes
