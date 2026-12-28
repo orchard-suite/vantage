@@ -30,6 +30,9 @@ export type ApprovalModel =
       readonly asked?: { readonly at: string; readonly text: string };
       readonly acts: readonly ApprovalAct[];
       readonly reason: Prose | null;
+      /** The reason is a plan, drawn as its own panel, and where it lands. */
+      readonly planned: boolean;
+      readonly where?: { readonly name: string; readonly live: boolean };
     }
   | { readonly found: false };
 
@@ -43,10 +46,9 @@ function act(a: Approval, x: ApprovalAction, i: number): ApprovalAct | undefined
 export function approvalModel(a: Approval | undefined): ApprovalModel {
   if (!a) return { found: false };
   const at = new Date(a.requestedAt);
-  const why = whyOf('ap-why', a);
+  const own: [string, string][] = [...(a.kind ? [['Kind', a.kind] as [string, string]] : []), ...(a.requester ? [['Asked by', a.requester] as [string, string]] : [])];
+  const why = whyOf('ap-why', a, own);
   const facts: [string, string][] = [
-    ...(a.kind ? [['Kind', a.kind] as [string, string]] : []),
-    ...(a.requester ? [['Asked by', a.requester] as [string, string]] : []),
     ...why.facts,
     ...(a.needed ? [['Approvals', `${a.approvedBy.length} of ${a.needed}${a.approvedBy.length ? `: ${a.approvedBy.join(', ')}` : ''}`] as [string, string]] : []),
     ...(a.round && a.round > 1 ? [['Round', String(a.round)] as [string, string]] : []),
@@ -63,5 +65,7 @@ export function approvalModel(a: Approval | undefined): ApprovalModel {
     acts: a.actions.map((x, i) => act(a, x, i)).filter((x): x is ApprovalAct => x !== undefined),
     // Each input is a fact above; the plan thing by thing and each long value, or the Markdown reason, show here.
     reason: why.html ? { html: why.html } : null,
+    planned: why.planned === true,
+    ...(why.where ? { where: why.where } : {}),
   };
 }
