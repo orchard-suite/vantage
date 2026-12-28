@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.9.3](https://github.com/orchard-suite/vantage/compare/v11.9.2...v11.9.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** rework each item in its own transaction ([610ca5d](https://github.com/orchard-suite/vantage/commit/610ca5dde7c8fadd40302d16b5bfe8a26cd11501))
+* **vantage:** keep nightly jobs off the bench's hub ([5462234](https://github.com/orchard-suite/vantage/commit/5462234be6ba084b816cdf3cad04fec594983b2d))
+* **vantage:** tell a retried rework once ([68e1c26](https://github.com/orchard-suite/vantage/commit/68e1c263f1bd4939050ff65e686582ab1e7d23a6))
+
 ## [11.9.2](https://github.com/orchard-suite/vantage/compare/v11.9.1...v11.9.2) (2026-12-28)
 
 ### Bug Fixes
