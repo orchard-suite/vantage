@@ -41,6 +41,7 @@ import { claimStarted } from '../tracking/liveness.ts';
 import { rest } from '../tracking/rest.ts';
 import { servedBy } from '../proving/org.ts';
 import { takeMade } from './made.ts';
+import { noteSaved } from '../files/saved.ts';
 
 interface Waiting extends Handed {
   readonly fresh: boolean;
@@ -415,7 +416,7 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
       }
       if (onlyShows(e)) {
         // What the hub noted it wrote while the step ran is the step's, however its answer came back (made.ts).
-        const made = e.kind === 'tool.ended' ? await takeMade(tx, at.id) : [];
+        const made = e.kind === 'tool.ended' ? [...(await takeMade(tx, at.id)), ...(await noteSaved(ctx, tx, at, e, (call) => bodies.flatMap((b) => (b.kind === 'tool.started' && b.call === call ? [b.name] : []))[0]))] : [];
         bodies.push(bodyOf(at.id, e, made));
         // A host that cannot relay a question leaves it in its own window: its card is drawn from the call, and closes when the call ends (hosted-asks.ts).
         const asks = askOfCall(e);

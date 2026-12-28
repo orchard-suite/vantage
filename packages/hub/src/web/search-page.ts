@@ -5,6 +5,9 @@
  * to one space when asked. Documents and records match by name and by
  * their text, with the passage that matched under the title.
  */
+import type { DocumentForm } from '../documents/form.ts';
+import { partsLabel } from '../documents/form-words.ts';
+import { FORM_WORD } from './library-model.ts';
 import { bundleHref, libraryBundles } from './bundle-page.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -42,9 +45,50 @@ export async function searchRows(ctx: AppContext, p: Principal, q: string): Prom
   for (const b of await libraryBundles(ctx, p)) if (`${b.name} ${b.line}`.toLowerCase().includes(want)) add('bundles', { title: b.name, href: bundleHref(b.slug), where: 'Library', mark: { icon: 'layers' } }, b.line);
   for (const h of found.people) add('people', h);
   for (const h of found.spaces) add('spaces', h);
+  await drawn(ctx, rows);
   const inUse = new Set(rows.map((r) => r.space).filter((s): s is string => s !== undefined));
   const spaces = [...inUse].map((slug) => ({ slug, name: names.get(slug) ?? slug })).sort((a, b) => a.name.localeCompare(b.name));
   return { rows, spaces };
+}
+
+/** What a document or a record found is, in a few words, with its day and its picture: read for the rows found alone, which the reader may open. */
+async function drawn(ctx: AppContext, rows: SearchRow[]): Promise<void> {
+  const at = (r: SearchRow): string => `${r.space}/${decodeURIComponent(r.href.split('/').at(-1)!)}`;
+  const docs = rows.flatMap((r, i) => (r.kind === 'docs' ? [{ i, at: at(r) }] : []));
+  const records = rows.flatMap((r, i) => (r.kind === 'records' ? [{ i, at: at(r) }] : []));
+  const [d, x] = await Promise.all([
+    docs.length
+      ? ctx.dbRead.query<{ at: string; form: DocumentForm | null; parts: number | null; updated_at: Date; drawn: boolean }>(
+          `select w.slug || '/' || d.slug as at, d.form, d.parts, d.updated_at,
+                  exists (select 1 from versions v join artifacts a on a.version_hash = v.hash and a.kind in ('view', 'svg') and a.view_id <> '' where v.id = d.head_version_id) as drawn
+             from documents d join workspaces w on w.id = d.workspace_id where w.slug || '/' || d.slug = any($1::text[])`,
+          [docs.map((r) => r.at)],
+        )
+      : [],
+    records.length
+      ? ctx.dbRead.query<{ at: string; status: string; day: string | null; updated_at: Date | null }>(
+          `select t.at, d.status, d.decided_on as day, d.updated_at from unnest($1::text[]) t(at)
+             join workspaces w on w.slug = split_part(t.at, '/', 1) join decision_registries r on r.workspace_id = w.id
+             join decisions d on d.registry_id = r.id and r.prefix || '-' || lpad(d.number::text, 4, '0') = split_part(t.at, '/', 2)`,
+          [records.map((r) => r.at)],
+        )
+      : [],
+  ]);
+  const doc = new Map(d.map((r) => [r.at, r]));
+  const record = new Map(x.map((r) => [r.at, r]));
+  for (const { i, at: a } of docs) {
+    const r = doc.get(a);
+    if (!r) continue;
+    const form = r.form ?? 'diagram';
+    // What holds one page is a page; a form counted by nothing says its name alone.
+    const line = form === 'pages' ? ((r.parts ?? 1) < 2 ? 'Page' : partsLabel(form, r.parts)) : form === 'deck' || form === 'diagram' ? [FORM_WORD[form], partsLabel(form, r.parts)].filter(Boolean).join(', ') : partsLabel(form, r.parts);
+    rows[i] = { ...rows[i]!, line, on: new Date(r.updated_at).toISOString(), ...(r.drawn && form !== 'roadmap' ? { picture: `${rows[i]!.href}/thumb.svg` } : {}) };
+  }
+  for (const { i, at: a } of records) {
+    const r = record.get(a);
+    const on = r?.day && /^\d{4}-\d{2}-\d{2}/.test(r.day) ? r.day.slice(0, 10) : r?.updated_at ? new Date(r.updated_at).toISOString() : undefined;
+    if (r) rows[i] = { ...rows[i]!, line: `Decision, ${r.status}`, ...(on ? { on } : {}) };
+  }
 }
 
 /** A document's matched passage as words: the YAML keys and marks around them taken out. */

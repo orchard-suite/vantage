@@ -3,8 +3,9 @@
  * saves and renders as plain messages and presence beats as `presence`
  * events, and the beat a viewer posts to say where it is. Beside them, a
  * person's own stream (VAN-3080): it says `items` when an item they own,
- * hold, claim, or watch moves, or a run of theirs starts or ends, and `pulse`
- * with the minutes their agents just worked in (VANW-1378). Both resolve the
+ * hold, claim, or watch moves, or a run of theirs starts or ends, `files`
+ * when something of their own files moves (VAN-5028), and `pulse` with the
+ * minutes their agents just worked in (VANW-1378). Both resolve the
  * document the way the bundle does, so a guest link works on them too.
  */
 import { Hono, type Context } from 'hono';
@@ -193,7 +194,7 @@ async function kindsToWatch(ctx: AppContext, c: Context<HubEnv>, list: string | 
   return [...out];
 }
 
-/** What a person's stream says for one notice on their channel: the pulse's minutes as they are, anything else only that something of theirs moved. */
+/** What a person's stream says for one notice on their channel: that their files moved, the pulse's minutes as they are, and anything else only that something of theirs moved. */
 export function personEvent(payload: string): string {
   let said: unknown;
   try {
@@ -201,6 +202,7 @@ export function personEvent(payload: string): string {
   } catch {
     said = undefined;
   }
+  if (said && typeof said === 'object' && 'files' in said) return 'event: files\ndata: {}\n\n';
   const pulse = said && typeof said === 'object' && 'pulse' in said ? (said as { pulse: unknown }).pulse : undefined;
   return pulse ? `event: pulse\ndata: ${JSON.stringify(pulse)}\n\n` : 'event: items\ndata: {}\n\n';
 }

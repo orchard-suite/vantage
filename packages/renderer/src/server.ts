@@ -9,7 +9,8 @@
  * first browser free for it, which runs above the others, so the draws in
  * the background slow it as little as they can. Callers that ask
  * for the same slide at once share one draw, and a draw whose callers all
- * left is never started, or is stopped.
+ * left is never started, or is stopped. POST /print takes a page the same
+ * way and answers it as a PDF.
  */
 import { SlideBrowser } from './browser.ts';
 import { findChrome, type HtmlSlide } from './chrome.ts';
@@ -84,13 +85,13 @@ export function pool<B>(browsers: readonly B[]): <T>(ticket: Ticket, fn: (browse
 }
 
 /** The slide a request asks for, or why it cannot be drawn. */
-export function slideOf(body: unknown): HtmlSlide | string {
+export function slideOf(body: unknown, print = false): HtmlSlide | string {
   const b = body && typeof body === 'object' ? (body as RenderBody) : undefined;
   if (!b || typeof b.html !== 'string' || !b.html) return 'html is required';
   const size = (v: unknown, d: number, max: number): number => (typeof v === 'number' && v > 0 && v <= max ? Math.round(v) : d);
   const files: Record<string, Uint8Array> = {};
   for (const [path, b64] of Object.entries(b.files ?? {})) if (typeof b64 === 'string') files[path] = new Uint8Array(Buffer.from(b64, 'base64'));
-  return { html: b.html, path: typeof b.path === 'string' && b.path ? b.path : 'slide.html', files, width: size(b.width, 1920, 4096), height: size(b.height, 1080, 4096), scale: size(b.scale, 2, 3) };
+  return { html: b.html, path: typeof b.path === 'string' && b.path ? b.path : 'slide.html', files, width: size(b.width, 1920, 4096), height: size(b.height, 1080, 4096), scale: size(b.scale, 2, 3), ...(print ? { print } : {}) };
 }
 
 /** One draw and the callers waiting on it. */
@@ -165,7 +166,8 @@ export function serve(opts: { port: number; chrome: string; browsers: number }):
     async fetch(req) {
       const url = new URL(req.url);
       if (url.pathname === '/healthz') return Response.json({ ok: true });
-      if (url.pathname !== '/render' || req.method !== 'POST') return new Response('not found', { status: 404 });
+      const print = url.pathname === '/print';
+      if ((!print && url.pathname !== '/render') || req.method !== 'POST') return new Response('not found', { status: 404 });
       const body = await req.text();
       let parsed: unknown;
       try {
@@ -173,15 +175,15 @@ export function serve(opts: { port: number; chrome: string; browsers: number }):
       } catch {
         parsed = undefined;
       }
-      const slide = slideOf(parsed);
+      const slide = slideOf(parsed, print);
       if (typeof slide === 'string') return Response.json({ error: slide }, { status: 400 });
       const started = Date.now();
       try {
         const first = url.searchParams.get('first') === '1';
-        const { png, shared } = await draw(new Bun.CryptoHasher('sha256').update(body).digest('hex'), slide, req.signal, first);
+        const { png, shared } = await draw(new Bun.CryptoHasher('sha256').update(`${url.pathname}\n${body}`).digest('hex'), slide, req.signal, first);
         // One line a draw: a caller that shared another's draw says so on a line of its own.
-        say('info', shared ? 'slide.shared' : 'slide.drawn', { ms: Date.now() - started, bytes: png.byteLength, first, scale: slide.scale });
-        return new Response(png, { headers: { 'content-type': 'image/png' } });
+        say('info', print ? 'page.printed' : shared ? 'slide.shared' : 'slide.drawn', { ms: Date.now() - started, bytes: png.byteLength, first, scale: slide.scale });
+        return new Response(png, { headers: { 'content-type': print ? 'application/pdf' : 'image/png' } });
       } catch (e) {
         const gone = req.signal.aborted;
         say(gone ? 'info' : 'warn', gone ? 'slide.dropped' : 'slide.failed', { ms: Date.now() - started, error: (e as Error).message });

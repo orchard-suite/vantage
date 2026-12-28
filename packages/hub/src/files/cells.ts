@@ -4,6 +4,7 @@
  * so it lands while the workbook is open too. A change to the sheets
  * themselves is no cell change, and saves the file instead.
  */
+import { itemPath } from './address.ts';
 
 /** One cell to set: its sheet, its reference, and what it holds now, or nothing when its line went. */
 export interface CellChange {
@@ -33,6 +34,19 @@ function sheetsOf(text: string): Map<string, Map<string, string>> | undefined {
   return out;
 }
 
+/** How many cells or lines a change moves, for the few words that say it: a line taken out and one put in its place are one. */
+export function changedLines(before: string, after: string): number {
+  const count = (t: string): Map<string, number> => {
+    const m = new Map<string, number>();
+    for (const l of t.split('\n')) if (l.trim()) m.set(l, (m.get(l) ?? 0) + 1);
+    return m;
+  };
+  const was = count(before);
+  const now = count(after);
+  const over = (a: Map<string, number>, b: Map<string, number>): number => [...a].reduce((n, [l, k]) => n + Math.max(0, k - (b.get(l) ?? 0)), 0);
+  return Math.max(over(was, now), over(now, was));
+}
+
 /** The cells `after` sets over `before`; none when the sheets differ or a line is no cell. */
 export function cellChanges(before: string, after: string): CellChange[] | undefined {
   const was = sheetsOf(before);
@@ -60,4 +74,4 @@ export function cellBody(c: CellChange): { readonly formulas: string[][] } | { r
 }
 
 /** Where the workbook sets one cell. */
-export const cellPath = (id: string, c: CellChange): string => `/v1.0/me/drive/items/${id}/workbook/worksheets/${encodeURIComponent(c.sheet)}/range(address='${c.ref}')`;
+export const cellPath = (id: string, c: CellChange): string => `${itemPath(id)}/workbook/worksheets/${encodeURIComponent(c.sheet)}/range(address='${c.ref}')`;

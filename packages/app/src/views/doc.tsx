@@ -5,7 +5,8 @@
  * listener it started; while its YAML editor holds a change not yet saved,
  * the app asks before it leaves.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { ViewerBundle } from '../../../viewer/src/main.ts';
 import { loadBundle } from '../lib/bundles.ts';
@@ -13,6 +14,7 @@ import { useFrame } from '../lib/frame.ts';
 import { addLeaveGuard } from '../lib/router.ts';
 import type { ViewerMount } from '../../../viewer/src/main.ts';
 import { useDiagramCite } from '../frame/comments/diagram-cite.tsx';
+import { CopiesLine, useCopies } from './deck-copy.tsx';
 
 const UNSAVED = 'The YAML has changes that are not saved. Leave anyway?';
 
@@ -22,6 +24,11 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
   // The reader's comments on boxes and slides (VAN-5068): the viewer offers what is selected, and draws the marks.
   const cite = useDiagramCite(m.file);
   const mounted = useRef<ViewerMount | undefined>(undefined);
+  // The files the reader made from the document, said under its title; the viewer places the element, this page fills it.
+  const [under] = useState(() => document.createElement('div'));
+  const { copies, read } = useCopies(m.file);
+  const moved = useRef(read);
+  moved.current = read;
   const marks = useRef(cite.marks);
   marks.current = cite.marks;
   useEffect(() => mounted.current?.marks(cite.marks), [cite.marks]);
@@ -33,7 +40,7 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
     loadBundle<ViewerBundle>('viewer', 'vantageViewer', version)
       .then((b) => {
         if (gone || !el) return;
-        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host });
+        const on = b.mount(el, { file: m.file, ...(m.theme ? { theme: m.theme } : {}), cite: cite.host, under: { el: under, moved: () => moved.current() } });
         mounted.current = on;
         on.marks(marks.current);
         stop = on.stop;
@@ -48,11 +55,12 @@ export function DocView({ view: m }: { readonly view: ViewOf<'doc'> }) {
       stop?.();
       mounted.current = undefined;
     };
-  }, [m.file, m.theme, version, cite.host]);
+  }, [m.file, m.theme, version, cite.host, under]);
   return (
     <>
       <div id="vantage" className="vt-doc" data-frame="" data-app="" ref={at} />
       {cite.overlay}
+      {createPortal(<CopiesLine key={m.file} copies={copies} read={read} />, under)}
     </>
   );
 }

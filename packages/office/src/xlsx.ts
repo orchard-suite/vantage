@@ -89,34 +89,74 @@ function cellValue(el: string, strings: readonly string[]): { value: string; for
   return shown === undefined ? undefined : { value: shown, formula: false };
 }
 
-function sheetsOf(parts: Parts): Sheet[] {
-  const book = partText(parts, BOOK)!;
+/** The parts that name a workbook's sheets, which every read of one takes first. */
+export const EXCEL_LIST: ReadonlySet<string> = new Set([BOOK, 'xl/_rels/workbook.xml.rels']);
+
+/** Each sheet that holds cells, in order, and the part it is written in; a chart sheet or a dialog sheet holds none. */
+export function sheetPaths(parts: Parts): { readonly name: string; readonly path: string }[] {
+  const book = partText(parts, BOOK) ?? '';
   const rels = partText(parts, 'xl/_rels/workbook.xml.rels') ?? '';
   const target = new Map([...rels.matchAll(/<Relationship\s[^>]*>/g)].map((m) => [attr(m[0], 'Id') ?? '', attr(m[0], 'Target') ?? '']));
-  const strings = sharedStrings(parts);
   return [...book.matchAll(/<sheet\s[^>]*>/g)].flatMap((m) => {
     const t = target.get(attr(m[0], 'r:id') ?? '') ?? '';
     const path = t.startsWith('/') ? t.slice(1) : `xl/${t}`;
+    return path.includes('worksheets/') ? [{ name: attr(m[0], 'name') ?? '', path }] : [];
+  });
+}
+
+/** A block of one sheet, `Sales!A1:H500`, as its name and its corners. */
+interface Block {
+  readonly sheet: string;
+  readonly from: { readonly row: number; readonly col: number };
+  readonly to: { readonly row: number; readonly col: number };
+}
+
+/** A sheet's name, or a block of one, as its address names it; none for anything else. */
+export function blockOf(named: string): Block | undefined {
+  const m = /^(.+)!([A-Z]{1,3}[1-9]\d{0,6}):([A-Z]{1,3}[1-9]\d{0,6})$/.exec(named);
+  return m ? { sheet: m[1]!, from: place(m[2]!), to: place(m[3]!) } : undefined;
+}
+
+/** Where the rows of a block lie in a sheet's cells, found without reading the cells around them. */
+function rowsOf(xml: string, data: Span, block: Block): Span {
+  const at = (n: number, from: number): number => {
+    const row = /<row\s[^>]*?\br="(\d+)"/g;
+    row.lastIndex = from;
+    for (let m = row.exec(xml); m && m.index < data.end; m = row.exec(xml)) if (Number(m[1]) >= n) return m.index;
+    return data.end;
+  };
+  const start = at(block.from.row, data.start + 1);
+  return { start, end: at(block.to.row + 1, start) };
+}
+
+function sheetsOf(parts: Parts, block?: Block): Sheet[] {
+  const strings = sharedStrings(parts);
+  return sheetPaths(parts).flatMap(({ name, path }) => {
     const xml = partText(parts, path);
-    // A chart sheet or a dialog sheet holds no cells.
-    if (!xml || !path.includes('worksheets/')) return [];
+    if (!xml || (block && name !== block.sheet)) return [];
+    // The cells lie between the one pair of tags, so their ends are found, never read for.
     const data = spans(xml, 'sheetData')[0];
     const cells = new Map<string, Cell>();
-    for (const c of data ? spans(xml, 'c', data.start + 1, data.end) : []) {
+    const rows = data && block ? rowsOf(xml, data, block) : data ? { start: data.start + 1, end: data.end } : undefined;
+    for (const c of rows ? spans(xml, 'c', rows.start, rows.end) : []) {
       const el = xml.slice(c.start, c.end);
       const ref = attr(el.slice(0, el.indexOf('>') + 1), 'r');
       const v = ref ? cellValue(el, strings) : undefined;
-      if (ref && v) cells.set(ref, { ref, span: c, ...v, ...place(ref) });
+      if (!ref || !v) continue;
+      const at = place(ref);
+      if (block && (at.col < block.from.col || at.col > block.to.col)) continue;
+      cells.set(ref, { ref, span: c, ...v, ...at });
     }
-    return [{ name: attr(m[0], 'name') ?? '', path, xml, cells, data }];
+    return [{ name, path, xml, cells, data }];
   });
 }
 
 const colName = (col: number): string => (col > 26 ? colName(Math.floor((col - 1) / 26)) : '') + String.fromCharCode(65 + ((col - 1) % 26));
 
-/** An Excel file's text and its outline. */
-export function excelText(bytes: Uint8Array): ExcelText {
-  const sheets = sheetsOf(partsOf(bytes, 'Excel', BOOK));
+/** An Excel file's text and its outline; with `named`, of a block of one sheet alone, under the name it was asked by. */
+export function excelText(bytes: Uint8Array, named?: string): ExcelText {
+  const block = named === undefined ? undefined : blockOf(named);
+  const sheets = sheetsOf(partsOf(bytes, 'Excel', BOOK), block).map((s) => (block ? { ...s, name: named! } : s));
   const text = sheets.map((s) => [`## ${s.name}`, ...[...s.cells.values()].map((c) => `${c.ref}: ${c.value}`)].join('\n')).join('\n\n');
   return {
     text,

@@ -21,6 +21,8 @@ import { useActs } from '../lib/acts.tsx';
 import { navigate } from '../lib/router.ts';
 import { useKeepHere } from '../lib/thing-drag.ts';
 import { DocRow, DocTile } from './doc-card.tsx';
+import { LibraryTabs } from './library-tabs.tsx';
+import { libraryTabs } from '../../../hub/src/web/files-model.ts';
 import { FilterBarView, ViewsStrip } from './work-bars.tsx';
 
 type Model = ViewOf<'library'>;
@@ -315,7 +317,10 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
   const sub = here ? [`${plural(inHere, 'document')} in ${here.name}`, <a key="all" className="link" href="/library">Every space</a>] : [];
   return (
     <div className="libpage">
-      <PageHeader tile={{ form: here ? 'docs' : 'library' }} title={here ? 'Docs' : 'Library'} sub={sub} {...(here ? {} : { help: 'What the organization knows and decided, newest first.' })} actions={actions} />
+      <div className={m.files && !here ? 'lib-head' : undefined}>
+        <PageHeader tile={{ form: here ? 'docs' : 'library' }} title={here ? 'Docs' : 'Library'} sub={sub} {...(here ? {} : { help: 'What the organization knows and decided, newest first.' })} actions={actions} />
+        {m.files && !here ? <LibraryTabs tabs={libraryTabs('shared')} /> : null}
+      </div>
       <ControlLine>
         <ViewsStrip v={m.views} />
         <FilterBarView f={m.bar} after={<LookSeg m={m} />} />

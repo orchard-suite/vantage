@@ -25,7 +25,8 @@ off it does not run.
 1. Read the waiting turns: `GET /api/v1/journal/turns`. Each has its
    `id`, `source`, `conversation`, `machine`, `startedAt`, `endedAt`,
    `day` (the date it ended in the person's time zone), and `words`
-   (`Person: ...` then `Agent: ...`). The answer's `more` counts the
+   (`Person: ...` then `Agent: ...`, then the files a chat's turn made or
+   changed, each as a link). The answer's `more` counts the
    turns past this read. A turn whose run read or wrote a restricted
    area is not in it: `marked` counts those by `area`, each with the
    call that reads them. Leave them for step 6.
@@ -33,7 +34,9 @@ off it does not run.
    `GET /api/v1/text/read` with `address=~/journal/<day>` answers its
    `text` and `version`. A day with no page reads as empty.
 3. Write what the turns did, found out, or decided into that day, as
-   the journal reads it (guide#journal): recompose the subject (a `##`
+   the journal reads it (guide#journal). Name each file a turn made or
+   changed by its link, with what it is for, so the person finds it from
+   the day. Recompose the subject (a `##`
    heading) the work belongs to, or add one, and leave every other
    subject as it stands. A day reads as one account written at its end,
    so recompose a subject rather than add a line per turn. Turns from one

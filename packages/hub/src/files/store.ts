@@ -1,9 +1,8 @@
 /**
  * What a person does with a file in their own store beside the chat
- * (VAN-5028 points 7 to 12): find one by name, see its card and the
- * versions its store keeps, see the file itself, make a new one, and put
- * a version from before back. Each reaches the store as the person,
- * through `withStore`.
+ * (VAN-5028 points 7 to 12): see its card and the versions its store
+ * keeps, see the file itself, make a new one, and put a version from
+ * before back. Each reaches the store as the person, through `withStore`.
  *
  * A preview link is a key to the file (point 10): it goes to the person's
  * browser in the answer to the one call that asks for it, fresh each
@@ -12,92 +11,35 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest, conflict } from '../http.ts';
-import { fileAddress, fileLink, refused, requireFileId, withStore, type Call } from './files.ts';
-import { noteMade } from '../sprout/made.ts';
 import { answerOf } from '../live/gate.ts';
+import { noteVisit } from '../web/recent.ts';
+import { OWN_DRIVE, fileAddress, isLinkId, itemPath, requireFileId } from './address.ts';
+import { noteChange, tellFiles, type Changed } from './changes.ts';
+import { fileOf, keepFiles, type DriveItem } from './facts.ts';
+import { OFFICE_TYPES, officeKind, type FileRow, type FileVersion, type OfficeKind } from './file-model.ts';
+import { fileFacts } from './files.ts';
+import { foldersNamed } from './listed.ts';
+import { servedBy } from './preview.ts';
+import { PAGE_LIMIT_MS, asked, refused, withStore, type Coming, type Store } from './session.ts';
 
-const DRIVE = '/v1.0/me/drive';
-const OFFICE = 'application/vnd.openxmlformats-officedocument';
-/** The office files Sprout works on, by their name's end. */
-export const OFFICE_TYPES = {
-  word: { ext: 'docx', type: `${OFFICE}.wordprocessingml.document` },
-  excel: { ext: 'xlsx', type: `${OFFICE}.spreadsheetml.sheet` },
-  powerpoint: { ext: 'pptx', type: `${OFFICE}.presentationml.presentation` },
-} as const;
-export type OfficeKind = keyof typeof OFFICE_TYPES;
-
-export const officeKind = (name: string): OfficeKind | undefined => (Object.keys(OFFICE_TYPES) as OfficeKind[]).find((k) => name.toLowerCase().endsWith(`.${OFFICE_TYPES[k].ext}`));
-
-/** A file as the person sees it in a list or on its card. */
-export interface FileRow {
-  readonly id: string;
-  readonly address: string;
-  readonly name: string;
-  readonly kind?: OfficeKind;
-  /** The version stamp it holds now. */
-  readonly version: string;
-  readonly modified?: string;
-  readonly size?: number;
-  /** Where the file opens in its own app. */
-  readonly open?: string;
-  /** A link anyone in the person's organization opens it with, on a deck made to share (VAN-3187 point 2). */
-  readonly share?: string;
-  /** Why a file made to share has no such link: the fix, in words its reader acts on. */
-  readonly unshared?: string;
+/** Forgets a file the store says is not there for this person: a list never names what they may not open. */
+async function forgetGone(ctx: AppContext, p: Principal, id: string, err: unknown): Promise<never> {
+  if (!p.viewAs && err instanceof HttpError && err.status === 404) {
+    await ctx.db.query('delete from person_files where user_id = $1 and file_id = $2', [p.userId, id]);
+    await tellFiles(ctx.db, p.userId);
+  }
+  throw err;
 }
 
-/** One version the store keeps, newest first. */
-export interface FileVersion {
-  readonly id: string;
-  readonly modified?: string;
-}
-
-interface DriveItem {
-  readonly id?: string;
-  readonly name?: string;
-  readonly eTag?: string;
-  readonly webUrl?: string;
-  readonly size?: number;
-  readonly lastModifiedDateTime?: string;
-  readonly folder?: unknown;
-}
-
-const SELECT = 'id,name,eTag,webUrl,size,lastModifiedDateTime,folder';
-
-function rowOf(d: DriveItem): FileRow | undefined {
-  if (!d.id || !d.name || d.folder) return undefined;
-  const kind = officeKind(d.name);
-  return { id: d.id, address: fileAddress(d.id), name: d.name, ...(kind ? { kind } : {}), version: d.eTag ?? '', ...(d.lastModifiedDateTime ? { modified: d.lastModifiedDateTime } : {}), ...(d.size !== undefined ? { size: d.size } : {}), ...(d.webUrl ? { open: d.webUrl } : {}) };
-}
-
-async function json<T>(call: Call, inputs: Record<string, unknown>, tool: Parameters<Call>[0] = 'read'): Promise<T> {
-  const said = await call(tool, inputs);
-  if (said.state !== 'succeeded') throw refused(said);
-  const body = answerOf(said.text).body.trim();
-  return (body ? JSON.parse(body) : {}) as T;
-}
-
-/** Files whose name or words hold `q`, as the store's own search finds them, office files first. */
-export async function findFiles(ctx: AppContext, p: Principal, q: string): Promise<FileRow[]> {
-  const words = q.trim();
-  if (!words) throw badRequest('say what to look for: a word of the file name or its text');
-  if (words.length > 200) throw badRequest('look for 200 characters or fewer');
-  const found = await withStore(ctx, p, (call) => json<{ value?: DriveItem[] }>(call, { path: `${DRIVE}/root/search(q='${words.replace(/'/g, "''")}')`, query: { $select: SELECT, $top: '25' } }));
-  const rows = (found.value ?? []).flatMap((d) => rowOf(d) ?? []);
-  return [...rows.filter((r) => r.kind), ...rows.filter((r) => !r.kind)];
-}
-
-async function cardAt(call: Call, id: string): Promise<{ readonly file: FileRow; readonly versions: readonly FileVersion[] }> {
-  const item = rowOf(await json<DriveItem>(call, { path: `${DRIVE}/items/${id}`, query: { $select: SELECT } }));
-  if (!item) throw badRequest(`${fileAddress(id)} is a folder, not a file`);
-  const v = await json<{ value?: { id?: string; lastModifiedDateTime?: string }[] }>(call, { path: `${DRIVE}/items/${id}/versions`, query: { $top: '10' } });
-  return { file: item, versions: (v.value ?? []).flatMap((x) => (x.id ? [{ id: x.id, ...(x.lastModifiedDateTime ? { modified: x.lastModifiedDateTime } : {}) }] : [])) };
+async function cardAt(ctx: AppContext, p: Principal, store: Store, id: string): Promise<{ readonly file: FileRow; readonly versions: readonly FileVersion[] }> {
+  const [file, v] = await Promise.all([fileFacts(ctx, p, store, id), asked<{ value?: { id?: string; lastModifiedDateTime?: string }[] }>(store, { path: `${itemPath(id)}/versions`, query: { $top: '10' } })]);
+  return { file, versions: (v.value ?? []).flatMap((x) => (x.id ? [{ id: x.id, ...(x.lastModifiedDateTime ? { modified: x.lastModifiedDateTime } : {}) }] : [])) };
 }
 
 /** A file's card: its name, the version it holds, and the versions its store keeps. */
 export async function fileCard(ctx: AppContext, p: Principal, id: string): Promise<{ readonly file: FileRow; readonly versions: readonly FileVersion[] }> {
   requireFileId(id);
-  return withStore(ctx, p, (call) => cardAt(call, id));
+  return withStore(ctx, p, (store) => cardAt(ctx, p, store, id), { limitMs: PAGE_LIMIT_MS });
 }
 
 /** How the browser shows a file: the store's preview when it gives one, a PDF copy the hub serves, and where it opens in its app. */
@@ -109,101 +51,131 @@ export interface FileView {
   readonly pdf: string;
 }
 
-/** Whether a link is served by one of `origins`, read as a content security policy reads them: `*.` is every host under it. */
-export function servedBy(origins: readonly string[], link: string): boolean {
-  const u = URL.parse(link);
-  return u !== null && origins.some((o) => (o.startsWith('https://*.') ? u.protocol === 'https:' && u.host.endsWith(o.slice('https://*'.length).toLowerCase()) : u.origin === o.toLowerCase()));
-}
-
-export async function fileView(ctx: AppContext, p: Principal, id: string): Promise<FileView> {
+/** What the browser shows of a file, its facts and its preview asked for side by side; opening it puts it on the person's lists. */
+export async function fileView(ctx: AppContext, p: Principal, id: string, signal?: AbortSignal): Promise<FileView> {
   requireFileId(id);
-  return withStore(ctx, p, async (call) => {
-    const item = rowOf(await json<DriveItem>(call, { path: `${DRIVE}/items/${id}`, query: { $select: SELECT } }));
-    if (!item) throw badRequest(`${fileAddress(id)} is a folder, not a file`);
-    const said = await call('preview', { method: 'POST', path: `${DRIVE}/items/${id}/preview`, body: {} });
-    const url = said.state === 'succeeded' ? (JSON.parse(answerOf(said.text).body || '{}') as { getUrl?: string }).getUrl : undefined;
-    // A preview is shown only from the store itself, which is all the page's policy lets it frame.
-    const preview = url && servedBy(ctx.config.SPROUT_FILES_PREVIEWS, url) ? url : undefined;
-    if (url && !preview) ctx.log.warn('files.preview.elsewhere', { host: new URL(url).host });
-    return { file: item, ...(preview ? { preview } : {}), pdf: `/api/v1/files/${encodeURIComponent(id)}/pdf` };
-  });
+  return withStore(
+    ctx,
+    p,
+    async (store) => {
+      const previewOf = async (at: string): Promise<string | undefined> => {
+        const said = await store.call('preview', { method: 'POST', path: `${itemPath(at)}/preview`, body: {} });
+        return said.state === 'succeeded' ? (JSON.parse(answerOf(said.text).body || '{}') as { getUrl?: string }).getUrl : undefined;
+      };
+      const facts = fileFacts(ctx, p, store, id).catch((err: unknown) => forgetGone(ctx, p, id, err));
+      // A file named by its link is found first; any other is asked for both at once.
+      const [file, url] = await Promise.all([facts, isLinkId(id) ? facts.then((f) => previewOf(f.id)) : previewOf(id)]);
+      // A preview is shown only from the store itself, which is all the page's policy lets it frame.
+      const preview = url && servedBy(ctx.config.SPROUT_FILES_PREVIEWS, url) ? url : undefined;
+      if (url && !preview) ctx.log.warn('files.preview.elsewhere', { host: new URL(url).host });
+      if (!p.viewAs) {
+        await keepFiles(ctx.db, p, [file], true);
+        await noteVisit(ctx, p.orgId, p.userId, 'file', file.id);
+      }
+      return { file, ...(preview ? { preview } : {}), pdf: `/api/v1/files/${encodeURIComponent(file.id)}/pdf` };
+    },
+    { limitMs: PAGE_LIMIT_MS, ...(signal ? { signal } : {}) },
+  );
 }
 
-/** A PDF copy of a file, as its store converts it. */
-export async function filePdf(ctx: AppContext, p: Principal, id: string): Promise<Uint8Array> {
+/** A PDF copy of a file, as its store converts it; a file that is a PDF, as it is. */
+export async function filePdf(ctx: AppContext, p: Principal, id: string, signal?: AbortSignal): Promise<Coming> {
   requireFileId(id);
-  return withStore(ctx, p, async (call) => {
-    const got = await call('read', { path: `${DRIVE}/items/${id}/content`, query: { format: 'pdf' }, save: true });
-    const data = (got as typeof got & { file?: { data?: string } }).file?.data;
-    if (got.state !== 'succeeded' || !data) throw refused(got);
-    return Uint8Array.from(Buffer.from(data, 'base64'));
-  });
+  return withStore(ctx, p, (store) => store.take(`${itemPath(id)}/content`, { query: { format: 'pdf' } }), signal ? { signal } : {});
 }
 
-/** A name a new file can take in the store: no path, no marks the store refuses, and its kind's end. */
-export function newName(name: string): { readonly name: string; readonly kind: OfficeKind } {
-  const n = name.trim();
-  const kind = officeKind(n);
-  if (!kind) throw badRequest(`${n || 'that'} names no office file: end it with .docx, .xlsx, or .pptx`);
-  if (n.length > 200 || /[\\/:*?"<>|#%]/.test(n) || n.startsWith('.')) throw badRequest(`${n} cannot be a file's name: leave out / \\ : * ? " < > | # %`);
-  return { name: n, kind };
+export const PDF = 'application/pdf';
+export type NewKind = OfficeKind | 'pdf';
+export interface NewName {
+  readonly name: string;
+  readonly kind: NewKind;
+  /** The folder of the person's store it goes in, by name; none for the top. */
+  readonly folder?: string;
+}
+
+/** A name a new file can take in the store, with its folder before it when one is named: no marks the store refuses, and its kind's end. */
+export function newName(name: string): NewName {
+  const [n = '', folder, ...deeper] = name.split('/').map((s) => s.trim()).reverse();
+  const kind = officeKind(n) ?? (/\.pdf$/i.test(n) ? 'pdf' : undefined);
+  if (!kind) throw badRequest(`${n || 'that'} names no office file: end it with .docx, .xlsx, .pptx, or .pdf`);
+  if (deeper.length) throw badRequest(`name one folder at most, such as Reviews/${n}`);
+  for (const part of folder === undefined ? [n] : [n, folder]) if (!part || part.length > 200 || /[\\:*?"<>|#%]/.test(part) || part.startsWith('.')) throw badRequest(`${part || 'that'} cannot be a file's name: leave out / \\ : * ? " < > | # %`);
+  return { name: n, kind, ...(folder !== undefined ? { folder } : {}) };
 }
 
 const NO_SHARE = "your file tools hold no share tool, so it has no link others can open yet: an admin adds share to the files template in Sprout's tools";
 
+export const typeOf = (kind: NewKind): string => (kind === 'pdf' ? PDF : OFFICE_TYPES[kind].type);
+
+/** How a new file is made: shared with the person's organization when it is made to share, and what it was made from. */
+export interface Making {
+  readonly share?: boolean;
+  readonly what?: string;
+  readonly from?: Changed['from'];
+}
+
 /**
- * Saves new bytes as a new file at the top of the person's store; a name
- * already there is refused, never written over. A file made to share (a
- * deck made into PowerPoint) comes back with a link anyone in the person's
- * organization opens, where the template can share; any other stays the
- * person's own.
+ * Saves new bytes as a new file in the person's store, at the top or in
+ * the folder its name says; a name already there is refused, never
+ * written over. A file made to share (a deck made into PowerPoint) comes
+ * back with a link anyone in the person's organization opens, where the
+ * template can share; any other stays the person's own.
  */
-export async function makeFile(ctx: AppContext, p: Principal, name: string, bytes: Uint8Array, share = false): Promise<FileRow> {
+export async function makeFile(ctx: AppContext, p: Principal, name: string, bytes: Uint8Array | ReadableStream<Uint8Array>, how: Making = {}): Promise<FileRow> {
   const n = newName(name);
-  return withStore(ctx, p, async (call, has) => {
-    const made = await makeAt(call, n.name, n.kind, bytes);
-    await noteMade(ctx.db, p, { verb: 'created', address: made.address, title: made.name, link: fileLink(ctx, made.id), ...(made.version ? { version: made.version } : {}) });
-    if (!share) return made;
-    if (!has('share')) return { ...made, unshared: NO_SHARE };
+  const folder = n.folder === undefined ? undefined : await folderNamed(ctx, p, n.folder);
+  return withStore(ctx, p, async (store) => {
+    const made = await makeAt(store, n.name, typeOf(n.kind), bytes, folder);
+    await noteChange(ctx, p, { file: made, verb: 'made', what: how.what ?? 'Made new', ...(how.from ? { from: how.from } : {}) });
+    if (!how.share) return made;
+    if (!store.has('share')) return { ...made, unshared: NO_SHARE };
     // The file is saved by now, so a share the store refuses leaves it made, and says so.
-    return shareAt(call, made.id).then(
+    return shareAt(store, made.id).then(
       (url) => ({ ...made, share: url }),
       (err: unknown) => ({ ...made, unshared: `it is saved, but the store did not share it (${err instanceof Error ? err.message : String(err)}); share it from its app` }),
     );
   });
 }
 
+/** One folder of the person's own store by its name, from their name list; a name none or two of them hold is refused. */
+async function folderNamed(ctx: AppContext, p: Principal, name: string): Promise<{ readonly id: string; readonly name: string }> {
+  const [one, two] = await foldersNamed(ctx.db, p.userId, name);
+  if (!one) throw badRequest(`no folder named ${name} is in your OneDrive, as the hub knows it: make the file at the top, files/new/<name>, or name another folder`);
+  if (two) throw badRequest(`more than one folder in your OneDrive is named ${name}: make the file at the top, files/new/<name>, and move it`);
+  return one;
+}
+
 /** A view link to a file for anyone in the person's organization, as the store makes one. */
-export async function shareAt(call: Call, id: string): Promise<string> {
-  const said = await json<{ link?: { webUrl?: string } }>(call, { method: 'POST', path: `${DRIVE}/items/${id}/createLink`, body: { type: 'view', scope: 'organization' } }, 'share');
+export async function shareAt(store: Pick<Store, 'call'>, id: string): Promise<string> {
+  const said = await asked<{ link?: { webUrl?: string } }>(store, { method: 'POST', path: `${itemPath(id)}/createLink`, body: { type: 'view', scope: 'organization' } }, 'share');
   const url = said.link?.webUrl;
   if (!url || !/^https:\/\//.test(url)) throw new HttpError(502, 'the store shared the file but named no link');
   return url;
 }
 
-export async function makeAt(call: Call, name: string, kind: OfficeKind, bytes: Uint8Array): Promise<FileRow> {
-  const said = await call('save', { method: 'PUT', path: `${DRIVE}/items/root:/${encodeURIComponent(name)}:/content`, file: { type: OFFICE_TYPES[kind].type, data: Buffer.from(bytes).toString('base64') } });
+async function makeAt(store: Store, name: string, type: string, bytes: Uint8Array | ReadableStream<Uint8Array>, folder?: { readonly id: string; readonly name: string }): Promise<FileRow> {
+  const said = await store.send(`${OWN_DRIVE}/items/${folder?.id ?? 'root'}:/${encodeURIComponent(name)}:/content`, type, bytes);
   if (said.state !== 'succeeded') {
     if (answerOf(said.text).status === 412) throw conflict(`a file named ${name} is already in your store: pick another name, or change that one`);
     throw refused(said);
   }
-  const made = rowOf(JSON.parse(answerOf(said.text).body || '{}') as DriveItem);
+  const made = fileOf(JSON.parse(answerOf(said.text).body || '{}') as DriveItem, undefined, undefined, true);
   if (!made) throw new HttpError(502, `the store saved ${name} but did not say where`);
-  return made;
+  return folder ? { ...made, folder: folder.name } : made;
 }
 
 /** Puts a version from before back as the newest, only while the file still holds the version the change saved. */
 export async function restoreFile(ctx: AppContext, p: Principal, id: string, version: string, expected: string): Promise<FileRow> {
   requireFileId(id);
   if (!/^[A-Za-z0-9._-]{1,40}$/.test(version)) throw badRequest('version names one of the versions the file card lists');
-  return withStore(ctx, p, async (call) => {
-    const now = await cardAt(call, id);
+  return withStore(ctx, p, async (store) => {
+    const now = await cardAt(ctx, p, store, id);
     if (now.file.version !== expected) throw conflict(`${now.file.name} changed since; its version before is still in its history, in its app`);
-    if (!now.versions.some((v) => v.id === version)) throw badRequest(`${now.file.name} keeps no version ${version}`);
-    const said = await call('restore', { method: 'POST', path: `${DRIVE}/items/${id}/versions/${version}/restoreVersion` });
+    if (!now.versions.some((v) => v.id === version)) throw badRequest(`${fileAddress(id)} keeps no version ${version}`);
+    const said = await store.call('restore', { method: 'POST', path: `${itemPath(id)}/versions/${version}/restoreVersion` });
     if (said.state !== 'succeeded') throw refused(said);
-    const file = (await cardAt(call, id)).file;
-    await noteMade(ctx.db, p, { verb: 'saved', address: file.address, link: fileLink(ctx, file.id), ...(file.version ? { version: file.version } : {}) });
+    const file = await fileFacts(ctx, p, store, id);
+    await noteChange(ctx, p, { file, verb: 'changed', what: 'A version from before put back', ...(now.versions[0] ? { before: now.versions[0].id } : {}) });
     return file;
   });
 }

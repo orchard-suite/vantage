@@ -147,6 +147,7 @@ a.v-brand:hover{background:var(--hover)}
 .v-lede.empty{display:none}
 .v-question{flex-basis:100%;margin:0;color:var(--ink2);font-size:13.5px;line-height:20px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .v-question.full{display:block}
+.v-under:empty,.v-present .v-under{display:none}
 .v-notes-btn{min-height:24px}
 .v-notes{position:absolute;left:0;top:calc(100% + 8px);width:min(600px,calc(100vw - 32px));max-height:55vh;overflow:auto;background:var(--raise);border-radius:var(--r-l);box-shadow:var(--shadow3);padding:14px 18px;display:none}
 .v-notes.show{display:block;animation:v-pop var(--d-2) var(--ease)}

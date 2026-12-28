@@ -22,7 +22,7 @@ async function reader() {
   const { Reader } = await import('./reader.ts');
   const area = document.createElement('div');
   document.body.append(area);
-  const r = new Reader({ area, root: area, views: () => [], picture: () => undefined, name: () => undefined, drawn: () => undefined, select: () => undefined, light: () => undefined, narrow: () => true, resized: () => undefined });
+  const r = new Reader({ area, titles: area, root: area, views: () => [], picture: () => undefined, name: () => undefined, drawn: () => undefined, select: () => undefined, light: () => undefined, narrow: () => true, resized: () => undefined });
   const scroll = area.querySelector<HTMLElement>('.v-read-scroll')!;
   return { r, scroll };
 }

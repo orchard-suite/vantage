@@ -6,6 +6,7 @@
  * graders read what the conversation kept: each tool call, each act held
  * for Send, and the answers.
  */
+import type { FakeStore } from '../../files/fake-store.ts';
 import type { AppContext } from '../../context.ts';
 import type { Caller, CaseHub } from '../../evals/case-hub.ts';
 import type { EventBody, PageRef } from '../contract.ts';
@@ -48,7 +49,7 @@ export type Grader =
   /** Every answer matches `pattern`, a regular expression with `flags`. */
   | { readonly name: string; readonly type: 'answers'; readonly pattern: string; readonly flags?: string }
   /** Reads the hub after the run: true passes, a string fails with that reason. */
-  | { readonly name: string; readonly type: 'check'; readonly check: (hub: CaseHub, ada: Caller) => Promise<true | string> };
+  | { readonly name: string; readonly type: 'check'; readonly check: (hub: CaseHub, ada: Caller, files: FakeStore | undefined) => Promise<true | string> };
 
 export interface SproutCase {
   readonly description: string;
@@ -62,6 +63,8 @@ export interface SproutCase {
   readonly templates?: readonly ListedTemplate[];
   /** The person Sprout works for: ada@example.com, a member unless `admin`. */
   readonly admin?: boolean;
+  /** Fills the file store its person signs in to, with the file tools switched on; a case with none has no file tools. */
+  readonly files?: (store: FakeStore) => void;
   /** What the hub holds before Sprout starts. */
   seed(hub: CaseHub, ada: Caller): Promise<void>;
   /** What the person writes, one message a turn. None: the seed opened the conversation through the hub, its first message waiting, and the run takes that one turn. */

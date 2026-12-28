@@ -87,6 +87,8 @@ const OpenedSchema = z
     skipped: z.array(z.object({ template: z.string(), why: z.string() }).loose()).nullish(),
     all_risks: z.boolean().default(false),
     hub_waits: z.array(z.string()).nullish(),
+    /** The largest file the gate carries as a stream, in bytes; a gate from before it could names none. */
+    max_file: z.number().int().positive().nullish(),
   })
   .loose();
 
@@ -105,6 +107,8 @@ export interface LiveOpen {
   readonly skipped: readonly { readonly template: string; readonly why: string }[];
   /** The hub's own tools that wait for the person's Send in this session (ORC-0068). */
   readonly hubWaits: readonly string[];
+  /** The largest file its gate carries as a stream, in bytes; none when the gate carries a file only inside a call. */
+  readonly maxFile?: number;
 }
 
 /** What a conversation got when it asked for its outside tools: a session, why there is none, or nothing to open. */
@@ -133,7 +137,7 @@ export async function openLive(ctx: AppContext, who: { readonly orgId: string; r
     if (!res.ok) throw new Error(`the runtime answered ${res.status}${res.status === 403 ? `: ${(await res.text().catch(() => '')).slice(0, 200)}` : ''}`);
     const said = OpenedSchema.parse(await res.json());
     await keepGrant(ctx.db, who.userId, said.grant ? 'held' : 'none');
-    const open: LiveOpen = { id, person, secret: said.secret, gate: runner.gate, grant: said.grant, tools: said.tools ?? [], hubTools: said.hub_tools ?? [], skipped: said.skipped ?? [], hubWaits: said.all_risks ? (said.hub_waits ?? []) : [] };
+    const open: LiveOpen = { id, person, secret: said.secret, gate: runner.gate, grant: said.grant, tools: said.tools ?? [], hubTools: said.hub_tools ?? [], skipped: said.skipped ?? [], hubWaits: said.all_risks ? (said.hub_waits ?? []) : [], ...(said.max_file ? { maxFile: said.max_file } : {}) };
     log.info('live.opened', { session: id, templates: grants.length, tools: open.tools.length, skipped: open.skipped.map((s) => `${s.template}: ${s.why}`), allRisks: said.all_risks, grant: said.grant });
     ctx.metrics.liveSessions.add(1, { outcome: 'opened' });
     return { open };

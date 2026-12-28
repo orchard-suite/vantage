@@ -290,7 +290,7 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
     case 'sprout':
       return { ...(await sproutThing(ctx, p, a.path)), kind: 'markdown' };
     case 'file':
-      return { ...(await fileThing(ctx, p, a.id)), kind: 'markdown' };
+      return { ...(await fileThing(ctx, p, a.id, a.part)), kind: 'markdown' };
     case 'day':
       return { ...(await yourDayThing(ctx, p, a.day)), kind: 'markdown' };
     default:

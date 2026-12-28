@@ -4,14 +4,18 @@
  * hub's own page for it, with the conversation still beside it. A document
  * Sprout changed takes Undo: its version before the change comes back as a
  * new version, and only while nobody changed it since; a file in the
- * person's own store takes the same Undo from the versions its store keeps
- * (VAN-5028 point 11). A document is dragged by its card to a space or a
+ * person's own store takes the Undo its page and the files tab show
+ * (VAN-5028 point 11), and one saved before the hub kept its changes takes
+ * it from the versions its store keeps. A document is dragged by its card to a space or a
  * folder to keep it there, and a file into the chat's box as a mention.
  * The chat's own card: T3 Code has no thing for it to open. Beside it, a
  * line links each thing the steps read, each opening the same way (VANW-151).
  */
 import { createContext, use, useEffect, useState } from 'react';
 import { send } from '../../lib/api.ts';
+import { useFileCard } from '../../lib/file-cards.ts';
+import { FileMark } from '../../kit/file-marks.tsx';
+import { undoLine, useUndo } from '../../views/file-parts.tsx';
 import { navigate } from '../../lib/router.ts';
 import { carryThing, documentAt, fileAt } from '../../lib/thing-drag.ts';
 import { COMPOSER_MENTION_DRAG_TYPE } from '../composer/mention-drag.ts';
@@ -37,7 +41,7 @@ interface DocHead {
   readonly headVersion: { readonly id: string; readonly parent: string | null } | null;
 }
 
-interface FileCard {
+interface StoreCard {
   readonly file: { readonly name: string; readonly version: string };
   /** Newest first: the first is the version it holds. */
   readonly versions: readonly { readonly id: string }[];
@@ -53,7 +57,7 @@ async function undoable(address: string): Promise<Undoable | null> {
   const file = fileAt(address);
   if (!file) return null;
   const api = `/api/v1/files/${encodeURIComponent(file)}`;
-  const c = await send<FileCard>('GET', api);
+  const c = await send<StoreCard>('GET', api);
   return { name: c.file.name, current: c.file.version, before: c.versions[1]?.id ?? null, restore: (version, expected) => send('POST', `${api}/restore`, { version, expected }) };
 }
 
@@ -66,8 +70,13 @@ export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
   const file = fileAt(thing.address);
   const [head, setHead] = useState<Undoable | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
+  // A file's card is the hub's own rows; only a save from before it kept changes is read from the store.
+  const card = useFileCard(file);
+  const noted = useUndo(card?.changes.find((c) => thing.version === undefined || c.stamp === thing.version));
+  const asks = file === null || (card !== undefined && !noted.change);
 
   useEffect(() => {
+    if (!asks) return;
     let live = true;
     undoable(thing.address).then(
       (u) => {
@@ -81,10 +90,12 @@ export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
     return () => {
       live = false;
     };
-  }, [thing.address, thing.version]);
+  }, [thing.address, thing.version, asks]);
 
-  const title = thing.title ?? head?.name ?? thing.address;
-  const changed = thing.verb === 'saved' && thing.version !== undefined && Boolean(head?.before);
+  const title = thing.title ?? card?.file?.name ?? head?.name ?? thing.address;
+  const changed = noted.change ? noted.change.verb === 'changed' : thing.verb === 'saved' && thing.version !== undefined && Boolean(head?.before);
+  const stood = noted.change && undoLine(noted.change);
+  const ready = noted.change ? noted.change.undo?.state === 'ready' : undo?.state === 'ready' || undo?.state === 'busy';
 
   const undoIt = (): void => {
     if (undo?.state !== 'ready' || !head || !thing.version) return;
@@ -111,7 +122,7 @@ export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
       }}
     >
       <span className="text-muted" aria-hidden="true">
-        {at ? <DiagramIcon /> : file ? <FileIcon /> : <RecordIcon />}
+        {at ? <DiagramIcon /> : file ? card?.file ? <FileMark name={card.file.name} size={24} /> : <FileIcon /> : <RecordIcon />}
       </span>
       <div className="min-w-0 flex-1">
         <a
@@ -127,12 +138,12 @@ export function MadeRow({ row }: { readonly row: TimelineRowOf<'made'> }) {
         </a>
         <p className="m-0 truncate text-muted text-xs">
           {changed ? 'Sprout changed' : 'Sprout made'} <span className="font-mono">{thing.address}</span>
-          {undo?.state === 'undone' ? '. Undone: its version before is back.' : undo?.state === 'moved' ? '. Changed again since.' : ''}
+          {stood ? `. ${stood.replace(/\.$/, '')}` : undo?.state === 'undone' ? '. Undone: its version before is back.' : undo?.state === 'moved' ? '. Changed again since.' : ''}
           {undo?.state === 'refused' ? `. ${undo.why}` : ''}
         </p>
       </div>
-      {undo?.state === 'ready' || undo?.state === 'busy' ? (
-        <Button size="sm" variant="ghost" disabled={undo.state === 'busy'} onClick={undoIt} aria-label={`Undo Sprout's change to ${title}`}>
+      {ready ? (
+        <Button size="sm" variant="ghost" disabled={undo?.state === 'busy'} onClick={noted.change ? noted.undo : undoIt} aria-label={`Undo Sprout's change to ${title}`}>
           <UndoIcon />
           Undo
         </Button>

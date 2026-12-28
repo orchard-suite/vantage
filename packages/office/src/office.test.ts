@@ -4,6 +4,7 @@ import { excelFixture, LABEL, wordFixture } from './fixtures.ts';
 import { wordText, writeWord } from './docx.ts';
 import { excelText, writeExcel } from './xlsx.ts';
 import { lineEdits } from './ooxml.ts';
+import { wordOf } from './word-of.ts';
 
 const part = (bytes: Uint8Array, path: string): string | undefined => {
   const p = unzipSync(bytes)[path];
@@ -169,3 +170,9 @@ test('a workbook reads as cells, writes back the same file when unchanged, and a
   }
 });
 
+
+test('a page made into a Word file carries every picture its body names, so Word opens it whole', () => {
+  const parts = unzipSync(wordOf('<h1>Stock</h1><p><img src="till" alt="The till"></p><table><tr><th>Lamps</th></tr></table>', () => ({ bytes: new Uint8Array([1, 2]), type: 'png', width: 40, height: 20 })));
+  const named = [...strFromU8(parts['word/_rels/document.xml.rels']!).matchAll(/Id="([^"]+)"[^>]*Target="(media[^"]+)"/g)];
+  expect(named.map(([, id, to]) => [strFromU8(parts['word/document.xml']!).includes(`r:embed="${id}"`), parts[`word/${to}`]?.length])).toEqual([[true, 2]]);
+});

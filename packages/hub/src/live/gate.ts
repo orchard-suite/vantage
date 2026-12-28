@@ -21,10 +21,11 @@ export type GateSaid = z.output<typeof ResultSchema>;
 /** What one call at the gate came to: what the gate said, a secret it no longer serves, or a gate that did not answer, with why. */
 export type GateAnswer = { readonly said: GateSaid } | { readonly ended: true } | { readonly unreachable: string };
 
-/** Calls one tool of a session at the gate, with the session's secret. Inputs pass through as they are. */
-export async function gateCall(ctx: Pick<AppContext, 'fetch'>, live: Pick<LiveOpen, 'gate' | 'secret'>, id: string, inputs: unknown): Promise<GateAnswer> {
+/** Calls one tool of a session at the gate, with the session's secret. Inputs pass through as they are. `how` gives the call a shorter time than a call may take, and drops it once its asker is gone. */
+export async function gateCall(ctx: Pick<AppContext, 'fetch'>, live: Pick<LiveOpen, 'gate' | 'secret'>, id: string, inputs: unknown, how: { readonly limitMs?: number; readonly signal?: AbortSignal } = {}): Promise<GateAnswer> {
+  const signal = AbortSignal.any([AbortSignal.timeout(how.limitMs ?? CALL_TIMEOUT_MS), ...(how.signal ? [how.signal] : [])]);
   try {
-    const res = await ctx.fetch(`${live.gate}/tools/${encodeURIComponent(id)}/call`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${live.secret}` }, body: JSON.stringify({ inputs }), signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
+    const res = await ctx.fetch(`${live.gate}/tools/${encodeURIComponent(id)}/call`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${live.secret}` }, body: JSON.stringify({ inputs }), signal });
     if (res.status === 401) return { ended: true };
     if (!res.ok) return { unreachable: `The tool could not be called (${res.status}).` };
     return { said: ResultSchema.parse(await res.json()) };
