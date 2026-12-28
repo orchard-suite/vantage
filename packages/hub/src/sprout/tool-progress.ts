@@ -11,7 +11,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
 import { forbidden, HttpError, notFound } from '../http.ts';
-import { isRunner } from '../jobs/view.ts';
+import { isRunner } from '../jobs/runner.ts';
 import { overrides } from '../roles.ts';
 import { TOOL_CARD_LANGUAGES, TOOL_STEP_TONES, type EventBody } from './contract.ts';
 import { SHARED_HOST } from './hosts.ts';

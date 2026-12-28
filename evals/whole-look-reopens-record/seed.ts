@@ -14,16 +14,16 @@ import { scheduleDue } from '../../packages/hub/src/jobs/fire.ts';
 import { installJob, putJobSettings, setValues, switchInstall } from '../../packages/hub/src/jobs/install-write.ts';
 import { minuteKey, nextFire } from '../../packages/hub/src/worker/cron.ts';
 import { PERIODS } from '../../packages/hub/src/jobs/fit.ts';
-import { firedRun, jobOptions, jobSecrets } from '../worlds/jobs.ts';
+import { firedRun, jobOptions, jobRuntime } from '../worlds/jobs.ts';
 import { item, keyOf, record, shop } from '../worlds/shop.ts';
 
 const TEMPLATE = 'whole-look';
 
 export default {
-  options: jobOptions({ key: TEMPLATE, title: 'Whole look', runs: 'workspace', tools: 'vantage: machine', model: 'strongest', settings: 'every: quarter, month, week' }),
+  options: jobOptions,
   async seed(hub, ada) {
     const made = await shop(hub, ada);
-    await jobSecrets(hub);
+    await jobRuntime(hub, { key: TEMPLATE, title: 'Whole look', runs: 'workspace', tools: 'vantage: machine', model: 'strongest', settings: 'every: quarter, month, week' });
     const write = async (text: string, message: string): Promise<string> => keyOf(await ada.call('vantage_write', { writes: [{ address: 'SHOP', text }], message }));
     const reports = await write(
       record('The nightly report reads the Orders DB', 3, {

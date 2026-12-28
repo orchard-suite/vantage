@@ -24,7 +24,7 @@ import type { CommentPicture } from '../page-comments/contract.ts';
 import type { Question } from '../tracking/state.ts';
 import { put, repeat, type WriteAnswer } from '../tracking/write.ts';
 import type { StartCard } from '../tracking/questions.ts';
-import { usableTemplates } from '../catalog/templates.ts';
+import { usableTemplates } from '../templates/usable.ts';
 import { personalWorkspace } from '../text/workspace-at.ts';
 import { startOnItem } from './item-start.ts';
 
@@ -90,6 +90,5 @@ async function pressStart(ctx: AppContext, p: Principal, f: Found, q: Question &
 
 /** A Start card as its reader sees it: the work, the templates they may start it on, and the list it is filed in. */
 export async function startCardOf(ctx: AppContext, p: Principal, f: Found, start: StartAsk): Promise<StartCard> {
-  const usable = await usableTemplates(ctx, p);
-  return { ...start, templates: (usable?.templates ?? []).map((t) => ({ name: t.name, title: t.title })), lands: f.kind.name };
+  return { ...start, templates: (await usableTemplates(ctx, p)).map((t) => ({ name: t.name, title: t.title })), lands: f.kind.name };
 }

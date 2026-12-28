@@ -2503,13 +2503,13 @@ export interface IndexTarget {
   Vantage runs no chat of its own (VAN-5033 is retired): where
   `hosts.shared` is on, a chat that names no place runs on the
   admin's default template (`hosts.template`, ORC-0080), and the box
-  also offers each agent template the catalog lets its person hold,
+  also offers each agent template its person may use (ORC-2008),
   each run on the shared host in a sandbox of its own and listed by the
   template's title alone. A person with no place for a chat (no shared
-  host, or not holding its template, and no machine of their own) is
+  host, no template picked for it, and no machine of their own) is
   told in plain words that Sprout is off for them and which admins to
-  ask, and the box is a bar that says so. A template its person does not
-  hold is refused, so a person with no coding template cannot have code
+  ask, and the box is a bar that says so. A template its person may not
+  use is refused, so a person with no coding template cannot have code
   written. A person holds a few conversations open on the shared host at
   once (`SPROUT_HOSTED_PER_PERSON`, ORC-0077 point 15): one that goes
   quiet ends its sandbox and counts for nothing, and a job's counts
@@ -2988,7 +2988,7 @@ export interface IndexTarget {
   signs the person in through Teams' own window, whose last page,
   `/teams/signed-in`, hands the session back to Teams the same way.
 - Sprout's outside tools (ORC-0063, ORC-0067, ORC-0068). A live template
-  in the catalog (`runs: live`) names tools the runtime serves at its
+  (`runs: live`) names tools the runtime serves at its
   gate, and its `covers` says whose. A personal one (a person's mail,
   calendar, files) is never installed: an org admin turns it on for the
   whole organization on the Tools tab of the Sprout room
@@ -3269,7 +3269,7 @@ export interface IndexTarget {
   Send in every conversation, web or not.
 - Sprout's admin page (VAN-5042 point 19, `/admin/sprout`,
   `packages/hub/src/web/admin-sprout.ts`), a room with tabs (Overview,
-  Settings, Instructions, Personas, Tools, Use; `?tab=`): the credential and model, the
+  Settings, Instructions, Personas, Agents, Tools, Use; `?tab=`): the credential and model, the
   powers it has and lacks, the `sprout` settings (skills' sources, the
   chief of staff, the web lists, the model's limits, and how long
   conversations are kept) and the organization's instruction layer with
@@ -6121,18 +6121,28 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   and its peak (VAN-5017); an agent's line that stands alone says what its
   run spent by then. A run's page and the agents list count the same
   reports in a run's spend and an agent's month.
-- **Agent templates** (ORC-0060). An estate's agent templates are entries
-  of the catalog's `agent_template` blueprint, which the runtime writes,
-  and each is a named agent here. With `CATALOG_ASK`, any item may run
-  on any template the catalog lets its reader see (`lets-in` with the
-  entity, ORC-0077 point 10), so a template held for vetting reaches its
-  vetting audience alone (ORY-2005). Its owner starts the item on one
+- **Agent templates** (ORC-0060, ORC-2008). The runtime tells the hub
+  which agent templates it has (`PUT /api/v1/runtime/templates`): each
+  one's version, the mark it keeps that copy by, a hash of what its runs
+  can reach, and what its tests said. The hub keeps the newest copy and
+  the approved one (`agent_templates`) and who may use each
+  (`agent_template_access`: everyone, a team, or a person). No other
+  system's view of the catalog changes either. The first list a hub ever
+  hears is approved as it stands. After that a copy that reaches what the
+  approved one does approves itself once its tests pass; any other waits
+  for whoever acts in the Jobs room, and the approved one serves on. The
+  template Sprout runs on is everyone's, an admin may use every one, and
+  an install or a switch is its own yes. The runtime reads which copy to
+  run off each conversation, install, and switch it reads back. An agent
+  never approves a copy. Its page is the Agents tab of the Sprout
+  room (`/admin/sprout?tab=agents`). Any item may run on any template its person may
+  use (ORC-0077 point 10). Its owner starts the item on one
   from the item page, or an agent acting as them reads the places it may
   run (`<KEY>#templates`) and names a template in `delegate`. Either
   starts a conversation on it, on the shared host; with no pick it runs
   on the template its kind names.
 - **Jobs** (VAN-3106, ORC-0062). A job is an agent template the
-  catalog's `agent_template` says runs as a workspace job or a personal
+  runtime says runs as a workspace job or a personal
   job. Only an org admin installs one into a workspace, on request, and
   the install is the consent: it names the people a personal job serves,
   who must open the workspace. A workspace job is its owner's switch; a
@@ -6157,8 +6167,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   A fire past the install's budget, an amount over a rolling window
   (VAN-3119), or the organization's monthly cap holds back;
   any other runs on the runtime's shared host line, keyed by its run id,
-  waiting while the line is down and refused for good when its catalog
-  entry does not mark the template `hosted`. It runs as a conversation on
+  waiting while the line is down and refused for good when the runtime
+  does not say it hosts the template. It runs as a conversation on
   its template whose first message is its brief (ORC-0077 point 1): its
   person's, or for a space job its installer's, held by the space so its
   owners read it, out of their list, its

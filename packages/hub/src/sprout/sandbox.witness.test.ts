@@ -11,7 +11,7 @@ import { ASKS, commandWire } from '@vantage/host';
 import { bare } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
-import { holdShared, RUNTIME_ENV, runtimeCatalog, shareHost } from './shared-runtime.ts';
+import { holdShared, RUNTIME_ENV, shareHost } from './shared-runtime.ts';
 import { eventsAfter } from './store.ts';
 import { until } from './testing.ts';
 
@@ -25,7 +25,7 @@ test(
     let app: { fetch: (req: Request) => Response | Promise<Response> } | undefined;
     const server = Bun.serve({ port: 0, idleTimeout: 0, fetch: (req) => (app ? app.fetch(req) : new Response('starting', { status: 503 })) });
     const url = `http://localhost:${server.port}`;
-    const t = await bare({ env: { PUBLIC_URL: url, ...RUNTIME_ENV }, fetch: runtimeCatalog });
+    const t = await bare({ env: { PUBLIC_URL: url, ...RUNTIME_ENV } });
     const done = new AbortController();
     let held: Promise<unknown> = Promise.resolve();
     try {

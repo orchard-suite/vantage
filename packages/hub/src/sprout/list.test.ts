@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { chatsOn, placeChats } from './testing.ts';
+import { placeChats } from './testing.ts';
 import { createLive } from '../live.ts';
 import { bare } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
@@ -13,7 +13,7 @@ const BEN = { 'x-forwarded-user': 'ben@example.com' };
 const idle: SproutChats = { wake: async () => undefined, control: async () => undefined };
 
 async function hub() {
-  const t = await bare(chatsOn({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } }));
+  const t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
   await placeChats(t.ctx);
   const app = createHubApp(t.ctx, { sprout: { chats: idle, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;

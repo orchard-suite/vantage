@@ -26,8 +26,8 @@ export interface JobsData extends Metered {
 }
 
 export interface AdminJobsData extends Metered {
-  /** The templates the catalog offers, or why it did not answer; undefined with no catalog. */
-  readonly templates?: { readonly templates: readonly JobTemplate[]; readonly error?: string };
+  /** The job templates the runtime runs; none before it told the hub of any. */
+  readonly templates: readonly JobTemplate[];
   readonly targets: readonly { readonly slug: string; readonly name: string }[];
   readonly settings: JobSettings;
   /** The rules that install a template into every workspace of a kind (VAN-3112). */
@@ -84,7 +84,7 @@ export async function adminJobsData(ctx: AppContext, p: Principal): Promise<Admi
     lastRuns(ctx, p.orgId, all, null),
     ctx.db.query<{ slug: string }>('select w.slug from job_holds h join workspaces w on w.id = h.workspace_id where w.org_id = $1', [p.orgId]),
   ]);
-  return { installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), ...(templates ? { templates } : {}), settings, targets, rules, acts, me: me.get(p.userId) ?? '', last, stopped: new Set(stopped.map((r) => r.slug)) };
+  return { installs: read.installs, catalog: read.catalog, ...(read.error ? { error: read.error } : {}), templates, settings, targets, rules, acts, me: me.get(p.userId) ?? '', last, stopped: new Set(stopped.map((r) => r.slug)) };
 }
 
 /** One space's jobs: its workspace jobs, its live templates, and its personal jobs that serve the reader, or every one for whoever reads the Jobs room, each with its last run. */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { chatsOn, placeChats } from '../sprout/testing.ts';
+import { placeChats } from '../sprout/testing.ts';
 import { createLive } from '../live.ts';
 import { world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
@@ -26,7 +26,7 @@ async function signIn(t: TestApp): Promise<null> {
   for (const h of [ADA, GRACE]) expect((await t.json('/api/v1/me', { headers: h })).status).toBe(200);
   return null;
 }
-const people = world(signIn, chatsOn({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } }));
+const people = world(signIn, { env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
 
 async function hub() {
   const t = await people();

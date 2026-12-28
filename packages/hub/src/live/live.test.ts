@@ -1,4 +1,5 @@
 /** Sprout's outside tools (ORC-0067, ORC-0068): the organization's switch, a live template in a workspace, a person's whole set, the session the runtime reads back, and the calls that cross its gate. */
+import { tell } from '../templates/fixture.ts';
 import { describe, expect, test } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -20,7 +21,7 @@ import { openLive, setFor, sweepLive, type LiveOpen } from './session.ts';
 
 const GATE = 'https://runtime-gate.example.com';
 const LIVE = 'https://runtime-events.example.com/v1/live';
-const template = (key: string, covers: string | null, version = 3) => ({ blueprint: 'agent_template', key, title: key, fields: { version, owner: 'lead@example.com', runs: 'live', covers, tested: 'passed' } });
+const template = (key: string, covers: string, version = 3) => ({ name: key, version, owner: 'lead@example.com', runs: 'live', covers, tested: 'passed' });
 const TOOLS = [
   { id: 'mail.search', title: 'Search mail', description: 'Finds messages in the mailbox.', tier: 'person', inputs: { folder: { description: 'The folder to look in' } } },
   { id: 'mail.send', description: 'Sends a message.', tier: 'person', waits: true },
@@ -75,7 +76,7 @@ function runtime(net: Net): Runtime {
 
 async function liveWorld() {
   const s = await seeded({ JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
-  s.net.templates.push(template('mail', 'personal'), template('ledger', 'workspace'), template('nameless', null));
+  await tell(s.t.ctx, s.ada.principal.orgId, template('mail', 'personal'), template('ledger', 'workspace'), template('nameless', ''));
   const minted = await s.t.json('/api/v1/tokens', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ name: 'runtime reader', kind: 'automation', workspace: 'shop-floor', role: 'viewer', agent: 'Graft' }) });
   const put = (headers: Record<string, string>, name: string, body: unknown) => s.t.json(`/api/v1/switches/${name}`, { method: 'PUT', headers, body: JSON.stringify(body) });
   return { ...s, rt: runtime(s.net), reader: { authorization: `Bearer ${minted.body['token'] as string}` }, put };
@@ -102,8 +103,8 @@ describe("the organization's switch on a person's tools", () => {
     expect(rt.ended).toHaveLength(1);
     rt.opened = { ...rt.opened, grant: false };
     expect((await check(ada.headers, 'mail')).body).toMatchObject({ ok: true, signedIn: false });
-    rt.opened = { ...rt.opened, tools: [], skipped: [{ template: 'mail', why: 'the catalog has not vetted version 3' }] };
-    expect((await check(ada.headers, 'mail')).body).toEqual({ ok: false, why: 'the catalog has not vetted version 3' });
+    rt.opened = { ...rt.opened, tools: [], skipped: [{ template: 'mail', why: 'the runtime serves another version' }] };
+    expect((await check(ada.headers, 'mail')).body).toEqual({ ok: false, why: 'the runtime serves another version' });
     expect(await checkTool(t.ctx, ada.principal, 'orrery')).toEqual({ ok: false, why: 'The runtime holds no tool of orrery for you.' });
     rt.status = 403;
     expect((await check(ada.headers, 'mail')).body).toEqual({ ok: false, why: 'the runtime answered 403: {"error":"the session names no template Graft serves"}' });
@@ -111,11 +112,11 @@ describe("the organization's switch on a person's tools", () => {
   });
 
   test('an admin turns a personal template on for everyone at the version they read, and off again; the runtime reads it back', async () => {
-    const { t, net, ada, bob, reader, put } = await liveWorld();
+    const { t, ada, bob, reader, put } = await liveWorld();
     expect((await put(bob.headers, 'mail', { on: true, version: 3 })).status).toBe(403);
     expect((await t.json('/api/v1/switches', { headers: bob.headers })).status).toBe(403);
     // A live template that does not say whose tools it names is offered nowhere.
-    expect((await t.json('/api/v1/switches', { headers: ada.headers })).body).toEqual({ tools: [{ template: 'mail', title: 'mail', offers: 3, on: false, version: null, by: null, at: null }], catalog: true });
+    expect((await t.json('/api/v1/switches', { headers: ada.headers })).body).toEqual({ tools: [{ template: 'mail', title: 'mail', offers: 3, on: false, version: null, by: null, at: null }] });
     expect((await put(ada.headers, 'mail', { on: true })).status).toBe(400);
     expect((await put(ada.headers, 'mail', { on: true, version: 2 })).status).toBe(409);
     expect((await put(ada.headers, 'ledger', { on: true, version: 3 })).status).toBe(400);
@@ -124,12 +125,12 @@ describe("the organization's switch on a person's tools", () => {
     expect((await t.json('/api/v1/switches/mail?person=bob@example.com', { headers: reader })).status).toBe(404);
     expect((await put(ada.headers, 'mail', { on: true, version: 3 })).body).toMatchObject({ template: 'mail', version: 3, on: true });
 
-    expect((await t.json('/api/v1/switches/mail?person=bob@example.com', { headers: reader })).body).toEqual({ template: 'mail', version: 3, on: true, by: 'ada@example.com', covers: true });
+    expect((await t.json('/api/v1/switches/mail?person=bob@example.com', { headers: reader })).body).toEqual({ template: 'mail', version: 3, on: true, by: 'ada@example.com', covers: true, serves: { name: 'mail', version: 3, mark: 'copy-3' } });
     expect((await t.json('/api/v1/switches/mail?person=eve@quay.example', { headers: reader })).body).toMatchObject({ covers: false });
     expect((await t.json('/api/v1/switches/mail?person=bob@example.com', { headers: bob.headers })).status).toBe(403);
 
-    // The catalog offers a newer version: the switch still names the one the admin read, and only the new one can be turned on.
-    net.templates.splice(net.templates.findIndex((x) => (x as { key: string }).key === 'mail'), 1, template('mail', 'personal', 4));
+    // The runtime runs a newer version: the switch still names the one the admin read, and only the new one can be turned on.
+    await tell(t.ctx, ada.principal.orgId, template('mail', 'personal', 4));
     expect((await put(ada.headers, 'mail', { on: true, version: 3 })).status).toBe(409);
     expect((await put(ada.headers, 'mail', { on: true, version: 4 })).body).toMatchObject({ version: 4, on: true });
     expect((await put(ada.headers, 'mail', { on: false })).body).toMatchObject({ version: 4, on: false });

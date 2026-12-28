@@ -17,7 +17,7 @@ const StartBody = z.object({ template: z.string().trim().min(1).max(120).optiona
 
 export function templateRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> {
   const app = new Hono<HubEnv>();
-  reg.add({ method: 'get', path: '/items/:item/templates', summary: "Where a run of the item may go for the reader (ORC-0077 point 10): every agent template the catalog lets them use, on the shared host, and each machine of theirs named as a host; the one Start takes with no pick, the template its kind names else their first machine; why there is none; and their conversations about it. Empty picks for a reader who may not start it", tag: 'templates', params: ['item'], auth: 'viewer', responses: { '200': '{ picks: [{ host, template?, title }], default?, says?, runs? }' } });
+  reg.add({ method: 'get', path: '/items/:item/templates', summary: "Where a run of the item may go for the reader (ORC-0077 point 10): every agent they may use, on the shared host, and each machine of theirs named as a host; the one Start takes with no pick, the template its kind names else their first machine; why there is none; and their conversations about it. Empty picks for a reader who may not start it", tag: 'templates', params: ['item'], auth: 'viewer', responses: { '200': '{ picks: [{ host, template?, title }], default?, says?, runs? }' } });
   app.get('/items/:item/templates', async (c) => {
     const p = principal(c);
     return c.json((await startOffer(ctx, p, await findItem(ctx, p, c.req.param('item')))) ?? { picks: [] });

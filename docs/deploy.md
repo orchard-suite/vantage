@@ -71,7 +71,7 @@ malformed value stops the process with the variable named.
 | `CATALOG_PUSH` | Where the hub pushes its inventory and its approvals, as JSON (see The catalog's inventory). Unset, it pushes nothing |
 | `INDEX_TARGET`, `INDEX_TARGET_CONFIG` | The enterprise search index the hub keeps equal to what people may open (VAN-3084), by its index target's id, and its settings as JSON (see The search index). Every save queues a push to it. Unset, nothing is queued |
 | `INDEX_RECONCILE_CRON` | Five-field cron for the pass over the search index, on the wall clock in `TIME_ZONE`; default `30 2 * * *`, once a night. It runs in every minute the cron names, never two at once. Runs only while `INDEX_TARGET` is set (see The search index) |
-| `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, and the agent templates an item offers, as JSON (see Approvals from other systems). Unset, the Desk shows only the hub's own, and an item offers no template |
+| `CATALOG_ASK` | Where the hub reads the approvals that wait on a person in other systems, and decides them, as JSON (see Approvals from other systems). Unset, the Desk shows only the hub's own |
 | `AI_BASE_URL` | The model API the organization pays for, ending in its version (`https://gateway.example/v1`). Set, authors may revise a document from its open comments and draw a new diagram from a description on the New page; unset, both are off. Claude models are called on `/messages`, the rest on `/responses`, and `/models` lists the models offered |
 | `AI_API_KEY`, `AI_MODEL` | Required with `AI_BASE_URL`: the organization's one key (or `AI_KEY_FILE`), and the model a revision, a generation, or Sprout uses unless the person picks another |
 | `AI_KEY_FILE` | A file holding the key in place of `AI_API_KEY`: the key alone, or JSON whose `token` field holds it. The hub reads it on each use, so a key that rotates is followed without a restart. The chart mounts it from `ai.keySecret` |
@@ -813,8 +813,8 @@ shared host, an agent runtime such as Graft whose line the hub holds (see
 Jobs an agent runtime runs), or on a machine of its person's. An admin
 turns each on in Sprout's settings: `hosts.shared` with `hosts.template`,
 the agent template every conversation that names no place runs on, and
-`hosts.own_machines`. Each person must hold that template in the catalog
-(`CATALOG_ASK`). A person with no place for a chat, on a hub with neither
+`hosts.own_machines`. Picking that template opens it to everyone; an admin
+gives each other agent at Admin, Sprout, Agents (ORC-2008). A person with no place for a chat, on a hub with neither
 or without the template, is told Sprout is off for them and which admins
 to ask.
 
@@ -840,10 +840,9 @@ ORC-0077 point 1):
 Each fire is written in the transaction that decides it and started once
 that commits: the hub starts a conversation on the job's template and
 sends its brief, and a fire started twice is the same conversation. While
-the line is down, or the runtime's templates cannot be read, the fire
-waits and is tried again with a longer wait each time. A fire of a
-template the runtime's catalog entry does not mark `hosted` is a refusal,
-kept with its reason and never started. Set it on the web pods (the
+the line is down, or before the runtime has told the hub its templates,
+the fire waits and is tried again with a longer wait each time. A fire of
+a template the runtime does not say it hosts is a refusal, kept with its reason and never started. Set it on the web pods (the
 visit's pass) and the workers (the starts).
 
 The runtime needs, in the same estate:
@@ -862,9 +861,9 @@ The runtime needs, in the same estate:
   the pod that runs the conversation.
 - For each template, its agent's automation token, made by an org admin
   with `workspace: installs`.
-- `CATALOG_ASK` on the hub, so the admin's install form lists the
-  catalog's `agent_template` entries. The meter counts from the hub's
-  own turns, so it needs no catalog.
+- Its own agent here (`reader`), which tells the hub every template it
+  runs: `PUT /api/v1/runtime/templates`. The install form, Start, and
+  the Agents tab list what it told, and need no catalog.
 
 ## Checks on a public site
 
@@ -1077,13 +1076,6 @@ The estate's catalog names its approvals kind under Access, gives that
 kind `approvers` and `requester` relations to its people, and declares
 the row actions that decide each system's records. Set `CATALOG_ASK` on
 the web and worker pods.
-
-The same setting offers an item's reader the estate's agent templates:
-the hub lists the `agent_template` entries with the same token, and asks
-`POST /v1/access/lets-in` with `entity` for each one it could offer, so
-a template held for vetting reaches only its vetting audience. Each
-template's agent signs in here with an automation token named for it,
-pinned to the workspace it is offered in.
 
 ## Behind a front door
 

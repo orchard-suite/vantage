@@ -9,6 +9,7 @@
  * before. What the last read of the marketplace found is shown above the
  * settings, and is the hub's to write, never a person's.
  */
+import { approveFirst } from '../templates/store.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { parse, stringify } from 'yaml';
 import { z } from 'zod';
@@ -107,8 +108,8 @@ export const SproutSettingsSchema = z
     hosts: z
       .object({
         own_machines: z.boolean().default(false).describe("People name their own machine as a host: a conversation they start on it runs there, with their own sign-ins and no gate; off by default"),
-        shared: z.boolean().default(false).describe("Graft, the shared host, runs each conversation on an agent template its person holds, in a sandbox of its own, behind the gate. Vantage runs no chat of its own: with shared off and no machines of people's own, Sprout is off; off by default"),
-        template: z.string().trim().min(1).max(200).optional().describe("With shared on, the agent template a conversation runs on when its person names none (ORC-0080), equipped as the person's laptop is. Each person must hold it: one who does not is told Sprout is off for them, and whom to ask"),
+        shared: z.boolean().default(false).describe("Graft, the shared host, runs each conversation on an agent template its person may use, in a sandbox of its own, behind the gate. Vantage runs no chat of its own: with shared off and no machines of people's own, Sprout is off; off by default"),
+        template: z.string().trim().min(1).max(200).optional().describe("With shared on, the agent template a conversation runs on when its person names none (ORC-0080), equipped as the person's laptop is. Picking it opens it to everyone (ORC-2008)"),
       })
       .strict()
       .default({ own_machines: false, shared: false })
@@ -296,6 +297,8 @@ export async function writeSproutSettings(ctx: AppContext, p: Principal, text: s
     await setOrgSetting(ctx.db, p.orgId, KEY, next);
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: p.userId, what: 'sprout.settings.save', surface: p.surface, target: SPROUT, details: { before, after: next } });
     await ctx.db.notify(SPROUT_SETTINGS_CHANNEL, p.orgId);
+    // Picking the agent chats run on puts it to use, so one never approved is approved by the same act (ORC-2008).
+    if (parsed.data.hosts.template) await approveFirst(ctx, p, parsed.data.hosts.template);
   }
   const { version } = await sproutSettingsThing(ctx, p);
   return { address: SPROUT, status: 'saved', version, message: `saved ${SPROUT}; a conversation that starts from now on follows it${!same && next.skills?.marketplace ? ', and the marketplace is read now' : ''}` };

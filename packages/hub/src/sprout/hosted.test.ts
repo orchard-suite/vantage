@@ -433,15 +433,19 @@ describe('the shared host', () => {
     // The picks the shared host named are those a new chat there shows.
     expect(await until(async () => (await h.call(BEN, SPROUT_HOSTS_API)).body['shared'], (s) => s !== undefined && (s as { can: string[] }).can.length > 0)).toEqual({ can: ['model', 'effort', 'persona'] });
     // The shared host runs Claude Code with a shell and files, so only a template its person holds goes there (ORC-0077 point 13).
-    // With no default template a chat that names none, or asks for the sandbox bare, has nowhere to run; a template the catalog keeps from them is refused.
+    // With no default template a chat that names none, or asks for the sandbox bare, has nowhere to run; one nobody gave them is refused.
     expect((await h.call(BEN, SPROUT_API, 'POST', {})).status).toBe(409);
     expect((await h.call(BEN, SPROUT_API, 'POST', { host: 'sandbox' })).status).toBe(409);
     expect((await h.call(BEN, SPROUT_API, 'POST', { template: HELD })).status).toBe(403);
-    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER, discipline: 'change' }]);
+    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER }]);
     const chat = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
     const run = (await h.call(ANA, SPROUT_API, 'POST', { about: { item: ITEM.key }, host: 'sandbox', template: CODER })).body as unknown as ConversationSummary;
-    expect(chat).toMatchObject({ host: 'sandbox', template: CODER });
-    expect(run).toMatchObject({ host: 'sandbox', template: CODER, title: `${ITEM.key}: ${ITEM.title}` });
+    expect([chat, run]).toMatchObject([{ host: 'sandbox', template: CODER }, { host: 'sandbox', template: CODER, title: `${ITEM.key}: ${ITEM.title}` }]);
+    // The runtime reads back which copy runs, and stops the moment its person may use the agent no more (ORC-2008).
+    expect((await h.call(h.runtime!, `/api/v1/sprout/shared/${chat.id}`)).body['template']).toEqual({ name: CODER, version: 1, mark: 'copy-1' });
+    await h.call(ANA, `/api/v1/templates/${CODER}/access`, 'PUT', { remove: ['everyone'] });
+    expect((await h.call(h.runtime!, `/api/v1/sprout/shared/${chat.id}`)).body['template']).toMatchObject({ why: expect.stringContaining('not an agent its person may use') });
+    await h.call(ANA, `/api/v1/templates/${CODER}/access`, 'PUT', { add: ['everyone'] });
     // With a default template, a chat that names none runs on the shared host too, on that template (ORC-0080).
     const text = (await h.call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
     await h.call(ANA, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace('shared: true', `shared: true\n  template: ${CODER}`) }] });
@@ -450,7 +454,7 @@ describe('the shared host', () => {
     // A chat there starts on the model, level, and persona its person picked, which the runtime reads back, and keeps them once its first message went.
     const picked = (await h.call(BEN, SPROUT_API, 'POST', { model: 'quay-fast', effort: 'high', persona: 'default' })).body as unknown as ConversationSummary;
     expect(picked).toMatchObject({ host: 'sandbox', model: 'quay-fast', effort: 'high', persona: 'default' });
-    expect(await (await h.t.app.request(`/api/v1/sprout/shared/${picked.id}`, { headers: { ...h.runtime!, origin: new URL(h.t.ctx.config.PUBLIC_URL).origin } })).json()).toMatchObject({ model: 'quay-fast', effort: 'high' });
+    expect((await h.call(h.runtime!, `/api/v1/sprout/shared/${picked.id}`)).body).toMatchObject({ model: 'quay-fast', effort: 'high' });
     expect((await h.call(BEN, `${SPROUT_API}/${picked.id}/send`, 'POST', { type: 'effort', effort: 'low' })).status).toBe(200);
     expect((await h.say(BEN, picked.id, ASKS.reply('FIG'))).status).toBe(202);
     expect((await h.call(BEN, `${SPROUT_API}/${picked.id}/send`, 'POST', { type: 'model', model: 'harbor-large' })).status).toBe(409);
@@ -587,8 +591,7 @@ describe('the shared host', () => {
     // The runtime reads the job back with it, to lend its tools the install's authority and meter its turns against the install.
     // It names each person in lower case however their sign-in stores them, or the runtime's records split one person in two.
     await h.t.ctx.db.query("update users set email = 'Ana@Example.com' where id = $1", [h.key(ANA).userId]);
-    const back = await h.t.app.request(`/api/v1/sprout/shared/${job!.id}`, { headers: { ...h.runtime!, origin: new URL(h.t.ctx.config.PUBLIC_URL).origin } });
-    expect(await back.json()).toMatchObject({ person: 'ana@example.com', open: true, job: { install, run, workspace: ws.slug, mode: 'personal', by: 'ana@example.com' } });
+    expect((await h.call(h.runtime!, `/api/v1/sprout/shared/${job!.id}`)).body).toMatchObject({ person: 'ana@example.com', open: true, job: { install, run, workspace: ws.slug, mode: 'personal', by: 'ana@example.com' } });
     // Its turn is kept under its run, for the Jobs room's meter, and spent nothing of its person's allowance; their list shows only their own conversations.
     expect(await h.t.ctx.db.query('select run from sprout_turn_rows where conversation_id = $1', [job!.id])).toEqual([{ run }]);
     expect(await h.t.ctx.db.query('select 1 from sprout_turns where conversation_id = $1', [job!.id])).toEqual([]);

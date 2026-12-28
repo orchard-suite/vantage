@@ -27,6 +27,7 @@ import { seedConflicts } from './preview-seed-conflicts.ts';
 import { seedRevision } from './preview-seed-revision.ts';
 import { seedStandard } from './preview-seed-standard.ts';
 import { seedTime, timeEndpoint } from './preview-seed-time.ts';
+import { seedAgents } from './preview-seed-agents.ts';
 import { JOBS_ENV, jobsEndpoint, seedJobs } from './preview-seed-jobs.ts';
 import { dayEndpoint, seedDay } from './preview-seed-day.ts';
 import { seedJournal } from './preview-seed-journal.ts';
@@ -313,6 +314,7 @@ async function seed(t: TestApp): Promise<void> {
   await call(t, ada.headers, 'POST', '/workspaces', { name: 'Atlas' });
   await seedTime(t, (h, m, path, b) => call(t, h, m, path, b), ada, keys);
   await seedJobs(t, (h, m, path, b) => call(t, h, m, path, b), ada, bob);
+  await seedAgents(t, (h, m, path, b) => call(t, h, m, path, b), ada, sam);
   await seedDay(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedJournal(t, (h, m, path, b) => call(t, h, m, path, b), ada);
   await seedShowcases(t, (h, m, path, b) => call(t, h, m, path, b), ada, comet.slug);

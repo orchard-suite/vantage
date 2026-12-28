@@ -47,6 +47,7 @@ import { windowOf } from '../load/view.ts';
 import { flameBy } from '../load/flame.ts';
 import { flameOf, loadCopy } from '../load/kept.ts';
 import { adminJobsData } from './jobs-data.ts';
+import { agentsData, agentsPage } from './admin-agents.ts';
 import { toolsData, toolsPage } from './tools.ts';
 import { sproutHref, SPROUT_TABS } from './sprout-paths.ts';
 import { monthKey, monthStart, parseMonth } from '../day.ts';
@@ -289,8 +290,8 @@ export function adminRoutes(ctx: AppContext): Hono<HubEnv> {
     // The estate's layer is edited as its live text alone; its history and going back are the page's own controls.
     const layer = { address: 'instructions', version: String(versions[0]?.version ?? 0), text: versions.find((l) => l.state === 'live')?.text ?? '' };
     const tab = SPROUT_TABS.find((t) => t === c.req.query('tab')) ?? (c.req.query('month') ? 'use' : 'overview');
-    const tools = tab === 'tools' ? toolsPage(await toolsData(ctx, p)) : undefined;
-    return sendAdmin(ctx, c, p, 'sprout', 'Sprout', { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer, tab, tools) });
+    const pages = tab === 'tools' ? { toolsPage: toolsPage(await toolsData(ctx, p)) } : tab === 'agents' ? { agentsPage: agentsPage(await agentsData(ctx, p)) } : {};
+    return sendAdmin(ctx, c, p, 'sprout', 'Sprout', { kind: 'admin-sprout', ...adminSproutModel(data, settings, layer, tab, pages) });
   });
 
   // Sprout's tools are a tab of the Sprout room now (VAN-5048 point 4).

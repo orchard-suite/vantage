@@ -564,7 +564,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       roomy={isNewChatState}
                       {...(modelList?.locked ? {} : { modelPicker: { models: modelList, model, effort, locked: began, onModel: acts.changeModel, onEffort: acts.changeEffort } })}
                       personaPicker={{ list: personaList, persona, locked: began, onPersona: acts.changePersona }}
-                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, says: hostList.says, shared: hostList.shared, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace } : {}) }}
+                      hostPicker={{ hosts: hostList.hosts, templates: hostList.templates, shared: hostList.shared, host, agent: shown === null ? newAt.template : known?.template, ...(shown === null && !today ? { onHost: setNewPlace } : {}) }}
                       onSend={send}
                       onStop={stop}
                       pageKeys={pageKeys}

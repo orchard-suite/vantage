@@ -14,7 +14,7 @@ import type { Principal } from '../auth/principal.ts';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { conflict, forbidden, HttpError, notFound } from '../http.ts';
-import { isRunner } from '../jobs/view.ts';
+import { isRunner } from '../jobs/runner.ts';
 import { overrides } from '../roles.ts';
 import { keepAttachment, readAttachment } from './attachments.ts';
 import { ATTACHMENT_MAX_BYTES, attachmentKind } from './contract.ts';

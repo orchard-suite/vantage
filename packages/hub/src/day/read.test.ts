@@ -1,4 +1,5 @@
 /** Reading a person's day through their tools at the gate (VAN-3157): routed by product, and kept as the hub's copy of their day (VAN-3192). */
+import { tell } from '../templates/fixture.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { RUNNER, seeded } from '../jobs/fixture.ts';
 import { dayOf } from '../day.ts';
@@ -12,7 +13,7 @@ import { switchNet } from '../live/switches.ts';
 
 const GATE = 'https://runtime-gate.example.com';
 const LIVE = 'https://runtime-events.example.com/v1/live';
-const template = { blueprint: 'agent_template', key: 'mail', title: 'mail', fields: { version: 3, owner: 'lead@example.com', runs: 'live', covers: 'personal', tested: 'passed' } };
+const template = { name: 'mail', title: 'mail', version: 3, owner: 'lead@example.com', runs: 'live', covers: 'personal', tested: 'passed' };
 const GRAPH = 'graph.microsoft.com';
 const TOOLS = [
   { id: 'mail.read', tier: 'person', product: GRAPH },
@@ -27,7 +28,7 @@ const NO_PHOTO = '22222222-2222-2222-2222-222222222222';
 /** A gate where each read reaches its own paths, as a runbook's mail template does, and refuses the rest before any call. */
 async function world(grant = true, tools: readonly object[] = TOOLS) {
   const s = await seeded({ JOB_RUNNER: JSON.stringify({ ...RUNNER, gate: `${GATE}/` }) });
-  s.net.templates.push(template);
+  await tell(s.t.ctx, s.ada.principal.orgId, template);
   const called: { tool: string; path: string }[] = [];
   const ended: string[] = [];
   const at = new Date(Date.now() - 3_600_000).toISOString();
@@ -149,8 +150,8 @@ describe("a person's day", () => {
   test("a switched tool's new version reaches the admin's Inbox once, Today says it waits on an admin, and turning it on brings the day back at once", async () => {
     const { t, ada, bob, net } = await world();
     expect((await readDay(t.ctx, bob.principal)).activity.length).toBeGreaterThan(0);
-    // The catalog offers version 4; the runtime serves version 3 to nobody, so no read of the person's reaches Graph.
-    net.templates.splice(net.templates.indexOf(template), 1, { ...template, fields: { ...template.fields, version: 4 } });
+    // The runtime runs version 4 now; the runtime serves version 3 to nobody, so no read of the person's reaches Graph.
+    await tell(t.ctx, ada.principal.orgId, { ...template, version: 4 });
     const answer = net.also;
     net.also = (c) => {
       if (c.url !== LIVE || c.method !== 'POST') return answer?.(c);

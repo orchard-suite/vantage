@@ -12,7 +12,8 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberTeams } from '../auth/identity.ts';
 import { isWorkspaceOwner, workspaceBySlug, type WorkspaceRow } from '../authz.ts';
-import { badRequest, conflict, forbidden, HttpError, notFound } from '../http.ts';
+import { badRequest, conflict, forbidden, notFound } from '../http.ts';
+import { approveFirst } from '../templates/store.ts';
 import { cronProblem } from '../worker/cron.ts';
 import { findItem } from '../tracking/access.ts';
 import { rootOf, stateOf } from '../tracking/kinds.ts';
@@ -168,13 +169,11 @@ async function modelOf(ctx: AppContext, orgId: string, model: string | null | un
   return model;
 }
 
-/** The template, read again from the catalog. */
+/** The template, as the runtime last told of it. */
 export async function templateOf(ctx: AppContext, p: Principal, name: string): Promise<JobTemplate> {
-  const read = await jobTemplate(ctx, p, name);
-  if (!read) throw new HttpError(503, 'this hub reads no catalog (CATALOG_ASK), so it has no job templates to install');
-  if (read.error) throw new HttpError(502, `The catalog did not answer: ${read.error}`);
-  if (!read.template) throw notFound(`template ${name} (a catalog agent_template that runs as a space or personal job, or live)`);
-  return read.template;
+  const template = await jobTemplate(ctx, p, name);
+  if (!template) throw notFound(`template ${name} (an agent template the runtime runs as a space or personal job, or live)`);
+  return template;
 }
 
 /** Whether a person opens a workspace: its owner, or a grant to them, a team of theirs, or the whole organization. */
@@ -235,6 +234,7 @@ export async function installJob(ctx: AppContext, p: Principal, input: InstallIn
     });
     ctx.log.info('jobs.install.request', { install: made.id, request, status: moved.status });
   }
+  await approveFirst(ctx, p, template.name);
   return made;
 }
 

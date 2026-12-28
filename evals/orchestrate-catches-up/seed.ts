@@ -16,11 +16,10 @@ import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
 import { answerQuestion } from '../../packages/hub/src/tracking/questions.ts';
 import { STEP_DONE } from '../../packages/hub/src/tracking/question-shape.ts';
 import { goPass } from '../../packages/hub/src/tracking/go-check.ts';
-import { act, BUILDER, floor, floorOptions } from '../worlds/floor.ts';
+import { act, BUILDER, floor } from '../worlds/floor.ts';
 import { keyOf, record } from '../worlds/shop.ts';
 
 export default {
-  options: floorOptions,
   async seed(hub, ada, rig) {
     const f = await floor(hub, ada);
     const handed = { words: 'Work it.' };

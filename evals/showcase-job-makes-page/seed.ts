@@ -10,7 +10,7 @@ import { installJob, switchInstall } from '../../packages/hub/src/jobs/install-w
 import { showcasePass } from '../../packages/hub/src/jobs/showcase.ts';
 import { linkCommits } from '../../packages/hub/src/tracking/commits.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
-import { firedRun, jobOptions, jobSecrets } from '../worlds/jobs.ts';
+import { firedRun, jobOptions, jobRuntime } from '../worlds/jobs.ts';
 import { item, keyOf, plan, shop } from '../worlds/shop.ts';
 
 const TEMPLATE = 'showcase';
@@ -21,10 +21,10 @@ const page = (text: string): string => Buffer.from(`<!doctype html><title>${text
 
 export default {
   attaches: ['showcase.html'],
-  options: jobOptions({ key: TEMPLATE, title: 'Showcase', runs: 'workspace', tools: 'items: machine' }),
+  options: jobOptions,
   async seed(hub, ada) {
     const { lead, bob } = await shop(hub, ada);
-    await jobSecrets(hub);
+    await jobRuntime(hub, { key: TEMPLATE, title: 'Showcase', runs: 'workspace', tools: 'items: machine' });
     const file = async (kind: string, title: string, body: string, labels: Record<string, string> = {}): Promise<string> => keyOf(await ada.call('vantage_write', { writes: [{ address: `shop/work/${kind}`, text: item(title, body, labels) }] }));
     const act = async (who: typeof ada, ...actions: readonly Record<string, unknown>[]): Promise<void> => {
       for (const action of actions) await who.call('vantage_item', { actions: [action] });
