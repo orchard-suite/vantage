@@ -41,6 +41,8 @@ export interface NextItem {
   readonly start?: number;
   /** What it starts after; none when it waits only for a free builder. */
   readonly after?: NextAfter;
+  /** All the open work it waits on that the reader may see, by key. */
+  readonly waits: readonly string[];
   /** The reader may start it now. */
   readonly starts: boolean;
 }
@@ -146,6 +148,7 @@ export async function nextUp(ctx: AppContext, p: Principal, f: FloorFilter, now:
           ...(usual !== undefined ? { minutes: usual } : {}),
           ...(t.start !== undefined ? { start: now + t.start * 60_000 } : {}),
           ...(after ? { after } : {}),
+          waits: r.past ? [] : r.waits.flatMap((w) => (w.seen ? [w.name] : [])),
           starts: handsOut(p, reach.roles.get(r.workspace_id), r.root) && may(r.workspace_id),
         },
       ];

@@ -2,24 +2,28 @@
  * The line that says a newer release of the hub is ready. It never reloads
  * the page: the reader finishes what they are doing and reloads when they
  * choose, or opens another page, which loads the newer release by itself.
+ * It says so when the page no longer updates, so nothing old reads as new.
  * And the boundary that keeps the frame from going blank: an app that
  * failed to draw says so, with a reload, instead of an empty page.
  */
 import { Component, type ReactNode } from 'react';
 import { Alert } from '../kit/alert.tsx';
-import { codeMissed, useNewRelease } from '../lib/release.ts';
+import { codeMissed, useNewRelease, useStopped } from '../lib/release.ts';
 import { pageFailed } from '../lib/telemetry.ts';
 
 export function ReleaseNotice() {
   const ready = useNewRelease();
+  const stopped = useStopped();
   if (ready === undefined) return null;
   const words =
     ready === true
       ? 'Part of this page needs the newest release of Vantage. Reload when it suits you.'
-      : `A new release of Vantage (${ready}) is out. Reload when it suits you; the next page you open loads it too.`;
+      : stopped
+        ? `This page stopped updating, because Vantage ${ready} changed it. What you sent is saved. Reload to see what is new.`
+        : `A new release of Vantage (${ready}) is out. Reload when it suits you; the next page you open loads it too.`;
   return (
     <Alert
-      tone="info"
+      tone={stopped ? 'warn' : 'info'}
       icon="refresh"
       label="A newer release"
       act={

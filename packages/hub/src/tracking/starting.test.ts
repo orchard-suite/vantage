@@ -131,10 +131,10 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     const held = await answer();
     expect([held.warnings, held.after, held.go.label]).toEqual([[], undefined, `Start after ${w.one}`]);
     // The day says it comes next, and after what. A plain start keeps the wait; Start now goes past it.
-    const next = async () => (await nextUp(w.t.ctx, w.p, {}, Date.now())).items.map((x) => [x.key, x.after?.name, x.start]);
-    expect(await next()).toEqual([[w.two, w.one, undefined]]);
+    const next = async () => (await nextUp(w.t.ctx, w.p, {}, Date.now())).items.map((x) => [x.key, x.after?.name, x.start, x.waits]);
+    expect(await next()).toEqual([[w.two, w.one, undefined, [w.one]]]);
     await w.press(w.two, 2);
-    expect(await next()).toEqual([[w.two, w.one, undefined]]);
+    expect(await next()).toEqual([[w.two, w.one, undefined, [w.one]]]);
     await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd1');
     await w.pass();
     expect(await w.chats(w.two)).toHaveLength(1);

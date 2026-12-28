@@ -3063,10 +3063,26 @@ export interface IndexTarget {
   its host as the turn's `limits` (`docs/host-contract.md`), and the host
   stops a turn past either, which ends as `stopped`.
   `turn.ended` names the limit (`limit`: `steps`, `cost`, or
-  `allowance`), the chat says it under the turn until the next message,
-  and the turn's row keeps it. Two turns of one person running at once
+  `allowance`), and the turn's row keeps it. Two turns of one person running at once
   each start from what the person has left, so together they can pass a
   person's limit by at most one turn's cost limit.
+- The turn a limit cut short waits for its person
+  (`packages/hub/src/sprout/cut.ts`, one fold the hub and the chat share;
+  VAN-5094). The chat pins an amber card over the message box: the
+  limit it reached, Resume, and Snooze for the conversation. The card stays
+  through every message and turn that comes after it, and names the
+  message the work began on once that is out of sight. Resume names the
+  turn (`{"type": "resume", "turn"}`), so the hub goes on with that one and
+  no other. A message whose first words say to keep going ("keep going",
+  "continue") goes on with it too, and keeps what else it says. Either way
+  Sprout is told which limit stopped it, the message the work began on,
+  and what every turn on it has done, and nothing of the turns between. A
+  turn that reached its person's allowance says when that resets
+  (`resetsAt`): Resume at reset has the hub go on by itself then
+  (`resume.later`, `sprout_resumes`, looked at each minute). The card goes
+  when the turn goes on, when its person puts it away (`resume.drop`), or
+  when they begin a fresh session or go back to before it; a newer cut
+  turn takes its place.
 - A turn sent to the background (ORC-0071 point 6). The person sends a
   message with a card's budget (`background`: US dollars and steps, up to
   `SPROUT_BACKGROUND_USD` and `SPROUT_BACKGROUND_STEPS`), and its turn
@@ -3881,8 +3897,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   life (running, ready to start, finished, put away), with At work now,
   every builder by plan, then the walk-ins (work a person started
   outside a running plan) that wait, over the day of runs, on top
-  (`web/orchestrate-plans.ts`); the plan picked draws beside the list as
-  its own page does. Work is every open thing in one table
+  (`web/orchestrate-plans.ts`). It opens on At work now when the address
+  names no plan; a plan picked draws beside the list as its own page
+  does. Work is every open thing in one table
   (`web/orchestrate-work.ts`): views that ship, the reader's saved ones,
   filters picked from lists with counts, columns that sort, the lineup
   as one sort whose rows are dragged, and one bar at the foot for what is
@@ -5590,7 +5607,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   measured takes the hub's usual time for the size. A start nobody can
   say has a bar that fades out from now and says why. Start now on a
   line starts it at once, past what it waits on (`start: "now"`), or
-  first in line when no builder is free. A draft plan that holds work a
+  first in line when no builder is free. Pointing at a line, or a tap on
+  it, draws a wire along every wait behind it and ahead of it whose work
+  has a bar on the day, and fades the rest (`app/src/views/floor-wires.tsx`).
+  A draft plan that holds work a
   builder is at says how much more it holds. The day pages
   (VANW-1365): `day=YYYY-MM-DD` shows a day that is over, its runs and how
   many of them stopped, with no now line; back and forward step to the
@@ -7151,9 +7171,13 @@ same anchors the page draws).
   keeps loading its own code while a release rolls out and after it. A
   release retired 30 days is cleared, with the files no kept release names.
   Every answer carries `x-vantage-release`. An open page never reloads on
-  its own: it keeps the page drawn, says in one line that a newer release
-  is out with a Reload, and loads it on the reader's next move to another
-  page.
+  its own: it says in one line that a newer release is out with a Reload,
+  and loads it on the reader's next move to another page. Until then it
+  goes on updating with the code it has: each page and the frame answer the
+  shape of their data, which the app's build prints from their types, and
+  the app draws a newer release's answer when that shape is the one it was
+  built for. Where a release changed the shape, the page keeps what it
+  shows, says it stopped updating, and shuts an answer already sent.
 - Configuration by environment variables, validated at start with a schema;
   the process refuses to start on a missing or malformed value.
 
@@ -7231,8 +7255,9 @@ Required additions, in order:
 - Eval cases per skill under `evals/`, each against a real hub of its
   own, in memory, seeded by the case. They judge the plugin agents load and never hold a landing (VAN-5047). After
   a landing, an eval run judges only the cases the change touches. Agents
-  load the branch `evaluated`: a pass moves it to the newest release whose
-  plugin inputs passed, and a case of the plugin that stays low holds it
+  load the branch `evaluated`: it moves to the newest release whose
+  plugin inputs passed and whose every test passed, after a run and each
+  hour, so a release that changes no plugin input waits for no run, and a case of the plugin that stays low holds it
   and files one work item. A case of the hub's own (the cold reader's,
   Sprout's) holds nothing agents load, and files an item of its own. Each run keeps its cases, scores, time, and cost. The
   program evals (VAN-0003) each carry a call budget.

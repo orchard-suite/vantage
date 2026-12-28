@@ -306,34 +306,6 @@ export async function aheadQueued(db: Db, conversationId: string, id: string): P
   return rows.length > 0;
 }
 
-/**
- * The person pressed Resume: the conversation's last turn, which the hub cut
- * short, goes on in a new turn, ahead of anything that waits. Its message is
- * sent again as it was; the person wrote nothing, so it is never queued for
- * them to see. Answers the message, or nothing when the last turn is not one
- * to go on with: it ended by itself, a message came after it, or one is
- * already on its way.
- */
-export async function resumeTurn(db: Db, conversationId: string): Promise<string | undefined> {
-  return db.transaction(async (tx) => {
-    const [c] = await tx.query<{ state: string }>('select state from sprout_conversations where id = $1 for update', [conversationId]);
-    if (!c || c.state === 'working') return undefined;
-    const [last] = await tx.query<{ turn: string; resumable: boolean }>(
-      `select body->>'turn' as turn, coalesce((body->>'resumable')::boolean, false) as resumable from sprout_events
-        where conversation_id = $1 and body->>'kind' in ('turn.ended', 'sent') order by seq desc limit 1`,
-      [conversationId],
-    );
-    if (!last?.resumable) return undefined;
-    const waiting = await tx.query("select 1 from sprout_queue where conversation_id = $1 and state in ('queued', 'taken')", [conversationId]);
-    if (waiting.length > 0) return undefined;
-    const [m] = await tx.query<{ text: string; page: PageRef | null; zone: string | null; attachments: readonly SproutAttachment[] | null; points: GoPoints | null }>('select text, page, zone, attachments, points from sprout_queue where conversation_id = $1 and turn = $2', [conversationId, last.turn]);
-    if (!m) return undefined;
-    const id = `msg_${randomId()}`;
-    await tx.query("insert into sprout_queue (id, conversation_id, text, page, zone, ahead, resumes, attachments, points) values ($1, $2, $3, $4, $5, now(), $6, $7, $8)", [id, conversationId, m.text, m.page ? JSON.stringify(m.page) : null, m.zone, last.turn, m.attachments ? JSON.stringify(m.attachments) : null, m.points ? JSON.stringify(m.points) : null]);
-    return id;
-  });
-}
-
 /** Deletes a person's conversations; all of them when `ids` is absent. Answers the ids it deleted, whose files go next. */
 export async function deleteConversations(db: Db, owner: Owner, ids?: readonly string[]): Promise<{ readonly removed: string[]; readonly hidden: string[] }> {
   return db.transaction(async (tx) => {
