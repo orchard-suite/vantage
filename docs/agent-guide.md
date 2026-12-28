@@ -10768,7 +10768,7 @@ open in it: `at` a plan's key, or `now` for At work now; `view` or `query`
 what Work and Map are narrowed to; `in` an epic opened on the map; `lens`
 what the map's color says.
 
-**Plans** opens first. At its left is every plan the person has, by where
+**Plans** opens first, on At work now. At its left is every plan the person has, by where
 it is in its life: Running, Ready to start, Finished, and Put away, with
 At work now over them. A plan opens beside the list:
 

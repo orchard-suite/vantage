@@ -3897,8 +3897,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   life (running, ready to start, finished, put away), with At work now,
   every builder by plan, then the walk-ins (work a person started
   outside a running plan) that wait, over the day of runs, on top
-  (`web/orchestrate-plans.ts`); the plan picked draws beside the list as
-  its own page does. Work is every open thing in one table
+  (`web/orchestrate-plans.ts`). It opens on At work now when the address
+  names no plan; a plan picked draws beside the list as its own page
+  does. Work is every open thing in one table
   (`web/orchestrate-work.ts`): views that ship, the reader's saved ones,
   filters picked from lists with counts, columns that sort, the lineup
   as one sort whose rows are dragged, and one bar at the foot for what is
