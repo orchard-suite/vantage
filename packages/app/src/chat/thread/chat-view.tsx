@@ -50,7 +50,7 @@ import { queuedEdits as sharedQueuedEdits, useQueuedEdit, type QueuedEdits } fro
 import { QueuedRunsControl, type QueuedRunsControlHandle } from '../composer/queued-runs-control.tsx';
 import { ChatHeader } from './chat-header.tsx';
 import { messageIds, resolveNewChatState, unsettledSends, type PendingSend } from './chat-view.logic.ts';
-import { NewChatHeadline } from './new-chat-headline.tsx';
+import { heroOf, NewChatHeadline, type NewChatOffer } from './new-chat-headline.tsx';
 import { MOBILE_COMPOSER_VIEW_TRANSITION_NAME, MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME, runMobileComposerTransition } from './new-chat-transition.ts';
 import { ScrollToEndButton } from './timeline-overlays.tsx';
 import { useDraftHeroLayoutTransition } from './use-new-chat-layout-transition.ts';
@@ -136,6 +136,8 @@ export interface ChatViewProps {
   readonly page?: (() => PageRef | undefined) | undefined;
   /** What the person has open beside a door's pane, read as each new message goes, for the message to point at: the email Outlook shows. */
   readonly pointsNow?: ((conversation: string | null) => GoPoints | undefined) | undefined;
+  /** What a new chat offers to start from, in place of its heading. */
+  readonly starters?: NewChatOffer;
   /** The new chat stands for today's conversation: its first message finds or makes the person's conversation for the day (VAN-5042 point 5). */
   readonly today?: boolean;
   /** What a door outside the hub handed in (VAN-5076): asked as a card, sent only on the person's yes, and then done. */
@@ -147,7 +149,6 @@ export interface ChatViewProps {
 const NEW = '';
 const NEW_TITLE = 'New conversation';
 
-const HERO = 'pointer-events-none outline-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]';
 const DOCKED = 'pointer-events-none outline-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2';
 
 // What a screen reader hears of a turn: how it stands. A person cannot choose more yet.
@@ -165,7 +166,7 @@ function useSameSends(next: readonly PendingSend[]): readonly PendingSend[] {
 
 const words = (error: unknown): string => (error instanceof Error && error.message ? error.message : 'Something went wrong.');
 
-export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, pointsNow, today = false, handIn, onHandedIn }: ChatViewProps) {
+export function ChatView({ conversationId, summary, configured, onOpen, onNew, onFork = onOpen, api = hubApi, from = conversations, drafts = composerDrafts, files = draftFiles, queuedEdits = sharedQueuedEdits, freshArms = freshSessionArms, readModels: models = readModels, readPersonas: personas = readPersonas, readHosts: hosts = readHosts, commands: pageCommands, addressOf, sideChat = NO_SIDE_CHAT, headerControls, embedded = false, page, pointsNow, starters, today = false, handIn, onHandedIn }: ChatViewProps) {
   // A conversation this view started is shown at once, before the host has moved to it.
   const [promoted, setPromoted] = useState<ConversationSummary | null>(null);
   if (promoted !== null && conversationId !== null) setPromoted(null);
@@ -248,6 +249,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   // A new chat with no place, where the hub said why, cannot start: Sprout is off for its person.
   const off = shown === null && host === '' ? hostList.off : undefined;
   const talks = configured && off === undefined;
+  const offer = talks ? starters : undefined;
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
   const title = conversation?.title || known?.title || NEW_TITLE;
   // Only a conversation with something said in it has a session to clear.
@@ -544,16 +546,10 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
             />
             <ThreadActivityAnnouncer threadKey={shown} {...activity} detailBehind={held?.loading ?? false} level={ANNOUNCE} conversation={undefined} />
             {showScrollToEnd && !isNewChatState ? <ScrollToEndButton bottom={overlayHeight + 4} onScrollToEnd={() => timeline.current?.scrollToEnd(true)} /> : null}
-            <div {...(embedded ? {} : workspaceAreaProps('composer', 2))} ref={setComposerElement} data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? HERO : DOCKED}>
+            <div {...(embedded ? {} : workspaceAreaProps('composer', 2))} ref={setComposerElement} data-chat-composer-overlay="true" data-new-chat={isNewChatState ? 'true' : undefined} className={isNewChatState ? heroOf(offer) : DOCKED}>
               <div ref={transitionGroupRef} className="chat-lane w-full">
                 <ComposerSurface.Shell ref={overlay} data-chat-composer-stack="true" className="pointer-events-auto z-10">
-                  {isNewChatState ? (
-                    <div className="absolute inset-x-0 bottom-full">
-                      <div className="pb-4" style={phone ? { viewTransitionName: MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME } : undefined}>
-                        <NewChatHeadline />
-                      </div>
-                    </div>
-                  ) : null}
+                  {isNewChatState ? <NewChatHeadline offer={offer} draftKey={shown === null ? key : queued.draftKey} drafts={drafts} onPicked={() => box.current?.open()} transitionName={phone ? MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME : undefined} /> : null}
                   <div ref={composerAnchorRef} className={isNewChatState ? 'relative z-10' : 'relative z-10 bg-panel'} style={phone ? { viewTransitionName: MOBILE_COMPOSER_VIEW_TRANSITION_NAME } : undefined}>
                     {sync === null ? null : <ThreadSyncStatus phase={sync} />}
                     <ChatComposer

@@ -22,6 +22,7 @@ import { addressOf } from '../chat/list/conversation-list.tsx';
 import { useConversationList } from '../chat/list/use-list.ts';
 import { useConversation } from '../chat/state/store.ts';
 import { ChatView } from '../chat/thread/chat-view.tsx';
+import type { NewChatOffer } from '../chat/thread/new-chat-headline.tsx';
 import { useEdgeWidth, type EdgeWidthSpec } from '../chat/panel/use-panel-width.ts';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '../chat/ui/menu.tsx';
 import { ToastProvider } from '../chat/ui/toast.tsx';
@@ -231,7 +232,7 @@ function useSummary(id: string | null, listed: readonly ConversationSummary[]): 
   return mine ?? read.data;
 }
 
-export function SproutDock({ configured, page, from = dock, inPane = false, pointsNow }: { readonly configured: boolean; readonly page: PageAt | undefined; readonly from?: DockStore; readonly inPane?: boolean; readonly pointsNow?: ((conversation: string | null) => GoPoints | undefined) | undefined }) {
+export function SproutDock({ configured, page, from = dock, inPane = false, pointsNow, starters }: { readonly configured: boolean; readonly page: PageAt | undefined; readonly from?: DockStore; readonly inPane?: boolean; readonly pointsNow?: ((conversation: string | null) => GoPoints | undefined) | undefined; readonly starters?: NewChatOffer }) {
   const state = useDock(from);
   const handIn = useHandIn(from);
   const { conversations, loading } = useConversationList();
@@ -273,7 +274,7 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
       {inPane ? null : <NotSent />}
       <div className="sdock-chat">
         <ToastProvider active={shown}>
-          <ChatView conversationId={shown} summary={summary} configured={configured} embedded page={readPage} pointsNow={pointsNow} today={forToday} handIn={handIn && (handIn.to === 'today' ? forToday : state.conversation === NEW_CHAT) ? handIn : undefined} onHandedIn={(id) => from.answered(id)} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
+          <ChatView conversationId={shown} summary={summary} configured={configured} embedded page={readPage} pointsNow={pointsNow} starters={starters} today={forToday} handIn={handIn && (handIn.to === 'today' ? forToday : state.conversation === NEW_CHAT) ? handIn : undefined} onHandedIn={(id) => from.answered(id)} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
         </ToastProvider>
       </div>
     </DockFrame>

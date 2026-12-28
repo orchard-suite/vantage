@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.15.0](https://github.com/orchard-suite/vantage/compare/v11.14.3...v11.15.0) (2026-12-28)
+
+### Features
+
+* **vantage:** offer ideas in a new outlook chat ([6b988a1](https://github.com/orchard-suite/vantage/commit/6b988a139351cc78ed9f09d5c41c2ae6f3a4c590))
+
 ## [11.14.3](https://github.com/orchard-suite/vantage/compare/v11.14.2...v11.14.3) (2026-12-28)
 
 ### Bug Fixes

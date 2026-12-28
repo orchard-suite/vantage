@@ -52,6 +52,7 @@ export const PATHS = {
   overview: 'M2.5 2.5h4.5v6H2.5ZM9 2.5h4.5v3.5H9ZM9 8h4.5v5.5H9ZM2.5 10.5H7v3H2.5Z',
   /** A ticket that came from Jira (VAN-3076): two diamonds, one inside the other. */
   jira: 'M8 1.5 14.5 8 8 14.5 1.5 8ZM8 5.2 10.8 8 8 10.8 5.2 8Z',
+  mail: 'M3.5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11V5a1.5 1.5 0 0 1 1.5-1.5ZM2.5 4.5 8 8.5l5.5-4',
   lock: 'M4 7.5h8v6H4ZM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5',
   eraser: 'M5.5 13.5 2.6 10.6a1.2 1.2 0 0 1 0-1.7l6.3-6.3a1.2 1.2 0 0 1 1.7 0l2.8 2.8a1.2 1.2 0 0 1 0 1.7L7.4 13.5ZM13.5 13.5H5.5M4.5 7.5l4.5 4.5',
   /** The chief of staff: a person's Sprout conversation for the day (VAN-5021). */
