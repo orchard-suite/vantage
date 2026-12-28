@@ -18,6 +18,7 @@ import { appShellHtml } from './app-shell.ts';
 import { unauthorized } from '../http.ts';
 import { PAGE_HEADER, RELEASE_HEADER } from './app-paths.ts';
 import { HUB_VERSION } from '../version.ts';
+import { pageShape } from './shapes.ts';
 import { noteVisit } from './recent.ts';
 import { csp } from './middleware.ts';
 import { FILE_ICONS } from '../files/icons.ts';
@@ -74,6 +75,8 @@ export interface PageModel {
   readonly settings?: SettingsNavModel;
   /** The page is one thing the reader opened: Recent keeps it, and the rail moves it to the top (VAN-5075 point 4). */
   readonly recent?: RecentThing;
+  /** The shape of this page's data, as its release built it (shapes.ts): a page open since another release draws this one only while they match. */
+  readonly shape?: string;
   readonly view: View;
 }
 
@@ -83,7 +86,9 @@ export function wantsModel(c: Context<HubEnv>): boolean {
 }
 
 /** Answers a page: its model to the app, or the shell with the model and the frame's inside to a browser. desk is the Desk's counts when the page read it already. */
-export async function sendPage(ctx: AppContext, c: Context<HubEnv>, model: PageModel, desk?: DeskCount): Promise<Response> {
+export async function sendPage(ctx: AppContext, c: Context<HubEnv>, answer: PageModel, desk?: DeskCount): Promise<Response> {
+  const shape = pageShape(answer.view.kind);
+  const model: PageModel = shape ? { ...answer, shape } : answer;
   const headers = { [PAGE_HEADER]: '1', [RELEASE_HEADER]: HUB_VERSION, vary: PAGE_HEADER, 'cache-control': 'no-store' };
   const p = c.get('principal');
   // An admin viewing as someone only reads: their look leaves that person's Recent as it was. The page goes without waiting for the row.

@@ -17,7 +17,7 @@ const START = 'Start';
 const NOT_NOW = 'Not now';
 
 export function ItemStartCard({ card, start, onDone }: { readonly card: AskCard; readonly start: StartCard; readonly onDone?: ((said: string) => void) | undefined }) {
-  const w = useWrite();
+  const w = useWrite({ once: true });
   const [title, setTitle] = useState(start.title);
   const [done, setDone] = useState(start.done.join('\n'));
   const [template, setTemplate] = useState(start.template ?? '');

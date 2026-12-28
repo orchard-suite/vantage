@@ -39,6 +39,28 @@ function drawWith(m: ItemModel) {
 }
 
 describe('an item', () => {
+  test('a file the browser draws opens over the page and pages to the next, any other keeps its download, and the download inside is never taken for a preview', async () => {
+    const file = (id: string, name: string, preview?: 'image' | 'text') => ({ name, href: `${api}/files/${id}${preview ? '/view' : ''}`, size: '9 bytes', ...(preview ? { preview } : {}) });
+    globalThis.fetch = (async () => new Response('one line of the log')) as unknown as typeof fetch;
+    const { container } = drawWith(item({ files: [file('a', 'board.png', 'image'), file('b', 'pack.zip'), file('c', 'build.log', 'text')] }));
+    const link = (root: ParentNode, href: string) => root.querySelector(`a[href="${api}/files/${href}"]`)!;
+    fireEvent.click(container.querySelector('[aria-controls=files-in]')!);
+    // `click` answers false when the page took the click over.
+    expect(fireEvent.click(link(container, 'b'))).toBe(true);
+    expect(fireEvent.click(link(container, 'a/view'), { metaKey: true })).toBe(true);
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+    expect(fireEvent.click(link(container, 'a/view'))).toBe(false);
+    const dialog = document.querySelector('[role=dialog]')!;
+    expect(dialog.textContent).toContain('board.png1 of 2');
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' });
+    await settle();
+    expect(dialog.textContent).toContain('build.log2 of 2');
+    expect(dialog.querySelector('pre')!.textContent).toBe('one line of the log');
+    expect(fireEvent.click(link(dialog, 'c'))).toBe(true);
+    fireEvent.click(dialog.querySelector('[aria-label="Close"]')!);
+    await settle();
+    expect(document.querySelector('[role=dialog]')).toBeNull();
+  });
 
   test('a move that needs no note goes at once; one that needs a note opens its form and sends it', async () => {
     const sent = wire();

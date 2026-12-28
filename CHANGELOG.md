@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.13.0](https://github.com/orchard-suite/vantage/compare/v11.12.3...v11.13.0) (2026-12-28)
+
+### Features
+
+* **vantage:** open an item's files in place ([da07a3b](https://github.com/orchard-suite/vantage/commit/da07a3b8a4410d2fbad846a32c6bf34777587b3f))
+
+## [11.12.3](https://github.com/orchard-suite/vantage/compare/v11.12.2...v11.12.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** send plugin updates out each hour ([3908b58](https://github.com/orchard-suite/vantage/commit/3908b583aaf9f377233913727e74dcb246c76727))
+
+## [11.12.2](https://github.com/orchard-suite/vantage/compare/v11.12.1...v11.12.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** keep open pages live across releases ([3699702](https://github.com/orchard-suite/vantage/commit/36997026e5273a09e47bf2536c35e18f7cb6471a))
+* **vantage:** read only the options for page shapes ([8ba500a](https://github.com/orchard-suite/vantage/commit/8ba500a4b68204d20ef707b39019ea01497dc56d))
+
+## [11.12.1](https://github.com/orchard-suite/vantage/compare/v11.12.0...v11.12.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** ask tender before the saved login ([3ece52d](https://github.com/orchard-suite/vantage/commit/3ece52dc6033a119b0280a7be79973b1966370b6))
+
 ## [11.12.0](https://github.com/orchard-suite/vantage/compare/v11.11.3...v11.12.0) (2026-12-28)
 
 ### Features

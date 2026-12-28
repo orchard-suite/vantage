@@ -15,7 +15,7 @@ import { WriteError } from '../kit/controls.tsx';
 const INPUT: Readonly<Record<NonNullable<QuestionField['kind']>, string>> = { text: 'text', lines: 'text', number: 'number', email: 'email', url: 'url' };
 
 export function FieldsQuestion({ card, fields, onDone }: { readonly card: AskCard; readonly fields: readonly QuestionField[]; readonly onDone?: ((said: string) => void) | undefined }) {
-  const w = useWrite();
+  const w = useWrite({ once: true });
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   const [words, setWords] = useState('');
   const sendLabel = card.choices[0]?.label ?? 'Send';

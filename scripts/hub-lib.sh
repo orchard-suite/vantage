@@ -18,12 +18,28 @@ vantage_tender() {
   done
 }
 
+# The person's own token for the hub at $1, and the one place its order is
+# kept: the machine's sign-in broker first, which needs nothing of the person
+# and holds no secret on disk, else the login `vantage login` saved
+# (~/.config/vantage/hub.json, or under XDG_CONFIG_HOME) when that file names
+# this hub. With no hub named, only the saved login can answer.
+vantage_own_token() {
+  v_own=""
+  [ -z "$1" ] || v_own="$(vantage_tender "$1")"
+  v_link="${XDG_CONFIG_HOME:-$HOME/.config}/vantage/hub.json"
+  if [ -z "$v_own" ] && [ -f "$v_link" ]; then
+    v_lurl="$(vantage_field url < "$v_link")"
+    if [ -z "$1" ] || [ "${v_lurl%/}" = "${1%/}" ]; then v_own="$(vantage_field token < "$v_link")"; fi
+  fi
+  printf '%s' "$v_own"
+}
+
 # The hub this machine's sessions reach, into h_url, and how a hook signs
 # in there, into h_auth (curl config lines; empty when it has no way). The
 # hub is the one the plugin's settings name (VANTAGE_HUB_URL), else the one
 # `vantage login` saved, else the one this session's connection reached.
-# Its sign-in is the token for that hub (VANTAGE_HUB_TOKEN, the saved one,
-# or Tender's), else the session's run key with its run ($1), the key the
+# Its sign-in is the token for that hub (VANTAGE_HUB_TOKEN, else the
+# person's own, above), else the session's run key with its run ($1), the key the
 # session's connection sends as it signs in (mcp-headers.sh), kept in the
 # session's folder ($2). Fails when no hub is named at all.
 vantage_hub() {
@@ -32,11 +48,7 @@ vantage_hub() {
   h_keyed=""
   v_link="${XDG_CONFIG_HOME:-$HOME/.config}/vantage/hub.json"
   v_lurl=""
-  v_ltoken=""
-  if [ -f "$v_link" ]; then
-    v_lurl="$(vantage_field url < "$v_link")"
-    v_ltoken="$(vantage_field token < "$v_link")"
-  fi
+  [ ! -f "$v_link" ] || v_lurl="$(vantage_field url < "$v_link")"
   if [ -n "${VANTAGE_HUB_URL:-}" ]; then
     h_url="$VANTAGE_HUB_URL"
   elif [ -n "$v_lurl" ]; then
@@ -49,10 +61,8 @@ vantage_hub() {
   v_token=""
   if [ -n "${VANTAGE_HUB_TOKEN:-}" ] && [ "${VANTAGE_HUB_URL:-}" != "" ] && [ "${VANTAGE_HUB_URL%/}" = "$h_url" ]; then
     v_token="$VANTAGE_HUB_TOKEN"
-  elif [ -n "$v_ltoken" ] && [ "${v_lurl%/}" = "$h_url" ]; then
-    v_token="$v_ltoken"
   else
-    v_token="$(vantage_tender "$h_url")"
+    v_token="$(vantage_own_token "$h_url")"
   fi
   case "$v_token" in *[!A-Za-z0-9._-]*) v_token="" ;; esac
   v_run=""

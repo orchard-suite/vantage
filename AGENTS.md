@@ -255,8 +255,10 @@ each has a test that every landing runs, and they are no input. The guide
 is no input. The hub's own code and the app's are an input of the cold
 reader's cases alone (below): for every other case a hub change is judged
 with the next input that changes, or by hand. No case picked is a pass
-with no model call. Agents load the branch `evaluated`: after a pass
-it moves, forward only, to the newest release whose plugin inputs passed. A
+with no model call. Agents load the branch `evaluated`: it moves,
+forward only, to the newest release whose plugin inputs passed and whose
+every test passed (`proven`). It moves after a run and each hour, so a
+release that changes no plugin input waits for no run. A
 case of the plugin that stays low holds the branch and proposes one work item to the
 roadmap, which its owner accepts in one press; the next change to what the plugin carries is judged again.
 A case of the hub's own (the cold reader's, Sprout's) that stays low holds
