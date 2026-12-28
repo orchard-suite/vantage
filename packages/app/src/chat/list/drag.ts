@@ -4,11 +4,12 @@
  * pins or the rest it takes the key between its new neighbors, so the move
  * writes that one conversation; into the pins it pins, out of them it
  * unpins, onto the settled shelf it settles, and out of the settled or the
- * snoozed it comes back. A snoozed shelf takes no drop: a snooze needs a time.
+ * snoozed it comes back. Among the unpinned a drop lands in one day: the
+ * order it is given is that day's, between the day's own ends. A snoozed shelf takes no drop: a snooze needs a time.
  */
 import type { ConversationChange, ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
-import type { ListSection } from './sections.ts';
-import { activeOrderKeyAt, planPinnedReorder } from './sort.ts';
+import type { DayGroup, ListSection } from './sections.ts';
+import { activeOrderKeyAt, activeSortKey, planPinnedReorder } from './sort.ts';
 
 export type DropSection = 'pinned' | 'active' | 'settled';
 
@@ -42,6 +43,20 @@ export function insertAt(order: readonly string[], moved: string, index: number)
 
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((id, i) => id === b[i]);
 
+/** What stands for a day's two ends in its order: never a conversation, so never written. */
+const DAY_TOP = 'day:top';
+const DAY_END = 'day:end';
+
+/** A drop at `index` of a day's conversations, as `planDrop` reads the unpinned: the day's order between its ends, each row by the key it stands at. */
+export function dayDrop(group: DayGroup<ConversationSummary>, moved: string, index: number): { readonly order: string[]; readonly activeOrder: string[]; readonly activeKeys: Map<string, string> } {
+  const ids = group.conversations.map((c) => c.id);
+  return {
+    order: [DAY_TOP, ...insertAt(ids, moved, index), DAY_END],
+    activeOrder: [DAY_TOP, ...ids, DAY_END],
+    activeKeys: new Map([[DAY_TOP, activeOrderKeyAt(group.from)], ...group.conversations.map((c) => [c.id, activeSortKey(c)] as const), [DAY_END, activeOrderKeyAt(group.to)]]),
+  };
+}
+
 export function planDrop(input: {
   readonly moved: string;
   readonly from: ListSection;
@@ -52,22 +67,23 @@ export function planDrop(input: {
   readonly pinnedKeys: ReadonlyMap<string, string | undefined>;
   readonly activeOrder: readonly string[];
   readonly activeKeys: ReadonlyMap<string, string | undefined>;
-  readonly now?: number;
 }): DropPlan {
   const { moved, from, to, order } = input;
-  const arrange = (keys: ReadonlyMap<string, string | undefined>, topKey: string | null) => planPinnedReorder({ orderedIds: order, keysById: keys, movedId: moved, topKey });
+  const arrange = (keys: ReadonlyMap<string, string | undefined>) => {
+    const rows = new Set(order.filter((id) => id !== DAY_TOP && id !== DAY_END));
+    return planPinnedReorder({ orderedIds: order, keysById: keys, movedId: moved, writableIds: rows }).filter((a) => rows.has(a.id));
+  };
   switch (to) {
     case 'settled':
       return from === 'settled' ? { kind: 'none' } : { kind: 'settle' };
     case 'active': {
       if (from === 'active' && same(order, input.activeOrder)) return { kind: 'none' };
-      // Room is left above the first row for the conversations that come back later.
-      const assignments = arrange(input.activeKeys, activeOrderKeyAt(input.now ?? Date.now()));
+      const assignments = arrange(input.activeKeys);
       return { kind: 'move-active', assignments, unpin: from === 'pinned', unsettle: from === 'settled', unsnooze: from === 'snoozed' };
     }
     case 'pinned': {
       if (from === 'pinned' && same(order, input.pinnedOrder)) return { kind: 'none' };
-      const assignments = arrange(input.pinnedKeys, null);
+      const assignments = arrange(input.pinnedKeys);
       if (from === 'pinned') return assignments.length === 0 ? { kind: 'none' } : { kind: 'reorder-pinned', assignments };
       return { kind: 'pin', orderKey: assignments.find((a) => a.id === moved)?.orderKey, extraAssignments: assignments.filter((a) => a.id !== moved) };
     }

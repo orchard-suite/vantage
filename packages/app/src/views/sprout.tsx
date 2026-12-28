@@ -3,19 +3,24 @@
  * conversation's under it. The view reads which conversation is shown from
  * the address, so it moves at once and stays mounted between them; the
  * page's model says only what the hub knew of that conversation when asked.
+ * `?today` is the chat that stands for today before its first message: it
+ * gives way to the day's conversation once there is one.
  * The person's conversations list beside it on a wide screen, and the
  * conversation's panel of side chats on the other side. An address that
  * names a side chat shows its conversation with the side chat's tab open.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { panelCommands, PanelToggle, RightPanel } from '../chat/panel/right-panel.tsx';
 import { rightPanelStore, useRightPanel } from '../chat/panel/panel-store.ts';
 import { useSideChat } from '../chat/panel/side-chat.ts';
 import { usePanelWidth } from '../chat/panel/use-panel-width.ts';
+import { dayOf } from '../../../hub/src/day.ts';
 import { SPROUT_PAGE, type ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { addressOf, ConversationList } from '../chat/list/conversation-list.tsx';
+import { todayOf } from '../chat/list/sections.ts';
+import { useConversationList } from '../chat/list/use-list.ts';
 import { useConversation } from '../chat/state/store.ts';
 import { usePageShell } from '../chat/keys/use-page-shell.ts';
 import { BackgroundThreadAnnouncer, useConversationNotices } from '../chat/notify/use-conversation-notices.tsx';
@@ -36,10 +41,20 @@ export function conversationAt(href: string): string | null {
   return id ? decodeURIComponent(id) : null;
 }
 
+/** The address of the chat that stands for today, before its first message. */
+export const TODAY_PAGE = `${SPROUT_PAGE}?today`;
+const atTodayPage = (href: string): boolean => conversationAt(href) === null && new URLSearchParams(href.split('#', 1)[0]!.split('?')[1] ?? '').has('today');
+
 export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
   const here = useHere();
   const client = useQueryClient();
   const id = conversationAt(here);
+  const forToday = atTodayPage(here);
+  const { conversations } = useConversationList();
+  const today = useMemo(() => (forToday ? todayOf(conversations, dayOf())?.id : undefined), [forToday, conversations]);
+  useEffect(() => {
+    if (today) navigate(addressOf(today), { replace: true });
+  }, [today]);
   const shell = usePageShell();
   useConversationNotices(id, (open) => navigate(addressOf(open)));
   // While the next page's model is on its way, the one held is the last conversation's.
@@ -70,13 +85,13 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
       <ToastProvider active={id}>
         <div ref={size.rowRef} className="flex min-h-0 flex-1">
           {/* Hidden, never unmounted: the list's keys work while it is out of sight. */}
-          <aside {...workspaceAreaProps('sidebar', 0, 'Conversations')} hidden={!shell.listOpen} className={cn('hidden w-64 shrink-0 outline-none', shell.listOpen && 'md:flex')}>
-            <ConversationList openId={id} onOpen={(open) => navigate(open ? addressOf(open) : SPROUT_PAGE)} onNew={() => navigate(SPROUT_PAGE)} />
+          <aside {...workspaceAreaProps('sidebar', 0, 'Conversations')} hidden={!shell.listOpen} className={cn('hidden w-72 shrink-0 outline-none', shell.listOpen && 'md:flex')}>
+            <ConversationList openId={id} onOpen={(open) => navigate(open ? addressOf(open) : SPROUT_PAGE)} onNew={() => navigate(SPROUT_PAGE)} onToday={() => navigate(TODAY_PAGE)} atToday={forToday} />
           </aside>
           {/* Hidden, never unmounted, while the panel fills the page. */}
           <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', panel.open && panel.maximized && 'min-[981px]:hidden')}>
             <OpenThingCtx value={(href: string) => openDocked(id, href)}>
-            <ChatView conversationId={id} summary={summary} configured={view.configured} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<><PanelToggle conversationId={id} /><DockButton conversation={id} /></>} />
+            <ChatView conversationId={id} summary={summary} configured={view.configured} today={forToday} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<><PanelToggle conversationId={id} /><DockButton conversation={id} /></>} />
             </OpenThingCtx>
           </div>
           <RightPanel conversationId={id} sideChat={sideChat} configured={view.configured} size={size} onFork={openForked} />

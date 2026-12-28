@@ -2,8 +2,8 @@
 /**
  * The orders of the conversation list, from T3's thread sort: pins by the
  * key the person placed them at, the rest by a key that a conversation
- * nobody moved takes from when it began or came back, newest first, and the
- * settled by when they were settled. A move writes only the conversation
+ * nobody moved takes from when its person last wrote, it began, or it came
+ * back, newest first, and the settled by when they were settled. A move writes only the conversation
  * moved.
  */
 import { generateSpreadPinOrderKeys, LEADING_ORDER_TIER, pinOrderKeyBetween } from './order-key.ts';
@@ -147,21 +147,34 @@ const IMPLIED_KEY_MAX_MS = 26 ** IMPLIED_KEY_WIDTH - 1;
 export interface ActiveOrderInput {
   readonly createdAt: string;
   readonly unsettledAt?: string | undefined;
+  /** The person last wrote. */
+  readonly sentAt?: string | undefined;
   readonly activeKey?: string | undefined;
 }
 
 function activeAnchorTimestampMs(c: ActiveOrderInput): number {
-  return Math.max(toSortableTimestamp(c.createdAt) ?? 0, toSortableTimestamp(c.unsettledAt) ?? 0);
+  return Math.max(toSortableTimestamp(c.createdAt) ?? 0, toSortableTimestamp(c.unsettledAt) ?? 0, toSortableTimestamp(c.sentAt) ?? 0);
+}
+
+/** The key the person placed it at. One from before the list had days names no time, so it places nothing. */
+const placedKey = (c: ActiveOrderInput): string | undefined => (c.activeKey?.startsWith(LEADING_ORDER_TIER) ? c.activeKey : undefined);
+
+/** The instant a conversation stands at among the unpinned: the one its placed key falls at, else when its person last wrote, it began, or it came back. */
+export function activeAt(c: ActiveOrderInput): number {
+  const key = placedKey(c);
+  if (key === undefined) return activeAnchorTimestampMs(c);
+  let value = 0;
+  for (let i = 0; i < IMPLIED_KEY_WIDTH; i += 1) value = value * 26 + Math.max(0, (key.charCodeAt(LEADING_ORDER_TIER.length + i) || 97) - 97);
+  return IMPLIED_KEY_MAX_MS - value;
 }
 
 /**
  * A conversation's key among the unpinned. One nobody moved takes an implied
- * key from when it began or came back, newest first, in a tier ahead of every
- * key a person placed, so a move writes only the conversation moved.
+ * key from the instant it stands at, newest first, and a placed one a key
+ * between its neighbors', so a move writes only the conversation moved.
  */
 export function activeSortKey(c: ActiveOrderInput): string {
-  if (c.activeKey !== undefined) return c.activeKey;
-  return activeOrderKeyAt(activeAnchorTimestampMs(c));
+  return placedKey(c) ?? activeOrderKeyAt(activeAnchorTimestampMs(c));
 }
 
 export function activeOrderKeyAt(timestamp: number): string {

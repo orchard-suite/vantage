@@ -4,7 +4,7 @@ import { isUnread, resolveStatusPill, windowTitleStatus } from './status.ts';
 
 describe('resolveStatusPill', () => {
   it('shows awaiting input and working whatever was seen', () => {
-    expect(resolveStatusPill({ state: 'waiting', visitedAt: '2026-03-09T12:00:00.000Z' })?.label).toBe('Awaiting input');
+    expect(resolveStatusPill({ state: 'waiting', visitedAt: '2026-03-09T12:00:00.000Z' })?.label).toBe('Needs your answer');
     expect(resolveStatusPill({ state: 'working' })?.label).toBe('Working');
   });
 

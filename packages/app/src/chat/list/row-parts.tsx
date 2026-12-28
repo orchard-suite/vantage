@@ -24,7 +24,7 @@ export function HoverCardTrigger({ card, render, side = 'right', align = 'start'
 export function HoverCard({ title, children, footer }: { readonly title: string; readonly children: ReactNode; readonly footer?: ReactNode }) {
   return (
     <div className="flex min-w-0 max-w-80 flex-col gap-2 px-1 py-2">
-      <div className="min-w-0 truncate font-medium text-ink text-xs leading-tight">{title}</div>
+      <div className="min-w-0 wrap-anywhere font-medium text-ink text-xs leading-snug">{title}</div>
       <div className="grid gap-1.5 pl-0.5 text-muted text-xs">{children}</div>
       {footer}
     </div>
@@ -80,7 +80,7 @@ export function SearchMatchExcerpt({ match, query }: { readonly match: Conversat
 }
 
 /** The dot beside a row's title, with its words for a screen reader; nothing when there is nothing new. */
-export function StatusDot({ pill, className }: { readonly pill: StatusPill | null; readonly className?: string }) {
+export function StatusDot({ pill, className }: { readonly pill: StatusPill | null; readonly className?: string | undefined }) {
   if (!pill) return null;
   return (
     <span className={cn('inline-flex shrink-0 items-center', className)} title={pill.label}>
