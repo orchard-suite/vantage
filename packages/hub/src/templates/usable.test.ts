@@ -130,17 +130,25 @@ describe('agent templates on an item', () => {
     await expect(runAction(s.t.ctx, s.bob.principal, { item: fix, delegate: 'new-writer' })).rejects.toThrow();
   });
 
-  test("while the runtime has told the hub of no agents, an item says so, and a machine of its owner's never takes the kind's agent's place", async () => {
+  test("a runtime older than the list leaves nobody without an agent: chats, Start, and who may use which go on by the hub's own word", async () => {
     const s = await seeded();
-    await shared(s);
-    await s.t.ctx.db.query('delete from agent_templates');
+    const { ctx } = s.t;
+    const text = (await s.t.json('/api/v1/text/read?address=sprout', { headers: s.ada.headers })).body['text'] as string;
+    const on = text.replace('shared: false', 'shared: true\n  template: chat-writer').replace('own_machines: false', 'own_machines: true');
+    expect((await s.t.json('/api/v1/text/write', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text: on }] }) })).status).toBe(200);
+    await ctx.db.query('delete from agent_templates');
+    await ctx.db.query("delete from agent_template_access where template = 'code-fixer'");
+    const send = (path: string, body: unknown) => s.t.app.request(path, { method: 'POST', headers: s.browser('bob@example.com'), body: JSON.stringify(body) });
+    // The agent an admin picked for chats is everyone's, and one nobody gave him stays closed.
+    const chat = await send('/api/sprout/conversations', {});
+    expect(chat.status).toBe(201);
+    expect(await chat.json()).toMatchObject({ host: 'sandbox', template: 'chat-writer' });
+    expect((await send('/api/sprout/conversations', { template: 'new-writer' })).status).toBe(409);
     const brief = await keyOf(s, 'A brief for Example Ltd');
-    expect(await itemPart(s.t.ctx, s.bob.principal, brief, 'templates')).toContain('has not told this hub which agents it runs');
-    const sprout = (await s.t.json('/api/v1/text/read?address=sprout', { headers: s.ada.headers })).body['text'] as string;
-    expect((await s.t.json('/api/v1/text/write', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ writes: [{ address: 'sprout', text: sprout.replace('own_machines: false', 'own_machines: true') }] }) })).status).toBe(200);
-    await nameHost(s.t.ctx.db, { orgId: s.bob.principal.orgId, userId: s.bob.principal.userId, machine: 'laptop-1' });
-    const offer = (await (await s.t.app.request(`/api/v1/items/${brief}/templates`, { headers: s.browser('bob@example.com') })).json()) as { picks: { host: string }[]; default?: unknown; says?: string };
-    expect(offer.picks.map((x) => x.host)).toEqual(['laptop-1']);
+    expect(await (await send(`/api/v1/items/${brief}/start`, {})).json()).toMatchObject({ started: true, conversation: { host: 'sandbox', template: 'brief-writer' } });
+    // A kind's agent he may not use is never swapped for his machine or the chats' agent.
+    await nameHost(ctx.db, { orgId: s.bob.principal.orgId, userId: s.bob.principal.userId, machine: 'laptop-1' });
+    const offer = (await (await s.t.app.request(`/api/v1/items/${await keyOf(s, 'Fix the order form')}/templates`, { headers: s.browser('bob@example.com') })).json()) as { default?: unknown; says?: string };
     expect(offer.default).toBeUndefined();
     expect(offer.says).toContain('has not told this hub');
   });

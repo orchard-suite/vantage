@@ -8,6 +8,7 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { conflict, forbidden } from '../http.ts';
+import { sproutSettings } from '../sprout/settings.ts';
 import { mayUse } from './access.ts';
 import { agentTemplates, copyFor, NONE_TOLD, served } from './store.ts';
 
@@ -28,9 +29,21 @@ export async function usableTemplates(ctx: AppContext, p: Principal): Promise<Us
   return (await agentsFor(ctx, p)).usable;
 }
 
-/** The same, and whether the runtime has told the hub of any agent yet: with none, an empty list is no answer. */
-export async function agentsFor(ctx: AppContext, p: Principal): Promise<{ readonly told: boolean; readonly usable: Usable[] }> {
+/** An agent the runtime has not told of yet: the hub knows its name alone, and no version of it. */
+const byName = (name: string): Usable => ({ name, title: name, version: 0 });
+
+/**
+ * The same, and whether the runtime has told the hub of any agent yet. One
+ * older than the list tells of none and vets each agent itself, so the hub
+ * offers what an admin chose here by name: the agent chats run on, and
+ * `named`, the one an item's kind names, where the person may use it.
+ */
+export async function agentsFor(ctx: AppContext, p: Principal, named?: string): Promise<{ readonly told: boolean; readonly usable: Usable[] }> {
   const [all, may] = await Promise.all([agentTemplates(ctx.db, p.orgId), mayUse(ctx.db, p)]);
+  if (!all.length) {
+    const { hostTemplate } = await sproutSettings(ctx.db, p.orgId);
+    return { told: false, usable: [...new Set([named, hostTemplate])].flatMap((name) => (name && may(name) ? [byName(name)] : [])) };
+  }
   const usable = all
     .filter((t) => may(t.name))
     .flatMap((t) => {
@@ -46,7 +59,10 @@ export async function heldTemplate(ctx: AppContext, p: Principal, name: string):
   const [usable, all, may] = await Promise.all([usableTemplates(ctx, p), agentTemplates(ctx.db, p.orgId), mayUse(ctx.db, p)]);
   const held = usable.find((t) => t.name === name);
   if (held) return held;
-  if (!all.length) throw conflict(NONE_TOLD);
+  if (!all.length) {
+    if (may(name)) return byName(name);
+    throw conflict(NONE_TOLD);
+  }
   // Only a person who may use it hears why it does not run.
   const why = may(name) ? served(all.find((t) => t.name === name), name, p).why : undefined;
   throw why ? conflict(why) : forbidden(`${name} is not an agent you may use`);
