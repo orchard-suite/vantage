@@ -6174,7 +6174,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the approved one (`agent_templates`) and who may use each
   (`agent_template_access`: everyone, a team, or a person). No other
   system's view of the catalog changes either. The first list a hub ever
-  hears is approved as it stands. After that a copy that reaches what the
+  hears is approved as it stands. Until it hears one, from a runtime older
+  than the list, the runtime vets each agent itself: chats, a start on an
+  agent its person may use, and installed jobs run by name. After that a copy that reaches what the
   approved one does approves itself once its tests pass; any other waits
   for whoever acts in the Jobs room, and the approved one serves on. The
   template Sprout runs on is everyone's, an admin may use every one, and

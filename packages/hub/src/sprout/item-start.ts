@@ -73,16 +73,17 @@ async function barred(ctx: AppContext, p: Principal, f: Found): Promise<HttpErro
   return undefined;
 }
 
-/** Every place the reader's run may go, and the default: the machine they run their conversations on first, while the hub reaches it; else the kind's template on the shared host, else the estate's template for a conversation that names none, else the first machine of theirs; never a template only because it comes first. While the runtime has not said which agents it runs, a kind that names a template has no default: a press would run it somewhere its owner did not pick. `held` is each agent they may use. */
+/** Every place the reader's run may go, and the default: the machine they run their conversations on first, while the hub reaches it; else the kind's template on the shared host, else the estate's template for a conversation that names none, else the first machine of theirs; never a template only because it comes first. While the runtime has not said which agents it runs, a kind that names a template the reader may not use has no default: a press would run it somewhere its owner did not pick. `held` is each agent they may use. */
 async function picksFor(ctx: AppContext, p: Principal, f: Found): Promise<StartOffer & { readonly held: readonly Usable[] }> {
   const o: Owner = { orgId: p.orgId, userId: p.userId };
   const shared = await sharedHost(ctx.db, p.orgId);
-  const [{ told, usable: held }, hosts, prefs] = await Promise.all([shared ? agentsFor(ctx, p) : { told: true, usable: [] }, hostsOf(ctx.db, o), readPrefs(ctx.db, p.userId)]);
-  const untold = !told;
+  const [{ told, usable: held }, hosts, prefs] = await Promise.all([shared ? agentsFor(ctx, p, f.kind.definition.template) : { told: true, usable: [] }, hostsOf(ctx.db, o), readPrefs(ctx.db, p.userId)]);
   const templates: StartPick[] = held.map((t) => ({ host: SHARED_HOST, template: t.name, title: t.title }));
   const machines: StartPick[] = hosts.map((h) => ({ host: h.machine, title: `Your machine, ${h.machine}${h.agent ? ` (${h.agent})` : ''}` }));
   const picks = [...templates, ...machines];
   const named = f.kind.definition.template;
+  // The runtime has told of no agents, and none the hub knows by name is the one this item asks for.
+  const untold = !told && !templates.some((t) => !named || t.template === named);
   const estate = shared ? (await sproutSettings(ctx.db, p.orgId)).hostTemplate : undefined;
   // The machine its person runs their conversations on first, while the hub reaches it, comes before any template.
   const first = hosts.some((h) => h.here && h.machine === prefs['sprout.host']) ? machines.find((m) => m.host === prefs['sprout.host']) : undefined;

@@ -3,9 +3,8 @@
  * runtime that holds the shared host's line. Every fired job runs as a
  * conversation on that line (ORC-0077 point 1, conversation.ts). A fire is
  * its own outbox: written in the transaction that decides it, started once
- * that commits, tried again with a longer wait while the line is down or
- * the runtime has not said which agents it runs, and kept with the reason when the
- * runtime hosts no agent for its template. The runtime knows a fire by its
+ * that commits, tried again with a longer wait while the line is down,
+ * and kept with the reason when the runtime hosts no agent for its template. The runtime knows a fire by its
  * run id, so a fire started twice is one run.
  */
 import { z } from 'zod';
@@ -17,7 +16,7 @@ import { retryAfter } from '../events/outbox.ts';
 import type { CloudEvent } from '../events/envelope.ts';
 import { sharedLineLive, startJob, type FiredJob } from './conversation.ts';
 import { jobTemplates } from './templates.ts';
-import { NONE_TOLD } from '../templates/store.ts';
+import { agentTemplates } from '../templates/store.ts';
 
 export const JobRunnerSchema = z
   .object({
@@ -70,10 +69,11 @@ export async function sendFires(ctx: AppContext, orgId: string, now = new Date()
   let refused = 0;
   let failed = 0;
   const rows = await ctx.db.query<DueRow>('select id, run, install_id, person, event, attempts from job_fires where org_id = $1 and sent_at is null and refused is null and held is null and next_at <= $2 order by at, id limit $3', [orgId, now, SEND_BATCH]);
-  // A fire waits while the line is down, or until the runtime says which agents it runs; nothing else carries it.
+  // A fire waits while the line is down; nothing else carries it.
   const live = rows.length > 0 && (await sharedLineLive(ctx.db, orgId));
-  const templates = live ? await jobTemplates(ctx, { orgId }) : [];
-  const waits = !live ? "the runtime's shared host line is down" : templates.length ? '' : NONE_TOLD;
+  // A runtime that has told of no agents is older than the list: it vets a job's template itself, and an admin installed this one.
+  const told = live && (await agentTemplates(ctx.db, orgId)).length > 0;
+  const templates = told ? await jobTemplates(ctx, { orgId }) : [];
   for (const r of rows) {
     const attempts = r.attempts + 1;
     const wait = async (why: string): Promise<void> => {
@@ -81,12 +81,12 @@ export async function sendFires(ctx: AppContext, orgId: string, now = new Date()
       failed++;
       log.warn('jobs.send.failed', { run: r.run, error: why, attempts });
     };
-    if (waits) {
-      await wait(waits);
+    if (!live) {
+      await wait("the runtime's shared host line is down");
       continue;
     }
     const template = templates.find((t) => t.name === r.event.data.template && t.hosted);
-    if (!template) {
+    if (told && !template) {
       const why = `the runtime hosts no agent for the template ${r.event.data.template}`;
       await ctx.db.query('update job_fires set refused = $2, attempts = $3, last_error = $2 where id = $1', [r.id, why, attempts]);
       refused++;
@@ -95,8 +95,8 @@ export async function sendFires(ctx: AppContext, orgId: string, now = new Date()
     }
     try {
       const conversationId = await startJob(ctx, orgId, r);
-      // The version it went at, so its measures split by version (VAN-3216).
-      await ctx.db.query('update job_fires set sent_at = $2, attempts = $3, last_error = null, version = $4 where id = $1', [r.id, now, attempts, template.version]);
+      // The version it went at, so its measures split by version (VAN-3216); none while the runtime tells of none.
+      await ctx.db.query('update job_fires set sent_at = $2, attempts = $3, last_error = null, version = $4 where id = $1', [r.id, now, attempts, template?.version ?? null]);
       sent++;
       log.info('jobs.sent', { run: r.run, conversationId });
     } catch (err) {
