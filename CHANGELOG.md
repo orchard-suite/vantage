@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.28.0](https://github.com/orchard-suite/vantage/compare/v11.27.3...v11.28.0) (2026-12-28)
+
+### Features
+
+* **vantage:** double-click sprout for full screen ([ee8bcbd](https://github.com/orchard-suite/vantage/commit/ee8bcbdaeead807144149b6a03722d570dd928f6))
+
 ## [11.27.3](https://github.com/orchard-suite/vantage/compare/v11.27.2...v11.27.3) (2026-12-28)
 
 ### Bug Fixes
