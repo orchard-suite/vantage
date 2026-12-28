@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.12.3](https://github.com/orchard-suite/vantage/compare/v11.12.2...v11.12.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** send plugin updates out each hour ([3908b58](https://github.com/orchard-suite/vantage/commit/3908b583aaf9f377233913727e74dcb246c76727))
+
 ## [11.12.2](https://github.com/orchard-suite/vantage/compare/v11.12.1...v11.12.2) (2026-12-28)
 
 ### Bug Fixes
