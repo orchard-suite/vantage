@@ -194,7 +194,8 @@ export async function runIndex(ctx: AppContext, orgId: string, now = new Date(),
   try {
     await registered(ctx, target, tctx);
     for (;;) {
-      const rows = await ctx.db.query<FeedRow>('select position, thing, thing_id, attempts from index_feed where org_id = $1 and next_at <= $2 order by position limit $3', [orgId, now, FEED_BATCH]);
+      // The hub's clock tells milliseconds and the database's microseconds, so `now` stands for the whole of its millisecond: a row queued just before this job is due.
+      const rows = await ctx.db.query<FeedRow>("select position, thing, thing_id, attempts from index_feed where org_id = $1 and next_at < $2::timestamptz + interval '1 millisecond' order by position limit $3", [orgId, now, FEED_BATCH]);
       if (!rows.length) break;
       const r = await pass(ctx, orgId, target, tctx, now, rows);
       put += r.put;

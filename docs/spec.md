@@ -3897,8 +3897,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   life (running, ready to start, finished, put away), with At work now,
   every builder by plan, then the walk-ins (work a person started
   outside a running plan) that wait, over the day of runs, on top
-  (`web/orchestrate-plans.ts`); the plan picked draws beside the list as
-  its own page does. Work is every open thing in one table
+  (`web/orchestrate-plans.ts`). It opens on At work now when the address
+  names no plan; a plan picked draws beside the list as its own page
+  does. Work is every open thing in one table
   (`web/orchestrate-work.ts`): views that ship, the reader's saved ones,
   filters picked from lists with counts, columns that sort, the lineup
   as one sort whose rows are dragged, and one bar at the foot for what is
@@ -5606,7 +5607,10 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   measured takes the hub's usual time for the size. A start nobody can
   say has a bar that fades out from now and says why. Start now on a
   line starts it at once, past what it waits on (`start: "now"`), or
-  first in line when no builder is free. A draft plan that holds work a
+  first in line when no builder is free. Pointing at a line, or a tap on
+  it, draws a wire along every wait behind it and ahead of it whose work
+  has a bar on the day, and fades the rest (`app/src/views/floor-wires.tsx`).
+  A draft plan that holds work a
   builder is at says how much more it holds. The day pages
   (VANW-1365): `day=YYYY-MM-DD` shows a day that is over, its runs and how
   many of them stopped, with no now line; back and forward step to the

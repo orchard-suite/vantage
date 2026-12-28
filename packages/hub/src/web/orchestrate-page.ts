@@ -31,7 +31,7 @@ import { atWorkNow, planLines } from './orchestrate-plans.ts';
 import { LENSES, type Lens, type OrchestrateWork } from './orchestrate-work-model.ts';
 import { planViews, viewBatch } from './orchestrate-views.ts';
 import { readsYours, workOf } from './orchestrate-work.ts';
-import { firstPlan, NOW, TABS, viewOf, type OrchestratePage, type PageAt, type PageFold, type PageLane, type SavedView, type Tab } from './orchestrate-page-model.ts';
+import { NOW, TABS, viewOf, type OrchestratePage, type PageAt, type PageFold, type PageLane, type SavedView, type Tab } from './orchestrate-page-model.ts';
 
 /** The most saved views the page counts. */
 const COUNTED = 12;
@@ -119,21 +119,19 @@ export async function orchestratePage(ctx: AppContext, p: Principal, slug: strin
   const tab: Tab = oneOf(TABS, ask.tab) ?? (yours ? 'work' : 'plans');
   const lens: Lens = oneOf(LENSES, ask.lens) ?? 'state';
   const program = ask.program && places.some((x) => x.id === ask.program) ? ask.program : undefined;
-  // Each read starts as soon as what it needs is known: only a saved view's words, and the plan that opens first, wait on another.
+  // Each read starts as soon as what it needs is known: only a saved view's words wait on another.
   const listed = ownSaved(ctx, p);
-  const lines = planLines(ctx, p, places, person && mode === 'mine', today, listed);
   const standing = buildersStanding(ctx.dbRead, p.orgId, null);
-  const opens = async (): Promise<string | undefined> => ask.at ?? (tab === 'plans' ? firstPlan(await lines) : undefined);
+  const at = ask.at ?? (tab === 'plans' ? NOW : undefined);
   const asked = async (): Promise<string | undefined> => ask.query ?? (ask.view && !viewNamed(ask.view) ? (await listed).find((q) => q.slug === ask.view)?.text : undefined);
-  const [plans, views, house, tree, saved, at, plan, batch, now, work, facts, goals] = await Promise.all([
-    lines,
+  const [plans, views, house, tree, saved, plan, batch, now, work, facts, goals] = await Promise.all([
+    planLines(ctx, p, places, person && mode === 'mine', today, listed),
     tab === 'plans' ? listed.then((l) => planViews(ctx, p, places, l)) : [],
     standing,
     treeAbove(ctx, p, places, program),
     tab === 'plans' ? [] : listed.then((l) => savedViews(ctx, p, places, l)),
-    opens(),
-    tab === 'plans' ? opens().then((k) => (k && k !== NOW && !viewOf(k) ? planAt(ctx, p, k) : undefined)) : undefined,
-    tab === 'plans' ? opens().then(async (k) => (viewOf(k) ? viewBatch(ctx, p, places, await listed, k!) : undefined)) : undefined,
+    tab === 'plans' && at && at !== NOW && !viewOf(at) ? planAt(ctx, p, at) : undefined,
+    tab === 'plans' && at && viewOf(at) ? listed.then((l) => viewBatch(ctx, p, places, l, at)) : undefined,
     tab === 'plans' ? standing.then(({ work }) => atWorkNow(ctx, p, work, places.flatMap((x) => x.workspaces))) : undefined,
     tab === 'plans' ? undefined : asked().then((asks) => {
       const { query, view } = narrowedBy(ask.view, asks);
