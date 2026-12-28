@@ -32,7 +32,7 @@ import { once } from '../load/loader.ts';
 import { kinds } from '../shared/facts.ts';
 import { horizonOf } from './rank.ts';
 import { ASKED, DATE_WAIT } from './facts.ts';
-import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
+import { CHANGED, OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { itemLink, titledLink } from '../text/links.ts';
 import { GO_OPEN, WALKED_IN } from './go.ts';
 import type { StreamTop } from './streams.ts';
@@ -87,20 +87,26 @@ export interface StreamNext {
 /** Every item of the organization a person started (VAN-3211), and whether its go is a run's own (a walk-in), which that run works and the hub starts nothing of. A part under one is carried with it. */
 const CARRIED = `select g.id, ${WALKED_IN} as run from items g where g.org_id = $1 and ${GO_OPEN}`;
 
-/** An open item as the lineup lays it out. */
-export interface Node {
+/** What gives an item its place in the lineup. */
+export interface Spot {
   readonly id: string;
   readonly parent_id: string | null;
   readonly key: string;
+  readonly kind_id: string;
+  readonly horizon: string | null;
+  readonly rank: string | null;
+  /** When it last changed, in milliseconds. */
+  readonly changed: number;
+  /** It has parts, open or not. */
+  readonly parts: boolean;
+}
+
+/** An open item as the lineup lays it out. */
+export interface Node extends Spot {
   readonly title: string;
   readonly state: string;
   readonly class: string;
-  readonly kind_id: string;
   readonly workspace: string;
-  readonly horizon: string | null;
-  readonly rank: string | null;
-  readonly updated_at: Date;
-  readonly parts: boolean;
   readonly holders: string[];
   readonly claim_agent: string | null;
   readonly blocked: boolean;
@@ -124,7 +130,7 @@ const treeSql = (tops: string, before = ''): string => `with recursive ${before}
     union select a.item_id from item_above a join items c on c.id = a.item_id where ${KEPT} and a.above_id = any(array(select id from tops)) and c.class in ('not-started', 'in-progress')),
   open_waits as (select n.item_id, array_agg(n.name order by n.name) as names from (select l.item_id, ${WAIT_NAME} as name from ${WAIT_LINKS} l where l.item_id in (select id from t) and ${OPEN_WAIT}) n group by 1)
   select i.id, i.parent_id, i.key, i.title, i.state, i.class, i.kind_id, ws.slug as workspace,
-    ${horizonSql('i')} as horizon, i.rank, i.updated_at, coalesce((select true from items c where c.parent_id = i.id limit 1), false) as parts, i.holders,
+    ${horizonSql('i')} as horizon, i.rank, ${CHANGED} as changed, coalesce((select true from items c where c.parent_id = i.id limit 1), false) as parts, i.holders,
     case when i.claim_until > now() then i.claim_agent end as claim_agent, (${DATE_WAIT} or ow.names is not null) as blocked, ${ASKED} as asked,
     coalesce(ow.names, '{}') as waits
   from items i left join workspaces ws on ws.id = i.workspace_id left join open_waits ow on ow.item_id = i.id where i.id in (select id from t)`;
@@ -152,10 +158,10 @@ const TREE_AT = treeSql(
 const TREE_READS = ['items', 'item_rows', 'item_links', 'item_above', 'item_facts', 'workspaces'];
 
 /** The items the tree holds: each top, and each item whose parent it holds, so an open part under a closed one is left out. */
-function inTree(found: readonly Node[]): Node[] {
+function inTree<N extends Spot>(found: readonly N[]): N[] {
   const byId = new Map(found.map((n) => [n.id, n]));
   const memo = new Map<string, boolean>();
-  const holds = (n: Node, seen: Set<string>): boolean => {
+  const holds = (n: N, seen: Set<string>): boolean => {
     const known = memo.get(n.id);
     if (known !== undefined) return known;
     const parent = n.parent_id ? byId.get(n.parent_id) : undefined;
@@ -167,9 +173,9 @@ function inTree(found: readonly Node[]): Node[] {
 }
 
 /** Place: rank byte by byte, an item with none after the ranked; then newest first, then key, as every list shows them (rank.ts). */
-function byPlace(a: Pick<Node, 'rank' | 'updated_at' | 'key'>, b: Pick<Node, 'rank' | 'updated_at' | 'key'>): number {
+function byPlace(a: Pick<Spot, 'rank' | 'changed' | 'key'>, b: Pick<Spot, 'rank' | 'changed' | 'key'>): number {
   if (a.rank !== b.rank) return a.rank === null ? 1 : b.rank === null ? -1 : a.rank < b.rank ? -1 : 1;
-  return b.updated_at.getTime() - a.updated_at.getTime() || a.key.localeCompare(b.key, 'en', { numeric: true });
+  return b.changed - a.changed || a.key.localeCompare(b.key, 'en', { numeric: true });
 }
 
 /** An initiative's place among the initiatives of every kind: its top's horizon in its kind, its rank, when it last changed, and its key. */
@@ -177,16 +183,16 @@ export type StreamPlace = readonly [horizon: number, rank: string | null, update
 
 /** Two initiatives in the order the lineup lays out their tops, across kinds. */
 export function comparePlace(a: StreamPlace, b: StreamPlace): number {
-  return a[0] - b[0] || byPlace({ rank: a[1], updated_at: new Date(a[2]), key: a[3] }, { rank: b[1], updated_at: new Date(b[2]), key: b[3] });
+  return a[0] - b[0] || byPlace({ rank: a[1], changed: a[2], key: a[3] }, { rank: b[1], changed: b[2], key: b[3] });
 }
 
 /** One initiative laid out in the lineup: its top, and its items with no open part, first to last. */
-export interface Laid {
-  readonly top: Node | null;
+export interface Laid<N extends Spot = Node> {
+  readonly top: N | null;
   readonly kindId: string;
-  readonly leaves: readonly Node[];
+  readonly leaves: readonly N[];
   /** Every item of the initiative, parents before their parts, in the lineup. */
-  readonly all: readonly Node[];
+  readonly all: readonly N[];
 }
 
 /** The initiatives of these kinds, in the lineup, each with its items laid out; the path to an item reads the same lines. */
@@ -206,43 +212,50 @@ export async function laidOutAt(db: Db, orgId: string, kindIds: readonly string[
 }
 
 /** The lineup of some kinds: its initiatives laid out, each kind's definition, every item in it, and an item's horizon as a place. */
-export interface Lineup {
-  readonly streams: Laid[];
+export interface Lineup<N extends Spot = Node> {
+  readonly streams: Laid<N>[];
   readonly defs: Map<string, KindDef | undefined>;
-  readonly nodes: Node[];
-  readonly horizon: (n: Node) => number;
+  readonly nodes: N[];
+  readonly horizon: (n: N) => number;
+}
+
+/** Adds one to the list a map keeps under a key. */
+function put<K, V>(to: Map<K, V[]>, key: K, one: V): void {
+  const had = to.get(key);
+  if (had) had.push(one);
+  else to.set(key, [one]);
 }
 
 /** `kindIds` in the order the caller named them: work under no initiative is laid out kind by kind in it. */
-function layOut(found: readonly Node[], kindIds: readonly string[], held: Awaited<ReturnType<typeof kinds>>): Lineup {
+function layOut<N extends Spot>(found: readonly N[], kindIds: readonly string[], held: Awaited<ReturnType<typeof kinds>>): Lineup<N> {
   const nodes = inTree(found);
   const defs = new Map<string, KindDef | undefined>([...new Set(nodes.map((n) => n.kind_id))].map((k) => [k, held.byId.get(k)?.definition]));
-  const horizon = (n: Node): number => {
-    const def = defs.get(n.kind_id);
-    const at = ((def && horizonOf(def)) ?? []).indexOf(n.horizon ?? '');
+  const horizons = new Map([...defs].map(([k, def]) => [k, (def && horizonOf(def)) ?? []]));
+  const horizon = (n: N): number => {
+    const at = (horizons.get(n.kind_id) ?? []).indexOf(n.horizon ?? '');
     return at < 0 ? Number.MAX_SAFE_INTEGER : at;
   };
   // A rank is written only against its own horizon (rank.ts), so a place is the horizon, then the rank, at every depth.
-  const inPlace = (a: Node, b: Node): number => horizon(a) - horizon(b) || byPlace(a, b);
-  const kids = new Map<string, Node[]>();
-  for (const n of nodes) if (n.parent_id) kids.set(n.parent_id, [...(kids.get(n.parent_id) ?? []), n]);
+  const inPlace = (a: N, b: N): number => horizon(a) - horizon(b) || byPlace(a, b);
+  const kids = new Map<string, N[]>();
+  for (const n of nodes) if (n.parent_id) put(kids, n.parent_id, n);
   for (const xs of kids.values()) xs.sort(inPlace);
-  const walk = (n: Node, all: Node[], leaves: Node[]): void => {
+  const walk = (n: N, all: N[], leaves: N[]): void => {
     all.push(n);
     const under = kids.get(n.id) ?? [];
     if (!under.length) leaves.push(n);
     for (const c of under) walk(c, all, leaves);
   };
   const tops = nodes.filter((n) => !n.parent_id).sort(inPlace);
-  const streams: Laid[] = [];
-  const loose = new Map<string, Node[]>();
+  const streams: Laid<N>[] = [];
+  const loose = new Map<string, N[]>();
   for (const t of tops) {
     if (!t.parts) {
-      loose.set(t.kind_id, [...(loose.get(t.kind_id) ?? []), t]);
+      put(loose, t.kind_id, t);
       continue;
     }
-    const all: Node[] = [];
-    const leaves: Node[] = [];
+    const all: N[] = [];
+    const leaves: N[] = [];
     walk(t, all, leaves);
     streams.push({ top: t, kindId: t.kind_id, leaves, all });
   }
@@ -292,7 +305,7 @@ export async function streamsPlaced(db: Db, orgId: string, kindIds: readonly str
     const first = s.leaves.find((n) => n.id === free[0]?.id);
     const top = s.top ? { id: s.top.id, key: s.top.key, title: s.top.title, workspace: s.top.workspace } : null;
     const stream = { top, kindId: s.kindId, running, free: free.slice(0, FREE_MAX), freeMore: Math.max(0, free.length - FREE_MAX), ...(first ? { next: item(first) } : {}), skipped: skipped.slice(0, SKIPPED_MAX), more: Math.max(0, skipped.length - SKIPPED_MAX) };
-    return { stream, place: s.top ? ([horizon(s.top), s.top.rank, s.top.updated_at.getTime(), s.top.key] as const) : null };
+    return { stream, place: s.top ? ([horizon(s.top), s.top.rank, s.top.changed, s.top.key] as const) : null };
   });
 }
 
@@ -323,6 +336,11 @@ export function goalOf(all: readonly StreamNext[]): { readonly goal: Pick<NextIt
 export async function placesIn(db: Db, orgId: string, kindIds: readonly string[], itemIds?: readonly string[]): Promise<Map<string, Place>> {
   // Asked for some items, only the lines they sit in are laid out: a place is only ever compared with another's, and the lines keep their order.
   const { streams } = itemIds ? await laidOutAt(db, orgId, kindIds, itemIds) : await laidOut(db, orgId, kindIds);
+  return placed(streams);
+}
+
+/** The place of every item laid out, first to last. */
+function placed(streams: readonly Laid<Spot>[]): Map<string, Place> {
   const out = new Map<string, Place>();
   let at = 0;
   for (const s of streams) {
@@ -336,14 +354,33 @@ export async function placesIn(db: Db, orgId: string, kindIds: readonly string[]
 }
 
 /**
- * The fewest ids to name for `placesIn` to lay out the lines of all these
- * items: each that has no parent, and each parent outside them. An item
- * whose parent is among them sits in its parent's line, so the walk up to
- * the tops starts only where the items stop.
+ * As `placesIn`, for open items already in hand (VAN-3123): only what they
+ * do not say is read. That is the open items above them that the reader's
+ * read left out, and whether a top with no open part in hand has parts at
+ * all. An item under a closed one has no place, so the way up stops there.
  */
-export function linesFrom(items: readonly { readonly id: string; readonly parent_id: string | null }[]): string[] {
-  const ids = new Set(items.map((i) => i.id));
-  return [...new Set(items.flatMap((i) => (!i.parent_id ? [i.id] : ids.has(i.parent_id) ? [] : [i.parent_id])))];
+export async function placesOf(db: Db, orgId: string, kindIds: readonly string[], items: readonly Omit<Spot, 'parts'>[]): Promise<Map<string, Place>> {
+  const inKinds = new Set(kindIds);
+  const held = new Set(items.map((i) => i.id));
+  const parents = new Set(items.flatMap((i) => i.parent_id ?? []));
+  const outside = [...parents].filter((id) => !held.has(id));
+  const alone = items.filter((i) => !i.parent_id && inKinds.has(i.kind_id) && !parents.has(i.id)).map((i) => i.id);
+  const [above, withParts, known] = await Promise.all([
+    outside.length
+      ? db.query<Omit<Spot, 'parts'>>(
+          `with recursive up(id, parent_id) as (
+             select i.id, i.parent_id from items i where i.id = any($1::text[]) and i.class in ('not-started', 'in-progress')
+             union select p.id, p.parent_id from up join items p on p.id = up.parent_id where p.class in ('not-started', 'in-progress'))
+           select i.id, i.parent_id, i.key, i.kind_id, ${horizonSql('i')} as horizon, i.rank, ${CHANGED} as changed from items i where i.id in (select id from up)`,
+          [outside],
+        )
+      : [],
+    alone.length ? db.query<{ id: string }>('select t.id from unnest($1::text[]) t(id) where exists (select 1 from items c where c.parent_id = t.id)', [alone]) : [],
+    kinds(db, orgId),
+  ]);
+  const parted = new Set([...parents, ...above.flatMap((i) => i.parent_id ?? []), ...withParts.map((i) => i.id)]);
+  const found = [...items, ...above.filter((i) => !held.has(i.id))].filter((i) => i.parent_id || inKinds.has(i.kind_id));
+  return placed(layOut(found.map((i) => ({ id: i.id, parent_id: i.parent_id, key: i.key, kind_id: i.kind_id, horizon: i.horizon, rank: i.rank, changed: i.changed, parts: parted.has(i.id) })), [...new Set(kindIds)], known).streams);
 }
 
 /** Where an item stands in its program's lineup, and why it may not start now, when it may not; `at` only orders two places. */

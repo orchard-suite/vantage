@@ -295,7 +295,7 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
     const spaces = kept && within.spaces ? `$${params.length}::text[]` : undefined;
     add((n) => readinessIn(kept, '$1', `$${n}::text[]`, spaces), [...q.readiness]);
   }
-  if (q.involves) where.push(`i.id in (${namedIds(q.involves, params)})`);
+  if (q.involves) where.push(`i.id = any(array(${namedIds(q.involves, params)}))`);
   if (q.any?.length) where.push(await anyOf(ctx, p, q.any, reach, params, within));
   // A clause that does not hold, null included: a missing label is not the label.
   for (const n of q.not ?? []) {
@@ -313,11 +313,11 @@ async function conditions(ctx: AppContext, p: Principal, q: FindQuery, reach: Re
 
 /** One of these filters holds. */
 async function anyOf(ctx: AppContext, p: Principal, any: readonly FindQuery[], reach: Reach, params: unknown[], within: Within): Promise<string> {
-  // Each branch that names a person or keys is a few items found by index: their union is read, never every item tested against each.
+  // Each branch that names a person or keys is a few items found by index: their union is read first, as an array, never every item tested against each.
   if (any.every(narrow)) {
     const sets: string[] = [];
     for (const n of any) sets.push(await idsOf(ctx, p, n, reach, params, within));
-    return `i.id in (${sets.join(' union ')})`;
+    return `i.id = any(array(${sets.join(' union ')}))`;
   }
   const subs: string[] = [];
   for (const n of any) {

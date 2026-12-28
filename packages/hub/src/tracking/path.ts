@@ -90,7 +90,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
     for (const [k, v] of got.defs) defs.set(k, v);
     for (const s of got.streams) {
       if (s.leaves.some((n) => lineOf.has(n.id))) continue;
-      streams.push({ s, place: s.top ? [got.horizon(s.top), s.top.rank, s.top.updated_at.getTime(), s.top.key] : null });
+      streams.push({ s, place: s.top ? [got.horizon(s.top), s.top.rank, s.top.changed, s.top.key] : null });
       for (const n of s.leaves) lineOf.set(n.id, s);
     }
   };

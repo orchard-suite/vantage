@@ -45,6 +45,9 @@ const SHIP_NOT_ENDED = `(${SHIP} and not exists (select 1 from ship_waits sw whe
  */
 export const OPEN_WAIT = `((l.target like 'ticket:%' and ${TICKET_NOT_CLOSED}) or ${RUN_NOT_ENDED} or ${SHIP_NOT_ENDED} or ${RECORD_UNRULED} or ${CLASH_OPEN} or exists (select 1 from items w where w.id = l.target and w.class not in ('done', 'parked')))`;
 
+/** SQL for when an item (aliased `i`) last changed, in whole milliseconds: a wide lineup holds tens of thousands, and a number is read far faster than a date. */
+export const CHANGED = 'floor(extract(epoch from i.updated_at) * 1000)::float8';
+
 /** SQL for what a wait row (aliased `l`) waits on, in the words people use: an item's key, a record's citation, a clash's address, or the ticket or run as linked. */
 export const WAIT_NAME = `coalesce((select w.key from items w where w.id = l.target), (select g.prefix || '-' || lpad(d.number::text, 4, '0') from decisions d join decision_registries g on g.id = d.registry_id where l.target like 'record:%' and d.id = substr(l.target, 8)), case when l.target like 'conflict:%' then 'conflicts/' || substr(l.target, 10) end, case when ${SHIP} then 'the ' || split_part(l.target, ':', 1) || ' of ' || regexp_replace(l.target, '^.*/([^/@]+)@(.{1,8}).*$', '\\1@\\2') end, l.target)`;
 
