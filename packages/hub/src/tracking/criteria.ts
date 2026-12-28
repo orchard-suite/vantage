@@ -7,6 +7,7 @@
  * open again until someone ticks it as it says now.
  */
 import { dayOf } from '../day.ts';
+import { fileViewHref } from './file-preview.ts';
 import type { EventData, ItemState, RunEnd } from './state.ts';
 
 /** The most criteria an item reads; a longer list is a plan, and its lines past this are parts to make. */
@@ -153,7 +154,7 @@ export function criteriaOf(body: string, ticks: readonly Tick[]): Criterion[] {
 export const openCriteria = (body: string, ticks: readonly Tick[]): string[] => criteriaOf(body, ticks).filter((c) => !c.tick).map((c) => `${c.n}. ${c.text}`);
 
 /** Where a picture a tick names is read: the item's file. */
-export const pictureSrc = (key: string, e: TickEvidence): string | undefined => ('picture' in e ? `/api/v1/items/${encodeURIComponent(key)}/files/${encodeURIComponent(e.picture)}` : undefined);
+export const pictureSrc = (key: string, e: TickEvidence): string | undefined => ('picture' in e ? fileViewHref(key, e.picture) : undefined);
 
 /** The evidence as a line says it. */
 export function evidenceText(e: TickEvidence): string {

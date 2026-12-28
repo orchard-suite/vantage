@@ -4703,6 +4703,10 @@ its end:
   with no pieces no page, and no page uses it.
 - The item's page shows the picture beside its line, and the Inbox's
   shipped work lists each line with its evidence.
+- A person opens an item's files over its page, one after another: a
+  picture, a PDF, an HTML page, Markdown, or text up to 1 MB opens in
+  place, with its download beside it. Any other file only downloads, so
+  attach what a person should read in one of those forms (VAN-3113).
 ### Removing a file
 
 A file attached by mistake (a screenshot that shows private data, the
