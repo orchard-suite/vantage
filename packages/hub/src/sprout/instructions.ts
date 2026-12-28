@@ -12,6 +12,7 @@
  * them. What changes from message to message, the day and the page, goes
  * with each message instead, so a session open for days still knows the day.
  */
+import { commentsIn, commentsTitle } from '../page-comments/contract.ts';
 import { CHAT_FACTS, CHIEF_FACTS } from './chat-facts.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -176,8 +177,9 @@ export function withPlace(text: string, place: Place): string {
   return head.length ? `${head.join('\n')}\n\n${text}` : text;
 }
 
-/** A conversation's first title: the start of its first message, on one line. */
+/** A conversation's first title: the start of its first message, on one line; one that began with comments says how many, and on what. */
 export function titleFrom(text: string): string {
-  const line = text.replace(/\s+/g, ' ').trim();
+  const comments = commentsIn(text);
+  const line = (comments ? commentsTitle(comments.count, comments.title) : text).replace(/\s+/g, ' ').trim();
   return line.length > 60 ? `${line.slice(0, 59).trimEnd()}…` : line;
 }

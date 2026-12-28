@@ -70,6 +70,7 @@ import { itemLock } from './item-lock.ts';
 import { goSteps, parentTurn } from './item-parent.ts';
 import { startView } from './item-start.ts';
 import { itemModel } from './item-model.ts';
+import { commentShown } from '../page-comments/work.ts';
 import { itemAgents } from './item-runs-data.ts';
 import { timelineOf } from './item-timeline.ts';
 import { READINGS_MAX, historyOf, isGoal, readingsOf } from '../tracking/goal.ts';
@@ -360,6 +361,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       feedback: !f.locked && isOwner(f.item.owner, f.caller) && shippedState(f.kind.definition, f.item.state) ? true : undefined,
       task: rootOf(f.kind.definition) === 'task' || undefined,
       yourSteps: await goSteps(ctx, p, f),
+      from: await commentShown(ctx, p, f.item.id),
       doneTo: moves.find((o) => classOf(f.kind.definition, o.to) === 'done' && !asksNote(o.needs))?.to,
       ...(card.goal
         ? {

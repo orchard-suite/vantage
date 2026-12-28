@@ -1,8 +1,9 @@
-/** Hash routes: `#view`, `#view/node`, `#view/node?open=container`. */
+/** Hash routes: `#view`, `#view/node`, `#view/node?open=container`, and `#view/node?since=<time>`, which shows what changed in the view since then. */
 export interface Route {
   readonly view?: string;
   readonly node?: string;
   readonly open?: string;
+  readonly since?: string;
 }
 
 export function parseRoute(hash: string): Route {
@@ -12,10 +13,12 @@ export function parseRoute(hash: string): Route {
   const params = new URLSearchParams(q >= 0 ? raw.slice(q + 1) : '');
   const [view, node] = path.split('/').map((s) => decodeURIComponent(s));
   const open = params.get('open');
+  const since = params.get('since');
   return {
     ...(view ? { view } : {}),
     ...(node ? { node } : {}),
     ...(open ? { open } : {}),
+    ...(since ? { since } : {}),
   };
 }
 

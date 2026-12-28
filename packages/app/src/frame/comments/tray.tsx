@@ -6,7 +6,7 @@
  * them, what came of the batches lately sent from the page.
  */
 import { useMemo, useState } from 'react';
-import { anchorLabel, type SentComment } from '../../../../hub/src/page-comments/contract.ts';
+import { anchorLabel, batchTally, type SentComment } from '../../../../hub/src/page-comments/contract.ts';
 import { dayOf } from '../../../../hub/src/day.ts';
 import { useConversationList } from '../../chat/list/use-list.ts';
 import { Button } from '../../chat/ui/button.tsx';
@@ -16,8 +16,9 @@ import { todayOf } from '../../chat/list/sections.ts';
 import { NEW_CHAT, useDock } from '../dock-store.ts';
 import { dock } from '../dock-store.ts';
 import { CommentCard } from './comment-card.tsx';
-import { RESULT_SAYS, SentView, Thumb, type Placed } from './marks.tsx';
+import { SentView, type Placed } from './marks.tsx';
 import { useComments } from './model.ts';
+import { CommentRows } from './rows.tsx';
 
 /** Where Send puts the comments: the dock's conversation, today's unless the reader picks another. */
 function Destination() {
@@ -43,13 +44,14 @@ function Destination() {
   );
 }
 
-function DraftRow({ p }: { readonly p: Placed }) {
+/** Under a comment not sent: its part's words when they changed since, Edit, and Remove. */
+function DraftActs({ p }: { readonly p: Placed }) {
   const [editing, setEditing] = useState(false);
   const comments = useComments();
   const c = p.comment;
   if (editing)
     return (
-      <li className="rounded-m border border-line p-1">
+      <div className="mt-1.5 rounded-m border border-line bg-panel p-1">
         <CommentCard
           quote={anchorLabel(c.anchor)}
           start={{ body: c.body, pictures: c.pictures }}
@@ -61,48 +63,22 @@ function DraftRow({ p }: { readonly p: Placed }) {
           }}
           onCancel={() => setEditing(false)}
         />
-      </li>
-    );
-  const lost = c.anchor.kind === 'passage' && !p.range;
-  return (
-    <li className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 rounded-m px-1 py-1.5 hover:bg-hover">
-      <span className="grid size-5 place-items-center rounded-pill bg-warn-ink text-xs font-medium text-panel">{p.n}</span>
-      <div className="grid min-w-0 gap-1">
-        <p className="m-0 line-clamp-2 border-l-2 border-warn-line ps-2 text-s text-muted" dir="auto">
-          {anchorLabel(c.anchor)}
-        </p>
-        {lost ? <p className="m-0 text-xs text-warn-ink">These words changed since. The comment still goes with what it said.</p> : null}
-        {c.body ? (
-          <p className="m-0 whitespace-pre-wrap text-m" dir="auto">
-            {c.body}
-          </p>
-        ) : null}
-        {c.pictures.length ? (
-          <div className="flex gap-1">
-            {c.pictures.map((x) => (
-              <Thumb key={x.id} p={x} />
-            ))}
-          </div>
-        ) : null}
-        <div className="flex gap-1">
-          <Button size="xs" variant="ghost-muted" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
-          <Button size="xs" variant="ghost-destructive" onClick={() => void comments.remove(c)}>
-            Remove
-          </Button>
-        </div>
       </div>
-    </li>
+    );
+  return (
+    <>
+      {c.anchor.kind === 'passage' && !p.range ? <p className="m-0 mt-1 text-xs text-warn-ink">These words changed since. The comment still goes with what it said.</p> : null}
+      <div className="-ms-2 mt-0.5 flex gap-1">
+        <Button size="xs" variant="ghost-muted" onClick={() => setEditing(true)}>
+          Edit
+        </Button>
+        <Button size="xs" variant="ghost-destructive" onClick={() => void comments.remove(c)}>
+          Remove
+        </Button>
+      </div>
+    </>
   );
 }
-
-const tally = (all: readonly SentComment[]): string =>
-  (Object.keys(RESULT_SAYS) as (keyof typeof RESULT_SAYS)[])
-    .map((o) => [o, all.filter((c) => c.result === o).length] as const)
-    .filter(([, n]) => n)
-    .map(([o, n]) => `${n} ${RESULT_SAYS[o].toLowerCase()}`)
-    .join(', ');
 
 /** The tray's own body, also drawn by the leave dialog's Send. */
 export function CommentsTray({ page, placed, onSent }: { readonly page: string; readonly placed: readonly Placed[]; readonly onSent?: () => void }) {
@@ -130,11 +106,9 @@ export function CommentsTray({ page, placed, onSent }: { readonly page: string; 
     <div className="grid max-h-[min(70vh,640px)] gap-3 overflow-y-auto p-1">
       {drafts.length ? (
         <>
-          <ol className="m-0 grid list-none gap-1 p-0" aria-label="Comments not sent">
-            {drafts.map((p) => (
-              <DraftRow key={p.key} p={p} />
-            ))}
-          </ol>
+          <div role="group" aria-label="Comments not sent">
+            <CommentRows rows={drafts} page={page} under={(r) => <DraftActs p={drafts.find((p) => p.key === r.key)!} />} />
+          </div>
           <textarea aria-label="A note for all of them" rows={2} className="block w-full resize-none rounded-s border border-line bg-raise px-2 py-1.5 font-sans text-m text-ink outline-none placeholder:text-faint focus:border-accent" placeholder="A note for all of them (optional)" value={note} onChange={(e) => setNote(e.currentTarget.value)} />
           <Destination />
           {problem ? (
@@ -153,7 +127,7 @@ export function CommentsTray({ page, placed, onSent }: { readonly page: string; 
       {batches.map((b) => (
         <details key={b.id} className="rounded-m border border-line px-2 py-1.5" open={b.comments.some((c) => c.result === 'needs-you')}>
           <summary className="cursor-pointer text-s">
-            Sent {new Date(b.sentAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}: {tally(b.comments)}
+            Sent {new Date(b.sentAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}: {batchTally(b.comments)}
           </summary>
           <div className="grid gap-2 pt-2">
             {sent

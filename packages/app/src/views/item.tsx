@@ -30,6 +30,7 @@ import { GoalSection } from './item-goal.tsx';
 import { Timeline } from './item-timeline.tsx';
 import { ParentLine } from './item-lead.tsx';
 import { NoBody } from './item-write-body.tsx';
+import { CameFrom } from '../frame/comments/came-from.tsx';
 import { Rail } from './item-rail.tsx';
 
 /** Under its title: its key, its work type, who filed it and when, how its type flows, and where it sits in the plan. */
@@ -93,6 +94,7 @@ export function ItemCase({ m }: { readonly m: ItemModel }) {
           <div className="oi-main">
             <LockNote m={m} />
             <ItemCard m={m} title={title} />
+            {m.from ? <CameFrom f={m.from} /> : null}
             {/* A request that shipped says its words on its card, beside what they got. */}
             {m.got ? null : <Lead m={m} />}
             {m.parts || m.got ? null : unwritten}

@@ -7,6 +7,7 @@
  * and a Stop under way sit above the box. On a hub with no model, a bar
  * that says so stands in the box's place.
  */
+import { commentsIn } from '../../../../hub/src/page-comments/contract.ts';
 import { useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { trimMessageText, type Answer, type AskedQuestion, type Question } from '../../../../hub/src/sprout/contract.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
@@ -167,7 +168,7 @@ export function ChatComposer({ ref, draftKey, conversation, configured, off, roo
   const running = conversation?.state === 'working';
   const turn = (conversation && openTurn(conversation)?.id) ?? null;
   const stopRequest = useStopRequest(turn, running);
-  const entries = useMemo(() => buildComposerPromptHistoryEntries((conversation?.entries ?? []).flatMap((e) => (e.kind === 'message' && !e.resumes && !e.hub ? [{ id: e.id, text: e.text }] : []))), [conversation?.entries]);
+  const entries = useMemo(() => buildComposerPromptHistoryEntries((conversation?.entries ?? []).flatMap((e) => (e.kind === 'message' && !e.resumes && !e.hub && !commentsIn(e.text) ? [{ id: e.id, text: e.text }] : []))), [conversation?.entries]);
   const attached = useDraftFiles(draftKey, fileStore);
   const shownFiles = useMemo(() => shownDraftFiles(attached), [attached]);
   const hasSendableContent = prompt.trim().length > 0 || attached.length > 0;

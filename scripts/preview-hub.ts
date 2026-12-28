@@ -22,6 +22,7 @@ import { setWorkspaceProgram } from '../packages/hub/src/scopes/repo.ts';
 import { setTimeZone } from '../packages/hub/src/day.ts';
 import { fileStep } from '../packages/hub/src/tracking/step-ask.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
+import { rendererEndpoint, seedComments } from './preview-seed-comments.ts';
 import { seedConflicts } from './preview-seed-conflicts.ts';
 import { seedRevision } from './preview-seed-revision.ts';
 import { seedStandard } from './preview-seed-standard.ts';
@@ -322,6 +323,7 @@ async function seed(t: TestApp): Promise<void> {
   const named = (i: number) => ({ key: keys[i]!, title: TITLES[i]! });
   await seedWakes(t, { orgId: DEFAULT_ORG, userId: ada.id }, { shipped: [named(27), named(28)], stopped: named(3), yours: named(20), answered: { key: sizes.key, title: 'The beta group sees sizes in its own units' }, buried: named(24), open: { key: drafted.key, title: 'Draft a reply to the newest message in the inbox' }, step: named(4) });
   await seedSprout(t, { orgId: DEFAULT_ORG, userId: ada.id }, spend);
+  await seedComments(t, (m, path, b) => call(t, ada.headers, m, path, b), { orgId: DEFAULT_ORG, userId: ada.id }, beacon.slug);
   await seedSproutUse(t, [ada, sam, bob, cy], [beacon.slug, comet.slug, platform.slug]);
   await seedPersonas(t, DEFAULT_ORG, ada.id, platform.slug);
   await seedStarted((h, m, path, b) => call(t, h, m, path, b), vantage('run-started'), { machine: [keys[13]!, keys[14]!], agent: [keys[12]!], asked: drafted.key }, { headers: sam.headers, items: [keys[24]!, keys[25]!, 'PAY-2'] });
@@ -391,8 +393,10 @@ async function seed(t: TestApp): Promise<void> {
   await seedMoney(t, (h, m, path, b) => call(t, h, m, path, b), gateway, { ada: comets, cy: await agentFor(t, cy.id, 'cy-agent', 'cy-mac') });
 }
 
+/** A slide renderer running beside the preview, for the pictures and parts of HTML slides; none unless its address is given. */
+const RENDERER = process.env['SLIDE_RENDERER_URL'];
 const started = performance.now();
-const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...MONEY_ENV }, fetch: approvalsEndpoint(moneyEndpoint(panelsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint)))))) });
+const t = await testApp({ env: { PUBLIC_URL: `http://localhost:${port}`, TIME_ZONE: 'America/Chicago', ...JOBS_ENV, ...MONEY_ENV, ...(RENDERER ? { SLIDE_RENDERER_URL: RENDERER } : {}) }, fetch: rendererEndpoint(RENDERER, approvalsEndpoint(moneyEndpoint(panelsEndpoint(dashboardsEndpoint(jobsEndpoint(dayEndpoint(timeEndpoint))))))) });
 // The hub reads its days and times in the estate's zone, as main.ts sets it at start; the preview's is Central.
 setTimeZone(t.ctx.config.TIME_ZONE);
 await seed(t);

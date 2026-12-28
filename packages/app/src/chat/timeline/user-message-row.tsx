@@ -10,6 +10,8 @@
  */
 import { memo, useState, type ReactNode } from 'react';
 import { findRevealRef } from '../find/markdown-find-context.ts';
+import { commentsIn, personWords } from '../../../../hub/src/page-comments/contract.ts';
+import { SentComments } from '../../frame/comments/sent-message.tsx';
 import { collectQuotes } from '../../../../hub/src/sprout/quotes.ts';
 import { QuoteEmbed } from '../quote/quote-chip.tsx';
 import { AttachmentTiles } from '../composer/attachment-strip.tsx';
@@ -74,24 +76,26 @@ const MessageBody = memo(function MessageBody({ text }: { readonly text: string 
 
 export const UserMessageRow = memo(function UserMessageRow({ row }: { readonly row: UserMessageRowData }) {
   const note = DELIVERY_NOTE[row.delivery];
+  // Comments a person sent show as themselves, never as the text Sprout reads.
+  const sent = commentsIn(row.text);
   // With another of the person's messages right under it and room at its side, the actions sit beside the bubble.
   const floatActions = row.groupedWithNext;
   const actions = (
     <div className={cn('flex items-center justify-end gap-x-2 gap-y-0.5', floatActions ? 'flex-wrap' : 'shrink-0')}>
       {row.at === null ? null : <MessageTimestamp at={row.at} />}
       <div className={cn('flex items-center gap-0.5', floatActions && 'flex-wrap justify-end')}>
-        <MessageCopyButton text={row.text} variant="ghost" />
-        {row.back ? <EditFromHereButton message={row.id} /> : null}
+        <MessageCopyButton text={personWords(row.text)} variant="ghost" />
+        {row.back && !sent ? <EditFromHereButton message={row.id} /> : null}
       </div>
     </div>
   );
   return (
     <div className="group @container flex flex-col items-end gap-1">
-      <div className={cn('relative min-w-0 max-w-[80%] rounded-xl bg-message p-3 text-ink', row.groupedWithPrevious && 'rounded-tr-s', row.groupedWithNext && 'rounded-br-s')} data-user-message-bubble="">
+      <div className={cn('relative min-w-0 rounded-xl bg-message text-ink', sent ? 'w-full max-w-[520px] p-1.5' : 'max-w-[80%] p-3', row.groupedWithPrevious && 'rounded-tr-s', row.groupedWithNext && 'rounded-br-s')} data-user-message-bubble="">
         <MessageAuthorHeading>You</MessageAuthorHeading>
-        {row.files ? <AttachmentTiles files={row.files} className={row.text.trim() || row.points ? 'mb-2' : undefined} /> : null}
+        {row.files && !sent ? <AttachmentTiles files={row.files} className={row.text.trim() || row.points ? 'mb-2' : undefined} /> : null}
         {row.points ? <PointTiles points={row.points} className={row.text.trim() ? 'mb-2' : undefined} /> : null}
-        <MessageBody text={row.text} />
+        {sent ? <SentComments of={sent} /> : <MessageBody text={row.text} />}
         {floatActions ? <div className={cn('absolute end-full top-1/2 me-2 hidden w-max max-w-[calc(20cqw-0.5rem)] -translate-y-1/2 pointer-fine:@min-[37rem]:flex', ACTIONS_REVEAL)}>{actions}</div> : null}
       </div>
       {note === null ? null : (

@@ -2452,9 +2452,21 @@ export interface IndexTarget {
   opens a tray to edit, remove, add a note, pick the conversation, and
   Send. Send hands every comment on the page to Sprout as one message with
   its pictures (`POST /sprout/conversations/:id/send`, type `comments`),
-  numbered, so one turn handles them all. Sprout writes each comment's
-  result (open, changed, answered, needs-you) and answer at
-  `comments/<batch>`, and the page shows them for 14 days. Leaving a page
+  numbered, so one turn handles them all. The chat shows that message as a
+  card: each comment under its slide, with its part's name and a small
+  picture of it. A press on one turns the page to the part and lights it,
+  and a press on a mark lights its row. On a slide, comment mode outlines
+  and names the part under the pointer; a click picks it, a drag draws an
+  outline, never a fill, and takes every part it covers, and Shift adds or
+  takes away. Sprout writes each comment's result (open, changed, answered,
+  needs-you) and answer at `comments/<batch>`. A comment that orders
+  something built has its work filed, started, and tied to it
+  (`comment_items`); one that only asked offers the work with Start
+  and Not now. A comment with work takes its result from that work each
+  time it is read, so it needs the person while an approval or a question
+  waits on them, and is done once every piece shipped. The work's own page
+  shows its person the comment it came from. The page shows results for 14
+  days, and a comment that still moves for as long as it does. Leaving a page
   with comments added on the visit asks Send, Keep for later, or Stay;
   nothing is thrown away. REST under `/me/comments`.
 - Diagrams from words: with the same model API, the New page offers

@@ -8,7 +8,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { anchorLabel, type CommentLayer, type Result, type PageComment, type SentBatch, type SentComment } from '../../../../hub/src/page-comments/contract.ts';
+import { anchorLabel, resultSays, type CommentLayer, type Result, type PageComment, type SentBatch, type SentComment } from '../../../../hub/src/page-comments/contract.ts';
 import { sendOn } from '../../chat/state/api.ts';
 import { Button } from '../../chat/ui/button.tsx';
 import { Popover, PopoverPopup, PopoverTrigger } from '../../chat/ui/popover.tsx';
@@ -17,7 +17,9 @@ import { dock } from '../dock-store.ts';
 import { pageRoot } from '../page-acts.ts';
 import { CITE_SOURCE } from '../page-cite.tsx';
 import { CommentCard } from './comment-card.tsx';
-import { pictureUrl, useComments } from './model.ts';
+import { lightRow, lit, useLit } from './lit.ts';
+import { useComments } from './model.ts';
+import { CommentRow } from './rows.tsx';
 
 /** A comment on the page and where it is drawn: its number, and its range, or none when its words are gone. */
 export interface Placed {
@@ -28,7 +30,7 @@ export interface Placed {
   readonly range: Range | null;
 }
 
-export const RESULT_SAYS: Readonly<Record<Result, string>> = { open: 'With Sprout', changed: 'Changed', answered: 'Answered', 'needs-you': 'Needs you' };
+const LIT = 'comment-lit';
 const HIGHLIGHTS = ['comment-mark', 'comment-open', 'comment-changed', 'comment-answered', 'comment-needs-you'] as const;
 
 interface Highlights {
@@ -89,6 +91,26 @@ function useLights(placed: readonly Placed[]): void {
   }, [placed]);
 }
 
+/** Brings the lit comment's words into view once, and lights them over the rest. */
+function useLitPassage(key: string | undefined, range: Range | null | undefined): void {
+  const shown = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!key || !range) {
+      shown.current = undefined;
+      return;
+    }
+    const h = highlights();
+    const Ctor = (globalThis as unknown as { Highlight?: HighlightCtor }).Highlight;
+    if (h && Ctor) h.set(LIT, new Ctor(range));
+    if (shown.current !== key) {
+      shown.current = key;
+      const r = range.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > innerHeight) range.startContainer.parentElement?.scrollIntoView({ block: 'center' });
+    }
+    return () => void h?.delete(LIT);
+  }, [key, range]);
+}
+
 /** Where each badge sits: at the end of its passage's last line, kept there as the page scrolls or reflows. */
 function useSpots(placed: readonly Placed[]): ReadonlyMap<string, { readonly x: number; readonly y: number }> {
   const [spots, setSpots] = useState<ReadonlyMap<string, { x: number; y: number }>>(new Map());
@@ -123,7 +145,7 @@ function useSpots(placed: readonly Placed[]): ReadonlyMap<string, { readonly x: 
   return spots;
 }
 
-/** A sent comment: what it said, what came of it, and an answer to Sprout's question. */
+/** A sent comment over the page: the comment as its message shows it, and an answer to Sprout's question. */
 export function SentView({ p }: { readonly p: Placed }) {
   const c = p.comment as SentComment;
   // A review's comments became work, so no conversation holds them.
@@ -142,16 +164,9 @@ export function SentView({ p }: { readonly p: Placed }) {
     }
   };
   return (
-    <div className="grid gap-2 p-1 text-m">
-      <p className="m-0 flex items-center gap-2 text-s">
-        <b>Comment {c.n}</b>
-        <span className={c.result === 'needs-you' ? 'text-bad-ink' : c.result === 'changed' ? 'text-ok-ink' : 'text-muted'}>{RESULT_SAYS[c.result]}</span>
-      </p>
-      <p className="m-0 line-clamp-2 border-l-2 border-line2 ps-2 text-s text-muted">{anchorLabel(c.anchor)}</p>
-      {c.body ? <p className="m-0 whitespace-pre-wrap">{c.body}</p> : null}
-      {c.answer ? <p className="m-0 rounded-s bg-hover px-2 py-1.5 whitespace-pre-wrap">{c.answer}</p> : null}
-      {chat && c.result === 'needs-you' && state !== 'sent' ? (
-        <>
+    <CommentRow c={c} n={c.n} id={p.key} page={p.batch?.page ?? c.page}>
+      {chat && c.result === 'needs-you' && !c.work && state !== 'sent' ? (
+        <div className="mt-2 grid gap-2">
           <textarea aria-label="Your answer" rows={2} className="block w-full resize-none rounded-s border border-line bg-raise px-2 py-1.5 font-sans text-m text-ink outline-none focus:border-accent" value={reply} onChange={(e) => setReply(e.currentTarget.value)} placeholder="Answer Sprout's question" />
           <div className="flex items-center justify-end gap-2">
             {state !== 'idle' && state !== 'sending' ? <span className="me-auto text-xs text-bad-ink">{state}</span> : null}
@@ -159,26 +174,34 @@ export function SentView({ p }: { readonly p: Placed }) {
               Answer
             </Button>
           </div>
-        </>
+        </div>
       ) : null}
-      {state === 'sent' ? <p className="m-0 text-xs text-muted">Sent to the conversation.</p> : null}
+      {state === 'sent' ? <p className="m-0 mt-1 text-xs text-muted">Sent to the conversation.</p> : null}
       {chat ? (
-        <Button size="xs" variant="ghost-muted" className="justify-self-start" onClick={() => dock.open(chat)}>
-          {c.result === 'changed' ? 'Open the conversation, where Undo is' : 'Open the conversation'}
+        <Button size="xs" variant="ghost-muted" className="-ms-2 mt-1" onClick={() => dock.open(chat)}>
+          {c.result === 'changed' && !c.work ? 'Open the conversation, where Undo is' : 'Open the conversation'}
         </Button>
       ) : null}
-    </div>
+    </CommentRow>
   );
 }
 
-function Badge({ p, at }: { readonly p: Placed; readonly at: { readonly x: number; readonly y: number } }) {
+function Badge({ p, at, here }: { readonly p: Placed; /** The lit comment is on this page. */ readonly here: boolean; readonly at: { readonly x: number; readonly y: number } }) {
   const [open, setOpen] = useState(false);
   const comments = useComments();
   const result = resultOf(p);
   const c = p.comment;
+  const on = useLit()?.key;
+  const faded = on === undefined || !here ? undefined : on === p.key;
+  // Its row is in sight in the conversation: the press lights it there. Else the comment opens here.
+  const turn = (next: boolean): void => {
+    if (next && lightRow(p.key, p.batch?.page ?? c.page)) return;
+    lit.set(next ? { key: p.key, page: p.batch?.page ?? c.page } : null);
+    setOpen(next);
+  };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className="cmark" style={{ left: at.x, top: at.y }} data-result={result} aria-label={`Comment ${p.n}${result ? `, ${RESULT_SAYS[result]}` : ', not sent'}`}>
+    <Popover open={open} onOpenChange={turn}>
+      <PopoverTrigger className="cmark" data-lit={faded} style={{ left: at.x, top: at.y }} data-result={result} aria-label={`Comment ${p.n}${result ? `, ${resultSays(c as SentComment)}` : ', not sent'}`}>
         {p.n}
       </PopoverTrigger>
       {open ? (
@@ -193,12 +216,12 @@ function Badge({ p, at }: { readonly p: Placed; readonly at: { readonly x: numbe
               onSave={(w) => {
                 const { id: _id, createdAt: _c, updatedAt: _u, ...draft } = c;
                 void comments.save(c.id, { ...draft, body: w.body, pictures: w.pictures });
-                setOpen(false);
+                turn(false);
               }}
-              onCancel={() => setOpen(false)}
+              onCancel={() => turn(false)}
               onRemove={() => {
                 void comments.remove(c);
-                setOpen(false);
+                turn(false);
               }}
             />
           )}
@@ -211,20 +234,18 @@ function Badge({ p, at }: { readonly p: Placed; readonly at: { readonly x: numbe
 /** The marks and their badges; a sent batch's marks show while its results matter. */
 export function CommentMarks({ placed }: { readonly placed: readonly Placed[] }) {
   useLights(placed);
+  const on = useLit()?.key;
+  const range = placed.find((p) => p.key === on)?.range;
+  useLitPassage(on, range);
   const spots = useSpots(placed);
   const shown = placed.filter((p) => spots.has(p.key));
   if (!shown.length) return null;
   return createPortal(
     <>
       {shown.map((p) => (
-        <Badge key={p.key} p={p} at={spots.get(p.key)!} />
+        <Badge key={p.key} p={p} here={placed.some((x) => x.key === on)} at={spots.get(p.key)!} />
       ))}
     </>,
     document.body,
   );
-}
-
-/** A small picture of a comment's. */
-export function Thumb({ p }: { readonly p: PageComment['pictures'][number] }) {
-  return <img src={pictureUrl(p)} alt={p.name} className="block size-10 rounded-s border border-line object-cover" />;
 }

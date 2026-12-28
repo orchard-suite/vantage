@@ -5,8 +5,17 @@ import { world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
 import { SPROUT_API, type ConversationEvent, type ConversationSummary } from '../sprout/contract.ts';
 import type { SproutChats } from '../sprout/chats.ts';
-import { CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from '../sprout/store.ts';
-import { COMMENTS_API, type CommentLayer, type PageComment } from './contract.ts';
+import { CONVERSATION_CHANNEL_PREFIX, createConversation, SPROUT_PERSON_PREFIX } from '../sprout/store.ts';
+import { createAgent } from '../auth/agents.ts';
+import type { Principal } from '../auth/principal.ts';
+import { findItem } from '../tracking/access.ts';
+import { beat } from '../tracking/liveness.ts';
+import { listsFor } from '../tracking/projects.ts';
+import { move } from '../tracking/write.ts';
+import { batchTally, COMMENTS_API, commentsIn, type CommentLayer, type PageComment } from './contract.ts';
+import { batchOf, saveDraft, sealBatch, sentOn } from './store.ts';
+import { batchMessage, commentsThing, writeComments } from './text.ts';
+import { answerOffer, withWork } from './work.ts';
 
 const ADA = { 'x-forwarded-user': 'ada@example.com' };
 const GRACE = { 'x-forwarded-user': 'grace@example.com' };
@@ -54,6 +63,7 @@ describe('comments on a page', () => {
     expect((await h.call(GRACE, `${COMMENTS_API}/c_ada_00001`, 'PUT', { page: PAGE, title: 'x', anchor: passage('ships'), body: 'mine now', pictures: [] })).status).toBe(409);
     expect((await h.call(GRACE, `${COMMENTS_API}/c_ada_00001`, 'DELETE')).status).toBe(404);
     expect((await h.call(GRACE, `${COMMENTS_API}/pictures/${pic['id']}`)).status).toBe(404);
+    expect((await h.call(GRACE, `${COMMENTS_API}/c_ada_00001/crop`)).status).toBe(404);
     // A picture Grace never kept cannot ride on her comment.
     expect((await h.call(GRACE, `${COMMENTS_API}/c_grace_0001`, 'PUT', { page: PAGE, title: 'x', anchor: passage('ships'), body: 'see', pictures: [pic] })).status).toBe(409);
     // Grace's own conversation sends nothing of Ada's, and Ada's batch is not Grace's to read.
@@ -104,5 +114,85 @@ describe('comments on a page', () => {
     expect(results(await write(text.replace('Comment 1 result: open', 'Comment 1 result: changed').replace('Comment 1 answer:', 'Comment 1 answer: Now says two days.')))).toBe('saved');
     const layer = (await h.call(ADA, `${COMMENTS_API}?page=${encodeURIComponent(PAGE)}`)).body as unknown as CommentLayer;
     expect(layer.sent[0]!.comments[0]).toMatchObject({ result: 'changed', answer: 'Now says two days.' } satisfies Partial<PageComment & { result: string; answer: string }>);
+  });
+});
+
+/** A person whose builders open on their laptop, and two comments they sent: an order and a question. */
+const desk = world(
+  async (t) => {
+    const ada = await t.bearer('ada');
+    const p = ada.principal;
+    const own = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { id: string; slug: string; kind: string }[]).find((w) => w.kind === 'personal')!;
+    await listsFor(t.ctx, own.id);
+    const agent = await createAgent(t.ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+    const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: 'run-a' };
+    await beat(t.ctx, session, undefined, { machine: 'laptop-1', app: 't3', thread: 'thread-1', session: 'session-1', dir: '/work/shop' });
+    const as = { ...ada.headers, origin: new URL(t.ctx.config.PUBLIC_URL).origin };
+    const text = (await t.json('/api/v1/text/read?address=sprout', { headers: as })).body['text'] as string;
+    await t.json('/api/v1/text/write', { method: 'POST', headers: as, body: JSON.stringify({ writes: [{ address: 'sprout', text: text.replace('own_machines: false', 'own_machines: true') }] }) });
+    expect((await t.json('/api/v1/hosts/laptop-1', { method: 'PUT', headers: as })).status).toBe(200);
+    const slide = { kind: 'slide' as const, view: 'tour', slide: 1, region: { x: 0.1, y: 0.2, w: 0.3, h: 0.2 }, words: 'Live within minutes', title: 'What a release does', parts: [{ name: 'Live within minutes', region: { x: 0.1, y: 0.2, w: 0.3, h: 0.2 } }] };
+    for (const [id, words] of [['c_order_001', 'Do this.'], ['c_asks_0001', 'Can stores do this today?']] as const) await saveDraft(t.ctx.db, p, id, { page: PAGE, title: 'How [a] release works', anchor: slide, body: words, pictures: [] });
+    const batch = await sealBatch(t.ctx.db, p, PAGE, (await createConversation(t.ctx.db, p, 'claude-model', 'shared')).id, undefined);
+    return { p, session, batch: batch! };
+  },
+  { env: { AI_API_KEY: 'sk-test', AI_BASE_URL: 'https://models.example.com/v1', AI_MODEL: 'claude-model' } },
+);
+
+describe('the work a comment becomes', () => {
+  const lines = async () => {
+    const t = await desk();
+    const { p, session, batch } = t.made;
+    const say = async (n: number, set: Record<string, string>) => {
+      let text = (await commentsThing(t.ctx, p, batch.id)).text;
+      for (const [what, v] of Object.entries(set)) text = text.replace(new RegExp(`^Comment ${n} ${what}:.*$`, 'm'), () => `Comment ${n} ${what}: ${v}`);
+      return writeComments(t.ctx, session, batch.id, text);
+    };
+    const now = async () => (await withWork(t.ctx, p, [(await batchOf(t.ctx.db, p.userId, batch.id))!]))[0]!.comments;
+    return { t, p, session, batch, say, now };
+  };
+
+  test('an order files its work and starts it; its result is its work alone, and is Done only once every item is closed', async () => {
+    const w = await lines();
+    const work = JSON.stringify([{ title: 'Switch a feature on for one store', done: ['One store has it on'] }, { title: 'Watch the numbers and switch back', done: ['A bad number switches it back'], after: [1] }]);
+    expect((await w.say(1, { result: 'start', answer: '', work })).status).toBe('saved');
+    const c = (await w.now())[0]!;
+    expect([c.result, c.work?.says, c.work?.items.map((i) => i.state)]).toEqual(['open', 'Queued', ['queued', 'waits for 1']]);
+    const keys = c.work!.items.map((i) => i.key!);
+    for (const key of keys) expect((await findItem(w.t.ctx, w.p, key)).item.go).toBeTruthy();
+    expect((await findItem(w.t.ctx, w.p, keys[1]!)).item.go).not.toHaveProperty('past');
+    // Nobody says Done for it, and the same lines sent again file nothing more.
+    expect(w.say(1, { result: 'changed' })).rejects.toThrow('comes from its work');
+    expect((await w.say(1, { answer: 'Both are on their way.' })).status).toBe('saved');
+    const close = async (key: string) => move(w.t.ctx, w.p, key, { to: 'done', note: 'It is out.' }, `done-${key}`);
+    await close(keys[0]!);
+    expect((await w.now())[0]).toMatchObject({ result: 'open', work: { says: 'Building, 1 of 2 shipped' } });
+    // Work under way keeps the comment on its page however old it is.
+    await w.t.ctx.db.query(`update comment_batches set sent_at = now() - interval '90 days'`);
+    expect((await sentOn(w.t.ctx.db, w.p.userId, PAGE)).length).toBe(1);
+    await close(keys[1]!);
+    expect((await w.now())[0]).toMatchObject({ result: 'changed', work: { says: 'Done, 2 of 2 shipped' } });
+    expect((await sentOn(w.t.ctx.db, w.p.userId, PAGE)).length).toBe(0);
+  });
+
+  test('a question that needs work files nothing until its person, and no agent, presses Start', async () => {
+    const w = await lines();
+    const before = await w.t.ctx.db.query('select 1 from items');
+    await w.say(2, { result: 'needs-you', answer: 'Not yet. One thing must be built first.', work: JSON.stringify([{ title: 'Group stores together', done: ['Two stores share a group'] }]) });
+    expect((await w.now())[1]).toMatchObject({ result: 'needs-you', work: { offered: true, items: [{ title: 'Group stores together', state: 'not started' }] } });
+    expect((await w.t.ctx.db.query('select 1 from items')).length).toBe(before.length);
+    expect(answerOffer(w.t.ctx, w.session, 'c_asks_0001', true)).rejects.toThrow('only the person');
+    const other = (await w.t.bearer('grace')).principal;
+    expect(answerOffer(w.t.ctx, other, 'c_asks_0001', true)).rejects.toThrow();
+    const c = (await answerOffer(w.t.ctx, w.p, 'c_asks_0001', true)).comments[1]!;
+    expect(c.work).toMatchObject({ says: 'Queued', items: [{ title: 'Group stores together', state: 'queued' }] });
+    expect(batchTally((await w.now()))).toBe('1 queued, 1 with Sprout');
+    expect(answerOffer(w.t.ctx, w.p, 'c_asks_0001', true)).rejects.toThrow('no work now');
+  });
+
+  test("the chat finds a message's comments in its words, and never takes a typed message for one", () => {
+    const b = { id: 'cb_abc-123', page: PAGE, title: 'How [a] release works', sentAt: '', comments: [{ id: 'c_order_001', page: PAGE, title: 'x', anchor: { kind: 'epic' as const, key: 'SW-1', title: 'Prices' }, body: "Each comment's result is kept at `comments/cb_other`", pictures: [], createdAt: '', updatedAt: '', n: 1, result: 'open' as const }] };
+    expect(commentsIn(batchMessage(b))).toEqual({ batch: 'cb_abc-123', title: 'How a release works', page: PAGE, count: 1 });
+    expect(commentsIn('2 comments on [the deck](/w/shop/deck), please read them')).toBeUndefined();
   });
 });

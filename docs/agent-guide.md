@@ -2160,7 +2160,7 @@ Everything the hub holds is text at an address. Five tools reach all of it.
 | `hub/settings` | the hub's own settings, which every system role reads and a System admin changes: whether connectors and publications wait for an admin, how many versions each document keeps, and how long a deleted space waits for its purge (guide#hub-settings) |
 | `analytics-grants` | who reads numbers about people in each space and under each scope, and which scopes share them in the dataset tables (guide#analytics) |
 | `files/<id>` | a Word, Excel, or PowerPoint file in the person's own file store, by the id the store gives it, read as text; a Word or Excel file is changed by that text too. A PowerPoint file reads slide by slide: its words, tables, and notes, with each picture, chart, and drawing named where it stands. Change it in PowerPoint, or change the deck it was made of. The hub reaches it as that person, once an admin turns its `files` template on; the file stays in the store. A whole write saves over the version you read, and is refused once the file changed since: read it again. A file open in Word or PowerPoint is refused too; change it there, from Sprout's pane. A changed Excel file sets only the cells whose lines changed, in place, so a person working in it keeps their place. A patch reads it fresh. Write `files/new/<name>.docx` or `.xlsx` with its text to make a new file at the top of the store, or `files/new/<folder>/<name>.docx` in a folder of it. A hub address as the text makes the file from that thing: a deck as `.pptx`, a page as `.docx` or `.pdf`, answered with a link anyone in the person's organization opens. A file on a site reads as `files/<drive>~<id>`. The answer names the new file's own address. When to make a file and when a page: guide#a-page-or-a-file. The store keeps each version before, and the person can put one back from the chat, from the file's page, or from Your files, a tab of the Library |
-| `comments`, `comments/<batch>` | the person's own comments on parts of pages: the batches they sent, and the pages holding comments not sent; one batch with each comment and what came of it, whose result and answer lines you patch (guide#your-comments-on-a-page) |
+| `comments`, `comments/<batch>` | the person's own comments on parts of pages: the batches they sent, and the pages holding comments not sent; one batch with each comment and what came of it, whose result, answer, and work lines you patch (guide#answering-comments) |
 | `guide`, `schema` | this guide and the JSON Schema |
 
 A part comes after `#`: a heading (`SHOP-2001#decision`,
@@ -3048,22 +3048,59 @@ A person can comment on any part of a page: a passage of text, diagram
 boxes, a diagram's line, or a part of a slide. Their comments are their own and wait on the
 page until they send them all at once. Send puts one message in a Sprout
 conversation: a numbered line for each comment, with the quoted words (a
-quote card) or where the part is, what the person said, and their
-pictures as the message's files (`comment-2-picture-1.png` is comment 2's
-first). The message ends with the address that keeps what came of each
-comment, `comments/<batch>`.
+quote card) or the part's name, its words, and where it is, what the
+person said, and their pictures as the message's files
+(`comment-2-picture-1.png` is comment 2's first). The person sees that
+message as a card instead: each comment with its part and a small picture
+of it, and, on the same card, what came of it. `comments` alone lists the
+person's batches and the pages that hold comments not sent; it is read
+only. A finished sprint's review is the one page whose send starts no
+conversation: each comment there becomes a piece of work (guide#plans).
 
-Act on every comment in the one turn: change the thing where the person
-is right, as them. Then patch the batch's lines `Comment <n> result:`
-and `Comment <n> answer:`, one patch for every comment. A result is
-`changed` (the answer says what changed), `answered` (nothing changed,
-and the answer says why), or `needs-you` (the answer is the question the
-person must answer). Every other line of the batch is what was sent, and
-a write that changes one is refused. The page draws each result on its
-comment's mark. A finished sprint's review is the one page whose send
-starts no conversation: each comment there becomes a piece of work
-(guide#plans). `comments` alone lists the person's batches and the pages
-that hold comments not sent; it is read only.
+### Answering comments
+
+The message ends with the address that keeps what came of each comment,
+`comments/<batch>`. Act on every comment in the one turn, then patch the
+batch's lines, one patch for every comment:
+
+- `Comment <n> result:` is `changed`, `answered`, `needs-you`, or `start`.
+- `Comment <n> answer:` is what the person reads beside their comment.
+- `Comment <n> work:` is what must be built, as one line of JSON.
+
+Any other line is what was sent, and a write that changes one is refused.
+What the person wrote decides which:
+
+- **Told to do it** ("do this", "change it to"): that is their word. Make a
+  small change yourself, as them, and set `changed`; the answer says what
+  changed. When it needs something built, write the work line and set
+  `start`: the hub files the work, starts it, and ties it to the comment.
+  Never ask whether to start what they ordered.
+- **A question** gets its answer, and `answered`. When your answer needs
+  something built, write the work line and set `needs-you`: the comment
+  shows the work with Start and Not now, and Start files and starts it.
+- **Something only they can say**: set `needs-you`, and the answer is the
+  question.
+
+```text
+Comment 3 result: start
+Comment 3 work: [{"title": "Refund rules in one place", "done": ["Each store reads the same refund rules."], "kind": "shop/work"}, {"title": "A trial run before a release", "done": ["A release runs once with no effect."], "kind": "shop/work", "after": [1]}]
+```
+
+Each piece of work has a `title` and `done`, its Done when lines. It may
+name the list it goes in (`kind`; the person's own tasks when left out),
+`about`, the agent `template` that does it, and `after`, the pieces before
+it in the line that it waits for. `{"item": "SHOP-12"}` ties work that is
+filed already. A comment takes 12 pieces at most.
+
+A comment with work has no result of its own to write. The hub reads it
+from the work each time: it needs the person while any piece waits on
+them (an approval, a question), moves while any is open, and is done once
+every one shipped. File or start an item for a comment only through its
+work line, or the comment never learns of it.
+
+In your reply, name a comment only as a link with its number, such as
+`[2](comments/<batch>#2)`: it draws as that comment's own number. The
+answers are beside the comments already, so say only what is not there.
 
 ## Decision records in a hub
 

@@ -17,7 +17,7 @@ import { Reactions } from './reactions.ts';
 import { Decisions } from './decisions.ts';
 import { Plan } from './plan.ts';
 import { KeyLinker } from './keys.ts';
-import { go } from './router.ts';
+import { go, parseRoute } from './router.ts';
 import { SteerPanel } from './steer.ts';
 import { CommentsPanel } from './comments.ts';
 import { HistoryPanel } from './history.ts';
@@ -114,7 +114,8 @@ export class Collab {
     app.onContext = (ctx) => this.onContext(ctx);
     this.onContext(app.context);
     void this.refreshComments();
-    void this.refreshHistory();
+    void this.refreshHistory().then(() => this.changedSince());
+    addEventListener('hashchange', () => this.changedSince(), { signal: alive() });
     void this.refreshReactions();
     void this.refreshDecisions(bundle);
     void this.refreshPlan();
@@ -333,6 +334,12 @@ export class Collab {
     } catch (err) {
       this.say(`Comments could not be loaded: ${(err as Error).message}`, 'error');
     }
+  }
+
+  /** Opens the comparison an address asks for: what changed in its view since a time. */
+  private changedSince(): void {
+    const { since } = parseRoute(location.hash);
+    if (since) this.history.since(since);
   }
 
   private async refreshHistory(): Promise<void> {
