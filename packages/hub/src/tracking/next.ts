@@ -28,7 +28,7 @@ import { personLabels } from '../auth/people.ts';
 import { agentLabels } from '../auth/agents.ts';
 import type { KindDef } from './kinds.ts';
 import { KEPT } from './item-facts.ts';
-import { once } from '../load/loader.ts';
+import { byIds, once } from '../load/loader.ts';
 import { kinds } from '../shared/facts.ts';
 import { horizonOf } from './rank.ts';
 import { ASKED, DATE_WAIT } from './facts.ts';
@@ -206,9 +206,14 @@ export async function laidOut(db: Db, orgId: string, kindIds: readonly string[])
 /** Only the lines these items sit in, laid out as `laidOut` lays out every line of the kinds. */
 export async function laidOutAt(db: Db, orgId: string, kindIds: readonly string[], itemIds: readonly string[]): Promise<Lineup> {
   const ids = [...new Set(kindIds)].sort();
-  const at = [...new Set(itemIds)].sort();
-  const found = ids.length && at.length ? await once(`tree-at\n${orgId}\n${ids.join(',')}\n${at.join(',')}`, TREE_READS, () => db.query<Node>(TREE_AT, [orgId, ids, at])) : [];
-  return layOut(found, [...new Set(kindIds)], await kinds(db, orgId));
+  // Each item answers with the lines its read found, so a line read once in a request is not read again for another item in it.
+  const read = async (at: readonly string[]): Promise<Map<string, readonly Node[]>> => {
+    const found = await db.query<Node>(TREE_AT, [orgId, ids, [...at].sort()]);
+    return new Map(at.map((id) => [id, found]));
+  };
+  const lines = ids.length && itemIds.length ? new Set((await byIds(`tree-at\n${orgId}\n${ids.join(',')}`, itemIds, TREE_READS, read)).values()) : [];
+  const found = new Map([...lines].flatMap((nodes) => nodes.map((n) => [n.id, n] as const)));
+  return layOut([...found.values()], [...new Set(kindIds)], await kinds(db, orgId));
 }
 
 /** The lineup of some kinds: its initiatives laid out, each kind's definition, every item in it, and an item's horizon as a place. */

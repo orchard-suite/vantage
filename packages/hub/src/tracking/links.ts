@@ -15,6 +15,7 @@ import { documentAt } from '../text/things.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { ITEM_KEY, OWNER_KEY, findItem, type Found } from './access.ts';
 import type { Discarded, LinkRel } from './state.ts';
+import { stateRead } from './state-read.ts';
 import { discardedMark } from './discarded.ts';
 import { isMilestone } from './milestone.ts';
 import { isGoal, yearOf } from './goal.ts';
@@ -202,7 +203,8 @@ export async function linkText(ctx: AppContext, rel: LinkRel, target: string): P
     return s ? `ticket:${s.ws}/${s.slug}#${id}` : `ticket ${id}`;
   }
   if (ITEM_RELS.includes(rel) || rel === 'became' || (rel === 'proof' && !target.includes('#'))) {
-    const i = await maybe<{ key: string; discarded: Discarded | null }>(ctx.db, 'select key, discarded from item_rows where id = $1', [target]);
+    // Read with the request's other states: the page of an item reads its parent's whole.
+    const i = await stateRead(ctx.db, target);
     if (!i) return 'an item';
     return i.discarded ? discardedMark(ctx.db, i.key, i.discarded) : i.key;
   }

@@ -330,7 +330,7 @@ export class Load {
 
   /**
    * One request's own measurement, for the speed bench's trace (LOAD_TRACE):
-   * its time, its trips, each part's time, and its statements, busiest first,
+   * its time, its trips, how many statements it sent, each part's time, and its statements, busiest first,
    * as the code sends them, each value a `$n` parameter.
    */
   trace(work: Work, ms: number): RequestTrace {
@@ -339,7 +339,7 @@ export class Load {
       .sort((a, b) => b[1].ms - a[1].ms)
       .slice(0, TRACE_STATEMENTS)
       .map(([key, s]) => ({ sql: key.slice(3).replace(/\s+/g, ' ').trim().slice(0, SQL_MAX), calls: s.calls, ms: Math.round(s.ms * 10) / 10, rows: s.rows }));
-    return { ms: Math.round(ms * 10) / 10, trips: work.trips, parts: this.split(work, ms), statements };
+    return { ms: Math.round(ms * 10) / 10, trips: work.trips, sent: work.parts.db.calls, parts: this.split(work, ms), statements };
   }
 
   /** Each part's time, which passes the whole where parts ran side by side, and the time none ran: the hub's own. */
@@ -406,6 +406,8 @@ const SQL_MAX = 400;
 export interface RequestTrace {
   readonly ms: number;
   readonly trips: number;
+  /** Every statement it sent, named below or not. */
+  readonly sent: number;
   readonly parts: Readonly<Record<string, number>>;
   readonly statements: readonly { readonly sql: string; readonly calls: number; readonly ms: number; readonly rows: number }[];
 }

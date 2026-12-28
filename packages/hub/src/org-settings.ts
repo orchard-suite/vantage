@@ -10,7 +10,8 @@ import { markSettingsChange } from './metrics.ts';
 
 /** The value kept under `key`, or undefined when the organization set none. */
 export async function orgSetting(db: Db, orgId: string, key: string): Promise<unknown> {
-  // One read of the whole object a request answers every key.
+  // One read of the whole object a request answers every key. Never held by the process: a request's statements wait on
+  // the database budgets kept here, and a held fact waits on a statement.
   const row = await once(`org-settings\n${orgId}`, ['orgs'], () => maybe<{ settings: Record<string, unknown> | null }>(db, 'select settings from orgs where id = $1', [orgId]));
   return row?.settings?.[key] ?? undefined;
 }

@@ -119,6 +119,8 @@ export interface FloorFilter {
   readonly before?: Date | undefined;
   /** Also the runs that claimed nothing (VAN-3169): any run that acted on an item the reader may see, and the reader's own sessions. One run's own page asks; a list never does. */
   readonly conversations?: boolean | undefined;
+  /** Only these runs, by id. */
+  readonly runs?: readonly string[] | undefined;
   readonly limit?: number | undefined;
 }
 
@@ -168,7 +170,7 @@ function runMatch(f: FloorFilter, reach: Awaited<ReturnType<typeof floorReach>>,
   const listed = f.conversations ? `(${acted()}${f.scope || f.workspace || f.item ? '' : ` or r.user_id = ${at(reader)}`})` : acted(" and (r.background is not null or e.type = 'claimed')");
   return `r.org_id = $1 and r.agent_id is not null
         and ${listed}
-        ${f.person ? `and r.user_id = ${at(f.person)}` : ''} ${f.agent ? `and r.agent_id = ${at(f.agent)}` : ''} ${f.before ? `and r.started_at < ${at(f.before)}` : ''}`;
+        ${f.person ? `and r.user_id = ${at(f.person)}` : ''} ${f.agent ? `and r.agent_id = ${at(f.agent)}` : ''} ${f.before ? `and r.started_at < ${at(f.before)}` : ''} ${f.runs ? `and r.id = any(${at(f.runs)}::text[])` : ''}`;
 }
 
 /** The most days back the Floor's calendar marks, and the most runs it reads to mark them. */
@@ -297,6 +299,53 @@ export async function floorRuns(ctx: AppContext, p: Principal, f: FloorFilter = 
         return { key: e.key, workspace: e.workspace, title: e.title, state: e.state, class: e.class, how: e.how, at: iso(e.at), next: m ? m.turn.text : null };
       }),
     };
+  });
+}
+
+/** A run at work now, as a schedule's lane names its builder. */
+export type LiveRun = Pick<FloorRun, 'id' | 'name' | 'heard'> & {
+  readonly waits: boolean;
+  /** The item it claims now, by key. */
+  readonly claimed?: string;
+  readonly handout: HandOut | null;
+};
+
+/** The Floor's runs at work among these, as `liveOn` answers them, with what each was handed. */
+export const asLive = (r: FloorRun, handout: HandOut | null): LiveRun => ({ id: r.id, name: r.name, heard: r.heard, waits: r.waits !== null, ...(r.claimed && r.item ? { claimed: r.item.key } : {}), handout });
+
+/**
+ * The runs at work now on a few items: those named, and those handed one
+ * of these keys, each as the Floor says it, in one statement. Only a run
+ * that claims nothing and may have let one of its items go is read whole,
+ * since whether it stopped is the Floor's to say.
+ */
+export async function liveOn(ctx: AppContext, p: Principal, keys: readonly string[], ids: readonly string[]): Promise<LiveRun[]> {
+  const reach = await floorReach(ctx, p, {});
+  const params: unknown[] = [p.orgId, [...new Set(ids)], [...keys]];
+  const match = runMatch({}, reach, params, p.userId);
+  const seen = visibleWhere(reach, params.length + 1);
+  const rows = await ctx.dbRead.query<{ id: string; user_id: string | null; heard: Date; handout: HandOut | null; waits: boolean | null; title: string | null; background: string | null; agent: string | null; routine: string | null; claimed: string | null; let_go: boolean }>(
+    `select r.id, r.user_id, greatest(r.seen_at, r.last_at) as heard, r.handout, r.turn = 'person' and r.turn_at >= r.last_at as waits, r.title, r.background, a.name as agent,
+            (select ji.template from job_installs ji where ji.org_id = $1 and r.background = 'routine:' || ji.id) as routine, c.key as claimed,
+            c.key is null and exists (select 1 from ${keyed('$1', workKeys('r.id'), true)} k join items i on i.id = k.item_id
+              join item_events e on e.item_id = i.id and e.type = 'released' and e.data ->> 'how' in ('stopped', 'exited', 'lost', 'lapsed')
+              where i.class not in ('done', 'parked') and not exists (select 1 from item_events t where t.item_id = i.id and t.type = 'claimed' and t.position > e.position)) as let_go
+       from runs r left join agents a on a.id = r.agent_id
+            left join lateral (select i.key from items i where i.org_id = $1 and i.claim_run = r.id and i.claim_until > now() and ${seen.sql} order by i.updated_at desc limit 1) c on true
+      where r.beats and not ${RUN_GONE_SQL} and (r.id = any($2::text[]) or (jsonb_typeof(r.handout -> 'items') = 'array' and exists (select 1 from jsonb_array_elements_text(r.handout -> 'items') h where upper(h) = any($3::text[]))))
+        and ${match}
+      order by greatest(r.seen_at, r.last_at) desc`,
+    [...params, ...seen.params],
+  );
+  const unsure = rows.filter((r) => r.let_go).map((r) => r.id);
+  const whole = new Map(unsure.length ? (await floorRuns(ctx, p, { runs: unsure })).map((r) => [r.id, r]) : []);
+  return rows.flatMap((r): LiveRun[] => {
+    if (r.let_go) {
+      const f = whole.get(r.id);
+      return f?.state === 'working' && f.live ? [asLive(f, r.handout)] : [];
+    }
+    const agent = r.agent ?? 'an agent';
+    return [{ id: r.id, name: r.background ? (r.routine ?? agent) : runName(r.id, r.handout, agent, r.user_id === p.userId ? r.title : null), heard: iso(r.heard), waits: r.waits === true, ...(r.claimed ? { claimed: r.claimed } : {}), handout: r.handout }];
   });
 }
 

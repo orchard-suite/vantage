@@ -12,8 +12,7 @@ import { minutesText, partsOf, runOf, standingOf, waitedBy, waitsOutside, workLe
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Found } from '../tracking/access.ts';
-import { scheduleOf } from '../tracking/schedule.ts';
-import { kindPlace } from '../tracking/scope-map.ts';
+import { itemSchedule } from '../tracking/schedule.ts';
 import { dayOf, shortDay } from '../day.ts';
 
 /** How many parts still to run the sheet lists before it counts the rest. */
@@ -103,9 +102,8 @@ export function runSheet(d: ScheduleData, key: string, holder?: string): RunShee
   };
 }
 
-/** The run sheet of an open item with parts, read from the plan of its kind's program. */
+/** The run sheet of an open item with parts, read from its own schedule. */
 export async function runSheetOf(ctx: AppContext, p: Principal, f: Found, holder?: string): Promise<RunSheet | undefined> {
   if (f.item.class === 'done' || f.item.class === 'parked') return undefined;
-  const d = await scheduleOf(ctx, p, [await kindPlace(ctx, p, f.kind)], { person: false, top: f.item.key });
-  return runSheet(d, f.item.key, holder);
+  return runSheet(await itemSchedule(ctx, p, f), f.item.key, holder);
 }

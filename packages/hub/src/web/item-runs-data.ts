@@ -4,6 +4,7 @@
  * runtimes reported them, the question it waits on, and what the
  * delegation lets its agent do alone.
  */
+import { wholeHistory } from './item-timeline.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Found } from '../tracking/access.ts';
@@ -71,7 +72,7 @@ export async function itemAgents(ctx: AppContext, p: Principal, f: Found, author
   const question = f.item.questions.length ? (await questionOf(ctx, p, f)).card : undefined;
   const approvals = await approvalCards(ctx, p, f);
   const [rounds, floor, delegation] = await Promise.all([
-    roundsOf(ctx, f),
+    wholeHistory(ctx, f).then((history) => roundsOf(ctx, f, history ? { history } : {})),
     floorRuns(ctx, p, { item: f.item.id, limit: 5 }),
     delegationOf(ctx, f),
   ]);

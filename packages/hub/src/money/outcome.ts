@@ -75,14 +75,14 @@ export async function putOutcomeBudget(db: Db, orgId: string, itemId: string, m:
   else await db.query('insert into outcome_budgets (org_id, item_id, amount, currency, set_by) values ($1, $2, $3, $4, $5) on conflict (org_id, item_id) do update set amount = excluded.amount, currency = excluded.currency, set_by = excluded.set_by, set_at = now()', [orgId, itemId, m.amount, m.currency, by]);
 }
 
-/** The item and every part under it, each with its parent in the tree. */
-async function treeOf(db: Db, itemId: string): Promise<{ id: string; parent: string | null }[]> {
-  return db.query<{ id: string; parent: string | null }>(
+/** The item and every part under it, each with its parent in the tree and its own budget. */
+async function treeOf(db: Db, itemId: string): Promise<{ id: string; parent: string | null; amount: string | null; currency: string | null }[]> {
+  return db.query<{ id: string; parent: string | null; amount: string | null; currency: string | null }>(
     `with recursive t (id, parent, depth) as (
        select id, null::text, 0 from item_rows where id = $1
        union
        select l.item_id, t.id, t.depth + 1 from item_links l join t on l.target = t.id where l.rel = 'part-of' and t.depth < ${DEPTH}
-     ) select distinct on (id) id, parent from t order by id, depth`,
+     ) select t.id, t.parent, b.amount::text, b.currency from (select distinct on (id) id, parent from t order by id, depth) t left join outcome_budgets b on b.item_id = t.id order by t.id`,
     [itemId],
   );
 }
@@ -133,7 +133,7 @@ export async function moneyOf(ctx: AppContext, p: Principal, item: Pick<ItemStat
   if (!takesBudget(def)) return undefined;
   const tree = await treeOf(ctx.db, item.id);
   const ids = tree.map((n) => n.id);
-  const rows = await ctx.db.query<{ item_id: string; amount: string; currency: string }>('select item_id, amount::text, currency from outcome_budgets where item_id = any($1::text[])', [ids]);
+  const rows = tree.flatMap((n) => (n.amount !== null && n.currency !== null ? [{ item_id: n.id, amount: n.amount, currency: n.currency }] : []));
   if (!rows.length) return undefined;
   if (!(await readsMoney(ctx.db, p, item.workspaceId))) return undefined;
   const own = new Map(rows.map((r) => [r.item_id, { amount: Number(r.amount), currency: r.currency }]));

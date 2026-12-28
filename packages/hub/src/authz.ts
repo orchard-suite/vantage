@@ -408,9 +408,12 @@ export function reportsOf(db: Db, orgId: string, userId: string): Promise<string
 export async function peopleReach(db: Db, r: Reader): Promise<PeopleReach> {
   const people = [r.userId, ...(await reportsOf(db, r.orgId, r.userId))];
   if (r.estate) return { estate: true, people, workspaces: [], scopes: [] };
-  const held = await db.query<{ workspace_id: string | null; scope: string | null }>(
-    "select workspace_id, scope from analytics_grants where org_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[])))",
-    [r.orgId, r.userId, [...r.teamIds]],
+  // Held under the number the grants move (VAN-3123 point 4), as who a person manages is.
+  const held = await shared(db, r.orgId, ['reach'], `number grants\n${r.userId}\n${[...r.teamIds].sort().join(' ')}`, () =>
+    db.query<{ workspace_id: string | null; scope: string | null }>(
+      "select workspace_id, scope from analytics_grants where org_id = $1 and ((subject_kind = 'user' and subject_id = $2) or (subject_kind = 'team' and subject_id = any($3::text[])))",
+      [r.orgId, r.userId, [...r.teamIds]],
+    ),
   );
   const roots = held.flatMap((h) => (h.scope ? [h.scope] : []));
   const scopes = roots.length
