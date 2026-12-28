@@ -361,7 +361,8 @@ The carrier (`packages/host/src/carrier.ts`) is the machine's end: it
 starts the host, sends its hello up before it lets a command through, and
 opens a dropped line again. `vantage host run` runs it. The listener the
 plugin sets up (`scripts/listen.sh`) carries the same line with shell and
-curl alone, in either edition, while its person names the machine as a
+curl alone, in either edition, through pipes with no name on disk, so no
+search of its folder can take a command, while its person names the machine as a
 host: under Your machines on the hub's Tokens and connections, or with
 `vantage host on`. It runs `graft-runner --person <address>`, or the
 command its person set in `VANTAGE_HOST_COMMAND`, with `{person}` for
