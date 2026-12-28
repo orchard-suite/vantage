@@ -98,7 +98,8 @@ export function unusedWhy(a: Seen, all: readonly Seen[], now: number = Date.now(
   if (newer && now - heard > REPLACED_DAYS * DAY) return `A newer ${a.name} took its place. ${last}`;
   // A key made for a job is made before the job is turned on.
   if (a.jobOff && now - Date.parse(a.since) > SETTLES_DAYS * DAY) {
-    const ran = a.jobOff.ran ?? a.called;
+    // Its key's last call is no run: a runtime tries every key it holds.
+    const { ran } = a.jobOff;
     return `${a.jobOff.why} ${a.signIn ? 'It comes back by itself if you turn the job on.' : 'To use it again, make it a new key.'} ${ran ? `Last ran ${calendarDay(dayOf(ran), dayOf(now))}.` : 'It has no run on record.'}`;
   }
   // A helper runs when its job has work, and one of the company sign-in may have called before the hub wrote its calls down.
@@ -172,12 +173,13 @@ export async function agentFacts(ctx: AppContext, p: Principal, cards: readonly 
     if (kindOf(c, r) !== 'helper') return null;
     return jobs.get(name) ?? (byKey || r.template_job || shippedJob(name) ? { personal: byKey ? false : shippedJob(name)?.runs !== 'workspace', on: false, turnedOff: false, spaces: 0, ran: null } : null);
   };
-  const offOf = (j: HelperJob | null): Seen['jobOff'] => (!j || j.on ? null : { why: !j.personal ? 'No space has its job on.' : j.turnedOff ? 'You turned its job off.' : 'Its job is not on for you.', ran: j.ran });
+  const lastOf = (...at: (string | null | undefined)[]): string | null => at.flatMap((x) => x ?? []).sort().at(-1) ?? null;
+  const offOf = (j: HelperJob | null, run: string | null): Seen['jobOff'] => (!j || j.on ? null : { why: !j.personal ? 'No space has its job on.' : j.turnedOff ? 'You turned its job off.' : 'Its job is not on for you.', ran: lastOf(j.ran, run) });
   const seen = mine.flatMap((c): Seen[] => {
     const r = byId.get(c.id);
     if (!r) return [];
     const s = signIn(c, r);
-    return [{ id: c.id, name: c.name, host: c.host, since: c.since, called: c.lastCalled, kind: kindOf(c, r), keyed: r.token_kind === 'automation' && r.scope?.reach !== 'installs', busy: c.working > 0 || c.holds.length > 0, kept: r.kept, ended: !s && !r.live, signIn: s, jobOff: offOf(jobOf(c, r)) }];
+    return [{ id: c.id, name: c.name, host: c.host, since: c.since, called: c.lastCalled, kind: kindOf(c, r), keyed: r.token_kind === 'automation' && r.scope?.reach !== 'installs', busy: c.working > 0 || c.holds.length > 0, kept: r.kept, ended: !s && !r.live, signIn: s, jobOff: offOf(jobOf(c, r), c.lastRun) }];
   });
   return new Map(
     mine.flatMap((c): [string, AgentFacts][] => {
@@ -196,7 +198,7 @@ export async function agentFacts(ctx: AppContext, p: Principal, cards: readonly 
         reach: s.ended ? 'Its sign-in has ended' : reachText(r.token_kind, r.scope, names),
         does: s.kind === 'helper' ? does : null,
         spaces: job && !job.personal ? job.spaces : null,
-        ran: s.kind === 'helper' ? ([job?.ran, c.lastRun].flatMap((x) => x ?? []).sort().at(-1) ?? null) : null,
+        ran: s.kind === 'helper' ? lastOf(job?.ran, c.lastRun) : null,
         program: programOf.get(c.id) ?? null,
         signIn: s.signIn,
         unused: unusedWhy(s, seen),

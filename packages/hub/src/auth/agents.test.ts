@@ -112,7 +112,7 @@ describe('the Agents page', () => {
     expect(why({ kind: 'helper' }, [{ ...newer, keyed: true }])).toBeNull();
     // A helper whose job is on nowhere says how it comes back, once its job had a week to be turned on.
     const off = { kind: 'helper', jobOff: { why: 'No space has its job on.', ran: null } } as const;
-    expect(why(off)).toBe('No space has its job on. To use it again, make it a new key. Last ran Jan 5.');
+    expect(why({ ...off, called: '2026-02-28T00:00:00Z' })).toBe('No space has its job on. To use it again, make it a new key. It has no run on record.');
     expect(why({ ...off, since: '2026-02-27T00:00:00Z' })).toBeNull();
   });
 });

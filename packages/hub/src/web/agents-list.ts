@@ -149,7 +149,8 @@ export function agentsView(v: AgentsInput): AgentsView {
   const rows = listed.filter((x) => !x.f.unused && shows(x.c));
   // An agent of the company sign-in is made by its first call, so one with no call on record was used all the same.
   const used = ({ c, f }: { c: AgentCard; f: AgentFacts }): string => (c.lastCalled ? heardText('Used', c.lastCalled) : f.signIn ? `No call on record since ${calendarDay(dayOf(c.since))}` : 'Not used yet');
-  const ran = ({ c, f }: { c: AgentCard; f: AgentFacts }): string => (f.ran ? heardText('Ran', f.ran) : c.lastCalled ? heardText('Used', c.lastCalled) : 'No work on record');
+  // A helper's key may be called with no work done: a runtime tries every key it holds.
+  const ran = ({ f }: { f: AgentFacts }): string => (f.ran ? heardText('Ran', f.ran) : 'No work on record');
   const byLast = (a: { c: AgentCard }, b: { c: AgentCard }): number => (b.c.lastCalled ?? '').localeCompare(a.c.lastCalled ?? '');
 
   const apps = new Map<string, { c: AgentCard; f: AgentFacts }[]>();
