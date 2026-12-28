@@ -1,7 +1,7 @@
 /**
  * The palette (VAN-5017, VAN-5044): Cmd K or `/` anywhere, or the search
  * field in the top bar. One box answers what is typed four ways. The first
- * row asks Sprout the phrase, in the dock's open conversation (VAN-5042
+ * row asks the person's chief of staff the phrase (VAN-5021
  * point 7); a phrase that starts with ? or reads as a sentence has it
  * chosen. Then live results from /api/v1/palette under Work (each item
  * with its state), Records, Docs, the reader's own files, Filter (the phrase as a filter on the work list
@@ -210,10 +210,10 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
         { ask: q },
         <>
           <span className="mk ask">
-            <Icon name="chat" size={14} />
+            <Icon name="briefcase" size={14} />
           </span>
           <span className="t">
-            Ask Sprout: <b>{q}</b>
+            Ask my chief of staff: <b>{q}</b>
           </span>
           <kbd className="r">?</kbd>
         </>,
@@ -353,7 +353,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
     );
   function run(r: Row): void {
     onClose();
-    if ('ask' in r) return dock.handOver(r.ask);
+    if ('ask' in r) return dock.toChief(r.ask);
     if ('filter' in r) return list ? navigate(filterHref(list, r.filter)) : undefined;
     if ('item' in r) {
       const c = r.item.call;
@@ -443,7 +443,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
           </span>
         ) : null}
         <span>
-          <kbd>?</kbd> ask Sprout
+          <kbd>?</kbd> ask my chief of staff
         </span>
       </div>
     </dialog>

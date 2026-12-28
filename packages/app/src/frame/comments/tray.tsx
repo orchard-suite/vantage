@@ -30,7 +30,7 @@ function Destination() {
     <label className="flex items-center gap-2 text-s text-muted">
       Goes to
       <select className="field min-w-0 flex-1" value={value} onChange={(e) => dock.show(e.currentTarget.value || null)}>
-        <option value="">Today: chief of staff</option>
+        <option value="">Chief of staff</option>
         <option value={NEW_CHAT}>A new conversation</option>
         {listed.map((c) => (
           <option key={c.id} value={c.id}>

@@ -13,7 +13,7 @@ import { PanelWidget } from './panel.tsx';
 import { AsksWidget } from './asks.tsx';
 import { DayWidget } from './day.tsx';
 import { AgentsWidget, DeliveredWidget, GoalsWidget, JournalWidget, ProgramsWidget, RunsWidget, ShippedWidget, UpkeepWidget } from './instruments.tsx';
-import { SproutWidget } from './sprout.tsx';
+import { ChiefWidget } from './sprout.tsx';
 import { ItemWidget, ProgramWidget } from './pinned.tsx';
 import { ActionWidget, ActionsWidget } from './orrery-actions.tsx';
 import { ReportWidget } from './orrery-report.tsx';
@@ -28,7 +28,7 @@ type Draw<K extends WidgetKind> = (p: { readonly data: WidgetData[K]; readonly s
 export const DRAWS: { readonly [K in WidgetKind]: Draw<K> } = {
   day: ({ size }) => <DayWidget size={size} />,
   asks: (p) => <AsksWidget {...p} />,
-  sprout: (p) => <SproutWidget {...p} />,
+  sprout: (p) => <ChiefWidget {...p} />,
   journal: (p) => <JournalWidget {...p} />,
   agents: (p) => <AgentsWidget {...p} />,
   runs: (p) => <RunsWidget {...p} />,

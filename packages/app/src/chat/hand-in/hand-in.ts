@@ -16,6 +16,8 @@ export interface HandIn {
   readonly to: 'today' | 'new';
   readonly say?: string | undefined;
   readonly points?: GoPoints | undefined;
+  /** The person already said yes: they pressed a button of the hub's own that sends. It goes at once, with no card. */
+  readonly agreed?: true;
 }
 
 export const SEND = 'Send';

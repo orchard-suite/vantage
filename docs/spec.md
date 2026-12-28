@@ -1058,14 +1058,15 @@ export interface IndexTarget {
   Work, Goals, and Library, carries its words in the hub
   (`widgets/empty.ts`), a full record over its keys so a new one cannot
   build without them. The act hands Sprout's open conversation a question
-  for the person to send, or links a page. An empty widget never draws a
+  for the person to send, or their chief of staff when it asks about their
+  day or many things at once, or links a page. An empty widget never draws a
   big zero: at zero it says its sentence alone. A read that fails says
   what is missing and that it tries again, in the same words, never the
   error. Platform admins change any spot's words on Hub settings, Empty
   spots (`/api/v1/admin/empty`); they are live at once and audited.
 - The palette (Cmd K, `/`, or the search field) answers a typed phrase
-  four ways in one box. Its first row asks Sprout the phrase, with `?`
-  as its key; a phrase that starts with `?` or reads as a sentence has
+  four ways in one box. Its first row asks the person's chief of staff the
+  phrase, with `?` as its key; a phrase that starts with `?` or reads as a sentence has
   that row chosen. Then live results, a few each of what the person may
   see, from `/api/v1/palette` (a key matches as it begins, a word
   anywhere in a name or title): Work (items, each with its state mark
@@ -1343,11 +1344,17 @@ export interface IndexTarget {
   acts that need nothing pressed where they stand, a question in its own
   form), then the queue under it with a filter for each lane, each row
   with its acts and a question's form opened under it (five at the medium
-  size, twelve at the large, the rest in the Inbox); then a bar of questions for Sprout built from the page's
-  numbers. Beside them, the instruments, each a big number, one sentence,
-  and a small picture, and at the medium size, Today's own, the first
-  four of the list behind the number with the rest a press away; at the
-  small size the list opens in place, and opens at first while it counts
+  size, twelve at the large, the rest in the Inbox). The chief of staff
+  heads the column beside them (on a phone, right after them). Its card says
+  what it is doing and up to three lines of its news, and holds one button
+  for the time of day (Start my day, Catch me up, or, from 4 PM, Wrap up my
+  day), which sends in one press and keeps what the person was typing, up to
+  two questions built from the page's numbers, which only fill the message
+  box, and a way into the chat. Under it, the instruments, each a big
+  number, one sentence, and a small picture, and at the medium size, Today's
+  own, the first four of the list behind the number with the rest a press
+  away; at the small size the list opens in place, and opens at first while
+  it counts
   something that needs the person:
   the person's journal today, how many subjects and when it was last
   written, each subject opening the day (VAN-5080);
@@ -1600,10 +1607,11 @@ export interface IndexTarget {
   health still grades the whole tree, and when it reads more than its
   own work its drafted line names what it read ("Drafted from Shop and the 3
   programs under it"). An act opens a page,
-  hands Sprout's open conversation the words to send, files a thing, or
+  hands the person's chief of staff the words to send, opens a new
+  conversation to make something new, files a thing, or
   starts items, each through its own start ask (VAN-3211); a start whose
-  items sit in another space asks that space's lead through Sprout
-  instead. The column beside them starts with its numbers, chosen by
+  items sit in another space asks that space's lead through the
+  chief of staff instead. The column beside them starts with its numbers, chosen by
   what the space is, by the items it holds, never only the kinds it
   keeps: one that holds work, or has no areas under it, counts its last two weeks
   (shipped, filed to shipped, epics building, agents at work, filed and
@@ -2609,11 +2617,20 @@ export interface IndexTarget {
   `show_on_page` tool goes to a heading, marks a passage, opens a panel
   (`data-sprout-panel`), or sets a filter on the page beside the dock; the
   person's browser runs the act only when the page offers it, and it moves
-  only what they see. A thing handed over (Ask on a Desk card, a sentence
-  in the palette, an update on the Desk, the empty Desk's question, a
-  drop, or `@`) goes into the draft of the conversation the dock shows,
+  only what they see. A thing handed over (Ask on a Desk card, a drop,
+  or `@`) goes into the draft of the conversation the dock shows,
   as a mention or words, and never makes a conversation of its own
-  (VAN-5042 point 7). Words selected in the page's body offer Ask Sprout
+  (VAN-5042 point 7). An ask about the person's day, or about many things
+  at once, goes to today's chief of staff whichever conversation the dock
+  shows (VAN-5021 point 7): a sentence in the palette, an update in the
+  Inbox and its empty question, New plan's Draft it, Ask my chief of staff
+  on an open plan and on the rows picked in Orchestrate's Work, and a space's
+  next moves over many items. A green briefcase marks each one
+  (`packages/app/src/frame/ask-chief.tsx`), and the words wait in the box
+  for the person to send. An ask that makes something new (draft a
+  roadmap, shape an epic, write a doc) opens a new conversation. While the
+  dock is shut, a green dot on the Sprout button says the chief of staff has
+  news the person has not read. Words selected in the page's body offer Ask Sprout
   (VANW-357): its note and the quoted words go in as a quote chip, a
   `sprout-quote://page/...` link that names the page, its title, and its
   thing's address (a part marked `data-sprout-cite` names its own), with

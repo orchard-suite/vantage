@@ -7,7 +7,7 @@
  * a dot is news they have not seen. The pen starts a new conversation.
  */
 import { useMemo, useRef } from 'react';
-import type { ChiefLine, ChiefNews } from '../../../hub/src/sprout/chief-news-shape.ts';
+import type { ChiefNews } from '../../../hub/src/sprout/chief-news-shape.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import { calendarDay, dayOf, minuteText } from '../../../hub/src/day.ts';
 import { CHIEF, rowTitle } from '../chat/list/list-row.tsx';
@@ -15,17 +15,16 @@ import { longDay } from '../chat/list/sections.ts';
 import { resolveStatusPill } from '../chat/list/status.ts';
 import { useConversationList } from '../chat/list/use-list.ts';
 import { cn } from '../chat/ui/cn.ts';
-import { BriefcaseIcon, ChevronRightIcon } from '../chat/ui/icons.tsx';
+import { ChevronRightIcon } from '../chat/ui/icons.tsx';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '../chat/ui/menu.tsx';
-import { Icon, type IconName } from '../kit/icon.tsx';
+import { Icon } from '../kit/icon.tsx';
+import { ChiefHead, NewsLines, OpenPill, reasonIn } from './chief-news.tsx';
 import { NEW_CHAT, type DockStore } from './dock-store.ts';
 import { FACE_SAYS, SproutFace, type FaceState } from './sprout-face.tsx';
 import { useChiefNews } from './use-chief-news.ts';
 
 /** How many of the person's conversations the menu lists; the rest are on Sprout's page. */
 const RECENT = 8;
-/** How many lines of news the card shows. */
-const LINES = 3;
 /** What a person may ask on a day with no news: a press puts the words in the message box, for them to send. */
 const ASKS = ['What waits on me?', 'What should I do next?'] as const;
 const FIRST_ASKS = ['Plan my day', ...ASKS] as const;
@@ -48,42 +47,6 @@ function movedAt(at: string, today: string = dayOf()): string {
   return Date.parse(today) - Date.parse(day) < 7 * DAY_MS ? new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`)) : calendarDay(day, today);
 }
 
-const SAYS: Readonly<Record<ChiefLine['what'], { readonly word: string; readonly icon: IconName; readonly mark: string; readonly ink: string }>> = {
-  asks: { word: 'Asks you', icon: 'chat', mark: 'bg-warn-bg text-warn-ink', ink: 'text-warn-ink' },
-  needs: { word: 'Needs you', icon: 'chat', mark: 'bg-warn-bg text-warn-ink', ink: 'text-warn-ink' },
-  stopped: { word: 'Stopped', icon: 'close', mark: 'bg-bad-bg text-bad-ink', ink: 'text-bad-ink' },
-  shipped: { word: 'Shipped', icon: 'check', mark: 'bg-ok-bg text-ok-ink', ink: 'text-ok-ink' },
-};
-
-const waitsOnPerson = (l: ChiefLine): boolean => l.what === 'asks' || l.what === 'needs';
-
-/** What the card leaves out: "2 more shipped" when it is all of one kind, else "2 more". */
-function moreOf(rest: readonly ChiefLine[]): string {
-  const only = rest.every((l) => l.what === rest[0]!.what) && (rest[0]!.what === 'shipped' || rest[0]!.what === 'stopped') ? ` ${rest[0]!.what}` : '';
-  return `${rest.length} more${only}`;
-}
-
-function NewsLines({ lines }: { readonly lines: readonly ChiefLine[] }) {
-  return (
-    <span className="mt-2.75 grid gap-1.75 border-t border-[color-mix(in_srgb,var(--leaf)_20%,transparent)] pt-2.5">
-      {lines.slice(0, LINES).map((l) => {
-        const s = SAYS[l.what];
-        return (
-          <span key={`${l.what}:${l.key}:${l.text}`} className="flex gap-2 leading-4.5">
-            <span className={cn('grid size-4.5 shrink-0 place-items-center rounded-pill', s.mark)}>
-              <Icon name={s.icon} size={11} />
-            </span>
-            <span className="min-w-0 wrap-anywhere text-ink2">
-              <b className={cn('font-semibold', s.ink)}>{s.word}</b> {l.text}
-            </span>
-          </span>
-        );
-      })}
-      {lines.length > LINES ? <span className="ps-6.5 text-muted text-s">{moreOf(lines.slice(LINES))}</span> : null}
-    </span>
-  );
-}
-
 const TINT = 'bg-[color-mix(in_srgb,var(--leaf)_9%,var(--raise))]';
 const TINT_ON = 'data-highlighted:bg-[color-mix(in_srgb,var(--leaf)_10%,transparent)]';
 
@@ -94,22 +57,9 @@ function ChiefCard({ chief, news, here, onOpen, onAsk }: { readonly chief: Conve
   return (
     <div className={cn('rounded-m p-1', TINT)}>
       <MenuItem onClick={onOpen} className={cn('flex-col items-stretch gap-0 p-2', TINT_ON)} {...(here ? { 'aria-current': 'true' as const } : {})}>
-        <span className="flex items-center gap-2.75">
-          <span className="grid size-9.5 shrink-0 place-items-center rounded-ml bg-(--leaf) text-panel">
-            <BriefcaseIcon className="size-5" />
-          </span>
-          <span className="grid min-w-0 flex-1">
-            <strong className="font-display font-normal text-2xl leading-6">{CHIEF}</strong>
-            <span className="text-muted text-s leading-4">{!chief ? 'Not started today' : quiet ? 'No news yet today' : longDay(chief.day ?? dayOf())}</span>
-          </span>
-          {here ? (
-            <span className="font-medium text-ok-ink text-s">Open now</span>
-          ) : (
-            <span className="inline-flex items-center gap-0.75 rounded-pill border border-line2 bg-raise py-1 ps-2.75 pe-1.75 font-medium text-s leading-4">
-              Open <ChevronRightIcon className="size-3.25" />
-            </span>
-          )}
-        </span>
+        <ChiefHead sub={!chief ? 'Not started today' : quiet ? 'No news yet today' : longDay(chief.day ?? dayOf())}>
+          {here ? <span className="font-medium text-ok-ink text-s">Open now</span> : <OpenPill />}
+        </ChiefHead>
         {news?.lines.length ? <NewsLines lines={news.lines} /> : null}
       </MenuItem>
       {asks.length ? (
@@ -145,8 +95,7 @@ function ChatRow({ conversation: c, here, onOpen }: { readonly conversation: Con
 
 /** The way back to the chief of staff from any other chat, and whether there is a reason to take it. */
 function ChiefButton({ news, seen, onOpen }: { readonly news: ChiefNews | undefined; readonly seen: string | undefined; readonly onOpen: () => void }) {
-  const waits = news?.lines.filter(waitsOnPerson).length ?? 0;
-  const fresh = waits === 0 && news?.at !== undefined && (seen === undefined || Date.parse(news.at) > Date.parse(seen));
+  const { waits, fresh } = reasonIn(news, seen);
   const says = waits ? `${CHIEF}: ${waits} ${waits === 1 ? 'thing waits' : 'things wait'} on you` : fresh ? `${CHIEF}: news` : CHIEF;
   return (
     <button type="button" className="ib chief" aria-label={says} title={says} onClick={onOpen}>
@@ -211,7 +160,7 @@ export function DockHeader({ shown, forToday, chief, title, face, from, inPane, 
             onOpen={() => from.show(null)}
             onAsk={(words) => {
               toBox.current = true;
-              from.handOver(words, null);
+              from.toChief(words);
             }}
           />
           {listed.length ? (

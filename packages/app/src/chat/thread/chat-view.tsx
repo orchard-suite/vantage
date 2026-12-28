@@ -72,6 +72,7 @@ import { DeleteConversationDialog } from './delete-conversation-dialog.tsx';
 import { useConversationActs } from './use-conversation-acts.ts';
 import { useThreadDetails } from '../details/use-thread-details.tsx';
 import { handInAnswer, handInAsk, handInQuestion, type HandIn } from '../hand-in/hand-in.ts';
+import { useAgreedSend } from '../hand-in/use-agreed-send.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
 import { useFrame } from '../../lib/frame.ts';
 
@@ -296,7 +297,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   // What Sprout waits on: questions the box answers, or a plan that waits for a yes.
   const waitingOn = openAsk(conversation);
   // Sprout's own question comes first; a hand-in waits behind any ask.
-  const question = useMemo(() => (waitingOn?.body.kind === 'question' ? { ask: waitingOn.id, questions: waitingOn.body.questions } : !waitingOn && handIn ? handInQuestion(handIn) : undefined), [waitingOn, handIn]);
+  const question = useMemo(() => (waitingOn?.body.kind === 'question' ? { ask: waitingOn.id, questions: waitingOn.body.questions } : !waitingOn && handIn && !handIn.agreed ? handInQuestion(handIn) : undefined), [waitingOn, handIn]);
   const planAsk = waitingOn?.body.kind === 'plan' ? waitingOn.id : undefined;
   const [approving, setApproving] = useState<string | null>(null);
   const answer = useStableCallback((ask: string, given: Answer): Promise<unknown> => {
@@ -404,6 +405,8 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
     })();
     return true;
   });
+
+  useAgreedSend({ handIn, ready: talks && (shown === null || held?.loading === false), held: waitingOn !== undefined || queued.editingId !== null || files.files(key).length > 0, starts: shown === null, box: { read: () => drafts.read(key).prompt, write: (text) => drafts.setPrompt(key, text) }, send: (text) => send(text, false), done: onHandedIn });
 
   const sendToSideChat = (prompt: string): boolean => {
     if (sideChat.disabledReason !== null) {
