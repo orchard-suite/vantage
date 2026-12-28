@@ -52,7 +52,7 @@ export function sproutUpkeep(ctx: AppContext): SproutUpkeep {
     pointReads(ctx),
     every(ctx, 'sprout away', AWAY_MS, async () => void (await tellAway(ctx))),
     every(ctx, 'sprout tidy', TIDY_MS, async () => {
-      const done = await tidyConversations(ctx.db);
+      const done = await tidyConversations(ctx);
       await forgetAttachments(ctx.blob, done.removed);
       if (done.settled.length || done.removed.length || done.hidden.length) ctx.log.info('sprout.tidy', { settled: done.settled.length, removed: done.removed.length, hidden: done.hidden.length });
     }),

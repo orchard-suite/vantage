@@ -52,14 +52,15 @@ describe('sortPinned', () => {
 });
 
 describe('sortActive', () => {
-  it('keeps new and returned conversations ahead of the order the person set', () => {
+  it('puts the ones written to, begun, or brought back last on top, and lets a key from before the list had days place nothing', () => {
     const sorted = sortActive([
       { id: 'arranged-first', createdAt: '2026-03-09T09:00:00.000Z', activeKey: 'f' },
+      { id: 'written', createdAt: '2026-03-01T09:00:00.000Z', sentAt: '2026-03-09T11:30:00.000Z' },
       { id: 'new', createdAt: '2026-03-09T11:00:00.000Z' },
       { id: 'arranged-last', createdAt: '2026-03-09T12:00:00.000Z', unsettledAt: '2026-03-09T13:00:00.000Z', activeKey: 't' },
       { id: 'returned', createdAt: '2026-03-01T09:00:00.000Z', unsettledAt: '2026-03-09T12:00:00.000Z' },
     ]);
-    expect(sorted.map((c) => c.id)).toEqual(['returned', 'new', 'arranged-first', 'arranged-last']);
+    expect(sorted.map((c) => c.id)).toEqual(['arranged-last', 'returned', 'written', 'new', 'arranged-first']);
   });
 
   it('places a moved conversation between ones nobody moved without moving them', () => {
@@ -67,7 +68,6 @@ describe('sortActive', () => {
     const older = { id: 'older', createdAt: '2026-03-09T10:00:00.000Z' };
     const arranged = { id: 'arranged', createdAt: '2026-03-01T09:00:00.000Z', activeKey: pinOrderKeyBetween(activeSortKey(newer), activeSortKey(older))! };
     const brandNew = { id: 'brand-new', createdAt: '2026-03-10T09:00:00.000Z' };
-    const saved = { id: 'saved', createdAt: '2026-03-11T09:00:00.000Z', activeKey: 'b' };
-    expect(sortActive([saved, older, arranged, newer, brandNew]).map((c) => c.id)).toEqual(['brand-new', 'newer', 'arranged', 'older', 'saved']);
+    expect(sortActive([older, arranged, newer, brandNew]).map((c) => c.id)).toEqual(['brand-new', 'newer', 'arranged', 'older']);
   });
 });

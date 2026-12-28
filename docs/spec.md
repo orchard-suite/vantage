@@ -2830,13 +2830,21 @@ export interface IndexTarget {
   what they use (VAN-5087), since the work lives on items: a conversation
   opened on an item whose step moved on, or whose item it worked to done
   closed, is settled once it is at rest and deleted a day later, unless its
-  person wrote to it after the work ended; any conversation untouched for a
-  week is settled, and a new message or bringing it back by hand keeps it.
+  person wrote to it after the work ended; a person's conversation for a day,
+  where Sprout is their chief of staff, is settled once that day ends where
+  they are, unless its turn is at work or waits on them; any conversation
+  untouched for three days is settled, and a new message or bringing it back
+  by hand keeps it.
   Pinned, snoozed, working, and claim-holding conversations are left
-  alone. Each settle the hub makes says why (quiet, or its work done), so
+  alone. Each settle the hub makes says why (quiet, its work done, or its
+  day ended), so
   the list says once, in one line under the conversations, how many quiet
   ones it put away, with Undo to bring them all back and a close, and each
-  settled row it put away says why. An organization may keep
+  settled row it put away says why. The list shows whole titles under the
+  day the person last wrote, with a dot on what is new; a row dragged to
+  another place holds it until its person writes in it again. The chief of
+  staff's conversation for today stands above them with a briefcase in
+  front, there to open before its first message. An organization may keep
   conversations as records instead (VAN-5029): a floor on how long each is
   kept whatever its person deletes, holds that stop the clean-up, and
   compliance readers it names, who search and read kept conversations at

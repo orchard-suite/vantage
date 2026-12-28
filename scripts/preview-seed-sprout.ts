@@ -88,7 +88,7 @@ export async function seedSprout(t: TestApp, owner: Owner, record: string): Prom
     const quiet = await createConversation(ctx.db, owner, '', SHARED_HOST);
     await ctx.db.query("update sprout_conversation_rows set title = $2, created_at = now() - interval '9 days', updated_at = now() - interval '9 days' where id = $1", [quiet.id, title]);
   }
-  await tidyConversations(ctx.db);
+  await tidyConversations(ctx);
   const { row: created } = await dayConversation(ctx.db, owner, '', today, dayTitle(today), place);
   for (const [i, text] of ASKS.entries()) {
     const turn = `trn_seed_${i + 1}`;

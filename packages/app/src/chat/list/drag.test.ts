@@ -1,7 +1,10 @@
 // upstream: t3code apps/web/src/components/Sidebar.logic.test.ts@c2da1308b99c5ab66675a1eb1a61d2c2f2bb211c
 import { describe, expect, it } from 'bun:test';
+import { setTimeZone } from '../../../../hub/src/day.ts';
 import type { ConversationSummary } from '../../../../hub/src/sprout/contract.ts';
-import { applyChange, dropChanges, insertAt, planDrop, resolveDropVerb } from './drag.ts';
+import { applyChange, dayDrop, dropChanges, insertAt, planDrop, resolveDropVerb } from './drag.ts';
+import { groupByDay } from './sections.ts';
+import { sortActive } from './sort.ts';
 
 const keys = (entries: Record<string, string | undefined>) => new Map(Object.entries(entries));
 
@@ -33,10 +36,27 @@ describe('dragging in the list', () => {
     const [pinned] = dropChanges(pin, 'dock');
     expect(pinned!.change.pinned).toBe(true);
     expect(pinned!.change.pinKey! > 'g').toBe(true);
-    const out = planDrop({ moved: 'harbor', from: 'pinned', to: 'active', order: ['dock', 'harbor'], pinnedOrder: ['harbor'], pinnedKeys: keys({ harbor: 'g' }), activeOrder: ['dock'], activeKeys: keys({ dock: '0abn' }), now: Date.parse('2026-03-09T12:00:00.000Z') });
+    const out = planDrop({ moved: 'harbor', from: 'pinned', to: 'active', order: ['dock', 'harbor'], pinnedOrder: ['harbor'], pinnedKeys: keys({ harbor: 'g' }), activeOrder: ['dock'], activeKeys: keys({ dock: '0abn' }) });
     const [moved] = dropChanges(out, 'harbor');
     expect(moved!.change.pinned).toBe(false);
     expect(moved!.change.activeKey! > '0abn').toBe(true);
+  });
+
+  it("a drop into a day stays in that day, at either end of it, and writes only the one moved", () => {
+    setTimeZone('America/Chicago');
+    const now = '2026-03-09T18:00:00.000Z';
+    const row = (id: string, sentAt: string): ConversationSummary => ({ id, title: id, state: 'done', model: 'harbor-large', host: 'sandbox', createdAt: '2026-03-01T10:00:00.000Z', updatedAt: sentAt, sentAt, seq: 1 });
+    const active = [row('harbor', '2026-03-09T17:00:00.000Z'), row('shop', '2026-03-09T01:00:00.000Z'), row('till', '2026-03-08T20:00:00.000Z'), row('dock', '2026-03-07T20:00:00.000Z')];
+    const groups = groupByDay(active, now);
+    expect(groups.map((g) => [g.label, g.conversations.map((c) => c.id)])).toEqual([['Today', ['harbor']], ['Yesterday', ['shop', 'till']], ['Saturday', ['dock']]]);
+    const cases = [[0, 'dock', 0], [1, 'dock', 0], [1, 'harbor', 1], [1, 'harbor', 2], [1, 'till', 0], [2, 'harbor', 1]] as const;
+    for (const [day, moved, index] of cases) {
+      const changes = dropChanges(planDrop({ moved, from: 'active', to: 'active', pinnedOrder: [], pinnedKeys: keys({}), ...dayDrop(groups[day]!, moved, index) }), moved);
+      expect(changes.map((c) => c.id)).toEqual([moved]);
+      const after = groupByDay(sortActive(active.map((c) => (c.id === moved ? applyChange(c, changes[0]!.change, now) : c))), now).find((g) => g.day === groups[day]!.day)!;
+      expect(after.conversations.map((c) => c.id)).toEqual(insertAt(groups[day]!.conversations.map((c) => c.id), moved, index));
+    }
+    setTimeZone('UTC');
   });
 
   it('a drop on the settled shelf settles; out of it, or out of the snoozed, brings it back', () => {

@@ -8,6 +8,10 @@
  *   rest, is settled at once and deleted a day later. The day lets its
  *   person read the last answer. Once its person writes to it after the
  *   work ended, it is theirs again and only the quiet rule below takes it.
+ * - A person's conversation for a day is settled once that day ends where
+ *   they are: the hub made it, and the next day has its own. One whose turn
+ *   is at work or waits on its person stays until the turn ends, and one
+ *   brought back after its day is left to the quiet rule.
  * - Any conversation nobody wrote to, read, or brought back for
  *   `SETTLE_AFTER_DAYS` is settled. A new message brings it back.
  *
@@ -19,8 +23,10 @@
  * Every statement picks and marks in one go, so two copies of the worker
  * never both act on a conversation.
  */
-import type { Db } from '../db/db.ts';
-import { channelName } from '../db/db.ts';
+import type { AppContext } from '../context.ts';
+import { channelName, type Db } from '../db/db.ts';
+import { clockIn } from '../day.ts';
+import { zoneOfPerson } from './day.ts';
 import { hubSession } from '../auth/principal.ts';
 import { SPROUT_AGENT } from './agent.ts';
 import { tellItemPeople } from './on-item.ts';
@@ -49,10 +55,26 @@ export interface Tidied {
   readonly hidden: string[];
 }
 
-/** Settles finished and quiet conversations and deletes finished ones a day on. Answers what it did; `removed` names the conversations whose files go next. */
-export async function tidyConversations(db: Db): Promise<Tidied> {
-  return db.transaction(async (tx) => {
-    const settled = await tx.query<{ id: string; user_id: string; works: string | null }>(
+/** The day conversations whose day ended where their person is, less those brought back since. The device's zone, for a person whose day follows it, is the one they last wrote from. */
+async function daysOver(ctx: AppContext, at: Date): Promise<string[]> {
+  const rows = await ctx.db.query<{ id: string; user_id: string; day: string; unsettled_at: Date | null; zone: string | null }>(
+    `select c.id, c.user_id, c.day, c.unsettled_at, (select q.zone from sprout_queue q where q.conversation_id = c.id and q.zone is not null order by q.created_at desc limit 1) as zone
+      from sprout_conversations c where c.day is not null and c.settled_at is null and c.state not in ('working', 'waiting')`,
+  );
+  const over: string[] = [];
+  for (const r of rows) {
+    const zone = await zoneOfPerson(ctx, r.user_id, r.zone ?? undefined);
+    if (r.day < clockIn(zone, at).day && !(r.unsettled_at && clockIn(zone, r.unsettled_at).day > r.day)) over.push(r.id);
+  }
+  return over;
+}
+
+/** Settles the conversations of days that ended, finished ones, and quiet ones, and deletes finished ones a day on. Answers what it did; `removed` names the conversations whose files go next. */
+export async function tidyConversations(ctx: AppContext, at: Date = new Date()): Promise<Tidied> {
+  const over = await daysOver(ctx, at);
+  return ctx.db.transaction(async (tx) => {
+    const days = await settleDays(tx, over);
+    const settled = await tx.query<Settled>(
       `update sprout_conversations c set settled_at = now(), settled_why = case when c.works is not null and ${FINISHED} then 'finished' else 'quiet' end
         where c.settled_at is null and ${AT_REST}
           and ((c.works is not null and ${FINISHED}) or greatest(c.updated_at, c.visited_at, c.unsettled_at) < now() - make_interval(days => $2))
@@ -67,13 +89,26 @@ export async function tidyConversations(db: Db): Promise<Tidied> {
       [CLAIMS, FINISHED_KEPT_HOURS],
     );
     const gone = await removeConversations(tx, finished.map((r) => r.id));
+    const settledNow = [...days, ...settled];
     // A settle takes a step's conversation off its item (VAN-5085), and each person's list changes.
-    await tellItemPeople(tx, settled.filter((r) => r.works).map((r) => r.id));
+    await tellItemPeople(tx, settledNow.filter((r) => r.works).map((r) => r.id));
     const byPerson = new Map<string, string[]>();
-    for (const r of settled) byPerson.set(r.user_id, [...(byPerson.get(r.user_id) ?? []), r.id]);
+    for (const r of settledNow) byPerson.set(r.user_id, [...(byPerson.get(r.user_id) ?? []), r.id]);
     for (const [userId, ids] of byPerson) await tx.notify(channelName(SPROUT_PERSON_PREFIX, userId), ids.join(','));
-    return { settled: settled.map((r) => r.id), ...gone };
+    return { settled: settledNow.map((r) => r.id), ...gone };
   });
+}
+
+interface Settled {
+  readonly id: string;
+  readonly user_id: string;
+  readonly works: string | null;
+}
+
+/** Settles those of the ended days' conversations that are still at rest. */
+async function settleDays(tx: Db, ids: readonly string[]): Promise<Settled[]> {
+  if (!ids.length) return [];
+  return tx.query<Settled>(`update sprout_conversations c set settled_at = now(), settled_why = 'day' where c.id = any($2::text[]) and c.settled_at is null and c.state <> 'waiting' and ${AT_REST} returning c.id, c.user_id, c.works`, [CLAIMS, ids]);
 }
 
 /** How a run Sprout claims under begins: the conversation's id follows. */
