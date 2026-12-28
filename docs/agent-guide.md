@@ -4309,7 +4309,8 @@ views:
   acting for them in their session. A move into done made that way
   needs a note that says why the work is done, so the Inbox's "It
   shipped, and nobody marked it done." card closes it with the owner's
-  reason.
+  reason. Upkeep's `Close all` closes each with a note that says its
+  work went out, and offers only what its reader can close that way.
   Standing in opens no approval and makes nobody a worker of the item.
 - `needs` is `note`, `revision` (the content revision the move is about),
   `owner` or `scope` (named on the item first), `label:<name>` (a label
@@ -4820,7 +4821,8 @@ the item that replaced it.
   question asks, in whatever state it stands, VAN-3137), `SW#released` (open, in a
   state proof alone never moves on, nobody holds or claims it, and a
   release carries every commit that names it: shipped, and nobody
-  closed it, VAN-3129), and `SW#orphan` (released, and nothing names
+  closed it, VAN-3129; only work is: a goal, a milestone, or a risk a
+  commit names is not finished by a release), and `SW#orphan` (released, and nothing names
   whose turn it is: no open line of its Done when, no open part, no item it
   waits on, no question waiting, no gate out of its state, VAN-3129, VAN-3152; `unreported`, its old name, reads the same
   set), and
@@ -5232,8 +5234,9 @@ the item that replaced it.
   with `{"watch": true}`, and `release` with the same to stop.
 - `{"item": "SW-12", "snooze": "Tomorrow"}` takes the item off your
   person's own Inbox and lists until one of its space's choices (by
-  default `Later today`, `Tomorrow`, `Next week`) or a day
-  (`"2026-12-20"`); `"snooze": false` brings it back now (VAN-3141).
+  default `Later today`, `Tomorrow`, `Next week`), a day
+  (`"2026-12-20"`), or a time (`"2026-12-20T09:00"`, on the hub's clock
+  unless it names a zone); `"snooze": false` brings it back now (VAN-3141).
   Snooze only when your person asks. It is theirs alone: the item, its
   history, and everyone else's view stay as they were. A question to
   them, a task or a move that waits on them, a mention, a stopped run, or

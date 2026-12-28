@@ -93,6 +93,8 @@ export interface DeskRow {
   readonly effort?: Effort;
   /** For started work: who started it and whose move it is, in a line. */
   readonly started?: string;
+  /** For shipped work nobody closed: the reader can close it with a note alone, so its batch may. */
+  readonly closes?: true;
   /** What stays stuck until the reader acts, in one line; a row that says so leads its lane. */
   readonly holdsUp?: string;
 }
@@ -151,6 +153,8 @@ export interface DeskInput {
   readonly mentions: readonly MentionItem[];
   /** Items the reader owns that a release carried and nobody reported done. */
   readonly orphan: readonly Row[];
+  /** Keys among those the reader can close with a note alone (closes.ts). */
+  readonly closes?: ReadonlySet<string>;
   /** Items the reader owns that are free to start: everything they waited on is done (VAN-0007). */
   readonly freed: readonly Row[];
   /** A space's name for its slug. */
@@ -350,7 +354,7 @@ export function deskQueue(i: DeskInput): Desk {
   function noticedRow(g: (typeof w.insights)[number]): Bare {
     return { ...insightRow(g.first, i.names), ...(g.total > 1 ? { title: `${g.first.title}, and ${g.total - 1} more like it`, what: `noticed ${g.total} times` } : {}) };
   }
-  const check = once([...noticed, ...i.orphan.map((r) => checkRow(r, 'orphan', i.names)), ...i.mine.stopped.rows.filter((r) => !i.carried?.has(r.key)).map((r) => checkRow(r, 'stopped', i.names)), ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
+  const check = once([...noticed, ...i.orphan.map((r) => ({ ...checkRow(r, 'orphan', i.names), ...(i.closes?.has(r.key) ? { closes: true as const } : {}) })), ...i.mine.stopped.rows.filter((r) => !i.carried?.has(r.key)).map((r) => checkRow(r, 'stopped', i.names)), ...i.mine.due.rows.map((r) => checkRow(r, 'due', i.names))]);
   // Upkeep is read first, so a thing due or stopped says so rather than sitting among what to start.
   // What the reader moves only by starting it: what just came free first, then the rest nobody holds or was handed (ORC-4026).
   const freedRows = once(i.freed.map((r) => checkRow(r, 'freed', i.names))).sort(byWeight);
