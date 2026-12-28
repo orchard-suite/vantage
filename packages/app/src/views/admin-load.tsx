@@ -7,7 +7,7 @@
  * budgets in theirs. The hub's model holds every number and word; this
  * draws it.
  */
-import { Fragment, useState, type MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { LookRow, SeaGroup } from '../../../hub/src/web/admin-load-checks.ts';
@@ -16,7 +16,7 @@ import { Segmented } from '../kit/controls.tsx';
 import { CallButton } from '../kit/settings.tsx';
 import { HealthParts } from './admin-health.tsx';
 import { Budgets } from './admin-load-budgets.tsx';
-import { Fold, hasSplit, Key } from './admin-load-folds.tsx';
+import { Fold } from './admin-load-folds.tsx';
 import { Mark, Spark } from './admin-load-kit.tsx';
 import { TimePanel } from './admin-load-time.tsx';
 
@@ -172,24 +172,21 @@ export function AdminHealth({ view: m }: { readonly view: Load }) {
         <p className="ld-say">Each number has its own bar and its own color. The line on a bar is its budget.</p>
         <div className="ld-folds">
           {m.folds.map((f) => (
-            <Fragment key={f.id}>
-              <Fold f={f} open={open.has(f.id)} onToggle={(on) => toggle(f.id, on)}>
-                {f.id === 'parts' ? (
-                  <div className="ld-in">
-                    <HealthParts h={m.health} />
-                  </div>
-                ) : f.id === 'budgets' ? (
-                  <Budgets b={m.budgets} />
-                ) : f.id === 'database' ? (
-                  <div className="ld-in">
-                    <p className="st-note">
-                      {m.counted}. <CallButton label="Count now" method="POST" url="/api/v1/admin/load/census" />
-                    </p>
-                  </div>
-                ) : null}
-              </Fold>
-              {open.has(f.id) && f.table?.rows.length ? <Key split={hasSplit(f)} /> : null}
-            </Fragment>
+            <Fold key={f.id} f={f} open={open.has(f.id)} onToggle={(on) => toggle(f.id, on)}>
+              {f.id === 'parts' ? (
+                <div className="ld-in">
+                  <HealthParts h={m.health} />
+                </div>
+              ) : f.id === 'budgets' ? (
+                <Budgets b={m.budgets} />
+              ) : f.id === 'database' ? (
+                <div className="ld-in">
+                  <p className="st-note">
+                    {m.counted}. <CallButton label="Count now" method="POST" url="/api/v1/admin/load/census" />
+                  </p>
+                </div>
+              ) : null}
+            </Fold>
           ))}
         </div>
       </div>

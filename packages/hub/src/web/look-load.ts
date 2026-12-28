@@ -63,6 +63,7 @@ export const LOAD_CSS = `
 .ld-sp{display:block;flex:none}
 .ld-sp polyline{fill:none;stroke:var(--health-ok);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
 .ld-sp.warn polyline{stroke:var(--health-risk)}
+.ld-sp.few polyline{stroke:var(--faint)}
 .ld-sp.bad polyline{stroke:var(--health-off)}
 .ld-open{padding:2px 14px 12px 46px;display:flex;flex-direction:column;gap:10px;font-size:12.5px;line-height:1.5;color:var(--ink2)}
 .ld-open dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:6px 14px;margin:0}
@@ -156,6 +157,7 @@ export const LOAD_CSS = `
 .ld-bl{position:absolute;left:50%;top:-3px;bottom:2px;border-left:2px solid var(--ink)}
 .ld-bl.own{border-left-style:dotted}
 .ld-bn{position:absolute;bottom:0;height:3px;min-width:3px;border-radius:var(--r-2xs);background:var(--path-slate)}
+.ld-row .ld-open{padding:2px 14px 16px 50px}
 .ld-mr1{display:grid;grid-template-columns:150px minmax(120px,1fr) 88px 128px 122px 150px;gap:16px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .ld-mr1.h{border:0;color:var(--faint);font-size:var(--fs-xs);padding-bottom:4px}
 .ld-mr1>b{font-weight:var(--w-medium);color:var(--ink)}
@@ -164,9 +166,9 @@ export const LOAD_CSS = `
 .ld-mr1.few .says{color:var(--muted)}
 .ld-mr1.bad :is(.now,.says){color:var(--health-off);font-weight:var(--w-strong)}
 .ld-mr1.warn :is(.now,.says){color:var(--health-risk);font-weight:var(--w-strong)}
-.ld-note{margin:0 0 8px;padding:8px 12px;border-left:3px solid var(--line2);background:var(--sunken)}
-.ld-note.bad{border-color:var(--health-off);background:var(--bad-bg)}
-.ld-note.warn{border-color:var(--health-risk);background:var(--warn-bg)}
+.ld-note{margin:0 0 8px;padding:8px 12px;border-left:3px solid var(--line2);background:var(--bg)}
+.ld-note.bad{border-color:var(--health-off);background:color-mix(in srgb,var(--bad-bg) 50%,var(--panel))}
+.ld-note.warn{border-color:var(--health-risk);background:color-mix(in srgb,var(--warn-bg) 50%,var(--panel))}
 .ld-note p{margin:0}
 .ld-split{display:flex;height:8px;border-radius:var(--r-2xs);overflow:hidden;background:var(--line)}
 .ld-split i{display:block}
@@ -174,7 +176,7 @@ export const LOAD_CSS = `
 .ld-s-own{background:var(--faint)}
 .ld-s-x{background:var(--path-amber)}
 .ld-mr{padding:9px 14px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;gap:8px;align-items:center}
-.ld-key{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--faint);font-size:11.5px;margin:0 2px 2px}
+.ld-key{display:flex;flex-wrap:wrap;gap:5px 18px;color:var(--muted);font-size:11.5px;margin:0;padding:10px 14px;border-top:1px solid var(--line)}
 .ld-key i{display:inline-block;width:9px;height:9px;border-radius:var(--r-2xs);margin-right:5px}
 .ld-key :is(.ld-k-ok,.ld-k-bad,.ld-k-warn,.ld-k-few){width:18px;height:7px;background:var(--fill)}
 .ld-k-ok{--fill:var(--ok-fill)}
@@ -212,6 +214,7 @@ export const LOAD_CSS = `
 .ld-fold[data-c="2"] :is(.ld-th,.ld-tr){grid-template-columns:18px minmax(0,1.3fr) repeat(2,108px) 78px}
 .ld-fold[data-c="1"] :is(.ld-th,.ld-tr){grid-template-columns:18px minmax(0,1.3fr) 108px 78px}
 .ld-n,.ld-pt,.ld-v em{display:none}
+.ld-row .ld-open{padding-left:46px}
 .ld-mr1{grid-template-columns:104px minmax(70px,1fr) 70px 104px 96px 106px;gap:10px}
 }
 @container ld-room (max-width:560px){
@@ -225,8 +228,9 @@ export const LOAD_CSS = `
 .ld-mr1{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
 .ld-mr1.h{display:none}
 .ld-mr1 .ld-mb{grid-column:1/3;grid-row:2}
-.ld-mr1 .nrm{text-align:right}
-.ld-mr1 .nrm:not(:empty)::before{content:"normal "}
+.ld-row .ld-open{padding-left:14px}
+.ld-mr1 :is(.now,.nrm){text-align:right}
+.ld-mr1 .nrm:not(:empty)::before{content:"normal: "}
 .ld-mr1 .says{grid-column:1/3}
 .ld-fr{display:none}
 .ld-fls{display:block}

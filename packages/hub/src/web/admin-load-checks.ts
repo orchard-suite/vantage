@@ -195,6 +195,8 @@ function whyOf(c: Check, columns: readonly string[]): CheckRow['says'] {
 
 function rowOf(c: Check, f: (typeof FAMILIES)[number], columns: readonly string[], v: LoadView): CheckRow {
   const first = c.measures.find((x) => x.label === f.primary) ?? c.measures[0];
+  // Opened, its numbers stand in the order of the columns, then the rest.
+  const place = (m: Measure): number => (m === first ? -1 : columns.includes(m.label) ? columns.indexOf(m.label) : columns.length);
   const s = c.work ? v.split.find((y) => y.work === c.work) : undefined;
   const other = s ? OTHER_PARTS.reduce((t, p) => t + (s.parts[p] ?? 0), 0) : 0;
   const all = s ? s.parts.db + s.parts.own + other : 0;
@@ -213,7 +215,7 @@ function rowOf(c: Check, f: (typeof FAMILIES)[number], columns: readonly string[
     change: first ? changeSaid(first) : '',
     calls: c.calls ? count(c.calls) : '',
     ...(s && all > 0 ? { split: [pct(s.parts.db), pct(s.parts.own), pct(other)] as const } : {}),
-    open: { measures: c.measures.map(meterOf), ...(s?.count ? { split: splitWords(s) } : {}) },
+    open: { measures: [...c.measures].sort((a, b) => place(a) - place(b)).map(meterOf), ...(s?.count ? { split: splitWords(s) } : {}) },
   };
 }
 

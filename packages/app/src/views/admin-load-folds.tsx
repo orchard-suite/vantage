@@ -190,7 +190,7 @@ const Row = ({ r, head }: { readonly r: CheckRow; readonly head: Head }) => (
           </div>
         ))}
         <div className="ld-tn">
-          <Spark values={r.spark} tone={r.sparkTone} />
+          {r.spark.length > 1 ? <Spark values={r.spark} tone={r.sparkTone} /> : null}
           <small>{r.change}</small>
         </div>
         <span className="ld-n">{r.calls}</span>
@@ -211,10 +211,10 @@ const Row = ({ r, head }: { readonly r: CheckRow; readonly head: Head }) => (
 );
 
 /** Whether a fold's rows show where their time goes, so the key under it says what the colors are. */
-export const hasSplit = (f: LoadFold): boolean => f.table?.rows.some((r) => r.split) === true;
+const hasSplit = (f: LoadFold): boolean => f.table?.rows.some((r) => r.split) === true;
 
 /** What the lines and colors of an open fold mean. */
-export const Key = ({ split }: { readonly split: boolean }) => (
+const Key = ({ split }: { readonly split: boolean }) => (
   <p className="ld-key">
     <span>
       <i className="ld-k-l" />
@@ -330,6 +330,7 @@ export function Fold({ f, open, onToggle, children }: { readonly f: LoadFold; re
           </div>
         )
       ) : null}
+      {t?.rows.length ? <Key split={hasSplit(f)} /> : null}
     </details>
   );
 }
