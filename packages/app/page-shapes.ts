@@ -109,7 +109,8 @@ function exported(program: ts.Program, file: string, name: string): ts.Type {
 /** The prints of every page's shape and the frame's, from the repository at root. */
 export function pageShapes(root: string): Shapes {
   const config = join(root, 'tsconfig.json');
-  const { options } = ts.parseJsonConfigFileContent(ts.readConfigFile(config, ts.sys.readFile).config, ts.sys, dirname(config));
+  // Only the options are wanted: listing every file the config covers costs more than reading them.
+  const { options } = ts.parseJsonConfigFileContent(ts.readConfigFile(config, ts.sys.readFile).config, { ...ts.sys, readDirectory: () => [] }, dirname(config));
   const page = join(root, WEB, 'app-page.ts');
   const frame = join(root, WEB, 'frame-model.ts');
   const program = ts.createProgram([page, frame], options);
