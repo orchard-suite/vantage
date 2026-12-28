@@ -7069,7 +7069,8 @@ The addresses:
   address: `- person: <address>`, `model: <id>`, and `lock: true` to
   keep them to it. `turns` says what one turn may spend: `turn_usd`,
   `turn_steps`, `background_usd`, and `background_steps`; a turn stops at
-  its cap and says so. `skills.marketplace` names the forge, the repository, and its
+  its cap, says what it did and what is left, and waits on a card over the
+  message box until its person resumes it. `skills.marketplace` names the forge, the repository, and its
   ref, and signs in as the git connector does (`token` or `app`, a secret
   reference). `skills.workspaces` lists the team spaces that write
   skills; one may not take the name of a marketplace plugin, `estate`,

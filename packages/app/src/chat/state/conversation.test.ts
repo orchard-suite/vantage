@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import type { EventBody } from '../../../../hub/src/sprout/contract.ts';
 import { conversationOf as run, events } from '../testing/stream.ts';
-import { emptyConversation, fold, lastFailure, lastLimit, offeredSuggestion, openTurn, readableError } from './conversation.ts';
+import { canResume, cutAsk, emptyConversation, fold, lastFailure, offeredSuggestion, openTurn, readableError } from './conversation.ts';
 
 const TOKENS = { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 };
 
@@ -73,18 +74,26 @@ describe('a conversation folded from its events', () => {
     expect(lastFailure(again)).toBeUndefined();
   });
 
-  test('a turn a limit cut short says which, until the next turn', () => {
-    const cut = run([
-      { kind: 'turn.started', turn: 't1', model: 'harbor-large' },
-      { kind: 'turn.ended', turn: 't1', outcome: 'done', model: 'harbor-large', tokens: TOKENS, costUsd: 2.1, ms: 900, limit: 'cost' },
-      { kind: 'state', state: 'done' },
-    ]);
-    expect(cut.turns[0]?.ended).toMatchObject({ outcome: 'done', limit: 'cost' });
-    expect(lastLimit(cut)).toBe('cost');
-    expect(lastFailure(cut)).toBeUndefined();
-    const next = run([{ kind: 'turn.started', turn: 't2', model: 'harbor-large' }, { kind: 'turn.ended', turn: 't2', outcome: 'done', model: 'harbor-large', tokens: TOKENS, costUsd: 0.1, ms: 900 }], cut);
-    expect(lastLimit(next)).toBeUndefined();
-    expect(next.turns[1]?.ended).not.toHaveProperty('limit');
+  test('a turn a limit cut short waits through what comes after it, names its message, and ends its wait when its person goes on with it, puts it away, begins again, or goes back before it', () => {
+    const ended = (turn: string, more: object = {}): EventBody => ({ kind: 'turn.ended', turn, outcome: 'done', model: 'harbor-large', tokens: TOKENS, costUsd: 2.1, ms: 900, ...more });
+    const cut = run([{ kind: 'sent', id: 'm1', text: 'Count the till' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, ended('t1', { outcome: 'stopped', limit: 'cost', resumable: true }), { kind: 'state', state: 'done' }]);
+    expect(cut.cut).toMatchObject({ turn: 't1', limit: 'cost' });
+    expect([cutAsk(cut), canResume(cut), lastFailure(cut)]).toEqual([undefined, true, undefined]);
+    // Something else said, and answered, leaves it waiting, named by its message; the box's own Resume is for the last turn alone.
+    const after = run([{ kind: 'sent', id: 'm2', text: 'What is due today?' }, { kind: 'turn.started', turn: 't2', model: 'harbor-large' }, ended('t2'), { kind: 'state', state: 'done' }], cut);
+    expect([after.cut?.turn, cutAsk(after), canResume(after)]).toEqual(['t1', 'Count the till', false]);
+    const gone: Record<string, EventBody> = {
+      resumed: { kind: 'sent', id: 'm3', text: 'Count the till', resumes: 't1' },
+      told: { kind: 'sent', id: 'm3', text: 'Yes, please keep going, and skip the float' },
+      cleared: { kind: 'sent', id: 'm3', text: 'Start over', fresh: true },
+      dropped: { kind: 'resume.dropped', turn: 't1' },
+      back: { kind: 'rewound', message: 'm1', point: null },
+    };
+    for (const [how, e] of Object.entries(gone)) expect([how, run([e], after).cut]).toEqual([how, undefined]);
+    expect(canResume(run([{ kind: 'resume.dropped', turn: 't1' }], cut))).toBe(false);
+    // Going back to a message sent after it leaves it waiting, as does a message that only begins like one that goes on.
+    expect(run([{ kind: 'rewound', message: 'm2', point: 'p1' }], after).cut?.turn).toBe('t1');
+    for (const text of ['Resume review for the harbor', 'Continued below', 'Going on a trip']) expect([text, run([{ kind: 'sent', id: 'm3', text }], after).cut?.turn]).toEqual([text, 't1']);
   });
 
   test('a message that waits can be edited or dropped, and leaves the queue when it is taken', () => {

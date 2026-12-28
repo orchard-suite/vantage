@@ -17,7 +17,7 @@ import { maybe } from '../db/db.ts';
 import { HttpError } from '../http.ts';
 import { usd } from './prices.ts';
 import { spentSince } from './usage.ts';
-import { dayStart, monthStart, timeZone } from '../day.ts';
+import { addMonths, dayStart, monthStart, timeZone } from '../day.ts';
 
 /** A limit in US dollars, kept to the cent; null is no limit. */
 const Cap = z
@@ -142,9 +142,21 @@ export function refusal(a: Allowance): HttpError | undefined {
   return undefined;
 }
 
+/** What each limit leaves a person to spend, in US dollars; a limit that is not set leaves no room to read. */
+const rooms = (a: Allowance): { readonly resets: 'day' | 'month'; readonly room: number }[] =>
+  ([['day', a.daily, a.today], ['month', a.monthly, a.month], ['month', a.orgMonthly, a.orgMonth]] as const).flatMap(([resets, limit, spent]) => (limit === null ? [] : [{ resets, room: limit - spent }]));
+
 /** The US dollars a person may still spend now: the least any of their limits leaves. Infinity with no limit; never below zero. */
 export function left(a: Allowance): number {
-  if (a.blocked) return 0;
-  const rooms = [a.daily === null ? Infinity : a.daily - a.today, a.monthly === null ? Infinity : a.monthly - a.month, a.orgMonthly === null ? Infinity : a.orgMonthly - a.orgMonth];
-  return Math.max(0, Math.min(...rooms));
+  return a.blocked ? 0 : Math.max(0, Math.min(Infinity, ...rooms(a).map((r) => r.room)));
+}
+
+/** When the limit that holds a person back resets, the later one when two do; undefined for a person an admin blocked, or with no limit. */
+export function resetsAt(a: Allowance, now = new Date()): Date | undefined {
+  const all = rooms(a);
+  if (a.blocked || all.length === 0) return undefined;
+  const least = Math.max(0, Math.min(...all.map((r) => r.room)));
+  const holds = all.filter((r) => r.room <= least);
+  // A day and a half on from midnight is always inside the next day, however long the clock makes this one.
+  return holds.some((r) => r.resets === 'month') ? addMonths(monthStart(now), 1) : dayStart(+dayStart(now) + 36 * 3_600_000);
 }

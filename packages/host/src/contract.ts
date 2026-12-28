@@ -111,7 +111,7 @@ export interface HostFile {
   readonly path: string;
 }
 
-/** What one turn may take: model spend in US dollars, and tool calls. A turn past either ends, and its end says which. */
+/** What one turn may take: model spend in US dollars, and steps. A step is one answer of the model, with the tools it calls. A turn past either ends, and its end says which. */
 export interface TurnLimits {
   readonly usd: number;
   readonly steps: number;
