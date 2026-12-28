@@ -19,6 +19,7 @@ import type { TimelineEntry } from './item-timeline.ts';
 import type { ItemAgents } from './item-runs-data.ts';
 import type { StepJob } from '../tracking/plan-ready.ts';
 import type { Alignment } from '../tracking/align.ts';
+import type { StartAhead } from '../tracking/start.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import type { GoLead } from './item-go.ts';
@@ -107,6 +108,8 @@ export interface ItemPageModel {
   readonly start?: StartOffer | undefined;
   /** A builder takes this work, and the reader may start one on it (VAN-3211): anyone who may change an open item, never a module's own app. */
   readonly builds?: true | undefined;
+  /** What to know before the reader starts it, and each way to start it (tracking/start.ts). */
+  readonly ahead?: StartAhead | undefined;
   /** An agent of the hub's works on it now, so nobody else changes or starts it (tracking/lock.ts): why, how far it is, and whether the reader may end it. */
   readonly locked?: ItemLock | undefined;
   /** The reader's user id, to say a run's question waits on them. */

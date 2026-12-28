@@ -21,7 +21,7 @@ import { count, hours, typeWord } from './orchestrate-model.ts';
 import { Dot, Drop, item, Line, put, Toast, useRuns, type Oz } from './orchestrate-kit.tsx';
 import { Checking, Refresh } from './orchestrate-refresh.tsx';
 import { readAgain, stopCheck } from './plan-check.ts';
-import { runFix, StartAsk } from './start-ask.tsx';
+import { asksFirst, runFix, StartAsk } from './start-ask.tsx';
 import { SprintReview } from './sprint-review.tsx';
 import { About, AddWork, Rename } from './plan-edit.tsx';
 import { Waits } from './plan-waits.tsx';
@@ -376,7 +376,7 @@ function Rows({ m, run, busy, limit }: PlanProps) {
       const a = await readStart(key);
       if (!a) return;
       if (!a.can) throw new Error(a.not ?? `${key} cannot start now.`);
-      if (a.warnings.length || a.queue) setAsked(a);
+      if (asksFirst(a)) setAsked(a);
       else if (!(await runFix(w, a.go, () => started(key)))) throw new Error(`${key} did not start; try again.`);
     });
   const over = (e: DragEvent<HTMLElement>, key: string): void => {
@@ -407,8 +407,8 @@ function Rows({ m, run, busy, limit }: PlanProps) {
       return (
         <span className="m">
           {r.note ? `${r.note} ` : ''}
-          <button type="button" className="btn s" disabled={busy !== undefined} onClick={() => start(r.key)}>
-            Start
+          <button type="button" className="btn s" aria-expanded={asked?.item === r.key} disabled={busy !== undefined} onClick={() => (asked?.item === r.key ? setAsked(undefined) : start(r.key))}>
+            {asked?.item === r.key ? 'Cancel' : 'Start'}
           </button>
         </span>
       );

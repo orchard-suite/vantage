@@ -23,6 +23,7 @@ import { whenText } from '../day.ts';
 import { runHref } from '../floor/words.ts';
 import { sentenceOf } from '../tracking/card-box.ts';
 import type { AskCard } from '../tracking/questions.ts';
+import type { StartAhead } from '../tracking/start.ts';
 import { NEEDS_SOMEONE } from '../tracking/run-shape.ts';
 import { named } from './marks.ts';
 import { escapeHtml } from './html.ts';
@@ -55,9 +56,11 @@ export interface CardRow {
 /** One button of the card's bar. */
 export type CardBtn =
   | { readonly kind: 'move'; readonly to: string; readonly label: string; readonly tone: Tone }
-  /** Start: a builder takes it, or it runs on the reader's own place. `waits` says a press names what to know first. */
+  /** Start: a builder takes it, or it runs on the reader's own place. `waits` says something is in its way or beside it, and the card names it. */
   | { readonly kind: 'start'; readonly label: string; readonly tone: Tone; readonly waits: boolean; /** The press wakes the reader's own run of it, which rests, and asks nothing first. */ readonly own?: true }
-  /** Start on another place of the reader's. */
+  /** Start it once the builders on other parts of its parent finish (tracking/start.ts). */
+  | { readonly kind: 'after'; readonly label: string }
+  /** Start on another place of the reader's, where the card has no Start: beside one, the places are in the menu. */
   | { readonly kind: 'elsewhere' }
   /** The step's Sprout conversation. */
   | { readonly kind: 'sprout'; readonly label: string; readonly tone: Tone }
@@ -115,6 +118,8 @@ export interface OneCard {
   readonly hand: readonly string[];
   /** Start is offered and not on the bar: it is in the menu. */
   readonly menuStart: boolean;
+  /** The reader's other places to run it are in the menu. */
+  readonly menuPlaces: boolean;
 }
 
 /** What the fold reads: the item's page, less the answer itself. */
@@ -160,6 +165,21 @@ interface Draft {
   readonly ends: 'both' | 'done' | 'none';
 }
 
+/** The sentence of work that can start: what holds its start, or what is beside it, or that nothing is. */
+function readySays(a: StartAhead | undefined): string {
+  if (a?.queue) return `Ready to start when ${a.queue.limit === 'spend' ? 'spend allows' : 'a builder is free'}.`;
+  const heads = [...new Set((a?.warnings ?? []).map((w) => w.head))];
+  if (!heads.length) return 'Ready to start. Nothing is in its way.';
+  return heads.length === 1 ? `Ready to start. ${heads[0]!}.` : `Ready to start. ${num(heads.length)} things to know first.`;
+}
+
+/** What stands beside a start, as rows: another part a builder is on, or a plan that holds more than fits. What it waits on has its own row, from its blockers. */
+const knowRows = (a: StartAhead | undefined): CardRow[] =>
+  (a?.warnings ?? []).flatMap((w) => (w.id === 'waits' ? [] : [{ id: `k:${w.about.key}`, dot: w.id === 'parent' ? ('work' as const) : ('wait' as const), key: w.about.key, html: link(w.about.href, w.about.title ?? w.about.key), ...(w.says ? { says: w.says } : {}) }]));
+
+/** A Start's words: the hub's own when a limit or work under way holds it, and "anyway" only for a start that goes past a wait. */
+const startLabel = (label: string, a: StartAhead): string => (label === 'Start' || (label === WORDS.anyway && !a.warnings.some((w) => w.id === 'waits')) ? a.go.label : label);
+
 /** The one answer: the card the page draws. */
 export function oneCard(m: ItemFacts): OneCard {
   const runs = m.agents?.runs;
@@ -182,7 +202,8 @@ export function oneCard(m: ItemFacts): OneCard {
   const press = !!m.builds || !!m.start?.default;
   const offers = open && !working && (press || !!m.start?.picks.length);
   const start = (words: string, tone: Tone, waits = false): CardBtn | undefined => (offers && press ? { kind: 'start', label: words, tone, waits } : undefined);
-  const elsewhere: CardBtn | undefined = offers && (m.start?.picks.length ?? 0) > (m.start?.default ? 1 : 0) ? { kind: 'elsewhere' } : undefined;
+  const places = offers && (m.start?.picks.length ?? 0) > (m.start?.default ? 1 : 0);
+  const elsewhere: CardBtn | undefined = places && !press ? { kind: 'elsewhere' } : undefined;
   // The reader's Start run with Sprout, and whether it rests between turns: then the conversation of whoever works the item now comes first.
   const mine = startRun(m);
   const rests = !!mine && mine.state !== 'working' && mine.state !== 'waiting';
@@ -361,15 +382,16 @@ export function oneCard(m: ItemFacts): OneCard {
       }
       const rows = inWay(true);
       const n = rows.length;
-      return { at: 'blocked', pill: ['Blocked', 'blocked'], say: n === 1 ? `One thing has to finish before this can.${one.dot === 'work' ? ' It is being built now.' : ''}` : `${num(n)} things have to finish before this can. Start at the top.`, ...(sb.handout ? { html2: sb.handout.html } : {}), rows, bar: [start('Start this one anyway', 'plain', true), n === 1 && one.start && one.open ? { kind: 'link', href: one.open.href, label: one.open.label, tone: 'ghost' } : undefined, sprout('ghost')], ends: byClass };
+      return { at: 'blocked', pill: ['Blocked', 'blocked'], say: n === 1 ? `One thing has to finish before this can.${one.dot === 'work' ? ' It is being built now.' : ''}` : `${num(n)} things have to finish before this can. Start at the top.`, ...(sb.handout ? { html2: sb.handout.html } : {}), rows, bar: [start(WORDS.anyway, 'plain', true), n === 1 && one.start && one.open ? { kind: 'link', href: one.open.href, label: one.open.label, tone: 'ghost' } : undefined, sprout('ghost')], ends: byClass };
     }
     // 20. Nothing is in its way.
     if (offers && m.cls === 'not-started' && !m.task) {
       const frees = (m.links?.groups.find((g) => g.label === 'Frees')?.targets ?? []).filter((t) => t.state?.cls !== 'done' && t.state?.cls !== 'parked').length;
       const span = sb ? `About ${sb.span} of agent time.` : '';
       const carries = m.run ? (m.run.whole ? ` Start runs its ${plural(m.run.next.length + m.run.more, 'open part')}, each with a builder of its own.${m.run.free ? ` ${m.run.free} can start now.` : ''}` : m.run.why ? ` ${m.run.why}` : '') : '';
+      const queued = m.ahead?.queue ? `${m.ahead.queue.why} ` : '';
       const says = `${span}${carries}${frees ? ` Starting it frees ${plural(frees, 'other item')}.` : ''}`.trim();
-      return { at: 'ready', pill: ['Ready', 'ready'], say: m.locked ? 'Ready to start.' : 'Ready to start. Nothing is in its way.', ...(sb?.handout ? { html2: sb.handout.html } : says ? { say2: says } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', 'primary'), elsewhere, sprout('ghost')], ends: byClass };
+      return { at: 'ready', pill: ['Ready', 'ready'], say: m.locked ? 'Ready to start.' : readySays(m.ahead), ...(sb?.handout ? { html2: sb.handout.html } : queued || says ? { say2: `${queued}${says}`.trim() } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', 'primary'), elsewhere, sprout('ghost')], ends: byClass };
     }
     // 21. Someone else moves it next.
     if (m.mover && !m.state.yours) return { at: 'waiting', pill: ['Waiting', 'plain'], say: `${m.mover.name} ${m.mover.checks ? 'checks' : 'moves'} it next.`, say2: 'It is not your move. You will hear when it moves.', bar: [{ kind: 'watch' }, ...moves.filter((o) => o.way === 'on' && !o.done && !o.byHand).map((o) => mv(o, 'plain'))], ends: 'none' };
@@ -380,7 +402,11 @@ export function oneCard(m: ItemFacts): OneCard {
   })();
 
   // Place every move once: on the bar, at its end, or in the menu. One that takes the work by hand is last.
-  const bar = draft.bar.filter((b): b is CardBtn => !!b);
+  // What a start should know stands on the card before the press (VAN-5084): the rows say it, and each way to start it is a button of its own.
+  const starts = draft.bar.some((b) => !!b && b.kind === 'start' && !b.own);
+  const ahead = starts ? m.ahead : undefined;
+  const bar = draft.bar.filter((b): b is CardBtn => !!b).flatMap((b): CardBtn[] => (ahead && b.kind === 'start' && !b.own ? [{ ...b, label: startLabel(b.label, ahead), waits: b.waits || ahead.warnings.length > 0 }, ...(ahead.after ? [{ kind: 'after' as const, label: ahead.after.label }] : [])] : [b]));
+  const rows = [...(draft.rows ?? []), ...knowRows(ahead).filter((r) => !draft.rows?.some((x) => x.key === r.key))];
   const primary = bar.findIndex((b) => 'tone' in b && b.tone === 'primary');
   const one = bar.map((b, i) => ('tone' in b && b.tone === 'primary' && i !== primary ? { ...b, tone: 'plain' as const } : b));
   const placed = new Set(one.flatMap((b) => (b.kind === 'move' ? [b.to] : [])));
@@ -393,7 +419,7 @@ export function oneCard(m: ItemFacts): OneCard {
     say: named(draft.say),
     ...(draft.say2 ? { say2: named(draft.say2) } : {}),
     ...(draft.html2 ? { html2: draft.html2 } : {}),
-    rows: (draft.rows ?? []).map((r) => (r.says ? { ...r, says: named(r.says) } : r)),
+    rows: rows.map((r) => (r.says ? { ...r, says: named(r.says) } : r)),
     ...(draft.embed ? { embed: draft.embed } : {}),
     ...(draft.asked ? { asked: draft.asked } : {}),
     ...(draft.ask ? { ask: draft.ask } : {}),
@@ -405,6 +431,7 @@ export function oneCard(m: ItemFacts): OneCard {
     menu: rest.filter((o) => !o.byHand).map((o) => o.to),
     hand: rest.filter((o) => o.byHand).map((o) => o.to),
     menuStart: offers && !one.some((b) => b.kind === 'start' || b.kind === 'elsewhere' || b.kind === 'resume'),
+    menuPlaces: places && !one.some((b) => b.kind === 'elsewhere'),
   };
 }
 

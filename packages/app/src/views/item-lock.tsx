@@ -11,7 +11,7 @@ import { useActs } from '../lib/acts.tsx';
 import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { Icon } from '../kit/icon.tsx';
-import { useStart } from './start-ask.tsx';
+import { useCardStart } from './start-ask.tsx';
 
 /** How often a page reads again while an agent holds its item. */
 export const WATCH_MS = 5_000;
@@ -20,7 +20,7 @@ export function LockNote({ m }: { readonly m: ItemModel }) {
   const l = m.locked;
   const { refresh } = useActs();
   const w = useWrite();
-  const start = useStart(m.key);
+  const start = useCardStart(m.key, undefined);
   const on = l !== undefined;
   useEffect(() => {
     if (!on) return;
@@ -47,7 +47,6 @@ export function LockNote({ m }: { readonly m: ItemModel }) {
           ) : null}
         </section>
       ) : null}
-      {start.ask}
       <WriteError text={w.error ?? start.error} />
     </>
   );

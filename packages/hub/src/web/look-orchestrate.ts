@@ -28,8 +28,8 @@ export const ORCHESTRATE_CSS = `
 .oz .btn{height:32px;min-height:0;border-radius:var(--r-s);border:1px solid var(--line2);background:var(--raise);color:var(--ink);padding:0 12px;box-shadow:none;cursor:pointer;white-space:nowrap;font:var(--w-medium) var(--fs-m)/1 var(--font);display:inline-flex;align-items:center;gap:7px}
 .oz .btn:hover{background:var(--hover)}
 .oz .btn[aria-expanded=true]{background:var(--press)}
-.oz .btn.p{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:var(--w-strong)}
-.oz .btn.p:hover{background:var(--accent-hover)}
+.oz .btn:is(.p,.primary){background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:var(--w-strong)}
+.oz .btn:is(.p,.primary):hover{background:var(--accent-hover)}
 .oz .btn.g{border-color:transparent;background:none;color:var(--muted)}
 .oz .btn.g:is(:hover,[aria-expanded=true]){background:var(--hover);color:var(--ink)}
 .oz .btn.s{height:27px;padding:0 9px;font-size:var(--fs-s)}
@@ -134,6 +134,7 @@ export const ORCHESTRATE_CSS = `
 .oz-out:hover{background:var(--press);color:var(--ink)}
 .oz .orows>section:last-child{padding-bottom:40px}
 .oz .orows .pl-w{padding-left:calc(var(--gap) + 114px)}
+.oz .orows .pr-ask{padding:10px var(--gap) 12px calc(var(--gap) + 114px);border-bottom:1px solid var(--line)}
 .oz-empty{margin:0;padding:14px var(--gap);color:var(--muted)}
 .oz .fbar{display:flex;align-items:center;gap:8px;padding:12px 18px;flex-wrap:wrap}
 .oz .fchip{height:28px;border-radius:var(--r-s);background:var(--accent-soft);border:1px solid ${EDGE};color:var(--accent-ink);display:inline-flex;align-items:center;gap:7px;padding:0 4px 0 9px;white-space:nowrap}
@@ -250,6 +251,7 @@ export const ORCHESTRATE_CSS = `
 .oz .row .m:empty{display:none}
 .oz-out{opacity:1;right:14px;top:auto;bottom:6px;translate:none;width:32px;height:32px}
 .oz .orows .pl-w{padding-left:48px}
+.oz .orows .pr-ask{padding:10px 16px 12px 48px}
 .oz .mb{display:inline-flex}
 .oz .ch{grid-template-columns:20px 50px minmax(0,1fr)}
 .oz .ask{flex-wrap:wrap}

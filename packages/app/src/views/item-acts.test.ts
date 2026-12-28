@@ -72,6 +72,18 @@ describe('what a person can do with an item', () => {
     expect(c.bar.find((b) => b.kind === 'start')).toEqual({ kind: 'start', label: 'Start this one anyway', tone: 'plain', waits: true });
   });
 
+  test('what a start should know is on the card before the press, and no two buttons start it the same way (VAN-5084)', () => {
+    const about = { key: 'SW-7', title: 'Read the price feed', href: '/w/shop/work/SW-7' };
+    const parent = { id: 'parent', why: 'A builder is on SW-7 (Read the price feed), another part of SW-2 (Prices).', head: 'A builder is on another part of its epic', about, says: 'A builder is on it now.', fixes: [] } as const;
+    const ready = { cls: 'not-started', builds: true, ...planned, ...blockers(), start: { picks: [pick, { ...pick, host: 'laptop-1' }], default: pick } } as const;
+    const beside = item({ ...ready, ahead: { warnings: [parent], after: { label: 'Start after SW-7' }, go: { label: 'Start' } } }).card;
+    expect([beside.say, beside.rows.map((r) => r.key)]).toEqual(['Ready to start. A builder is on another part of its epic.', ['SW-7']]);
+    expect(beside.bar).toEqual([{ kind: 'start', label: 'Start', tone: 'primary', waits: true }, { kind: 'after', label: 'Start after SW-7' }]);
+    expect(beside.menuPlaces).toBe(true);
+    const full = item({ ...ready, ahead: { warnings: [], queue: { limit: 'builders', why: 'All 10 builders are busy. It goes first in line.' }, go: { label: 'Start when a builder is free' } } }).card;
+    expect([full.say, full.bar.map((b) => ('label' in b ? b.label : b.kind))]).toEqual(['Ready to start when a builder is free.', ['Start when a builder is free']]);
+  });
+
   test('a Start run that rests between turns is never said to be building: the card says Paused, and Resume is its one main button (VAN-5085)', () => {
     const ours = { cls: 'not-started', builds: true, ...planned, ...blockers() } as const;
     // With open parts a builder takes, Resume is the Start that orders them; with none, it wakes the run where it rests.
