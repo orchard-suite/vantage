@@ -106,6 +106,10 @@ describe('the item query', () => {
     // Type is on the work item itself (VAN-3211), so a kind built on it carries it with no label of its own, and a clause names it.
     await t.json('/api/v1/items', { method: 'PUT', headers: { ...me.headers, 'idempotency-key': 'type' }, body: JSON.stringify({ item: 'AUTH-3', labels: { type: 'bug' } }) });
     expect([await keys('kind: SW type: bug'), await keys('kind: SW type: Bug,task'), await keys('kind: SW type: none'), await keys('kind: SW -type: *')]).toEqual([['AUTH-3'], ['AUTH-3'], ['AUTH-1', 'AUTH-2'], ['AUTH-1', 'AUTH-2']]);
+    // The stage line a report's list is drawn from names the same type as a list's badge, and none for work nobody gave one.
+    const hub = await person(t, me.headers);
+    const stage = async (key: string): Promise<string> => (await hub.call('vantage_read', { addresses: [`${key}#stage`] })).match(/ · (Work item.*?) · /)?.[1] ?? '';
+    expect([await stage('AUTH-1'), await stage('AUTH-2'), await stage('AUTH-3')]).toEqual(['Work item, Epic', 'Work item', 'Work item, Bug']);
     expect(await keys('parent: AUTH-1')).toEqual(['AUTH-2']);
     expect(await keys('kind: SW parent: none')).toEqual(['AUTH-1', 'AUTH-3']);
     // An epic is the item at the top of what a piece of work is part of (VAN-3211): its work, work in any epic, and work in none, which leaves the epic itself out.

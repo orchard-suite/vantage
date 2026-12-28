@@ -4881,8 +4881,8 @@ the item that replaced it.
   Each note names its id, which edits or retracts it
   (guide#notes-on-an-item).
   `SW-12#stage`, and `SHOP-2001#stage` on a record, is what it is and
-  where it stands in one line: its link, `Work item` or `Decision
-  record`, its state, whose move it is, and its stages in order, each
+  where it stands in one line: its link, `Decision record` or `Work
+  item` with its type (`Work item, Bug`), its state, whose move it is, and its stages in order, each
   done (✓), current (●), or closed off the path (✕): `Shipped,
   complete. Planned ✓ → Building ✓ → Shipped ✓`. An item's stages are
   where its type starts a new one, then the state a drawn move takes it

@@ -17,8 +17,8 @@ import type { BaseKind } from '@vantage/model';
 import { startedOn } from './started.ts';
 import type { Started } from '../web/go-words.ts';
 
-/** The tone a type chip takes: an epic, a story or feature, a bug, or anything else. */
-export type TypeTone = 'epic' | 'story' | 'bug' | 'plain';
+/** The tone a type chip takes: an epic, a story, a feature, a bug, or anything else. */
+export type TypeTone = 'epic' | 'story' | 'feature' | 'bug' | 'plain';
 
 /** The plan an item sits in, as the reader may see it, and its place there. */
 export interface FactPlan {
@@ -50,7 +50,7 @@ export interface RowFact {
   readonly never?: string;
 }
 
-const TONES: Readonly<Record<string, TypeTone>> = { story: 'story', feature: 'story', 'user story': 'story', bug: 'bug', defect: 'bug' };
+const TONES: Readonly<Record<string, TypeTone>> = { story: 'story', feature: 'feature', 'user story': 'story', bug: 'bug', defect: 'bug' };
 
 /** The chip a type label reads as: the label in a capital word; else the job's word for a kind that is not work (a request, a goal), and Work for work. */
 export function typeOf(label: unknown, kindName: string, root: string | null, epic: boolean): RowFact['type'] {

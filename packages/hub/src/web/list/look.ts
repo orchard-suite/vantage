@@ -86,6 +86,7 @@ export const LIST_CSS = `
 .ls-ty{display:flex;flex:1;align-items:center;justify-content:center;height:20px;padding:0 7px;border-radius:var(--r-xs);background:var(--hover);color:var(--ink2);font-size:var(--fs-xs);font-weight:var(--w-strong);white-space:nowrap}
 .ls-ty.epic{background:color-mix(in srgb,var(--path-violet) 16%,transparent);color:var(--path-violet)}
 .ls-ty.story{background:var(--accent-soft);color:var(--accent-ink)}
+.ls-ty.feature{background:color-mix(in srgb,var(--path-lime) 16%,transparent);color:var(--path-lime)}
 .ls-ty.bug{background:var(--bad-bg);color:var(--bad-ink)}
 .ls-fl{display:inline-block;max-width:min(260px,100%);height:20px;padding:0 8px;border-radius:var(--r-pill);font-size:var(--fs-xs);line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ls-fl.epic{background:color-mix(in srgb,var(--path-violet) 16%,transparent);color:var(--path-violet)}
