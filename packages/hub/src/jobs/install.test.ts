@@ -1,4 +1,5 @@
 /** Job installs (VAN-3106): who installs and switches, the read-back the runtime takes, and a template agent that reaches only where its template is installed. */
+import { tell } from '../templates/fixture.ts';
 import { describe, expect, test } from 'bun:test';
 import { pageModel } from '../testing.ts';
 import { seeded } from './fixture.ts';
@@ -63,7 +64,7 @@ describe('job installs', () => {
     // The runtime's reader token: an admin's, pinned to a workspace of its own, for the agent the setting names.
     const minted = await t.json('/api/v1/tokens', { method: 'POST', headers: ada.headers, body: JSON.stringify({ name: 'runtime reader', kind: 'automation', workspace: 'shop-floor', role: 'viewer', agent: 'Graft' }) });
     const reader = { authorization: `Bearer ${minted.body['token'] as string}` };
-    expect((await t.json(`/api/v1/installs/${coach.id}?person=bob@example.com`, { headers: reader })).body).toEqual({ id: coach.id, template: 'goal-coach', workspace: 'shop-floor', mode: 'personal', model: null, budget: null, on: true, by: null, person: { address: 'bob@example.com', on: true }, acts: 'suggest', guidance: '' });
+    expect((await t.json(`/api/v1/installs/${coach.id}?person=bob@example.com`, { headers: reader })).body).toEqual({ id: coach.id, serves: { name: 'goal-coach', version: 2, mark: 'copy-2' }, template: 'goal-coach', workspace: 'shop-floor', mode: 'personal', model: null, budget: null, on: true, by: null, person: { address: 'bob@example.com', on: true }, acts: 'suggest', guidance: '' });
     expect((await t.json(`/api/v1/installs/${coach.id}?person=cy@example.com`, { headers: reader })).body).toMatchObject({ person: null });
     expect((await t.json(`/api/v1/installs/${tidy.id}`, { headers: reader })).body).toMatchObject({ mode: 'workspace', on: true, by: 'ada@example.com', person: null });
     expect((await t.json(`/api/v1/installs/${tidy.id}`, { headers: cy.headers })).status).toBe(404);
@@ -115,7 +116,7 @@ describe('job installs', () => {
     expect(await unnamedOrgs(t.ctx.db)).toEqual([orgId]);
     // Until the catalog says whose identity it is, it stays as it was.
     expect(await nameAgents(t.ctx, orgId)).toBe(0);
-    net.templates.push({ blueprint: 'agent_template', key: 'shop-builder', title: 'shop-builder', fields: { version: 1, identity: app } });
+    await tell(t.ctx, orgId, { name: 'shop-builder', identity: app });
     expect(await nameAgents(t.ctx, orgId)).toBe(1);
     expect((await agentById(t.ctx.db, made.id))!.name).toBe('shop-builder');
     expect((await agentById(t.ctx.db, kept.id))!.name).toBe('My builder');

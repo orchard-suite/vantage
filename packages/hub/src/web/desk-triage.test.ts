@@ -1,4 +1,5 @@
 /** A Desk card where the space has the triage agent (VANR-392, VAN-3134): Triage means send to triage, one press that needs nothing. */
+import { tell } from '../templates/fixture.ts';
 import { expect, test } from 'bun:test';
 import { seeded } from '../jobs/fixture.ts';
 import { installJob, switchInstall } from '../jobs/install-write.ts';
@@ -9,11 +10,11 @@ import type { PageModel } from './app-page.ts';
 import { missingOf, type StageView } from './desk-stage-model.ts';
 
 const REQUESTS = 'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n';
-const TRIAGE = { blueprint: 'agent_template', key: 'triage', title: 'Triage', fields: { version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'items: machine', model: 'claude-model', tested: 'passed' } };
+const TRIAGE = { name: 'triage', title: 'Triage', version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'items: machine', model: 'claude-model', tested: 'passed' };
 
 test('where the triage agent is installed, the card offers Triage first, asks for nothing, and one press sends the request to it', async () => {
   const s = await seeded();
-  s.net.templates.push(TRIAGE);
+  await tell(s.t.ctx, s.ada.principal.orgId, TRIAGE);
   expect((await s.t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: s.ada.headers, body: JSON.stringify({ yaml: REQUESTS }) })).status).toBe(201);
   await replaceScopes(s.t.ctx.db, s.ada.principal.orgId, 'hub', [{ id: 'payments', name: 'Payments', kind: 'team', facets: [], profile: {}, topics: {} }]);
   const triage = await installJob(s.t.ctx, s.ada.principal, { workspace: 'shop-floor', template: 'triage', trigger: { on: 'triage' } });

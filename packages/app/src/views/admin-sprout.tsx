@@ -14,6 +14,7 @@ import { useCall } from '../kit/settings.tsx';
 import { AdmSec, GovTable } from '../kit/admin.tsx';
 import { Personas } from './admin-sprout-personas.tsx';
 import { SettingsForm } from './admin-sprout-form.tsx';
+import { AgentsBody } from './admin-sprout-agents.tsx';
 import { ToolsBody } from './tools.tsx';
 import { ViewTabs } from '../kit/view-tabs.tsx';
 
@@ -263,6 +264,7 @@ export function AdminSprout({ view: m }: { readonly view: Model }) {
       ) : null}
       {m.tab === 'instructions' ? <Instructions m={m} /> : null}
       {m.tab === 'personas' ? <Personas m={m} /> : null}
+      {m.agentsPage ? <AgentsBody m={m.agentsPage} /> : null}
       {m.tab === 'tools' ? (
         <>
           {m.toolsPage ? <ToolsBody m={m.toolsPage} /> : null}

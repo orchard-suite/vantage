@@ -433,15 +433,21 @@ describe('the shared host', () => {
     // The picks the shared host named are those a new chat there shows.
     expect(await until(async () => (await h.call(BEN, SPROUT_HOSTS_API)).body['shared'], (s) => s !== undefined && (s as { can: string[] }).can.length > 0)).toEqual({ can: ['model', 'effort', 'persona'] });
     // The shared host runs Claude Code with a shell and files, so only a template its person holds goes there (ORC-0077 point 13).
-    // With no default template a chat that names none, or asks for the sandbox bare, has nowhere to run; a template the catalog keeps from them is refused.
+    // With no default template a chat that names none, or asks for the sandbox bare, has nowhere to run; one nobody gave them is refused.
     expect((await h.call(BEN, SPROUT_API, 'POST', {})).status).toBe(409);
     expect((await h.call(BEN, SPROUT_API, 'POST', { host: 'sandbox' })).status).toBe(409);
     expect((await h.call(BEN, SPROUT_API, 'POST', { template: HELD })).status).toBe(403);
-    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER, discipline: 'change' }]);
+    expect((await h.call(BEN, SPROUT_HOSTS_API)).body['templates']).toEqual([{ name: CODER, title: CODER }]);
     const chat = (await h.call(BEN, SPROUT_API, 'POST', { template: CODER })).body as unknown as ConversationSummary;
     const run = (await h.call(ANA, SPROUT_API, 'POST', { about: { item: ITEM.key }, host: 'sandbox', template: CODER })).body as unknown as ConversationSummary;
     expect(chat).toMatchObject({ host: 'sandbox', template: CODER });
     expect(run).toMatchObject({ host: 'sandbox', template: CODER, title: `${ITEM.key}: ${ITEM.title}` });
+    // The runtime reads back which copy runs, and stops the moment its person may use the agent no more (ORC-2008).
+    const copyOf = async (id: string) => ((await (await h.t.app.request(`/api/v1/sprout/shared/${id}`, { headers: { ...h.runtime!, origin: new URL(h.t.ctx.config.PUBLIC_URL).origin } })).json()) as { template?: { version: number; why?: string } }).template;
+    expect(await copyOf(chat.id) as unknown).toEqual({ name: CODER, version: 1, mark: 'copy-1' });
+    await h.call(ANA, `/api/v1/templates/${CODER}/access`, 'PUT', { remove: ['everyone'] });
+    expect((await copyOf(chat.id))?.why).toContain('not an agent its person may use');
+    await h.call(ANA, `/api/v1/templates/${CODER}/access`, 'PUT', { add: ['everyone'] });
     // With a default template, a chat that names none runs on the shared host too, on that template (ORC-0080).
     const text = (await h.call(ANA, '/api/v1/text/read?address=sprout')).body['text'] as string;
     await h.call(ANA, '/api/v1/text/write', 'POST', { writes: [{ address: 'sprout', text: text.replace('shared: true', `shared: true\n  template: ${CODER}`) }] });

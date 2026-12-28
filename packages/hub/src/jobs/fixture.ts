@@ -1,21 +1,21 @@
-/** A hub with a catalog and a job runtime on a fake network, an admin, two people, and a team workspace: what the job tests start from. */
+/** A hub with a catalog and a job runtime on a fake network, the templates the runtime told it of, an admin, two people, and a team workspace: what the job tests start from. */
 import { expect } from 'bun:test';
 import { world, type FakeCall, type TestApp } from '../testing.ts';
 import { putSecret } from '../secrets.ts';
+import { tell, type Told } from '../templates/fixture.ts';
 import { forgetRuns } from './meter.ts';
 import type { Db } from '../db/db.ts';
 
 const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask' };
 export const RUNNER = { events: 'https://runtime-events.example.com/v1/events', token: 'job-runner', pages: 'https://runtime.example.com/' };
-const template = (key: string, runs: string, tools: string) => ({ blueprint: 'agent_template', key, title: key, fields: { version: 2, owner: 'lead@example.com', runs, tools, model: 'claude-model', tested: 'passed' } });
-const briefing = { blueprint: 'agent_template', key: 'day-brief', title: 'Day brief', fields: { version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' } };
-const classifier = { blueprint: 'agent_template', key: 'classifier', title: 'Classifier', fields: { version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'vantage: machine', model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own' } };
-export const TEMPLATES = [template('goal-coach', 'personal', 'journal: person; items: machine'), template('tidy-up', 'workspace', 'items: machine'), template('brief-writer', 'item', 'items: machine'), briefing, classifier];
+const template = (key: string, runs: string, tools: string) => ({ name: key, version: 2, owner: 'lead@example.com', runs, tools, model: 'claude-model', tested: 'passed' });
+export const BRIEFING = { name: 'day-brief', title: 'Day brief', version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' };
+const classifier = { name: 'classifier', title: 'Classifier', version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'vantage: machine', model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own' };
+const TEMPLATES: readonly Told[] = [template('goal-coach', 'personal', 'journal: person; items: machine'), template('tidy-up', 'workspace', 'items: machine'), template('brief-writer', 'item', 'items: machine'), BRIEFING, classifier];
 
-/** What the fake network answers: the runtime's statuses for each event in turn (202 after they run out), the catalog's templates, and whether the runtime holds each person's grant (a person it does not name gets no answer, as from a runtime that knows no pass). A test answers a call of its own with `also`, before these. */
+/** What the fake network answers: the runtime's statuses for each event in turn (202 after they run out), and whether the runtime holds each person's grant (a person it does not name gets no answer, as from a runtime that knows no pass). A test answers a call of its own with `also`, before these. */
 export interface Net {
   readonly calls: FakeCall[];
-  templates: unknown[];
   also?: (call: FakeCall & Pick<Raw, 'raw' | 'signal'>) => Response | undefined | Promise<Response | undefined>;
   statuses: { status: number; error?: string }[];
   grants: Map<string, boolean>;
@@ -29,7 +29,7 @@ interface Raw {
 }
 
 function network(): Net & { fetch: typeof fetch } {
-  const net: Net = { calls: [], templates: [...TEMPLATES], statuses: [], grants: new Map(), down: false };
+  const net: Net = { calls: [], statuses: [], grants: new Map(), down: false };
   const fetch = Object.assign(
     async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -45,7 +45,7 @@ function network(): Net & { fetch: typeof fetch } {
       const pass = /^https:\/\/runtime-events\.example\.com\/v1\/people\/([^/]+)\/pass$/.exec(url);
       if (pass && net.grants.has(decodeURIComponent(pass[1]!))) return Response.json({ held: net.grants.get(decodeURIComponent(pass[1]!)) });
       if (url.includes('/v1/ingest/')) return Response.json(url.endsWith('/v1/ingest/runs') ? { id: 'run-1' } : {});
-      if (url.includes('/v1/entities')) return Response.json({ entities: net.templates });
+      if (url.includes('/v1/entities')) return Response.json({ entities: [] });
       return new Response('{"error":"no route"}', { status: 404 });
     },
     { preconnect: () => undefined },
@@ -68,6 +68,7 @@ async function seedFloor(t: TestApp): Promise<Floor> {
   expect(made.status).toBe(201);
   const wsId = (await t.ctx.db.query<{ id: string }>("select id from workspaces where slug = 'shop-floor'"))[0]!.id;
   await t.ctx.db.query("insert into grants (id, org_id, workspace_id, role, subject_kind, subject_id) values ('g-bob', $1, $2, 'author', 'user', $3)", [ada.principal.orgId, wsId, bob.principal.userId]);
+  await tell(t.ctx, ada.principal.orgId, ...TEMPLATES);
   return { ada, bob, cy, wsId };
 }
 

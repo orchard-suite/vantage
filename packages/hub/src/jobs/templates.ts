@@ -1,43 +1,25 @@
 /**
- * The job templates an admin picks from (VAN-3106): the catalog's
- * `agent_template` entries that run as a job, which the runtime writes.
- * The hub keeps no list of its own and asks the catalog as itself, since
- * an admin installs for others. A template's `runs` says how it runs
+ * The job templates an admin picks from (VAN-3106): each template the
+ * runtime told the hub of that runs as a job (ORC-2008), as the copy that
+ * serves people says of itself. A template's `runs` says how it runs
  * (workspace, personal, or live). Its `fits`, `settings`, and `work` say
  * where it may go, what each person picks, and what counts as work
  * (VAN-3112). A live template is no job: it names tools Sprout calls, and
  * its `covers` says whose (ORC-0067).
  */
-import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { catalogCall } from '../catalog/ask.ts';
-import { catalogAsk } from '../catalog/setting.ts';
-import { TEMPLATE_BLUEPRINT } from '../catalog/templates.ts';
+import { agentTemplates, bySwitch, type AgentTemplate } from '../templates/store.ts';
 import { MODES, type Mode } from './install.ts';
 import { fitsOf, optionsOf, type Fit, type Option } from './fit.ts';
 import { OWN, type Fence } from './fence.ts';
-
-/** The most templates one read takes; an estate keeps a handful. */
-const ROWS = 200;
-
-const text = z.string().nullish().transform((v) => v?.trim() || null);
-const EntitySchema = z
-  .object({
-    key: z.string().min(1),
-    title: z.string().nullish(),
-    fields: z.object({ version: z.number().nullish(), hosted: z.boolean().nullish(), owner: text, runs: text, model: text, tested: text, fits: text, settings: text, work: text, fence: text, covers: text, after: text }).loose().default({ version: null, owner: null, runs: null, model: null, tested: null, fits: null, settings: null, work: null, fence: null, covers: null, after: null }),
-    relations: z.record(z.string(), z.unknown()).nullish(),
-  })
-  .loose();
-const ListSchema = z.object({ entities: z.array(EntitySchema).default([]) }).loose();
 
 /** One template that runs as a job. */
 export interface JobTemplate {
   readonly name: string;
   readonly title: string;
   readonly mode: Mode;
-  readonly version: number | null;
+  readonly version: number;
   readonly owner: string | null;
   /** Its default model, which an install's model overrides. */
   readonly model: string | null;
@@ -54,50 +36,31 @@ export interface JobTemplate {
   readonly after: string | null;
   /** A live template: whose tools it names. `personal` is one person's own things, switched on for the whole organization; `workspace` is a system a team uses, installed into a workspace (ORC-0067). Null for a job. */
   readonly covers: Covers | null;
-  /** Whether the runtime's shared host runs it as a conversation, every tool it needs served there (ORC-0077 point 1). Its runtime says so in the catalog; a fire of one that does not is refused. */
+  /** Whether the runtime's shared host runs it as a conversation, every tool it needs served there (ORC-0077 point 1). Its runtime says so; a fire of one that does not is refused. */
   readonly hosted: boolean;
 }
 
 export const COVERS = ['personal', 'workspace'] as const;
 export type Covers = (typeof COVERS)[number];
 
-const coversOf = (runs: string | null, covers: string | null): Covers | null => (runs === 'live' ? (COVERS.find((c) => c === covers?.toLowerCase()) ?? null) : null);
-
-/** The model a template names: its field, or the key of the model entry it relates to. */
-function modelOf(e: z.output<typeof EntitySchema>): string | null {
-  if (e.fields.model) return e.fields.model;
-  const r = e.relations?.['model'];
-  const ref = typeof r === 'string' ? r : Array.isArray(r) && typeof r[0] === 'string' ? r[0] : null;
-  return ref ? ref.slice(ref.indexOf(':') + 1) : null;
+/** A template as a job, by the copy that serves: a person's own tools are switched on at the version the runtime runs, and one never approved shows what an install of it would approve. None for one a person talks to, or that does not say how it runs in words the hub knows. */
+function jobOf(t: AgentTemplate): JobTemplate | undefined {
+  const copy = bySwitch(t) ? t.now : (t.approved ?? t.now);
+  const mode = MODES.find((m) => m === copy?.facts.runs);
+  if (!t.offered || !copy || !mode) return undefined;
+  const f = copy.facts;
+  const covers = mode === 'live' ? (COVERS.find((c) => c === f.covers.toLowerCase()) ?? null) : null;
+  // A live template that does not say whose tools it names is one the runtime would not load.
+  if (mode === 'live' && !covers) return undefined;
+  return { name: t.name, title: t.title, mode, version: copy.version, owner: f.owner || null, model: f.model || null, tested: f.tested || null, fits: fitsOf(f.fits || null), options: optionsOf(f.settings || null), each: f.work.toLowerCase() === 'each', fence: f.fence.toLowerCase() === OWN ? OWN : null, covers, hosted: f.hosted, after: f.after || null };
 }
 
-/** The job templates in the catalog, or why the catalog did not answer; undefined when the hub reads no catalog. */
-export async function jobTemplates(ctx: AppContext, p: Pick<Principal, 'orgId'>): Promise<{ templates: JobTemplate[]; error?: string } | undefined> {
-  const setting = catalogAsk(ctx.config);
-  if (!setting) return undefined;
-  const log = ctx.log.child({ task: 'jobs.templates' });
-  try {
-    const listed = ListSchema.parse(await catalogCall(ctx, p.orgId, setting, 'GET', `/v1/entities?blueprint=${TEMPLATE_BLUEPRINT}&fields=version,hosted,owner,runs,model,tested,fits,settings,work,fence,covers,after&relations=model&limit=${ROWS}`)).entities;
-    const templates = listed
-      .filter((e) => (MODES as readonly string[]).includes(e.fields.runs ?? ''))
-      // A live template that does not say whose tools it names is one the runtime would not load; the hub offers none.
-      .filter((e) => e.fields.runs !== 'live' || coversOf(e.fields.runs, e.fields.covers) !== null)
-      .map((e): JobTemplate => ({ name: e.key, title: e.title?.trim() || e.key, mode: e.fields.runs as Mode, version: e.fields.version ?? null, owner: e.fields.owner, model: modelOf(e), tested: e.fields.tested, fits: fitsOf(e.fields.fits), options: optionsOf(e.fields.settings), each: e.fields.work?.toLowerCase() === 'each', fence: e.fields.fence?.toLowerCase() === OWN ? OWN : null, covers: coversOf(e.fields.runs, e.fields.covers), hosted: e.fields.hosted === true, after: e.fields.after?.trim() || null }))
-      .sort((a, b) => a.title.localeCompare(b.title));
-    log.info('jobs.templates.read', { listed: listed.length, jobs: templates.length });
-    return { templates };
-  } catch (err) {
-    const error = (err as Error).name === 'TimeoutError' ? 'the catalog did not answer in time' : (err as Error).message;
-    log.warn('jobs.templates.failed', { error });
-    return { templates: [], error };
-  }
+/** Every template that runs as a job. */
+export async function jobTemplates(ctx: Pick<AppContext, 'db'>, p: Pick<Principal, 'orgId'>): Promise<JobTemplate[]> {
+  return (await agentTemplates(ctx.db, p.orgId)).flatMap((t) => jobOf(t) ?? []).sort((a, b) => a.title.localeCompare(b.title));
 }
 
-/** One job template by name, read again; undefined when the hub reads no catalog. */
-export async function jobTemplate(ctx: AppContext, p: Principal, name: string): Promise<{ template?: JobTemplate; error?: string } | undefined> {
-  const all = await jobTemplates(ctx, p);
-  if (!all) return undefined;
-  if (all.error) return { error: all.error };
-  const template = all.templates.find((t) => t.name === name);
-  return template ? { template } : {};
+/** One job template by name. */
+export async function jobTemplate(ctx: Pick<AppContext, 'db'>, p: Pick<Principal, 'orgId'>, name: string): Promise<JobTemplate | undefined> {
+  return (await jobTemplates(ctx, p)).find((t) => t.name === name);
 }

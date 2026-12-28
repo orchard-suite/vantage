@@ -1,6 +1,6 @@
 /** What a job's run made is its delivery (VAN-5040): read from the run's own events, opened and undone only by its person, and told once. */
 import { describe, expect, test } from 'bun:test';
-import { ran, RUNNER, TEMPLATES } from '../jobs/fixture.ts';
+import { BRIEFING, ran, RUNNER } from '../jobs/fixture.ts';
 import { makeRule } from '../jobs/rules.ts';
 import { liveInstalls } from '../jobs/install.ts';
 import { endsPass } from '../jobs/ends.ts';
@@ -10,6 +10,7 @@ import type { Principal } from '../auth/principal.ts';
 import { move, note, put } from '../tracking/write.ts';
 import { stateById } from '../tracking/store.ts';
 import { putSecret } from '../secrets.ts';
+import { tell } from '../templates/fixture.ts';
 import { saveDocument } from '../documents/save.ts';
 import { SAMPLE_YAML, world } from '../testing.ts';
 import { recentRuns } from './acts.ts';
@@ -17,11 +18,10 @@ import { deliveriesOf, deliveryHref } from './delivery.ts';
 
 const WORK = 'title: Home work\nkind: { prefix: HW, name: Home work, base: work-item }\nviews: []\n';
 
-/** The catalog and the job runtime, as the hub reaches them: the day brief template. */
+/** The job runtime, as the hub reaches it. */
 const network = Object.assign(
   async (input: string | URL | Request): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    if (url.includes('/v1/entities')) return Response.json({ entities: TEMPLATES });
     if (url === RUNNER.events || url.includes('/v1/ingest/')) return Response.json({}, { status: 202 });
     return new Response('{"error":"no route"}', { status: 404 });
   },
@@ -33,7 +33,7 @@ const shop = world(
   async (t) => {
     const ada = await t.bearer('ada', { admin: true });
     const grace = await t.bearer('grace');
-    await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'catalog-ask', 'ask-123');
+    await tell(t.ctx, ada.principal.orgId, BRIEFING);
     await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, ada.principal.orgId, 'job-runner', 'runner-secret');
     await makeRule(t.ctx, ada.principal, { template: 'day-brief', fit: 'personal' });
     const install = (await liveInstalls(t.ctx.db, ada.principal.orgId)).find((i) => i.template === 'day-brief' && i.people.some((x) => x.user === grace.principal.userId))!.id;
@@ -43,7 +43,7 @@ const shop = world(
     const shed = (await put(t.ctx, grace.principal, { kind: 'HW', title: 'Paint the shed', owner: 'me' }, 'p2')).key;
     return { ada: ada.headers, grace, install, home, gate, shed };
   },
-  { env: { CATALOG_ASK: JSON.stringify({ url: 'https://catalog.example.com', token: 'catalog-ask' }), JOB_RUNNER: JSON.stringify(RUNNER) }, fetch: network },
+  { env: { JOB_RUNNER: JSON.stringify(RUNNER) }, fetch: network },
 );
 
 async function seeded() {

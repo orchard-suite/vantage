@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { chatsOn, placeChats } from './testing.ts';
+import { placeChats } from './testing.ts';
 import { bare, SAMPLE_YAML } from '../testing.ts';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
 import { postComment } from '../mentions.ts';
@@ -10,7 +10,7 @@ const ON = { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token', AI_MO
 
 /** A hub with a document Ada can comment on; `on` gives her chats a place, so Sprout is on for her. */
 async function seeded(on = true) {
-  const t = await bare(on ? chatsOn({ env: ON }) : {});
+  const t = await bare(on ? { env: ON } : {});
   if (on) await placeChats(t.ctx);
   const ada = await t.bearer('ada');
   const ws = ((await t.json('/api/v1/workspaces', { headers: ada.headers })).body['workspaces'] as { slug: string; id: string }[])[0]!;

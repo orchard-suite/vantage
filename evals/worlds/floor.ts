@@ -28,14 +28,12 @@
  */
 import type { CaseHub } from '../../scripts/eval-hub.ts';
 import type { Caller } from '../../packages/hub/src/evals/case-hub.ts';
-import type { TestOptions } from '../../packages/hub/src/testing.ts';
 import { createAgent } from '../../packages/hub/src/auth/agents.ts';
 import { DEFAULT_ORG } from '../../packages/hub/src/auth/authenticate.ts';
 import { createToken } from '../../packages/hub/src/auth/tokens.ts';
-import { putSecret } from '../../packages/hub/src/secrets.ts';
+import { openToAll, tell } from '../../packages/hub/src/templates/fixture.ts';
 import { item, keyOf, plan } from './shop.ts';
 
-const ASK = { url: 'https://catalog.example.com', token: 'catalog-ask' };
 /** The one agent template the estate offers, and the name of its agent here. */
 export const BUILDER = 'builder';
 
@@ -48,18 +46,6 @@ export interface Ground {
 }
 /** The shop: its scope is kept in the hub under a plain id. */
 export const SHOP: Ground = { name: 'Shop', slug: 'shop', scope: 'shop', registry: 'SHOP' };
-
-/** The hub's settings and network for a floor case: a catalog that lists the builder template, offered on the program's roadmap and work, and lets everyone see it. */
-export const floorOptions = (ground: Ground = SHOP): TestOptions => {
-  const entities = [{ blueprint: 'agent_template', key: BUILDER, title: 'Builder', fields: { version: 4, owner: 'lead@example.com', discipline: 'work', model: 'claude-model', offered: `${ground.slug}/roadmap, ${ground.slug}/work`, tested: 'passed' } }];
-  const answer = async (input: string | URL | Request): Promise<Response> => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    if (url.includes('/v1/access/lets-in')) return Response.json({ letsIn: true });
-    if (url.includes('/v1/entities')) return Response.json({ entities, total: entities.length });
-    return new Response('{"error":"no route"}', { status: 404 });
-  };
-  return { env: { CATALOG_ASK: JSON.stringify(ASK) }, fetch: Object.assign(answer, { preconnect: () => undefined }) };
-};
 
 /** A part's body: what it is, and the lines that say it is done. */
 export const part = (opening: string, ...done: readonly string[]): string => `${opening}\n\n## Done when\n\n${done.map((line) => `- ${line}`).join('\n')}`;
@@ -97,11 +83,12 @@ export const act = async (who: Caller, ...actions: readonly Record<string, unkno
   for (const action of actions) await who.call('vantage_item', { actions: [action] });
 };
 
-/** Makes a program's ground: its space with Ada as owner and steward, its registry, a roadmap, work on the agentic base, a task list, and the builder's agent. Its hub is made with `floorOptions` of the same ground. */
+/** Makes a program's ground: its space with Ada as owner and steward, its registry, a roadmap, work on the agentic base, a task list, and the builder's agent. */
 export async function crew(hub: CaseHub, ada: Caller, ground: Ground): Promise<Crew> {
   const { slug } = ground;
   const lead = await hub.as('lead', { admin: true });
-  await putSecret(hub.ctx.db, hub.ctx.config.SECRETS_KEY, DEFAULT_ORG, ASK.token, 'ask-123');
+  await tell(hub.ctx, DEFAULT_ORG, { name: BUILDER, title: 'Builder', version: 4 });
+  await openToAll(hub.ctx, DEFAULT_ORG, BUILDER);
   await lead.call('vantage_workspaces', { action: 'create', name: ground.name, slug });
   await lead.call('vantage_workspaces', { action: 'members', slug, members: [{ who: ada.email, role: 'author' }] });
   await lead.call('vantage_workspaces', { action: 'owner', slug, owner: ada.email });

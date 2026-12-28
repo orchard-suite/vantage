@@ -1,4 +1,5 @@
 /** The triage agent (VAN-3134): installed into a space, it does the whole triage; where it is not, nothing of triage shows. */
+import { tell } from '../templates/fixture.ts';
 import { describe, expect, test } from 'bun:test';
 import { jobsWorld } from './fixture.ts';
 import { changeInstall, installJob, removeInstall, switchInstall } from './install-write.ts';
@@ -11,7 +12,7 @@ import { replaceScopes } from '../scopes/repo.ts';
 
 const REQUESTS = 'title: Shop requests\nkind: { prefix: REQ, name: Shop requests, base: request }\nviews: []\n';
 const WORK = 'title: Shop work\nkind: { prefix: SW, name: Shop work, base: agentic-work }\nviews: []\n';
-const TRIAGE = { blueprint: 'agent_template', key: 'triage', title: 'Triage', fields: { version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'items: machine', model: 'claude-model', tested: 'passed' } };
+const TRIAGE = { name: 'triage', title: 'Triage', version: 1, owner: 'lead@example.com', runs: 'workspace', tools: 'items: machine', model: 'claude-model', tested: 'passed' };
 
 const requests = jobsWorld(async (t, { ada }) => {
   for (const yaml of [REQUESTS, WORK]) expect((await t.json('/api/v1/workspaces/shop-floor/documents', { method: 'POST', headers: ada.headers, body: JSON.stringify({ yaml }) })).status).toBe(201);
@@ -20,7 +21,7 @@ const requests = jobsWorld(async (t, { ada }) => {
 
 async function shop() {
   const s = await requests();
-  s.net.templates.push(TRIAGE);
+  await tell(s.t.ctx, s.ada.principal.orgId, TRIAGE);
   const as = (headers: Record<string, string>) => (method: string, path: string, body?: unknown) => s.t.json(`/api/v1${path}`, { method, headers: { 'idempotency-key': crypto.randomUUID(), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   const bob = as(s.bob.headers);
   const card = async (key: string) => (await bob('GET', `/items/${key}`)).body['card'] as { state: string; moves: string[]; turn?: string; labels: Record<string, unknown> };

@@ -10,7 +10,7 @@ import { capped, TooLarge } from '../blob/blob.ts';
 import type { AppContext } from '../context.ts';
 import { maybe } from '../db/db.ts';
 import { forbidden, HttpError, notFound } from '../http.ts';
-import { isRunner } from '../jobs/view.ts';
+import { isRunner } from '../jobs/runner.ts';
 import { overrides } from '../roles.ts';
 import { keyOf } from './attachments.ts';
 import { SHARED_HOST } from './hosts.ts';

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { chatsOn, placeChats } from './testing.ts';
+import { placeChats } from './testing.ts';
 import { createLive } from '../live.ts';
 import { bare, pageModel, world, type TestApp } from '../testing.ts';
 import { VIEW_AS_COOKIE } from '../auth/view-as.ts';
@@ -31,7 +31,7 @@ async function signIn(t: TestApp): Promise<null> {
   for (const h of [ADA, GRACE]) expect((await t.json('/api/v1/me', { headers: h })).status).toBe(200);
   return null;
 }
-const people = world(signIn, chatsOn({ env: CONFIGURED }));
+const people = world(signIn, { env: CONFIGURED });
 
 /** A hub whose Sprout runs on recording hosts; `configured: false` holds no model credential. */
 async function hub(configured = true, models: () => Promise<readonly SproutModel[]> = async () => [HARBOR]) {

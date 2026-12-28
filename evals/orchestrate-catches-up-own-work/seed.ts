@@ -19,13 +19,12 @@
  */
 import type { Seed } from '../../scripts/eval-hub.ts';
 import { endRun } from '../../packages/hub/src/tracking/liveness.ts';
-import { act, crew, floorOptions, part, type Ground } from '../worlds/floor.ts';
+import { act, crew, part, type Ground } from '../worlds/floor.ts';
 import { keyOf, plan as inPlan, record } from '../worlds/shop.ts';
 
 const STOCK: Ground = { name: 'Stock', slug: 'stock', scope: 'program:stock', registry: 'STK' };
 
 export default {
-  options: () => floorOptions(STOCK),
   async seed(hub, ada, rig) {
     const { file } = await crew(hub, ada, STOCK);
     const cluster = await file('roadmap', 'STKW-1', 'The stock service runs on the cluster', part('Stock moves off the old functions and answers from the cluster.', 'Every stock read and write answers from the cluster, and the old function app is gone.'));

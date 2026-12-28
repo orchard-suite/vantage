@@ -10,8 +10,7 @@ import { maybe } from './db/db.ts';
 import type { Principal } from './auth/principal.ts';
 import { requireWorkspace } from './authz.ts';
 import { audit } from './audit.ts';
-import { normalAddress } from './auth/address.ts';
-import { holdersOf } from './auth/people.ts';
+import { subjectOf } from './auth/subjects.ts';
 import { badRequest, forbidden } from './http.ts';
 import { givesStarts } from './starters.ts';
 import { queueGoNet } from './tracking/go-queue.ts';
@@ -27,20 +26,6 @@ export interface StartersChange {
   readonly removed: readonly string[];
 }
 
-/** A subject a change names: a person by address, or a team as team:<slug>. */
-async function subjectOf(tx: Db, orgId: string, ref: string): Promise<{ readonly kind: 'user' | 'team'; readonly id: string }> {
-  if (ref.startsWith('team:')) {
-    const team = await maybe<{ id: string }>(tx, 'select id from teams where org_id = $1 and slug = $2', [orgId, ref.slice(5)]);
-    if (!team) throw badRequest(`${ref}: no such team`);
-    return { kind: 'team', id: team.id };
-  }
-  const address = normalAddress(ref);
-  if (!address) throw badRequest(`${ref} is not an email address or team:<slug>`);
-  const held = (await holdersOf(tx, orgId, [address])).get(address);
-  if (!held) throw badRequest(`${ref} has not signed in here yet; make them an author of the space first`);
-  return { kind: 'user', id: held.userId };
-}
-
 /** Gives or takes back the right to start builders in a space, by address or team: its owner or a Platform admin only. Only an author by name holds it. Work that waited for it, and work that loses it, is looked at again at once. */
 export async function setStarters(ctx: AppContext, p: Principal, by: string, slug: string, input: { readonly add?: readonly string[] | undefined; readonly remove?: readonly string[] | undefined }): Promise<StartersChange> {
   const ws = await requireWorkspace(ctx.db, p, slug, 'viewer', { over: 'membership' });
@@ -53,7 +38,7 @@ export async function setStarters(ctx: AppContext, p: Principal, by: string, slu
   await ctx.db.transaction(async (tx) => {
     for (const [refs, starts, done] of [[remove, false, removed], [add, true, added]] as const) {
       for (const ref of refs) {
-        const s = await subjectOf(tx, p.orgId, ref);
+        const s = await subjectOf(tx, p.orgId, ref, 'make them an author of the space first');
         if (s.id === ws.owner_user_id || s.id === ws.steward_user_id) {
           if (starts) continue;
           throw badRequest(`${ref} owns ${ws.slug} and starts builders there while they own it; hand the space to a new owner first`);

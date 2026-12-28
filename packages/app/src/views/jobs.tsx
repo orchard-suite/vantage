@@ -129,7 +129,7 @@ export function SpaceJobsView({
           </a>
         ) : (
           <Note>
-            A System admin adds a job here, from the catalog's templates. Ask one
+            A System admin adds a job here. Ask one
             for the job you want.
           </Note>
         )}
@@ -181,12 +181,10 @@ function Offer({
   if (o.kind === "none")
     return (
       <Note>
-        This hub reads no catalog (CATALOG_ASK), so it has no templates to
-        install.
+        The runtime has told this hub of no job template yet, so there is
+        nothing to install.
       </Note>
     );
-  if (o.kind === "error")
-    return <Alert tone="bad">{`The catalog did not answer: ${o.error}.`}</Alert>;
   return (
     <>
       <JobForm

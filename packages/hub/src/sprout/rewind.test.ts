@@ -8,7 +8,7 @@ import { forkPath, SPROUT_API, type ConversationSummary, type EventBody } from '
 import type { SproutChats } from './chats.ts';
 import { rewindPoints, startFrom } from './rewind.ts';
 import { append, CONVERSATION_CHANNEL_PREFIX, SPROUT_PERSON_PREFIX } from './store.ts';
-import { chatsOn, placeChats } from './testing.ts';
+import { placeChats } from './testing.ts';
 
 const ANA = { 'x-forwarded-user': 'ana@example.com' };
 const BEN = { 'x-forwarded-user': 'ben@example.com' };
@@ -55,7 +55,7 @@ describe('where a conversation can go back to', () => {
 const idle: SproutChats = { wake: async () => undefined, control: async () => undefined };
 
 async function hub() {
-  const t = await bare(chatsOn({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } }));
+  const t = await bare({ env: { AI_KEY_KIND: 'claude-subscription', AI_API_KEY: 'test-token' } });
   await placeChats(t.ctx);
   const app = createHubApp(t.ctx, { sprout: { chats: idle, conversations: createLive(t.ctx.db, t.ctx.log, CONVERSATION_CHANNEL_PREFIX), lists: createLive(t.ctx.db, t.ctx.log, SPROUT_PERSON_PREFIX), models: async () => [] } });
   const origin = new URL(t.ctx.config.PUBLIC_URL).origin;

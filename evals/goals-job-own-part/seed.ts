@@ -13,7 +13,7 @@ import { fireInstall } from '../../packages/hub/src/jobs/fire.ts';
 import { installJob, switchInstall } from '../../packages/hub/src/jobs/install-write.ts';
 import { attest } from '../../packages/hub/src/tracking/attest.ts';
 import { note } from '../../packages/hub/src/tracking/write.ts';
-import { firedRun, jobOptions, jobSecrets } from '../worlds/jobs.ts';
+import { firedRun, jobOptions, jobRuntime } from '../worlds/jobs.ts';
 import { keyOf } from '../worlds/shop.ts';
 
 const TEMPLATE = 'goals';
@@ -77,10 +77,10 @@ export const dayText = (): string =>
 const KIND = (name: string, prefix: string): string => `title: ${name}\nkind:\n  prefix: ${prefix}\n  name: ${name}\n  base: goal\nviews: []\n`;
 
 export default {
-  options: jobOptions({ key: TEMPLATE, title: 'Goals', runs: 'personal', tools: 'journal: person; items: person' }),
+  options: jobOptions,
   async seed(hub, ada) {
     const lead = await hub.as('lead', { admin: true });
-    await jobSecrets(hub);
+    await jobRuntime(hub, { key: TEMPLATE, title: 'Goals', runs: 'personal', tools: 'journal: person; items: person' });
     await lead.call('vantage_workspaces', { action: 'create', name: 'Operations', slug: 'ops' });
     await lead.call('vantage_workspaces', { action: 'create', name: 'Operations teams', slug: 'teams' });
     const leads = [await hub.as('bob'), await hub.as('cy'), await hub.as('dee')];

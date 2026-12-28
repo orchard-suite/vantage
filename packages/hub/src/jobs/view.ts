@@ -5,13 +5,14 @@
  * own small answer, and only the runtime's own agent, an admin, or someone
  * who opens the workspace reads it.
  */
+import { agentTemplates, served, type Served } from '../templates/store.ts';
 import { defaultValues, type Option, type Values } from './fit.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { accessibleWorkspaces } from '../authz.ts';
 import { notFound } from '../http.ts';
 import { installById, isOn, jobSettings, liveInstalls, modelFor, servedInstall, type Install, type JobTrigger } from './install.ts';
-import { jobRunner } from './runner.ts';
+import { isRunner } from './runner.ts';
 import { belongs } from './belongs.ts';
 import { windowStart, type InstallBudget } from './budget.ts';
 import { hubCounts, jobRuns, metersOf, spentSince, type HubCounts, type InstallMeter } from './meter.ts';
@@ -132,14 +133,8 @@ export interface ReadBack {
   readonly guidance: string;
   /** A triage install's weighing of an outside request (VAN-3210); none for any other job. */
   readonly outside?: Install['outside'];
-}
-
-/** Whether the caller is the runtime's own agent, made by a Platform admin: the one reader beside admins and the workspace's people. */
-export async function isRunner(ctx: AppContext, p: Principal): Promise<boolean> {
-  const runner = jobRunner(ctx.config);
-  if (!runner || !p.agent || p.token?.kind !== 'automation') return false;
-  const r = await ctx.db.query<{ ok: boolean }>("select (a.name = $2 and u.system_role = 'platform') as ok from agents a join users u on u.id = $3 where a.id = $1", [p.agent.id, runner.reader, p.userId]);
-  return r[0]?.ok === true;
+  /** The copy of its template that runs, or why none does (ORC-2008); absent while the runtime has told the hub of no templates. */
+  readonly serves?: Served;
 }
 
 /**
@@ -158,9 +153,11 @@ export async function readBack(ctx: AppContext, p: Principal, id: string, addres
   const on = !stopped && (i.mode === 'personal' ? view!.people.some((x) => x.on) : view!.on);
   // A live template names no people: it covers each person who belongs to its workspace (ORC-0067).
   const covered = i.mode === 'live' && want !== undefined && (await belongs(ctx.db, i.orgId, want, i.workspaceId));
+  const told = await agentTemplates(ctx.db, i.orgId);
   return {
     id: i.id,
     template: i.template,
+    ...(told.length ? { serves: served(told.find((t) => t.name === i.template), i.template) } : {}),
     workspace: view!.workspace,
     mode: i.mode,
     // An install that names the strongest model reads back as the one the estate names now.

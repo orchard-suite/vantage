@@ -24,6 +24,7 @@ import { liveInstalls } from './install.ts';
 import { FOLLOWED, reads, ruleValue, same, type Followed } from './rule-follow.ts';
 import { isFit, workspaceFits, type Fit } from './fit.ts';
 import { jobTemplate, type JobTemplate } from './templates.ts';
+import { approveFirst } from '../templates/store.ts';
 import { treeOf } from '../steering/rules.ts';
 import { can } from '../roles.ts';
 
@@ -114,6 +115,7 @@ export async function makeRule(ctx: AppContext, p: Principal, input: RuleInput):
   const applied: Applied[] = [];
   const tree = await treeOf(ctx.db, p.orgId);
   for (const ws of spaces.filter((w) => workspaceFits(fit, w, tree))) applied.push(await applyTo(ctx, p, rule, template, ws));
+  await approveFirst(ctx, p, template.name);
   ctx.log.info('jobs.rule.made', { rule: id, template: template.name, fit, installed: applied.filter((a) => a.install).length });
   return { rule, applied };
 }
@@ -165,7 +167,7 @@ export async function removeRule(ctx: AppContext, p: Principal, id: string): Pro
 /**
  * Installs every rule's template that fits a workspace made or changed
  * just now. It acts as the rule's maker, so the history names who decided.
- * A rule whose template the catalog cannot read is skipped, and logged.
+ * A rule whose template the runtime runs no more is skipped, and logged.
  */
 export async function applyRules(ctx: AppContext, orgId: string, workspaceId: string): Promise<Applied[]> {
   const ws = await maybe<WorkspaceRow>(ctx.db, 'select * from workspaces where id = $1 and disabled_at is null', [workspaceId]);
@@ -179,13 +181,13 @@ export async function applyRules(ctx: AppContext, orgId: string, workspaceId: st
       out.push({ workspace: ws.slug, skipped: 'the admin who made the rule is no longer an admin here' });
       continue;
     }
-    const read = await jobTemplate(ctx, p, rule.template).catch(() => undefined);
-    if (!read?.template) {
-      ctx.log.warn('jobs.rule.template', { rule: rule.id, template: rule.template, error: read?.error ?? 'not in the catalog' });
-      out.push({ workspace: ws.slug, skipped: `template ${rule.template} could not be read` });
+    const template = await jobTemplate(ctx, p, rule.template);
+    if (!template) {
+      ctx.log.warn('jobs.rule.template', { rule: rule.id, template: rule.template });
+      out.push({ workspace: ws.slug, skipped: `the runtime runs no job named ${rule.template} now` });
       continue;
     }
-    out.push(await applyTo(ctx, p, rule, read.template, ws));
+    out.push(await applyTo(ctx, p, rule, template, ws));
   }
   return out;
 }

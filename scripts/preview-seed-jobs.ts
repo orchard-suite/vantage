@@ -12,6 +12,7 @@ import type { TestApp } from '../packages/hub/src/testing.ts';
 import { DEFAULT_ORG } from '../packages/hub/src/auth/authenticate.ts';
 import { putSecret } from '../packages/hub/src/secrets.ts';
 import { dayOf, instantOf } from '../packages/hub/src/day.ts';
+import { tell } from '../packages/hub/src/templates/fixture.ts';
 import { GATE, MAIL_TEMPLATE } from './preview-seed-day.ts';
 import { RUN_INSTALLS, agentRunAnswer } from './preview-seed-job-runs.ts';
 
@@ -25,10 +26,10 @@ const RUNNER = { events: 'https://runtime.example.com/v1/events', token: 'job-ru
 export const JOBS_ENV = { CATALOG_ASK: JSON.stringify(CATALOG), JOB_RUNNER: JSON.stringify(RUNNER) } as const;
 
 const TEMPLATES = [
-  { blueprint: 'agent_template', key: 'classifier', title: 'Classifier', fields: { version: 3, owner: 'lead@example.com', runs: 'personal', tools: 'vantage: machine', model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own', settings: 'times: night 02:00' } },
-  { blueprint: 'agent_template', key: 'day-brief', title: 'Day brief', fields: { version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' } },
-  { blueprint: 'agent_template', key: 'weekly-status', title: 'Weekly status', fields: { version: 13, owner: 'lead@example.com', runs: 'workspace', tools: 'vantage: machine', model: 'claude-model', tested: 'passed' } },
-  { blueprint: 'agent_template', key: 'nightly-review', title: 'Nightly review', fields: { version: 42, owner: 'lead@example.com', runs: 'workspace', tools: 'vantage: machine', model: 'claude-model', tested: 'passed' } },
+  { name: 'classifier', title: 'Classifier', version: 3, owner: 'lead@example.com', runs: 'personal', tools: 'vantage: machine', model: 'claude-model', tested: 'passed', fits: 'personal', fence: 'own', settings: 'times: night 02:00' },
+  { name: 'day-brief', title: 'Day brief', version: 1, owner: 'lead@example.com', runs: 'personal', tools: 'journal: machine', model: 'claude-model', tested: 'passed', fits: 'personal', settings: 'times: morning 07:00, afternoon 13:00, end of day 17:00', work: 'each' },
+  { name: 'weekly-status', title: 'Weekly status', version: 13, owner: 'lead@example.com', runs: 'workspace', tools: 'vantage: machine', model: 'claude-model', tested: 'passed' },
+  { name: 'nightly-review', title: 'Nightly review', version: 42, owner: 'lead@example.com', runs: 'workspace', tools: 'vantage: machine', model: 'claude-model', tested: 'passed' },
   MAIL_TEMPLATE,
 ];
 
@@ -43,7 +44,6 @@ export function jobsEndpoint(next: typeof fetch): typeof fetch {
       if (url === RUNNER.events) return Response.json({ state: 'queued' }, { status: 202 });
       const pass = /^https:\/\/runtime\.example\.com\/v1\/people\/([^/]+)\/pass$/.exec(url);
       if (pass) return Response.json({ held: !UNGRANTED.has(decodeURIComponent(pass[1]!)) });
-      if (url.startsWith(`${CATALOG.url}/v1/entities`)) return Response.json({ entities: TEMPLATES });
       if (url.startsWith(`${CATALOG.url}/v1/query`)) {
         const asked = JSON.parse(String(init?.body ?? '{}')) as { sources?: { blueprint?: string }[]; columns?: string[] };
         return Response.json(asked.sources?.[0]?.blueprint === 'agent_run' ? agentRunAnswer(asked.columns ?? []) : { columns: [], rows: [] });
@@ -62,6 +62,7 @@ const NOTES = `# Offsite plan\n\nTwo days in March, the whole Platform team.\n\n
 export async function seedJobs(t: TestApp, call: Call, ada: Person, bob: Person): Promise<void> {
   await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, DEFAULT_ORG, CATALOG.token, 'preview-catalog');
   await putSecret(t.ctx.db, t.ctx.config.SECRETS_KEY, DEFAULT_ORG, RUNNER.token, 'preview-runner');
+  await tell(t.ctx, DEFAULT_ORG, ...TEMPLATES);
   const area = String((await call(ada.headers, 'PATCH', `/admin/users/${ada.id}`, { area: true }))['area']);
   const home = (await t.ctx.db.query<{ slug: string }>("select slug from workspaces where kind = 'personal' and owner_user_id = $1", [ada.id]))[0]!.slug;
 

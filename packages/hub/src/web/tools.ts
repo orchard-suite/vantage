@@ -14,22 +14,24 @@ import { jobRunner } from '../jobs/runner.ts';
 import { jobTemplates, type JobTemplate } from '../jobs/templates.ts';
 import { viewsOf, type InstallView } from '../jobs/view.ts';
 import { personalTools, serves, type PersonalTool } from '../live/switches.ts';
+import { agentTemplates, NONE_TOLD } from '../templates/store.ts';
 import { toolRow, type ToolRow } from './job-card.ts';
 
 export interface ToolsData {
   /** Whether the hub names the runtime's gate; without one no session holds an outside tool. */
   readonly gate: boolean;
-  readonly catalog: boolean;
-  readonly error?: string;
+  /** Whether the runtime has told the hub which templates it runs. */
+  readonly told: boolean;
   readonly personal: readonly PersonalTool[];
-  /** The workspace live templates the catalog offers. */
+  /** The workspace live templates the runtime runs. */
   readonly templates: readonly JobTemplate[];
   readonly installs: readonly InstallView[];
   readonly targets: readonly { readonly slug: string; readonly name: string }[];
 }
 
 export async function toolsData(ctx: AppContext, p: Principal): Promise<ToolsData> {
-  const [personal, templates, installs, targets] = await Promise.all([
+  const [told, personal, templates, installs, targets] = await Promise.all([
+    agentTemplates(ctx.db, p.orgId),
     personalTools(ctx, p),
     jobTemplates(ctx, p),
     liveInstalls(ctx.db, p.orgId).then((all) => viewsOf(ctx, all.filter((i) => i.mode === 'live'))),
@@ -37,10 +39,9 @@ export async function toolsData(ctx: AppContext, p: Principal): Promise<ToolsDat
   ]);
   return {
     gate: jobRunner(ctx.config)?.gate !== undefined,
-    catalog: personal.catalog,
-    ...(personal.error ? { error: personal.error } : {}),
+    told: told.length > 0,
     personal: personal.tools,
-    templates: (templates?.templates ?? []).filter((t) => t.mode === 'live' && t.covers === 'workspace'),
+    templates: templates.filter((t) => t.mode === 'live' && t.covers === 'workspace'),
     installs,
     targets,
   };
@@ -52,17 +53,17 @@ export interface SwitchRow {
   readonly title: string;
   readonly lines: readonly string[];
   readonly on: boolean;
-  /** The version turning it on names: the one the catalog offers now. None when the catalog offers nothing to turn on. */
+  /** The version turning it on names: the one the runtime runs now. None when the runtime runs nothing to turn on. */
   readonly offers: number | null;
-  /** It is on at an older version than the catalog offers, so it serves nobody until the newer one is turned on. */
+  /** It is on at an older version than the runtime runs, so it serves nobody until the newer one is turned on. */
   readonly behind: boolean;
 }
 
 function switchRow(t: PersonalTool): SwitchRow {
   const behind = t.on && t.offers !== null && t.version !== t.offers;
-  const offer = t.offers === null ? 'The catalog offers no version of it now.' : `The catalog offers version ${t.offers}.`;
+  const offer = t.offers === null ? 'The runtime runs no version of it now.' : `The runtime runs version ${t.offers}.`;
   const state = t.version === null ? 'Never turned on.' : `${t.on ? 'On' : 'Off'} for everyone at version ${t.version}, set by ${t.by ?? ''} on ${(t.at ?? '').slice(0, 10)}.`;
-  const gap = behind ? `Version ${t.offers} serves nobody until you turn it on.` : t.on && !serves(t) ? 'It serves nobody while the catalog offers no version.' : '';
+  const gap = behind ? `Version ${t.offers} serves nobody until you turn it on.` : t.on && !serves(t) ? 'It serves nobody while the runtime runs no version.' : '';
   return { template: t.template, title: t.title, lines: [offer, state, gap].filter(Boolean), on: t.on, offers: t.offers, behind };
 }
 
@@ -82,8 +83,7 @@ export function toolsPage(d: ToolsData): ToolsPage {
     summary: `${on} of ${d.personal.length} personal ${d.personal.length === 1 ? 'template' : 'templates'} on for everyone; ${d.installs.filter((i) => i.on).length} of ${d.installs.length} space ${d.installs.length === 1 ? 'install' : 'installs'} on.`,
     notes: [
       d.gate ? '' : "This hub has no job runner set (JOB_RUNNER), so Sprout has no outside tools yet, whatever is on here.",
-      d.catalog ? '' : 'This hub reads no catalog (CATALOG_ASK), so it has no templates to turn on or install.',
-      d.error ? `The catalog did not answer: ${d.error}.` : '',
+      d.told ? '' : `There is nothing to turn on or install yet: ${NONE_TOLD}.`,
     ].filter(Boolean),
     personal: d.personal.map(switchRow),
     installs: d.installs.map((i) => toolRow(i, true)),

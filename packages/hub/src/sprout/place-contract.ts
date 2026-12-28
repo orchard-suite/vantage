@@ -13,12 +13,10 @@ export interface SproutHost {
   readonly here: boolean;
 }
 
-/** An agent template a person holds, which runs on the shared host in a sandbox of its own (ORC-0077 point 13). */
+/** An agent template a person may use, which runs on the shared host in a sandbox of its own (ORC-0077 point 13). */
 export interface SproutTemplate {
   readonly name: string;
   readonly title: string;
-  /** `change` writes code in a repository; `work` does work a person accepts. */
-  readonly discipline?: string;
 }
 
 /** Where a new chat runs: a machine of its person's, or the shared host with a template they hold. */
@@ -33,8 +31,6 @@ export interface SproutHosts {
   readonly off?: string;
   /** The templates the person holds, where the hub runs the shared host. */
   readonly templates?: readonly SproutTemplate[];
-  /** Why no template is listed, when the catalog did not answer. */
-  readonly says?: string;
   /** What a conversation on the shared host can do, where the hub runs one (abilities.ts). */
   readonly shared?: { readonly can: readonly Ability[] };
 }

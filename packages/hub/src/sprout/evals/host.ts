@@ -25,7 +25,7 @@ import { createHubApp } from '../../web/app.ts';
 import { keepAct, TOO_MANY } from '../act-store.ts';
 import { credentialEnv, processEnv } from '../credential.ts';
 import type { SharedBack } from '../shared-back.ts';
-import { holdShared, shareHost } from '../shared-runtime.ts';
+import { holdShared, shareHost, type ListedTemplate } from '../shared-runtime.ts';
 import { sproutPrincipal } from '../principal.ts';
 import { append } from '../store.ts';
 
@@ -38,8 +38,8 @@ const RUNNER_PLACES = [join(homedir(), '.local', 'bin', 'graft-runner'), '/opt/h
 /** The case's hub on a port of its own; `ctx` is made once the port is known. */
 export interface ServedHub {
   readonly url: string;
-  /** Turns the shared host on as a Platform admin, before the case is seeded, so every conversation runs there. */
-  share(admin: Principal): Promise<void>;
+  /** Turns the shared host on as a Platform admin, with the other templates the case names, before the case is seeded, so every conversation runs there. */
+  share(admin: Principal, templates: readonly ListedTemplate[]): Promise<void>;
   /** The person's own token, for what they do in the conversation. */
   token(p: Principal): Promise<string>;
   /** Runs the conversation's Sprout on the runner until `close`. */
@@ -94,7 +94,7 @@ export async function serveHub(make: (url: string) => Promise<AppContext>): Prom
   const runs: { stop: AbortController; done: Promise<unknown>; home: string }[] = [];
   const hub: ServedHub = {
     url,
-    share: async (admin) => void (runtime = await shareHost(ctx, admin)),
+    share: async (admin, templates) => void (runtime = await shareHost(ctx, admin, templates)),
     token: async (p) => (await createToken(ctx.db, { orgId: p.orgId, userId: p.userId, kind: 'personal', name: 'eval' })).plaintext,
     async run(conversation, p, model) {
       if (!runtime) throw new Error('the shared host is not on');

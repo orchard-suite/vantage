@@ -19,12 +19,12 @@ import type { Config } from '../../config.ts';
 import { DEFAULT_ORG } from '../../auth/authenticate.ts';
 import { currentKey } from '../../ai-key.ts';
 import { caseHub } from '../../evals/case-hub.ts';
-import { scratchContext, tighten } from '../../scratch.ts';
+import { noNetwork, scratchContext, tighten } from '../../scratch.ts';
 import { SPROUT_API, type Answer, type ConversationEvent, type ConversationSummary } from '../contract.ts';
 import { credentialEnv, processEnv } from '../credential.ts';
 import { ESTATE, personaLayer, saveLayer } from '../layers.ts';
 import { DEFAULT_PERSONA } from '../personas.ts';
-import { catalogOf, RUNTIME_ENV, type ListedTemplate } from '../shared-runtime.ts';
+import { RUNTIME_ENV, type ListedTemplate } from '../shared-runtime.ts';
 import { fakeStore, STORE_GATE, type FakeStore } from '../../files/fake-store.ts';
 import { setSwitch } from '../../live/switches.ts';
 import { putSecret } from '../../secrets.ts';
@@ -165,12 +165,12 @@ export async function runOnce(c: SproutCase, o: RunOptions): Promise<RunResult> 
     files.drive.clear();
     c.files!(files);
   }
-  const { ctx, hub: served } = await serveHub(async (url) => ({ ...(await scratchContext({ env: { ...o.credential, PUBLIC_URL: url, ...RUNTIME_ENV, ...(files ? STORE_ENV : {}) }, fetch: files ? withStore(files, catalogOf([...(c.templates ?? []), FILE_TOOLS])) : catalogOf(c.templates) })), loose: true as const }));
+  const { ctx, hub: served } = await serveHub(async (url) => ({ ...(await scratchContext({ env: { ...o.credential, PUBLIC_URL: url, ...RUNTIME_ENV, ...(files ? STORE_ENV : {}) }, fetch: files ? withStore(files, noNetwork()) : noNetwork() })), loose: true as const }));
   const hub = caseHub(ctx);
   try {
     // The runtime's own agent is a Platform admin's, who turns the shared host on before the case is seeded.
     const graft = (await hub.as('graft', { admin: true })).principal;
-    await served.share(graft);
+    await served.share(graft, [...(c.templates ?? []), ...(files ? [FILE_TOOLS] : [])]);
     if (files) {
       await putSecret(ctx.db, ctx.config.SECRETS_KEY, graft.orgId, STORE_SECRET, 'gate-token');
       await setSwitch(ctx, graft, FILE_TOOLS.key, { on: true, version: 1 });
