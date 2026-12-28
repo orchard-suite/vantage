@@ -1,7 +1,7 @@
 /**
  * Orchestrate as its page draws it (VAN-3180): three tabs, Plans, Work,
- * and Map, under one bar. Plans opens on one plan, or on what is at work
- * now; Work and Map draw the same rows (orchestrate-work-model.ts), as a
+ * and Map, under one bar. Plans opens on what is at work now, or on the
+ * plan its address names; Work and Map draw the same rows (orchestrate-work-model.ts), as a
  * table and as a picture. What is in view lives in the address, so a page
  * is a link. Pure, so the app builds the same addresses.
  */
@@ -13,7 +13,7 @@ import type { Lens, OrchestrateWork } from './orchestrate-work-model.ts';
 export const TABS = ['plans', 'work', 'map'] as const;
 export type Tab = (typeof TABS)[number];
 export const TAB_WORD: Readonly<Record<Tab, string>> = { plans: 'Plans', work: 'Work', map: 'Map' };
-/** What Plans opens in place of a plan: every builder at work. */
+/** Every builder at work, in place of a plan: what Plans opens on when the address names nothing. */
 export const NOW = 'now';
 
 /** What an address of the page names. */
@@ -95,9 +95,6 @@ export interface PlanLine {
   /** The reader owns it. */
   readonly yours: boolean;
 }
-
-/** What Plans opens on when the address names nothing: the first plan that runs, else the first ready one, else who is at work. */
-export const firstPlan = (plans: readonly PlanLine[]): string => (plans.find((x) => x.group === 'running') ?? plans.find((x) => x.group === 'ready'))?.key ?? NOW;
 
 /** A piece of started work: one a builder is at, one that needs the reader, or one that waits. */
 export interface AtWorkRow {

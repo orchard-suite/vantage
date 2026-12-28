@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.14.1](https://github.com/orchard-suite/vantage/compare/v11.14.0...v11.14.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** settle a builder's chat at turn end ([e4f50c1](https://github.com/orchard-suite/vantage/commit/e4f50c1f08aa6a05f8af04ebb86c60e145b5a602))
+
+## [11.14.0](https://github.com/orchard-suite/vantage/compare/v11.13.0...v11.14.0) (2026-12-28)
+
+### Features
+
+* **vantage:** draw what waits on what today ([faace84](https://github.com/orchard-suite/vantage/commit/faace84cf55a7b04a075b7fe41e41bf75fd34191))
+* **vantage:** open orchestrate on at work now ([9c77c4c](https://github.com/orchard-suite/vantage/commit/9c77c4c6d9fe5cdbfca5128408584f06afec4a20))
+
 ## [11.13.0](https://github.com/orchard-suite/vantage/compare/v11.12.3...v11.13.0) (2026-12-28)
 
 ### Features

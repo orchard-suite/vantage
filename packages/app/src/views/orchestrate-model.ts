@@ -5,7 +5,7 @@
  * filter may pick, and what a set of picks would put in a plan. Work and
  * Map read the same rows through here, so a count and a tile agree.
  */
-import { firstPlan, NOW, TABS, type OrchestratePage, type Tab } from '../../../hub/src/web/orchestrate-page-model.ts';
+import { NOW, TABS, type OrchestratePage, type Tab } from '../../../hub/src/web/orchestrate-page-model.ts';
 import { LENSES, type OrchestrateWork, type WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
 import { typeWord as wordOfType } from '../../../hub/src/tracking/kind-words.ts';
 import { resting, rowsIn } from '../../../hub/src/web/orchestrate-rest.ts';
@@ -47,7 +47,7 @@ export function pageAt(p: OrchestratePage, here: string): OrchestratePage {
   const { at: _at, in: _in, program: _program, view: _view, query: _query, sort: _sort, group: _group, cols: _cols, plan, now, batch, ...held } = p;
   const q = (k: string): string | undefined => u.searchParams.get(k)?.trim() || undefined;
   const tab: Tab = oneOf(TABS, u.searchParams.get('tab')) ?? (p.yours ? 'work' : 'plans');
-  const at = q('at') ?? (tab === 'plans' ? firstPlan(p.plans) : undefined);
+  const at = q('at') ?? (tab === 'plans' ? NOW : undefined);
   const lens = oneOf(LENSES, u.searchParams.get('lens')) ?? 'state';
   const named = Object.fromEntries((['in', 'program', 'view', 'query', 'sort', 'group', 'cols'] as const).flatMap((k) => (q(k) ? [[k, q(k)!]] : [])));
   return { ...held, ...named, tab, lens, ...(at ? { at } : {}), ...(tab === 'plans' && plan && plan.key === at ? { plan } : {}), ...(tab === 'plans' && now && at === NOW ? { now } : {}), ...(tab === 'plans' && batch && batch.at === at ? { batch } : {}) };
