@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.21.0](https://github.com/orchard-suite/vantage/compare/v11.20.0...v11.21.0) (2026-12-28)
+
+### Features
+
+* **vantage:** say why a request's work was dropped ([6ae5a45](https://github.com/orchard-suite/vantage/commit/6ae5a458722d00eec13636d07c0f045c36f5d971))
+* **vantage:** add the ended read to the contract ([8872553](https://github.com/orchard-suite/vantage/commit/8872553c6bdf3e04c612780cc41fa671747a9a91))
+
+### Bug Fixes
+
+* **vantage:** leave a session's pulse out of its stop test ([5b912ef](https://github.com/orchard-suite/vantage/commit/5b912ef7f25b225504b6e6e29ebaf06949eba186))
+
 ## [11.20.0](https://github.com/orchard-suite/vantage/compare/v11.19.0...v11.20.0) (2026-12-28)
 
 ### Features
