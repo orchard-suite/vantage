@@ -14,7 +14,7 @@ import { HttpError } from '../http.ts';
 import { spaceName } from './library.ts';
 import { unansweredMentions } from '../desk/read.ts';
 import { deskOf } from '../desk/held.ts';
-import { ITEM_FORMS, LANES, type Desk, type DeskRow, type Lane } from '../desk/queue.ts';
+import { LANES, type Desk, type DeskRow, type Lane } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
 import { upkeepBatches } from '../desk/upkeep.ts';
 import { lineId, linesOf, lineSize, type Line } from '../desk/stack.ts';
@@ -22,6 +22,7 @@ import { stackView } from './desk-stack.ts';
 import { WORK_LIST } from './orchestrate-work-model.ts';
 import { openWork } from './orchestrate-work.ts';
 import { choicesOf, untilText } from '../desk/snooze.ts';
+import { snoozeOf, spaceOf } from '../desk/snoozed-view.ts';
 import { stageOf } from '../desk/stage.ts';
 import { sproutPickOf } from '../sprout/desk-read.ts';
 import type { Mine } from '../tracking/mine.ts';
@@ -77,12 +78,6 @@ export function toldOf(rows: readonly NotificationRow[], now: number): Told[] {
   }));
 }
 
-/** The space a row about one item sits in. */
-function spaceOf(row: DeskRow, workspaces: readonly AccessibleWorkspace[]): AccessibleWorkspace | undefined {
-  const slug = ITEM_FORMS.has(row.form) ? /^\/w\/([^/]+)\/work\//.exec(row.keyHref)?.[1] : undefined;
-  return slug ? workspaces.find((w) => w.slug === decodeURIComponent(slug)) : undefined;
-}
-
 /** A row's stage, or the line that says it stopped waiting. */
 async function stageAt(ctx: AppContext, p: Principal, desk: Desk, m: Mine, lines: readonly Line[], line: Line | undefined, workspaces: readonly AccessibleWorkspace[]): Promise<StageAt> {
   if (!line) return { empty: true, gone: false };
@@ -99,8 +94,7 @@ async function stageAt(ctx: AppContext, p: Principal, desk: Desk, m: Mine, lines
     const stage = await stageOf(ctx, p, row, m, mentions);
     const sprout = await sproutPickOf(ctx, p, stage);
     // A row about one item snoozes it with the choices of the item's workspace (VAN-3141).
-    const ws = spaceOf(row, workspaces);
-    return { stage: { ...stageView(stage), ...(sprout ? { sprout } : {}) }, at: list.indexOf(row) + 1 || 1, of: list.length || desk.rows.length, ...(ws ? { snooze: choicesOf(ws.settings).map((c) => c.label) } : {}) };
+    return { stage: { ...stageView(stage), ...(sprout ? { sprout } : {}) }, at: list.indexOf(row) + 1 || 1, of: list.length || desk.rows.length, ...snoozeOf(row, workspaces) };
   } catch (err) {
     // A thing that moved since the queue was read, or that the reader may no longer see, stopped waiting on them.
     if (err instanceof HttpError && (err.status === 404 || err.status === 403)) return { empty: true, gone: true };
