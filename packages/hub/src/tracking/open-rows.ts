@@ -48,7 +48,7 @@ export interface WorkRow {
 }
 
 /** An open item as a page counts, orders, and places it, with none of its words. */
-export interface OutlineRow extends Pick<WorkRow, 'id' | 'key' | 'state' | 'class' | 'parent_id' | 'workspace' | 'workspace_id' | 'scope' | 'kind_id' | 'claim_run' | 'held' | 'asked' | 'waits' | 'plan'> {
+export interface OutlineRow extends Pick<WorkRow, 'id' | 'key' | 'state' | 'class' | 'parent_id' | 'workspace' | 'workspace_id' | 'scope' | 'kind_id' | 'claim_run' | 'held' | 'asked' | 'waits' | 'frees' | 'plan'> {
   readonly updated_at: Date;
   readonly created_at: Date;
   /** Its id in the tracker it came from, and who asked for it, by user id. */
@@ -58,8 +58,8 @@ export interface OutlineRow extends Pick<WorkRow, 'id' | 'key' | 'state' | 'clas
   readonly mine: boolean;
 }
 
-/** An open item as a page's list and map draw it. */
-export interface OpenRow extends WorkRow, OutlineRow {
+/** What a page writes of an open item it draws. */
+export interface RowWords extends Pick<WorkRow, 'title' | 'short' | 'size' | 'horizon'> {
   /** Its story, bug, or task, and its priority, as written. */
   readonly type: string | null;
   readonly priority: string | null;
@@ -70,6 +70,9 @@ export interface OpenRow extends WorkRow, OutlineRow {
   /** Where it stands for a person who wants to start work, by the one rule every list reads (VAN-5084). */
   readonly ready: Readiness;
 }
+
+/** An open item as a page's list and map draw it. */
+export type OpenRow = OutlineRow & RowWords;
 
 /** What a read of open work reads, so a request that wrote one of them reads it again. */
 const OPEN_READS = ['items', 'item_rows', 'item_events', 'item_links', 'item_kinds', 'item_facts', 'workspaces', 'grants'];
@@ -136,12 +139,13 @@ const HELD = "case when i.claim_until > now() then i.claim_run end as claim_run,
 const FACTS = 'left join item_facts hf on hf.item_id = i.id';
 /** What an outline reads of an item; the reader is $3. */
 const OUTLINE = `i.id, i.key, i.state, i.class, i.parent_id, i.workspace_id, i.scope, i.kind_id, ${HELD}, i.plan_id, i.updated_at, i.created_at, i.ref, i.asker_id as asker, ${MINE} is true as mine`;
+const HORIZON = `case when hf.horizon is not null and ${KEPT} then hf.horizon else ${horizonSql('i')} end as horizon`;
 /** What the schedule reads of an item. */
-const WORK = `i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, case when hf.horizon is not null and ${KEPT} then hf.horizon else ${horizonSql('i')} end as horizon, i.parent_id,
+const WORK = `i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, ${HORIZON}, i.parent_id,
                 i.workspace_id, i.scope, i.kind_id, ${HELD}, i.rank, ${CHANGED} as changed, i.plan_id`;
-/** What a page's list and map read of an item past what the schedule does; the reader is $3. */
-const LISTED = `${WORK}, i.updated_at, i.created_at, i.labels ->> 'type' as type, i.labels ->> 'priority' as priority, i.tags, i.ref, i.asker_id as asker,
-                i.labels ->> 'shelf' as until, i.entered_from as back, ${readinessJoined('hf')} as ready, ${MINE} is true as mine`;
+/** What a page writes of an item. */
+const WORDS = `i.title, i.labels ->> 'short' as short, i.labels ->> 'size' as size, ${HORIZON}, i.labels ->> 'type' as type, i.labels ->> 'priority' as priority, i.tags,
+                i.labels ->> 'shelf' as until, i.entered_from as back, ${readinessJoined('hf')} as ready`;
 
 /** The open work of these spaces, as a list and a map draw it. */
 export function openRows(ctx: AppContext, p: Principal, spaces: readonly string[]): Promise<readonly OpenRow[]> {
@@ -163,7 +167,7 @@ export interface FirstRows {
   readonly whole?: readonly OpenRow[];
 }
 
-/** The open work of these spaces for a page that opens on its first rows: whole up to `most` items, and past them an outline of each, whose words `openRowsOf` reads for the ones it draws. Both reads go in one trip, and the database answers the whole one with nothing where there is too much. */
+/** The open work of these spaces for a page that opens on its first rows: whole up to `most` items, and past them an outline of each, whose words `wordsOf` reads for the ones it draws. Both reads go in one trip, and the database answers the whole one with nothing where there is too much. */
 export function openFirst(ctx: AppContext, p: Principal, spaces: readonly string[], most: number): Promise<FirstRows> {
   return readOnce<FirstRows>(ctx, p, spaces, `open first ${most}`, { rows: [] }, async (reach, ids) => {
     const vis = visibleWhere(reach, 4);
@@ -175,17 +179,18 @@ export function openFirst(ctx: AppContext, p: Principal, spaces: readonly string
   });
 }
 
-/** Some of the open work of these spaces by id, with its words. */
-export async function openRowsOf(ctx: AppContext, p: Principal, spaces: readonly string[], ids: readonly string[]): Promise<readonly OpenRow[]> {
-  if (!ids.length) return [];
-  const reach = await reachOf(ctx, p);
-  return planned(ctx, p, reach, listedOf(ctx, p, reach, [...new Set(spaces)].sort(), 'i.id = any($4::text[])', [[...ids]]));
+/** The words of these items, by id; one the reader may no longer see has none. */
+export async function wordsOf(ctx: AppContext, p: Principal, ids: readonly string[]): Promise<ReadonlyMap<string, RowWords>> {
+  if (!ids.length) return new Map();
+  const vis = visibleWhere(await reachOf(ctx, p), 3);
+  const rows = await ctx.dbRead.query<RowWords & { id: string }>(`select i.id, ${WORDS} from items i join item_kinds k on k.id = i.kind_id ${FACTS} where i.org_id = $1 and i.id = any($2::text[]) and ${vis.sql}`, [p.orgId, [...ids], ...vis.params]);
+  return new Map(rows.map((r) => [r.id, r]));
 }
 
 /** Open work with its words, narrowed by `where`, whose own parameters start at $4. */
 function listedOf(ctx: AppContext, p: Principal, reach: Reach, spaces: readonly string[], where?: string, params: readonly unknown[] = []): Promise<Read<OpenRow>[]> {
   const vis = visibleWhere(reach, 4 + params.length);
-  return ctx.dbRead.query<Read<OpenRow>>(rowsSql(LISTED, FACTS, where ? `${vis.sql} and ${where}` : vis.sql), [p.orgId, spaces, p.userId, ...params, ...vis.params]);
+  return ctx.dbRead.query<Read<OpenRow>>(rowsSql(`${OUTLINE}, ${WORDS}`, FACTS, where ? `${vis.sql} and ${where}` : vis.sql), [p.orgId, spaces, p.userId, ...params, ...vis.params]);
 }
 
 /** A read of some spaces' open work under the reader's reach, once a request; `none` is the answer of no space. */

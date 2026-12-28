@@ -16,7 +16,7 @@ import { deskOf } from '../desk/held.ts';
 import { ITEM_FORMS, type DeskRow } from '../desk/queue.ts';
 import { isAsk } from '../desk/words.ts';
 import { kindsIn, rootOf, type KindRow } from '../tracking/kinds.ts';
-import { openCounts, openFirst, openRows, openRowsOf, type OpenRow, type OutlineRow } from '../tracking/open-rows.ts';
+import { openCounts, openFirst, openRows, wordsOf, type OutlineRow, type RowWords } from '../tracking/open-rows.ts';
 import { streamsOf } from '../tracking/schedule-plan.ts';
 import { startingOf } from '../tracking/starting.ts';
 import { startedOn } from '../tracking/started.ts';
@@ -205,26 +205,26 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   });
   type Counted = (typeof counted)[number];
   /** A counted row as the page draws it. */
-  const drawnOf = ({ row, group, aside, starting, says: stateText }: Counted, i: OpenRow, built: readonly string[] | undefined, go: Started | undefined): WorkRow => {
+  const drawnOf = ({ i, row, group, aside, starting, says: stateText }: Counted, w: RowWords, built: readonly string[] | undefined, go: Started | undefined): WorkRow => {
     const a = askBy.get(i.key);
-    const says = aside ? (i.until && i.until !== 'owner' ? `Back ${/^\d{4}-/.test(i.until) ? `on ${calendarDay(i.until, dayOf())}` : `when ${i.until} is done`}` : undefined) : starting ? startingWords(starting) : group === 'ready' && i.state === 'shaping' ? (stateText ?? 'Shaping') : group === 'waiting' && !row.waits ? 'waits on an answer' : undefined;
+    const says = aside ? (w.until && w.until !== 'owner' ? `Back ${/^\d{4}-/.test(w.until) ? `on ${calendarDay(w.until, dayOf())}` : `when ${w.until} is done`}` : undefined) : starting ? startingWords(starting) : group === 'ready' && i.state === 'shaping' ? (stateText ?? 'Shaping') : group === 'waiting' && !row.waits ? 'waits on an answer' : undefined;
     const frees = Math.max(i.frees, a?.row.weight.frees ?? 0);
     return {
       ...row,
-      title: i.title,
-      ...(i.short ? { short: i.short } : {}),
+      title: w.title,
+      ...(w.short ? { short: w.short } : {}),
       href: itemHref(i.workspace, i.key),
-      ready: i.ready,
-      ...(i.type ? { type: i.type } : {}),
-      ...(i.priority ? { priority: i.priority } : {}),
-      ...(i.tags.length ? { tags: i.tags } : {}),
+      ready: w.ready,
+      ...(w.type ? { type: w.type } : {}),
+      ...(w.priority ? { priority: w.priority } : {}),
+      ...(w.tags.length ? { tags: w.tags } : {}),
       ...(i.asker && askers.has(i.asker) ? { asker: askers.get(i.asker)!.name } : {}),
-      ...(aside && i.back ? { back: i.back } : {}),
+      ...(aside && w.back ? { back: w.back } : {}),
       ...(built ? { built } : {}),
       ...(go ? { go: startedText(go) } : {}),
       ...(says ? { says } : {}),
-      ...(i.size ? { size: i.size } : {}),
-      ...(i.horizon ? { horizon: i.horizon } : {}),
+      ...(w.size ? { size: w.size } : {}),
+      ...(w.horizon ? { horizon: w.horizon } : {}),
       ...(frees ? { frees } : {}),
       ...(a ? { ask: a.row.lane, rank: a.rank } : {}),
       moved: dayOf(i.updated_at),
@@ -264,27 +264,26 @@ export async function workOf(ctx: AppContext, p: Principal, places: readonly Sch
   const sent = new Set(opened.rows);
   const drawing = counted.filter((c) => sent.has(c.row));
   const [words, built, gos, plans, late] = await Promise.all([
-    first.whole ?? openRowsOf(ctx, p, spaces, [...drawing.map((c) => c.i.id), ...[...tops.values()].map((t) => t.i.id)]),
+    first.whole ? new Map(first.whole.map((w) => [w.id, w])) : wordsOf(ctx, p, [...drawing.map((c) => c.i.id), ...[...tops.values()].map((t) => t.i.id)]),
     builtBy(ctx, drawing.filter((c) => c.row.request).map((c) => c.i)),
     startedOn(ctx, p, drawing.map((c) => c.i.key)),
     plansNamed(ctx, p, [...new Set([...all, ...(found?.extra ?? [])].flatMap((r) => r.plan ?? []))], ask.days === true),
     more.length ? minutesOf(ctx, p, more) : {},
   ]);
-  const wordsOf = new Map(words.map((w) => [w.id, w]));
-  // An item that closed between the two reads has no words, and is not drawn.
+  // An item that went between the two reads has no words, and is not drawn.
   const rows: WorkRow[] = [
     ...drawing.flatMap((c) => {
-      const w = wordsOf.get(c.i.id);
-      return w ? [drawnOf(c, w, built.get(w.id), gos.get(w.key))] : [];
+      const w = words.get(c.i.id);
+      return w ? [drawnOf(c, w, built.get(c.i.id), gos.get(c.i.key))] : [];
     }),
     ...off,
   ];
-  const epics: WorkEpic[] = [...tops.values()].flatMap(({ i: top, lane }) => {
-    const i = wordsOf.get(top.id);
-    if (!i) return [];
+  const epics: WorkEpic[] = [...tops.values()].flatMap(({ i, lane }) => {
+    const w = words.get(i.id);
+    if (!w) return [];
     const age = shipped.get(i.key);
     const n = snags.under.get(i.key);
-    return [{ key: i.key, name: i.short ?? i.title, title: i.title, href: itemHref(i.workspace, i.key), lane, ...(age === undefined ? {} : { age }), ...(n ? { snags: n } : {}) }];
+    return [{ key: i.key, name: w.short ?? w.title, title: w.title, href: itemHref(i.workspace, i.key), lane, ...(age === undefined ? {} : { age }), ...(n ? { snags: n } : {}) }];
   });
   return {
     ...opened,
