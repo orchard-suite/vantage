@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.28.3](https://github.com/orchard-suite/vantage/compare/v11.28.2...v11.28.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** keep each health column to one number ([233b316](https://github.com/orchard-suite/vantage/commit/233b3165c60e7dbb7b68e4a5889f3f642a89f729))
+
 ## [11.28.2](https://github.com/orchard-suite/vantage/compare/v11.28.1...v11.28.2) (2026-12-28)
 
 ### Bug Fixes
