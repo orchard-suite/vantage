@@ -20,6 +20,7 @@ import { PersonFace } from '../kit/marks.tsx';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { LATE, UpNext } from './floor-next.tsx';
+import { useWires, Wires } from './floor-wires.tsx';
 
 const pct = (n: number): string => `${(n * 100).toFixed(3)}%`;
 const HOUR = 1 / 24;
@@ -164,13 +165,14 @@ function SteerRow({ r, onDone }: { readonly r: DayRow; readonly onDone: () => vo
 /** A bar's color: an item it holds now is in the lane's state; one it let go of is done, save the last of a run that stopped. */
 const spanTone = (r: DayRow, open: boolean, last: boolean): LaneState => (open ? r.state : r.state === 'stopped' && last ? 'stopped' : 'finished');
 
-function Lane({ r, steering, onSteer }: { readonly r: DayRow; readonly steering: boolean; readonly onSteer: () => void }) {
+function Lane({ r, lit, steering, onSteer }: { readonly r: DayRow; readonly lit: ReadonlySet<string> | undefined; readonly steering: boolean; readonly onSteer: () => void }) {
   const end = Math.max(r.life.to, ...r.spans.map((s) => s.to));
+  const holds = r.spans.flatMap((s) => (s.open ? [s.key] : []));
   // Acts sit after the bar; near the end of the day they sit before it.
   const late = end > LATE;
   const at: CSSProperties = late ? { right: `calc(${pct(1 - end)} + ${r.state === 'stopped' ? 30 : 8}px)` } : { left: `calc(${pct(end)} + ${r.state === 'stopped' ? 30 : 8}px)` };
   return (
-    <div className={`dy-row ${r.state}`} data-run={r.id} title={r.words}>
+    <div className={`dy-row ${r.state}${holds.some((k) => lit?.has(k)) ? ' on' : ''}`} data-run={r.id} data-items={holds.join(' ') || undefined} title={r.words}>
       <a className="dy-name" href={r.href}>
         <span className={`dy-dot ${r.state}`} aria-hidden="true" />
         <PersonFace who={r.person} size="sm" />
@@ -183,7 +185,7 @@ function Lane({ r, steering, onSteer }: { readonly r: DayRow; readonly steering:
       <div className="dy-tr">
         <i className={`dy-life ${r.state}`} style={{ left: pct(r.life.from), width: pct(Math.max(0, r.life.to - r.life.from)) }} />
         {r.spans.map((s, i) => (
-          <i key={i} className={`dy-bar ${spanTone(r, s.open, s.to >= end)}`} title={`${s.key}, ${r.status}`} style={{ left: pct(s.from), width: pct(Math.max(0, s.to - s.from)) }} />
+          <i key={i} data-bar={s.open ? s.key : undefined} className={`dy-bar ${spanTone(r, s.open, s.to >= end)}`} title={`${s.key}, ${r.status}`} style={{ left: pct(s.from), width: pct(Math.max(0, s.to - s.from)) }} />
         ))}
         {r.marks.map((m, i) => (
           <i key={`m${i}`} className="dy-mark" title={m.words} style={{ left: pct(m.at) }} />
@@ -299,6 +301,8 @@ export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readon
   const goHome = useRef<(follow?: boolean) => void>(() => undefined);
   const dayRef = useRef(d);
   const [steer, setSteer] = useState<string | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const { lit, wires, on } = useWires(grid, d);
   const vis = (d.work.to - d.work.from) / HOUR + 2 * MARGIN;
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -357,14 +361,14 @@ export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readon
   }, [home]);
   const lane = (r: DayRow) => (
     <Fragment key={r.id}>
-      <Lane r={r} steering={steer === r.id} onSteer={() => setSteer(steer === r.id ? null : r.id)} />
+      <Lane r={r} lit={lit} steering={steer === r.id} onSteer={() => setSteer(steer === r.id ? null : r.id)} />
       {steer === r.id && r.claimed ? <SteerRow r={r} onDone={() => setSteer(null)} /> : null}
     </Fragment>
   );
   return (
     <div className="dy-box">
-      <div className={d.next ? 'dy ahead' : 'dy'} id="day" ref={scroller} style={{ '--vis': vis } as CSSProperties}>
-        <div className="dy-grid">
+      <div className={`dy${d.next ? ' ahead' : ''}${lit ? ' lit' : ''}`} id="day" ref={scroller} style={{ '--vis': vis } as CSSProperties}>
+        <div className="dy-grid" ref={grid} {...on}>
           <div className="dy-head">
             <div className="dy-corner" aria-hidden="true">
               {(['working', ...(d.next ? (['next'] as const) : []), 'waits', 'stopped', 'finished'] as const).map((s) => (
@@ -396,7 +400,7 @@ export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readon
           </div>
           {d.rows.length || d.jobs.length || d.next ? null : <p className="dy-empty">{empty}</p>}
           {d.next && group !== 'program' ? d.rows.filter(atWork).map(lane) : null}
-          {d.next ? <UpNext n={d.next} /> : null}
+          {d.next ? <UpNext n={d.next} lit={lit} /> : null}
           {d.next && group !== 'program' ? (
             <NotAtWork rows={d.rows.filter((r) => !atWork(r))} lane={lane} />
           ) : group === 'program'
@@ -411,6 +415,7 @@ export function Day({ d, group, empty, home = 0 }: { readonly d: DayLine; readon
               ))
             : d.rows.map(lane)}
           {d.jobs.length ? <Jobs jobs={d.jobs} lane={lane} /> : null}
+          <Wires wires={wires} />
         </div>
       </div>
     </div>

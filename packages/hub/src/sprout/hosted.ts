@@ -40,6 +40,7 @@ import { pickModel } from './model-pick.ts';
 import { runRepository } from './run-repository.ts';
 import { claimStarted } from '../tracking/liveness.ts';
 import { rest } from '../tracking/rest.ts';
+import { putAway } from './put-away.ts';
 import { servedBy } from '../proving/org.ts';
 import { takeMade } from './made.ts';
 import { noteSaved } from '../files/saved.ts';
@@ -265,16 +266,6 @@ export async function interruptHosted(ctx: AppContext, conversationId: string, u
   });
 }
 
-/** The hub is through with a resting conversation until it sends to it again: its host may put it away where its person sees it. A host that never kept one in view for the hub (`hold`) is told nothing. */
-export async function settleHosted(ctx: AppContext, conversationId: string): Promise<void> {
-  await ctx.db.transaction(async (tx) => {
-    const at = await lock(tx, conversationId, ctx.config.SPROUT_HOSTED_PER_PERSON);
-    if (!at || at.session === null || at.turn !== null || at.held !== null || !(await holdsAt(tx, at))) return;
-    if (await maybe(tx, "select 1 as told from sprout_host_commands where conversation_id = $1 and command ->> 'do' = 'settle'", [at.id])) return;
-    await put(tx, at, { do: 'settle', conversation: at.id });
-  });
-}
-
 /** The person answered what the agent on the host waits on: the answer goes to the host, and the conversation works on. One no question waits on changes nothing. */
 export async function answerHosted(ctx: AppContext, conversationId: string, ask: string, answer: Answer): Promise<void> {
   await ctx.db.transaction(async (tx) => {
@@ -369,6 +360,8 @@ async function replied(ctx: AppContext, key: Line, r: Reply): Promise<void> {
     }
     // The host let go of events the hub asked for again, or cannot send them again: the hub takes what comes next.
     if (c.do === 'stream' && (!r.ok || r.gap === true) && at.state === 'open') await keep(tx, at, { n: -1 });
+    // It keeps the conversation in view still: the next look says so again.
+    if (c.do === 'settle' && !r.ok) await keep(tx, at, { in_view: true });
     if (c.do === 'interrupt' && !r.ok) ctx.log.info('sprout.host.interrupt.refused', { conversationId: at.id, why: r.why });
     if (c.do === 'answer' && !r.ok) ctx.log.info('sprout.host.answer.refused', { conversationId: at.id, why: r.why });
   });
@@ -488,7 +481,8 @@ async function happened(ctx: AppContext, key: Line, conversationId: string, fram
   for (const t of ended) await settleHostedTurn(ctx, t);
   // Its item follows its builder: held while a turn runs, let go of when it rests.
   if (began !== undefined) await claimStarted(ctx, key.orgId, began);
-  if (rests) await rest(ctx, conversationId, rests.why);
+  // Its item may have closed, asked, or begun to wait while the turn still ran, so the hub looks whether it is through with it here too.
+  if (rests) await rest(ctx, conversationId, rests.why).then(() => putAway(ctx, key.orgId, { conversation: conversationId }));
 }
 
 /**

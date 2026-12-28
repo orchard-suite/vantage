@@ -19,7 +19,7 @@ const pct = (n: number): string => `${(n * 100).toFixed(3)}%`;
 export const LATE = 0.82;
 
 /** One piece of work that comes next. */
-function NextLane({ r }: { readonly r: NextRow }) {
+function NextLane({ r, on }: { readonly r: NextRow; readonly on: boolean }) {
   const w = useWrite();
   const started = useStarted();
   // Work that waits only for a builder asks as every start does; work that waits on other work goes past it at once.
@@ -32,7 +32,7 @@ function NextLane({ r }: { readonly r: NextRow }) {
   const at: CSSProperties = late ? { right: `calc(${pct(r.bar ? 1 - r.bar.from : 0)} + 8px)` } : { left: `calc(${pct(end)} + 8px)` };
   return (
     <>
-      <div className="dy-row next" data-next={r.key} title={r.tip}>
+      <div className={`dy-row next${on ? ' on' : ''}`} data-next={r.key} data-items={r.key} title={r.tip}>
         <a className="dy-name" href={r.href}>
           <span className="dy-dot next" aria-hidden="true" />
           <PersonFace who={r.person} size="sm" />
@@ -43,8 +43,8 @@ function NextLane({ r }: { readonly r: NextRow }) {
           <span className="dy-st">{r.tag}</span>
         </a>
         <div className="dy-tr">
-          {r.bar ? <i className={`dy-bar next${r.when ? '' : ' open'}`} style={{ left: pct(r.bar.from), width: pct(r.bar.to - r.bar.from) }} /> : null}
-          <span className="dy-acts" style={at}>
+          {r.bar ? <i className={`dy-bar next${r.when ? '' : ' open'}`} data-bar={r.key} data-late={late ? '' : undefined} style={{ left: pct(r.bar.from), width: pct(r.bar.to - r.bar.from) }} /> : null}
+          <span className="dy-acts" style={at} data-bar={r.bar ? undefined : r.key}>
             <span className="dy-when">
               {r.when ? (
                 <>
@@ -79,7 +79,7 @@ function NextLane({ r }: { readonly r: NextRow }) {
 }
 
 /** What comes next, under one heading that folds. */
-export function UpNext({ n }: { readonly n: DayNext }) {
+export function UpNext({ n, lit }: { readonly n: DayNext; readonly lit: ReadonlySet<string> | undefined }) {
   const [open, setOpen] = useState(true);
   return (
     <section className="dy-grp" aria-label="Up next">
@@ -93,7 +93,7 @@ export function UpNext({ n }: { readonly n: DayNext }) {
       {open ? (
         <>
           {n.rows.map((r) => (
-            <NextLane key={r.key} r={r} />
+            <NextLane key={r.key} r={r} on={!!lit?.has(r.key)} />
           ))}
           {n.plans.map((x) => (
             <div key={x.href} className="dy-more">
