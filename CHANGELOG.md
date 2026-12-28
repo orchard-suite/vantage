@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.7.2](https://github.com/orchard-suite/vantage/compare/v11.7.1...v11.7.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** read a busy space's schedule in fewer rows ([84b41f4](https://github.com/orchard-suite/vantage/commit/84b41f45ce211eb3b0dad3fe0d4ac0390e5a70cd))
+* **vantage:** start a speed run's clock at now ([e18f680](https://github.com/orchard-suite/vantage/commit/e18f6800a2199302992ad2287f0c2dd10ce6c88f))
+
 ## [11.7.1](https://github.com/orchard-suite/vantage/compare/v11.7.0...v11.7.1) (2026-12-28)
 
 ### Bug Fixes
