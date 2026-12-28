@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.34.1](https://github.com/orchard-suite/vantage/compare/v11.34.0...v11.34.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** let a drag start beside the slide ([8f642ae](https://github.com/orchard-suite/vantage/commit/8f642ae1ce78f56f44cbcab1f46ead460b33d27c))
+
 ## [11.34.0](https://github.com/orchard-suite/vantage/compare/v11.33.3...v11.34.0) (2026-12-28)
 
 ### Features
