@@ -1,5 +1,6 @@
 /**
- * The preview hub: an in-process hub over PGlite, seeded with a believable
+ * The preview hub: an in-process hub, its database on the machine's test
+ * Postgres (`packages/hub/src/db/test-server.ts`), seeded with a believable
  * world from the fixture names, served on a port of your choosing, signed
  * in as Ada Example, an org admin. It never ships in the hub image: the
  * sign-in is this script's own, a proxy header it adds to every request.
