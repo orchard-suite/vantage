@@ -180,6 +180,9 @@ const knowRows = (a: StartAhead | undefined): CardRow[] =>
 /** A Start's words: the hub's own when a limit or work under way holds it, and "anyway" only for a start that goes past a wait. */
 const startLabel = (label: string, a: StartAhead): string => (label === 'Start' || (label === WORDS.anyway && !a.warnings.some((w) => w.id === 'waits')) ? a.go.label : label);
 
+/** Its own start is given, and only a wait or a limit holds it: it starts by itself, and a second press would change nothing. */
+const inLine = (m: ItemFacts): boolean => !!m.go && !m.go.above && !m.go.paused && !m.go.stuck && !!m.ahead && m.ahead.go.label !== 'Start' && !m.ahead.warnings.some((w) => w.id === 'waits');
+
 /** The one answer: the card the page draws. */
 export function oneCard(m: ItemFacts): OneCard {
   const runs = m.agents?.runs;
@@ -382,9 +385,10 @@ export function oneCard(m: ItemFacts): OneCard {
       }
       const rows = inWay(true);
       const n = rows.length;
-      return { at: 'blocked', pill: ['Blocked', 'blocked'], say: n === 1 ? `One thing has to finish before this can.${one.dot === 'work' ? ' It is being built now.' : ''}` : `${num(n)} things have to finish before this can. Start at the top.`, ...(sb.handout ? { html2: sb.handout.html } : {}), rows, bar: [start(WORDS.anyway, 'plain', true), n === 1 && one.start && one.open ? { kind: 'link', href: one.open.href, label: one.open.label, tone: 'ghost' } : undefined, sprout('ghost')], ends: byClass };
+      return { at: 'blocked', pill: ['Blocked', 'blocked'], say: n === 1 ? `One thing has to finish before this can.${one.dot === 'work' ? ' It is being built now.' : ''}` : `${num(n)} things have to finish before this can. Start at the top.`, ...(inLine(m) ? { say2: `${cap(m.go!.by)} started it. It starts by itself when ${n === 1 ? 'that is' : 'they are'} done.` } : sb.handout ? { html2: sb.handout.html } : {}), rows, bar: [inLine(m) ? undefined : start(WORDS.anyway, 'plain', true), n === 1 && one.start && one.open ? { kind: 'link', href: one.open.href, label: one.open.label, tone: 'ghost' } : undefined, sprout('ghost')], ends: byClass };
     }
     // 20. Nothing is in its way.
+    if (inLine(m) && m.cls === 'not-started') return { at: 'in-line', pill: ['Building', 'work'], say: 'It is in line. It starts by itself when its turn comes.', say2: `${cap(m.go!.by)} started it.${m.ahead!.queue ? ` ${m.ahead!.queue.why.replace(/ It goes first in line\.$/, '')}` : ''}`, bar: [sprout('ghost')], ends: byClass };
     if (offers && m.cls === 'not-started' && !m.task) {
       const frees = (m.links?.groups.find((g) => g.label === 'Frees')?.targets ?? []).filter((t) => t.state?.cls !== 'done' && t.state?.cls !== 'parked').length;
       const span = sb ? `About ${sb.span} of agent time.` : '';

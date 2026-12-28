@@ -9940,7 +9940,9 @@ whole. Start is on the card's
 bar whenever a builder takes the work and no run works it, whatever the
 card asks and whatever it waits on: the card says what to know first,
 each way to start it is one button (Start, and Start after the work a
-builder is on beside it), and one press starts it (VAN-3211). The
+builder is on beside it), and one press starts it (VAN-3211). An item
+started already, that waits only for its turn, says who started it and
+that it starts by itself, and its Start sits in the menu. The
 reader's other places to run it are in the menu. On an epic nobody has handed out yet, the
 one Start opens one order that runs its open parts in order. A move that
 ends the work is always on the card too: on its bar, or in its menu
