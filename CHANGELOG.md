@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.12.1](https://github.com/orchard-suite/vantage/compare/v11.12.0...v11.12.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** ask tender before the saved login ([3ece52d](https://github.com/orchard-suite/vantage/commit/3ece52dc6033a119b0280a7be79973b1966370b6))
+
 ## [11.12.0](https://github.com/orchard-suite/vantage/compare/v11.11.3...v11.12.0) (2026-12-28)
 
 ### Features
