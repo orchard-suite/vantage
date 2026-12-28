@@ -19,7 +19,7 @@ import { tokenSignIn } from './tokens.ts';
 import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
-import type { Principal, SystemRole } from './principal.ts';
+import { hostedConversation, type Principal, type SystemRole } from './principal.ts';
 import { openedIn, opensAreas } from '../areas/open.ts';
 import { DOOR_HEADER, IMPORT_HEADER, INSTALL_HEADER, LISTENER_KEY_BEARER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentForClient, agentLabel, unnamed } from './agents.ts';
@@ -306,6 +306,7 @@ async function bearerSignIn(db: Db, config: Config, log: Logger, req: Request, s
       ...(agent ? { agent: { id: agent.id, label: agentLabel(agent) } } : {}),
       ...(installs && agent && shippedJob(agent.name)?.judge ? { grader: true as const } : {}),
       ...(run ? { run } : {}),
+      ...(await conversationOf(db, run, who.orgId, who.user.id)),
       ...(session ? { session } : {}),
       ...(background ? { background } : {}),
       ...(importing(req) ? { importing: true as const } : {}),
@@ -346,13 +347,23 @@ function headerId(req: Request, name: string): string | undefined {
   return raw && /^[\w.:-]{1,100}$/.test(raw) ? raw : undefined;
 }
 
+/**
+ * The Sprout conversation a call comes from: the runtime names it as the
+ * run of every call its sandbox makes as the person. Only a conversation of
+ * their own is taken, so no caller writes into another person's.
+ */
+async function conversationOf(db: Db, run: string | undefined, orgId: string, userId: string): Promise<{ conversation?: string }> {
+  const id = hostedConversation(run);
+  return id && (await maybe(db, 'select 1 as x from sprout_conversations where id = $1 and org_id = $2 and user_id = $3', [id, orgId, userId])) ? { conversation: id } : {};
+}
+
 /** A person signed in through the issuer, with the run and the background run their bearer says it is, and whether the call is an import's. */
 async function withCallerHeaders(db: Db, a: Authenticated, req: Request): Promise<Authenticated> {
   const background = runKind(req);
   const run = runHeader(req) ?? (a.principal ? await keyedRun(db, req, a.principal.orgId, a.principal.userId) : undefined);
   const session = sessionHeader(req);
   if (!a.principal || (!background && !run && !session && !importing(req) && !viaBridge(req))) return a;
-  return { ...a, principal: { ...a.principal, ...(run ? { run } : {}), ...(session ? { session } : {}), ...(background ? { background } : {}), ...(importing(req) ? { importing: true as const } : {}), ...(viaBridge(req) ? { bridge: true as const } : {}) } };
+  return { ...a, principal: { ...a.principal, ...(run ? { run } : {}), ...(await conversationOf(db, run, a.principal.orgId, a.principal.userId)), ...(session ? { session } : {}), ...(background ? { background } : {}), ...(importing(req) ? { importing: true as const } : {}), ...(viaBridge(req) ? { bridge: true as const } : {}) } };
 }
 
 /**

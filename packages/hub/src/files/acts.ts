@@ -9,13 +9,13 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError } from '../http.ts';
-import { isLinkId } from './address.ts';
+import { isLinkId, linkOf } from './address.ts';
 import { asPerson } from './as-person.ts';
 import { passes, stillTheirs, tellFiles, undoChange, versionsOf, type UndoRow } from './changes.ts';
 import { COPIES_DUE, COPIES_WAIT, copiesDue, tendCopy } from './copies.ts';
 import { keepFiles } from './facts.ts';
 import { fileFacts } from './files.ts';
-import { listFile } from './listed.ts';
+import { listFile, listedAt } from './listed.ts';
 import { withStore, type Store } from './session.ts';
 
 /** The least time between two passes. */
@@ -97,7 +97,7 @@ async function act(ctx: AppContext, p: Principal, store: Store, r: ChangeRow): P
     else await db.query("update file_changes set undo = 'done', undo_at = now(), undo_why = null, read_from_store = true, taken_until = null where id = $1", [r.id]);
     return;
   }
-  const file = await fileFacts(ctx, p, store, r.file_id);
+  const file = await fileFacts(ctx, p, store, (isLinkId(r.file_id) ? await listedAt(db, p.userId, linkOf(r.file_id)) : undefined) ?? r.file_id);
   const versions = await versionsOf(store, file.id, 3);
   const newest = versions[0]?.id ?? null;
   await db.transaction(async (tx) => {
@@ -124,7 +124,8 @@ async function act(ctx: AppContext, p: Principal, store: Store, r: ChangeRow): P
 /** An act that failed: tried again later when it may pass, else given up with its reason. */
 async function failed(ctx: AppContext, r: ChangeRow, err: unknown): Promise<void> {
   const why = err instanceof HttpError ? err.message : 'the store did not answer';
-  if (passes(err) && r.tries < TRIES) {
+  // A file known by its link alone was just saved: a store that does not find it yet is asked again.
+  if ((passes(err) || isLinkId(r.file_id)) && r.tries < TRIES) {
     await ctx.db.query('update file_changes set taken_until = now() + make_interval(secs => $2) where id = $1', [r.id, Math.min(300, 5 * 3 ** (r.tries - 1))]);
     ctx.log.info('files.act.again', { changeId: r.id, tries: r.tries, why });
     return;
@@ -135,8 +136,6 @@ async function failed(ctx: AppContext, r: ChangeRow, err: unknown): Promise<void
 
 async function giveUp(ctx: AppContext, r: ChangeRow, why: string): Promise<void> {
   if (r.undo === 'asked') return void (await ctx.db.query("update file_changes set undo = 'refused', undo_why = $2, undo_at = now(), read_from_store = true, taken_until = null where id = $1", [r.id, why]));
-  // A change nobody can read from the store: one of another tool's is no change the person can see, the hub's own keeps its row.
-  if (r.stamp !== null) return void (await ctx.db.query('update file_changes set read_from_store = true, taken_until = null where id = $1', [r.id]));
-  await ctx.db.query('delete from file_changes where id = $1', [r.id]);
-  await ctx.db.query('delete from person_files where user_id = $1 and file_id = $2', [r.user_id, r.file_id]);
+  // It was saved, so it keeps its row, with no Undo.
+  await ctx.db.query('update file_changes set read_from_store = true, taken_until = null where id = $1', [r.id]);
 }

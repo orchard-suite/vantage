@@ -2626,7 +2626,9 @@ export interface IndexTarget {
   step ran (VAN-5042 point 11): each store that saves a document, a
   record, or a file notes it, so a write through any tool or a plain call
   to the API, and an answer too long to come back whole, each get their
-  card. The card shows its title and its link, never its text. Open moves the page beside the
+  card. A call from the shared host names its conversation as its run
+  (`conversation:<id>`), and the hub takes it only when the conversation
+  is the caller's own. The card shows its title and its link, never its text. Open moves the page beside the
   dock to the thing, drawn by its own page, and the full-screen view
   moves into the dock to do it. The next change the person asks for
   lands on the same thing, which redraws in place. A document's card
