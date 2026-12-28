@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.35.6](https://github.com/orchard-suite/vantage/compare/v11.35.5...v11.35.6) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** say the voice on a Teams send ([666ff1c](https://github.com/orchard-suite/vantage/commit/666ff1cafa0b591cd7af80a938905eb99a3ea5a8))
+
 ## [11.35.5](https://github.com/orchard-suite/vantage/compare/v11.35.4...v11.35.5) (2026-12-28)
 
 ### Bug Fixes
