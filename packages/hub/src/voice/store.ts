@@ -17,7 +17,8 @@ import { maybe } from '../db/db.ts';
 import { badRequest, conflict, forbidden, notFound } from '../http.ts';
 import { can } from '../roles.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
-import { PERSON_START, PersonVoiceSchema, TEAM_START, TeamVoiceSchema, type PersonVoice, type TeamVoice, type Voice } from './model.ts';
+import { PersonVoiceSchema, TeamVoiceSchema } from './schema.ts';
+import { PERSON_START, TEAM_START, type PersonVoice, type TeamVoice, type Voice } from './model.ts';
 
 /** Whose voice it is. */
 export type Owner =

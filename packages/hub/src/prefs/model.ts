@@ -5,7 +5,7 @@
  * picked stays on their account (theme.ts).
  */
 import { z } from 'zod';
-import { CardsSchema } from '../cards/fields.ts';
+import { CardsSchema } from '../cards/schema.ts';
 import { PERSONA_NAME } from '../sprout/personas.ts';
 import { CHAT_FOLDS, CHAT_TOOLS } from '../sprout/chat-view.ts';
 import { TODAY_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';

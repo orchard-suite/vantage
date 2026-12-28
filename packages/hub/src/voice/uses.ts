@@ -14,7 +14,7 @@ import type { Db } from '../db/db.ts';
 import { badRequest, notFound } from '../http.ts';
 import { maybe } from '../db/db.ts';
 import type { HeldAct, VoiceLine } from '../sprout/contract.ts';
-import { settleAct, type ActOwner } from '../sprout/acts.ts';
+import type { ActOwner } from '../sprout/act-store.ts';
 import { goesOut } from './message.ts';
 import { chooseGroup, isBlankTeam, placePerson, type Choice, type PageKind, type PersonVoice, type Reader } from './model.ts';
 import { changeVoice, personVoice, spacesWithVoice, teamVoice } from './store.ts';
@@ -79,8 +79,8 @@ async function teamsToPick(ctx: Pick<AppContext, 'db'>, p: Principal): Promise<{
 /**
  * The person picked another voice on a card. In their own voice, the
  * reader who settled it moves to the group they picked, with every reader
- * who would still make it a more careful one; the draft is dropped, and
- * the answer is what to ask Sprout for next.
+ * who would still make it a more careful one. The answer is what to ask
+ * Sprout for next; whoever calls this drops the draft.
  */
 export async function changeOn(ctx: AppContext, p: Principal, o: ActOwner, act: string, to: string): Promise<{ readonly say: string }> {
   const row = await maybe<{ tool: string; args: Record<string, unknown>; body: HeldAct }>(
@@ -116,6 +116,5 @@ export async function changeOn(ctx: AppContext, p: Principal, o: ActOwner, act: 
     });
     say = `Write that again in my ${next.name} voice.${moved.length ? ` ${moved.join(' and ')} ${moved.length === 1 ? 'is' : 'are'} in ${next.name} now.` : ''}`;
   }
-  await settleAct(ctx, o, act, false);
   return { say };
 }
