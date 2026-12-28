@@ -86,6 +86,10 @@ same pass.
   Every move passes the one gate in `gate.ts`. A feature callers need is a
   change to the nine verbs (VAN-5001); moving an item route's
   shape means `VANTAGE_WRITE_CONTRACT=1` on purpose, with a new version.
+- A builder starts only for someone who may start builders in the item's
+  space (VAN-2045). `packages/hub/src/starters.ts` is the one rule: a new
+  way to start work gives the item a go, which the check judges, or asks
+  `startReach` itself. A role never answers it.
 - A Sprout conversation follows the same rule (VAN-5029):
   `sprout_conversations` is a view of `sprout_conversation_rows` that
   leaves out one its person deleted but the organization keeps as a

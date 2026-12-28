@@ -31,10 +31,11 @@ const owner = (o: Partial<Space> = {}): Space => ({
     team: true,
     roles: ['viewer', 'author'],
     author: true,
+    gives: true,
     count: 2,
     rows: [
-      { key: 'owner:ada', name: 'Ada', face: 'user', detail: 'user@example.com', how: { owner: true }, role: 'author' },
-      { key: 'g1', name: 'Bo', face: 'user', detail: 'bo@example.com', how: { tree: 'Harbor team' }, role: 'viewer', pick: { who: 'bo@example.com', roles: ['viewer', 'author'] }, remove: { url: `${API}/grants/g1`, label: 'Remove', confirm: 'Remove Bo from Harbor?' } },
+      { key: 'owner:ada', name: 'Ada', face: 'user', detail: 'user@example.com', how: { owner: true }, role: 'author', starts: { always: true } },
+      { key: 'g1', name: 'Bo', face: 'user', detail: 'bo@example.com', how: { tree: 'Harbor team' }, role: 'viewer', starts: { on: false }, pick: { who: 'bo@example.com', roles: ['viewer', 'author'] }, remove: { url: `${API}/grants/g1`, label: 'Remove', confirm: 'Remove Bo from Harbor?' } },
     ],
     deletes: { rule: 'makers', edit: true },
   },

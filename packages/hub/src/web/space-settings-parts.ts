@@ -46,6 +46,8 @@ export interface MemberLine {
   readonly role: MemberRole;
   /** How a role change names them, and the roles it offers; absent where the role cannot change here. */
   readonly pick?: { readonly who: string; readonly roles: readonly MemberRole[] } | { readonly org: string; readonly roles: readonly MemberRole[] };
+  /** Whether they may start builders here (VAN-2045): the owner always; else yes or no, with the call that changes it for a reader who may give it. */
+  readonly starts: { readonly always: true } | { readonly on: boolean; readonly flip?: { readonly url: string; readonly who: string } };
   /** Takes them out: a grant removed (asking first) or an invite withdrawn. */
   readonly remove?: { readonly url: string; readonly label: 'Remove' | 'Withdraw'; readonly confirm?: string };
 }
@@ -61,6 +63,8 @@ export interface MembersModel {
   readonly author: boolean;
   readonly count: number;
   readonly rows: readonly MemberLine[];
+  /** The reader says who starts builders here: its owner or a Platform admin. */
+  readonly gives: boolean;
   /** Who may delete diagrams, in a team space; the owner sets it. */
   readonly deletes?: { readonly rule: DeleteRule; readonly edit: boolean };
 }
@@ -82,16 +86,19 @@ export function membersModel(ws: AccessibleWorkspace, members: readonly Member[]
       detail: x.kind === 'team' ? 'Team' : x.kind === 'org' ? 'Everyone in the organization' : x.detail,
       how,
       role: x.owner ? 'author' : x.role,
+      // Only an author by name holds the right, so the switch shows on no other row.
+      starts: x.owner ? { always: true } : { on: x.starts === true, ...(owner && x.role === 'author' && x.kind !== 'org' && x.who ? { flip: { url: `${spaceApi(ws.slug)}/starters`, who: x.who } } : {}) },
       ...(x.owner ? {} : picker(x.role, target)),
       ...(removable ? { remove: { url: `${spaceApi(ws.slug)}/grants/${encodeURIComponent(x.grant!)}`, label: 'Remove' as const, confirm: `Remove ${x.name} from ${ws.name}?` } } : {}),
     };
   });
-  for (const i of invites) rows.push({ key: `invite:${i.id}`, name: i.email, who: i.email, face: 'user', detail: 'Invited, not signed in yet', how: { text: 'An invite' }, role: i.role, ...picker(i.role, { who: i.email }), remove: { url: `${spaceApi(ws.slug)}/invites/${encodeURIComponent(i.id)}`, label: 'Withdraw' } });
+  for (const i of invites) rows.push({ key: `invite:${i.id}`, name: i.email, who: i.email, face: 'user', detail: 'Invited, not signed in yet', how: { text: 'An invite' }, role: i.role, starts: { on: false }, ...picker(i.role, { who: i.email }), remove: { url: `${spaceApi(ws.slug)}/invites/${encodeURIComponent(i.id)}`, label: 'Withdraw' } });
   return {
     team: ws.kind === 'team',
     roles: rolesOf(door),
     ...(door ? { door: { orgFiles: members.some((x) => x.kind === 'org' && x.role === 'filer') } } : {}),
     author,
+    gives: owner,
     count: members.length,
     rows,
     ...(ws.kind === 'team' ? { deletes: { rule: deleteRule(ws), edit: owner } } : {}),
@@ -241,6 +248,7 @@ const SAID: Readonly<Record<string, string>> = {
   'grant.remove': "removed someone's access",
   'workspace.owner': 'handed the space to',
   'workspace.members': 'changed who has access',
+  'workspace.starters': 'changed who may start builders',
   'workspace.place': 'changed where the space sits',
   'workspace.archive': 'archived the space',
 };

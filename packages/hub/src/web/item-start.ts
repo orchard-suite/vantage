@@ -41,7 +41,7 @@ export interface StartStep {
   /** Where it stands, in a line under it. */
   readonly says?: string;
   /** The reader may start it from here: a builder takes it, and nothing is in its way. */
-  readonly start?: { readonly key: string; readonly api: string };
+  readonly start?: { readonly key: string; readonly api: string; /** The press asks for a yes. */ readonly asks?: true };
   /** Answered here: a record's question or an item's, when it is the reader's to answer. */
   readonly card?: AskCard;
   /** Done on its own page. */
@@ -107,7 +107,7 @@ export async function startView(ctx: AppContext, p: Principal, f: Found): Promis
         // Work nobody has started, in a line or in none, is its owner's to start (ORC-4026); the reader starts it from here when a builder takes it.
         const mine = isOwner(it.owner ?? null, p);
         const way = under.length ? `It waits on ${under.map((u) => (u.visible ? u.key : 'other work')).join(' and ')} too.` : 'Nothing is in its way.';
-        const start = it.visible && !under.length && it.takes ? { start: { key: it.key, api: `/api/v1/items/${encodeURIComponent(it.key)}` } } : {};
+        const start = it.visible && !under.length && it.takes ? { start: { key: it.key, api: `/api/v1/items/${encodeURIComponent(it.key)}`, ...(it.asks ? { asks: true as const } : {}) } } : {};
         work.push({ deep: under.length, step: { id: `w:${x.id}`, html: link(x.id), dot: under.length ? 'wait' : 'go', ...key, says: `${state}. Nobody is on it. ${way}`, ...start, ...(href ? { open: { href, label: `Open ${it.key}` } } : { wait: true as const }), ...(mine ? YOURS : {}) } });
       }
     }

@@ -25,7 +25,7 @@ import { itemTransaction } from './feed.ts';
 import { append, HUB, stateById } from './store.ts';
 import { kindById } from './kinds.ts';
 import { membersOf, namedBy } from './gate.ts';
-import { queueGoPass } from './go-check.ts';
+import { queueGoPass } from './go-queue.ts';
 
 export const MEASURES = ['money', 'tokens', 'runs', 'items'] as const;
 export type Measure = (typeof MEASURES)[number];

@@ -2093,6 +2093,8 @@ item keeps who gave it, when, and their words, and the hub carries it
 from there.
 
 - **In files:** `go`; a run's `handout` gives the items it names their go
+- **Given by:** whoever may start builders in the item's space
+  (guide#who-may-start-builders)
 - **Replaces:** an order, hand-out
 
 #### Job {#word-job}
@@ -5962,8 +5964,11 @@ note you may change has Edit or retract under it.
   standard edition for the item's scope (`standard/payments@4`), and its
   files. A cut list names the read that goes on: the next item's card
   names its parent, and `SW-12#links` lists every record.
-- The owner delegates: `{"item": "SW-12", "delegate": true}` hands it to
-  any agent acting for the owner; `"delegate": "agt_..."` (or the name of
+- The owner delegates, when they may start builders in its space
+  (guide#who-may-start-builders): `{"item": "SW-12", "delegate": true}`
+  hands it to any agent acting for the owner. Someone who may start
+  builders there and does not own the item delegates it too, to their
+  own agents alone; `"delegate": "agt_..."` (or the name of
   one of your person's agents) to that agent alone; the name of an agent
   template the owner may use (`SW-12#templates`) starts a run of it on
   that template, as Start does; `"delegate": false`
@@ -9044,6 +9049,12 @@ third (`go-kept`), so its history says who changed what. The hub carries
 every started item with a plain check, with no model call: you start
 it, and you do not watch it.
 
+- Your person starts work only in a space where they may start builders
+  (VAN-2045, guide#who-may-start-builders). Where they may change the
+  item and not start it, the start is an ask: the item keeps their go,
+  no builder begins, and the answer says whose yes it waits for. Tell
+  your person that, and do not start it again. Where they only read the
+  item, the start is refused, with whom to ask.
 - Start one item when your person tells you to: `{"item": "SW-12",
   "start": true, "note": "Start the cache first"}` on `vantage_item`,
   with their words in `note`, kept on the go (on `PUT /api/v1/items`,
@@ -9162,7 +9173,10 @@ it, and you do not watch it.
   `seat`; that conversation builds it, so its news never wakes it.
 - A run's `handout` gives each item it names that no open go holds a
   go from the person who handed it out, with the handout's words, and
-  that run builds them (guide#runs). A walk-in is a go too: a session
+  that run builds them (guide#runs). Where that person may not start
+  builders, an item they may change waits for a yes and one they only
+  read gets no go (guide#who-may-start-builders): the answer names both,
+  so build neither. A walk-in is a go too: a session
   that claims an item no go holds gives it a go outside any plan,
   counted against `walkins` (guide#steering-a-department).
 - A person changes what they started in words: start another item,
@@ -12308,6 +12322,41 @@ nobody holds yet is refused, so invite them as a member first and hand it
 over once they have signed in. The old owner keeps the space as an
 author. A personal space stays with its person and is never handed
 over. The change shows in the space's activity.
+
+### Who may start builders
+
+Starting a builder is a right of its own in each space, beside the role
+and never part of it (VAN-2045). The space's owner always has it, as do
+an area's steward and Platform admins. An author has it only when the
+owner or a Platform admin gives it, on the Members page or with
+`vantage_workspaces {"action": "starters", "slug": "shop", "starters": ["ada@example.com", "team:floor"]}`,
+with `"remove": true` to take it back (`PUT
+/api/v1/workspaces/<ws>/starters` with `add` and `remove`). It takes an
+author by name, a person or a team: a viewer, a filer, and a grant to
+the whole organization never hold it, and it ends when its holder stops
+being an author. A person's agent starts what its person may.
+
+- **An author without it asks.** Their start (Start, Run on a plan, or
+  yours in their name) keeps their go on the item, held as `right`, and
+  one question goes to the Inbox of everyone who may say yes there. The
+  items of one press in one space are one question. A yes starts each
+  in the name of whoever gave it, on their machine and their spend. Not
+  now takes the asker's go back and leaves the item open.
+- **A viewer starts and asks nothing.** The refusal names whom to ask.
+- **A plan across spaces** starts what its person may start and asks for
+  the rest; Run's button says both before the press. An item added to a
+  plan that runs starts by the right of whoever added it, never by the
+  right of whoever ran the plan.
+- **It is read again when the builder is about to begin.** Take the
+  right back, and their started work that no builder is on waits for a
+  yes; a builder at work finishes. Give it, and what waited starts.
+- **It holds nothing else.** An author still edits, ranks, plans, and
+  stops work, and claims an item to work it in a session of their own.
+- **A job's run** builds only what its person may start: it leaves out
+  the items they may not, and holds back when none is left.
+
+`GET /api/v1/workspaces/<ws>` marks each member who may, and the Access
+page lists them for a Platform admin.
 
 ### A space's leads
 

@@ -51,27 +51,29 @@ export function fillStartSheet(sheet: HTMLElement, d: ScheduleData, p: ScheduleP
     const more = h('p', undefined, `${plan.outside.map((w) => `${w.part} waits on ${w.key}${w.title ? ` (${w.title})` : ''}`).join('; ')}. The builder takes those parts once their waits clear.`);
     sheet.appendChild(alertEl('bad', ['Waits outside this epic.'], { more }));
   }
+  if (p.asks && plan.ask) sheet.appendChild(h('p', 'in-note', `You do not start builders here. ${p.asks} can say yes, and it starts then.`));
   if (plan.held.length) sheet.appendChild(h('p', 'in-note', `${plan.held.map((x) => `${x.key} is started already, by ${x.by}`).join('; ')}, and goes on as it is.`));
   const foot = h('div', 'in-foot');
   if (plan.ask) {
     const ask = plan.ask;
-    const go = h('button', 'sc-act primary', 'Start');
+    const word = p.asks ? 'Ask to start' : 'Start';
+    const go = h('button', 'sc-act primary', word);
     go.type = 'button';
     const status = h('p', 'in-status');
     status.setAttribute('role', 'status');
     go.addEventListener('click', () => {
       go.disabled = true;
-      go.textContent = 'Starting';
+      go.textContent = p.asks ? 'Asking' : 'Starting';
       void host.send(ask).then((why) => {
         if (why) {
           go.disabled = false;
-          go.textContent = 'Start';
+          go.textContent = word;
           status.textContent = why;
           status.classList.add('bad');
           return;
         }
         go.remove();
-        status.textContent = `Started. A builder takes ${plan.parts[0]?.key ?? stream} first, as soon as one is free.`;
+        status.textContent = p.asks ? `Asked. It starts when ${p.asks} says yes.` : `Started. A builder takes ${plan.parts[0]?.key ?? stream} first, as soon as one is free.`;
       });
     });
     foot.append(go, status);

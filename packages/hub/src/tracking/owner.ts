@@ -22,6 +22,7 @@ import { scopeNow } from '../scopes/now.ts';
 import { currentWork } from '../load/work.ts';
 import { people, spaces, teams } from '../shared/facts.ts';
 import { shared } from '../shared/held.ts';
+import { mayStart } from '../starters.ts';
 import { scopeRows } from '../scopes/repo.ts';
 import { underSql } from './item-facts.ts';
 
@@ -169,14 +170,16 @@ export function isOwner(owner: Owner | null, caller: { readonly userId: string; 
 /**
  * What `delegate` names: true hands the item to any agent acting for its
  * owner; an agent's id, or the name of one of the caller's own agents,
- * hands it to that agent alone; false takes it back. Only the owner
- * delegates.
+ * hands it to that agent alone; false takes it back. The owner delegates,
+ * and so does whoever may start builders in its space (VAN-2045), whose
+ * true hands it to agents acting for them, never the owner's.
  */
-export async function delegationOf(db: Db, p: Principal, item: Pick<ItemState, 'key'> & { readonly owner: Owner | null }, to: boolean | string): Promise<Delegation | null> {
+export async function delegationOf(db: Db, p: Principal, item: Pick<ItemState, 'key' | 'workspaceId'> & { readonly owner: Owner | null }, to: boolean | string): Promise<Delegation | null> {
   if (!item.owner) throw badRequest(`${item.key} has no owner; assign it (owner: me) before it is delegated`);
-  if (!isOwner(item.owner, p)) throw forbidden(`only ${item.key}'s owner delegates it`);
+  const owns = isOwner(item.owner, p);
+  if (!owns && (to === false || !(await mayStart(db, p.userId, item.workspaceId)))) throw forbidden(`only ${item.key}'s owner ${to === false ? 'takes it back from agents' : 'delegates it, or someone who may start builders in its space'}`);
   if (to === false) return null;
-  if (to === true) return { agentId: null, userId: null, by: p.userId };
+  if (to === true) return { agentId: null, userId: owns ? null : p.userId, by: p.userId };
   const byId = await maybe<{ id: string; user_id: string }>(db, 'select id, user_id from agents where org_id = $1 and id = $2 and revoked_at is null', [p.orgId, to]);
   if (byId) return { agentId: byId.id, userId: byId.user_id, by: p.userId };
   const mine = await db.query<{ id: string; user_id: string; name: string; host: string | null }>('select id, user_id, name, host from agents where user_id = $1 and revoked_at is null order by created_at desc', [p.userId]);
@@ -208,7 +211,7 @@ export async function delegationText(db: Db, item: Pick<ItemState, 'owner' | 'de
   if (!d) return undefined;
   const people = await ownerLabels(db, [item.owner, { kind: 'user', id: d.by }, ...(d.userId ? [{ kind: 'user' as const, id: d.userId }] : [])]);
   const by = people.get(`user:${d.by}`) ?? 'a person';
-  if (!d.agentId) return `to agents of ${item.owner ? (people.get(ownerKey(item.owner)) ?? 'its owner') : 'its owner'}, by ${by}`;
+  if (!d.agentId) return `to agents of ${d.userId ? (people.get(`user:${d.userId}`) ?? 'a person') : item.owner ? (people.get(ownerKey(item.owner)) ?? 'its owner') : 'its owner'}, by ${by}`;
   const agent = (await agentLabels(db, [d.agentId])).get(d.agentId) ?? 'an agent';
   return `to ${agent} for ${d.userId ? (people.get(`user:${d.userId}`) ?? 'a person') : 'a person'}, by ${by}`;
 }

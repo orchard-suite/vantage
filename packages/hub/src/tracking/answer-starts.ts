@@ -7,6 +7,7 @@ import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import type { Principal } from '../auth/principal.ts';
 import { hostsOf, sharedHost } from '../sprout/hosts.ts';
+import { mayStart } from '../starters.ts';
 import type { Found } from './access.ts';
 import { builderTakes } from './go.ts';
 import { rootOf, stateOf } from './kinds.ts';
@@ -29,11 +30,13 @@ async function workedBy(db: Db, itemId: string, run: string | null): Promise<boo
 /**
  * Whether this person's answer to this question starts an agent on the item
  * once no session resumes it: they own it, what asked is a step or the run
- * that worked it, and a place of theirs runs it.
+ * that worked it, they may start builders in its space (VAN-2045), and a
+ * place of theirs runs it. An answer is no press on Start, so where they may
+ * not, it starts nobody and asks nobody: the agent that asked reads it next.
  */
 export async function answerStarts(db: Db, f: Pick<Found, 'kind' | 'locked' | 'managed' | 'bundled'>, s: ItemState, q: Question, p: Pick<Principal, 'orgId' | 'userId' | 'teamIds'>): Promise<boolean> {
   if (q.start || (!q.agent && q.by !== null) || !isOwner(s.owner, p)) return false;
   if (!q.step && !(await workedBy(db, s.id, q.run))) return false;
-  if (!(await workable(db, f, s))) return false;
+  if (!(await workable(db, f, s)) || !(await mayStart(db, p.userId, s.workspaceId))) return false;
   return (await sharedHost(db, p.orgId)) || (await hostsOf(db, p)).length > 0;
 }

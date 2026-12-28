@@ -19,11 +19,12 @@ export interface Started {
 export const YOUR_TURN = 'waits on you';
 
 /** Who started it and whose move it is, by its go; `answer` says whose an open question on it is. */
-export function whoseTurn(by: string, go: Pick<Go, 'move' | 'paused'>, answer?: 'yours' | 'theirs'): Started {
+export function whoseTurn(by: string, go: Pick<Go, 'move' | 'paused' | 'held'>, answer?: 'yours' | 'theirs'): Started {
   const you = by === 'you';
   const mine = you ? { yours: true as const } : {};
   const warn = (turn: string, chip: string, yours: { readonly yours?: true } = {}): Started => ({ by, turn, chip, tone: 'warn', ...yours });
   if (go.paused) return warn('paused', 'Paused');
+  if (go.held === 'right' && answer !== 'yours') return warn('waits for a yes to start', 'Waits for a yes');
   if (answer) return answer === 'yours' ? warn(YOUR_TURN, 'Asks you', { yours: true }) : warn('waits on an answer', 'Asks');
   const waits: Readonly<Record<GoMove, () => Started>> = {
     run: () => ({ by, turn: 'an agent works it', chip: 'Building', tone: 'ok' }),

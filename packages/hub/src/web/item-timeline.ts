@@ -347,7 +347,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         break;
       }
       case 'delegated':
-        push(d.to ? (d.to.agentId ? 'gave it to one agent' : "gave it to the owner's agents") : 'took it back from the agents');
+        push(d.to ? (d.to.agentId ? 'gave it to one agent' : d.to.userId ? 'gave it to their own agents' : "gave it to the owner's agents") : 'took it back from the agents');
         break;
       case 'scoped':
         push('moved it to another area', change('Area', scope ?? 'its space', d.scope ?? 'its space'));

@@ -27,7 +27,7 @@ export async function runFix(w: Write, f: StartFix, after?: () => Promise<void>)
 }
 
 /** Whether a start says something first, so a row asks. */
-export const asksFirst = (a: StartAhead): boolean => a.warnings.length > 0 || !!a.queue;
+export const asksFirst = (a: StartAhead): boolean => a.warnings.length > 0 || !!a.queue || !!a.ask;
 
 const why = (e: unknown): string => (e instanceof Error ? e.message : 'The start could not be read.');
 const cannot = (a: StartAnswer): string => `${a.not ?? `${a.item} cannot start now`}.`;
@@ -42,6 +42,7 @@ export function StartAsk({ a, close, cancel }: { readonly a: StartAnswer; readon
   const fixes = a.warnings.flatMap((x) => x.fixes);
   return (
     <div className="pr-ask" role="group" aria-label={`Start ${a.item}`} onKeyDown={(e: KeyboardEvent) => e.key === 'Escape' && close()}>
+      {a.ask ? <p>You do not start builders in {a.ask.space}. {a.ask.who} can say yes, and it starts then.</p> : null}
       {a.queue ? <p>{a.queue.why}</p> : null}
       {a.warnings.map((x) => (
         <p key={x.id + x.about.key}>

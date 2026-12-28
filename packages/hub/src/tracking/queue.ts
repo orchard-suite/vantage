@@ -110,8 +110,8 @@ export interface QueueCard {
  * Items not done or parked, not waiting for a person or on a ticket in
  * another tracker that is not closed (VAN-3027), not under a live
  * claim of another run, and given to the caller: delegated to the agents
- * of an owner the caller is or belongs to, or to the caller's own agent
- * (VAN-3024), waiting on a role the caller holds, or in a scope or a kind
+ * of an owner the caller is or belongs to, or of the caller by name, or to
+ * the caller's own agent (VAN-3024), waiting on a role the caller holds, or in a scope or a kind
  * a standing delegation in force gives the agent (VAN-2010). Work its
  * owner's people started, with a line of its Done when open that a commit
  * or a check meets, is already work the owner's agents may finish
@@ -158,7 +158,7 @@ export async function queue(ctx: AppContext, p: Principal, opts: { kinds?: reado
       and not ${ASKED}
       and not ${WAITS}
       and not ${STALE}
-      and ((i.delegated_by is not null and ((i.delegated_agent is null and ${OWNED}) or i.delegated_agent = $2))
+      and ((i.delegated_by is not null and ((i.delegated_agent is null and case when i.delegated_user is null then ${OWNED} else i.delegated_user = $3 end) or i.delegated_agent = $2))
         or (${STARTED} and coalesce(i.open_work, 0) > 0 and not i.held_back and i.delegated_by is null and ${OWNED})
         or ${ANSWERED}
         or exists (select 1 from item_named n where n.item_id = i.id and n.why like 'role:%' and ((n.subject_kind = 'user' and n.subject_id = $3) or (n.subject_kind = 'team' and n.subject_id = any($4::text[]))))${covered})`;

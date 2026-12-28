@@ -14,6 +14,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { onlyStarters } from '../tracking/start-asks.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, forbidden, HttpError } from '../http.ts';
 import { findItem, requireAuthor } from '../tracking/access.ts';
@@ -79,7 +80,13 @@ export async function resumeRun(ctx: AppContext, p: Principal, id: string): Prom
   if (run.gone) throw badRequest(`run ${id} no longer beats, so nothing is there to resume; its agent's next session takes the work from its queue`);
   const items = await stoppedOn(ctx.db, p.orgId, id, run.resumed_at);
   if (!items.length) throw badRequest(`nobody stopped run ${id} on an item that is still free, so there is nothing to resume`);
-  if (run.user_id !== p.userId && !overrides(p)) for (const key of items) requireAuthor(await findItem(ctx, p, key));
+  for (const key of items) {
+    const f = await findItem(ctx, p, key);
+    const own = run.user_id === p.userId;
+    if (!own && !overrides(p)) requireAuthor(f);
+    // A run back at work is a start (VAN-2045), but for the person's own session on work they picked up themselves.
+    if (!own || (f.item.go && !f.item.go.walkIn)) await onlyStarters(ctx.db, p, f.item.workspaceId, `puts a builder back on ${key}`, 'Press Start on it to ask them');
+  }
   await ctx.db.query('update runs set resumed_at = now(), resumed_by = $3 where org_id = $1 and id = $2', [p.orgId, id, p.userId]);
   await keepResumed(ctx.db, p.orgId, id, p.userId, items);
   await tell(ctx, run.user_id);

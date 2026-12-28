@@ -44,6 +44,8 @@ export interface PathItem {
   readonly visible: boolean;
   /** A builder takes it, and the reader may hand it out. */
   readonly takes?: true;
+  /** Their press asks someone who may start builders there (VAN-2045). */
+  readonly asks?: true;
 }
 
 /** One line of work in the lineup: an initiative and its parts, or the work of a kind under none. */

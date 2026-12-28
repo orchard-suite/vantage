@@ -56,11 +56,14 @@ export async function startAnswered(ctx: AppContext, orgId: string, itemId: stri
   if (!row || !p) return;
   try {
     const r = await startOnItem(ctx, p, row.key, {});
+    // The right to start here ended after they answered (VAN-2045): the item holds their go, and waits for a yes.
+    if (!r.row) return;
+    const from = `sprout:${r.row.id}`;
     ctx.log.info('answer.started', { item: row.key, conversationId: r.row.id, resumed: r.resumed === true });
     // A conversation that rests is woken where it is, with no go of its own to say so.
     if (!r.started)
       await itemTransaction(ctx.db, async (tx) => {
-        await given(tx, orgId, itemId, row.by, `sprout:${r.row.id}`);
+        await given(tx, orgId, itemId, row.by, from);
         await markStarted(tx, orgId, itemId, `${row.key} goes on in its own conversation.`);
       });
   } catch (err) {

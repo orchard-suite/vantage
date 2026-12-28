@@ -6,6 +6,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
+import { startWords } from '../../../hub/src/web/start-words.ts';
 import { send } from '../lib/api.ts';
 import { Icon } from '../kit/icon.tsx';
 import { count, PRIORITIES, sizeWord, typeWord } from './orchestrate-model.ts';
@@ -49,6 +50,7 @@ export function Dock() {
   if (!p.work || !on.size) return null;
   const at = pickedOf(p, n, on);
   if (!at.rows.length) return null;
+  const sets = at.rows.filter((r) => !r.reads);
   const none = !at.go.length || busy !== undefined;
   const fresh = newPlanOf(p, v, n, on);
   return (
@@ -64,10 +66,10 @@ export function Dock() {
         {(close) => <PlanMenu keys={at.go} from={on} close={close} />}
       </Drop>
       <button type="button" className="btn" disabled={none} onClick={() => plans.start(at.go)}>
-        Start now
+        {at.start.asks ? startWords(at.start) : 'Start now'}
       </button>
-      <Drop label="Set" up wide right disabled={busy !== undefined}>
-        {(close) => <SetMenu rows={at.rows} close={close} />}
+      <Drop label="Set" up wide right disabled={busy !== undefined || !sets.length}>
+        {(close) => <SetMenu rows={sets} close={close} />}
       </Drop>
       <button type="button" className="btn g" aria-label="Let the picks go" onClick={() => picks.clear()}>
         <Icon name="close" size={14} />

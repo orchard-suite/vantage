@@ -18,6 +18,7 @@
  */
 import type { ItemState, Owner } from './state.ts';
 import { working } from './run-shape.ts';
+import { questionMoving } from './question-shape.ts';
 import type { Turn } from './turn.ts';
 import type { GoMove } from './go.ts';
 
@@ -83,7 +84,7 @@ export function workerOf(item: Pick<ItemState, 'claim' | 'live'>, claimedAt: str
 /** The one fold: who moves the item next, from its turn and what it holds. */
 export function moverOf(m: MoverInput): Mover {
   const { item, turn } = m;
-  const since = turn.person?.as === 'answerer' ? (item.questions[0]?.at ?? item.stateSince) : item.stateSince;
+  const since = turn.person?.as === 'answerer' ? (questionMoving(item)?.at ?? item.stateSince) : item.stateSince;
   // A started item's move is kept by the check that carries it; a question on it is still its person's first,
   // and a person's move a standing rule refused waits as the rule says (ask-rules.ts).
   if (m.go && item.go && turn.person?.as !== 'answerer' && !(m.go.move === 'person' && turn.ruled)) {

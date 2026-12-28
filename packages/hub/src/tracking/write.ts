@@ -323,7 +323,7 @@ async function putItem(ctx: AppContext, p: Principal, input: PutInput, key: stri
   const askerId = p.module ? (input.asker ?? null) : (brought ?? p.userId);
   const at = await defaultsFor(ctx.db, p.orgId, kind.workspace_id, input.scope ? await checkScope(ctx.db, p.orgId, input.scope) : null, askerId);
   const owner = input.owner && input.owner !== STEWARD ? await ownerOf(ctx.db, p, input.owner) : input.owner === null ? null : (rootOf(def) === 'plan' && !p.module ? { kind: 'user' as const, id: p.userId } : at.owner);
-  const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, owner }, input.delegate) : null;
+  const delegation = input.delegate !== undefined && input.delegate !== false ? await delegationOf(ctx.db, p, { key: `a new ${kind.address} item`, workspaceId: kind.workspace_id, owner }, input.delegate) : null;
   // A proposal's changes resolve against the plan now, or it is refused; it records the plan it was made against.
   const plan = isProposal(def) ? await planOfProposal(ctx, p, input.body ?? '') : undefined;
   const tagged = input.tags ? tagEvent([], checkTags(await spaceTags(ctx.db, kind.workspace_id), input.tags, [])) : undefined;
@@ -390,7 +390,7 @@ async function change(ctx: AppContext, p: Principal, f: Found, input: PutInput, 
     const tagged = tagList && tagEvent(s.tags, checkTags(tagList, input.tags, s.tags));
     if (tagged) events.push({ id: s.id, data: tagged });
     if (plan && set.bodyId) events.push({ id: s.id, data: await against(tx, plan) });
-    const who = ownership(s, owner, scope, input.delegate === undefined ? undefined : await delegationOf(tx, p, { key: s.key, owner: owner === undefined ? s.owner : owner }, input.delegate), onlyDelegates(input));
+    const who = ownership(s, owner, scope, input.delegate === undefined ? undefined : await delegationOf(tx, p, { key: s.key, workspaceId: s.workspaceId, owner: owner === undefined ? s.owner : owner }, input.delegate), onlyDelegates(input));
     events.push(...who.events);
     const oldParent = s.links.find((l) => l.rel === 'part-of')?.target;
     if (parent !== undefined && parent !== oldParent) {

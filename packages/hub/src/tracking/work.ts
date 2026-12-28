@@ -35,7 +35,7 @@ import { beganOf } from './began.ts';
 import { beatClaims } from './store.ts';
 import { meterRun, metered, sittingSince } from './meter.ts';
 import { bandOf, bandText } from './size-scale.ts';
-import { handoutGos } from './go-handout.ts';
+import { handedText, handoutGos } from './go-handout.ts';
 import { giveWalkIn, heldRefusal, walkInOf } from './walk-in.ts';
 
 const until = (minutes: number): string => new Date(Date.now() + minutes * 60_000).toISOString();
@@ -135,8 +135,8 @@ export async function claim(ctx: AppContext, p: Principal, ref: string, minutes:
   // The handout's items each get a go (VAN-3172 point 2), once the claim that carried it holds.
   if (!given) return answer;
   const gos = await handoutGos(ctx, p, given);
-  if (!gos.length) return answer;
-  return { ...answer, line: `${answer.line}; ${gos.join(', ')} ${gos.length === 1 ? 'is' : 'are'} started for you, and a reorder of them changes what you take next` };
+  const said = handedText(gos);
+  return said ? { ...answer, line: `${answer.line}; ${said}` } : answer;
 }
 
 /**

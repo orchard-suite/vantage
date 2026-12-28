@@ -221,9 +221,9 @@ function row(host: InitiativesHost, p: ScheduleProgram, s: ScheduleStream, run: 
     go.title = `${asks.key} asks a question before it can go on`;
     end.appendChild(go);
   } else if (host.start && p.steer && run.length) {
-    const go = h('button', 'sc-act primary in-start', 'Start');
+    const go = h('button', 'sc-act primary in-start', p.asks ? 'Ask to start' : 'Start');
     go.type = 'button';
-    go.title = 'Start the epic whole, from its first part';
+    go.title = p.asks ? `Its start waits for a yes from ${p.asks}` : 'Start the epic whole, from its first part';
     go.addEventListener('click', () => host.start!(p.id, s.key));
     end.appendChild(go);
   }

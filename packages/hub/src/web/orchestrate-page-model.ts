@@ -207,7 +207,7 @@ export interface OrchestratePage extends PageAt {
   readonly space: string;
   readonly lens: Lens;
   readonly lanes: readonly PageLane[];
-  /** The top of the tree above every place drawn. */
+  /** The top of the tree above every place drawn, for a reader who steers it: they set how many builders work at once. */
   readonly top?: { readonly id: string; readonly name: string };
   readonly folds: readonly PageFold[];
   /** The fold each place sits right under, by place id. */

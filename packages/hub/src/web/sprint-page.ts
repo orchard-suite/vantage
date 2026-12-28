@@ -169,6 +169,11 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
       continue;
     }
     const start = own ? undefined : starts.get(s.row.key)?.starting;
+    // A start that waits for the reader's own yes is theirs to answer.
+    if (start?.step === 'asked' && yours.has(r.key)) {
+      rows.push({ ...r, group: 'you', note: 'Its start waits for your yes', act: 'answer' });
+      continue;
+    }
     if (start) {
       rows.push({ ...r, ...startRow(start, waits.length > 0), starting: start });
       continue;
@@ -196,7 +201,8 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
       rows.push({ ...r, group, note });
     } else {
       const isPaused = paused.has(r.key);
-      const note = isPaused ? 'paused until you start it' : own ? (r.owner ? `${nameOf(r.owner)}'s` : 'nobody has it') : asked.length ? `asked in ${some(asked, 1)}` : undefined;
+      const right = r.no ? 'in a space you only read' : r.yes && r.starts !== 'working' ? `needs a yes from ${r.yes}` : undefined;
+      const note = isPaused ? 'paused until you start it' : right ? right : own ? (r.owner ? `${nameOf(r.owner)}'s` : 'nobody has it') : asked.length ? `asked in ${some(asked, 1)}` : undefined;
       rows.push({ ...r, group, ...(note ? { note } : {}), ...(state === 'running' && (!own || isPaused) ? { act: 'start' as const } : {}) });
     }
   }

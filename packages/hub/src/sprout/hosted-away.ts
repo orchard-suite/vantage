@@ -6,7 +6,7 @@
 import type { AppContext } from '../context.ts';
 import { HOST_AWAY_MS, SHARED_HOST } from './hosts.ts';
 import { append } from './store.ts';
-import { queueGoPass } from '../tracking/go-check.ts';
+import { queueGoPass } from '../tracking/go-queue.ts';
 import { servedBy } from '../proving/org.ts';
 
 /**

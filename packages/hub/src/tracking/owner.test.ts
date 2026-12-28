@@ -81,17 +81,20 @@ describe('owner, delegation, and scope', () => {
     expect((await card(t, ada.principal, 'ADA-1')).owner).toBeNull();
     expect((await refusal(put(t.ctx, ada.principal, { item: 'ADA-1', delegate: true }, 'd0'))).message).toContain('has no owner');
     expect((await put(t.ctx, ada.principal, { item: 'ADA-1', owner: 'bob@example.com' }, 'a1')).line).toBe('saved ADA-1 (owner)');
-    // Only the owner delegates.
-    expect((await refusal(put(t.ctx, ada.principal, { item: 'ADA-1', delegate: true }, 'd1'))).status).toBe(403);
+    // Whoever may start builders in the space hands it to their own agents (VAN-2045), and the owner to theirs.
+    await put(t.ctx, ada.principal, { item: 'ADA-1', delegate: true }, 'd1');
+    expect((await card(t, ada.principal, 'ADA-1')).delegated).toBe('to agents of ada@example.com, by ada@example.com');
     expect((await put(t.ctx, bob.principal, { item: 'ADA-1', delegate: true }, 'd2')).line).toBe('saved ADA-1 (delegated)');
     expect((await card(t, ada.principal, 'ADA-1')).delegated).toBe('to agents of bob@example.com, by bob@example.com');
     // A new owner ends the old owner's delegation.
     expect((await put(t.ctx, ada.principal, { item: 'ADA-1', owner: 'me' }, 'a2')).line).toBe('saved ADA-1 (owner, delegation taken back)');
+    // An author who neither owns it nor may start builders there delegates nothing.
+    expect((await refusal(put(t.ctx, bob.principal, { item: 'ADA-1', delegate: true }, 'd4'))).status).toBe(403);
     const laptop = await createAgent(t.ctx.db, { orgId: ada.principal.orgId, userId: ada.principal.userId, name: 'claude-code', client: 'claude-code', host: 'laptop-1' });
     expect((await put(t.ctx, ada.principal, { item: 'ADA-1', delegate: 'claude-code on laptop-1' }, 'd3')).line).toBe('saved ADA-1 (delegated)');
     expect((await card(t, ada.principal, 'ADA-1')).delegated).toBe('to claude-code on laptop-1 for ada@example.com, by ada@example.com');
     const history = await t.ctx.db.query<{ type: string }>("select e.type from item_events e join items i on i.id = e.item_id where i.key = 'ADA-1' order by e.position");
-    expect(history.map((h) => h.type)).toEqual(['created', 'assigned', 'delegated', 'assigned', 'delegated', 'delegated']);
+    expect(history.map((h) => h.type)).toEqual(['created', 'assigned', 'delegated', 'delegated', 'assigned', 'delegated', 'delegated']);
     const { folded, stored } = await rebuild(t.ctx.db, (await findItem(t.ctx, ada.principal, 'ADA-1')).item.id);
     expect(folded).toEqual(stored);
     expect(stored?.delegate).toEqual({ agentId: laptop.id, userId: ada.principal.userId, by: ada.principal.userId });

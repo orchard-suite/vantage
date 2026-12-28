@@ -30,6 +30,7 @@ import { ownerKey } from './owner.ts';
 import type { Owner } from './state.ts';
 import type { GoMove } from './go.ts';
 import { moverOf, type Mover } from './mover.ts';
+import { questionMoving } from './question-shape.ts';
 import { reviewOpen } from './review-shape.ts';
 import { bodyNeeded, ruled, type Guess } from './ask-rules.ts';
 
@@ -46,7 +47,8 @@ export interface TurnInput {
 
 /** Whom its open questions ask, by name (VAN-3137). */
 async function answerer(r: TurnReads, item: ItemState): Promise<string> {
-  const to = item.questions.flatMap((q) => q.to);
+  const open = item.questions.filter((q) => !q.gate);
+  const to = (open.length ? open : item.questions).flatMap((q) => q.to);
   const labels = await r.labels(to);
   const names = [...new Set(to.map((o) => labels.get(ownerKey(o)) ?? 'its person'))];
   return names.length ? names.join(' or ') : 'its person';
@@ -189,6 +191,7 @@ function goTurn(t: TurnInput): Whose_ | undefined {
   if (move === 'machine') return { whose: 'agents', text: `the machine of ${by}, which starts it` };
   if (move === 'run') return { whose: 'agents', text: 'the run the hub starts on it' };
   if (move === 'proof') return { whose: 'proof', text: 'the hub, as the proof it waits on arrives: no person or agent moves it on' };
+  if (go.held === 'right') return { whose: 'waits', text: 'whoever may start builders in its space, who is asked for a yes to start it' };
   return { whose: 'waits', text: 'the hub, which starts it once the limit that holds it lets go' };
 }
 
@@ -199,7 +202,8 @@ const heldTurn = (held: readonly string[]): Whose_ => ({ whose: 'waits', text: `
 async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined> {
   const { item } = t;
   // An open question waits on the person it asks, in any state, even while its worker still holds it (VAN-3137).
-  if (item.class !== 'done' && item.questions.length) return { whose: 'person', text: `${await answerer(r, item)}, ${item.questions[0]!.step ? 'to do its step' : 'to answer its question'}`, person: { as: 'answerer', who: item.questions[0]!.to[0] ?? item.owner } };
+  const q = questionMoving(item);
+  if (item.class !== 'done' && q) return { whose: 'person', text: `${await answerer(r, item)}, ${q.step ? 'to do its step' : q.gate ? 'to say yes to its start, or not now' : 'to answer its question'}`, person: { as: 'answerer', who: q.to[0] ?? item.owner } };
   // A finished plan waits on its owner to look at what shipped, and holds nothing while it waits (VAN-3211).
   if (item.class === 'done' && reviewOpen(item.review)) return { whose: 'person', text: `${t.owner ?? 'its owner'}, to review it`, person: { as: 'owner', who: item.owner }, guess: 'review' };
   if (item.class === 'done' || item.class === 'parked') return undefined;
