@@ -6,7 +6,7 @@
  * - `voice/@me`, `voice/@me/<group>`, `voice/@me/style/<style>`: the whole
  *   of it, one group's, or a style used only when it is asked for.
  * - `voice/<space>/docs`, `/blog`, `/news`: what a page for many readers is
- *   written in there. `voice/<space>` and `voice` are a team's own part and
+ *   written in there; `voice/<space>/style/<style>` is one of its styles. `voice/<space>` and `voice` are a team's own part and
  *   the organization's, whole.
  *
  * A write to `voice/@me`, `voice/<space>`, or `voice` changes nothing by
@@ -24,7 +24,7 @@ import { badRequest, forbidden, notFound } from '../http.ts';
 import type { ChangeResult } from '../text/change.ts';
 import { workspaceAt } from '../text/workspace-at.ts';
 import { can } from '../roles.ts';
-import { chooseGroup, dialWords, EVERYONE, KINDS, personText, sectionName, sectionText, teamText, type Group, type PageKind, type PersonVoice, type Reader, type Voice } from './model.ts';
+import { chooseGroup, dialWords, EVERYONE, KINDS, personText, sectionName, sectionText, stylesOf, teamText, type Group, type PageKind, type PersonVoice, type Reader, type Voice } from './model.ts';
 import { eachOnce } from './message.ts';
 import { withTitles } from './readers.ts';
 import { ownerAt, personVoice, teamVoice, liveVoice, type Owner } from './store.ts';
@@ -95,7 +95,8 @@ async function mine(ctx: AppContext, p: Principal, rest: string | undefined): Pr
 
 async function team(ctx: AppContext, p: Principal, rest: string): Promise<Thing> {
   const [slug, kind, more] = rest.split('/') as [string, string | undefined, string | undefined];
-  if (more !== undefined || (kind !== undefined && !(KINDS as readonly string[]).includes(kind))) throw notFound(`${VOICE}/${rest}; a team's voice is read for ${KINDS.join(', ')}`);
+  const style = kind === 'style' && more !== undefined;
+  if (!style && (more !== undefined || (kind !== undefined && !(KINDS as readonly string[]).includes(kind)))) throw notFound(`${VOICE}/${rest}; a team's voice is read for ${KINDS.join(', ')}, or for a style, at ${VOICE}/<space>/style/<style>`);
   const org = await teamVoice(ctx.db, p.orgId, { kind: 'org' });
   const ws = await workspaceAt(ctx, p, slug, 'viewer');
   if (ws.kind === 'personal') {
@@ -106,9 +107,14 @@ async function team(ctx: AppContext, p: Principal, rest: string): Promise<Thing>
   }
   const live = await teamVoice(ctx.db, p.orgId, { kind: 'space', ws });
   if (!kind) return thing(`${VOICE}/${slug}`, { voice: `${ws.name}'s, for what it publishes for many readers`, version: live.version, 'to write a page': KINDS.map((k) => `${VOICE}/${slug}/${k}`).join(', '), 'from the organization': `${VOICE}; it holds for every team`, 'to suggest a change': WRITES }, whole(live.voice));
+  if (style) {
+    const s = stylesOf(org.voice, live.voice).find((x) => x.id === more);
+    if (!s) throw notFound(`${VOICE}/${rest}`);
+    return thing(`${VOICE}/${rest}`, { style: s.name, ...(s.when ? { when: s.when } : {}) }, s.text);
+  }
   const own = live.version > 0;
   await keepUse(ctx.db, p, { kind: 'team', ...(own ? { space: ws.slug } : {}), name: own ? ws.name : 'The organization', page: kind as PageKind });
-  return thing(`${VOICE}/${slug}/${kind}`, { voice: own ? `${ws.name}'s` : `the organization's; ${ws.name} keeps none of its own` }, teamText(org.voice, own ? { name: ws.name, voice: live.voice } : undefined, kind as PageKind));
+  return thing(`${VOICE}/${slug}/${kind}`, { voice: own ? `${ws.name}'s` : `the organization's; ${ws.name} keeps none of its own` }, teamText(org.voice, own ? { name: ws.name, voice: live.voice } : undefined, kind as PageKind, `${VOICE}/${slug}`));
 }
 
 export async function voiceThing(ctx: AppContext, p: Principal, rest: string | undefined): Promise<Thing> {

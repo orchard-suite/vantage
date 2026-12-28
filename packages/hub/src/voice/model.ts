@@ -228,17 +228,20 @@ export function personText(name: string, v: PersonVoice, group: Group): string {
   ].join('\n\n');
 }
 
+/** The styles a page in a space may be asked for in: the team's own first, where both keep one by the same name. */
+export const stylesOf = (org: TeamVoice, team?: TeamVoice): readonly Style[] => [...(team?.styles ?? []), ...org.styles.filter((s) => !team?.styles.some((x) => x.id === s.id))];
+
 /** What a page in a team's space, or the organization's, is written by: the organization's part holds for every team, then the team's own, then what its kind adds. */
-export function teamText(org: TeamVoice, team: { readonly name: string; readonly voice: TeamVoice } | undefined, kind: PageKind | undefined): string {
+export function teamText(org: TeamVoice, team: { readonly name: string; readonly voice: TeamVoice } | undefined, kind: PageKind | undefined, at: string): string {
   const kinds = kind ? [kind] : KINDS;
   const own = (title: string, v: TeamVoice): string[] => [...part(`${title}: how it sounds`, v.sound), ...part(`${title}: never`, v.never), ...kinds.flatMap((k) => part(`${title}: ${KIND_WORDS[k].toLowerCase()}`, v.kinds[k]))];
-  const styles = [...org.styles, ...(team?.voice.styles ?? [])];
+  const styles = stylesOf(org, team?.voice);
   return [
     `# Write as ${team ? team.name : 'the organization'}, for many readers`,
     `This is published, so it sounds the same whoever writes it. Do not write it in one person's own voice.`,
     ...own('The organization', org),
     ...(team ? own(team.name, team.voice) : []),
-    ...(styles.length ? part('Styles to use only when one is asked for by name', styles.map((s) => `### ${s.name}\n${s.when ? `${s.when}\n` : ''}${s.text}`).join('\n\n')) : []),
+    ...(styles.length ? part('Styles to use only when one is asked for by name', bullets(styles.map((s) => `${s.name}${s.when ? `: ${s.when}` : ''}. Read ${at}/style/${s.id}`))) : []),
   ].join('\n\n');
 }
 

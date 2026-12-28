@@ -7116,7 +7116,8 @@ published for many readers is in the team's voice, whoever writes it.
 - `voice/<space>/docs`, `/blog`, `/news`: what a page is written in when
   that team publishes it. Where the space says nothing, the
   organization's stands in; `voice/<space>` and `voice` are each one's
-  own words.
+  own words. `voice/<space>/style/<style>` is a form used only when it is
+  asked for by name, such as a release note.
 
 A draft held for the person's Send names the voice it is in, and the
 person can change it there, which is remembered for that reader. A message
