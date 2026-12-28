@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.10.0](https://github.com/orchard-suite/vantage/compare/v11.9.5...v11.10.0) (2026-12-28)
+
+### Features
+
+* **vantage:** list sprout chats by day, tidy nightly ([36364e4](https://github.com/orchard-suite/vantage/commit/36364e43dabf44ddf0cd1a9948cd860a1b388304))
+
 ## [11.9.5](https://github.com/orchard-suite/vantage/compare/v11.9.4...v11.9.5) (2026-12-28)
 
 ### Bug Fixes
