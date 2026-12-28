@@ -28,6 +28,9 @@ import { append, HUB } from './store.ts';
 import { commit, repeat, type WriteAnswer } from './write.ts';
 import { askingSide } from './still-asked.ts';
 import { gateAnswered, mayTryAgain } from './start-asks.ts';
+import type { CommentPicture } from '../page-comments/contract.ts';
+import { answerStarts } from './answer-starts.ts';
+import { landPictures, withPictures } from './answer-pictures.ts';
 import type { StepLook } from './step-checks.ts';
 import { recordMiss, writerOf } from './card-misses.ts';
 import { keysIn } from '@vantage/model';
@@ -217,6 +220,8 @@ export interface AskCard extends QuestionCard {
   readonly outcome?: { readonly before: string; readonly after: string; readonly href?: string } | undefined;
   /** An approval (VAN-0014 point 11): a choice is the answer, and words alone decide nothing. */
   readonly kind?: 'approval';
+  /** Its answer takes pictures: the card shows where to paste them. */
+  readonly pictures?: true;
   readonly choices: readonly CardChoice[];
 }
 
@@ -459,24 +464,24 @@ export function mayAnswer(f: { readonly item: Pick<ItemState, 'owner'>; readonly
 }
 /**
  * A person answers a question open on the item: with a choice it offers
- * (several, when it lets them), with words, or both. It clears the
- * question and moves nothing; the item's holder hears what was picked and
+ * (several, when it lets them), with words, with pictures, or with any of them
+ * together. It clears the question and moves nothing; the item's holder hears what was picked and
  * said, and a run that waits on it goes on.
  */
-export async function answerQuestion(ctx: AppContext, p: Principal, ref: string, input: { readonly option?: string | undefined; readonly options?: readonly string[] | undefined; readonly text?: string | undefined; readonly question?: string | undefined; readonly values?: Readonly<Record<string, string>> | undefined }, key: string | undefined): Promise<WriteAnswer> {
+export async function answerQuestion(ctx: AppContext, p: Principal, ref: string, input: { readonly option?: string | undefined; readonly options?: readonly string[] | undefined; readonly text?: string | undefined; readonly question?: string | undefined; readonly values?: Readonly<Record<string, string>> | undefined; readonly pictures?: readonly CommentPicture[] | undefined }, key: string | undefined): Promise<WriteAnswer> {
   if (isAgent(p) || p.module) throw forbidden('a person answers a question; an agent asks one');
   const again = await repeat(ctx, p, key);
   if (again) return again;
   const words = input.text?.trim() || undefined;
   const sentValues = input.values && Object.keys(input.values).length ? input.values : undefined;
   const picked = [...new Set(input.options ?? (input.option !== undefined ? [input.option] : []))];
-  if (!picked.length && !words && !sentValues) throw badRequest('an answer picks a choice offered (option; options when it lets you pick several), or says words (text), or both');
+  if (!picked.length && !words && !sentValues && !input.pictures?.length) throw badRequest('an answer picks a choice offered (option; options when it lets you pick several), says words (text), or shows pictures (pictures), alone or together');
   if (words && words.length > NOTE_MAX) throw badRequest(tooLong('answer', words.length, `an answer is at most ${NOTE_MAX} characters; attach a longer text as a file`));
   const f = await findItem(ctx, p, ref);
   requireNotManaged(f);
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
-  return commit({ ctx, p, key }, f.item.id, async (tx, before) => {
+  return withPictures(ctx, p, f.item.id, input.pictures, (kept) => commit({ ctx, p, key }, f.item.id, async (tx, before) => {
     const s = before!;
     const q = input.question ? s.questions.find((x) => x.id === input.question) : questionFor(s, p);
     if (!q) throw new HttpError(409, input.question ? `${s.key} has no open question ${input.question}` : `${s.key} has no open question; write a note instead`);
@@ -501,13 +506,13 @@ export async function answerQuestion(ctx: AppContext, p: Principal, ref: string,
     const chosen = chose.length ? (q.multi ? { picks: chose } : { answer: chose[0]! }) : {};
     // A press says the act is done, never that it worked (VAN-3188): the side that asked hears what to run now. A secret is seen as it is stored.
     const verify = q.step && chose[0] === STEP_DONE && q.needs !== 'secret' ? { verify: q.verify ?? VERIFY_ANYWAY } : {};
-    const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...verify, ...(values && Object.keys(values).length ? { values } : {}) };
+    const data: EventData = { type: 'answered', asked: q.id, ...chosen, ...(words ? { text: words } : {}), ...(kept.length ? { files: kept.map((k) => ({ id: k.fileId, name: k.name })) } : {}), ...verify, ...(values && Object.keys(values).length ? { values } : {}), ...(!gate && (await answerStarts(tx, f, s, q, p)) ? { go: p.userId } : {}) };
     // The hub's own question of who owns the item acts on its answer: the person picked owns it (VAN-0014 point 4).
-    if (gate) return { events: [{ id: s.id, data }, ...gate.events], line: `${s.key} answered: ${chose[0] ?? 'in words'}; ${gate.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
+    if (gate) return { events: [...(await landPictures(tx, s.id, kept)).map((d) => ({ id: s.id, data: d })), { id: s.id, data }, ...gate.events], line: `${s.key} answered: ${chose[0] ?? 'in words'}; ${gate.line}`, key: s.key, named: (x) => namedBy(def, x, members) };
     const owner = !s.owner && q.by === null && chose.length === 1 ? q.choices?.find((c) => c.label === chose[0])?.owner : undefined;
-    const events: EventData[] = owner ? [data, { type: 'assigned', owner }] : [data];
-    return { events: events.map((d) => ({ id: s.id, data: d })), line: `${s.key} answered${chose.length ? `: ${chose.join(', ')}` : ''}${owner ? ', who owns it now' : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
-  });
+    const events: EventData[] = [...(await landPictures(tx, s.id, kept)), data, ...(owner ? [{ type: 'assigned' as const, owner }] : [])];
+    return { events: events.map((d) => ({ id: s.id, data: d })), line: `${s.key} answered${chose.length ? `: ${chose.join(', ')}` : ''}${owner ? ', who owns it now' : ''}${kept.length ? ` with ${kept.length === 1 ? 'a picture' : `${kept.length} pictures`}` : ''}; it stays in ${s.state}`, key: s.key, named: (x) => namedBy(def, x, members) };
+  }));
 }
 
 /**

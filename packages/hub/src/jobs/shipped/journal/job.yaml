@@ -1,5 +1,6 @@
 name: journal
 version: 2
+does: Writes your journal
 runs: personal
 trigger: { on: turns }
 budget: { run: 1, window: 40, per: 7d }

@@ -196,7 +196,7 @@ export function foldTimeline(events: readonly RawEvent[], names: ReadonlyMap<str
         push(d.choices ? `asked, offering ${d.choices.map((c) => c.label).join(', ')}` : d.options ? `asked, offering ${d.options.join(', ')}` : 'asked', [], { text: d.text });
         break;
       case 'answered':
-        push(d.answer === STEP_FOUND ? 'found a step done' : d.answer !== undefined ? `answered ${d.answer}` : d.picks ? `answered ${d.picks.join(', ')}` : 'answered', [], d.text ? { text: d.text } : {});
+        push(d.answer === STEP_FOUND ? 'found a step done' : d.answer !== undefined ? `answered ${d.answer}` : d.picks ? `answered ${d.picks.join(', ')}` : d.files && !d.text ? `answered with ${d.files.length === 1 ? 'a picture' : `${d.files.length} pictures`}` : 'answered', [], d.text ? { text: d.text } : {});
         break;
       case 'withdrawn':
         push('withdrew its question', [], { text: d.note });

@@ -56,7 +56,7 @@ function runFields(d: EventData): Record<string, unknown> {
     case 'asked':
       return { question: d.id, ...(d.header ? { header: d.header } : {}), ...(d.choices ? { choices: d.choices } : {}), ...(d.multi ? { multi: true } : {}), ...(d.options ? { options: d.options } : {}), ...(d.run ? { run: d.run } : {}) };
     case 'answered':
-      return { question: d.asked, ...(d.answer !== undefined ? { answer: d.answer } : {}), ...(d.picks ? { picks: d.picks } : {}), ...(d.text ? { text: d.text } : {}) };
+      return { question: d.asked, ...(d.answer !== undefined ? { answer: d.answer } : {}), ...(d.picks ? { picks: d.picks } : {}), ...(d.text ? { text: d.text } : {}), ...(d.files ? { files: d.files } : {}) };
     case 'withdrawn':
     case 'reworded':
     case 'explain-asked':

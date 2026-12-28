@@ -6,13 +6,11 @@
  * What is not today's waits in a side panel, Earlier runs: the reader's
  * delivered jobs and the runs that stopped on an earlier day. A run's
  * link opens the run beside the day, its log and what it changed, with
- * Stop while it holds an item, its item, and its full page. Every agent
- * as a member is a list in Settings, which the reader narrows by owner and
- * status.
+ * Stop while it holds an item, its item, and its full page.
  */
 import { EmptyState } from '../kit/empty-state.tsx';
 import { useFrame } from '../lib/frame.ts';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import type { AgentStatus } from '../../../hub/src/web/agents-page.ts';
 import type { StoppedRow, DeliveredRow } from '../../../hub/src/web/floor-page.ts';
 import type { FloorView } from '../../../hub/src/web/floor-page.ts';
@@ -27,14 +25,6 @@ import type { DayRow } from '../../../hub/src/web/floor-day.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
 import { Pager } from './floor-pager.tsx';
-
-/** A row of filters under its label. */
-export const FilterRow = ({ label, children }: { readonly label: string; readonly children: ReactNode }) => (
-  <div className="fl-fl">
-    <span>{label}</span>
-    {children}
-  </div>
-);
 
 function Earlier({ r }: { readonly r: StoppedRow }) {
   return (
@@ -195,83 +185,3 @@ export function BuildersToday({ m }: { readonly m: FloorView }) {
 
 /** How an agent stands, as a dot. */
 export const StatusDot = ({ s }: { readonly s: AgentStatus }) => <span className={`ag-dot ${s}`} aria-hidden="true" />;
-
-export function AgentsView({ view: m }: { readonly view: ViewOf<'agents'> }) {
-  if (m.none)
-    return (
-      <div className="fl-page">
-        <PageHeader tile={{ form: 'floor' }} title="Agents" />
-        <EmptyState spot="agents-page" size="l" />
-      </div>
-    );
-  return (
-    <div className="fl-page">
-      <PageHeader tile={{ form: 'floor' }} title="Agents" sub={[m.sentence]} />
-      <div className="fl-filters">
-        <Picker label="Owner" options={m.owners} />
-        <FilterRow label="Status">
-          <Segmented label="Status" options={m.statuses} />
-        </FilterRow>
-      </div>
-      {m.empty ? (
-        <p className="fl-empty">{m.empty}</p>
-      ) : (
-        <div className="ag-tablebox">
-          <table className="ag-table">
-            <thead>
-              <tr>
-                <th>Agent</th>
-                <th>Acts for</th>
-                <th>Runs on</th>
-                <th>Status</th>
-                <th>Holds</th>
-                <th>This month</th>
-              </tr>
-            </thead>
-            <tbody>
-              {m.rows.map((a) => (
-                <tr key={a.id}>
-                  <td>
-                    <a className="ag-who" href={`/agents/${encodeURIComponent(a.id)}`}>
-                      <AgentFace label={a.name} live={a.status === 'working'} size="lg" />
-                      <span>
-                        <b>{a.name}</b>
-                        <small>{a.client}</small>
-                      </span>
-                    </a>
-                  </td>
-                  <td data-label="Acts for">
-                    <PersonLine who={a.person} />
-                  </td>
-                  <td data-label="Runs on">{a.host}</td>
-                  <td data-label="Status">
-                    <span className="ag-st">
-                      <StatusDot s={a.status} />
-                      {a.statusText}
-                    </span>
-                  </td>
-                  <td data-label="Holds">
-                    {a.holds.length ? (
-                      a.holds.map((k, i) => (
-                        <span key={k}>
-                          {i ? ' ' : null}
-                          <KeyChip k={k} />
-                        </span>
-                      ))
-                    ) : (
-                      <span className="nobody">Nothing</span>
-                    )}
-                  </td>
-                  <td data-label="This month" className="ag-num">
-                    {a.month ?? <span className="nobody">Nothing</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <p className="fl-note">Agents work like teammates. They ask before doing anything you have not allowed.</p>
-    </div>
-  );
-}

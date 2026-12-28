@@ -60,7 +60,8 @@ export function registerTextTools(server: McpServer, ctx: AppContext, p: Princip
     guarded<{ addresses: string[]; held?: Record<string, string> | undefined }>(READ.name, async ({ addresses, held }) =>
       taughtAt(addresses[0], async () => {
         const r = await read(ctx, p, addresses, held);
-        return text(r.text, r.isError);
+        const said = text(r.text, r.isError);
+        return r.images.length ? { ...said, content: [...said.content, ...r.images.map((x) => ({ type: 'image' as const, ...x }))] } : said;
       }),
     ),
   );

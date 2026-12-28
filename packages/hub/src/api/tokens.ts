@@ -9,7 +9,7 @@ import { createToken, listTokens, publicToken, revokeToken } from '../auth/token
 import { mayCreateTeamWorkspace, memberWorkspaces, readsEstate, requireWorkspace } from '../authz.ts';
 import { audit } from '../audit.ts';
 import { listGrants, revokeGrant } from '../auth/oauth.ts';
-import { agentLabel, createAgent, listAgents, renameAgent, revokeAgent } from '../auth/agents.ts';
+import { agentLabel, createAgent, keepAgent, listAgents, renameAgent, revokeAgent } from '../auth/agents.ts';
 import { forbidden, notFound } from '../http.ts';
 import { can, requireRoom } from '../roles.ts';
 import { endsPlan, setTokenEnd, setTokenEnds, tokenEnds } from '../auth/token-ends.ts';
@@ -166,10 +166,16 @@ export function tokenRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json({ agents: (await listAgents(ctx.db, p.userId)).map((a) => ({ id: a.id, name: a.name, label: agentLabel(a), client: a.client, host: a.host, createdAt: a.created_at, lastUsedAt: a.last_used_at })) });
   });
 
-  reg.add({ method: 'patch', path: '/agents/:agent', summary: 'Rename an agent, so people read a name and not an app id; its person or an admin', tag: 'tokens', params: ['agent'], body: { name: 'the name people read' }, responses: { '200': '{ id, name, label }' } });
+  reg.add({ method: 'patch', path: '/agents/:agent', summary: 'Rename an agent, so people read a name and not an app id (its person or an admin), or keep one the Agents page offers to remove (its person)', tag: 'tokens', params: ['agent'], body: { name: 'the name people read', keep: 'true, in place of a name: the page offers to remove it no more' }, responses: { '200': '{ id, name, label }, or { id, kept } for keep' } });
   app.patch('/agents/:agent', async (c) => {
     const p = principal(c);
-    const input = await body(c, z.object({ name: z.string().trim().min(1).max(120) }));
+    const input = await body(c, z.union([z.object({ keep: z.literal(true) }).strict(), z.object({ name: z.string().trim().min(1).max(120) })]));
+    if ('keep' in input) {
+      const id = c.req.param('agent');
+      if (!(await keepAgent(ctx.db, p.orgId, id, p.userId))) throw notFound('agent');
+      await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'agent.keep', surface: p.surface, target: `agent:${id}` });
+      return c.json({ id, kept: true });
+    }
     const a = await renameAgent(ctx.db, p.orgId, c.req.param('agent'), input.name, overrides(p) ? null : p.userId);
     if (!a) throw notFound('agent');
     await audit(ctx.db, ctx.log, { orgId: p.orgId, who: who(p), what: 'agent.rename', surface: p.surface, target: `agent:${a.id}`, details: { name: a.name } });

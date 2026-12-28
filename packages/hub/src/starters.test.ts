@@ -6,16 +6,17 @@ import { createAgent } from './auth/agents.ts';
 import { readDesk } from './desk/read.ts';
 import { access } from './governance/access.ts';
 import { mayStart, startReach, startsIn } from './starters.ts';
+import { setOrgSetting } from './org-settings.ts';
 import { spaces } from './shared/facts.ts';
 import { findItem } from './tracking/access.ts';
 import { goNet, goPass } from './tracking/go-check.ts';
 import { listsFor } from './tracking/projects.ts';
 import { link } from './tracking/link-write.ts';
-import { answerQuestion } from './tracking/questions.ts';
+import { answerQuestion, ask } from './tracking/questions.ts';
 import { startOf } from './tracking/start-asks.ts';
 import { startAnswer, startItem } from './tracking/start.ts';
 import { claim } from './tracking/work.ts';
-import { move, put } from './tracking/write.ts';
+import { move, put, release } from './tracking/write.ts';
 import { goLeadOf } from './web/item-go.ts';
 import { planPageOf } from './web/plan-page.ts';
 import { startWords } from './web/start-words.ts';
@@ -207,5 +208,22 @@ describe('who may start builders in a space', () => {
     expect((await w.item(w.one)).claim?.userId).toBe(w.bo.principal.userId);
     expect((await w.item(w.two)).go?.held).toBe('right');
     expect((await startReach(w.t.ctx.db, w.cy.principal.userId, [(await w.item(w.two)).id])).size).toBe(0);
+  });
+
+  test('an answer to the agent that asked starts a builder only for whoever may start one there', async () => {
+    const w = await seeded();
+    const { ctx } = w.t;
+    await setOrgSetting(ctx.db, w.ada.principal.orgId, 'sprout', { hosts: { own_machines: false, shared: true } });
+    for (const [who, starts] of [[w.bo, false], [w.di, true]] as const) {
+      const p = who.principal;
+      const agent = await createAgent(ctx.db, { orgId: p.orgId, userId: p.userId, name: 'vantage', client: 'vantage', host: 'laptop-1' });
+      const session: Principal = { ...p, agent: { id: agent.id, label: 'vantage on laptop-1' }, surface: 'mcp', run: `run-${p.userId}` };
+      const key = (await put(ctx, p, { kind: 'SW', title: `Cache the orders of ${starts}`, owner: 'me' }, `own-${starts}`)).key;
+      await claim(ctx, session, key, undefined, `claim-${starts}`);
+      await ask(ctx, session, key, 'Should the cache live a week?', `ask-${starts}`, { header: 'A question', why: 'The work waits on it.', words: true, asks: 'yours' });
+      await release(ctx, session, key, undefined, `rest-${starts}`);
+      await answerQuestion(ctx, p, key, { text: 'A week.' }, `answer-${starts}`);
+      expect([starts, (await w.item(key)).answer?.go]).toEqual([starts, starts ? p.userId : undefined]);
+    }
   });
 });

@@ -1,5 +1,6 @@
 name: planner
 version: 1
+does: Finds what must be built first
 runs: workspace
 trigger: { on: plan }
 budget: { run: 2, window: 20, per: 7d }

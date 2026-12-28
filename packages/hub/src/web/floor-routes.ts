@@ -36,7 +36,9 @@ import { DELIVERED_SHOWN, floorView, ownerChoices, type FloorAt, type FloorChoic
 
 /** How far back Delivered reads the reader's jobs. */
 const JOB_DAYS = 7;
-import { agentsView, agentView, type AgentStatus } from './agents-page.ts';
+import { agentFacts } from '../floor/agent-list.ts';
+import { agentsView, endText, EVERYONE } from './agents-list.ts';
+import { agentView } from './agents-page.ts';
 import { agentName, buildersHref } from '../floor/words.ts';
 import { sendSettings } from './settings-send.ts';
 import { NOW } from './orchestrate-page-model.ts';
@@ -155,8 +157,10 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     const owner = c.req.query('owner') ?? '';
     const asked = c.req.query('status') ?? '';
     const status = (['working', 'stopped', 'idle'] as const).find((s) => s === asked) ?? '';
-    const owners = ownerChoices(cards, [], p.userId).map((o) => ({ label: o.label, value: o.value === 'me' ? p.userId : o.value }));
-    return sendSettings(ctx, c, p, { title: 'Agents', on: { account: 'agents' }, wide: true, view: { kind: 'agents', ...agentsView({ cards, owner, status: status as '' | AgentStatus, owners }) } });
+    // The reader's own come first and by default; Everyone adds those they see through shared work.
+    const owners = ownerChoices(cards, [], p.userId).map((o) => ({ label: o.label, value: o.value === 'me' ? '' : o.value }));
+    const facts = await agentFacts(ctx, p, cards);
+    return sendSettings(ctx, c, p, { title: 'Agents', on: { account: 'agents' }, wide: true, view: { kind: 'agents', ...agentsView({ cards, facts, reader: p.userId, admin: overrides(p), owner: owner === p.userId ? '' : owner, status, owners: [owners[0]!, { label: 'Everyone', value: EVERYONE }, ...owners.slice(1)] }) } });
   });
   app.get('/agents', (c) => c.redirect(`/settings/agents${new URL(c.req.url).search}`, 301));
 
@@ -164,7 +168,7 @@ export function floorRoutes(ctx: AppContext): Hono<HubEnv> {
     const p = who(c);
     const w = await agentWhole(ctx, p, c.req.param('id'));
     const own = w.card.person.id === p.userId || overrides(p);
-    return sendPage(ctx, c, { title: agentName(w.card), place: account, crumbs: [AGENTS_CRUMB, { label: agentName(w.card) }], view: { kind: 'agent', ...agentView(w, p.userId, own) } });
+    return sendPage(ctx, c, { title: agentName(w.card), place: account, crumbs: [AGENTS_CRUMB, { label: agentName(w.card) }], view: { kind: 'agent', ...agentView(w, p.userId, own, own ? endText((await agentFacts(ctx, p, [w.card])).get(w.card.id) ?? { kind: 'app', title: agentName(w.card), signIn: false }, w.card) : undefined) } });
   });
 
   app.get('/agents/:id/delegations/:n', async (c) => {

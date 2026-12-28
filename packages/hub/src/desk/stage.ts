@@ -307,7 +307,7 @@ async function itemStage(ctx: AppContext, p: Principal, row: DeskRow, why: reado
     const q = await questionOf(ctx, p, f);
     const acts: Act[] = f.item.claim ? [{ label: 'Stop the agent', icon: 'close', method: 'POST', api: itemApi(row.key, 'release'), body: {} }] : [];
     const said = q.card.id ? await outcomeOf(ctx, f, { type: 'answered' }, 'answer') : undefined;
-    const card: AskCard = { ...q.card, id: q.card.id || null, api: itemApi(row.key, 'answer'), ...(said ? { outcome: said } : {}) };
+    const card: AskCard = { ...q.card, id: q.card.id || null, api: itemApi(row.key, 'answer'), ...(q.card.id && !q.card.start ? { pictures: true as const } : {}), ...(said ? { outcome: said } : {}) };
     return { form: 'question', row, card, by: q.by, at: q.at, item, note: await x.note(f), acts: await withOutcomes(ctx, f, acts), ...(await x.ends(f, q.by)) };
   }
   if (row.form === 'proposal') {

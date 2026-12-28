@@ -1,5 +1,6 @@
 name: intake
 version: 1
+does: Files requests that come from another hub
 runs: workspace
 trigger: { on: intake }
 budget: { run: 2, window: 20, per: 7d }

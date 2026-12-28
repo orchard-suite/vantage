@@ -1,5 +1,6 @@
 name: close-shipped
 version: 1
+does: Closes finished work nobody closed
 runs: workspace
 trigger: { on: released }
 budget: { run: 2, window: 20, per: 7d }

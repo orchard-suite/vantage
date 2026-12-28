@@ -1,5 +1,6 @@
 name: triage
 version: 1
+does: Sorts new requests
 runs: workspace
 trigger: { on: triage, itself: true }
 budget: { run: 1, window: 40, per: 7d }

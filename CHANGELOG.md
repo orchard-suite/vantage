@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.24.0](https://github.com/orchard-suite/vantage/compare/v11.23.0...v11.24.0) (2026-12-28)
+
+### Features
+
+* **vantage:** answer a card with a picture ([7319c8d](https://github.com/orchard-suite/vantage/commit/7319c8dd7eb85a4b7ef6997ac0a494bbe484d693))
+
+### Bug Fixes
+
+* **vantage:** ask cheaply if an answer waits ([aa1abb3](https://github.com/orchard-suite/vantage/commit/aa1abb316ca530bcec63719c0fa452e3ed334854))
+* **vantage:** ask for waiting answers just once ([88be57c](https://github.com/orchard-suite/vantage/commit/88be57cb79007316a44abff9ca845724cfaa266f))
+
+## [11.23.0](https://github.com/orchard-suite/vantage/compare/v11.22.0...v11.23.0) (2026-12-28)
+
+### Features
+
+* **vantage:** sort agents by what each one is ([cdb6c8f](https://github.com/orchard-suite/vantage/commit/cdb6c8fec4d53db74c404cd61beb3454bffade42))
+
+## [11.22.0](https://github.com/orchard-suite/vantage/compare/v11.21.0...v11.22.0) (2026-12-28)
+
+### Features
+
+* **vantage:** the chief's news, one line each ([469210e](https://github.com/orchard-suite/vantage/commit/469210ec41a63c7fdea9a1ef2732e81e4deeaa38))
+
 ## [11.21.0](https://github.com/orchard-suite/vantage/compare/v11.20.0...v11.21.0) (2026-12-28)
 
 ### Features
