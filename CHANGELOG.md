@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.2.0](https://github.com/orchard-suite/vantage/compare/v11.1.13...v11.2.0) (2026-12-28)
+
+### Features
+
+* **vantage:** cards say what accept does to work ([c285504](https://github.com/orchard-suite/vantage/commit/c28550481b9e8d3456317ec9198325aacccdf2dd))
+
 ## [11.1.13](https://github.com/orchard-suite/vantage/compare/v11.1.12...v11.1.13) (2026-12-28)
 
 ### Bug Fixes
