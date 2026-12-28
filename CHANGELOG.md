@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.35.1](https://github.com/orchard-suite/vantage/compare/v11.35.0...v11.35.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** let agents read a team's named style ([87ed4e7](https://github.com/orchard-suite/vantage/commit/87ed4e77ffd31f9261027253dce8b3c4799e4d0f))
+
 ## [11.35.0](https://github.com/orchard-suite/vantage/compare/v11.34.1...v11.35.0) (2026-12-28)
 
 ### Features
