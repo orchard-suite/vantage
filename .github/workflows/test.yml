@@ -57,8 +57,8 @@ jobs:
       - name: start the browser once
         run: chromium --headless=new --no-sandbox --disable-gpu --user-data-dir="$RUNNER_TEMP/warm" --screenshot="$RUNNER_TEMP/warm.png" about:blank > /dev/null 2>&1
       # The check on this part: the file-size gate, the typecheck, and one
-      # sixth of the tests (the hub's on PGlite, and its real-Postgres
-      # proofs on the service, in the part they fall to).
+      # sixth of the tests (the hub's on a Postgres the run starts, and
+      # its proofs on the service, in the part they fall to).
       - run: make check PART=${{ matrix.part }}/6
 
   # Every part passed on main: the release cut from this commit is proven,

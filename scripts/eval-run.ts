@@ -2,7 +2,7 @@
  * An eval run (VAN-5047, VAN-5061). The evals judge the plugin agents load,
  * once a day on main, and never as part of a landing.
  *
- *   bun scripts/eval-run.ts --main              start a run of main when one is due, and return at once; the schedule runs this each hour
+ *   bun scripts/eval-run.ts --main              move the branch to a release that needs no run, start a run of main when one is due, and return at once; the schedule runs this each hour
  *   bun scripts/eval-run.ts --after <commit> <git dir>   that run, in a tree of the commit it judges
  *   bun scripts/eval-run.ts [--all] [case ...]  by hand: judge what this tree changed; it moves nothing
  *
@@ -27,10 +27,12 @@
  * nothing agents load, since the plugin carries none of it: it proposes
  * one work item of its own, kept while it stays low, and `passed` moves.
  *
- * Agents load the branch `evaluated`. After a run it moves, forward only,
- * to the newest release whose plugin inputs are the ones that passed. The
- * release that carries a landing is cut after the landing, so a run that
- * passed waits a while for it.
+ * Agents load the branch `evaluated`. It moves, forward only, to the newest
+ * release whose plugin inputs are the ones that passed and whose every test
+ * passed (the branch `proven`). It moves after a run, and each hour the
+ * schedule asks, whether or not a run is due: a release that changed no
+ * plugin input waits for no run, and one cut after a run ended is taken by
+ * the next hour.
  *
  * What a machine knows lives outside every tree, in
  * ~/.cache/vantage/eval-run: state.json (the commit that passed, and what
@@ -48,9 +50,8 @@ import { BRANCH, fileItem, heldItem, hubItem } from './eval-item.ts';
 /** What a run of main passes its tree, so a run an older checkout's landing starts is told apart and judges nothing (VAN-5061). */
 export const OF_MAIN = 'of-main';
 export { BRANCH };
-/** How long a run that passed waits for the release that carries it, and how often it looks. */
-const RELEASE_WAIT_MS = 15 * 60_000;
-const RELEASE_POLL_MS = 30_000;
+/** The branch that names the newest release whose every test passed (.github/workflows/proven.yml). */
+export const PROVEN = 'proven';
 
 /** A git store, and the remote the plugin's branches live on. */
 export interface Repo {
@@ -242,15 +243,26 @@ function remoteBranch(repo: Repo, branch: string): string | undefined {
  * Moves the branch agents load to the newest release whose plugin inputs
  * are the ones that passed, forward only, and answers the release it moved
  * to. A release that changed no eval input of the plugin's since the pass
- * moves it with no run: the hub's own code is no part of what agents load.
+ * moves it with no run: the hub's own code is no part of what agents load,
+ * and the tests prove a hook's script. So no release is taken before every
+ * test passed on it.
  */
 export function promote(repo: Repo, passed: string): string | undefined {
   const at = remoteBranch(repo, BRANCH);
-  const newer = lines(git(repo, 'tag', '--list', 'v*', '--sort=-version:refname', '--merged', `refs/remotes/${repo.remote}/main`, ...(at ? ['--no-merged', at] : []))).slice(0, 30);
+  const proven = remoteBranch(repo, PROVEN);
+  if (!proven) return undefined;
+  const newer = lines(git(repo, 'tag', '--list', 'v*', '--sort=-version:refname', '--merged', proven, ...(at ? ['--no-merged', at] : []))).slice(0, 30);
   const tag = newer.find((t) => !pluginInputs(repo, t, passed).length);
   if (!tag) return undefined;
   git(repo, 'push', '--quiet', repo.remote, `${tag}^{commit}:refs/heads/${BRANCH}`);
   return tag;
+}
+
+/** Moves the branch to what passed on this machine, and says so where it moved. */
+function moved(repo: Repo): void {
+  const passed = readState(HOME).passed;
+  const tag = passed ? promote(repo, passed) : undefined;
+  if (tag) console.log(`evals: the branch ${BRANCH} moved to ${tag}`);
 }
 
 /** Brings the remote's main and its release tags into the store. */
@@ -383,21 +395,8 @@ async function after(commit: string, gitDir: string): Promise<number> {
     rmSync(tree, { recursive: true, force: true });
   }
   console.log(record ? `eval run: ${say(record)}` : `eval run: nothing to do for ${short(commit)}`);
-  const moved = (): void => {
-    const passed = readState(HOME).passed;
-    const tag = passed ? promote(repo, passed) : undefined;
-    if (tag) console.log(`eval run: the branch ${BRANCH} moved to ${tag}`);
-  };
-  moved();
-  // The release that carries a commit is cut after it lands: a commit that just passed waits for its tag.
-  const released = (): boolean => git(repo, 'tag', '--list', 'v*', '--contains', commit) !== '';
-  if (record && (record.outcome === 'passed' || record.outcome === 'nothing')) {
-    for (const until = Date.now() + RELEASE_WAIT_MS; !released() && Date.now() < until; ) {
-      await Bun.sleep(RELEASE_POLL_MS);
-      fetch(repo);
-      if (released()) moved();
-    }
-  }
+  fetch(repo);
+  moved(repo);
   return record?.outcome === 'fault' ? FAULT_EXIT : record?.outcome === 'held' ? 1 : 0;
 }
 
@@ -450,14 +449,16 @@ export function due(repo: Repo, home: string, head: string, now: Date): string |
   return !last || last < dayStart(now) ? 'main is judged once a day' : undefined;
 }
 
-/** Starts a run of main when one is due, and returns at once: what the schedule runs each hour. */
+/** Moves the branch to a release that needs no run, starts a run of main when one is due, and returns at once: what the schedule runs each hour. */
 function ofMain(root: string): number {
   const repo: Repo = { dir: git({ dir: root, remote: 'origin' }, 'rev-parse', '--path-format=absolute', '--git-common-dir'), remote: 'origin' };
+  fetch(repo);
+  // A release that needs no run waits for none, not even one under way.
+  moved(repo);
   if (readdirSync(runTrees(HOME)).length) {
     console.log('evals: a run of main is under way; nothing waits on it, and a landing or a release never does');
     return 0;
   }
-  fetch(repo);
   const commit = mainOf(repo);
   const why = due(repo, HOME, commit, new Date());
   if (!why) {

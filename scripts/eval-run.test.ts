@@ -7,7 +7,7 @@ import { Fault, type Judged } from './eval-gate.ts';
 import type { Case } from './eval-pick.ts';
 import { parseProposal } from '../packages/hub/src/tracking/proposal.ts';
 import { HELD_HOLDS, heldItem, HELD_TITLE, HUB_TITLE, proposalOf } from './eval-item.ts';
-import { changedInputs, changedInTree, dayStart, due, promote, readState, runAfter, runTrees, BRANCH, DAY_STARTS, type Deps, type Repo, type RunRecord } from './eval-run.ts';
+import { changedInputs, changedInTree, dayStart, due, promote, readState, runAfter, runTrees, BRANCH, DAY_STARTS, PROVEN, type Deps, type Repo, type RunRecord } from './eval-run.ts';
 
 let base: string;
 let work: string;
@@ -30,13 +30,18 @@ const land = (message: string): string => {
   git('push', '-q', 'origin', 'main');
   return git('rev-parse', 'HEAD');
 };
-/** Cuts a release as the pipeline does: a commit that moves only the version, and its tag. */
-const release = (version: string): string => {
+/** Every test passed on a release: the branch `proven` moves to it. */
+const prove = (commit: string): string => {
+  git('push', '-q', 'origin', `${commit}:refs/heads/${PROVEN}`);
+  return commit;
+};
+/** Cuts a release as the pipeline does: a commit that moves only the version, and its tag; its tests pass unless told. */
+const release = (version: string, passes = true): string => {
   put('.claude-plugin/plugin.json', manifest(version));
   const commit = land(`chore: release v${version}`);
   git('tag', `v${version}`);
   git('push', '-q', 'origin', `v${version}`);
-  return commit;
+  return passes ? prove(commit) : commit;
 };
 const evaluated = (): string | undefined => Bun.spawnSync(['git', '-C', join(base, 'origin.git'), 'rev-parse', '--verify', '-q', `refs/heads/${BRANCH}`]).stdout.toString().trim() || undefined;
 
@@ -123,7 +128,10 @@ describe('an eval run of main', () => {
     expect(run).toMatchObject({ outcome: 'nothing', picked: [], usd: 0, commit });
     expect(m.judgedCases.length).toBe(1);
     expect(readState(m.deps.home)).toEqual({ passed: commit });
-    const released = release('1.0.2');
+    const released = release('1.0.2', false);
+    // A release waits until every test passed on it.
+    expect(promote(repo, commit)).toBeUndefined();
+    prove(released);
     expect(promote(repo, commit)).toBe('v1.0.2');
     expect(evaluated()).toBe(released);
     // Nothing newer to move to.

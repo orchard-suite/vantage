@@ -98,8 +98,11 @@ test("a list never tells one reader that another person's move is theirs: each s
   await startItem(ctx, p, three, true, 's3');
   await link(ctx, p, three, { rel: 'waits-on', target: secret }, 'l1');
   await settleModels(ctx);
-  const told = async (who: typeof p) => [(await atWorkNow(ctx, who, [], [here])).waiting.rows.find((r) => r.key === three)?.says, (await nextUp(ctx, who, {}, Date.now())).items.find((x) => x.key === three)?.after];
-  expect([await told(p), await told(bob)]).toEqual([[`starts after ${secret}`, { name: secret, open: 'idle' }], ['starts after other work', { open: 'idle' }]]);
+  const told = async (who: typeof p) => {
+    const next = (await nextUp(ctx, who, {}, Date.now())).items.find((x) => x.key === three);
+    return [(await atWorkNow(ctx, who, [], [here])).waiting.rows.find((r) => r.key === three)?.says, next?.after, next?.waits];
+  };
+  expect([await told(p), await told(bob)]).toEqual([[`starts after ${secret}`, { name: secret, open: 'idle' }, [secret]], ['starts after other work', { open: 'idle' }, []]]);
   // Work in a space the page does not draw is not listed.
   expect(await atWorkNow(ctx, bob, [], [])).toEqual({ at: [], you: { rows: [] }, waiting: { rows: [], plans: [] } });
 });
