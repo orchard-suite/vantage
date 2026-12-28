@@ -7,6 +7,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { findItem } from '../tracking/access.ts';
 import { people } from '../tracking/item-turn.ts';
+import { rowFacts } from '../tracking/row-facts.ts';
 import { itemStanding, recordStanding, standingText } from '../tracking/stages.ts';
 import { itemLink, recordLink, titledLink, workspaceSlug } from './links.ts';
 import { recordAt } from './things.ts';
@@ -18,7 +19,13 @@ export const STAGE = 'stage';
 
 const emailOf = async (ctx: AppContext, userId: string): Promise<string | undefined> => (await ctx.dbRead.query<{ email: string | null }>('select email from users where id = $1', [userId]))[0]?.email ?? undefined;
 
-/** An item's stage line: its link, `Work item`, and where it stands on its kind's path. */
+/** The word a list's badge says for an item, as the line may carry it: none for work nobody gave a type. */
+async function typeWordOf(ctx: AppContext, p: Principal, key: string): Promise<string> {
+  const text = (await rowFacts(ctx, p, [key])).get(key)?.type.text.replace(/[|·,\s]+/g, ' ').trim() ?? '';
+  return text && text !== 'Work' ? `, ${text}` : '';
+}
+
+/** An item's stage line: its link, `Work item` with its type, and where it stands on its kind's path. */
 export async function itemStage(ctx: AppContext, p: Principal, key: string): Promise<string> {
   const { item, kind } = await findItem(ctx, p, key);
   const claim = item.claim && Date.parse(item.claim.until) > Date.now() ? item.claim : null;
@@ -32,7 +39,7 @@ export async function itemStage(ctx: AppContext, p: Principal, key: string): Pro
     ? { state: STAGE_WORDS[stage], words: 'as its work stands', stages: WORK_STAGES.map((s, i) => ({ name: STAGE_WORDS[s], mark: i < at || stage === 'shipped' ? ('done' as const) : i === at ? ('now' as const) : ('next' as const) })) }
     : itemStanding(kind.definition, { state: item.state, class: item.class, worked: item.workedBy.length > 0 }, holding);
   const link = itemLink(ctx, await workspaceSlug(ctx, item.workspaceId), item.key);
-  return `${titledLink(item.key, item.title, link)} · Work item · ${standingText(standing)}`;
+  return `${titledLink(item.key, item.title, link)} · Work item${await typeWordOf(ctx, p, item.key)} · ${standingText(standing)}`;
 }
 
 /** A record's stage line: its link, `Decision record`, and where it stands: proposed, then accepted, its last stage. */
