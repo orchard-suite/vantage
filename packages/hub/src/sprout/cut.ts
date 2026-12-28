@@ -1,8 +1,8 @@
 /**
- * The turn a limit cut short, which waits for its person (VAN-5033 point
- * 6): one fold over the conversation's events, which the hub resumes by and
- * the chat pins its card by, so the two never name different turns. It
- * waits through every message and turn that comes after it, until its person
+ * The turn a limit cut short, which waits for its person (VAN-5094): one
+ * fold over the conversation's events, which the hub resumes by and the
+ * chat pins its card by, so the two never name different turns. It waits
+ * through every message and turn that comes after it, until its person
  * goes on with it, puts it away, begins again, or goes back to before it.
  */
 import type { ConversationEvent, TurnLimit } from './contract.ts';
