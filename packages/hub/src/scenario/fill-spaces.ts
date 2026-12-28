@@ -97,7 +97,12 @@ export async function teamSpaces(db: Db, org: string, lead: Person, names: reado
   await insertAll(db, 'workspaces', made.map((s) => ({ id: s.id, org_id: org, kind: 'team', name: s.name, slug: s.slug, owner_user_id: lead.id, scope: s.program })));
   await insertAll(db, 'key_series', made.map((s) => ({ id: s.series, org_id: org, workspace_id: s.id, next_number: s.items + 1 })));
   await db.query('update workspaces w set series_id = s.series from unnest($1::text[], $2::text[]) as s(id, series) where w.id = s.id', [made.map((s) => s.id), made.map((s) => s.series)]);
-  await insertAll(db, 'grants', made.flatMap((s) => s.members.map((p) => ({ id: randomId(), org_id: org, workspace_id: s.id, role: 'author', subject_kind: 'user', subject_id: p.id }))));
+  // Two grants a space, its lead's own and one for the whole organization: every person opens every space, on as few rows as a hub in use keeps. A row for each person in each space would grow as people times spaces, and every read of the grants with it.
+  await insertAll(
+    db,
+    'grants',
+    made.flatMap((s) => [{ kind: 'user', subject: lead.id }, { kind: 'org', subject: org }].map((g) => ({ id: randomId(), org_id: org, workspace_id: s.id, role: 'author', subject_kind: g.kind, subject_id: g.subject }))),
+  );
   // The kinds are documents, as a person saves them; the roadmap's parts are the work kind, by id once registered.
   const docs: NewDocument[] = made.flatMap((s) => [
     { workspaceId: s.id, slug: s.work.toLowerCase(), yaml: kindText(s.work, 'Work', 'agentic-work', []), author: lead.id },
