@@ -85,9 +85,9 @@ export interface Work {
   live?: PartSink;
   /** The time of loops that ran inside this loop's pass and counted themselves. */
   nested?: number;
-  /** The request's loader (loader.ts): each read it asks for once. A job has none, so a long job reads afresh. */
+  /** The request's loader (loader.ts): each read it asks for once. A pass's unit that reads as a request does has one too (load.ts `reads`); a job has none, so a long job reads afresh. */
   loader?: Loader;
-  /** The facts every request shares, as its process holds them (shared/held.ts); a request's alone. */
+  /** The facts every request shares, as its process holds them (shared/held.ts); set beside the loader. */
   holding?: Holding;
   /** The newest feed position the caller is known to have written: what their browser said they wrote, raised by each event this work writes. A read model a read uses waits for it (VAN-3123). */
   wrote?: number;

@@ -4149,7 +4149,13 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   reader with none yet reads the sources once. A read that follows the
   reader's own write waits until the model reaches it: a browser carries
   the position it wrote to its next page, and an agent's run keeps the
-  one it wrote. A read the wait runs out on reads the sources. Nothing a
+  one it wrote. A person's page waits half a second at most, then shows
+  the row as kept: the browser leaves out what its reader just answered,
+  and hears when a worker built the row. An agent's read waits longer,
+  and reads the sources when the wait runs out. No page builds a queue
+  its reader has a row for. A worker builds each queue as one read of its
+  own: the spaces, the people, and the kinds are read once at most,
+  however many items it holds. Nothing a
   page needs lives in one process's memory, so every web process answers
   the same. Each model's lag behind the feed, in positions and in
   seconds, is in `GET /admin/load` and in the metrics, and the Health

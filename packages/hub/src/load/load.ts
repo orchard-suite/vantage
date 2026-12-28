@@ -143,12 +143,23 @@ export class Load {
    * `serves` is for a pass that works for a caller waiting on it, such as
    * a stream's read on a notice: it takes that caller's connections
    * (db/shares.ts), never the hub's own, and its time is still a loop's.
+   * `reads` is for a pass's one unit that reads as a request does, such as
+   * one person's queue: the organization it reads. It asks for each thing
+   * once, through a loader of its own, and answers the shared facts from
+   * what the process holds under their numbers, so it is as fresh as a
+   * request that starts when it does. A unit is short: a pass over many
+   * gives each its own, so none reads what an earlier one kept.
    */
-  async loop<T>(name: string, fn: () => Promise<T>, o: { readonly kind?: 'loop' | 'listen'; readonly apart?: boolean; readonly serves?: Area } = {}): Promise<T> {
+  async loop<T>(name: string, fn: () => Promise<T>, o: { readonly kind?: 'loop' | 'listen'; readonly apart?: boolean; readonly serves?: Area; readonly reads?: string } = {}): Promise<T> {
     const outer = currentWork();
     if (outer && !outer.live && !outer.ended && !o.apart) return fn();
     const work = newWork(`${o.kind ?? 'loop'}:${name}`, o.serves ?? 'loops', 'hub', 'hub', this.onWrite);
     work.live = this.counted('loops', work.name);
+    if (o.reads) {
+      work.org = o.reads;
+      work.loader = new Loader();
+      work.holding = this.holding;
+    }
     const began = performance.now();
     let failed = false;
     try {

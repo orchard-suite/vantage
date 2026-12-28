@@ -1,6 +1,7 @@
 import { withDom } from '../testing/dom.ts';
 import { dock } from '../frame/dock-store.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent } from '@testing-library/react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
@@ -11,6 +12,7 @@ import { drawIn } from '../testing/frame.tsx';
 import { LIVE_EVENTS } from '../testing/wire.ts';
 import { ActsContext, type Acts } from '../lib/acts.tsx';
 import { DeskView } from './desk.tsx';
+import { CARD_HEADER } from '../../../hub/src/web/app-paths.ts';
 
 withDom();
 
@@ -46,10 +48,11 @@ function desk(o: Partial<ViewOf<'desk'>> = {}, stage?: StageView): ViewOf<'desk'
 
 const acts = (o: Partial<Acts> = {}): Acts => ({ act: () => undefined, create: () => undefined, say: () => undefined, refresh: async () => undefined, ...o });
 
-/** Every request the page sends, answered with `answer`. */
-function wire(answer: unknown = {}, status = 200): { readonly sent: { url: string; method: string; headers: Record<string, string>; body: unknown }[] } {
+/** Every request the page sends, answered with `answer`; the card read ahead of the reader is apart, answered by `card` with the address asked for, or never. */
+function wire(answer: unknown = {}, status = 200, card?: (open: string) => unknown): { readonly sent: { url: string; method: string; headers: Record<string, string>; body: unknown }[] } {
   const sent: { url: string; method: string; headers: Record<string, string>; body: unknown }[] = [];
   globalThis.fetch = (async (url: string, init: RequestInit = {}) => {
+    if ((init.headers as Record<string, string> | undefined)?.[CARD_HEADER]) return card ? new Response(JSON.stringify(card(new URL(url, 'http://hub.test').searchParams.get('open')!))) : new Promise<Response>(() => undefined);
     if (!url.startsWith(LIVE_EVENTS)) sent.push({ url, method: init.method ?? 'GET', headers: init.headers as Record<string, string>, body: init.body ? JSON.parse(String(init.body)) : undefined });
     return new Response(JSON.stringify(answer), { status, headers: { 'content-type': 'application/json' } });
   }) as typeof fetch;
@@ -178,6 +181,62 @@ describe('the stage', () => {
     await settle();
     expect(container.querySelector('.iq .alert')?.textContent).toBe('The item moved.');
     expect(container.querySelector<HTMLButtonElement>('.iq-box button')!.disabled).toBe(false);
+  });
+
+  describe('after an answer', () => {
+    const answered = async (c: HTMLElement, words: string): Promise<void> => {
+      fireEvent.change(c.querySelector('.iq-box textarea')!, { target: { value: words } });
+      fireEvent.click(c.querySelector('.iq-box button')!);
+      await settle();
+      await settle();
+    };
+    const asked = (key: string, text: string): StageView => ({ ...question, row: row(`item:${key}`, { asks: text }), card: { ...card, id: `q-${key}`, text }, item: item({ key }) });
+    const rows = ['SW-1', 'SW-2', 'SW-3'].map((k) => row(`item:${k}`, { asks: `Which life for ${k}?` }));
+    const three = { rows, mentioned: [], counts: { all: 3, approve: 0, answer: 3, do: 0, decide: 0, start: 0, check: 0 }, more: 0 };
+    const view = desk({ desk: three }, asked('SW-1', 'Which life for SW-1?'));
+    const drawn = (v: ViewOf<'desk'>, refresh: () => void) => (
+      <ActsContext.Provider value={acts({ refresh: async () => refresh() })}>
+        <DeskView view={v} />
+      </ActsContext.Provider>
+    );
+
+    test('the next card shows from what the browser holds, the page is read again once, and all is clear only when nothing is left', async () => {
+      let refreshed = 0;
+      wire({ state: 'done' }, 200, (open) => ({ open, stage: { stage: asked(open.slice(5), `Which life for ${open.slice(5)}?`), at: 2, of: 3 } }));
+      const { container, rerender, client } = drawIn(drawn(view, () => refreshed++));
+      await settle();
+      const seen: string[] = [];
+      const watch = new MutationObserver(() => seen.push(container.querySelector('.sg-ask')?.textContent ?? ''));
+      watch.observe(container, { childList: true, subtree: true, characterData: true });
+      const now = (): (string | null | undefined)[] => [container.querySelector('.sg-head .key, .sg-head a')?.textContent, container.querySelector('.sg-of')?.textContent, container.querySelector('.iq-box textarea') ? 'answers here' : null];
+      expect(now()).toEqual(['SW-1', '1 of 3', 'answers here']);
+      await answered(container, 'A day.');
+      // The page the hub answered with is still the old one: the card comes from the read ahead of it.
+      expect(now()).toEqual(['SW-2', '1 of 2', 'answers here']);
+      expect(refreshed).toBe(1);
+      await answered(container, 'A week.');
+      expect(now()).toEqual(['SW-3', '1 of 1', 'answers here']);
+      expect(seen).not.toContain('All clear.');
+      await answered(container, 'A month.');
+      expect(container.querySelector('.sg-ask')?.textContent).toBe('All clear.');
+      watch.disconnect();
+      // Approvals another system holds are not read yet: nothing says they are clear.
+      const none = desk({ desk: { ...three, rows: [], counts: { ...three.counts, all: 0, answer: 0 } }, elsewhere: 'they are being read now' });
+      rerender(<QueryClientProvider client={client}>{drawn({ ...none, stage: { empty: true, gone: false } }, () => undefined)}</QueryClientProvider>);
+      expect(container.querySelector('#desk-stage')?.textContent).not.toContain('All clear');
+    });
+
+    test('a card still being read is named in its place, and an item that asks a second question shows again', async () => {
+      wire({ state: 'done' });
+      const { container, rerender, client } = drawIn(drawn(view, () => undefined));
+      await answered(container, 'A day.');
+      const stage = container.querySelector('#desk-stage .stage')!;
+      expect([stage.getAttribute('aria-busy'), stage.querySelector('.sg-ask')?.textContent, stage.textContent!.includes('SW-2')]).toEqual(['true', 'Title of item:SW-2', true]);
+      expect(container.querySelectorAll('.dq-row')).toHaveLength(2);
+      const second = { ...three, rows: [row('item:SW-1', { asks: 'And where does it live?' }), ...rows.slice(1)] };
+      rerender(<QueryClientProvider client={client}>{drawn(desk({ desk: second }, asked('SW-2', 'Which life for SW-2?')), () => undefined)}</QueryClientProvider>);
+      expect(container.querySelectorAll('.dq-row')).toHaveLength(3);
+    });
   });
 
   test('a proposal keeps the ticked parts, and its act says how many', async () => {

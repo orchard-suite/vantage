@@ -5,7 +5,8 @@
  * row, and fails, however few it sent at the smaller. A count over its
  * budget fails, and so does a statement sent twice with the same values.
  * The count is the request's own, as the load ledger counts it, so the
- * statements inside a transaction count too.
+ * statements inside a transaction count too. The build of one person's
+ * queue, which a worker does and no request carries, is held the same way.
  *
  * A witness: it seeds a hub and reads every surface at both sizes, six
  * seconds of processor time alone and twice that beside a landing's other
@@ -24,6 +25,7 @@ import { BUDGETS, GROWS, READS_SHARED, SURFACES, type Asked, type At } from './s
 import { loadingHeld, SETS } from '../shared/held.ts';
 import { keepForecast } from '../forecast/plan.ts';
 import { createWorker } from '../worker/loop.ts';
+import { buildDesks } from '../models/desk.ts';
 
 const KINDS = [
   { space: 'beacon', yaml: 'title: Beacon roadmap\nkind: { prefix: BCN, name: Beacon roadmap, base: work-item }\nviews: []\n' },
@@ -95,9 +97,11 @@ interface Count {
 const HELD = new Set<string>([...SETS.kinds, ...SETS.scopes, ...SETS.spaces, ...SETS.teams, ...SETS.access]);
 
 /** Whether a statement reads only held tables: every table after a from or a join is one. */
-function readsOnlyHeld(text: string): boolean {
+const readsOnlyHeld = (text: string): boolean => readsOnly(text, HELD);
+
+function readsOnly(text: string, held: ReadonlySet<string>): boolean {
   const tables = [...text.matchAll(/\b(?:from|join)\s+([a-z_][a-z0-9_]*)\b(?!\s*\()/gi)].map((m) => m[1]!.toLowerCase());
-  return tables.length > 0 && tables.every((t) => HELD.has(t));
+  return tables.length > 0 && tables.every((t) => held.has(t));
 }
 
 /** Sends every surface once, as a busy hub has served each before: what each process holds is warm, and what each load writes is there. */
@@ -209,6 +213,59 @@ test('an agent that reads an item again at the version it holds is told it has n
   expect(mine).toHaveLength(1);
   expect(mine[0]).toContain('from item_keys');
 });
+
+/** Each statement one build of the queue sends that reads only the facts every process shares, the people among them, and how often; the process holds none of them yet. */
+async function buildReads(t: TestApp, userId: string): Promise<Map<string, number>> {
+  await t.ctx.db.query('insert into desk_wanted (user_id, org_id) select user_id, org_id from desk_rows where user_id = $1 on conflict do nothing', [userId]);
+  t.ctx.load.holding.clear();
+  const shared = new Set([...HELD, ...SETS.people]);
+  const reads = new Map<string, number>();
+  const seen = (d: typeof t.ctx.db): typeof d => ({
+    ...d,
+    query: ((text: string, params?: readonly unknown[]) => {
+      const flat = text.replace(/\s+/g, ' ').trim();
+      if (!changeOf(text) && readsOnly(flat, shared)) reads.set(flat, (reads.get(flat) ?? 0) + 1);
+      return d.query(text, params);
+    }) as typeof d.query,
+    transaction: (fn) => d.transaction((tx) => fn(seen(tx))),
+  });
+  expect(await buildDesks({ ...t.ctx, db: seen(t.ctx.db), dbRead: seen(t.ctx.dbRead) })).toBe(1);
+  return reads;
+}
+
+test("building one person's queue reads the spaces, the people, and the kinds once each, however many items it holds", async () => {
+  const t = await hub();
+  const { made } = t;
+  const ask = asker(t, made);
+  const userId = (await t.ctx.db.query<{ user_id: string }>("select owner_id as user_id from items where key = 'BCN-1'"))[0]!.user_id;
+  const send = async (a: Asked): Promise<void> => {
+    const r = await ask(a);
+    const text = await r.text();
+    if (r.status >= 400 || /"isError":\s*true/.test(text)) throw new Error(`${a.path} answered ${r.status}: ${text.slice(0, 300)}`);
+  };
+  const question = (item: string): Promise<void> => send({ path: '/mcp', tool: { name: 'vantage_item', args: { item, ask: `How long should ${item} keep its prices?`, asks: 'choice', header: `Price life ${item}`, why: 'The cache is built next, and it needs a life.', choices: [{ label: 'A day', line: 'Prices stay fresh.', pick: true, because: 'Prices change each night.' }, { label: 'A week', line: 'The fewest calls.' }] } } });
+  const many = (reads: ReadonlyMap<string, number>): string[] => [...reads].filter(([, n]) => n > 1).map(([text, n]) => `${n} times: ${text.slice(0, 140)}`);
+  // A first look at the Inbox asks for the row.
+  await send({ path: '/inbox', page: true });
+  await question('BCN-5');
+  await settled(t, made.orgId);
+  const small = await buildReads(t, userId);
+  expect(small.size).toBeGreaterThan(0);
+  expect(many(small)).toEqual([]);
+  // More items in more spaces and of more kinds, some with a question.
+  for (const [name, prefix] of [['Cedar', 'CED'], ['Delta', 'DEL']] as const) {
+    await send({ path: '/api/v1/workspaces', method: 'POST', body: { name } });
+    await send({ path: `/api/v1/workspaces/${name.toLowerCase()}/documents`, method: 'POST', body: { yaml: `title: ${name} work\nkind: { prefix: ${prefix}, name: ${name} work, base: work-item }\nviews: []\n` } });
+    for (let i = 1; i <= 12; i++) {
+      await send({ path: '/api/v1/items', method: 'PUT', body: { kind: prefix, title: `${name} ${i}`, owner: 'ada@example.com' } });
+      if (i <= 3) await question(`${prefix}-${i}`);
+    }
+  }
+  await settled(t, made.orgId);
+  const large = await buildReads(t, userId);
+  expect(many(large)).toEqual([]);
+  expect([...large.keys()].filter((k) => !small.has(k))).toEqual([]);
+}, 120_000);
 
 /** Each budget in a version of the budgets file. */
 function budgetsIn(text: string): Map<string, number> {

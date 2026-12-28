@@ -10,13 +10,14 @@
  * the list alone; with too little room it shows as Focus. A row opens its
  * card in place and keeps the address, so a reload or a shared link opens
  * the same row. When an act goes through, its row leaves and the next one
- * opens. j and k step through the rows.
+ * opens at once, from the card read ahead of it; the stage is empty only
+ * when no row is left. j and k step through the rows.
  */
 import { EmptyState } from '../kit/empty-state.tsx';
 import { Fragment, useEffect, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
 import type { DeskRow } from '../../../hub/src/desk/queue.ts';
-import { lineId, linesOf } from '../../../hub/src/desk/stack.ts';
+import { lineId, linesOf, type Line } from '../../../hub/src/desk/stack.ts';
 import type { UpkeepBatch } from '../../../hub/src/desk/upkeep.ts';
 import type { AdminAsk } from '../../../hub/src/desk/admin-asks.ts';
 import { isAsk, LANES } from '../../../hub/src/desk/words.ts';
@@ -31,13 +32,14 @@ import { KeyChip, PageHeader } from '../kit/marks.tsx';
 import { Segmented } from '../kit/controls.tsx';
 import { Ago } from './desk-marks.tsx';
 import { hrefOf, LaneGroup, LineRow, type Here } from './desk-rows.tsx';
-import { DeskStage, SaidLine, type Said } from './desk-stage.tsx';
+import { ComingCard, DeskStage, SaidLine, type Said } from './desk-stage.tsx';
+import type { StageAt } from '../../../hub/src/web/desk-stage-model.ts';
 import { typing } from '../lib/keys.ts';
 import { DeskSide, firstPart, type SidePart } from './desk-side.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
 import { dock } from '../frame/dock-store.ts';
 import { DeskPeek, peekable, usePeek } from './desk-peek.tsx';
-import { useCardMove } from './desk-move.ts';
+import { nextLine, placeOf, useCardAhead, useCardMove, useCardPass } from './desk-move.ts';
 
 /** Upkeep in batches: how many of each kind, the keys, each opening its own card with its acts, and one act that clears them all in one call; a page with its own heading leaves out this one. */
 export function Upkeep({ batches, here, head = true }: { readonly batches: readonly UpkeepBatch[]; readonly here: Here; readonly head?: boolean }) {
@@ -295,22 +297,45 @@ function Head({ m, here, open }: { readonly m: DeskModel; readonly here: Here; r
   );
 }
 
+/** The card the stage shows: the page's own, or the one opening in its place, each with its place among the rows left; none while the one opening is still read. */
+function stageOf(m: DeskModel, coming: Line | undefined, read: StageAt | undefined, moved: boolean): StageAt | undefined {
+  const at = coming ? read : m.stage;
+  if (!at || 'empty' in at || (!coming && !moved)) return at;
+  // The hub counts a card among its whole tab, never only the lane shown.
+  const row = 'stage' in at ? at.stage.row : undefined;
+  const rows = rowsOf(m.desk, row?.plain ? 'updates' : row?.lane === 'check' ? 'upkeep' : 'needs');
+  const id = row ? row.id : 'stack' in at ? at.stack.id : undefined;
+  const line = linesOf(rows).find((l) => lineId(l) === id);
+  return line ? { ...at, ...placeOf(rows, line) } : at;
+}
+
 export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   const { refresh } = useActs();
   const kept = useFrame().shell.prefs['inbox.view'];
-  // The stack whose last item was answered: its card leaves at once, though a read straight after may still hold it.
-  const [leaving, setLeaving] = useState<string>();
-  const gone = useGone([...view.desk.rows, ...view.desk.mentioned].map((r) => r.id));
-  const held = ('stage' in view.stage && gone.has(view.stage.stage.row.id)) || ('stack' in view.stage && leaving === view.stage.stack.id);
-  const m: DeskModel = { ...view, desk: withoutRows(view.desk, gone.ids), ...(held ? { stage: { empty: true, gone: false } } : {}) };
+  const gone = useGone([...view.desk.rows, ...view.desk.mentioned]);
+  // A card whose every ask was answered is over at once, though a read straight after may still hold it.
+  const over = 'stage' in view.stage ? gone.has(view.stage.stage.row.id) : 'stack' in view.stage ? view.stage.stack.items.every((x) => gone.has(x.row)) : !view.stage.gone;
+  const m: DeskModel = { ...view, desk: withoutRows(view.desk, gone.ids), ...(over ? { stage: { empty: true, gone: false } } : {}) };
   const plain = 'stage' in m.stage && m.stage.stage.row.plain;
-  const list = rowsOf(m.desk, plain ? 'updates' : m.tab, m.lane);
-  const lines = linesOf(list).map(lineId);
+  const tab = plain ? 'updates' : m.tab;
+  const list = rowsOf(m.desk, tab, m.lane);
+  const rowLines = linesOf(list);
+  const lines = rowLines.map(lineId);
   // A row opened from the list alone opens as Focus for this visit; the reader's kept view stays as it is.
   const here: Here = { tab: m.tab, lane: m.lane, view: m.view !== kept ? m.view : undefined };
   const rowHere: Here = m.view === 'list' ? { ...here, view: 'focus' } : here;
 
   const move = useCardMove();
+  const pass = useCardPass();
+  // With no card on the stage and rows left, a row's card is opening: the one the address names, else the first.
+  const cards = m.tab === 'needs' || m.tab === 'upkeep' || m.open !== undefined;
+  const coming = over && cards ? (rowLines.find((l) => lineId(l) === m.open) ?? rowLines[0]) : undefined;
+  const opening = useCardAhead(coming, (id) => hrefOf(here, id))?.stage;
+  const stage = stageOf(m, coming, opening, gone.ids.size > 0);
+  const own = new Set(!stage || 'empty' in stage ? (m.open ? [m.open] : []) : 'stack' in stage ? stage.stack.items.map((x) => x.row) : [stage.stage.row.id]);
+  // The line after the open card, whose card is read while the reader reads this one.
+  const next = nextLine(rowsOf(view.desk, tab, m.lane), rowLines, own);
+  useCardAhead(m.open && m.view !== 'list' && stage && !('empty' in stage) ? next : undefined, (id) => hrefOf(here, id));
   // j and k step through the rows, in the order the list shows them.
   useEffect(() => {
     const press = (e: KeyboardEvent): void => {
@@ -325,7 +350,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
     return () => document.removeEventListener('keydown', press);
   }, [lines.join('\n'), m.open, here.tab, here.lane, here.view]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The row that went through leaves; the one after it opens, or the one before when it was last.
+  // What went through leaves; the line after it opens, or the one before when it was last.
   const [said, setSaid] = useState<Said | null>(null);
   const [part, setPart] = useState<SidePart>(() => firstPart(view));
   // A notice that opens a delivery names the part; the Inbox may already be open.
@@ -335,17 +360,11 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
   }, [asked]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = (what: Said): void => {
     setSaid(what);
-    // A stack answered to its last item has already left the list, so what stands first is next.
-    const i = m.open ? lines.indexOf(m.open) : -1;
-    const next = i < 0 ? lines[0] : (lines[i + 1] ?? lines[i - 1]);
-    if ('stack' in m.stage) {
-      const { stack } = m.stage;
-      setLeaving(stack.id);
-      for (const x of stack.items) gone.hide(x.row);
-    } else if (m.open) gone.hide(m.open);
-    // An act changed the queue, so the next card comes with the whole page read again.
-    navigate(hrefOf(here, next), { replace: true });
-    void refresh();
+    for (const id of own) gone.hide(id);
+    const to = next && lineId(next);
+    pass(hrefOf(here, to), to);
+    // The act changed the queue, so the page is read again, once it stands at the address it moved to.
+    setTimeout(() => void refresh(), 0);
   };
 
   // A link on the open card opens beside the queue; another card closes it.
@@ -356,7 +375,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
       <Head m={m} here={here} open={m.open} />
       <div className={`ib-split${peek ? ' peek-on' : ''}`}>
         <Tabs m={m} here={here} />
-        <List m={m} list={list} here={rowHere} />
+        <List m={coming ? { ...m, open: lineId(coming) } : m} list={list} here={rowHere} />
         <section className="ib-pane" aria-label={m.tab === 'updates' && !m.open ? 'What happened' : 'The open card'}>
           {m.tab === 'updates' && !m.open ? (
             <DeskSide m={m} part={part} onPart={setPart} />
@@ -377,7 +396,7 @@ export function DeskView({ view }: { readonly view: ViewOf<'desk'> }) {
               }}
             >
               {said ? <SaidLine said={said} onClose={() => setSaid(null)} /> : null}
-              <DeskStage at={m.stage} onDone={done} onEach={gone.hide} onOpen={(row) => move(hrefOf(here, row))} />
+              {coming && !stage ? <ComingCard line={coming} {...placeOf(list, coming)} /> : <DeskStage at={stage ?? m.stage} unread={m.elsewhere} onDone={done} onEach={gone.hide} onOpen={(row) => move(hrefOf(here, row))} />}
             </div>
           )}
         </section>

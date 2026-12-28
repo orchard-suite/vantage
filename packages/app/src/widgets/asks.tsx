@@ -172,7 +172,7 @@ function Row({ a, gone }: { readonly a: TodayAsk; readonly gone: Gone }) {
 export function AsksWidget({ data: read, size }: { readonly data: WidgetData['asks']; readonly size: WidgetSize }) {
   const [lane, setLane] = useState<AskLane | undefined>();
   // What the reader acted on leaves at once, though the read after the act may still list it.
-  const gone = useGone(read.rows.map((a) => a.row.id));
+  const gone = useGone(read.rows.map((a) => a.row));
   const data = withoutAsks(read, gone.ids);
   const [next, ...rest] = data.rows;
   // The rows hold the queue's first asks and each lane's own first asks past them (VAN-5057 point 3).

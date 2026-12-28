@@ -40,7 +40,7 @@ interface ReaderNumbers {
   readonly reader: number | null;
   /** The Inbox row's number; none while the reader has no row, and their Inbox is read from its sources. */
   readonly desk: number | null;
-  /** The reader's own write waits on their row: a read that waits too long reads the sources. */
+  /** The reader's own write waits on their row: a page that waited long enough shows the row as kept, which has no version. */
   readonly stale: boolean;
   readonly wakes: string | null;
 }
