@@ -23,6 +23,8 @@ import { Checking, Refresh } from './orchestrate-refresh.tsx';
 import { readAgain, stopCheck } from './plan-check.ts';
 import { asksFirst, runFix, StartAsk } from './start-ask.tsx';
 import { SprintReview } from './sprint-review.tsx';
+import { PlanReview, ReviewActs, ReviewFacts } from './plan-review.tsx';
+import { ReviewProvider, useEndReview, useReview } from './plan-review-comments.tsx';
 import { About, AddWork, Rename } from './plan-edit.tsx';
 import { Waits } from './plan-waits.tsx';
 
@@ -47,7 +49,18 @@ export interface PlanProps {
   readonly open: (key?: string) => void;
 }
 
+/** A finished sprint draws its review, and the comments its owner leaves are shared by the whole page. */
 export function PlanCentre(o: PlanProps) {
+  return o.m.review ? (
+    <ReviewProvider m={o.m}>
+      <Centre {...o} />
+    </ReviewProvider>
+  ) : (
+    <Centre {...o} />
+  );
+}
+
+function Centre(o: PlanProps) {
   const { m } = o;
   const [adding, setAdding] = useState(false);
   const rows = m.sprint.rows;
@@ -59,7 +72,9 @@ export function PlanCentre(o: PlanProps) {
       <Head {...o} total={open.length} adding={adding} setAdding={setAdding} />
       {m.locked && m.refresh?.state !== 'reading' ? <Checking m={m} run={o.run} busy={o.busy} head={m.locked} says="Nothing here can start or change until it ends. You can leave this page." /> : <Refresh m={m} run={o.run} busy={o.busy} />}
       {fills && (adding || empty) ? <AddWork m={m} run={o.run} close={() => setAdding(false)} /> : null}
-      {m.state === 'closed' ? (
+      {m.review ? (
+        <PlanReview m={m} />
+      ) : m.state === 'closed' ? (
         <div className="oz-review">
           <SprintReview m={m} />
         </div>
@@ -96,8 +111,10 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
   const back = (): void => void run('Bringing it back', async () => { await moveTo(m.key, 'draft'); return { text: `${m.title} is back, ready to start.` }; });
   return (
     <div className="ph">
-      <div className="r">
+      <div className={m.review ? 'r rqh' : 'r'}>
         {edit === 'name' ? <Rename m={m} run={run} close={() => setEdit(undefined)} /> : <h2>{m.title}</h2>}
+        {m.review && !m.review.ended ? <span className="rq-tag">In review</span> : null}
+        {m.review ? <span className="sp" /> : null}
         {m.fills ? (
           <button type="button" className="btn" aria-expanded={adding && !m.locked} disabled={m.locked !== undefined} onClick={() => setAdding(!adding)}>
             Add work
@@ -126,16 +143,17 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
           </button>
         ) : null}
         {live && !s.head.stopped && may('stop') ? <Stop m={m} run={run} busy={busy} /> : null}
-        {(m.state === 'closed' || m.state === 'aside') && may('back') ? (
+        {m.review ? <ReviewActs m={m} run={run} busy={busy} /> : null}
+        {((m.state === 'closed' && (!m.review || m.review.ended)) || m.state === 'aside') && may('back') ? (
           <button type="button" className={`btn${m.state === 'aside' ? ' p' : ''}`} disabled={busy !== undefined} onClick={back}>
             Bring it back
           </button>
         ) : null}
-        <More m={m} run={run} open={open} edit={setEdit} total={total} />
+        <More m={m} run={run} open={open} edit={setEdit} total={total} {...(m.review && !m.review.ended ? { review: <InReview m={m} run={run} back={may('back') ? back : undefined} /> } : {})} />
       </div>
       {edit === 'about' ? (
         <About m={m} run={run} close={() => setEdit(undefined)} />
-      ) : m.goal || m.from?.name || m.cadence ? (
+      ) : !m.review && (m.goal || m.from?.name || m.cadence) ? (
         <p>
           {m.goal ? `${m.goal.replace(/\.$/, '')}. ` : ''}
           {m.from?.name && !live ? (
@@ -181,7 +199,7 @@ function Head({ m, run, busy, open, total, adding, setAdding }: PlanProps & { re
           </span>
         </>
       ) : m.state === 'closed' ? (
-        <Ended m={m} />
+        m.review ? <ReviewFacts m={m} /> : <Ended m={m} />
       ) : m.locked ? (
         <div className="facts">
           <span>
@@ -272,8 +290,20 @@ function Stop({ m, run, busy }: Pick<PlanProps, 'm' | 'run' | 'busy'>) {
   );
 }
 
+/** What an open review keeps out of its header line: skipping it once there are comments to send, and the way back into work. */
+function InReview({ m, run, back }: Pick<PlanProps, 'm' | 'run'> & { readonly back: (() => void) | undefined }) {
+  const { may, drafts } = useReview();
+  const end = useEndReview(m);
+  return (
+    <>
+      {may && drafts.length ? <Line text="Skip it" small="Your comments stay here, unsent" onPick={() => void run('Skipping the review', () => end('skip'))} /> : null}
+      {back ? <Line text="Bring it back" small="Its open work can start again" onPick={back} /> : null}
+    </>
+  );
+}
+
 /** What a plan takes besides its main acts. */
-function More({ m, run, open, edit, total }: Pick<PlanProps, 'm' | 'run' | 'open'> & { readonly edit: (what: 'name' | 'about') => void; readonly total: number }) {
+function More({ m, run, open, edit, total, review }: Pick<PlanProps, 'm' | 'run' | 'open'> & { readonly review?: ReactNode; readonly edit: (what: 'name' | 'about') => void; readonly total: number }) {
   const may = (x: PlanPageModel['moves'][number]): boolean => m.moves.includes(x);
   const away = !m.locked && (may('away') || (m.state === 'running' && may('stop')));
   const { like } = m.sprint;
@@ -286,6 +316,7 @@ function More({ m, run, open, edit, total }: Pick<PlanProps, 'm' | 'run' | 'open
         };
         return (
           <>
+            {review ? <div onClick={close}>{review}</div> : null}
             {!m.locked && (m.fills || m.moves.length) ? (
               <>
                 <Line text="Rename" onPick={act(() => edit('name'))} />

@@ -218,7 +218,7 @@ async function step(o: Sending, at: Hosted): Promise<void> {
   const from = await goesOn(tx, at.id, next);
   await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
   await appendIn(tx, at.id, [
-    ...(next.steered !== null ? [] : [{ kind: 'sent' as const, id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}), ...(next.scheduled ? { hub: true as const } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.resumes ? { resumes: next.resumes } : {}), ...(next.attachments?.length ? { attachments: next.attachments } : {}) }]),
+    ...(next.steered !== null ? [] : [{ kind: 'sent' as const, id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}), ...(next.scheduled ? { hub: true as const } : {}), ...(next.news ? { news: next.news } : {}), ...(next.fresh ? { fresh: true as const } : {}), ...(next.page ? { page: next.page } : {}), ...(next.resumes ? { resumes: next.resumes } : {}), ...(next.attachments?.length ? { attachments: next.attachments } : {}) }]),
     ...(at.title ? [] : [{ kind: 'titled' as const, title: titleFrom(quotesToPlainText(next.text) || next.points?.subject || next.attachments?.map((a) => a.name).join(', ') || '') }]),
     { kind: 'state', state: 'working' },
   ]);
@@ -237,7 +237,7 @@ async function fail(tx: Db, at: Hosted, says: string): Promise<void> {
     turn = `trn_${randomId()}`;
     message = next.id;
     await tx.query("update sprout_queue set state = 'taken', turn = $2 where id = $1", [next.id, turn]);
-    bodies.push({ kind: 'sent', id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}) });
+    bodies.push({ kind: 'sent', id: next.id, text: next.text, ...(next.points ? { points: next.points } : {}), ...(next.scheduled ? { hub: true } : {}), ...(next.news ? { news: next.news } : {}) });
   }
   bodies.push({ kind: 'turn.started', turn, model: '' }, { kind: 'turn.ended', turn, outcome: 'failed', model: '', tokens: NO_TOKENS, costUsd: 0, ms: 0, error: says }, { kind: 'state', state: 'failed' }, { kind: 'opening', on: null });
   await appendIn(tx, at.id, bodies);

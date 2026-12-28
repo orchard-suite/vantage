@@ -104,7 +104,7 @@ function PlanOf({ x, place, on, href }: { readonly x: PlanLine; readonly place: 
           </span>
         </>
       ) : x.says || place ? (
-        <small>{[place, x.says].filter(Boolean).join('. ')}</small>
+        <small {...(x.asks ? { className: 'you' } : {})}>{[place, x.says].filter(Boolean).join('. ')}</small>
       ) : null}
     </a>
   );

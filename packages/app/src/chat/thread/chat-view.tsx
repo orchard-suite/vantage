@@ -52,6 +52,7 @@ import { ChatHeader } from './chat-header.tsx';
 import { messageIds, resolveNewChatState, unsettledSends, type PendingSend } from './chat-view.logic.ts';
 import { heroOf, NewChatHeadline, type NewChatOffer } from './new-chat-headline.tsx';
 import { MOBILE_COMPOSER_VIEW_TRANSITION_NAME, MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME, runMobileComposerTransition } from './new-chat-transition.ts';
+import { useStanding } from '../timeline/use-asked.ts';
 import { ScrollToEndButton } from './timeline-overlays.tsx';
 import { useDraftHeroLayoutTransition } from './use-new-chat-layout-transition.ts';
 import { useRedirectToComposer } from '../composer/use-redirect-to-composer.ts';
@@ -250,6 +251,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
   const talks = configured && off === undefined;
   const offer = talks ? starters : undefined;
   const activity = useMemo(() => threadActivitySnapshot(conversation), [conversation]);
+  const { asked, chief, past } = useStanding(shown, conversation, known?.day !== undefined, onTimeline.length > 0);
   const title = conversation?.title || known?.title || NEW_TITLE;
   // Only a conversation with something said in it has a session to clear.
   const freshAvailable = shown !== null && (conversation?.entries.some((e) => e.kind === 'message') ?? false);
@@ -528,7 +530,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
               {...(sideChat.available ? { onAskInSideChat: askInSideChat } : {})}
               rewind={rewind}
               find={find.timeline}
-              view={view}
+              {...{ view, asked, chief }}
               footer={
                 <QueuedRunsControl
                   ref={queueControl}
@@ -571,8 +573,7 @@ export function ChatView({ conversationId, summary, configured, onOpen, onNew, o
                       shortcutContext={(target) => threadShortcutContext(shortcutState, target)}
                       {...(notices ? { notices } : {})}
                       onResume={resumable ? resume : undefined}
-                      question={question}
-                      onAnswer={answer}
+                      {...{ question, onAnswer: answer, waits: past }}
                       planChanges={planAsk !== undefined}
                       onFreshSession={freshAvailable ? () => freshArms.arm(key) : undefined}
                       sideChatDisabledReason={sideChat.disabledReason}

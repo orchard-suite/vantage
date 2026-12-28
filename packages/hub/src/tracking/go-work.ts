@@ -9,8 +9,9 @@ import type { EventData } from './state.ts';
 import { LET_GO, TRY_AGAIN } from './hub-questions.ts';
 import { inOneOrder } from './next.ts';
 import type { Limit } from './fuse.ts';
-import { closed, named, onProof, started, type Goal } from './go-goals.ts';
-import { MACHINE, NUDGE_MINUTES, TRIES, type GoMove, type GoNews } from './go.ts';
+import { closed, named, onProof, started, type Goal, type OpenQuestion } from './go-goals.ts';
+import { MACHINE, NUDGE_MINUTES, TRIES, type GoMove } from './go.ts';
+import { couldNotStart, stoppedTimes, YOURS, type NewsLine } from './wake-words.ts';
 
 /** An item event as the check reads it. */
 export interface PassEvent {
@@ -38,12 +39,23 @@ export interface Group {
   readonly within?: string;
 }
 
+/** The pass's lines in the three parts a woken turn tells. */
+export type Parts = Readonly<Record<'shipped' | 'next' | 'waits', readonly string[]>>;
+
+/** What a start that failed is known by, so a later pass that finds it still down says nothing new. */
+export const brokeId = (g: Pick<Goal, 'id'>, why: string): string => `broke:${g.id}:${why}`;
+const turnId = (g: Pick<Goal, 'id'>, on?: string): string => `turn:${on ?? g.id}`;
+
 /** What the check found on one group in one pass. */
 export interface Carried {
   /** What the pass did and why, one line each: the work's log. */
   readonly log: string[];
   /** The same lines in the three parts a woken turn tells. */
-  readonly parts: GoNews;
+  readonly parts: Parts;
+  /** What is new for the person, one line for each thing. An item in `ask` has its line with no question yet: the pass asks it, then names it. */
+  readonly lines: readonly NewsLine[];
+  /** What waits on the person now, each by what it is. */
+  readonly ids: readonly string[];
   /** Whether the conversation that started it hears the log. */
   readonly speaks: boolean;
   readonly start: Goal[];
@@ -73,7 +85,9 @@ export interface Carried {
  * Works out what one group needs from the events that touch it. `machine`
  * is the host the hub starts an item on for work on its person's machine;
  * with none, the conversation that started it opens the worker. `said` is
- * what the last wake told its person waits on them.
+ * what the last wake told its person waits on them: each thing by its id,
+ * and by its words when that wake kept no ids. One thing wakes the
+ * conversation once, however its words change after.
  */
 export function workOut(group: Group, goals: readonly Goal[], events: readonly Pick<PassEvent, 'item_id' | 'data' | 'position'>[], ranOut: ReadonlySet<string> = new Set(), machine?: string, said: ReadonlySet<string> = new Set()): Carried {
   const byId = new Map(goals.map((g) => [g.id, g]));
@@ -83,7 +97,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   const about = new Map<string, string[]>();
   // Each line goes to the log in the order it happened, and to the part of the wake it belongs in; a line about an item says where that item stands.
   const told = new Set<string>();
-  const say = (part: keyof GoNews, line: string, of?: Pick<Goal, 'id'>): void => {
+  const say = (part: keyof Parts, line: string, of?: Pick<Goal, 'id'>): void => {
     news.push(line);
     parts[part].push(line);
     if (of) {
@@ -91,6 +105,15 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
       about.set(of.id, [...(about.get(of.id) ?? []), line]);
     }
   };
+  const lines: NewsLine[] = [];
+  /** One line for each thing: an item that shipped with a part of it still says each, and one said twice in a pass says it once. */
+  const show = (l: NewsLine): void => {
+    if (!lines.some((x) => x.what === l.what && x.key === l.key && x.question === l.question)) lines.push(l);
+  };
+  const shipped = (x: Pick<Goal, 'key' | 'title'>, of?: Pick<Goal, 'title'>): void => show({ what: 'shipped', key: x.key, title: x.title, ...(of ? { says: `Part of ${of.title}` } : {}) });
+  const asking = (x: Pick<Goal, 'key' | 'title'>, q: OpenQuestion): void => show({ what: q.step ? 'needs' : 'asks', key: x.key, title: x.title, question: q.id });
+  /** A question is news once, while it is open: one the last wake told of, or answered before this pass, is none. */
+  const fresh = (x: Pick<Goal, 'questions'>, id: string): OpenQuestion | undefined => (said.has(id) ? undefined : x.questions.find((q) => q.id === id));
   // One of the four events the conversation that started it hears of (VAN-5041 point 15): an item shipped, a run stopped for good, a question waits, the work is done.
   let heard = false;
   const stopped = new Map<string, Goal>();
@@ -108,10 +131,13 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
     const pt = partOf.get(e.item_id);
     if (pt && d.type === 'moved' && d.class === 'done' && !pt.part.doneStates.includes(d.from)) {
       say('shipped', `${named(pt.part)}, a part of ${pt.goal.key}, is done.`, pt.goal);
+      shipped(pt.part, pt.goal);
       heard = true;
     }
     // A question on a part waits on the person as one on the item does.
-    if (pt && d.type === 'asked') {
+    const partAsks = pt && d.type === 'asked' ? fresh(pt.part, d.id) : undefined;
+    if (pt && d.type === 'asked' && partAsks) {
+      asking(pt.part, partAsks);
       say('waits', `${named(pt.part)}, a part of ${pt.goal.key}, asks you: ${d.text}`, pt.part);
       heard = true;
     }
@@ -122,6 +148,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
     // An item says it is done once: a move from one done state to another, reported to shipped, is no news.
     if (d.type === 'moved' && d.class === 'done' && !g.doneStates.includes(d.from)) {
       say('shipped', `${named(g)} is done.`, g);
+      shipped(g);
       heard = true;
       tries.delete(g.id);
     } else if (d.type === 'moved' && d.class === 'parked') {
@@ -132,7 +159,10 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
       if (d.answer === LET_GO && !closed(g)) drop.set(g.id, g);
       else if (down(g)) retry.set(g.id, g);
     } else if (d.type === 'asked') {
+      const q = fresh(g, d.id);
+      if (!q) continue;
       say('waits', `${named(g)} asks you: ${d.text}`, g);
+      asking(g, q);
       heard = true;
     } else if (d.type === 'released' && d.how === 'lost' && down(g)) quiet.set(g.id, { goal: g, position: e.position });
     else if (d.type === 'released' && d.how && STOPPED_CLAIM.has(d.how) && down(g)) stopped.set(g.id, g);
@@ -153,7 +183,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   const look = [...letGo.values()];
   const nudge = [...quiet.values()];
   for (const n of nudge) say('next', `The run on ${named(n.goal)} went quiet. It is nudged, and starts again in ${NUDGE_MINUTES} minutes unless it comes back.`, n.goal);
-  const none = { start: [], restart: [], nudge: [], look: [], ask: [], moves: new Map(), held: new Map(), tries, about };
+  const none = { lines, ids: [], start: [], restart: [], nudge: [], look: [], ask: [], moves: new Map(), held: new Map(), tries, about };
   // An item its person let go loses its go in this pass: nothing starts on it.
   const open = goals.filter((g) => !closed(g) && !drop.has(g.id));
   for (const g of drop.values()) say('next', `You let ${named(g)} go, so nothing starts it.`, g);
@@ -164,6 +194,8 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   if (!open.length && !news.length) return { ...none, log: news, parts, speaks: false, drop: [], done: true };
   if (!open.length) {
     say('shipped', group.within ? `Every item of ${group.within} is done.` : 'Every item you started is done.');
+    const last = lines.findLastIndex((l) => l.what === 'shipped');
+    if (group.within && last >= 0) lines[last] = { ...lines[last]!, says: 'The last item of your plan' };
     return { ...none, log: news, parts, speaks: true, drop: [], done: true };
   }
   // Where the hub starts an item: the template, or the person's machine it names; none when only the conversation that started it can.
@@ -189,6 +221,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   const give = (g: Goal, n: number): void => {
     ask.push(g);
     heard = true;
+    show({ what: 'stopped', key: g.key, title: g.title, says: stoppedTimes(n) });
     say('waits', `${named(g)} stopped ${n} times with nothing gained. It waits on you: look at it, then say to try again or let it go.`, g);
   };
   for (const g of stopped.values()) {
@@ -221,28 +254,36 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
     const lead = g.lapsed ? `Nobody works on ${named(g)} since its last run let go, so it starts again` : `${named(g)} starts`;
     say('next', where === undefined ? `${lead}. Open a worker on it on this machine.` : `${lead} on ${where}.`, g);
   }
-  // Every open item the pass said nothing of says where it stands: who moves it, or who moves each item it waits on.
-  const placed: { readonly whose: 'yours' | 'under-way' | 'others'; readonly line: string; readonly id: string }[] = [];
+  // Every open item the pass said nothing of says where it stands: who moves it, or who moves each item it waits on. What is its person's to move is known by `id`, and shows as `show`.
+  interface Placed {
+    readonly whose: 'yours' | 'under-way' | 'others';
+    readonly line: string;
+    readonly of: string;
+    readonly news?: readonly { readonly id: string; readonly line: NewsLine }[];
+  }
+  const placed: Placed[] = [];
+  const asksOf = (x: Pick<Goal, 'key' | 'title' | 'questions'>): Placed['news'] => x.questions.map((q) => ({ id: q.id, line: { what: q.step ? 'needs' : 'asks', key: x.key, title: x.title, question: q.id } }));
   const starting = new Set([...start, ...restart].map((g) => g.key));
   for (const g of open) {
-    for (const x of g.parts) if (x.asked && !told.has(x.id)) placed.push({ whose: 'yours', id: g.id, line: `${named(x)}, a part of ${g.key}, waits on you: its page has the card.` });
-    if (told.has(g.id)) continue;
-    if (g.asked) placed.push({ whose: 'yours', id: g.id, line: `${named(g)} waits on you: its page has the card.` });
-    else if (g.paused) placed.push({ whose: 'under-way', id: g.id, line: `${named(g)} is paused, and starts when you start it.` });
-    else if (g.broke && !working.includes(g)) placed.push({ whose: 'yours', id: g.id, line: failedLine(g, g.broke) });
-    else if (!working.includes(g) && !g.waits && !onProof(g)) placed.push({ whose: 'under-way', id: g.id, line: `${named(g)} waits its turn.` });
-    else if (!g.stands.length) placed.push({ whose: 'others', id: g.id, line: `${named(g)} waits on work outside it.` });
+    for (const x of g.parts) if (x.asked && !told.has(x.id)) placed.push({ whose: 'yours', of: g.id, line: `${named(x)}, a part of ${g.key}, waits on you: its page has the card.`, news: asksOf(x)! });
+    // A question the pass said something beside, and nobody was ever told of, is said too.
+    if (told.has(g.id) && !g.questions.some((q) => !said.has(q.id) && !lines.some((l) => l.question === q.id))) continue;
+    if (g.asked) placed.push({ whose: 'yours', of: g.id, line: `${named(g)} waits on you: its page has the card.`, news: asksOf(g)! });
+    else if (g.paused) placed.push({ whose: 'under-way', of: g.id, line: `${named(g)} is paused, and starts when you start it.` });
+    else if (g.broke && !working.includes(g)) placed.push({ whose: 'yours', of: g.id, line: failedLine(g, g.broke), news: [{ id: brokeId(g, g.broke), line: { what: 'stopped', key: g.key, title: g.title, says: couldNotStart(g.broke) } }] });
+    else if (!working.includes(g) && !g.waits && !onProof(g)) placed.push({ whose: 'under-way', of: g.id, line: `${named(g)} waits its turn.` });
+    else if (!g.stands.length) placed.push({ whose: 'others', of: g.id, line: `${named(g)} waits on work outside it.` });
     else
       for (const s of g.stands) {
         // An item this pass starts is under way, whoever moved it before.
-        if (!s.self && starting.has(s.key)) placed.push({ whose: 'under-way', id: g.id, line: `${named(g)} waits on ${s.link}, which starts now.` });
-        else placed.push({ whose: s.mine ? 'yours' : s.working || s.hub ? 'under-way' : 'others', id: g.id, line: `${named(g)} ${s.self ? s.said.self : `waits on ${s.link}, ${s.said.item}`}.` });
+        if (!s.self && starting.has(s.key)) placed.push({ whose: 'under-way', of: g.id, line: `${named(g)} waits on ${s.link}, which starts now.` });
+        else placed.push({ whose: s.mine ? 'yours' : s.working || s.hub ? 'under-way' : 'others', of: g.id, line: `${named(g)} ${s.self ? s.said.self : `waits on ${s.link}, ${s.said.item}`}.`, ...(s.mine ? { news: [{ id: s.self ? turnId(g) : turnId(g, s.key), line: { what: 'needs', key: s.key, title: s.title, says: YOURS } }] } : {}) });
       }
   }
-  const asking = ask.length > 0 || open.some((g) => g.asked) || placed.some((x) => x.whose === 'yours');
+  const theirsNow = ask.length > 0 || open.some((g) => g.asked) || placed.some((x) => x.whose === 'yours');
   const moving = working.length + start.length + restart.length + waking.length + nudge.length > 0;
   // With nothing under it moving, the work is its person's (VAN-5041 point 8), so what holds it is theirs to see.
-  const stuck = !asking && !moving && !holding.length;
+  const stuck = !theirsNow && !moving && !holding.length;
   // The log says where items stand only when nothing new happened, so a change of whose move it is reads with its why.
   const nothingNew = !news.length;
   for (const x of placed) {
@@ -253,16 +294,24 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   if (!parts.next.length) parts.next.push(`No new item starts until ${open.map(named).join(' and ')} ${open.length > 1 ? 'ship' : 'ships'}.`);
   // Whose move each item is: its person's while it asks or waits on them, a run's or the machine's while it is under way, a fuse's while one holds it, the hub's while only proof moves it.
   const runs = new Set([...working, ...start, ...restart, ...nudge.map((n) => n.goal)].map((g) => g.id));
-  const theirs = new Set([...ask, ...waking].map((g) => g.id).concat(placed.filter((x) => x.whose === 'yours').map((x) => x.id)));
+  const theirs = new Set([...ask, ...waking].map((g) => g.id).concat(placed.filter((x) => x.whose === 'yours').map((x) => x.of)));
   const fusedIds = new Set(holding.map((g) => g.id));
   const moves = new Map<string, GoMove | null>(
     open.map((g) => [g.id, theirs.has(g.id) || g.asked ? 'person' : runs.has(g.id) ? (group.seat === MACHINE ? 'machine' : 'run') : fusedIds.has(g.id) ? 'held' : onProof(g) ? 'proof' : null]),
   );
   // A step that is its person's, which the last wake did not say, is news they hear, as a question is; what others move is never theirs to hear.
-  if (placed.some((x) => x.whose === 'yours' && !said.has(x.line))) heard = true;
+  for (const x of placed) {
+    if (x.whose !== 'yours' || said.has(x.line)) continue;
+    for (const n of x.news ?? []) {
+      if (said.has(n.id)) continue;
+      show(n.line);
+      heard = true;
+    }
+  }
+  const ids = [...new Set([...open.flatMap((g) => [...g.questions, ...g.parts.flatMap((x) => x.questions)].map((q) => q.id)), ...placed.flatMap((x) => (x.whose === 'yours' ? (x.news ?? []).map((n) => n.id) : []))])];
   // The conversation hears only of the four events, and of a worker on its own machine only it can open or wake.
   const speaks = heard || (where === undefined && (start.length > 0 || waking.length > 0));
   const stalled = stuck && open.every((g) => g.waits) && !open.every(onProof) ? open.map((g) => `${g.key}>${g.stands.map((s) => s.key).sort().join(',')}`) : undefined;
   const held = new Map(holding.flatMap((g) => (g.limit ? [[g.id, g.limit] as const] : [])));
-  return { log: news, parts, speaks, start, restart, nudge, look, ask, drop: [...drop.values()], moves, held, tries, about, done: false, ...(stalled ? { stalled } : {}) };
+  return { log: news, parts, lines, ids, speaks, start, restart, nudge, look, ask, drop: [...drop.values()], moves, held, tries, about, done: false, ...(stalled ? { stalled } : {}) };
 }

@@ -14,6 +14,7 @@ import { NOT_HELD, type Hold } from './records.ts';
 import { HttpError } from '../http.ts';
 import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type SettledWhy } from './contract.ts';
 import type { GoPoints } from '../go/acts.ts';
+import type { NewsLine } from '../tracking/wake-words.ts';
 import { tellItemPeople, type Works } from './on-item.ts';
 import { queueGoPass } from '../tracking/go-check.ts';
 
@@ -259,6 +260,8 @@ export interface Enqueue {
   readonly attachments?: readonly SproutAttachment[] | undefined;
   /** What a door outside the hub handed in with it, which the person said yes to. */
   readonly points?: GoPoints | undefined;
+  /** It wakes the chief of staff: what is new, one line for each thing, as the chat draws it. */
+  readonly news?: readonly NewsLine[] | undefined;
 }
 
 /**
@@ -268,11 +271,11 @@ export interface Enqueue {
  */
 export async function enqueue(db: Db, conversationId: string, text: string, o: Enqueue = {}): Promise<string> {
   const id = `msg_${randomId()}`;
-  const { page, scheduled = false, zone, ahead = false, fresh = false } = o;
+  const { page, scheduled = false, zone, ahead = false, fresh = false, news } = o;
   const files = o.attachments?.length ? o.attachments : undefined;
   const points = o.points;
-  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead, fresh, attachments, points) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, $8, $9, $10)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead, fresh, files ? JSON.stringify(files) : null, points ? JSON.stringify(points) : null]);
-  await append(db, conversationId, [{ kind: 'queued', id, text, ...(scheduled ? { hub: true as const } : {}), ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}), ...(files ? { attachments: files } : {}), ...(points ? { points } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
+  await db.query('insert into sprout_queue (id, conversation_id, text, page, scheduled, zone, ahead, fresh, attachments, points, news) values ($1, $2, $3, $4, $5, $6, case when $7 then now() end, $8, $9, $10, $11)', [id, conversationId, text, page ? JSON.stringify(page) : null, scheduled, zone ?? null, ahead, fresh, files ? JSON.stringify(files) : null, points ? JSON.stringify(points) : null, news ? JSON.stringify(news) : null]);
+  await append(db, conversationId, [{ kind: 'queued', id, text, ...(scheduled ? { hub: true as const } : {}), ...(page ? { page } : {}), ...(fresh ? { fresh: true as const } : {}), ...(files ? { attachments: files } : {}), ...(points ? { points } : {}), ...(news ? { news } : {}) }, ...(ahead ? [{ kind: 'queue.ahead' as const, id }] : [])]);
   return id;
 }
 

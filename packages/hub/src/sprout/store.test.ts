@@ -20,7 +20,8 @@ import {
   ownConversation,
   type Owner,
 } from './store.ts';
-import { askedLater, backfillTurnThings, keepTurnThings } from './turn-things.ts';
+import { placesAsked } from './asked.ts';
+import { backfillTurnThings, keepTurnThings } from './turn-things.ts';
 
 async function person(ctx: AppContext, subject: string): Promise<Owner> {
   const { principal } = await testUser(ctx, subject);
@@ -193,18 +194,16 @@ describe('the things of a turn from before the hub kept them', () => {
     await ctx.db.close();
   });
 
-  test('a thing that waits on the person and is named again shows its card under the newest answer alone, ordered by when turns ended, not by when their things were kept', async () => {
+  test('a question belongs to the first place that asked it, ordered by when turns ended, not by when their things were kept', async () => {
     const { ctx } = await bare();
     const ana = await person(ctx, 'ana');
     const c = await createConversation(ctx.db, ana, 'claude-test', SHARED_HOST);
     const ended = (turn: string) => ({ kind: 'turn.ended' as const, turn, outcome: 'done' as const, model: 'claude-test', tokens: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, costUsd: 0, ms: 5 });
-    const things = (turn: string, asks: string[]) => ({ kind: 'turn.things' as const, turn, sources: [], links: {}, asks });
-    await append(ctx.db, c.id, [ended('t1'), ended('t2'), things('t2', ['SW-6']), ended('t3'), things('t3', ['SW-7'])]);
+    const things = (turn: string, asks: string[]) => ({ kind: 'turn.things' as const, turn, sources: [], links: Object.fromEntries(asks.map((k) => [k, { url: `/work/${k}`, kind: 'item' as const }])), asks });
+    await append(ctx.db, c.id, [ended('t1'), { kind: 'sent', id: 'm2', text: 'It moved.', hub: true, news: [{ what: 'asks', key: 'SW-7', title: 'Cache the prices', question: 'q7' }, { what: 'shipped', key: 'SW-8', title: 'Count the carts' }] }, ended('t2'), things('t2', ['SW-6'])]);
     // The first turn's things are kept last, as the backfill keeps them; it is still the oldest.
-    await append(ctx.db, c.id, [things('t1', ['SW-6', 'SW-7', 'SW-8'])]);
-    expect([...(await askedLater(ctx.db, c.id, 't1'))].sort()).toEqual(['SW-6', 'SW-7']);
-    expect([...(await askedLater(ctx.db, c.id, 't2'))]).toEqual(['SW-7']);
-    expect([...(await askedLater(ctx.db, c.id, 't3'))]).toEqual([]);
+    await append(ctx.db, c.id, [things('t1', ['SW-6', 'SW-7'])]);
+    expect((await placesAsked(ctx.db, c.id)).map((x) => `${x.at} ${x.question ?? x.key}`)).toEqual(['t1 SW-6', 't1 SW-7', 'm2 q7', 't2 SW-6']);
     await ctx.db.close();
   });
 });

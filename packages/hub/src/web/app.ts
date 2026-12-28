@@ -29,6 +29,7 @@ import type { OidcProvider } from '../auth/oidc.ts';
 import { HUB_VERSION } from '../version.ts';
 import { hostedChats, type SproutChats } from '../sprout/chats.ts';
 import { sproutRoutes } from '../sprout/routes.ts';
+import { reviewRoutes } from '../review/routes.ts';
 import { planRefreshRoutes } from './plan-refresh-routes.ts';
 import { goRoutes } from '../go/routes.ts';
 import { recordRoutes } from '../sprout/record-routes.ts';
@@ -125,6 +126,7 @@ export function createHubApp(ctx: AppContext, opts: HubAppOptions = {}): Hono<Hu
   app.route('/', recordRoutes(ctx));
   app.route('/', sproutRoutes(ctx, sprout.chats, sprout.conversations, sprout.lists, sprout.models));
   app.route('/', planRefreshRoutes(ctx, sprout.chats));
+  app.route('/', reviewRoutes(ctx));
   app.route('/', goRoutes(ctx));
   app.route('/', frameRoutes(ctx));
   app.route('/', pageRoutes(ctx, api.routes));

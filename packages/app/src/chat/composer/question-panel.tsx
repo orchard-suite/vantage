@@ -144,7 +144,7 @@ export const QuestionPanel = memo(function QuestionPanel({ questions, answers, q
           className="flex w-full min-w-0 cursor-pointer items-center gap-2 px-4 py-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-focus"
         >
           <span className={cn('min-w-0 text-muted', collapsed ? 'max-w-1/2 truncate' : 'wrap-anywhere')}>{active.header}</span>
-          {collapsed ? <span className="min-w-0 flex-1 truncate text-ink">{active.question}</span> : <span className="flex-1" />}
+          {collapsed ? <span className="min-w-0 flex-1 truncate text-ink">{active.question || active.header}</span> : <span className="flex-1" />}
           {questions.length > 1 ? (
             <span className="text-faint tabular-nums">
               {progress.questionIndex + 1}/{questions.length}
@@ -154,8 +154,8 @@ export const QuestionPanel = memo(function QuestionPanel({ questions, answers, q
         </CollapsibleTrigger>
         <CollapsiblePanel>
           <div className="max-h-[40vh] overflow-y-auto ps-5.5 pe-4 pb-1 wrap-anywhere">
-            <ChatMarkdown text={active.question} lineBreaks className="pt-0.5 text-ink" />
-            <div role="group" aria-label={active.question} className="-ms-1.5 mt-1.5">
+            {active.question ? <ChatMarkdown text={active.question} lineBreaks className="pt-0.5 text-ink" /> : null}
+            <div role="group" aria-label={active.question || active.header} className="-ms-1.5 mt-1.5">
               {active.options.map((option, index) => {
                 const value = option.label;
                 const on = (optimistic?.questionId === active.id && optimistic.optionValue === value) || picked?.[index] === true;

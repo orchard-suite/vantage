@@ -22,6 +22,7 @@ import { PinDialog } from '../widgets/pin.tsx';
 import { STEP_SAYS } from './desk-stage-ends.tsx';
 import { useCardStart, useStart } from './start-ask.tsx';
 import { hasMore, ItemQuestion } from './item-question.tsx';
+import { Got } from './item-got.tsx';
 import { AcceptChanges, ProposalCards } from './item-proposal.tsx';
 import { ProofSheet } from './item-proof.tsx';
 import { SendBackForm } from './item-send-back.tsx';
@@ -298,7 +299,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
             <i aria-hidden="true" />
             {c.pill.word}
           </span>
-          {m.track ? <Road steps={m.track} /> : null}
+          {m.track && !m.got ? <Road steps={m.track} /> : null}
         </div>
         <h2 className="nw-say">{c.say}</h2>
         {c.html2 ? (
@@ -310,6 +311,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
             {moreBtn}
           </p>
         ) : null}
+        {m.got ? <Got g={m.got} /> : null}
         {asks.map((a) => (
           <ItemQuestion key={a.id ?? 'question'} card={a} short={{ more, said: c.asked, ...(slotted ? { slot } : {}) }} />
         ))}

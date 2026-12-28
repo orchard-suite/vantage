@@ -5,8 +5,9 @@
  */
 import type { About, ActOutcome, Answer, Ask, ConversationEvent, ConversationState, ConversationSummary, Effort, EventBody, HeldAct, LimitStatus, MadeThing, PageRef, QueueWait, SproutAttachment, Todo, Tokens, ToolCard, ToolResult, ToolStep, TurnLimit, TurnMove, TurnOutcome } from '../../../../hub/src/sprout/contract.ts';
 import type { GoPoints } from '../../../../hub/src/go/acts.ts';
-import { personaLine } from '../../../../hub/src/sprout/contract.ts';
+import { personaLine, type NewsLine } from '../../../../hub/src/sprout/contract.ts';
 import { foldCut, saysGoOn, type CutTurn } from '../../../../hub/src/sprout/cut.ts';
+import { newsOfWords } from '../../../../hub/src/tracking/wake-words.ts';
 
 /** What every row of the conversation carries: its own id, its place, and when. */
 interface Placed {
@@ -17,8 +18,8 @@ interface Placed {
 
 /** One row of the conversation, in the order it happened. */
 export type Entry =
-  /** `fresh`: it began a new session, which sees nothing said before it. `resumes`: the person pressed Resume on that turn, and wrote nothing. `back`: the person may go back to before it. */
-  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly back?: true; readonly hub?: true })
+  /** `news`: what the hub woke the conversation with, one line each. `fresh`: it began a new session, which sees nothing said before it. `resumes`: the person pressed Resume on that turn, and wrote nothing. `back`: the person may go back to before it. */
+  | (Placed & { readonly kind: 'message'; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly back?: true; readonly hub?: true; readonly news?: readonly NewsLine[] })
   | (Placed & { readonly kind: 'text'; readonly turn: string; readonly text: string })
   | (Placed & { readonly kind: 'thinking'; readonly turn: string; readonly text: string })
   /** `live`: what the runtime's gate told of a slow call that shows on a live card (ORC-0085). */
@@ -193,7 +194,9 @@ function folded(c: Conversation, e: ConversationEvent): Conversation {
       // A message after `/clear` begins a session: the turns before it ran in one that is gone.
       const turns = e.fresh ? pointless(c.turns) : c.turns;
       const back = !e.fresh && !e.resumes && c.session !== null;
-      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(e.points ? { points: e.points } : {}), ...(back ? { back: true } : {}), ...(e.hub ? { hub: true } : {}) }] };
+      // A wake from before its message carried its lines is read back from its words.
+      const news = e.hub ? (e.news ?? newsOfWords(e.text)) : undefined;
+      return { ...c, ...at, turns, ...(e.fresh ? { session: { point: null } } : {}), queue: without(c.queue, e.id), entries: [...c.entries, { kind: 'message', id: e.id, seq: e.seq, at: e.at, text: e.text, ...(e.page ? { page: e.page } : {}), ...(e.fresh ? { fresh: true } : {}), ...(e.resumes ? { resumes: e.resumes } : {}), ...(e.attachments?.length ? { attachments: e.attachments } : {}), ...(e.points ? { points: e.points } : {}), ...(back ? { back: true } : {}), ...(e.hub ? { hub: true } : {}), ...(news ? { news } : {}) }] };
     }
     case 'queued':
       // What the hub sends on its own waits unseen: the person never wrote it.

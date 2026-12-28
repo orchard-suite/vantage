@@ -4,16 +4,19 @@
  * and each measure is a number now, what it is held to, its own normal,
  * and one value a day for its trend. A measure at or past its budget is
  * over; one that passed its own last four weeks by a clear margin is
- * outside its normal; the rest are fine. A check stands as its worst
- * measure. Needs a look, the boxes, the tables, and the `load` text all
+ * outside its normal; one with too few calls behind it is not judged; the
+ * rest are fine. A check stands as its worst measure, and as not judged
+ * when nothing is wrong but its leading number has too few calls. Needs a look, the boxes, the tables, and the `load` text all
  * read these, so nothing is judged twice or by another rule.
  */
 import type { Budget, BudgetKind } from './budgets.ts';
 import type { Series } from './view-days.ts';
 
-/** Fine, outside its own normal, or at or past its budget. */
-export type CheckState = 'ok' | 'off' | 'over';
-export const STATE_ORDER: Record<CheckState, number> = { over: 0, off: 1, ok: 2 };
+/** Fine, too little behind it to judge, outside its own normal, or at or past its budget. */
+export type CheckState = 'ok' | 'few' | 'off' | 'over';
+export const STATE_ORDER: Record<CheckState, number> = { over: 0, off: 1, few: 2, ok: 3 };
+/** Whether a state is one to act on: Needs a look holds these and no other. */
+export const isWrong = (s: CheckState): s is 'off' | 'over' => s === 'over' || s === 'off';
 export type Unit = 'ms' | 'percent' | 'count' | 'bytes' | 'chars';
 
 /** How many days of a number make a normal. */
@@ -44,6 +47,14 @@ export const FAMILIES = [
 ] as const;
 export type FamilyId = (typeof FAMILIES)[number]['id'];
 
+/** How much a number needs behind it before it is judged, and how much it has. */
+export interface Needs {
+  readonly have: number;
+  readonly of: number;
+  /** What is counted, for one and for many: `call`, `calls`. */
+  readonly noun: readonly [string, string];
+}
+
 /** What a measure not fine says: what it is, what we see, why it costs, and what can be done. */
 export interface Advice {
   readonly title: string;
@@ -63,6 +74,10 @@ export interface Measure {
   readonly normal?: readonly [number, number];
   /** One value a day for the last week, oldest first, null on a day with none. */
   readonly days: Series;
+  /** Why it is not judged, when it has too little behind it. */
+  readonly few?: Needs;
+  /** What it says when it is outside its normal or over. */
+  readonly advice?: Advice;
 }
 
 export interface Check {
@@ -93,12 +108,16 @@ export function normalOf(series: Series): readonly [number, number] | undefined 
   return [at(0.1), at(0.9)];
 }
 
+/** Past its budget: a time only over it, any other number at it. */
+export const isPast = (value: number, unit: Unit, budget: number | undefined): boolean => budget !== undefined && (unit === 'ms' ? value > budget : value >= budget);
+
+/** Where a number leaves its normal: past the range by a clear margin. */
+export const edgeOf = ([lo, hi]: readonly [number, number], unit: Unit): number => hi + Math.max(hi - lo, 0.25 * hi, FLOOR[unit]);
+
 /** How a number stands. A time is over only past its budget, since a time is counted to the top of its bucket; any other number is over at it. */
 export function judge(value: number, unit: Unit, budget: number | undefined, normal: readonly [number, number] | undefined): CheckState {
-  if (budget !== undefined && (unit === 'ms' ? value > budget : value >= budget)) return 'over';
-  if (!normal) return 'ok';
-  const [lo, hi] = normal;
-  return value > hi + Math.max(hi - lo, 0.25 * hi, FLOOR[unit]) ? 'off' : 'ok';
+  if (isPast(value, unit, budget)) return 'over';
+  return normal && value > edgeOf(normal, unit) ? 'off' : 'ok';
 }
 
 /** A normal as words: `300 ms to 480 ms`, or the one number when both ends read the same. */
@@ -117,8 +136,10 @@ export interface MeasureSpec {
   readonly set?: { readonly kind: BudgetKind; readonly name: string; readonly held: Budget } | undefined;
   /** One value a day over the four weeks before today. */
   readonly series?: Series | undefined;
-  /** Too few calls to say anything: shown, never judged. */
-  readonly quiet?: boolean;
+  /** What it needs behind it to say anything: short of that it is shown, never judged. */
+  readonly needs?: Needs;
+  /** Another check judges this number: here it is counted, and past its budget it stands as not judged. */
+  readonly elsewhere?: boolean;
   /** What it says when it is not fine. */
   readonly say?: () => Advice;
 }
@@ -126,45 +147,46 @@ export interface MeasureSpec {
 const WHY_OFF = 'Nothing passed a budget. It costs more than it did over its own last four weeks, so something about it changed.';
 const FIXES_OFF = ['Open its row under Every check to read each number beside its normal.', 'Open its block under Where the time goes to see what it runs now.', 'If this is the new normal, give it a budget so it is held to a number.'];
 
-/** One check from its measures: each judged, the worst leading. */
+/** One check from its measures: each judged, the worst leading, else the first. */
 export function check(family: FamilyId, name: string, about: { readonly label?: string; readonly calls?: number; readonly ms?: number; readonly work?: string }, specs: readonly MeasureSpec[], said: (value: number, unit: Unit) => string): Check {
   const measures: Measure[] = [];
-  const says: ((() => Advice) | undefined)[] = [];
   for (const s of specs) {
     if (s.value === null || s.value === undefined || !Number.isFinite(s.value)) continue;
     const normal = s.series ? normalOf(s.series) : undefined;
-    measures.push({
+    const few = s.needs && s.needs.have < s.needs.of ? s.needs : undefined;
+    const past = isPast(s.value, s.unit, s.budget);
+    const state: CheckState = few ? 'few' : s.elsewhere ? (past ? 'few' : 'ok') : judge(s.value, s.unit, s.budget, normal);
+    const m: Measure = {
       label: s.label,
       unit: s.unit,
       value: s.value,
-      state: s.quiet ? 'ok' : judge(s.value, s.unit, s.budget, normal),
+      state,
       ...(s.budget !== undefined ? { budget: { at: s.budget, ...(s.set ? { set: s.set } : {}) } } : {}),
       ...(normal ? { normal } : {}),
       days: (s.series ?? []).slice(-TREND_DAYS),
-    });
-    says.push(s.say);
+      ...(few ? { few } : {}),
+    };
+    measures.push(isWrong(state) ? { ...m, advice: adviceOf(m, about.label ?? name, s.say?.(), said) } : m);
   }
   let lead = 0;
   measures.forEach((m, i) => {
-    if (STATE_ORDER[m.state] < STATE_ORDER[measures[lead]!.state]) lead = i;
+    if (isWrong(m.state) && STATE_ORDER[m.state] < STATE_ORDER[measures[lead]!.state]) lead = i;
   });
-  const worst = measures[lead];
-  const state = worst?.state ?? 'ok';
-  let advice: Advice | undefined;
-  if (worst && state !== 'ok') {
-    const own = says[lead]?.();
-    const range = worst.normal ? ` Its normal over four weeks is ${rangeSaid(worst.normal, worst.unit, said)}.` : '';
-    advice =
-      state === 'over'
-        ? (own ?? { title: worst.label, seen: `${about.label ?? name}: ${worst.label.toLowerCase()} is ${said(worst.value, worst.unit)}, and it is held to ${said(worst.budget?.at ?? 0, worst.unit)}.`, why: 'It is at or past the number it is held to.', fixes: FIXES_OFF.slice(0, 2) })
-        : { title: own?.title ?? worst.label, seen: `${own?.seen ?? `${about.label ?? name}: ${worst.label.toLowerCase()} is ${said(worst.value, worst.unit)}.`}${range}`, why: own ? `${WHY_OFF} ${own.why}` : WHY_OFF, fixes: own ? [...own.fixes, FIXES_OFF[2]!] : FIXES_OFF };
-  }
+  const { state = 'ok', advice } = measures[lead] ?? {};
   return { family, name, ...(about.label && about.label !== name ? { label: about.label } : {}), state, measures, lead, calls: about.calls ?? 0, ms: about.ms ?? 0, ...(about.work ? { work: about.work } : {}), ...(advice ? { advice } : {}) };
+}
+
+/** What a measure that is wrong says: its own words, or the plain ones. */
+function adviceOf(m: Measure, name: string, own: Advice | undefined, said: (value: number, unit: Unit) => string): Advice {
+  const now = `${name}: ${m.label.toLowerCase()} is ${said(m.value, m.unit)}`;
+  if (m.state === 'over') return own ?? { title: m.label, seen: `${now}, and it is held to ${said(m.budget?.at ?? 0, m.unit)}.`, why: 'It is at or past the number it is held to.', fixes: FIXES_OFF.slice(0, 2) };
+  const range = m.normal ? ` Its normal over four weeks is ${rangeSaid(m.normal, m.unit, said)}.` : '';
+  return { title: own?.title ?? m.label, seen: `${own?.seen ?? `${now}.`}${range}`, why: own ? `${WHY_OFF} ${own.why}` : WHY_OFF, fixes: own ? [...own.fixes, FIXES_OFF[2]!] : FIXES_OFF };
 }
 
 /** How many checks stand each way. */
 export function tally(checks: readonly { readonly state: CheckState }[]): Record<CheckState, number> {
-  const n = { ok: 0, off: 0, over: 0 };
+  const n = { ok: 0, few: 0, off: 0, over: 0 };
   for (const c of checks) n[c.state]++;
   return n;
 }

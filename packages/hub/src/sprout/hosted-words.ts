@@ -16,6 +16,7 @@ import type { HostFile, TurnLimits } from '@vantage/host/contract';
 import type { AppContext } from '../context.ts';
 import { maybe, type Db } from '../db/db.ts';
 import { withPoints, type GoPoints } from '../go/acts.ts';
+import type { NewsLine } from '../tracking/wake-words.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { readPrefs } from '../prefs/repo.ts';
 import { allowance, left } from '../revise/limits.ts';
@@ -38,10 +39,12 @@ export interface Handed {
   readonly attachments: readonly SproutAttachment[] | null;
   /** The turn it goes on with, which its host cut short. */
   readonly resumes: string | null;
+  /** What is new in a wake, as the chat draws it. */
+  readonly news: readonly NewsLine[] | null;
 }
 
 /** The columns of a queued message a host is handed. */
-export const HANDED = 'q.id, q.text, q.points, q.page, q.zone, q.attachments, q.resumes';
+export const HANDED = 'q.id, q.text, q.points, q.page, q.zone, q.attachments, q.resumes, q.news';
 
 /** Where a file of a conversation on the shared host is, under the hub's API, as its host fetches it. */
 export const sharedFilePath = (conversationId: string, file: string): string => `/sprout/shared/${encodeURIComponent(conversationId)}/attachments/${encodeURIComponent(file)}`;

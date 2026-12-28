@@ -92,6 +92,7 @@ describe("Sprout's routes", () => {
       [`${SPROUT_API}/${c.id}`, 'GET', undefined],
       [`${SPROUT_API}/${c.id}`, 'PATCH', { title: 'mine now' }],
       [`${SPROUT_API}/${c.id}/history`, 'GET', undefined],
+      [`${SPROUT_API}/${c.id}/questions`, 'GET', undefined],
       [`${SPROUT_API}/${c.id}/send`, 'POST', { type: 'send', text: 'hi' }],
       [`${SPROUT_API}/${c.id}/send`, 'POST', { type: 'stop' }],
       [`${SPROUT_API}/${c.id}/events`, 'GET', undefined],

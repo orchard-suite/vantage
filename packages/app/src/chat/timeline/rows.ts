@@ -21,14 +21,18 @@ import { liveAnswerPreview, stepHidden } from './tool-visibility.ts';
 import { DEFAULT_CHAT_VIEW, type ChatView } from '../../../../hub/src/sprout/chat-view.ts';
 import { isSubagentCall, isSubagentStep, subagentOf, type Subagent } from './subagents.ts';
 import { isShowCall, shownRowOf, type ShownRow } from './shown.ts';
-import { madeRowsOf, thingsRowsOf, type AsksRow, type MadeRow, type ReadRow } from './made.ts';
+import { madeRowsOf, readRowOf, type AsksRow, type MadeRow, type ReadRow } from './made.ts';
+import { newsRows, standingOf, type Asked, type MarkedRow, type NewsRow, type Standing } from './news-rows.ts';
 import { linkEveryKey } from '../../../../hub/src/text/key-links.ts';
 import { isCardCall, type CardEntry } from './tool-card.ts';
 
 /** Where a message of the person's stands: in the conversation, or on its way to the hub. Messages that wait in the queue are the queue's to show. */
 export type Delivery = 'sent' | 'sending';
 
-export type TimelineRow =
+/** A row, and where it stands among the lines of a wake: `under` its line, or the `last` of its lines, `near` the next wake when that comes right below. */
+export type TimelineRow = RowBody & { readonly under?: true; readonly last?: true | 'near' };
+
+type RowBody =
   | {
       readonly kind: 'message';
       readonly role: 'user';
@@ -71,8 +75,10 @@ export type TimelineRow =
   | MadeRow
   /** The things a turn read or found, linked, under its answer. */
   | ReadRow
-  /** The cards of the things a turn's answer names that wait on the person. */
+  /** The cards of the questions that wait on the person. */
   | AsksRow
+  /** What the hub woke the conversation with, one line each, and what a line opens. */
+  | NewsRow
   /** Questions Sprout asked, or a secret it waits on. */
   | { readonly kind: 'ask'; readonly id: string; readonly entry: EntryOf<'ask'> & { readonly body: Exclude<Ask, { kind: 'plan' }> } }
   /** A plan Sprout proposed: its card, and what the person made of it. */
@@ -129,6 +135,12 @@ export interface TimelineRowsInput {
   readonly expandedWorkGroups?: ReadonlySet<string>;
   /** How many steps show and what a finished turn folds, as the reader chose. */
   readonly view?: ChatView;
+  /** The questions put before the person, once they are read. */
+  readonly asked?: Asked | undefined;
+  /** The hub wakes this conversation with news of its person's work: it is their chief of staff. */
+  readonly chief?: boolean;
+  /** Find is open, and reads every word. */
+  readonly finding?: boolean;
 }
 
 const isOwnUserMessage = (row: TimelineRow | undefined): row is UserMessageRow => row?.kind === 'message' && row.role === 'user';
@@ -149,8 +161,8 @@ function sentFiles(conversationId: string | null | undefined, attachments: reado
   return shown;
 }
 
-export function deriveTimelineRows({ conversation, conversationId, pending = [], expandedTurns, expandedWorkGroups, view = DEFAULT_CHAT_VIEW }: TimelineRowsInput): TimelineRow[] {
-  const rows: TimelineRow[] = [];
+export function deriveTimelineRows({ conversation, conversationId, pending = [], expandedTurns, expandedWorkGroups, view = DEFAULT_CHAT_VIEW, asked, chief = false, finding }: TimelineRowsInput): TimelineRow[] {
+  const rows: MarkedRow[] = [];
   if (conversation) {
     // A subagent's steps are its own: its card opens them.
     const entries = conversation.entries.some(isSubagentStep) ? conversation.entries.filter((entry) => !isSubagentStep(entry)) : conversation.entries;
@@ -178,7 +190,7 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
     const rowOf = (entry: Exclude<Entry, WorkSource>): TimelineRow | null => {
       switch (entry.kind) {
         case 'message':
-          // The hub's own /compact is no message of the person's: the compaction under it says what happened.
+          // The hub's own messages are marked before this: none is the person's.
           if (entry.hub) return null;
           if (entry.resumes) return { kind: 'event', id: entry.id, at: entry.at, event: { type: 'resumed' } };
           return { ...userRow(entry.id, entry.text, entry.at, 'sent', sentFiles(conversationId, entry.attachments), entry.points), ...(entry.back && !working ? { back: true } : {}) };
@@ -227,6 +239,10 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
 
     for (let index = 0; index < entries.length; index += 1) {
       const entry = entries[index] as Entry;
+      if (entry.kind === 'message') {
+        // The person sees what a wake is about, never its words; the hub's own /compact says what it did in the line under it.
+        if (entry.hub) rows.push({ kind: 'hub-mark', id: entry.id, at: entry.at, ...(entry.news ? { news: entry.news } : {}) });
+      }
       if (entry.id === activeAnchorId) rows.push(workingRow);
       if (entry.id === activeWork.placementId) rows.push(...activeWork.rows);
       const fold = folds.get(entry.id);
@@ -306,7 +322,9 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
   }
   for (const send of pending) rows.push(userRow(send.key, send.text, null, 'sending', send.files, send.points));
 
-  const laid = thingsUnderAnswers(metaAfterTrailingWork(rows), conversation);
+  const standing = conversation && standingOf(conversation, asked, chief, pending.length > 0);
+  const under = thingsUnderAnswers(metaAfterTrailingWork(rows), conversation, standing);
+  const laid = standing ? newsRows(under, { standing, opened: expandedTurns, finding }) : under.filter((row) => row.kind !== 'hub-mark');
   return laid.map((row, index) => {
     if (!isOwnUserMessage(row)) return row;
     const groupedWithNext = isOwnUserMessage(laid[index + 1]);
@@ -335,22 +353,22 @@ function supersededAttempts(groups: readonly TurnGroup[]): ReadonlyMap<string, s
   return attemptOf;
 }
 
-const isTrailingWork = (row: TimelineRow): boolean => row.kind === 'work' || row.kind === 'tool-card' || row.kind === 'work-toggle' || row.kind === 'viewed-images' || (row.kind === 'event' && row.event.type === 'subagent');
+const isTrailingWork = (row: MarkedRow): boolean => row.kind === 'work' || row.kind === 'tool-card' || row.kind === 'work-toggle' || row.kind === 'viewed-images' || (row.kind === 'event' && row.event.type === 'subagent');
 
 /**
  * A turn's last reply keeps its time and copy button where the turn ends:
  * when steps followed the reply in its turn, they move to their own row
  * under those steps.
  */
-function metaAfterTrailingWork(rows: readonly TimelineRow[]): TimelineRow[] {
+function metaAfterTrailingWork(rows: readonly MarkedRow[]): MarkedRow[] {
   const metaAfter = new Map<number, TimelineRow>();
   const moved = new Set<string>();
   rows.forEach((row, at) => {
     if (row.kind !== 'message' || row.role !== 'assistant' || !row.showMeta) return;
     let last = -1;
     for (let index = at + 1; index < rows.length; index += 1) {
-      const next = rows[index] as TimelineRow;
-      if (next.kind === 'message' || (next.kind === 'event' && next.event.type !== 'subagent')) break;
+      const next = rows[index]!;
+      if (next.kind === 'message' || next.kind === 'hub-mark' || (next.kind === 'event' && next.event.type !== 'subagent')) break;
       if (isTrailingWork(next)) last = index;
     }
     if (last < 0) return;
@@ -365,29 +383,22 @@ function metaAfterTrailingWork(rows: readonly TimelineRow[]): TimelineRow[] {
   });
 }
 
-/** Where a turn's rows end: the next row that is the person's, a fold, a line of the conversation's own, or Sprout at work. */
-const endsTurn = (row: TimelineRow): boolean => row.kind === 'message' ? row.role === 'user' : row.kind === 'turn-fold' || row.kind === 'working' || row.kind === 'thinking' || row.kind === 'failure' || (row.kind === 'event' && row.event.type !== 'subagent');
+/** Where a turn's rows end: the next row that is the person's or the hub's, a fold, a line of the conversation's own, or Sprout at work. */
+const endsTurn = (row: MarkedRow): boolean => row.kind === 'message' ? row.role === 'user' : row.kind === 'hub-mark' || row.kind === 'turn-fold' || row.kind === 'working' || row.kind === 'thinking' || row.kind === 'failure' || (row.kind === 'event' && row.event.type !== 'subagent');
 
 /**
- * What each ended turn read or found, and the cards of what waits on the
+ * What each ended turn read or found, and the questions it put before the
  * person, under the turn's last reply and whatever followed it in the
  * turn, so they read as the answer's own (VANW-151).
  */
-function thingsUnderAnswers(rows: readonly TimelineRow[], conversation: Conversation | undefined): TimelineRow[] {
-  const things = new Map<string, TimelineRow[]>();
-  // A thing that waits on the person shows its card under the newest answer that names it, never again under each older one.
-  const askedLater = new Set<string>();
-  for (const turn of (conversation?.turns ?? []).toReversed()) {
-    if (!turn.ended || !turn.things) continue;
-    const asks = turn.things.asks.filter((key) => !askedLater.has(key));
-    for (const key of turn.things.asks) askedLater.add(key);
-    things.set(turn.id, thingsRowsOf(turn.id, turn.ended.at, { ...turn.things, asks }));
-  }
+function thingsUnderAnswers(rows: readonly MarkedRow[], conversation: Conversation | undefined, standing: Standing | undefined): MarkedRow[] {
+  const things = new Map<string, readonly TimelineRow[]>();
+  for (const turn of conversation?.turns ?? []) if (turn.ended && turn.things) things.set(turn.id, [...readRowOf(turn.id, turn.ended.at, turn.things), ...(standing?.under(turn.id) ?? [])]);
   if (!things.size) return [...rows];
   const replyTurn = new Map<string, string>();
   for (const e of conversation?.entries ?? []) if (e.kind === 'text') replyTurn.set(e.id, e.turn);
-  const out: TimelineRow[] = [];
-  let owed: TimelineRow[] = [];
+  const out: MarkedRow[] = [];
+  let owed: readonly TimelineRow[] = [];
   for (const row of rows) {
     if (owed.length && endsTurn(row)) {
       out.push(...owed);

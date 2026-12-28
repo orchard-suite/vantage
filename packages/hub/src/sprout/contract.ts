@@ -10,8 +10,11 @@ import type { SproutAttachment } from './attachment-kinds.ts';
 import { isMadeThing, isTurnThings, type MadeThing, type Source, type TurnLink } from './turn-things-shape.ts';
 
 export type { MadeThing, Source, TurnLink } from './turn-things-shape.ts';
-export { attachmentPath, cardsPath, forkPath, pagePath, rowsPath, rowsSavePath, SPROUT_API, transcriptPath } from './paths.ts';
+export type { AskedQuestion } from './asked-shape.ts';
+export type { NewsLine } from '../tracking/wake-words.ts';
+export { attachmentPath, forkPath, pagePath, questionsPath, rowsPath, rowsSavePath, SPROUT_API, transcriptPath } from './paths.ts';
 import { readPoints, type GoPoints } from '../go/acts.ts';
+import { isNews, type NewsLine } from '../tracking/wake-words.ts';
 
 /** Where a conversation stands, as its list shows it (VAN-5027). */
 export type ConversationState = 'working' | 'waiting' | 'done' | 'failed';
@@ -160,11 +163,11 @@ export type EventBody =
   /**
    * A message the person wrote, now taken into the conversation. `fresh`: its turn began a new session, which sees nothing said before it.
    * `resumes`: the person pressed Resume on the turn it names, which the hub had cut short, and wrote nothing; its text is that turn's message.
-   * `hub`: the hub sent it, not the person, as it sends `/compact` to a quiet conversation (VAN-5042 point 8). `points`: what a door outside the hub handed in with it (VAN-5076).
+   * `hub`: the hub sent it, not the person, as it sends `/compact` to a quiet conversation (VAN-5042 point 8). `points`: what a door outside the hub handed in with it (VAN-5076). `news`: it wakes the chief of staff, and the chat draws a line for each thing in it (VAN-5041 point 15); empty when nothing is new for the person.
    */
-  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly hub?: true }
+  | { readonly kind: 'sent'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly resumes?: string; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly hub?: true; readonly news?: readonly NewsLine[] }
   /** A message the person wrote while Sprout worked; it waits, and may be edited or dropped until taken. */
-  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly hub?: true }
+  | { readonly kind: 'queued'; readonly id: string; readonly text: string; readonly page?: PageRef; readonly fresh?: true; readonly attachments?: readonly SproutAttachment[]; readonly points?: GoPoints; readonly hub?: true; readonly news?: readonly NewsLine[] }
   | { readonly kind: 'queue.edited'; readonly id: string; readonly text: string }
   | { readonly kind: 'queue.dropped'; readonly id: string }
   /** The person sent a waiting message now: it goes ahead of the rest that wait. */
@@ -501,7 +504,7 @@ function bodyFits(o: Fields): boolean {
   switch (o['kind']) {
     case 'sent':
     case 'queued':
-      return str(o, 'id') && str(o, 'text') && isPage(o['page']) && (o['fresh'] === undefined || o['fresh'] === true) && (o['hub'] === undefined || o['hub'] === true) && (o['kind'] === 'queued' || optStr(o, 'resumes')) && isAttachments(o['attachments']) && (o['points'] === undefined || readPoints(o['points']).ok);
+      return str(o, 'id') && str(o, 'text') && isPage(o['page']) && (o['fresh'] === undefined || o['fresh'] === true) && (o['hub'] === undefined || o['hub'] === true) && (o['kind'] === 'queued' || optStr(o, 'resumes')) && isAttachments(o['attachments']) && (o['points'] === undefined || readPoints(o['points']).ok) && (o['news'] === undefined || isNews(o['news']));
     case 'queue.edited':
       return str(o, 'id') && str(o, 'text');
     case 'queue.dropped':
