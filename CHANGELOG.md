@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.35.3](https://github.com/orchard-suite/vantage/compare/v11.35.2...v11.35.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** know a reader by every address ([5f98912](https://github.com/orchard-suite/vantage/commit/5f989124f2ffd04409777e0c5939e05c65182047))
+* **vantage:** keep a list on a card as a list ([6913912](https://github.com/orchard-suite/vantage/commit/691391234edaf962e2f66813062a200fc8284739))
+
 ## [11.35.2](https://github.com/orchard-suite/vantage/compare/v11.35.1...v11.35.2) (2026-12-28)
 
 ### Bug Fixes
