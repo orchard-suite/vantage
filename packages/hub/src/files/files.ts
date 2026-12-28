@@ -1,7 +1,9 @@
 /**
- * A Word or Excel file in a person's own store, as a thing at an address
+ * A Word, Excel, or PowerPoint file in a person's own store, as a thing at an address
  * (VAN-5028 points 1, 2, and 4): `files/<id>`, by the id the store gives
- * it. The five verbs read it as text and change it by that text. The file
+ * it. The five verbs read it as text and change it by that text; a
+ * PowerPoint file is read alone, since its text says nothing of its look,
+ * and it is changed in its deck here or in PowerPoint. The file
  * stays where it lives: the hub reaches it as the person who asks, through
  * the runtime's gate, with a live session opened for the one call and
  * ended after it, and keeps no copy past a few minutes in memory.
@@ -22,6 +24,7 @@ import type { ChangeResult } from '../text/change.ts';
 import { wordText, writeWord } from '../../../office/src/docx.ts';
 import { excelText, writeExcel } from '../../../office/src/xlsx.ts';
 import { OfficeError } from '../../../office/src/ooxml.ts';
+import { powerPointText, unzipPowerPoint } from '@vantage/import';
 import { cellBody, cellChanges, cellPath } from './cells.ts';
 
 /** The root of a file's address. */
@@ -32,10 +35,10 @@ const TYPES = {
   word: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   excel: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 } as const;
-type Kind = keyof typeof TYPES;
+type Kind = keyof typeof TYPES | 'powerpoint';
 
 /** A file's kind from its name; a file the hub has no text form for has none. */
-export const kindOf = (name: string): Kind | undefined => (/\.docx$/i.test(name) ? 'word' : /\.xlsx$/i.test(name) ? 'excel' : undefined);
+export const kindOf = (name: string): Kind | undefined => (/\.docx$/i.test(name) ? 'word' : /\.xlsx$/i.test(name) ? 'excel' : /\.pptx$/i.test(name) ? 'powerpoint' : undefined);
 
 export const fileAddress = (id: string): string => `${FILES}/${id}`;
 
@@ -113,7 +116,7 @@ async function readAt(call: Call, id: string): Promise<Read> {
   const m = JSON.parse(answerOf(meta.text).body) as { name?: string; eTag?: string };
   const name = m.name ?? id;
   const kind = kindOf(name);
-  if (!kind) throw badRequest(`${name} is not a Word or Excel file; the hub reads those as text`);
+  if (!kind) throw badRequest(`${name} is not a Word, Excel, or PowerPoint file; the hub reads those as text`);
   if (!m.eTag) throw new HttpError(502, `the store named no version of ${name}, so it cannot be saved safely`);
   const got = await call('read', { path: `/v1.0/me/drive/items/${id}/content`, save: true });
   const file = (got as GateSaid & { file?: { data?: string } }).file;
@@ -123,6 +126,11 @@ async function readAt(call: Call, id: string): Promise<Read> {
 
 function textOf(r: Read): string {
   try {
+    if (r.kind === 'powerpoint') {
+      const parts = unzipPowerPoint(r.bytes, true);
+      if (!parts) throw new OfficeError('it is not a PowerPoint file inside');
+      return powerPointText(parts);
+    }
     return r.kind === 'word' ? wordText(r.bytes).text : excelText(r.bytes).text;
   } catch (err) {
     if (err instanceof OfficeError) throw badRequest(`${r.name} could not be read: ${err.message}`);
@@ -175,6 +183,7 @@ export async function writeFileThing(ctx: AppContext, p: Principal, id: string, 
   const key = `${p.userId}:${id}`;
   const r = await withStore(ctx, p, async (call, has): Promise<ChangeResult> => {
     const base = kept(key) ?? (await readAt(call, id));
+    if (base.kind === 'powerpoint') throw badRequest(`${base.name} is read as text and not changed by it. Change it in PowerPoint, from Sprout's pane, or change the Vantage deck it was made of and make the file again`);
     let bytes: Uint8Array;
     try {
       bytes = base.kind === 'word' ? writeWord(base.bytes, text) : writeExcel(base.bytes, text);

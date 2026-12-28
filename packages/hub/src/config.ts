@@ -242,7 +242,7 @@ export const ConfigSchema = z
     SPROUT_BACKGROUND_STEPS: int(1, 400),
     /** Conversations one person holds open on the shared host at once (ORC-0077 point 15): their next waits, and says so, until one goes quiet. A quiet one holds no sandbox and does not count, and a job's does not either. */
     SPROUT_HOSTED_PER_PERSON: int(1, 5),
-    /** The personal template that reaches a person's file store at the runtime's gate, by its name there: its `read` and `save` tools carry a file's bytes, so `files/<id>` reads and writes a Word or Excel file as text (VAN-5028). */
+    /** The personal template that reaches a person's file store at the runtime's gate, by its name there: its `read` and `save` tools carry a file's bytes, so `files/<id>` reads a Word, Excel, or PowerPoint file as text and writes a Word or Excel one (VAN-5028). */
     SPROUT_FILES_TEMPLATE: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/).default('files'),
     /** Where that store serves its previews from (comma separated origins, a leading `*.` for every host under one): the only sites the app may frame, and the only ones a preview is shown from. */
     SPROUT_FILES_PREVIEWS: z

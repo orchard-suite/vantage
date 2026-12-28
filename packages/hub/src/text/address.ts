@@ -118,7 +118,7 @@ export type Address =
   | { readonly kind: 'sprout'; readonly path: string; readonly part?: string }
   /** The reader's own day (VAN-3157): `day` today, `day/<YYYY-MM-DD>` another; `#<HH:MM>` reads a chapter in full, `#transcript:<ref>` a meeting's transcript. */
   | { readonly kind: 'day'; readonly day?: string; readonly part?: string }
-  /** A Word or Excel file in the reader's own store (VAN-5028): `files/<id>`, by the id the store gives it, read and changed as text through the runtime's gate. */
+  /** A Word, Excel, or PowerPoint file in the reader's own store (VAN-5028): `files/<id>`, by the id the store gives it, read as text, and a Word or Excel file changed by it, through the runtime's gate. */
   | { readonly kind: 'file'; readonly id: string; readonly part?: string }
   /** The Goals place (VAN-5054): `goals` the cut it opens on for the caller, `goals/mine`, `goals/<scope>`, `goals/everyone`; `#<year>` names a year. */
   | { readonly kind: 'goals'; readonly cut?: string; readonly part?: string }
