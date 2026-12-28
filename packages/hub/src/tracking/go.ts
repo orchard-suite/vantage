@@ -13,7 +13,7 @@
  * imports nothing of the store, so a page or a metric reads these rules
  * without it.
  */
-import type { Principal } from '../auth/principal.ts';
+import { hostedConversation, type Principal } from '../auth/principal.ts';
 
 /** Whose move an open item with a go is, as its check keeps it: a run's, the person's machine's, the person's, the hub's while only proof moves it, or a fuse's while one holds it (VAN-3200). */
 export const MOVES = ['run', 'machine', 'person', 'proof', 'held'] as const;
@@ -85,7 +85,8 @@ const RUN = 'run:';
 
 /** The `from` of a go for what a principal writes from, or none when it writes from neither. */
 export function fromLabel(p: Pick<Principal, 'conversation' | 'run'>): string | undefined {
-  if (p.conversation) return `${SPROUT}${p.conversation}`;
+  const conversation = p.conversation ?? hostedConversation(p.run);
+  if (conversation) return `${SPROUT}${conversation}`;
   if (p.run) return `${RUN}${p.run}`;
   return undefined;
 }
@@ -94,8 +95,10 @@ export function fromLabel(p: Pick<Principal, 'conversation' | 'run'>): string | 
 export function fromOf(v: unknown): GoFrom | undefined {
   if (typeof v !== 'string') return undefined;
   if (v.startsWith(SPROUT) && v.length > SPROUT.length) return { conversation: v.slice(SPROUT.length) };
-  if (v.startsWith(RUN) && v.length > RUN.length) return { run: v.slice(RUN.length) };
-  return undefined;
+  if (!v.startsWith(RUN) || v.length === RUN.length) return undefined;
+  const run = v.slice(RUN.length);
+  const conversation = hostedConversation(run);
+  return conversation ? { conversation } : { run };
 }
 
 /** Where a go runs its item when it names no agent template. */

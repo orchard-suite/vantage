@@ -6,6 +6,7 @@ import { excelText } from '../../../office/src/xlsx.ts';
 import { recentThings } from '../web/recent.ts';
 import { fileActs } from './acts.ts';
 import { changesOf } from './changes.ts';
+import { RUN_HEADER } from '@vantage/mcp';
 import { driveWorld, etag, SITE } from './fixture.ts';
 import { filesHome } from './home.ts';
 import { linkId } from './address.ts';
@@ -141,6 +142,17 @@ describe('Undo', () => {
     await fileActs(t.ctx);
     expect([f.tag, (await home()).changed[0]!.undo?.state]).toEqual([3, 'done']);
   });
+});
+
+test("a change Sprout makes from the shared host is its conversation's, and never another person's", async () => {
+  const { t, ada, bob, home } = await working();
+  const patchAs = (who: typeof bob, old: string, now: string) => t.app.request('/mcp', { method: 'POST', headers: { ...who.headers, 'content-type': 'application/json', accept: 'application/json, text/event-stream', [RUN_HEADER]: 'conversation:cnv-1' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'vantage_patch', arguments: { edits: [{ address: 'files/DOC1', old, new: now }] } } }) });
+  expect((await patchAs(bob, 'every counter', 'each counter')).status).toBe(200);
+  expect((await home()).changed.map((c) => [c.file.name, c.what, c.chat?.title])).toEqual([['Rollout.docx', '1 line changed', 'Counter plans']]);
+  const took = () => t.ctx.db.query('select 1 from sprout_made').then((r) => r.length);
+  expect(await took()).toBe(1);
+  await patchAs(ada, 'each counter', 'one counter');
+  expect(await took()).toBe(1);
 });
 
 describe('a file another tool saved', () => {
