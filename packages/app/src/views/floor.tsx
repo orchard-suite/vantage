@@ -1,7 +1,7 @@
 /**
  * Builders' Today on Orchestrate (VAN-5017, VAN-5059 point 4): one sentence
- * of how many runs work now, wait on a person, and stopped, and how many
- * ran today; the filters (whose agents, which program, one list or by
+ * of how many ran today, and how many of them work now, wait on a person,
+ * stopped, and finished; the filters (whose agents, which program, one list or by
  * program); and the day, every run of today as a lane with its acts on it.
  * What is not today's waits in a side panel, Earlier runs: the reader's
  * delivered jobs and the runs that stopped on an earlier day. A run's
@@ -150,7 +150,6 @@ export function BuildersToday({ m }: { readonly m: FloorView }) {
     <section className="fl-page fl-floor bt-today" aria-label="Today">
       <header className="fl-bar">
         <h2 className="fl-line">
-          <span className="bt-h">Today</span>
           {m.head.map((p, i) => (p.tone ? <b key={i} className={`fl-n ${p.tone}`}>{p.text}</b> : <span key={i}>{p.text}</span>))}
         </h2>
         <div className="fl-tools">

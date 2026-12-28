@@ -56,7 +56,7 @@ describe('the day', () => {
 
   test('the headline counts an idle session apart from the runs at work', () => {
     const head = floorHead([run, { ...run, id: 'run-b', claimed: false }], today, 'u1');
-    expect(head.map((p) => p.text).join('')).toBe('1 working, 1 idle, and 2 ran today.');
+    expect(head.map((p) => p.text).join('')).toBe('2 runs today: 1 working, 1 idle.');
   });
 
   test('a run that only wrote a note has its lane, and the note is a mark on it', () => {
@@ -86,7 +86,7 @@ describe('the day', () => {
     const job: FloorRun = { ...run, id: 'job-1', job: 'routine', state: 'finished', live: false, claimed: false, started: at(50), heard: at(49) };
     const line = dayLine([run, job], [], [], () => null, 'u1', today, Date.now());
     expect([line.rows.map((l) => l.id), line.jobs.map((l) => [l.id, l.job])]).toEqual([['run-a'], [['job-1', 'routine']]]);
-    expect(floorHead([run, job], today, 'u1').map((p) => p.text).join('')).toBe('1 working, and 1 ran today. 1 job ran.');
+    expect(floorHead([run, job], today, 'u1').map((p) => p.text).join('')).toBe('1 run today: 1 working. 1 job ran.');
     expect(floorHead([job], today, 'u1').map((p) => p.text).join('')).toBe('No session ran today. 1 job ran.');
   });
 });
