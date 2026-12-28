@@ -203,7 +203,7 @@ describe('a conversation on a machine of its person', () => {
     const c = await h.open(ANA);
     await h.say(ANA, c.id, ASKS.reply('PLUM'));
     await h.when(c.id, (e) => h.ended(e).length === 1);
-    line.drop();
+    await line.drop();
     await h.say(ANA, c.id, ASKS.reply('KIWI'));
     await line.cross();
     expect(h.ended(await h.events(c.id)).length).toBe(1);
@@ -398,11 +398,13 @@ describe('a machine that sleeps', () => {
 
   test('a machine that goes quiet in the middle of a turn is said to be waited on', async () => {
     const h = await hub();
-    const line = h.connect(ANA);
+    const line = h.connect(ANA, { endless: true });
+    // The machine is here before it is asked, so nothing waits on it yet.
+    await until(async () => hostsOf((await h.call(ANA, SPROUT_HOSTS_API)).body), (x) => x[0]?.agent !== undefined);
     const c = await h.open(ANA);
     await h.say(ANA, c.id, ASKS.long);
     await h.when(c.id, (e) => e.some((x) => x.kind === 'text'));
-    line.drop();
+    await line.drop();
     // A conversation with nothing under way waits on no machine.
     const idle = await h.open(ANA);
     await h.t.ctx.db.query("update sprout_hosts set seen_at = now() - interval '2 minutes'");
@@ -512,7 +514,7 @@ describe('the shared host', () => {
       await h.when(c.id, (e) => e.some((x) => x.kind === 'turn.started'));
     }
     // Graft stops: its line drops while the turns go on, and a stop waits on its way.
-    line.drop();
+    await line.drop();
     expect((await h.call(BEN, `${SPROUT_API}/${kept.id}/send`, 'POST', { type: 'stop' })).status).toBe(202);
     const waits = async (id: string) => (await h.t.ctx.db.query<{ id: string }>('select id from sprout_host_commands where conversation_id = $1 order by id', [id])).map((r) => r.id);
     const before = await waits(kept.id);
