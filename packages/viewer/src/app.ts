@@ -74,7 +74,7 @@ export class App {
   private ticket = 0;
   private svg: SVGSVGElement | undefined;
   private readonly walk: Walk;
-  private readonly reader: Reader;
+  readonly reader: Reader;
   readonly slides: SlideShow;
   private readonly overview: Overview;
   /** The stage area; overlays such as the visual diff mount here. */
@@ -161,7 +161,7 @@ export class App {
     this.story.addEventListener('v-resize', () => this.updateInsets());
     area.appendChild(this.story);
     this.tip = new Tip(area);
-    this.reader = new Reader({ area, root: this.root, views: () => this.bundle.views, picture: (id) => pictureById(this.bundle, id), name: (id) => this.bundle.kit?.nodes.find((n) => n.id === id)?.name, drawn: () => this.drawn, select: (id) => this.select(id), light: (ids) => (this.hl.pin(ids), ids && this.frameBoxes(ids)), narrow: () => this.shell.narrow, resized: () => this.relayout() });
+    this.reader = new Reader({ area, titles: this.header.titles, root: this.root, views: () => this.bundle.views, picture: (id) => pictureById(this.bundle, id), name: (id) => this.bundle.kit?.nodes.find((n) => n.id === id)?.name, drawn: () => this.drawn, select: (id) => this.select(id), light: (ids) => (this.hl.pin(ids), ids && this.frameBoxes(ids)), narrow: () => this.shell.narrow, resized: () => this.relayout() });
     this.slides = new SlideShow({ area, root: this.root, changed: () => this.renderHeader() });
     this.overview = new Overview({ area, root: this.root, bundle: () => this.bundle, name: (id) => this.bundle.kit?.nodes.find((n) => n.id === id)?.name, marked: (has, open) => this.side.setHome(has, open, this.current?.id) });
     showDiagnostics(bundle.diagnostics, area);

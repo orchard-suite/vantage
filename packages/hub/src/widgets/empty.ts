@@ -9,7 +9,7 @@
 import { WIDGET_KINDS, type WidgetKind } from './kinds.ts';
 
 /** The places that hold one thing whole (VAN-5059 point 1) and can be empty, `mine` the Work tab of a person's own Orchestrate; Today is made of widgets, and Sprout's list says it itself. A home whose place shares a widget kind's name is keyed apart from it, so each keeps its own words. */
-export const HOMES = ['inbox', 'mine', 'goals-page', 'orchestrate', 'agents-page', 'library'] as const;
+export const HOMES = ['inbox', 'mine', 'goals-page', 'orchestrate', 'agents-page', 'library', 'files'] as const;
 export type Home = (typeof HOMES)[number];
 /** A home that took a widget kind's key would overwrite that kind's words; this fails the build first. */
 const apart: Extract<Home, WidgetKind> extends never ? true : false = true;
@@ -78,6 +78,7 @@ export const HOME_EMPTY: Readonly<Record<Home, EmptyWords>> = {
   orchestrate: { what: 'The bigger efforts under way, who works on each, and what is stuck.', start: 'Shows once you hold work, lead a program, or hand work to an agent.', act: ask('Which programs run here?', 'Which programs run here, and who leads each one?'), failed: again('The work under way') },
   'agents-page': { what: 'The agents that work for you, and what each one is doing now.', start: 'Shows once an agent works for you.', act: ask('What could an agent do?', 'What could an agent do for me here?'), failed: again('Your agents') },
   library: { what: 'Documents, slides, diagrams, and decisions your company keeps.', start: 'Make one with New document, or ask Sprout to write one.', act: ask('Write one with Sprout', 'Help me write a one-page summary.'), failed: again('The library') },
+  files: { what: 'Files you work on here will show up here.', start: 'Find one above, or ask Sprout to change one. Each change Sprout makes is listed here, with Undo. Only you see this list.', act: ask('Ask Sprout about a file', 'Help me find one of my files, and tell me what is in it.'), failed: again('Your files') },
 };
 
 /** The words an estate changed, by spot, each a part of its words. */

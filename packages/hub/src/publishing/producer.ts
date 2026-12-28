@@ -84,19 +84,25 @@ async function copyLinks(ctx: AppContext, version: VersionRow, files: Readonly<R
   return Object.fromEntries([...links].map(([k, l]) => [k, { url: l.url }]));
 }
 
+/** What a copy of a version is drawn from, once what is restricted is left out: a copy leaves the hub, where no restriction names its readers (VAN-2012). */
+export async function copyInputs(ctx: AppContext, input: Pick<ProducerInput, 'document' | 'version' | 'reader'>) {
+  const { document, version } = input;
+  const observed = await observedForDocument(ctx, document, version);
+  const narrowing = await readerNarrowing(ctx.db, NO_ONE, document);
+  const yaml = narrowYaml(narrowing, version.yaml);
+  const whole = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: document.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live' });
+  const resources = narrowing ? { ...whole, files: narrowFiles(narrowing, whole.files) } : whole;
+  const keys = await copyLinks(ctx, version, resources.files, input.reader, document.workspace_id);
+  return { yaml, imports: version.imports, observed: observed.model, resources: { ...resources, keys }, thresholdDays: await freshnessDays(ctx, document.workspace_id), narrowed: narrowing !== undefined };
+}
+
 export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
   return async ({ publication }) => {
     const { document, version, stamp } = input;
     const log = ctx.log.child({ publicationId: publication.id, documentId: document.id, versionId: version.id });
-    const observed = await observedForDocument(ctx, document, version);
-    // A copy leaves the hub, where no restriction names its readers: what is restricted stays home (VAN-2012).
-    const narrowing = await readerNarrowing(ctx.db, NO_ONE, document);
-    const yaml = narrowYaml(narrowing, version.yaml);
-    const whole = await resourceInputs(ctx, { orgId: version.org_id, workspaceId: document.workspace_id, attachments: version.attachments, yaml: version.yaml, read: 'live' });
-    const resources = narrowing ? { ...whole, files: narrowFiles(narrowing, whole.files) } : whole;
-    const thresholdDays = await freshnessDays(ctx, document.workspace_id);
+    const { narrowed, ...drawn } = await copyInputs(ctx, input);
     const stored: Record<string, Uint8Array> = {};
-    if (!publication.titleBlock && !narrowing) {
+    if (!publication.titleBlock && !narrowed) {
       for (const format of publication.formats) {
         if (format !== 'svg' && format !== 'png') continue;
         for (const viewId of publication.views ?? []) {
@@ -109,15 +115,10 @@ export function hubProducer(ctx: AppContext, input: ProducerInput): Producer {
         }
       }
     }
-    const live = await liveFor(ctx, yaml, input.reader, input.onWarning, document.id);
-    const keys = await copyLinks(ctx, version, resources.files, input.reader, document.workspace_id);
+    const live = await liveFor(ctx, drawn.yaml, input.reader, input.onWarning, document.id);
     log.info('produce.start', { formats: publication.formats, views: publication.views ?? [], titleBlock: Boolean(publication.titleBlock), theme: publication.theme ?? null, stored: Object.keys(stored).length });
     const out = await ctx.render.run('produce', {
-      yaml,
-      imports: version.imports,
-      observed: observed.model,
-      resources: { ...resources, keys },
-      thresholdDays,
+      ...drawn,
       slug: document.slug,
       formats: publication.formats,
       views: publication.views,

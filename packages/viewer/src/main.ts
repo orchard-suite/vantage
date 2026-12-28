@@ -135,6 +135,8 @@ export interface ViewerMountOptions {
   readonly theme?: string;
   /** The app's comments on the picture (VAN-5068): what is selected or picked goes to it, and its marks come back. */
   readonly cite?: CiteHost;
+  /** An element of the app's that stands under the title, and hears when a newer version of the document is on the page. */
+  readonly under?: { readonly el: HTMLElement; readonly moved: () => void };
 }
 
 /** A mounted document: its teardown, and whether its YAML editor holds a change not yet saved. */
@@ -154,7 +156,7 @@ export interface ViewerBundle {
 }
 
 /** Opens the document on `mount` and keeps it live until its life ends. `gone` says the mount ended while it loaded. */
-async function open(mount: HTMLElement, file: string | null, theme: string | null, gone: () => boolean, edits: (p: EditPanel) => void, wired: (app: App) => void = () => undefined): Promise<void> {
+async function open(mount: HTMLElement, file: string | null, theme: string | null, gone: () => boolean, edits: (p: EditPanel) => void, wired: (app: App) => void = () => undefined, moved: () => void = () => undefined): Promise<void> {
   let bundle = window.__VANTAGE__;
   const bundleUrl = `/api/bundle${file ? `?file=${encodeURIComponent(file)}` : ''}${theme ? `${file ? '&' : '?'}theme=${theme}` : ''}`;
   if (!bundle) {
@@ -184,6 +186,7 @@ async function open(mount: HTMLElement, file: string | null, theme: string | nul
       collab?.onBundle(next);
       editor?.onBundle(next);
       talk?.onBundle(next);
+      moved();
     }
     ahead(next);
     return next;
@@ -230,11 +233,12 @@ function mountViewer(el: HTMLElement, o: ViewerMountOptions): ViewerMount {
   let cite: CiteControl | undefined;
   let marks: readonly CiteMark[] = [];
   const wired = (app: App): void => {
+    if (o.under) app.reader.under(o.under.el);
     if (!o.cite) return;
     cite = wireCite(app, o.cite);
     cite.marks(marks);
   };
-  open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p), wired).catch((err: unknown) => life.aborted || broke(el, err));
+  open(el, o.file, o.theme ?? null, () => life.aborted, (p) => (editor = p), wired, o.under?.moved).catch((err: unknown) => life.aborted || broke(el, err));
   return {
     marks: (list) => {
       marks = list;

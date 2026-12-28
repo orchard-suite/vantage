@@ -123,7 +123,7 @@ export const DOCK_STYLES = `
 .v-view-name{font-size:15px;line-height:20px;font-weight:590;letter-spacing:var(--tight);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .v-viewcard,.v-inspecting .v-viewcard{left:8px;top:8px;right:8px;max-width:none;padding:8px 12px;transition:opacity var(--d-2) var(--ease)}
 .v-app:not(.v-present) .v-viewcard .v-crumb,.v-app:not(.v-present) .v-viewcard .v-title{display:none}
-.v-app:not(.v-present).v-inspecting .v-viewcard,.v-app:not(.v-present) .v-viewcard:has(.v-lede.empty){display:none}
+.v-app:not(.v-present).v-inspecting .v-viewcard,.v-app:not(.v-present) .v-viewcard:has(.v-lede.empty):not(:has(.v-under:not(:empty))){display:none}
 .v-canvas.moving~.v-viewcard{opacity:0;pointer-events:none}
 .v-title{font-size:15px}
 .v-lede{flex-wrap:nowrap;column-gap:8px}

@@ -56,6 +56,7 @@ import { providerFromConfig } from './revise/provider.ts';
 import { lanesHandler, lanesOf } from './worker/lanes.ts';
 import { publishReleaseFiles } from './web/release-files.ts';
 import { runScenario } from './scenario/command.ts';
+import { endShared } from './files/session.ts';
 
 const HELP = `vantage-hub <command>
 
@@ -247,7 +248,7 @@ export async function main(argv: string[]): Promise<number> {
   // A process that serves or works says how it is each minute; what it noted is stored before it stops.
   if (cmd === 'web' || cmd === 'worker') sampleProcess(ctx.load.ledger, cmd);
   // Run last to first: what a command adds stops before the context it works in closes.
-  const stops: (() => Promise<void>)[] = [() => ctx.close()];
+  const stops: (() => Promise<void>)[] = [() => ctx.close(), () => endShared(ctx)];
   const shutdown = async (signal: string): Promise<void> => {
     log.info('hub.shutdown.start', { signal });
     for (const stop of stops.reverse()) await stop().catch((err: Error) => log.error('hub.shutdown.step.failed', { error: err }));

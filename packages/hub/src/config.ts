@@ -250,6 +250,12 @@ export const ConfigSchema = z
       .default('https://*.sharepoint.com')
       .transform((v) => v.split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean))
       .refine((v) => v.every((o) => PREVIEW_ORIGIN.test(o)), 'lists https origins, such as https://*.sharepoint.com'),
+    /** The other tools whose answer is a file saved in a person's store, as comma separated `<server>.<tool>` names: the hub reads which file from the answer, so it stands on the person's list with its Undo like a save of the hub's own (VAN-5028 point 12). None by default. */
+    SPROUT_FILE_SAVERS: z
+      .string()
+      .default('')
+      .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean))
+      .refine((v) => v.every((o) => /^[A-Za-z0-9_-]+\.[A-Za-z0-9_.-]+$/.test(o)), 'lists tools as <server>.<tool>'),
     /** Dispatch's API base (https://dispatch-api.example.org); with DISPATCH_TOKEN, notifications are delivered through it. Without both they are stored only. */
     DISPATCH_URL: z.url().transform((u) => u.replace(/\/$/, '')).optional(),
     /** The slide renderer beside the hub, which draws a deck's HTML slides (VAN-3033); absent, an HTML slide shows as an empty frame. */

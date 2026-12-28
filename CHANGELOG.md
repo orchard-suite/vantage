@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.8.0](https://github.com/orchard-suite/vantage/compare/v11.7.2...v11.8.0) (2026-12-28)
+
+### Features
+
+* **vantage:** keep a person's files in the library ([9b93f88](https://github.com/orchard-suite/vantage/commit/9b93f88f4ddc8a451e6da629ce68a602434173d7))
+
 ## [11.7.2](https://github.com/orchard-suite/vantage/compare/v11.7.1...v11.7.2) (2026-12-28)
 
 ### Bug Fixes

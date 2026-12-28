@@ -4,7 +4,7 @@
  * row asks Sprout the phrase, in the dock's open conversation (VAN-5042
  * point 7); a phrase that starts with ? or reads as a sentence has it
  * chosen. Then live results from /api/v1/palette under Work (each item
- * with its state), Records, Docs, Filter (the phrase as a filter on the work list
+ * with its state), Records, Docs, the reader's own files, Filter (the phrase as a filter on the work list
  * on the page), and Go to (spaces, people, and the commands that match).
  * Arrow keys move, Enter opens, and Tab turns the chosen result into a
  * filter on the list; Enter with nothing chosen opens the full search.
@@ -24,6 +24,10 @@ import { navigate } from '../lib/router.ts';
 import { readsAsQuery } from '../../../hub/src/tracking/query.ts';
 import { RAIL } from './rail.tsx';
 import { dock } from './dock-store.ts';
+import type { FileRow } from '../../../hub/src/files/file-model.ts';
+import { kindWord } from '../../../hub/src/files/file-model.ts';
+import { dayOf, nearDay } from '../../../hub/src/day.ts';
+import { FileMark } from '../kit/file-marks.tsx';
 import { filterHref, listFilter, phraseClause } from './list-filter.ts';
 import { useItemCommands, type ItemCall, type ItemCommand } from './palette-item.ts';
 
@@ -82,7 +86,7 @@ export function HitMark({ m }: { readonly m: PaletteMark }) {
   return <Icon name={m.icon} size={14} />;
 }
 
-type Row = { readonly hit: PaletteHit; readonly asked?: true } | { readonly cmd: Command } | { readonly item: ItemCommand } | { readonly ask: string } | { readonly filter: string };
+type Row = { readonly hit: PaletteHit; readonly asked?: true } | { readonly cmd: Command } | { readonly item: ItemCommand } | { readonly ask: string } | { readonly filter: string } | { readonly file: FileRow };
 
 /** A phrase that starts with ?, or words with a space in them, read as a question for Sprout. */
 export const asksSprout = (q: string): boolean => q.startsWith('?') || (/\S\s+\S/.test(q) && !readsAsQuery(q));
@@ -118,6 +122,28 @@ const many = (n: number, kind: string | undefined): string => {
 /** An item a builder may still take: not done and not set aside. */
 const startable = (h: PaletteHit): boolean => 'ring' in h.mark && (h.mark.ring === 'not-started' || h.mark.ring === 'in-progress');
 
+/** How many of the reader's own files the palette lists; the search page and the files tab have the rest. */
+const FILES_EACH = 4;
+
+/** The reader's own files whose name holds the words (VAN-5028 point 12), from the hub's rows, asked for apart so the other groups never wait for them. */
+function useKnownFiles(q: string): { readonly q: string; readonly files: readonly FileRow[] } {
+  const [found, setFound] = useState<{ readonly q: string; readonly files: readonly FileRow[] }>({ q: '', files: [] });
+  useEffect(() => {
+    if (!q) return setFound({ q: '', files: [] });
+    const stop = new AbortController();
+    const t = setTimeout(() => {
+      get<{ files?: readonly FileRow[] }>(`/api/v1/files/known?q=${encodeURIComponent(q)}`, stop.signal)
+        .then((r) => setFound({ q, files: (r.files ?? []).slice(0, FILES_EACH) }))
+        .catch(() => undefined);
+    }, 120);
+    return () => {
+      clearTimeout(t);
+      stop.abort();
+    };
+  }, [q]);
+  return found;
+}
+
 export const commandsFor = (q: string, admin = false): Command[] => [...COMMANDS, ...(admin ? ADMIN_COMMANDS : [])].filter((c) => !q || c.label.toLowerCase().includes(q.toLowerCase()));
 
 export function Palette({ open, start, admin = false, onClose, onAct, onItem }: { readonly open: boolean; readonly start: string; readonly admin?: boolean; readonly onClose: () => void; readonly onAct: (a: PaletteAct) => void; readonly onItem?: (call: ItemCall) => void }) {
@@ -127,6 +153,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
   const input = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState(start);
   const [answer, setAnswer] = useState<PaletteAnswer | null>(null);
+  const files = useKnownFiles(open && !asksSprout(typed.trim()) && !readsAsQuery(phraseOf(typed)) ? phraseOf(typed) : '');
   const [sel, setSel] = useState(-1);
   useEffect(() => {
     const d = dialog.current;
@@ -239,6 +266,28 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
   group('work', 'Work', hits(WORK));
   group('records', 'Records', hits(RECORDS));
   group('docs', 'Docs', hits(DOCS));
+  if (q && files.q === q && files.files.length) {
+    head('files', 'Your files');
+    for (const f of files.files)
+      parts.push(
+        option(
+          { file: f },
+          <>
+            <span className="mk">
+              <FileMark name={f.name} size={20} />
+            </span>
+            <span className="t">
+              <Lit text={f.name} q={q} />
+              <small>
+                {kindWord(f.name)}
+                {f.modified ? `, changed ${nearDay(dayOf(f.modified))}` : ''}
+              </small>
+            </span>
+            <span className="r">Open</span>
+          </>,
+        ),
+      );
+  }
   if (q && list && !querying) {
     head('filter', 'Filter');
     parts.push(
@@ -296,7 +345,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
         ),
       );
   }
-  if (answer && answer.q === q && !asked && !hits([...WORK, ...DOCS, ...GO, ...THEMES.map(([k]) => k)]).length && !cmds.length && !mine.length)
+  if (answer && answer.q === q && !asked && !hits([...WORK, ...DOCS, ...GO, ...THEMES.map(([k]) => k)]).length && !cmds.length && !mine.length && !files.files.length)
     parts.push(
       <p key="none" className="none">
         Nothing you can open matches. Press Enter to search everything.
@@ -312,7 +361,7 @@ export function Palette({ open, start, admin = false, onClose, onAct, onItem }: 
       const title = (prompt('New title') ?? '').trim();
       return title ? onItem?.(c(title)) : undefined;
     }
-    const href = 'hit' in r ? r.hit.href : r.cmd.href;
+    const href = 'hit' in r ? r.hit.href : 'file' in r ? `/files/${encodeURIComponent(r.file.id)}` : r.cmd.href;
     if (href) navigate(href);
     else if ('cmd' in r && r.cmd.act) onAct(r.cmd.act);
   }
