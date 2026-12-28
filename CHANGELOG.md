@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.9.5](https://github.com/orchard-suite/vantage/compare/v11.9.4...v11.9.5) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** say an item in line is started ([6e954fe](https://github.com/orchard-suite/vantage/commit/6e954fe2945014e1708bec7f2a2f00a3f6eebd8b))
+
 ## [11.9.4](https://github.com/orchard-suite/vantage/compare/v11.9.3...v11.9.4) (2026-12-28)
 
 ### Bug Fixes
