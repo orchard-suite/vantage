@@ -5,8 +5,10 @@
  * and offers choices wherever its answers can be listed. A new hub question
  * is a builder here, so its test reads it with the rest.
  */
+import type { Ended, NextWork } from '@vantage/connectors';
+import { calendarDay } from '../day.ts';
 import type { HubQuestion } from './question-shape.ts';
-import type { Owner } from './state.ts';
+import type { ItemState, Owner } from './state.ts';
 
 /** A person the hub may offer as an owner: who they are, and the name a reader knows them by. */
 export interface Candidate {
@@ -42,19 +44,63 @@ export function orphanQuestion(key: string): HubQuestion {
   };
 }
 
-/** What becomes of a request under way whose work was all dropped (VAN-3155): the asker still waits, and nothing is left to ship. */
-export function droppedWorkQuestion(key: string): HubQuestion {
+const STANDS: Readonly<Record<ItemState['class'], string>> = { 'not-started': 'not started yet', 'in-progress': 'being worked on', done: 'done', parked: 'dropped' };
+
+/** Where the work that took its place stands, in words anyone follows. */
+export const nextStands = (n: Pick<NextWork, 'class'>): string => STANDS[n.class];
+
+/** The header the hub asks what becomes of a request with, once its work was all dropped. */
+export const DROPPED_HEAD = 'Its work was dropped';
+
+/** A piece of a request's work that was dropped: what the hub knows of it and how it ended. */
+export interface DroppedWork extends Partial<Omit<Ended, 'next'>> {
+  readonly key: string;
+  readonly title?: string;
+  readonly url?: string;
+  readonly next: readonly NextWork[];
+}
+
+/** The most pieces one question names, and the most of each reason. */
+const PIECES_MAX = 3;
+const REASON_MAX = 280;
+
+const oneLine = (text: string, most: number): string => {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return t.length > most ? `${t.slice(0, most - 3).trimEnd()}...` : t;
+};
+const thing = (w: { readonly key: string; readonly title?: string | undefined; readonly url?: string | undefined }): string => {
+  const name = w.title ? `${w.key} (${oneLine(w.title, 120)})` : w.key;
+  return w.url ? `[${name}](${w.url})` : name;
+};
+
+/**
+ * What becomes of a request under way whose work was all dropped
+ * (VAN-3155): the asker still waits, and nothing is left to ship. It names
+ * each piece, how it ended and why, and what took its place, so the reader
+ * need open nothing to answer.
+ */
+export function droppedWorkQuestion(key: string, work: readonly DroppedWork[]): HubQuestion {
+  const one = work.length === 1;
+  const told = work.slice(0, PIECES_MAX).map((w) => {
+    const end = w.state ? `${w.state}${w.on ? ` on ${calendarDay(w.on, w.on)}` : ''}` : 'Dropped';
+    const next = w.next.map((n) => `${thing(n)}, ${nextStands(n)}`).join('; ');
+    return `- ${thing(w)}. ${end}${w.why ? `: "${oneLine(w.why, REASON_MAX)}"` : '.'}${next ? ` Work that carries it on: ${next}.` : ''}`;
+  });
+  const next = [...new Map(work.flatMap((w) => w.next).map((n) => [n.key, n])).values()];
+  const instead = next.map((n) => n.key).slice(0, PIECES_MAX).join(', ');
   return {
-    text: `**What happens to ${key} now?** All the work it became was dropped, so nothing is left to ship for it. Its asker still waits on an answer.`,
+    text: [`**What happens to ${key} now?** You took it on, but its work was dropped. Nobody is building it, and whoever asked for it has not been told.`, one ? 'The work that was dropped:' : `The ${work.length} pieces of work that were dropped:`, told.join('\n'), ...(work.length > PIECES_MAX ? [`And ${work.length - PIECES_MAX} more.`] : [])].join('\n\n'),
     shape: {
-      header: 'Its work was dropped',
-      why: `${key} reads Under way to its asker, and nothing will finish it.`,
-      before: `${key} was accepted, and the work filed for it was its proof. Every piece of that work was dropped since. The hub closes a request when its work is done, and none of it will be.`,
-      silent: `With no answer, ${key} stays Under way and its asker is never told.`,
+      header: DROPPED_HEAD,
+      why: `${key} reads Under way to whoever asked for it, and nothing will finish it.`,
+      before: `${key} was taken on, and ${one ? 'one piece of work was' : `${work.length} pieces of work were`} to finish it. ${one ? 'It was' : 'All of them were'} dropped, so nobody is working on it.`,
+      silent: `With no answer, ${key} stays Under way and whoever asked for it is never told.`,
       choices: [
-        { label: 'Resolve it', line: 'Tell its asker what they have now in the box below, and resolve it.', then: `Resolve ${key} with your words on its page, and its asker reads them.` },
-        { label: 'Decline it', line: 'Say why it will not be done in the box below.', then: `Decline ${key} with your words on its page, and its asker may answer back.` },
-        { label: 'Name new work', line: 'File the work that does it, linked to it, and it waits on that.', then: `File work that links came-from ${key}; it reads Under way until that work is done.` },
+        next.length
+          ? { label: 'Wait for the new work', line: `Keep ${key} open until ${instead} is done.`, then: `Your agents link ${instead} as the work of ${key}. It reads Under way until that is done.` }
+          : { label: 'Start the work again', line: `Keep ${key} open, and have the work done after all.`, then: `Your agents reopen the dropped work, or file new work that links came-from ${key}.` },
+        { label: 'Decline it', line: 'Tell them it will not be done. Say why in the box below.', then: `Your agents decline ${key} with your words, and whoever asked may answer back.` },
+        { label: 'Resolve it', line: 'Tell them what they can use today. Say what in the box below.', then: `Your agents resolve ${key} with your words, and whoever asked reads them.` },
       ],
     },
   };

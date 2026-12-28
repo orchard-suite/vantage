@@ -5,7 +5,7 @@
  * own workspace, or `ticket:<workspace>/<connector>#<key>`, and kept by the
  * connector's id, so renaming the connector breaks nothing.
  */
-import { CLOSED_TICKET_FACT, closedProof, DROPPED_TICKET_FACT, UNREADABLE_TICKET_FACT, type ClosedProof } from '@vantage/connectors';
+import { CLOSED_TICKET_FACT, closedProof, DROPPED_TICKET_FACT, UNREADABLE_TICKET_FACT, type ClosedProof, type Ended } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
@@ -72,17 +72,17 @@ export async function unreadableLines(db: Db, item: { readonly id: string; reado
 }
 
 /** One ticket link's state, by the same rule as `TICKET_NOT_CLOSED`, with the time it last changed. */
-export async function ticketState(db: Db, itemId: string, rel: LinkRel, kept: string): Promise<{ state: TicketState; status?: string; url?: string; title?: string; at: string; proof?: ClosedProof }> {
+export async function ticketState(db: Db, itemId: string, rel: LinkRel, kept: string): Promise<{ state: TicketState; status?: string; url?: string; title?: string; at: string; proof?: ClosedProof; ended?: Ended }> {
   const t = parseTicket(kept);
   if (!t) return { state: 'unread', at: new Date(0).toISOString() };
-  const open = await maybe<{ key: string; data: { status?: string; url?: string; title?: string }; observed: string }>(db, "select key, data, observed from observed_items where source_id = $1 and strpos(key, ':' || $2 || '@') > 0 order by key limit 1", [t.sourceId, t.key]);
+  const open = await maybe<{ key: string; data: { status?: string; url?: string; title?: string; ended?: Ended }; observed: string }>(db, "select key, data, observed from observed_items where source_id = $1 and strpos(key, ':' || $2 || '@') > 0 order by key limit 1", [t.sourceId, t.key]);
   // A closed ticket its tracker said how it proved (VAN-3206).
   // A tracker names a ticket by its key and title; the title alone is kept, as the hub names an item.
   const named = open?.data.title;
   const title = named?.startsWith(`${t.key} `) ? named.slice(t.key.length + 1) : named;
   const seen = { ...(open?.data.url ? { url: open.data.url } : {}), ...(title ? { title } : {}) };
   if (open?.key.includes(`@${CLOSED_TICKET_FACT}=`)) return { state: 'closed', proof: closedProof(open.data.status), ...(open.data.status ? { status: open.data.status } : {}), ...seen, at: open.observed };
-  if (open) return { state: open.key.includes(`@${UNREADABLE_TICKET_FACT}=`) ? 'unreadable' : open.key.includes(`@${DROPPED_TICKET_FACT}=`) ? 'dropped' : 'open', ...(open.data.status ? { status: open.data.status } : {}), ...seen, at: open.observed };
+  if (open) return { state: open.key.includes(`@${UNREADABLE_TICKET_FACT}=`) ? 'unreadable' : open.key.includes(`@${DROPPED_TICKET_FACT}=`) ? 'dropped' : 'open', ...(open.data.status ? { status: open.data.status } : {}), ...(open.data.ended ? { ended: open.data.ended } : {}), ...seen, at: open.observed };
   const linked = await maybe<{ at: Date | null }>(db, "select max(at) as at from item_events where item_id = $1 and type = 'linked' and data ->> 'rel' = $2 and data ->> 'target' = $3", [itemId, rel, kept]);
   const ran = await maybe<{ at: Date | null }>(db, "select min(finished_at) as at from source_runs where source_id = $1 and status = 'ok' and finished_at > $2", [t.sourceId, linked?.at ?? new Date()]);
   return ran?.at ? { state: 'closed', at: new Date(ran.at).toISOString() } : { state: 'unread', at: new Date(linked?.at ?? 0).toISOString() };

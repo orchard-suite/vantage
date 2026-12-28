@@ -4,6 +4,7 @@
  * wrote (tracking/explain-words.ts) and sends it back with what is wrong,
  * so a long or an inside answer is written again before a person sees it.
  */
+import type { Ended } from '@vantage/connectors';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { randomId } from '../crypto.ts';
@@ -12,9 +13,15 @@ import type { ReadAsk } from '../sprout/desk-read.ts';
 import type { Found } from '../tracking/access.ts';
 import { criteriaOf, withoutDoneWhen } from '../tracking/criteria.ts';
 import { CHOICE_WORDS, PART_WORDS, SENTENCE_WORDS } from '../tracking/explain-words.ts';
+import { endedItems, readerSees } from '../tracking/ended.ts';
+import { nextStands } from '../tracking/hub-questions.ts';
 import { bodyOf } from '../tracking/item-turn.ts';
 import { stateOf } from '../tracking/kinds.ts';
+import { linkText } from '../tracking/links.ts';
+import { neighboursOf, shown } from '../tracking/neighbours.ts';
 import { notes } from '../tracking/read.ts';
+import { relatedOf } from '../tracking/related.ts';
+import { isTicketTarget, ticketState } from '../tracking/tickets.ts';
 import { COLD_READER } from './cold-reader.ts';
 
 /** How a copy that runs Sprout writes explanations: the call, and the model. */
@@ -34,14 +41,48 @@ const NOTES = 3;
 /** The three parts, as Sprout is asked for them. */
 export const PLAIN_JOB = `Explain it like the reader is five. They pressed Explain because the card made no sense to them. Give three parts:
 
-- "what": what this is, and why they would care. Say what the thing does for them, never what it is called.
+- "what": what this is, and why they would care. Say what the thing does for them, never what it is called. When something it rests on changed, say what happened: who asked, what was dropped, and why, when the facts say.
 - "do": the one thing they do, and where. Never repeat the card's own hard words: say the act, with an example ("add a second phone or email", not "set up recovery methods"). When there are choices, say what each one does, in a few words each, by its name on the card. When the facts do not say where, name the public product's usual place, and never make up an address or a menu.
-- "left": what still has to happen after they do it, and who does it. Look at the lines not done yet and the notes. When something else stands in the way, such as a thing to buy first, say so. When nothing is left, say "Nothing."
+- "left": what still has to happen after they do it, and who does it. Look at the lines not done yet and the notes. When something else stands in the way, such as a thing to buy first, say so. When newer work carries a dropped one on, say so, and whether anyone is on it. When nothing is left, say "Nothing."
 
 Hard limits, which a program checks: ${PART_WORDS} words at most in each part (in "do", ${CHOICE_WORDS} more for each choice), ${SENTENCE_WORDS} words at most in each sentence, no item keys, no short forms such as API, no code. Use fewer words when fewer do. Cut every word that does not help them act: no history, no caution, no "the card does not say", nothing about who can check what.`;
 
+/** How many linked things Sprout reads, and how much of each reason one ended with. */
+const LINKED = 12;
+const ENDED_MAX = 600;
+/** The links that say what an item waits for, what is done for it, and why it is there. */
+const TOLD = new Set(['Waits on', 'Frees', 'Came from', 'Led to', 'Duplicates', 'Duplicated by', 'Carries on', 'Carried on by', 'Proof', 'Proves']);
+
+/**
+ * The things an item is tied to, as this reader may see them: each by its
+ * name and where it stands, and one that was dropped with when, why, and
+ * what took its place, here or on the hub that holds it. Whatever a card
+ * asks often turns on one of these, never on the item alone.
+ */
+async function linkedFacts(ctx: AppContext, p: Principal, f: Found): Promise<string[]> {
+  const [near, related] = await Promise.all([neighboursOf(ctx, p, f.item), relatedOf(ctx, p, f, LINKED)]);
+  const beside = new Map([...near.parts, ...near.into, ...near.out.values()].filter(shown).map((n) => [n.key, n.id]));
+  const ends = await endedItems(ctx.dbRead, [...beside.values()], await readerSees(ctx, p));
+  const tickets = new Map<string, Ended>();
+  for (const l of f.item.links.filter((x) => isTicketTarget(x.target))) {
+    const { ended } = await ticketState(ctx.dbRead, f.item.id, l.rel, l.target);
+    if (ended) tickets.set(await linkText(ctx, l.rel, l.target), ended);
+  }
+  const line = (label: string, t: { readonly text: string; readonly title?: string; readonly url?: string }, stands: string | undefined): string => {
+    const ended = tickets.get(t.text) ?? ends.get(beside.get(t.text) ?? '');
+    const where = tickets.has(t.text) || t.text.startsWith('ticket:') ? `, kept in another tracker${t.url ? ` (${new URL(t.url).host})` : ''}` : '';
+    const how = ended ? ` It ended as ${ended.state} on ${ended.on}.${ended.why ? ` Why: ${ended.why.replace(/\s+/g, ' ').slice(0, ENDED_MAX)}` : ''}${ended.next.length ? ` Work that carries it on: ${ended.next.map((n) => `${n.title} (${nextStands(n)})`).join('; ')}.` : ' Nothing carries it on.'}` : '';
+    return `- ${label}: ${t.title ?? t.text} (${t.text})${where}${stands ? `, in ${stands}` : ''}.${how}`;
+  };
+  const lines = [
+    ...related.links.filter((g) => TOLD.has(g.label)).flatMap((g) => g.targets.map((t) => line(g.label, t, t.state?.text))),
+    ...related.parts.filter((x) => x.class !== 'done').map((x) => line('Part of it', { text: x.key, title: x.title }, x.stateText)),
+  ].slice(0, LINKED);
+  return lines.length ? ['What it is tied to, and where each stands now:', ...lines] : [];
+}
+
 /** An item as plain facts: what it is for, what is done and not done, and what was last learned. */
-export async function itemFacts(ctx: AppContext, f: Found): Promise<string[]> {
+export async function itemFacts(ctx: AppContext, p: Principal, f: Found): Promise<string[]> {
   const s = f.item;
   const body = await bodyOf(ctx, s);
   // The part for the agent is how it is built, which no reader asked for.
@@ -53,6 +94,7 @@ export async function itemFacts(ctx: AppContext, f: Found): Promise<string[]> {
     ...(about ? ['What the item says:', about] : []),
     ...(lines.length ? ['What must be true for it to be finished:', ...lines.map((c) => `- ${c.tick ? 'done' : 'not done yet'}: ${c.text}`)] : []),
     ...(said.length ? ['Its newest notes:', ...said] : []),
+    ...(await linkedFacts(ctx, p, f)),
   ];
 }
 

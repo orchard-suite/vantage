@@ -6307,7 +6307,9 @@ note you may change has Edit or retract under it.
   what they do), 15 words a sentence, no item keys, no short forms, no
   inside words, no code. It shows
   on the card, the question stays open, and you keep waiting for the
-  answer. With no run working the item, Sprout writes it from the card.
+  answer. With no run working the item, Sprout writes it from the card,
+  the item, and what the item is tied to: where each stands, and how a
+  dropped one ended.
   Each press counts against whoever wrote the card: a card that needs
   explaining was written badly.
 - `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only them in, on their own phone.", "body": "Open the bank's app, go to Payments, and approve the newest one.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in their closet.", "body": "Shut the host down, plug the disk into its free bay, and start it again.", "blocks": 1, "unseen": "Only the build host shows the disk.", "verify": "Read the build host's disks over its shell and see the new one."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "body": "Write to the carrier's desk and ask them to resend pallet 4.", "blocks": 3, "unseen": "The carrier answers them by mail.", "verify": "Read the pallet's tracking page and see a new shipment."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
@@ -10341,7 +10343,11 @@ document.
   the link reports it closed or no longer reports it; until then, open or not read yet, the item
   waits and is not in the queue. A dropped ticket holds no wait and
   proves nothing, as a dropped item: a request whose work it was asks
-  its owner what becomes of it.
+  its owner what becomes of it. That question names the work, when and
+  why it was dropped, and the work that carries it on (what links
+  `came-from` or `follows` it, or what it duplicates), and is put in new
+  words as those change. So write the reason on the move that drops an
+  item for the person who asked: they read it, on either hub.
   A ticket the tracker will not show (not found, its project archived,
   or the connector's user without access) is never closed: the
   connector reports it unreadable, the wait stays held, and the item's
