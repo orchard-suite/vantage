@@ -11,7 +11,8 @@ import { hubPolicy } from '../hub-settings.ts';
 import { CODER, hostBench, ANA, BEN } from './hosted-bench.ts';
 import { forkPath, SPROUT_API, SPROUT_HOSTS_API, type ConversationEvent, type ConversationSummary } from './contract.ts';
 import { append } from './store.ts';
-import { commandsUnsent } from './hosted.ts';
+import { advance, commandsUnsent } from './hosted.ts';
+import { resumeDue } from './resume.ts';
 import { SHARED_HOST, sharedLine } from './hosts.ts';
 import { until } from './testing.ts';
 
@@ -162,6 +163,60 @@ describe('a conversation on the shared host', () => {
     expect(fork).toMatchObject({ host: 'sandbox', template: CODER });
     await s.h.say(BEN, fork.id, 'Fork on.');
     expect((await s.next(fork.id, 'resume')).command).toMatchObject({ session: 'ses_1', from: { at: 'p1', fork: c.id }, template: CODER });
+  });
+
+  test('a turn a limit cut short goes on from any place after it: Sprout is told which message it was on and what it had done, by Resume, by the words keep going, and by the hub once an allowance resets', async () => {
+    const s = await sandbox();
+    const c = await s.chat(BEN);
+    const { db } = s.h.t.ctx;
+    const act = (what: object) => s.h.call(BEN, `${SPROUT_API}/${c.id}/send`, 'POST', what);
+    let n = 0;
+    /** Takes the next message into a turn that calls one tool, and ends it. */
+    const turnOf = async (command: string, more: object = {}, open?: 'start'): Promise<{ turn: string; words: string }> => {
+      const { command: sent } = await s.take(c.id, open);
+      const turn = sent.turn!;
+      await s.up(s.event(c.id, ++n, { kind: 'turn.started', turn, message: sent.message, model: 'claude-test' }), s.event(c.id, ++n, { kind: 'tool.started', turn, call: `k${n}`, name: 'Bash', input: { command } }), s.event(c.id, n + 1, { kind: 'tool.ended', turn, call: `k${n++}`, output: 'ok', error: false }), s.ended(c.id, ++n, turn, more));
+      await s.h.when(c.id, (x) => x.some((y) => y.kind === 'turn.ended' && y.turn === turn));
+      return { turn, words: sent.words! };
+    };
+    const cut = { outcome: 'stopped', limit: 'steps', resumable: true };
+    await s.h.say(BEN, c.id, 'Count the till.');
+    const first = await turnOf('count till', cut, 'start');
+    await s.h.say(BEN, c.id, 'What is due today?');
+    await turnOf('list due');
+    // The turn before the last one waits still, and only it goes on.
+    expect((await act({ type: 'resume', turn: 'trn_other' })).status).toBe(409);
+    expect((await act({ type: 'resume', turn: first.turn })).status).toBe(202);
+    const second = await turnOf('count float', cut);
+    expect(second.words).toContain('reached the most steps one turn may take');
+    expect(second.words).toMatch(/Go on from where that turn stopped[^]*count till[^]*Count the till\.$/);
+    expect(second.words).not.toContain('list due');
+    expect((await act({ type: 'resume', turn: first.turn })).status).toBe(409);
+
+    // Told to keep going, it reads the message the work began on, all that was done on it, and what its person added.
+    await s.h.say(BEN, c.id, 'Keep going, but skip the float.');
+    const third = await turnOf('count drawer', { outcome: 'stopped', limit: 'cost', resumable: true });
+    expect(third.words).toMatch(/count till[^]*count float[^]*Count the till\.[^]*Keep going, but skip the float\.$/);
+
+    // A turn that stopped at what its person had left waits for the reset, and the hub resumes it then.
+    await db.query("insert into ai_user_limits (org_id, user_id, daily_usd, blocked, updated_by) select org_id, id, 2, false, id from users where email = 'ben@example.com'");
+    await s.h.say(BEN, c.id, 'Count the safe.');
+    const fourth = await turnOf('count safe', { outcome: 'stopped', limit: 'cost', resumable: true });
+    const end = s.h.ended(await s.events(c.id)).at(-1)!;
+    expect(end).toMatchObject({ limit: 'allowance', resetsAt: expect.any(String) });
+    expect((await act({ type: 'resume.later', turn: fourth.turn, on: true })).status).toBe(200);
+    expect(await resumeDue(s.h.t.ctx)).toEqual([]);
+    await db.query("update sprout_resumes set at = now() - interval '1 minute'");
+    expect(await resumeDue(s.h.t.ctx)).toEqual([c.id]);
+    expect(await db.query('select 1 from sprout_resumes')).toEqual([]);
+    await advance(s.h.t.ctx, c.id);
+    expect((await turnOf('count vault')).words).toMatch(/spending limit[^]*Count the safe\.$/);
+
+    // Put away, it is not offered again.
+    await s.h.say(BEN, c.id, 'Count the shelf.');
+    const last = await turnOf('count shelf', cut);
+    expect((await act({ type: 'resume.drop', turn: last.turn })).status).toBe(200);
+    expect((await act({ type: 'resume', turn: last.turn })).status).toBe(409);
   });
 
   test('a turn sent to the background runs on its card with its person away, takes no steer, and lets its sandbox go when it ends', async () => {

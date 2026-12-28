@@ -235,7 +235,7 @@ export const ConfigSchema = z
     /** Steps one Sprout turn may take: a step is one answer of the model, with the tools it calls. At the limit Sprout is told to stop and say what it did (VAN-5033). */
     SPROUT_TURN_STEPS: int(1, 40),
     /** What one Sprout turn may cost, in US dollars. A turn also never spends more than its person, or the organization, has left. */
-    SPROUT_TURN_USD: money(2),
+    SPROUT_TURN_USD: money(5),
     /** The most a turn sent to the background may cost, in US dollars: its card offers no more (ORC-0071 point 6). It still never spends more than its person, or the organization, has left. */
     SPROUT_BACKGROUND_USD: money(20),
     /** The most steps a turn sent to the background may take: its card offers no more. */

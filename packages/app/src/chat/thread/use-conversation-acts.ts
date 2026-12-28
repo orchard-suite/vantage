@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import type { Effort, Send } from '../../../../hub/src/sprout/contract.ts';
+import { whenText } from '../../../../hub/src/day.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
 import { canResume, type Conversation } from '../state/conversation.ts';
 import { toastManager } from '../ui/toast.tsx';
@@ -14,6 +15,7 @@ import { toastManager } from '../ui/toast.tsx';
 interface ActsApi {
   send(id: string, what: Send): Promise<unknown>;
   secret(id: string, ask: string, value: string): Promise<unknown>;
+  snooze(id: string, until: string): Promise<unknown>;
 }
 
 /** What the new chat's first message starts its conversation with. */
@@ -29,6 +31,8 @@ export function useConversationActs(input: { readonly shown: string | null; read
   const { shown, api, newChat } = input;
   const tell = (title: string) => (error: unknown) => toastManager.add({ type: 'error', title, description: words(error) });
   const on = <T>(what: (id: string) => Promise<T>): Promise<T | undefined> => (shown === null ? Promise.resolve(undefined) : what(shown));
+
+  const tried = (what: (id: string) => Promise<unknown>, title: string): Promise<unknown> => on(what).catch(tell(title));
 
   const stop = useStableCallback((): void => void on((id) => api.send(id, { type: 'stop' })).catch(tell('The turn did not stop')));
   const queueAct = (what: 'queue.now' | 'queue.drop', id: string): Promise<unknown> => on((c) => api.send(c, { type: what, id })).catch(tell(what === 'queue.now' ? 'Could not send queued message' : 'Could not remove queued message'));
@@ -56,12 +60,13 @@ export function useConversationActs(input: { readonly shown: string | null; read
 
   // A Resume on its way is not offered again, so a second press sends nothing.
   const [resuming, setResuming] = useState<string | null>(null);
-  const resumable = shown !== null && canResume(input.conversation) && resuming !== shown;
-  const resume = useStableCallback((): void => {
+  const onItsWay = shown !== null && resuming === shown;
+  const resumable = shown !== null && canResume(input.conversation) && !onItsWay;
+  const resumeTurn = useStableCallback((turn?: string): void => {
     if (shown === null) return;
     const from = shown;
     setResuming(from);
-    api.send(from, { type: 'resume' }).then(
+    api.send(from, { type: 'resume', ...(turn ? { turn } : {}) }).then(
       () => setResuming((r) => (r === from ? null : r)),
       (error: unknown) => {
         setResuming((r) => (r === from ? null : r));
@@ -70,5 +75,17 @@ export function useConversationActs(input: { readonly shown: string | null; read
     );
   });
 
-  return { stop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, saveAsked, declineAsked, resumable, resume };
+  const resume = useStableCallback((): void => resumeTurn());
+
+  // What the person does about the turn a limit cut short (limit-card.tsx).
+  const resumeLater = useStableCallback((turn: string, on: boolean): void => void tried((id) => api.send(id, { type: 'resume.later', turn, on }), on ? 'Sprout will not resume by itself' : 'Sprout still resumes by itself'));
+  const dropCut = useStableCallback((turn: string): void => void tried((id) => api.send(id, { type: 'resume.drop', turn }), 'The turn was not put away'));
+  const snooze = useStableCallback((until: string): void => {
+    void tried(async (id) => {
+      await api.snooze(id, until);
+      toastManager.add({ type: 'success', title: 'Conversation snoozed', description: `It is back ${whenText(until)}.` });
+    }, 'Could not snooze the conversation');
+  });
+
+  return { stop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, saveAsked, declineAsked, resumable, resume, resuming: onItsWay, resumeTurn, resumeLater, dropCut, snooze };
 }

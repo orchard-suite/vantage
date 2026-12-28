@@ -207,13 +207,19 @@ export type EventBody =
       readonly costUsd: number;
       readonly ms: number;
       readonly error?: string;
-      /** Set when a limit cut the turn short. A turn that summed up at its limit is `done`; one the hub had to stop is `stopped`. */
+      /** Set when a limit cut the turn short: it is `stopped`, once Sprout said what it did and what is left. */
       readonly limit?: TurnLimit;
+      /** When its person's allowance resets, for a turn that reached it (`allowance`). */
+      readonly resetsAt?: string;
       /** The hub cut the turn short before it ended by itself, so Resume goes on with it. */
       readonly resumable?: true;
       /** Where Claude Code's session stood at the turn's end, so a person can go back to it. */
       readonly point?: string;
     }
+  /** The person asked the hub to resume the turn a limit cut short (cut.ts) at a time, or took that back (null). */
+  | { readonly kind: 'resume.set'; readonly turn: string; readonly until: string | null }
+  /** The person put away the turn a limit cut short: it waits for them no more. */
+  | { readonly kind: 'resume.dropped'; readonly turn: string }
   /** The person went back to before `message`: it and all after it leave the conversation, and the next turn goes on from `point`, or begins a new session at none. */
   | { readonly kind: 'rewound'; readonly message: string; readonly point: string | null }
   /** This conversation was forked from `from` after one of its turns: what came before is a copy, and its first turn goes on from `point` in a session of its own. */
@@ -272,8 +278,12 @@ export type Send =
   | { readonly type: 'queue.drop'; readonly id: string }
   /** A message that waits goes now: the answer Sprout is giving stops, and this message is the next one taken. */
   | { readonly type: 'queue.now'; readonly id: string }
-  /** Goes on with the conversation's last turn, which the hub cut short (`resumable`), ahead of what waits. */
-  | { readonly type: 'resume' }
+  /** Goes on with a turn that was cut short (`resumable`), ahead of what waits: the one named, else the last, else the one a limit cut that still waits. */
+  | { readonly type: 'resume'; readonly turn?: string | undefined }
+  /** Has the hub resume the turn when its person's allowance resets; `on` false takes that back. */
+  | { readonly type: 'resume.later'; readonly turn: string; readonly on: boolean }
+  /** Puts away the turn a limit cut short. */
+  | { readonly type: 'resume.drop'; readonly turn: string }
   | { readonly type: 'model'; readonly model: string }
   /** The persona the conversation follows from its next turn. */
   | { readonly type: 'persona'; readonly persona: string }
@@ -438,6 +448,8 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'compacted',
   'turn.moved',
   'turn.ended',
+  'resume.set',
+  'resume.dropped',
   'rewound',
   'forked',
   'state',
@@ -536,7 +548,11 @@ function bodyFits(o: Fields): boolean {
     case 'turn.moved':
       return str(o, 'turn') && (o['why'] === 'stopping' || o['why'] === 'lost');
     case 'turn.ended':
-      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true) && optStr(o, 'point');
+      return str(o, 'turn') && ['done', 'stopped', 'failed'].includes(String(o['outcome'])) && str(o, 'model') && isTokens(o['tokens']) && num(o, 'costUsd') && num(o, 'ms') && optStr(o, 'error') && (o['limit'] === undefined || ['steps', 'cost', 'allowance'].includes(String(o['limit']))) && (o['resumable'] === undefined || o['resumable'] === true) && optStr(o, 'point') && optStr(o, 'resetsAt');
+    case 'resume.set':
+      return str(o, 'turn') && (o['until'] === null || str(o, 'until'));
+    case 'resume.dropped':
+      return str(o, 'turn');
     case 'rewound':
       return str(o, 'message') && (o['point'] === null || str(o, 'point'));
     case 'forked':

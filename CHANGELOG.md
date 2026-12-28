@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.12.0](https://github.com/orchard-suite/vantage/compare/v11.11.3...v11.12.0) (2026-12-28)
+
+### Features
+
+* **vantage:** hold a turn at its limit on a card ([44238af](https://github.com/orchard-suite/vantage/commit/44238afe885b3a1d90e1d8e0bf2935cf3a25cb12))
+
+## [11.11.3](https://github.com/orchard-suite/vantage/compare/v11.11.2...v11.11.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** end a pulse shipper with its session ([30247fd](https://github.com/orchard-suite/vantage/commit/30247fd2f63660e0d04523d476f78189afe0b28c))
+
 ## [11.11.2](https://github.com/orchard-suite/vantage/compare/v11.11.1...v11.11.2) (2026-12-28)
 
 ### Bug Fixes

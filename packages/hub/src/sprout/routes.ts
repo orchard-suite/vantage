@@ -33,6 +33,7 @@ import { defaultPlace, keptPicks, placeIfAny, startConversation } from './start.
 import { cannot, PICKED_AT_START, type Ability } from './abilities.ts';
 import { pickModel } from './model-pick.ts';
 import { forkConversation, rewindTo } from './rewind.ts';
+import { dropCut, resumeLater, resumeTurn } from './resume.ts';
 import { ChangeSchema, changePlace } from './list.ts';
 import { searchConversations } from './search.ts';
 import { keepingLine, recordsSettings } from './records.ts';
@@ -40,7 +41,7 @@ import { today } from './day.ts';
 import { conversationTranscript } from './transcript.ts';
 import type { SproutChats } from './chats.ts';
 import { claudeModels, keptModels, type ListModels } from './models.ts';
-import { aheadQueued, append, createConversation, deleteConversations, drawnPage, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, resumeTurn, summaryOf, waitingAsk, type Owner } from './store.ts';
+import { aheadQueued, append, createConversation, deleteConversations, drawnPage, dropQueued, editQueued, enqueue, eventsAfter, listConversations, ownConversation, summaryOf, waitingAsk, type Owner } from './store.ts';
 import { injectHtmlPageBootstrap, PAGE_POLICY } from './page.ts';
 import { requireRoom } from '../roles.ts';
 import { openPersonas } from './persona-follow.ts';
@@ -99,7 +100,9 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('queue.edit'), id: z.string().min(1).max(100), text: Text }),
   z.object({ type: z.literal('queue.drop'), id: z.string().min(1).max(100) }),
   z.object({ type: z.literal('queue.now'), id: z.string().min(1).max(100) }),
-  z.object({ type: z.literal('resume') }),
+  z.object({ type: z.literal('resume'), turn: z.string().min(1).max(100).optional() }),
+  z.object({ type: z.literal('resume.later'), turn: z.string().min(1).max(100), on: z.boolean() }),
+  z.object({ type: z.literal('resume.drop'), turn: z.string().min(1).max(100) }),
   z.object({ type: z.literal('rewind'), message: z.string().min(1).max(100) }),
   z.object({ type: z.literal('model'), model: z.string().max(100) }),
   z.object({ type: z.literal('persona'), persona: z.string().regex(PERSONA_NAME) }),
@@ -390,11 +393,12 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       const waits = (await waitingAsk(ctx.db, row.id, s.ask))?.kind;
       if (waits !== 'question' && waits !== 'plan') throw new HttpError(409, 'nothing in this conversation waits on that answer');
     }
-    if ((s.type === 'send' || s.type === 'comments') && row.host === SHARED_HOST) {
+    const runs = s.type === 'send' || s.type === 'comments' || s.type === 'resume';
+    if (runs && row.host === SHARED_HOST) {
       // The shared host spends the hub's model allowance: a person past a limit is told now, not after the sandbox opens.
       const no = refusal(await allowance(ctx.db, ctx.config, o.orgId, o.userId));
       if (no) throw no;
-    } else if (s.type === 'send' || s.type === 'comments') {
+    } else if (runs) {
       // A machine its person took away, or the estate turned off, runs nothing more: the message is refused, never left to wait for good.
       await heldHost(ctx.db, { ...o, machine: row.host });
     }
@@ -443,11 +447,17 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
         wake(row.id);
         return c.json({ ok: true }, 202);
       case 'resume': {
-        const id = await resumeTurn(ctx.db, row.id);
-        if (id === undefined) throw new HttpError(409, 'there is nothing to resume: the last turn ended by itself, or a message came after it');
+        const id = await resumeTurn(ctx.db, row.id, s.turn);
+        if (id === undefined) throw new HttpError(409, 'there is nothing to resume now: the turn went on or was put away, or Sprout is at work here');
         wake(row.id);
         return c.json({ id }, 202);
       }
+      case 'resume.later':
+        await resumeLater(ctx.db, row.id, s.turn, s.on);
+        return c.json({ ok: true });
+      case 'resume.drop':
+        await dropCut(ctx.db, row.id, s.turn);
+        return c.json({ ok: true });
       case 'rewind':
         await rewindTo(ctx.db, row.id, s.message);
         return c.json({ ok: true });

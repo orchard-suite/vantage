@@ -23,7 +23,7 @@ const newChat = { setModel: () => undefined, setEffort: () => undefined, setPers
 
 function hub(answer: (what: Send) => Promise<unknown>) {
   const sent: Array<[string, Send]> = [];
-  return { sent, api: { send: (id: string, what: Send) => (sent.push([id, what]), answer(what)), secret: async () => undefined } };
+  return { sent, api: { send: (id: string, what: Send) => (sent.push([id, what]), answer(what)), secret: async () => undefined, snooze: async () => undefined } };
 }
 
 describe('acts on the conversation shown', () => {
