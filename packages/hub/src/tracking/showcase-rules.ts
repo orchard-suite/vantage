@@ -21,6 +21,7 @@
  * with no loop.
  */
 import { maybe, type Db } from '../db/db.ts';
+import { fileHref, fileViewHref } from './file-preview.ts';
 import { stepPartSql } from './sql-rules.ts';
 import type { Showcase } from './showcase-shape.ts';
 
@@ -103,10 +104,10 @@ export async function showcaseNow(db: Db, itemId: string): Promise<{ readonly du
 }
 
 /** The page an item's file is read at, where the hub serves it under its page policy. */
-export const showcaseHref = (key: string, fileId: string): string => `/api/v1/items/${encodeURIComponent(key)}/files/${encodeURIComponent(fileId)}/view`;
+export const showcaseHref = fileViewHref;
 
 /** The showcase's file as it downloads. */
-export const showcaseFile = (key: string, fileId: string): string => `/api/v1/items/${encodeURIComponent(key)}/files/${encodeURIComponent(fileId)}`;
+export const showcaseFile = fileHref;
 
 /** Where a person reads an item's showcase inside Vantage, under its space's Showcases. */
 export const showcasePath = (workspace: string, key: string): string => `/w/${encodeURIComponent(workspace)}/showcases/${encodeURIComponent(key)}`;

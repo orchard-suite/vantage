@@ -170,8 +170,21 @@ describe('the live run on an item', () => {
     expect(opened.headers.get('content-security-policy')).toBe(BUNDLE_POLICY);
     expect(opened.headers.get('content-disposition')).toStartWith('inline');
     expect(await opened.text()).toBe(page);
-    // It still downloads; a file that is not HTML never opens in place.
+    // It still downloads.
     expect((await t.app.request(`/api/v1/items/ADA-1/files/${summary}`, { headers: ada.headers })).headers.get('content-disposition')).toStartWith('attachment');
-    expect((await t.app.request(`/api/v1/items/ADA-1/files/${log}/view`, { headers: ada.headers })).status).toBe(415);
+    // Any other file a browser draws opens in place too, and none of them can run as a page: script in a picture is sandboxed, and text is plain whatever it was sent as.
+    const view = async (id: string): Promise<Response> => t.app.request(`/api/v1/items/ADA-1/files/${id}/view`, { headers: ada.headers });
+    const type = async (id: string): Promise<(string | null)[]> => {
+      const h = (await view(id)).headers;
+      return [h.get('content-type'), h.get('content-security-policy'), h.get('x-content-type-options')];
+    };
+    const evil = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
+    expect(await type(log)).toEqual(['text/plain; charset=utf-8', BUNDLE_POLICY, 'nosniff']);
+    expect(await type(await attach('board.svg', 'image/svg+xml', evil))).toEqual(['image/svg+xml', BUNDLE_POLICY, 'nosniff']);
+    expect(await type(await attach('plan.xml', 'application/xhtml+xml', evil))).toEqual(['text/plain; charset=utf-8', BUNDLE_POLICY, 'nosniff']);
+    expect(await type(await attach('guide.pdf', 'application/pdf', '%PDF-1.4'))).toEqual(['application/pdf', "frame-ancestors 'self'", 'nosniff']);
+    // A file a browser cannot draw, or text too long to hold in a page, only downloads.
+    expect((await view(await attach('pack.zip', 'application/zip', 'PK'))).status).toBe(415);
+    expect((await view(await attach('long.log', 'text/plain', 'x'.repeat(1024 * 1024 + 1)))).status).toBe(415);
   });
 });
