@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.25.0](https://github.com/orchard-suite/vantage/compare/v11.24.1...v11.25.0) (2026-12-28)
+
+### Features
+
+* **vantage:** draw folds and safe html in answers ([61e2776](https://github.com/orchard-suite/vantage/commit/61e27768a64979bd5f18d8e065a95f36ca721704))
+
+### Bug Fixes
+
+* **vantage:** judge the ported html fix as here ([a22e558](https://github.com/orchard-suite/vantage/commit/a22e558d4d65b1fb2a5dca76ca726083ad06c0f9))
+
 ## [11.24.1](https://github.com/orchard-suite/vantage/compare/v11.24.0...v11.24.1) (2026-12-28)
 
 ### Bug Fixes
