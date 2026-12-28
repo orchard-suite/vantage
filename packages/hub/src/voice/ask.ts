@@ -14,7 +14,8 @@ import { allowance, refusal } from '../revise/limits.ts';
 import { pricesOf } from '../revise/prices.ts';
 import type { ReadAsk } from '../sprout/desk-read.ts';
 import { readModel } from '../sprout/read-model.ts';
-import { DialsSchema, sectionText, type Dials, type Voice } from './model.ts';
+import { DialsSchema } from './schema.ts';
+import { sectionText, type Dials, type Voice } from './model.ts';
 import { tellsIn } from './sorting.ts';
 
 const OUT_TOKENS = 12_000;

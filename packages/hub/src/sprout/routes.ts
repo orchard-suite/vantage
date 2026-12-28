@@ -446,6 +446,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       }
       case 'voice': {
         const { say } = await changeOn(ctx, p, { conversationId: row.id, ...o }, s.act, s.to);
+        await settleAct(ctx, { conversationId: row.id, ...o }, s.act, false);
         const id = await enqueue(ctx.db, row.id, say, {});
         wake(row.id);
         return c.json({ id }, 202);

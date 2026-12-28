@@ -13,7 +13,7 @@ import type { HubEnv } from '../web/env.ts';
 import type { OpenApiRegistry } from './openapi.ts';
 import type { Principal } from '../auth/principal.ts';
 import { body, principal } from './common.ts';
-import { AnswersSchema, PersonSchema } from '../cards/fields.ts';
+import { AnswersSchema, PersonSchema } from '../cards/schema.ts';
 import { saveCard, signedInPerson, undoCard } from '../cards/cards.ts';
 import { sproutForm, writeSproutForm } from '../cards/form.ts';
 import { badRequest, forbidden } from '../http.ts';

@@ -14,7 +14,8 @@ import { badRequest, forbidden, notFound } from '../http.ts';
 import { versionOf, versions, type VersionVia } from '../prefs/history.ts';
 import { readPrefs, writePrefs } from '../prefs/repo.ts';
 import { standingRoom } from '../sprout/stack.ts';
-import { alwaysText, AnswersSchema, cardsOf, cardText, sectionOf, TALK, tidy, type Answers, type CardId, type Cards, type CardSpec, type Form } from './fields.ts';
+import { AnswersSchema } from './schema.ts';
+import { alwaysText, cardsOf, cardText, sectionOf, TALK, tidy, type Answers, type CardId, type Cards, type CardSpec, type Form } from './fields.ts';
 import { sproutForm } from './form.ts';
 
 export const NAME = 'sprout.cards' as const;

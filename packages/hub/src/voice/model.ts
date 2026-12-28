@@ -7,25 +7,13 @@
  * is the whole of what a voice says, and the text an agent reads of it. It
  * touches no database, so the pages draw from it too.
  */
-import { z } from 'zod';
-import { PersonSchema, type Person } from '../cards/fields.ts';
+import type { Person } from '../cards/fields.ts';
+import type { Dials, Group, PersonVoice, Style, TeamVoice } from './schema.ts';
+
+export type { Dials, Group, PersonVoice, Style, TeamVoice };
 
 /** The longest text a voice keeps in one part: a whole profile a person already wrote comes in as it is. */
 export const VOICE_TEXT_MAX = 60_000;
-const Words = z.string().max(VOICE_TEXT_MAX);
-const Id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/, 'a short name in lower case');
-const Dial = z.number().int().min(0).max(100);
-
-export const DialsSchema = z.object({ formal: Dial, guarded: Dial, humor: Dial }).strict();
-export type Dials = z.output<typeof DialsSchema>;
-
-const GroupSchema = z.object({ id: Id, name: z.string().trim().min(1).max(60), dials: DialsSchema, text: Words.default(''), people: z.array(PersonSchema).max(200).default([]), examples: z.array(z.string().trim().min(1).max(1200)).max(8).default([]) }).strict();
-export type Group = z.output<typeof GroupSchema>;
-
-/** A way of writing used only when it is asked for by name, or by the job that names it: a status report's form, for one. */
-const StyleSchema = z.object({ id: Id, name: z.string().trim().min(1).max(80), when: z.string().trim().max(200).default(''), text: Words }).strict();
-export type Style = z.output<typeof StyleSchema>;
-
 export const LEVELS = ['director', 'vp', 'chief'] as const;
 export type Level = (typeof LEVELS)[number];
 export const LEVEL_WORDS: Readonly<Record<Level, string>> = { director: 'Directors and above', vp: 'VP and above', chief: 'Chiefs and presidents' };
@@ -37,29 +25,10 @@ export const USES = ['email', 'teams', 'status', 'documents'] as const;
 export type Use = (typeof USES)[number];
 export const USE_WORDS: Readonly<Record<Use, string>> = { email: 'Email', teams: 'Teams', status: 'Weekly status', documents: 'Documents' };
 
-export const PersonVoiceSchema = z
-  .object({
-    rules: z.array(z.string().trim().min(1).max(200)).max(60).default([]),
-    text: Words.default(''),
-    groups: z.array(GroupSchema).min(1).max(12),
-    titles: z.object({ on: z.boolean(), from: z.enum(LEVELS), group: Id }).strict(),
-    use: z.array(z.enum(USES)).max(USES.length),
-    learn: z.boolean(),
-    styles: z.array(StyleSchema).max(20).default([]),
-  })
-  .strict()
-  .refine((v) => v.groups.some((g) => g.id === EVERYONE), 'the group for everyone else is always there')
-  .refine((v) => new Set(v.groups.map((g) => g.id)).size === v.groups.length, 'each group has a name of its own');
-export type PersonVoice = z.output<typeof PersonVoiceSchema>;
-
 export const KINDS = ['docs', 'blog', 'news'] as const;
 export type PageKind = (typeof KINDS)[number];
 export const KIND_WORDS: Readonly<Record<PageKind, string>> = { docs: 'Docs', blog: 'Blog', news: 'News' };
 
-export const TeamVoiceSchema = z
-  .object({ sound: Words.default(''), never: Words.default(''), kinds: z.object({ docs: Words.default(''), blog: Words.default(''), news: Words.default('') }).strict().default({ docs: '', blog: '', news: '' }), styles: z.array(StyleSchema).max(20).default([]) })
-  .strict();
-export type TeamVoice = z.output<typeof TeamVoiceSchema>;
 export type Voice = PersonVoice | TeamVoice;
 
 /** The three groups a person's voice starts with, before they or a study tune any. */

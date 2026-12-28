@@ -8,7 +8,8 @@
  */
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
-import { CardsSchema, CARDS, cardText, FORM_START } from '../cards/fields.ts';
+import { CardsSchema } from '../cards/schema.ts';
+import { CARDS, cardText, FORM_START } from '../cards/fields.ts';
 import { STANDING_MAX, type PrefName } from './model.ts';
 
 /** The preferences whose every version is kept. */

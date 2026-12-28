@@ -8,12 +8,13 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { audit } from '../audit.ts';
-import { PersonSchema } from '../cards/fields.ts';
+import { PersonSchema } from '../cards/schema.ts';
 import { randomId } from '../crypto.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
 import { badRequest, conflict, notFound } from '../http.ts';
-import { DialsSchema, isBlankPerson, placePerson, sectionName, sectionText, VOICE_TEXT_MAX, withSection, type PersonVoice, type Voice } from './model.ts';
+import { DialsSchema } from './schema.ts';
+import { isBlankPerson, placePerson, sectionName, sectionText, VOICE_TEXT_MAX, withSection, type PersonVoice, type Voice } from './model.ts';
 import { addVersion, keyOf, liveVoice, OWNED, requireChange, type Live, type Owner } from './store.ts';
 
 const Words = z.string().max(VOICE_TEXT_MAX);

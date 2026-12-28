@@ -10,7 +10,9 @@
  * An admin's form (form.ts) turns a card off, adds questions to one, and
  * says which ways of talking the organization already sets for everyone.
  */
-import { z } from 'zod';
+import type { Answers, Cards } from './schema.ts';
+
+export type { Answers, Cards };
 
 /** When agents read a card: in every conversation, or only when a job needs it. */
 export type When = 'always' | 'needed';
@@ -92,16 +94,6 @@ export interface Person {
 /** The most a card's text field holds, and the most people one list names. */
 export const TEXT_MAX = 4000;
 export const PEOPLE_MAX = 60;
-
-export const PersonSchema = z.object({ name: z.string().trim().min(1).max(120), email: z.string().trim().max(200).optional(), note: z.string().trim().max(80).optional() }).strict();
-const WeekSchema = z.partialRecord(z.enum(DAYS), z.enum(PLACES));
-const AnswerSchema = z.union([z.boolean(), z.string().max(TEXT_MAX), z.array(PersonSchema).max(PEOPLE_MAX), WeekSchema]);
-/** One card's answers: each field by its id. */
-export const AnswersSchema = z.record(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/), AnswerSchema);
-export type Answers = z.output<typeof AnswersSchema>;
-/** Every card's answers, by card: the person's `sprout.cards` preference. */
-export const CardsSchema = z.partialRecord(z.enum(['about', 'talk', 'mail', 'work', 'week']), AnswersSchema);
-export type Cards = z.output<typeof CardsSchema>;
 
 /** The cards every hub starts with. */
 export const CARDS: readonly CardSpec[] = [
