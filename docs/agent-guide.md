@@ -10333,7 +10333,9 @@ only that work (VAN-0025). Nobody links it: the hub finds it.
 - The write that proposes a record, or files a clash, says what it
   holds. Read each item. One that stands however it is ruled leaves the
   hold once: `{"item": "SW-12", "holds": {"change": "SHOP-2001",
-  "note": "<why>"}}`, or `"change": "conflicts/61"` for a clash.
+  "note": "<why>"}}`, or `"change": "conflicts/61"` for a clash. A
+  revision that waits says it too: an item its `touches` marks `holds`
+  is never held, and stays as it is when the revision is accepted.
 - When it is ruled, the work hears it. A ruling that changes the ground
   (the record accepted, its revision accepted, the clash settled) sends
   each held item back to `shaping` with the ruling on its page; where

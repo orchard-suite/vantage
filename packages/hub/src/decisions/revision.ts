@@ -19,6 +19,7 @@ import { authorityOf } from './authority.ts';
 import { placedById, refOf, setRevision, type DecisionFields, type LinkRow, type PendingRevisionRow, type PlacedRow } from './repo.ts';
 import { present, recordUrl } from './read.ts';
 import { contentText } from './revision-text.ts';
+import { ANSWERS } from './carry.ts';
 import type { Decision, DecisionPatch, Governs, Position } from './types.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
@@ -73,7 +74,7 @@ export async function proposeRevision(ctx: AppContext, p: Principal, row: Placed
   const after = contentText(proposed);
   if (base === after) throw badRequest(`${ref} reads the same with this write; nothing to propose`);
   const patch = keptPatch(w.patch);
-  const revision: PendingRevisionRow = { patch, why, by: p.userId, via: p.agent?.label ?? null, at: new Date().toISOString(), fields: Object.keys(patch).filter((k) => k !== 'changes' && k !== 'builds' && k !== 'reverses' && k !== 'carries').map((k) => WORDS[k] ?? k), base, proposed: after, said: [...row.said] };
+  const revision: PendingRevisionRow = { patch, why, by: p.userId, via: p.agent?.label ?? null, at: new Date().toISOString(), fields: Object.keys(patch).filter((k) => !ANSWERS.includes(k)).map((k) => WORDS[k] ?? k), base, proposed: after, said: [...row.said] };
   await ctx.db.transaction(async (tx) => {
     await setRevision(tx, row.id, revision);
     await remember(tx, `revision proposed${p.agent ? ` (through ${p.agent.label})` : ''}: ${why}`, 'decision.revision', { fields: revision.fields });

@@ -75,11 +75,13 @@ export const WAITING_GROUND = `(select d.org_id, 'record:' || d.id as target, d.
 
 /**
  * SQL rows (item_id, target): the open items a waiting decision holds (VAN-0025). It holds the work that rests on
- * a record its ruling would change, and nothing else, until it is ruled or someone says the work stands either way.
+ * a record its ruling would change, and nothing else, until it is ruled or someone says the work stands either way:
+ * on the item, or as a `holds` mark in the revision that waits.
  */
 export const HELD = `(select distinct g.item_id, w.target from ${WAITING_GROUND} w join ${ITEM_GROUND} g on g.record_id = w.record_id
   join item_rows hi on hi.id = g.item_id and hi.org_id = w.org_id and hi.class not in ('done', 'parked') and hi.discarded is null
-  where not exists (select 1 from item_events se where se.item_id = g.item_id and se.type = 'stood' and se.data ->> 'on' = w.target))`;
+  where not exists (select 1 from item_events se where se.item_id = g.item_id and se.type = 'stood' and se.data ->> 'on' = w.target)
+    and not exists (select 1 from decisions rd where rd.id = w.record_id and w.target = 'record:' || rd.id and rd.revision #>> array['patch', 'touches', hi.key] = 'holds'))`;
 
 /**
  * SQL rows (item_id, rel, target) of every wait an item has: the `waits-on` links it holds, and each hold a

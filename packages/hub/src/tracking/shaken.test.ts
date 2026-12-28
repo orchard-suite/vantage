@@ -1,12 +1,14 @@
 /** Whoever changes the ground says what it shakes (VAN-0007, VAN-3111): marks on a write, the holds verb, and the reads that find the work. */
 import { describe, expect, test } from 'bun:test';
 import { RECORD } from '../decisions/test-kit.ts';
+import { ruleDecision } from '../decisions/rule.ts';
 import { supersedeDecision, updateDecision } from '../decisions/write.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { parseAddress } from '../text/address.ts';
 import { patch, write } from '../text/change.ts';
 import { readThing } from '../text/things.ts';
 import { approved, refusal, SPINE } from './footing-kit.ts';
+import { heldBy } from './held.ts';
 import { holds } from './recheck.ts';
 import { put } from './write.ts';
 
@@ -36,6 +38,18 @@ describe('a record change that shakes approved work', () => {
     const ruled = await approved();
     await ruled.ruled(ruled.one.ref, NEW_RULE);
     expect(await ruled.stale()).toEqual(['AUTH-2']);
+  });
+
+  test('a revision whose proposer marked the work is accepted, work marked holds is never held or sent back, and a mark gone stale refuses nothing', async () => {
+    const s = await approved();
+    // An agent's change with no words of its person behind it waits as a revision (VAN-3087).
+    const agent = { ...s.p, surface: 'mcp' as const, agent: { id: 'builder', label: 'a builder' } };
+    const waits = await updateDecision(s.t.ctx, agent, s.one.ref, { ...NEW_RULE, touches: { 'AUTH-1': 'reshape', 'AUTH-2': 'holds', 'AUTH-9': 'holds' } });
+    expect(waits.revision?.fields).toEqual(['decision']);
+    expect((await heldBy(s.t.ctx, s.t.ctx.db, s.p.orgId, `record:${s.one.id}`)).map((i) => i.key)).toEqual(['AUTH-1']);
+    const done = await ruleDecision(s.t.ctx, s.p, s.one.ref, { accept: true });
+    expect([done.revision, done.decision]).toEqual([null, NEW_RULE.decision]);
+    expect([await s.stale(), (await s.item()).state]).toEqual([[], 'ready']);
   });
 
   test('the text form carries the marks in the record header, and the answer says what they did', async () => {

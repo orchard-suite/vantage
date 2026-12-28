@@ -44,7 +44,7 @@ import { mustRule, type RulingAct } from './authority.ts';
 import { markClash, proposeRevision } from './revision.ts';
 import { checkSeams } from '../conflicts/seams.ts';
 import { checkReversal, refuseAmends } from './reversal.ts';
-import { applyMarks, requireMarks } from '../tracking/shaken.ts';
+import { applyMarks, markedStanding, requireMarks } from '../tracking/shaken.ts';
 import { heldBy, settleHeld } from '../tracking/held.ts';
 import type { Marks } from '../tracking/footing.ts';
 import { changeText, recordGrounds } from './shakes.ts';
@@ -373,9 +373,9 @@ export async function updateDecision(ctx: AppContext, p: Principal, ref: string,
   const stood = row.status === 'accepted';
   const built = await checkBuilds(ctx.db, p, { ref: refOf(row), registry, accepted: status === 'accepted', related: stood ? fields.related.filter((id) => !row.related.includes(id)) : fields.related, prose: stood ? '' : `${proseOf(fields)}\n${fields.design}`, self: row.id }, v.builds);
   const why = v.message && stood && fields.design !== row.design && fields.decision === row.decision ? `Design changed: ${v.message}` : v.message;
-  // A write that moves what approved work rests on marks each item it shakes (VAN-3111); a ruling lets that work go stale for its owners.
-  const grounds = v.minor || opts.ruled || opts.accepting ? [] : recordGrounds(row, fields, [...(replaces ? [replaces] : []), ...(link && !old && !link.old.superseded_by_id ? [link.old] : [])]);
-  const shaken = grounds.length || v.touches ? await requireMarks(ctx, p, refOf(row), grounds, v.touches) : [];
+  // A write that moves what approved work rests on marks each item it shakes (VAN-3111); a ruling asks its ruler for no mark, and an accepted revision keeps the marks its proposer made.
+  const grounds = v.minor || (opts.ruled && !opts.accepting) ? [] : recordGrounds(row, fields, [...(replaces ? [replaces] : []), ...(link && !old && !link.old.superseded_by_id ? [link.old] : [])]);
+  const shaken = opts.accepting ? await markedStanding(ctx, p, grounds, v.touches) : grounds.length || v.touches ? await requireMarks(ctx, p, refOf(row), grounds, v.touches) : [];
   // The work a waiting record holds hears its ruling: read before the ruling, while the hold still stands (VAN-0025).
   const ruling = status !== 'proposed' && (row.status === 'proposed' || (!!opts.accepting && !!row.revision));
   const held = ruling ? await heldBy(ctx, ctx.db, p.orgId, `record:${row.id}`) : [];

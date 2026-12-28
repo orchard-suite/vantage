@@ -13,7 +13,7 @@ import { contentOf } from './revision-text.ts';
 import type { DecisionPatch } from './types.ts';
 
 /** What a write answers its own checks with. No text keeps these, so they travel with the change as its writer sent them. */
-const ANSWERS = ['changes', 'builds', 'reverses', 'carries', 'touches'] as const;
+export const ANSWERS: readonly string[] = ['changes', 'builds', 'reverses', 'carries', 'touches'] satisfies (keyof DecisionPatch)[];
 
 export type Carried =
   | {
@@ -55,6 +55,6 @@ export function carry(r: PendingRevisionRow, now: string, said: readonly string[
     if (err instanceof HttpError) return { ok: false };
     throw err;
   }
-  const answers = Object.fromEntries(ANSWERS.flatMap((k) => (sent[k] === undefined ? [] : [[k, sent[k]]])));
+  const answers = Object.fromEntries(ANSWERS.flatMap((k) => (sent[k as keyof DecisionPatch] === undefined ? [] : [[k, sent[k as keyof DecisionPatch]]])));
   return { ok: true, moved: true, patch: { ...change, ...saidOf(r, said), ...answers } as DecisionPatch, text: merged.text };
 }
