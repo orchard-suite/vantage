@@ -12,5 +12,14 @@ export const CARD_HEADER = 'x-vantage-card';
 /** Where the app reads the frame again, when something of the reader's moves. */
 export const FRAME_PATH = '/api/app/frame';
 
+/** Where a pane inside another app asks what the reader's Sprout reads of theirs, so it offers only what works for them. */
+export const OFFICE_READS_PATH = '/api/office/reads';
+
+/** What the reader's Sprout reads: their own mail and calendar, and the organization's file store. */
+export interface OfficeReads {
+  readonly mail: boolean;
+  readonly files: boolean;
+}
+
 /** The reader's own event stream: a word when something of theirs moves. */
 export const PERSON_EVENTS_PATH = '/api/me/events';

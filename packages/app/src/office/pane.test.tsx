@@ -1,11 +1,12 @@
 /** Sprout's pane in Word, PowerPoint, and Teams signs the person in through the app's own window, keeps the session, and shows the dock (VAN-5030 points 3 and 4). */
 import { withDom } from '../testing/dom.ts';
 import { afterEach, describe, expect, test } from 'bun:test';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Reply, settle, wire, withWire } from '../testing/wire.ts';
 import { testFrame } from '../testing/frame.tsx';
 import { carrySession } from '../lib/door.ts';
+import { composerDrafts } from '../chat/composer/draft-store.ts';
 import { officeDoor, type DoorHost } from './door-host.ts';
 import type { DialogArg, OfficeApi } from './office-host.ts';
 import { Pane } from './pane.tsx';
@@ -83,4 +84,40 @@ describe("Sprout's Office pane", () => {
     v.getByText('Open Sprout inside Word, PowerPoint, Outlook, or Teams to sign in.');
   });
 
+
+  test('a new chat in Outlook offers what Sprout can do with the open email; a press fills the box after words typed there and sends nothing, and a person whose tools read no mail is offered none of it', async () => {
+    const mailbox = { item: { internetMessageId: '<a@example.com>', subject: 'Moved shelf dates', from: { displayName: 'Grace Example' } } };
+    const outlook = (): DoorHost => {
+      const o = office('', []);
+      return officeDoor({ ...o, context: { ...o.context, mailbox } }, 'Outlook');
+    };
+    const kept = (): Storage => {
+      const m = memory();
+      m.setItem('vantage.pane.session', JSON.stringify({ session: 's', csrf: 'c' }));
+      return m;
+    };
+    const answers = (mail: boolean) => (url: string) => (url.includes('/api/office/reads') ? { mail, files: false } : hub(() => true)(url));
+    const sent = wire(answers(true));
+    const v = draw(outlook(), kept());
+    await settle();
+    await settle();
+    v.getByText('Moved shelf dates');
+    act(() => composerDrafts.setPrompt('', 'Hello.'));
+    fireEvent.click(v.getByRole('button', { name: /Make this a work item/ }));
+    fireEvent.click(v.getByRole('button', { name: /Draft a reply from our work/ }));
+    await settle();
+    const words = composerDrafts.read('').prompt;
+    expect(words).toStartWith('Hello.\n\nDraft a reply to this email');
+    expect(words).not.toContain('Make a work item');
+    expect(sent.filter((s) => s.method !== 'GET')).toEqual([]);
+    v.unmount();
+    act(() => composerDrafts.clear(''));
+    wire(answers(false));
+    const none = draw(outlook(), kept());
+    await settle();
+    await settle();
+    expect(none.getAllByRole('button', { name: /\?/ }).map((b) => b.firstChild?.textContent)).toEqual(['What waits on me?', 'Where does a project stand?']);
+    expect(none.queryByText('Moved shelf dates')).toBeNull();
+    expect(none.container.textContent).not.toContain('meetings');
+  });
 });

@@ -1,9 +1,39 @@
 // upstream: t3code thread.new@9133a6ed9d5a6e6481f7f9ede2f1505c2a3272b6
-/** The new chat's heading, over the message box in the middle of the page. */
-export function NewChatHeadline() {
+/**
+ * What stands over the new chat's message box: its heading in the middle of
+ * the page, or what its host offers to start from (starters.tsx), which is
+ * tall, so it and the box share the page's height and scroll when short.
+ */
+import type { DraftStore } from '../composer/draft-store.ts';
+import { StartersCard, type Starters } from './starters.tsx';
+
+/** What a host offers: starters, or `reading` while it still learns which, when nothing is drawn. */
+export type NewChatOffer = Starters | 'reading' | undefined;
+
+const HERO = 'pointer-events-none outline-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]';
+const HERO_STARTERS = 'pointer-events-none outline-none absolute inset-0 z-20 flex flex-col overflow-y-auto py-3 before:flex-1 after:flex-1 *:shrink-0';
+
+const offers = (offer: NewChatOffer): offer is Starters => offer !== undefined && offer !== 'reading';
+
+/** Where the new chat's box stands on the page. */
+export const heroOf = (offer: NewChatOffer): string => (offers(offer) ? HERO_STARTERS : HERO);
+
+export function NewChatHeadline({ offer, draftKey, drafts, onPicked, transitionName }: { readonly offer?: NewChatOffer; readonly draftKey: string; readonly drafts: DraftStore; readonly onPicked: () => void; readonly transitionName?: string | undefined }) {
+  if (offer === 'reading') return null;
+  const style = transitionName ? { viewTransitionName: transitionName } : undefined;
+  if (offers(offer))
+    return (
+      <div className="pb-4" style={style}>
+        <StartersCard starters={offer} draftKey={draftKey} drafts={drafts} onPicked={onPicked} />
+      </div>
+    );
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
-      <h1 className="m-0 w-full text-center font-sans text-2xl font-normal tracking-tight text-ink sm:text-3xl">What should we work on?</h1>
+    <div className="absolute inset-x-0 bottom-full">
+      <div className="pb-4" style={style}>
+        <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
+          <h1 className="m-0 w-full text-center font-sans text-2xl font-normal tracking-tight text-ink sm:text-3xl">What should we work on?</h1>
+        </div>
+      </div>
     </div>
   );
 }
