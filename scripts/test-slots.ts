@@ -49,6 +49,8 @@ export interface SlotOptions {
   readonly staleMs?: number;
   /** How often a waiting run looks for a free slot. */
   readonly pollMs?: number;
+  /** When this pool began to wait, for one that keeps the place an earlier run had. Now, unless it is given. */
+  readonly since?: number;
   /** Called once, the first time this pool has to wait. */
   readonly onWait?: () => void;
   /** Called with how many are ahead, those at work and those who wait, each time that changes while this pool waits. */
@@ -59,6 +61,7 @@ export class Slots {
   private readonly held = new Set<number>();
   private readonly staleMs: number;
   private readonly pollMs: number;
+  private readonly since: number | undefined;
   private readonly onWait: (() => void) | undefined;
   private readonly onPlace: ((ahead: number) => void) | undefined;
   private place: number | undefined;
@@ -75,6 +78,7 @@ export class Slots {
   ) {
     this.staleMs = options.staleMs ?? 60_000;
     this.pollMs = options.pollMs ?? 50;
+    this.since = options.since;
     this.onWait = options.onWait;
     this.onPlace = options.onPlace;
     mkdirSync(dir, { recursive: true });
@@ -125,7 +129,7 @@ export class Slots {
 
   /** Claims a free slot when it is this run's turn. */
   private turn(): number | undefined {
-    this.ticket ??= `wait-${Date.now()}-${process.pid}-${crypto.randomUUID()}`;
+    this.ticket ??= `wait-${this.since ?? Date.now()}-${process.pid}-${crypto.randomUUID()}`;
     const mine = join(this.dir, this.ticket);
     const now = new Date();
     try {
