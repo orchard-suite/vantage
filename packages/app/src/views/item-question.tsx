@@ -267,12 +267,12 @@ function AskQuestion({ card, onDone, dock = shared, short }: QuestionProps) {
   const out = ways ? (
     <>
       <div className="iq-out">
-        <span>{card.steps?.length ? 'Not sure a step is still needed? Explain checks each one again, then asks whoever asked for it. Something else opens a chat about it.' : 'Not ready to answer? Explain writes here what this means. Something else opens a chat about it. The question stays open.'}</span>
+        <span>{card.steps?.length ? 'Not sure what a step means, or if it is still needed? Explain checks each one again and says on the step what it asks, how to do it, and why. Something else opens a chat about it.' : 'Not ready to answer? Explain writes here what this means. Something else opens a chat about it. The question stays open.'}</span>
         <button
           type="button"
           className="btn sm"
           disabled={ex.busy || !!explained?.writing}
-          title={card.steps?.length ? 'Explain checks each step again, then asks whoever asked for it.' : 'Writes here what this is, what happened since you last acted, and what each answer does. The question stays open.'}
+          title={card.steps?.length ? 'Checks each step again, then writes on it what it asks, how to do it, and why it is still needed.' : 'Writes here what this is, what happened since you last acted, and what each answer does. The question stays open.'}
           onClick={() => void ex.run<Explained>('POST', ways.explain, { card: card.id }, (a) => (a.steps ? shown(a) : setTold(a)))}
         >
           {ex.busy || explained?.writing ? 'Explaining' : explained?.text || pressed?.done ? 'Explain again' : 'Explain'}

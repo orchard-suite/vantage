@@ -126,7 +126,8 @@ function SecretEntry({ busy, onStore }: { readonly busy: boolean; readonly onSto
  * may grant their agents offers that too: the grant, and the step answered
  * so its agent takes the act itself from then on. What the hub found done
  * among the steps asked beside these folds under the list. After its
- * person pressed Explain, a row says why the step is still needed, or
+ * person pressed Explain, a row says what the step asks, how to do it,
+ * and why it is still needed, or
  * that Sprout thinks it may not be, and the steps the side that asked
  * took back are listed under what the hub found, each with why. A step
  * the hub cannot read says when a change to what it watches was reported,

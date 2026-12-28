@@ -106,7 +106,7 @@ export const STEP_FOUND = 'The hub found it done';
 export const STEP_VIAS = ['hub', 'catalog', 'connector', 'agent'] as const;
 export type StepVia = (typeof STEP_VIAS)[number];
 
-/** What the asking side said of an open step after its person pressed Explain: why it is still needed, or, from Sprout alone, why it may not be. */
+/** What the asking side said of an open step after its person pressed Explain: what it asks, how to do it, and why it is still needed, or, from Sprout alone, why it may not be. */
 export interface StepSaid {
   readonly text: string;
   readonly by: 'sprout' | 'agent';

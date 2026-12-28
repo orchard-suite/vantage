@@ -6541,12 +6541,15 @@ The step ends as found, by you. Only the side that asked may do this,
 and only for a step: your try, with your person's rights, is the
 proof.
 
-When your person is not sure a step is still needed, they press
-Explain on the card. The hub looks at every step again, then tells you
+When your person does not understand a step, or is not sure it is
+still needed, they press Explain on the card. The hub looks at every step again, then tells you
 (a note on your next beat, or their message in a Sprout conversation).
-Answer for each open step you asked: still needed,
-`{"item": "SW-12", "ask": "<why, in one or two plain sentences>", "explain": "<the step's title>"}`,
-300 characters at most, which shows on its row; or no longer needed,
+Answer for each open step you asked. Still needed: explain it with
+`{"item": "SW-12", "ask": "<the explanation>", "explain": "<the step's title>"}`,
+700 characters at most, which shows on its row. Say what the step asks
+in plain words, with every name spelled out, how to do it and where,
+and what it is for. That it is not done yet is no explanation. No
+longer needed: take it back with
 `{"item": "SW-12", "withdraw": {"question": "<the step's title>", "note": "<why>"}}`.
 With nobody who asked there, Sprout reads the steps. It never takes a
 step back: it says a step may not be needed, and leaves a note for
