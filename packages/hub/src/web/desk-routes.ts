@@ -124,8 +124,8 @@ export function inboxAsk(c: Context<HubEnv>, workspaces: readonly AccessibleWork
 }
 
 /** What an Inbox address opens: the queue, the tab and lane it names, and the row whose card opens, with the rows that card counts among. */
-async function opened(ctx: AppContext, p: Principal, i: DeskAsk, admins: Promise<boolean>) {
-  const [{ desk, mine }, admin] = await Promise.all([deskOf(ctx, p, namesOf(i.workspaces, p.userId)), admins]);
+async function opened(ctx: AppContext, p: Principal, i: DeskAsk, admins: Promise<boolean>, now = false) {
+  const [{ desk, mine }, admin] = await Promise.all([deskOf(ctx, p, namesOf(i.workspaces, p.userId), now), admins]);
   // A job's notice opens its delivery, which Updates holds.
   const named = tabOf(i.tab ?? (i.part ? 'updates' : undefined));
   // Only an admin has the Admin lane; anyone else who asks for it reads their asks.
@@ -147,11 +147,12 @@ async function opened(ctx: AppContext, p: Principal, i: DeskAsk, admins: Promise
 /**
  * The card a move in the Inbox opens, alone: a move from one row to the
  * next reads the queue and that row's card, and nothing else of the page,
- * which the reader already holds (VANW-1179).
+ * which the reader already holds (VANW-1179). It reads the queue as kept: a
+ * card they have not answered is in it, so it never waits on the one they just did.
  */
 export async function deskCard(ctx: AppContext, p: Principal, i: DeskAsk): Promise<DeskCard> {
   // The Admin lane opens no card, so a card never waits on the admin's asks.
-  const o = await opened(ctx, p, i, Promise.resolve(true));
+  const o = await opened(ctx, p, i, Promise.resolve(true), true);
   return { ...(o.row ? { open: o.row } : {}), stage: await o.stage() };
 }
 

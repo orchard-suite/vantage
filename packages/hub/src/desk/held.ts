@@ -1,9 +1,13 @@
 /**
  * The Desk and open work as a page reads them (VAN-3123): the row the
  * worker built (models/desk.ts), never the sources. A read that follows the
- * reader's own write waits until the row reaches it; a reader with no row
- * yet, or one the wait runs out on, is read from the sources once, and the
- * worker builds their row for the next read.
+ * reader's own write waits for the row to reach it. A person's page waits a
+ * moment, never the hub's second, and then reads the row as kept: their
+ * browser leaves out what they just acted on (the app's lib/gone.ts), and
+ * hears when the row is built. An agent has no such screen, so its read
+ * waits longer, and where the wait runs out it reads the sources. A reader
+ * with no row yet is read from the sources once, and the worker builds
+ * their row for the next read.
  */
 import { once } from '../load/loader.ts';
 import type { AppContext } from '../context.ts';
@@ -18,7 +22,7 @@ import type { ProposalAsk } from '../tracking/proposal.ts';
 import type { Started } from '../web/go-words.ts';
 import { readDesk, type DeskParts } from './read.ts';
 import { currentWork } from '../load/work.ts';
-import { reached, waitFor } from '../models/model.ts';
+import { CATCH_UP_MS, reached, waitFor } from '../models/model.ts';
 import { DESK_MODEL, wantDesks } from '../models/desk.ts';
 import { snoozeMine, snoozeParts } from './snoozed-view.ts';
 
@@ -104,41 +108,45 @@ interface HeldRow {
   readonly own: boolean | null;
 }
 
-/** The reader's row once it reaches their own write; undefined when the caller reads the sources: not their own view, no row yet, or the wait ran out. */
-export async function heldDesk(ctx: AppContext, p: Principal): Promise<Held | undefined> {
-  return once(`desk\n${p.userId}\n${ownView(p)}`, ['desk_rows', 'item_rows', 'item_events', 'comments'], () => readHeld(ctx, p));
+/** How long a person's page waits for their own write before it reads the row as kept: past the fold and a build, well under a second. */
+const PAGE_CATCH_UP_MS = 500;
+
+/** The reader's row, once it reaches their own write or as kept where a page's wait ran out; `now` never waits. Undefined when the caller reads the sources: not their own view, no row yet, or an agent's wait ran out. */
+export async function heldDesk(ctx: AppContext, p: Principal, now = false): Promise<Held | undefined> {
+  return once(`desk\n${p.userId}\n${ownView(p)}\n${now}`, ['desk_rows', 'item_rows', 'item_events', 'comments'], () => readHeld(ctx, p, now));
 }
 
-async function readHeld(ctx: AppContext, p: Principal): Promise<Held | undefined> {
+async function readHeld(ctx: AppContext, p: Principal, now: boolean): Promise<Held | undefined> {
   if (!ownView(p)) return undefined;
+  const page = p.surface === 'browser';
+  const end = Date.now() + (now ? 0 : page ? PAGE_CATCH_UP_MS : CATCH_UP_MS);
   const wrote = await ownWrite(ctx, p);
   // The fold that marks the reader's row wanted for their write runs before the bookmark passes it.
-  if (!(await reached(ctx.db, DESK_MODEL, wrote))) {
-    ctx.log.info('desk.held.behind', { userId: p.userId, wrote });
-    return undefined;
-  }
+  const folded = now || (await reached(ctx.db, DESK_MODEL, wrote, end - Date.now()));
+  if (!folded) ctx.log.info('desk.held.behind', { userId: p.userId, wrote, page });
+  if (!folded && !page) return undefined;
   let row: HeldRow | undefined;
   const ready = await waitFor(async () => {
     row = (await ctx.db.query<HeldRow>('select d.desk, d.open_work, d.count, d.floor, d.position, w.user_id as wanted, w.own from (select $1::text as id) me left join desk_rows d on d.user_id = me.id left join desk_wanted w on w.user_id = me.id', [p.userId]))[0];
     if (!row?.desk) return true;
-    return !row.wanted || (!row.own && Number(row.position) >= wrote);
-  });
+    return folded && (!row.wanted || (!row.own && Number(row.position) >= wrote));
+  }, end - Date.now());
   if (!row?.desk || !row.open_work) {
     // Each read that finds no row reads every source: the Desk's slowest way, so it is logged.
     ctx.log.info('desk.held.none', { userId: p.userId });
     await wantDesks(ctx.db, p.orgId, [p.userId], true);
     return undefined;
   }
-  if (!ready) {
-    ctx.log.warn('desk.held.late', { userId: p.userId, wrote, position: Number(row.position) });
-    return undefined;
+  if (!ready && !now) {
+    ctx.log[page ? 'info' : 'warn']('desk.held.late', { userId: p.userId, wrote, position: Number(row.position), page });
+    if (!page) return undefined;
   }
   return { parts: partsOf(row.desk), mine: row.open_work, count: Number(row.count), floor: Number(row.floor) };
 }
 
-/** The reader's Desk: their row, with the approvals another system holds as last read (VAN-5013), or read from the sources when they have no row to read. */
-export async function deskOf(ctx: AppContext, p: Principal, names: (slug: string) => string): Promise<{ desk: Desk; mine: Mine }> {
-  const held = await heldDesk(ctx, p);
+/** The reader's Desk: their row, with the approvals another system holds as last read (VAN-5013), or read from the sources when they have no row to read. `now` reads the row as kept, with no wait for the reader's own write. */
+export async function deskOf(ctx: AppContext, p: Principal, names: (slug: string) => string, now = false): Promise<{ desk: Desk; mine: Mine }> {
+  const held = await heldDesk(ctx, p, now);
   if (!held) return readDesk(ctx, p, names);
   const elsewhere = await waitingElsewhere(ctx, p);
   return heldQueue(ctx, p, held, names, elsewhere ? { ...held.mine, elsewhere } : held.mine);

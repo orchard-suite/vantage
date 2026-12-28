@@ -204,7 +204,8 @@ export async function readDeskOf(ctx: AppContext, p: Principal, day: string, o: 
     ctx.log.info('sprout.desk.read', { userId: p.userId, day, outcome: r.outcome, cards: r.cards, picks: r.picks, costUsd: r.costUsd, ...(r.note ? { note: r.note } : {}) });
     return r;
   };
-  const all = await deskCards(ctx, p);
+  // The cards are one read, as a page's is: each shared read asked for once, however many cards.
+  const all = await ctx.load.loop('morning read cards', () => deskCards(ctx, p), { reads: p.orgId });
   if (!all.length) return end({ outcome: 'empty', cards: 0, picks: 0, costUsd: 0 });
   const a = await allowance(ctx.db, ctx.config, p.orgId, p.userId);
   const refused = refusal(a);

@@ -2,7 +2,9 @@
 import { describe, expect, test } from 'bun:test';
 import { settleModels, world, type TestApp } from '../testing.ts';
 import { createHubApp } from '../web/app.ts';
-import { foldPass, follow } from './model.ts';
+import { foldPass, follow, waitFor } from './model.ts';
+import { channelName } from '../db/db.ts';
+import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { kindCounts } from './kind-counts.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
@@ -136,7 +138,7 @@ describe('the read models', () => {
     expect([await open(t.app), await open(other)]).toEqual([2, 2]);
   });
 
-  test("a read that follows the reader's own write sees it: an agent's run waits for the fold, and a browser carries its write to the next page", async () => {
+  test("a read that follows the reader's own write sees it: an agent's run waits for the fold, and a browser's page reads the row as kept, and is told when it is built", async () => {
     const { t, ada, adaId, org, file, owned } = await seeded();
     await file('Cache the prices');
     await owned();
@@ -153,7 +155,17 @@ describe('the read models', () => {
     expect(wrote.status).toBeLessThan(300);
     const cookie = /vantage_wrote=(\d+)/.exec(wrote.headers.get('set-cookie') ?? '')?.[0];
     expect(await owned(ada)).toBe(2);
-    expect(await owned({ ...BROWSER, cookie: cookie! })).toBe(3);
+    // A page never makes its reader wait on a whole build in its request: it reads the row as kept, and hears when a worker built it.
+    const page = { ...BROWSER, cookie: cookie! };
+    expect(await owned(page)).toBe(2);
+    const told: string[] = [];
+    const stop = await t.ctx.db.listen(channelName(PERSON_CHANNEL_PREFIX, adaId), (words) => void told.push(words));
+    await t.ctx.db.query('update feed_bookmarks set position = $1 where name = $2', [(await t.ctx.db.query<{ p: string }>('select last_value as p from item_events_position_seq'))[0]!.p, 'notices']);
+    await settleModels(t.ctx);
+    expect(await owned(page)).toBe(3);
+    await waitFor(async () => told.length > 0);
+    expect(told).toEqual(['{"items":true}']);
+    await stop();
   });
 
   test('a mention marks the Inbox of whom it names, and the one who wrote it waits for their own', async () => {

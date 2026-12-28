@@ -12,7 +12,7 @@
  * A person is built only once they have read their Desk.
  */
 import type { AppContext } from '../context.ts';
-import type { Db } from '../db/db.ts';
+import { channelName, type Db } from '../db/db.ts';
 import type { Logger } from '../log.ts';
 import type { Principal } from '../auth/principal.ts';
 import { memberTeams, userById } from '../auth/identity.ts';
@@ -21,6 +21,7 @@ import { deskParts } from '../desk/read.ts';
 import { MENTION_DAYS } from '../desk/read.ts';
 import { deskQueue } from '../desk/queue.ts';
 import { keepCards } from '../friction/cards.ts';
+import { PERSON_CHANNEL_PREFIX } from '../tracking/store.ts';
 import { CONCERNS } from '../tracking/concerns.ts';
 import { heldJson } from '../desk/held.ts';
 import { WORK_CHANNEL } from '../db/tell.ts';
@@ -123,16 +124,23 @@ function untilOf(mentionTimes: readonly number[], now: number): Date {
   return new Date(Math.min(nextDay, ...mentionTimes.map((t) => t + MENTION_DAYS * 86_400_000)));
 }
 
-/** Builds one person's row from its sources, read from the primary so it reaches the position it names. */
-async function buildOne(ctx: AppContext, userId: string, started: string): Promise<void> {
+/**
+ * Builds one person's row from its sources, read from the primary so it
+ * reaches the position it names. The build is one unit of its own
+ * (load.ts `reads`): each thing it asks for is read once however many items
+ * the queue holds, and the spaces, the people, and the kinds are what the
+ * process holds under their numbers. A row whose content moved tells its
+ * person's open pages, which may have read the row before it.
+ */
+async function buildOne(ctx: AppContext, orgId: string, userId: string, started: string): Promise<void> {
+  // The bookmark and the marks are read first: what the build reads, the shared facts' numbers too, is at least as new as they are.
+  const position = await positionOf(ctx.db, DESK_MODEL);
+  const marks = await orgMarks(ctx.db, orgId);
   const p = await personPrincipal(ctx.db, userId);
   if (!p) {
     await ctx.db.query('delete from desk_rows where user_id = $1', [userId]);
     return;
   }
-  // The bookmark and the marks are read first: what the build reads is at least as new as they are.
-  const position = await positionOf(ctx.db, DESK_MODEL);
-  const marks = await orgMarks(ctx.db, p.orgId);
   const primary: AppContext = { ...ctx, dbRead: ctx.db };
   const { parts, mine } = await deskParts(primary, p, { elsewhere: false });
   const desk = deskQueue({ ...parts, mine, names: (s) => s });
@@ -141,12 +149,15 @@ async function buildOne(ctx: AppContext, userId: string, started: string): Promi
   const weighed = [...(parts.weights?.values() ?? [])].flatMap((w) => [...w.freed.map((f) => f.key), ...(w.milestone ? [w.milestone.key] : [])]);
   const reads = [...new Set([...lists, ...mine.waiting.insights.map((g) => g.first.key), ...parts.orphan.map((r) => r.key), ...parts.freed.map((r) => r.key), ...weighed])];
   const until = untilOf(parts.mentions.map((m) => m.createdAt.getTime()), Date.now());
-  await ctx.db.query(
-    `insert into desk_rows (user_id, org_id, desk, open_work, count, floor, reads, position, until, marks, built_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::timestamptz)
+  const moved = await ctx.db.query<{ moved: boolean | null }>(
+    `with was as (select n from desk_rows where user_id = $1)
+     insert into desk_rows (user_id, org_id, desk, open_work, count, floor, reads, position, until, marks, built_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::timestamptz)
        on conflict (user_id) do update set org_id = excluded.org_id, desk = excluded.desk, open_work = excluded.open_work, count = excluded.count, floor = excluded.floor, reads = excluded.reads, position = excluded.position, until = excluded.until, marks = excluded.marks, built_at = excluded.built_at
-       where desk_rows.built_at <= excluded.built_at`,
+       where desk_rows.built_at <= excluded.built_at
+     returning n <> (select n from was) as moved`,
     [p.userId, p.orgId, JSON.stringify(heldJson(parts)), JSON.stringify(mine), desk.counts.all, floor[0]?.n ?? 0, reads, position, until, marks, started],
   );
+  if (moved[0]?.moved) await ctx.db.notify(channelName(PERSON_CHANNEL_PREFIX, p.userId), '{"items":true}');
   // The day's cards are the person's friction score's first part (VAN-3196).
   await keepCards(ctx.db, p, desk, new Date(started));
 }
@@ -158,16 +169,16 @@ async function buildOne(ctx: AppContext, userId: string, started: string): Promi
  */
 export async function buildDesks(ctx: AppContext, log?: Logger, batch = BUILD_BATCH): Promise<number> {
   await ctx.db.query(`insert into desk_wanted (user_id, org_id) select user_id, org_id from desk_rows where until <= now() on conflict do nothing`);
-  const taken = await ctx.db.query<{ user_id: string; since: string; taken: string }>(
+  const taken = await ctx.db.query<{ user_id: string; org_id: string; since: string; taken: string }>(
     `update desk_wanted set taken = clock_timestamp() where user_id in (
        select user_id from desk_wanted where taken is null or taken < now() - interval '${LEASE_SECONDS} seconds' order by since limit $1 for update skip locked)
-     returning user_id, since::text as since, taken::text as taken`,
+     returning user_id, org_id, since::text as since, taken::text as taken`,
     [batch],
   );
   for (const t of taken) {
     const began = performance.now();
     try {
-      await buildOne(ctx, t.user_id, t.taken);
+      await ctx.load.loop('desk build one', () => buildOne(ctx, t.org_id, t.user_id, t.taken), { reads: t.org_id });
       await ctx.db.query('delete from desk_wanted where user_id = $1 and since = $2::timestamptz', [t.user_id, t.since]);
       log?.debug('desk.built', { userId: t.user_id, ms: Math.round(performance.now() - began) });
     } catch (err) {

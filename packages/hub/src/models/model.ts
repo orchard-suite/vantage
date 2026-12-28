@@ -154,7 +154,7 @@ export async function lags(db: Db, models: readonly Model[]): Promise<Lag[]> {
   );
 }
 
-/** How long a read waits for a model to reach the reader's own write before it reads the sources itself. */
+/** How long a read waits for a model to reach the reader's own write; one that shows a person a page waits less (desk/held.ts). */
 export const CATCH_UP_MS = 3_000;
 const CATCH_UP_STEP_MS = 40;
 

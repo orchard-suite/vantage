@@ -25,6 +25,7 @@ import type { Act, Ends, StageAt, StageView } from '../../../hub/src/web/desk-st
 import { actBody, needsBatch, nextStep, noteLabel, openWord, tickLabel, verbOf, waits, workToFile, type NeedValues, type NextStep } from '../../../hub/src/web/desk-stage-model.ts';
 import { lookOf } from '../../../hub/src/web/desk-model.ts';
 import { LANE_WORD } from '../../../hub/src/desk/words.ts';
+import type { Line } from '../../../hub/src/desk/stack.ts';
 import { send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { dock } from '../frame/dock-store.ts';
@@ -359,19 +360,50 @@ const EMPTY_ASK = 'Nothing waits on me. What should I work on next?';
 const EMPTY_SAYS = "Puts the question in Sprout's open conversation, for you to send.";
 
 /** The card for the open row, or the line that says all is clear, or that the row stopped waiting. */
-export function DeskStage({ at, onDone, onEach, onOpen }: { readonly at: StageAt; readonly onDone: (said: Said) => void; /** One item of a stack was answered: its row leaves, and the card stays. */ readonly onEach: (row: string) => void; /** One item of a stack opens on a card of its own. */ readonly onOpen: (row: string) => void }) {
-  if ('empty' in at) return <Clear gone={at.gone === true} />;
+export function DeskStage({ at, unread, onDone, onEach, onOpen }: { readonly at: StageAt; /** Why approvals from other systems are not in the list, when they are not. */ readonly unread?: string | undefined; readonly onDone: (said: Said) => void; /** One item of a stack was answered: its row leaves, and the card stays. */ readonly onEach: (row: string) => void; /** One item of a stack opens on a card of its own. */ readonly onOpen: (row: string) => void }) {
+  if ('empty' in at) return <Clear gone={at.gone === true} unread={unread} />;
   if ('stack' in at) return <StackCard key={at.stack.id} s={at.stack} at={at.at} to={at.to} of={at.of} snooze={at.snooze} onDone={onDone} onEach={onEach} onOpen={onOpen} />;
   return <Stage key={at.stage.row.id} s={at.stage} at={at.at} of={at.of} snooze={at.snooze} onDone={onDone} />;
 }
 
-/** Nothing open: the row moved, all is clear, or, for a person nothing has reached yet, what the Inbox holds (VAN-5066). */
-function Clear({ gone }: { readonly gone: boolean }) {
+/** The card of a line still opening: what kind of ask it is, its key, and its title, from its row, so its place never says nothing waits. */
+export function ComingCard({ line, at, to, of }: { readonly line: Line; readonly at: number; readonly to: number; readonly of: number }) {
+  const r = line.stack ? line.stack.rows[0]! : line.row;
+  const look = lookOf(r);
+  return (
+    <article className="stage" aria-busy="true" aria-label={`${LANE_WORD[r.lane]}: ${line.stack ? line.stack.head : r.title}`}>
+      <header className="sg-head">
+        <span className={`sg-tag t-${look.tone}`}>
+          <DeskGlyph g={look.glyph} tone={look.tone} size={13} />
+          <span>{line.stack ? `One question, ${line.stack.rows.length} items` : look.word}</span>
+        </span>
+        {line.stack || r.form === 'approval' ? null : <KeyChip k={r.key} {...(r.keyHref ? { href: r.keyHref } : {})} />}
+        <span className="sg-of">{to > at ? `${at} to ${to} of ${of}` : `${at} of ${of}`}</span>
+      </header>
+      <h2 className="sg-ask">{line.stack ? line.stack.head : r.title}</h2>
+      <p className="sg-meta">
+        <span>Opening this one.</span>
+      </p>
+    </article>
+  );
+}
+
+/** Nothing open: the row moved, all is clear, or, for a person nothing has reached yet, what the Inbox holds (VAN-5066). While approvals from other systems are unread, all is not known to be clear. */
+function Clear({ gone, unread }: { readonly gone: boolean; readonly unread: string | undefined }) {
   const { shell } = useFrame();
   if (!gone && !Object.values(shell.facts).some(Boolean))
     return (
       <article className="stage sg-empty">
         <EmptyState spot="inbox" size="l" />
+      </article>
+    );
+  if (!gone && unread)
+    return (
+      <article className="stage sg-empty">
+        <h2 className="sg-ask">Approvals are still to come.</h2>
+        <p className="sg-meta">
+          <span>{`Nothing else waits on you. Approvals from other systems: ${unread}.`}</span>
+        </p>
       </article>
     );
   return (
