@@ -64,13 +64,15 @@ describe('a voice and the cards', () => {
 
   test("a team's voice is changed by its space's owner, not by a member, and is read by neither a stranger", async () => {
     const f = await floor();
-    const voice = { sound: 'Plain and sure.', never: '', kinds: { docs: '', blog: '', news: '' }, styles: [] };
+    const voice = { sound: 'Plain and sure.', never: '', kinds: { docs: '', blog: '', news: '' }, styles: [{ id: 'release-note', name: 'Release note', when: '', text: 'Lead with what is new.' }] };
     expect((await f.bobAt('PUT', '/workspaces/shop-floor/voice', { voice, base: 0 })).status).toBe(403);
     expect((await f.adaAt('PUT', '/workspaces/shop-floor/voice', { voice, base: 0 })).status).toBe(200);
     expect((await f.bobAt('POST', '/workspaces/shop-floor/voice/study', {})).status).toBe(403);
     expect((await f.bobAt('PUT', '/admin/voice', { voice, base: 0 })).status).toBe(403);
     expect((await voiceThing(f.t.ctx, f.bob.principal, 'shop-floor/docs')).text).toContain('Plain and sure.');
+    expect((await voiceThing(f.t.ctx, f.bob.principal, 'shop-floor/style/release-note')).text).toContain('Lead with what is new.');
     await expect(voiceThing(f.t.ctx, f.cy.principal, 'shop-floor/docs')).rejects.toThrow();
+    await expect(voiceThing(f.t.ctx, f.cy.principal, 'shop-floor/style/release-note')).rejects.toThrow();
   });
 
   test('an old page that is saved over a newer voice is refused, and a taken suggestion whose words moved on changes nothing', async () => {
