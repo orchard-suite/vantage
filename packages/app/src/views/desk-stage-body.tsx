@@ -329,8 +329,9 @@ export function StageBody({ s, ticks }: { readonly s: StageView; readonly ticks:
     case 'approval':
       return (
         <>
-          <Facts facts={s.facts} />
-          {s.reason ? (
+          {s.facts.length ? <Facts facts={s.facts} /> : null}
+          {s.reason && s.planned ? <ProseBlock p={s.reason} className="ap-why" /> : null}
+          {s.reason && !s.planned ? (
             <section className="sg-why">
               <h3>Why</h3>
               <ProseBlock p={s.reason} />

@@ -30,7 +30,7 @@ import { navigate } from '../lib/router.ts';
 import { dock } from '../frame/dock-store.ts';
 import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
-import { Ago, AskerLine, DeskGlyph } from './desk-marks.tsx';
+import { Ago, AskerLine, DeskGlyph, WhereChip } from './desk-marks.tsx';
 import { StackCard } from './desk-stack.tsx';
 import { ItemFolds, StageBody } from './desk-stage-body.tsx';
 import { AskButton, Effects, EndLine } from './desk-stage-ends.tsx';
@@ -233,7 +233,12 @@ function Stage({ s, at, of, snooze, onDone }: { readonly s: StageView; readonly 
         <Compare r={repeat} onBack={() => setComparing(false)} onDone={(text) => onDone(said(text))} />
       ) : (
         <>
-          {lead ? <p className="sg-lead">{lead}</p> : null}
+          {lead ? (
+            <p className="sg-lead">
+              {s.form === 'approval' && s.where ? <WhereChip where={s.where} /> : null}
+              {lead}
+            </p>
+          ) : null}
           {s.form === 'question' || (s.form === 'record' && s.card) ? <ItemQuestion card={s.card!} onDone={(text) => onDone(said(text))} /> : null}
           <StageBody s={s} ticks={{ on, set: (id, v) => setOn((o) => (v ? new Set([...o, id]) : new Set([...o].filter((x) => x !== id)))) }} />
           <SproutPickLine s={s} />
