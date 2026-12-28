@@ -38,6 +38,28 @@ describe('test processes shared across runs', () => {
     first.close();
   });
 
+  test('a line of one goes in the order its runs came, and tells each how many are ahead', async () => {
+    const dir = pool();
+    const order: string[] = [];
+    const told: number[] = [];
+    const first = new Slots(dir, 1, fast);
+    const slot = await first.take();
+    const wait = async (name: string, onPlace: (ahead: number) => void = () => {}): Promise<void> => {
+      const line = new Slots(dir, 1, { ...fast, onPlace });
+      await line.run(async () => void order.push(name));
+      line.close();
+    };
+    const second = wait('second');
+    await Bun.sleep(10);
+    const third = wait('third', (n) => told.push(n));
+    await Bun.sleep(20);
+    first.give(slot);
+    await Promise.all([second, third]);
+    first.close();
+    expect(order).toEqual(['second', 'third']);
+    expect(told[0]).toBe(2);
+  });
+
   test('a slot left by a run that is gone is taken back', async () => {
     const dir = pool();
     const gone = Bun.spawn(['true']);

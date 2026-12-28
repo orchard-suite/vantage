@@ -1,4 +1,4 @@
-/** Test fixtures: an app context over PGlite and an in-memory blob store. */
+/** Test fixtures: an app context over a database of its own on the machine's test Postgres and an in-memory blob store. */
 import { isUnread, type Unread, type WidgetData, type WidgetSlot } from './web/today-model.ts';
 import type { WidgetKind } from './widgets/kinds.ts';
 import type { Meter } from '@opentelemetry/api';
@@ -121,11 +121,13 @@ export interface TestOptions {
   readonly indexTargets?: readonly IndexTarget[];
   /** A meter the hub's metrics and the load's timings record on; none records nothing. */
   readonly meter?: Meter;
+  /** The migrated database it runs on; one from the pool when absent. */
+  readonly db?: Db;
 }
 
 /** A hub's context on a clean database from the process's pool, given back when the test that opened it ends. */
 export async function testContext(opts: TestOptions = {}): Promise<AppContext> {
-  return contextOn((await testPool.take()).db, opts);
+  return contextOn(opts.db ?? (await testPool.take()).db, opts);
 }
 
 async function contextOn(db: Db, opts: TestOptions): Promise<AppContext> {

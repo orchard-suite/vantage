@@ -1,13 +1,14 @@
 /**
  * `bun run test`: the test files this tree's change can reach, split across
- * processes so the run uses the machine's cores instead of one. Bun runs
- * the files it is given one after another in a single process; this runs
- * several of those at once, balanced by what each file cost the last time,
- * and adds their counts up the way one run would print them. Every run on
- * the machine shares one pool of test processes, one for each core
- * (`test-slots.ts`), and a free one goes to the run that holds the fewest,
- * so a small run starts beside a large one and the cores are never asked
- * for more than they hold.
+ * processes. Bun runs the files it is given one after another in a single
+ * process; this runs several of those at once, balanced by what each file
+ * cost the last time, and adds their counts up the way one run would print
+ * them.
+ *
+ * A landing's tests run in its turn (`turn.ts`), the only landing at work
+ * on the machine. Every other run shares a few places, one for each test
+ * process (`test-slots.ts`), and a free one goes to the run that holds the
+ * fewest: a run of one file waits for no landing, and for no whole suite.
  *
  *   bun run test                  the files the change since origin/main reaches (`test-reach.ts`)
  *   bun run test --all            every file
@@ -18,13 +19,15 @@
  * (`test-cost.ts`), once it was measured again by itself: other work on the
  * machine only ever adds to a cost. VANTAGE_TEST_JOBS sets how many processes run at once.
  */
-import { availableParallelism, homedir, tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { overLimit, type Costs } from './test-cost.ts';
 import { changedSince, reach, readTree, WITNESS } from './test-reach.ts';
 import { estimates, failures, part, print, shards, tally, units, type Tally } from './test-shards.ts';
 import { Slots } from './test-slots.ts';
+import { IN_TURN, QUICK } from './turn.ts';
+import { leaveServer } from '../packages/hub/src/db/test-server.ts';
 
 const TIMEOUT = ['--timeout', '30000'];
 /** What a landing lands on: the change is read against where this tree left it. */
@@ -37,14 +40,14 @@ const named = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--pa
 
 /** Per-file seconds from earlier runs on this machine; never part of the tree. */
 const TIMES = join(homedir(), '.cache', 'vantage', 'test-times.json');
-/** The test processes every run on this machine shares, from every checkout: one for each core. */
-const SLOTS = join(homedir(), '.cache', 'vantage', 'test-slots');
 /** Files from before the limit that still cost more than it, one a line. A file leaves the list when it is rebuilt; the list goes when it is empty. */
 const OWED = join(root, 'scripts', 'test-over-limit.txt');
 /** The real-Postgres proofs share the one database VANTAGE_TEST_DATABASE_URL names, so they run in one process. */
 const SHARED_DATABASE = 'VANTAGE_TEST_DATABASE_URL';
-const jobs = Number(process.env.VANTAGE_TEST_JOBS) || Math.min(8, Math.max(1, Math.floor(availableParallelism() / 2)));
-const slots = new Slots(SLOTS, availableParallelism(), { onWait: () => console.error('bun test: other runs hold every test process; these start as theirs end') });
+const jobs = Number(process.env.VANTAGE_TEST_JOBS) || QUICK.size;
+/** A place for each process this run starts; a landing in its turn, and a CI runner, need none. */
+const slots = process.env[IN_TURN] || process.env.CI ? undefined : new Slots(QUICK.dir, QUICK.size, { onWait: () => console.error('bun test: other runs hold every test process; these start as theirs end') });
+const placed = <T>(work: () => Promise<T>): Promise<T> => (slots ? slots.run(work) : work());
 
 const reports = mkdtempSync(join(tmpdir(), 'vantage-test-'));
 const started = performance.now();
@@ -52,7 +55,7 @@ const children: Bun.Subprocess[] = [];
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     for (const c of children) c.kill(signal);
-    slots.close();
+    slots?.close();
     rmSync(reports, { recursive: true, force: true });
     process.exit(130);
   });
@@ -60,14 +63,15 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 
 const plan = named.length ? [named] : await planned();
 if (!plan.length) {
-  slots.close();
+  slots?.close();
   rmSync(reports, { recursive: true, force: true });
   process.exit(0);
 }
-const results = await Promise.all(plan.map((shard, i) => slots.run(() => runShard(shard, join(reports, `${i}.json`), named.length > 0))));
+const results = await Promise.all(plan.map((shard, i) => placed(() => runShard(shard, join(reports, `${i}.json`), named.length > 0))));
 const costs = readCosts(plan.map((_, i) => join(reports, `${i}.json`)));
 if (!process.env.CI) await measureAgain(costs);
-slots.close();
+slots?.close();
+await leaveServer();
 for (const r of results) await print(r.out, r.err);
 
 let failed = false;
@@ -155,7 +159,7 @@ async function measureAgain(costs: Record<string, number>): Promise<void> {
   for (let again = 0; again < 2; again++) {
     for (const file of Object.keys(held(costs)).filter((f) => overLimit({ [f]: costs[f]! }).length)) {
       const report = join(reports, `again-${again}.json`);
-      await slots.run(() => runShard([file], report, false));
+      await placed(() => runShard([file], report, false));
       costs[file] = Math.min(costs[file]!, readCosts([report])[file] ?? Infinity);
     }
   }

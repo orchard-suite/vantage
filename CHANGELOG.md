@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.14.1](https://github.com/orchard-suite/vantage/compare/v11.14.0...v11.14.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** settle a builder's chat at turn end ([e4f50c1](https://github.com/orchard-suite/vantage/commit/e4f50c1f08aa6a05f8af04ebb86c60e145b5a602))
+
 ## [11.14.0](https://github.com/orchard-suite/vantage/compare/v11.13.0...v11.14.0) (2026-12-28)
 
 ### Features
