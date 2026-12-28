@@ -117,7 +117,7 @@ describe('the read models', () => {
     for (const key of [keys[1], keys[0]]) await send(`/api/v1/items/${key}/move`, 'POST', { to: 'done', note: 'Shipped.' });
     // The second still has a part under it, so only the first is work with nothing under it.
     expect(await agrees()).toEqual({ open: 1, shipped: 1 });
-    await send(`/api/v1/items/${keys[2]}/links`, 'DELETE', { rel: 'part-of', target: keys[1] });
+    await send(`/api/v1/items/${keys[2]}/links`, 'POST', { rel: 'part-of', target: keys[1], remove: true });
     expect(await agrees()).toEqual({ open: 1, shipped: 2 });
   });
 

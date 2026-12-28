@@ -79,8 +79,12 @@ const MARK = `select t.at, t.data -> 'failed' ->> i.id as why, case when t.data 
  * items here, so a read of every open item never sends every id.
  */
 export async function startingOf(ctx: AppContext, db: Db, orgId: string, itemIds: readonly string[]): Promise<Map<string, ItemStart>> {
-  const out = new Map<string, ItemStart>();
-  if (!itemIds.length) return out;
+  if (!itemIds.length) return new Map();
+  return (await startingAny(ctx, db, orgId))(itemIds);
+}
+
+/** The same for a page that learns its items beside these reads: they are sent at once, and asked by id when the items are known. */
+export async function startingAny(ctx: AppContext, db: Db, orgId: string): Promise<(itemIds: readonly string[]) => Promise<Map<string, ItemStart>>> {
   const FREE = "i.class in ('not-started', 'in-progress') and i.holders = '[]'::jsonb and (i.claim_until is null or i.claim_until <= now()) and jsonb_array_length(i.questions) = 0";
   const [opened, carried] = await Promise.all([
     db.query<OpenedRow>(
@@ -102,25 +106,28 @@ export async function startingOf(ctx: AppContext, db: Db, orgId: string, itemIds
   ]);
   const at = new Map(opened.map((r) => [r.id, r]));
   const gos = new Map(carried.map((r) => [r.id, r]));
-  const asked = new Set(itemIds);
-  let line: Held[] | undefined;
-  const room = roomFor(ctx, db, orgId);
-  for (const id of new Set([...at.keys(), ...gos.keys()])) {
-    if (!asked.has(id)) continue;
-    const r = gos.get(id);
-    const c = at.get(id);
-    // One a run already worked in is starting again only when its check says so: its person may only be writing in it.
-    if (c && (c.untouched || (r?.mark === 'started' && r.untouched))) {
-      out.set(id, { starting: againOf(openedOn(c), r) });
-      continue;
+  return async (itemIds) => {
+    const out = new Map<string, ItemStart>();
+    const asked = new Set(itemIds);
+    let line: Held[] | undefined;
+    const room = roomFor(ctx, db, orgId);
+    for (const id of new Set([...at.keys(), ...gos.keys()])) {
+      if (!asked.has(id)) continue;
+      const r = gos.get(id);
+      const c = at.get(id);
+      // One a run already worked in is starting again only when its check says so: its person may only be writing in it.
+      if (c && (c.untouched || (r?.mark === 'started' && r.untouched))) {
+        out.set(id, { starting: againOf(openedOn(c), r) });
+        continue;
+      }
+      if (!r) continue;
+      const held = r.go.held ? { key: r.key, limit: r.go.held as Limit } : undefined;
+      if (held) line ??= await lineOf(db, orgId);
+      const starting = await carriedStart(ctx, r, held && line ? { held, line } : undefined, room);
+      if (starting) out.set(id, { starting: againOf(starting, r) });
     }
-    if (!r) continue;
-    const held = r.go.held ? { key: r.key, limit: r.go.held as Limit } : undefined;
-    if (held) line ??= await lineOf(db, orgId);
-    const starting = await carriedStart(ctx, r, held && line ? { held, line } : undefined, room);
-    if (starting) out.set(id, { starting: againOf(starting, r) });
-  }
-  return out;
+    return out;
+  };
 }
 
 /** A start that follows a builder's stop says so, with why it stopped. */

@@ -115,7 +115,9 @@ export async function placeFacts(ctx: AppContext, p: Principal, places: readonly
   const spaces = [...new Set(places.flatMap((x) => x.workspaces))];
   if (!spaces.length) return { roadmaps: new Set(), shipped: new Map(), touched: new Map() };
   const lane = laneOf(places);
-  const [planned, rows] = await Promise.all([kinds(ctx.dbRead, p.orgId), placeRows(ctx, p, spaces)]);
+  // Held in the process, so nothing waits here; the rows go after the reads a page waits on.
+  const planned = await kinds(ctx.dbRead, p.orgId);
+  const rows = await placeRows(ctx, p, spaces);
   // The spaces with a roadmap kind, from the kinds every process holds.
   const inSpaces = new Set(spaces);
   const plannedIn = new Set(planned.rows.filter((k) => linesUp(k.definition) && inSpaces.has(k.workspace_id)).map((k) => k.workspace_id));
