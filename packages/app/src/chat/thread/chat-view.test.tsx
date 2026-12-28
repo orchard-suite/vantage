@@ -232,7 +232,7 @@ describe('the chat page', () => {
     const { f, h } = mount({ id: 'c1' });
     f.last().sends(...events([{ kind: 'sent', id: 'm1', text: 'Draw the shop' }, { kind: 'turn.started', turn: 't1', model: 'harbor-large' }, { kind: 'state', state: 'working' }, { kind: 'turn.grew', turn: 't1', usd: 20, steps: 400, costUsd: 4.1 }]));
     await nextFrame();
-    expect(page().getByText('It had spent $4.10 so far, and it may spend up to $20.00.')).not.toBeNull();
+    expect(page().getByText('It has passed $4.10, and it may spend up to $20.00.')).not.toBeNull();
     fireEvent.click(page().getByRole('button', { name: 'Stop' }));
     await nextFrame();
     expect(h.calls).toEqual(['stop c1']);
