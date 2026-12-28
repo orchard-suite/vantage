@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.7.1](https://github.com/orchard-suite/vantage/compare/v11.7.0...v11.7.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** read an item's lock with its page ([75c111c](https://github.com/orchard-suite/vantage/commit/75c111ce61e1b13eb8e3e00f7ff2dba3cfbbdbb5))
+
 ## [11.7.0](https://github.com/orchard-suite/vantage/compare/v11.6.0...v11.7.0) (2026-12-28)
 
 ### Features
