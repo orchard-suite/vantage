@@ -41,12 +41,29 @@ export const FAMILIES = [
   { id: 'writes', title: 'Item changes by source', one: 'Source', many: 'sources', about: 'Who writes item events: people, agents, the hub, and each connector.', primary: 'Events in its fullest hour', extra: 'Events a day' },
   { id: 'processes', title: 'Processes', one: 'Process', many: 'processes', about: 'Each web pod, worker, and connector pool: its memory against its limit, and memory day by day.', primary: 'Memory of its limit', extra: 'CPU of a core' },
   { id: 'connections', title: 'Connections', one: 'Connections', many: 'connection checks', about: 'How long each kind of work waits for a free database connection.', primary: 'Wait a statement', extra: 'Statements that waited' },
-  { id: 'database', title: 'Database', one: 'Database', many: 'database checks', about: 'Its size and growth, and each table: dead rows, rows, and size.', primary: 'Dead rows', extra: 'Size' },
+  { id: 'database', title: 'Database', one: 'Database', many: 'database checks', about: 'Its size and growth, and each table: dead rows, rows, and size.', primary: 'Dead rows', extra: 'Size', head: 'Table' },
   { id: 'data', title: 'Data', one: 'Data', many: 'data checks', about: 'What each space holds, and what is written each day.', primary: 'Items', extra: 'Events in a week' },
   { id: 'cleanup', title: 'Cleanup', one: 'Cleanup', many: 'cleanup checks', about: 'What could go, and what it would free.', primary: 'How many', extra: 'Would free' },
   { id: 'budgets', title: 'Budgets', one: 'Budget', many: 'budgets', about: 'Each budget an admin set, and what is used of it now.', primary: 'Used', extra: '' },
 ] as const;
 export type FamilyId = (typeof FAMILIES)[number]['id'];
+
+/** What a table of checks is headed by: what a row is, its leading number, and its second. */
+export interface Shape {
+  readonly one: string;
+  /** What its table calls a row, where that is not `one`. */
+  readonly head?: string;
+  readonly primary: string;
+  readonly extra: string;
+}
+/** Checks held to other numbers than the rest of their family: each kind is a table of its own, so a column holds one number and no other. */
+export const KINDS = {
+  whole: { one: 'Whole database', many: 'databases', primary: 'Growth in a week', extra: 'Size' },
+  model: { one: 'Read model', many: 'read models', primary: 'Behind the feed', extra: 'Changes off the feed waiting' },
+  memory: { one: 'Memory by day', many: 'kinds of process', primary: 'Growth', extra: '' },
+  day: { one: 'All item events', many: 'days', primary: 'Events that day', extra: '' },
+} as const satisfies Record<string, Shape & { readonly many: string }>;
+export type KindId = keyof typeof KINDS;
 
 /** How much a number needs behind it before it is judged, and how much it has. */
 export interface Needs {
@@ -85,6 +102,8 @@ export interface Measure {
 
 export interface Check {
   readonly family: FamilyId;
+  /** Set when it is held to other numbers than the rest of its family. */
+  readonly kind?: KindId;
   /** What it is about, as the ledger names it. */
   readonly name: string;
   /** Its name as a person reads it, where that differs. */
@@ -153,7 +172,7 @@ const WHY_OFF = 'Nothing passed a budget. It costs more than it did over its own
 const FIXES_OFF = ['Open its row under Every check to read each number beside its normal.', 'Open its block under Where the time goes to see what it runs now.', 'If this is the new normal, give it a budget so it is held to a number.'];
 
 /** One check from its measures: each judged, the worst leading, else the first. */
-export function check(family: FamilyId, name: string, about: { readonly label?: string; readonly calls?: number; readonly ms?: number; readonly work?: string }, specs: readonly MeasureSpec[], said: (value: number, unit: Unit) => string): Check {
+export function check(family: FamilyId, name: string, about: { readonly kind?: KindId; readonly label?: string; readonly calls?: number; readonly ms?: number; readonly work?: string }, specs: readonly MeasureSpec[], said: (value: number, unit: Unit) => string): Check {
   const measures: Measure[] = [];
   for (const s of specs) {
     if (s.value === null || s.value === undefined || !Number.isFinite(s.value)) continue;
@@ -180,7 +199,7 @@ export function check(family: FamilyId, name: string, about: { readonly label?: 
     if (isWrong(m.state) && STATE_ORDER[m.state] < STATE_ORDER[measures[lead]!.state]) lead = i;
   });
   const { state = 'ok', advice } = measures[lead] ?? {};
-  return { family, name, ...(about.label && about.label !== name ? { label: about.label } : {}), state, measures, lead, calls: about.calls ?? 0, ms: about.ms ?? 0, ...(about.work ? { work: about.work } : {}), ...(advice ? { advice } : {}) };
+  return { family, ...(about.kind ? { kind: about.kind } : {}), name, ...(about.label && about.label !== name ? { label: about.label } : {}), state, measures, lead, calls: about.calls ?? 0, ms: about.ms ?? 0, ...(about.work ? { work: about.work } : {}), ...(advice ? { advice } : {}) };
 }
 
 /** What a measure that is wrong says: its own words, or the plain ones. */

@@ -103,7 +103,8 @@ function Block({ b }: { readonly b: LoadBlock }) {
   );
 }
 
-type Head = NonNullable<LoadFold['table']>['head'];
+type Table = NonNullable<LoadFold['tables']>[number];
+type Head = Table['head'];
 
 function Note({ m }: { readonly m: Meter }) {
   const n = m.note;
@@ -175,10 +176,9 @@ const Row = ({ r, head }: { readonly r: CheckRow; readonly head: Head }) => (
           ))}
         </div>
         {r.cells.map((m, i) => (
-          <div key={i} className={`ld-cell ${m?.tone ?? 'none'}`} data-l={m?.of ?? head.columns[i]}>
+          <div key={i} className={`ld-cell ${m?.tone ?? 'none'}`} data-l={head.columns[i]}>
             {m ? (
               <>
-                {m.of ? <small className="of">{m.of}</small> : null}
                 <div className="ld-v">
                   <b>{m.now}</b>
                   {m.bar?.budget ? <small>of {m.held}</small> : null}
@@ -210,8 +210,8 @@ const Row = ({ r, head }: { readonly r: CheckRow; readonly head: Head }) => (
   </Opens>
 );
 
-/** Whether a fold's rows show where their time goes, so the key under it says what the colors are. */
-const hasSplit = (f: LoadFold): boolean => f.table?.rows.some((r) => r.split) === true;
+/** Whether a table's rows show where their time goes, so the key under the fold says what the colors are. */
+const hasSplit = (t: Table): boolean => t.rows.some((r) => r.split);
 
 /** What the lines and colors of an open fold mean. */
 const Key = ({ split }: { readonly split: boolean }) => (
@@ -263,11 +263,43 @@ const Key = ({ split }: { readonly split: boolean }) => (
   </p>
 );
 
+/** One table of checks: its heads, its rows, and a line that opens the rest. */
+const Checks = ({ t }: { readonly t: Table }) => (
+  <div className="ld-tab" data-c={t.head.columns.length}>
+    <div className="ld-th">
+      <span />
+      <span>{t.head.name}</span>
+      {t.head.columns.map((h, i) => (
+        <span key={i}>{h}</span>
+      ))}
+      <span>{t.head.trend}</span>
+      <span className="ld-n">{t.head.calls}</span>
+      <span className="ld-pt">{hasSplit(t) ? 'Where its time goes' : ''}</span>
+    </div>
+    {t.rows.map((r, i) => (
+      <Row key={i} r={r} head={t.head} />
+    ))}
+    {t.more.length ? (
+      <Opens
+        className="ld-rest"
+        summary={
+          <div className="ld-mr">
+            <Mark tone={t.moreTone} />
+            {t.moreSays}
+          </div>
+        }
+      >
+        {() => t.more.map((r, i) => <Row key={i} r={r} head={t.head} />)}
+      </Opens>
+    ) : null}
+  </div>
+);
+
 /** One family: its line, and under it its checks, whatever the room adds for it, and the fuller tables. */
 export function Fold({ f, open, onToggle, children }: { readonly f: LoadFold; readonly open: boolean; readonly onToggle: (open: boolean) => void; readonly children?: ReactNode }) {
-  const t = f.table;
+  const { tables } = f;
   return (
-    <details className="ld-fold" id={f.id} open={open} data-c={t?.head.columns.length} onToggle={(e) => onToggle(e.currentTarget.open)}>
+    <details className="ld-fold" id={f.id} open={open} onToggle={(e) => onToggle(e.currentTarget.open)}>
       <summary title={f.about}>
         <div className="ld-fh">
           {f.tone ? <Mark tone={f.tone} /> : null}
@@ -276,43 +308,11 @@ export function Fold({ f, open, onToggle, children }: { readonly f: LoadFold; re
           <em>{f.says}</em>
         </div>
       </summary>
-      {t ? (
-        t.rows.length ? (
-          <>
-            <div className="ld-th">
-              <span />
-              <span>{t.head.name}</span>
-              {t.head.columns.map((h) => (
-                <span key={h}>{h}</span>
-              ))}
-              <span>{t.head.trend}</span>
-              <span className="ld-n">{t.head.calls}</span>
-              <span className="ld-pt">{hasSplit(f) ? 'Where its time goes' : ''}</span>
-            </div>
-            {t.rows.map((r, i) => (
-              <Row key={i} r={r} head={t.head} />
-            ))}
-            {t.more.length ? (
-              <Opens
-                className="ld-rest"
-                summary={
-                  <div className="ld-mr">
-                    <Mark tone={t.moreTone} />
-                    {t.moreSays}
-                  </div>
-                }
-              >
-                {() => t.more.map((r, i) => <Row key={i} r={r} head={t.head} />)}
-              </Opens>
-            ) : null}
-          </>
-        ) : (
-          <p className="ld-none">{t.none}</p>
-        )
-      ) : null}
+      {tables?.map((t, i) => <Checks key={i} t={t} />)}
+      {tables && !tables.length ? <p className="ld-none">{f.none}</p> : null}
       {children}
       {f.blocks.length ? (
-        t ? (
+        tables ? (
           <Opens className="ld-rest" summary={<div className="ld-mr">Every number behind these checks</div>}>
             {() => (
               <div className="ld-in">
@@ -330,7 +330,7 @@ export function Fold({ f, open, onToggle, children }: { readonly f: LoadFold; re
           </div>
         )
       ) : null}
-      {t?.rows.length ? <Key split={hasSplit(f)} /> : null}
+      {tables?.length ? <Key split={tables.some(hasSplit)} /> : null}
     </details>
   );
 }

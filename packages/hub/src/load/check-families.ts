@@ -207,13 +207,13 @@ export function checksOf(v: View, h: History): Check[] {
   }
   for (const m of v.models ?? []) {
     const behind = (): Advice => ({ title: 'Behind the feed', seen: `${m.model} has not read ${count(m.behind)} changes yet; the oldest has waited ${took(m.seconds * 1000)}.`, why: 'A page that reads it shows what was true before those changes, or waits for it to catch up.', fixes: [`See the fold ${m.model} pass under Loops for how long a pass takes.`, 'Read the hub log for model.fold.failed.'] });
-    add('loops', `model:${m.model}`, { label: `Read model ${m.model}` }, [
+    add('loops', `model:${m.model}`, { kind: 'model', label: `Read model ${m.model}` }, [
       { label: 'Behind the feed', unit: 'ms', value: m.seconds * 1000, budget: MODEL_LAG_MS, say: behind },
       { label: 'Changes off the feed waiting', unit: 'count', value: m.waiting, budget: FACTS_WAITING, say: () => ({ title: 'Changes off the feed waiting', seen: `${count(m.waiting ?? 0)} changes to records, runs, kinds, spaces, or access, or claims and start days that came due, wait for ${m.model} to read them.`, why: 'Until it reads them, a page shows an item as ready, held, or under a scope it no longer is.', fixes: ['See the facts pass under Loops for how long a pass takes.', 'Read the hub log for facts.pass.failed.'] }) },
     ]);
   }
   const none = splits.get(BACKGROUND);
-  add('loops', NO_NAME, { calls: none?.statements ?? 0, ms: none?.ms ?? 0, work: BACKGROUND }, [
+  add('loops', NO_NAME, { ms: none?.ms ?? 0, work: BACKGROUND }, [
     {
       label: 'Share of database time', unit: 'percent', value: dbMs ? (none?.parts.db ?? 0) / dbMs : 0, budget: UNNAMED_SHARE,
       series: h.each((i) => (h.dbMs[i] ? (h.at('part', `${BACKGROUND}\tdb`, i)?.ms ?? 0) / h.dbMs[i]! : null)),
@@ -254,7 +254,7 @@ export function checksOf(v: View, h: History): Check[] {
     const first = list[0];
     const last = list[list.length - 1];
     if (!first || !last || !first.peak) continue;
-    add('processes', `${role} memory by day`, {}, [
+    add('processes', `${role} memory by day`, { kind: 'memory' }, [
       { label: 'Growth', unit: 'percent', value: last.peak / first.peak - 1, budget: MEMORY.growth, needs: { have: list.length, of: MEMORY.days, noun: DAYS }, series: list.slice(-8, -1).map((d) => d.peak / first.peak - 1), say: () => ({ title: 'Memory grows day by day', seen: `The most memory a ${role} used in a day went from ${bytes(first.peak)} on ${first.day} to ${bytes(last.peak)} on ${last.day}.`, why: 'Memory that grows across restarts is work that grows with the data, or something kept that is never let go.', fixes: ['Compare it with the growth of what the hub holds, under Data.'] }) },
     ]);
   }
@@ -281,7 +281,7 @@ export function checksOf(v: View, h: History): Check[] {
 
   const c = v.census;
   if (c) {
-    add('database', 'database', {}, [
+    add('database', 'database', { kind: 'whole' }, [
       { label: 'Growth in a week', unit: 'percent', value: c.databaseWeekAgo ? c.database / c.databaseWeekAgo - 1 : null, budget: GREW, say: () => ({ title: 'Database grew fast', seen: `The database went from ${bytes(c.databaseWeekAgo ?? 0)} to ${bytes(c.database)} in a week${c.tables[0] ? `; ${c.tables[0].name} is the largest table at ${bytes(c.tables[0].bytes)}` : ''}.`, why: "A bigger database reads more from disk, and the disk's operations a second are shared.", fixes: ['See Data for the spaces and sources that grew.', 'See Cleanup for what could be let go.'] }) },
       { label: 'Size', unit: 'bytes', value: c.database },
     ]);
@@ -305,7 +305,7 @@ export function checksOf(v: View, h: History): Check[] {
     if (today) {
       const before = perDay.slice(0, -1).map((d) => d.count);
       const median = [...before].sort((a, b) => a - b)[Math.floor(before.length / 2)] ?? 0;
-      add('data', 'item events a day', { calls: today.count }, [
+      add('data', 'item events a day', { kind: 'day' }, [
         { label: 'Events that day', unit: 'count', value: today.count, budget: median ? Math.max(SURGE.events, median * SURGE.times) : undefined, series: before, say: () => ({ title: 'A day wrote many events', seen: `${today.day} wrote ${count(today.count)} item events; a usual day writes ${count(median)}.`, why: 'Every event is kept for good and read again whenever its item is folded, so one import day grows the database for good.', fixes: ['Give mirrors a budget on item events, so a large import is spread over hours.'] }) },
       ]);
     }
@@ -317,7 +317,7 @@ export function checksOf(v: View, h: History): Check[] {
     for (const [name, b] of Object.entries(v.budgets[kind])) {
       const used = usedNow(v, kind, name);
       const scale = kind === 'share' ? 100 : 1;
-      add('budgets', `${kind}: ${name === EVERY ? 'every one' : name}`, {}, [{ label: 'Used', unit: kind === 'p99' ? 'ms' : kind === 'share' ? 'percent' : 'count', value: (used ?? 0) / scale, budget: (b.warn ?? b.limit ?? 0) / scale, set: { kind, name, held: b }, elsewhere: true }]);
+      add('budgets', `${kind}: ${name === EVERY ? 'every one' : name}`, {}, [{ label: 'Used', unit: kind === 'p99' ? 'ms' : kind === 'share' ? 'percent' : 'count', value: used === null ? null : used / scale, budget: (b.warn ?? b.limit ?? 0) / scale, set: { kind, name, held: b }, elsewhere: true }]);
     }
   return out;
 }

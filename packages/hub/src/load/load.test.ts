@@ -9,6 +9,7 @@ import { agent } from '../mcp/testing.ts';
 import { createWorker } from '../worker/loop.ts';
 import { loadView } from './view.ts';
 import { loadCopy, refreshLoadCopies } from './kept.ts';
+import { FAMILIES, KINDS, type Check } from './checks.ts';
 import { loadSignals } from './signals.ts';
 import { currentWork, Waits, within } from './work.ts';
 import { kindOf } from '../db/shares.ts';
@@ -171,6 +172,9 @@ describe('the load ledger', () => {
     const v = await loadView(t.ctx, admin.principal.orgId, 168);
     expect(v.census?.database).toBeGreaterThan(0);
     expect(v.census?.tables.some((x) => x.name === 'item_events')).toBe(true);
+    // A check with none of its table's numbers would draw as a blank row: it needs a kind of its own (checks.ts KINDS).
+    const headed = (c: Check): readonly string[] => { const s = c.kind ? KINDS[c.kind] : FAMILIES.find((f) => f.id === c.family)!; return [s.primary, s.extra, 'Failed']; };
+    expect(v.checks.filter((c) => c.measures.length && !c.measures.some((m) => headed(c).includes(m.label))).map((c) => c.name)).toEqual([]);
     // The speed bench builds its made-up hub as uneven as these (census.ts SPREADS): a guard that refuses one of their reads leaves the bench even.
     expect(Object.keys(v.census?.spreads ?? {}).sort()).toEqual(['events-per-item', 'items-per-owner']);
     const shop = v.census?.spaces.find((s) => s.slug === 'shop');
