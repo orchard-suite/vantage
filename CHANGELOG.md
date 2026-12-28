@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.35.4](https://github.com/orchard-suite/vantage/compare/v11.35.3...v11.35.4) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** keep agents running on an older runtime ([526081f](https://github.com/orchard-suite/vantage/commit/526081f0bdc0ba9bb23a1a6bb67deab8a1196df9))
+
 ## [11.35.3](https://github.com/orchard-suite/vantage/compare/v11.35.2...v11.35.3) (2026-12-28)
 
 ### Bug Fixes
