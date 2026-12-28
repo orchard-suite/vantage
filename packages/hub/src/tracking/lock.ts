@@ -154,12 +154,8 @@ const HELD: ReadonlySet<EventData['type']> = new Set<EventData['type']>([
 ]);
 
 /** Whether the caller is the agent that holds the lock: its job's run, its conversation, or its session on its person's machine. */
-async function holdsIt(db: Db, p: Principal, l: Lock): Promise<boolean> {
-  if (!isAgent(p)) return false;
-  const run = runOf(p);
-  if (l.run !== null && l.run === run) return true;
-  if (p.conversation === l.conversation) return true;
-  return (await maybe(db, "select 1 as x from runs r join sprout_hosted h on h.conversation_id = $3 where r.org_id = $1 and r.id = $2 and h.session = coalesce(r.seat ->> 'thread', r.seat ->> 'session')", [p.orgId, run, l.conversation])) !== undefined;
+function holdsIt(p: Principal, l: Lock): boolean {
+  return isAgent(p) && ((l.run !== null && l.run === runOf(p)) || p.conversation === l.conversation);
 }
 
 /** The refusal of a change to a locked item: why it is locked, how far the agent is, what still lands, and how a person ends it. */
@@ -199,7 +195,7 @@ export async function refuseLockedWork(tx: Db, p: Principal, own: ItemState | un
   const locks = await locksOf(tx, p.orgId, [...touched]);
   for (const [id, l] of locks) {
     if (l.planId === id && id === own?.id && stopsPlan(own, events)) continue;
-    if (await holdsIt(tx, p, l)) continue;
+    if (holdsIt(p, l)) continue;
     if (l.why === 'check' && l.planId === id && isAgent(p) && p.userId === l.userId && saysChecked(events)) continue;
     const key = id === own?.id ? own.key : (await maybe<{ key: string }>(tx, 'select key from items where id = $1', [id]))!.key;
     throw await lockRefusal(tx, key, l, l.planId === id);
