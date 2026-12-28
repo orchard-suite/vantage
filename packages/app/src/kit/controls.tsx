@@ -166,8 +166,8 @@ export function DisplayPop({ label = 'Display', icon = 'sliders', children }: { 
   );
 }
 
-/** A help button: a small "i" that opens the words that explain what it sits on. */
-export function HelpPop({ label = 'About this page', children }: { readonly label?: string; readonly children: ReactNode }) {
+/** A small "i" that opens what there is to know of the thing it sits on. */
+export function AboutPop({ label = 'About this', children }: { readonly label?: string; readonly children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const at = useRef<HTMLSpanElement>(null);

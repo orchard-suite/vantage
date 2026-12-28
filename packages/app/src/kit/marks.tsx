@@ -12,7 +12,7 @@ import type { Who } from '../../../hub/src/auth/address.ts';
 import type { Waits } from '../../../hub/src/web/waits.ts';
 import { initials, nameShow, photoOf, whoName } from '../lib/people.ts';
 import { Icon, type IconName } from './icon.tsx';
-import { HelpPop } from './controls.tsx';
+import { AboutPop } from './controls.tsx';
 
 export type RingClass = Row['class'] | 'proposed';
 export type SealStatus = 'proposed' | 'accepted' | 'superseded' | 'deprecated' | 'declined';
@@ -217,7 +217,7 @@ export function PageHeader({
   editor,
   above,
   sub,
-  help,
+  about,
   mode,
   line,
   actions,
@@ -232,8 +232,8 @@ export function PageHeader({
   /** The line over the title that says where the page sits: its parent, its program. */
   readonly above?: ReactNode;
   readonly sub?: readonly ReactNode[];
-  /** What the page is for and how it works, opened on demand. */
-  readonly help?: ReactNode;
+  /** What the reader is told of this one thing, such as who sees a space, opened on demand. How a page works is in the guide. */
+  readonly about?: ReactNode;
   /** A mode's control, such as Customize, on the title line itself (VAN-5067). */
   readonly mode?: ReactNode;
   /** The one line of facts the page leads with, under its title. */
@@ -250,7 +250,7 @@ export function PageHeader({
         {above ? <div className="pabove">{above}</div> : null}
         <div className="ptitle">
           {editor ?? <h1 {...(titleId ? { id: titleId } : {})}>{title}</h1>}
-          {help && !editor ? <HelpPop>{help}</HelpPop> : null}
+          {about && !editor ? <AboutPop>{about}</AboutPop> : null}
           {mode ? <div className="pmode">{mode}</div> : null}
         </div>
         {line ?? null}

@@ -14,6 +14,7 @@ import { useWrite } from '../lib/write.ts';
 import { WriteError } from '../kit/controls.tsx';
 import { LineOfSight } from './item-goal-line.tsx';
 import { ConfidenceForm, ConfidenceMark } from './item-goal-confidence.tsx';
+import { GuideMark } from '../frame/guide-dock.tsx';
 
 /** A goal's pace in words: how much of its own period has passed, and whether it is behind. */
 const paceWords = (pace: PaceMark): string => `${pct(pace.at)} of its period gone${pace.behind ? ', behind its pace' : ''}`;
@@ -140,7 +141,9 @@ export function GoalSection({ g }: { readonly g: GoalModel }) {
   const status = total === undefined ? undefined : goalStatus(total, g.pace);
   return (
     <section className={`item-sec gl${status ? ` ${status}` : ''}`} id="goal" aria-labelledby="w-goal">
-      <h2 id="w-goal">Goal</h2>
+      <h2 id="w-goal">
+        Goal <GuideMark at="goals#the-number" />
+      </h2>
       <div className="gl-head">
         <ProgressBar p={g.parts} label={`${g.key} progress`} pace={g.pace} />
         {g.pace ? <span className={g.pace.behind ? 'gl-pacew behind' : 'gl-pacew'}>{`${g.pace.behind ? 'Behind its pace: ' : ''}${pct(g.pace.at)} of its period gone (${g.pace.period})`}</span> : null}
@@ -208,7 +211,9 @@ export function GoalSection({ g }: { readonly g: GoalModel }) {
       ) : null}
       {g.vouched ? (
         <>
-          <h3>On the owner's word, {g.vouched.points} points</h3>
+          <h3>
+            On the owner's word, {g.vouched.points} points <GuideMark at="goals#on-the-owner-s-word" />
+          </h3>
           <ul className="gl-att">
             {g.vouched.rows.map((x, i) => (
               <li key={i}>

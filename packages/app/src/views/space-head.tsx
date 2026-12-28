@@ -123,22 +123,22 @@ export function SpaceBadges({ h, quiet }: { readonly h: SpaceHead; readonly quie
   );
 }
 
-/** Where a space sits and who can see it, as the Overview's About this page says it, above the page's own help. */
-export function SpaceAbout({ h, help }: { readonly h: SpaceHead; readonly help?: string | undefined }) {
+/** Where a space sits and who can see it, as the Overview's About this says it, above who shared its page. */
+export function SpaceAbout({ h, from }: { readonly h: SpaceHead; readonly from?: string | undefined }) {
   const said = [h.where, ...h.pills.filter((p) => !p.warn).map((p) => p.title ?? p.word)].filter((x): x is string => !!x);
   return (
     <>
       {said.map((x) => (
         <p key={x}>{x}</p>
       ))}
-      {help ? <p>{help}</p> : null}
+      {from ? <p>{from}</p> : null}
     </>
   );
 }
 
 /** A space's header: its tile, name, and the lines under it. */
-export function SpaceHeader({ h, sub, actions, help, mode, line }: { readonly h: SpaceHead; readonly sub: readonly ReactNode[]; readonly actions?: ReactNode; readonly help?: ReactNode; readonly mode?: ReactNode; readonly line?: ReactNode }) {
-  return <PageHeader tile={{ form: 'space', name: h.name, slug: h.slug }} title={h.name} sub={sub} {...(actions ? { actions } : {})} {...(help ? { help } : {})} {...(mode ? { mode } : {})} {...(line ? { line } : {})} />;
+export function SpaceHeader({ h, sub, actions, about, mode, line }: { readonly h: SpaceHead; readonly sub: readonly ReactNode[]; readonly actions?: ReactNode; readonly about?: ReactNode; readonly mode?: ReactNode; readonly line?: ReactNode }) {
+  return <PageHeader tile={{ form: 'space', name: h.name, slug: h.slug }} title={h.name} sub={sub} {...(actions ? { actions } : {})} {...(about ? { about } : {})} {...(mode ? { mode } : {})} {...(line ? { line } : {})} />;
 }
 
 function Scope({ s }: { readonly s: ScopeCard }) {

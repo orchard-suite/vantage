@@ -26,6 +26,7 @@ import { Icon } from '../kit/icon.tsx';
 import { AgentFace } from '../kit/marks.tsx';
 import { FloorCard } from './floor-card.tsx';
 import { ItemQuestion } from './item-question.tsx';
+import { GuideMark } from '../frame/guide-dock.tsx';
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -247,7 +248,9 @@ export function Runs({ p }: { readonly p: RunsShown }) {
   const works = p.live?.outcome === null && !p.question;
   return (
     <section className="item-runs" id="runs" aria-labelledby="w-runs">
-      <h2 id="w-runs">Agent work</h2>
+      <h2 id="w-runs">
+        Agent work <GuideMark at="runs#what-it-did" />
+      </h2>
       {p.lane ? <RunLaneFit runs={p.lane.runs} from={p.lane.from} to={p.lane.to} /> : null}
       {newest ? <RoundView r={newest} working={works} /> : null}
       {p.author && p.rounds.length ? <SayForm url={`${p.api}/notes`} body={{ to: 'run' }} id="run-note" placeholder={works ? 'Write to the agent' : "Write to the agent's next try"} label="Send to the agent" /> : null}
@@ -276,7 +279,9 @@ export function Delegation({ d, me }: { readonly d: DelegationBox; readonly me?:
     ));
   return (
     <section className="cs-card item-deleg" aria-labelledby="w-deleg">
-      <h2 id="w-deleg">Handed to agents</h2>
+      <h2 id="w-deleg">
+        Handed to agents <GuideMark at="delegations#what-it-did" />
+      </h2>
       <p>
         {me && d.by === me ? 'You' : <b>{d.by}</b>} handed it to <b>{d.agent}</b>.
       </p>

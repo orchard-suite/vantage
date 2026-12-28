@@ -65,6 +65,8 @@ export const DECLARATIONS: Declarations = {
   library: page('library'),
   search: page('search'),
   room: page('workspace'),
+  guide: (v) => ({ things: [{ kind: 'guide page', title: v.page?.title ?? v.name, address: v.page ? `${v.address}/${v.page.id}` : v.address }], acts: READS }),
+  'guide-cover': (v) => ({ things: [{ kind: 'guide of a program', title: v.head.name, ...(v.cover.guide ? { address: v.cover.guide.address } : {}) }], acts: READS }),
   'space-empty': page('workspace'),
   journal: page('journal'),
   analytics: page('analytics'),

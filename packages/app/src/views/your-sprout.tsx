@@ -146,7 +146,7 @@ export function SproutEngineView({ view: m }: { readonly view: ViewOf<'sprout-en
       <PageHeader title="Engine and tools" sub={['Settings, not words. Nothing here is sent to Sprout.']} />
       <WriteError text={w.error} />
       {at ? (
-        <Sec id="engine" title="Model and computer">
+        <Sec id="engine" title="Model and computer" guide="your-sprout#engine-and-tools">
           <ModelRow mine={m.prefs['sprout.model']} admin={at.model.admin} locked={at.model.locked} onPick={(v) => (v ? s.save('sprout.model', v) : s.reset('sprout.model'))} />
           <HostRow machines={at.machines} mine={m.prefs['sprout.host']} onPick={(v) => (v ? s.save('sprout.host', v) : s.reset('sprout.host'))} />
           <PersonaRow open={at.personas.open} org={at.personas.org} mine={m.prefs['sprout.persona']} onPick={(v) => (v ? s.save('sprout.persona', v) : s.reset('sprout.persona'))} />

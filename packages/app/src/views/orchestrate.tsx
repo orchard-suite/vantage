@@ -18,6 +18,7 @@ import { get } from '../lib/api.ts';
 import { navigate, useHere } from '../lib/router.ts';
 import { inView, namesOf, pageAt, todayHere } from './orchestrate-model.ts';
 import { Drop, hrefOf, Line, OzContext, Toast, useOz, useRuns, type Oz } from './orchestrate-kit.tsx';
+import { GuideButton } from '../frame/guide-dock.tsx';
 import { MapTab } from './orchestrate-map.tsx';
 import { NewPlan } from './orchestrate-new.tsx';
 import { PlansTab } from './orchestrate-plans.tsx';
@@ -87,6 +88,7 @@ function Top() {
         </>
       )}
       <Search />
+      <GuideButton />
       {p.newPlan && !p.yours ? <New /> : null}
     </header>
   );

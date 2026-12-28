@@ -131,7 +131,6 @@ export function NewKindView({ view: m }: { readonly view: ViewOf<'new-kind'> }) 
       <PageHeader
         tile={{ form: 'icon', icon: 'flow' }}
         title="A new kind of work"
-        help="Pick how its work reaches people, or build on a kind another team keeps so a fix to it reaches you too. You can change any stage after it is made."
       />
       <form className="fl-new" onSubmit={make}>
         <div className="fl-picks" role="radiogroup" aria-label="Template">

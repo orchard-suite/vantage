@@ -17,6 +17,7 @@ import { count, sizeWord, typeWord } from './orchestrate-model.ts';
 import { Dot, Drop, hrefOf, useOz } from './orchestrate-kit.tsx';
 import { PlanBatch, ViewGroup } from './orchestrate-views.tsx';
 import { PlanCentre } from './plan-centre.tsx';
+import { GuideMark } from '../frame/guide-dock.tsx';
 
 const NONE: Readonly<Record<PlanGroup, string>> = {
   running: 'No plan is running',
@@ -123,6 +124,7 @@ function NowTab() {
       <div className="ph">
         <div className="r">
           <h2>{of === undefined ? `${count(at, 'builder')} ${at === 1 ? 'is' : 'are'} at work` : `${at} of ${of} builders ${at === 1 ? 'is' : 'are'} at work`}</h2>
+          <GuideMark at="plans#at-work-now" />
           <Limit />
         </div>
       </div>

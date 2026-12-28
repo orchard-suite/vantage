@@ -33,7 +33,7 @@ import { RailTip, RailTips } from './rail-tip.tsx';
 import { buildersHref } from '../../../hub/src/floor/words.ts';
 
 /** The icon each form of document wears, in the panel, the Library, and the document page. */
-export const FORM_ICON: Record<DocumentForm, IconName> = { diagram: 'diagram', pages: 'page', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
+export const FORM_ICON: Record<DocumentForm, IconName> = { diagram: 'diagram', pages: 'page', guide: 'book', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
 
 type FavMark = Pick<Favorite, 'pinned' | 'removable'>;
 const STAR_LABEL = { add: 'Star {}', remove: 'Unstar {}', hide: 'Hide {} from your Starred', unhide: 'Show {} in your Starred again' } as const;

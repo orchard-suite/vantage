@@ -317,9 +317,9 @@ export function LibraryView({ view: m }: { readonly view: Model }) {
   const sub = here ? [`${plural(inHere, 'document')} in ${here.name}`, <a key="all" className="link" href="/library">Every space</a>] : [];
   return (
     <div className="libpage">
-      <div className={m.files && !here ? 'lib-head' : undefined}>
-        <PageHeader tile={{ form: here ? 'docs' : 'library' }} title={here ? 'Docs' : 'Library'} sub={sub} {...(here ? {} : { help: 'What the organization knows and decided, newest first.' })} actions={actions} />
-        {m.files && !here ? <LibraryTabs tabs={libraryTabs('shared')} /> : null}
+      <div className={here ? undefined : 'lib-head'}>
+        <PageHeader tile={{ form: here ? 'docs' : 'library' }} title={here ? 'Docs' : 'Library'} sub={sub} actions={actions} />
+        {here ? null : <LibraryTabs tabs={libraryTabs('shared', m.files ?? false)} />}
       </div>
       <ControlLine>
         <ViewsStrip v={m.views} />

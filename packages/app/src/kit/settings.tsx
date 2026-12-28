@@ -14,6 +14,7 @@ import { useFrame } from '../lib/frame.ts';
 import { SproutFace } from '../frame/sprout-face.tsx';
 import { Icon } from './icon.tsx';
 import { SpaceTile } from './marks.tsx';
+import { GuideMark, type GuideAt } from '../frame/guide-dock.tsx';
 
 function Line({ href, lead, label, on }: { readonly href: string; readonly lead: ReactNode; readonly label: string; readonly on: boolean }) {
   return (
@@ -139,11 +140,12 @@ export function SettingsShell({ nav, children }: { readonly nav: SettingsNavMode
 }
 
 /** A section of a settings page: its anchor, its heading, and what it says first. */
-export function Sec({ id, title, lead, count, act, className, children }: { readonly id: string; readonly title: string; readonly lead?: ReactNode; readonly count?: number | string; readonly act?: ReactNode; readonly className?: string; readonly children: ReactNode }) {
+export function Sec({ id, title, guide, lead, count, act, className, children }: { readonly id: string; readonly title: string; readonly guide?: GuideAt; readonly lead?: ReactNode; readonly count?: number | string; readonly act?: ReactNode; readonly className?: string; readonly children: ReactNode }) {
   return (
     <section className={`st-sec${className ? ` ${className}` : ''}`} id={id} aria-labelledby={`h-${id}`}>
       <div className="st-h">
         <h2 id={`h-${id}`}>{title}</h2>
+        {guide ? <GuideMark at={guide} /> : null}
         {count !== undefined && count !== '' ? <span className="n">{count}</span> : null}
         {act ? (
           <>
