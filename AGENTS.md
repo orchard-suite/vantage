@@ -22,23 +22,30 @@ same pass.
 - Bun monorepo. `bun install`, `bun run build` (viewer bundle), `bun run check`
   (typecheck, tests, file-size gate). Tests sit next to their source.
 - `bun run test` runs the test files your change reaches
-  (`scripts/test-reach.ts`): a changed test, the tests beside a changed
-  file, the tests that import it, and the tests that name it. It reads the
+  (`scripts/test-reach.ts`): a changed test, the tests that import a
+  changed file themselves, and the tests that name it. A shared folder
+  reaches nothing: GitHub runs every file on every push. It reads the
   change against `origin/main` and lists each file it picked and why.
-  `bun run test --all` runs every file; GitHub does on every push. `bun
-  run check` runs the typecheck beside the tests, and takes the same
-  arguments. The files are split across processes (`scripts/test.ts`),
-  balanced by what each cost on the last run. Every run on the machine,
-  from any checkout, shares one pool of test processes, one for each core
-  (`scripts/test-slots.ts`, in `~/.cache/vantage/test-slots`), so runs at
-  once take turns instead of piling load past what the cores hold, and a
-  free process goes to the waiting run that holds the fewest: a run of one
-  file starts beside a run of every file, never behind it. Files run at the same
-  time, so a test file never shares a fixed port, path, or database with
+  `bun run test --all` runs every file. `bun run check` runs the typecheck
+  beside the tests, and takes the same arguments. The files are split
+  across four processes (`scripts/test.ts`), balanced by what each cost on
+  the last run. Every run on the machine, from any checkout, shares four
+  places, one for each process (`scripts/test-slots.ts`), and a free one
+  goes to the waiting run that holds the fewest, so a run of one file
+  never waits behind a run of every file. A landing takes none of these
+  places: it has a line of its own (Delivery). Files run at the same time,
+  so a test file never shares a fixed port, path, or database with
   another; the real-Postgres proofs that share `VANTAGE_TEST_DATABASE_URL`
-  stay in one process. `bun run test <files>` runs a few files as one
-  process that takes a place in the same pool. Run tests only through it:
-  a bare `bun test` takes no place.
+  stay in one process. Run tests only through `bun run test <files>`: a
+  bare `bun test` takes no place.
+- Every hub test runs on a real Postgres, of the major version production
+  runs: one server for the whole machine, which the first test process
+  starts and the last run stops (`packages/hub/src/db/test-server.ts`).
+  Its programs are downloaded once, against a pinned hash, into
+  `~/.cache/vantage/test-postgres`; nothing needs Docker. Each test has a
+  database of its own on it. Only the evals, and the
+  count of trips to the database, still run a hub on Postgres in memory
+  (`packages/hub/src/scratch.ts`).
 - The layout engine is the product. A change to `packages/layout` is verified
   by rendering `examples/*/*.vantage.yaml` to PNG and looking at the pictures,
   not only by the metrics. `bun packages/cli/src/main.ts render <file>
@@ -206,8 +213,8 @@ better: every session pays for every test, on every landing.
   function, with no hub.
 - A test never changes the schema. The pool throws away a database whose
   schema a test changed, and the next test pays for a new one.
-- A test file has a limit: 10 seconds of processor time on a fast core
-  (`scripts/test-cost.ts`). The run measures a file over it again, by
+- A test file has a limit: 10 seconds of its process's own time on a fast
+  core (`scripts/test-cost.ts`); what Postgres does for it is not in it. The run measures a file over it again, by
   itself, and fails on one that stays over. Split
   nothing to get under it: seed once, test the function, or drop the
   cases that do not pass the bar. `scripts/test-over-limit.txt` lists the
@@ -221,7 +228,11 @@ better: every session pays for every test, on every landing.
 Agents push to main and land with `make land` (`make land BRANCH=<branch>`
 from a worktree): it runs `release-damnit land`, which runs the config's
 check (`make check`) on exactly what lands and signs a landing proof
-that the release verifies. CI verifies that proof and builds at once,
+that the release verifies. Landings on one machine take turns, one at a
+time, first come, first served (`scripts/turn.ts`): `make check` waits in
+the line, says how many are ahead, and starts by itself. Leave a landing
+that waits running; stopping it and starting again goes to the back of
+the line. CI verifies that proof and builds at once,
 through the pipeline kit (`orchard-suite/pipelines`, at `@v2`). The
 landing's check runs the tests the change reaches; GitHub runs every test
 (`.github/workflows/test.yml`, `make check PART=n/6`), in six parts at
