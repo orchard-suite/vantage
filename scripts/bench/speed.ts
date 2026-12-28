@@ -584,7 +584,7 @@ let code = 1;
 try {
   code = await main();
 } catch (err) {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(err instanceof Error ? err.stack : err);
 } finally {
   await stopAll();
 }
