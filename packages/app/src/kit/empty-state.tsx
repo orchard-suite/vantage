@@ -1,14 +1,15 @@
 /**
  * What an empty spot says (VAN-5066 point 1), the same everywhere: what
- * would be here, how it fills, and one act. A question hands Sprout's open
- * conversation the words for the person to send; a page is a link. The
+ * would be here, how it fills, and one act. A question hands the chief of staff,
+ * or Sprout's open conversation, the words for the person to send; a page is a link. The
  * words are the estate's (`shell.empty`), so a widget, a home page, and a
  * space's page never write their own. `failed` says the read did not come
  * back, in plain words, never the error itself.
  */
-import type { EmptySpot } from '../../../hub/src/widgets/empty.ts';
+import { CHIEF_SPOTS, type EmptySpot } from '../../../hub/src/widgets/empty.ts';
 import { WIDGETS, type WidgetKind } from '../../../hub/src/widgets/kinds.ts';
 import { meets } from '../../../hub/src/widgets/needs.ts';
+import { AskChief } from '../frame/ask-chief.tsx';
 import { dock } from '../frame/dock-store.ts';
 import { useFrame } from '../lib/frame.ts';
 import { Icon } from './icon.tsx';
@@ -33,7 +34,11 @@ export function EmptyState({ spot, failed = false, size = 'm', primary = false }
       <p className="es-what">{w.what}</p>
       <p className="es-start">{w.start}</p>
       {act ? (
-        'ask' in act ? (
+        'ask' in act && CHIEF_SPOTS.has(spot) ? (
+          <AskChief ask={act.ask} size={13}>
+            {act.label}
+          </AskChief>
+        ) : 'ask' in act ? (
           <button type="button" className="btn sm" title={HANDS} onClick={() => dock.handOver(act.ask)}>
             <Icon name="chat" size={13} />
             {act.label}

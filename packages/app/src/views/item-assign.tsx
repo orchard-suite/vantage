@@ -78,7 +78,9 @@ export function HoldersFact({ m }: { readonly m: ItemModel }) {
   // An agent at work is who works on it: the person it works for is said by the card, and is not said twice here.
   const floor = m.agents?.floor && m.agents.floor.state !== 'stopped' ? m.agents.floor : undefined;
   const part = m.run?.live && m.run.live.key !== m.key ? m.run.live.builder : undefined;
-  const agent = floor ? `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}` : part;
+  // An epic's parts have a builder each: with several at work, their count says who is on it.
+  const many = m.split?.epic && m.split.agents > 1 ? `${m.split.agents} agents` : undefined;
+  const agent = many ?? (floor ? `${floor.agent.name}${floor.agent.host ? ` on ${floor.agent.host}` : ''}` : part);
   const people = floor && floor.person.id === m.reader ? m.holders.filter((h) => h !== m.me) : m.holders;
   const who =
     agent || people.length ? (

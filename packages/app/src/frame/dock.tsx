@@ -31,7 +31,9 @@ import { get } from '../lib/api.ts';
 import { here, navigate, useHere } from '../lib/router.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { todayOf } from '../chat/list/sections.ts';
+import { reasonIn } from './chief-news.tsx';
 import { DockHeader } from './dock-header.tsx';
+import { useChiefNews } from './use-chief-news.ts';
 import { dock, NEW_CHAT, useDock, useHandIn, type DockStore } from './dock-store.ts';
 import { leavePage, pageRefOf, runAct, takeSelection, watchSelection } from './page-acts.ts';
 import type { GoPoints } from '../../../hub/src/go/acts.ts';
@@ -219,7 +221,7 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
       {inPane ? null : <NotSent />}
       <div className="sdock-chat">
         <ToastProvider active={shown}>
-          <ChatView conversationId={shown} summary={summary} configured={configured} embedded page={readPage} pointsNow={pointsNow} starters={starters} today={forToday} handIn={handIn && (handIn.to === 'today' ? forToday : state.conversation === NEW_CHAT) ? handIn : undefined} onHandedIn={(id) => from.answered(id)} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
+          <ChatView conversationId={shown} summary={summary} configured={configured} embedded page={readPage} pointsNow={pointsNow} starters={starters} today={forToday} handIn={handIn && (handIn.to === 'today' ? forToday && !(handIn.agreed && loading) : state.conversation === NEW_CHAT) ? handIn : undefined} onHandedIn={(id) => from.answered(id)} onOpen={(made) => (forToday ? undefined : from.show(made.id))} onNew={() => from.show(NEW_CHAT)} onFork={(made) => from.show(made.id)} addressOf={addressOf} />
         </ToastProvider>
       </div>
     </DockFrame>
@@ -236,12 +238,15 @@ const DOUBLE_TAP_MS = 400;
  * first click of a double acts at once, so no single click ever waits; the
  * second finishes from where Sprout was before the first. It is one button
  * in every state, so the browser counts both clicks on the same thing.
- * While the dock is shut and Sprout works, its face says so.
+ * While the dock is shut and Sprout works, its face says so, and a dot says
+ * the chief of staff has news the person has not read.
  */
 export function SproutButton({ form, at, from = dock }: { readonly form: 'rail' | 'tab'; readonly at: boolean; readonly from?: DockStore }) {
   const state = useDock(from);
   const { conversations } = useConversationList();
-  const today = useMemo(() => todayOf(conversations, dayOf())?.id, [conversations]);
+  const chief = useMemo(() => todayOf(conversations, dayOf()), [conversations]);
+  const today = chief?.id;
+  const news = useChiefNews(chief);
   const held = useConversation(state.open || at ? null : state.conversation === null ? (today ?? null) : state.conversation === NEW_CHAT ? null : state.conversation);
   const full = useFullConversation();
   /** Whether Sprout was full screen when the first click landed. */
@@ -263,24 +268,30 @@ export function SproutButton({ form, at, from = dock }: { readonly form: 'rail' 
     else from.toggle();
   };
   const face = state.open || at ? 'resting' : faceOf(held?.conversation.state, false, false);
+  // The Inbox counts what waits; here a dot says the chief of staff has news not yet read.
+  const dot = !state.open && !at && reasonIn(news, chief?.visitedAt).fresh ? <i className="chief-new" aria-hidden /> : null;
   const inner =
     form === 'rail' ? (
       <>
         <span className="ri">
           <SproutFace state={face} size={19} />
+          {dot}
         </span>
         <span className="lbl">Sprout</span>
       </>
     ) : (
       <>
-        <SproutFace state={face} size={20} />
+        <span className="tab-face">
+          <SproutFace state={face} size={20} />
+          {dot}
+        </span>
         <span>Sprout</span>
       </>
     );
   const cls = form === 'rail' ? 'rb' : undefined;
   const title = at ? 'Back to the side panel. Double-click to hide Sprout' : `${state.open ? 'Close Sprout' : 'Open Sprout beside this page'}. Double-click for full screen`;
   return (
-    <button type="button" className={cls} data-rail="sprout" {...(at ? { 'aria-current': 'page' as const } : { 'aria-pressed': state.open })} aria-label={face === 'resting' ? 'Sprout' : `Sprout. ${FACE_SAYS[face]}`} title={title} onPointerDown={(e) => { touch.current = e.pointerType === 'touch'; }} onKeyDown={() => { touch.current = false; }} onClick={press}>
+    <button type="button" className={cls} data-rail="sprout" {...(at ? { 'aria-current': 'page' as const } : { 'aria-pressed': state.open })} aria-label={`Sprout${face === 'resting' ? '' : `. ${FACE_SAYS[face]}`}${dot ? '. Your chief of staff has news' : ''}`} title={title} onPointerDown={(e) => { touch.current = e.pointerType === 'touch'; }} onKeyDown={() => { touch.current = false; }} onClick={press}>
       {inner}
     </button>
   );

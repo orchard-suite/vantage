@@ -51,6 +51,7 @@ import { fileHref, fileLink, type PreviewKind } from '../tracking/file-preview.t
 import { forecastOf, type ItemForecast } from './item-forecast.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
+import { goesOn, splitOf, type Split } from './item-epic.ts';
 import type { GoLead } from './item-go.ts';
 import { sideOf } from './item-side.ts';
 import { trackOf, type TrackStep } from './item-track.ts';
@@ -231,8 +232,12 @@ export interface ItemModel {
   readonly stamp?: { readonly starter: boolean; readonly open: string };
   /** Find proof: the route that reads the reader's mail and Teams for a message that proves the item (VAN-3207). */
   readonly findProof?: string;
-  /** Its run sheet, when it is an initiative with open parts (VAN-3181). */
+  /** An epic: work made of smaller parts, with no item above it. Its page says so by its title and its card. */
+  readonly epic?: true;
+  /** Its run sheet, when it has open parts (VAN-3181). */
   readonly run?: RunSheet;
+  /** Its parts, grouped by what can happen to each now (item-epic.ts). */
+  readonly split?: Split;
   /** The go that holds it, its own or one on an item above it, which the page leads with (VAN-3211). */
   readonly go?: GoLead;
   readonly steps?: { readonly copies: number; readonly rows: readonly { readonly key: string; readonly href: string; readonly title: string; readonly words: string }[]; readonly hidden: number };
@@ -420,9 +425,9 @@ function newestSays(entries: ItemPageModel['timeline'], me: string | undefined):
 }
 
 /** When it should be done, or when it ended, in the few words the side column has room for. */
-function whenOf(c: Card, m: ItemPageModel, forecast: ItemForecast | undefined, dropped: boolean): ItemModel['when'] {
+function whenOf(c: Card, m: ItemPageModel, forecast: ItemForecast | undefined, dropped: boolean, starts: boolean): ItemModel['when'] {
   if (c.class === 'done' || c.class === 'parked') return { label: cap(c.stateText), text: cap(dayText(c.since)) };
-  const waits = m.agents?.runs.question ? (m.agents.runs.question.step ? 'No date while it waits on your step' : 'No date while it waits on your answer') : dropped ? 'No date while what it waits on is set aside' : m.blockers?.steps.length && c.class === 'not-started' ? 'No date while it is blocked' : undefined;
+  const waits = m.agents?.runs.question ? (m.agents.runs.question.step ? 'No date while it waits on your step' : 'No date while it waits on your answer') : dropped ? 'No date while what it waits on is set aside' : m.blockers?.steps.length && c.class === 'not-started' && !starts ? 'No date while it is blocked' : undefined;
   return { label: 'Done by', text: waits ?? forecast?.head ?? 'No date yet' };
 }
 
@@ -466,6 +471,8 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   // Moves barred for one reason share one line: approve and send back are usually barred together.
   const byWhy = new Map<string, string[]>();
   for (const b of m.barred ?? []) byWhy.set(b.why, [...(byWhy.get(b.why) ?? []), b.label]);
+  const starts = !!m.builds && !c.proposal && !m.locked;
+  const split = m.plan ? splitOf({ card: c, parts: m.plan.parts, schedule: m.plan.schedule, steps: m.blockers?.steps ?? [], me: m.me, starts, asks: !!m.ahead?.ask, whole: !!parent && (c.holders.length > 0 || (!!m.go && !m.go.paused && !m.go.asks)) }) : undefined;
   const facts: Omit<ItemModel, 'card'> = {
     key: c.key,
     title: c.title,
@@ -550,7 +557,9 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(m.chart !== undefined ? { chart: { actions: [{ verb: 'put', item: c.key, delegate: true, key: `chart-${c.key}-${m.chart}-d` }, { verb: 'note', item: c.key, text: CHART_NOTE, to: 'next', key: `chart-${c.key}-${m.chart}-n` }] } } : {}),
     ...(m.findsProof ? { findProof: `/api/v1/day/proof?item=${encodeURIComponent(c.key)}` } : {}),
     ...(m.stamp ? { stamp: { starter: m.stamp.starter, open: `/w/${encodeURIComponent(r.workspace)}/work/` } } : {}),
+    ...(r.partsTotal && !r.chain.length && !c.goal ? { epic: true as const } : {}),
     ...(m.run ? { run: m.run } : {}),
+    ...(split ? { split } : {}),
     ...(m.go ? { go: m.go } : {}),
     ...(m.steps?.copies
       ? { steps: { copies: m.steps.copies, rows: m.steps.rows.map((s) => ({ key: s.key, href: home(s.key), title: s.title, words: s.cycle ? `${s.runs} run${s.runs === 1 ? '' : 's'}, half within ${days(s.cycle.p50)}, most within ${days(s.cycle.p85)}` : 'no finished run yet' })), hidden: m.steps.hidden } }
@@ -575,7 +584,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
       ...(commitsSays(m.evidence ?? []) ? { commits: commitsSays(m.evidence ?? [])! } : {}),
       ...(m.files.length ? { files: m.showcaseFile && m.files.some((x) => x.id === m.showcaseFile) ? (m.files.length === 1 ? 'A showcase' : `A showcase and ${m.files.length - 1} more`) : m.files.length === 1 ? m.files[0]!.name : '' } : {}),
     },
-    when: whenOf(c, m, forecast, droppedOf(c).length > 0),
+    when: whenOf(c, m, forecast, droppedOf(c).length > 0, !!split && goesOn(split)),
     ...(c.proof && (c.class === 'done' || c.class === 'parked') ? { proof: { html: keyedHtml(c.proof, m.keys) } } : {}),
     // Its showcase opens on its own page inside Vantage; every other file opens in place when a browser can draw it, and downloads when not.
     files: m.files.map((x) => ({ name: x.name, ...(x.id === m.showcaseFile ? { href: showcasePath(r.workspace, c.key) } : fileLink(c.key, x)), size: `${x.size.toLocaleString('en-US')} bytes`, ...(x.removable ? { remove: fileHref(c.key, x.id) } : {}) })),

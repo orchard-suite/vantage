@@ -88,6 +88,14 @@ export class DockStore {
     if (this.state.open && to === this.state.conversation) for (const fn of this.heard) fn();
     else this.open(to);
   }
+  /** Hands words to the person's chief of staff, whichever conversation the dock shows: an ask about their day, or about many things at once (VAN-5021 point 7). */
+  toChief(words: string): void {
+    this.handOver(words, null);
+  }
+  /** Sends words to the chief of staff at once: the person's press on a button that says what it sends. */
+  sendChief(words: string): void {
+    this.offer({ to: 'today', say: words, agreed: true });
+  }
   /**
    * Opens the dock on the conversation a door outside the hub names, which
    * asks the person whether to send what the door handed in. Nothing goes

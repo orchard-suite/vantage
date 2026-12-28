@@ -76,9 +76,9 @@ describe('Today', () => {
 
   test('places the widgets a person keeps, each at the size they picked, the day at its large size across the top', () => {
     expect(todayPicks({ hidden: [], sizes: {}, shown: [] }, ALL).map((p) => [p.kind, p.size, p.place])).toEqual([
+      ['sprout', 'm', 'side'],
       ['day', 'l', 'top'],
       ['asks', 'm', 'main'],
-      ['sprout', 'm', 'main'],
       ['journal', 'm', 'side'],
       ['agents', 'm', 'side'],
       ['delivered', 'm', 'side'],

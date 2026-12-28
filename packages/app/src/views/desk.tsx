@@ -13,6 +13,7 @@
  * opens at once, from the card read ahead of it; the stage is empty only
  * when no row is left. j and k step through the rows.
  */
+import { AskChief } from '../frame/ask-chief.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { Fragment, useEffect, useState } from 'react';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -37,7 +38,6 @@ import type { StageAt } from '../../../hub/src/web/desk-stage-model.ts';
 import { typing } from '../lib/keys.ts';
 import { DeskSide, firstPart, type SidePart } from './desk-side.tsx';
 import { UnsnoozeButton } from './snooze-menu.tsx';
-import { dock } from '../frame/dock-store.ts';
 import { DeskPeek, peekable, usePeek } from './desk-peek.tsx';
 import { nextLine, placeOf, useCardAhead, useCardMove, useCardPass } from './desk-move.ts';
 
@@ -147,9 +147,9 @@ function Told({ m }: { readonly m: DeskModel }) {
             <span className="dq-told-t">{t.outcome}</span>
             <span className="dq-told-w">{t.line}</span>
             <Ago at={t.at} />
-            <button type="button" className="ib" aria-label={`Ask Sprout about: ${t.outcome}`} title="Ask Sprout about this update" onClick={() => dock.handOver(`About this update: "${t.outcome}: ${t.line}"`)}>
-              <Icon name="chat" size={13} />
-            </button>
+            <AskChief ask={`About this update: "${t.outcome}: ${t.line}"`} className="ib" label={`Ask my chief of staff about: ${t.outcome}`} says="Ask my chief of staff about this update" size={13}>
+              {null}
+            </AskChief>
           </li>
         ))}
       </ul>

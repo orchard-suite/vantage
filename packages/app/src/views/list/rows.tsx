@@ -7,12 +7,12 @@
  * its widest value. At sizes M and L, and in a narrow list, a row's
  * properties fold under its title; L adds the labels on a third line.
  */
+import { AskChief } from '../../frame/ask-chief.tsx';
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Group, GroupCard, GroupChip, ListRow, RowFlag } from '../../../../hub/src/web/list/model.ts';
 import { grouped } from '../../../../hub/src/web/list/model.ts';
 import { Icon } from '../../kit/icon.tsx';
 import { useDismiss } from '../../kit/controls.tsx';
-import { dock } from '../../frame/dock-store.ts';
 import { rowKeyAct, useList } from './acts.tsx';
 import { CellView, MarkView, RowKey, RowMark, SubLine } from './cells.tsx';
 
@@ -279,9 +279,9 @@ export function GroupHead({ g, shown, inline, keys, fold }: { readonly g: Group;
         <p className="ls-say-d">
           {g.say.map((x, i) =>
             x.ask ? (
-              <button key={i} type="button" className="btn sm" title="Puts the question in Sprout's open conversation, for you to send." onClick={() => dock.handOver(x.ask!)}>
+              <AskChief key={i} ask={x.ask}>
                 {x.text}
-              </button>
+              </AskChief>
             ) : x.href ? (
               <a key={i} href={x.href}>
                 {x.text}

@@ -204,13 +204,25 @@ export function PropValue({ p }: { readonly p: Prop }) {
   }
 }
 
+/** Whether what a link names is over: done, or set aside. */
+const isOver = (t: LinkGroup['targets'][number]): boolean => t.state?.cls === 'done' || t.state?.cls === 'parked';
+
+/** One relation in a fold, for a page whose own list of work comes first. */
+function LinkFold({ id, g, n }: { readonly id: string; readonly g: LinkGroup; readonly n?: number }) {
+  return (
+    <Fold id={id} anchor={id.toLowerCase().replace(/\s+/g, '-')} title={g.label} n={n}>
+      <LinkList g={g} bare />
+    </Fold>
+  );
+}
+
 /** One relation's targets, each with its state; past five, a press lists the rest. */
-function LinkList({ g }: { readonly g: LinkGroup }) {
+function LinkList({ g, bare }: { readonly g: LinkGroup; /** Its fold names it. */ readonly bare?: boolean }) {
   const [all, setAll] = useState(false);
   const shown = all ? g.targets : g.targets.slice(0, SHOWN);
   return (
     <section className="oi-links" aria-label={g.label}>
-      <h2>{g.label}</h2>
+      {bare ? null : <h2>{g.label}</h2>}
       <ul>
         {shown.map((t, i) => (
           <li key={`${t.text}-${i}`}>
@@ -293,7 +305,10 @@ export function Rail({ m }: { readonly m: ItemModel }) {
   const f = m.forecast;
   // An ended item's plan is behind it: when it was planned for is one of its lesser facts.
   const late = ended && m.horizon ? 1 : 0;
-  const count = (m.place ? 1 : 0) + others.length + (dated ? 1 : 0) + (snoozed ? 1 : 0) + rest.length + (f ? 1 : 0) + late + (m.side.delegation ? 1 : 0);
+  // An open epic keeps its first facts few: its tags are one of the rest.
+  const epic = !!m.epic && !!m.split;
+  const tags = epic && (m.tags.held.length > 0 || (m.tags.edit && m.tags.options.length > 0));
+  const count = (tags ? 1 : 0) + (m.place ? 1 : 0) + others.length + (dated ? 1 : 0) + (snoozed ? 1 : 0) + rest.length + (f ? 1 : 0) + late + (m.side.delegation ? 1 : 0);
   // Worked out from its plan (VAN-3211, One when): a fact to read, never a choice to press.
   const planned = m.horizon ? <Fact label="Planned for">{HORIZON_TEXT[m.horizon] ?? m.horizon}</Fact> : null;
   // The parent leads the page; a link to it here would say it again.
@@ -307,7 +322,7 @@ export function Rail({ m }: { readonly m: ItemModel }) {
         {m.go ? <GoFact g={m.go} /> : null}
         {ended ? null : planned}
         {size ? <ChoiceFact item={m.key} c={size} /> : <Fact label="Size">{m.size ?? <span className="none">Not sized</span>}</Fact>}
-        <TagsFact m={m} />
+        {epic ? null : <TagsFact m={m} />}
         <Fact label={m.when.label}>{m.when.text}</Fact>
         {ended && m.proof ? (
           <Fact label="Proof">
@@ -319,6 +334,7 @@ export function Rail({ m }: { readonly m: ItemModel }) {
         <Fold id="more" title="More details" n={count}>
           <dl className="ic-facts">
             <FeatureFact m={m} />
+            {tags ? <TagsFact m={m} /> : null}
             {ended ? planned : null}
             {others.map((c) => (
               <ChoiceFact key={c.name} item={m.key} c={c} />
@@ -347,9 +363,16 @@ export function Rail({ m }: { readonly m: ItemModel }) {
           {m.side.delegation ? <Delegation d={m.side.delegation} me={m.me} /> : null}
         </Fold>
       ) : null}
-      {groups.map((g) => (
-        <LinkList key={g.label} g={g} />
-      ))}
+      {groups.flatMap((g) => {
+        if (!epic) return [<LinkList key={g.label} g={g} />];
+        // What it still waits on is on its card, where the card says it; what finished is behind it.
+        const over = g.label === 'Blocked by' ? g.targets.filter(isOver) : [];
+        const left = g.label === 'Blocked by' ? g.targets.filter((t) => !isOver(t) && !m.card.last?.some((r) => r.key === t.text)) : g.targets;
+        return [
+          ...(left.length ? [g.label === 'Blocked by' ? <LinkList key={g.label} g={{ ...g, targets: left }} /> : <LinkFold key={g.label} id={`links-${g.label}`} g={g} />] : []),
+          ...(over.length ? [<LinkFold key="over" id="links-over" n={over.length} g={{ ...g, label: 'Finished before this', targets: over }} />] : []),
+        ];
+      })}
       {m.links?.hidden ? <p className="oi-quiet">{m.links.hidden} more links you may not see.</p> : null}
       {m.author ? <AddLink k={m.key} /> : null}
       {m.question ? <Question k={m.key} q={m.question} /> : null}

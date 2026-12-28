@@ -525,5 +525,11 @@ describe('a plan', () => {
     const late = await part('Print the weight');
     expect((await startItem(ctx, w.p, epic, false, 'e-s3')).line).toBe(`${epic} is an epic, so its work starts, never the epic: 1 of its 1 open part starts now, each with a builder of its own`);
     expect(await started()).toEqual([scale, show, price, late].sort());
+    // A part its owner set aside stays aside, and one whose start was paused starts again.
+    const shelved = await part('Sing the weight');
+    await ctx.db.query("update item_rows set state = 'aside' where key = $1", [shelved]);
+    await ctx.db.query("update item_rows set go = go || '{\"paused\": true}' where key = $1", [late]);
+    expect((await startItem(ctx, w.p, epic, false, 'e-s4')).line).toContain('1 of its 1 open part starts now');
+    expect(await started()).toEqual([scale, show, price, late].sort());
   });
 });

@@ -24,6 +24,7 @@ import type { Alignment } from '../tracking/align.ts';
 import type { StartAhead } from '../tracking/start.ts';
 import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
+import type { ItemPlan } from '../tracking/schedule.ts';
 import type { GoLead } from './item-go.ts';
 
 import type { ParentTurn } from './item-parent.ts';
@@ -82,6 +83,8 @@ export interface ItemPageModel {
   readonly steps?: Steps | undefined;
   /** For an open item with open parts: its run sheet, the head of its page (VAN-3181). */
   readonly run?: RunSheet | undefined;
+  /** For the same item: its own schedule and its open parts, which its page groups (item-epic.ts). */
+  readonly plan?: ItemPlan | undefined;
   /** The go that holds it, its own or one on an item above it, that the page leads with (VAN-3211). */
   readonly go?: GoLead | undefined;
   /** The space's task list, for a person who writes it: they name a question the item waits on, and answer one on the frontier (VAN-0007). */

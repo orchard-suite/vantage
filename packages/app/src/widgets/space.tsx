@@ -26,7 +26,7 @@ import { calendarDay, whenText } from '../../../hub/src/day.ts';
 import { itemHref } from '../../../hub/src/web/item-href.ts';
 import { send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
-import { dock } from '../frame/dock-store.ts';
+import { AskChief } from '../frame/ask-chief.tsx';
 import { EmptyState } from '../kit/empty-state.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { Segmented } from '../kit/controls.tsx';
@@ -314,9 +314,9 @@ export function NextWidget({ data, size }: { readonly data: WidgetData['space-ne
           <a className="btn sm" href={work}>
             Put them in order
           </a>
-          <button type="button" className="ov-link" title="Puts the question in Sprout's open conversation, for you to send." onClick={() => dock.handOver(`Put the ${r.nextTotal} items not started in ${data.space.name} in line, the most important first, and say why.`)}>
-            Ask Sprout to propose one
-          </button>
+          <AskChief className="ov-link" size={13} ask={`Put the ${r.nextTotal} items not started in ${data.space.name} in line, the most important first, and say why.`}>
+            Ask my chief of staff to propose one
+          </AskChief>
         </div>
       ) : null}
       {c ? (
@@ -325,9 +325,7 @@ export function NextWidget({ data, size }: { readonly data: WidgetData['space-ne
             <b>{c.n}</b> items sit in review
           </p>
           <p className="ov-sk">{`${c.keys.join(', ')}${c.n > c.keys.length ? `, and ${c.n - c.keys.length} more` : ''}. Each was reported done and waits for a check.`}</p>
-          <button type="button" className="btn sm" title="Puts the question in Sprout's open conversation, for you to send." onClick={() => dock.handOver(c.ask)}>
-            Review them as a set
-          </button>
+          <AskChief ask={c.ask}>Review them as a set</AskChief>
         </div>
       ) : null}
     </Part>
