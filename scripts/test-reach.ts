@@ -32,14 +32,14 @@ const HARNESS = /(^|\/)(testing\.tsx?|testing\/[^/]+|scratch\.ts|db\/test-[a-z-]
 /** Changes that reach every test: what every test process is built from. */
 const WHOLE = /^(bun\.lock|package\.json|bunfig\.toml|tsconfig\.json|packages\/[^/]+\/package\.json|scripts\/(test|test-[a-z]+|check)\.ts)$/;
 
-/** Files no test names one by one, and the folders whose tests read them. An entry marked `code` holds code its readers run or read and never import: the tools a pin test lists from a running hub, or the pages a test of the app's look reads one after another. */
+/** Files no test names one by one, and the folders whose tests read them. An entry marked `code` holds code its readers run or read and never import: the tools a pin test lists from a running hub, or the source a test reads one file after another, for the app's look, its words, or what it imports. */
 const READ_BY: readonly (readonly [RegExp, readonly string[], 'code'?])[] = [
   [/^packages\/hub\/migrations\//, ['packages/hub/src/db/', 'packages/hub/src/catalog/coverage.test.ts']],
   [/^examples\//, ['packages/layout/', 'packages/cli/', 'scripts/']],
   [/^(docs|skills|evals|hooks)\/|^[^/]+\.md$/, ['scripts/']],
   [
     /^packages\/[^/]+\/src\//,
-    ['packages/app/src/kit/one-look.test.ts', 'packages/hub/src/web/look.test.ts', 'packages/render/src/viewport.test.ts', 'scripts/motion.test.ts', 'scripts/one-home.test.ts', 'scripts/plain-words.test.ts', 'scripts/words.test.ts'],
+    ['packages/app/src/kit/one-look.test.ts', 'packages/app/src/purity.test.ts', 'packages/hub/src/tracking/feed-teller.test.ts', 'packages/hub/src/web/look.test.ts', 'packages/mcp/src/topics.test.ts', 'packages/render/src/viewport.test.ts', 'scripts/motion.test.ts', 'scripts/one-home.test.ts', 'scripts/plain-words.test.ts', 'scripts/words.test.ts'],
     'code',
   ],
   [/^packages\/mcp\/src\//, ['packages/hub/src/mcp/client-schema.test.ts', 'packages/hub/src/sprout/surface.test.ts'], 'code'],
