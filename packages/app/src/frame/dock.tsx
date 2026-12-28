@@ -20,17 +20,18 @@ import { composerDrafts } from '../chat/composer/draft-store.ts';
 import type { Conversation } from '../chat/state/conversation.ts';
 import { addressOf } from '../chat/list/conversation-list.tsx';
 import { useConversationList } from '../chat/list/use-list.ts';
+import { useVisitTracking } from '../chat/list/use-list-clock.ts';
 import { useConversation } from '../chat/state/store.ts';
 import { ChatView } from '../chat/thread/chat-view.tsx';
 import type { NewChatOffer } from '../chat/thread/new-chat-headline.tsx';
 import { useEdgeWidth, type EdgeWidthSpec } from '../chat/panel/use-panel-width.ts';
-import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from '../chat/ui/menu.tsx';
 import { ToastProvider } from '../chat/ui/toast.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { get } from '../lib/api.ts';
 import { here, navigate, useHere } from '../lib/router.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { todayOf } from '../chat/list/sections.ts';
+import { DockHeader } from './dock-header.tsx';
 import { dock, NEW_CHAT, useDock, useHandIn, type DockStore } from './dock-store.ts';
 import { leavePage, pageRefOf, runAct, takeSelection, watchSelection } from './page-acts.ts';
 import type { GoPoints } from '../../../hub/src/go/acts.ts';
@@ -81,13 +82,6 @@ function DockFrame({ at, face, resizable, onKeyDown, children }: { readonly at: 
   );
 }
 
-/** How many of the person's conversations the dock's menu lists; the rest are on Sprout's page. */
-const RECENT = 8;
-
-/** The dock's title for a new one-off, and for today's before its first message. */
-const NEW_TITLE = 'New conversation';
-const TODAY_TITLE = 'Today: chief of staff';
-
 /** Goes full screen: Sprout's page, on the conversation the dock shows. The dock steps aside so one chat holds it. */
 export function goFull(conversation: string | null, today: string | undefined, from: DockStore = dock): void {
   from.full(conversation, here());
@@ -125,69 +119,6 @@ export function DockButton() {
   );
 }
 
-/** The person's newest conversations, pinned first, for the dock's menu; today's has its own place above them. */
-function recent(list: readonly ConversationSummary[], today: string | undefined): readonly ConversationSummary[] {
-  return list
-    .filter((c) => c.side !== true && c.settledAt === undefined && c.id !== today)
-    .slice()
-    .sort((a, b) => Number(b.pinnedAt !== undefined) - Number(a.pinnedAt !== undefined) || b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, RECENT);
-}
-
-function DockHeader({ conversation, today, title, face, onClose, from, inPane }: { readonly conversation: string | null; readonly today: string | undefined; readonly title: string; readonly face: ReturnType<typeof faceOf>; readonly onClose: () => void; readonly from: DockStore; readonly inPane: boolean }) {
-  const { conversations } = useConversationList();
-  const listed = useMemo(() => recent(conversations, today), [conversations, today]);
-  return (
-    <header className="sdock-head">
-      <span className="sdock-face" title={FACE_SAYS[face]}>
-        <SproutFace state={face} size={22} label={FACE_SAYS[face]} />
-      </span>
-      <Menu>
-        <MenuTrigger className="sdock-title" aria-label={`${title}: open another conversation`} title={title}>
-          <b dir="auto">{title}</b>
-          <Icon name="chevron" size={12} />
-        </MenuTrigger>
-        <MenuPopup align="start">
-          <MenuItem onClick={() => from.show(null)} {...(conversation === null ? { 'aria-current': 'true' } : {})}>
-            Today: chief of staff
-          </MenuItem>
-          <MenuItem onClick={() => from.show(NEW_CHAT)}>New conversation</MenuItem>
-          {listed.length ? (
-            <>
-              <MenuSeparator />
-              <MenuGroup>
-                <MenuGroupLabel>Your conversations</MenuGroupLabel>
-                {listed.map((c) => (
-                  <MenuItem key={c.id} onClick={() => from.show(c.id)} {...(c.id === conversation && conversation !== today ? { 'aria-current': 'true' } : {})}>
-                    <span className="truncate">{c.title}</span>
-                  </MenuItem>
-                ))}
-              </MenuGroup>
-            </>
-          ) : null}
-          {inPane ? null : (
-            <>
-              <MenuSeparator />
-              <MenuItem onClick={() => goFull(null, today, from)}>All conversations</MenuItem>
-            </>
-          )}
-        </MenuPopup>
-      </Menu>
-      {/* A pane is the app's own panel: the app opens and closes it, and it has no page to fill. */}
-      {inPane ? null : (
-      <span className="sdock-acts">
-        <button type="button" className="ib" aria-label="Full screen" title="Full screen" onClick={() => goFull(conversation, today, from)}>
-          <Icon name="expand" size={15} />
-        </button>
-        <button type="button" className="ib" aria-label="Close Sprout" title="Close  Esc" onClick={onClose}>
-          <Icon name="close" size={15} />
-        </button>
-      </span>
-      )}
-    </header>
-  );
-}
-
 /** The page beside the dock: where it is, its title, and what it declares to Sprout. */
 export interface PageAt {
   readonly href: string;
@@ -211,12 +142,14 @@ function usePageActs(conversation: Conversation | undefined, page: { readonly cu
 /**
  * The words handed over from the page go into the shown conversation's
  * draft, after what is there. They wait while the dock cannot yet tell which
- * conversation it shows, so they never land in another one's draft.
+ * conversation it shows, and while it moves to the one they are for, so they
+ * never land in another one's draft. `drawn`: the conversation on screen, as the dock names it.
  */
-function useHandOver(from: DockStore, draftKey: string | undefined, open: boolean): void {
+function useHandOver(from: DockStore, drawn: string | null, draftKey: string | undefined, open: boolean): void {
   useEffect(() => {
     if (!open || draftKey === undefined) return;
     const take = (): void => {
+      if (from.get().conversation !== drawn) return;
       const words = from.takeHanded();
       if (!words.length) return;
       const was = composerDrafts.read(draftKey).prompt;
@@ -224,7 +157,7 @@ function useHandOver(from: DockStore, draftKey: string | undefined, open: boolea
     };
     take();
     return from.subscribe(take);
-  }, [from, draftKey, open]);
+  }, [from, drawn, draftKey, open]);
 }
 
 /**
@@ -247,13 +180,13 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
   const handIn = useHandIn(from);
   const { conversations, loading } = useConversationList();
   const forToday = state.conversation === null;
-  const today = useMemo(() => todayOf(conversations, dayOf())?.id, [conversations]);
+  const chief = useMemo(() => todayOf(conversations, dayOf()), [conversations]);
+  const today = chief?.id;
   // Today's until the person picks another; a new one-off is none.
   const shown = forToday ? (today ?? null) : state.conversation === NEW_CHAT ? null : state.conversation;
   const summary = useSummary(shown, conversations);
   const held = useConversation(shown, summary);
   const conversation = held?.conversation;
-  const title = forToday && !conversation ? TODAY_TITLE : conversation?.title || NEW_TITLE;
   const face = faceOf(conversation?.state, state.open, false);
   const at = useRef<HTMLElement>(null);
   const opener = useRef<Element | null>(null);
@@ -261,8 +194,10 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
   pageNow.current = page;
   const readPage = useCallback((): PageRef | undefined => (pageNow.current ? pageRefOf(pageNow.current.href, pageNow.current.title, pageNow.current.decl, takeSelection()) : undefined), []);
   usePageActs(conversation, pageNow);
+  // A conversation read in the dock is seen, as one read on Sprout's page is.
+  useVisitTracking(state.open ? conversations.find((c) => c.id === shown) : undefined);
   // Today's conversation is unknown until the list is read.
-  useHandOver(from, forToday && loading ? undefined : (shown ?? ''), state.open);
+  useHandOver(from, state.conversation, forToday && loading ? undefined : (shown ?? ''), state.open);
   useEffect(() => (state.open ? watchSelection() : undefined), [state.open]);
   useEffect(() => leavePage, [page?.href]);
 
@@ -280,7 +215,7 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
     <DockFrame at={at} face={face} resizable={!inPane} onKeyDown={(e) => {
       if (!inPane && e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open],[role=menu]')) from.close();
     }}>
-      <DockHeader conversation={forToday ? null : shown} today={today} title={title} face={face} onClose={() => from.close()} from={from} inPane={inPane} />
+      <DockHeader shown={shown} forToday={forToday} chief={chief} title={conversation?.title || summary?.title} face={face} onClose={() => from.close()} onFull={(id) => goFull(id, today, from)} from={from} inPane={inPane} />
       {inPane ? null : <NotSent />}
       <div className="sdock-chat">
         <ToastProvider active={shown}>

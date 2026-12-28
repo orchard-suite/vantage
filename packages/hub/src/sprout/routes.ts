@@ -7,6 +7,7 @@
  * SSE id it reconnects with, or `after`), then each new one as it is written.
  */
 import { askedIn } from './asked.ts';
+import { chiefNews } from './chief-news.ts';
 import { callRows, ROWS_CALLS, rowsWorkbook, saveRows } from './tool-rows.ts';
 import { OFFICE_TYPES } from '../files/file-model.ts';
 import { heldTemplate, usableTemplates } from '../catalog/templates.ts';
@@ -328,6 +329,13 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
     const p = person(c);
     const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
     return c.json({ questions: await askedIn(ctx, p, row.id) });
+  });
+
+  // What a chief of staff's conversation has for its person, for the dock's menu, which shows it unopened.
+  app.get(`${SPROUT_API}/:id/news`, async (c) => {
+    const p = person(c);
+    const row = await ownConversation(ctx.db, owner(c), c.req.param('id'));
+    return c.json(await chiefNews(ctx, p, row.id));
   });
 
   // A file sent on the conversation, for its thumbnail and its preview. Served only as the kind it was kept as, never sniffed.
