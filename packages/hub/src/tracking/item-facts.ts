@@ -182,15 +182,10 @@ const READS = `select distinct i.id as item_id, r.thing, r.ref from items i cros
  * kind of each top it was and is under, whose lineup it keeps, read before
  * the statement moved them.
  */
-const workOutSql = (by: Writer): string => {
+const workOutSql = (by: Writer, free: string): string => {
   const guard = by === 'pass' ? '<=' : '<';
-  const free =
-    by === 'pass'
-      ? 'select unnest($1::text[]) as item_id'
-      : 'select x.item_id from unnest($1::text[]) x(item_id) where not exists (select 1 from item_facts f where f.item_id = x.item_id) union select item_id from locked';
   return `with recursive ${UP},
-    locked as (select item_id from item_facts where ${by === 'save' ? 'item_id = any($1::text[])' : 'false'} for update skip locked),
-    free as (${free}),
+    free as materialized (${free}),
     gone as (delete from item_facts f where f.item_id in (select item_id from free) and f.position ${guard} $2::bigint and not exists (select 1 from items i where i.id = f.item_id) returning f.item_id),
     fresh as (${FRESH}),
     w as (insert into item_facts (item_id, org_id, scope, program, held, ready, horizon, due_at, workspace_id, position) select f.item_id, f.org_id, f.scope, f.program, f.held, f.ready, f.horizon, f.due_at, f.workspace_id, $2::bigint from fresh f order by f.item_id
@@ -217,16 +212,30 @@ const workOutSql = (by: Writer): string => {
     reads_in as (insert into item_fact_reads (item_id, thing, ref) select item_id, thing, ref from reads on conflict do nothing)
   select item_id from w`;
 };
-const PASS_SQL = workOutSql('pass');
-const SAVE_SQL = workOutSql('save');
+const PASS_SQL = workOutSql('pass', 'select unnest($1::text[]) as item_id');
+/**
+ * A save writes in two statements, each its own transaction. The first
+ * takes the rows there are, and waits for none. The second adds the rows
+ * there are not, and may wait for another write that adds the same one, so
+ * it holds no row that write could be waiting for.
+ */
+const SAVE_KEPT_SQL = workOutSql('save', 'select item_id from item_facts where item_id = any($1::text[]) for update skip locked');
+const SAVE_NEW_SQL = workOutSql('save', 'select x.item_id from unnest($1::text[]) x(item_id) where not exists (select 1 from item_facts f where f.item_id = x.item_id)');
 
 /** Works out the facts of these items and writes them at `position`, where the guard lets this writer; answers the ids it wrote. */
 export async function workOut(db: Db, ids: readonly string[], position: number, by: Writer): Promise<string[]> {
   const written: string[] = [];
   const all = [...new Set(ids)].sort();
   for (let at = 0; at < all.length; at += CHUNK) {
-    const rows = await db.query<{ item_id: string }>(by === 'pass' ? PASS_SQL : SAVE_SQL, [all.slice(at, at + CHUNK), position]);
-    written.push(...rows.map((r) => r.item_id));
+    const ids = all.slice(at, at + CHUNK);
+    const write = async (sql: string, some: readonly string[]): Promise<string[]> => (await db.query<{ item_id: string }>(sql, [some, position])).map((r) => r.item_id);
+    if (by === 'pass') {
+      written.push(...(await write(PASS_SQL, ids)));
+      continue;
+    }
+    const kept = new Set(await write(SAVE_KEPT_SQL, ids));
+    const rest = ids.filter((id) => !kept.has(id));
+    written.push(...kept, ...(rest.length ? await write(SAVE_NEW_SQL, rest) : []));
   }
   return written;
 }
