@@ -14,6 +14,7 @@ import { lineage, scopesUnder } from '../scopes/repo.ts';
 import { dayOf } from '../day.ts';
 import { toOutbox } from '../events/outbox.ts';
 import { workspaceById } from '../workspace-by-id.ts';
+import { shared } from '../shared/held.ts';
 import { underSql } from './item-facts.ts';
 
 /** The acts VAN-2010 names, which a policy lists. Every other act an agent may only propose. */
@@ -246,12 +247,17 @@ export async function covering(db: Db, agentId: string, at: Reached, today = day
 export async function anyCovering(db: Db, at: Reached, today = dayOf()): Promise<boolean> {
   const scope = at.scope ?? (await workspaceById(db, at.workspaceId))?.scope ?? null;
   const above = scope ? (await lineage(db, at.orgId, scope)).map((s) => s.id) : [];
-  return !!(await maybe(db, 'select 1 as x from standing_delegations where org_id = $1 and revoked_at is null and ends >= $2::date and (kind_id = $3 or scope = any($4::text[])) limit 1', [at.orgId, today, at.kindId, above]));
+  return (await inForceNow(db, at.orgId, today)).some((d) => d.kind_id === at.kindId || (d.scope !== null && above.includes(d.scope)));
+}
+
+/** What each delegation in force is over, held under the organization's `settings` number (VAN-3123 point 4) and read once a day. */
+function inForceNow(db: Db, orgId: string, today: string): Promise<{ kind_id: string | null; scope: string | null }[]> {
+  return shared(db, orgId, ['settings'], `delegations in force\n${today}`, () => db.query<{ kind_id: string | null; scope: string | null }>('select distinct kind_id, scope from standing_delegations where org_id = $1 and revoked_at is null and ends >= $2::date', [orgId, today]));
 }
 
 /** Whether the organization has any delegation in force at all: a list asks once, and covers nothing when it has none. */
 export async function anyInForce(db: Db, orgId: string, today = dayOf()): Promise<boolean> {
-  return !!(await maybe(db, 'select 1 as x from standing_delegations where org_id = $1 and revoked_at is null and ends >= $2::date limit 1', [orgId, today]));
+  return (await inForceNow(db, orgId, today)).length > 0;
 }
 
 /** Every scope a delegation in force gives this agent, with every scope under each, from the held tree. */

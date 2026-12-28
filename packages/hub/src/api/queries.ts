@@ -17,7 +17,7 @@ import { runCommand } from '../tracking/command.ts';
 import { listSaved, savedLink, savedQuery, writeSaved } from '../tracking/saved-query.ts';
 import { QUERY_MAX } from '../tracking/query.ts';
 import { queryRoadmap } from '../tracking/roadmap-view.ts';
-import { scheduleOf } from '../tracking/schedule.ts';
+import { itemSchedule, scheduleOf } from '../tracking/schedule.ts';
 import { kindPlace, mapModeOf, mapPlaces } from '../tracking/scope-map.ts';
 import { kindNamed } from '../tracking/kinds.ts';
 import { findItem } from '../tracking/access.ts';
@@ -53,7 +53,7 @@ export function queryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     return c.json(await orchestrateRows(ctx, principal(c), space, mapModeOf(c.req.query('mode'))));
   });
 
-  reg.add({ method: 'get', path: '/schedule', summary: "A roadmap's schedule (VAN-3166): each program's builders and the cards each runs next in the program's lineup, in agent time from now, with likely and late ends; what each shipped today and its release; the lines no builder carries; its limit and why; and every gate that waits on the reader, with its act. space and mode (mine, ours, or everything) read a space's Orchestrate; kind reads one kind's program; item reads the program of an item's kind with that item as an epic of its own, for its run sheet (VAN-3181)", tag: 'items', query: ['space', 'mode', 'kind', 'item'], auth: 'user' });
+  reg.add({ method: 'get', path: '/schedule', summary: "A roadmap's schedule (VAN-3166): each program's builders and the cards each runs next in the program's lineup, in agent time from now, with likely and late ends; what each shipped today and its release; the lines no builder carries; its limit and why; and every gate that waits on the reader, with its act. space and mode (mine, ours, or everything) read a space's Orchestrate; kind reads one kind's program; item reads one item as an epic of its own, for its run sheet (VAN-3181): its open parts, what they wait on and what waits on them, and the builders on them, with no limit, no gates, and nothing else of its program", tag: 'items', query: ['space', 'mode', 'kind', 'item'], auth: 'user' });
   app.get('/schedule', async (c) => {
     const p = principal(c);
     const kind = c.req.query('kind');
@@ -61,7 +61,7 @@ export function queryRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv>
     const item = c.req.query('item');
     if (item) {
       const f = await findItem(ctx, p, item);
-      return c.json(await scheduleOf(ctx, p, [await kindPlace(ctx, p, f.kind)], { person: false, top: f.item.key }));
+      return c.json(await itemSchedule(ctx, p, f));
     }
     if (kind) {
       const k = await kindNamed(ctx.dbRead, p.orgId, kind);

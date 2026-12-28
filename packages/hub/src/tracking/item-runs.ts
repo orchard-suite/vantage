@@ -39,9 +39,20 @@ export interface Round extends Omit<RunStart, 'agent' | 'stage' | 'lane'> {
 
 type RunEvent = Extract<EventData, { type: 'run-started' | 'run-stepped' | 'run-ended' | 'run-acted' }>;
 
-/** The rounds on an item, newest first: a page of them, started before `before` when it is given. */
-export async function roundsOf(ctx: AppContext, f: Found, opts: { readonly before?: number } = {}): Promise<{ rounds: Round[]; total: number; next?: number }> {
-  const rows = await ctx.db.query<{ position: string; data: RunEvent; at: Date; actor_id: string | null }>(
+/** One event of a run's round, as the history holds it. */
+export interface RoundRow {
+  readonly position: string;
+  readonly data: EventData;
+  readonly at: Date;
+  readonly actor_id: string | null;
+}
+
+const ROUND_TYPES: ReadonlySet<string> = new Set(['run-started', 'run-stepped', 'run-ended', 'run-acted'] satisfies RunEvent['type'][]);
+const isRound = (r: RoundRow): r is RoundRow & { readonly data: RunEvent } => ROUND_TYPES.has(r.data.type);
+
+/** The rounds on an item, newest first: a page of them, started before `before` when it is given. `history` is the item's whole history when its reader already holds it, oldest first. */
+export async function roundsOf(ctx: AppContext, f: Found, opts: { readonly before?: number; readonly history?: readonly RoundRow[] } = {}): Promise<{ rounds: Round[]; total: number; next?: number }> {
+  const rows = opts.history?.filter(isRound) ?? await ctx.db.query<{ position: string; data: RunEvent; at: Date; actor_id: string | null }>(
     "select position, data, at, actor_id from item_events where item_id = $1 and type in ('run-started', 'run-stepped', 'run-ended', 'run-acted') order by position",
     [f.item.id],
   );

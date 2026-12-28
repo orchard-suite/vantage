@@ -169,21 +169,18 @@ export const carriedText = (n: number): string => (n === 1 ? 'carried once' : n 
 
 /** The plan an item is in and its place there, when the reader may see the plan, and how many plans it was carried out of. */
 export async function planPlace(ctx: AppContext, p: Principal, item: Pick<ItemState, 'id' | 'key' | 'plan'>): Promise<PlanPlace | undefined> {
-  const [row, carried, horizon] = await Promise.all([
-    item.plan
-      ? maybe<{ key: string; of: number; place: number }>(
-          ctx.dbRead,
-          `select pl.key, (select count(*)::int from items x where x.plan_id = pl.id) as of,
-                  (select count(*)::int from items x where x.plan_id = pl.id and (x.plan_rank, x.key) <= ($2::text collate "C", $3::text)) as place
-             from items pl where pl.id = $1`,
-          [item.plan.id, item.plan.rank, item.key],
-        )
-      : undefined,
-    carriedCounts(ctx.dbRead, [item.id]).then((m) => m.get(item.id)),
-    maybe<{ h: Horizon | null }>(ctx.dbRead, `select ${horizonSql('i')} as h from item_rows i where i.id = $1`, [item.id]).then((r) => r?.h ?? undefined),
-  ]);
-  const found = row ? await findItem(ctx, p, row.key).catch(() => undefined) : undefined;
-  const plan = row && found ? { key: row.key, title: found.item.title, state: found.item.state, place: row.place, of: row.of } : undefined;
+  const row = await maybe<{ h: Horizon | null; carried: number; plan: { key: string; of: number; place: number } | null }>(
+    ctx.dbRead,
+    `select ${horizonSql('i')} as h, (select count(*)::int from item_events e where e.item_id = i.id and ${CARRIES}) as carried,
+            (select json_build_object('key', pl.key, 'of', (select count(*) from items x where x.plan_id = pl.id),
+                                      'place', (select count(*) from items x where x.plan_id = pl.id and (x.plan_rank, x.key) <= ($3::text collate "C", $4::text)))
+               from items pl where pl.id = $2) as plan
+       from item_rows i where i.id = $1`,
+    [item.id, item.plan?.id ?? null, item.plan?.rank ?? null, item.key],
+  );
+  const { carried, h: horizon, plan: at } = row ?? { carried: 0, h: null, plan: null };
+  const found = at ? await findItem(ctx, p, at.key).catch(() => undefined) : undefined;
+  const plan = at && found ? { key: at.key, title: found.item.title, state: found.item.state, place: at.place, of: at.of } : undefined;
   return plan || carried || horizon ? { ...(plan ? { plan } : {}), ...(carried ? { carried } : {}), ...(horizon ? { horizon } : {}) } : undefined;
 }
 

@@ -11,7 +11,8 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { neighboursOf } from './neighbours.ts';
-import { maybe } from '../db/db.ts';
+import { maybe, type Db } from '../db/db.ts';
+import { byId, byIds } from '../load/loader.ts';
 import { runsWaitedOn, type KeptRun } from '../catalog/runs.ts';
 import { recordsWaitedOn, type WaitedRecord } from './record-waits.ts';
 import { shipsWaitedOn, type WaitedShip } from './ship-waits.ts';
@@ -56,7 +57,24 @@ const NEWEST = { claim: "type = 'claimed'", move: "type = 'go-kept' and data ? '
 
 const itemWaits = (item: ItemState): string[] => item.links.filter((l) => l.rel === 'waits-on' && !l.target.includes(':')).map((l) => l.target);
 
-/** One item's reads, each its own query; with the reader, what it waits on comes from the items around it, read once for its card (neighbours.ts). */
+/** What an item's parts and its proof stand on, so a request that wrote one of them reads it again. */
+const PART_READS = ['items', 'item_rows', 'item_links', 'item_kinds', 'item_events', 'item_facts', 'item_bodies'];
+
+/** Which of these items are orphans. */
+async function orphansIn(db: Db, ids: readonly string[]): Promise<Map<string, true>> {
+  const rows = await db.query<{ id: string }>(`select i.id from items i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[]) and ${factWhere('orphan')}`, [[...ids]]);
+  return new Map(rows.map((r) => [r.id, true]));
+}
+
+/** Each of these items' open parts, by key. */
+async function openPartsIn(db: Db, ids: readonly string[]): Promise<Map<string, string[]>> {
+  const rows = await db.query<{ of: string; key: string }>(`select p.id as of, c.key from unnest($1::text[]) p(id) cross join lateral (${openPartsOf('p.id')}) c order by c.number`, [[...ids]]);
+  const out = new Map<string, string[]>();
+  for (const r of rows) out.set(r.of, [...(out.get(r.of) ?? []), r.key]);
+  return out;
+}
+
+/** One item's reads, each asked by itself and sent with the request's others of its kind; with the reader, what it waits on comes from the items around it, read once for its card (neighbours.ts). */
 export function oneByOne(ctx: AppContext, reader?: Principal): TurnReads {
   return {
     async waitingOn(item) {
@@ -69,7 +87,8 @@ export function oneByOne(ctx: AppContext, reader?: Principal): TurnReads {
           return n && !n.discarded && n.class !== 'done' && n.class !== 'parked' ? [n.key] : [];
         }).sort();
       }
-      return (await ctx.dbRead.query<{ key: string }>("select key from items where id = any($1::text[]) and class not in ('done', 'parked') order by key", [ids])).map((r) => r.key);
+      const read = async (all: readonly string[]) => new Map((await ctx.dbRead.query<{ id: string; key: string }>("select id, key from items where id = any($1::text[]) and class not in ('done', 'parked')", [[...all]])).map((r) => [r.id, r.key]));
+      return [...(await byIds('open-item', ids, ['items', 'item_rows'], read)).values()].sort();
     },
     runsWaitedOn: (item) => runsWaitedOn(ctx.dbRead, item.orgId, item.links),
     recordsWaitedOn: (item) => recordsWaitedOn(ctx.dbRead, item.orgId, item.links),
@@ -77,8 +96,8 @@ export function oneByOne(ctx: AppContext, reader?: Principal): TurnReads {
     heldBy: (item) => heldOf(ctx, item.id),
     steps: async (id) => (await stepsIn(ctx.dbRead, [id])).get(id),
     covered: (item) => anyCovering(ctx.dbRead, item),
-    orphan: async (item) => (await ctx.dbRead.query(`select 1 as n from items i join item_kinds k on k.id = i.kind_id where i.id = $1 and ${factWhere('orphan')}`, [item.id])).length > 0,
-    openParts: async (item) => (await ctx.dbRead.query<{ key: string }>(`${openPartsOf('$1')} order by c.number`, [item.id])).map((r) => r.key),
+    orphan: async (item) => (await byId('orphan', item.id, PART_READS, (ids) => orphansIn(ctx.dbRead, ids))) === true,
+    openParts: async (item) => (await byId('open-parts', item.id, PART_READS, (ids) => openPartsIn(ctx.dbRead, ids))) ?? [],
     // Names and the body read the primary, as the card always has: a read straight after a write sees it.
     labels: (owners) => ownerLabels(ctx.db, owners),
     people: (ids) => people(ctx, ids),
@@ -89,6 +108,12 @@ export function oneByOne(ctx: AppContext, reader?: Principal): TurnReads {
     body: (item) => bodyOf(ctx, item),
     talking: (item) => onItem(ctx.dbRead, item.orgId, item.id),
   };
+}
+
+/** Reads what the turns of these items each ask, one statement for each kind: a page that folds more than one turn asks ahead, since each fold asks in its own time. */
+export async function turnsAhead(ctx: AppContext, items: readonly ItemState[]): Promise<void> {
+  const reads = oneByOne(ctx);
+  await Promise.all(items.flatMap((i) => [reads.body(i), reads.talking(i), ...(i.class === 'done' || i.class === 'parked' ? [] : [reads.heldBy(i)])]));
 }
 
 /** Many items' reads at once: each kind of read is one query for them all, read before the fold asks. */
@@ -109,7 +134,7 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     runsWaitedOn(db, orgId, links),
     recordsWaitedOn(db, orgId, links),
     stepsIn(db, items.map((i) => i.workspaceId)),
-    db.query<{ id: string }>(`select i.id from items i join item_kinds k on k.id = i.kind_id where i.id = any($1::text[]) and ${factWhere('orphan')}`, [ids]),
+    orphansIn(db, ids),
     ownerLabels(db, items.flatMap((i) => [i.owner, ...i.questions.flatMap((q) => q.to)])),
     people(ctx, items.flatMap((i) => [i.askerId, ...i.holders, i.claim?.userId ?? null])),
     newest('claim'),
@@ -119,14 +144,11 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
     onItems(db, orgId, ids),
     shipsWaitedOn(db, ids, links),
     anyInForce(db, orgId),
-    db.query<{ of: string; key: string }>(`select p.id as of, c.key from unnest($1::text[]) p(id) cross join lateral (${openPartsOf('p.id')}) c order by c.number`, [ids]),
+    openPartsIn(db, ids),
   ]);
   const openKey = new Map(open.map((r) => [r.id, r.key]));
   const runBy = new Map(runs.map((r) => [r.target, r]));
   const recordBy = new Map(records.map((r) => [r.target, r]));
-  const orphan = new Set(orphans.map((r) => r.id));
-  const partsBy = new Map<string, string[]>();
-  for (const r of parts) partsBy.set(r.of, [...(partsBy.get(r.of) ?? []), r.key]);
   const at = (rows: readonly { item_id: string; at: Date }[]) => new Map(rows.map((r) => [r.item_id, new Date(r.at).toISOString()]));
   const newestBy = { claim: at(claims), move: at(moves) };
   const text = new Map(texts.map((r) => [r.id, r.text]));
@@ -146,8 +168,8 @@ export async function allAtOnce(ctx: AppContext, items: readonly ItemState[]): P
       if (!covers.has(key)) covers.set(key, anyCovering(db, item));
       return covers.get(key)!;
     },
-    orphan: async (item) => orphan.has(item.id),
-    openParts: async (item) => partsBy.get(item.id) ?? [],
+    orphan: async (item) => orphans.has(item.id),
+    openParts: async (item) => parts.get(item.id) ?? [],
     labels: async (owners) => (owners.every((o) => !o || labels.has(`${o.kind}:${o.id}`)) ? labels : one.labels(owners)),
     people: async (want) => (known(names, want) ? names : one.people(want)),
     newest: async (item, which) => newestBy[which].get(item.id),

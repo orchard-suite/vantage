@@ -211,18 +211,23 @@ export async function mapPlaces(ctx: AppContext, p: Principal, slug: string, mod
   };
 }
 
-/** The place a kind's schedule draws: the program or space its own space falls in, its items alone. */
+/** The place a kind's schedule draws: the program or space its own space falls in, its items alone, with how much is open there. */
 export async function kindPlace(ctx: AppContext, p: Principal, kind: Pick<KindRow, 'workspace_id'>): Promise<SchedulePlace> {
+  const [place, count] = await Promise.all([
+    kindHome(ctx, p, kind),
+    ctx.dbRead.query<{ n: string }>("select count(*) as n from items i where i.workspace_id = $1 and i.class in ('not-started', 'in-progress')", [kind.workspace_id]),
+  ]);
+  return { ...place, open: Number(count[0]?.n ?? 0) };
+}
+
+/** As `kindPlace`, without the count of what is open there. */
+export async function kindHome(ctx: AppContext, p: Principal, kind: Pick<KindRow, 'workspace_id'>): Promise<Omit<SchedulePlace, 'open'>> {
   const tree = await treeOf(ctx.dbRead, p.orgId);
   const names = new Map((await scopeRows(ctx.dbRead, p.orgId)).map((r) => [r.id, r.name]));
-  const w = await ctx.dbRead.query<Place & { n: string }>(
-    "select w.scope, w.program, w.slug, w.name, (select count(*) from items i where i.workspace_id = w.id and i.class in ('not-started', 'in-progress')) as n from workspaces w where w.id = $1",
-    [kind.workspace_id],
-  );
-  const at = w[0];
+  const at = await workspaceById(ctx.dbRead, kind.workspace_id);
   if (!at) throw badRequest('the kind has no space');
   const lane = laneOf(at, tree, names);
-  return { id: lane.id, name: lane.text, workspaces: [kind.workspace_id], open: Number(at.n) };
+  return { id: lane.id, name: lane.text, workspaces: [kind.workspace_id] };
 }
 
 interface LaneWork extends Pick<MapLane, 'id' | 'text' | 'kind' | 'work'> {

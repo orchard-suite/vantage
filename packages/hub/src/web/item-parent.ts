@@ -7,7 +7,7 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
-import { findItem, type Found } from '../tracking/access.ts';
+import { findItem, findItemById, type Found } from '../tracking/access.ts';
 import { standsOf } from '../tracking/go-stands.ts';
 import { itemTurn } from '../tracking/item-turn.ts';
 import { relatedOf } from '../tracking/related.ts';
@@ -36,8 +36,8 @@ export const parentAsk = (cls: string, text: string): string | undefined => {
 };
 
 /** The parent's parts and what it asks of the reader; nothing when the reader may not read it. */
-export async function parentTurn(ctx: AppContext, p: Principal, key: string): Promise<ParentTurn | undefined> {
-  const f = await findItem(ctx, p, key).catch(() => undefined);
+export async function parentTurn(ctx: AppContext, p: Principal, id: string): Promise<ParentTurn | undefined> {
+  const f = await findItemById(ctx, p, id).catch(() => undefined);
   if (!f) return undefined;
   const [{ turn }, related] = await Promise.all([itemTurn(ctx, f.item, f.kind.definition), relatedOf(ctx, p, f, 0)]);
   const who = turn?.person?.who;

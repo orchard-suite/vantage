@@ -129,7 +129,8 @@ export interface Frontier {
 export async function frontierOf(ctx: AppContext, p: Principal, f: Found, max: number = FRONTIER_MAX): Promise<Frontier> {
   const plan = isPlan(f.kind.definition);
   const all = await ctx.dbRead.query<Candidate>(candidates(plan), [f.item.id]);
-  const seen = new Map((await find(ctx, p, { keys: all.map((c) => c.key), limit: all.length || 1 })).rows.map((r) => [r.key, r]));
+  // One row past them all, so a full answer is known whole and never counted again.
+  const seen = new Map((all.length ? (await find(ctx, p, { keys: all.map((c) => c.key), limit: all.length + 1 })).rows : []).map((r) => [r.key, r]));
   const byKey = (a: Candidate, b: Candidate): number => a.key.localeCompare(b.key, 'en', { numeric: true });
   // A plan reads in the order its person and the hub gave it; anything else by key.
   const inOrder = (a: Candidate, b: Candidate): number => (plan && a.rank !== b.rank ? (a.rank === null ? 1 : b.rank === null ? -1 : a.rank < b.rank ? -1 : 1) : byKey(a, b));

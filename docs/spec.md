@@ -5360,7 +5360,8 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   Parts list offers the same Start on each ready part), what
   it crosses, and Start, or the started work that carries it. `GET
   /schedule?item=<key>` reads it, with that item as an epic of
-  its own. Ranked, a roadmap view's look, is each program's open work as
+  its own: it holds the item, its open parts, and what they wait on or
+  what waits on them, never the program's other work. Ranked, a roadmap view's look, is each program's open work as
   one list in its order, with rails for its waits, red where an item is
   ranked ahead of what it waits on. On a phone each lane stacks as its
   card at work and the next two, then the tray. `GET /schedule` answers

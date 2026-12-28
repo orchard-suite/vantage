@@ -25,10 +25,8 @@
  * that caused it, and once that commits the people the item names are
  * told, as they are of any move (VAN-6001).
  */
-import type { Db } from '../db/db.ts';
-import { maybe } from '../db/db.ts';
-import { loadStored } from '../documents/model.ts';
-import type { ImportMap } from '../documents/model.ts';
+import { maybe, type Db } from '../db/db.ts';
+import { loadStored, type ImportMap } from '../documents/model.ts';
 import { classOf, rootOf, type KindDef, type KindRow } from './kinds.ts';
 import { membersOf, namedBy, namesWork } from './gate.ts';
 import { append, HUB, stateById } from './store.ts';
@@ -53,6 +51,7 @@ import { isMessageTarget, messageItems } from './messages.ts';
 import { itemTransaction, lockItems } from './feed.ts';
 import { inService } from '../in-service.ts';
 import { stepPartSql } from './sql-rules.ts';
+import { NEWEST_RELEASE } from './showcase-rules.ts';
 import { askDropped } from './request-work.ts';
 
 /** Whether the hub moves items of this kind on from their proof; a `work stops` move back to the start alone is no proof of work (VAN-3136). */
@@ -108,14 +107,16 @@ export interface Proof {
   readonly checks: readonly CheckResult[];
   /** Each feature switch's newest state per tier on the item (VAN-3171). */
   readonly switches: readonly SwitchState[];
+  /** The newest release under the item, as `host/owner/name@tag`, when it was asked for. */
+  readonly release?: string;
   /** When the newest piece of proof changed. */
   readonly at: string | null;
 }
 
 const iso = (d: Date | string): string => new Date(d).toISOString();
 
-/** What an item's proof says now; a request's proof is also the work that came from it (VAN-3155). */
-export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>, request = false): Promise<Proof> {
+/** What an item's proof says now; a request's proof is also the work that came from it (VAN-3155). `released` also names the newest release under it, as its line does. */
+export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>, request = false, released = false): Promise<Proof> {
   const named = item.links.filter((l) => l.rel === 'proof');
   const itemIds = named.filter((l) => !l.target.includes('#') && !l.target.startsWith('ticket:') && !isMessageTarget(l.target) && !isCommitTarget(l.target) && !isReleaseTarget(l.target) && !isCarrierTarget(l.target) && !isVerifiedTarget(l.target)).map((l) => l.target);
   // Its parts, the items it names as proof, and the items that link toward it, as a milestone's are; a step under it is waited on, never proof (VAN-3139).
@@ -151,28 +152,28 @@ export async function readProof(db: Db, item: Pick<ItemState, 'id' | 'links'>, r
   const deployments = carried('deployed');
   const tests = carried('tested');
   const verified = named.flatMap((l) => parseVerifiedTarget(l.target) ?? []).map((v) => ({ ...v, at: iso(v.at) })).sort((a, b) => a.at.localeCompare(b.at));
-  const checks = await checkResults(db, item.id);
-  const switches = await switchStates(db, item.id);
+  const { checks, switches, release } = await seenOn(db, item.id, released);
   const times = [...items.map((i) => i.since), ...boxes.flatMap((b) => (b.at ? [b.at] : [])), ...commits.map((c) => iso(c.at)), ...releases.map((r) => r.at), ...branches.map((b) => b.at), ...deployments.map((d) => d.at), ...tests.map((t) => t.at), ...verified.map((v) => v.at), ...checks.map((c) => c.at), ...switches.map((s) => s.at)].sort();
-  return { items, boxes, commits, releases, branches, deployments, tests, verified, checks, switches, at: times[times.length - 1] ?? null };
+  return { items, boxes, commits, releases, branches, deployments, tests, verified, checks, switches, ...(release ? { release } : {}), at: times[times.length - 1] ?? null };
 }
 
-/** Each feature switch's newest state per tier on an item, from the events that keep its changes (VAN-3171). */
-export async function switchStates(db: Db, itemId: string): Promise<SwitchState[]> {
-  const rows = await db.query<{ name: string; tier: string; on: boolean; at: Date }>(
-    "select distinct on (data ->> 'switch') data ->> 'name' as name, data ->> 'tier' as tier, (data ->> 'on')::boolean as on, at from item_events where item_id = $1 and type = 'switched' order by data ->> 'switch', position desc",
-    [itemId],
-  );
-  return rows.map((r) => ({ name: r.name, tier: r.tier, on: r.on, at: iso(r.at) }));
-}
-
-/** Each named check's newest answer on an item, from the events that keep them (VAN-3063). A look at a step is the step's own, never a named check. */
-export async function checkResults(db: Db, itemId: string): Promise<CheckResult[]> {
-  const rows = await db.query<{ name: string; pass: boolean; at: Date; error: string | null }>(
-    "select distinct on (data ->> 'check') data ->> 'check' as name, (data ->> 'pass')::boolean as pass, at, data ->> 'error' as error from item_events where item_id = $1 and type = 'checked' and data ->> 'check' not like $2 order by data ->> 'check', position desc",
+/**
+ * Each named check's newest answer on an item (VAN-3063), each feature
+ * switch's newest state per tier (VAN-3171), and, when asked, the newest
+ * release under it, in one read. A look at a step is the step's own.
+ */
+async function seenOn(db: Db, itemId: string, released: boolean): Promise<{ readonly checks: CheckResult[]; readonly switches: SwitchState[]; readonly release: string | undefined }> {
+  const rows = await db.query<{ type: 'checked' | 'switched' | 'released'; name: string; tier: string | null; yes: boolean; at: Date; error: string | null }>(
+    `(select distinct on (type, coalesce(data ->> 'check', data ->> 'switch')) type, coalesce(data ->> 'check', data ->> 'name') as name, data ->> 'tier' as tier, coalesce(data ->> 'pass', data ->> 'on')::boolean as yes, at, data ->> 'error' as error
+       from item_events where item_id = $1 and (type = 'switched' or (type = 'checked' and data ->> 'check' not like $2)) order by type, coalesce(data ->> 'check', data ->> 'switch'), position desc)${released ? `
+     union all select 'released', r.release, null, null, null, null from (select ${NEWEST_RELEASE} as release from items i where i.id = $1) r where r.release is not null` : ''}`,
     [itemId, `${stepCheckName('')}%`],
   );
-  return rows.map((r) => ({ name: r.name, pass: r.pass, at: iso(r.at), ...(r.error ? { error: r.error } : {}) }));
+  return {
+    checks: rows.filter((r) => r.type === 'checked').map((r) => ({ name: r.name, pass: r.yes, at: iso(r.at), ...(r.error ? { error: r.error } : {}) })),
+    switches: rows.filter((r) => r.type === 'switched').map((r) => ({ name: r.name, tier: r.tier!, on: r.yes, at: iso(r.at) })),
+    release: rows.find((r) => r.type === 'released')?.name,
+  };
 }
 
 /**

@@ -142,6 +142,63 @@ export function workRows(ctx: AppContext, p: Principal, spaces: readonly string[
   return readRows<WorkRow>(ctx, p, spaces, 'work rows', '');
 }
 
+/** A row of one item's own plan. */
+export interface PartRow extends WorkRow {
+  /** Neither the item nor under it: open work elsewhere that waits on one of them, or that one of them waits on. */
+  readonly outside: boolean;
+  /** Somebody started it: it has a go, or a conversation a Start opened. Where its start stands is read only then. */
+  readonly pressed: boolean;
+}
+
+/**
+ * One item, its open parts at any depth, and the open work of the same
+ * space on the other end of their waits, as the schedule lays out a row:
+ * what a run sheet draws (VAN-3181), read by the parts' own index, never
+ * from every open item of the space. Work outside comes only when it is a
+ * card of its own, with no open part. A row names no sprint here: a sheet
+ * draws none.
+ */
+export async function partRows(ctx: AppContext, p: Principal, spaces: readonly string[], itemId: string): Promise<readonly PartRow[]> {
+  const reach = await reachOf(ctx, p);
+  const vis = visibleWhere(reach, 4);
+  const open = openWhere(vis.sql);
+  const under = (parent: string): string => `select i.id from items i join item_kinds k on k.id = i.kind_id where i.parent_id = ${parent} and ${open}`;
+  const [rows, all] = await Promise.all([
+    ctx.dbRead.query<Read<PartRow>>(
+      `with recursive under(id) as (
+         select i.id from items i join item_kinds k on k.id = i.kind_id where i.id = $3 and ${open}
+         union select x.id from under u cross join lateral (${under('u.id')} offset 0) x),
+       across as (
+         select i.id from items i join item_kinds k on k.id = i.kind_id
+          where i.id in (select l.item_id from item_links l where l.rel = 'waits-on' and l.target in (select id from under)
+                         union select l.target from item_links l where l.rel = 'waits-on' and l.item_id in (select id from under))
+            and i.id not in (select id from under) and ${open}),
+       ${rowsSql(
+         'i.id in (select id from under union all select a.id from across a where not exists (' + under('a.id') + '))',
+         `, i.id not in (select id from under) as outside, (i.go is not null or exists (select 1 from sprout_conversations c where c.item_id = i.id and c.works = 'start' and c.settled_at is null)) as pressed`,
+       )}`,
+      [p.orgId, [...new Set(spaces)].sort(), itemId, ...vis.params],
+    ),
+    spacesOf(ctx.dbRead, p.orgId),
+  ]);
+  return rows.map((r) => ({ ...r, ...told(r, all), plan: null }));
+}
+
+/** The rows of the open items `where` keeps, as the last parts of a statement that starts with `with`. */
+const rowsSql = (where: string, more: string): string => `its as materialized (
+         select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, case when hf.horizon is not null and ${KEPT} then hf.horizon else ${horizonSql('i')} end as horizon, i.parent_id,
+                i.workspace_id, i.scope, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
+                nullif(i.holders <> '[]'::jsonb, false) as held, nullif(jsonb_array_length(i.questions) > 0, false) as asked,
+                i.rank, ${CHANGED} as changed, i.plan_id${more}
+           from items i join item_kinds k on k.id = i.kind_id left join item_facts hf on hf.item_id = i.id
+          where ${where}),
+       claims as (select its.id as item_id, (select max(c.at) from item_events c where c.item_id = its.id and c.type = 'claimed') as at from its where its.claim_run is not null),
+       waits as (select l.item_id, array_agg(${WAIT_NAME}) as names from ${WAIT_LINKS} l where l.item_id in (select id from its) and ${OPEN_WAIT} group by 1),
+       frees as (select l.target, count(*)::int as n from item_links l join items x on x.id = l.item_id join item_kinds xk on xk.id = x.kind_id
+                  where l.target in (select id from its) and l.rel = 'waits-on' and x.class in ('not-started', 'in-progress') and coalesce(xk.root, '') <> 'order' group by 1)
+       select its.*, claims.at as claimed_at, waits.names as waits, frees.n as frees
+         from its left join claims on claims.item_id = its.id left join waits on waits.item_id = its.id left join frees on frees.target = its.id`;
+
 /** Its claims, its waits, what it frees, and its kept horizon are each read once for the whole set, never once an item. */
 async function readRows<R extends WorkRow>(ctx: AppContext, p: Principal, spaces: readonly string[], name: string, more: string): Promise<readonly R[]> {
   if (!spaces.length) return [];
@@ -152,19 +209,7 @@ async function readRows<R extends WorkRow>(ctx: AppContext, p: Principal, spaces
     const head = more ? [p.orgId, ids, p.userId] : [p.orgId, ids];
     const vis = visibleWhere(reach, head.length + 1);
     const rows = await ctx.dbRead.query<Read<R>>(
-      `with its as materialized (
-         select i.id, i.key, i.title, i.labels ->> 'short' as short, i.state, i.class, i.labels ->> 'size' as size, case when hf.horizon is not null and ${KEPT} then hf.horizon else ${horizonSql('i')} end as horizon, i.parent_id,
-                i.workspace_id, i.scope, i.kind_id, case when i.claim_until > now() then i.claim_run end as claim_run,
-                nullif(i.holders <> '[]'::jsonb, false) as held, nullif(jsonb_array_length(i.questions) > 0, false) as asked,
-                i.rank, ${CHANGED} as changed, i.plan_id${more}
-           from items i join item_kinds k on k.id = i.kind_id left join item_facts hf on hf.item_id = i.id
-          where ${openWhere(vis.sql)}),
-       claims as (select its.id as item_id, (select max(c.at) from item_events c where c.item_id = its.id and c.type = 'claimed') as at from its where its.claim_run is not null),
-       waits as (select l.item_id, array_agg(${WAIT_NAME}) as names from ${WAIT_LINKS} l where l.item_id in (select id from its) and ${OPEN_WAIT} group by 1),
-       frees as (select l.target, count(*)::int as n from item_links l join items x on x.id = l.item_id join item_kinds xk on xk.id = x.kind_id
-                  where l.target in (select id from its) and l.rel = 'waits-on' and x.class in ('not-started', 'in-progress') and coalesce(xk.root, '') <> 'order' group by 1)
-       select its.*, claims.at as claimed_at, waits.names as waits, frees.n as frees
-         from its left join claims on claims.item_id = its.id left join waits on waits.item_id = its.id left join frees on frees.target = its.id`,
+      `with ${rowsSql(openWhere(vis.sql), more)}`,
       [...head, ...vis.params],
     );
     return withPlans<R>(ctx, rows, reach, await spacesOf(ctx.dbRead, p.orgId));
@@ -178,6 +223,12 @@ async function readRows<R extends WorkRow>(ctx: AppContext, p: Principal, spaces
  * of rows cross from the database with only what each one says of its own.
  */
 type Read<R extends WorkRow> = Omit<R, 'plan' | 'workspace' | 'held' | 'asked' | 'frees'> & Pick<WorkRow, 'id' | 'parent_id' | 'scope' | 'workspace_id'> & { readonly plan_id: string | null; readonly held: true | null; readonly asked: true | null; readonly frees: number | null };
+
+/** What a row says once the process's own facts are put on it. */
+function told(r: Pick<Read<WorkRow>, 'workspace_id' | 'scope' | 'held' | 'asked' | 'frees'>, spaces: Spaces): Pick<WorkRow, 'workspace' | 'scope' | 'held' | 'asked' | 'frees'> {
+  const space = spaces.byId.get(r.workspace_id);
+  return { workspace: space?.slug ?? '', scope: r.scope ?? space?.scope ?? null, held: r.held === true, asked: r.asked === true, frees: r.frees ?? 0 };
+}
 
 interface Up {
   readonly parent_id: string | null;
@@ -243,8 +294,7 @@ async function withPlans<R extends WorkRow>(ctx: AppContext, rows: readonly Read
   // Each row as read, given its plan: tens of thousands of rows are never copied.
   return rows.map((r) => {
     const plan = planOf(r.id);
-    const space = spaces.byId.get(r.workspace_id);
     const own = r.plan_id ? open.get(r.plan_id) : undefined;
-    return Object.assign(r, { workspace: space?.slug ?? '', scope: r.scope ?? space?.scope ?? null, held: r.held === true, asked: r.asked === true, frees: r.frees ?? 0, plan: plan ? (keys.get(plan) ?? null) : null }, own ? { inPlan: own } : {}) as unknown as R;
+    return Object.assign(r, told(r, spaces), { plan: plan ? (keys.get(plan) ?? null) : null }, own ? { inPlan: own } : {}) as unknown as R;
   });
 }

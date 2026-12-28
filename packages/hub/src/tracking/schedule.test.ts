@@ -9,6 +9,7 @@ import { beat } from './liveness.ts';
 import { move, put } from './write.ts';
 import { startItem } from './start.ts';
 import { claim } from './work.ts';
+import { link } from './link-write.ts';
 import { planProgram, type PlanItem, type PlanRun } from './schedule-plan.ts';
 import { builderCount, runOf, type ScheduleData, type Starting } from '@vantage/layout';
 
@@ -169,6 +170,18 @@ describe('the schedule a reader opens', () => {
     // An epic's run sheet reads the same plan, in the same run order (VAN-3181).
     const sheet = (await t.json(`/api/v1/schedule?item=${cart}`, { headers: ada.headers })).body as unknown as ScheduleData;
     expect(runOf(sheet.programs[0]!, cart).map((c) => c.key)).toEqual(runOf(shop, cart).map((c) => c.key));
+    // It reads only the item, its parts, and what they wait on, and says of each part what the whole schedule says.
+    const b2 = await plan('Search totals', search);
+    await link(t.ctx, p, a2, { rel: 'waits-on', target: b1 }, 'w1');
+    await link(t.ctx, p, b2, { rel: 'waits-on', target: a2 }, 'w2');
+    const read = async (q: string) => ((await t.json(`/api/v1/schedule?${q}`, { headers: ada.headers })).body as unknown as ScheduleData).programs[0]!;
+    const [whole, own1] = [await read(`space=${ws.slug}&mode=everything`), await read(`item=${cart}`)];
+    const told = (x: ScheduleData['programs'][number]) => runOf(x, cart).map((c) => [c.key, c.title, c.stateText, c.waitsOn, c.frees, c.live?.stuck, c.time]);
+    expect(told(own1)).toEqual(told(whole));
+    expect(own1.streams.find((x) => x.key === cart)).toEqual(whole.streams.find((x) => x.key === cart)!);
+    expect(own1.cards[a2]!.waitsOn).toEqual([b1]);
+    expect(own1.lanes.filter((l) => l.builder).map((l) => l.key)).toEqual([a1]);
+    expect(Object.keys(own1.cards)).not.toContain(a0);
     // An epic under another reads as one of its own on its page.
     const pay = await plan('Pay at the cart', a2);
     const inner = (await t.json(`/api/v1/schedule?item=${a2}`, { headers: ada.headers })).body as unknown as ScheduleData;

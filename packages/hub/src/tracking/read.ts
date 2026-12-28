@@ -49,7 +49,7 @@ import type { Grade } from './grade.ts';
 import { hasFact, READINESS } from './facts.ts';
 import { unmadeList } from './projects.ts';
 import { horizonSql, READINESS_SQL } from './item-facts.ts';
-import { releaseField, releaseOf, type releaseUnder, showcaseLine } from './showcase-rules.ts';
+import { releaseField, releaseUnder, showcaseLine } from './showcase-rules.ts';
 import type { Shot } from './showcase-shape.ts';
 import { orderOf } from './list-order.ts';
 import { RENEWALS_SQL, UNRENEWED_SQL, type Renewals } from './renewals.ts';
@@ -58,7 +58,7 @@ import { actingText, askText, bodyOf, itemTurn, moverLine, people, type Talking,
 import { oneByOne } from './turn-reads.ts';
 export { actingText, bodyOf, people, type Working } from './item-turn.ts';
 import { suggestedOf } from './suggest.ts';
-import { alignedLine, alignmentOn, type Alignment } from './align.ts';
+import { alignedLine, alignmentOn } from './align.ts';
 import type { Criterion } from './criteria.ts';
 import { planOfItem, type PlanReady } from './plan-ready.ts';
 import { planPlace, type PlanPlace } from './plans.ts';
@@ -181,7 +181,8 @@ export interface Card {
 
 /** A worked item's proof line, as its card and every list say it. */
 export async function proofLine(db: Db, item: Pick<ItemState, 'id' | 'links'>, request = false): Promise<string> {
-  return proofText(await readProof(db, item, request), await releaseOf(db, item.id));
+  const proof = await readProof(db, item, request, true);
+  return proofText(proof, releaseUnder(proof.release));
 }
 
 /** A worked item's proof in one line: its pieces by state, the newest release under it, and the age of the newest. */
@@ -211,8 +212,8 @@ async function resumeOf(ctx: AppContext, item: ItemState): Promise<{ resume: { a
   return { resume: { agent: (await agentLabels(ctx.dbRead, [r.agentId])).get(r.agentId) ?? 'its agent', until: r.until } };
 }
 
-/** One item's card; `parts` caps the parts it lists, a page by default, and `known` carries what its caller already read of the item, so it is read once. */
-export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: number = PART_PAGE, known?: { readonly alignment: Alignment | undefined }): Promise<Card> {
+/** One item's card; `parts` caps the parts it lists, a page by default. */
+export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: number = PART_PAGE): Promise<Card> {
   const { item, kind } = f;
   const def = kind.definition;
   const parentId = item.links.find((l) => l.rel === 'part-of')?.target;
@@ -241,7 +242,7 @@ export async function cardOf(ctx: AppContext, p: Principal, f: Found, parts: num
     item.grade && item.grade !== 'proven' ? hasFact(ctx.db, item.id, 'unproven') : false,
     staleOfItem(ctx, p, item),
     suggestedOf(ctx.dbRead, item),
-    known ? known.alignment : alignmentOn(ctx.dbRead, item),
+    alignmentOn(ctx.dbRead, item),
     resumeOf(ctx, item),
     moneyOf(ctx, p, item, def),
   ]);

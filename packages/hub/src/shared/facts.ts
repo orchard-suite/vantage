@@ -156,3 +156,8 @@ export function kinds(db: Db, orgId: string): Promise<Kinds> {
     return { rows, byId: new Map(rows.map((k) => [k.id, k])) };
   });
 }
+
+/** Where a document is, by its id: its space's slug and its own. A page that links a kind's own file asks it on every load. */
+export function documentHome(db: Db, orgId: string, id: string | null): Promise<{ readonly ws: string; readonly slug: string } | undefined> {
+  return shared(db, orgId, ['documents', 'spaces'], `document home\n${id ?? ''}`, async () => (await db.query<{ ws: string; slug: string }>('select w.slug as ws, d.slug from documents d join workspaces w on w.id = d.workspace_id where d.id = $1', [id]))[0]);
+}

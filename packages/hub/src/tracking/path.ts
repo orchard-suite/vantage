@@ -19,7 +19,7 @@ import { comparePlace, laidOutAt, streamKinds, type Laid, type StreamPlace } fro
 import { handsOut } from './go.ts';
 import { pathOf, type Path, type PathItem, type PathLine, type PathWait, type PersonStep } from './path-plan.ts';
 import { timeOf } from './schedule.ts';
-import { sizesIn } from './sizes.ts';
+import { sizeTimesIn } from './sizes.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
@@ -88,6 +88,8 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
     for (const id of fresh) placed.add(id);
     const got = await laidOutAt(ctx.dbRead, orgId, kindIds, fresh);
     for (const [k, v] of got.defs) defs.set(k, v);
+    // Every item of a line read here has its place now, so none of them is asked about again.
+    for (const n of got.nodes) placed.add(n.id);
     for (const s of got.streams) {
       if (s.leaves.some((n) => lineOf.has(n.id))) continue;
       streams.push({ s, place: s.top ? [got.horizon(s.top), s.top.rank, s.top.changed, s.top.key] : null });
@@ -126,7 +128,7 @@ export async function pathFor(ctx: AppContext, p: Principal, f: Found): Promise<
   const people = holders.length ? await personLabels(ctx.dbRead, holders) : new Map<string, string>();
   // Only a kind with a sized item on the path reads its sizes; an item with no size is drawn at the default.
   const kinds = await Promise.all([...new Set([...rows.values()].filter((r) => r.size).map((r) => r.kind_id))].map((id) => kindById(ctx.dbRead, id)));
-  const sized = await sizesIn(ctx, p, kinds.filter((k) => k !== undefined));
+  const sized = await sizeTimesIn(ctx, p, kinds.filter((k) => k !== undefined));
 
   const open = (r: Row): boolean => r.class === 'not-started' || r.class === 'in-progress';
   const kids = new Map<string, string[]>();

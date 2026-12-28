@@ -17,6 +17,7 @@ import { tooLong } from '@vantage/model/too-long';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
+import { workspaceById } from '../workspace-by-id.ts';
 import { HttpError, badRequest, forbidden } from '../http.ts';
 import { overrides } from '../roles.ts';
 import { findItem, requireNotManaged, type Found } from './access.ts';
@@ -43,8 +44,7 @@ export async function removerOf(ctx: AppContext, p: Principal, f: Found): Promis
   if (overrides(p)) return { all: true };
   const owner = f.item.owner;
   if (owner && (owner.kind === 'user' ? owner.id === p.userId : p.teamIds.includes(owner.id))) return { all: true };
-  const ws = await maybe<{ owner: string | null }>(ctx.db, 'select owner_user_id as owner from workspaces where id = $1', [f.kind.workspace_id]);
-  if (ws?.owner === p.userId) return { all: true };
+  if ((await workspaceById(ctx.db, f.kind.workspace_id))?.owner_user_id === p.userId) return { all: true };
   return { all: false, own: p.userId, why: `only the person who attached a file, ${f.item.key}'s owner, the owner of its kind's space, or a Platform admin removes it` };
 }
 
@@ -59,6 +59,7 @@ export async function attachersOf(ctx: AppContext, itemId: string): Promise<Map<
 
 /** The item's files as its page lists them, each marked when the reader may remove it. */
 export async function removableFiles(ctx: AppContext, p: Principal, f: Found): Promise<(Awaited<ReturnType<typeof filesOf>>[number] & { removable?: true })[]> {
+  if (!f.item.files) return [];
   const files = await filesOf(ctx, f);
   const r = await removerOf(ctx, p, f);
   if ('none' in r || !files.length) return files;
