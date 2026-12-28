@@ -187,6 +187,8 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
     const post = (lines: string[]): Promise<Answer> => (as === SHARED ? call(runtime!, '/api/v1/shared-host/frames', 'POST', { lines }) : call(as, `/api/v1/hosts/${machine}/frames`, 'POST', { lines }));
     const down: Command[] = [];
     let wire: Wire | undefined;
+    /** The host the hub has heard from: a listener sends its hello up before it lets a command through. */
+    let heard: Wire | undefined;
     let up = Promise.resolve();
     const sent = new Set<number>();
     let live = false;
@@ -195,11 +197,15 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
     const next = (run: () => Promise<void>): Promise<void> => (turn = turn.then(run, run));
     const pull = (): Promise<void> =>
       next(async () => {
-        if (!live || !wire) return;
-        for (const r of await commandsUnsent(t.ctx.db, k, sent)) {
+        const w = wire;
+        if (!live || !w || heard !== w) return;
+        const rows = await commandsUnsent(t.ctx.db, k, sent);
+        // The host went away during the read: the next one is sent them all again.
+        if (wire !== w) return sent.clear();
+        for (const r of rows) {
           const c = parseCommand(r.frame);
           if (c) down.push(c);
-          wire.send(r.frame);
+          w.send(r.frame);
         }
       });
     let flush = (): Promise<void> => Promise.resolve();
@@ -213,6 +219,7 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
         next(async () => {
           if (wire !== w || !live || said.length === 0) return;
           await post(said.splice(0));
+          heard = w;
         });
       up = (async () => {
         for await (const line of w.lines) {
@@ -221,7 +228,11 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
         }
       })();
     };
-    const timer = setInterval(() => void flush().then(pull), 10);
+    // Each round waits for the last, so a slow machine's rounds never pile up.
+    let round: Promise<void> | undefined;
+    const timer = setInterval(() => {
+      round ??= flush().then(pull).finally(() => (round = undefined));
+    }, 10);
     live = true;
     start();
     const line: TestLine = {
