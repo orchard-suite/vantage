@@ -1,0 +1,12 @@
+name: guide
+version: 1
+does: Drafts the guide pages a change left behind
+runs: workspace
+trigger: { on: schedule, cron: "0 7 * * 1-5" }
+budget: { run: 3, window: 20, per: 7d }
+lives: 30m
+tools: { hub: work }
+risks: { strangers: false, private: false, acts: true }
+tests:
+  - task: "The guide's page for Orders says a person sorts the list by date. SHW-14, finished yesterday, added a sort by total. Say what the changed page says, and what you hand over."
+    expect: [total, proposal]

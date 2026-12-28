@@ -1,0 +1,5 @@
+version: 1
+criteria:
+  - { id: true-words, weight: 4, met: "Every sentence it changed is true of what the finished work or the feature's own description says, and it names that source." }
+  - { id: only-what-moved, weight: 2, met: "It changes the parts the change made wrong and leaves every other sentence as it was." }
+  - { id: owner-accepts, weight: 1, met: "Each page is one proposal that waits for a person, and the guide itself is not changed." }

@@ -150,7 +150,7 @@ export const GUIDE_CSS = `
 .g-p h2{font-size:19px;line-height:1.25;color:var(--ink);margin:0 0 6px;font-weight:var(--w-strong)}
 .g-p h3{font-size:13px;color:var(--muted);font-weight:var(--w-medium);margin:20px 0 6px}
 .g-p>p{margin:0 0 12px}
-.g-cap{font-size:12.5px;color:var(--muted);margin-top:6px}
+.g-says{font-size:12.5px;color:var(--muted);margin-top:6px}
 .g-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);color:var(--ink);cursor:pointer;list-style:none}
 .g-row::-webkit-details-marker{display:none}
 .g-row:hover{color:var(--accent-ink)}

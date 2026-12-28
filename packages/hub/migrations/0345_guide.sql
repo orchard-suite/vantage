@@ -48,3 +48,8 @@ create table guide_readers (
   at timestamptz not null default now(),
   primary key (org_id, user_id, guide)
 );
+-- The frame shows whether a reader starred the guide, so a star moves their number; the chapters they read change nothing it shows.
+create trigger reader_guides after insert or delete on guide_readers for each row execute function reader_bump_row();
+create trigger reader_guides_changed after update on guide_readers for each row
+  when ((old.starred_at is null) is distinct from (new.starred_at is null))
+  execute function reader_bump_row();

@@ -18,6 +18,7 @@ import { put } from '../tracking/write.ts';
 import type { GuideBook } from './book.ts';
 import type { CoveredFeature } from './seen.ts';
 import { marksOf, markPage } from './seen.ts';
+import { placeLine } from './owed.ts';
 import { SHIPPED_KEY } from './shipped.ts';
 
 export interface DraftAsk {
@@ -54,11 +55,13 @@ export async function askDraft(ctx: AppContext, p: Principal, ws: AccessibleWork
   const where = !book
     ? `${ws.name} has no guide yet. Start it: a document at ${ws.slug}/guide with a \`guide:\` block, this page the first in it (guide#a-guide).`
     : book.address === SHIPPED_KEY ? 'The guide ships in the release: its pages are under `guide/` in the repository, and `guide#a-guide` says how they are written.' : `The guide is ${book.address}. Read it with vantage_outline, and change it with vantage_patch or vantage_write (guide#a-guide).`;
+  const place = feature && book ? placeLine(book, feature, ask.features) : undefined;
   const title = feature ? `The guide has a page for ${name}` : `The guide is right again about ${name}`;
   const body = [
     feature ? `${name} has no page in ${guide}, so nobody can look it up.` : `The page may be out of date. ${ask.why ?? ''}`.trim(),
     '',
     where,
+    ...(place ? ['', place] : []),
     '',
     '## Done when',
     '',

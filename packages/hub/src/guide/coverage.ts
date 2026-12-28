@@ -49,6 +49,8 @@ export interface PageHealth {
   readonly part?: string;
   /** The item an agent's draft of it is on. */
   readonly draft?: string;
+  /** When it was last right. */
+  readonly since?: string;
 }
 
 export interface NoPage {
@@ -110,9 +112,10 @@ export function judge(i: CoverageInput): GuideHealth {
   const right: PageHealth[] = [];
   const maybe: PageHealth[] = [];
   const chapters: PageHealth[] = [];
-  const draftOf = (page: string): { draft?: string } => {
+  const draftOf = (page: string): { draft?: string; since?: string } => {
     const m = i.marks.get(page);
-    return m?.act === 'draft' && m.item ? { draft: m.item } : {};
+    const s = i.seen.get(page);
+    return { ...(m?.act === 'draft' && m.item ? { draft: m.item } : {}), ...(s ? { since: s.since } : {}) };
   };
   const movedOf = (page: string, features: readonly string[]): { why: Why; says: string } | undefined => {
     const s = i.seen.get(page);
