@@ -180,3 +180,9 @@ export async function readDay(ctx: AppContext, p: Principal, day: string = dayOf
     at: new Date().toISOString(),
   };
 }
+
+/** Whether the person's own tools read their mail and calendar now: from the hub's copy of today, or read once and kept when it has none. */
+export async function readsMail(ctx: AppContext, p: Principal): Promise<boolean> {
+  const live = await liveDay(ctx, p, windowOf(), SOURCES.filter((s) => s.live));
+  return live.some((r) => r.source === microsoftSource.name && !r.gap);
+}

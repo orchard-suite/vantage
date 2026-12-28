@@ -135,6 +135,11 @@ function migrated(): Promise<Template> {
   return template;
 }
 
+/** Makes the template when this machine has none for these migrations. A run calls it before its tests, so no test's own time pays for every migration. */
+export async function makeTemplate(): Promise<void> {
+  await migrated();
+}
+
 export class TestPool {
   private readonly idle: Member[] = [];
   private schemas = 0;
