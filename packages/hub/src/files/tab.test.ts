@@ -145,7 +145,7 @@ describe('Undo', () => {
 
 describe('a file another tool saved', () => {
   test('stands once in the list with its Undo, however often its answer is told', async () => {
-    const { t, db, p, bob, drive, home, undo, look, read } = await working();
+    const { t, db, p, bob, drive, rt, home, undo, look, read } = await working();
     const f = drive.get('DOC1')!;
     f.was.push(f.bytes);
     f.bytes = new Uint8Array([9]);
@@ -156,9 +156,18 @@ describe('a file another tool saved', () => {
     expect(await told('mcp__shelf__list_files')).toEqual([]);
     expect(await told('mcp__shelf__upload_file')).toMatchObject([{ verb: 'saved', address: `files/${linkId('https://files.example.com/DOC1')}`, title: 'Rollout.docx' }]);
     expect(await told('mcp__shelf__upload_file')).toEqual([]);
+    // A store that opens no link yet: the save stays listed, and the feed's own row says which file it is.
+    f.modified = new Date().toISOString();
+    rt.deny.add('DOC1');
     await fileActs(t.ctx);
-    // Which drive is theirs is learned from the feed, and the file is one row before and after.
+    expect((await home()).changed.map((c) => [c.file.name, c.what, c.undo?.state])).toEqual([['Rollout.docx', 'Saved', undefined]]);
     await look();
+    await read();
+    rt.deny.clear();
+    rt.calls.length = 0;
+    await db.query('update file_changes set taken_until = null');
+    await fileActs(t.ctx);
+    expect(rt.calls.filter((c) => c.inputs.path.includes('/shares/'))).toEqual([]);
     await read();
     expect((await home()).changed.map((c) => [c.file.address, c.what, c.undo?.state])).toEqual([['files/DOC1', 'Saved as a new version', 'ready']]);
     // The journal is told which files each turn changed, and no other turn of the chat is given them.

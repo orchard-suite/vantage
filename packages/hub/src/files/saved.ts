@@ -68,7 +68,10 @@ export async function noteSaved(ctx: AppContext, tx: Db, at: { readonly id: stri
     `insert into person_files (org_id, user_id, file_id, name, home, place, open_url, modified_at) values ($1, $2, $3, $4, $5, $6, $7, now()) on conflict (user_id, file_id) do update set modified_at = now()`,
     [at.org_id, at.user_id, id, saved.name, personal ? 'onedrive' : 'sharepoint', personal ? 'OneDrive' : 'SharePoint', saved.url],
   );
+  // The feed names the file soonest, so the list is due now.
+  await tx.query("update drive_marks set read_at = 'epoch' where user_id = $1", [at.user_id]);
   await tellFiles(tx, at.user_id);
-  ctx.db.tell(WORK_CHANNEL, 'drive');
+  // Told once the change is kept: a worker told sooner finds nothing to do, and rests.
+  tx.tell(WORK_CHANNEL, 'drive');
   return [{ verb: 'saved', address: fileAddress(id), title: saved.name, link: `${ctx.config.PUBLIC_URL}/files/${encodeURIComponent(id)}` }];
 }
