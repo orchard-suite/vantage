@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.28.1](https://github.com/orchard-suite/vantage/compare/v11.28.0...v11.28.1) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** count what is too small as normal ([070504b](https://github.com/orchard-suite/vantage/commit/070504be57727cd7140633a9991b1445f1a39edf))
+
 ## [11.28.0](https://github.com/orchard-suite/vantage/compare/v11.27.3...v11.28.0) (2026-12-28)
 
 ### Features
