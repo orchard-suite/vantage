@@ -313,7 +313,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     ...(starter ? { starter } : {}),
     ...(checked ? { checked } : {}),
     ...(lock ? { locked: lockedWhile(lock, true) } : {}),
-    open: { now: open.length - waiting.length, waits: waiting.length - outside, outside },
+    open: { now: open.filter((r) => !r.waits?.length && !(r.starts !== 'working' && (r.yes || r.no))).length, waits: waiting.length - outside, outside },
     starting,
     agent: { minutes: Math.round(hours.reduce<number>((t, h) => t + (h ?? 0), 0) * 60), unmeasured: hours.filter((h) => typeof h !== 'number').length },
     ...(likely ? { likely } : {}),

@@ -201,7 +201,8 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
       rows.push({ ...r, group, note });
     } else {
       const isPaused = paused.has(r.key);
-      const note = isPaused ? 'paused until you start it' : own ? (r.owner ? `${nameOf(r.owner)}'s` : 'nobody has it') : asked.length ? `asked in ${some(asked, 1)}` : undefined;
+      const right = r.no ? 'in a space you only read' : r.yes && r.starts !== 'working' ? `needs a yes from ${r.yes}` : undefined;
+      const note = isPaused ? 'paused until you start it' : right ? right : own ? (r.owner ? `${nameOf(r.owner)}'s` : 'nobody has it') : asked.length ? `asked in ${some(asked, 1)}` : undefined;
       rows.push({ ...r, group, ...(note ? { note } : {}), ...(state === 'running' && (!own || isPaused) ? { act: 'start' as const } : {}) });
     }
   }

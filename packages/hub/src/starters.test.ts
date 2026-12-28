@@ -14,6 +14,7 @@ import { answerQuestion } from './tracking/questions.ts';
 import { startAnswer, startItem } from './tracking/start.ts';
 import { claim } from './tracking/work.ts';
 import { move, put } from './tracking/write.ts';
+import { goLeadOf } from './web/item-go.ts';
 import { planPageOf } from './web/plan-page.ts';
 import { startWords } from './web/start-words.ts';
 
@@ -105,6 +106,9 @@ describe('who may start builders in a space', () => {
     await w.press(w.bo, w.two);
     await w.pass();
     expect((await w.item(w.one)).go).toMatchObject({ by: w.bo.principal.userId, held: 'right' });
+    // Its page says it waits for a yes, never that bo has no machine to run it.
+    const lead = await goLeadOf(w.t.ctx, w.ada.principal, await findItem(w.t.ctx, w.ada.principal, w.one));
+    expect([lead?.asks, lead?.stuck]).toEqual([true, undefined]);
     // The owner and those who may start are asked, bo and cy are not.
     const keys = await w.asked(w.ada);
     expect(keys.length).toBe(1);
@@ -161,6 +165,7 @@ describe('who may start builders in a space', () => {
     const page = await planPageOf(ctx, di, await findItem(ctx, di, plan), { slug: w.own.slug, name: 'Home' });
     expect(page.starting).toEqual({ mine: 2, asks: 1, who: ['finn'], not: 0 });
     expect(startWords(page.starting)).toBe('Start 2, ask finn for 1');
+    expect(page.open.now).toBe(2);
     await move(ctx, di, plan, { to: 'running' }, 'run');
     await w.pass();
     await w.pass();
