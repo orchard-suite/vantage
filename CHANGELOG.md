@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.20.0](https://github.com/orchard-suite/vantage/compare/v11.19.0...v11.20.0) (2026-12-28)
+
+### Features
+
+* **vantage:** review a finished sprint on one page ([4780c3c](https://github.com/orchard-suite/vantage/commit/4780c3cdaba0820e056e8c3f20f68f539c0150e4))
+
 ## [11.19.0](https://github.com/orchard-suite/vantage/compare/v11.18.2...v11.19.0) (2026-12-28)
 
 ### Features
