@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.35.0](https://github.com/orchard-suite/vantage/compare/v11.34.1...v11.35.0) (2026-12-28)
+
+### Features
+
+* **vantage:** add your sprout pages and voices ([66919e8](https://github.com/orchard-suite/vantage/commit/66919e8adac35a516d5a2a15d88f2205932e6909))
+* **vantage:** match your sprout to its design ([79b70f5](https://github.com/orchard-suite/vantage/commit/79b70f543f27ebea040a44b5205b8b9c1192e34b))
+
 ## [11.34.1](https://github.com/orchard-suite/vantage/compare/v11.34.0...v11.34.1) (2026-12-28)
 
 ### Bug Fixes
