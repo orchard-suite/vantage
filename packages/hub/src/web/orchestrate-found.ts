@@ -99,14 +99,3 @@ async function apartRows(ctx: AppContext, p: Principal, f: Find, keys: readonly 
     }];
   });
 }
-
-/** Open cards the machines raised in some spaces, as a count: they are kept out of the way until someone asks for them. */
-export async function machinesIn(ctx: AppContext, p: Principal, spaces: readonly string[]): Promise<number> {
-  if (!spaces.length) return 0;
-  const vis = visibleWhere(await reachOf(ctx, p), 3);
-  const [r] = await ctx.dbRead.query<{ n: number }>(
-    `select count(*)::int as n from items i join item_kinds k on k.id = i.kind_id where i.org_id = $1 and i.workspace_id = any($2::text[]) and k.root = 'insight' and i.class in ('not-started', 'in-progress') and ${vis.sql}`,
-    [p.orgId, [...spaces], ...vis.params],
-  );
-  return r?.n ?? 0;
-}

@@ -85,6 +85,9 @@ export interface WorkRow {
   readonly review?: true;
 }
 
+/** What a row is counted, ordered, and filtered by: a page over much open work reads no more of the rows it does not send. */
+export type CountedRow = Omit<WorkRow, 'title' | 'href'>;
+
 export interface WorkEpic {
   readonly key: string;
   /** Its short name where it has one. */

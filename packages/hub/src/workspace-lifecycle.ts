@@ -6,6 +6,7 @@
  */
 import { spaceGone } from './models/kind-counts.ts';
 import { openSpaceGone } from './models/open-leaves.ts';
+import { placeSpaceGone } from './models/place-work.ts';
 import { wantReaders } from './models/desk.ts';
 import type { AppContext } from './context.ts';
 import type { Principal } from './auth/principal.ts';
@@ -90,6 +91,7 @@ export async function deleteWorkspace(ctx: AppContext, p: Principal, by: string,
 export async function dropTrackedWork(tx: Db, workspaceId: string): Promise<string[]> {
   const files = await tx.query<{ blob_key: string }>('select f.blob_key from item_files f join items i on i.id = f.item_id where i.workspace_id = $1', [workspaceId]);
   const mine = 'select id from items where workspace_id = $1';
+  const above = await tx.query<{ id: string }>('select distinct p.id from items c join items p on p.id = c.parent_id where c.workspace_id = $1 and p.workspace_id <> $1', [workspaceId]);
   await tx.query(`update item_rows set parent_id = null where parent_id in (${mine}) and workspace_id <> $1`, [workspaceId]);
   for (const table of ['item_events', 'item_bodies', 'item_files']) await tx.query(`delete from ${table} where item_id in (${mine})`, [workspaceId]);
   await tx.query('update item_rows set parent_id = null where workspace_id = $1', [workspaceId]);
@@ -98,6 +100,7 @@ export async function dropTrackedWork(tx: Db, workspaceId: string): Promise<stri
   await spaceGone(tx, workspaceId);
   await tx.query('delete from item_rows where workspace_id = $1', [workspaceId]);
   await openSpaceGone(tx, workspaceId);
+  await placeSpaceGone(tx, workspaceId, above.map((r) => r.id));
   await tx.query('delete from item_apps where workspace_id = $1', [workspaceId]);
   await tx.query('delete from item_kinds where workspace_id = $1', [workspaceId]);
   await tx.query('delete from style_editions where version_id in (select v.id from versions v join documents d on d.id = v.document_id where d.workspace_id = $1)', [workspaceId]);

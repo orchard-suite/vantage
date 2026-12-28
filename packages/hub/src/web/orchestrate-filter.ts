@@ -8,7 +8,7 @@
  * the app and the hub share it.
  */
 import { dateRange, parseQuery, queryText, type Clause, type ParsedQuery } from '../tracking/query.ts';
-import type { WorkRow } from './orchestrate-work-model.ts';
+import type { CountedRow } from './orchestrate-work-model.ts';
 
 /** A view that ships: a name and what it holds, as a query, or a rule the page reads off the rows. */
 export interface ShippedView {
@@ -84,7 +84,7 @@ const SIZES: Readonly<Record<string, string>> = { s: 's', small: 's', m: 'm', me
 const sizeOf = (v: string): string => SIZES[v.toLowerCase()] ?? v.toLowerCase();
 
 /** Whether a row has what a clause asks; undefined when only the hub can say. */
-function clause(r: WorkRow, c: Clause, today: string): boolean | undefined {
+function clause(r: CountedRow, c: Clause, today: string): boolean | undefined {
   const v = c.value;
   const oneOf = (have: string | undefined): boolean => (v === '*' ? !!have : v.toLowerCase() === 'none' ? !have : !!have && list(v).includes(have.toLowerCase()));
   switch (c.field) {
@@ -126,7 +126,7 @@ function clause(r: WorkRow, c: Clause, today: string): boolean | undefined {
 }
 
 /** Whether a row is in a query; undefined when a part of it is the hub's to say. */
-export function judged(r: WorkRow, q: ParsedQuery, today: string): boolean | undefined {
+export function judged(r: CountedRow, q: ParsedQuery, today: string): boolean | undefined {
   let sure = true;
   for (const c of q.clauses) {
     const at = clause(r, c, today);

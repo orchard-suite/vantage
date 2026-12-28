@@ -19,6 +19,7 @@ describe('the hub day', () => {
   test('a zone east of UTC moves to the next day first', () => {
     setTimeZone('Asia/Tokyo');
     expect(dayOf(Date.parse('2026-11-27T16:00:00Z'))).toBe('2026-11-28');
+    expect([dayOf('2026-11-27T14:59:59.999Z'), dayOf('2026-11-27T15:00:00Z')]).toEqual(['2026-11-27', '2026-11-28']);
   });
 
   test('a name that is not a zone is refused', () => {
