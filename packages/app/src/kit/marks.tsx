@@ -293,7 +293,7 @@ export function ControlLine({ children }: { readonly children: ReactNode }) {
   return <div className="ctl">{children}</div>;
 }
 
-/** The title of a page whose one bar holds it beside the page's tabs and controls, after a link to the space it belongs to. */
+/** The title of a page with a head of its own: a bar that holds it beside the page's tabs and controls, after a link to the space it belongs to, or a page of the guide. */
 export function BarTitle({ title, space }: { readonly title: string; readonly space?: { readonly name: string; readonly href: string } | undefined }) {
   return (
     <h1>

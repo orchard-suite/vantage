@@ -11,6 +11,7 @@ import type { ViewOf } from '../../../hub/src/web/views.ts';
 import { MenuButton } from '../kit/controls.tsx';
 import { Blocks } from '../kit/guide-media.tsx';
 import { Icon } from '../kit/icon.tsx';
+import { BarTitle } from '../kit/marks.tsx';
 import { useActs } from '../lib/acts.tsx';
 import { send } from '../lib/api.ts';
 
@@ -61,7 +62,7 @@ function Home({ m }: { readonly m: Guide }) {
   const setPath = usePath(m);
   return (
     <div className="g-home">
-      <h1>{/ guide$/i.test(m.name) ? `Learn ${m.name.replace(/ guide$/i, '')}` : m.name}</h1>
+      <BarTitle title={/ guide$/i.test(m.name) ? `Learn ${m.name.replace(/ guide$/i, '')}` : m.name} />
       {m.line ? <p className="lede">{m.line}</p> : null}
       {m.paths.length > 1 ? (
         <div className="g-who" role="group" aria-label="Your path through the guide">
@@ -284,7 +285,7 @@ function Page({ m, p }: { readonly m: Guide; readonly p: GuidePageView }) {
       <Tree m={m} page={p} open={open} />
       <article className="g-art">
         {p.kicker ? <p className="g-kick">{p.kicker}</p> : null}
-        <h1>{p.title}</h1>
+        <BarTitle title={p.title} />
         {p.line ? <p className="lede">{p.line}</p> : null}
         {p.know ? (
           <div className="g-know">

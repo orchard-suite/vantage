@@ -43,7 +43,7 @@ function Panel({ help: h }: { readonly help: GuideHelp }) {
         {h.film ? (
           <>
             <Film film={h.film} bar={false} />
-            <div className="g-cap">{`${h.film.says}${h.film.seconds ? `, ${Math.round(h.film.seconds)} seconds` : ''}`}</div>
+            <div className="g-says">{`${h.film.says}${h.film.seconds ? `, ${Math.round(h.film.seconds)} seconds` : ''}`}</div>
           </>
         ) : null}
         {h.learn.length ? (
