@@ -20,6 +20,8 @@ const workOf = (href: string | undefined): string | undefined => (href?.includes
 export interface Title {
   /** The reader may change it. */
   readonly may: boolean;
+  /** An agent of the hub's works on it, so nothing changes it until that ends. */
+  readonly locked: boolean;
   /** It ended, so it can be removed. */
   readonly closed: boolean;
   readonly editing: boolean;
@@ -46,7 +48,7 @@ export function useTitle(m: ItemModel): Title {
       if (to) window.location.assign(to);
     });
   };
-  return { may: m.days.edit, closed: m.cls === 'done' || m.cls === 'parked', editing, edit, rename, remove, busy: w.busy, error: w.error };
+  return { may: m.days.edit || !!m.locked?.edits, locked: !!m.locked, closed: m.cls === 'done' || m.cls === 'parked', editing, edit, rename, remove, busy: w.busy, error: w.error };
 }
 
 /** The item's page header: its ring, its title, the lines given over and under it, and Rename and Remove for a reader who may. A page whose card also offers them hands in the one state both share. */
@@ -67,7 +69,7 @@ export function ItemTitle({ m, above, sub, title }: { readonly m: ItemModel; rea
   const actions =
     t.may && !t.editing ? (
       <>
-        <button type="button" className="btn sm ghost" onClick={() => t.edit(true)}>
+        <button type="button" className="btn sm ghost" disabled={t.locked} onClick={() => t.edit(true)}>
           <Icon name="pencil" size={14} />
           Rename
         </button>

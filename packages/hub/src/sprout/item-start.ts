@@ -29,6 +29,7 @@ import { ownConversation, type ConversationRow, type Owner } from './store.ts';
 import { actorOf, put, type WriteAnswer } from '../tracking/write.ts';
 import { itemTransaction } from '../tracking/feed.ts';
 import { giveGo, markStarted } from '../tracking/go-give.ts';
+import { requireFree } from '../tracking/lock.ts';
 import { planOfStart } from '../tracking/start.ts';
 
 /** One place a run may go: an agent template on the shared host, or a machine of the person's own with the agent it has. */
@@ -150,6 +151,7 @@ export async function startOnItem(ctx: AppContext, p: Principal, ref: string, pi
   const f = await findItem(ctx, p, ref);
   const why = barred(p, f);
   if (why) throw why.startsWith('only') ? forbidden(why) : badRequest(why);
+  await requireFree(ctx.db, p, f.item);
   const o: Owner = { orgId: p.orgId, userId: p.userId };
   const running = await working(ctx, o, f.item.id);
   if (running) {

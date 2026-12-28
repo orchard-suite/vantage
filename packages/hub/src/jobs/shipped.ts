@@ -44,6 +44,8 @@ export interface ShippedJob {
   readonly private: boolean;
   /** Whether it grades other runs: its agent writes nothing but grades (VAN-3216), and it may run on another maker's model (GRF-4001 point 4). */
   readonly judge: boolean;
+  /** Whether its runs change the items they are handed, so they are locked while one works (tracking/lock.ts). */
+  readonly works: boolean;
   readonly instructions: string;
   readonly rubric: Rubric;
   /** The template as the runtime takes it: every field but the trigger, with its instructions. */
@@ -79,7 +81,7 @@ function readJob(name: string): ShippedJob {
   const instructions = readFileSync(join(dir, 'instructions.md'), 'utf8').trim();
   const { trigger, ...rest } = fields;
   const template = stringify({ ...rest, instructions: `${instructions}\n\n${transport(fields.tools)}\n` }, { lineWidth: 0 });
-  return { name, version: fields.version, runs: fields.runs, trigger, private: fields.risks.private, judge: fields.judge === true, instructions, rubric, template };
+  return { name, version: fields.version, runs: fields.runs, trigger, private: fields.risks.private, judge: fields.judge === true, works: fields.tools['hub'] === 'plan' || fields.tools['hub'] === 'work', instructions, rubric, template };
 }
 
 let jobs: ReadonlyMap<string, ShippedJob> | undefined;

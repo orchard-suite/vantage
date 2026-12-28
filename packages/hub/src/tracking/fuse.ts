@@ -53,8 +53,8 @@ function under(tree: Tree, scope: string | null, root: string): boolean {
   return false;
 }
 
-/** A limit that holds a start: spend, or the builders at once of one steering scope. */
-export type Limit = 'spend' | `builders/${string}`;
+/** What holds a start: spend, the builders at once of one steering scope, or the lock of an agent of the hub's at work on the item (lock.ts). */
+export type Limit = 'spend' | 'lock' | `builders/${string}`;
 
 /** What holds one item: the limit, and the line on its go. */
 export interface Hold {

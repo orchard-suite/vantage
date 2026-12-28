@@ -81,29 +81,26 @@ export async function itemsWithJob(db: Db, workspaceId: string, act: JobAct): Pr
   return out;
 }
 
-/**
- * Gives back every item still with the job, when its install is turned off
- * or removed and no other install in the space does the act: each moves
- * back as the job's own hand back would, with a note that says why.
- */
+/** Gives one item still with the job back to be worked by people, as the job's own hand back would, with a note that says why. Answers whether it was with it. */
+export async function giveBack(db: Db, orgId: string, itemId: string, act: JobAct, note: string): Promise<boolean> {
+  return itemTransaction(db, async (tx) => {
+    const before = await stateById(tx, itemId, true);
+    const kind = before && (await kindById(tx, before.kindId));
+    const move = kind ? backMove(kind.definition, before.state, act) : undefined;
+    if (!before || !kind || !move) return false;
+    const def = kind.definition;
+    const members = await membersOf(tx, orgId, def);
+    await append(tx, { orgId, itemId, before, data: { type: 'moved', from: before.state, to: move.to, class: classOf(def, move.to)!, note }, actor: HUB, key: undefined, answer: `${before.key}: given back`, named: (x) => namedBy(def, x, members) });
+    return true;
+  });
+}
+
+/** Gives back every item still with the job, when its install is turned off or removed and no other install in the space does the act. */
 export async function handBack(db: Db, orgId: string, workspaceId: string, act: JobAct, why: string): Promise<number> {
   if ((await jobActsIn(db, [workspaceId])).get(workspaceId)?.includes(act)) return 0;
+  const note = `${JOB_WORDS[act][0]!.toUpperCase()}${JOB_WORDS[act].slice(1)} ${why}, so this comes back to be worked here.`;
   let n = 0;
-  for (const { id: itemId } of await itemsWithJob(db, workspaceId, act)) {
-    const moved = await itemTransaction(db, async (tx) => {
-      const before = await stateById(tx, itemId, true);
-      if (!before) return false;
-      const kind = await kindById(tx, before.kindId);
-      const move = kind ? backMove(kind.definition, before.state, act) : undefined;
-      if (!kind || !move) return false;
-      const def = kind.definition;
-      const members = await membersOf(tx, orgId, def);
-      const note = `${JOB_WORDS[act][0]!.toUpperCase()}${JOB_WORDS[act].slice(1)} ${why}, so this comes back to be worked here.`;
-      await append(tx, { orgId, itemId, before, data: { type: 'moved', from: before.state, to: move.to, class: classOf(def, move.to)!, note }, actor: HUB, key: undefined, answer: `${before.key}: given back`, named: (x) => namedBy(def, x, members) });
-      return true;
-    });
-    if (moved) n++;
-  }
+  for (const { id } of await itemsWithJob(db, workspaceId, act)) if (await giveBack(db, orgId, id, act, note)) n++;
   return n;
 }
 

@@ -15,6 +15,7 @@ import { HttpError } from '../http.ts';
 import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type Background, type SettledWhy } from './contract.ts';
 import type { GoPoints } from '../go/acts.ts';
 import { tellItemPeople, type Works } from './on-item.ts';
+import { queueGoPass } from '../tracking/go-check.ts';
 
 /** A conversation's stream: its listeners hear the newest `seq`, then read what they lack. */
 export const CONVERSATION_CHANNEL_PREFIX = 'vantage_sprout';
@@ -192,7 +193,7 @@ export async function append(db: Db, conversationId: string, bodies: readonly Ev
 export async function appendIn(tx: Db, conversationId: string, bodies: readonly EventBody[], o: AppendOptions = {}): Promise<ConversationEvent[]> {
   if (bodies.length === 0) return [];
   const change = summaryChange(bodies);
-  const row = await maybe<{ seq: string | number; org_id: string; user_id: string; works: Works | null }>(tx, `update sprout_conversations set seq = seq + $2${o.quiet ? '' : ', updated_at = now()'}${change.sql} where id = $1 returning seq, org_id, user_id, works`, [conversationId, bodies.length, ...change.params]);
+  const row = await maybe<{ seq: string | number; org_id: string; user_id: string; works: Works | null; job_run: string | null }>(tx, `update sprout_conversations set seq = seq + $2${o.quiet ? '' : ', updated_at = now()'}${change.sql} where id = $1 returning seq, org_id, user_id, works, job_run`, [conversationId, bodies.length, ...change.params]);
   if (!row) throw new HttpError(404, 'no such conversation');
   await o.also?.(tx);
   const last = Number(row.seq);
@@ -209,6 +210,8 @@ export async function appendIn(tx: Db, conversationId: string, bodies: readonly 
   if (change.sql || (row.works && bodies.some((b) => b.kind === 'host'))) await tellItemPeople(tx, [conversationId]);
   // A start that failed is its order's to say, so its person may press it again (VAN-3211).
   if (row.works === 'start' && bodies.some((b) => b.kind === 'state' && b.state === 'failed')) await enqueueJob(tx, { orgId: row.org_id, kind: 'go-pass', payload: { failed: conversationId }, dedupeKey: `start-failed:${conversationId}` });
+  // The work an agent of the hub's held is free once it stops, so a start its lock held goes on (tracking/lock.ts).
+  if ((row.works === 'refresh' || row.job_run) && bodies.some((b) => b.kind === 'state' && b.state !== 'working')) await queueGoPass(tx, row.org_id);
   return bodies.map((b, i) => ({ ...b, seq: first + i, at: when }));
 }
 

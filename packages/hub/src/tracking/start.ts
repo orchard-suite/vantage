@@ -44,6 +44,7 @@ import { builderTakes, fromLabel, MACHINE, type GoGiven } from './go.ts';
 import { unheard } from './go-wake.ts';
 import { giveGo, keepGo } from './go-give.ts';
 import { answerRetry, retryAsked } from './retry.ts';
+import { lockedWhile, lockOf, requireFree } from './lock.ts';
 import { fitLine, planFit } from './plan-fit.ts';
 import { workOutAgain } from './plan-graph.ts';
 import { OPEN_WAIT, WAIT_LINKS, WAIT_NAME } from './sql-rules.ts';
@@ -142,6 +143,8 @@ export async function startAnswer(ctx: AppContext, p: Principal, f: Found): Prom
   const closed = s.class === 'done' || s.class === 'parked';
   // One on its way needs no second press: the answer says where it stands.
   if (!closed && (own?.step === 'opening' || own?.step === 'asleep')) return { ...base, can: false, not: `${s.key} ${startingWords(own).replace(/^(Res|S)tarting/, (w) => `is ${w.toLowerCase()}`).replace(/^S/, 's')}`, warnings: [], go };
+  const lock = closed || working.has(s.key) ? undefined : await lockOf(ctx.db, p.orgId, s.id);
+  if (lock) return { ...base, can: false, not: `${s.key} is ${lockedWhile(lock, lock.planId === s.id).replace(/^L/, 'l').replace(/\.$/, '')}`, warnings: [], go };
   if (closed || working.has(s.key)) return { ...base, can: false, not: closed ? `${s.key} is ${s.class === 'done' ? 'done' : 'parked'}` : `${s.key} is at work now`, warnings: [], go };
 
   const warnings: StartWarning[] = [];
@@ -202,9 +205,11 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   const f = await findItem(ctx, p, ref);
   if (isPlan(f.kind.definition)) {
     requireAuthor(f);
+    await requireFree(ctx.db, p, f.item);
     const { open } = await pausePlan(ctx, p, f, false);
     return { status: 'done', line: `${f.item.key} (${f.item.title}) starts again: its ${open} open ${open === 1 ? 'item gets' : 'items get'} a fresh start, and each starts in the sprint's order as builders free`, key: f.item.key };
   }
+  await requireFree(ctx.db, p, f.item);
   const a = await startAnswer(ctx, p, f);
   const s = f.item;
   if (!a.can) return { status: 'unchanged', line: `unchanged: ${a.not}`, key: s.key };

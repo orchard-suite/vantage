@@ -7,7 +7,8 @@
  * words for the agent) opens inside the card, one at a time.
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
-import type { ItemModel, MoveModel, TrackStep } from '../../../hub/src/web/item-model.ts';
+import type { ItemModel, MoveModel } from '../../../hub/src/web/item-model.ts';
+import type { TrackStep } from '../../../hub/src/web/item-track.ts';
 import type { CardBtn, CardRow, Tone } from '../../../hub/src/web/item-acts.ts';
 import type { ConversationSummary } from '../../../hub/src/sprout/contract.ts';
 import type { StartPick } from '../../../hub/src/sprout/item-start.ts';
@@ -172,6 +173,8 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
   const [more, setMore] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const starts = useItemStart(m);
+  // An agent of the hub's works on it: its acts wait until that ends (item-lock.tsx).
+  const held = !!m.locked;
   const runs = m.agents?.runs;
   const moveTo = (to: string): MoveModel | undefined => m.state.moves.find((o) => o.to === to);
   const open = (p: Panel): void => setPanel((was) => (was && was.kind === p.kind && (was.kind !== 'note' || (p.kind === 'note' && was.to === p.to)) ? null : p));
@@ -189,13 +192,13 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
     switch (b.kind) {
       case 'move':
         return (
-          <button key={`m-${b.to}`} type="button" className={TONES[b.tone]} disabled={w.busy} title={moveTo(b.to)?.label} onClick={() => press(b.to)}>
+          <button key={`m-${b.to}`} type="button" className={TONES[b.tone]} disabled={w.busy || held} title={moveTo(b.to)?.label} onClick={() => press(b.to)}>
             {b.label}
           </button>
         );
       case 'start':
         return (
-          <button key="start" type="button" className={TONES[b.tone]} disabled={starts.busy} title={b.own ? 'Its conversation carries on from where it stopped' : b.waits ? 'Start it: it says what to know first, and you decide' : 'Start it now'} onClick={b.own ? starts.again : starts.press}>
+          <button key="start" type="button" className={TONES[b.tone]} disabled={starts.busy || held} title={b.own ? 'Its conversation carries on from where it stopped' : b.waits ? 'Start it: it says what to know first, and you decide' : 'Start it now'} onClick={b.own ? starts.again : starts.press}>
             <Icon name="play" size={14} />
             {b.label}
           </button>
@@ -206,7 +209,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
             <summary className="btn ghost sm">Start elsewhere</summary>
             <div className="menu" role="menu">
               {starts.others.map((x) => (
-                <button key={`${x.host}:${x.template ?? ''}`} role="menuitem" type="button" disabled={starts.busy} onClick={() => starts.on(x)}>
+                <button key={`${x.host}:${x.template ?? ''}`} role="menuitem" type="button" disabled={starts.busy || held} onClick={() => starts.on(x)}>
                   {`Start on ${x.title}`}
                 </button>
               ))}
@@ -337,7 +340,7 @@ export function ItemCard({ m, title }: { readonly m: ItemModel; readonly title: 
         {c.note ? <span className="nw-note">{c.note}</span> : null}
         <span className="nw-ends">
           {c.ends.map((e) => (
-            <button key={e.to} type="button" className="btn ghost sm" disabled={w.busy} title={moveTo(e.to)?.label} onClick={() => press(e.to)}>
+            <button key={e.to} type="button" className="btn ghost sm" disabled={w.busy || held} title={moveTo(e.to)?.label} onClick={() => press(e.to)}>
               {e.label}
             </button>
           ))}

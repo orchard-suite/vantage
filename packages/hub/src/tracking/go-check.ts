@@ -58,6 +58,7 @@ import { queuePlanLook, standstill } from '../jobs/plan-queue.ts';
 import { programAhead } from '../program/facts.ts';
 import { moveOrders } from './go-move.ts';
 import { moveHorizons } from './horizon-move.ts';
+import { locksOf } from './lock.ts';
 
 /** How many item events one pass reads. */
 const PASS_BATCH = 500;
@@ -256,12 +257,16 @@ async function endWalkIn(ctx: AppContext, orgId: string, goals: readonly Goal[])
 }
 
 /**
- * The items with what a fuse holds (VAN-3200): each item that could start,
- * in its program's lineup, takes the room left under the builder limit, or
- * the line that holds it. The fuses are read only when an item could start.
+ * The items with what holds each: first the lock of an agent of the hub's
+ * at work on it (lock.ts), which holds one that stopped as one that never
+ * began, then a fuse (VAN-3200): each item that could start, in its
+ * program's lineup, takes the room left under the builder limit, or the
+ * line that holds it. The fuses are read only when an item could start.
  */
-async function fused(ctx: AppContext, orgId: string, person: string, goals: readonly Goal[]): Promise<Goal[]> {
-  const could = inOneOrder(goals.filter((g) => !closed(g) && !g.paused && !started(g) && !g.asked && !g.broke && !g.waits && !onProof(g)), (g) => g.place);
+async function fused(ctx: AppContext, orgId: string, person: string, all: readonly Goal[]): Promise<Goal[]> {
+  const locks = await locksOf(ctx.db, orgId, all.filter((g) => !closed(g) && !g.busy).map((g) => g.id));
+  const goals = locks.size ? all.map((g) => (locks.has(g.id) ? { ...g, fused: 'It is locked while an agent of the hub works on it, and starts when that ends (VAN-3211)', limit: 'lock' as const } : g)) : all;
+  const could = inOneOrder(goals.filter((g) => !closed(g) && !g.paused && !g.fused && !started(g) && !g.asked && !g.broke && !g.waits && !onProof(g)), (g) => g.place);
   if (!could.length) return [...goals];
   const fuses = await fusesFor(ctx, orgId, person);
   const why = new Map(could.map((g) => [g.id, fuses.hold(g)] as const));

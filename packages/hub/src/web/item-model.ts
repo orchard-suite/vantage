@@ -50,6 +50,8 @@ import type { StartView } from './item-start.ts';
 import type { RunSheet } from './item-run.ts';
 import type { GoLead } from './item-go.ts';
 import { sideOf } from './item-side.ts';
+import { trackOf, type TrackStep } from './item-track.ts';
+import type { ItemLock } from './item-lock.ts';
 import { oneCard, type OneCard } from './item-acts.ts';
 import type { Sited } from '../catalog/features.ts';
 
@@ -84,12 +86,6 @@ export interface MoveModel {
   readonly byHand?: true;
   /** It ends the work: it takes it to a done state. */
   readonly done?: true;
-}
-
-/** One state of the track across the page's head: passed, the one it stands in, or still ahead. */
-export interface TrackStep {
-  readonly text: string;
-  readonly at: 'past' | 'now' | 'next';
 }
 
 /** What one property says. */
@@ -188,6 +184,8 @@ export interface ItemModel {
   readonly start?: StartOffer;
   /** A builder takes this work, and the reader may start one on it (VAN-3211). */
   readonly builds?: true;
+  /** An agent of the hub's works on it now, so the reader changes and starts nothing here until it ends (tracking/lock.ts). */
+  readonly locked?: ItemLock;
   /** Its one card: where it stands, what is in its way, and every act the reader has (item-acts.ts). The page draws this at its top and nothing else. */
   readonly card: OneCard;
   readonly author: boolean;
@@ -391,23 +389,6 @@ function shapeOf(m: ItemPageModel, all: readonly MoveModel[]): { readonly shape?
   return { shape: { ready: plan.ready, missing: listed(plan.missing), ...(plan.by ? { by: plan.by } : {}), to: plan.to }, ...(approves && plan.writer && plan.writer !== m.me ? { sendBack: plan.writer } : {}) };
 }
 
-/**
- * The road an item is on (VAN-5084): its work type's states that lead to
- * done. A state off the road (at rest, set aside) is left out, and an item
- * standing in one is marked at the state it left the road from. The inbox
- * is on the road only while the item stands in it. A parked item marks none.
- */
-function trackOf(l: ItemPageModel['lifecycle']): TrackStep[] | undefined {
-  const here = l.states.find((s) => s.id === l.at);
-  const path = l.states.filter((s) => s.class !== 'parked' && !s.side && (!s.inbox || s.id === l.at));
-  if (!here || path.length < 2) return undefined;
-  // Off the road, it stands where it left it: the last state of its class before the one it is in.
-  const before = l.states.slice(0, l.states.indexOf(here));
-  const at = here.class === 'parked' ? undefined : here.side ? [...before].reverse().find((s) => s.class === here.class && !s.side) ?? path[0] : here;
-  const now = at ? path.indexOf(at) : -1;
-  return path.map((s, i) => ({ text: s.inbox ? 'Incoming' : cap(s.text), at: now < 0 ? 'next' : i < now ? 'past' : i === now ? 'now' : 'next' }));
-}
-
 /** What a link group is called on the page: a person says an item is blocked by another (VAN-5084). */
 const GROUP_TEXT: Readonly<Record<string, string>> = { 'Waits on': 'Blocked by' };
 
@@ -442,6 +423,7 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
   const c = m.card;
   const api = `/api/v1/items/${encodeURIComponent(c.key)}`;
   const r = c.related;
+  const edits = m.author && !c.mirrored && !m.locked;
   const parent = r.chain[r.chain.length - 1];
   const home = (k: string): string => itemUrl(r.workspace, k);
   const flow = m.flowUrl ? { href: m.flowUrl, text: 'How it flows' } : m.lifecycleUrl ? { href: m.lifecycleUrl, text: 'How it moves' } : undefined;
@@ -505,17 +487,18 @@ export function itemModel(ws: AccessibleWorkspace | undefined, m: ItemPageModel)
     ...(horizon ? { horizon } : {}),
     ...(size ? { size } : {}),
     // A goal's confidence is its owner's word, said in its Goal section; a field cannot set it.
-    ...(m.placed ? { place: { ...(c.sited ? { sited: c.sited } : {}), edit: m.placed.edit } } : {}),
-    choices: (m.choices ?? []).filter((l) => !(c.goal && (CONFIDENCE_LABELS as readonly string[]).includes(l.name))).map((l) => ({ name: l.name, title: l.title, options: l.choices, ...(l.hints ? { hints: l.hints } : {}), ...(label(l.name) ? { value: label(l.name)! } : {}) })),
-    tags: { held: c.tags, options: m.tags ?? [], edit: !!m.choices },
-    days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: m.author && !c.mirrored },
-    assign: { owner: m.author && !c.mirrored, hold: m.author && !c.mirrored && c.class !== 'done' },
+    ...(m.placed ? { place: { ...(c.sited ? { sited: c.sited } : {}), edit: m.placed.edit && !m.locked } } : {}),
+    choices: (m.locked ? [] : m.choices ?? []).filter((l) => !(c.goal && (CONFIDENCE_LABELS as readonly string[]).includes(l.name))).map((l) => ({ name: l.name, title: l.title, options: l.choices, ...(l.hints ? { hints: l.hints } : {}), ...(label(l.name) ? { value: label(l.name)! } : {}) })),
+    tags: { held: c.tags, options: m.tags ?? [], edit: !!m.choices && !m.locked },
+    days: { ...(label('start') ? { start: label('start')! } : {}), ...(label('due') ? { due: label('due')! } : {}), edit: edits },
+    assign: { owner: edits, hold: edits && c.class !== 'done' },
     ...(m.stops ? { stops: m.stops } : {}),
     ...(m.noteReach ? { noteReach: m.noteReach } : {}),
     ...(m.blockers ? { blockers: m.blockers } : {}),
     // Nobody works a proposal: its owner answers it, so no run starts from it.
     ...(m.start && !c.proposal ? { start: m.start } : {}),
     ...(m.builds && !c.proposal ? { builds: true as const } : {}),
+    ...(m.locked ? { locked: m.locked } : {}),
     author: m.author,
     ...(m.notes ? { notes: true as const } : {}),
     held: m.held,

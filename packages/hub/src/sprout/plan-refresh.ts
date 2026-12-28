@@ -25,7 +25,7 @@ import type { ConversationState } from './contract.ts';
 import { changePlace } from './list.ts';
 import { mostNamed, repositoriesOf } from './run-repository.ts';
 import { startConversation } from './start.ts';
-import { enqueue, ownConversation, type Owner } from './store.ts';
+import { enqueue, type Owner } from './store.ts';
 
 /** The hub's own message that starts the read: the person pressed Refresh. */
 export const PLAN_REFRESHED = 'Read this plan again.';
@@ -110,25 +110,6 @@ export async function readingsOf(db: Db, orgId: string, planIds: readonly string
   return new Map(rows.map((r) => [r.item_id, { id: r.id, planId: r.item_id, userId: r.user_id, state: r.state, since: r.since }]));
 }
 
-/**
- * How many of these items a reading has opened since it was last spoken in:
- * by the keys its tools were given, and by the items its tools answered, as
- * a read heads each one (`=== SHOP-12  version`). A machine may tell of a
- * call before it knows what the call was given, so the answer counts too.
- */
-export async function readSoFar(db: Db, r: Pick<Reading, 'id'>, keys: readonly string[]): Promise<number> {
-  const rows = await db.query<{ named: string | null }>(
-    `select case e.body ->> 'kind' when 'tool.started' then e.body ->> 'input'
-              else (select string_agg(m[1], ' ') from regexp_matches(e.body ->> 'output', '=== ([A-Z][A-Z0-9]*-[0-9]+)', 'g') m) end as named
-       from sprout_events e
-      where e.conversation_id = $1 and e.body ->> 'kind' in ('tool.started', 'tool.ended')
-        and e.seq > coalesce((select max(s.seq) from sprout_events s where s.conversation_id = $1 and s.body ->> 'kind' = 'sent'), 0)`,
-    [r.id],
-  );
-  const named = new Set(rows.flatMap((x) => (x.named ?? '').toUpperCase().match(/[A-Z][A-Z0-9]*-\d+/g) ?? []));
-  return keys.filter((k) => named.has(k)).length;
-}
-
 /** The caller's own reading of the plan, if one stands. */
 const mine = (db: Db, o: Owner, planId: string): Promise<{ id: string; state: ConversationState } | undefined> =>
   maybe<{ id: string; state: ConversationState }>(
@@ -181,12 +162,4 @@ export async function refreshPlan(ctx: AppContext, chats: SproutChats, p: Princi
   }
   const { row } = await startConversation(ctx, p, o, { about: { item: f.item.key, refresh: true }, ...(says ? { says } : {}) });
   return { conversation: row.id };
-}
-
-/** Stops the caller's reading of a plan and puts it away; what it proposed before stands. */
-export async function stopRefresh(ctx: AppContext, chats: SproutChats, p: Principal, key: string): Promise<void> {
-  const f = await findItem(ctx, p, key);
-  const o: Owner = { orgId: p.orgId, userId: p.userId };
-  const held = await mine(ctx.db, o, f.item.id);
-  if (held) await putAway(ctx, chats, o, (await ownConversation(ctx.db, o, held.id)).id);
 }

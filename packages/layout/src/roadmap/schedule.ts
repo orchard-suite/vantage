@@ -50,6 +50,7 @@ export interface ScheduleLive {
 export type Starting =
   | { readonly step: 'opening'; /** The machine it opens on, once one is known. */ readonly on?: string; /** Why its builder's last turn stopped, in a sentence, when it starts again. */ readonly again?: string }
   | { readonly step: 'line'; /** The limit that is full: builders at once, or spend. */ readonly why: 'builders' | 'spend'; /** Its place in that line, from 1. */ readonly place: number }
+  | { readonly step: 'locked' }
   | { readonly step: 'asleep'; readonly on: string }
   | { readonly step: 'failed'; readonly why: string };
 
@@ -59,6 +60,7 @@ const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh
 export function startingWords(s: Starting): string {
   if (s.step === 'opening') return `${s.again ? 'Restarting' : 'Starting'}${s.on ? ` on ${s.on}` : ''}${s.again ? `. ${s.again.replace(/[.\s]+$/, '')}` : ''}`;
   if (s.step === 'asleep') return `Starts when ${s.on} is awake`;
+  if (s.step === 'locked') return 'Starts when its check ends';
   if (s.step === 'failed') return `Could not start: ${s.why}`;
   return `Starts when ${s.why === 'spend' ? 'spend allows' : 'a builder is free'}, ${PLACES[s.place - 1] ?? `number ${s.place}`} in line`;
 }
