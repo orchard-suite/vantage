@@ -16,12 +16,12 @@ describe("createMarkdownRenderer", () => {
   const render = (text: string) => renderer.element(renderer.parse(text));
 
   it("passes every URL attribute through the transform", () => {
-    // HTML written in an answer is text here, so it has no URL attribute to pass.
     const html = renderToStaticMarkup(
-      render('![shot](./shot.png) and [a link](https://example.com "t")'),
+      render('![shot](./shot.png) and [a link](https://example.com "t") and <a href="/raw">raw</a>'),
     );
     expect(html).toContain('src="./shot.png#seen"');
     expect(html).toContain('href="https://example.com#seen"');
+    expect(html).toContain('href="/raw#seen"');
   });
 
 });

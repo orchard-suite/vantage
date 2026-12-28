@@ -16,14 +16,13 @@ export interface CaseSkip {
   readonly why: string;
 }
 
-const HTML_AS_TEXT = "Sprout's engine shows HTML written in an answer as its text and never runs it";
+const HTML_LIST = "Sprout draws the tags on T3's sanitizer list through an HTML parser, and a tag off that list, such as an SVG or a directive, shows as its text";
 const NO_BROWSER = "The case reads a real browser's canvas pixels; Sprout's tests run in a test DOM with no layout or canvas";
 const NOT_SENT = "The hub never sends this: Sprout's events (packages/hub/src/sprout/contract.ts) have no such field or kind";
 
 export const CASE_SKIPS: readonly CaseSkip[] = [
-  { feature: 'timeline.messages', file: 'MessagesTimeline.browser.test.tsx', cases: 'renders sanitized raw HTML in assistant messages (the <details> disclosure)', why: HTML_AS_TEXT },
   { feature: 'markdown.render', file: 'wordsHast.test.ts', cases: 'the footnote case in CASES', why: 'Sprout builds no footnotes: one dialect with the hub pages, which have none' },
-  { feature: 'markdown.render', file: 'wordsHast.test.ts', cases: 'the raw HTML <pre>, directives, and math-SVG element cases', why: HTML_AS_TEXT },
+  { feature: 'markdown.render', file: 'wordsHast.test.ts', cases: 'the directives and math-SVG element cases', why: HTML_LIST },
   { feature: 'markdown.render', file: 'wordsHast.test.ts', cases: 'saved files, change requests, and user-message Markdown', why: 'Sprout has no saved files, forge change requests, or Markdown in what a person sends' },
   { feature: 'markdown.tables', file: 'tablePng.browser.test.ts', cases: 'both cases', why: NO_BROWSER },
   { feature: 'timeline.messages', file: 'MessagesTimeline.logic.test.ts', cases: 'keeps historical failures visible', why: 'A newer turn clears an older failure on purpose: Sprout shows only the failure of the turn that last ran' },
