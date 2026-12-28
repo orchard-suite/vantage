@@ -76,6 +76,13 @@ describe('what the hub woke the conversation with', () => {
     expect([lines(done), deriveTimelineMinimapItems(done).some((i) => i.waits)]).toEqual([['You answered Cents'], false]);
   });
 
+  test("a move that is no longer the person's stops asking for them", () => {
+    const needs: NewsLine = { what: 'needs', key: 'BCN-3', title: 'Read the plan', says: 'The next move is yours.' };
+    const move: AskedQuestion = { id: 'move:m2:BCN-3', key: 'BCN-3', title: 'Read the plan', text: 'The next move is yours.', step: true, places: ['m2'], state: 'open' };
+    const bodies = [...talk(1), ...wake(2, [needs]), ...talk(3)];
+    expect([lines(rowsOf(bodies, { questions: [move] })), lines(rowsOf(bodies, { questions: [{ ...move, state: 'gone' }] }))]).toEqual([['Needs you Read the plan'], ['Needed you Read the plan']]);
+  });
+
   test('a question told of twice is drawn once, where it was first asked', () => {
     const twice = [...talk(1), ...wake(2, [ASKS]), ...wake(3, [ASKS, SHIPPED])];
     expect(lines(rowsOf(twice, { questions: [{ ...open, places: ['m2', 'm3'] }] }))).toEqual(['Asks you Pick the units', 'Shipped Show the prices']);

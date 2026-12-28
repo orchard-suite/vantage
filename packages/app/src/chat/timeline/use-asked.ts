@@ -17,7 +17,7 @@ const KEY = 'sprout-questions';
 /** Every place the conversation asked something, as one word that changes when it asks again. */
 export function askedPlaces(conversation: Conversation | undefined): string {
   if (!conversation) return '';
-  const wakes = conversation.entries.flatMap((e) => (e.kind === 'message' && e.news?.some((n) => n.question || n.what === 'asks') ? [e.id] : []));
+  const wakes = conversation.entries.flatMap((e) => (e.kind === 'message' && e.news?.some((n) => n.question || n.what === 'asks' || n.what === 'needs') ? [e.id] : []));
   const answers = conversation.turns.flatMap((t) => (t.things?.asks.length ? [`${t.id}:${t.things.asks.join(',')}`] : []));
   return [...wakes, ...answers].join(' ');
 }

@@ -2,7 +2,7 @@
 import type { AskCard } from '../tracking/questions.ts';
 
 export interface AskedQuestion {
-  /** The question's own id, or `record:<key>` for a record's. */
+  /** The question's own id, `record:<key>` for a record's, or `moveId` for a move of the person's that a wake named with no question. */
   readonly id: string;
   /** The item or record it is on, and its title. */
   readonly key: string;
@@ -13,7 +13,7 @@ export interface AskedQuestion {
   readonly step?: true;
   /** Each place the conversation asked it, first to last: a wake's message, or an answer's turn. The chat draws it at the first alone. */
   readonly places: readonly string[];
-  /** Still open, answered, or gone: taken back, or dropped with its item. */
+  /** Still open, answered, or gone: taken back, dropped with its item, or a move that is no longer the person's. */
   readonly state: 'open' | 'answered' | 'gone';
   /** Its card, while it is open and the reader may answer it. */
   readonly card?: AskCard;
@@ -23,3 +23,6 @@ export interface AskedQuestion {
   /** The reader answered it. */
   readonly mine?: true;
 }
+
+/** What a move of the person's is known by: the wake that named it, and its item. */
+export const moveId = (place: string, key: string): string => `move:${place}:${key}`;

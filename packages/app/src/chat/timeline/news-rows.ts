@@ -10,6 +10,7 @@
  * In any other conversation an answer keeps the cards of what it names
  * that waits on the person, under the newest answer that names it.
  */
+import { moveId } from '../../../../hub/src/sprout/asked-shape.ts';
 import type { AskedQuestion } from '../../../../hub/src/sprout/contract.ts';
 import type { NewsLine } from '../../../../hub/src/tracking/wake-words.ts';
 import type { Conversation, Turn } from '../state/conversation.ts';
@@ -90,6 +91,9 @@ const took = (ms: number): string => formatDuration(ms).replace(/^([\d.]+)(m?s)$
 /** What the agent answers when its line and its card already say it all. */
 const NOTHING = /^nothing to add\.?$/i;
 
+/** Whether it is a move of the person's with no question on it: it has no card, so nothing of it waits over the box. */
+const isMove = (q: AskedQuestion): boolean => q.id.startsWith('move:');
+
 /** Where each question stands in the talk. */
 export interface Standing {
   /** The rows of the questions first asked at an answer: a line for each the person talked past or answered, and the cards of the rest. */
@@ -120,7 +124,8 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
 
   const lineOf = (id: string, at: string, q: AskedQuestion): UpdateRow => {
     if (q.state === 'answered') return { kind: 'update', id, at: q.at ?? at, tone: 'was', word: q.mine ? 'You answered' : 'Answered', title: q.answer ?? '', says: q.text };
-    if (q.state === 'gone') return { kind: 'update', id, at, tone: 'was', word: 'Asked you', title: q.title, says: q.text };
+    if (q.state === 'gone') return { kind: 'update', id, at, tone: 'was', word: q.step ? 'Needed you' : 'Asked you', title: q.title, ...(isMove(q) ? {} : { says: q.text }) };
+    if (isMove(q)) return { kind: 'update', id, at, tone: 'ask', word: 'Needs you', title: q.title, says: q.text };
     if (isPast(q)) return { kind: 'update', id, at, tone: 'ask', word: q.step ? 'Needs you' : 'Asked you', title: q.title, says: q.text, waits: q.text };
     return { kind: 'update', id, at, tone: 'ask', word: q.step ? 'Needs you' : 'Asks you', title: q.title, waits: q.text };
   };
@@ -146,12 +151,13 @@ export function standingOf(conversation: Conversation, asked: Asked | undefined,
       const shown = new Set<string>();
       for (const n of mark.news ?? []) {
         const id = `update:${mark.id}:${n.what}:${n.key}${n.question ? `:${n.question}` : ''}`;
-        const q = n.question || n.what === 'asks' ? (list.find((x) => x.id === n.question) ?? list.find((x) => x.key === n.key && x.places.includes(mark.id))) : undefined;
+        const q = n.question || n.what === 'asks' || n.what === 'needs' ? (list.find((x) => x.id === (n.question ?? moveId(mark.id, n.key))) ?? list.find((x) => x.key === n.key && x.places.includes(mark.id))) : undefined;
         if (n.what === 'shipped' || n.what === 'stopped') out.push({ row: { kind: 'update', id, at: mark.at, tone: n.what === 'shipped' ? 'ok' : 'bad', word: n.what === 'shipped' ? 'Shipped' : 'Stopped', title: n.title, ...(n.says ? { says: n.says } : {}) } });
         else if (!q) {
           // Until the questions are read the line stands without its card. One the person talked past, or one nowhere to be found, was asked, and that is all that is known.
-          const lost = n.what === 'asks' && (current || isBehind(mark.id));
-          out.push({ row: { kind: 'update', id, at: mark.at, tone: lost ? 'was' : 'ask', word: lost ? 'Asked you' : n.what === 'asks' ? 'Asks you' : 'Needs you', title: n.title, ...(n.says ? { says: n.says } : {}) } });
+          const lost = current || isBehind(mark.id);
+          const asks = n.what === 'asks';
+          out.push({ row: { kind: 'update', id, at: mark.at, tone: lost ? 'was' : 'ask', word: lost ? (asks ? 'Asked you' : 'Needed you') : asks ? 'Asks you' : 'Needs you', title: n.title, ...(n.says && !(lost && !n.question) ? { says: n.says } : {}) } });
         }
         // An older place asked it first, and holds it.
         if (!q || q.places[0] !== mark.id || shown.has(q.id)) continue;
