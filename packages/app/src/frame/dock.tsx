@@ -12,7 +12,7 @@
  * dock waits for a person to open it. On a phone the dock is
  * a sheet over the page, above the tab bar (look-dock.ts).
  */
-import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ConversationSummary, PageRef } from '../../../hub/src/sprout/contract.ts';
 import { SHOW_TOOLS, SPROUT_API, SPROUT_PAGE } from '../../../hub/src/sprout/contract.ts';
@@ -28,13 +28,14 @@ import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator, Me
 import { ToastProvider } from '../chat/ui/toast.tsx';
 import { Icon } from '../kit/icon.tsx';
 import { get } from '../lib/api.ts';
-import { navigate } from '../lib/router.ts';
+import { here, navigate, useHere } from '../lib/router.ts';
 import { dayOf } from '../../../hub/src/day.ts';
 import { todayOf } from '../chat/list/sections.ts';
 import { dock, NEW_CHAT, useDock, useHandIn, type DockStore } from './dock-store.ts';
 import { leavePage, pageRefOf, runAct, takeSelection, watchSelection } from './page-acts.ts';
 import type { GoPoints } from '../../../hub/src/go/acts.ts';
 import type { PageDecl } from './page-sprout.ts';
+import { dockedAs, TODAY_PAGE } from './sprout-address.ts';
 import { FACE_SAYS, faceOf, SproutFace } from './sprout-face.tsx';
 import { NotSent } from './comments/not-sent.tsx';
 
@@ -88,9 +89,10 @@ const NEW_TITLE = 'New conversation';
 const TODAY_TITLE = 'Today: chief of staff';
 
 /** Goes full screen: Sprout's page, on the conversation the dock shows. The dock steps aside so one chat holds it. */
-export function goFull(conversation: string | null, from: DockStore = dock): void {
-  from.full(conversation, `${location.pathname}${location.search}`);
-  navigate(conversation && conversation !== NEW_CHAT ? addressOf(conversation) : SPROUT_PAGE);
+export function goFull(conversation: string | null, today: string | undefined, from: DockStore = dock): void {
+  from.full(conversation, here());
+  const id = conversation ?? today;
+  navigate(id === undefined ? TODAY_PAGE : id === NEW_CHAT ? SPROUT_PAGE : addressOf(id));
 }
 
 /** Back from full screen: the dock opens on the conversation shown, over the page it left, or Today. */
@@ -106,8 +108,16 @@ export function openDocked(conversation: string | null, href: string, from: Dock
   navigate(href);
 }
 
+/** The conversation the full-screen view shows, as the dock names it. */
+export function useFullConversation(): string | null {
+  const at = useHere();
+  const { conversations } = useConversationList();
+  return useMemo(() => dockedAs(at, todayOf(conversations, dayOf())?.id), [at, conversations]);
+}
+
 /** The full-screen view's way back to the dock. */
-export function DockButton({ conversation }: { readonly conversation: string | null }) {
+export function DockButton() {
+  const conversation = useFullConversation();
   return (
     <button type="button" className="ib" aria-label="Back to the dock" title="Back to the dock" onClick={() => goDocked(conversation)}>
       <Icon name="shrink" size={15} />
@@ -158,7 +168,7 @@ function DockHeader({ conversation, today, title, face, onClose, from, inPane }:
           {inPane ? null : (
             <>
               <MenuSeparator />
-              <MenuItem onClick={() => goFull(null, from)}>All conversations</MenuItem>
+              <MenuItem onClick={() => goFull(null, today, from)}>All conversations</MenuItem>
             </>
           )}
         </MenuPopup>
@@ -166,7 +176,7 @@ function DockHeader({ conversation, today, title, face, onClose, from, inPane }:
       {/* A pane is the app's own panel: the app opens and closes it, and it has no page to fill. */}
       {inPane ? null : (
       <span className="sdock-acts">
-        <button type="button" className="ib" aria-label="Full screen" title="Full screen" onClick={() => goFull(conversation ?? today ?? null, from)}>
+        <button type="button" className="ib" aria-label="Full screen" title="Full screen" onClick={() => goFull(conversation, today, from)}>
           <Icon name="expand" size={15} />
         </button>
         <button type="button" className="ib" aria-label="Close Sprout" title="Close  Esc" onClick={onClose}>
@@ -281,16 +291,42 @@ export function SproutDock({ configured, page, from = dock, inPane = false, poin
   );
 }
 
+/** Two taps of a finger closer than this are one double tap: a touch browser may report each as a first click. */
+const DOUBLE_TAP_MS = 400;
+
 /**
- * Sprout's place in the rail (`rail`) and on the phone's bar (`tab`). It
- * opens and shuts the dock; while the dock is shut and Sprout works, its
- * face says so. On Sprout's own page it is that page, lit.
+ * Sprout's place in the rail (`rail`) and on the phone's bar (`tab`). A
+ * click opens and shuts the dock, and from full screen comes back to it. A
+ * double-click goes full screen, and from full screen hides Sprout. The
+ * first click of a double acts at once, so no single click ever waits; the
+ * second finishes from where Sprout was before the first. It is one button
+ * in every state, so the browser counts both clicks on the same thing.
+ * While the dock is shut and Sprout works, its face says so.
  */
 export function SproutButton({ form, at, from = dock }: { readonly form: 'rail' | 'tab'; readonly at: boolean; readonly from?: DockStore }) {
   const state = useDock(from);
   const { conversations } = useConversationList();
   const today = useMemo(() => todayOf(conversations, dayOf())?.id, [conversations]);
   const held = useConversation(state.open || at ? null : state.conversation === null ? (today ?? null) : state.conversation === NEW_CHAT ? null : state.conversation);
+  const full = useFullConversation();
+  /** Whether Sprout was full screen when the first click landed. */
+  const wasFull = useRef(at);
+  /** The last single tap of a finger, on the page's clock; none for a mouse, whose clicks the browser counts. */
+  const tapped = useRef<number | null>(null);
+  const touch = useRef(false);
+  const press = (e: MouseEvent): void => {
+    if (e.detail > 2) return;
+    const second = e.detail === 2 || (touch.current && tapped.current !== null && e.timeStamp - tapped.current < DOUBLE_TAP_MS);
+    tapped.current = touch.current && !second ? e.timeStamp : null;
+    if (second) {
+      if (wasFull.current) from.close();
+      else goFull(from.get().conversation, today, from);
+      return;
+    }
+    wasFull.current = at;
+    if (at) goDocked(full, from);
+    else from.toggle();
+  };
   const face = state.open || at ? 'resting' : faceOf(held?.conversation.state, false, false);
   const inner =
     form === 'rail' ? (
@@ -307,14 +343,9 @@ export function SproutButton({ form, at, from = dock }: { readonly form: 'rail' 
       </>
     );
   const cls = form === 'rail' ? 'rb' : undefined;
-  if (at)
-    return (
-      <a className={cls} href={SPROUT_PAGE} data-rail="sprout" aria-current="page" title="Sprout: today's conversation and your others">
-        {inner}
-      </a>
-    );
+  const title = at ? 'Back to the side panel. Double-click to hide Sprout' : `${state.open ? 'Close Sprout' : 'Open Sprout beside this page'}. Double-click for full screen`;
   return (
-    <button type="button" className={cls} data-rail="sprout" aria-pressed={state.open} aria-label={face === 'resting' ? 'Sprout' : `Sprout. ${FACE_SAYS[face]}`} title={state.open ? 'Close Sprout' : 'Open Sprout beside this page'} onClick={() => from.toggle()}>
+    <button type="button" className={cls} data-rail="sprout" {...(at ? { 'aria-current': 'page' as const } : { 'aria-pressed': state.open })} aria-label={face === 'resting' ? 'Sprout' : `Sprout. ${FACE_SAYS[face]}`} title={title} onPointerDown={(e) => { touch.current = e.pointerType === 'touch'; }} onKeyDown={() => { touch.current = false; }} onClick={press}>
       {inner}
     </button>
   );

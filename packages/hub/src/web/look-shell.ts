@@ -14,7 +14,7 @@ export const FRAME_CSS = `
 .rail{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 0 12px;border-right:1px solid var(--line);background:var(--bg);z-index:35}
 .rail>*{flex:none}
 .rail .logo{width:32px;height:32px;border-radius:var(--r-m);display:grid;place-items:center;margin-bottom:10px}
-.rb{display:flex;flex-direction:column;align-items:center;gap:1px;padding:0;border:0;background:none;color:var(--muted);text-decoration:none;cursor:pointer;font:inherit;list-style:none}
+.rb{display:flex;flex-direction:column;align-items:center;gap:1px;padding:0;border:0;background:none;color:var(--muted);text-decoration:none;cursor:pointer;font:inherit;list-style:none;user-select:none;touch-action:manipulation}
 .rb::-webkit-details-marker{display:none}
 .rb .ri{width:40px;height:36px;border-radius:var(--r-m);display:grid;place-items:center;transition:background-color var(--d-1) var(--ease)}
 .rb:hover{color:var(--ink)}.rb:hover .ri{background:var(--hover)}
@@ -210,7 +210,7 @@ export const FRAME_CSS = `
 .ib{width:44px;height:44px}
 kbd{display:none!important}
 .tabbar{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(44px,1fr);align-items:center;position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
-.tabbar>a,.tabbar>button,.tb-more>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;padding:4px 0;border:0;background:none;color:var(--muted);font:var(--w-medium) var(--fs-s)/1 var(--font);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tabbar>a,.tabbar>button,.tb-more>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;padding:4px 0;border:0;background:none;color:var(--muted);font:var(--w-medium) var(--fs-s)/1 var(--font);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;touch-action:manipulation}
 .tabbar>[aria-current=page],.tb-more>button[aria-current=page],.tabbar>[aria-pressed=true]{color:var(--ink)}
 .tb-more{position:relative;display:flex}
 .tb-more>button{position:relative;width:100%}
