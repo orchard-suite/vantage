@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.26.0](https://github.com/orchard-suite/vantage/compare/v11.25.0...v11.26.0) (2026-12-28)
+
+### Features
+
+* **vantage:** give a long sprout turn more room ([28dc906](https://github.com/orchard-suite/vantage/commit/28dc9064d1d7dc685d4a61734e61f972bf67d482))
+
+### Bug Fixes
+
+* **vantage:** number the big job migration after main ([d0de665](https://github.com/orchard-suite/vantage/commit/d0de665284d612bf6fea13237a1105d764762399))
+* **vantage:** start a chat once as its host connects ([826f94c](https://github.com/orchard-suite/vantage/commit/826f94c864c58daf665c5e3292bc106e3c5b15ec))
+* **vantage:** number the big job migration last ([648c2c5](https://github.com/orchard-suite/vantage/commit/648c2c571b55914c7f28c7ec5efbcbba30376607))
+
 ## [11.25.0](https://github.com/orchard-suite/vantage/compare/v11.24.1...v11.25.0) (2026-12-28)
 
 ### Features
