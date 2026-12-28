@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.18.0](https://github.com/orchard-suite/vantage/compare/v11.17.0...v11.18.0) (2026-12-28)
+
+### Features
+
+* **vantage:** measure room at 500 and 1,000 people ([372c76d](https://github.com/orchard-suite/vantage/commit/372c76d10340b5a5c50376a3af1f3771cb463dea))
+* **vantage:** run the speed bench in two minutes ([3cfae11](https://github.com/orchard-suite/vantage/commit/3cfae11bb2297b2e1ecf363d7961d7239769bedb))
+
+### Bug Fixes
+
+* **vantage:** keep a busy database from ending the hub ([5f6bf41](https://github.com/orchard-suite/vantage/commit/5f6bf41598d8b9d9237ae046c04e3c30b1a737e1))
+
 ## [11.17.0](https://github.com/orchard-suite/vantage/compare/v11.16.0...v11.17.0) (2026-12-28)
 
 ### Features
