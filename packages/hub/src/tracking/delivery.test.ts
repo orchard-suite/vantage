@@ -5,7 +5,7 @@ import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
 import { hold, move, put } from './write.ts';
 import { runAction } from '../mcp/item-tools.ts';
-import { reworkWorkspace } from './worked.ts';
+import { reworkWorkspace } from './rework-passes.ts';
 
 const EXPEDITED = `title: Shop roadmap
 kind: { prefix: SHOP, name: Shop roadmap, base: delivery-expedited }

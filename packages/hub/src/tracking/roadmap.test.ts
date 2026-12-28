@@ -4,7 +4,7 @@ import { HttpError } from '../http.ts';
 import { findItem } from './access.ts';
 import { get } from './read.ts';
 import { hold, link, move, put } from './write.ts';
-import { reworkDocument, reworkSource } from './worked.ts';
+import { reworkDocument, reworkSource } from './rework-passes.ts';
 import { importRoadmap, parseRoadmap } from './import.ts';
 import { kindOutline } from '../text/items.ts';
 import { roadmapOf } from './roadmap-view.ts';

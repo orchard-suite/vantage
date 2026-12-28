@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { bare, headVersionOf } from '../testing.ts';
 import { findItem } from './access.ts';
-import { reworkKind } from './worked.ts';
+import { reworkKind } from './rework-passes.ts';
 import { move, put } from './write.ts';
 
 /** A team's work, drawn in its own lifecycle, with no move back when nobody is on it. */

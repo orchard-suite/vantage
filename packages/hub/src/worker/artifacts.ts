@@ -14,7 +14,8 @@
  */
 import { narrowFiles, narrowYaml } from '../access/narrow.ts';
 import { NO_ONE, readerNarrowing } from '../access/narrowing.ts';
-import { boxDependents, rework, reworkDocument, tellReworked } from '../tracking/worked.ts';
+import { boxDependents, rework, tellReworked } from '../tracking/worked.ts';
+import { reworkDocument } from '../tracking/rework-passes.ts';
 import type { Appended } from '../tracking/notify-items.ts';
 import { bindsOf, freshness, itemsNeeded, observedNeeded, type Drift, type ObservedItem, type ObservedModel } from '@vantage/connectors';
 import { documentsOf, loadStored, searchText } from '../documents/model.ts';

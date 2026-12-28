@@ -71,7 +71,7 @@ import { backfillLists, listsFor } from '../tracking/projects.ts';
 import { rekeySpace } from '../tracking/rekey.ts';
 import { relayShipped } from '../tracking/register.ts';
 import { judgeChecks } from '../tracking/check-judge.ts';
-import { reworkKind, reworkUnheld } from '../tracking/worked.ts';
+import { reworkKind, reworkUnheld } from '../tracking/rework-passes.ts';
 import { settleInFlight } from '../tracking/in-flight.ts';
 import { stepPass } from '../tracking/step-wake.ts';
 import { keepRelease } from '../friction/releases.ts';

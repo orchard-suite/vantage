@@ -79,7 +79,7 @@ describe('a release ships what was reported done', () => {
     expect(events.at(-1)!.at).toBe('2026-11-03T09:00:00.000Z');
 
     // A shipped item stays shipped when it is worked out again, as the nightly review and any write do.
-    const { reworkWorkspace } = await import('./worked.ts');
+    const { reworkWorkspace } = await import('./rework-passes.ts');
     await reworkWorkspace(t.ctx, p.orgId, (await findItem(t.ctx, p, 'AUTH-1')).item.workspaceId);
     expect((await findItem(t.ctx, p, 'AUTH-1')).item.state).toBe('shipped');
     // A follow-up commit no release carries yet is linked as proof, and never reopens it (VAN-3130); its release is linked too.

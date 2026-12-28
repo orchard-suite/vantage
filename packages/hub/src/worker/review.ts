@@ -14,7 +14,7 @@
  * whose bound boxes turned fresh or stale since its head was drawn gets an
  * overlay, which draws it dimmed as it is now.
  */
-import { reworkWorkspace } from '../tracking/worked.ts';
+import { reworkWorkspace } from '../tracking/rework-passes.ts';
 import type { AppContext } from '../context.ts';
 import { audit } from '../audit.ts';
 import { randomId } from '../crypto.ts';

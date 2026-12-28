@@ -33,7 +33,7 @@ import { queueConnectorRun, runRefusal } from '../sources/runs.ts';
 import type { Found } from './access.ts';
 import { proveItems, type HubNote } from './commits.ts';
 import { parseVerifiedTarget, type CommitProof } from './commit-target.ts';
-import { reworkCommits } from './worked.ts';
+import { reworkCommits } from './rework-passes.ts';
 
 /** A commit as a person names it: the repository as host/owner/name and a hash, with no time; `pipeline` when it is named as a pipeline (VAN-3070). */
 export interface NamedCommit {
