@@ -1,6 +1,6 @@
 /**
- * The one database interface the hub codes against. Postgres at runtime
- * and PGlite in tests both implement it; nothing else touches a driver.
+ * The one database interface the hub codes against. Postgres, at
+ * runtime and in tests, and PGlite, in the evals, both implement it; nothing else touches a driver.
  */
 export type Row = Record<string, unknown>;
 

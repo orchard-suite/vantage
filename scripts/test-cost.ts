@@ -12,6 +12,9 @@
  * around it against what the yardstick costs on the machine the limit was set
  * on, and a file's cost is its tests' costs added up.
  *
+ * Postgres is a process of its own, so what it does for a test counts
+ * toward no file: the limit holds the test's own work.
+ *
  * `bunfig.toml` loads this file before every test file. With
  * VANTAGE_TEST_COST naming a path it adds up the processor time from a
  * file's first test to its last, and writes the costs there when the

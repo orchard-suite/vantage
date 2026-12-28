@@ -6,7 +6,6 @@
  *
  * - it is the changed file;
  * - it imports the changed file itself;
- * - it sits in the changed file's folder;
  * - it names the changed file in its text, as a test that reads a pin or a
  *   doc from disk does;
  * - `READ_BY` lists its folder as a reader of the changed file.
@@ -14,6 +13,9 @@
  * Only a test's own imports count, never what those import in turn. The
  * hub's files import each other in a ring, so through the ring every hub
  * test imports every hub file, and a one-line change would reach them all.
+ * Nor does a shared folder count: a folder of a hundred tests would run
+ * whole for any change in it. A break no test's own imports reach shows in
+ * GitHub's run, before a hub people work from takes the release (VAN-5065).
  * The harness is the one place the walk goes further: a change to a file
  * the harness is built on reaches every test that imports the harness.
  *
@@ -85,7 +87,6 @@ export function reach(changed: readonly string[], tree: Tree): Reach {
     }
     const direct = importers.get(file) ?? [];
     for (const t of users(file, importers)) if (TEST.test(t)) pick(t, `imports ${file}`, direct.includes(t) && !HARNESS.test(file));
-    for (const t of tests) if (dirname(t) === dirname(file)) pick(t, `beside ${file}`);
     const [, readers = [], runs] = READ_BY.find(([files]) => files.test(file)) ?? [];
     if (runs || !CODE.test(file)) for (const folder of readers) for (const t of tests) if (t.startsWith(folder)) pick(t, `${folder} reads ${file}`);
     if (CODE.test(file)) continue;

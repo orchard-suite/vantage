@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { connectPglite } from './pglite.ts';
+import { blankDatabase } from './test-server.ts';
 import { cpSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ import { QUEUES_JOBS } from './tell.ts';
 
 describe('db', () => {
   test('migrations apply once and the seed org exists', async () => {
-    const db = connectPglite();
+    const db = await blankDatabase();
     const first = await migrate(db, silentLogger);
     expect(first.applied.length).toBeGreaterThan(0);
     const second = await migrate(db, silentLogger);
@@ -34,7 +34,7 @@ describe('db', () => {
   });
 
   test('listen receives notify and transactions roll back on error', async () => {
-    const db = connectPglite();
+    const db = await blankDatabase();
     await migrate(db, silentLogger);
     const got: string[] = [];
     const un = await db.listen('t_chan', (p) => got.push(p));
@@ -52,7 +52,7 @@ describe('db', () => {
     await db.close();
   });
   test('the viewer layout migration drops drawn-ahead pictures, queues their files, and redraws every document', async () => {
-    const db = connectPglite();
+    const db = await blankDatabase();
     const before = mkdtempSync(join(tmpdir(), 'vantage-migrations-'));
     for (const f of readdirSync(MIGRATIONS_DIR).filter((f) => f < '0011')) cpSync(join(MIGRATIONS_DIR, f), join(before, f));
     await migrate(db, silentLogger, before);
@@ -72,7 +72,7 @@ describe('db', () => {
   });
 
   test('the document creator migration names the author of the oldest kept version, or no one', async () => {
-    const db = connectPglite();
+    const db = await blankDatabase();
     const before = mkdtempSync(join(tmpdir(), 'vantage-migrations-'));
     for (const f of readdirSync(MIGRATIONS_DIR).filter((f) => f < '0017')) cpSync(join(MIGRATIONS_DIR, f), join(before, f));
     await migrate(db, silentLogger, before);
@@ -93,7 +93,7 @@ describe('db', () => {
   });
 
   test('the Dispatch migration drops the old Teams and email notification settings and keeps the rest', async () => {
-    const db = connectPglite();
+    const db = await blankDatabase();
     const before = mkdtempSync(join(tmpdir(), 'vantage-migrations-'));
     for (const f of readdirSync(MIGRATIONS_DIR).filter((f) => f < '0022')) cpSync(join(MIGRATIONS_DIR, f), join(before, f));
     await migrate(db, silentLogger, before);

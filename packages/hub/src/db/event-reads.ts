@@ -1,8 +1,8 @@
 /**
  * The event log is read by item or by position, never by its content across
  * items (VAN-3122). In tests every statement that reads `item_events` is
- * planned once, on a database that holds nothing, with sequential scans
- * priced out, and a scan of the log whose index condition names no item
+ * planned once, on a database whose log looks a busy hub's size to the
+ * planner (`test-pool.ts`), and a scan of the log whose index condition names no item
  * and no position fails the statement.
  * A question across items reads a table a worker keeps (VAN-3123).
  */
@@ -27,9 +27,12 @@ const BY_ITEM_OR_POSITION = /\bitem_id\b|\bposition\b/;
 /** A filter that starts the scan at a position, or names one, reads by position however the planner walks to it. */
 const FROM_POSITION = /"?\bposition"?\s*(>|>=|=)\s*([$('\d]|COALESCE\()|\bitem_id"?\s*=/;
 
+/** A filter that is a position's bound and nothing more: the log read by position up to there, as one that fills a table of its own reads it. */
+const TO_POSITION = /^\("?position"? (<|<=) [^()]*\)$/;
+
 /** Whether a scan of one piece of the log reads by item or by position. */
 function byItemOrPosition(scan: PlanNode): boolean {
-  return BY_ITEM_OR_POSITION.test(scan['Index Cond'] ?? '') || FROM_POSITION.test(scan.Filter ?? '');
+  return BY_ITEM_OR_POSITION.test(scan['Index Cond'] ?? '') || FROM_POSITION.test(scan.Filter ?? '') || TO_POSITION.test(scan.Filter ?? '');
 }
 
 /** A node as a scan of the log, with the conditions it reads by; undefined when it is no such scan. */
@@ -88,7 +91,7 @@ const checked = new Map<string, Promise<void>>();
 
 /**
  * A database whose reads of the log are checked. Each distinct statement is
- * planned once in a process, on `plans`: a database nothing is written to.
+ * planned once in a process, on `plans`: a database no test writes to.
  * The planner prices a read by what the tables and their indexes hold, so a
  * statement planned where a test wrote is judged one way after a quiet test
  * and another after a busy one.
