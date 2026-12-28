@@ -11,10 +11,10 @@ import { Icon } from '../kit/icon.tsx';
 import { Diff } from '../kit/record.tsx';
 import { Ago, ProseBlock } from './desk-marks.tsx';
 
-type Fold = 'change' | 'since' | 'context' | 'decision' | 'consequences' | 'alternatives';
+type Fold = 'change' | 'work' | 'since' | 'context' | 'decision' | 'consequences' | 'alternatives';
 
 /** Which folds stand open, kept while the Inbox is open so the next record opens the same way. */
-const OPEN: Record<Fold, boolean> = { change: true, since: true, context: true, decision: true, consequences: false, alternatives: false };
+const OPEN: Record<Fold, boolean> = { change: true, work: true, since: true, context: true, decision: true, consequences: false, alternatives: false };
 
 function Section({ fold, title, sum, children }: { readonly fold: Fold; readonly title: string; readonly sum?: string | undefined; readonly children: ReactNode }) {
   const [open, setOpen] = useState(OPEN[fold]);
@@ -37,11 +37,11 @@ function Section({ fold, title, sum, children }: { readonly fold: Fold; readonly
   );
 }
 
-function RestList({ title, rows }: { readonly title: string; readonly rows: readonly Rest[] }) {
+function RestList({ title, rows }: { readonly title?: string; readonly rows: readonly Rest[] }) {
   if (!rows.length) return null;
   return (
     <div className="rc-rest">
-      <span className="sg-h">{title}</span>
+      {title ? <span className="sg-h">{title}</span> : null}
       <ul>
         {rows.map((r) => (
           <li key={r.href + r.rel}>
@@ -103,6 +103,12 @@ export function RecordCase({ s }: { readonly s: Extract<StageView, { readonly fo
         <Section fold="change" title="What changes" sum={s.revision.why}>
           {s.revision.says ? <p className="sg-meta">{s.revision.says}</p> : null}
           <Diff lines={s.revision.diff} />
+        </Section>
+      ) : null}
+      {s.revision?.work ? (
+        <Section fold="work" title="What Accept does to open work">
+          <RestList rows={s.revision.work.rows} />
+          {s.revision.work.hidden ? <p className="sg-meta">{`${s.revision.work.hidden} more in places you cannot open.`}</p> : null}
         </Section>
       ) : null}
       {s.revision?.since ? (

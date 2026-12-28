@@ -23,6 +23,7 @@ import { categoryName } from './numbering.ts';
 import { scopeName } from '../standards/model.ts';
 import { aliasesOf, linksOf, linksToDocument, listPlaced, placedByIds, placedByRef, refOf, relatedTo, registriesIn, registryByPrefix, revisionsOf, stubOf, type ListFilter, type PlacedRow, type RegistryRow } from './repo.ts';
 import { resolveRecords } from '../identity/records.ts';
+import { marksOf } from '../tracking/footing.ts';
 import type { Decision, DecisionRevision, DecisionStub, Governs, Registry, WaitsOn } from './types.ts';
 import { contentOf, contentText, diffText } from './revision-text.ts';
 import { carry } from './carry.ts';
@@ -243,8 +244,9 @@ async function presentWhole(ctx: AppContext, p: Principal, rows: readonly Placed
     if (!r || d.status !== 'accepted') return d;
     const now = contentText(d);
     const c = carry(r, now, rows[i]!.said);
+    const touches = marksOf(r.patch['touches']);
     const diff = c.ok ? diffText(now, c.text) : diffText(contentOf(r.base), contentOf(r.proposed));
-    return { ...d, revision: { by: accepters.get(r.by) ?? null, via: r.via, at: r.at, why: r.why, fields: r.fields, diff, moved: c.ok && c.moved, clash: c.ok ? null : diffText(contentOf(r.base), now), mine: r.by === p.userId } };
+    return { ...d, revision: { by: accepters.get(r.by) ?? null, via: r.via, at: r.at, why: r.why, fields: r.fields, diff, moved: c.ok && c.moved, clash: c.ok ? null : diffText(contentOf(r.base), now), mine: r.by === p.userId, ...(touches && Object.keys(touches).length ? { touches } : {}) } };
   });
 }
 

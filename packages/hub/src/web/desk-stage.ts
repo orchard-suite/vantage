@@ -46,7 +46,7 @@ export function stageView(s: Stage): StageView {
 function bareView(s: Stage): StageCore {
   switch (s.form) {
     case 'record':
-      return { form: 'record', row: s.row, lead: s.lead, rest: s.rest ? prose(bodyHtml(`desk-${s.row.key}`, s.rest, s.case.links)) : null, case: caseView(s.row.key, s.case), position: s.position ? { binding: s.position.binding, line: s.position.line, binds: s.position.binds } : null, changes: s.changes, acts: s.acts, ...(s.revision ? { revision: { why: s.revision.why, says: s.revision.says, diff: diffLines(s.revision.diff), since: s.revision.since ? diffLines(s.revision.since) : null } } : {}), ...(s.card ? { card: s.card } : {}) };
+      return { form: 'record', row: s.row, lead: s.lead, rest: s.rest ? prose(bodyHtml(`desk-${s.row.key}`, s.rest, s.case.links)) : null, case: caseView(s.row.key, s.case), position: s.position ? { binding: s.position.binding, line: s.position.line, binds: s.position.binds } : null, changes: s.changes, acts: s.acts, ...(s.revision ? { revision: { why: s.revision.why, says: s.revision.says, diff: diffLines(s.revision.diff), since: s.revision.since ? diffLines(s.revision.since) : null, ...(s.revision.work ? { work: s.revision.work } : {}) } } : {}), ...(s.card ? { card: s.card } : {}) };
     case 'batch':
       return { form: 'batch', row: s.row, batch: s.batch, rows: s.rows, acts: s.acts };
     case 'conflict': {

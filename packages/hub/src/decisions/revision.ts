@@ -20,6 +20,7 @@ import { placedById, refOf, setRevision, type DecisionFields, type LinkRow, type
 import { present, recordUrl } from './read.ts';
 import { contentText } from './revision-text.ts';
 import { ANSWERS } from './carry.ts';
+import { checkRevisionMarks } from '../tracking/ruling-work.ts';
 import type { Decision, DecisionPatch, Governs, Position } from './types.ts';
 import { workspaceById } from '../workspace-by-id.ts';
 
@@ -57,7 +58,7 @@ export interface Proposal {
 
 /**
  * Keeps a write the gate refused as the record's pending revision, and tells its rulers it waits.
- * A change to the rule itself waits here too: a decision changes in place short of a 180 (VAN-3087). Refused when it says no reason, or another writer's revision or a promotion already waits.
+ * A change to the rule itself waits here too: a decision changes in place short of a 180 (VAN-3087). Refused when it says no reason, when its marks name work that does not rest on the record, or when another writer's revision or a promotion already waits.
  */
 export async function proposeRevision(ctx: AppContext, p: Principal, row: PlacedRow, w: Proposal, remember: (tx: Db, message: string, what: string, details: Record<string, unknown>) => Promise<void>): Promise<Decision> {
   const ref = refOf(row);
@@ -67,6 +68,7 @@ export async function proposeRevision(ctx: AppContext, p: Principal, row: Placed
   if (row.revision && row.revision.by !== p.userId) throw new HttpError(409, `${ref} already has a revision waiting, proposed by ${label(row.revision.by)} at ${row.revision.at}: ${row.revision.why}. One revision waits at a time; its rulers rule on it first`);
   const why = w.patch.message?.trim();
   if (!why) throw forbidden(`${w.refusal.message}. You may propose it as a revision of ${ref} that its rulers accept in place: send the same write again with a message that says why (VAN-3087)`);
+  await checkRevisionMarks(ctx, p, { id: row.id, ref }, w.patch.touches);
   const [current] = await present(ctx, p, [row]);
   const [next] = await present(ctx, p, [{ ...row, ...w.fields }]);
   const proposed: Decision = { ...next!, governs: w.links ? await governsOf(ctx.db, w.links) : current!.governs };

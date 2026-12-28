@@ -4533,9 +4533,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   `reshape` moves the item to the state its approval left, with a note
   naming the change, or leaves its owner a note where that move is not
   the writer's. A minor write, a ruling from a record's page, and a
-  proposed revision mark nothing: the work goes stale for its owners,
-  and the record's page lists it beside the record before anyone
-  accepts it. The item query's `rests-on` field finds the items whose
+  record written as proposed mark nothing: the work goes stale for its
+  owners, and the record's page lists it beside the record before anyone
+  accepts it. A proposed revision may carry marks, which are checked as
+  it is proposed: one on work that does not rest on the record, or that
+  its writer may not write, is refused with the items that do. The item query's `rests-on` field finds the items whose
   approval rests on a record or an item. An item's `#footing` part shows,
   for each record and item above it that changed, the text approved
   beside the text now: each record revision keeps the substance the
@@ -4557,7 +4559,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   through the `holds` verb, naming the decision. A ruling that changes
   the ground (accepted, a revision accepted, a clash settled) reshapes
   the held work as `touches: reshape` would; any other ruling frees it;
-  both wake the sessions that waited. A record created accepted may
+  both wake the sessions that waited. An item a waiting revision marks
+  `holds` is not held and keeps its approval. The record's page lists
+  what accepting its revision does to each open item under it (stays as
+  it is, goes back to be planned, or its owner checks it), and the
+  Inbox card lists the same when the revision carries marks. A record created accepted may
   mark the open work it changes with `touches`. On the Inbox a ruling that
   holds work leads the Approve lane, ahead of every approval, and names
   what it holds.

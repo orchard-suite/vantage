@@ -22,6 +22,7 @@ import { setTimeZone } from '../packages/hub/src/day.ts';
 import { fileStep } from '../packages/hub/src/tracking/step-ask.ts';
 import { seedDocuments } from './preview-seed-docs.ts';
 import { seedConflicts } from './preview-seed-conflicts.ts';
+import { seedRevision } from './preview-seed-revision.ts';
 import { seedStandard } from './preview-seed-standard.ts';
 import { seedTime, timeEndpoint } from './preview-seed-time.ts';
 import { JOBS_ENV, jobsEndpoint, seedJobs } from './preview-seed-jobs.ts';
@@ -275,6 +276,7 @@ async function seed(t: TestApp): Promise<void> {
   await record(bob.headers, 'CMT', { title: 'Comet keeps its own release train', status: 'proposed', decision: 'Comet releases on its own schedule.', owner: ada.email });
   await record(ada.headers, 'CMT', { title: 'Comet reads scopes from the hub', decision: 'Comet asks the hub for the scope tree.', deciders: [ada.email] });
   await seedConflicts((h, m, path, b) => call(t, h, m, path, b), ada);
+  await seedRevision((h, m, path, b) => call(t, h, m, path, b), ada, vantage('run-revision'), beacon.slug);
 
   await seedStandard((h, m, path, b) => call(t, h, m, path, b), { ada: ada.headers, sam: sam.headers }, platform.slug);
 

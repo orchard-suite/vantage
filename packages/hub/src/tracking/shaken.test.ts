@@ -10,7 +10,8 @@ import { readThing } from '../text/things.ts';
 import { approved, refusal, SPINE } from './footing-kit.ts';
 import { heldBy } from './held.ts';
 import { holds } from './recheck.ts';
-import { put } from './write.ts';
+import { workOfRevision } from './ruling-work.ts';
+import { link, put } from './write.ts';
 
 const NEW_RULE = { decision: 'Orders go through a queue now.', message: 'orders queue first' };
 
@@ -40,13 +41,23 @@ describe('a record change that shakes approved work', () => {
     expect(await ruled.stale()).toEqual(['AUTH-2']);
   });
 
-  test('a revision whose proposer marked the work is accepted, work marked holds is never held or sent back, and a mark gone stale refuses nothing', async () => {
+  test('a revision refuses a mark on work that does not rest on the record, its card says what Accept does to each item, and accepting it does that even when a mark went stale', async () => {
     const s = await approved();
     // An agent's change with no words of its person behind it waits as a revision (VAN-3087).
     const agent = { ...s.p, surface: 'mcp' as const, agent: { id: 'builder', label: 'a builder' } };
-    const waits = await updateDecision(s.t.ctx, agent, s.one.ref, { ...NEW_RULE, touches: { 'AUTH-1': 'reshape', 'AUTH-2': 'holds', 'AUTH-9': 'holds' } });
+    const stray = await refusal(updateDecision(s.t.ctx, agent, s.one.ref, { ...NEW_RULE, touches: { 'AUTH-2': 'holds', 'AUTH-9': 'holds' } }));
+    expect([stray.status, stray.message.includes('touches names AUTH-9'), stray.message.includes('AUTH-1 Prices load fast')]).toEqual([400, true, true]);
+    await put(s.t.ctx, s.p, { kind: 'TW', title: 'Show the old price', owner: 'me' }, 'p9');
+    await link(s.t.ctx, s.p, 'AUTH-3', { rel: 'decision', target: s.one.ref }, 'l9');
+    const waits = await updateDecision(s.t.ctx, agent, s.one.ref, { ...NEW_RULE, touches: { 'AUTH-2': 'holds', 'AUTH-3': 'holds' } });
     expect(waits.revision?.fields).toEqual(['decision']);
     expect((await heldBy(s.t.ctx, s.t.ctx.db, s.p.orgId, `record:${s.one.id}`)).map((i) => i.key)).toEqual(['AUTH-1']);
+    const work = await workOfRevision(s.t.ctx, s.p, s.one, waits.revision?.touches);
+    expect([work.items.map((i) => [i.key, i.fate]).sort(), work.hidden]).toEqual([[['AUTH-1', 'owner'], ['AUTH-2', 'stays'], ['AUTH-3', 'stays']], 0]);
+    const back = await workOfRevision(s.t.ctx, s.p, s.one, { 'AUTH-3': 'holds' });
+    expect(back.items.find((i) => i.key === 'AUTH-2')?.fate).toBe('owner');
+    // The work moves on while the revision waits: a mark that names it still never refuses the ruling.
+    await link(s.t.ctx, s.p, 'AUTH-3', { rel: 'decision', target: s.one.ref, remove: true }, 'l10');
     const done = await ruleDecision(s.t.ctx, s.p, s.one.ref, { accept: true });
     expect([done.revision, done.decision]).toEqual([null, NEW_RULE.decision]);
     expect([await s.stale(), (await s.item()).state]).toEqual([[], 'ready']);
