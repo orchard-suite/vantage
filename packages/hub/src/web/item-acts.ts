@@ -303,7 +303,9 @@ export function oneCard(m: ItemFacts): OneCard {
     if (m.go?.above && open) return { at: 'in-line', pill: ['Building', 'work'], say: 'It is in line. It starts by itself when its turn comes.', html2: `Started with ${link(m.go.above.url, `${m.go.above.key} (${m.go.above.title})`)}. ${escapeHtml(m.go.says)}`, bar: [{ kind: 'link', href: m.go.above.url, label: `Open ${m.go.above.key}`, tone: 'plain' }, start('Start it now', 'ghost')], ends: byClass };
     // 12. What it waits on was set aside: it cannot be built as written.
     if (m.dropped?.length) return { at: 'blocked-dropped', pill: ['Blocked', 'stop'], say: 'What it waits on was set aside. It cannot be built as written.', rows: m.dropped.map((x) => ({ id: `x:${x.key}`, dot: 'plain' as const, key: x.key, html: link(x.url, x.title ?? x.key), says: `${cap(x.state)}${x.since ? ` ${on(x.since)}` : ''}.`, ...(x.url ? { open: { href: x.url, label: 'Open', tone: 'ghost' as const } } : {}) })), bar: [sprout('primary', 'Change its design'), mv(dropMv, 'plain')], ends: 'done' };
-    // 13. It ended: shipped, done on a word, or dropped.
+    // 13. Its asker's request is live: what they asked for stands beside what they got.
+    if (m.got) return { at: 'got', pill: ['Shipped', 'ready'], say: 'What you asked for is live.', bar: [mv(backMv, 'plain', 'This is not what I meant')], ends: 'none' };
+    // 14. It ended: shipped, done on a word, or dropped.
     const h = m.hero;
     if (h?.look === 'certified') return { at: 'shipped', pill: ['Done', 'done'], say: h.head, say2: h.line, nums: h.facts, bar: [mv(backMv, 'ghost')], ends: 'none' };
     if (h?.look === 'word') return { at: 'word', pill: ['Done', 'ready'], say: m.findProof ? 'Done, on your word.' : "Done, on someone's word.", say2: h.line, bar: [m.findProof ? { kind: 'proof', tone: 'primary' } : undefined, mv(backMv, 'ghost')], ends: 'none' };
@@ -315,7 +317,7 @@ export function oneCard(m: ItemFacts): OneCard {
     }
     if (h?.look === 'dropped') return { at: 'dropped', pill: [m.state.text, 'plain'], say: 'Not doing this.', say2: h.line, bar: [mv(backMv, 'plain')], ends: 'none' };
     if (!open) return { at: 'ended', pill: [m.state.text, m.cls === 'done' ? 'done' : 'plain'], say: `${m.state.text}.`, say2: m.state.says, bar: [mv(backMv, m.cls === 'done' ? 'ghost' : 'plain')], ends: 'none' };
-    // 14. A person works it.
+    // 15. A person works it.
     if (m.holders.length && m.cls === 'in-progress') {
       const day = `Since ${m.since}.`;
       if (m.held) return { at: 'mine', pill: ['Building', 'work'], say: `You are working on it${m.holders.length > 1 ? `, with ${plural(m.holders.length - 1, 'other')}` : ''}.`, say2: day, ...under, bar: [mv(doneMv, 'primary') ?? mv(onMv, 'primary'), { kind: 'let-go' }, start('Hand it to an agent', 'ghost')], ends: 'none' };
@@ -333,7 +335,7 @@ export function oneCard(m: ItemFacts): OneCard {
       const there: CardBtn | undefined = led?.open?.href === theirs.url ? undefined : { kind: 'link', href: theirs.url, label: `Open ${theirs.key}`, tone: led ? 'plain' : 'primary' };
       return { at: 'parts-theirs', pill: ['Building', 'work'], say: `${done ? `${num(done)} of its ${total} parts ${done === 1 ? 'is' : 'are'} done. ` : ''}${cap(who)} ${is} working on ${done ? 'another' : `one of its ${total} parts`}.`, say2: `${cap(who)} ${is} on ${theirs.key}.`, ...(rows.length ? { rows, note: under.note } : {}), bar: [there], ends: m.author ? 'done' : 'none' };
     }
-    // 15. The reader's own Start run with Sprout rests between turns: nobody is on it, and Resume is its Start. Work with something in its way, a request, and a design keep their own cards.
+    // 16. The reader's own Start run with Sprout rests between turns: nobody is on it, and Resume is its Start. Work with something in its way, a request, and a design keep their own cards.
     if (mine && rests && offers && !m.incoming && !m.shape && !(m.cls === 'not-started' && m.blockers?.steps.length)) {
       const last = mine.ended ? `Sprout’s last turn ended ${ended(mine.ended)}. ` : '';
       const left = m.builds && m.run ? m.run.next.length + m.run.more : 0;
@@ -346,7 +348,7 @@ export function oneCard(m: ItemFacts): OneCard {
       const again = floor?.state === 'stopped' && floor.stop?.resumable ? ({ kind: 'resume', run: floor.id, label: 'Start again', tone: 'primary' } as const) : start('Start again', 'primary');
       return { at: 'paused', pill: ['Paused', 'plain'], say: 'Started, then paused. Nobody is on it now.', say2: `${h.line}${m.resume ? ` ${m.resume} can pick it up again.` : ''}`, ...under, bar: [again, elsewhere, again ? undefined : mv(onMv, 'primary')], ends: byClass };
     }
-    // 16. A request from outside the team: the one place that asks whether to do it (VAN-3214).
+    // 17. A request from outside the team: the one place that asks whether to do it (VAN-3214).
     if (m.incoming) {
       const al = m.alignment?.stands ? m.alignment : undefined;
       const against = al?.verdict === 'against';
@@ -356,7 +358,7 @@ export function oneCard(m: ItemFacts): OneCard {
       const checked = al ? (against ? 'Checked against the program: it goes against one line.' : 'Checked against the program: it fits.') : 'Not checked against the program yet.';
       return { at: 'request', pill: ['New request', 'ask'], say: 'Should we do this?', say2: `${m.asker ? `Asked by ${you(m.asker)}, from outside the team, ${m.filed}` : `Asked from outside the team, ${m.filed}`}. ${checked}`, rows: against && al.line ? [{ id: 'line', dot: 'stop', html: al.line.html, says: 'The request goes against this line of the program.', open: { href: '#alignment', label: 'Read the check', tone: 'ghost' } }] : [], bar: against ? [mv(no, 'primary'), ...ons.map((o, i) => mv(o, 'plain', i ? undefined : `${label(o)} anyway`)), ...asides.filter((o) => o !== no).map((o) => mv(o, 'plain'))] : [...ons.map((o, i) => mv(o, i ? 'plain' : 'primary')), mv(no, 'plain'), ...asides.filter((o) => o !== no).map((o) => mv(o, 'plain'))], ends: 'none' };
     }
-    // 17. Its design: what it still needs, or its approval (VAN-5043).
+    // 18. Its design: what it still needs, or its approval (VAN-5043).
     const sh = m.shape;
     if (sh) {
       const approve = moves.find((o) => o.to === sh.to);
@@ -367,13 +369,13 @@ export function oneCard(m: ItemFacts): OneCard {
       if (approve) return { at: 'approve', pill: ['Needs your approval', 'ask'], say: 'The design is written. Approve it to build?', ...(size ? { say2: size } : {}), bar: [mv(approve, 'primary', 'Approve to build'), m.sendBack ? { kind: 'send-back', label: 'Send back' } : mv(backMv, 'plain'), sprout('ghost')], ends: byClass };
       return { at: 'design-waits', pill: ['Waiting', 'plain'], say: 'The design is written. It waits on its approval.', ...(size ? { say2: size } : {}), bar: [{ kind: 'watch' }, sprout('ghost')], ends: byClass };
     }
-    // 18. The reader's own part of someone else's item.
+    // 19. The reader's own part of someone else's item.
     const own = m.state.yours || !m.parts ? undefined : m.parts.rows.find((x) => x.cls !== 'done' && x.cls !== 'parked' && !!m.me && (x.holder ?? x.owner) === m.me);
     if (own && !m.author) {
       const when = own.when?.replace(/^By /, 'due ');
       return { at: 'your-part', pill: ['Needs you', 'ask'], say: 'Your part of it is yours to move.', ...(m.owner && m.owner !== m.me ? { say2: `The rest is with ${m.owner}.` } : {}), rows: [{ id: `p:${own.key}`, dot: own.cls === 'in-progress' ? 'work' : 'go', key: own.key, html: link(own.url, own.title), says: `${own.state}.${own.setsDate ? ` It sets the date${when ? `, ${when}` : ''}.` : when ? ` It is ${when}.` : ''}`, open: { href: own.url, label: `Open ${own.key}`, tone: 'primary' } }], bar: [], ends: 'none' };
     }
-    // 19. Things have to finish before it can (VAN-0024): each a row, the root first.
+    // 20. Things have to finish before it can (VAN-0024): each a row, the root first.
     const sb = m.blockers;
     if (sb?.steps.length && m.cls === 'not-started') {
       const one = sb.steps[0]!;
@@ -387,7 +389,7 @@ export function oneCard(m: ItemFacts): OneCard {
       const n = rows.length;
       return { at: 'blocked', pill: ['Blocked', 'blocked'], say: n === 1 ? `One thing has to finish before this can.${one.dot === 'work' ? ' It is being built now.' : ''}` : `${num(n)} things have to finish before this can. Start at the top.`, ...(inLine(m) ? { say2: `${cap(m.go!.by)} started it. It starts by itself when ${n === 1 ? 'that is' : 'they are'} done.` } : sb.handout ? { html2: sb.handout.html } : {}), rows, bar: [inLine(m) ? undefined : start(WORDS.anyway, 'plain', true), n === 1 && one.start && one.open ? { kind: 'link', href: one.open.href, label: one.open.label, tone: 'ghost' } : undefined, sprout('ghost')], ends: byClass };
     }
-    // 20. Nothing is in its way.
+    // 21. Nothing is in its way.
     if (inLine(m) && m.cls === 'not-started') return { at: 'in-line', pill: ['Building', 'work'], say: 'It is in line. It starts by itself when its turn comes.', say2: `${cap(m.go!.by)} started it.${m.ahead!.queue ? ` ${m.ahead!.queue.why.replace(/ It goes first in line\.$/, '')}` : ''}`, bar: [sprout('ghost')], ends: byClass };
     if (offers && m.cls === 'not-started' && !m.task) {
       const frees = (m.links?.groups.find((g) => g.label === 'Frees')?.targets ?? []).filter((t) => t.state?.cls !== 'done' && t.state?.cls !== 'parked').length;
@@ -397,9 +399,9 @@ export function oneCard(m: ItemFacts): OneCard {
       const says = `${span}${carries}${frees ? ` Starting it frees ${plural(frees, 'other item')}.` : ''}`.trim();
       return { at: 'ready', pill: ['Ready', 'ready'], say: m.locked ? 'Ready to start.' : readySays(m.ahead), ...(sb?.handout ? { html2: sb.handout.html } : queued || says ? { say2: `${queued}${says}`.trim() } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [start('Start', 'primary'), elsewhere, sprout('ghost')], ends: byClass };
     }
-    // 21. Someone else moves it next.
+    // 22. Someone else moves it next.
     if (m.mover && !m.state.yours) return { at: 'waiting', pill: ['Waiting', 'plain'], say: `${m.mover.name} ${m.mover.checks ? 'checks' : 'moves'} it next.`, say2: 'It is not your move. You will hear when it moves.', bar: [{ kind: 'watch' }, ...moves.filter((o) => o.way === 'on' && !o.done && !o.byHand).map((o) => mv(o, 'plain'))], ends: 'none' };
-    // 22. Any other step of any work type: where it stands, and the moves its gate opens.
+    // 23. Any other step of any work type: where it stands, and the moves its gate opens.
     const lead = m.state.lead ? moves.find((o) => o.to === m.state.lead) : onMv ?? (m.state.yours ? doneMv : undefined);
     const stands = /^(.+?[.!?])\s+(.*)$/.exec(m.state.says);
     return { at: 'step', pill: [m.state.text, m.cls === 'in-progress' ? 'work' : 'plain'], say: m.state.ask ?? stands?.[1] ?? m.state.says, ...(m.state.ask ? { say2: m.state.says } : stands?.[2] ? { say2: stands[2] } : {}), ...(!press && m.start?.says ? { note: m.start.says } : {}), bar: [mv(lead, m.state.yours || !m.mover ? 'primary' : 'plain'), ...moves.filter((o) => o !== lead && o.way === 'on' && !o.done && !o.byHand).map((o) => mv(o, 'plain')), start('Start', lead ? 'plain' : 'primary'), elsewhere, sprout(m.sprout?.lead && !lead ? 'primary' : 'ghost'), ...(m.cls === 'in-progress' ? moves.filter((o) => o.way === 'back').map((o) => mv(o, 'plain')) : [])], ends: lead === doneMv ? 'none' : byClass };

@@ -16,7 +16,7 @@ export interface CommentWords {
   readonly pictures: readonly CommentPicture[];
 }
 
-export function CommentCard({ quote, start, saveLabel = 'Comment', onSave, onCancel, onRemove }: { readonly quote: string; readonly start?: CommentWords | undefined; readonly saveLabel?: string; readonly onSave: (w: CommentWords) => void; readonly onCancel: () => void; readonly onRemove?: (() => void) | undefined }) {
+export function CommentCard({ quote, start, saveLabel = 'Comment', pictureLabel = 'Picture', onSave, onCancel, onRemove }: { readonly quote: string; readonly start?: CommentWords | undefined; readonly saveLabel?: string; /** What adding a picture is called: a phone's camera, or a file. */ readonly pictureLabel?: string; readonly onSave: (w: CommentWords) => void; readonly onCancel: () => void; readonly onRemove?: (() => void) | undefined }) {
   const [body, setBody] = useState(start?.body ?? '');
   const pics = usePictures('A comment', start?.pictures);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -71,7 +71,7 @@ export function CommentCard({ quote, start, saveLabel = 'Comment', onSave, onCan
         </p>
       ) : null}
       <div className="flex items-center gap-1.5">
-        <PictureButton pics={pics} />
+        <PictureButton pics={pics} label={pictureLabel} />
         {onRemove ? (
           <Button type="button" size="xs" variant="ghost-destructive" onClick={onRemove}>
             <Icon name="trash" size={14} />

@@ -86,7 +86,9 @@ export function PageCite({ page, from = dock }: { readonly page: PageAt | undefi
     const update = (): void => {
       if (pinned.current) return;
       const p = at.current;
-      const captured = p ? captureQuoteSelection(main, window.getSelection(), CITE_SOURCE) : null;
+      // A finished sprint's review takes comments of its own, which its own button sends.
+      const own = window.getSelection()?.anchorNode?.parentElement?.closest('[data-own-comments]');
+      const captured = p && !own ? captureQuoteSelection(main, window.getSelection(), CITE_SOURCE) : null;
       if (!p || !captured) return clear();
       const address = addressOf(captured.source, p);
       setHeld({

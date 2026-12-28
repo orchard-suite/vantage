@@ -10,7 +10,8 @@
  *
  * A plan stopped back to a draft, or put away, takes the go from its work
  * no builder has started, and leaves its work in it. A plan finishes by
- * itself when all its work has shipped or was dropped, as the hub. It
+ * itself when all its work has shipped or was dropped, as the hub. Its
+ * finish opens its review for its owner (VAN-3211), when it ran. A plan
  * never loses work: an end day that passes finishes nothing, and what a
  * plan holds stays in it. Only a plan its person gave a cadence hands work
  * on: on its end day it finishes, and what is left goes first, in its
@@ -29,6 +30,8 @@ import { put } from './write.ts';
 import { OPEN_WORK } from './plans.ts';
 import { giveGo, takeGo } from './go-give.ts';
 import { fromLabel, NOT_BUILDERS } from './go.ts';
+import { queueChecks } from '../review/queue-checks.ts';
+import { asksReview } from './ask-rules.ts';
 import type { EventData, ItemState } from './state.ts';
 
 /** SQL: the item aliased `x` is open builder work no builder holds now. */
@@ -59,7 +62,23 @@ async function planMoved(ctx: AppContext, orgId: string, planId: string, d: Extr
   if (!plan) return;
   if (d.class === 'in-progress' && plan.class === 'in-progress') return runPlan(ctx, plan, position);
   if (d.class === 'not-started' || d.class === 'parked') return unrun(ctx, orgId, plan, d.class === 'parked' ? 'Its plan was put away.' : 'Its plan went back to a draft.');
-  if (d.class === 'done') return handOn(ctx, orgId, plan, position);
+  if (d.class !== 'done') return;
+  await openReview(ctx, orgId, planId);
+  await handOn(ctx, orgId, plan, position);
+}
+
+/** Opens a finished plan's review for its owner, once a finish; a plan that never ran, or shipped nothing, opens none. */
+async function openReview(ctx: AppContext, orgId: string, planId: string): Promise<void> {
+  await itemTransaction(ctx.db, async (tx) => {
+    await lockItems(tx, [planId]);
+    const s = await stateById(tx, planId, true);
+    const kind = s && (await kindById(tx, s.kindId));
+    if (!s || !kind || s.review || !asksReview(s)) return;
+    if (!(await tx.query("select 1 from items where org_id = $1 and plan_id = $2 and class = 'done' limit 1", [orgId, planId])).length) return;
+    const members = await membersOf(tx, orgId, kind.definition);
+    await append(tx, { orgId, itemId: s.id, before: s, data: { type: 'review', act: 'open' }, actor: HUB, key: undefined, answer: `${s.key}: waits for its review`, named: (x) => namedBy(kind.definition, x, members) });
+    await queueChecks(tx, orgId, s.id);
+  });
 }
 
 /** Gives each piece of builder work in a plan that just started running its go, as the person who ran it, from where they ran it. */

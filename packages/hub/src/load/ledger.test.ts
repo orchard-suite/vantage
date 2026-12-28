@@ -5,7 +5,8 @@ import type { Db } from '../db/db.ts';
 import { createLogger, type LogFields } from '../log.ts';
 import { newWork, timed, within } from './work.ts';
 import { bare } from '../testing.ts';
-import { judge, normalOf } from './checks.ts';
+import { check, judge, normalOf } from './checks.ts';
+import { said } from './signals.ts';
 import { loadFlame } from './flame.ts';
 import { BACKGROUND } from './load.ts';
 import { loadView } from './view.ts';
@@ -62,6 +63,21 @@ describe('how a number stands', () => {
     expect(judge(590, 'ms', 1_000, normal)).toBe('ok');
     expect(judge(740, 'ms', 1_000, normal)).toBe('off');
     expect(normalOf([300, null, 320, 340, 360, 380, 400])).toBeUndefined();
+  });
+
+  test('one bad number reddens its check and never its other numbers, and a slow number with too few calls is not judged rather than fine', () => {
+    const calls = (have: number, of: number) => ({ have, of, noun: ['call', 'calls'] as const });
+    const tool = (n: number, p99: number, failed: number) =>
+      check('tools', 'vantage_outline', {}, [
+        { label: 'p99', unit: 'ms', value: p99, budget: 1_000, needs: calls(n, 20) },
+        { label: 'Failed', unit: 'percent', value: failed, budget: 0.05, needs: calls(n, 50) },
+      ], said);
+    const failing = tool(69, 165, 0.058);
+    expect([failing.state, ...failing.measures.map((m) => m.state)]).toEqual(['over', 'ok', 'over']);
+    const rare = tool(2, 5_100, 0);
+    expect([rare.state, rare.advice]).toEqual(['few', undefined]);
+    // Enough calls to judge its leading number is enough to stand by it.
+    expect(tool(22, 165, 0).state).toBe('ok');
   });
 });
 

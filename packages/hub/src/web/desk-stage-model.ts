@@ -15,6 +15,7 @@ import { withCriterion, type Criterion } from '../tracking/criteria.ts';
 import type { Lane } from '../desk/words.ts';
 import type { StackWords } from '../desk/stack.ts';
 import type { PageNeed } from '../desk/needs.ts';
+import type { ReviewCard } from '../review/contract.ts';
 import type { Gate } from '../desk/gates.ts';
 import type { Repeat } from '../desk/repeats.ts';
 import type { SproutPick } from '../sprout/desk-read.ts';
@@ -88,6 +89,7 @@ export type StageCore =
   | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemView; readonly moves: readonly string[]; readonly acts: readonly Act[]; readonly repeat: Repeat | null; readonly opening: boolean } & Ends)
   | { readonly form: 'approval'; readonly row: DeskRow; readonly facts: readonly (readonly [string, string])[]; readonly reason: Prose | null; /** The reason is a plan, drawn as its own panel. */ readonly planned: boolean; /** Where the plan lands. */ readonly where?: { readonly name: string; readonly live: boolean }; readonly elsewhere: { readonly url: string; readonly source: string } | null; readonly acts: readonly Act[] }
   | { readonly form: 'gate'; readonly row: DeskRow; readonly gate: Pick<Gate, 'kind' | 'what' | 'workspaceName' | 'by'>; readonly acts: readonly Act[] }
+  | { readonly form: 'review'; readonly row: DeskRow; readonly review: ReviewCard; readonly acts: readonly Act[] }
   | { readonly form: 'mention'; readonly row: DeskRow; readonly mention: { readonly text: string; readonly documentName: string; readonly link: string }; readonly acts: readonly Act[] }
   | ({ readonly form: 'check'; readonly row: DeskRow; readonly item: ItemView; readonly run: { readonly summary: string; readonly proof: readonly string[] } | null; readonly proof: readonly string[]; readonly acts: readonly Act[] } & Ends);
 
@@ -129,6 +131,7 @@ const VERB: Record<RowForm, string> = {
   stopped: 'stopped before it finished',
   due: 'has work coming due',
   unasked: 'took this off your Inbox',
+  review: 'finished',
 };
 
 export const PLACEHOLDER: Record<StageView['form'], string> = {
@@ -143,6 +146,7 @@ export const PLACEHOLDER: Record<StageView['form'], string> = {
   gate: '',
   mention: 'Your reply',
   check: 'A note for the history',
+  review: 'A note for the history',
 };
 
 /**

@@ -16,6 +16,7 @@ import oldWhoOwnsCard from './old-who-owns-card.ts';
 import paddedCard from './padded-card.ts';
 import recordPage from './record-page.ts';
 import spaceOverviewPage from './space-overview-page.ts';
+import sprintReviewCard from './sprint-review-card.ts';
 import stepAMachineCanDo from './step-a-machine-can-do.ts';
 import stepThatAsksForACheck from './step-that-asks-for-a-check.ts';
 import todayPage from './today-page.ts';
@@ -38,6 +39,7 @@ export const CASES: Readonly<Record<string, ColdCase>> = {
   'padded-card': paddedCard,
   'record-page': recordPage,
   'space-overview-page': spaceOverviewPage,
+  'sprint-review-card': sprintReviewCard,
   'step-a-machine-can-do': stepAMachineCanDo,
   'step-that-asks-for-a-check': stepThatAsksForACheck,
   'today-page': todayPage,

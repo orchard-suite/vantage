@@ -31,6 +31,8 @@ const Anchor = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('box'), view: z.string().min(1).max(200), ids: z.array(z.string().min(1).max(200)).min(1).max(50), names: z.array(Words).max(50) }).strict(),
   z.object({ kind: z.literal('line'), view: z.string().min(1).max(200), id: z.string().min(1).max(200), from: z.string().min(1).max(200), to: z.string().min(1).max(200), label: Words }).strict(),
   z.object({ kind: z.literal('slide'), view: z.string().min(1).max(200), slide: z.number().int().min(0).max(999), region: z.object({ x: Fraction, y: Fraction, w: Fraction, h: Fraction }).strict(), words: z.string().max(500) }).strict(),
+  z.object({ kind: z.literal('picture'), item: z.string().min(1).max(100), file: z.string().min(1).max(100), screen: Words.min(1), region: z.object({ x: Fraction, y: Fraction, w: Fraction, h: Fraction }).strict().optional(), finding: z.string().min(1).max(200).optional() }).strict(),
+  z.object({ kind: z.literal('epic'), key: z.string().min(1).max(100), title: Words, alone: z.literal(true).optional() }).strict(),
 ]) satisfies z.ZodType<PartAnchor>;
 const Draft = z
   .object({ page: Page, title: z.string().max(300), address: z.string().min(1).max(512).optional(), anchor: Anchor, body: z.string().max(COMMENT_MAX_LENGTH), pictures: z.array(Picture).max(PICTURES_PER_COMMENT) })
@@ -60,7 +62,7 @@ export function pageCommentRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<H
   reg.add({ method: 'get', path: `${PREFIX}/pages`, summary: "Every page where the caller holds comments not sent, latest first, with how many", tag: 'comments', auth: 'user', responses: { '200': '{ pages: [{ page, title, count, updatedAt }] }' } });
   app.get(`${PREFIX}/pages`, async (c) => c.json({ pages: await draftPages(ctx.db, who(c).userId) }));
 
-  reg.add({ method: 'put', path: `${PREFIX}/:id`, params: ['id'], summary: 'Save one comment not sent, made or changed: the page, the part it points at, what it says, and its pictures', tag: 'comments', auth: 'user', body: { page: '/w/...', title: 'the page title', address: 'optional: its thing', anchor: '{ kind: passage | box | slide, ... }', body: 'the comment', pictures: '[picture]' }, responses: { '200': 'the comment', '409': 'it is already sent, or the page holds the most a batch takes' } });
+  reg.add({ method: 'put', path: `${PREFIX}/:id`, params: ['id'], summary: 'Save one comment not sent, made or changed: the page, the part it points at, what it says, and its pictures', tag: 'comments', auth: 'user', body: { page: '/w/...', title: 'the page title', address: 'optional: its thing', anchor: '{ kind: passage | box | line | slide | picture | epic, ... }', body: 'the comment', pictures: '[picture]' }, responses: { '200': 'the comment', '409': 'it is already sent, or the page holds the most a batch takes' } });
   app.put(`${PREFIX}/:id`, async (c) => {
     const id = commentId(c.req.param('id'));
     const d = await body(c, Draft);

@@ -38,7 +38,7 @@ interface BatchRow {
   readonly page: string;
   readonly title: string;
   readonly note: string | null;
-  readonly conversation_id: string;
+  readonly conversation_id: string | null;
   readonly sent_at: Date;
 }
 
@@ -56,7 +56,7 @@ function sent(r: CommentRow): SentComment {
 }
 
 function batch(b: BatchRow, rows: readonly CommentRow[]): SentBatch {
-  return { id: b.id, page: b.page, title: b.title, ...(b.note ? { note: b.note } : {}), conversationId: b.conversation_id, sentAt: b.sent_at.toISOString(), comments: rows.filter((r) => r.batch_id === b.id).map(sent) };
+  return { id: b.id, page: b.page, title: b.title, ...(b.note ? { note: b.note } : {}), ...(b.conversation_id ? { conversationId: b.conversation_id } : {}), sentAt: b.sent_at.toISOString(), comments: rows.filter((r) => r.batch_id === b.id).map(sent) };
 }
 
 /** The drafts a person holds on a page, oldest first. */
@@ -147,6 +147,22 @@ export async function sealBatch(db: Db, who: Who, page: string, conversationId: 
       [id, drafts.map((d) => d.id)],
     );
     return batch(b!, [...rows].sort((x, y) => (x.n ?? 0) - (y.n ?? 0)));
+  });
+}
+
+/** Seals the comments of a page that became work into one batch that went to no conversation, each with the item it became and what that says. */
+export async function sealMade(db: Db, who: Who, page: string, made: readonly { readonly comment: string; readonly itemId: string; readonly answer: string }[]): Promise<void> {
+  if (!made.length) return;
+  await db.transaction(async (tx) => {
+    const drafts = await tx.query<{ id: string; title: string }>('select id, title from page_comments where user_id = $1 and page = $2 and batch_id is null and id = any($3::text[]) order by created_at, id for update', [who.userId, page, made.map((m) => m.comment)]);
+    if (!drafts.length) return;
+    const id = `cb_${randomId(12)}`;
+    await tx.query('insert into comment_batches (id, org_id, user_id, page, title) values ($1, $2, $3, $4, $5)', [id, who.orgId, who.userId, page, drafts.at(-1)!.title]);
+    await tx.query(
+      `update page_comments c set batch_id = $1, n = o.n, result = 'changed', item_id = o.item, answer = o.answer, updated_at = now()
+         from unnest($2::text[], $3::text[], $4::text[]) with ordinality as o(id, item, answer, n) where c.id = o.id and c.batch_id is null`,
+      [id, made.map((m) => m.comment), made.map((m) => m.itemId), made.map((m) => m.answer)],
+    );
   });
 }
 

@@ -33,12 +33,13 @@ import { byAge, byWeight } from './order.ts';
 import { isAsk, LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 import { askLabels, packHref } from '../tracking/checkpoint-read.ts';
 import type { ProposalAsk } from '../tracking/proposal.ts';
+import { reviewLine, type ReviewCard } from '../review/contract.ts';
 import { startedText, YOUR_TURN, type Started } from '../web/go-words.ts';
 
 export { LANES, LANE_WORD, ageOf, type Lane } from './words.ts';
 
 /** What a row is, which picks the stage that draws it. */
-export type RowForm = 'record' | 'batch' | 'conflict' | 'proposal' | 'insight' | 'move' | 'task' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'freed' | 'stopped' | 'due' | 'unasked';
+export type RowForm = 'record' | 'batch' | 'conflict' | 'proposal' | 'insight' | 'move' | 'task' | 'approval' | 'gate' | 'question' | 'mention' | 'orphan' | 'freed' | 'stopped' | 'due' | 'unasked' | 'review';
 
 /** Who wants the reader's act: a person, an agent, another system, or the hub itself. */
 export type Asker = { readonly kind: 'person'; readonly name: string } | { readonly kind: 'agent'; readonly name: string; readonly live: boolean } | { readonly kind: 'system'; readonly name: string } | { readonly kind: 'hub' };
@@ -124,12 +125,14 @@ export interface Question {
   readonly labels?: readonly string[];
 }
 
-/** A sprint that waits on the reader to run it: its days, and how much of it shipped. */
+/** A sprint that waits on the reader, to run it or to review it: its days, and how much of it shipped. */
 export interface PlanFacts {
   readonly start?: string;
   readonly end?: string;
   readonly items: number;
   readonly shipped: number;
+  /** Set while its review waits (VAN-3211). */
+  readonly review?: ReviewCard;
 }
 
 export interface DeskInput {
@@ -286,6 +289,8 @@ function waitingRow(r: Row, why: readonly string[], proposal: boolean, approval:
     // A step is a thing to do: it sits under Do, as a card of the work it blocks (VAN-3188).
     return { ...base, ...asked, id: `item:${r.key}`, lane: q?.step ? 'do' : 'answer', form: 'question', what: q?.step ? 'to do' : 'question', where: names(r.workspace) };
   }
+  // A finished sprint asks for its review once (VAN-3211), dated from when it finished.
+  if (plan?.review) return { ...base, id: `item:${r.key}`, lane: 'answer', form: 'review', title: `Review ${r.title}`, what: 'sprint review', who: { kind: 'hub' }, asks: reviewLine(plan.review), where: names(r.workspace), at: plan.review.finished, plan };
   if (proposal) return { ...base, id: `item:${r.key}`, lane: 'approve', form: 'proposal', what: 'roadmap change', where: `${names(r.workspace)}, needs your OK` };
   // An approval waits on the reader's yes; any other move of theirs (a triage, a start) is a choice they make, under Decide.
   return { ...base, id: `item:${r.key}`, lane: approval ? 'approve' : 'decide', form: 'move', what: r.state, where: why[0] ? `${names(r.workspace)}, your turn: ${why[0]}` : names(r.workspace), ...(plan ? { plan } : {}) };
@@ -317,7 +322,7 @@ function checkRow(r: Row, form: 'orphan' | 'freed' | 'stopped' | 'due', names: D
 }
 
 /** Forms whose key is an item's, so the item's weight is theirs. */
-export const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'task', 'question', 'insight', 'orphan', 'freed', 'stopped', 'due']);
+export const ITEM_FORMS: ReadonlySet<RowForm> = new Set(['proposal', 'move', 'task', 'question', 'insight', 'orphan', 'freed', 'stopped', 'due', 'review']);
 
 /** The queue: every row once, by lane in the order that unblocks the most, the heaviest first in each lane. */
 export function deskQueue(i: DeskInput): Desk {
@@ -343,7 +348,7 @@ export function deskQueue(i: DeskInput): Desk {
   const todo = once([...questions.filter((r) => r.lane === 'do'), ...w.rows.filter((r) => tasks.has(r.key) && !asked(r)).map((r) => taskRow(r, i.names))]);
   const moves = once([...w.rows.filter((r) => !i.insights.has(r.key) && !freed.has(r.key) && !tasks.has(r.key) && !asked(r) ).map((r) => waitingRow(r, w.why[r.key] ?? [], i.proposals.has(r.key), w.approvals.includes(r.key), i.names, undefined, i.plans?.get(r.key))), ...(i.mine.elsewhere?.rows ?? []).map(approvalRow), ...(i.gates ?? []).map(gateRow)]);
   const mentions = i.mentions.map(mentionRow);
-  const answer = once([...questions.filter((r) => r.lane === 'answer'), ...mentions.filter((m) => !m.plain)]);
+  const answer = [...once([...questions.filter((r) => r.lane === 'answer'), ...mentions.filter((m) => !m.plain)]), ...moves.filter((r) => r.lane === 'answer')];
   // One row per workspace and detector, so a detector's first run never buries the rest.
   const noticed = w.insights.map((g): Bare => ({ ...noticedRow(g), ...(g.keys.length > 1 ? { more: g.keys.slice(1) } : {}) }));
   function noticedRow(g: (typeof w.insights)[number]): Bare {

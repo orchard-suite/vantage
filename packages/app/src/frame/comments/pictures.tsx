@@ -115,14 +115,14 @@ export function PictureRow({ pics, on }: { readonly pics: Pictures; readonly on:
 }
 
 /** The button that picks a picture, or on a phone takes one. */
-export function PictureButton({ pics }: { readonly pics: Pictures }) {
+export function PictureButton({ pics, label = 'Picture' }: { readonly pics: Pictures; readonly label?: string }) {
   const picker = useRef<HTMLInputElement>(null);
   return (
     <>
       <input ref={picker} type="file" accept={ATTACHMENT_IMAGE_TYPES.join(',')} multiple hidden onChange={(e) => void pics.add([...(e.currentTarget.files ?? [])]).finally(() => picker.current && (picker.current.value = ''))} />
       <Button type="button" size="xs" variant="ghost-muted" aria-label="Add a picture" title="Add a picture, or paste or drop one" disabled={pics.all.length + pics.adding >= PICTURES_PER_COMMENT} onClick={() => picker.current?.click()}>
         <Icon name="camera" size={14} />
-        Picture
+        {label}
       </Button>
     </>
   );

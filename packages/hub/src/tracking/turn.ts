@@ -30,6 +30,7 @@ import { ownerKey } from './owner.ts';
 import type { Owner } from './state.ts';
 import type { GoMove } from './go.ts';
 import { moverOf, type Mover } from './mover.ts';
+import { reviewOpen } from './review-shape.ts';
 import { bodyNeeded, ruled, type Guess } from './ask-rules.ts';
 
 /** What the turn is read from: the item, its kind, and what its card already says of it. */
@@ -199,6 +200,8 @@ async function whoseTurn(r: TurnReads, t: TurnInput): Promise<Whose_ | undefined
   const { item } = t;
   // An open question waits on the person it asks, in any state, even while its worker still holds it (VAN-3137).
   if (item.class !== 'done' && item.questions.length) return { whose: 'person', text: `${await answerer(r, item)}, ${item.questions[0]!.step ? 'to do its step' : 'to answer its question'}`, person: { as: 'answerer', who: item.questions[0]!.to[0] ?? item.owner } };
+  // A finished plan waits on its owner to look at what shipped, and holds nothing while it waits (VAN-3211).
+  if (item.class === 'done' && reviewOpen(item.review)) return { whose: 'person', text: `${t.owner ?? 'its owner'}, to review it`, person: { as: 'owner', who: item.owner }, guess: 'review' };
   if (item.class === 'done' || item.class === 'parked') return undefined;
   const go = goTurn(t);
   if (go) return go;
