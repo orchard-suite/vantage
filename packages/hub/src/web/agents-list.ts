@@ -142,7 +142,9 @@ export function agentsView(v: AgentsInput): AgentsView {
   const listed = v.owner === '' || v.owner === EVERYONE ? mine.flatMap((c) => { const f = v.facts.get(c.id); return f ? [{ c, f }] : []; }) : [];
   const unused = listed.filter((x) => x.f.unused);
   const rows = listed.filter((x) => !x.f.unused && shows(x.c));
-  const used = (c: AgentCard): string => (c.lastCalled ? heardText('Used', c.lastCalled) : 'Not used yet');
+  // An agent of the company sign-in is made by its first call, so one with no call on record was used all the same.
+  const used = ({ c, f }: { c: AgentCard; f: AgentFacts }): string => (c.lastCalled ? heardText('Used', c.lastCalled) : f.signIn ? `No call on record since ${calendarDay(dayOf(c.since))}` : 'Not used yet');
+  const ran = ({ c, f }: { c: AgentCard; f: AgentFacts }): string => (f.ran ? heardText('Ran', f.ran) : c.lastCalled ? heardText('Used', c.lastCalled) : 'No work on record');
   const byLast = (a: { c: AgentCard }, b: { c: AgentCard }): number => (b.c.lastCalled ?? '').localeCompare(a.c.lastCalled ?? '');
 
   const apps = new Map<string, { c: AgentCard; f: AgentFacts }[]>();
@@ -169,16 +171,16 @@ export function agentsView(v: AgentsInput): AgentsView {
       line: `${f.program ?? (f.title === c.name ? 'Connected' : c.client === 'vantage' ? 'Vantage plugin' : c.name)}, since ${calendarDay(dayOf(c.since))}`,
       work: workOf(c),
       month: c.month ? roundMoney(c.month.amount, c.month.currency) : null,
-      when: c.working ? 'Now' : used(c),
+      when: c.working ? 'Now' : used({ c, f }),
       end: endText(f, c),
     })),
     apps: groups.map((g) => ({
       title: g[0]!.f.title,
-      rows: g.map(({ c, f }) => ({ id: c.id, title: g.length > 1 ? keyTitle(c, f) : f.title, status: statusOf(c), reach: f.reach, appId: f.appId, work: c.working || c.holds.length ? workOf(c) : null, when: c.working ? 'Now' : used(c), end: endText(f, c) })),
+      rows: g.map(({ c, f }) => ({ id: c.id, title: g.length > 1 ? keyTitle(c, f) : f.title, status: statusOf(c), reach: f.reach, appId: f.appId, work: c.working || c.holds.length ? workOf(c) : null, when: c.working ? 'Now' : used({ c, f }), end: endText(f, c) })),
     })),
     appCount: keysOnly ? plural(appRows.length, 'key') : String(appRows.length),
     appLead: `Each holds a key ${keysOnly ? 'you or an admin made for it' : 'made for it, or signed in as you'}. Disconnect one and that app stops reaching Vantage.`,
-    helpers: rows.filter((x) => x.f.kind === 'helper').sort((a, b) => (b.c.lastRun ?? '').localeCompare(a.c.lastRun ?? '') || a.f.title.localeCompare(b.f.title)).map(({ c, f }) => ({ id: c.id, title: f.title, status: statusOf(c), does: f.does ?? '', when: c.working ? 'Working now' : c.lastRun ? heardText('Ran', c.lastRun) : 'No work on record' })),
+    helpers: rows.filter((x) => x.f.kind === 'helper').sort((a, b) => (b.f.ran ?? '').localeCompare(a.f.ran ?? '') || a.f.title.localeCompare(b.f.title)).map(({ c, f }) => ({ id: c.id, title: f.title, status: statusOf(c), does: f.does ?? '', when: c.working ? 'Working now' : ran({ c, f }) })),
     others: others.map((c) => ({ id: c.id, title: c.host ?? (c.name === unnamed(c.client) ? 'App with no name' : c.name), status: statusOf(c), line: c.host ? 'Computer' : 'App', person: c.person.name, when: c.working ? `Working, ${plural(c.working, 'session')}` : c.lastCalled ? heardText(c.host ? 'Last heard' : 'Used', c.lastCalled) : 'Not used yet' })),
     otherLead: `You see these because you share their work. Only their owner${v.admin ? ' or an admin' : ''} can disconnect them.`,
     empty: none || rows.length || unused.length || others.length ? null : 'No agent matches these filters.',
