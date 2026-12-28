@@ -32,6 +32,8 @@ export interface HeldJson {
   readonly carried?: readonly string[];
   readonly mentions: readonly (Omit<MentionItem, 'createdAt'> & { readonly createdAt: string })[];
   readonly orphan: DeskParts['orphan'];
+  /** Absent in a row built before a close was offered only where it can be made. */
+  readonly closes?: readonly string[];
   readonly freed: DeskParts['freed'];
   readonly weights: readonly (readonly [string, Weight])[];
   readonly questions: readonly (readonly [string, Question])[];
@@ -54,6 +56,7 @@ export function heldJson(p: DeskParts): HeldJson {
     carried: [...(p.carried ?? [])],
     mentions: p.mentions.map((m) => ({ ...m, createdAt: m.createdAt.toISOString() })),
     orphan: p.orphan,
+    closes: [...(p.closes ?? [])],
     freed: p.freed,
     weights: [...(p.weights ?? new Map<string, Weight>())],
     questions: [...(p.questions ?? new Map<string, Question>())],
@@ -66,7 +69,7 @@ export function heldJson(p: DeskParts): HeldJson {
 }
 
 export function partsOf(j: HeldJson): DeskParts {
-  return { proposals: new Set(j.proposals), insights: new Set(j.insights), tasks: new Set(j.tasks ?? []), carried: new Set(j.carried ?? []), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates, plans: new Map(j.plans ?? []), holds: new Map(j.holds ?? []), proposalAsks: new Map(j.proposalAsks ?? []), started: new Map(j.started ?? []) };
+  return { proposals: new Set(j.proposals), insights: new Set(j.insights), tasks: new Set(j.tasks ?? []), carried: new Set(j.carried ?? []), mentions: j.mentions.map((m) => ({ ...m, createdAt: new Date(m.createdAt) })), orphan: j.orphan, closes: new Set(j.closes ?? []), freed: j.freed, weights: new Map(j.weights), questions: new Map(j.questions), gates: j.gates, plans: new Map(j.plans ?? []), holds: new Map(j.holds ?? []), proposalAsks: new Map(j.proposalAsks ?? []), started: new Map(j.started ?? []) };
 }
 
 /** Whether the caller sees what the person's own sign-in sees, so the person's row is theirs to read: never a token scoped narrower, an app, or a read of restricted spaces. */

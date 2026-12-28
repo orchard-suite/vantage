@@ -26,7 +26,7 @@
 import type { AppContext } from '../context.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { LEFT_NAMED, openPartsOf } from './facts.ts';
+import { LEFT_NAMED, SHIPS_AS_WORK, openPartsOf } from './facts.ts';
 import { itemTransaction } from './feed.ts';
 import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
@@ -76,8 +76,8 @@ async function settleOwnerAsks(ctx: AppContext, orgId: string): Promise<string[]
   return out;
 }
 
-/** The orphan's question on an item no longer stands: something on it says what is left, or it is closed or set aside. */
-const ORPHAN_SETTLED = `(i.class in ('done', 'parked') or ${LEFT_NAMED})`;
+/** The orphan's question on an item no longer stands: something on it says what is left, it is closed or set aside, or its kind is not work a release finishes. */
+const ORPHAN_SETTLED = `(i.class in ('done', 'parked') or not ${SHIPS_AS_WORK} or ${LEFT_NAMED})`;
 
 /** Withdraws the orphan's question on each item where it no longer stands; answers the keys it withdrew on. */
 async function settleOrphanAsks(ctx: AppContext, orgId: string): Promise<string[]> {
@@ -86,8 +86,8 @@ async function settleOrphanAsks(ctx: AppContext, orgId: string): Promise<string[
   for (const r of rows) {
     const key = await withdrawAsk(ctx, orgId, r.id, ORPHAN_HEAD, 'done', async (tx, s) => {
       if (s.class === 'done' || s.class === 'parked') return `${s.key} is closed.`;
-      const still = await maybe<{ parts: string | null }>(tx, `select (select string_agg(c.key, ', ' order by c.number) from (${openPartsOf('i.id')}) c) as parts from items i join item_kinds k on k.id = i.kind_id where i.id = $1 and ${ORPHAN_SETTLED}`, [s.id]);
-      return still && (still.parts ? `Work is left on ${s.key}: its open parts are ${still.parts}.` : `${s.key} says itself what is left.`);
+      const still = await maybe<{ parts: string | null; work: boolean }>(tx, `select ${SHIPS_AS_WORK} as work, (select string_agg(c.key, ', ' order by c.number) from (${openPartsOf('i.id')}) c) as parts from items i join item_kinds k on k.id = i.kind_id where i.id = $1 and ${ORPHAN_SETTLED}`, [s.id]);
+      return still && (!still.work ? `A release does not finish ${s.key}.` : still.parts ? `Work is left on ${s.key}: its open parts are ${still.parts}.` : `${s.key} says itself what is left.`);
     });
     if (key) out.push(key);
   }
