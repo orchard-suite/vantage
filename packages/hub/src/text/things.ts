@@ -26,6 +26,7 @@ import { readPage } from '../documents/pages.ts';
 import { keptRecord, readDecision, requireDecision, veiled } from '../decisions/read.ts';
 import { revisionsOf, type RevisionRow } from '../decisions/repo.ts';
 import type { Decision } from '../decisions/types.ts';
+import { helpThing } from '../guide/text.ts';
 import { HttpError, badRequest } from '../http.ts';
 import { HUB_VERSION } from '../version.ts';
 import { guideText, schemaText } from '@vantage/mcp';
@@ -154,6 +155,8 @@ export async function readThing(ctx: AppContext, p: Principal, given: Address): 
       const version = `${HUB_VERSION}${door === 'bridge' ? '+bridge' : ''}`;
       return { address: 'guide', version: isDefault(w) ? version : `${version}+${(await sha256(text)).slice(0, 12)}`, text, kind: 'markdown' };
     }
+    case 'help':
+      return { ...helpThing(a.page, ctx.config.PUBLIC_URL), kind: 'markdown' };
     case 'schema':
       return { address: 'schema', version: HUB_VERSION, text: schemaText(), kind: 'json' };
     case 'scopes': {

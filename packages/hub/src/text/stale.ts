@@ -41,3 +41,16 @@ export async function staleOf(ctx: AppContext, orgId: string, address: string, y
   });
   return { text: `${text}\n\nRead from the history ${history.source} kept at ${history.observed}.`, count: stale.length, head: history.head };
 }
+
+/** The day the code each page or box rests on last changed past its tie, by what the tie names; empty with no history to read. */
+export async function movedTies(ctx: AppContext, orgId: string, yaml: string): Promise<Map<string, string>> {
+  const { docs, evidence } = docsOf(yaml);
+  const history = evidence.length && docs?.repository ? await readHistory(ctx, orgId, docs.repository) : undefined;
+  const out = new Map<string, string>();
+  for (const s of history ? staleTies(evidence, history.commits) : []) {
+    const to = s.tie.to.split('#')[0]!;
+    const at = s.commits.reduce((a, c) => ((c.at ?? '') > a ? c.at! : a), '');
+    if (at > (out.get(to) ?? '')) out.set(to, at);
+  }
+  return out;
+}

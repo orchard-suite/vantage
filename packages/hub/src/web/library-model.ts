@@ -18,8 +18,8 @@ import type { WorkViews } from './work-saved.ts';
 
 /** The forms the Library lists; a kind's definition is setup, never a document here (VAN-3068). */
 export type LibraryForm = Exclude<DocumentForm, 'kind'>;
-export const LIBRARY_FORMS: readonly LibraryForm[] = ['diagram', 'pages', 'deck', 'roadmap', 'style'];
-export const FORM_WORD: Record<LibraryForm, string> = { diagram: 'Diagram', pages: 'Pages', deck: 'Deck', roadmap: 'Roadmap', style: 'Style' };
+export const LIBRARY_FORMS: readonly LibraryForm[] = ['diagram', 'pages', 'guide', 'deck', 'roadmap', 'style'];
+export const FORM_WORD: Record<LibraryForm, string> = { diagram: 'Diagram', pages: 'Pages', guide: 'Guide', deck: 'Deck', roadmap: 'Roadmap', style: 'Style' };
 
 /** What the Kind filter picks: a form of document, or the records. */
 export type LibraryKind = LibraryForm | 'record';
@@ -47,9 +47,9 @@ export interface LibraryQuery {
 }
 
 /** The word a `kind:` clause gives each kind, one or many. */
-const KIND_OF: Readonly<Record<string, LibraryKind>> = { diagram: 'diagram', diagrams: 'diagram', page: 'pages', pages: 'pages', deck: 'deck', decks: 'deck', roadmap: 'roadmap', roadmaps: 'roadmap', style: 'style', styles: 'style', record: 'record', records: 'record' };
+const KIND_OF: Readonly<Record<string, LibraryKind>> = { diagram: 'diagram', diagrams: 'diagram', page: 'pages', pages: 'pages', guide: 'guide', guides: 'guide', deck: 'deck', decks: 'deck', roadmap: 'roadmap', roadmaps: 'roadmap', style: 'style', styles: 'style', record: 'record', records: 'record' };
 /** The word the bar writes for each kind. */
-const KIND_WORD: Record<LibraryKind, string> = { diagram: 'diagram', pages: 'pages', deck: 'deck', roadmap: 'roadmap', style: 'style', record: 'record' };
+const KIND_WORD: Record<LibraryKind, string> = { diagram: 'diagram', pages: 'pages', guide: 'guide', deck: 'deck', roadmap: 'roadmap', style: 'style', record: 'record' };
 /** What the bar reads, said when it reads something else. */
 export const LIBRARY_HINT = 'space:, kind:, owner: me, is: starred, updated: -7d';
 

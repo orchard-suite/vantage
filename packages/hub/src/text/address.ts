@@ -9,7 +9,7 @@
  * a query (`?owner: me state: open`), the saved queries and one of them,
  * a workspace's journal and one of its days, a workspace's dashboards and one of them, the organization's time settings and a
  * person's timesheet (VAN-3095), the glossary as it reaches a workspace
- * (VAN-3099), the guide, or the schema; or any thing by its permanent id,
+ * (VAN-3099), the guide, Vantage's own help, or the schema; or any thing by its permanent id,
  * `x/<id>` (VAN-3045).
  * A part after `#` names a piece of it. Prefixes are upper case and
  * workspace slugs lower case, so an address needs no type beside it; a
@@ -23,7 +23,7 @@ import { badRequest } from '../http.ts';
 const SPROUT_ROOTS = ['sprout', 'instructions', 'skills', 'voice', 'comments'] as const;
 
 /** Every first word of an address the hub claims for itself: no workspace takes one as its slug, or its address would mean the hub's thing. */
-export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals']);
+export const HUB_ROOTS: ReadonlySet<string> = new Set(['guide', 'help', 'schema', 'x', 'scopes', 'standard', 'policies', 'steering', 'analytics-grants', 'governance', 'favorites', 'conflicts', 'time', 'load', 'hub', 'wakes', 'friction', 'timesheet', ...SPROUT_ROOTS, 'glossary', 'queries', 'status', 'program', 'runs', 'analytics', 'utilization', 'exceptions', 'showcases', 'delegations', 'routines', 'installs', 'jobs', 'budgets', 'files', 'goals']);
 const isSproutAddress = (head: string): boolean => SPROUT_ROOTS.some((root) => head === root || head.startsWith(`${root}/`));
 
 /** The windows the load is read over, by the address's last step. */
@@ -41,6 +41,8 @@ export type Address =
   /** Any thing by its permanent id (VAN-3045): it reads as the address the thing has now. */
   | { readonly kind: 'permanent'; readonly id: string; readonly part?: string }
   | { readonly kind: 'guide' | 'schema'; readonly part?: string }
+  /** Vantage's own guide, as this release ships it: `help` its contents, `help/<page>` one page. */
+  | { readonly kind: 'help'; readonly page?: string; readonly part?: string }
   /** The organization's tree of owner scopes, and the workspace each one owns. */
   | { readonly kind: 'scopes'; readonly part?: string }
   /** One scope: its place in the tree and its profile. */
@@ -182,6 +184,8 @@ export function parseAddress(text: string | undefined): Address {
   const part = hash < 0 ? undefined : raw.slice(hash + 1).trim() || undefined;
   const withPart = part === undefined ? {} : { part };
   if (head === 'guide' || head === 'schema') return { kind: head, ...withPart };
+  if (head === 'help') return { kind: 'help', ...withPart };
+  if (head.startsWith('help/')) return { kind: 'help', page: head.slice('help/'.length), ...withPart };
   if (PERMANENT.test(head)) return { kind: 'permanent', id: head.slice(2), ...withPart };
   if (head === 'scopes') return { kind: 'scopes', ...withPart };
   if (head.startsWith('scopes/')) return { kind: 'scope', id: head.slice('scopes/'.length), ...withPart };
@@ -313,6 +317,8 @@ export function thingAddress(a: Address): string {
     case 'schema':
     case 'scopes':
       return a.kind;
+    case 'help':
+      return a.page ? `help/${a.page}` : 'help';
     case 'scope':
       return `scopes/${a.id}`;
     case 'standards':

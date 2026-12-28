@@ -7,8 +7,8 @@ const LEAD =
   'Vantage holds diagrams (YAML), pages (Markdown), and decision records as text at addresses: workspace/document, workspace/document/pages/x.md, SHOP-2001. Climb: vantage_outline (names and sizes), vantage_find (lines), vantage_read (one part, address#part), vantage_patch (swap one exact string). Never read a whole thing when a part answers. Never write a whole thing when a patch does. Put many reads or edits in one call.';
 
 const REST = [
-  'The language and rules are at the address guide: outline it, read the topic you need. A refusal names its topic.',
-  'Before you say how a system or standard works, vantage_find it here. When a decision changes it, patch the smallest part now wrong.',
+  'The language and rules are at the address guide: outline it, read the topic you need.',
+  'Before you say how a system or standard works, vantage_find it here; Vantage itself, in: help. When a decision changes it, patch the smallest part now wrong.',
   'Advice is a fix (guide#alignment): before you give a plan, a design, or a recommendation for a program, read its spine, its standard, and the records on what it changes. For each thing it removes, merges, or moves, say where its job goes and the record it follows or changes.',
   'Make slides here as decks, in place of PowerPoint (guide#deck-slides).',
   'Save what a person asked for before you answer (vantage_write to ~ is their own space).',

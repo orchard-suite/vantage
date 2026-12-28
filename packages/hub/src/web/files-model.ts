@@ -6,8 +6,9 @@ export const FILES_TAB = 'Your files';
 /** The tab, looking for `q` when it is given. */
 export const filesTabHref = (q = ''): string => `/library?tab=files${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`;
 
-/** The Library's two tabs, the current one marked. */
-export const libraryTabs = (at: 'shared' | 'files'): readonly ViewTab[] => [
+/** The Library's tabs, the current one marked: what people share, the reader's own files where the hub keeps them, and Vantage's own guide. */
+export const libraryTabs = (at: 'shared' | 'files', files: boolean): readonly ViewTab[] => [
   { label: 'Shared knowledge', href: '/library', ...(at === 'shared' ? { current: true } : {}) },
-  { label: FILES_TAB, href: filesTabHref(), ...(at === 'files' ? { current: true } : {}) },
+  ...(files ? [{ label: FILES_TAB, href: filesTabHref(), ...(at === 'files' ? { current: true } : {}) }] : []),
+  { label: 'Vantage guide', href: '/guide' },
 ];

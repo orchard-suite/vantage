@@ -19,6 +19,8 @@ function isPicture(kind: string): boolean {
  * view of its own is the kind's setup, not a roadmap (VAN-3068).
  */
 export function documentForm(model: Model | undefined, document: Document | undefined): DocumentForm {
+  // A guide is a book of pages (guide.ts), whatever pictures and decks its pages show.
+  if (document?.guide) return 'guide';
   const kinds = model?.views.map((v) => v.kind) ?? [];
   if (kinds.some(isPicture)) return 'diagram';
   if (document?.kind && !document.views.length) return 'kind';
@@ -33,7 +35,7 @@ export function documentForm(model: Model | undefined, document: Document | unde
 export function documentParts(model: Model | undefined, form: DocumentForm, assets: AssetSource): number | undefined {
   if (!model) return undefined;
   if (form === 'diagram') return model.views.filter((v) => isPicture(v.kind) && !v.hidden).length;
-  if (form === 'pages') return model.views.filter((v) => v.kind === 'doc').length;
+  if (form === 'pages' || form === 'guide') return model.views.filter((v) => v.kind === 'doc').length;
   if (form !== 'deck') return undefined;
   let slides = 0;
   for (const v of model.views) {

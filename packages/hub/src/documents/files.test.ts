@@ -88,13 +88,15 @@ describe('pictures by address (VAN-3039)', () => {
 const TALK = 'title: Talk\nviews:\n  - id: talk\n    kind: deck\n    title: Talk\n    file: talk.md\n';
 const SLIDE = '<!doctype html><html><head><link rel="stylesheet" href="deck.css"></head><body><h1>Spring prices</h1></body></html>';
 
+const b64 = (s: string): string => Buffer.from(s).toString('base64');
+const TALK_BODY = { yaml: TALK, pages: { 'talk.md': '## Prices {#prices}\n\nlayout: drawn\n\n![Prices](slides/prices.html)\n' }, assets: { 'slides/prices.html': b64(SLIDE), 'slides/deck.css': b64('body{font-family:Inter}') } };
+
 /** A deck whose one slide is HTML, drawn with no slide renderer. */
 const talk = world(async (t) => {
   const me = await t.bearer('reader', { admin: true });
   const ws = await t.json('/api/v1/workspaces', { method: 'POST', headers: me.headers, body: JSON.stringify({ name: 'Talks' }) });
   const slug = String(ws.body['slug']);
-  const b64 = (s: string): string => Buffer.from(s).toString('base64');
-  const doc = await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify({ yaml: TALK, pages: { 'talk.md': '## Prices {#prices}\n\nlayout: drawn\n\n![Prices](slides/prices.html)\n' }, assets: { 'slides/prices.html': b64(SLIDE), 'slides/deck.css': b64('body{font-family:Inter}') } }) });
+  const doc = await t.json(`/api/v1/workspaces/${slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify(TALK_BODY) });
   expect(doc.status).toBe(201);
   await createWorker(t.ctx).drain();
   return { slug };
@@ -115,6 +117,11 @@ describe("an HTML slide's own page (VAN-3033)", () => {
     expect(await page.text()).toContain(`href="data:text/css;base64,${Buffer.from('body{font-family:Inter}').toString('base64')}"`);
     const stranger = await t.bearer('stranger');
     expect((await t.app.request(`${path}/bundle/file/${hash}`, { headers: stranger.headers })).status).not.toBe(200);
+    // A second document with the same content shares its render, and reads the same files.
+    const again = await t.json(`/api/v1/workspaces/${t.made.slug}/documents`, { method: 'POST', headers: me.headers, body: JSON.stringify(TALK_BODY) });
+    expect(again.status).toBe(201);
+    await createWorker(t.ctx).drain();
+    expect((await t.app.request(`/w/${t.made.slug}/${String((again.body['document'] as { slug: string }).slug)}/api/bundle/file/${hash}`, { headers: me.headers })).status).toBe(200);
     const ws = (await t.ctx.db.query<{ id: string }>('select id from workspaces where slug = $1', [t.made.slug]))[0]!;
     const stored = await storedBundle(t.ctx, (await headVersion(t.ctx.db, (await documentBySlug(t.ctx.db, ws.id, 'talk'))!))!);
     expect(stored!.bundle).not.toContain('data:text/html');

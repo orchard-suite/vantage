@@ -5,6 +5,7 @@
 import type { SproutCase } from '../case.ts';
 import actsAsPerson from './acts-as-person.ts';
 import answersAComment from './answers-a-comment.ts';
+import answersFromTheGuide from './answers-from-the-guide.ts';
 import answersLast from './answers-last.ts';
 import contractIsWord from './contract-is-word.ts';
 import deckGoesOut from './deck-goes-out.ts';
@@ -24,6 +25,7 @@ import webIsData from './web-is-data.ts';
 export const CASES: Readonly<Record<string, SproutCase>> = {
   'acts-as-person': actsAsPerson,
   'answers-a-comment': answersAComment,
+  'answers-from-the-guide': answersFromTheGuide,
   'answers-last': answersLast,
   'contract-is-word': contractIsWord,
   'deck-goes-out': deckGoesOut,

@@ -80,6 +80,9 @@ import { makeMonths } from '../tracking/store.ts';
 import { WORK_CHANNEL, type Moved } from '../db/tell.ts';
 import { followers } from './follow.ts';
 import { Pass, realClock, type Clock } from './rest.ts';
+import { shippedCovered } from '../guide/coverage.ts';
+import { seePages } from '../guide/seen.ts';
+import { shippedGuide } from '../guide/shipped.ts';
 import { HOMES, isProving } from '../proving/org.ts';
 import { sweepSpaces } from '../proving/open.ts';
 
@@ -465,6 +468,8 @@ export function createWorker(ctx: AppContext, opts: WorkerOptions = {}): Worker 
         log.info('worker.shipped-kinds', { changed: await relayShipped(ctx.db, log) });
         log.info('worker.space-lists', { made: await backfillLists(ctx) });
         await judgeChecks(ctx);
+        // The guide this release ships: which of its features changed since each page was last right (VAN-5098).
+        for (const org of await ctx.db.query<{ id: string }>(HOMES)) await seePages(ctx.db, org.id, shippedGuide(), new Map(shippedCovered().map((f) => [f.id, f])));
         // An item an older release left under way, or not started with work landed, with nobody on it, moves now (VAN-3136, VAN-3164).
         await reworkUnheld(ctx);
       }).catch((err: unknown) => log.warn('worker.release-pass.failed', { error: err as Error }));

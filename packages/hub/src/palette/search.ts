@@ -38,7 +38,7 @@ export const PALETTE_EACH = 5;
 export type PaletteMark =
   | { readonly ring: StateClass }
   | { readonly seal: string }
-  | { readonly icon: 'diagram' | 'page' | 'deck' | 'road' | 'gear' | 'layers' }
+  | { readonly icon: 'diagram' | 'page' | 'book' | 'deck' | 'road' | 'gear' | 'layers' }
   | { readonly space: string; readonly letter: string; readonly fam: string }
   | { readonly person: Who };
 
@@ -81,7 +81,7 @@ export interface PaletteAnswer {
 }
 
 /** The mark each form of document wears in the palette and on the search page. */
-export const PALETTE_ICON: Record<DocumentForm, 'diagram' | 'page' | 'deck' | 'road' | 'gear'> = { diagram: 'diagram', pages: 'page', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
+export const PALETTE_ICON: Record<DocumentForm, 'diagram' | 'page' | 'book' | 'deck' | 'road' | 'gear'> = { diagram: 'diagram', pages: 'page', guide: 'book', deck: 'deck', roadmap: 'road', style: 'gear', kind: 'gear' };
 
 /** An item as a hit: its key, title, space, and state in its kind's words. */
 async function itemHits(ctx: AppContext, p: Principal, rows: readonly Row[], ids: readonly string[], names: ReadonlyMap<string, string>): Promise<PaletteHit[]> {
