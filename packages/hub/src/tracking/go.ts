@@ -84,9 +84,9 @@ export type GoFrom = { readonly conversation: string } | { readonly run: string 
 const SPROUT = 'sprout:';
 const RUN = 'run:';
 
-/** The `from` of a go for what a principal writes from, or none when it writes from neither. */
+/** The `from` of a go for what a principal writes from, or none when it writes from neither. A session on a machine is named by its run, whatever conversation it works: its items are found, and it is woken, by that run. */
 export function fromLabel(p: Pick<Principal, 'conversation' | 'run'>): string | undefined {
-  const conversation = p.conversation ?? hostedConversation(p.run);
+  const conversation = p.run ? hostedConversation(p.run) : p.conversation;
   if (conversation) return `${SPROUT}${conversation}`;
   if (p.run) return `${RUN}${p.run}`;
   return undefined;

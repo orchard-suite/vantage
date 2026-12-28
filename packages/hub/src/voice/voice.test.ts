@@ -6,6 +6,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
+import { RUN_HEADER } from '@vantage/mcp';
 import { readPrefs } from '../prefs/repo.ts';
 import { forgetTeams } from '../day/sources/microsoft-teams.ts';
 import { RUNNER, seeded } from '../jobs/fixture.ts';
@@ -60,6 +61,28 @@ describe('a voice and the cards', () => {
     expect((await f.token('POST', `/me/sprout/voice/suggestions/${s!.id}`, { take: true })).status).toBe(403);
     expect((await f.adaAt('POST', `/me/sprout/voice/suggestions/${s!.id}`, { take: true })).status).toBe(200);
     expect((await f.live()).voice.text).toBe('Shout.');
+  });
+
+  test("a card is filled in from a chat on the person's own machine, and never from another session or another person's", async () => {
+    const f = await floor();
+    const { db } = f.t.ctx;
+    const ada = f.ada.principal;
+    await db.query("insert into sprout_conversation_rows (id, org_id, user_id, seq, host) values ('cnv-own', $1, $2, 1, 'laptop')", [ada.orgId, ada.userId]);
+    await db.query("insert into sprout_hosted (conversation_id, state, session) values ('cnv-own', 'open', 'thread-1')");
+    await db.query(`insert into sprout_events (conversation_id, seq, body) values ('cnv-own', 1, '{"kind":"sent"}')`);
+    const run = (id: string, who: string, thread: string) => db.query('insert into runs (org_id, id, user_id, started_at, last_at, seat) values ($1, $2, $3, now(), now(), $4)', [ada.orgId, id, who, JSON.stringify({ app: 't3', machine: 'laptop', session: id, thread })]);
+    await run('own', ada.userId, 'thread-1');
+    await run('other', ada.userId, 'thread-2');
+    await run('bobs', f.bob.principal.userId, 'thread-1');
+    const { text } = await cardsThing(f.t.ctx, ada, 'about');
+    const write = async (who: typeof f.ada, id: string) => {
+      const r = await f.t.app.request('/mcp', { method: 'POST', headers: { ...who.headers, 'content-type': 'application/json', accept: 'application/json, text/event-stream', [RUN_HEADER]: id }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'vantage_write', arguments: { address: 'instructions/@me/cards/about', text: text.replace('answers: {}', 'answers: { role: Runs the shop }') } } }) });
+      return r.text();
+    };
+    for (const [who, id] of [[f.ada, 'other'], [f.bob, 'bobs']] as const) expect(await write(who, id)).toContain('in a Sprout conversation they are in');
+    expect((await readPrefs(db, ada.userId))['sprout.cards']).toEqual({});
+    await write(f.ada, 'own');
+    expect((await readPrefs(db, ada.userId))['sprout.cards']).toMatchObject({ about: { role: 'Runs the shop' } });
   });
 
   test("a team's voice is changed by its space's owner, not by a member, and is read by neither a stranger", async () => {
