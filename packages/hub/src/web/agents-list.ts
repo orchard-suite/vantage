@@ -1,8 +1,8 @@
 /**
  * The Agents page (VAN-5059 point 7): what can act as the reader, sorted by
  * what each one is. Their computers, with the work each does now; their
- * apps, with what each can touch; and Vantage's helpers, with what each
- * does. Agents that look unused stand apart, with why, to remove together
+ * apps, with what each can touch; the reader's helpers, with what each
+ * does; and the helpers that work for a space on keys they made. Agents that look unused stand apart, with why, to remove together
  * or keep. Other people's agents, which the reader sees through shared
  * work, come last and only when asked for.
  */
@@ -46,6 +46,8 @@ export interface ComputerRow extends Endable {
 
 export interface AppRow extends Endable {
   readonly reach: string;
+  /** What the app is, in a few words. */
+  readonly about: string | null;
   /** The app's id, for one nobody named. */
   readonly appId: string | null;
   /** What it does now, when it works or stopped with work open. */
@@ -77,7 +79,10 @@ export interface AgentsView {
   /** How many ways in the apps hold, in words. */
   readonly appCount: string;
   readonly appLead: string;
+  /** Sprout, a builder, and the jobs the reader has on. */
   readonly helpers: readonly HelperRow[];
+  /** The jobs that work for a space, on keys the reader made. */
+  readonly spaceHelpers: readonly HelperRow[];
   readonly others: readonly OtherRow[];
   readonly otherLead: string;
   /** Why the list is empty, when filters leave nothing. */
@@ -157,10 +162,16 @@ export function agentsView(v: AgentsInput): AgentsView {
   const appRows = groups.flat();
   const keysOnly = appRows.every((x) => x.f.key !== null);
   const others = v.owner === '' ? [] : v.cards.filter((c) => c.person.id !== v.reader && (v.owner === EVERYONE || c.person.id === v.owner) && shows(c));
+  const forSpaces = mine.filter((c) => v.facts.get(c.id)?.spaces != null).length;
+  const forYou = mine.length - forSpaces;
+  const spaceText = (n: number): string => (n ? `in ${plural(n, 'space')}` : 'in no space');
+  const helpers = rows.filter((x) => x.f.kind === 'helper').sort((a, b) => (b.f.ran ?? '').localeCompare(a.f.ran ?? '') || a.f.title.localeCompare(b.f.title));
+  const helperRow = (x: { c: AgentCard; f: AgentFacts }): HelperRow => ({ id: x.c.id, title: x.f.title, status: statusOf(x.c), does: x.f.spaces === null ? (x.f.does ?? '') : `${x.f.does ?? ''}, ${spaceText(x.f.spaces)}`, when: x.c.working ? 'Working now' : ran(x) });
+  const acts = [forYou ? `${plural(forYou, 'agent')} ${forYou === 1 ? 'acts' : 'act'} for you` : '', forSpaces ? `${forYou ? forSpaces : plural(forSpaces, 'agent')} ${forSpaces === 1 ? 'works' : 'work'} for spaces on your keys` : ''].filter(Boolean).join(', and ');
   const none = !mine.length && (v.owner === '' || v.owner === EVERYONE) && !others.length;
 
   return {
-    sentence: mine.length ? `${plural(mine.length, 'agent')} ${mine.length === 1 ? 'acts' : 'act'} for you. ${working ? `${working} ${working === 1 ? 'is' : 'are'} working now.` : 'None is working now.'}` : 'No agent acts for you yet.',
+    sentence: mine.length ? `${acts}. ${working ? `${working} ${working === 1 ? 'is' : 'are'} working now.` : 'None is working now.'}` : 'No agent acts for you yet.',
     owners: v.owners.map((o) => ({ label: o.label, href: agentsHref(v, { owner: o.value }), pressed: v.owner === o.value })),
     statuses: (['', 'working', 'stopped', 'idle'] as const).map((s) => ({ label: s ? capital(s) : 'All', href: agentsHref(v, { status: s }), pressed: v.status === s })),
     unused: unused.map(({ c, f }) => ({ id: c.id, title: f.title, why: f.unused! })),
@@ -176,11 +187,12 @@ export function agentsView(v: AgentsInput): AgentsView {
     })),
     apps: groups.map((g) => ({
       title: g[0]!.f.title,
-      rows: g.map(({ c, f }) => ({ id: c.id, title: g.length > 1 ? keyTitle(c, f) : f.title, status: statusOf(c), reach: f.reach, appId: f.appId, work: c.working || c.holds.length ? workOf(c) : null, when: c.working ? 'Now' : used({ c, f }), end: endText(f, c) })),
+      rows: g.map(({ c, f }) => ({ id: c.id, title: g.length > 1 ? keyTitle(c, f) : f.title, status: statusOf(c), reach: f.reach, about: g.length > 1 ? null : f.about, appId: f.appId, work: c.working || c.holds.length ? workOf(c) : null, when: c.working ? 'Now' : used({ c, f }), end: endText(f, c) })),
     })),
     appCount: keysOnly ? plural(appRows.length, 'key') : String(appRows.length),
     appLead: `Each holds a key ${keysOnly ? 'you or an admin made for it' : 'made for it, or signed in as you'}. Disconnect one and that app stops reaching Vantage.`,
-    helpers: rows.filter((x) => x.f.kind === 'helper').sort((a, b) => (b.f.ran ?? '').localeCompare(a.f.ran ?? '') || a.f.title.localeCompare(b.f.title)).map(({ c, f }) => ({ id: c.id, title: f.title, status: statusOf(c), does: f.does ?? '', when: c.working ? 'Working now' : ran({ c, f }) })),
+    helpers: helpers.filter((x) => x.f.spaces === null).map(helperRow),
+    spaceHelpers: helpers.filter((x) => x.f.spaces !== null).map(helperRow),
     others: others.map((c) => ({ id: c.id, title: c.host ?? (c.name === unnamed(c.client) ? 'App with no name' : c.name), status: statusOf(c), line: c.host ? 'Computer' : 'App', person: c.person.name, when: c.working ? `Working, ${plural(c.working, 'session')}` : c.lastCalled ? heardText(c.host ? 'Last heard' : 'Used', c.lastCalled) : 'Not used yet' })),
     otherLead: `You see these because you share their work. Only their owner${v.admin ? ' or an admin' : ''} can disconnect them.`,
     empty: none || rows.length || unused.length || others.length ? null : 'No agent matches these filters.',

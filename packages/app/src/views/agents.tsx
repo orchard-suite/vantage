@@ -5,7 +5,7 @@
  * look unused wait in one line at the top, which opens to a ticked list
  * with why, and goes once each is removed or kept.
  */
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { AgentsView as Model, AppGroup, AppRow, WorkLine } from '../../../hub/src/web/agents-list.ts';
 import type { AgentStatus } from '../../../hub/src/web/agents-page.ts';
 import type { ViewOf } from '../../../hub/src/web/views.ts';
@@ -111,7 +111,7 @@ function App({ r, sub = false }: { readonly r: AppRow; readonly sub?: boolean })
           {sub ? null : <AgentFace label={r.appId ? UNNAMED : r.title} live={r.status === 'working'} size="lg" />}
           <span>
             {sub ? r.title : <b>{r.title}</b>}
-            {r.appId ? <small className="mono">{r.appId}</small> : null}
+            {r.appId ? <small className="mono">{r.appId}</small> : r.about ? <small>{r.about}</small> : null}
           </span>
         </a>
       ) : (
@@ -225,7 +225,7 @@ function Unused({ rows }: { readonly rows: Model['unused'] }) {
             <button type="button" className="btn primary" disabled={busy || !ticked.length} onClick={() => void each(ticked.map((r) => r.id), (id) => send('DELETE', agentUrl(id)), `Removed ${agents(ticked.length)}.`)}>
               {`Remove ${agents(ticked.length)}`}
             </button>
-            <span>Each one stops at once and must sign in again to come back. Its history stays.</span>
+            <span>Each one stops at once. Its history stays.</span>
           </div>
           <WriteError text={error} />
         </>
@@ -233,6 +233,31 @@ function Unused({ rows }: { readonly rows: Model['unused'] }) {
     </section>
   );
 }
+
+/** One group of Vantage's helpers, with what each does and when it last ran. */
+const Helpers = ({ id, title, rows, children }: { readonly id: string; readonly title: string; readonly rows: Model['helpers']; readonly children: ReactNode }) =>
+  rows.length ? (
+    <section className="al-group" aria-labelledby={id}>
+      <h2 id={id}>
+        {title} <em>{rows.length}</em>
+      </h2>
+      <p>{children}</p>
+      <ul className="al-helpers">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <a className="al-helper" href={pageOf(r.id)}>
+              <AgentFace label={r.title} live={r.status === 'working'} size="lg" />
+              <span>
+                <b>{r.title}</b>
+                <small>{r.does}</small>
+              </span>
+              <span className="al-when">{r.when}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ) : null;
 
 const CONNECT = '/settings/tokens#connect';
 
@@ -290,30 +315,12 @@ export function AgentsView({ view: m }: { readonly view: ViewOf<'agents'> }) {
           </ul>
         </section>
       ) : null}
-      {m.helpers.length ? (
-        <section className="al-group" aria-labelledby="al-helpers">
-          <h2 id="al-helpers">
-            Vantage's helpers <em>{m.helpers.length}</em>
-          </h2>
-          <p>
-            These do work inside Vantage. Turn a job on or off in <a href="/settings/jobs">Your jobs</a>.
-          </p>
-          <ul className="al-helpers">
-            {m.helpers.map((r) => (
-              <li key={r.id}>
-                <a className="al-helper" href={pageOf(r.id)}>
-                  <AgentFace label={r.title} live={r.status === 'working'} size="lg" />
-                  <span>
-                    <b>{r.title}</b>
-                    <small>{r.does}</small>
-                  </span>
-                  <span className="al-when">{r.when}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <Helpers id="al-helpers" title="Your helpers" rows={m.helpers}>
+        Sprout, the builder, and the jobs you have on. Turn a job on or off in <a href="/settings/jobs">Your jobs</a>.
+      </Helpers>
+      <Helpers id="al-space-helpers" title="Space helpers" rows={m.spaceHelpers}>
+        These work for a space, not for you. They run on keys you made as an admin, so only you see them here.
+      </Helpers>
       {m.others.length ? (
         <section className="al-group" aria-labelledby="al-others">
           <h2 id="al-others">

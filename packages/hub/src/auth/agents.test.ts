@@ -5,7 +5,7 @@ import { sealSession } from './session.ts';
 import { agent } from '../mcp/testing.ts';
 import { agentForClient } from './agents.ts';
 import { DEFAULT_ORG } from './authenticate.ts';
-import { unusedWhy, type Seen } from '../floor/agent-list.ts';
+import { aboutText, unusedWhy, type Seen } from '../floor/agent-list.ts';
 
 const WORK = `title: Shop work
 kind: { prefix: SW, name: Shop work, base: work-item }
@@ -100,7 +100,7 @@ describe('the Agents page', () => {
 
   test('never offers to remove an agent that works, that was kept, or that is only quiet by its nature', () => {
     const now = Date.parse('2026-03-01T12:00:00Z');
-    const old: Seen = { id: 'a', name: 'shop', host: null, since: '2026-01-01T00:00:00Z', called: '2026-01-05T00:00:00Z', kind: 'app', keyed: false, busy: false, kept: false, ended: false, signIn: false };
+    const old: Seen = { id: 'a', name: 'shop', host: null, since: '2026-01-01T00:00:00Z', called: '2026-01-05T00:00:00Z', kind: 'app', keyed: false, busy: false, kept: false, ended: false, signIn: false, jobOff: null };
     const why = (x: Partial<Seen>, others: Partial<Seen>[] = []) => unusedWhy({ ...old, ...x }, [{ ...old, ...x }, ...others.map((o) => ({ ...old, id: 'b', ...o }))], now);
     expect(why({})).toStartWith('Nobody heard from it for 30 days.');
     expect(why({ ended: true, called: '2026-02-28T00:00:00Z' })).toStartWith('Its sign-in has ended.');
@@ -110,7 +110,17 @@ describe('the Agents page', () => {
     // Two keys by one name are two ways in, and one still in use was not replaced.
     expect(why({ called: '2026-02-20T00:00:00Z' }, [newer])).toBeNull();
     expect(why({ kind: 'helper' }, [{ ...newer, keyed: true }])).toBeNull();
+    // A helper whose job is on nowhere says how it comes back, once its job had a week to be turned on.
+    const off = { kind: 'helper', jobOff: { why: 'No space has its job on.', ran: null } } as const;
+    expect(why(off)).toBe('No space has its job on. To use it again, make it a new key. Last ran Jan 5.');
+    expect(why({ ...off, since: '2026-02-27T00:00:00Z' })).toBeNull();
   });
+});
+
+test('what an app is fits its row: a whole sentence, or its first clause', () => {
+  expect(aboutText('Signs the tills in. It is run by the shop.')).toBe('Signs the tills in');
+  expect(aboutText("The shop's tools on a till sign in as this app, through the till's own sign-in, to reach the price list and the stock count")).toBe("The shop's tools on a till sign in as this app");
+  expect(aboutText(null)).toBeNull();
 });
 
 describe('a device token made before agents existed', () => {
