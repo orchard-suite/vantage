@@ -7196,7 +7196,8 @@ same anchors the page draws).
   judge: a number at or past its budget is over budget, a number past
   the range most of its last four weeks of days fell in, by a clear
   margin, is outside its normal, one with too few calls behind it is
-  not judged, and the rest are normal. Each number shows on a bar of its
+  not judged, and the rest are normal, a thing too small to cost
+  anything among them. Each number shows on a bar of its
   own with its budget at one place on every bar, in the color of its own
   state. An
   admin reads all of it in the Health room (`/admin/health`; `/admin/load`

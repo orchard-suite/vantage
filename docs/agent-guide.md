@@ -7530,7 +7530,8 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   weeks. A check is over budget when a number is at or past its budget,
   outside its normal when a number passed its own range by a clear
   margin, not judged when its leading number has too few calls behind
-  it to say anything, and normal otherwise.
+  it to say anything, and normal otherwise. A thing too small to cost
+  anything, such as a table under 1,000 rows, is normal.
 - A call the database gave up on answers 503 with a line that says to
   try again in a few seconds. Each kind of work has a limit on one
   statement (by default a person's page 5 seconds, an agent's call 10, a check-in

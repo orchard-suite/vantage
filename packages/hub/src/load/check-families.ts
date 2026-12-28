@@ -23,7 +23,7 @@ const RUNS = ['run', 'runs'] as const;
 const PASSES = ['pass', 'passes'] as const;
 const DAYS = ['day', 'days'] as const;
 const STATEMENTS = ['statement', 'statements'] as const;
-const ROWS = ['row', 'rows'] as const;
+const ROWS = ['row, live or dead', 'rows, live and dead'] as const;
 const FAILING = { share: 0.05, calls: 50, runs: 20 };
 const REFUSED = { share: 0.5, calls: 10_000 };
 const LOUD = { share: 0.5, calls: 10_000 };
@@ -39,6 +39,7 @@ const GREW = 0.2;
 const UNNAMED_SHARE = 0.02;
 /** A table smaller than this has no dead-row share worth a look. */
 const TABLE_MIN = 1_000;
+/** A pool that sent fewer statements than this is idle: nothing waits on it. */
 const POOL_MIN = 100;
 /** A read model this far behind the feed shows pages what was true before the change a person just made. */
 const MODEL_LAG_MS = 30_000;
@@ -133,7 +134,7 @@ export function checksOf(v: View, h: History): Check[] {
       statements!,
       failed(t, 'route', FAILING.calls, 'A person who gets an error asks again, and may not come back.', ['Read the hub log for request.failed lines on this route.'], 'Server errors'),
       {
-        label: 'Refused or not found', unit: 'percent', value: t.calls ? t.extra / t.calls : null, budget: REFUSED.share, needs: { have: t.calls, of: REFUSED.calls, noun: CALLS },
+        label: 'Refused or not found', unit: 'percent', value: t.calls ? t.extra / t.calls : null, budget: REFUSED.share, matters: { have: t.calls, of: REFUSED.calls, noun: CALLS },
         say: () => ({ title: 'Mostly refused or not found', seen: `${count(t.extra)} of ${count(t.calls)} calls to ${t.name} were answered 4xx.`, why: 'A call answered "not found" still costs a sign-in check, a database read, and a slot on a web pod.', fixes: ['When a client asks whether something exists before it sends it, have it send and let the hub skip what it holds.', 'Find the caller under Callers and ask its owner.'] }),
       },
       {
@@ -171,7 +172,7 @@ export function checksOf(v: View, h: History): Check[] {
     add('callers', c.id, { label: c.label, calls: c.calls, ms: c.ms }, [
       { label: 'Calls in its fullest hour', unit: 'count', value: peak, budget: at(b), set: b, say: held('calls', 'Calls in an hour', `${c.label} made ${count(peak)} calls in its fullest hour.`) },
       {
-        label: 'Share of all calls', unit: 'percent', value: totalCalls ? c.calls / totalCalls : null, budget: person ? undefined : LOUD.share, needs: { have: c.calls, of: LOUD.calls, noun: CALLS },
+        label: 'Share of all calls', unit: 'percent', value: totalCalls ? c.calls / totalCalls : null, budget: person ? undefined : LOUD.share, matters: { have: c.calls, of: LOUD.calls, noun: CALLS },
         say: () => ({ title: 'Most of all traffic', seen: `${c.label} made ${count(c.calls)} of ${count(totalCalls)} calls${c.routes[0] ? `, most of them ${c.routes[0].route} (${count(c.routes[0].calls)})` : ''}.`, why: 'Every call takes a database connection and a slot on a web pod, so one loud caller is what everyone else waits behind.', fixes: ['Ask for many things in one call where the API takes a batch.', 'Give it a budget on calls, so it is told to slow down before others feel it.'] }),
       },
       { label: 'Calls a day', unit: 'count', value: c.calls / days, series: daily('caller', c.id), say: () => ({ title: 'Calls more than usual', seen: `${c.label} made ${count(c.calls / days)} calls a day${c.routes[0] ? `, most of them ${c.routes[0].route}` : ''}.`, why: 'Every call takes a database connection and a slot on a web pod.', fixes: ['Find what changed for this caller: a new client, a shorter poll, or a loop that asks again.'] }) },
@@ -271,8 +272,8 @@ export function checksOf(v: View, h: History): Check[] {
         ? `Background work holds at most ${web.ceilings.background} of each web process's ${web.max} connections, and a worker's ${worker.max}`
         : `Each web process keeps ${web.floors[kind]} of its ${web.max} connections for this kind of work, and it borrows free ones up to ${web.ceilings[kind]}`;
     add('connections', `pool: ${area === 'none' ? NO_NAME : area}`, { calls: p?.statements ?? 0, ms: p?.ms ?? 0 }, [
-      { label: 'Wait a statement', unit: 'ms', value: each, needs: { have: (p?.statements ?? 0), of: POOL_MIN, noun: STATEMENTS }, series: h.series('pool', area, (d) => (d.calls >= POOL_MIN ? d.ms / d.calls : null)), say: () => ({ title: 'Waits for a connection', seen: `Statements of this kind of work waited ${took(each)} each for a free database connection, ${took(p?.ms ?? 0)} in all; ${count(p?.waited ?? 0)} of ${count(p?.statements ?? 0)} waited.`, why: `${held}: what waits here waits behind its own kind, or behind what the others borrowed.`, fixes: ['See which block is widest under Where the time goes at the same hour.', 'A wait that comes with a wide loop or job is that work holding the connections.'] }) },
-      { label: 'Statements that waited', unit: 'percent', value: p?.statements ? p.waited / p.statements : 0, needs: { have: (p?.statements ?? 0), of: POOL_MIN, noun: STATEMENTS }, series: h.series('pool', area, (d) => (d.calls >= POOL_MIN ? d.extra / d.calls : null)) },
+      { label: 'Wait a statement', unit: 'ms', value: each, matters: { have: p?.statements ?? 0, of: POOL_MIN, noun: STATEMENTS }, series: h.series('pool', area, (d) => (d.calls >= POOL_MIN ? d.ms / d.calls : null)), say: () => ({ title: 'Waits for a connection', seen: `Statements of this kind of work waited ${took(each)} each for a free database connection, ${took(p?.ms ?? 0)} in all; ${count(p?.waited ?? 0)} of ${count(p?.statements ?? 0)} waited.`, why: `${held}: what waits here waits behind its own kind, or behind what the others borrowed.`, fixes: ['See which block is widest under Where the time goes at the same hour.', 'A wait that comes with a wide loop or job is that work holding the connections.'] }) },
+      { label: 'Statements that waited', unit: 'percent', value: p?.statements ? p.waited / p.statements : 0, matters: { have: p?.statements ?? 0, of: POOL_MIN, noun: STATEMENTS }, series: h.series('pool', area, (d) => (d.calls >= POOL_MIN ? d.extra / d.calls : null)) },
       { label: 'Stopped at their limit', unit: 'count', value: s?.stopped ?? 0, budget: 1, series: daily('stopped', area), say: () => ({ title: 'Statements ran past their limit', seen: `The database stopped ${stms(s?.stopped ?? 0)} of this kind of work at ${v.settings.statementMs?.[area] ? took(v.settings.statementMs[area]) : 'its limit'}.`, why: 'A statement that runs that long is work nobody waits for any more, and it held a connection and the database the whole time.', fixes: ['See the slowest calls in this window for the statement that ran long.', 'Make it fast, or raise this kind of work\'s limit in DB_STATEMENT_LIMITS if it must run that long.'] }) },
       { label: 'Waits refused', unit: 'count', value: s?.refused ?? 0, budget: 1, series: h.series('stopped', area, (d) => d.extra), say: () => ({ title: 'Told to try again', seen: `${count(s?.refused ?? 0)} times this kind of work waited past its limit for a free connection and was told to try again.`, why: `${held}, and work that holds them long makes the rest wait.`, fixes: ['See which block is widest under Where the time goes at the same hour.', "Raise this kind of work's wait in DB_WAIT_LIMITS only once nothing holds the connections long."] }) },
     ]);
@@ -287,7 +288,7 @@ export function checksOf(v: View, h: History): Check[] {
     for (const t of c.tables) {
       const all = t.rows + t.dead;
       add('database', `table: ${t.name}`, { calls: t.rows, ms: t.bytes / 1e6 }, [
-        { label: 'Dead rows', unit: 'percent', value: all ? t.dead / all : 0, needs: { have: all, of: TABLE_MIN, noun: ROWS }, series: h.deadRows(t.name), say: () => ({ title: 'Dead rows pile up', seen: `${count(t.dead)} of the ${count(all)} rows of ${t.name} are dead: cleanup has not kept up with writes.`, why: 'A read walks past every dead row, and the table and its indexes grow by them.', fixes: ['Look for a long transaction that keeps cleanup from its rows.', 'Have autovacuum run on this table sooner (a lower scale factor).'] }) },
+        { label: 'Dead rows', unit: 'percent', value: all ? t.dead / all : 0, matters: { have: all, of: TABLE_MIN, noun: ROWS }, series: h.deadRows(t.name), say: () => ({ title: 'Dead rows pile up', seen: `${count(t.dead)} of the ${count(all)} rows of ${t.name} are dead: cleanup has not kept up with writes.`, why: 'A read walks past every dead row, and the table and its indexes grow by them.', fixes: ['Look for a long transaction that keeps cleanup from its rows.', 'Have autovacuum run on this table sooner (a lower scale factor).'] }) },
         { label: 'Size', unit: 'bytes', value: t.bytes },
         { label: 'Rows', unit: 'count', value: t.rows },
       ]);

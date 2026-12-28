@@ -45,7 +45,7 @@ export interface CheckRow {
   readonly tone: CheckTone;
   readonly name: string;
   readonly sub?: string;
-  /** Why it is not green, a line for each way. */
+  /** Why it is not green, a line for each way, or that it is too small to matter. */
   readonly says: readonly { readonly tone: CheckTone; readonly text: string }[];
   /** Its numbers under the table's columns, null where it has none; `of` names one that is not the column's own. */
   readonly cells: readonly ((Meter & { readonly of?: string }) | null)[];
@@ -146,21 +146,24 @@ const onBar = (value: number, line: number): number => Number(Math.min(100, Math
 
 function meterOf(m: Measure): Meter {
   const budget = m.budget?.at;
-  const line = budget ?? (m.normal ? edgeOf(m.normal, m.unit) : 0);
+  // What is too small to cost anything is held to nothing.
+  const line = m.small ? 0 : (budget ?? (m.normal ? edgeOf(m.normal, m.unit) : 0));
   const ratio = line ? m.value / line : 0;
-  const says = m.few
-    ? `${count(m.few.have)} of ${count(m.few.of)} ${m.few.noun[1]}`
-    : m.state === 'few'
-      ? 'Judged on its own check'
-      : m.state === 'over'
-        ? 'Over budget'
-        : m.state === 'off'
-          ? 'Outside its normal'
-          : budget !== undefined
-            ? 'Under budget'
-            : m.normal
-              ? 'Normal'
-              : '';
+  const says = m.small
+    ? `Under ${count(m.small.of)} ${m.small.noun[1]}`
+    : m.few
+      ? `${count(m.few.have)} of ${count(m.few.of)} ${m.few.noun[1]}`
+      : m.state === 'few'
+        ? 'Judged on its own check'
+        : m.state === 'over'
+          ? 'Over budget'
+          : m.state === 'off'
+            ? 'Outside its normal'
+            : budget !== undefined
+              ? 'Under budget'
+              : m.normal
+                ? 'Normal'
+                : '';
   const past = isPast(m.value, m.unit, budget);
   const note = m.advice
     ? { seen: m.advice.seen, why: m.advice.why, fixes: m.advice.fixes }
@@ -182,14 +185,15 @@ function meterOf(m: Measure): Meter {
   };
 }
 
-/** Why a check is not green, in a line for each way; a number with no column of its own says what it is. */
+/** Why a check is not green, in a line for each way, or why it is green when its size is the reason; a number with no column of its own says what it is. */
 function whyOf(c: Check, columns: readonly string[]): CheckRow['says'] {
   const line = (state: CheckState, words: string): CheckRow['says'] => {
     const list = c.measures.filter((m) => m.state === state).map((m) => (columns.includes(m.label) ? m.label : `${m.label} ${said(m.value, m.unit)}`));
     return list.length ? [{ tone: toneOf(state), text: `${words}: ${list.join(', ')}` }] : [];
   };
-  const few = c.measures[c.lead]?.few;
+  const { few, small } = c.measures[c.lead] ?? {};
   if (c.state === 'few') return [{ tone: 'few', text: few ? `Not judged: ${count(few.have)} ${nounOf(few)}, needs ${count(few.of)}` : 'Past it: judged on its own check' }];
+  if (c.state === 'ok' && small) return [{ tone: 'ok', text: `Too small to matter: ${count(small.have)} ${nounOf(small)}` }];
   return [...line('over', 'Over budget'), ...line('off', 'Outside its normal')];
 }
 

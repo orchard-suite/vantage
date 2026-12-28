@@ -140,7 +140,7 @@ export function AdminHealth({ view: m }: { readonly view: Load }) {
           {judged ? (
             <p className="ld-judged">
               A check is one thing the hub does or holds: a route, a loop, a table. Each of its numbers is held to a budget and to its own normal, the range most of its days fell in over the last four weeks. A check is red when a number is at or past its budget, amber when a number passed its own normal by a clear margin, and green
-              otherwise. A number with too few calls to say anything is shown and never judged, and a check whose leading number is one is gray, not green. Budgets are set in the Budgets fold, under Every check.
+              otherwise. A number with too few calls to say anything is shown and never judged, and a check whose leading number is one is gray, not green. A thing too small to cost anything, such as a table of a few rows, is normal and says so. Budgets are set in the Budgets fold, under Every check.
             </p>
           ) : null}
         </div>
