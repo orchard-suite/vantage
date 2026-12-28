@@ -17,7 +17,7 @@ export interface Saver {
   readonly reset: (name: PrefName) => void;
 }
 
-export function useSaver(m: Prefs, w: Write): Saver {
+export function useSaver(m: Pick<Prefs, 'api'>, w: Write): Saver {
   const { say } = useActs();
   return {
     save: (name, value) => void w.run('PUT', m.api, { [name]: value }).then((ok) => ok && say('Saved.')),
@@ -26,7 +26,7 @@ export function useSaver(m: Prefs, w: Write): Saver {
 }
 
 /** Which value a row follows, with the way back from the reader's own (or, on the organization's tier, from the default an admin set). */
-export function Mark({ m, s, name }: { readonly m: Prefs; readonly s: Saver; readonly name: PrefName }) {
+export function Mark({ m, s, name }: { readonly m: Pick<Prefs, 'sources' | 'tier'>; readonly s: Saver; readonly name: PrefName }) {
   const from = m.sources[name];
   const back = (words: string): ReactNode => (
     <button type="button" onClick={() => s.reset(name)}>

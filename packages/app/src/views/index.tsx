@@ -34,6 +34,11 @@ import { TimeView } from './time.tsx';
 import { AdminJobsView, JobsView, SpaceJobsView } from './jobs.tsx';
 import { ShowcasesView } from './showcases.tsx';
 import { ShowcaseView } from './showcase.tsx';
+import { SproutCardView } from './sprout-card.tsx';
+import { SproutTalkView } from './sprout-talk.tsx';
+import { SproutVoiceView } from './sprout-voice.tsx';
+import { TeamVoiceView } from './team-voice.tsx';
+import { SproutEngineView, SproutReadsView, SproutWordsView, YourSproutView } from './your-sprout.tsx';
 import { NotifyView, SettingsHomeView } from './settings-home.tsx';
 import { PrefsView } from './prefs.tsx';
 import { TokensView } from './tokens.tsx';
@@ -112,6 +117,14 @@ const VIEWS: Views = {
   'admin-jobs': AdminJobsView,
   'settings-home': SettingsHomeView,
   prefs: PrefsView,
+  'your-sprout': YourSproutView,
+  'sprout-card': SproutCardView,
+  'sprout-talk': SproutTalkView,
+  'sprout-voice': SproutVoiceView,
+  'sprout-words': SproutWordsView,
+  'sprout-engine': SproutEngineView,
+  'sprout-reads': SproutReadsView,
+  'team-voice': TeamVoiceView,
   notify: NotifyView,
   tokens: TokensView,
   'space-settings': SpaceSettingsView,

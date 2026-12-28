@@ -1,6 +1,6 @@
 /**
  * Every version of a person's own layer (VAN-5081 point 7): their standing
- * instructions and their facts. The live value stays in person_prefs; each
+ * instructions, their facts, and their Sprout cards (VAN-5096). The live value stays in person_prefs; each
  * change adds a version here, in the same transaction. The person can read
  * any version and go back to it, except to one over STANDING_MAX, which is
  * view only. The original is what their own instruction file held when the
@@ -8,14 +8,16 @@
  */
 import type { Db } from '../db/db.ts';
 import { randomId } from '../crypto.ts';
+import { CardsSchema, CARDS, cardText, FORM_START } from '../cards/fields.ts';
 import { STANDING_MAX, type PrefName } from './model.ts';
 
 /** The preferences whose every version is kept. */
-export const VERSIONED = ['sprout.instructions', 'person.facts'] as const satisfies readonly PrefName[];
+export const VERSIONED = ['sprout.instructions', 'person.facts', 'sprout.cards'] as const satisfies readonly PrefName[];
 export type VersionedName = (typeof VERSIONED)[number];
 export const isVersioned = (name: string): name is VersionedName => (VERSIONED as readonly string[]).includes(name);
 
-export type VersionVia = 'save' | 'import' | 'restore' | 'clear';
+/** What made a version: `agent` is Sprout, in a conversation its person was in, when they asked. */
+export type VersionVia = 'save' | 'import' | 'restore' | 'clear' | 'agent';
 
 export interface PrefVersion {
   readonly version: number;
@@ -39,10 +41,12 @@ interface Row {
 /** How long a value is, in characters, as the person reads it. */
 export const sizeOf = (value: unknown): number => (typeof value === 'string' ? value.length : JSON.stringify(value ?? null).length);
 
-/** The text a value of instructions holds; facts read as their lines. */
+/** The text a value of instructions holds; facts read as their lines, and cards as the words they write. */
 export function textOf(value: unknown): string {
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) return value.map((f) => (f && typeof f === 'object' ? `${String((f as { label?: unknown }).label ?? '')}: ${String((f as { value?: unknown }).value ?? '')}` : String(f))).join('\n');
+  const cards = CardsSchema.safeParse(value);
+  if (cards.success) return CARDS.map((c) => cardText(c, cards.data[c.id], FORM_START)).filter(Boolean).join('\n\n');
   return '';
 }
 

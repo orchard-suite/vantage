@@ -1725,7 +1725,7 @@ export interface IndexTarget {
   (VAN-2028). One that waits is a row on every org admin's Desk, under
   Approve, until it is approved or stopped. An admin may stop any connector.
 - Settings has one nav (VAN-5017), the same on every settings and admin
-  page: Your account (Preferences, Notifications, Tokens and connections),
+  page: Your account (Your Sprout, General, Notifications, Tokens, and the rest),
   Spaces you own (each space's settings), then Admin for org admins.
   `/settings` lists every page, and on a phone the nav gives way to it.
   - Preferences (`/settings/preferences`, VAN-5044 point 5) opens on
@@ -1754,7 +1754,53 @@ export interface IndexTarget {
     on the picked day, a rail place or Starred the person hid leaves the
     frame, a row's person reads as full name, first name, or face, and
     opening the hub from outside it (a bookmark, a typed address) lands
-    on the picked start page. Where the hub runs Sprout, the page also holds
+    on the picked start page. How Sprout's chat draws a conversation is
+    picked here for everyone, and by each person on Your Sprout.
+  - Your Sprout (`/settings/sprout`, VAN-5096), first in the nav where the
+    hub runs Sprout, is the one page a person shapes Sprout on: a grid of
+    cards (a list on a phone) and a meter of how much their sessions are
+    told. About me, How to talk to me, Mail and people, My work, and My
+    week are short forms (`packages/hub/src/cards/fields.ts`): switches
+    that write a fixed line, words, people, and days. Their answers are the
+    `sprout.cards` preference, kept in versions, and the hub writes them
+    as words into the person's layer. A card read always is in every
+    session; one read only when needed is one line with its address
+    (`cards/told.ts`), and a blank one costs nothing. How to talk to me asks
+    the person to pick between two answers side by side, with fine tuning
+    and a preview. My writing voice is below. In my own words is the
+    standing instructions, What each session reads is the whole stack in
+    order, and Engine and tools holds the model, the computer, the chat's
+    look, the tools, and the jobs. Tune, at the top of every Sprout
+    conversation, opens the page. In a conversation the person is in,
+    their agent changes a card when they ask, and a row there says what
+    changed, with Undo; no agent writes one anywhere else. An admin sets
+    which cards are asked, adds the organization's questions, and sets a
+    way of talking for everyone (`/admin/sprout?tab=form`).
+  - A writing voice (VAN-5097, `packages/hub/src/voice/`) belongs to a
+    person, a team space, or the organization, in versions (`voices`). A
+    person's has groups of readers, each with its own words, three dials
+    (formal, guarded, humor), examples, and the people in it, and what is
+    true for all of them. The hub picks the group for a message from who
+    it goes to: a person placed by name first, then a title in the
+    company directory, then everyone else, and the most careful reader
+    settles a message to several. An agent reads the one it needs at
+    `voice/@me/for/<to>`; a held draft names its voice on its card, with
+    the others to pick, and a message whose voice was not read goes back
+    to its agent. A team's (Space settings, Publishing voice) has a sound,
+    what it never does, and a part for docs, blog posts, and news; the
+    organization's is on the admin's Writing tab.
+    A study reads what the person sent, mail and Teams, as far back as the
+    hub is let, with the person's own sign-in and only when they press the
+    button. It sorts messages by reader and by how they were written (a
+    draft they edited counts most, one that reads like an assistant wrote
+    it is left out unless that is most of what they send), asks the model
+    once, and leaves suggestions to take, change, or refuse. It keeps
+    counts and never a message (`voice_studies`). A team's study reads its
+    published pages and what people changed in pages agents wrote. No
+    study and no agent changes a voice that says something: a write by an
+    agent is a suggestion (`voice_suggestions`). A page or a file is
+    brought in the same way.
+  - In my own words, on Your Sprout, is
     the person's standing instructions for their own Sprout
     (`sprout.instructions`, at most 40,000 characters to save, and only the first import more, every version kept in `person_pref_versions` with `person.facts`'s (VAN-5081): the person's layer of their stack, which holds what their laptop's agent is told in their own words), and the persona
     their conversations follow when they pick none (`sprout.persona`),
@@ -3181,8 +3227,8 @@ export interface IndexTarget {
   space's header names under `domains:`, else every one they hold;
   `sprout/domains.ts`), the program's
   (the space's own layer, or with no space named every team space the
-  person belongs to), and the person's (the persona they follow, then
-  their standing instructions). Each part carries its version, and the
+  person belongs to), and the person's (the persona they follow, their
+  cards, then their standing instructions). Each part carries its version, and the
   whole a version that moves when any part does. `GET /api/v1/me/stack
   [?space=]` answers it to the person alone; a space they may not read
   reads as none named. The shared host's back (`/api/v1/live`) hands a
@@ -3204,7 +3250,7 @@ export interface IndexTarget {
   take it (VAN-5081). The plugin leaves the whole file read-only, and its
   PreToolUse hook (`scripts/own-file.sh`) refuses an agent's write to it,
   through any name that points to it, saying where the person's
-  instructions are changed (`/settings/preferences`); each session start
+  instructions are changed (`/settings/sprout`); each session start
   writes it again, so an edit by hand is put back. A session the hub hands
   its stack itself names the hub in `VANTAGE_STACK_HANDED`, and the hook
   refuses writes to the runtime's own instruction files there too. A file another tool names (`VANTAGE_STACK_INTO`)

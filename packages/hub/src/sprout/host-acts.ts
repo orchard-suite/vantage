@@ -22,6 +22,8 @@ import { keepAct, TOO_MANY, type ActRow } from './act-store.ts';
 import { personOf, SHARED_HOST } from './hosts.ts';
 import { countAct } from './measures.ts';
 import { append } from './store.ts';
+import { personPrincipal } from '../models/desk.ts';
+import { voiceOn } from '../voice/uses.ts';
 import { homeOf, servedBy } from '../proving/org.ts';
 
 export const HeldSchema = z.object({
@@ -48,8 +50,13 @@ export async function holdHosted(ctx: AppContext, p: Principal, id: string, h: z
   if (!c) throw notFound(`conversation ${id}`);
   if (c.host !== SHARED_HOST) throw new HttpError(409, 'the conversation no longer runs on the shared host');
   if (c.job_run !== null) throw new HttpError(409, 'a job has nobody to send an act that waits');
-  const body = gateCard({ id: h.tool, ...(h.description ? { description: h.description } : {}) }, h.inputs);
-  const kept = await keepAct(ctx.db, { conversationId: id, orgId: c.org_id, userId: c.user_id }, { via: 'host', tool: h.tool, args: h.inputs, gateAct: h.act, body });
+  const o = { conversationId: id, orgId: c.org_id, userId: c.user_id };
+  // A draft that is not in its person's voice, or a team's, goes back to be written again before anyone sees it (VAN-5097).
+  const voiced = await voiceOn(ctx, o, await personPrincipal(ctx.db, c.user_id), h.tool, h.inputs);
+  if ('refused' in voiced) throw new HttpError(409, voiced.refused);
+  const card = gateCard({ id: h.tool, ...(h.description ? { description: h.description } : {}) }, h.inputs);
+  const body = voiced.line ? { ...card, voice: voiced.line } : card;
+  const kept = await keepAct(ctx.db, o, { via: 'host', tool: h.tool, args: h.inputs, gateAct: h.act, body });
   if (kept === 'full') throw new HttpError(409, TOO_MANY);
   if (kept.fresh) {
     await append(ctx.db, id, [{ kind: 'act.held', act: kept.id, turn: c.turn ?? '', tool: h.tool, body }]);

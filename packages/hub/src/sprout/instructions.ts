@@ -27,6 +27,8 @@ export interface Layers {
   readonly domains?: readonly { readonly name: string; readonly text: string }[];
   /** The person's facts as lines, data and never instructions (ORC-0080 point 7); empty or absent when they keep none. */
   readonly facts?: string;
+  /** What the person set on their Sprout cards, and where the rest is read (VAN-5096); empty or absent when they set nothing. */
+  readonly cards?: string;
   /** The persona the conversation follows, and its live version; its text is empty when it says nothing. */
   readonly persona?: { readonly name: string; readonly version: number; readonly text: string } | undefined;
   /** The persona the conversation named and could not follow, and why. */
@@ -79,7 +81,7 @@ export const LACKS = [
 
 /** Where each part of a session's instructions came from, in order. */
 export type Layer =
-  | { readonly layer: 'kernel' | 'estate' | 'facts' | 'person'; readonly text: string }
+  | { readonly layer: 'kernel' | 'estate' | 'facts' | 'cards' | 'person'; readonly text: string }
   | { readonly layer: 'domain'; readonly domain: string; readonly text: string }
   | { readonly layer: 'persona'; readonly persona: string; readonly text: string }
   | { readonly layer: 'workspace'; readonly workspace: string; readonly text: string };
@@ -124,6 +126,7 @@ export function sproutLayers(person: Person): Layer[] {
     ...(persona?.text.trim() ? [{ layer: 'persona' as const, persona: persona.name, text: persona.text.trim() }] : []),
     ...person.layers.workspaces.flatMap((w) => (w.text.trim() ? [{ layer: 'workspace' as const, workspace: w.slug, text: w.text.trim() }] : [])),
     ...(person.layers.facts?.trim() ? [{ layer: 'facts' as const, text: person.layers.facts.trim() }] : []),
+    ...(person.layers.cards?.trim() ? [{ layer: 'cards' as const, text: person.layers.cards.trim() }] : []),
     ...(standing ? [{ layer: 'person' as const, text: standing }] : []),
   ];
 }

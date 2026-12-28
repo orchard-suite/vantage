@@ -90,6 +90,8 @@ type RowBody =
   | { readonly kind: 'tool-card'; readonly id: string; readonly entries: readonly CardEntry[]; readonly outcome?: TurnOutcome }
   /** An act held for the person's Send: its card, where the turn made it. */
   | { readonly kind: 'act'; readonly id: string; readonly entry: EntryOf<'act'> }
+  /** A card of the person's Sprout that Sprout changed for them, with Undo (VAN-5096). */
+  | { readonly kind: 'tuned'; readonly id: string; readonly entry: EntryOf<'tuned'> }
   | { readonly kind: 'turn-fold'; readonly id: string; readonly turn: string; readonly at: string; readonly label: string; readonly expanded: boolean }
   | ({ readonly kind: 'context-compaction'; readonly id: string; readonly at: string } & CompactionLine)
   /** A fact of the conversation's life drawn on its own: a subagent at work, a session cleared, a turn resumed or moved. */
@@ -161,11 +163,25 @@ function sentFiles(conversationId: string | null | undefined, attachments: reado
   return shown;
 }
 
+/** Once a turn ends, a card it changed for the person sits under its last words, which say so. */
+function tunedUnder({ turns }: Conversation, entries: readonly Entry[]): readonly Entry[] {
+  if (!entries.some((e) => e.kind === 'tuned')) return entries;
+  const ended = new Set(turns.flatMap((t) => (t.ended ? [t.id] : [])));
+  const out = entries.filter((e) => !(e.kind === 'tuned' && ended.has(e.turn)));
+  for (const e of entries) {
+    if (e.kind !== 'tuned' || !ended.has(e.turn)) continue;
+    const last = out.findLastIndex((x) => 'turn' in x && x.turn === e.turn);
+    if (last < 0) return entries;
+    out.splice(last + 1, 0, e);
+  }
+  return out;
+}
+
 export function deriveTimelineRows({ conversation, conversationId, pending = [], expandedTurns, expandedWorkGroups, view = DEFAULT_CHAT_VIEW, asked, chief = false, finding }: TimelineRowsInput): TimelineRow[] {
   const rows: MarkedRow[] = [];
   if (conversation) {
     // A subagent's steps are its own: its card opens them.
-    const entries = conversation.entries.some(isSubagentStep) ? conversation.entries.filter((entry) => !isSubagentStep(entry)) : conversation.entries;
+    const entries = tunedUnder(conversation, conversation.entries.some(isSubagentStep) ? conversation.entries.filter((entry) => !isSubagentStep(entry)) : conversation.entries);
     const groups = groupEntriesByTurn(entries);
     const answersOnly = view.tools === 'zen';
     const quiet = (entry: Entry): boolean => stepHidden(entry, view.tools);
@@ -210,6 +226,8 @@ export function deriveTimelineRows({ conversation, conversationId, pending = [],
         }
         case 'act':
           return { kind: 'act', id: entry.id, entry };
+        case 'tuned':
+          return { kind: 'tuned', id: entry.id, entry };
         case 'compacted':
           return { kind: 'context-compaction', id: entry.id, at: entry.at, ...compactionLine(entry) };
         case 'moved':

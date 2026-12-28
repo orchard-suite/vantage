@@ -18,6 +18,8 @@ export function prefRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
   /** A personal preference is the person's own words to their agent: a token, which an agent may hold, never sets or clears one. */
   const own = (via: string | undefined, names: readonly string[]): void => {
     const mine = personal(names);
+    // A card is saved by itself, so its answers are held to what it asks and its agent's reach (VAN-5096).
+    if (mine.includes('sprout.cards')) throw badRequest('save a card at /me/sprout/cards/<card>, one at a time');
     if (mine.length && (via === 'token' || via === 'issuer')) throw forbidden(`only the person, signed in, sets ${mine.join(', ')}`);
   };
 

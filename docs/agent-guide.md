@@ -7035,8 +7035,9 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   pack name (`domains: [engineering]`; `[]` for none), and changes no
   text. A space that names none, and a session in no space, read every
   domain the person holds; `domains: null` clears the list.
-- The person's own: their `sprout.instructions` preference, which only
-  they set, signed in, on their settings page. Beside it, their facts
+- The person's own: their cards (below), and their `sprout.instructions`
+  preference, "In my own words", which only they set, signed in, on Your
+  Sprout in their preferences. Beside it, their facts
   (`person.facts`: their addresses, machines, and accounts, as `Label:
   value` lines on the same page) reach every session as data, never as
   instructions, so the standing instructions hold only how they want
@@ -7052,6 +7053,8 @@ The kernel is the hub's own and says only how to work the hub. Below it:
   layer above, and a trimmed draft to take or leave.
 - `instructions/@me`: read only. What a session of yours is told, each
   part under the layer it came from.
+- `instructions/@me/cards`: the person's cards, the short forms on their
+  Your Sprout page (VAN-5096). See below.
 
 A lower layer narrows or adds within the ones above and never undoes
 them: where two disagree, the upper one holds. A write takes the text,
@@ -7066,6 +7069,65 @@ what it began with.
 restore: 3
 ---
 ```
+
+#### Your Sprout: a person's cards {#your-sprout}
+
+A person shapes Sprout on one page, Preferences, Your Sprout
+(`/settings/sprout`). Each card is a short form: about them, how to talk to
+them, their mail and people, their work, and their week. What they answer is written as
+instructions for them, in the same words for everyone, and joins their
+layer beside their standing instructions. A blank card writes nothing.
+
+- `instructions/@me/cards`: the list, and which are filled in.
+- `instructions/@me/cards/<card>`: one card (`about`, `talk`, `mail`,
+  `work`, `week`). Its header's `asks` names each question and what it
+  takes, and `answers` holds what they said. The words under the header are
+  worked out from the answers.
+
+A card marked "read always" is in every session already. One marked "only
+when the work needs it" is named with its address: read it before that
+work, and never otherwise.
+
+When the person asks you in a conversation to change how you treat them,
+and a card has a place for it, change that card: send its header back with
+`answers` changed. The conversation shows what changed, with Undo, so do
+not ask first and do not repeat it. You may write a card only in a Sprout
+conversation its person is in. A few answers are theirs alone, such as
+what may always be deleted, and the card says which.
+
+An admin sets the form on Admin, Sprout, The Sprout form: which cards are
+asked, extra questions of the organization's own, and which ways of
+talking are set for everyone.
+
+#### Voices {#voices}
+
+Two kinds of voice, and they never mix (VAN-5097). Mail and chats sent as
+a person are in that person's voice, tuned to who reads it. A page
+published for many readers is in the team's voice, whoever writes it.
+
+- `voice/@me/for/<to>`: the voice for one message, by the addresses it
+  goes to, with commas between them, and `/cc/<copied>` after them. The hub
+  picks the group (a new voice has close peers, leaders, and everyone
+  else) and says why. Read it before you write mail or a chat as them.
+  When you show a draft, say the voice line it gives you.
+- `voice/@me`: the whole of it. `voice/@me/<group>` is one group's part,
+  and `voice/@me/style/<style>` a style used only when it is asked for by
+  name.
+- `voice/<space>/docs`, `/blog`, `/news`: what a page is written in when
+  that team publishes it. Where the space says nothing, the
+  organization's stands in; `voice/<space>` and `voice` are each one's
+  own words.
+
+A draft held for the person's Send names the voice it is in, and the
+person can change it there, which is remembered for that reader. A message
+whose voice you did not read comes back to you before they see it, with
+the address to read.
+
+You never change a voice. A write to `voice/@me`, `voice/<space>`, or
+`voice` leaves each part that differs as a suggestion, before and after,
+on its owner's page, where they take it, change it, or refuse it with a
+reason. A person's voice is theirs alone to change; a team's is its
+space's owners'; the organization's is an admin's.
 
 #### One stack, everywhere the person works
 

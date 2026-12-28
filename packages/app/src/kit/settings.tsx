@@ -1,6 +1,6 @@
 /**
  * The Preferences nav beside every preferences page (VAN-5017, VAN-5075
- * point 5): Your account and the spaces the reader owns, with the open
+ * point 5): Your Sprout first, where the hub runs one (VAN-5096), Your account and the spaces the reader owns, with the open
  * page's own sections under its line. An admin page carries Admin's nav in
  * its place (VAN-5075 point 6): the Control room, then every room in its group.
  */
@@ -9,7 +9,9 @@ import { Refused, send } from '../lib/api.ts';
 import { navigate } from '../lib/router.ts';
 import { useWrite } from '../lib/write.ts';
 import { useActs } from '../lib/acts.tsx';
-import { ACCOUNT_LINKS, ADMIN_GROUPS, ADMIN_LINKS, CONTROL_ROOM, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn } from '../../../hub/src/web/settings-model.ts';
+import { ACCOUNT_LINKS, ADMIN_GROUPS, ADMIN_LINKS, CONTROL_ROOM, sameOn, spaceSettingsHref, type SettingsNavModel, type SettingsOn, YOUR_SPROUT } from '../../../hub/src/web/settings-model.ts';
+import { useFrame } from '../lib/frame.ts';
+import { SproutFace } from '../frame/sprout-face.tsx';
 import { Icon } from './icon.tsx';
 import { SpaceTile } from './marks.tsx';
 
@@ -26,7 +28,7 @@ function Sections({ nav }: { readonly nav: SettingsNavModel }) {
   return nav.sections.length ? (
     <div className="st-tree">
       {nav.sections.map((s) => (
-        <a key={s.id} className="st-nv sub" href={`#${s.id}`}>
+        <a key={s.id} className="st-nv sub" href={s.href ?? `#${s.id}`} {...(s.on ? { 'aria-current': 'page' as const } : {})}>
           <span className="t">{s.label}</span>
         </a>
       ))}
@@ -67,6 +69,7 @@ function AdminNav({ nav }: { readonly nav: SettingsNavModel }) {
 export function SettingsNav({ nav }: { readonly nav: SettingsNavModel }) {
   const here = (x: SettingsOn): boolean => sameOn(x, nav.on);
   const open = 'space' in nav.on ? nav.on.space : undefined;
+  const sprout = useFrame().sprout.configured;
   if ('admin' in nav.on) return <AdminNav nav={nav} />;
   return (
     <nav className="st-nav" aria-label="Preferences">
@@ -74,6 +77,21 @@ export function SettingsNav({ nav }: { readonly nav: SettingsNavModel }) {
         <Icon name="sliders" size={16} />
         Preferences
       </div>
+      {sprout ? (
+        <>
+          <Line
+            href={YOUR_SPROUT.href}
+            lead={
+              <span className="ys-leaf">
+                <SproutFace state="resting" size={16} />
+              </span>
+            }
+            label={YOUR_SPROUT.label}
+            on={here({ account: 'sprout' })}
+          />
+          {here({ account: 'sprout' }) ? <Sections nav={nav} /> : null}
+        </>
+      ) : null}
       <div className="st-sg">Your account</div>
       {ACCOUNT_LINKS.map(([page, label, icon, href]) => (
         <Fragment key={page}>

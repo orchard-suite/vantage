@@ -7,8 +7,10 @@
 import { isPageRef, type PageRef } from './page-ref.ts';
 import { isToolCard, isToolResult, isToolStep, type ToolCard, type ToolResult, type ToolStep } from './tool-card-contract.ts';
 import type { SproutAttachment } from './attachment-kinds.ts';
+import { isHeld, type ActOutcome, type HeldAct } from './held-shape.ts';
 import { isMadeThing, isTurnThings, type MadeThing, type Source, type TurnLink } from './turn-things-shape.ts';
 
+export type { ActOutcome, HeldAct, VoiceLine } from './held-shape.ts';
 export type { MadeThing, Source, TurnLink } from './turn-things-shape.ts';
 export type { AskedQuestion } from './asked-shape.ts';
 export type { NewsLine } from '../tracking/wake-words.ts';
@@ -122,19 +124,6 @@ export type TurnLimit = 'steps' | 'cost' | 'allowance';
 /** Where the model's usage limits stand: under them, near one, or out. */
 export type LimitStatus = 'allowed' | 'allowed_warning' | 'rejected';
 
-/** What a Send card says of an act that waits for its person (ORC-0068): what will go, and to whom. */
-export interface HeldAct {
-  /** What the act does, in one line. */
-  readonly title: string;
-  /** Who it reaches, when the act names them. */
-  readonly to: readonly string[];
-  /** What will go, line by line. */
-  readonly lines: readonly string[];
-}
-
-/** How a held act ended: the person sent it and it went, they cancelled it, or they sent it and it did not go. */
-export type ActOutcome = 'sent' | 'cancelled' | 'failed';
-
 /**
  * The thing a conversation was opened from (VAN-5039): a card's item or a
  * job's run, its link and title, and what the card showed, as Markdown
@@ -192,6 +181,9 @@ export type EventBody =
   /** An act that reaches other people, held for the person's Send; `tool` is the tool that makes it. */
   | { readonly kind: 'act.held'; readonly act: string; readonly turn: string; readonly tool: string; readonly body: HeldAct }
   | { readonly kind: 'act.settled'; readonly act: string; readonly outcome: ActOutcome; readonly text: string }
+  /** Sprout changed one of the person's Sprout cards because they asked (VAN-5096): the lines it added and took away, and the version Undo goes back from. */
+  | { readonly kind: 'tuned'; readonly turn: string; readonly card: string; readonly title: string; readonly version: number; readonly added: readonly string[]; readonly removed: readonly string[] }
+  | { readonly kind: 'tuned.undone'; readonly version: number }
   | { readonly kind: 'todos'; readonly turn: string; readonly todos: readonly Todo[] }
   /** What an ended turn rests on and names, kept by the hub once it ends (VANW-151): the things it read or found, each key its words name with its title and page, and the keys among them that wait on the person, whose own cards show under the answer. */
   | { readonly kind: 'turn.things'; readonly turn: string; readonly sources: readonly Source[]; readonly links: Readonly<Record<string, TurnLink>>; readonly asks: readonly string[] }
@@ -268,6 +260,10 @@ export type Send =
   | { readonly type: 'answer'; readonly ask: string; readonly answer: Answer }
   /** The person's click on a held act's card: Send lets that one act through, Cancel drops it. */
   | { readonly type: 'act'; readonly act: string; readonly send: boolean }
+  /** The person picked another voice on a held draft (VAN-5097): its reader moves to that group, the draft is dropped, and Sprout is asked to write it again. */
+  | { readonly type: 'voice'; readonly act: string; readonly to: string }
+  /** Puts back a Sprout card Sprout changed here for them (VAN-5096), by the version it made. */
+  | { readonly type: 'tuned.undo'; readonly version: number }
   /** Goes back to before one of the person's messages: it and all after it leave the conversation, and its words return to the box. */
   | { readonly type: 'rewind'; readonly message: string }
   | { readonly type: 'queue.edit'; readonly id: string; readonly text: string }
@@ -438,6 +434,8 @@ const KINDS: ReadonlySet<string> = new Set<EventKind>([
   'ask.answered',
   'act.held',
   'act.settled',
+  'tuned',
+  'tuned.undone',
   'todos',
   'task.started',
   'task.ended',
@@ -488,10 +486,6 @@ const isAttachments = (v: unknown): boolean => v === undefined || (Array.isArray
 
 const strings = (v: unknown): boolean => Array.isArray(v) && v.every((x) => typeof x === 'string');
 
-function isHeld(v: unknown): boolean {
-  return isObject(v) && str(v, 'title') && strings(v['to']) && strings(v['lines']);
-}
-
 function isAnswer(v: unknown): boolean {
   if (!isObject(v)) return false;
   const answers = v['answers'];
@@ -531,6 +525,10 @@ function bodyFits(o: Fields): boolean {
       return str(o, 'act') && str(o, 'turn') && str(o, 'tool') && isHeld(o['body']);
     case 'act.settled':
       return str(o, 'act') && str(o, 'text') && ['sent', 'cancelled', 'failed'].includes(String(o['outcome']));
+    case 'tuned':
+      return str(o, 'turn') && str(o, 'card') && str(o, 'title') && num(o, 'version') && strings(o['added']) && strings(o['removed']);
+    case 'tuned.undone':
+      return num(o, 'version');
     case 'turn.things':
       return isTurnThings(o);
     case 'todos':

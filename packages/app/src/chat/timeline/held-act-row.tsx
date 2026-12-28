@@ -11,11 +11,19 @@ import type { ActOutcome } from '../../../../hub/src/sprout/contract.ts';
 import { Button } from '../ui/button.tsx';
 import { cn } from '../ui/cn.ts';
 import type { TimelineRowOf } from './rows.ts';
+import { VoiceLine } from './voice-line.tsx';
 
 /** The person's click on a card, taken to the hub: Send or Cancel. It settles when the hub has answered, and refuses with the hub's words. */
 export type OnAct = (act: string, send: boolean) => Promise<unknown>;
 
 export const HeldActCtx = createContext<OnAct | null>(null);
+
+/** What the person does about how Sprout is tuned, from the chat: write a draft again in another voice, or put back a card Sprout changed. */
+export interface OnTune {
+  readonly voice: (act: string, to: string) => Promise<unknown>;
+  readonly undo: (version: number) => Promise<unknown>;
+}
+export const TuneCtx = createContext<OnTune | null>(null);
 
 const ENDED: Readonly<Record<ActOutcome, string>> = { sent: 'You sent this', cancelled: 'You cancelled this', failed: 'You pressed Send, and it did not go' };
 const TONE: Readonly<Record<ActOutcome, string>> = { sent: 'text-ok-ink', cancelled: 'text-muted', failed: 'text-bad-ink' };
@@ -37,6 +45,7 @@ function withLinks(text: string): ReactNode[] {
 
 export function HeldActRow({ row }: { readonly row: TimelineRowOf<'act'> }) {
   const onAct = use(HeldActCtx);
+  const tune = use(TuneCtx);
   const [busy, setBusy] = useState<'send' | 'cancel' | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const { body, settled } = row.entry;
@@ -64,6 +73,7 @@ export function HeldActRow({ row }: { readonly row: TimelineRowOf<'act'> }) {
           To <span className="text-ink [overflow-wrap:anywhere]">{body.to.join(', ')}</span>
         </p>
       ) : null}
+      {body.voice ? <VoiceLine line={body.voice} onChange={waits && tune ? (to) => tune.voice(row.id, to) : undefined} /> : null}
       {body.lines.length > 0 ? <pre className="m-0 mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-s border border-line bg-panel px-2.5 py-2 font-mono text-ink text-xs leading-relaxed [overflow-wrap:anywhere]">{body.lines.join('\n')}</pre> : null}
       {waits ? (
         <div className="flex items-center gap-2 pt-2.5">

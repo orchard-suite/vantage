@@ -15,6 +15,7 @@ a.key:hover{text-decoration:underline;text-underline-offset:2px;color:var(--ink2
 .phead.above>.pmain>*{grid-column:2;min-width:0}
 .phead.above>:is(.ptile,.pacts){grid-row:2}
 .phead.lead{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.phead.bare{grid-template-columns:minmax(0,1fr) auto}
 .plead{display:flex;min-width:0}
 .pmain{display:flex;flex-direction:column;gap:4px;min-width:0}
 .pabove{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:22px;color:var(--muted);font-size:var(--fs-s)}

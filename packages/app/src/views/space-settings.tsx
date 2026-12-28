@@ -453,6 +453,15 @@ export function SpaceSettingsView({ view: m }: { readonly view: Space }) {
       {m.kinds ? <KindsSec slug={m.slug} k={m.kinds} /> : null}
       {m.steps ? <StepsSec slug={m.slug} s={m.steps} /> : null}
       {m.sprout ? <SpaceSproutSec key={m.sprout.version} s={m.sprout} /> : null}
+      {m.voice ? (
+        <Sec id="sp-voice" title="Publishing voice">
+          <Row label="How this team sounds" small="For anything it puts out for many people to read: docs, blog posts, and news.">
+            <a className="btn sm" href={m.voice}>
+              Open
+            </a>
+          </Row>
+        </Sec>
+      ) : null}
       {m.connectors ? <ConnectorsSec c={m.connectors} /> : null}
       {m.publications ? <PublicationsSec p={m.publications} /> : null}
       {m.notify ? <NotifySec slug={m.slug} n={m.notify} /> : null}

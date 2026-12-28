@@ -30,6 +30,7 @@ import { cn } from '../chat/ui/cn.ts';
 import { ToastProvider } from '../chat/ui/toast.tsx';
 import { reloadPage } from '../lib/page-reload.ts';
 import { navigate, useHere } from '../lib/router.ts';
+import { TuneButton } from '../frame/tune-button.tsx';
 import { DockButton, openDocked, useFullConversation } from '../frame/dock.tsx';
 import { atTodayPage, conversationAt, TODAY_PAGE } from '../frame/sprout-address.ts';
 import { OpenThingCtx } from '../chat/timeline/made-row.tsx';
@@ -81,7 +82,7 @@ export function SproutView({ view }: { readonly view: ViewOf<'sprout'> }) {
           {/* Hidden, never unmounted, while the panel fills the page. */}
           <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', panel.open && panel.maximized && 'min-[981px]:hidden')}>
             <OpenThingCtx value={(href: string) => openDocked(docked, href)}>
-            <ChatView conversationId={id} summary={summary} configured={view.configured} today={forToday} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<><PanelToggle conversationId={id} /><DockButton /></>} />
+            <ChatView conversationId={id} summary={summary} configured={view.configured} today={forToday} onOpen={(made: ConversationSummary) => navigate(addressOf(made.id), { replace: true })} onNew={() => navigate(SPROUT_PAGE)} onFork={openForked} commands={{ ...panelCommands(id), ...shell.commands }} addressOf={addressOf} sideChat={sideChat} headerControls={<><TuneButton /><PanelToggle conversationId={id} /><DockButton /></>} />
             </OpenThingCtx>
           </div>
           <RightPanel conversationId={id} sideChat={sideChat} configured={view.configured} size={size} onFork={openForked} />

@@ -5,6 +5,7 @@
  * picked stays on their account (theme.ts).
  */
 import { z } from 'zod';
+import { CardsSchema } from '../cards/fields.ts';
 import { PERSONA_NAME } from '../sprout/personas.ts';
 import { CHAT_FOLDS, CHAT_TOOLS } from '../sprout/chat-view.ts';
 import { TODAY_KINDS, WIDGET_SIZES } from '../widgets/kinds.ts';
@@ -97,6 +98,8 @@ export const PREFS = {
   'sprout.instructions': { schema: z.string().max(IMPORT_MAX), fallback: '', personal: true },
   /** Facts about the person, as data, never instructions: their addresses, machines, and accounts (ORC-0080 point 7). Every session of theirs is handed them beside their standing instructions. Theirs alone. */
   'person.facts': { schema: z.array(FactSchema).max(FACTS_MAX), fallback: [], personal: true },
+  /** What the person set on their Sprout cards (VAN-5096): each card's answers, which cards/fields.ts turns into the words an agent reads. Changed one card at a time (cards/cards.ts), every change a version. Theirs alone. */
+  'sprout.cards': { schema: CardsSchema, fallback: {}, personal: true },
   /** Whether Sprout reads the person's Desk each morning and writes its pick on each card (VAN-5042 point 13), where an admin turned the read on. Theirs alone. */
   'sprout.desk-read': { schema: z.boolean(), fallback: false, personal: true },
   /** The model the person's new conversations start on (ORC-0080 point 6); empty follows what an admin set for them, else the agent template's or the hub's. Theirs alone. */
@@ -117,10 +120,10 @@ export type Prefs = { readonly [K in PrefName]: z.output<(typeof PREFS)[K]['sche
 export const PREF_NAMES = Object.keys(PREFS) as PrefName[];
 
 /** The preferences every page carries. What a person wrote at length stays out: the page that edits it and the session that follows it read it for themselves. */
-export type PagePrefs = Omit<Prefs, 'sprout.instructions'>;
+export type PagePrefs = Omit<Prefs, 'sprout.instructions' | 'sprout.cards'>;
 
 export function pagePrefs(prefs: Prefs): PagePrefs {
-  const { 'sprout.instructions': _standing, ...rest } = prefs;
+  const { 'sprout.instructions': _standing, 'sprout.cards': _cards, ...rest } = prefs;
   return rest;
 }
 

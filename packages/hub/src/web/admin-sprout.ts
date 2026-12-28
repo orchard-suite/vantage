@@ -7,6 +7,7 @@
  * from counts and settings; none reads a conversation. Each editor writes
  * through the text API, so a change is audited like an agent's.
  */
+import type { Form } from '../cards/fields.ts';
 import type { Records } from '../sprout/records.ts';
 import type { SproutAdminData, UseLine } from './admin-sprout-data.ts';
 import { usd } from '../revise/prices.ts';
@@ -100,6 +101,8 @@ export interface AdminSproutModel {
   readonly tabs: readonly { readonly id: SproutTab; readonly label: string; readonly href: string; readonly current: boolean }[];
   readonly intro: string;
   readonly form: SproutForm;
+  /** The form people shape their own Sprout with (VAN-5096), and what the organization is called; read on its tab only. */
+  readonly cards?: { readonly form: Form; readonly org: string };
   readonly stack: readonly StackLayer[];
   /** Sprout's tools: each personal template's switch for everyone, and the workspace templates; read on the tools tab only. */
   readonly toolsPage?: ToolsPage;
@@ -238,7 +241,7 @@ function measures(d: SproutAdminData): AdminSproutModel['measures'] {
   });
 }
 
-const TAB_WORDS: Readonly<Record<SproutTab, string>> = { overview: 'Overview', settings: 'Settings', instructions: 'Instructions', personas: 'Personas', agents: 'Agents', tools: 'Tools and skills', use: 'Use' };
+const TAB_WORDS: Readonly<Record<SproutTab, string>> = { overview: 'Overview', settings: 'Settings', instructions: 'Instructions', personas: 'Personas', agents: 'Agents', form: 'The Sprout form', tools: 'Tools and skills', use: 'Use' };
 
 /** The layers top to bottom: Sprout's own rules, the organization's, each persona, each workspace's, and each person's own. */
 function stackOf(d: SproutAdminData, history: (v: SproutAdminData['layers']['estate']) => LayerHistoryRow[]): StackLayer[] {

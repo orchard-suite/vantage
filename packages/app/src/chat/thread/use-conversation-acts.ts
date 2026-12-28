@@ -5,7 +5,7 @@
  * act on the new chat changes only what its first message will start with.
  * A refusal is told as a notice.
  */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Effort, Send } from '../../../../hub/src/sprout/contract.ts';
 import { whenText } from '../../../../hub/src/day.ts';
 import { useStableCallback } from '../lib/use-stable-callback.ts';
@@ -55,6 +55,10 @@ export function useConversationActs(input: { readonly shown: string | null; read
 
   // A click on a held act's card: the hub makes or drops that one act, and the card shows what it answers.
   const act = useStableCallback((id: string, go: boolean): Promise<unknown> => on((c) => api.send(c, { type: 'act', act: id, send: go })));
+  // Another voice for a held draft, and a card of theirs put back: the row that asked shows a refusal.
+  const voice = useStableCallback((id: string, to: string): Promise<unknown> => on((c) => api.send(c, { type: 'voice', act: id, to })));
+  const undo = useStableCallback((version: number): Promise<unknown> => on((c) => api.send(c, { type: 'tuned.undo', version })));
+  const tune = useMemo(() => ({ voice, undo }), [voice, undo]);
   const saveAsked = useStableCallback((ask: string, value: string): Promise<unknown> => on((c) => api.secret(c, ask, value)));
   const declineAsked = useStableCallback((ask: string): Promise<unknown> => on((c) => api.send(c, { type: 'answer', ask, answer: {} })));
 
@@ -87,5 +91,5 @@ export function useConversationActs(input: { readonly shown: string | null; read
     }, 'Could not snooze the conversation');
   });
 
-  return { stop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, saveAsked, declineAsked, resumable, resume, resuming: onItsWay, resumeTurn, resumeLater, dropCut, snooze };
+  return { stop, sendQueuedNow, removeQueued, changeModel, changeEffort, changePersona, act, tune, saveAsked, declineAsked, resumable, resume, resuming: onItsWay, resumeTurn, resumeLater, dropCut, snooze };
 }

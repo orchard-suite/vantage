@@ -56,6 +56,8 @@ import { audit } from '../audit.ts';
 import { who } from '../api/common.ts';
 import { putSecret } from '../secrets.ts';
 import { NOTE_MAX_LENGTH } from '../page-comments/contract.ts';
+import { undoTuned } from '../cards/text.ts';
+import { changeOn } from '../voice/uses.ts';
 import { sendComments } from '../page-comments/send.ts';
 import { hubPolicy } from '../hub-settings.ts';
 import { overrides } from '../roles.ts';
@@ -98,6 +100,8 @@ export const SendSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stop') }),
   z.object({ type: z.literal('answer'), ask: z.string().min(1).max(200), answer: z.object({ answers: z.record(z.string().max(500), z.string().max(2000)).optional(), allow: z.boolean().optional(), note: z.string().max(2000).optional() }) }),
   z.object({ type: z.literal('act'), act: z.string().min(1).max(100), send: z.boolean() }),
+  z.object({ type: z.literal('voice'), act: z.string().min(1).max(100), to: z.string().max(100) }),
+  z.object({ type: z.literal('tuned.undo'), version: z.number().int().positive() }),
   z.object({ type: z.literal('queue.edit'), id: z.string().min(1).max(100), text: Text }),
   z.object({ type: z.literal('queue.drop'), id: z.string().min(1).max(100) }),
   z.object({ type: z.literal('queue.now'), id: z.string().min(1).max(100) }),
@@ -400,7 +404,7 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
       const waits = (await waitingAsk(ctx.db, row.id, s.ask))?.kind;
       if (waits !== 'question' && waits !== 'plan') throw new HttpError(409, 'nothing in this conversation waits on that answer');
     }
-    const runs = s.type === 'send' || s.type === 'comments' || s.type === 'resume';
+    const runs = s.type === 'send' || s.type === 'comments' || s.type === 'resume' || s.type === 'voice';
     if (runs && row.host === SHARED_HOST) {
       // The shared host spends the hub's model allowance: a person past a limit is told now, not after the sandbox opens.
       const no = refusal(await allowance(ctx.db, ctx.config, o.orgId, o.userId));
@@ -440,6 +444,14 @@ export function sproutRoutes(ctx: AppContext, chats: SproutChats, conversations:
         if (via === 'token' || via === 'issuer') throw new HttpError(403, 'only the person, signed in, sends or cancels an act that waits for them');
         return c.json(await settleAct(ctx, { conversationId: row.id, ...o }, s.act, s.send));
       }
+      case 'voice': {
+        const { say } = await changeOn(ctx, p, { conversationId: row.id, ...o }, s.act, s.to);
+        const id = await enqueue(ctx.db, row.id, say, {});
+        wake(row.id);
+        return c.json({ id }, 202);
+      }
+      case 'tuned.undo':
+        return c.json(await undoTuned(ctx, p, row.id, s.version));
       case 'queue.edit':
         if (!(await editQueued(ctx.db, row.id, s.id, s.text))) throw new HttpError(409, 'that message is already sent');
         return c.json({ ok: true });
