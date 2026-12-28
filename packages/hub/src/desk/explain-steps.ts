@@ -222,12 +222,12 @@ function readVerdicts(said: string, open: number): { readonly value?: z.infer<ty
 }
 
 /** A card of steps as plain facts, for Sprout: the item, what it is for, and each open step with what the hub last saw of it. */
-async function stepFacts(ctx: AppContext, f: Found, steps: readonly Question[]): Promise<string> {
+async function stepFacts(ctx: AppContext, p: Principal, f: Found, steps: readonly Question[]): Promise<string> {
   const s = f.item;
   const looks = await stepLooks(ctx, s);
   const done = await foundSteps(ctx.dbRead, s.id);
   return [
-    ...(await itemFacts(ctx, f)),
+    ...(await itemFacts(ctx, p, f)),
     ...(done.length ? ['Steps the hub already found done:', ...done.map((d) => `- ${d}`)] : []),
     'The open steps:',
     ...steps.map((q, i) => {
@@ -251,7 +251,7 @@ export async function sproutExplainsSteps(ctx: AppContext, p: Principal, f: Foun
   const [press] = await ctx.db.query<Press>(`select ${PRESS} from item_events where item_id = $1 and type = 'explain-asked' and data ? 'steps' order by position desc limit 1`, [f.item.id]);
   const steps = openSteps(f.item, who).filter((q) => !q.said && press && Date.parse(q.at) <= press.at.getTime() && (press.to === SPROUT || (press.steps.sprout ?? []).includes(q.id)));
   if (!steps.length) return;
-  const verdicts = await writePlain(ctx, p, o, STEPS_JOB, await stepFacts(ctx, f, steps), (said) => readVerdicts(said, steps.length));
+  const verdicts = await writePlain(ctx, p, o, STEPS_JOB, await stepFacts(ctx, p, f, steps), (said) => readVerdicts(said, steps.length));
   const def = f.kind.definition;
   const members = await membersOf(ctx.db, p.orgId, def);
   for (const v of verdicts) {

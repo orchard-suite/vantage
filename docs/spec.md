@@ -4480,10 +4480,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   turn under way as a steer (ORC-0077 point 12); with none,
   Sprout does: the press waits in `card_explains`, and a copy that runs
   Sprout writes it within seconds (`sprout/explain-run.ts`), in one
-  metered call on Sprout's own credential, with the card's facts and
+  metered call on Sprout's own credential, with the card's facts, the
+  item's, how each thing it is tied to stands or ended, and
   the cold reader's instructions (`desk/cold-reader.md`), the one file
   the daily eval run judges by too. The card reads
-  `GET /cards/<item>/explain` until the words are there. On a card of
+  `GET /cards/<item>/explain` until the words are there. A card put in
+  new words drops the explanation of its old ones. On a card of
   steps (VAN-0014 points 6, 7, and 13; `desk/explain-steps.ts`) the hub
   looks at every step again, then the side that asked explains each one
   left on its row (`explain: "<title>"`), in the same three lines. Or it
@@ -6175,7 +6177,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   needs its work (the `work` need: an item that came from it, or a
   `proof` link to work that exists, an item or another hub's item read
   by the `vantage-hub` connector), the hub resolves it by that proof
-  once the work is done, asks its owner when all of it was dropped, and
+  once the work is done, asks its owner when all of it was dropped (naming
+  each piece, why it was dropped, and what carries it on, read by
+  `tracking/ended.ts` or, for another hub's item, by the connector from
+  `GET /items/<item>/ended`; the open question is reworded as those
+  change, and withdrawn once work is open again), and
   a person may resolve it with a note. While it waits on its work it has
   no status of its own (VAN-3211, `tracking/request-status.ts`): its
   card, its row, and its stage line read the work's stage, the least far

@@ -59,6 +59,7 @@ import { importRoadmap } from '../tracking/import.ts';
 import { roadmapOf } from '../tracking/roadmap-view.ts';
 import { runQuery } from '../tracking/query-read.ts';
 import { ImportBody, runImport } from '../tracking/import-verb.ts';
+import { endedOf } from '../tracking/ended.ts';
 import { pick, CARD_FIELDS, ROW_FIELDS } from '../tracking/fields.ts';
 import { STATE_CLASSES } from '@vantage/model';
 import { listApps, registerApp } from '../tracking/apps.ts';
@@ -471,6 +472,9 @@ export function itemRoutes(ctx: AppContext, reg: OpenApiRegistry): Hono<HubEnv> 
     const withBody = card.hasBody && (!fields || fields.includes('body'));
     return c.json({ card: pick(card, fields?.filter((x) => x !== 'body'), CARD_FIELDS), ...(withBody ? { body: await bodyOf(ctx, f.item) } : {}) });
   });
+
+  reg.add({ method: 'get', path: '/items/:item/ended', summary: 'How a dropped item ended: its state, the day, the reason written on the move, and the work that took its place, which another hub reads for a request that waited on it; null while it is not dropped', tag: 'items', params: ['item'], auth: 'viewer' });
+  app.get('/items/:item/ended', async (c) => c.json({ ended: await endedOf(ctx, principal(c), await findItem(ctx, principal(c), item(c))) }));
 
   reg.add({ method: 'get', path: '/items/:item/history', summary: "An item's events, newest first, a page at a time", tag: 'items', params: ['item'], query: ['before', 'limit'], auth: 'viewer' });
   app.get('/items/:item/history', async (c) => c.json(await history(ctx, await findItem(ctx, principal(c), item(c)), { ...(intParam(c.req.query('before'), 'before') ? { before: intParam(c.req.query('before'), 'before')! } : {}), ...(intParam(c.req.query('limit'), 'limit') ? { limit: intParam(c.req.query('limit'), 'limit')! } : {}) })));

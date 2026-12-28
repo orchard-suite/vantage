@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { batchItemKey, closedTicketItem, droppedTicketItem, unreadableTicketItem, youtrackConnector, type ClosedProof, type Connector } from '@vantage/connectors';
+import { batchItemKey, closedTicketItem, droppedTicketItem, EndedSchema, unreadableTicketItem, youtrackConnector, type ClosedProof, type Connector, type Ended } from '@vantage/connectors';
 import { world } from '../testing.ts';
 import { servedConfig } from '../scopes/catalog.ts';
 import { sourceById } from '../sources/repo.ts';
@@ -9,6 +9,8 @@ import { queue } from './queue.ts';
 import { readProof } from './worked.ts';
 import { reworkSource } from './rework-passes.ts';
 import { allDropped } from './request-work.ts';
+import { itemFacts } from '../desk/explain-write.ts';
+import { append, HUB } from './store.ts';
 import { linksOf } from './read.ts';
 import { relatedOf } from './related.ts';
 import { namedTickets, ticketState } from './tickets.ts';
@@ -21,6 +23,11 @@ views: []
 `;
 const PLAN = `title: Platform roadmap
 kind: { prefix: PLAN, name: Platform roadmap, base: roadmap-item, parts: [SW] }
+views: []
+`;
+
+const REQ = `title: Shop requests
+kind: { prefix: REQ, name: Shop requests, base: request }
 views: []
 `;
 
@@ -139,6 +146,57 @@ describe('a ticket in another tracker can hold an item or prove it', () => {
     expect(proof.items.map((i) => [i.key, i.class])).toEqual([['CMT-7', 'parked']]);
     expect(allDropped(proof)).toBe(true);
     expect(await s.queued()).toEqual(['ADA-1']);
+  });
+
+  test('the question on a request whose work was dropped says why and what took its place, there or here, follows the facts, and goes once work is open again', async () => {
+    const s = await seeded();
+    const { t, p } = s;
+    expect((await t.json(`/api/v1/workspaces/${s.ws.slug}/documents`, { method: 'POST', headers: t.made.me.headers, body: JSON.stringify({ yaml: REQ }) })).status).toBe(201);
+    await put(t.ctx, p, { kind: 'REQ', title: 'Read a second price feed', owner: 'me' }, 'p1');
+    await link(t.ctx, p, 'ADA-1', { rel: 'proof', target: 'ticket:youtrack#CMT-7' }, 'l1');
+    const item = async (key = 'ADA-1') => (await findItem(t.ctx, p, key)).item;
+    const was = await item();
+    await t.ctx.db.transaction((tx) => append(tx, { orgId: was.orgId, itemId: was.id, before: was, data: { type: 'moved', from: was.state, to: 'accepted', class: 'in-progress' }, actor: HUB, key: undefined, answer: '', named: () => [] }));
+    const tell = async (ended?: Ended) => {
+      await t.ctx.db.query("delete from observed_items where source_id = 'yt1'");
+      const x = droppedTicketItem('CMT-7', 'A second price feed', 'https://tracker.example.com/CMT-7', 'Declined', ended);
+      await t.ctx.db.query("insert into observed_items (source_id, key, data, observed) values ('yt1', $1, $2, now())", [batchItemKey('youtrack', x), JSON.stringify(x)]);
+      await reworkSource(t.ctx, was.orgId, 'yt1');
+    };
+    // A tracker that says only that it dropped it: the question names it, and offers to start again.
+    await tell();
+    const [first] = (await item()).questions;
+    expect(first!.text).toContain('[CMT-7 (A second price feed)](https://tracker.example.com/CMT-7). Dropped.');
+    expect(first!.choices!.map((c) => c.label)).toEqual(['Start the work again', 'Decline it', 'Resolve it']);
+    // Once it says why and what took its place, the same question says so, and a second read changes nothing.
+    const ended: Ended = { state: 'Declined', on: '2026-12-14', why: 'Two feeds would disagree.', next: [{ key: 'CMT-9', title: 'One feed reads sale prices', url: 'https://tracker.example.com/CMT-9', class: 'not-started' }] };
+    await tell(ended);
+    const [second] = (await item()).questions;
+    expect(second!.id).toBe(first!.id);
+    expect(second!.text).toContain('Declined on Dec 14: "Two feeds would disagree." Work that carries it on: [CMT-9 (One feed reads sale prices)](https://tracker.example.com/CMT-9), not started yet.');
+    expect(second!.choices![0]!.label).toBe('Wait for the new work');
+    const { position } = await item();
+    await tell(ended);
+    expect((await item()).position).toBe(position);
+    // Explain reads the same ending.
+    const facts = (await itemFacts(t.ctx, p, await findItem(t.ctx, p, 'ADA-1'))).join('\n');
+    expect(facts).toContain('A second price feed (ticket:');
+    expect(facts).toContain('It ended as Declined on 2026-12-14. Why: Two feeds would disagree. Work that carries it on: One feed reads sale prices (not started yet).');
+
+    // Work kept here ends the same way: its reason, and what came from it, are read from its own events.
+    await put(t.ctx, p, { kind: 'SW', title: 'Read both feeds' }, 'p2');
+    await link(t.ctx, p, 'ADA-2', { rel: 'came-from', target: 'ADA-1' }, 'l2');
+    // Work is open again, so there is nothing to ask.
+    await reworkSource(t.ctx, was.orgId, 'yt1');
+    expect((await item()).questions).toEqual([]);
+    await move(t.ctx, p, 'ADA-2', { to: 'dropped', note: 'The till reads one feed.' }, 'm1');
+    await put(t.ctx, p, { kind: 'SW', title: 'Read one feed twice' }, 'p3');
+    await link(t.ctx, p, 'ADA-3', { rel: 'came-from', target: 'ADA-2' }, 'l3');
+    const there = await t.json('/api/v1/items/ADA-2/ended', { headers: t.made.me.headers });
+    expect(there.body).toMatchObject({ ended: { state: 'Dropped', why: 'The till reads one feed.', next: [{ key: 'ADA-3', title: 'Read one feed twice', class: 'not-started' }] } });
+    expect(EndedSchema.safeParse(there.body['ended']).success).toBe(true);
+    expect((await t.json('/api/v1/items/ADA-3/ended', { headers: t.made.me.headers })).body).toEqual({ ended: null });
+    expect((await itemFacts(t.ctx, p, await findItem(t.ctx, p, 'ADA-1'))).join('\n')).toContain('Why: The till reads one feed. Work that carries it on: Read one feed twice (not started yet).');
   });
 
   test('the connector is handed only the tickets items come from, wait on, or are proven by, and an item shows each as its tracker last read it', async () => {
