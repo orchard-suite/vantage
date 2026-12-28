@@ -10335,7 +10335,12 @@ only that work (VAN-0025). Nobody links it: the hub finds it.
   hold once: `{"item": "SW-12", "holds": {"change": "SHOP-2001",
   "note": "<why>"}}`, or `"change": "conflicts/61"` for a clash. A
   revision that waits says it too: an item its `touches` marks `holds`
-  is never held, and stays as it is when the revision is accepted.
+  is never held, and stays as it is when the revision is accepted. The
+  hub checks those marks as you write them: one that names work that does
+  not rest on the record, or that you may not write, is refused with the
+  items that do. The ruler's card and the record's page then list each
+  item with what Accept does to it: it stays as it is, it goes back to be
+  planned, or its owner checks it. So read each item before you mark it.
 - When it is ruled, the work hears it. A ruling that changes the ground
   (the record accepted, its revision accepted, the clash settled) sends
   each held item back to `shaping` with the ruling on its page; where

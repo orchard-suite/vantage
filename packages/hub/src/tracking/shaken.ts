@@ -67,11 +67,10 @@ export async function shakenBy(ctx: Pick<AppContext, 'db' | 'config'>, orgId: st
   return [...out.values()];
 }
 
-/** What accepting what waits on a record would shake, for a reader: a proposed record by its acceptance, a pending revision by its change. */
-export async function shakenByRuling(ctx: AppContext, p: Principal, record: { readonly id: string; readonly ref: string; readonly status: string; readonly revision: boolean }): Promise<{ items: Shaken[]; hidden: number } | undefined> {
-  const proposed = record.status === 'proposed';
-  if (!proposed && !(record.status === 'accepted' && record.revision)) return undefined;
-  const all = await shakenBy(ctx, p.orgId, [{ kind: 'record', id: record.id, ref: record.ref, changes: true, accepts: proposed }]);
+/** The approved work accepting a proposed record would put out of date, for a reader; a revision's work is read by workOfRevision (ruling-work.ts). */
+export async function shakenByRuling(ctx: AppContext, p: Principal, record: { readonly id: string; readonly ref: string; readonly status: string }): Promise<{ items: Shaken[]; hidden: number } | undefined> {
+  if (record.status !== 'proposed') return undefined;
+  const all = await shakenBy(ctx, p.orgId, [{ kind: 'record', id: record.id, ref: record.ref, changes: true, accepts: true }]);
   const open = new Set((await accessibleWorkspaces(ctx.db, p)).map((w) => w.id));
   const items = all.filter((s) => open.has(s.ws));
   return { items, hidden: all.length - items.length };

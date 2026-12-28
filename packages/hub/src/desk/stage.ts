@@ -32,7 +32,7 @@ export type { ChangeCard };
 import { agentLabels } from '../auth/agents.ts';
 import { readDecision } from '../decisions/read.ts';
 import { splitDecision } from '../decisions/lead.ts';
-import { recordAsk, recordCase, type RecordCase } from './record-case.ts';
+import { recordAsk, recordCase, type RecordCase, type Rest } from './record-case.ts';
 import { conflictView } from '../web/conflict-view.ts';
 import { isChallenge } from '../conflicts/challenge.ts';
 import { BY_AGENT } from '../conflicts/settle.ts';
@@ -44,6 +44,7 @@ import { gateApi, gateId, waitingGates, type Gate } from './gates.ts';
 import { personBody, subjectKey } from '../web/insight-view.ts';
 import { groundOf } from '../tracking/ground.ts';
 import { newestEvent } from '../tracking/newest-event.ts';
+import { FATE_TEXT, workOfRevision } from '../tracking/ruling-work.ts';
 import { needsOf, type ActNeeds } from './needs.ts';
 import { repeatOf, type Repeat } from './repeats.ts';
 import { closedMoves, otherEndOf, outcomeOf, type ActEffect, type Closed, type OtherEnd, type Outcome } from './other-end.ts';
@@ -55,6 +56,8 @@ export interface RevisionChange {
   readonly says: string | null;
   readonly diff: readonly string[];
   readonly since: readonly string[] | null;
+  /** What Accept does to each open item under the record, when its proposer marked any; absent otherwise. */
+  readonly work?: { readonly rows: readonly Rest[]; readonly hidden: number };
 }
 
 /** One act on the stage: the call it makes, and what the reader adds to it. */
@@ -409,7 +412,8 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const rev = d.status === 'accepted' ? d.revision : null;
       const says = rev?.clash ? 'The record changed in the same lines since you proposed this, so the hub could not carry it over. Ask your agent to write it again, or drop it.' : rev?.moved ? 'The record changed since this was proposed. These lines are the change on the record as it reads now.' : null;
       const acts: Act[] = asks ? [] : rev?.clash ? [{ label: 'Drop it', key: 'd', icon: 'close', method: 'POST', api, body: {}, note: 'decline', needsNote: true, result: 'the record stays as it is' }] : rulingActs(api, d.waitsOn?.suggested);
-      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, case: await recordCase(ctx, p, d), position: d.position ?? null, changes, acts, ...(rev ? { revision: { why: rev.why, says, diff: rev.diff, since: rev.clash } } : {}), ...(asks ? { card: asks } : {}) };
+      const work = rev?.touches && !rev.clash ? await workOfRevision(ctx, p, { id: d.id, ref: d.ref }, rev.touches) : null;
+      return { form: 'record', row, lead: parts.lead || d.title, rest: parts.rest, case: await recordCase(ctx, p, d), position: d.position ?? null, changes, acts, ...(rev ? { revision: { why: rev.why, says, diff: rev.diff, since: rev.clash, ...(work ? { work: { rows: work.items.map((i) => ({ rel: FATE_TEXT[i.fate], key: i.key, title: i.title, href: i.url })), hidden: work.hidden } } : {}) } } : {}), ...(asks ? { card: asks } : {}) };
     }
     case 'conflict': {
       const view = await conflictView(ctx, p, Number(row.id.slice('conflict:'.length)));

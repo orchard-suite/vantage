@@ -8,6 +8,7 @@
  * with how it connects (the records it leans on and the boxes that use
  * it) and who rules it beside it. This shapes the page; the app draws it.
  */
+import { FATE_TEXT } from '../tracking/ruling-work.ts';
 import type { KeyLinks } from '@vantage/model';
 import type { AccessibleWorkspace } from '../authz.ts';
 import type { Backlinks } from '../decisions/backlinks.ts';
@@ -28,7 +29,7 @@ import { itemUrl } from './work-views.ts';
 import type { Waits } from './waits.ts';
 
 /** What heads a row in the rail: a record's seal, an item's ring, or an icon. */
-export type RailMark = { readonly seal: DecisionStatus } | { readonly ring: RecordItem['class'] } | { readonly icon: 'diagram' | 'warn' };
+export type RailMark = { readonly seal: DecisionStatus } | { readonly ring: RecordItem['class'] } | { readonly icon: 'diagram' | 'warn' | 'check' };
 
 /** One linked thing in the rail: its mark, its title, and its key under it. A key with a space in it is a place, not a link. */
 export interface RailRow {
@@ -245,7 +246,10 @@ export function recordView(d: Decision, ws: AccessibleWorkspace, links: KeyLinks
   const governs = d.governs.map((g): RailRow => ({ href: `/w/${encodeURIComponent(g.workspace)}/${encodeURIComponent(g.document)}${g.view ? `#${encodeURIComponent(g.view)}` : ''}`, mark: { icon: 'diagram' }, key: g.box ? `box ${g.box}` : `view ${g.view ?? ''}`, title: g.documentName }));
   const shaken = (around.shaken?.items ?? []).map((s): RailRow => ({ href: s.url, mark: { icon: 'warn' }, key: s.key, title: s.title }));
   const hiddenWork = around.shaken?.hidden ? ` ${around.shaken.hidden} more in places you cannot open.` : '';
+  const under = (around.work?.items ?? []).map((i): RailRow => ({ href: i.url, mark: { icon: i.fate === 'stays' ? 'check' : 'warn' }, key: i.key, title: i.title, note: FATE_TEXT[i.fate] }));
+  const hiddenUnder = around.work?.hidden ? `${around.work.hidden} more in places you cannot open.` : '';
   const rails: RailList[] = [
+    ...(under.length || hiddenUnder ? [{ id: 'rl-shake', title: 'What Accept does to open work', rows: under, ...(hiddenUnder ? { extra: hiddenUnder } : {}) }] : []),
     ...(shaken.length || hiddenWork ? [{ id: 'rl-shake', title: 'Approved work this moves', rows: shaken, extra: `Accepting it puts this work out of date. Each owner then says it still holds, or sends it back to be shaped.${hiddenWork}` }] : []),
     { id: 'rl-by', title: 'Cited by', rows: citedBy(d, cited), ...(cited.hidden ? { extra: `${cited.hidden} more in places you cannot open.` } : {}), none: 'Nothing cites it yet.' },
   ];

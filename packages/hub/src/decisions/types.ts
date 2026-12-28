@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import { TopicName } from '../scopes/topics.ts';
 import { isRegistryPrefix } from '@vantage/model';
-import { MARKS } from '../tracking/footing.ts';
+import { MARKS, type Marks } from '../tracking/footing.ts';
 import { AskSchema, SAID_MAX, type RecordAsk } from './ask.ts';
 
 /** The longest title a record keeps. */
@@ -425,6 +425,8 @@ export interface PendingRevision {
   readonly clash: readonly string[] | null;
   /** The reader proposed it. */
   readonly mine: boolean;
+  /** Its proposer's mark on each open item that rests on the record; absent when they marked none. */
+  readonly touches?: Marks;
 }
 
 /** The write or ruling that made a record accepted: the person, the agent that wrote it for them, and when. */
