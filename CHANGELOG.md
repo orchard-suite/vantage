@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.14.3](https://github.com/orchard-suite/vantage/compare/v11.14.2...v11.14.3) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** stop calling a goal shipped work ([bc5d5e0](https://github.com/orchard-suite/vantage/commit/bc5d5e027b502d390c222fc593c1b43022899799))
+
 ## [11.14.2](https://github.com/orchard-suite/vantage/compare/v11.14.1...v11.14.2) (2026-12-28)
 
 ### Bug Fixes
