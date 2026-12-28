@@ -22,6 +22,7 @@ import { recentRuns, type DeskRun } from '../desk/acts.ts';
 import { runStand, STAND_WORD, unrun } from '../jobs/run-state.ts';
 
 export { tookText } from './took.ts';
+import { SHOW_HOW } from '@vantage/mcp';
 import { besideOf, isRun, runsIn, runWhole, whereAddress, whereOf, windowOf, windowPart, type RunLane, type RunsAnswer, type RunWhole, type RunWho, RUNS_PAGE } from './runs.ts';
 
 /** Where the hub draws runs: one scope's or workspace's, or one run. */
@@ -138,14 +139,15 @@ export const THIS_RUN = 'this';
 export function leftText(id: string, left: Left): string {
   const lines = (pieces: readonly LeftItem[]): string[] => pieces.map((x) => `- [${x.key} (${x.title})](${x.url}): ${x.why}`);
   const head = `runs/${id}#left: what is left of ${left.handout ? `"${left.handout}"` : 'this run\'s handout'}`;
-  if (!left.handout && !left.next.length && !left.after.length && !left.person.length) return [head, 'This run was handed no work, so nothing holds its turn open.'].join('\n');
+  if (!left.handout && !left.next.length && !left.after.length && !left.person.length && !left.show.length) return [head, 'This run was handed no work, so nothing holds its turn open.'].join('\n');
   return [
     head,
     ...(left.next.length ? [`Yours now (${left.next.length}): work these before your closing reply.`, ...lines(left.next)] : []),
+    ...(left.show.length ? [`Built and not shown (${left.show.length}): show these before your closing reply.`, ...lines(left.show), SHOW_HOW] : []),
     ...(left.after.length ? [`Yours after those (${left.after.length}):`, ...lines(left.after)] : []),
     ...(left.person.length ? [`Waits on a person or another run (${left.person.length}): name these in your closing reply.`, ...lines(left.person)] : []),
     ...(left.more ? [`Its handout reaches ${left.more} more items past what was read.`] : []),
-    ...(left.next.length ? [] : ['Nothing left is yours now. Write your closing reply once.']),
+    ...(left.next.length || left.show.length ? [] : ['Nothing left is yours now. Write your closing reply once.']),
   ].join('\n');
 }
 

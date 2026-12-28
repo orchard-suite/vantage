@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import { createToken } from '../auth/tokens.ts';
-import { note, put } from '../tracking/write.ts';
+import { attach, note, put } from '../tracking/write.ts';
 import { claim } from '../tracking/work.ts';
 import { fileStep } from '../tracking/step-ask.ts';
 import type { Principal } from '../auth/principal.ts';
@@ -89,6 +89,39 @@ describe('a session reports its own run', () => {
     // Once it acts on a piece, the pieces stand somewhere new, and a stop sends it back again.
     await note(t.ctx, run('session-1'), 'ADA-1', 'Started on the shelves.', 'n1');
     expect((await hook('stop', 'session-1', KEY)).body['decision']).toBe('block');
+  });
+
+  test('a changed screen with no picture, and a picture line open on work it said is done, go back once for each commit until they are shown', async () => {
+    const { t, run, connect, hook } = await seeded();
+    await connect('session-1', KEY);
+    await hook('beat', 'session-1', KEY);
+    const me = run('session-1');
+    const reason = async (): Promise<string | undefined> => (await hook('stop', 'session-1', KEY)).body['reason'] as string | undefined;
+    const commit = (sha: string, message: string, files: string[]) => hook('commits', 'session-1', KEY, { shas: [sha], made: [{ sha, message, files }] });
+    await put(t.ctx, me, { kind: 'SW', title: 'Show the cached price', owner: 'me', body: '## Done when\n- The board shows the cached price. (picture)' }, 'show');
+    // Code no person sees, and a screen's own test, ask for nothing; nor does a commit reported by its sha alone.
+    await commit('aaaaaaa1', 'feat: cache\n\nFixes ADA-1', ['src/cache.ts', 'src/board.test.tsx']);
+    await hook('commits', 'session-1', KEY, { shas: ['aaaaaaa2'] });
+    expect(await reason()).toBeUndefined();
+    await commit('aaaaaaa3', 'feat: board\n\nWork: ADA-2', ['src/board.tsx']);
+    const asked = await reason();
+    expect(asked).toContain('ADA-2 (Read through the cache)');
+    expect(asked).toContain('your commits changed what a person sees (src/board.tsx), and no picture shows it');
+    expect(await reason()).toBeUndefined();
+    // A picture from before the change shows nothing of it; one from after does.
+    const png = { contentType: 'image/png', body: Uint8Array.from([0x89, 0x50, 0x4e, 0x47]) };
+    await attach(t.ctx, me, 'ADA-2', { name: 'old.png', ...png, shot: { screen: 'Board', when: 'before' } }, 'a1');
+    await commit('aaaaaaa4', 'fix: board\n\nWork: ADA-2', ['src/board.css']);
+    expect(await reason()).toContain('src/board.tsx, src/board.css');
+    await attach(t.ctx, me, 'ADA-2', { name: 'new.png', ...png, shot: { screen: 'Board', when: 'after' } }, 'a2');
+    await commit('aaaaaaa5', 'fix: board again\n\nWork: ADA-2', ['src/board.css']);
+    expect(await reason()).toBeUndefined();
+    // A note that says why answers the screen, never the line that asks for a picture.
+    await commit('aaaaaaa6', 'refactor: board\n\nFixes ADA-3', ['src/board.tsx']);
+    await note(t.ctx, me, 'ADA-3', 'No picture: the board draws the same, from a new file.', 'n1');
+    const line = await reason();
+    expect(line).toContain('you said it is done, and line 1 still needs a picture');
+    expect(line).not.toContain('what a person sees');
   });
 
   test('a finish that keeps the conversation open with no card for its ask is sent back once, and passes once a step has its card', async () => {

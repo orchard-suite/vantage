@@ -5712,14 +5712,22 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   plan to approve, a secret) and once a turn ends with nothing left for
   the agent; a live run whose turn is its person's, with no act since,
   reads in Builders' Today as waiting on them, not working. The hooks
-  report each commit git prints for a session's shell call that commits
-  (`POST /session/commits`, VANW-1426). A commit the git connector reads
+  report each commit a session's shell call made, read from the log the
+  checkout keeps of its own HEAD, so a quiet commit counts
+  (`POST /session/commits`, VANW-1426), with its message and the files it
+  changed. The hub keeps the items the message names and the files that
+  draw a screen. A commit the git connector reads
   that a live run reported making claims each item it names that nobody
   holds for that run; a run whose folder only stands on the commit
   claims nothing, since another session in the same checkout made it
   (VAN-5035). A commit that says an item is done meets every code
   line of its Done when still open, so no session ticks a list by hand
-  and no hook stops a turn to ask for it.
+  and no hook stops a turn to ask for it. What no commit can prove is
+  asked for (VAN-3135): a session whose commits changed a screen of an
+  item with no picture of it since the session began, and no note that
+  starts `No picture:`, or that said an item is done with a line marked
+  `(picture)` or `(live)` open, is sent back once for each new commit,
+  handed out or not.
   A run from before a session named its own (VAN-3167, VANW-1388) is a
   piece of one. The hub named a run for each connection (`mcp:`), which
   was one session's, and filed an agent's calls that named none under

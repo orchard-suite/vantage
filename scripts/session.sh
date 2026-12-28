@@ -16,10 +16,12 @@
 #           tool asks them something and waits for the answer.
 #   heard   PostToolUse: what people said and did to the run since; the
 #           turn is the agent's again once a question is answered; and
-#           the commits git printed for a shell call, which the hub
-#           claims items for (VANW-1426).
+#           the commits a shell call made, which the hub claims items
+#           for (VANW-1426), with the files each changed, so the end of
+#           the turn can ask for the picture of a changed screen (VAN-3135).
 #   stop    Stop: while a piece of its hand-out is the run's own, the turn
-#           goes on (VAN-3131); a finish that keeps the conversation open
+#           goes on (VAN-3131), and so it does once for a screen it
+#           changed and has not shown (VAN-3135); a finish that keeps the conversation open
 #           while no card holds its person's step goes back once to give
 #           the step a card; otherwise the turn is its person's.
 #   spend   Stop: what the run spent so far, each of its sessions once, totals only (VAN-3065).
@@ -126,12 +128,69 @@ asks() {
   return 1
 }
 
-# The commits git printed in a shell call that commits, `[main 1a2b3c4] subject`, as a JSON list; nothing when there are none.
-commits() {
-  [ "$(printf '%s' "$1" | vantage_field tool_name)" = Bash ] || return 0
-  printf '%s' "$1" | grep -q '"command"[[:space:]]*:[[:space:]]*"[^"]*commit' || return 0
-  c_shas="$(printf '%s' "$1" | grep -oE '\[[^]"\\[:space:]]+( \(root-commit\))? [0-9a-f]{7,40}\] ' | sed -E 's/.* ([0-9a-f]+)\] $/"\1"/' | awk '!seen[$0]++' | head -20 | paste -sd, -)"
-  [ -n "$c_shas" ] && printf '[%s]' "$c_shas"
+# Whether a hook's input is a shell call that commits.
+commits_in() {
+  [ "$(printf '%s' "$1" | vantage_field tool_name)" = Bash ] || return 1
+  printf '%s' "$1" | grep -q '"command"[[:space:]]*:[[:space:]]*"[^"]*\(\\"[^"]*\)*commit'
+}
+
+# Where a call that commits is kept until it is reported, by the id the host gives it.
+call_file() {
+  c_id="$(printf '%s' "$1" | vantage_field tool_use_id)"
+  case "$c_id" in '' | *[!A-Za-z0-9_-]*) return 1 ;; esac
+  printf '%s/call-%s' "$dir" "$c_id"
+}
+
+# What is kept of it: when it began, then the folders it may commit in, which are the one it runs in and each it names.
+call_kept() {
+  date +%s
+  {
+    printf '%s\n' "$(printf '%s' "$1" | vantage_field cwd)" "$(cat "$dir/dir" 2>/dev/null)"
+    printf '%s' "$1" | grep -oE '(~|/)[^][:space:]"'"'"'\;|&()<>$`*]*' | head -80
+  } | sed "s#^~#$HOME#" | awk 'NF && !seen[$0]++'
+}
+
+# Lines on stdin as the inside of one JSON string.
+json_text() {
+  LC_ALL=C tr '\t' ' ' | LC_ALL=C tr -d '\000-\010\013-\037' | LC_ALL=C sed 's/\\/\\\\/g; s/"/\\"/g' | LC_ALL=C awk '{ printf "%s%s", (NR > 1 ? "\\n" : ""), $0 }'
+}
+
+# The commits a kept call made, as the body of a report: each line the log
+# a checkout keeps of its own HEAD gained in the ten minutes from the
+# call's start. Git prints nothing for a quiet commit, so what it printed
+# is never read.
+made() {
+  m_began="$(sed -n 1p "$1")"
+  m_shas=""
+  m_made=""
+  m_seen=" "
+  m_count=0
+  while IFS= read -r m_dir; do
+    [ -n "$m_dir" ] && [ -d "$m_dir" ] || continue
+    m_git="$(git -C "$m_dir" rev-parse --absolute-git-dir 2>/dev/null)" || continue
+    case "$m_seen" in *" $m_git "*) continue ;; esac
+    m_seen="$m_seen$m_git "
+    for m_sha in $(git -C "$m_dir" log -g -n 40 --date=unix --format='%H %gd %gs' HEAD 2>/dev/null | awk -v from="$m_began" '{ at = $2; gsub(/[^0-9]/, "", at); if ($3 ~ /^commit/ && at + 0 >= from + 0 && at + 0 <= from + 600) print $1 }' | awk '!seen[$0]++' | head -20); do
+      [ "$m_count" -lt 20 ] || break
+      m_count=$((m_count + 1))
+      m_message="$(git -C "$m_dir" show -s --format=%B "$m_sha" 2>/dev/null | head -c 8000 | json_text)"
+      m_files="$(git -C "$m_dir" show --format= --name-only -z "$m_sha" 2>/dev/null | tr '\0' '\n' | head -300 | while IFS= read -r m_file; do printf '"%s",' "$(printf '%s' "$m_file" | json_text)"; done)"
+      m_shas="$m_shas\"$m_sha\","
+      m_made="$m_made{\"sha\":\"$m_sha\",\"message\":\"$m_message\",\"files\":[${m_files%,}]},"
+    done
+  done <<EOF
+$(sed 1d "$1")
+EOF
+  [ -n "$m_shas" ] || return 1
+  shas="{\"shas\":[${m_shas%,}]}"
+  body="{\"shas\":[${m_shas%,}],\"made\":[${m_made%,}]}"
+}
+
+# Reports the commits a kept call made, once. A hub that does not know the whole of a commit yet still takes the shas alone.
+report() {
+  mv "$1" "$1.$$" 2>/dev/null || return 0
+  if made "$1.$$"; then post commits "$body" 5 >/dev/null || post commits "$shas" 5 >/dev/null; fi
+  rm -f "$1.$$"
 }
 
 # Keeps when the session opened, as its transcript tells it: the first
@@ -314,6 +373,7 @@ case "$cmd" in
     input="$(tr -d '\n\r')"
     adopt "$input" || exit 0
     pulse
+    commits_in "$input" && call="$(call_file "$input")" && call_kept "$input" > "$call"
     want=agent
     asks "$input" && want=person
     [ "$(cat "$dir/sent-turn" 2>/dev/null)" = "$want" ] && exit 0
@@ -325,13 +385,16 @@ case "$cmd" in
     heard PostToolUse
     [ -s "$dir/run" ] || exit 0
     asks "$input" && { (turn agent) </dev/null >/dev/null 2>&1 & }
-    made="$(commits "$input")"
-    [ -n "$made" ] && { (post commits "{\"shas\":$made}" 5) </dev/null >/dev/null 2>&1 & }
+    call="$(call_file "$input")" && [ -s "$call" ] && { (report "$call") </dev/null >/dev/null 2>&1 & }
     ;;
   stop)
     input="$(tr -d '\n\r')"
     pulse
     [ -s "$dir/run" ] || exit 0
+    # A call that failed after it committed, or that still runs, had no hook of its own.
+    for call in "$dir"/call-*; do
+      case "${call##*/}" in *[!A-Za-z0-9_-]*) ;; *) [ -s "$call" ] && report "$call" ;; esac
+    done
     # A session paused on its own background work or wake-up is not ending: the hub only lets go of what it waits on, so a wake reaches it.
     if printf '%s' "$input" | sh "$here/paused.sh"; then
       post turn '{"turn":"paused"}' 10 >/dev/null

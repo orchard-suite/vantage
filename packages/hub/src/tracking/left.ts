@@ -12,11 +12,14 @@
  * out an outcome hands out the work under it and the work it needs. A
  * part or a wait that answers to another owner stays out: it is that
  * owner's, and an item that waits on it is a person's turn.
+ *
+ * What the run built and has not shown is its own too, handed out or not
+ * (`shown-work.ts`, VAN-3135): the picture of a screen it changed.
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { maybe } from '../db/db.ts';
-import { findItem, reachOf } from './access.ts';
+import { findItem, reachOf, type Reach } from './access.ts';
 import { isStep } from './links.ts';
 import type { HandOut } from './handout.ts';
 import { claimHolds } from './liveness.ts';
@@ -24,6 +27,7 @@ import { ownerKey, ownerLabels } from './owner.ts';
 import { runQuery } from './query-read.ts';
 import { criteriaOf } from './criteria.ts';
 import { bodyOf } from './read.ts';
+import { notShown } from './shown-work.ts';
 import type { ItemState, Owner } from './state.ts';
 import { turnOf, type Turn } from './turn.ts';
 import { runWork } from './go-handout.ts';
@@ -50,13 +54,15 @@ export interface Left {
   readonly after: readonly LeftItem[];
   /** Open pieces whose turn is a person's, or another run's: the run names them to its person. */
   readonly person: readonly LeftItem[];
+  /** Items this run's commits changed that it has not shown: a screen with no picture, or a line only a picture or a live check meets. */
+  readonly show: readonly LeftItem[];
   /** Pieces past LEFT_MAX, not read. */
   readonly more: number;
   /** Where the run's own pieces stand: each one's key and how many events it holds. It changes when the run acts on one. */
   readonly mark: string;
 }
 
-const NONE: Left = { next: [], after: [], person: [], more: 0, mark: '' };
+const NONE: Left = { next: [], after: [], person: [], show: [], more: 0, mark: '' };
 
 interface Piece {
   readonly item: ItemState;
@@ -87,13 +93,18 @@ async function startedOn(ctx: AppContext, p: Principal, run: string): Promise<Ha
   return s && { words: 'Work this item to done.', name: `Start on ${s.key}`, items: [s.key], by: p.userId, at: s.at.toISOString() };
 }
 
-/** What is left of a run's handout, read as the run's own person. */
+/** What is left of a run, read as the run's own person: of its handout, and what it built and has not shown. */
 export async function leftOf(ctx: AppContext, p: Principal, run: string): Promise<Left> {
-  const row = await maybe<{ handout: HandOut | null; user_id: string | null }>(ctx.dbRead, 'select handout, user_id from runs where org_id = $1 and id = $2', [p.orgId, run]);
+  const row = await maybe<{ handout: HandOut | null; user_id: string | null; started_at: Date }>(ctx.dbRead, 'select handout, user_id, started_at from runs where org_id = $1 and id = $2', [p.orgId, run]);
   if (!row || row.user_id !== p.userId) return NONE;
-  const h = row.handout ?? (await startedOn(ctx, p, run));
-  if (!h) return NONE;
   const reach = await reachOf(ctx, p);
+  const h = row.handout ?? (await startedOn(ctx, p, run));
+  const left = h ? await handedOut(ctx, p, run, h, reach) : NONE;
+  const shown = await notShown(ctx, p, run, row.started_at, reach);
+  return shown.items.length ? { ...left, show: shown.items, mark: [left.mark, shown.mark].filter(Boolean).join(' ') } : left;
+}
+
+async function handedOut(ctx: AppContext, p: Principal, run: string, h: HandOut, reach: Reach): Promise<Left> {
   const queue = await seedOf(ctx, p, run, h);
   const seen = new Set<string>(queue);
   const pieces: Piece[] = [];
@@ -157,5 +168,5 @@ export async function leftOf(ctx: AppContext, p: Principal, run: string): Promis
   // The run takes its pieces in their program's lineup, so a reorder on the Schedule changes what it takes next (VAN-5055).
   const ids = new Map(pieces.map((x) => [x.item.key, x.item.id]));
   const places = next.length > 1 ? await placesIn(ctx.dbRead, p.orgId, await streamKinds(ctx.dbRead, p.orgId), [...ids.values()]) : new Map<string, Place>();
-  return { handout: h.name ?? h.words, next: inOneOrder(next, (x) => places.get(ids.get(x.key)!)), after, person, more, mark: marks.sort().join(' ') };
+  return { handout: h.name ?? h.words, next: inOneOrder(next, (x) => places.get(ids.get(x.key)!)), after, person, show: [], more, mark: marks.sort().join(' ') };
 }
