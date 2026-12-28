@@ -28,6 +28,7 @@ import { SHARED_HOST } from '../../../packages/hub/src/sprout/hosts.ts';
 import { createConversation } from '../../../packages/hub/src/sprout/store.ts';
 import type { BenchHub } from '../hub-process.ts';
 import { holdLine, legs, type Legs } from './line-up.ts';
+import { UNANSWERED } from './room.ts';
 
 /** The scripted agent's pause between two pieces of an answer: a model writing about 25 pieces a second. */
 export const PIECE_MS = 40;
@@ -115,7 +116,7 @@ export class ChatDoor {
     const res = await fetch(`${this.url}${SPROUT_API}/${this.conversation}/send`, { method: 'POST', headers: { ...this.headers(), 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, body: JSON.stringify({ type: 'send', text: ASKS.long }) }).catch((err: Error) => err);
     if (res instanceof Error || res.status >= 400) {
       const why = res instanceof Error ? res.message : `${res.status} ${(await res.text()).slice(0, 120)}`;
-      return { ms: performance.now() - t0, error: `POST ${SPROUT_API}/:id/send: ${why}` };
+      return { ms: performance.now() - t0, error: `${res instanceof Error ? UNANSWERED : ''}POST ${SPROUT_API}/:id/send: ${why}` };
     }
     await res.body?.cancel();
     const at = await first;

@@ -47,6 +47,8 @@ export const SNOOZE_CHOICES: readonly SnoozeChoice[] = [
 export const WAKES: ReadonlySet<ItemNoticeKind> = new Set(['question', 'assigned', 'waiting', 'mention', 'lapsed', 'overdue']);
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A day and a minute; one that names no zone reads on the hub's clock. */
+const MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
 /** A task's kind, in SQL over `tk`. */
 const TASK = "tk.root = 'task'";
@@ -63,7 +65,7 @@ export function choicesOf(settings: unknown): readonly SnoozeChoice[] {
 /** The first instant of a day in the estate's zone. */
 const dayStartOf = (day: string): Date => instantOf(Date.parse(`${day}T00:00:00Z`));
 
-/** When a choice, or a day as YYYY-MM-DD, ends a snooze made now. */
+/** When a choice, a day as YYYY-MM-DD, or a minute as YYYY-MM-DDTHH:MM, ends a snooze made now. */
 export function untilOf(when: string, choices: readonly SnoozeChoice[], now = Date.now()): Date {
   const today = dayOf(now);
   if (DAY.test(when)) {
@@ -71,8 +73,16 @@ export function untilOf(when: string, choices: readonly SnoozeChoice[], now = Da
     if (when <= today) throw badRequest(`${when} is not after today, ${today}; snooze to a later day`);
     return dayStartOf(when);
   }
+  const minute = MINUTE.exec(when);
+  if (minute) {
+    const at = Date.parse(minute[3] ? when : `${when}Z`);
+    if (Number.isNaN(at)) throw badRequest(`${when} is no time; write it as YYYY-MM-DDTHH:MM`);
+    const until = minute[3] ? new Date(at) : instantOf(at);
+    if (until.getTime() <= now) throw badRequest(`${clockOf(until)} has passed; snooze to a later time`);
+    return until;
+  }
   const c = choices.find((x) => x.label.toLowerCase() === when.trim().toLowerCase());
-  if (!c) throw badRequest(`${when} is no snooze choice here; pick ${choices.map((x) => x.label).join(', ')}, or a day as YYYY-MM-DD`);
+  if (!c) throw badRequest(`${when} is no snooze choice here; pick ${choices.map((x) => x.label).join(', ')}, a day as YYYY-MM-DD, or a time as YYYY-MM-DDTHH:MM`);
   if ('hours' in c) return new Date(now + c.hours * 3_600_000);
   if ('days' in c) return dayStartOf(addDays(today, c.days));
   const dow = new Date(`${today}T00:00:00Z`).getUTCDay() || 7;
@@ -102,7 +112,7 @@ export interface SnoozeAnswer {
   readonly line: string;
 }
 
-/** Takes the item off the caller's Desk and lists until `when`: a choice of its workspace's, or a day. */
+/** Takes the item off the caller's Desk and lists until `when`: a choice of its workspace's, a day, or a minute. */
 export async function snooze(ctx: AppContext, p: Principal, ref: string, when: string): Promise<SnoozeAnswer> {
   requirePerson(p, 'snoozing an item');
   const f = await findItem(ctx, p, ref);
@@ -205,9 +215,9 @@ export async function snoozedFor(db: Db, p: Pick<Principal, 'orgId' | 'userId' |
   return (await snoozesOf(db, p, candidates)).now;
 }
 
-/** A snooze's end as a person reads it: a time today, else its day. */
+/** A snooze's end as a person reads it: a time today, else its day, with the time when it is not the day's start. */
 export function untilText(until: string, today = dayOf()): string {
   const at = clockOf(until);
-  return at.startsWith(today) ? `later today, ${at.slice(11)}` : at.slice(0, 10);
+  return at.startsWith(today) ? `later today, ${at.slice(11)}` : at.slice(11, 16) === '00:00' ? at.slice(0, 10) : `${at.slice(0, 10)}, ${at.slice(11)}`;
 }
 

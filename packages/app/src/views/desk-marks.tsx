@@ -150,3 +150,12 @@ export function WhyTokens({ w }: { readonly w: Weight }) {
     </span>
   );
 }
+
+/** Where a plan lands, as a chip before what it is about; a place people use is marked, never by colour alone. */
+export const WhereChip = ({ where }: { readonly where: { readonly name: string; readonly live: boolean } }) => (
+  <span className={`ap-where${where.live ? ' live' : ''}`} {...(where.live ? { title: 'People use what this changes' } : {})}>
+    {where.live ? <span aria-hidden="true">◆ </span> : null}
+    {where.name}
+    {where.live ? <span className="sr-only">, in use</span> : null}
+  </span>
+);

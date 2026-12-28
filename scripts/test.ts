@@ -6,9 +6,9 @@
  * them.
  *
  * A landing's tests run in its turn (`turn.ts`), the only landing at work
- * on the machine. Every other run shares a few places, one for each test
- * process (`test-slots.ts`), and a free one goes to the run that holds the
- * fewest: a run of one file waits for no landing, and for no whole suite.
+ * on the machine. A run that names no file is as big as a landing's, so it
+ * waits its turn in the same line. A run of named files takes one of a few
+ * places kept for those (`test-slots.ts`), so it waits for no big run.
  *
  *   bun run test                  the files the change since origin/main reaches (`test-reach.ts`)
  *   bun run test --all            every file
@@ -26,7 +26,8 @@ import { overLimit, type Costs } from './test-cost.ts';
 import { changedSince, reach, readTree, WITNESS } from './test-reach.ts';
 import { estimates, failures, part, print, shards, tally, units, type Tally } from './test-shards.ts';
 import { Slots } from './test-slots.ts';
-import { IN_TURN, QUICK } from './turn.ts';
+import { IN_TURN, itsTurn, landingLine, QUICK } from './turn.ts';
+import { makeTemplate } from '../packages/hub/src/db/test-pool.ts';
 import { leaveServer } from '../packages/hub/src/db/test-server.ts';
 
 const TIMEOUT = ['--timeout', '30000'];
@@ -45,9 +46,12 @@ const OWED = join(root, 'scripts', 'test-over-limit.txt');
 /** The real-Postgres proofs share the one database VANTAGE_TEST_DATABASE_URL names, so they run in one process. */
 const SHARED_DATABASE = 'VANTAGE_TEST_DATABASE_URL';
 const jobs = Number(process.env.VANTAGE_TEST_JOBS) || QUICK.size;
-/** A place for each process this run starts; a landing in its turn, and a CI runner, need none. */
-const slots = process.env[IN_TURN] || process.env.CI ? undefined : new Slots(QUICK.dir, QUICK.size, { onWait: () => console.error('bun test: other runs hold every test process; these start as theirs end') });
+/** A place for a run of named files; a landing in its turn, and a CI runner, need none. */
+const slots = !named.length || process.env[IN_TURN] || process.env.CI ? undefined : new Slots(QUICK.dir, QUICK.size, { onWait: () => console.error('bun test: other runs of named files hold every place; this one starts as theirs end') });
 const placed = <T>(work: () => Promise<T>): Promise<T> => (slots ? slots.run(work) : work());
+
+/** The landing line, for a run that names no file. */
+const line = named.length ? undefined : landingLine();
 
 const reports = mkdtempSync(join(tmpdir(), 'vantage-test-'));
 const started = performance.now();
@@ -56,6 +60,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     for (const c of children) c.kill(signal);
     slots?.close();
+    line?.close();
     rmSync(reports, { recursive: true, force: true });
     process.exit(130);
   });
@@ -64,13 +69,17 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 const plan = named.length ? [named] : await planned();
 if (!plan.length) {
   slots?.close();
+  line?.close();
   rmSync(reports, { recursive: true, force: true });
   process.exit(0);
 }
+if (line) await itsTurn(line);
+if (plan.flat().some((f) => f.includes('packages/hub/'))) await makeTemplate();
 const results = await Promise.all(plan.map((shard, i) => placed(() => runShard(shard, join(reports, `${i}.json`), named.length > 0))));
 const costs = readCosts(plan.map((_, i) => join(reports, `${i}.json`)));
 if (!process.env.CI) await measureAgain(costs);
 slots?.close();
+line?.close();
 await leaveServer();
 for (const r of results) await print(r.out, r.err);
 
