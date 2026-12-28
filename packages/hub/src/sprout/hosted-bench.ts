@@ -38,7 +38,7 @@ export interface TestLine {
   /** Every command the hub sent down, in order, one sent again included. */
   readonly down: Command[];
   /** The line drops and the host's process goes on: nothing crosses until `mend`, and what the host says waits. */
-  drop(): void;
+  drop(): Promise<void>;
   /** The line is back: the hub sends again every command the host has not answered. */
   mend(): void;
   /** The host's process ends and a new one starts, as after a restart of the machine. */
@@ -182,7 +182,8 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
   const lines: TestLine[] = [];
   /** Starts a host on the machine and holds its line to the hub, as the machine's listener does; or, for `SHARED`, the shared host, as Graft does. */
   const connect = (as: Headers | typeof SHARED, o: Partial<ReferenceOptions> = {}, machine = MACHINE): TestLine => {
-    const host = new ReferenceHost({ person: as === SHARED ? '' : as['x-forwarded-user']!, laterMs: 40, ...o });
+    // A long answer writes slowly, so a turn is still under way for whatever a test does to it next.
+    const host = new ReferenceHost({ person: as === SHARED ? '' : as['x-forwarded-user']!, laterMs: 40, pieceMs: 100, ...o });
     const k: Line = as === SHARED ? sharedLine(orgId) : key(as, machine);
     const post = (lines: string[]): Promise<Answer> => (as === SHARED ? call(runtime!, '/api/v1/shared-host/frames', 'POST', { lines }) : call(as, `/api/v1/hosts/${machine}/frames`, 'POST', { lines }));
     const down: Command[] = [];
@@ -195,11 +196,15 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
     const next = (run: () => Promise<void>): Promise<void> => (turn = turn.then(run, run));
     const pull = (): Promise<void> =>
       next(async () => {
-        if (!live || !wire) return;
-        for (const r of await commandsUnsent(t.ctx.db, k, sent)) {
+        const w = wire;
+        if (!live || !w) return;
+        const unsent = await commandsUnsent(t.ctx.db, k, sent);
+        // The host closed or started again while the hub was asked: the next pull is the new one's.
+        if (wire !== w) return;
+        for (const r of unsent) {
           const c = parseCommand(r.frame);
           if (c) down.push(c);
-          wire.send(r.frame);
+          w.send(r.frame);
         }
       });
     let flush = (): Promise<void> => Promise.resolve();
@@ -226,7 +231,10 @@ export async function hostBench(o: { readonly bare?: boolean; readonly shared?: 
     start();
     const line: TestLine = {
       down,
-      drop: () => void (live = false),
+      drop: async () => {
+        live = false;
+        await turn;
+      },
       mend: () => {
         sent.clear();
         live = true;

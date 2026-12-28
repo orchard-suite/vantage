@@ -517,6 +517,8 @@ async function greeted(ctx: AppContext, key: Line, hello: Hello): Promise<void> 
         order by c.id for update of h`,
       [...whoseArgs(key), kept],
     );
+    // A message sent since the first delete queued a start of its own; with the rows held, none can come after this one.
+    await tx.query("delete from sprout_host_commands where conversation_id = any($1::text[]) and command ->> 'do' <> 'settle'", [rows.map((r) => r.id)]);
     for (const { id } of rows) {
       const at = await lock(tx, id, ctx.config.SPROUT_HOSTED_PER_PERSON);
       if (!at) continue;

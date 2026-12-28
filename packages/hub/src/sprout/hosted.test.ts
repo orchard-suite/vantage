@@ -203,7 +203,7 @@ describe('a conversation on a machine of its person', () => {
     const c = await h.open(ANA);
     await h.say(ANA, c.id, ASKS.reply('PLUM'));
     await h.when(c.id, (e) => h.ended(e).length === 1);
-    line.drop();
+    await line.drop();
     await h.say(ANA, c.id, ASKS.reply('KIWI'));
     await line.cross();
     expect(h.ended(await h.events(c.id)).length).toBe(1);
@@ -401,15 +401,18 @@ describe('a machine that sleeps', () => {
     const c = await h.open(ANA);
     await h.say(ANA, c.id, ASKS.long);
     await h.when(c.id, (e) => e.some((x) => x.kind === 'text'));
-    line.drop();
+    await line.drop();
+    // The message may have beaten the machine's first word, which said a wait and its end already.
+    const before = waits(await h.events(c.id)).length;
+    const since = (e: Parameters<typeof waits>[0]): boolean[] => waits(e).slice(before);
     // A conversation with nothing under way waits on no machine.
     const idle = await h.open(ANA);
     await h.t.ctx.db.query("update sprout_hosts set seen_at = now() - interval '2 minutes'");
     expect(await tellAway(h.t.ctx)).toBe(1);
-    expect(waits(await h.events(c.id))).toEqual([true]);
+    expect(since(await h.events(c.id))).toEqual([true]);
     expect(waits(await h.events(idle.id))).toEqual([]);
     line.mend();
-    expect(waits(await h.when(c.id, (x) => waits(x).length === 2))).toEqual([true, false]);
+    expect(since(await h.when(c.id, (x) => since(x).length === 2))).toEqual([true, false]);
     // The turn went on while the line was down, and takes a stop now it is back.
     await h.call(ANA, `${SPROUT_API}/${c.id}/send`, 'POST', { type: 'stop' });
     const e = await h.when(c.id, (x) => h.ended(x).length === 1);
@@ -511,7 +514,7 @@ describe('the shared host', () => {
       await h.when(c.id, (e) => e.some((x) => x.kind === 'turn.started'));
     }
     // Graft stops: its line drops while the turns go on, and a stop waits on its way.
-    line.drop();
+    await line.drop();
     expect((await h.call(BEN, `${SPROUT_API}/${kept.id}/send`, 'POST', { type: 'stop' })).status).toBe(202);
     const waits = async (id: string) => (await h.t.ctx.db.query<{ id: string }>('select id from sprout_host_commands where conversation_id = $1 order by id', [id])).map((r) => r.id);
     const before = await waits(kept.id);
