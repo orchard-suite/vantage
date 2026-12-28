@@ -1,8 +1,8 @@
 /**
  * What Sprout made, as cards in the conversation (VAN-5042 point 11): each
- * thing a hub tool says it created or saved, read from the tool's answer,
- * once per thing in a run of steps (the last save wins). The card names the
- * thing and links to it; its text stays on the thing. Under a turn's
+ * thing the hub noted a step created or saved, once per thing in a run of
+ * steps (the last save wins). The card names the thing and links to it;
+ * its text stays on the thing. Under a turn's
  * answer, one line links each thing the turn read or found, as the hub
  * kept them when it ended (turn.things), so an answer always shows what it
  * rests on (VANW-151).
@@ -52,8 +52,10 @@ function pathOf(link: string): string {
 export function madeRowsOf(group: readonly WorkSource[]): MadeRow[] {
   const by = new Map<string, MadeRow>();
   for (const entry of group) {
-    if (entry.kind !== 'tool' || !entry.ended || entry.ended.error || !resolveToolCall(entry.name, entry.input).hub) continue;
-    for (const thing of madeThings(entry.ended.output)) {
+    if (entry.kind !== 'tool' || !entry.ended) continue;
+    // What the hub noted the step wrote, whatever tool carried it; a step from before it kept them is read from its hub tool's answer.
+    const made = entry.ended.made ?? (entry.ended.error || !resolveToolCall(entry.name, entry.input).hub ? [] : madeThings(entry.ended.output));
+    for (const thing of made) {
       const was = by.get(thing.address);
       by.delete(thing.address);
       // A record made and then saved in one run is still one it made.

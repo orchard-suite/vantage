@@ -12,6 +12,7 @@
  * once the file changed, and the gate refuses one that would change its
  * label. A refusal is read by its status, as the gate says it.
  */
+import { noteMade } from '../sprout/made.ts';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest, conflict, forbidden } from '../http.ts';
@@ -172,7 +173,7 @@ async function setCells(call: Call, id: string, base: Read, text: string): Promi
 export async function writeFileThing(ctx: AppContext, p: Principal, id: string, text: string): Promise<ChangeResult> {
   requireFileId(id);
   const key = `${p.userId}:${id}`;
-  return withStore(ctx, p, async (call, has) => {
+  const r = await withStore(ctx, p, async (call, has): Promise<ChangeResult> => {
     const base = kept(key) ?? (await readAt(call, id));
     let bytes: Uint8Array;
     try {
@@ -200,4 +201,6 @@ export async function writeFileThing(ctx: AppContext, p: Principal, id: string, 
     else held.delete(key);
     return { address: fileAddress(id), status: 'saved', version: stamp, link, message: `saved ${fileAddress(id)} version ${stamp} as a new version of ${base.name}; its version before stays in the store's history` };
   });
+  if (r.status === 'saved' && r.link) await noteMade(ctx.db, p, { verb: 'saved', address: r.address, link: r.link, ...(r.version ? { version: r.version } : {}) });
+  return r;
 }

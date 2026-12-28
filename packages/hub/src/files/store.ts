@@ -12,7 +12,8 @@
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { HttpError, badRequest, conflict } from '../http.ts';
-import { fileAddress, refused, requireFileId, withStore, type Call } from './files.ts';
+import { fileAddress, fileLink, refused, requireFileId, withStore, type Call } from './files.ts';
+import { noteMade } from '../sprout/made.ts';
 import { answerOf } from '../live/gate.ts';
 
 const DRIVE = '/v1.0/me/drive';
@@ -161,6 +162,7 @@ export async function makeFile(ctx: AppContext, p: Principal, name: string, byte
   const n = newName(name);
   return withStore(ctx, p, async (call, has) => {
     const made = await makeAt(call, n.name, n.kind, bytes);
+    await noteMade(ctx.db, p, { verb: 'created', address: made.address, title: made.name, link: fileLink(ctx, made.id), ...(made.version ? { version: made.version } : {}) });
     if (!share) return made;
     if (!has('share')) return { ...made, unshared: NO_SHARE };
     // The file is saved by now, so a share the store refuses leaves it made, and says so.
@@ -200,6 +202,8 @@ export async function restoreFile(ctx: AppContext, p: Principal, id: string, ver
     if (!now.versions.some((v) => v.id === version)) throw badRequest(`${now.file.name} keeps no version ${version}`);
     const said = await call('restore', { method: 'POST', path: `${DRIVE}/items/${id}/versions/${version}/restoreVersion` });
     if (said.state !== 'succeeded') throw refused(said);
-    return (await cardAt(call, id)).file;
+    const file = (await cardAt(call, id)).file;
+    await noteMade(ctx.db, p, { verb: 'saved', address: file.address, link: fileLink(ctx, file.id), ...(file.version ? { version: file.version } : {}) });
+    return file;
   });
 }

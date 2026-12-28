@@ -3,23 +3,16 @@
  * (VAN-0005): one line per thing, `created` or `saved`, its address, the
  * version it saved when it has one, a record's title, and its page on the
  * hub. Sprout's conversation reads them to show a card for each thing it
- * made, never its text (VAN-5042 point 11). A write that went through the
- * hub's API answers the same results as JSON, and reads the same. The words are `changeText`'s,
- * and its test holds this reader to them.
+ * made, never its text (VAN-5042 point 11), where the hub kept no note of
+ * the write itself (sprout/made.ts): a step from before it kept them. A
+ * write that went through the hub's API answers the same results as JSON,
+ * and reads the same. The words are `changeText`'s, and its test holds
+ * this reader to them.
  */
 
-export interface MadeThing {
-  /** `created` for a new record; a document says `saved` whether it was new or not. */
-  readonly verb: 'created' | 'saved';
-  /** `workspace/document`, or a record's key. */
-  readonly address: string;
-  /** The version the change saved, for a document. */
-  readonly version?: string;
-  /** A record's title, as its line names it. */
-  readonly title?: string;
-  /** The thing's page on the hub. */
-  readonly link: string;
-}
+import type { MadeThing } from '../sprout/turn-things-shape.ts';
+
+export type { MadeThing } from '../sprout/turn-things-shape.ts';
 
 const LINE = /^(created|saved) ([^\s:]+)(?:: (.*?)| version ([^\s.]+).*?| .*?)? (https?:\/\/\S+)$/;
 

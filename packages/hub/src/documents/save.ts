@@ -43,6 +43,8 @@ import type { Finding } from '../render/tasks.ts';
 import { addressHeld, syncParts } from '../identity/things.ts';
 import { checkStewards, indexGlossary } from '../glossary/store.ts';
 import { recordAct } from '../desk/acts.ts';
+import { noteMade } from '../sprout/made.ts';
+import { documentLink } from '../text/links.ts';
 import { gatesAtProof } from '../tracking/gates.ts';
 import { leadNames, leads, leadsOf, NotALead } from '../leads.ts';
 import { proposeSetup } from '../tracking/setup-propose.ts';
@@ -257,6 +259,11 @@ async function saveInTransaction(ctx: AppContext, input: SaveInput, phases: Phas
       input.at ?? null,
       head?.created_at ?? null,
     ]);
+    // A version Sprout saves in a conversation is noted for the card of the step that saved it (VAN-5042 point 11).
+    if (input.writer?.conversation) {
+      const space = (await maybe<{ slug: string }>(tx, 'select slug from workspaces where id = $1', [doc.workspace_id]))!.slug;
+      await noteMade(tx, input.writer, { verb: 'saved', address: `${space}/${doc.slug}`, version: id, link: documentLink(ctx, space, doc.slug) });
+    }
     phases.lap('version');
     const name = input.name && input.documentId === undefined ? input.name : facts.title ?? doc.name;
     const binds = facts.binds;

@@ -7,9 +7,9 @@
 import { isPageRef, type PageRef } from './page-ref.ts';
 import { isToolCard, isToolResult, isToolStep, type ToolCard, type ToolResult, type ToolStep } from './tool-card-contract.ts';
 import type { SproutAttachment } from './attachment-kinds.ts';
-import { isTurnThings, type Source, type TurnLink } from './turn-things-shape.ts';
+import { isMadeThing, isTurnThings, type MadeThing, type Source, type TurnLink } from './turn-things-shape.ts';
 
-export type { Source, TurnLink } from './turn-things-shape.ts';
+export type { MadeThing, Source, TurnLink } from './turn-things-shape.ts';
 export { attachmentPath, cardsPath, forkPath, pagePath, rowsPath, rowsSavePath, SPROUT_API, transcriptPath } from './paths.ts';
 import { readPoints, type GoPoints } from '../go/acts.ts';
 
@@ -182,8 +182,8 @@ export type EventBody =
    * then once with each `step` its product tells as it works. It may come before the call's `tool.started`.
    */
   | { readonly kind: 'tool.progress'; readonly call: string; readonly card?: ToolCard; readonly step?: ToolStep; readonly result?: ToolResult }
-  /** A tool's end; `images` names the pictures it returned, kept as files of the conversation. */
-  | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[] }
+  /** A tool's end; `images` names the pictures it returned, kept as files of the conversation, and `made` what the hub noted it wrote for the conversation while it ran (made.ts). */
+  | { readonly kind: 'tool.ended'; readonly call: string; readonly output: string; readonly error: boolean; readonly images?: readonly string[]; readonly made?: readonly MadeThing[] }
   | { readonly kind: 'ask'; readonly ask: string; readonly turn: string; readonly body: Ask }
   | { readonly kind: 'ask.answered'; readonly ask: string; readonly answer: Answer }
   /** An act that reaches other people, held for the person's Send; `tool` is the tool that makes it. */
@@ -514,7 +514,7 @@ function bodyFits(o: Fields): boolean {
     case 'tool.progress':
       return str(o, 'call') && (o['card'] === undefined || isToolCard(o['card'])) && (o['step'] === undefined || isToolStep(o['step'])) && (o['result'] === undefined || isToolResult(o['result']));
     case 'tool.ended':
-      return str(o, 'call') && str(o, 'output') && typeof o['error'] === 'boolean' && (o['images'] === undefined || strings(o['images']));
+      return str(o, 'call') && str(o, 'output') && typeof o['error'] === 'boolean' && (o['images'] === undefined || strings(o['images'])) && (o['made'] === undefined || (Array.isArray(o['made']) && o['made'].every(isMadeThing)));
     case 'ask':
       return str(o, 'ask') && str(o, 'turn') && isAsk(o['body']);
     case 'ask.answered':
