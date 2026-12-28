@@ -9,6 +9,8 @@ import type { Principal } from '../auth/principal.ts';
 import type { Desk } from '../desk/queue.ts';
 import type { Mine } from '../tracking/mine.ts';
 import { unansweredMentions } from '../desk/read.ts';
+import { accessibleWorkspaces } from '../authz.ts';
+import { snoozeOf } from '../desk/snoozed-view.ts';
 import { stageOf } from '../desk/stage.ts';
 import { upkeepBatches } from '../desk/upkeep.ts';
 import { personalDay } from '../journal/store.ts';
@@ -86,16 +88,17 @@ async function asksOf(env: WidgetEnv, n: number): Promise<TodayAsk[]> {
   const { ctx, p } = env;
   const { desk, mine } = await env.inbox();
   const top = todayRows(desk.rows, n);
-  const mentions = top.some((r) => r.form === 'mention') ? await unansweredMentions(ctx, p) : [];
+  const [mentions, workspaces] = await Promise.all([top.some((r) => r.form === 'mention') ? unansweredMentions(ctx, p) : [], top.length ? accessibleWorkspaces(ctx.dbRead, p) : []]);
   return Promise.all(
     top.map(async (row): Promise<TodayAsk> => {
+      const ask = { row, ...snoozeOf(row, workspaces) };
       try {
         const s = await stageOf(ctx, p, row, mine, mentions, 'acts');
-        return { row, stage: s.form === 'question' ? { form: s.form, acts: s.acts, card: s.card } : { form: s.form, acts: s.acts } };
+        return { ...ask, stage: s.form === 'question' ? { form: s.form, acts: s.acts, card: s.card } : { form: s.form, acts: s.acts } };
       } catch (err) {
         // A card that moved since the queue was read still shows its row, which opens in the Inbox.
         ctx.log.debug('today.stage.skipped', { row: row.id, error: err as Error });
-        return { row };
+        return ask;
       }
     }),
   );
