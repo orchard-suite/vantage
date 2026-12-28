@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.37.0](https://github.com/orchard-suite/vantage/compare/v11.36.0...v11.37.0) (2026-12-28)
+
+### Features
+
+* **vantage:** link features to their guide pages ([7b60989](https://github.com/orchard-suite/vantage/commit/7b6098959bc2281b1562622325a077acaa5f1de0))
+* **vantage:** ship the guide's films in the image ([b8702a3](https://github.com/orchard-suite/vantage/commit/b8702a3b8d3a8f31ebb5a1222751126f1ba01d89))
+
 ## [11.36.0](https://github.com/orchard-suite/vantage/compare/v11.35.6...v11.36.0) (2026-12-28)
 
 ### Features
