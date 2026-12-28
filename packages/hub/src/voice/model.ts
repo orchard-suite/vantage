@@ -82,6 +82,8 @@ export interface Reader {
   readonly address: string;
   readonly name?: string | undefined;
   readonly title?: string | undefined;
+  /** Every address the directory knows them by: one person often has two. */
+  readonly also?: readonly string[] | undefined;
   readonly copied?: boolean | undefined;
 }
 
@@ -92,10 +94,11 @@ export interface Placed {
 }
 
 const same = (a: string | undefined, b: string | undefined): boolean => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+const isAt = (p: { readonly email?: string | undefined }, r: Pick<Reader, 'address' | 'also'>): boolean => [r.address, ...(r.also ?? [])].some((a) => same(p.email, a));
 
 /** The group one reader falls in: placed by name wins, then the title rule, then everyone else. */
 export function placeOf(v: PersonVoice, reader: Reader): Placed {
-  const named = v.groups.find((g) => g.people.some((p) => same(p.email, reader.address) || (!p.email && same(p.name, reader.name))));
+  const named = v.groups.find((g) => g.people.some((p) => isAt(p, reader) || (!p.email && same(p.name, reader.name))));
   if (named) return { reader, group: named, by: 'name' };
   const level = levelOf(reader.title);
   const up = v.titles.on && level && LEVELS.indexOf(level) >= LEVELS.indexOf(v.titles.from) ? v.groups.find((g) => g.id === v.titles.group) : undefined;
@@ -252,8 +255,8 @@ export function withSection(v: Voice, section: string, text: string): Voice {
   return { ...v, [head]: text } as TeamVoice;
 }
 
-/** Puts a person in a group by name, and takes them out of every other. */
-export function placePerson(v: PersonVoice, person: Person, group: string): PersonVoice {
-  const other = (p: Person): boolean => !(same(p.email, person.email) || (!person.email && same(p.name, person.name)));
+/** Puts a person in a group by name, and takes them out of every other, under any address they are known by. */
+export function placePerson(v: PersonVoice, person: Person, group: string, also: readonly string[] = []): PersonVoice {
+  const other = (p: Person): boolean => !(isAt(p, { address: person.email ?? '', also }) || (!person.email && same(p.name, person.name)));
   return { ...v, groups: v.groups.map((g) => ({ ...g, people: [...g.people.filter(other), ...(g.id === group ? [person] : [])] })) };
 }

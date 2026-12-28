@@ -6,6 +6,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { DEFAULT_ORG } from '../auth/authenticate.ts';
+import { RUN_HEADER } from '@vantage/mcp';
 import { readPrefs } from '../prefs/repo.ts';
 import { forgetTeams } from '../day/sources/microsoft-teams.ts';
 import { RUNNER, seeded } from '../jobs/fixture.ts';
@@ -13,7 +14,8 @@ import { tell } from '../templates/fixture.ts';
 import { cardsThing, writeCards } from '../cards/text.ts';
 import type { ReadAsk } from '../sprout/desk-read.ts';
 import { bringIn } from './bring.ts';
-import { chooseGroup, PERSON_START, type PersonVoice } from './model.ts';
+import { goesOut } from './message.ts';
+import { chooseGroup, PERSON_START, placePerson, type PersonVoice } from './model.ts';
 import { askStudy, studyOf } from './study.ts';
 import { workStudy } from './study-run.ts';
 import { personVoice, type Owner } from './store.ts';
@@ -60,6 +62,28 @@ describe('a voice and the cards', () => {
     expect((await f.token('POST', `/me/sprout/voice/suggestions/${s!.id}`, { take: true })).status).toBe(403);
     expect((await f.adaAt('POST', `/me/sprout/voice/suggestions/${s!.id}`, { take: true })).status).toBe(200);
     expect((await f.live()).voice.text).toBe('Shout.');
+  });
+
+  test("a card is filled in from a chat on the person's own machine, and never from another session or another person's", async () => {
+    const f = await floor();
+    const { db } = f.t.ctx;
+    const ada = f.ada.principal;
+    await db.query("insert into sprout_conversation_rows (id, org_id, user_id, seq, host) values ('cnv-own', $1, $2, 1, 'laptop')", [ada.orgId, ada.userId]);
+    await db.query("insert into sprout_hosted (conversation_id, state, session) values ('cnv-own', 'open', 'thread-1')");
+    await db.query(`insert into sprout_events (conversation_id, seq, body) values ('cnv-own', 1, '{"kind":"sent"}')`);
+    const run = (id: string, who: string, thread: string) => db.query('insert into runs (org_id, id, user_id, started_at, last_at, seat) values ($1, $2, $3, now(), now(), $4)', [ada.orgId, id, who, JSON.stringify({ app: 't3', machine: 'laptop', session: id, thread })]);
+    await run('own', ada.userId, 'thread-1');
+    await run('other', ada.userId, 'thread-2');
+    await run('bobs', f.bob.principal.userId, 'thread-1');
+    const { text } = await cardsThing(f.t.ctx, ada, 'about');
+    const write = async (who: typeof f.ada, id: string) => {
+      const r = await f.t.app.request('/mcp', { method: 'POST', headers: { ...who.headers, 'content-type': 'application/json', accept: 'application/json, text/event-stream', [RUN_HEADER]: id }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'vantage_write', arguments: { address: 'instructions/@me/cards/about', text: text.replace('answers: {}', 'answers: { role: Runs the shop }') } } }) });
+      return r.text();
+    };
+    for (const [who, id] of [[f.ada, 'other'], [f.bob, 'bobs']] as const) expect(await write(who, id)).toContain('in a Sprout conversation they are in');
+    expect((await readPrefs(db, ada.userId))['sprout.cards']).toEqual({});
+    await write(f.ada, 'own');
+    expect((await readPrefs(db, ada.userId))['sprout.cards']).toMatchObject({ about: { role: 'Runs the shop' } });
   });
 
   test("a team's voice is changed by its space's owner, not by a member, and is read by neither a stranger", async () => {
@@ -147,7 +171,7 @@ function mailbox(f: Awaited<ReturnType<typeof floor>>, now: Date) {
       const list = from ? mails.filter((m) => m.sentDateTime >= from && m.sentDateTime < to!) : [...mails].reverse();
       return answer({ value: list.slice(0, Number(query['$top'])) });
     }
-    if (path === '/v1.0/users') return answer({ value: [{ mail: 'dee@example.com', jobTitle: 'Vice President, Stores' }] });
+    if (path === '/v1.0/users') return answer({ value: [{ mail: 'dee.lane@example.com', userPrincipalName: 'dee@example.com', jobTitle: 'Vice President, Stores', proxyAddresses: ['SMTP:dee.lane@example.com', 'smtp:dee@example.com'] }] });
     if (path === '/v1.0/me') return answer({ id: 'ada-id', mail: 'ada@example.com' });
     return answer({ value: [] });
   };
@@ -232,6 +256,18 @@ test('a message goes in the most careful voice of the people on it, and a person
   expect(group({ address: 'cy@example.com', title: 'Vice President' })).toBe('peers');
   expect(group({ address: 'cy@example.com' }, { address: 'dee@example.com', title: 'VP, Stores', copied: true })).toBe('leaders');
   expect(group({ address: 'cy@example.com' }, { address: 'eve@example.com', title: 'Store manager' })).toBe('everyone');
+  // Mail to the other of a person's two addresses reaches the same person, and moving them moves both.
+  const other = { address: 'cy.moss@example.com', also: ['cy.moss@example.com', 'cy@example.com'] };
+  expect(group(other)).toBe('peers');
+  expect(placePerson(v, { name: 'Cy', email: other.address }, 'leaders', other.also).groups.map((g) => g.people.length)).toEqual([0, 1, 0]);
+});
+
+test("a message sent through a tool server is known for one, whatever path carries the call, so its voice is checked", () => {
+  const act = (name: string, inputs: Record<string, unknown>) => ({ method: 'POST', path: '/teams/v1/mcp', body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: inputs } } });
+  expect(goesOut('teams-send', act('send_chat_message', { chat_id: '48:notes', body: 'Moved to 2 PM.' }))).toEqual({ kind: 'message', channel: 'teams', readers: [] });
+  expect(goesOut('mail-send', act('send_email', { to: ['Bob@example.com'], body: 'Ask cy@example.com.' }))).toMatchObject({ channel: 'email', readers: [{ address: 'bob@example.com' }] });
+  expect(goesOut('sharepoint', act('publish_news', { title: 'Counters' }))).toEqual({ kind: 'page' });
+  expect(goesOut('teams-send', act('delete_chat_message', { chat_id: '48:notes' }))).toBeUndefined();
 });
 
 test('a voice sent back with a heading it does not have is refused, not lost', () => {

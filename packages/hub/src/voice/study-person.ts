@@ -12,10 +12,11 @@ import type { ProductCall } from '../day/activity.ts';
 import { withTools } from '../day/read.ts';
 import { GRAPH } from '../day/sources/microsoft.ts';
 import type { ReadAsk } from '../sprout/desk-read.ts';
-import { askVoice, learnedOf, PERSON_SYSTEM, type Learned } from './ask.ts';
+import { askVoice, FIRST_DRAFT, learnedOf, PERSON_SYSTEM, type Learned } from './ask.ts';
 import { chooseGroup, isBlankPerson, placeOf, placePerson, sampleOf as madeUp, sectionText, withSection, type Group, type PersonVoice, type Reader } from './model.ts';
+import { peopleAt, type Person } from './readers.ts';
 import { draftsOf, readChats, readMail, readMailSince } from './sent.ts';
-import { inCommon, madeOf, mostlyWritten, peersIn, sampleOf, shiftIn, sortSent, tellsIn, TELLS, withoutSignature, type Peer, type Sent, type Shift, type Sorted } from './sorting.ts';
+import { inCommon, lately, madeOf, mostlyWritten, peersIn, sampleOf, shiftIn, sortSent, tellsIn, TELLS, withoutSignature, type Peer, type Sent, type Shift, type Sorted } from './sorting.ts';
 import type { Found } from './study.ts';
 import { addVersion, liveVoice, type Owner } from './store.ts';
 import { refusedBefore, suggest, type Suggested } from './suggestions.ts';
@@ -32,19 +33,14 @@ const SEEN_LEAST = 3;
 type Graded = Sorted & { readonly group: string };
 export type Told = (progress: string) => Promise<void>;
 
-/** The titles of the people written to most, which place a reader by rule. The directory answers fifteen at a time. */
-async function titled(call: ProductCall, list: readonly Sorted[]): Promise<ReadonlyMap<string, string> | undefined> {
+/** The people written to most, as the directory knows them. */
+async function written(call: ProductCall, list: readonly Sorted[]): Promise<ReadonlyMap<string, Person> | undefined> {
   const n = new Map<string, number>();
   for (const m of list) for (const r of m.readers) if (/^[^\s@']+@[^\s@']+$/.test(r.address)) n.set(r.address, (n.get(r.address) ?? 0) + 1);
-  const who = [...n].sort((a, b) => b[1] - a[1]).slice(0, 600).map(([a]) => a);
-  const out = new Map<string, string>();
-  for (let i = 0; i < who.length; i += 15) {
-    const got = await call('/v1.0/users', { $select: 'displayName,jobTitle,mail', $top: '15', $filter: `mail in (${who.slice(i, i + 15).map((a) => `'${a}'`).join(',')})` });
-    if (got.status >= 300) return i ? out : undefined;
-    for (const u of (got.body as { value?: { mail?: string | null; jobTitle?: string | null }[] })?.value ?? []) if (u.mail && u.jobTitle) out.set(u.mail.toLowerCase(), u.jobTitle);
-  }
-  return out;
+  return peopleAt(call, [...n].sort((a, b) => b[1] - a[1]).slice(0, 600).map(([a]) => a));
 }
+/** A reader under the one address the directory answers with, so mail to either of two counts as to one person. */
+const known = (who: ReadonlyMap<string, Person> | undefined) => (r: Reader): Reader => { const k = who?.get(r.address); return k ? { ...r, address: k.mail ?? r.address, title: k.title, also: k.also } : r; };
 
 /** One message as the model sees it. */
 const shown = (m: Graded, id: string): string => `<message id="${id}" group="${m.group}" sent="${m.at.slice(0, 7)}" by="${m.channel}" made="${m.how === 'asis' ? 'as-is' : m.how === 'ai' ? 'assistant' : m.how}">\n${m.draft && m.how === 'edited' ? `<draft>\n${m.draft.slice(0, WORDS_SHOWN)}\n</draft>\n<sent>\n${m.words.slice(0, WORDS_SHOWN)}\n</sent>` : m.words.slice(0, WORDS_SHOWN)}\n</message>`;
@@ -57,16 +53,17 @@ function prompt(v: PersonVoice, sections: readonly string[], refused: readonly u
     shift ? `<change-in-voice since="${shift.from}">${shift.line}</change-in-voice>` : '',
     tells.length ? `<assistant-lines>\n${tells.join('\n')}\n</assistant-lines>` : '',
     ...[...close].map(([id, m]) => shown(m, id)),
+    isBlankPerson(v) ? FIRST_DRAFT : '',
   ].filter(Boolean).join('\n\n');
 }
 
 /** A sentence that reads like an assistant's, sent often enough to be a habit: at most three. */
-function habits(list: readonly Sorted[]): { readonly line: string; readonly tell: string; readonly n: number }[] {
+function habits(list: readonly Sorted[]): { readonly line: string; readonly tell: string; readonly n: number; readonly seen: readonly Sorted[] }[] {
   return TELLS.filter((t) => t.id !== 'dash' && t.id !== 'headed-list')
     .flatMap((t) => {
       const has = list.filter((m) => t.find.test(m.words));
       const line = has.flatMap((m) => m.words.split(/(?<=[.!?])\s+|\n/)).filter((s) => t.find.test(s)).sort((a, b) => a.length - b.length)[0];
-      return has.length >= 5 && line ? [{ line: line.trim().slice(0, 200), tell: t.id, n: has.length }] : [];
+      return has.length >= 5 && line ? [{ line: line.trim().slice(0, 200), tell: t.id, n: has.length, seen: lately(has) }] : [];
     })
     .sort((a, b) => b.n - a.n)
     .slice(0, 3);
@@ -121,18 +118,18 @@ export async function studyPerson(ctx: AppContext, p: Principal, ask: ReadAsk, t
     const chat = await readChats(call, person).catch((err: unknown) => (ctx.log.warn('voice.study.chats', { userId: p.userId, error: (err as Error).message }), []));
     await told('Sorting who each one went to');
     const list = sortSent(withoutSignature([...mail, ...chat]), await draftsOf(ctx.db, p.userId, new Date(now.getTime() - 400 * 86_400_000)));
-    return { list, titles: start.titles.on ? await titled(call, list) : new Map<string, string>() };
+    return { list, who: await written(call, list) };
   });
   if (got.list.length < SEEN_LEAST) throw new CannotRead('There is almost nothing in your sent mail or Teams to learn from yet.');
 
-  const list = got.list.map((m) => ({ ...m, readers: m.readers.map((r) => ({ ...r, title: got.titles?.get(r.address) })) }));
+  const list = got.list.map((m) => ({ ...m, readers: m.readers.map(known(got.who)) }));
   const made = madeOf(list);
   const mostlyAi = mostlyWritten(made);
   const own = mostlyAi ? list : list.filter((m) => m.how !== 'ai');
   const peers = peersIn(list, (r) => placeOf(start, r).by !== 'rest');
   // The ones it will ask about are read as peers meanwhile, so their jokes do not set the tone for everyone else.
   const near = start.groups.reduce((a, b) => (b.dials.guarded + b.dials.formal < a.dials.guarded + a.dials.formal ? b : a));
-  const v = peers.reduce((x, r) => placePerson(x, personOf(r.reader), near.id), start);
+  const v = peers.reduce((x, r) => placePerson(x, personOf(r.reader), near.id, r.reader.also), start);
   const graded: Graded[] = own.map((m) => ({ ...m, group: chooseGroup(v, m.readers).group.id }));
   const groups = start.groups.map((g) => { const n = graded.filter((m) => m.group === g.id).length; return { id: g.id, name: g.name, count: n, clear: n >= CLEAR }; });
   const shift = shiftIn(list);
@@ -150,9 +147,11 @@ export async function studyPerson(ctx: AppContext, p: Principal, ask: ReadAsk, t
     ...peers.map((r: Peer): Suggested => ({ kind: 'place', section: `group:${near.id}`, body: { person: personOf(r.reader), group: near.id, like: inCommon(r.traits) }, evidence: { line: `${r.traits.n} messages, just to them.`, seen: r.seen.flatMap(linkTo) } })),
     ...groups.filter((g) => !g.clear && untuned(start.groups.find((x) => x.id === g.id)!)).map((g): Suggested => ({ kind: 'pick', section: `group:${g.id}`, body: { group: g.id, ask: `Which sounds like you, writing to ${g.name.toLowerCase()}?`, options: PICKS.map((d) => ({ dials: d, text: madeUp('slip', d) })) }, evidence: { line: g.count ? `Only ${g.count} ${g.count === 1 ? 'message' : 'messages'} went to ${g.name}.` : `No message went to ${g.name}.` } })),
     ...(shift && learned.shift ? [{ kind: 'shift', section: 'text', body: { title: shift.line, when: monthOf(`${shift.from}-01`), ...learned.shift }, evidence: { line: `${shift.before.n} messages before, ${shift.after.n} since.` } } satisfies Suggested] : []),
-    ...learned.human.flatMap((h): Suggested[] => { const from = habit.find((x) => tellsIn(h.before).includes(x.tell)); return from ? [{ kind: 'human', section: 'text', body: h, evidence: { line: `You sent a line like this ${from.n} times.` } }] : []; }),
+    // One for each habit: two lines with the same tell are one thing to change.
+    ...habit.flatMap((x): Suggested[] => { const h = learned.human.find((y) => tellsIn(y.before).includes(x.tell)); return h ? [{ kind: 'human', section: 'text', body: h, evidence: { line: `Words like these are in ${x.n} of your messages.`, seen: x.seen.flatMap(linkTo) } }] : []; }),
   ];
   const close_n = close.size;
+  if (isBlankPerson(start) && !learned.changes.length && !Object.keys(learned.dials).length && !list2.length) throw new CannotRead('Your messages do not sound alike enough yet to draft a voice from. Write a line or two of your own, then try again.');
   let draft = false;
   if (isBlankPerson(start) && (learned.changes.length || Object.keys(learned.dials).length)) {
     draft = await ctx.db.transaction(async (tx) => {
@@ -164,7 +163,7 @@ export async function studyPerson(ctx: AppContext, p: Principal, ask: ReadAsk, t
   }
   if (!draft) list2.push(...changesOf(learned, close, (n) => `Seen in ${n} of the ${close_n} messages it read closely.`));
   const asks = await suggest(ctx.db, p.orgId, o, 'study', list2);
-  return { since: list.reduce((a, m) => (m.at < a ? m.at : a), list[0]!.at), mail: list.filter((m) => m.channel === 'email').length, chat: list.filter((m) => m.channel === 'teams').length, made, ...(mostlyAi ? { mostlyAi } : {}), groups, ...(got.titles ? {} : { noTitles: true }), pages: 0, edits: 0, asks, ...(draft ? { draft } : {}) };
+  return { since: list.reduce((a, m) => (m.at < a ? m.at : a), list[0]!.at), mail: list.filter((m) => m.channel === 'email').length, chat: list.filter((m) => m.channel === 'teams').length, made, ...(mostlyAi ? { mostlyAi } : {}), groups, ...(got.who ? {} : { noTitles: true }), pages: 0, edits: 0, asks, ...(draft ? { draft } : {}) };
 }
 
 /** The least drafts they changed that show a habit. */
@@ -176,13 +175,13 @@ export async function learnFromEdits(ctx: AppContext, p: Principal, ask: ReadAsk
   const drafts = await draftsOf(ctx.db, p.userId, new Date(since.getTime() - 14 * 86_400_000));
   if (drafts.length < EDITS_LEAST) return undefined;
   const v = (await liveVoice(ctx.db, p.orgId, o)).voice as PersonVoice;
-  const { list, titles } = await reading(ctx, p, async (call, person) => {
+  const { list, who } = await reading(ctx, p, async (call, person) => {
     const sent = [...(await readMailSince(call, since, now)), ...(await readChats(call, person, since).catch(() => []))];
     const edited = sortSent(withoutSignature(sent), drafts).filter((m) => m.how === 'edited');
-    return { list: edited, titles: edited.length >= EDITS_LEAST && v.titles.on ? await titled(call, edited) : undefined };
+    return { list: edited, who: edited.length >= EDITS_LEAST ? await written(call, edited) : undefined };
   });
   if (list.length < EDITS_LEAST) return undefined;
-  const graded: Graded[] = list.map((m) => ({ ...m, group: chooseGroup(v, m.readers.map((r) => ({ ...r, title: titles?.get(r.address) }))).group.id }));
+  const graded: Graded[] = list.map((m) => ({ ...m, group: chooseGroup(v, m.readers.map(known(who))).group.id }));
   const close = new Map(sampleOf(graded, CLOSE_EDITS).map((m, i) => [`m${i + 1}`, m] as const));
   const sections = ['text', ...[...new Set(graded.map((m) => m.group))].map((g) => `group:${g}`)];
   const learned = learnedOf(await askVoice(ctx, ask, p, PERSON_SYSTEM, prompt(v, sections, await refusedBefore(ctx.db, p.orgId, o), close, [], undefined)), v, sections, new Set(close.keys()), EDITS_LEAST);

@@ -288,7 +288,11 @@ export function cardsOf(form: Form): readonly CardSpec[] {
   });
 }
 
-const flat = (s: string): string => s.trim().replace(/\s*\n+\s*/g, '; ');
+/** The lines of free text, each without the bullet a person may have typed. */
+const linesIn = (s: string): string[] => s.split('\n').flatMap((l) => { const line = l.replace(/^\s*[-*•]\s+/, '').trim(); return line ? [line] : []; });
+const flat = (s: string): string => linesIn(s).join('; ');
+/** Free text after its lead: on the same line, or as a list under it when it is more than one line. */
+const under = (lead: string, s: string): string => { const lines = linesIn(s); return lines.length > 1 ? `${lead}\n${lines.map((l) => `  - ${l}`).join('\n')}` : `${lead} ${lines[0] ?? ''}`.trim(); };
 const people = (v: unknown): Person[] => (Array.isArray(v) ? (v as Person[]) : []);
 const named = (p: Person): string => [p.name, [p.note, p.email].filter(Boolean).join(', ')].filter(Boolean).join(' (') + (p.note || p.email ? ')' : '');
 const join = (xs: readonly string[]): string => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')}, and ${xs.at(-1)}`);
@@ -311,7 +315,7 @@ function weekParts(v: unknown): [Place, Day[]][] {
 export function lineOf(f: Field, v: Answers[string] | undefined): string | undefined {
   if (v === undefined) return undefined;
   if (f.kind === 'switch') return v === true ? f.writes : undefined;
-  if (f.kind === 'text') return typeof v === 'string' && v.trim() ? `${f.lead} ${flat(v)}`.trim() : undefined;
+  if (f.kind === 'text') return typeof v === 'string' && v.trim() ? under(f.lead, v) : undefined;
   if (f.kind === 'people') { const all = people(v); return all.length ? `${f.lead} ${join(all.map(named))}.` : undefined; }
   const parts = weekParts(v);
   return parts.length ? `They are ${join(parts.map(([p, days]) => `${PLACE_WORDS[p][1]} ${daysText(days)}`))}.` : undefined;

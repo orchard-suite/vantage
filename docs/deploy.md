@@ -840,8 +840,8 @@ ORC-0077 point 1):
 Each fire is written in the transaction that decides it and started once
 that commits: the hub starts a conversation on the job's template and
 sends its brief, and a fire started twice is the same conversation. While
-the line is down, or before the runtime has told the hub its templates,
-the fire waits and is tried again with a longer wait each time. A fire of
+the line is down, the fire waits and is tried again with a longer wait
+each time. A fire of
 a template the runtime does not say it hosts is a refusal, kept with its reason and never started. Set it on the web pods (the
 visit's pass) and the workers (the starts).
 
@@ -863,7 +863,11 @@ The runtime needs, in the same estate:
   with `workspace: installs`.
 - Its own agent here (`reader`), which tells the hub every template it
   runs: `PUT /api/v1/runtime/templates`. The install form, Start, and
-  the Agents tab list what it told, and need no catalog.
+  the Agents tab list what it told, and need no catalog. A runtime older
+  than that list tells of none and vets each agent itself: until one
+  tells, chats run on the agent an admin picked for Sprout, installed
+  jobs run, and no agent can be given or installed here. So the hub and
+  the runtime may be updated in either order.
 
 ## Checks on a public site
 

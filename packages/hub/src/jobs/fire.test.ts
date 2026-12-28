@@ -174,6 +174,10 @@ describe('firing jobs', () => {
     expect((await sendFires(t.ctx, org)).failed).toBe(0);
     expect((await sendFires(t.ctx, org, later(10))).failed).toBe(1);
     expect((await fires())[0]).toMatchObject({ run: a.run, attempts: 2, sent_at: null });
+    // Back up, on a runtime older than the list of agents: an admin installed the job, so it runs.
+    await t.ctx.db.query('insert into sprout_shared_hosts (org_id, seen_at) values ($1, now())', [org]);
+    await t.ctx.db.query('delete from agent_templates');
+    expect(await sendFires(t.ctx, org, later(60))).toMatchObject({ sent: 1, refused: 0 });
     expect(net.calls.filter((c) => c.url === RUNNER.events)).toEqual([]);
   });
   test('a draft plan that gains work fires its planner once for that set of work, and a running plan that stops moving once for that standstill', async () => {

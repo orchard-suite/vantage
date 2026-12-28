@@ -19,7 +19,7 @@ import { tokenSignIn } from './tokens.ts';
 import { decodeJwt } from 'jose';
 import { isJwt, type IssuerTokens } from './issuer-token.ts';
 import type { ConnectorTokens } from './connector-token.ts';
-import { hostedConversation, type Principal, type SystemRole } from './principal.ts';
+import { hostedConversation, hubNamed, type Principal, type SystemRole } from './principal.ts';
 import { openedIn, opensAreas } from '../areas/open.ts';
 import { DOOR_HEADER, IMPORT_HEADER, INSTALL_HEADER, LISTENER_KEY_BEARER, RESTRICTED_HEADER, RUN_HEADER, RUN_KEY_BEARER, RUN_KIND_HEADER, TOKEN_HEADER } from '@vantage/mcp';
 import { agentForClient, agentLabel, unnamed } from './agents.ts';
@@ -348,13 +348,25 @@ function headerId(req: Request, name: string): string | undefined {
 }
 
 /**
- * The Sprout conversation a call comes from: the runtime names it as the
- * run of every call its sandbox makes as the person. Only a conversation of
- * their own is taken, so no caller writes into another person's.
+ * The Sprout conversation a call comes from. The shared host names it as the
+ * run of every call its sandbox makes as the person. On a person's own
+ * machine the run is the agent app's own session, and the conversation is
+ * the one whose host opened that session, or the thread it sits in. Only a
+ * conversation of their own is taken, so no caller writes into another
+ * person's.
  */
 async function conversationOf(db: Db, run: string | undefined, orgId: string, userId: string): Promise<{ conversation?: string }> {
-  const id = hostedConversation(run);
-  return id && (await maybe(db, 'select 1 as x from sprout_conversations where id = $1 and org_id = $2 and user_id = $3', [id, orgId, userId])) ? { conversation: id } : {};
+  if (!run || hubNamed(run)) return {};
+  const named = hostedConversation(run);
+  const row = named
+    ? await maybe<{ id: string }>(db, 'select id from sprout_conversations where id = $1 and org_id = $2 and user_id = $3', [named, orgId, userId])
+    : await maybe<{ id: string }>(
+        db,
+        `select c.id from runs r join sprout_hosted h on h.session = coalesce(r.seat ->> 'thread', r.seat ->> 'session') join sprout_conversations c on c.id = h.conversation_id and c.org_id = r.org_id and c.user_id = r.user_id
+          where r.org_id = $2 and r.id = $1 and r.user_id = $3 order by c.created_at desc limit 1`,
+        [run, orgId, userId],
+      );
+  return row ? { conversation: row.id } : {};
 }
 
 /** A person signed in through the issuer, with the run and the background run their bearer says it is, and whether the call is an import's. */

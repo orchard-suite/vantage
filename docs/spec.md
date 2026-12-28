@@ -2703,8 +2703,10 @@ export interface IndexTarget {
   record, or a file notes it, so a write through any tool or a plain call
   to the API, and an answer too long to come back whole, each get their
   card. A call from the shared host names its conversation as its run
-  (`conversation:<id>`), and the hub takes it only when the conversation
-  is the caller's own. The card shows its title and its link, never its text. Open moves the page beside the
+  (`conversation:<id>`), and a call from the person's own machine names its
+  session, which the hub ties to the conversation whose host opened it.
+  Either way the hub takes it only when the conversation is the caller's
+  own. The card shows its title and its link, never its text. Open moves the page beside the
   dock to the thing, drawn by its own page, and the full-screen view
   moves into the dock to do it. The next change the person asks for
   lands on the same thing, which redraws in place. A document's card
@@ -6174,7 +6176,9 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   the approved one (`agent_templates`) and who may use each
   (`agent_template_access`: everyone, a team, or a person). No other
   system's view of the catalog changes either. The first list a hub ever
-  hears is approved as it stands. After that a copy that reaches what the
+  hears is approved as it stands. Until it hears one, from a runtime older
+  than the list, the runtime vets each agent itself: chats, a start on an
+  agent its person may use, and installed jobs run by name. After that a copy that reaches what the
   approved one does approves itself once its tests pass; any other waits
   for whoever acts in the Jobs room, and the approved one serves on. The
   template Sprout runs on is everyone's, an admin may use every one, and
