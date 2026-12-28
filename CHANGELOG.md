@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.35.2](https://github.com/orchard-suite/vantage/compare/v11.35.1...v11.35.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** keep voice checks out of the browser ([e37f742](https://github.com/orchard-suite/vantage/commit/e37f742eddafbe50d9d551618ec189b5728dff4f))
+
 ## [11.35.1](https://github.com/orchard-suite/vantage/compare/v11.35.0...v11.35.1) (2026-12-28)
 
 ### Bug Fixes
