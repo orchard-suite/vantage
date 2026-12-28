@@ -3,6 +3,7 @@
  * is final, every type is resolved, every relation endpoint exists.
  */
 import type { Artifact, DocsContract, EvidenceTie } from './schema-docs.ts';
+import type { GuideDefinition } from './schema-guide.ts';
 import type { NodeRole, NodeShape } from './types.ts';
 import type { Arrangement, DeckView, Direction, DocView, EdgeStyle, FlowView, GoalsView, Head, PageView, Provenance, RelationKind, RoadmapLook, RoadmapView, SequenceView, Style, TimelineView, WalkthroughView } from './schema.ts';
 import type { Annotation, Fact, Highlight, NodeSize, Pins, StoryPath } from './schema-story.ts';
@@ -183,6 +184,8 @@ export interface Model {
   readonly icons: ReadonlyMap<string, string>;
   /** The docs contract, when the document has one. */
   readonly docs?: DocsContract;
+  /** The book this document is, when it is a guide. */
+  readonly guide?: GuideDefinition;
   /** The style this document defines, when it is a style (VAN-3034). */
   readonly style?: DeckStyle;
   /** Files kept and never drawn; `file` is resolved as a picture's is. */
