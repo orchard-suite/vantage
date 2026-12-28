@@ -25,7 +25,10 @@ import { abort } from './abort.ts';
 import { startItem } from './start.ts';
 import { readDesk } from '../desk/read.ts';
 import { planPageOf } from '../web/plan-page.ts';
+import { planRefresh } from '../web/plan-refresh.ts';
 import { planLines } from '../web/orchestrate-plans.ts';
+import { orchestratePage } from '../web/orchestrate-page.ts';
+import { viewAt } from '../web/orchestrate-page-model.ts';
 import { runAction } from '../mcp/item-tools.ts';
 import { rowFacts } from './row-facts.ts';
 
@@ -209,6 +212,62 @@ describe('a plan', () => {
     const cut = await runAction(ctx, w.p, { item: (await answer('r7', [w.one, w.three, w.four, five], split)).key, accept: true });
     const pieces = cut.line.match(/and made (\S+), ([A-Z]+-\d+)/)!.slice(1);
     expect((await w.inPlan(w.plan)).filter((k) => k !== five)).toEqual([w.three, ...pieces, w.one, w.four]);
+  });
+
+  test("a saved view shown in Plans gives its next batch in its own order and up to its limit, and moves on once that is planned", async () => {
+    const w = await seeded();
+    const ctx = w.t.ctx;
+    const built: string[] = [];
+    for (const title of ['Cache the fruit', 'Cache the tins', 'Cache the bread']) built.push((await put(ctx, w.p, { kind: 'BW', title, owner: 'me' }, `v-${title}`)).key);
+    const save = (body: object) => w.t.json('/api/v1/queries/old-cache', { method: 'PUT', headers: w.ada.headers, body: JSON.stringify(body) });
+    expect((await save({ name: 'Old cache work', query: 'cache kind: BW sort: -created limit: 2', plans: true })).status).toBeLessThan(300);
+    const view = async () => (await orchestratePage(ctx, w.p, w.own.slug, '/orchestrate', 'mine', { tab: 'plans', at: viewAt('old-cache') }));
+    const first = await view();
+    expect([first.views.map((x) => [x.name, x.n, x.says]), first.batch!.rows.map((r) => r.key), first.batch!.total]).toEqual([[['Old cache work', 2, 'Next 2 of 3, oldest first']], built.slice(0, 2), 3]);
+    for (const k of built.slice(0, 2)) await put(ctx, w.p, { item: k, plan: w.plan }, `vp-${k}`);
+    expect((await view()).batch!.rows.map((r) => r.key)).toEqual(built.slice(2));
+    // Saved again by a caller that says nothing of Plans, it stays there.
+    await save({ name: 'Old cache work', query: 'cache kind: BW sort: -created limit: 2' });
+    expect((await view()).views.length).toBe(1);
+  });
+
+  test('a refresh files the missing root cause in the plan with what waits on it, and leaves as it is an item that started since the read', async () => {
+    const w = await seeded();
+    const ctx = w.t.ctx;
+    const alone: Principal = { ...w.session, run: 'job-1', background: { kind: 'delegation', ref: '1' } };
+    const five = (await put(ctx, w.p, { kind: 'BW', title: 'Weigh the goods', owner: 'me', labels: { type: 'story' } }, 'n0')).key;
+    const held = [w.one, w.two, w.three, five];
+    for (const k of held) await put(ctx, w.p, { item: k, plan: w.plan }, `n-${k}`);
+    const answer = (n: string, causes: string, changes: string) =>
+      put(ctx, alone, { kind: `${w.own.slug}/proposals`, title: 'Read the prices plan again', body: `Read it.\n\n\`\`\`proposal\nreason: One cause is missing.\nrefresh: { plan: ${w.plan}, read: [${held.join(', ')}], causes: [${causes}] }\nchanges:\n${changes}\n\`\`\`\n` }, n);
+    const changes = `  - { id: root, do: create, kind: BW, title: Keep one count of the prices, labels: { type: story }, plan: ${w.plan} }
+  - { id: l1, do: link, item: ${w.one}, rel: waits-on, target: root, why: It shows the count. }
+  - { id: l2, do: link, item: ${w.two}, rel: waits-on, target: root }
+  - { id: cut, do: split, item: ${five}, into: [{ title: Weigh the fruit }, { title: Weigh the tins }] }
+  - { id: l3, do: link, item: ${w.three}, rel: waits-on, target: cut.2 }
+  - { id: o, do: arrange, plan: ${w.plan}, items: [root, cut.2, ${w.three}, ${w.one}, ${w.two}] }`;
+    const causes = `{ cause: Prices are counted twice, behind: [${w.one}, ${w.two}], fix: root }, { cause: Tins weigh wrong, behind: [${five}, ${w.three}], fix: cut.2 }, { cause: The cache is slow, behind: [${w.two}], fix: ${w.four} }`;
+    expect(await w.refusal(answer('n1', `{ cause: Prices are counted twice, behind: [${w.four}], fix: root }`, changes))).toContain(`is behind ${w.four}`);
+    expect(await w.refusal(answer('n2', '', changes.replace('target: root }', 'target: gone }')))).toContain('change l2');
+    const filed = await answer('n3', causes, changes);
+    const plan = (await findItem(ctx, w.p, w.plan)).item;
+    const seen = await planRefresh(ctx, w.p, plan, held);
+    if (seen?.state !== 'ready') throw new Error(`the refresh reads ${seen?.state}`);
+    expect(seen.causes!.map((c) => [c.status, c.says])).toEqual([
+      ['No item fixes this', `Behind ${w.one} and ${w.two}.`],
+      ['Hidden in one item', `Found inside ${five}, and behind ${w.three}.`],
+      ['Outside this plan', `Behind ${w.two}.`],
+    ]);
+    // One tick files the cause and sets every wait on it.
+    expect(seen.rows.map((r) => [r.verb, r.ids])).toEqual([['New', ['root', 'l1', 'l2']], ['Split', ['cut', 'l3']], ['Order', ['o']]]);
+    await move(ctx, w.p, w.two, { to: 'doing' }, 'n4');
+    const done = await move(ctx, w.p, filed.key, { to: 'accepted', accept: true }, 'n5');
+    expect(done.left).toEqual([`${w.two} started since the check`]);
+    const made = async (title: string): Promise<string> => (await ctx.db.query<{ key: string }>('select key from items where title = $1', [title]))[0]!.key;
+    const [root, tins, fruit] = [await made('Keep one count of the prices'), await made('Weigh the tins'), await made('Weigh the fruit')];
+    expect((await w.inPlan(w.plan)).filter((k) => k !== five && k !== fruit)).toEqual([root, tins, w.three, w.one, w.two]);
+    const waits = await ctx.db.query<{ line: string }>("select i.key || ' on ' || t.key as line from item_links l join items i on i.id = l.item_id join items t on t.id = l.target where l.rel = 'waits-on' order by i.key");
+    expect(waits.map((r) => r.line)).toEqual([`${w.one} on ${root}`, `${w.three} on ${tins}`]);
   });
 
   test('work that joins a plan waits on the open item that adds its box or its feature, and says why; a wait a person took away stays away, and the hub orders a draft around a place a person gave', async () => {

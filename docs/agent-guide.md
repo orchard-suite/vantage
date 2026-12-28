@@ -5354,7 +5354,8 @@ stage, and the list groups by where that work stands. A list of a
 request kind does the same. A saved query is its owner's
 own view, or shared in a space they write with `space: <slug>` in its
 header: that space's Work tab then lists it as a view for everyone who
-opens it. Over HTTP: `GET /queries`, `GET` and `PUT /queries/<slug>`.
+opens it. With `plans: true` in its header, its owner's Orchestrate lists
+it under Plans, to plan its next batch from. Over HTTP: `GET /queries`, `GET` and `PUT /queries/<slug>`.
 
 ```markdown
 ---
@@ -7675,7 +7676,8 @@ so an outline that finds no list is no reason to look elsewhere.
   ```
   ````
 
-  `do` is `create` (a new item: kind, title, labels, parent, body),
+  `do` is `create` (a new item: kind, title, labels, parent, body, and
+  `plan`, the open plan it goes in),
   `label` (a label or a date; `to: null` takes it away),
   `order` (`place` as in `vantage_item`), `plan` (VAN-3211: the
   item into a plan, named by its key or its name, or by the id of an
@@ -7684,10 +7686,12 @@ so an outline that finds no list is no reason to look elsewhere.
   out; `plan: null` takes it out, with `why` in one line;
   guide#drafting-a-plan), `arrange` (a plan's open work in the order
   given, once the rest of the proposal is applied: it may name what the
-  plan holds and what this proposal adds, each once, and work it leaves
+  plan holds and what this proposal adds, each once, an item the proposal
+  makes by its change's id, and work it leaves
   out keeps its order after them), `link`
   (`remove: true` takes one away; a new `waits-on` may carry `why`, one
-  line; one that takes a `waits-on` away always waits for its person,
+  line, and its target may be an item an earlier change makes: a
+  `create` by its id, a split's piece as `<id>.<n>`; one that takes a `waits-on` away always waits for its person,
   since what it held would start), `drop` (to the parked state its lifecycle's drop
   reaches), or `report` (VAN-3118: the item reported done, with a
   `note` that says why, required, and `proof`, each as a `proof` link
@@ -8708,7 +8712,18 @@ is the backlog.
   groups (Needs you, Building, Ready, Waiting, Shipped), what waits on
   what, how much agent work it holds, and the day someone last read it
   against what is true (its `checked` label). Add work, Refresh, and
-  Start or Stop are at its head (guide#refreshing-a-plan).
+  Start or Stop are at its head (guide#refreshing-a-plan). A draft nobody
+  has checked, or that took in work since, leads with Refresh, and its
+  start reads Start anyway.
+- Plans also lists the views a plan is made from, in one group that
+  folds: each view of the person's own that they show there (a saved
+  query with `plans: true`, guide#queries), and High priority in each
+  program that has any (ready work of high priority in no plan). A view
+  shows its next batch: open work it finds that no plan holds and nobody
+  builds, in its own order (`sort:`) up to its own `limit:`, 60 at most.
+  The person's press on Plan these 10 makes a draft plan of the batch,
+  named for the view and the day, and has it refreshed; it starts no
+  builder. The view then shows the next ones.
 - A plan's page is its work, not its fields: `/w/<space>/work/PLAN-4`
   draws the plan as Orchestrate does. `?as=item` opens it as an item, to
   edit its fields. A start that would no longer fit says so by
@@ -8728,8 +8743,10 @@ is the backlog.
   as calls or pages, and `limits`, the two hard limits: builders at
   once, and spend. A start with warnings answers 409 with the answer in
   `details.start`; the person's `"start": "anyway"` starts it past them,
-  and its go remembers it under `past`. Only the two limits hold a
-  start, and never as a warning: past one it waits first in line
+  and its go remembers it under `past`. Only three things hold a
+  start, and never as a warning: the two limits, and a lock while an
+  agent of the hub's checks the work (guide#locked-work), which refuses
+  it. As for a limit, past one it waits first in line
   (`queue`) and starts the moment that lifts. While no
   builder holds a started item, `start.starting` says where each start
   stands, by key: `opening` (its builder is on its way, `on` its
@@ -8793,62 +8810,133 @@ way when its person asks.
 ### Refreshing a plan {#refreshing-a-plan}
 
 Refresh, at the head of a plan, has it read again against what is true
-(VAN-3211). The hub opens a conversation of the person's with you, on the
-plan, and it already holds the plan's goal, its open work in order, and
-the repositories that work is built in. The plan's page counts what you
-have read as you open each item, and draws your answer as rows the person
-ticks. You change nothing yourself: your answer is one proposal
-(guide#delegations-and-proposals), and nothing moves until they press
-Apply.
+(VAN-3211). The hub opens a conversation of the person's with you, on
+the plan. It already holds what every open item says (its description,
+its last notes, its parents, parts, waits, and records), the open work
+beside the plan, and the repositories it is built in. The plan and its
+work are locked while you read (guide#locked-work). You change nothing
+yourself: your answer is one proposal (guide#delegations-and-proposals),
+which the plan's page draws as rows the person ticks, and nothing moves
+until they press Apply.
 
-1. Read every open item of the plan, whole (`vantage_read SW-12`): what
-   it asks, its Done when, its notes, and its links. A proposal that
-   left one unread is refused, with the keys it missed.
-2. Read the code each item is about, as it is now, and what shipped since
-   the item was filed: the commits and releases that touched it. A title
-   says what someone once wanted. Only the code says whether it is still
-   true.
-3. Judge each item, in this order:
+Each item was investigated when it was planned. A refresh checks that the
+plan still holds; it never does that work again. Spend on the picture
+across the items and on what moved since. One that stands costs you a
+line.
+
+1. Read what you were handed, all of it together. Read an item yourself
+   only where the opening says it was not handed over, or its text was
+   cut where it matters.
+2. Find what changed since each item was last written, in one or two
+   calls for the whole plan: the commits and releases that touched the
+   code the items name (`git log --since`). Where nothing moved, the item
+   stands as planned. Read code only where something moved, where an item
+   looks wrong, or to confirm a cause you think several items share.
+3. As you are through with each item, say one short line that starts with
+   its key and gives your verdict: `SW-12: stands.` or `SW-14: done by
+   the cache release.` The plan's page counts these lines.
+4. Look for the bigger picture before you judge the items one by one.
+   Group the items by what causes them. For each group ask what causes
+   that, and go up until one change would fix it, or a record already
+   decided it. Name a cause only when the code or a record shows it. A
+   cause that sits behind one item, and is that item, is not worth a
+   line. Say where the fix of each stands:
+   - **An item of this plan fixes it.** What it causes waits on it. Merge
+     them only when that one fix would finish them all.
+   - **An item outside the plan fixes it.** Add it, and let the others
+     wait on it.
+   - **It is hidden inside one item, beside other work.** `split` that
+     item, and let the others wait on the piece.
+   - **No item fixes it.** `create` it in the plan, with a description a
+     builder can start from, and let the others wait on it. Search for it
+     first (`vantage_find`), so you never file a second one.
+   When a cause has a deeper one, the deeper goes first and the other
+   waits on it: merge the two only when one change truly fixes both.
+   What waited is looked at again before it is built, so say nothing is
+   finished before it is.
+5. Judge each item, in this order:
    - It is already done: `report`, with a note that names what did it,
      and its proof.
    - Nobody needs it now: `drop`, with a note that says what changed.
    - It is real, and not for this plan: `plan: null`, with `why`.
-   - Two or more have one cause or one fix: `merge` into the one that
-     says it best, with a note that names the cause. Two items that
-     touch one file are not one item. Merge only where one change would
-     finish both.
+   - Two or more have one fix: `merge` into the one that says it best,
+     with a note that names the cause. Two items that touch one file are
+     not one item.
    - One item holds two pieces that can ship apart: `split`. The pieces
      take its place in the plan, where your `arrange` puts it.
+   - Its text is wrong now, or you know a clearly better way: say so in
+     the proposal's words. A small change to how one item is built is
+     welcome. A new design for it is not a refresh's.
    - It stands: propose nothing for it.
-4. Look for what the plan lacks. A plan filled from a view, an epic, or a
-   filter names it on its `from` label: read that again, and add what now
-   matches and no plan holds (`plan`, with `why`).
-5. Set what waits on what: a `waits-on` link with `why` for each item
+6. Add what the plan lacks (`plan`, with `why`): open work outside it with
+   the same cause, work it must wait for, and work that changes the same
+   code and would collide. The opening lists the work beside the plan. A
+   plan filled from a view keeps to the view's limit: take only the next
+   items the opening says it has room for, and never its next batch. Work
+   you add for a cause, a wait, or a collision may take it past the limit.
+7. Set what waits on what: a `waits-on` link with `why` for each item
    that cannot start before another is done, and `remove: true` for a
    wait that no longer holds.
-6. Put it in order with one `arrange`: what the rest build on first, then
+8. Put it in order with one `arrange`: what the rest build on first, then
    what hurts people most, with work on one part of the code side by
    side. Its `why` says in a line or two what goes first and why.
-7. Write one proposal to `<space>/work/proposals`, in the plan's own
-   space, and name in `refresh` the plan and every item you read:
+9. Write one proposal to `<space>/work/proposals`, in the plan's own
+   space, and name in `refresh` the plan, every item it holds, which you
+   read, and each cause:
 
    ````markdown
    ```proposal
-   reason: One item is done, two have one cause, and one now waits.
-   refresh: { plan: PLAN-4, read: [SW-9, SW-12, SW-14, SW-15, SW-16] }
+   reason: Two items share a cause no item fixes, and one is done.
+   refresh:
+     plan: PLAN-4
+     read: [SW-9, SW-12, SW-14, SW-15, SW-16]
+     causes:
+       - { cause: Each page counts the cart again, behind: [SW-9, SW-12], fix: root, says: SHOP-2001 already decided a page never counts. }
+       - { cause: Two jobs read one table at once, behind: [SW-15, SW-16], fix: SW-15 }
    changes:
-     - { id: c1, do: drop, item: SW-14, note: The cache release already fixed it. }
-     - { id: c2, do: merge, item: SW-16, into: SW-15, note: Both count the same rows on each read. }
-     - { id: c3, do: link, item: SW-9, rel: waits-on, target: SW-12, why: It drops an index SW-12 still reads. }
-     - { id: c4, do: arrange, plan: PLAN-4, items: [SW-12, SW-15, SW-9], why: SW-12 slows what the others measure. }
+     - { id: root, do: create, kind: SW, title: Pages show the kept count of the cart, labels: { type: story }, plan: PLAN-4, body: "..." }
+     - { id: c1, do: link, item: SW-9, rel: waits-on, target: root, why: It shows that count. }
+     - { id: c2, do: link, item: SW-12, rel: waits-on, target: root, why: It speeds up that count. }
+     - { id: c3, do: drop, item: SW-14, note: The cache release already fixed it. }
+     - { id: c4, do: link, item: SW-16, rel: waits-on, target: SW-15, why: They read the same table. }
+     - { id: c5, do: arrange, plan: PLAN-4, items: [root, SW-15, SW-9, SW-12, SW-16], why: The count slows what the others measure. }
    ```
    ````
+
+A cause has at most 120 characters, in plain words a person who never
+saw the code reads. `behind` names the items it is behind. `fix` names
+the one place it is fixed: an item's key, the id of the `create` that
+files it, or `<id>.<n>` for the nth piece of a `split`. `says` is one line
+more, when a person needs it. The page says from `fix` whether the cause
+is in this plan, outside it, hidden in one item, or fixed by no item. An
+item you propose to file is filed only when the person leaves its row
+ticked, and the waits on it go with that row.
 
 A plan that needs no change gets no proposal: set its `checked` label to
 today, and say so. When the person tells you what to change, read what
 they named again and revise the same proposal. The hub never applies a
-refresh by itself, whatever its owner lets it accept alone. Applying it,
-or leaving the plan as it is, marks the plan checked that day.
+refresh by itself, whatever its owner lets it accept alone. While it
+waits for them the plan is not locked, so Apply leaves out a change whose
+item started, closed, or was written again since you read it, and says
+which. Applying it, or leaving the plan as it is, marks the plan checked
+that day.
+
+### Locked work {#locked-work}
+
+While an agent the hub itself started may change work it was handed, the
+hub locks that work (VAN-3211): a plan and its open items while a refresh
+reads them, a request while triage sorts it, a draft while the planner
+works out its waits, and the items a program's sort, a recheck, or the
+close of shipped work was handed. Nobody else starts, claims, edits,
+moves, or plans it, and started work in it waits; the refusal (409) says
+what holds it and how far that agent is. A note always lands, and so do
+proof and a release. Work a builder already has stays with its builder.
+
+The lock is never yours to set or lift. It ends when that agent finishes,
+asks its person, stops, or is not heard from. Refused, do other work and
+come back, or leave a note. Only a person ends it early: Stop, on the
+plan's or the item's page (`DELETE /api/v1/items/<key>/lock`), or Stop and
+start, which starts it at once.
 
 ### Starting work {#starting-work}
 

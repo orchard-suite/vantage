@@ -262,7 +262,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
   ]);
   const cadence = label(item.labels['cadence']);
   const starter = state === 'running' ? await starterOf(ctx, p, item.id) : undefined;
-  const refresh = author && state !== 'closed' ? await planRefresh(ctx, p, item, sprint.rows.filter((r) => r.group !== 'shipped').map((r) => r.key)) : undefined;
+  const refresh = author && state !== 'closed' ? await planRefresh(ctx, p, { id: item.id, key: item.key, from: label(item.labels['from']) }, sprint.rows.filter((r) => r.group !== 'shipped').map((r) => r.key)) : undefined;
   const goal = label(item.labels['goal']);
   const open = sprint.rows.filter((r) => r.group !== 'shipped');
   const hours = open.map((r) => needs.get(r.key));

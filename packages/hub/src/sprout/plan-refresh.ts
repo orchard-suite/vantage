@@ -12,16 +12,23 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
+import { accessibleWorkspaces } from '../authz.ts';
 import { conflict, forbidden } from '../http.ts';
+import { isMine } from '../web/library.ts';
 import { workspaceSlug } from '../text/links.ts';
 import { findItem, reachOf, visibleWhere } from '../tracking/access.ts';
 import { itemTransaction } from '../tracking/feed.ts';
 import { isPlan, planName } from '../tracking/plans.ts';
 import { openRefresh } from '../tracking/plan-refresh.ts';
 import { standing, withdraw } from '../tracking/proposal-settle.ts';
+import { ownSaved } from '../tracking/saved-query.ts';
+import { mapPlaces } from '../tracking/scope-map.ts';
+import { viewOf } from '../web/orchestrate-page-model.ts';
+import { viewRoom } from '../web/orchestrate-views.ts';
 import type { Opening } from './about.ts';
 import type { SproutChats } from './chats.ts';
 import type { ConversationState } from './contract.ts';
+import { planTexts, workAround } from './plan-texts.ts';
 import { changePlace } from './list.ts';
 import { mostNamed, repositoriesOf } from './run-repository.ts';
 import { startConversation } from './start.ts';
@@ -34,7 +41,7 @@ export const PLAN_REFRESHED = 'Read this plan again.';
 const facts = (key: string, proposals: string): string =>
   [
     '## Where the answer goes',
-    `The person pressed Refresh on ${key}. Nothing moved. The plan's page shows how many of its items you have read, and then the changes of the open proposal in ${proposals} whose block says \`refresh: { plan: ${key}, read: [...] }\`, each with a box to tick. They apply when the person presses Apply there. A plan that needs no change is marked checked today instead: its \`checked\` label, set to today.`,
+    `The person pressed Refresh on ${key}. Nothing moved. The plan and its work are locked until this conversation ends. The plan's page counts the items you are through with, by the line you say on each that starts with its key, and then draws the changes of the open proposal in ${proposals} whose block says \`refresh: { plan: ${key}, read: [...], causes: [...] }\`, each with a box to tick. They apply when the person presses Apply there. A plan that needs no change is marked checked today instead: its \`checked\` label, set to today.`,
     "The guide's topic on how a plan is read again: guide#refreshing-a-plan.",
   ].join('\n');
 
@@ -48,7 +55,7 @@ interface OpenRow {
   readonly waits: string[];
 }
 
-/** What a conversation that reads a plan again starts with: the plan, its open work in order, and where that work is built. */
+/** What a conversation that reads a plan again starts with: the plan, its open work in order with each item's own words, the open work beside it, and where it is built. */
 export async function aboutPlan(ctx: AppContext, p: Principal, key: string): Promise<Opening> {
   const f = await findItem(ctx, p, key);
   const s = f.item;
@@ -65,14 +72,19 @@ export async function aboutPlan(ctx: AppContext, p: Principal, key: string): Pro
   const where = new Map<string, string[]>();
   rows.forEach((r, i) => built[i] && where.set(built[i], [...(where.get(built[i]) ?? []), r.key]));
   const main = mostNamed(built);
+  const keys = rows.map((r) => r.key);
+  const [texts, around, room] = await Promise.all([planTexts(ctx, p, keys), workAround(ctx, p, s.id), roomIn(ctx, p, s.labels['from'], rows.length)]);
   const goal = s.labels['goal'];
   const from = s.labels['from'];
+  const checked = s.labels['checked'];
   const lines = [
     `# ${s.key}: ${s.title}`,
     `Link: ${href}`,
     `State: ${s.state}.`,
     ...(goal ? [`Its goal: ${String(goal)}`] : []),
     ...(from ? [`It was filled from \`${String(from)}\`.`] : []),
+    ...(room ? [room] : []),
+    checked ? `It was last checked on ${String(checked)}.` : 'Nobody has checked it yet.',
     '',
     `## Its open work, in its order (${rows.length})`,
     ...rows.map((r, i) => `${i + 1}. ${r.key}: ${r.title} (${[r.type ?? 'no type', r.state, ...(r.waits.length ? [`waits on ${r.waits.join(', ')}`] : [])].join(', ')})`),
@@ -80,9 +92,29 @@ export async function aboutPlan(ctx: AppContext, p: Principal, key: string): Pro
       ? ['', '## Where that work is built', ...[...where].map(([repo, keys]) => `- ${repo}: ${keys.join(', ')}`), `The hub names ${main} to the place this conversation starts in, and a place that can starts it in a worktree of that repository. Nothing is built in this conversation.`]
       : []),
     '',
+    '## What each item says',
+    texts.text,
+    ...(texts.unread.length ? ['', `Not handed over, for size. Read each one: ${texts.unread.join(', ')}.`] : []),
+    '',
+    '## Open work beside it that this plan does not hold',
+    ...(around.lines.length ? around.lines : ['None is linked to it, under the same item, or on the same feature.']),
+    ...(around.more > 0 ? [`and ${around.more} more, each with fewer ties to the plan.`] : []),
+    '',
     facts(s.key, `\`${slug}/work/proposals\``),
   ];
   return { about: { href, title: `${s.key}: ${s.title}`, text: lines.join('\n') }, itemId: s.id };
+}
+
+/** What the view a plan was filled from still has for it, in a line; none for a plan filled another way. */
+async function roomIn(ctx: AppContext, p: Principal, from: unknown, held: number): Promise<string | undefined> {
+  if (typeof from !== 'string' || !viewOf(from)) return undefined;
+  const mine = (await accessibleWorkspaces(ctx.db, p)).find((w) => isMine(w, p.userId));
+  if (!mine) return undefined;
+  const { places } = await mapPlaces(ctx, p, mine.slug, 'mine');
+  const room = await viewRoom(ctx, p, await ownSaved(ctx, p), from, [...new Set(places.flatMap((x) => x.workspaces))], held);
+  if (!room) return undefined;
+  const took = `The view ${room.name} gives a plan at most ${room.limit} of its items at once.`;
+  return room.keys.length ? `${took} It has ${room.keys.length} more this plan has room for: ${room.keys.join(', ')}.` : `${took} This plan has no room for its next ones; they are the next plan's.`;
 }
 
 /** A conversation that reads a plan again, as the plan's page and its line on the list read it. */

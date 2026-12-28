@@ -77,6 +77,8 @@ export interface WriteAnswer {
   readonly status: 'done' | 'unchanged' | 'repeat';
   readonly line: string;
   readonly key: string;
+  /** What an accepted refresh left as it is, each with why: its item moved since it was read. */
+  readonly left?: readonly string[];
 }
 
 export function actorOf(p: Principal): Actor {

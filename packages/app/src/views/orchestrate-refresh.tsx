@@ -90,8 +90,8 @@ function Changes({ m, r, run, busy }: Part & { readonly r: Extract<PlanRefresh, 
   };
   const apply = (): void =>
     void run('Applying', async () => {
-      await send('POST', `${item(r.key)}/move`, { to: 'accepted', accept: on.length === r.rows.length ? true : on.flatMap((x) => x.ids) });
-      return `${count(on.length, 'change')} made to ${m.title}.`;
+      const done = await send<{ left?: readonly string[] }>('POST', `${item(r.key)}/move`, { to: 'accepted', accept: on.length === r.rows.length ? true : on.flatMap((x) => x.ids) });
+      return done.left ? `Applied to ${m.title}. Left as they are: ${done.left.join(', ')}.` : `${count(on.length, 'change')} made to ${m.title}.`;
     });
   const leave = (): void =>
     void run('Leaving it', async () => {
@@ -109,7 +109,7 @@ function Changes({ m, r, run, busy }: Part & { readonly r: Extract<PlanRefresh, 
         <b>
           Refreshed: {r.read} read, {count(r.rows.length, 'change')}
         </b>
-        <span>{r.still ? `${r.still} still ${r.still === 1 ? 'needs' : 'need'} doing, each on its own.` : 'Nothing else in it needs doing.'}</span>
+        <span>{r.causes ? `${count(r.causes.length, 'cause')} ${r.causes.length === 1 ? 'sits' : 'sit'} behind ${r.behind} of them.` : r.still ? `${r.still} still ${r.still === 1 ? 'needs' : 'need'} doing, each on its own.` : 'Nothing else in it needs doing.'}</span>
         <button type="button" className="btn s g" disabled={busy !== undefined} onClick={leave}>
           Leave as is
         </button>
@@ -117,6 +117,20 @@ function Changes({ m, r, run, busy }: Part & { readonly r: Extract<PlanRefresh, 
           Apply {count(on.length, 'change')}
         </button>
       </div>
+      {r.causes ? (
+        <div className="big">
+          <h4>The bigger picture</h4>
+          {r.causes.map((c) => (
+            <div className="cz" key={c.cause}>
+              <span>
+                <b>{c.cause}</b>
+                <small>{c.says}</small>
+              </span>
+              <i>{c.status}</i>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {r.rows.map((x) => {
         const [one] = x.items;
         const named = x.items.length === 1 && x.verb !== 'Merge';

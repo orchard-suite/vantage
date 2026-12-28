@@ -4,6 +4,7 @@ import { startingWords, type Starting } from '@vantage/layout';
 import { world } from '../testing.ts';
 import { createAgent } from '../auth/agents.ts';
 import type { Principal } from '../auth/principal.ts';
+import { startConversation } from '../sprout/start.ts';
 import { append as appendEvents } from '../sprout/store.ts';
 import { createWorker } from '../worker/loop.ts';
 import { findItem } from './access.ts';
@@ -12,6 +13,7 @@ import { itemTransaction } from './feed.ts';
 import { buildersAtWork } from './fuse.ts';
 import { beat } from './liveness.ts';
 import { goPass } from './go-check.ts';
+import { link } from './link-write.ts';
 import { listsFor } from './projects.ts';
 import { startItem } from './start.ts';
 import { startingOf } from './starting.ts';
@@ -39,7 +41,7 @@ const desk = world(
     const one = await task('Cache the prices', 'g1');
     const two = await task('Show the prices', 'g2');
     const three = await task('Price the shipping', 'g3');
-    return { p, session, one, two, three };
+    return { p, own, as, session, one, two, three };
   },
   { env: { AI_API_KEY: 'sk-test', AI_BASE_URL: 'https://models.example.com/v1', AI_MODEL: 'claude-model' } },
 );
@@ -130,5 +132,46 @@ describe('a start shows from the press until a builder holds the item (VAN-3211)
     await move(w.t.ctx, w.p, w.one, { to: 'done' }, 'd1');
     await w.pass();
     expect([await w.at(w.two), await w.at(w.three)]).toEqual([asleep, line(1)]);
+  });
+
+  test('work an agent checks is locked: nobody else starts, takes, or changes it, a started item waits, a note lands, and it is free when the agent goes quiet or is stopped', async () => {
+    const w = await pressed();
+    const { ctx } = w.t;
+    const plan = (await put(ctx, w.p, { kind: `${w.own.slug}/plans`, title: 'Prices week', labels: { goal: 'Prices come from one cache' } }, 'k-plan')).key;
+    for (const k of [w.one, w.two]) await put(ctx, w.p, { item: k, plan }, `k-${k}`);
+    await put(ctx, w.p, { item: w.one, body: 'The shop reads each price twice.' }, 'k-body');
+    await link(ctx, w.p, w.three, { rel: 'waits-on', target: w.one }, 'k-wait');
+    // Started before the check, and no builder holds it yet.
+    await w.press(w.two);
+    const { row } = await startConversation(ctx, w.p, { orgId: w.p.orgId, userId: w.p.userId }, { about: { item: plan, refresh: true }, host: SEAT.machine });
+    const heard = (ago: string) => ctx.db.query(`update sprout_hosts set seen_at = now() - interval '${ago}'`);
+    await heard('0 seconds');
+    // It begins with what every item says, and the work beside the plan that hangs on it.
+    const [{ told }] = (await ctx.db.query<{ told: string }>("select body -> 'about' ->> 'text' as told from sprout_events where conversation_id = $1 and body ->> 'kind' = 'about'", [row.id])) as [{ told: string }];
+    expect(told).toContain('The shop reads each price twice.');
+    expect(told).toContain(`- ${w.three}: Price the shipping`);
+    const refusal = (act: Promise<unknown>): Promise<string> => act.then(() => 'not refused', (e: Error) => e.message);
+    const edit = (n: string) => put(ctx, w.p, { item: w.one, title: 'Cache every price' }, n);
+    const locked = `${w.one} is locked while its plan is checked. 0 of 2 checked.`;
+    expect(await refusal(edit('k1'))).toContain(locked);
+    expect(await refusal(w.press(w.one))).toContain(locked);
+    // It counts the items the agent is through with, by the line it says on each.
+    await appendEvents(ctx.db, row.id, [{ kind: 'text', turn: 't1', delta: `I read both. ${w.one} and ${w.two} share a cause.\n\n- **${w.two}**: stands.` }]);
+    expect(await refusal(edit('k1b'))).toContain('1 of 2 checked.');
+    expect(await refusal(claim(ctx, w.session, w.one, undefined, 'k2'))).toContain(locked);
+    expect(await refusal(put(ctx, w.p, { item: w.three, plan }, 'k3'))).toContain(`${plan} is locked while it is checked.`);
+    expect(await refusal(move(ctx, w.p, plan, { to: 'running' }, 'k4'))).toContain(`${plan} is locked`);
+    await note(ctx, w.p, w.one, 'The old cache is gone.', 'k5');
+    await w.pass();
+    expect((await w.chats(w.two)).length).toBe(0);
+    // A host that is not heard from holds nothing.
+    await heard('1 day');
+    expect(await refusal(edit('k6'))).toBe('not refused');
+    await heard('0 seconds');
+    expect(await refusal(put(ctx, w.p, { item: w.one, title: 'Cache the prices' }, 'k7'))).toContain('is locked');
+    expect((await w.t.json(`/api/v1/items/${w.one}/lock`, { method: 'DELETE', headers: w.as })).status).toBe(200);
+    expect(await refusal(put(ctx, w.p, { item: w.one, title: 'Cache the prices' }, 'k8'))).toBe('not refused');
+    await w.pass();
+    expect((await w.chats(w.two)).length).toBe(1);
   });
 });

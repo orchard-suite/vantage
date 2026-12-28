@@ -18,7 +18,7 @@ import { membersOf, namedBy } from './gate.ts';
 import { kindById } from './kinds.ts';
 import { ranksFor, type Ranked } from './plan-graph.ts';
 import { isPlan, planName, planNamed } from './plans.ts';
-import { blockIn, type Block, type Resolved } from './proposal.ts';
+import { blockIn, makerOf, type Block, type Resolved } from './proposal.ts';
 import { stateById } from './store.ts';
 import type { Pending } from './write.ts';
 
@@ -45,14 +45,28 @@ export async function checkRefresh(ctx: AppContext, p: Principal, block: Block, 
     const read = new Set(block.refresh.read.map(keyOf));
     const missed = (await openKeys(ctx, p, plan.item.id)).filter((k) => !read.has(k));
     if (missed.length) throw badRequest(`refresh.read leaves out ${missed.join(', ')}: a refresh reads every open item of ${planName(plan.item)} before it proposes (guide#refreshing-a-plan)`);
+    const gains = resolved.flatMap((x) => (x.change.do === 'plan' && x.planning?.to?.key === plan.item.key ? [x.target!.item.key] : []));
+    for (const c of block.refresh.causes) {
+      const strange = c.behind.map(keyOf).filter((k) => !read.has(k) && !gains.includes(k));
+      if (strange.length) throw badRequest(`the cause "${c.cause}" is behind ${strange.join(', ')}, which refresh.read does not name; a cause is behind items you read`);
+      if (makerOf(block, c.fix)) continue;
+      const fix = await findItem(ctx, p, c.fix).catch((err: unknown) => Promise.reject(err instanceof HttpError && err.status < 500 ? badRequest(`the cause "${c.cause}" is fixed by ${c.fix}, which names no item you may see and no item this proposal makes: a key, the id of a create, or <id>.<n> for a split's piece`) : err));
+      if (fix.item.class === 'done' || fix.item.class === 'parked') throw badRequest(`the cause "${c.cause}" is fixed by ${fix.item.key}, which is ${fix.item.state}; a cause is one still to fix, so report what that work finished instead`);
+    }
   }
   for (const r of resolved) {
     const c = r.change;
     if (c.do !== 'arrange') continue;
     const joins = resolved.flatMap((x) => (x.change.do === 'plan' && x.planning?.to?.key === r.target!.item.key ? [x.target!.item.key] : []));
     const held = new Set([...(await openKeys(ctx, p, r.target!.item.id)), ...joins]);
-    const keys = c.items.map(keyOf);
-    const strange = keys.filter((k) => !held.has(k));
+    // An item this proposal makes is named as the proposal names it: a create that joins this plan, or a piece of work the plan holds.
+    const made = (k: string): boolean => {
+      const m = makerOf(block, k);
+      const by = m && resolved.find((x) => x.change.id === m.change);
+      return !!by && (by.joins?.key === r.target!.item.key || (by.change.do === 'split' && held.has(by.target!.item.key)));
+    };
+    const keys = c.items.map((k) => (made(k) ? k.trim() : keyOf(k)));
+    const strange = keys.filter((k) => !held.has(k) && !made(k));
     if (strange.length) throw badRequest(`change ${c.id}: ${strange.join(', ')} ${strange.length === 1 ? 'is' : 'are'} no open work of ${planName(r.target!.item)}; its items are the ones the plan holds, and the ones this proposal adds to it`);
     const twice = keys.find((k, i) => keys.indexOf(k) !== i);
     if (twice) throw badRequest(`change ${c.id} names ${twice} twice; each item has one place`);
@@ -78,7 +92,10 @@ export async function arrangeEvents(tx: Db, plan: Found, order: readonly string[
   }
   const now = [...rows.values()].sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : a.key < b.key ? -1 : 1));
   const place = new Map(order.map((k, i) => [keyOf(k), i]));
-  for (const { id, data } of pending) if (data.type === 'split' && place.has(data.key)) place.set(rows.get(id)?.key ?? '', place.get(data.key)!);
+  for (const { id, data } of pending) {
+    const key = data.type === 'split' ? rows.get(id)?.key : undefined;
+    if (key && data.type === 'split' && place.has(data.key) && !place.has(key)) place.set(key, place.get(data.key)!);
+  }
   const open = now.filter((r) => r.open).sort((a, b) => (place.get(a.key) ?? order.length) - (place.get(b.key) ?? order.length));
   let n = 0;
   const wanted = now.map((r) => (r.open ? open[n++]!.id : r.id));
