@@ -163,6 +163,8 @@ export async function outcomeOf(ctx: AppContext, f: Found, e: ActEffect, what: '
 async function answerGoes(ctx: AppContext, s: ItemState, word: string): Promise<Outcome | undefined> {
   const q = s.questions.at(-1);
   if (!q) return undefined;
+  // A yes starts the work, and Not now takes the start back (tracking/start-asks.ts).
+  if (q.gate) return { reach: 'queue', before: `Yes starts ${q.gate.items.length === 1 ? s.key : `${s.key} and ${q.gate.items.length - 1} more`} in your name. A builder takes ${q.gate.items.length === 1 ? 'it' : 'each'} as soon as one is free.`, after: `Answered. If you said yes, a builder takes ${q.gate.items.length === 1 ? s.key : 'each'} as soon as one is free.` };
   if (q.agent) {
     const who = (await agentLabels(ctx.dbRead, [q.agent])).get(q.agent) ?? 'the agent that asked';
     if (s.waiter?.run === q.run && s.questions.length === 1) return { reach: 'run', before: `${word} wakes the session of ${who} that asked, and it goes on with ${s.key}. If that session cannot resume, ${s.key} waits first in ${who}'s queue.`, after: `Sent. The session that asked wakes and goes on with ${s.key}.` };

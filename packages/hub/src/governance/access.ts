@@ -10,6 +10,7 @@ import type { Db } from '../db/db.ts';
 import { memberTeams } from '../auth/identity.ts';
 import type { Principal, SystemRole } from '../auth/principal.ts';
 import { memberWorkspaces } from '../authz.ts';
+import { startsIn } from '../starters.ts';
 import { dayOf } from '../day.ts';
 import { ACT_WORDS, type PolicyAct } from '../tracking/standing.ts';
 import { governance, type WorkspaceRule } from './model.ts';
@@ -44,6 +45,8 @@ export interface GrantRow {
   readonly role: 'viewer' | 'author';
   readonly to: 'user' | 'team' | 'org';
   readonly who: string;
+  /** It lets them start builders there (VAN-2045). */
+  readonly starts: boolean;
 }
 
 export interface TokenRow {
@@ -101,11 +104,11 @@ export async function access(db: Db, orgId: string): Promise<Access> {
   const teams = teamRows.map((t) => ({ id: t.id, name: t.name, slug: t.slug, group: t.external_group, workspaces: t.workspaces, members: members.filter((m) => m.team_id === t.id).map((m) => labels.get(m.user_id) ?? m.user_id).sort() }));
   const teamNames = new Map(teams.map((t) => [t.id, t.name]));
   const grants = (
-    await db.query<{ slug: string; name: string; role: 'viewer' | 'author'; subject_kind: 'user' | 'team' | 'org'; subject_id: string }>(
-      `select w.slug, w.name, g.role, g.subject_kind, g.subject_id from grants g join workspaces w on w.id = g.workspace_id where g.org_id = $1 and w.disabled_at is null order by w.name, g.role desc`,
+    await db.query<{ slug: string; name: string; role: 'viewer' | 'author'; starts: boolean; subject_kind: 'user' | 'team' | 'org'; subject_id: string }>(
+      `select w.slug, w.name, g.role, g.starts, g.subject_kind, g.subject_id from grants g join workspaces w on w.id = g.workspace_id where g.org_id = $1 and w.disabled_at is null order by w.name, g.role desc`,
       [orgId],
     )
-  ).map((g) => ({ workspace: g.slug, workspaceName: g.name, role: g.role, to: g.subject_kind, who: g.subject_kind === 'org' ? 'everyone in the organization' : g.subject_kind === 'team' ? (teamNames.get(g.subject_id) ?? g.subject_id) : (labels.get(g.subject_id) ?? g.subject_id) }));
+  ).map((g) => ({ workspace: g.slug, workspaceName: g.name, role: g.role, starts: g.starts, to: g.subject_kind, who: g.subject_kind === 'org' ? 'everyone in the organization' : g.subject_kind === 'team' ? (teamNames.get(g.subject_id) ?? g.subject_id) : (labels.get(g.subject_id) ?? g.subject_id) }));
   const slugs = new Map((await db.query<{ id: string; slug: string }>('select id, slug from workspaces where org_id = $1', [orgId])).map((w) => [w.id, w.slug]));
   const tokens = (
     await db.query<{ id: string; name: string; kind: string; user_id: string | null; agent: string | null; scope: { workspaceId?: string; workspaceIds?: string[]; reach?: string; role?: string }; last_used_at: Date | null; expires_at: Date | null }>(
@@ -137,7 +140,7 @@ export async function access(db: Db, orgId: string): Promise<Access> {
 /** One person's reach: each workspace they open, with the role and the grant; each workspace whose records they rule; what they hold. */
 export interface Reach {
   readonly person: PersonRow;
-  readonly workspaces: readonly { slug: string; name: string; role: string; via: string }[];
+  readonly workspaces: readonly { slug: string; name: string; role: string; via: string; starts: boolean }[];
   readonly rules: readonly { workspace: WorkspaceRule; lines: boolean; plain: boolean }[];
   readonly delegations: readonly DelegationRow[];
   readonly tokens: readonly TokenRow[];
@@ -150,10 +153,11 @@ export async function reachOf(db: Db, orgId: string, a: Access, userId: string):
   const teamIds = await memberTeams(db, userId, orgId);
   const as: Principal = { userId, orgId, subject: person.label, ...(person.system ? { system: person.system } : {}), ...(person.reader ? { reader: true as const } : {}), teamIds, surface: 'system', via: 'none' };
   const open = await memberWorkspaces(db, as);
+  const starts = await startsIn(db, as);
   const g = await governance(db, orgId);
   return {
     person,
-    workspaces: open.map((w) => ({ slug: w.slug, name: w.name, role: w.role, via: w.kind === 'personal' ? 'their own' : w.granted ? `a ${w.granted} grant` : 'owner' })),
+    workspaces: open.map((w) => ({ slug: w.slug, name: w.name, role: w.role, via: w.kind === 'personal' ? 'their own' : w.granted ? `a ${w.granted} grant` : 'owner', starts: starts(w) })),
     rules: g.workspaces.filter((w) => w.rulers.includes(person.label) || w.lineRulers.includes(person.label)).map((w) => ({ workspace: w, plain: w.rulers.includes(person.label), lines: w.lineRulers.includes(person.label) })),
     delegations: a.delegations.filter((d) => d.forPerson === person.label || d.grantedBy === person.label),
     tokens: a.tokens.filter((t) => t.maker === person.label),

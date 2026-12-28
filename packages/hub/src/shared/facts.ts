@@ -132,13 +132,15 @@ export interface HeldGrant {
   readonly role: 'viewer' | 'author';
   readonly subject_kind: 'user' | 'team' | 'org';
   readonly subject_id: string;
+  /** It may start builders in the space (VAN-2045); only an author's own grant, or a team's, holds it. */
+  readonly starts: boolean;
 }
 
 /** Every grant of the organization's spaces, by space. */
 export function grants(db: Db, orgId: string): Promise<ReadonlyMap<string, readonly HeldGrant[]>> {
   return shared(db, orgId, ['access'], 'grants', async () => {
     const out = new Map<string, HeldGrant[]>();
-    for (const g of await db.query<HeldGrant>('select workspace_id, role, subject_kind, subject_id from grants where org_id = $1', [orgId])) out.set(g.workspace_id, [...(out.get(g.workspace_id) ?? []), g]);
+    for (const g of await db.query<HeldGrant>('select workspace_id, role, subject_kind, subject_id, starts from grants where org_id = $1', [orgId])) out.set(g.workspace_id, [...(out.get(g.workspace_id) ?? []), g]);
     return out;
   });
 }

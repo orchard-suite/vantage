@@ -15,7 +15,7 @@ import { HttpError } from '../http.ts';
 import { SHOW_TOOLS, type Ask, type ConversationEvent, type ConversationState, type ConversationSummary, type Effort, type EventBody, type PageRef, type SproutAttachment, type Background, type SettledWhy } from './contract.ts';
 import type { GoPoints } from '../go/acts.ts';
 import { tellItemPeople, type Works } from './on-item.ts';
-import { queueGoPass } from '../tracking/go-check.ts';
+import { queueGoPass } from '../tracking/go-queue.ts';
 
 /** A conversation's stream: its listeners hear the newest `seq`, then read what they lack. */
 export const CONVERSATION_CHANNEL_PREFIX = 'vantage_sprout';

@@ -169,6 +169,11 @@ export async function sprintFacts(ctx: AppContext, p: Principal, plan: ItemState
       continue;
     }
     const start = own ? undefined : starts.get(s.row.key)?.starting;
+    // A start that waits for the reader's own yes is theirs to answer.
+    if (start?.step === 'asked' && yours.has(r.key)) {
+      rows.push({ ...r, group: 'you', note: 'Its start waits for your yes', act: 'answer' });
+      continue;
+    }
     if (start) {
       rows.push({ ...r, ...startRow(start, waits.length > 0), starting: start });
       continue;

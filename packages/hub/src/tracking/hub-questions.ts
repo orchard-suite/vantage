@@ -5,7 +5,7 @@
  * and offers choices wherever its answers can be listed. A new hub question
  * is a builder here, so its test reads it with the rest.
  */
-import type { HubQuestion } from './question-shape.ts';
+import { NOT_NOW, type HubQuestion } from './question-shape.ts';
 import type { Owner } from './state.ts';
 
 /** A person the hub may offer as an owner: who they are, and the name a reader knows them by. */
@@ -116,4 +116,35 @@ export function stopsIn(text: string): { readonly tries: number; readonly last?:
   if (!n) return undefined;
   const last = text.split('\n').filter((l) => l.startsWith('- ')).at(-1)?.replace(/^- .*?\d\d [AP]M(?: [A-Z]{2,4})?: /, '');
   return { tries: Number(n), ...(last ? { last: last.charAt(0).toLowerCase() + last.slice(1) } : {}) };
+}
+
+/** The header the hub asks for the yes a start waits on with. */
+export const MAY_START_HEAD = 'May a builder start?';
+/** The most items the question names before it counts the rest. */
+const NAMED_MAX = 4;
+
+/**
+ * Whether work may start that someone asked for who may not start builders in its space (VAN-2045). It goes to
+ * the people who may: `who` asked, `space` is where the work sits, `items` are the items as links with their
+ * titles, and `within` the plan they start in, where the reader may open it. The first choice is the yes: each
+ * item starts in the name of whoever gives it.
+ */
+export function mayStartQuestion(who: string, space: string, items: readonly string[], within?: string): HubQuestion {
+  const one = items.length === 1;
+  const [it, they, They] = one ? ['it', 'it', 'It'] : ['them', 'they', 'They'];
+  const more = items.length - NAMED_MAX;
+  const list = one ? '' : `\n\n${items.slice(0, NAMED_MAX).map((i) => `- ${i}`).join('\n')}${more > 0 ? `\n- and ${more} more` : ''}`;
+  return {
+    text: `**Start ${one ? items[0]! : `these ${items.length} items`}?** ${who} asked for ${one ? 'a builder on it' : 'builders on them'}${within ? `, in ${within}` : ''}.${list}`,
+    shape: {
+      header: MAY_START_HEAD,
+      why: `You may start builders in ${space}. ${who} may not, so ${they} ${one ? 'waits' : 'wait'} for a yes.`,
+      before: `${who} pressed Start on ${one ? 'this item' : 'these items'}. In ${space} only the people its owner picked start builders, and you are one of them.`,
+      silent: `With no answer, no builder starts on ${it}, and ${who} keeps waiting.`,
+      choices: [
+        { label: one ? 'Yes, start it' : 'Yes, start them', line: `${They} ${one ? 'starts' : 'start'} in your name, on your machine and your spend.`, then: `A builder starts on ${one ? 'it' : 'each'} as soon as one is free and nothing ${they} ${one ? 'waits' : 'wait'} on is open.` },
+        { label: NOT_NOW, line: `Nothing starts. ${They} ${one ? 'stays' : 'stay'} open.`, then: `${who} sees that nothing started, and may ask again later.` },
+      ],
+    },
+  };
 }

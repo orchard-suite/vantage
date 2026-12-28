@@ -11,6 +11,7 @@ import { minutesText, STUCK_QUIET } from '@vantage/layout';
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import { reachOf, visibleWhere, type Found, type Reach } from './access.ts';
+import { pressIn } from './start-asks.ts';
 import { kindHome } from './scope-map.ts';
 import { kindsIn, type KindDef, type KindRow } from './kinds.ts';
 import { partRows, workRows, WORK_ROOT, type WorkRow } from './open-rows.ts';
@@ -31,7 +32,7 @@ import { isAsk } from '../desk/words.ts';
 import { spaces as spacesOf } from '../shared/facts.ts';
 import { recordsWaitingOn } from '../decisions/rule.ts';
 import { waitingElsewhere } from '../catalog/waits.ts';
-import { GO_OPEN, groupOf, WALKED_IN } from './go.ts';
+import { GO_OPEN, shownGroup, WALKED_IN } from './go.ts';
 import { startingOf, type ItemStart } from './starting.ts';
 import type { HoldingPlan } from './plans.ts';
 
@@ -127,7 +128,7 @@ interface StartedRow {
 function startedWork(ctx: AppContext, orgId: string, reach: Reach): Promise<StartedRow[]> {
   const vis = visibleWhere(reach, 2);
   return ctx.dbRead.query<StartedRow>(
-    `select ${groupOf('g')} as grp, g.key, g.title, w.slug as workspace, ${WALKED_IN} as walk_in, case when g.go ->> 'from' like 'run:%' then substr(g.go ->> 'from', 5) end as run,
+    `select ${shownGroup('g')} as grp, g.key, g.title, w.slug as workspace, ${WALKED_IN} as walk_in, case when g.go ->> 'from' like 'run:%' then substr(g.go ->> 'from', 5) end as run,
             (select jsonb_build_object('key', pl.key, 'title', pl.title, 'workspace', pw.slug) from items pl join workspaces pw on pw.id = pl.workspace_id where pl.id = g.go ->> 'plan') as plan
        from items g join items i on i.id = g.id join workspaces w on w.id = g.workspace_id
       where g.org_id = $1 and ${GO_OPEN} and ${vis.sql}
@@ -163,8 +164,8 @@ interface DoneRow {
   readonly release: string | null;
 }
 
-/** The items whose start is not over: nobody holds them, and none asks. */
-const unheld = (items: readonly WorkRow[]): string[] => items.filter((i) => !i.claim_run && !i.held && !i.asked).map((i) => i.id);
+/** The items whose start may not be over: nobody holds them. One that asks a question of its own has no start under way, which the read of starts says (starting.ts). */
+const unheld = (items: readonly WorkRow[]): string[] => items.filter((i) => !i.claim_run && !i.held).map((i) => i.id);
 
 /** The schedule of these places for one reader. */
 export async function scheduleOf(ctx: AppContext, p: Principal, places: readonly SchedulePlace[], opts: { readonly person: boolean }): Promise<ScheduleData> {
@@ -256,6 +257,12 @@ async function drawn(ctx: AppContext, p: Principal, reach: Reach, places: readon
     }),
   );
   const steerable = new Set([...reach.roles.entries()].filter(([, role]) => role === 'author').map(([id]) => id));
+  const press = await pressIn(ctx, p, [...steerable].filter((id) => places.some((x) => x.workspaces.includes(id))));
+  // A program asks for a yes only where its reader starts builders in none of the spaces they edit.
+  const asksIn = (spaces: readonly string[]): { readonly asks?: string } => {
+    const theirs = spaces.filter((w) => steerable.has(w));
+    return theirs.length && theirs.every((w) => press.has(w)) ? { asks: press.get(theirs[0]!)!.who } : {};
+  };
   // What ends each limit, by its title and link, while it has not ended (VAN-3173).
   const untils = new Map<string, Until>();
   for (const u of new Set(places.flatMap((x) => limit(x.id).until ?? []))) {
@@ -313,7 +320,7 @@ async function drawn(ctx: AppContext, p: Principal, reach: Reach, places: readon
     const l = limit(place.id);
     const ends = l.until ? untils.get(l.until) : undefined;
     const plan = planProgram({
-      program: { id: place.id, name: place.name, open: place.open, names, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), ...(l.walkins !== undefined ? { walkins: l.walkins } : {}), steer: place.workspaces.some((w) => steerable.has(w)) },
+      program: { id: place.id, name: place.name, open: place.open, names, ...(l.cap !== undefined ? { cap: l.cap } : {}), ...(l.why ? { why: l.why } : {}), ...(ends ? { until: { key: ends.ref, title: ends.title, url: ends.url } } : {}), ...(l.walkins !== undefined ? { walkins: l.walkins } : {}), steer: place.workspaces.some((w) => steerable.has(w)), ...asksIn(place.workspaces) },
       items: planItems,
       epics,
       parts,

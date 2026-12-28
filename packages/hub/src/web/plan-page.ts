@@ -27,6 +27,9 @@ import { WORK_LIST } from './orchestrate-work-model.ts';
 import { HIGH_QUERY, highName, viewOf } from './orchestrate-page-model.ts';
 import { checkedWords } from './orchestrate-plans.ts';
 import { planRefresh, type PlanRefresh } from './plan-refresh.ts';
+import { pressIn, type Press } from '../tracking/start-asks.ts';
+import { builderTakes } from '../tracking/go.ts';
+import { splitOf, type StartSplit } from './start-words.ts';
 import { itemUrl } from './work-views.ts';
 import { sprintFacts, type SprintFacts } from './sprint-page.ts';
 
@@ -54,6 +57,9 @@ export interface PlanRow {
   readonly starts?: 'now' | 'own' | 'waits' | 'working';
   /** What it waits on, each with who set it and why, and whether that work is outside the plan. */
   readonly waits?: readonly WaitOn[];
+  /** Builder work its reader may not start: whose yes its start waits for, or that they only read it. */
+  readonly yes?: string;
+  readonly no?: true;
 }
 
 /** Where a plan's work was picked from: a view, an epic, or a filter nobody saved. Refresh looks there again. */
@@ -85,6 +91,8 @@ export interface PlanPageModel {
   readonly locked?: string;
   /** The open work: how much can start, how much waits on other work in it, and how much on work outside it. */
   readonly open: { readonly now: number; readonly waits: number; readonly outside: number };
+  /** What a press on Start does to its work builders take that nobody started: how much starts, how much waits for a yes and whose, and how much the reader only reads. */
+  readonly starting: StartSplit;
   /** Minutes of agent time the open work takes, and how many items of it nobody measured. */
   readonly agent: { readonly minutes: number; readonly unmeasured: number };
   /** While it runs: when it is likely done, today by the hour and else by the day. */
@@ -123,6 +131,7 @@ export interface ItemRow {
   readonly key: string;
   readonly title: string;
   readonly workspace: string;
+  readonly workspace_id: string;
   readonly kind_id: string;
   readonly root: string | null;
   readonly class: string;
@@ -130,7 +139,7 @@ export interface ItemRow {
   readonly owner_user: string | null;
 }
 
-export const ROW_SQL = `select i.key, i.title, w.slug as workspace, i.kind_id, k.root, i.class, i.labels, case when i.owner_kind = 'user' then i.owner_id end as owner_user
+export const ROW_SQL = `select i.key, i.title, w.slug as workspace, i.workspace_id, i.kind_id, k.root, i.class, i.labels, case when i.owner_kind = 'user' then i.owner_id end as owner_user
    from items i join item_kinds k on k.id = i.kind_id join workspaces w on w.id = i.workspace_id`;
 
 /** Rows as the page draws them, with each owner's name and each size in hours. */
@@ -184,9 +193,17 @@ export async function sprintRead(ctx: AppContext, p: Principal, f: Found, today:
   const end = label(item.labels['end']);
   const fit = await fitOf(ctx, p, { scope: item.scope, ...(start ? { start } : {}), ...(end ? { end } : {}) }, open.map((o) => fitItem(o.r)), today, open.map((o) => o.need));
   const state = stateOf(item);
-  const graph = await graphOf(ctx, p, f, state, await rowsOf(ctx, p, rows, needs));
-  const sprint = await sprintFacts(ctx, p, item, f.kind.address, state, rows.map((r, i) => ({ row: graph[i]!, root: r.root, class: r.class, ownerUser: r.owner_user, ...(label(r.labels['size']) ? { size: label(r.labels['size'])! } : {}) })), fit, today);
-  return { reach, needs: new Map(rows.map((r, i) => [r.key, needs[i]])), fit, state, sprint };
+  const [graph, press] = await Promise.all([rowsOf(ctx, p, rows, needs).then((r) => graphOf(ctx, p, f, state, r)), state === 'closed' ? new Map<string, Press>() : pressIn(ctx, p, open.filter((o) => builderTakes(o.r.root)).map((o) => o.r.workspace_id))]);
+  /** What a press on Start does to one row its reader may not start: a row whose owner reads its space alone may still ask. */
+  const barred = (r: ItemRow): Pick<PlanRow, 'yes' | 'no'> => {
+    const at = r.class === 'done' || r.class === 'parked' || !builderTakes(r.root) ? undefined : press.get(r.workspace_id);
+    return !at ? {} : at.reads && r.owner_user !== p.userId ? { no: true } : { yes: at.who };
+  };
+  const sprint = await sprintFacts(ctx, p, item, f.kind.address, state, rows.map((r, i) => ({ row: { ...graph[i]!, ...barred(r) }, root: r.root, class: r.class, ownerUser: r.owner_user, ...(label(r.labels['size']) ? { size: label(r.labels['size'])! } : {}) })), fit, today);
+  const roots = new Map(rows.map((r) => [r.key, r.root]));
+  // What a builder has, and a start that stands, are nobody's to start again.
+  const starting = splitOf(sprint.rows.filter((r) => (r.group === 'ready' || r.group === 'waiting') && builderTakes(roots.get(r.key)) && r.starts !== 'working' && (!r.starting || r.starting.step === 'failed')));
+  return { reach, starting, needs: new Map(rows.map((r, i) => [r.key, needs[i]])), fit, state, sprint };
 }
 
 /** Where a plan was filled from, by its `from` label: a view that ships, a saved one, an epic, or a filter. */
@@ -235,7 +252,7 @@ async function starterOf(ctx: AppContext, p: Principal, planId: string): Promise
 /** The plan page's model, for an item of a plan kind. */
 export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space: { readonly slug: string; readonly name: string }, today: string = dayOf()): Promise<PlanPageModel> {
   const { item } = f;
-  const { reach, needs, state, sprint } = await sprintRead(ctx, p, f, today);
+  const { reach, needs, state, sprint, starting } = await sprintRead(ctx, p, f, today);
   const start = label(item.labels['start']);
   const end = label(item.labels['end']);
   const vis = visibleWhere(reach, 3);
@@ -297,6 +314,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     ...(checked ? { checked } : {}),
     ...(lock ? { locked: lockedWhile(lock, true) } : {}),
     open: { now: open.length - waiting.length, waits: waiting.length - outside, outside },
+    starting,
     agent: { minutes: Math.round(hours.reduce<number>((t, h) => t + (h ?? 0), 0) * 60), unmeasured: hours.filter((h) => typeof h !== 'number').length },
     ...(likely ? { likely } : {}),
     ...(author && state !== 'closed' && open.length ? { refreshes: true as const } : {}),

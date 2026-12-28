@@ -85,6 +85,8 @@ export interface MovesIn {
   /** In-progress work in review, as one cluster. */
   readonly review?: { readonly n: number; readonly keys: readonly string[]; readonly ask: string };
   readonly started: StartedView;
+  /** The reader may not start builders here: whose yes a start waits for, or that they only read it and start nothing. */
+  readonly press?: { readonly who: string; readonly reads: boolean };
   readonly pace?: TodayGoals;
   /** It keeps goals, and whether next year holds any yet. */
   readonly goals: { readonly keeps: boolean; readonly nextYear: boolean };
@@ -147,9 +149,9 @@ function unstick(f: ProgramFacts, m: MovesIn): Move[] {
         story: building ? `${plural(paused.length, 'epic')} ${are(paused.length)} paused` : 'nothing is building now',
         lines: linesOf(paused),
         total: paused.length,
-        acts: away
+        acts: away || m.press?.reads
           ? [{ kind: 'sprout', label: 'Ask its lead', ask: `Ask the people who lead the work in ${keysText(paused.map((r) => r.key))} to start it, and tell me what keeps it from moving.`, primary: true }]
-          : [{ kind: 'start', label: paused.length === 1 ? `Start ${paused[0]!.key}` : `Start all ${paused.length}`, keys: paused.map((r) => r.key), primary: true }, { kind: 'link', label: 'Pick which', href: '/orchestrate' }],
+          : [{ kind: 'start', label: `${m.press ? 'Ask to start' : 'Start'} ${paused.length === 1 ? paused[0]!.key : `all ${paused.length}`}`, keys: paused.map((r) => r.key), primary: true }, { kind: 'link', label: 'Pick which', href: '/orchestrate' }],
       }),
     );
   }

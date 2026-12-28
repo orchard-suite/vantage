@@ -25,7 +25,7 @@ import { reachOf, visibleWhere } from '../tracking/access.ts';
 import { LINEUP_MAX, limitsOf, programsOf, RulesSchema, steeringOf, treeOf, type Rules, type Steering } from './rules.ts';
 import { overrides } from '../roles.ts';
 import { checkUntils } from './lift.ts';
-import { queueGoPass } from '../tracking/go-check.ts';
+import { queueGoPass } from '../tracking/go-queue.ts';
 
 /** The address of every scope's steering. */
 export const STEERING = 'steering';

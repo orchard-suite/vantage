@@ -14,6 +14,8 @@
  */
 import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
+import { spaces as spacesOf } from '../shared/facts.ts';
+import { startsIn } from '../starters.ts';
 import { visibleWhere, type Reach } from '../tracking/access.ts';
 import { DATE_WAIT, openWaits, type OpenWait } from '../tracking/facts.ts';
 import { builderSeats, buildersAtWork } from '../tracking/fuse.ts';
@@ -102,7 +104,7 @@ export async function nextUp(ctx: AppContext, p: Principal, f: FloorFilter, now:
             ${openWaits(vis.sql)} as waits
        from items i join workspaces w on w.id = i.workspace_id join item_kinds k on k.id = i.kind_id
       where i.org_id = $1 and exists (select 1 from items g where g.id = i.id and ${GO_OPEN} and (g.key = any($2::text[]) or not ${WALKED_IN}))
-        and (i.key = any($2::text[]) or (not coalesce((i.go ->> 'paused')::boolean, false) and jsonb_array_length(i.questions) = 0 and not ${atWork('i')} and not ${DATE_WAIT}))
+        and (i.key = any($2::text[]) or (not coalesce((i.go ->> 'paused')::boolean, false) and jsonb_array_length(i.questions) = 0 and i.go ->> 'held' is distinct from 'right' and not ${atWork('i')} and not ${DATE_WAIT}))
       order by max(i.go ->> 'at') over (partition by ${groupOf('i')}) desc, i.plan_rank collate "C" nulls last, i.go ->> 'at' desc, i.key`,
     params,
   );
@@ -121,7 +123,11 @@ export async function nextUp(ctx: AppContext, p: Principal, f: FloorFilter, now:
   });
   const times = playForward(work, limits);
   const byKey = new Map(queue.map((r) => [r.key, r]));
-  const names = await starterNames(ctx, p.orgId);
+  const [names, starts, spaces] = await Promise.all([starterNames(ctx, p.orgId), startsIn(ctx.dbRead, p), spacesOf(ctx.dbRead, p.orgId)]);
+  const may = (id: string): boolean => {
+    const ws = spaces.byId.get(id);
+    return !!ws && starts(ws);
+  };
   const items = queue
     .filter((r) => r.shown && !r.busy)
     .flatMap((r): NextItem[] => {
@@ -140,7 +146,7 @@ export async function nextUp(ctx: AppContext, p: Principal, f: FloorFilter, now:
           ...(usual !== undefined ? { minutes: usual } : {}),
           ...(t.start !== undefined ? { start: now + t.start * 60_000 } : {}),
           ...(after ? { after } : {}),
-          starts: handsOut(p, reach.roles.get(r.workspace_id), r.root),
+          starts: handsOut(p, reach.roles.get(r.workspace_id), r.root) && may(r.workspace_id),
         },
       ];
     })

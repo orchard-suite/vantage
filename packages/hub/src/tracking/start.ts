@@ -1,6 +1,8 @@
 /**
- * A person's start (VAN-3211). Anyone who may hand an item to agents may
- * start it, and a person's start wins: what used to refuse one is a
+ * A person's start (VAN-3211). Whoever may start builders in the item's
+ * space starts it (VAN-2045); whoever changes it, or owns it, and may
+ * not, asks someone who may, with the same press: it says Ask to start,
+ * and the item waits for their yes (start-asks.ts). A person's start wins: what used to refuse one is a
  * warning with its fix beside it. A start with a warning open is refused
  * once, with each warning and its fixes; the same start sent `anyway`
  * starts. Three things warn:
@@ -31,7 +33,7 @@ import type { AppContext } from '../context.ts';
 import type { Principal } from '../auth/principal.ts';
 import type { Db } from '../db/db.ts';
 import { maybe } from '../db/db.ts';
-import { badRequest, HttpError } from '../http.ts';
+import { badRequest, forbidden, HttpError } from '../http.ts';
 import { money } from '../web/spend-words.ts';
 import { itemUrl } from '../web/work-views.ts';
 import { findItem, requireAuthor, type Found } from './access.ts';
@@ -40,11 +42,12 @@ import { pausePlan } from './plan-stop.ts';
 import { standings, type Standing } from './budget.ts';
 import { itemTransaction } from './feed.ts';
 import { inPersonsConversation } from './filing.ts';
-import { epicWork } from './epic-work.ts';
+import { epicWork, type EpicPart } from './epic-work.ts';
 import { buildersAtWork, buildersStanding } from './fuse.ts';
 import { builderTakes, fromLabel, MACHINE, type GoGiven } from './go.ts';
 import { unheard } from './go-wake.ts';
 import { giveGo, keepGo } from './go-give.ts';
+import { noStart, startReach, whoStarts, type StartReach, type Yes } from '../starters.ts';
 import { answerRetry, retryAsked } from './retry.ts';
 import { lockedWhile, lockOf, requireFree } from './lock.ts';
 import { fitLine, planFit } from './plan-fit.ts';
@@ -94,6 +97,8 @@ export interface StartAhead {
   readonly after?: StartFix;
   /** The start with no warning open; with one, the same start sent anyway. */
   readonly go: StartFix;
+  /** The reader may not start builders in its space, so the press asks someone who may: whom, and where. Absent when the press starts it. */
+  readonly ask?: { readonly who: string; readonly space: string };
 }
 
 /** What starting an item now would do, as its page and each list's start ask show it. */
@@ -148,6 +153,10 @@ interface Stands {
   readonly working: ReadonlySet<string>;
   readonly limits: StartAnswer['limits'];
   readonly ahead: StartAhead;
+  /** What the reader's press does here: it starts, it asks, or neither. */
+  readonly reach: StartReach | undefined;
+  /** Who may say yes, when the reader may not start it. */
+  readonly yes?: Yes | undefined;
 }
 
 /** "Start after SW-6", "Start after both", or "Start after all 3". */
@@ -157,7 +166,7 @@ const afterWords = (keys: readonly string[]): string => `Start after ${keys.leng
 async function standing(ctx: AppContext, p: Principal, s: ItemState): Promise<Stands> {
   const db = ctx.dbRead;
   const atWork = buildersAtWork(db, p.orgId);
-  const [plan, facts, waits, work, spent] = await Promise.all([
+  const [plan, facts, waits, work, spent, reach] = await Promise.all([
     runningPlan(db, s),
     maybe<{ scope: string | null; parent: string | null; key: string | null; title: string | null; top: boolean }>(
       db,
@@ -170,7 +179,9 @@ async function standing(ctx: AppContext, p: Principal, s: ItemState): Promise<St
     ),
     atWork,
     standings(db, p.orgId, [{ person: p.userId }, { house: true }]),
+    startReach(db, p.userId, [s.id]).then((m) => m.get(s.id)),
   ]);
+  const yes = reach === 'starts' ? undefined : (await whoStarts(db, [s.workspaceId])).get(s.workspaceId);
   const builders = await buildersStanding(db, p.orgId, facts?.scope ?? null, atWork);
   const spend = spendOf(spent);
   const working = new Set(work.map((w) => w.key));
@@ -212,25 +223,29 @@ async function standing(ctx: AppContext, p: Principal, s: ItemState): Promise<St
   const over = warnings.some((w) => w.id === 'over');
   const stamp = Date.now();
   const after: StartFix | undefined =
-    beside.length && !outside.length
+    reach === 'starts' && beside.length && !outside.length
       ? {
           label: afterWords([...waitsOn, ...beside.map((b) => b.key)]),
           call: { method: 'POST', url: `${ITEMS}/batch`, body: { actions: [...beside.map((b) => ({ verb: 'link', item: s.key, rel: 'waits-on', target: b.key, key: `queue:${s.key}:${b.key}:${stamp}` })), { verb: 'put', item: s.key, start: over ? 'anyway' : true, key: `start:${s.key}:${stamp}` }] } },
         }
       : undefined;
   const full = builders.of !== undefined && builders.at >= builders.of;
-  const queue: StartAhead['queue'] = spend?.reached
+  // A start that waits for a yes takes no place in line: whoever says yes does, on their own limit.
+  const ask = reach === 'starts' ? undefined : { who: yes?.who ?? 'a Platform admin', space: yes?.space ?? 'its space' };
+  const queue: StartAhead['queue'] = ask ? undefined : spend?.reached
     ? { limit: 'spend', why: `The spend limit is reached, ${spend.line}. It goes first in line.` }
     : full
       ? { limit: 'builders', why: `${builders.of === 1 ? 'The one builder is' : builders.of === 2 ? 'Both builders are' : `All ${builders.of} builders are`} busy. It goes first in line.` }
       : undefined;
   // Work that waits only on what is being built, or on its own plan's work, starts when that ends, and its button says so.
-  const label = waitsOn.size && !outside.length ? afterWords([...waitsOn]) : queue ? (queue.limit === 'spend' ? 'Start when spend allows' : 'Start when a builder is free') : 'Start';
+  const label = ask ? 'Ask to start' : waitsOn.size && !outside.length ? afterWords([...waitsOn]) : queue ? (queue.limit === 'spend' ? 'Start when spend allows' : 'Start when a builder is free') : 'Start';
   return {
     plan,
     working,
     limits: { builders: { at: builders.at, ...(builders.of !== undefined ? { of: builders.of } : {}) }, ...(spend ? { spend } : {}) },
-    ahead: { warnings, ...(queue ? { queue } : {}), ...(after ? { after } : {}), go: { label, call: startCall(s.key, warnings.length > 0) } },
+    ahead: { warnings, ...(queue ? { queue } : {}), ...(after ? { after } : {}), go: { label, call: startCall(s.key, warnings.length > 0) }, ...(ask ? { ask } : {}) },
+    reach,
+    yes,
   };
 }
 
@@ -238,13 +253,13 @@ async function standing(ctx: AppContext, p: Principal, s: ItemState): Promise<St
 export async function startAhead(ctx: AppContext, p: Principal, f: Found): Promise<StartAhead | undefined> {
   if (f.item.class === 'done' || f.item.class === 'parked') return undefined;
   const at = await standing(ctx, p, f.item);
-  return at.working.has(f.item.key) ? undefined : at.ahead;
+  return at.working.has(f.item.key) || !at.reach ? undefined : at.ahead;
 }
 
 /** What starting the item now would do: the warnings, the two hard limits, and each way to start it. */
 export async function startAnswer(ctx: AppContext, p: Principal, f: Found): Promise<StartAnswer> {
   const s = f.item;
-  const [{ plan, working, limits, ahead }, begun] = await Promise.all([standing(ctx, p, s), startsUnder(ctx, p, s)]);
+  const [{ plan, working, limits, ahead, reach, yes }, begun] = await Promise.all([standing(ctx, p, s), startsUnder(ctx, p, s)]);
   const own = begun[s.key];
   const base = { item: s.key, ...(Object.keys(begun).length ? { starting: begun } : {}), limits, ...(plan ? { plan: { key: plan.key, title: plan.title } } : {}) };
   const no = (not: string): StartAnswer => ({ ...base, can: false, not, warnings: [], go: { label: 'Start', call: startCall(s.key, false) } });
@@ -254,9 +269,16 @@ export async function startAnswer(ctx: AppContext, p: Principal, f: Found): Prom
   if (closed) return no(`${s.key} is ${s.class === 'done' ? 'done' : 'parked'}`);
   if (working.has(s.key)) return no(`${s.key} is at work now`);
   const lock = await lockOf(ctx.db, p.orgId, s.id);
+  if (!reach) return no(noStart(s.key, yes).replace(/^you/, 'You'));
+  // What someone may start needs no yes a second time, and an ask that waits needs no second one.
+  if (reach === 'asks' && own?.step === 'asked') return no(`${s.key} waits for a yes from ${own.who}, who ${own.who.includes(' or ') ? 'were' : 'was'} asked already`);
+  if (reach === 'asks' && standsStarted(s) && own?.step !== 'failed') return no(`${s.key} is started already, and goes on by itself`);
   if (lock) return no(`${s.key} is ${lockedWhile(lock, lock.planId === s.id).replace(/^L/, 'l').replace(/\.$/, '')}`);
   return { ...base, can: true, ...ahead };
 }
+
+/** An item whose start stands: someone gave it a go nobody paused, no yes holds it, and nothing about it asks its person. */
+const standsStarted = (s: ItemState): boolean => !!s.go && !s.go.walkIn && !s.go.paused && s.go.held !== 'right' && s.go.move !== 'person';
 
 async function slugOf(db: Db, workspaceId: string): Promise<string> {
   return (await workspaceById(db, workspaceId))?.slug ?? '';
@@ -283,12 +305,19 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   if (isPlan(f.kind.definition)) {
     requireAuthor(f);
     await requireFree(ctx.db, p, f.item);
-    const { open } = await pausePlan(ctx, p, f, false);
-    return { status: 'done', line: `${f.item.key} (${f.item.title}) starts again: its ${open} open ${open === 1 ? 'item gets' : 'items get'} a fresh start, and each starts in the sprint's order as builders free`, key: f.item.key };
+    const { open, asks, who, not } = await pausePlan(ctx, p, f, false);
+    const fresh = open - asks - not;
+    const said = [
+      fresh || (!asks && !not) ? `its ${fresh} open ${fresh === 1 ? 'item gets' : 'items get'} a fresh start, and each starts in the sprint's order as builders free` : '',
+      asks ? `${asks} ${asks === 1 ? 'waits' : 'wait'} for a yes from ${who}` : '',
+      not ? `${not} ${not === 1 ? 'is' : 'are'} not yours to start` : '',
+    ].filter(Boolean);
+    return { status: 'done', line: `${f.item.key} (${f.item.title}) starts again: ${said.join('; ')}`, key: f.item.key };
   }
-  await requireFree(ctx.db, p, f.item);
-  const a = await startAnswer(ctx, p, f);
   const s = f.item;
+  if (!(await startReach(ctx.db, p.userId, [s.id])).size) throw forbidden(noStart(s.key, (await whoStarts(ctx.db, [s.workspaceId])).get(s.workspaceId)));
+  await requireFree(ctx.db, p, s);
+  const a = await startAnswer(ctx, p, f);
   if (!a.can) return { status: 'unchanged', line: `unchanged: ${a.not}`, key: s.key };
   const actor = actorOf(p);
   const person = await inPersonsConversation(ctx.db, p.orgId, actor);
@@ -313,34 +342,52 @@ export async function startItem(ctx: AppContext, p: Principal, ref: string, anyw
   const said = words?.trim() || undefined;
   const given = (planId: string | undefined, beyond: boolean): GoGiven => ({ by: p.userId, ...(from ? { from } : {}), ...(said ? { words: said } : {}), ...(planId ? { plan: planId } : {}), ...(beyond ? { past: true as const } : {}) });
   // An epic is never handed to a builder: each open part no go holds yet gets one in its place (epic-work.ts).
-  const work = await epicWork(ctx.db, s.id);
-  if (work.length) {
+  const parts = await epicWork(ctx.db, s.id);
+  if (parts.length) {
+    const reach = await startReach(ctx.db, p.userId, parts.map((w) => w.id));
+    // A part may sit in a space of its own, so each is started, asked for, or left by who may start builders there.
+    const work = parts.filter((w) => reach.has(w.id));
     const fresh = work.filter((w) => !w.carried);
     const failed = work.filter((w) => a.starting?.[w.key]?.step === 'failed');
+    const waiting = async (of: readonly EpicPart[]): Promise<string> => {
+      const asked = of.filter((w) => reach.get(w.id) === 'asks');
+      return asked.length ? `; ${asked.length} ${asked.length === 1 ? 'waits' : 'wait'} for a yes from ${await whoAsked(ctx, asked.map((w) => w.id))}` : '';
+    };
     if (!fresh.length && failed.length) {
       await itemTransaction(ctx.db, async (tx) => {
         for (const w of failed) await giveGo(tx, p.orgId, w.id, given(await planOf(tx, w.id), false), actor);
       });
-      return { status: 'done', line: `${s.key} tries again the ${failed.length === 1 ? 'part that' : `${failed.length} parts that`} could not start`, key: s.key };
+      return { status: 'done', line: `${s.key} tries again the ${failed.length === 1 ? 'part that' : `${failed.length} parts that`} could not start${await waiting(failed)}`, key: s.key };
     }
     if (!fresh.length) return { status: 'unchanged', line: `unchanged: every open part of ${s.key} is started already`, key: s.key };
     await itemTransaction(ctx.db, async (tx) => {
       for (const w of fresh) await giveGo(tx, p.orgId, w.id, given(await planOf(tx, w.id), false), actor);
     });
-    const free = fresh.filter((w) => !w.waits).length;
-    const rest = fresh.length - free;
+    const left = parts.length - work.length;
+    const others = `${await waiting(fresh)}${left ? `; ${left} ${left === 1 ? 'is' : 'are'} not yours to start` : ''}`;
+    const mine = fresh.filter((w) => reach.get(w.id) === 'starts');
+    if (!mine.length) return { status: 'done', line: `${s.key} is an epic, so its work is asked for, never the epic${others}`, key: s.key };
+    const free = mine.filter((w) => !w.waits).length;
+    const rest = mine.length - free;
     const held = rest ? `, and ${rest === 1 ? 'one starts' : `${rest} start`} as what ${rest === 1 ? 'it waits' : 'they wait'} on ships` : '';
     const now = a.queue ? `are first in line: ${a.queue.why.split('. ')[0]}` : `${free === 1 ? 'starts' : 'start'} now, each with a builder of its own`;
-    return { status: 'done', line: `${s.key} is an epic, so its work starts, never the epic: ${free} of its ${fresh.length} open ${fresh.length === 1 ? 'part' : 'parts'} ${now}${held}`, key: s.key };
+    return { status: 'done', line: `${s.key} is an epic, so its work starts, never the epic: ${free} of its ${mine.length} open ${mine.length === 1 ? 'part' : 'parts'} ${now}${held}${others}`, key: s.key };
   }
   await itemTransaction(ctx.db, async (tx) => {
     await answerRetry(tx, p.orgId, s.id, actor);
     await giveGo(tx, p.orgId, s.id, given(plan?.id, past), actor);
   });
   const where = plan ? ` in ${plan.title}` : '';
+  if (a.ask) return { status: 'done', line: `${s.key} waits for a yes: only ${a.ask.who} may start builders in ${a.ask.space}, and is asked now. It starts in the name of whoever says yes`, key: s.key };
   const line = a.queue ? `${s.key} is first in line${where}: ${a.queue.why.split('. ')[0]}, and it starts the moment that lets go` : `${s.key} starts now${where}${past ? ', past what it waits on' : ''}`;
   const deaf = await unheard(ctx.db, { orgId: p.orgId, by: p.userId, ...(from ? { from } : {}), seat: MACHINE, scope: s.scope, builder: false });
   return { status: 'done', line: deaf ? `${line}; ${deaf}` : line, key: s.key };
+}
+
+/** Who may say yes to a start of these items, across their spaces, in a sentence's words. */
+async function whoAsked(ctx: AppContext, ids: readonly string[]): Promise<string> {
+  const spaces = (await ctx.db.query<{ ws: string }>('select distinct workspace_id as ws from items where id = any($1::text[])', [[...ids]])).map((r) => r.ws);
+  return [...new Set([...(await whoStarts(ctx.db, spaces)).values()].map((y) => y.who))].join(', and ');
 }
 
 /** The running plan an item is in, by id. */
@@ -363,8 +410,10 @@ export async function pauseGo(ctx: AppContext, p: Principal, s: ItemState): Prom
   const plan = s.go ? undefined : await planOfStart(ctx.db, s);
   if (!s.go && !plan) return false;
   const from = fromLabel(p);
+  // Whoever may neither start nor ask for it gives it no go to pause: nothing started it, so nothing does.
+  const gives = plan !== undefined && (await startReach(ctx.db, p.userId, [s.id])).has(s.id);
   await itemTransaction(ctx.db, async (tx) => {
-    if (plan) await giveGo(tx, p.orgId, s.id, { by: p.userId, ...(from ? { from } : {}), plan }, actorOf(p));
+    if (gives) await giveGo(tx, p.orgId, s.id, { by: p.userId, ...(from ? { from } : {}), plan }, actorOf(p));
     await keepGo(tx, p.orgId, s.id, { paused: true }, actorOf(p));
   });
   return true;
@@ -389,5 +438,5 @@ export async function putOrStart(ctx: AppContext, p: Principal, input: PutInput 
 /** Whether a builder takes this kind of item, so a person may start it. */
 export const startsWork = (f: Pick<Found, 'kind'>): boolean => builderTakes(f.kind.definition.root);
 
-/** Whether the caller may start a builder on this item (VAN-3211): anyone who may change an open item a builder takes, never a module's own app. */
+/** Whether a press on this item does something (VAN-3211): it starts a builder, or asks someone who may (VAN-2045). Anyone who may change an open item a builder takes, never a module's own app. */
 export const buildsFor = (p: Pick<Principal, 'module'>, f: Found): boolean => startsWork(f) && !p.module && f.caller.role === 'author' && !f.locked && !f.managed && !f.bundled && f.item.class !== 'done' && f.item.class !== 'parked';

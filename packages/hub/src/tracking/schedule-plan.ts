@@ -95,7 +95,7 @@ export interface PlanShipped {
 }
 
 export interface PlanInput {
-  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'walkins' | 'steer' | 'names'>;
+  readonly program: Pick<ScheduleProgram, 'id' | 'name' | 'url' | 'open' | 'cap' | 'why' | 'until' | 'walkins' | 'steer' | 'asks' | 'names'>;
   readonly items: readonly PlanItem[];
   /** Each item's epic across every program in view, by key: an epic may span programs (VAN-3211). */
   readonly epics?: ReadonlyMap<string, string | undefined>;

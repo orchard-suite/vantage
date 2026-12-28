@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useRef, useState, type CSSPropert
 import type { MoveOption } from '../../../hub/src/tracking/gate.ts';
 import { pageHref, type OrchestratePage, type PageAt } from '../../../hub/src/web/orchestrate-page-model.ts';
 import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
+import { splitOf, startedWords } from '../../../hub/src/web/start-words.ts';
 import type { MapModel } from '../../../hub/src/web/map-page.ts';
 import { get, send } from '../lib/api.ts';
 import { useActs } from '../lib/acts.tsx';
@@ -139,7 +140,7 @@ export function usePlans(): {
   /** Puts the work one waits on nothing for at work now. */
   readonly start: (keys: readonly string[]) => void;
 } {
-  const { p, run, go } = useOz();
+  const { p, n, run, go } = useOz();
   const fill = async (plan: { readonly key: string; readonly title: string }, keys: readonly string[], say: (w: string) => void): Promise<string> => {
     const r = await each(keys, (k) => put({ item: k, plan: plan.key }), (i) => say(`Adding ${i} of ${keys.length}`));
     picks.clear();
@@ -168,9 +169,11 @@ export function usePlans(): {
       }),
     start: (keys) =>
       void run('Starting', async (say) => {
-        const r = await each(keys, (k) => put({ item: k, start: true }), (i) => say(`Starting ${i} of ${keys.length}`));
+        const rows: { yes?: string | undefined }[] = [];
+        const r = await each(keys, async (k) => { await put({ item: k, start: true }); rows.push({ yes: n.byKey.get(k)?.yes }); }, (i) => say(`Starting ${i} of ${keys.length}`));
         if (!r.refused) picks.clear();
-        return `${r.landed} of ${keys.length} started.${r.refused ? ` Not started: ${r.refused}` : ''}`;
+        const did = splitOf(rows);
+        return `${did.asks ? startedWords(did) : `${r.landed} of ${keys.length} started.`}${r.refused ? ` Not started: ${r.refused}` : ''}`;
       }),
   };
 }

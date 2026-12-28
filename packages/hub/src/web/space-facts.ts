@@ -32,6 +32,7 @@ import { bindingKey } from '../standards/model.ts';
 import { headline, spaceMoves, whyChips, type SpaceMoves } from './space-moves.ts';
 import { firstMoves, movesIn, nextYearHeld, roomGoalsOf, type FirstMove, type MovesBasics } from './space-moves-read.ts';
 import { linesUpOf, programFactsOf } from '../program/facts.ts';
+import { pressIn } from '../tracking/start-asks.ts';
 import { keepsBelow } from '../tracking/owner.ts';
 import { requireWorkspaceById } from '../authz.ts';
 import { HttpError } from '../http.ts';
@@ -156,7 +157,8 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const live = b.source.mirrors.filter((c) => c.live);
   // With spaces under it, its moves read its own work alone; its health still grades the whole tree.
   // Its own work, and the areas under it, whole and their own, are one program read.
-  const [goals, room, started, [view, under, ownFacts], edition, counts, sprints] = await Promise.all([
+  const [press, goals, room, started, [view, under, ownFacts], edition, counts, sprints] = await Promise.all([
+    pressIn(ctx, p, [ws.id]).then((m) => m.get(ws.id)),
     keepsGoals ? goalsWorkspace(ctx, p, ws.slug).then(async (g) => (await roomGoalsOf(ctx, p, [g], today)).get(g.id)) : Promise.resolve(undefined),
     roomModel(ctx, p, ws, work, registries),
     startedView(ctx, p, ws.id),
@@ -182,7 +184,7 @@ export async function spaceFacts(ctx: AppContext, p: Principal, ws: AccessibleWo
   const shipped = facts?.pulse.shipped ?? room.shipped;
   const mb: MovesBasics = { kinds, registries, ...(serves ? { serves } : {}), mirrored: copies.length > 0 };
   const own = ownFacts ?? facts;
-  const m = movesIn({ ws, b: mb, today, ...(own ? { facts: own } : {}), asks: room, started, ...(pace ? { pace } : {}), keepsGoals, nextYear, shipped, lined: (facts?.roadmap.length ?? 0) > 0 });
+  const m = movesIn({ ws, b: mb, today, ...(own ? { facts: own } : {}), asks: room, started, ...(press ? { press } : {}), ...(pace ? { pace } : {}), keepsGoals, nextYear, shipped, lined: (facts?.roadmap.length ?? 0) > 0 });
   const areas = ownFacts && under ? areasOf(under.rows) : undefined;
   const moves: SpaceMoves = { ...spaceMoves(m), ...(areas ? { own: `These are ${ws.name}'s own moves. Each ${areas.each} keeps its own on its Overview, listed in ${areas.card}.` } : {}) };
   // The owner's word and story win; else the program read grades it, and the story is the lead move's.

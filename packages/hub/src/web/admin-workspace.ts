@@ -19,10 +19,10 @@ import { dayOf } from '../day.ts';
 
 import type { Can } from './admin-caps.ts';
 
-function abilities(role: 'owner' | 'author' | 'viewer', rule: DeleteRule): Can[] {
-  if (role === 'owner') return ['yes', 'yes', 'yes', 'yes', 'yes', 'yes'];
-  if (role === 'viewer') return ['yes', 'no', 'no', 'no', 'no', 'no'];
-  return ['yes', 'yes', 'yes', 'yes', rule === 'authors' ? 'yes' : rule === 'makers' ? 'own' : 'no', 'no'];
+function abilities(role: 'owner' | 'author' | 'viewer', rule: DeleteRule, starts = false): Can[] {
+  if (role === 'owner') return ['yes', 'yes', 'yes', 'yes', 'yes', 'yes', 'yes'];
+  if (role === 'viewer') return ['yes', 'no', 'no', 'no', 'no', 'no', 'no'];
+  return ['yes', 'yes', starts ? 'yes' : 'no', 'yes', 'yes', rule === 'authors' ? 'yes' : rule === 'makers' ? 'own' : 'no', 'no'];
 }
 
 /** One row of who can do what: who it is, how they are in, and each ability in CAPS order. */
@@ -83,7 +83,7 @@ function accessRows(d: AdminWorkspaceDetail): AccessRow[] {
     who: g.who,
     sub: `${g.role === 'author' ? 'Author' : 'Viewer'} · ${g.kind === 'user' ? 'a person' : g.kind === 'team' ? `team, ${plural(g.people, 'person', 'people')}` : `everyone, ${plural(g.people, 'person', 'people')}`}`,
     ...(g.kind === 'user' ? { href: personHref(g.subjectId) } : {}),
-    can: abilities(g.role, d.deleteRule),
+    can: abilities(g.role, d.deleteRule, g.starts),
   });
   return [
     ...(w.owner ? [{ name: w.owner, who: w.ownerWho ?? { name: w.owner }, sub: 'Owner', ...(w.ownerId ? { href: personHref(w.ownerId) } : {}), can: abilities('owner', d.deleteRule) }] : []),

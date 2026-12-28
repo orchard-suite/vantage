@@ -15,7 +15,7 @@
  */
 import { hostedConversation, type Principal } from '../auth/principal.ts';
 
-/** Whose move an open item with a go is, as its check keeps it: a run's, the person's machine's, the person's, the hub's while only proof moves it, or a fuse's while one holds it (VAN-3200). */
+/** Whose move an open item with a go is, as its check keeps it: a run's, the person's machine's, the person's, the hub's while only proof moves it, or a fuse's or a yes's while one holds it (VAN-3200, starters.ts). */
 export const MOVES = ['run', 'machine', 'person', 'proof', 'held'] as const;
 export type GoMove = (typeof MOVES)[number];
 
@@ -44,7 +44,7 @@ export interface GoKept {
   readonly move?: GoMove | null;
   /** How often its run stopped with nothing gained between (VAN-5041 point 11). */
   readonly tries?: number | null;
-  /** The line of the fuse that holds its start (VAN-3200). */
+  /** The limit that holds its start (VAN-3200): a fuse, a lock, or `right`, the yes it waits for (VAN-2045). */
   readonly held?: string | null;
   /** Its person paused it: it starts only when they start it again. */
   readonly paused?: boolean;
@@ -140,8 +140,9 @@ export const NOT_BUILDERS = ['task', 'people-work', 'follow-up', 'request', 'unk
 export const builderTakes = (root: string | null | undefined): boolean => !(NOT_BUILDERS as readonly string[]).includes(root ?? '');
 
 /**
- * Whether the reader may hand an item to a builder from a row that names
- * it (VAN-5084): they write its space, and a builder takes its kind. A
+ * Whether the reader may press Start on a row that names an item
+ * (VAN-5084): they write its space, and a builder takes its kind. The
+ * press starts it, or asks someone who may start builders there. A
  * list of work and an item's blocker row ask this one rule, and the press
  * itself is judged by the hub again.
  */
@@ -156,20 +157,25 @@ export const WALKED_IN = `coalesce((g.go ->> 'walkIn')::boolean, false)`;
 export const TRIES = 2;
 
 /**
- * The work one conversation started, carried and told as one: the work of
- * a running plan, a session's own walk-in, or each person's starts from one
- * place on one seat. The check reads a group whole, so its news says when
+ * The work one conversation started, carried and told as one: the work one
+ * person started in a running plan, a session's own walk-in, or each
+ * person's starts from one place on one seat. A plan's work can have more
+ * than one giver: a yes from someone who may start builders in an item's
+ * space starts it as theirs (start-asks.ts). The check reads a group whole, so its news says when
  * the last of it is done (VAN-5041 point 15).
  */
 export function groupKey(go: Pick<GoGiven, 'by' | 'from' | 'plan' | 'seat' | 'walkIn'>, id: string): string {
-  if (go.plan) return `plan:${go.plan}`;
+  if (go.plan) return `plan:${go.plan}|${go.by}`;
   if (go.walkIn) return `walk:${go.from ?? id}`;
   return `go:${go.by}|${go.from ?? ''}|${go.seat ?? ''}`;
 }
 
 /** SQL for `groupKey` of the item aliased `a`. */
 export const groupOf = (a: string): string =>
-  `(case when ${a}.go ? 'plan' then 'plan:' || (${a}.go ->> 'plan') when coalesce((${a}.go ->> 'walkIn')::boolean, false) then 'walk:' || coalesce(${a}.go ->> 'from', ${a}.id) else 'go:' || (${a}.go ->> 'by') || '|' || coalesce(${a}.go ->> 'from', '') || '|' || coalesce(${a}.go ->> 'seat', '') end)`;
+  `(case when ${a}.go ? 'plan' then 'plan:' || (${a}.go ->> 'plan') || '|' || (${a}.go ->> 'by') when coalesce((${a}.go ->> 'walkIn')::boolean, false) then 'walk:' || coalesce(${a}.go ->> 'from', ${a}.id) else 'go:' || (${a}.go ->> 'by') || '|' || coalesce(${a}.go ->> 'from', '') || '|' || coalesce(${a}.go ->> 'seat', '') end)`;
+
+/** SQL for the started work of the item aliased `a` as a page shows it: `groupOf`, with a running plan's work whole, whoever gave it. */
+export const shownGroup = (a: string): string => `(case when ${a}.go ? 'plan' then 'plan:' || (${a}.go ->> 'plan') else ${groupOf(a)} end)`;
 
 /** SQL for the line behind a full limit, over items aliased `g`: the go given last goes first (VAN-3211). The check starts items in this order, and a page counts places in it. */
 export const LINE_ORDER = `(g.go ->> 'at') desc nulls last, g.id`;

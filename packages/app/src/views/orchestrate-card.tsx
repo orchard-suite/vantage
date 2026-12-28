@@ -42,6 +42,8 @@ export function Card({ t, frame, close }: { readonly t: Tile; /** The map it ope
   const lane = t.lane ? n.lane.get(t.lane) : undefined;
   const take = pickedOf(p, n, new Set(t.rows.filter((r) => !(r.plan && n.plan[r.plan])).map((r) => r.key)));
   const stay = t.sum.open - c.free;
+  // Work in a space the reader only reads goes in no plan of theirs.
+  const free = c.free - t.rows.filter((r) => r.reads && !(r.plan && n.plan[r.plan])).length;
   // The rows behind its counts may still be on their way.
   const wait = busy !== undefined || !t.rows.length;
   const add = menu ? (
@@ -128,9 +130,9 @@ export function Card({ t, frame, close }: { readonly t: Tile; /** The map it ope
             </a>
           </>
         )}
-        {!t.item && c.free ? (
+        {!t.item && free > 0 ? (
           <button type="button" disabled={wait} onClick={() => void plans.make(newPlanOf(p, v, n, from).title, newPlanOf(p, v, n, from).from, take.go)}>
-            <b>Make a plan from the {c.free === 1 ? 'one' : c.free} in no plan</b>
+            <b>Make a plan from the {free === 1 ? 'one' : free} {free === c.free ? 'in no plan' : 'you can edit'}</b>
             {stay ? (
               <small>
                 The {stay} in {c.plans.length === 1 ? c.plans[0]![1] : 'other plans'} {stay === 1 ? 'stays' : 'stay'} there
@@ -138,19 +140,19 @@ export function Card({ t, frame, close }: { readonly t: Tile; /** The map it ope
             ) : null}
           </button>
         ) : null}
-        {c.free ? (
+        {free > 0 ? (
           <>
             <button type="button" aria-expanded={menu} disabled={wait} onClick={() => setMenu(!menu)}>
               <b>
-                {t.item ? 'Add it to a plan' : `Add the ${c.free} to a plan`} <Icon name="chevron" size={11} />
+                {t.item ? 'Add it to a plan' : `Add the ${free} to a plan`} <Icon name="chevron" size={11} />
               </b>
             </button>
             {add}
           </>
         ) : null}
-        {t.item && t.item.state !== 'building' ? (
+        {t.item && t.item.state !== 'building' && (t.item.yes || !t.item.reads) ? (
           <button type="button" disabled={busy !== undefined} onClick={() => plans.start([t.item!.key])}>
-            <b>Start it now</b>
+            <b>{t.item.yes ? `Ask ${t.item.yes} to start it` : 'Start it now'}</b>
           </button>
         ) : null}
         {t.item || t.href ? (

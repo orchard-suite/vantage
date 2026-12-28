@@ -29,6 +29,8 @@ export interface Member {
   readonly origin?: { readonly from: 'hand' } | { readonly from: 'tree'; readonly via: string };
   /** The workspace's owner: one row, whether or not they also hold a grant. */
   readonly owner?: true;
+  /** Their grant lets them start builders here (VAN-2045); the owner may with none. */
+  readonly starts?: true;
   /** How a members call names them: a person's email or team:<slug>; none for the organization or a person known by no email. */
   readonly who?: string;
 }
@@ -65,13 +67,13 @@ const isEmail = (a: string | null): a is string => a !== null && /^[^\s@:]+@[^\s
 
 /** Who holds a role in the workspace, its owner first and once, then authors, then viewers, then filers (VAN-2027). */
 export async function workspaceMembers(db: Db, ws: AccessibleWorkspace): Promise<Member[]> {
-  const rows = await db.query<{ grant_id: string; subject_id: string; kind: Member['kind']; role: Member['role']; name: string | null; detail: string | null; email: string | null; origin: 'hand' | 'tree'; via: string | null }>(
-    `select g.id as grant_id, g.subject_id, g.subject_kind as kind, g.role, g.origin, g.via,
+  const rows = await db.query<{ grant_id: string; subject_id: string; kind: Member['kind']; role: Member['role']; name: string | null; detail: string | null; email: string | null; origin: 'hand' | 'tree'; via: string | null; starts: boolean }>(
+    `select g.id as grant_id, g.subject_id, g.subject_kind as kind, g.role, g.origin, g.via, g.starts,
             coalesce(u.display_name, u.subject, t.name, o.name) as name,
             coalesce(u.email, t.slug, o.id) as detail,
             coalesce(u.email, (select min(a.address) from person_addresses a where a.user_id = u.id and a.address like '%@%' and a.address not like '%:%')) as email
-       from (select id, subject_id, subject_kind, role, origin, via from grants where workspace_id = $1
-             union all select id, subject_id, subject_kind, 'filer', 'hand', null from filers where workspace_id = $1) g
+       from (select id, subject_id, subject_kind, role, origin, via, starts from grants where workspace_id = $1
+             union all select id, subject_id, subject_kind, 'filer', 'hand', null, false from filers where workspace_id = $1) g
        left join users u on g.subject_kind = 'user' and u.id = g.subject_id
        left join teams t on g.subject_kind = 'team' and t.id = g.subject_id
        left join orgs o on g.subject_kind = 'org' and o.id = g.subject_id
@@ -81,7 +83,7 @@ export async function workspaceMembers(db: Db, ws: AccessibleWorkspace): Promise
   const whoOf = (r: (typeof rows)[number]): string | undefined => (r.kind === 'team' && r.detail ? `team:${r.detail}` : r.kind === 'user' && isEmail(r.email) ? r.email : undefined);
   const members: Member[] = rows.map((r) => {
     const who = whoOf(r);
-    return { grant: r.grant_id, subject: r.subject_id, kind: r.kind, role: r.role, name: r.name ?? '(unknown)', detail: r.detail ?? '', origin: r.origin === 'tree' ? { from: 'tree', via: r.via ?? 'the tree' } : { from: 'hand' }, ...(who ? { who } : {}), ...(r.kind === 'user' && r.subject_id === ws.owner_user_id ? { owner: true as const } : {}) };
+    return { grant: r.grant_id, subject: r.subject_id, kind: r.kind, role: r.role, name: r.name ?? '(unknown)', detail: r.detail ?? '', origin: r.origin === 'tree' ? { from: 'tree', via: r.via ?? 'the tree' } : { from: 'hand' }, ...(who ? { who } : {}), ...(r.starts ? { starts: true as const } : {}), ...(r.kind === 'user' && r.subject_id === ws.owner_user_id ? { owner: true as const } : {}) };
   });
   const at = members.findIndex((m) => m.owner);
   if (at >= 0) return [{ ...members[at]!, role: 'author' }, ...members.slice(0, at), ...members.slice(at + 1)];

@@ -75,7 +75,7 @@ export function nextYearHeld(keeps: boolean, goals: RoomGoals | undefined, pace:
 }
 
 /** The moves' input, from what the page read. `name` is how the moves name the space: its name on its own page, "it" in the row of the space above. */
-export function movesIn(x: { readonly ws: Pick<AccessibleWorkspace, 'slug' | 'name'>; readonly name?: string; readonly b: MovesBasics; readonly today: string; readonly facts?: ProgramFacts; readonly asks: RoomAsks; readonly started: StartedView; readonly pace?: TodayGoals; readonly keepsGoals: boolean; readonly nextYear: boolean; readonly shipped: number; readonly lined: boolean }): MovesIn {
+export function movesIn(x: { readonly ws: Pick<AccessibleWorkspace, 'slug' | 'name'>; readonly name?: string; readonly b: MovesBasics; readonly today: string; readonly facts?: ProgramFacts; readonly asks: RoomAsks; readonly started: StartedView; readonly press?: MovesIn['press']; readonly pace?: TodayGoals; readonly keepsGoals: boolean; readonly nextYear: boolean; readonly shipped: number; readonly lined: boolean }): MovesIn {
   const work = x.b.kinds.filter((k) => !isGoal(k.definition));
   const record = (d: Decision): MovesIn['ruling'][number] => ({ ref: d.ref, title: d.title, on: d.decidedOn ?? d.updatedOn, href: recordUrl(d.workspace, d.ref) });
   return {
@@ -90,6 +90,7 @@ export function movesIn(x: { readonly ws: Pick<AccessibleWorkspace, 'slug' | 'na
     proposed: x.asks.proposed,
     ...(x.asks.review ? { review: x.asks.review } : {}),
     started: x.started,
+    ...(x.press ? { press: x.press } : {}),
     ...(x.pace ? { pace: x.pace } : {}),
     goals: { keeps: x.keepsGoals, nextYear: x.nextYear },
     holds: { work: work.length > 0, roadmap: work.some((k) => linesUp(k.definition)), records: x.b.registries.length > 0 },

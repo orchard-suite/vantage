@@ -153,8 +153,9 @@ export interface Owner {
 
 /**
  * An item handed to agents (VAN-3024): with no agent named, any agent
- * acting for its owner; with one, that agent alone, and the person it
- * acts for. `by` is the person who delegated it.
+ * acting for its owner, or for the person named, who may start builders in
+ * its space and does not own it; with one, that agent alone, and the person
+ * it acts for. `by` is the person who delegated it.
  */
 export interface Delegation {
   readonly agentId: string | null;
@@ -272,7 +273,7 @@ export type EventData =
   | ({ readonly type: 'woke' } & Woke)
   /** The hub took a card off a person's Inbox by a standing rule of what may wait on a person (ask-rules.ts): which rule, and since when it stood, what the card asked, and what the hub did and how to go back. It moves nothing. */
   | { readonly type: 'unasked'; readonly rule: string; readonly since: string; readonly ask: string; readonly note: string }
-  | { readonly type: 'told'; /** What moved on an item that has a go and why, its log line (VAN-5041 point 16); `quiet` when no conversation was told. */ readonly news: string; /** The same lines in the three parts a woken turn tells. */ readonly parts?: GoNews; readonly quiet?: true; /** The items this pass started or started again, by id. */ readonly started?: readonly string[]; /** The items a start failed on, by id, each with why: each waits for its person to start it again. */ readonly failed?: Readonly<Record<string, string>>; /** Kept from before the go: a person's press on Start again, by id. */ readonly again?: readonly string[] }
+  | { readonly type: 'told'; /** What moved on an item that has a go and why, its log line (VAN-5041 point 16); `quiet` when no conversation was told. */ readonly news: string; /** The same lines in the three parts a woken turn tells. */ readonly parts?: GoNews; readonly quiet?: true; /** The items this pass started or started again, by id. */ readonly started?: readonly string[]; /** The items a start failed on, by id, each with why: each waits for its person to start it again. */ readonly failed?: Readonly<Record<string, string>>; /** On a running plan, whose starts in it this tells of, by id. */ readonly by?: string; /** Kept from before the go: a person's press on Start again, by id. */ readonly again?: readonly string[] }
   /** A person's start, its taking back, and what the check keeps on it as it carries the item (VAN-3211 point 12). */
   | ({ readonly type: 'go' } & GoGiven) | { readonly type: 'go-off'; readonly note: string } | ({ readonly type: 'go-kept' } & GoKept)
   /** Values proposed for a move's needs, with why; it changes nothing (VANR-391). */

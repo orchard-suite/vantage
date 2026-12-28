@@ -6,6 +6,7 @@
  * an item event through the one append, so it goes onto the broker as
  * every item event does, and the runtime hears it there.
  */
+import { onlyStarters } from './start-asks.ts';
 import { agentAct, usedGrant } from '../grants/write.ts';
 import { tooLongError } from '@vantage/model/too-long';
 import { tooLong } from '@vantage/model/too-long';
@@ -126,6 +127,9 @@ export async function actOnRun(ctx: AppContext, p: Principal, ref: string, act: 
   if (again) return again;
   const f = await findItem(ctx, p, ref);
   requireAuthor(f);
+  // Another round is a start (VAN-2045), but for the person's own session on work they picked up themselves.
+  const go = f.item.go;
+  if (act !== 'withdraw' && !(go?.walkIn && go.by === p.userId)) await onlyStarters(ctx.db, p, f.item.workspaceId, `has ${f.item.key} tried again`, 'Press Start on it to ask them');
   const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
   const answer = await commit({ ctx, p, key }, f.item.id, async (_tx, before) => {
     const s = before!;

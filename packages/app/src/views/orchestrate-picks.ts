@@ -8,6 +8,7 @@
  */
 import type { OrchestratePage } from '../../../hub/src/web/orchestrate-page-model.ts';
 import type { WorkRow } from '../../../hub/src/web/orchestrate-work-model.ts';
+import { splitOf, type StartSplit } from '../../../hub/src/web/start-words.ts';
 import { and, count, filterName, hours, PRIORITIES, type InView, type Names } from './orchestrate-model.ts';
 
 /** A pick that is a place's work in no epic, by its lane. */
@@ -21,6 +22,8 @@ export interface Picked {
   readonly go: readonly string[];
   /** The rows picked, an epic on its own as the work under it. */
   readonly rows: readonly WorkRow[];
+  /** What a press on Start does to what goes in a plan. */
+  readonly start: StartSplit;
   /** One line on what a plan of it would hold. */
   readonly says: string;
 }
@@ -40,13 +43,15 @@ export function pickedOf(p: OrchestratePage, n: Names, keys: ReadonlySet<string>
   const work = [...rows.filter((r) => !r.request), ...whole.flatMap((k) => under(all, k))];
   const would = [...new Map([...work.filter(open), ...answers].map((r) => [r.key, r])).values()];
   const held = would.filter((r) => r.plan && n.plan[r.plan]);
-  const mine = would.filter((r) => !held.includes(r));
+  // Work in a space the reader only reads goes in no plan of theirs.
+  const barred = would.filter((r) => r.reads && !held.includes(r));
+  const mine = would.filter((r) => !held.includes(r) && !barred.includes(r));
   const inIt = new Set(mine.map((r) => r.key));
   const first: WorkRow[] = [];
   for (const queue = [...mine]; queue.length; ) {
     for (const k of queue.shift()!.waits ?? []) {
       const w = n.byKey.get(k);
-      if (!open(w) || w.plan || inIt.has(k)) continue;
+      if (!open(w) || w.plan || w.reads || inIt.has(k)) continue;
       inIt.add(k);
       first.push(w);
       queue.push(w);
@@ -64,10 +69,12 @@ export function pickedOf(p: OrchestratePage, n: Names, keys: ReadonlySet<string>
     words: `${pickedWords(rows, names.length, whole)} picked${whole.length && whole.length === keys.size ? `, ${count(work.length, 'item')}` : ''}`,
     go: go.map((r) => r.key),
     rows: [...rows, ...whole.flatMap((k) => under(all, k))],
+    start: splitOf(go),
     says: [
       `${goes}${first.length ? `, and ${first.length} more must go first` : ''}.`,
       ...(held.length ? [`${held.length} ${held.length === 1 ? 'is' : 'are'} already in ${and(planned)}, and stay${held.length === 1 ? 's' : ''} there.`] : []),
       ...names.map((k) => `${k} is the epic they sit under, so it stays out.`),
+      ...(barred.length ? [`${barred.length} ${barred.length === 1 ? 'is' : 'are'} in a space you only read, so ${barred.length === 1 ? 'it stays' : 'they stay'} out.`] : []),
       ...(shut ? [`${count(shut, 'closed item')} stay${shut === 1 ? 's' : ''} out.`] : []),
       ...(total ? [`About ${hours(total)} of agent work${blank ? `, with ${blank} not measured` : ''}.`] : go.length ? ['Nobody has measured work like it yet.'] : []),
     ].join(' '),

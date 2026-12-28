@@ -19,6 +19,7 @@ export interface PassEvent {
   readonly type: EventData['type'];
   readonly data: EventData;
   readonly actor_kind: string;
+  readonly actor_id: string | null;
 }
 
 /** What the started work says of an item its builder did not open for. */
@@ -111,7 +112,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
       heard = true;
     }
     // A question on a part waits on the person as one on the item does.
-    if (pt && d.type === 'asked') {
+    if (pt && d.type === 'asked' && !d.gate) {
       say('waits', `${named(pt.part)}, a part of ${pt.goal.key}, asks you: ${d.text}`, pt.part);
       heard = true;
     }
@@ -131,7 +132,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
       tries.delete(g.id);
       if (d.answer === LET_GO && !closed(g)) drop.set(g.id, g);
       else if (down(g)) retry.set(g.id, g);
-    } else if (d.type === 'asked') {
+    } else if (d.type === 'asked' && !d.gate) {
       say('waits', `${named(g)} asks you: ${d.text}`, g);
       heard = true;
     } else if (d.type === 'released' && d.how === 'lost' && down(g)) quiet.set(g.id, { goal: g, position: e.position });
@@ -242,7 +243,8 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   const asking = ask.length > 0 || open.some((g) => g.asked) || placed.some((x) => x.whose === 'yours');
   const moving = working.length + start.length + restart.length + waking.length + nudge.length > 0;
   // With nothing under it moving, the work is its person's (VAN-5041 point 8), so what holds it is theirs to see.
-  const stuck = !asking && !moving && !holding.length;
+  const waitsForYes = open.filter((g) => g.limit === 'right');
+  const stuck = !asking && !moving && !holding.length && !waitsForYes.length;
   // The log says where items stand only when nothing new happened, so a change of whose move it is reads with its why.
   const nothingNew = !news.length;
   for (const x of placed) {
@@ -263,6 +265,7 @@ export function workOut(group: Group, goals: readonly Goal[], events: readonly P
   // The conversation hears only of the four events, and of a worker on its own machine only it can open or wake.
   const speaks = heard || (where === undefined && (start.length > 0 || waking.length > 0));
   const stalled = stuck && open.every((g) => g.waits) && !open.every(onProof) ? open.map((g) => `${g.key}>${g.stands.map((s) => s.key).sort().join(',')}`) : undefined;
-  const held = new Map(holding.flatMap((g) => (g.limit ? [[g.id, g.limit] as const] : [])));
+  // An item that waits for a yes is held while it waits on other work too, so the yes can come before it is needed.
+  const held = new Map([...holding, ...waitsForYes].flatMap((g) => (g.limit ? [[g.id, g.limit] as const] : [])));
   return { log: news, parts, speaks, start, restart, nudge, look, ask, drop: [...drop.values()], moves, held, tries, about, done: false, ...(stalled ? { stalled } : {}) };
 }

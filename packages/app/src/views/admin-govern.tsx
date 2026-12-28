@@ -193,13 +193,14 @@ function Reach({ r }: { readonly r: NonNullable<Access['reach']> }) {
         Opens <span className="tally">{r.workspaces.length}</span>
       </h3>
       <GovTable
-        head={['Workspace', 'Role', 'Through']}
+        head={['Workspace', 'Role', 'Through', 'Starts builders']}
         rows={r.workspaces.map((w) => [
           <a key="w" className="link" href={`/w/${encodeURIComponent(w.slug)}`}>
             {w.name}
           </a>,
           w.role,
           w.via,
+          w.starts ? 'Yes' : 'No',
         ])}
         none="No space."
       />
@@ -270,15 +271,16 @@ export function AccessPart({ m }: { readonly m: Access }) {
           none="No team. Teams come from the identity provider’s groups, or are kept here."
         />
       </AdmSec>
-      <AdmSec id="s-grants" title="Grants" count={m.grants.length} note="Who can see or edit each team space. Change it on the space's Members tab.">
+      <AdmSec id="s-grants" title="Grants" count={m.grants.length} note="Who can see or edit each team space, and who can start builders in it. A space's owner and Platform admins always can. Change it on the space's Members tab.">
         <GovTable
-          head={['Workspace', 'Role', 'To']}
+          head={['Workspace', 'Role', 'To', 'Starts builders']}
           rows={m.grants.map((g) => [
             <a key="w" className="link" href={`/settings/spaces/${encodeURIComponent(g.slug)}#sp-members`}>
               {g.name}
             </a>,
             <Pill key="r" p={g.role === 'author' ? { text: 'Author', tone: 'info' } : { text: 'Viewer' }} />,
             <Named key="t" who={g.who} />,
+            g.starts ? 'Yes' : 'No',
           ])}
           none="No grant: every space is open to its owner alone."
         />

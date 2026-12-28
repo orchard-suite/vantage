@@ -9,8 +9,9 @@ import { isAgent, type Principal } from '../auth/principal.ts';
 import type { EventData, ItemState, Question } from './state.ts';
 import { headOf } from './question-shape.ts';
 
-/** Whether the caller is the side that asked: the one who asked, an agent acting for that person, or, for a question the hub asked, the item's owner and their agents, for whom the hub asked it. */
+/** Whether the caller is the side that asked, so they reword it or take it back; nobody is of the question for the yes a start waits on, which goes with the start (start-asks.ts): the one who asked, an agent acting for that person, or, for a question the hub asked, the item's owner and their agents, for whom the hub asked it. */
 export function askingSide(q: Question, s: Pick<ItemState, 'owner'>, p: Pick<Principal, 'userId' | 'teamIds'>): boolean {
+  if (q.gate) return false;
   if (q.by) return q.by === p.userId;
   return s.owner ? (s.owner.kind === 'user' ? s.owner.id === p.userId : p.teamIds.includes(s.owner.id)) : false;
 }
