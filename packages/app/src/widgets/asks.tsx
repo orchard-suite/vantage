@@ -3,8 +3,9 @@
  * one card, answered in place: a question by its own form, an act that
  * needs nothing pressed where it stands. The rest of the queue sits under
  * it, a filter for each lane, each row with its acts and, for a question,
- * its form opened under the row. Every ask opens in the Inbox, which holds
- * all of them.
+ * its form opened under the row. The lead is snoozed from its first line, so
+ * the menu is in reach however long its card is (VAN-3141). Every ask opens
+ * in the Inbox, which holds all of them.
  */
 import { useState } from 'react';
 import type { Act } from '../../../hub/src/web/desk-stage-model.ts';
@@ -20,6 +21,7 @@ import { Icon } from '../kit/icon.tsx';
 import { KeyChip } from '../kit/marks.tsx';
 import { Ago, WhyTokens } from '../views/desk-marks.tsx';
 import { ItemQuestion } from '../views/item-question.tsx';
+import { SnoozeMenu, snoozedUntil } from '../views/snooze-menu.tsx';
 import { Head } from './frame.tsx';
 
 const LANES: readonly AskLane[] = ['approve', 'answer', 'decide', 'do'];
@@ -85,12 +87,13 @@ function Next({ a, total, gone }: { readonly a: TodayAsk; readonly total: number
   const question = a.stage?.form === 'question' ? a.stage : undefined;
   return (
     <article className={`ak-next dl-${laneOf(a.row)}`} data-row={r.id}>
-      <p className="ak-k">
+      <div className="ak-k">
         <i className="ak-dia" />
         <b>{LANE_WORD[laneOf(a.row)]}</b>
         <span>{total > 1 ? `Next of ${total}` : 'The one ask'}</span>
         <WhyTokens w={r.weight} />
-      </p>
+        {a.snooze ? <SnoozeMenu items={[r.key]} choices={a.snooze} onDone={(until) => say(`${r.key}: ${snoozedUntil(until)}`)} /> : null}
+      </div>
       <h3 className="ak-t">
         <a href={open}>{r.title}</a>
       </h3>

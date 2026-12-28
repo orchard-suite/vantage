@@ -95,8 +95,9 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
   // A key names an item only when the item keys hold it, so the keys are looked up as they are, beside the registries.
   // The items those keys name are read in the same statement, a key once held among them (VAN-3144).
   const typed = new Map(wanted.filter((k) => !k.startsWith(TERM_KEY) && KEY_SHAPE.test(k.trim())).map((k) => [k.trim().toUpperCase(), k]));
-  const prefixes = shared(ctx.dbRead, orgId, ['settings'], 'registry prefixes', async () => new Set((await ctx.dbRead.query<{ prefix: string }>('select prefix from decision_registries where org_id = $1', [orgId])).map((r) => r.prefix)));
-  if (typed.size) {
+  const prefixes = (): Promise<ReadonlySet<string>> => shared(ctx.dbRead, orgId, ['settings'], 'registry prefixes', async () => new Set((await ctx.dbRead.query<{ prefix: string }>('select prefix from decision_registries where org_id = $1', [orgId])).map((r) => r.prefix)));
+  const itemKeys = async (): Promise<void> => {
+    if (!typed.size) return;
     const reach = isCopy(reader) ? undefined : await reachOf(ctx, reader);
     // Only what the reader may see; a copy that leaves the hub links whatever the organization holds.
     const seen = (params: unknown[]): string => {
@@ -131,8 +132,9 @@ export async function linksFor(ctx: AppContext, reader: LinkReader, keys: Iterab
       const aside = `discarded${next ? `, see ${next.key}` : ''}`;
       out.set(r.typed, { kind: 'item', url: next ? itemLink(ctx, next.slug, next.key) : itemLink(ctx, r.slug, r.key), title: aside, aside });
     }
-  }
-  const regSet = await prefixes;
+  };
+  // Waited on together: a read left unheard while another is waited on ends the process when it fails.
+  const [regSet] = await Promise.all([prefixes(), itemKeys()]);
   const records = wanted.filter((k) => {
     if (out.has(k)) return false;
     const ref = parseDecisionRef(k);
