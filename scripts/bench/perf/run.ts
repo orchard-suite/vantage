@@ -25,6 +25,8 @@ import { budgetOf, BAR, type Budget } from './budgets.ts';
 import { BUDGETS, EVEN } from '../../../packages/hub/src/web/surface-budgets.ts';
 import { readFileSync } from 'node:fs';
 import type { RequestTrace } from '../../../packages/hub/src/load/load.ts';
+import { benchOut, ranOut, roomLines, UNANSWERED, watch, type Room, type Used, type Watched } from './room.ts';
+import { as, dayNow, type Ready } from './ready.ts';
 import { openChats, READ_MS, type ChatDoor, type Chats } from './chat.ts';
 
 export interface RunOptions {
@@ -37,6 +39,12 @@ export interface RunOptions {
   readonly redrawsPerMinute: number;
   /** Times the hub's jobs and loops from the first level of people at once to the run's end, beside the busiest hub's. */
   readonly background?: boolean;
+  /** What to watch at each level of people at once, so the run says what ran out first. */
+  readonly watched?: Watched | undefined;
+  /** The hub's people, ready to work, the busiest first; as many as the largest level. */
+  readonly people: readonly Ready[];
+  /** Waits until the hub has done what readying the people left it, before any level is measured. */
+  readonly readied?: () => Promise<void>;
   readonly log: (line: string) => void;
 }
 
@@ -100,6 +108,8 @@ export interface RunResult {
   readonly timings: readonly Timing[];
   readonly splits: readonly Split[];
   readonly statements: readonly Statement[];
+  /** What each level of people at once used, and what ran out first. */
+  readonly room: readonly Room[];
   /** The hub's own timings of the surfaces' routes, beside the bench's. */
   readonly hub: readonly HubTiming[];
   /** Each surface and level past the bar or its budget, a line each. */
@@ -154,7 +164,7 @@ export class Client {
       if (a.tool && (/"isError":\s*true/.test(text) || /"error":\s*\{/.test(text))) return { error: `${a.tool.name} failed: ${text.slice(0, 160)}` };
       return { answer: answerOf(text) };
     } catch (err) {
-      return { error: `${a.method} ${a.path.split('?')[0]}: ${(err as Error).message.slice(0, 120)}` };
+      return { error: `${UNANSWERED}${a.method} ${a.path.split('?')[0]}: ${(err as Error).message.slice(0, 120)}` };
     }
   }
 
@@ -182,121 +192,6 @@ function answerOf(text: string): Readonly<Record<string, unknown>> {
   } catch {
     return {};
   }
-}
-
-/** Calls the hub's API as a person, for setup. */
-async function as<T>(hub: string, email: string, method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${hub}/api/v1${path}`, { method, headers: { 'x-forwarded-user': email, 'x-forwarded-email': email, origin: hub, 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`${email} ${method} ${path}: ${res.status} ${text.slice(0, 200)}`);
-  return JSON.parse(text) as T;
-}
-
-/** Finds what each person's loads act on: their own item and its space, a roadmap item, a document, and a record. */
-export async function subjects(hub: BenchHub, m: Manifest, people: readonly string[]): Promise<{ subject: Subject; token: string; sessionToken: string }[]> {
-  const day = new Date().toLocaleDateString('en-CA');
-  const lead = m.lead;
-  const roadmaps = new Map<string, string>();
-  for (const k of m.kinds.filter((x) => x.roadmap)) {
-    const got = await as<{ rows: { key: string; workspace: string }[] }>(hub.url, lead, 'GET', `/items?kind=${k.prefix}&limit=20&fields=key,workspace`);
-    for (const r of got.rows) if (!roadmaps.has(r.workspace)) roadmaps.set(r.workspace, `${r.workspace}/work/${r.key}`);
-  }
-  const anyRoadmap = [...roadmaps.values()][0] ?? '';
-  // A program the hub lists: the fill's own, or the hub's first when it reads its programs elsewhere.
-  const listed = (await as<{ scopes: { id: string; kind: string }[] }>(hub.url, lead, 'GET', '/scopes')).scopes.filter((x) => x.kind === 'program').map((x) => x.id);
-  const program = m.programs.find((x) => listed.includes(x)) ?? listed[0] ?? '';
-  const spaces = new Map<string, { document: string; record: string; registry: string }>();
-  const space = async (ws: string): Promise<{ document: string; record: string; registry: string }> => {
-    const kept = spaces.get(ws);
-    if (kept) return kept;
-    const docs = await as<{ documents: { slug: string }[] }>(hub.url, lead, 'GET', `/workspaces/${ws}/documents`);
-    const registry = m.registries[m.workspaces.indexOf(ws)] ?? '';
-    const refs = (await as<{ decisions: { ref: string }[] }>(hub.url, lead, 'GET', `/registries/${registry}/decisions`).catch(() => ({ decisions: [] }))).decisions;
-    const got = { document: docs.documents.find((d) => d.slug.startsWith('service-'))?.slug ?? '', record: refs[0]?.ref ?? '', registry };
-    spaces.set(ws, got);
-    return got;
-  };
-  // Many spaces hold no records or service documents at production's shape; a person in one reads another space's.
-  const fallback = new Map<'document' | 'record', { workspace: string; ref: string }>();
-  const content = async (part: 'document' | 'record', ws: string): Promise<{ workspace: string; ref: string }> => {
-    const mine = (await space(ws))[part];
-    if (mine) return { workspace: ws, ref: mine };
-    if (!fallback.has(part)) {
-      for (const w of m.workspaces) {
-        const ref = (await space(w))[part];
-        if (ref) {
-          fallback.set(part, { workspace: w, ref });
-          break;
-        }
-      }
-    }
-    return fallback.get(part) ?? { workspace: ws, ref: '' };
-  };
-  const changesAfter = Math.max(0, (await headOf(hub.url, lead)) - CHANGES_BEHIND);
-  const out: { subject: Subject; token: string; sessionToken: string }[] = [];
-  for (const email of people) {
-    const own = await as<{ rows: { key: string; workspace: string; title: string }[] }>(hub.url, email, 'GET', '/items?owner=me&open=true&limit=5&fields=key,workspace,title');
-    const held = own.rows.length ? own : await as<{ rows: { key: string; workspace: string; title: string }[] }>(hub.url, email, 'GET', `/items?kind=${m.kinds.find((k) => !k.roadmap)!.prefix}&limit=5&fields=key,workspace,title`);
-    const it = held.rows[0]!;
-    const other = held.rows[1]?.key ?? (await as<{ rows: { key: string }[] }>(hub.url, email, 'GET', `/items?kind=${it.key.split('-')[0]}&limit=2&fields=key`)).rows.find((r) => r.key !== it.key)?.key ?? it.key;
-    const { card } = await as<{ card: { kind: string } }>(hub.url, email, 'GET', `/items/${it.key}?fields=kind`);
-    const s = await space(it.workspace);
-    const doc = await content('document', it.workspace);
-    const rec = await content('record', it.workspace);
-    const word = it.title.split(/\W+/).find((w) => w.length >= 5) ?? 'service';
-    // A space that keeps no journal opens on its Overview, so the journal is read in the person's own space, which always keeps one.
-    const journal = (await as<{ slug: string }>(hub.url, email, 'GET', '/workspaces/~').catch(() => ({ slug: it.workspace }))).slug;
-    const { token } = await as<{ token: string }>(hub.url, email, 'POST', '/tokens', { name: 'perf bench agent', kind: 'personal' });
-    // A session's hooks speak as its agent, which a personal token is not.
-    const session = await as<{ token: string }>(hub.url, email, 'POST', '/tokens', { name: 'perf bench session', kind: 'automation', workspace: '*', role: 'author', agent: 'perf bench session' });
-    out.push({ sessionToken: session.token, subject: { email, admin: m.lead, workspace: it.workspace, item: it.key, roadmap: roadmaps.get(it.workspace) ?? anyRoadmap, document: doc.ref, documentSpace: doc.workspace, record: rec.ref, recordSpace: rec.workspace, registry: s.registry, program, word, day, journal, changesAfter, other, move: await thereAndBack(hub.url, email, it.key), kind: card.kind }, token });
-  }
-  // Each person has opened Today before, as one who uses it daily has, so their first look of the day reads the hub's copy of it (VAN-3157).
-  // A few at a time: every person's first read at once fills the hub's database share, and it turns the rest away.
-  const first = [...new Set(people)];
-  await Promise.all(Array.from({ length: WARM_AT_ONCE }, async () => {
-    for (let email = first.shift(); email !== undefined; email = first.shift()) await as(hub.url, email, 'GET', `/day?sources=all&day=${day}`);
-  }));
-  return out;
-}
-
-/**
- * A move open on the item with nothing more asked, made once and taken
- * back, so the bench's move surface can go there and back for the whole
- * run. None when no such pair is open, and then the item may stay where
- * the first move took it: the hub is the bench's own copy.
- */
-async function thereAndBack(hub: string, email: string, item: string): Promise<Subject['move']> {
-  type Moves = { state: string; moves: { to: string; needs: string[]; approval: boolean }[] };
-  const at = await as<Moves>(hub, email, 'GET', `/items/${item}/moves`);
-  for (const m of at.moves.filter((x) => !x.needs.length && !x.approval)) {
-    const moved = await as(hub, email, 'POST', `/items/${item}/move`, { to: m.to }).then(() => true, () => false);
-    if (!moved) continue;
-    const back = (await as<Moves>(hub, email, 'GET', `/items/${item}/moves`)).moves.find((x) => x.to === at.state && !x.needs.length && !x.approval);
-    if (back && (await as(hub, email, 'POST', `/items/${item}/move`, { to: at.state }).then(() => true, () => false))) return { to: m.to, back: at.state };
-    return null;
-  }
-  return null;
-}
-
-/** How many people open Today at once before a run. */
-const WARM_AT_ONCE = 8;
-
-/** How far behind the head of the changes a poller reads from: a few minutes of a busy hub's events. */
-const CHANGES_BEHIND = 500;
-
-/** The newest position of the hub's changes, found by halving as the lead, who sees every item. */
-async function headOf(hub: string, lead: string): Promise<number> {
-  const has = async (after: number): Promise<boolean> => (await as<{ changes: unknown[] }>(hub, lead, 'GET', `/changes?after=${after}&limit=1`)).changes.length > 0;
-  let hi = 1;
-  while (await has(hi)) hi *= 2;
-  let lo = Math.floor(hi / 2);
-  while (hi - lo > 1) {
-    const mid = Math.floor((lo + hi) / 2);
-    if (await has(mid)) lo = mid;
-    else hi = mid;
-  }
-  return hi;
 }
 
 interface LedgerView {
@@ -364,11 +259,9 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   const model = JSON.parse(readFileSync(MODEL_FILE, 'utf8')) as Model;
   const chosen = SURFACES.filter((s) => !o.only || o.only.includes(s.id));
   const most = Math.max(...o.levels);
-  o.log(`run: finding what ${most} people work on`);
-  // A hub with fewer made-up people than a level has each of them work in several sessions at once.
-  const pool = Array.from({ length: Math.max(most, 20) }, (_, i) => m.people[i % m.people.length]!);
-  const people = await subjects(hub, m, pool);
+  const people = o.people.slice(0, Math.max(most, 20)).map((p) => ({ ...p, subject: { ...p.subject, day: dayNow() } }));
   const chats: Chats | undefined = chosen.some((s) => s.chat) ? await openChats(hub, m.lead, people.map((p) => p.subject.email), o.log) : undefined;
+  await o.readied?.();
   const clients = people.map((p, i) => new Client(p.subject, hub.urls[i % hub.urls.length]!, hub.url, p.token, p.sessionToken, chats?.doors[i]));
   const samples = new Map<string, { ms: number[]; errors: string[] }>();
   const note = (level: number, s: Surface, r: { ms: number; error?: string }): void => {
@@ -378,6 +271,7 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
     if (r.error) x.errors.push(r.error);
   };
   const splits: Split[] = [];
+  const room: Room[] = [];
   const statements: Statement[] = [];
   // Statements are read from the hub's own database.
   const pg = o.statements ? connectPostgres(server, silentLogger, { max: 1 }) : undefined;
@@ -390,7 +284,11 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
     return out;
   };
   try {
+    // The hub's processes and its database's connections have just started; people meet ones that have worked for hours.
+    const crowd = Math.max(...o.levels);
+    if (crowd > 1) await atOnce(clients.slice(0, crowd), chosen, model, WARM_S, crowd, 0, () => {}, (line) => o.log(`${line}, not counted: the hub warms up`));
     for (const level of o.levels) {
+      let used: AtOnce | undefined;
       const before = await ledger(hub, m.lead);
       if (level === 1) {
         // One person at a time, the busiest twenty in turn: each opens the surface fresh, as a person does, and no one's
@@ -409,9 +307,15 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
           const from = Math.floor(Date.now() / 3_600_000) * 3_600_000;
           started = { at: Date.now(), from, areas: await areasAt(from) };
         }
-        await atOnce(clients.slice(0, level), chosen, model, o.seconds, level, o.redrawsPerMinute, note, o.log);
+        used = await atOnce(clients.slice(0, level), chosen, model, o.seconds, level, o.redrawsPerMinute, note, o.log, o.watched);
       }
-      splits.push(...splitsOf(before, await ledger(hub, m.lead), level));
+      const split = splitsOf(before, await ledger(hub, m.lead), level);
+      splits.push(...split);
+      if (used?.used) {
+        const r = roomAt(level, used.used, used.got, split, chosen, model, samples);
+        room.push(r);
+        for (const line of roomLines(r)) o.log(line);
+      }
     }
   } finally {
     await pg?.close();
@@ -446,12 +350,51 @@ export async function runBench(hub: BenchHub, server: string, m: Manifest, o: Ru
   over.push(...overBudgets(chosen, splits));
   printTable(timings, o.levels);
   printHub(hubTimings);
-  return { at: new Date().toISOString(), manifest: { scale: m.scale, counts: m.counts, built: m.built }, model, timings, splits, statements, hub: hubTimings, over, subject: people[0]!.subject, database: { tripMs: hubView.database?.tripMs ?? null, busiestMs: model.database?.tripMs ?? null, counted: hubView.database?.counted ?? false }, ...(background ? { background } : {}) };
+  return { at: new Date().toISOString(), manifest: { scale: m.scale, counts: m.counts, built: m.built }, model, timings, splits, statements, room, hub: hubTimings, over, subject: people[0]!.subject, database: { tripMs: hubView.database?.tripMs ?? null, busiestMs: model.database?.tripMs ?? null, counted: hubView.database?.counted ?? false }, ...(background ? { background } : {}) };
+}
+
+/** How long a level's people take to arrive. */
+const ARRIVE_MS = 10_000;
+/** How long the hub works before a run counts anything, in seconds. */
+const WARM_S = 20;
+
+interface AtOnce {
+  readonly used: Used | undefined;
+  /** Loads a second that came back whole, from when everyone had arrived until the level ended; chats keep a pace of their own and are not among them. */
+  readonly got: number;
+}
+
+/** What a level used beside what its people asked and got, and what ran out. The requests weighed are people's and agents'; a wait on purpose (a page's event stream) is no request's time. */
+function roomAt(level: number, used: Used, got: number, split: readonly Split[], chosen: readonly Surface[], model: Model, samples: ReadonlyMap<string, { ms: number[]; errors: string[] }>): Room {
+  const routes = new Set(chosen.flatMap((s) => asked(s)).map((r) => (r.startsWith('tool ') ? `tool:${r.slice(5)}` : r)));
+  const of = split.filter((x) => routes.has(x.route));
+  const calls = Math.max(1, of.reduce((n, x) => n + x.calls, 0));
+  const mean = (f: (x: Split) => number): number => Math.round((of.reduce((n, x) => n + f(x) * x.calls, 0) / calls) * 10) / 10;
+  const trip = model.database?.tripMs ?? 0;
+  const request = { ms: mean((x) => x.ms), pool: mean((x) => x.pool), db: mean((x) => x.db), trips: mean((x) => x.trips * trip) };
+  const here = [...samples].filter(([k]) => k.startsWith(`${level}\t`));
+  // Chats keep a pace of their own beside the mix, so neither side of asked and got counts them.
+  const mixed = here.filter(([k]) => !chosen.find((s) => s.id === k.split('\t')[1])?.chat);
+  const failed = mixed.reduce((n, [, x]) => n + x.errors.length, 0);
+  const sent = mixed.reduce((n, [, x]) => n + x.ms.length, 0);
+  const lost = here.reduce((n, [, x]) => n + x.errors.filter((e) => e.startsWith(UNANSWERED)).length, 0);
+  const sides = (['person', 'agent'] as const).filter((who) => chosen.some((s) => s.who === who && (model.mix[s.id] ?? 0) > 0));
+  const pace = sides.reduce((n, who) => n + model[who].peakPerHour, 0);
+  return { level, asked: Math.round((level * pace) / 3600), got, failed: Math.round((failed / Math.max(1, sent)) * 1000) / 1000, lost, request, out: ranOut(used, request), benchOut: benchOut(used, lost), ...used };
 }
 
 /** `level` people at once with their agents, the organization's pollers, and a prober over every surface. */
-async function atOnce(clients: readonly Client[], all: readonly Surface[], model: Model, seconds: number, level: number, redrawsPerMinute: number, note: (level: number, s: Surface, r: { ms: number; error?: string }) => void, log: (line: string) => void): Promise<void> {
+async function atOnce(clients: readonly Client[], all: readonly Surface[], model: Model, seconds: number, level: number, redrawsPerMinute: number, keep: (level: number, s: Surface, r: { ms: number; error?: string }) => void, log: (line: string) => void, watched?: Watched): Promise<AtOnce> {
+  const arrived = Date.now() + ARRIVE_MS;
   const until = Date.now() + seconds * 1000;
+  let whole = 0;
+  const note = (at: number, s: Surface, r: { ms: number; error?: string }): void => {
+    const now = Date.now();
+    if (!r.error && !s.chat && now >= arrived && now < until) whole++;
+    keep(at, s, r);
+  };
+  /** A rest between loads, cut short when the level ends: a rest nobody loads after only holds the run up. */
+  const rest = (ms: number): Promise<void> => sleep(Math.min(ms, Math.max(0, until - Date.now())));
   const chosen = all.filter((s) => !s.paced && !s.chat);
   const pick = (who: 'person' | 'agent'): Surface => {
     const pool = chosen.filter((s) => s.who === who);
@@ -466,11 +409,11 @@ async function atOnce(clients: readonly Client[], all: readonly Surface[], model
   const agentGap = 3_600_000 / Math.max(1, model.agent.peakPerHour);
   const loop = async (c: Client, who: 'person' | 'agent', gap: number): Promise<void> => {
     // People arrive over the first ten seconds, as they do.
-    await sleep(Math.random() * 10_000);
+    await sleep(Math.random() * ARRIVE_MS);
     while (Date.now() < until) {
       const s = pick(who);
       note(level, s, await c.load(s));
-      await sleep(pause(gap));
+      await rest(pause(gap));
     }
   };
   const prober = async (): Promise<void> => {
@@ -485,7 +428,7 @@ async function atOnce(clients: readonly Client[], all: readonly Surface[], model
     const s = chosen.find((x) => x.id === 'api-changes')!;
     while (Date.now() < until) {
       note(level, s, await clients[i % clients.length]!.load(s));
-      await sleep(2000);
+      await rest(2000);
     }
   }) : [];
   // Work too heavy for a person's pace (a bulk redraw) runs at its own named rate, on its own clock.
@@ -494,7 +437,7 @@ async function atOnce(clients: readonly Client[], all: readonly Surface[], model
     await sleep(10_000);
     for (let n = i; Date.now() < until; n++) {
       note(level, s, await clients[n % clients.length]!.load(s));
-      await sleep(60_000 / redrawsPerMinute);
+      await rest(60_000 / redrawsPerMinute);
     }
   });
   // Every person keeps a chat open and chats at a person's pace: a message, its answer read, the next.
@@ -502,13 +445,21 @@ async function atOnce(clients: readonly Client[], all: readonly Surface[], model
     await sleep(Math.random() * 10_000);
     while (Date.now() < until) {
       note(level, s, await c.load(s));
-      await sleep(pause(READ_MS));
+      await rest(pause(READ_MS));
     }
   }));
   log(`level ${level}: ${clients.length} people and their agents for ${seconds} s${redrawsPerMinute > 0 ? `, ${redrawsPerMinute} bulk redraws a minute` : ''}`);
   // A run narrowed to one side's surfaces (--only) loads only that side, and only with surfaces the model gives a share: one with none is timed by the prober alone, never loaded at a whole side's pace.
   const sides = (['person', 'agent'] as const).filter((who) => chosen.some((s) => s.who === who && (model.mix[s.id] ?? 0) > 0));
+  // What the level uses is read once everyone has arrived, and until the last load starts.
+  const using = watched && (async (): Promise<Used> => {
+    await sleep(ARRIVE_MS);
+    const read = await watch(watched);
+    await sleep(Math.max(0, until - Date.now()));
+    return read();
+  })();
   await Promise.all([...sides.flatMap((who) => clients.map((c) => loop(c, who, who === 'person' ? personGap : agentGap))), ...(chosen.length ? [prober(), prober()] : []), ...pollers, ...paced, ...chatting]);
+  return { used: await using, got: Math.round((whole * 1000) / Math.max(1, until - arrived)) };
 }
 
 /** The statements one surface's loads sent, busiest first, from pg_stat_statements since it was reset. */

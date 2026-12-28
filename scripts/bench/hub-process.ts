@@ -23,6 +23,9 @@ import { silentLogger } from '../../packages/hub/src/log.ts';
 
 const HERE = join(import.meta.dir, '..', '..');
 
+/** How many requests Bun's own client holds open at once (256 unless set): a bench of many people raises its own, and never the hub's. */
+export const CLIENT_LIMIT = 'BUN_CONFIG_MAX_HTTP_REQUESTS';
+
 /** One histogram as the hub exported it, summed over its data points. */
 export interface Histogram {
   readonly count: number;
@@ -41,6 +44,8 @@ export interface BenchHub {
   /** The settings its processes run with, for a bench that starts one more of them beside it. */
   readonly env: Readonly<Record<string, string>>;
   readonly logs: string;
+  /** Its processes by name (web, web-2, worker), for a bench that reads what each uses. */
+  readonly pids: Readonly<Record<string, number>>;
   /** Stops the worker and the web, and returns the histograms the worker flushed on its way out. */
   stop(): Promise<Map<string, Histogram>>;
   /** Ends both processes at once, for a bench that exits early. */
@@ -101,7 +106,7 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
   };
   const spawn = (cmd: string, extra: Record<string, string> = {}, args: readonly string[] = [], log = cmd): Subprocess => {
     const out = openSync(join(dir, `${log}.log`), 'a');
-    return Bun.spawn([process.execPath, main, cmd, ...args], { cwd: root, env: { ...process.env, ...base, ...extra }, stdout: out, stderr: out });
+    return Bun.spawn([process.execPath, main, cmd, ...args], { cwd: root, env: { ...process.env, [CLIENT_LIMIT]: undefined, ...base, ...extra }, stdout: out, stderr: out });
   };
   const straight = opts.straight ? { DATABASE_URL: Object.assign(new URL(opts.straight), { pathname: `/${name}` }).toString() } : {};
   const migrate = opts.restore && !exists ? spawn('restore', straight, [opts.restore]) : spawn('migrate', straight);
@@ -128,6 +133,7 @@ export async function startHub(serverUrl: string, env: Record<string, string> = 
     databaseUrl,
     env: base,
     logs: dir,
+    pids: Object.fromEntries([...webs.map((p, i) => [i ? `web-${i + 1}` : 'web', p.pid]), ['worker', worker.pid]]),
     async stop() {
       worker.kill('SIGTERM');
       await worker.exited;

@@ -38,7 +38,8 @@ same pass.
   another; the real-Postgres proofs that share `VANTAGE_TEST_DATABASE_URL`
   stay in one process. `bun run test <files>` runs a few files as one
   process that takes a place in the same pool. Run tests only through it:
-  a bare `bun test` takes no place.
+  a bare `bun test` takes no place. The speed bench takes every place for
+  the minute or two it measures, so a run may wait that long for one.
 - The layout engine is the product. A change to `packages/layout` is verified
   by rendering `examples/*/*.vantage.yaml` to PNG and looking at the pictures,
   not only by the metrics. `bun packages/cli/src/main.ts render <file>

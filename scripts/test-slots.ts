@@ -162,8 +162,9 @@ export class Slots {
     if (this.holder(path) === String(process.pid)) rmSync(path, { force: true });
   }
 
-  /** Gives back every slot this pool holds and stops touching them. */
+  /** Gives back every slot this pool holds, stops touching them, and takes no more: a take still waiting never ends. */
   close(): void {
+    this.queue.length = 0;
     clearInterval(this.beat);
     for (const slot of [...this.held]) this.give(slot);
     this.leave();
