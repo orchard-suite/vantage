@@ -9,7 +9,7 @@
  * it is done. A closed one is reported with how it was proven there, its
  * grade and how many lines of its Done when are met (VAN-3206). One dropped there is reported dropped, never closed, so no
  * request here is resolved by work nobody did; its owner is asked what
- * becomes of it. One the token cannot read is unreadable,
+ * becomes of it, and reads why it was dropped there and what took its place. One the token cannot read is unreadable,
  * never closed. With `intake`, it also reads the open requests there meant
  * for this space that no item here names yet; with `answers`, the items
  * there that came from requests here (requests.ts); with `scores`, how the
@@ -21,7 +21,7 @@ import type { Batch, BatchItem } from '../../batch.ts';
 import { HttpError, type Connector, type ConnectorContext } from '../../connector.ts';
 import { readAnswers, readIntake } from './requests.ts';
 import { readScores } from './scores.ts';
-import { closedTicketItem, droppedTicketItem, ticketItem, unreadableTicketItem, type ClosedProof } from '../../tickets.ts';
+import { closedTicketItem, droppedTicketItem, EndedSchema, type Ended, ticketItem, unreadableTicketItem, type ClosedProof } from '../../tickets.ts';
 
 export const VantageHubConfigSchema = z
   .object({
@@ -65,6 +65,17 @@ export function carries(running: string, tag: string): boolean {
   if (!a || !b) return running.replace(/^v/, '') === tag.replace(/^v/, '');
   for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! > b[i]!;
   return true;
+}
+
+/** How a dropped item ended on its hub; nothing from a hub too old to say. */
+async function endedThere(ctx: ConnectorContext<VantageHubConfig>, hub: { readonly base: string; readonly headers: Readonly<Record<string, string>> }, key: string): Promise<Ended | undefined> {
+  const url = `${hub.base}/api/v1/items/${encodeURIComponent(key)}/ended`;
+  const res = await ctx.fetch(url, { headers: hub.headers, signal: ctx.signal });
+  if (res.status === 404 || res.status === 403) return undefined;
+  if (!res.ok) throw new HttpError(res.status, url, await res.text());
+  const read = EndedSchema.nullable().safeParse(((await res.json()) as { ended?: unknown }).ended);
+  if (!read.success) ctx.log.warn('vantage-hub cannot read how a ticket ended', { ticket: key });
+  return read.data ?? undefined;
 }
 
 export const vantageHubConnector: Connector<VantageHubConfig> = {
@@ -113,7 +124,7 @@ export const vantageHubConnector: Connector<VantageHubConfig> = {
       }
       if (card.class === 'parked') {
         count.dropped++;
-        items.push(droppedTicketItem(key, card.title, page, card.stateText ?? 'parked'));
+        items.push(droppedTicketItem(key, card.title, page, card.stateText ?? 'parked', await endedThere(ctx, hub, key)));
         continue;
       }
       items.push(ticketItem(key, card.title, page, card.stateText, undefined));

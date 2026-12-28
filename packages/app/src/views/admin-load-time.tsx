@@ -15,7 +15,7 @@ import { Mark, saidWork, shortWork } from './admin-load-kit.tsx';
 const WIDE_GAP = 48;
 /** How many of the widest a narrow page lists. */
 const LISTED = 7;
-const TONE = { ok: 'ok', off: 'warn', over: 'bad' } as const;
+const TONE = { ok: 'ok', few: 'few', off: 'warn', over: 'bad' } as const;
 
 export function TimePanel({ t }: { readonly t: TimeModel }) {
   const f = t.flame;

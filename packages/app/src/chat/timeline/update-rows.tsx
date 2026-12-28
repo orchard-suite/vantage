@@ -1,0 +1,145 @@
+/**
+ * The lines that say what the hub woke the conversation with (VAN-5041
+ * point 15): Shipped, Stopped, Asks you, and what it was, each on a line
+ * of its own. The last line of a wake opens what the agent wrote and did,
+ * which ends in when, how long, and what it read. The chat's own rows.
+ */
+import { use, useState } from 'react';
+import { ChevronRightIcon } from '../ui/icons.tsx';
+import { cn } from '../ui/cn.ts';
+import { OpenThingCtx } from './made-row.tsx';
+import { MessageCopyButton } from './message-copy-button.tsx';
+import type { UpdateTone } from './news-rows.ts';
+import { ForkFromResponseButton } from './rewind-controls.tsx';
+import { MessageTimestamp } from './row-parts.tsx';
+import type { TimelineRowOf } from './rows.ts';
+import { formatChatTimestampTooltip, formatDayAwareTimestamp } from './timestamp-format.ts';
+
+const CHECK = 'M3.5 8.5 6.5 11.5 12.5 4.5';
+const MARKS: Record<UpdateTone, { readonly circle: string; readonly word: string; readonly path: string }> = {
+  ok: { circle: 'bg-ok-bg text-ok-ink', word: 'text-ok-ink', path: CHECK },
+  bad: { circle: 'bg-bad-bg text-bad-ink', word: 'text-bad-ink', path: 'M8 3.5v5.5M8 12.2v.1' },
+  ask: { circle: 'text-mark', word: 'text-mark', path: '' },
+  was: { circle: 'bg-sunken text-muted', word: 'text-ink', path: CHECK },
+};
+
+/** The mark a line opens with: a diamond for what waits on the person, the same wherever it waits. */
+export function UpdateMark({ tone }: { readonly tone: UpdateTone }) {
+  const { circle, path } = MARKS[tone];
+  return (
+    <span aria-hidden="true" className={cn('mt-px grid size-4.5 shrink-0 place-items-center rounded-full', circle)}>
+      <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {tone === 'ask' ? <path d="M8 2 14 8 8 14 2 8Z" fill="currentColor" stroke="none" /> : <path d={path} />}
+      </svg>
+    </span>
+  );
+}
+
+const LINE = 'group/update relative grid w-full grid-cols-[18px_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-m border-0 bg-transparent px-1 py-1.25 text-left font-sans text-ink text-m leading-[1.45] hover:bg-hover';
+
+type OnToggle = (fold: string) => void;
+
+export function UpdateRow({ row, onToggle }: { readonly row: TimelineRowOf<'update'>; readonly onToggle: OnToggle }) {
+  const { opens } = row;
+  const line = (
+    <>
+      <UpdateMark tone={row.tone} />
+      <span className="min-w-0 wrap-anywhere">
+        <span className={cn('me-1.5 font-semibold', MARKS[row.tone].word)}>{row.word}</span>
+        {row.title}
+        {row.says ? <span className="block text-muted text-s">{row.says}</span> : null}
+      </span>
+      <span className="flex items-center gap-1 whitespace-nowrap pt-px text-muted text-s">
+        <time dateTime={row.at} title={formatChatTimestampTooltip(row.at)} className={cn('absolute rounded-s bg-hover ps-2 tabular-nums opacity-0 group-hover/update:opacity-100 group-focus-visible/update:opacity-100', opens ? 'end-6' : 'end-1')}>
+          {formatDayAwareTimestamp(row.at)}
+        </time>
+        {opens ? <ChevronRightIcon className={cn('size-3.5', row.expanded && 'rotate-90')} /> : null}
+      </span>
+    </>
+  );
+  return opens ? (
+    <button type="button" aria-expanded={row.expanded === true} data-scroll-anchor-ignore onClick={() => onToggle(opens)} className={cn(LINE, 'cursor-pointer')}>
+      {line}
+    </button>
+  ) : (
+    <div className={LINE}>{line}</div>
+  );
+}
+
+/** A wake that brought nothing: one quiet line. */
+export function CheckedInRow({ row, onToggle }: { readonly row: TimelineRowOf<'checked-in'>; readonly onToggle: OnToggle }) {
+  return (
+    <button type="button" aria-expanded={row.expanded} data-scroll-anchor-ignore onClick={() => onToggle(row.opens)} className="flex min-h-7 w-full cursor-pointer items-center gap-1 rounded-m border-0 bg-transparent py-1.25 ps-8 pe-1 text-left font-sans text-muted text-s hover:bg-hover hover:text-ink">
+      <span>{row.label}</span>
+      <ChevronRightIcon className={cn('size-3.5', row.expanded && 'rotate-90')} />
+    </button>
+  );
+}
+
+const LINKS_SHOWN = 4;
+type FootThing = TimelineRowOf<'update-foot'>['things'][number];
+/** A thing by its key with its title (VAN-0005). */
+const nameOf = (t: FootThing): string => (t.title && t.address && !t.title.includes(t.address) ? `${t.address} (${t.title})` : (t.title ?? t.address ?? t.link ?? ''));
+
+/** The things a wake was about, each as its key and title, on a line of their own: what the turn read comes before what it only found. */
+function FootLinks({ label, things }: { readonly label: string; readonly things: readonly FootThing[] }) {
+  const open = use(OpenThingCtx);
+  const [all, setAll] = useState(false);
+  const first = things.some((t) => t.how === 'read') ? [...things].sort((a, b) => Number(a.how === 'found') - Number(b.how === 'found')) : things;
+  const shown = all ? first : first.slice(0, LINKS_SHOWN);
+  return (
+    <p className="m-0 basis-full">
+      {label}
+      {shown.map((t, i) => (
+        <span key={t.href ?? nameOf(t)}>
+          {i ? ', ' : ' '}
+          {t.href ? (
+            <a
+              href={t.href}
+              className="text-accent-ink! no-underline! wrap-anywhere hover:underline! pointer-coarse:py-0.5"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
+                open(t.href!);
+              }}
+            >
+              {nameOf(t)}
+            </a>
+          ) : (
+            nameOf(t)
+          )}
+        </span>
+      ))}
+      {first.length > shown.length ? (
+        <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-sans text-muted text-s ms-2 hover:underline pointer-coarse:min-h-6" onClick={() => setAll(true)}>
+          {`and ${first.length - shown.length} more`}
+        </button>
+      ) : null}
+    </p>
+  );
+}
+
+/** What ends the words a line opens: when, how long the turn took, and what it read. */
+export function UpdateFootRow({ row, onToggle }: { readonly row: TimelineRowOf<'update-foot'>; readonly onToggle: OnToggle }) {
+  const { steps } = row;
+  return (
+    <div className="group/assistant flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-muted text-s">
+      <MessageTimestamp at={row.at} />
+      {steps ? (
+        <button type="button" aria-expanded={row.expanded} data-scroll-anchor-ignore onClick={() => onToggle(steps)} className="cursor-pointer border-0 bg-transparent p-0 font-sans text-muted text-s hover:text-ink hover:underline pointer-coarse:min-h-6">
+          {row.label}
+        </button>
+      ) : (
+        <span>{row.label}</span>
+      )}
+      {row.text || row.fork ? (
+        <span className="flex items-center gap-2 opacity-0 transition-opacity duration-(--d-2) pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100">
+          {row.text ? <MessageCopyButton text={row.text} variant="ghost" /> : null}
+          {row.fork ? <ForkFromResponseButton turn={row.fork} /> : null}
+        </span>
+      ) : null}
+      {row.things.length ? <FootLinks label={row.things.some((t) => t.how === 'read') ? 'Read' : 'Found'} things={row.things} /> : null}
+      {row.about.length ? <FootLinks label="About" things={row.about.map((t) => ({ tool: 'read', how: 'read', address: t.key, title: t.title, href: t.href }))} /> : null}
+    </div>
+  );
+}

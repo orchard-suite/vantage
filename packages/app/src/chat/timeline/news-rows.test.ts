@@ -1,0 +1,83 @@
+import { describe, expect, test } from 'bun:test';
+import type { AskCard } from '../../../../hub/src/tracking/questions.ts';
+import type { AskedQuestion, EventBody, NewsLine } from '../../../../hub/src/sprout/contract.ts';
+import type { ChatFold, ChatTools } from '../../../../hub/src/sprout/chat-view.ts';
+import { conversationOf } from '../testing/stream.ts';
+import { deriveTimelineMinimapItems } from './minimap.logic.ts';
+import { standingOf } from './news-rows.ts';
+import { deriveTimelineRows, type TimelineRow } from './rows.ts';
+
+const end = (turn: string, ms = 3_400): EventBody[] => [
+  { kind: 'turn.ended', turn, outcome: 'done', model: 'harbor-large', tokens: { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.01, ms },
+  { kind: 'state', state: 'done' },
+];
+const started = (n: number): EventBody[] => [{ kind: 'turn.started', turn: `t${n}`, model: 'harbor-large' }, { kind: 'state', state: 'working' }];
+const step = (n: number): EventBody[] => [
+  { kind: 'tool.started', turn: `t${n}`, call: `c${n}`, name: 'vantage_read', input: {} },
+  { kind: 'tool.ended', call: `c${n}`, output: 'ok', error: false },
+];
+const reply = (n: number, words: string): EventBody => ({ kind: 'text', turn: `t${n}`, block: 1, delta: words });
+/** The person says something, and is answered. */
+const talk = (n: number): EventBody[] => [{ kind: 'sent', id: `m${n}`, text: 'What is left?' }, ...started(n), reply(n, 'Two items.'), ...end(`t${n}`)];
+/** The hub wakes the conversation, and the agent reads and answers. */
+const wake = (n: number, news: readonly NewsLine[], words = 'The page opens faster now.'): EventBody[] => [{ kind: 'sent', id: `m${n}`, text: 'Vantage: the work you started (Beacon) moved.', hub: true, news }, ...started(n), ...step(n), reply(n, words), ...end(`t${n}`)];
+
+const SHIPPED: NewsLine = { what: 'shipped', key: 'BCN-1', title: 'Show the prices' };
+const ASKS: NewsLine = { what: 'asks', key: 'BCN-2', title: 'Pick the units', question: 'q1' };
+const CARD = { api: '/api/v1/items/BCN-2/answer', id: 'q1', text: 'Which units?', choices: [] } as unknown as AskCard;
+const open: AskedQuestion = { id: 'q1', key: 'BCN-2', title: 'Pick the units', text: 'Which units?', places: ['m2'], state: 'open', card: CARD };
+const answered: AskedQuestion = { id: 'q1', key: 'BCN-2', title: 'Pick the units', text: 'Which units?', places: ['m2'], state: 'answered', answer: 'Cents', mine: true };
+
+interface Shown {
+  readonly questions?: readonly AskedQuestion[];
+  readonly opened?: readonly string[];
+  readonly tools?: ChatTools;
+  readonly fold?: ChatFold;
+}
+const rowsOf = (bodies: readonly EventBody[], { questions = [], opened = [], tools = 'showAll', fold = 'notes' }: Shown = {}): TimelineRow[] =>
+  deriveTimelineRows({ conversation: conversationOf(bodies), chief: true, asked: { list: questions, current: true }, expandedTurns: new Set(opened), view: { tools, fold } });
+const kinds = (rows: readonly TimelineRow[]): string[] => rows.map((r) => r.kind);
+const lines = (rows: readonly TimelineRow[]): string[] => rows.flatMap((r) => (r.kind === 'update' ? [`${r.word} ${r.title}`] : r.kind === 'checked-in' ? [r.label] : []));
+
+describe('what the hub woke the conversation with', () => {
+  test("a wake's words and steps stay out of the talk under every way the reader shows steps, and one press opens them all", () => {
+    for (const tools of ['showAll', 'hideSuccessful', 'hideAll', 'zen'] as const) {
+      for (const fold of ['notes', 'steps', 'off'] as const) {
+        const bodies = [...talk(1), ...wake(2, [SHIPPED]), ...talk(3)];
+        const closed = rowsOf(bodies, { tools, fold });
+        expect(kinds(closed)).toEqual(['message', 'message', 'update', 'message', 'message']);
+        const opened = rowsOf(bodies, { tools, fold, opened: ['update:t2'] });
+        expect(opened.filter((r) => r.under && r.kind === 'message').length).toBe(1);
+        expect(opened.filter((r) => r.kind === 'update-foot').length).toBe(1);
+      }
+    }
+  });
+
+  test('a wake with nothing new is one quiet line that says how long it took', () => {
+    const rows = rowsOf([...talk(1), ...wake(2, [], 'Nothing to add.')]);
+    expect(lines(rows)).toEqual(['Checked in for 3.4 s. Nothing new.']);
+    expect(kinds(rowsOf([...talk(1), ...wake(2, [], 'Nothing to add.')], { opened: ['update:t2'] }))).toEqual(['message', 'message', 'checked-in', 'update-foot']);
+  });
+
+  test('a question shows its card only until the person talks on; then it waits over the box, its line stays, and an answer closes both', () => {
+    const asked = [...talk(1), ...wake(2, [ASKS], 'Nothing to add.')];
+    const now = rowsOf(asked, { questions: [open] });
+    expect([lines(now), kinds(now).includes('turn-asks')]).toEqual([['Asks you Pick the units'], true]);
+    const later = [...asked, ...talk(3)];
+    const past = rowsOf(later, { questions: [open] });
+    expect([lines(past), kinds(past).includes('turn-asks')]).toEqual([['Asked you Pick the units'], false]);
+    expect(deriveTimelineMinimapItems(past).filter((i) => i.waits).map((i) => i.userText)).toEqual(['Asked you: Which units?']);
+    // Before the questions are read, an old one never reads as one that still waits.
+    const unread = deriveTimelineRows({ conversation: conversationOf(later), chief: true, expandedTurns: new Set(), view: { tools: 'showAll', fold: 'notes' } });
+    expect([lines(unread), deriveTimelineMinimapItems(unread).some((i) => i.waits)]).toEqual([['Asked you Pick the units'], false]);
+    const strip = (questions: readonly AskedQuestion[], bodies = later) => standingOf(conversationOf(bodies), { list: questions, current: true }, true, false).past.map((q) => q.id);
+    expect([strip([open], asked), strip([open]), strip([answered])]).toEqual([[], ['q1'], []]);
+    const done = rowsOf(later, { questions: [answered] });
+    expect([lines(done), deriveTimelineMinimapItems(done).some((i) => i.waits)]).toEqual([['You answered Cents'], false]);
+  });
+
+  test('a question told of twice is drawn once, where it was first asked', () => {
+    const twice = [...talk(1), ...wake(2, [ASKS]), ...wake(3, [ASKS, SHIPPED])];
+    expect(lines(rowsOf(twice, { questions: [{ ...open, places: ['m2', 'm3'] }] }))).toEqual(['Asks you Pick the units', 'Shipped Show the prices']);
+  });
+});

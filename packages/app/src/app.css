@@ -56,6 +56,7 @@
   --color-ok-bg: var(--ok-bg);
   --color-ok-ink: var(--ok-ink);
   --color-ok-line: var(--ok-line);
+  --color-mark: var(--mark);
   --color-scrim: var(--scrim);
   --color-transparent: transparent;
   --color-current: currentColor;

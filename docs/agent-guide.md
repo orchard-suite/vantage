@@ -3060,7 +3060,9 @@ and `Comment <n> answer:`, one patch for every comment. A result is
 and the answer says why), or `needs-you` (the answer is the question the
 person must answer). Every other line of the batch is what was sent, and
 a write that changes one is refused. The page draws each result on its
-comment's mark. `comments` alone lists the person's batches and the pages
+comment's mark. A finished sprint's review is the one page whose send
+starts no conversation: each comment there becomes a piece of work
+(guide#plans). `comments` alone lists the person's batches and the pages
 that hold comments not sent; it is read only.
 
 ## Decision records in a hub
@@ -4698,7 +4700,9 @@ its end:
   `"attach": {"file": "/abs/path/board.png", "shot": {"screen": "Price board", "when": "after", "data": "Demo shop"}}`.
   The item's `#files` lists it (`picture: after, Price board (on Demo
   shop)`), and the item's showcase tells the change with it
-  (guide#showcases). Over HTTP they are the `screen`, `when`, and
+  (guide#showcases). The review of its sprint shows the two side by side
+  when they name the same screen (guide#plans), so give both one name.
+  Over HTTP they are the `screen`, `when`, and
   `data` query parameters of the upload.
 - Only these two are pictures to a showcase: an image attached with a
   `shot`, and an image a tick names. Any other image may be a mockup or
@@ -6308,7 +6312,9 @@ note you may change has Edit or retract under it.
   what they do), 15 words a sentence, no item keys, no short forms, no
   inside words, no code. It shows
   on the card, the question stays open, and you keep waiting for the
-  answer. With no run working the item, Sprout writes it from the card.
+  answer. With no run working the item, Sprout writes it from the card,
+  the item, and what the item is tied to: where each stands, and how a
+  dropped one ended.
   Each press counts against whoever wrote the card: a card that needs
   explaining was written badly.
 - `{"item": "SW-12", "task": {"steps": [{"title": "Approve the payment in the bank's app", "needs": "sign-in", "because": "The bank lets only them in, on their own phone.", "body": "Open the bank's app, go to Payments, and approve the newest one.", "blocks": 2, "check": {"connector": "bank", "path": "/payments/latest", "read": "$.state", "pass": ["sent"], "found": "The payment is sent."}}, {"title": "Plug the new disk into the build host", "needs": "body", "because": "The build host is in their closet.", "body": "Shut the host down, plug the disk into its free bay, and start it again.", "blocks": 1, "unseen": "Only the build host shows the disk.", "verify": "Read the build host's disks over its shell and see the new one."}, {"title": "Ask the carrier to resend the late pallet", "needs": "human", "because": "Only the carrier can resend it.", "body": "Write to the carrier's desk and ask them to resend pallet 4.", "blocks": 3, "unseen": "The carrier answers them by mail.", "verify": "Read the pallet's tracking page and see a new shipment."}, {"title": "Publish the status edition", "needs": "act", "blocks": 4, "act": "status"}]}}`
@@ -7501,7 +7507,8 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   own normal, the range most of its days fell in over the last four
   weeks. A check is over budget when a number is at or past its budget,
   outside its normal when a number passed its own range by a clear
-  margin, and normal otherwise.
+  margin, not judged when its leading number has too few calls behind
+  it to say anything, and normal otherwise.
 - A call the database gave up on answers 503 with a line that says to
   try again in a few seconds. Each kind of work has a limit on one
   statement (by default a person's page 5 seconds, an agent's call 10, a check-in
@@ -7510,11 +7517,11 @@ Health room (`/admin/health`) and at `load`; anyone else is refused.
   nothing is sent again. Send the call again after a few seconds. Each
   pool's check counts both, as stopped at their limit and waits
   refused.
-- `#needs-a-look` comes first: each line is a check that is not normal,
+- `#needs-a-look` comes first: each line is a check over or outside,
   with its number, what it is held to, its normal, what we see, why it
   costs, and what you can do. Over budget leads, then the costliest.
 - `#checks` counts the checks by family: how many, how many over
-  budget, how many outside their normal.
+  budget, how many outside their normal, how many not judged.
 - `#flame` is the fullest hour's database time, by area (people,
   agents, taking in, jobs, loops, and work with no name), then by each
   kind of work, then by statement, each statement as the code sends it
@@ -8489,7 +8496,10 @@ kind: { name: Payments risks, base: risk }
   its pieces: `Backlog`, `In a plan`, `Building`, or `Shipped`. Many
   requests may join one piece of work, each naming it as its work, and
   the work's card names everyone who asked (`asked for by`); when it
-  ships, each request resolves and each asker hears. The same proof meets
+  ships, each request resolves and each asker hears. Their request then
+  shows them their words beside what they got: the work's own sentence
+  and its screens before and after, with an answer back for one that is
+  not what they meant. The same proof meets
   the request's own Done when (VAN-3206): once every ticket it names is
   proven on its hub with every line met, the hub meets each of the
   request's lines that has no mark. A line only this side can prove is
@@ -8736,7 +8746,22 @@ is the backlog.
   work or on someone else's answer), and shipped. It says about how much
   agent work is open and, while it runs, when it is likely done; neither
   holds a start. A row says when a sprint carried its work on
-  unfinished. A finished plan shows its review,
+  unfinished. A plan that ran and shipped something is In review as it
+  finishes: its owner has one card under Needs you, `Review what shipped`,
+  until they finish the review or skip it. The state stays `closed`:
+  the shipped work stays shipped, the next sprint starts as it would, and
+  nothing waits on the review. An agent never finishes or skips one.
+- The review shows, on the plan's own page, what does not match first: a
+  screen held against the drawing its item or epic carries, or against
+  its program's standard, by one pass of the hub's own. Then what the
+  owner said in the review before, beside a picture of what was done;
+  each epic with its screens before and after; and each changed screen
+  with no picture, with its builder's `No picture:` reason
+  (guide#pictures-as-proof). The owner comments on a picture, a part of
+  one, or an epic. One send finishes the review and files each comment as
+  a piece of work with its words and its picture, in the owner's next
+  draft plan, or in no plan when there is none. Nothing starts by itself.
+- Under it a finished plan shows how it went,
   read from history: what it held when it started, what joined and
   left while it ran, what shipped, what moved on (naming work carried
   twice or more), and where its time went. A plan that closed without running promised nothing: its review
@@ -9095,8 +9120,16 @@ it, and you do not watch it.
   under `Next:`. In that turn, read each item it names and act on what
   is yours (on a machine, open a worker for each item the news says
   starts, unless it says the item starts on a machine of the person's:
-  then the hub started it), and tell the person in a few lines what
-  shipped and what waits on them. `Next:` is for you alone, to act on:
+  then the hub started it). On a machine, tell the person in a few lines
+  what shipped and what waits on them. In a Sprout conversation the chat
+  tells them itself (VAN-5041 point 15): one line for each thing that is
+  new, and the full card of each question, which takes their answer.
+  Your words there stay folded behind the line, so never say again what
+  shipped, its checks, or the question: say only what the line and the
+  card lack, in three short lines at most, or `Nothing to add.` A
+  question wakes the conversation once, however it is worded later, and
+  one the person talks past waits over the message box until they answer
+  it, so never ask it again to keep it in view. `Next:` is for you alone, to act on:
   say nothing to them about what runs next or what else is open, since
   they steer that on the hub (VAN-3186). When nothing shipped and
   nothing waits on them, tell them nothing. The hub never wakes a
@@ -10332,7 +10365,11 @@ document.
   the link reports it closed or no longer reports it; until then, open or not read yet, the item
   waits and is not in the queue. A dropped ticket holds no wait and
   proves nothing, as a dropped item: a request whose work it was asks
-  its owner what becomes of it.
+  its owner what becomes of it. That question names the work, when and
+  why it was dropped, and the work that carries it on (what links
+  `came-from` or `follows` it, or what it duplicates), and is put in new
+  words as those change. So write the reason on the move that drops an
+  item for the person who asked: they read it, on either hub.
   A ticket the tracker will not show (not found, its project archived,
   or the connector's user without access) is never closed: the
   connector reports it unreadable, the wait stays held, and the item's
@@ -10799,7 +10836,8 @@ At work now over them. A plan opens beside the list:
   reader, who started it, and when it is likely done, with its work in five groups:
   Needs you, Building, Ready, Waiting, and Shipped. Stop asks first, and
   says what stops and what is kept.
-- A finished plan shows its review.
+- A finished plan shows its review: what shipped, in pictures, to comment
+  on (guide#plans).
 - Put it away keeps a plan and its work, and one press brings it back.
 - At work now is every builder at work, by plan, with how many may work
   at once, over today's runs. "Walk-ins" are the builders on work started

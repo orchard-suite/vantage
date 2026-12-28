@@ -12,7 +12,26 @@
  * that proof (VAN-3206); any other closed ticket is one it no longer
  * reports.
  */
+import { z } from 'zod';
 import type { BatchItem } from './batch.ts';
+
+/** Work that took the place of a dropped ticket, and where it stands. */
+export const NextWorkSchema = z.object({
+  key: z.string().min(1).max(200),
+  title: z.string().min(1).max(500),
+  url: z.string().url().optional(),
+  class: z.enum(['not-started', 'in-progress', 'done', 'parked']),
+});
+export type NextWork = z.output<typeof NextWorkSchema>;
+
+/** How a dropped ticket ended, where its tracker says: its state there, the day, the reason, and the work that took its place. */
+export const EndedSchema = z.object({
+  state: z.string().min(1).max(100),
+  on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  why: z.string().max(1_000).optional(),
+  next: z.array(NextWorkSchema).max(5).default([]),
+});
+export type Ended = z.output<typeof EndedSchema>;
 
 /** The fact an open ticket's item carries. */
 export const TICKET_FACT = 'ticket';
@@ -55,9 +74,9 @@ export function unreadableTicketItem(id: string, url: string | undefined, why: s
   return { id, kind: 'issue', title: `${id} cannot be read`, ...(url !== undefined ? { url } : {}), status: `unreadable: ${why}`, target: { fact: UNREADABLE_TICKET_FACT, value: id } };
 }
 
-/** A ticket the tracker dropped, with its state there (such as `Declined`), as the item the hub reads its state from. */
-export function droppedTicketItem(id: string, title: string, url: string, status: string): BatchItem {
-  return { id, kind: 'issue', title: `${id} ${title}`.trim(), url, status: `Dropped: ${status}`, target: { fact: DROPPED_TICKET_FACT, value: id } };
+/** A ticket the tracker dropped, with its state there (such as `Declined`) and how it ended when the tracker says, as the item the hub reads its state from. */
+export function droppedTicketItem(id: string, title: string, url: string, status: string, ended?: Ended): BatchItem {
+  return { id, kind: 'issue', title: `${id} ${title}`.trim(), url, status: `Dropped: ${status}`, target: { fact: DROPPED_TICKET_FACT, value: id }, ...(ended ? { ended } : {}) };
 }
 
 /** A closed ticket with the proof its tracker gave it, as the item the hub reads its state from. */

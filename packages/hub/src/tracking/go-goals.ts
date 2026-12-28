@@ -15,6 +15,13 @@ import { standsOf, type Stand } from './go-stands.ts';
 import { asksOf } from './question-shape.ts';
 import { WAKE_HELD } from './wake-hold.ts';
 
+/** An open question on an item, as the check tells one from another: by its id, never by its words. */
+export interface OpenQuestion {
+  readonly id: string;
+  /** It is a step the person does, not a question they answer. */
+  readonly step: boolean;
+}
+
 /** A part of an item, with its kind's states of class done. */
 interface Part {
   readonly id: string;
@@ -25,6 +32,7 @@ interface Part {
   readonly held: boolean;
   /** An open question on it waits on a person. */
   readonly asked: boolean;
+  readonly questions: readonly OpenQuestion[];
 }
 
 /** An item as the check reads it. */
@@ -43,6 +51,8 @@ export interface Goal {
   readonly asked: boolean;
   /** It carries the question for the yes its start waits on (start-asks.ts), which is no question of its own. */
   readonly gated: boolean;
+  /** Its open questions, oldest first. */
+  readonly questions: readonly OpenQuestion[];
   readonly waits: boolean;
   /** The run that last claimed it. */
   readonly run: string | null;
@@ -92,6 +102,9 @@ export const onProof = (g: Goal): boolean => !g.asked && g.stands.length > 0 && 
 
 type GoalRow = Omit<Goal, 'doneStates' | 'paused' | 'fused' | 'limit' | 'broke' | 'place' | 'stands'> & { readonly kind_id: string; readonly org_id: string; readonly broke: string | null; readonly plan_id: string | null };
 
+/** SQL for the open questions of the item aliased `a`, in the few words the check reads: the one for the yes a start waits on is its start's own, never news to whoever started it. */
+const questionsOf = (a: string): string => `(select coalesce(jsonb_agg(jsonb_build_object('id', q ->> 'id', 'step', coalesce((q ->> 'step')::boolean, false)) order by n), '[]'::jsonb) from jsonb_array_elements(${a}.questions) with ordinality as x (q, n) where not (q ? 'gate'))`;
+
 /**
  * The items asked after, in a plan's order, then the newest go first, each with
  * whether it rests, its kind's done states, what its person said of it,
@@ -115,11 +128,13 @@ export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], p
             (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'key', p.key, 'title', p.title,
                        'held', p.class <> 'done' and (p.holders <> '[]'::jsonb or (p.claim_until is not null and p.claim_until > now())),
                        'asked', p.class not in ('done', 'parked') and ${asksOf('p')},
+                       'questions', case when p.class in ('done', 'parked') then '[]'::jsonb else ${questionsOf('p')} end,
                        'doneStates', (select coalesce(jsonb_agg(st ->> 'id'), '[]'::jsonb) from item_kinds pk, jsonb_array_elements(pk.definition -> 'states') st where pk.id = p.kind_id and st ->> 'class' = 'done'))), '[]'::jsonb)
                from item_links pl join items p on p.id = pl.item_id where pl.rel = 'part-of' and pl.target = i.id) as parts,
             (i.holders <> '[]'::jsonb or (i.claim_until is not null and i.claim_until > now())) as held,
             (i.waiter is not null or ${WAKE_HELD}) as resumes,
             ${asksOf('i')} as asked, jsonb_path_exists(i.questions, '$[*].gate') as gated,
+            ${questionsOf('i')} as questions,
             ${WAITS} as waits,
             (select c.data ->> 'run' from item_events c where c.item_id = i.id and c.type = 'claimed' order by c.position desc limit 1) as run
        from items i
@@ -161,6 +176,7 @@ export async function goalsOf(ctx: AppContext, db: Db, ids: readonly string[], p
       busy,
       asked: r.asked,
       gated: r.gated,
+      questions: r.questions,
       waits: r.waits && !r.go.past,
       run: r.run,
       ordered: r.ordered && !failed.has(r.id),

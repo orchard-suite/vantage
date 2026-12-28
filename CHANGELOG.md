@@ -2,6 +2,39 @@
 
 All notable changes to this project will be documented in this file.
 
+## [11.21.0](https://github.com/orchard-suite/vantage/compare/v11.20.0...v11.21.0) (2026-12-28)
+
+### Features
+
+* **vantage:** say why a request's work was dropped ([6ae5a45](https://github.com/orchard-suite/vantage/commit/6ae5a458722d00eec13636d07c0f045c36f5d971))
+* **vantage:** add the ended read to the contract ([8872553](https://github.com/orchard-suite/vantage/commit/8872553c6bdf3e04c612780cc41fa671747a9a91))
+
+### Bug Fixes
+
+* **vantage:** leave a session's pulse out of its stop test ([5b912ef](https://github.com/orchard-suite/vantage/commit/5b912ef7f25b225504b6e6e29ebaf06949eba186))
+
+## [11.20.0](https://github.com/orchard-suite/vantage/compare/v11.19.0...v11.20.0) (2026-12-28)
+
+### Features
+
+* **vantage:** review a finished sprint on one page ([4780c3c](https://github.com/orchard-suite/vantage/commit/4780c3cdaba0820e056e8c3f20f68f539c0150e4))
+
+## [11.19.0](https://github.com/orchard-suite/vantage/compare/v11.18.2...v11.19.0) (2026-12-28)
+
+### Features
+
+* **vantage:** give each health number its own bar ([38c6091](https://github.com/orchard-suite/vantage/commit/38c60917a1dcfa22c8ffb0d7eebd04bc9385ba25))
+
+### Bug Fixes
+
+* **vantage:** match the health rows to the drawing ([260bf17](https://github.com/orchard-suite/vantage/commit/260bf173b939aae0ee4646d7a0ac4908c77edf71))
+
+## [11.18.2](https://github.com/orchard-suite/vantage/compare/v11.18.1...v11.18.2) (2026-12-28)
+
+### Bug Fixes
+
+* **vantage:** say a wait on a run in words ([b581242](https://github.com/orchard-suite/vantage/commit/b58124284af500d1d1c0644aede3435bc55f664f))
+
 ## [11.18.1](https://github.com/orchard-suite/vantage/compare/v11.18.0...v11.18.1) (2026-12-28)
 
 ### Bug Fixes

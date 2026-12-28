@@ -13,10 +13,15 @@ import { itemTransaction } from './feed.ts';
 import { giveGo } from './go-give.ts';
 import { claim } from './work.ts';
 import { listenerBeat } from './wake.ts';
+import { answerQuestion, ask } from './questions.ts';
+import { askedIn } from '../sprout/asked.ts';
+import { SHARED_HOST } from '../sprout/hosts.ts';
+import { append, createConversation } from '../sprout/store.ts';
 import { goPass } from './go-check.ts';
 import { workOut } from './go-work.ts';
 import type { Goal } from './go-goals.ts';
-import { fromLabel, MACHINE, wakeWords, type Go, type GoNews } from './go.ts';
+import { fromLabel, MACHINE, type Go, type GoNews } from './go.ts';
+import { wakeWords } from './wake-words.ts';
 import { readDesk } from '../desk/read.ts';
 
 
@@ -142,6 +147,47 @@ describe("the wake of started work says where each open item stands", () => {
     await w.agree(key);
   });
 
+  test("a question is news once: a new wording, and the item its wake was kept on closing, never tell its person of it again", async () => {
+    const w = await seeded();
+    const { session } = w.t.made;
+    const first = await w.task('Pick the price source');
+    const second = await w.task('Show the prices');
+    const keys = await w.start([first, second]);
+    await w.pass();
+    /** The lines each wake drew for its person, oldest first. */
+    const spoke = async () => (await w.t.ctx.db.query<{ parts: GoNews }>("select e.data -> 'parts' as parts from item_events e join item_rows i on i.id = e.item_id where i.key = any($1::text[]) and e.type = 'told' and e.data ? 'parts' and not (e.data ? 'quiet') order by e.position", [[...keys]])).map((r) => r.parts.lines ?? []);
+    const before = (await spoke()).length;
+    const shape = { header: 'Units', why: 'The page waits on it.', asks: 'choice', choices: [{ label: 'Cents', line: 'Prices show cents.', pick: true, because: 'Every till prints them.' }, { label: 'Whole', line: 'Prices are rounded.' }] } as const;
+    await ask(w.t.ctx, session, second, '**Which units do the prices use?**', 'q1', shape);
+    await w.pass();
+    const question = (await findItem(w.t.ctx, w.p, second)).item.questions[0]!.id;
+    expect((await spoke()).slice(before)).toEqual([[{ what: 'asks', key: second, title: 'Show the prices', question }]]);
+    await ask(w.t.ctx, session, second, '**Do the prices show cents?**', 'q2', { ...shape, reword: true });
+    await w.pass();
+    expect((await spoke()).length).toBe(before + 1);
+    await move(w.t.ctx, w.p, first, { to: 'done' }, 'd1');
+    await w.pass();
+    expect((await spoke()).slice(before + 1)).toEqual([[{ what: 'shipped', key: first, title: 'Pick the price source' }]]);
+  });
+
+  test("a question a wake asked is read back whole while it waits, and as its person's own answer after", async () => {
+    const w = await seeded();
+    const { session } = w.t.made;
+    const { ctx } = w.t;
+    const key = await w.task('Show the prices');
+    await ask(ctx, session, key, 'The price page is built. **Which units do the prices use?**', 'q1', { header: 'Units', why: 'The page waits on it.', asks: 'choice', choices: [{ label: 'Cents', line: 'Prices show cents.', pick: true, because: 'Every till prints them.' }, { label: 'Whole', line: 'Prices are rounded.' }] });
+    const question = (await findItem(ctx, w.p, key)).item.questions[0]!.id;
+    const c = await createConversation(ctx.db, { orgId: w.p.orgId, userId: w.p.userId }, 'claude-test', SHARED_HOST);
+    // Told of twice, it is one question at the place that asked first.
+    for (const id of ['m1', 'm2']) await append(ctx.db, c.id, [{ kind: 'sent', id, text: 'It moved.', hub: true, news: [{ what: 'asks', key, title: 'Show the prices', question }] }]);
+    const open = await askedIn(ctx, w.p, c.id);
+    expect(open).toMatchObject([{ id: question, key, places: ['m1', 'm2'], state: 'open', card: { header: 'Units' } }]);
+    await answerQuestion(ctx, w.p, key, { option: 'Cents' }, 'a1');
+    const [after] = await askedIn(ctx, w.p, c.id);
+    expect(after).toMatchObject({ id: question, state: 'answered', answer: 'Cents', mine: true });
+    expect(after?.card).toBeUndefined();
+  });
+
   test('two items that wait on nothing both start, whatever their place', async () => {
     const w = await seeded();
     const one = await w.task('Pick the price source');
@@ -179,7 +225,7 @@ describe("the wake of started work says where each open item stands", () => {
   });
 
   test('a goal its waiting session resumes is never started beside it, and starts once that session is gone', () => {
-    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'in-progress', go: GO, space: 'w1', held: false, busy: false, asked: false, gated: false, waits: false, run: 'run-a', ordered: false, lapsed: true, settling: false, starts: 0, resumes: true, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [] };
+    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'in-progress', go: GO, space: 'w1', held: false, busy: false, asked: false, gated: false, questions: [], waits: false, run: 'run-a', ordered: false, lapsed: true, settling: false, starts: 0, resumes: true, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [] };
     const group = { seat: MACHINE };
     expect(workOut(group, [goal], [], new Set(), 'laptop-1').start).toEqual([]);
     expect(workOut(group, [{ ...goal, resumes: false }], [], new Set(), 'laptop-1').start.map((g) => g.key)).toEqual(['SB-1']);
@@ -188,7 +234,7 @@ describe("the wake of started work says where each open item stands", () => {
   test('an item only its proof moves, whose run let go, never gets a worker, and its move is the hub\'s, not its person\'s', () => {
     const proof = 'the hub, to released once its proof arrives: no person or agent moves it on';
     const stand = { self: true, link: 'SB-1', key: 'SB-1', title: 'Cache the prices', url: '/work/SB-1', mine: false, working: false, hub: true, said: { self: `waits on ${proof}`, item: `which waits on ${proof}` } };
-    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'in-progress', go: GO, space: 'w1', held: false, busy: false, asked: false, gated: false, waits: false, run: 'run-a', ordered: false, lapsed: true, settling: false, starts: 0, resumes: false, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [stand] };
+    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'in-progress', go: GO, space: 'w1', held: false, busy: false, asked: false, gated: false, questions: [], waits: false, run: 'run-a', ordered: false, lapsed: true, settling: false, starts: 0, resumes: false, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [stand] };
     const out = workOut({ seat: MACHINE }, [goal], [], new Set(), 'laptop-1');
     expect(out.start).toEqual([]);
     expect(out.moves.get('g1')).toBe('proof');
@@ -197,7 +243,7 @@ describe("the wake of started work says where each open item stands", () => {
   });
 
   test('work says it is done once: proof that reaches a done item later wakes nobody', () => {
-    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'done', go: GO, space: 'w1', held: false, busy: false, asked: false, gated: false, waits: false, run: null, ordered: false, lapsed: false, settling: false, starts: 0, resumes: false, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [] };
+    const goal: Goal = { id: 'g1', key: 'SB-1', title: 'Cache the prices', class: 'done', go: GO, space: 'w1', held: false, busy: false, asked: false, gated: false, questions: [], waits: false, run: null, ordered: false, lapsed: false, settling: false, starts: 0, resumes: false, parts: [], doneStates: ['done'], paused: false, fused: null, scope: null, stands: [] };
     const group = { seat: MACHINE };
     const shipped = workOut(group, [goal], [{ item_id: 'g1', position: '1', data: { type: 'moved', from: 'doing', to: 'done', class: 'done' } }], new Set(), 'laptop-1');
     expect([shipped.speaks, shipped.done, shipped.parts.shipped]).toEqual([true, true, ['SB-1 (Cache the prices) is done.', 'Every item you started is done.']]);

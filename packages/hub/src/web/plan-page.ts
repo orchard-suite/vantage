@@ -30,6 +30,8 @@ import { planRefresh, type PlanRefresh } from './plan-refresh.ts';
 import { pressIn, type Press } from '../tracking/start-asks.ts';
 import { builderTakes } from '../tracking/go.ts';
 import { splitOf, type StartSplit } from './start-words.ts';
+import { reviewPageOf } from '../review/read.ts';
+import type { ReviewPage } from '../review/contract.ts';
 import { itemUrl } from './work-views.ts';
 import { sprintFacts, type SprintFacts } from './sprint-page.ts';
 
@@ -112,7 +114,9 @@ export interface PlanPageModel {
   readonly fills: boolean;
   /** The plans that run now, one of which it may start in place of. */
   readonly running: readonly { readonly key: string; readonly title: string }[];
-  /** Its work by group, and its review once closed (sprint-page.ts). */
+  /** Its owner's review of it, once it ran and finished (review/read.ts). */
+  readonly review?: ReviewPage;
+  /** Its work by group, and how it went once closed (sprint-page.ts). */
   readonly sprint: SprintFacts;
 }
 
@@ -281,6 +285,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
   const starter = state === 'running' ? await starterOf(ctx, p, item.id) : undefined;
   const refresh = author && state !== 'closed' ? await planRefresh(ctx, p, { id: item.id, key: item.key, from: label(item.labels['from']) }, sprint.rows.filter((r) => r.group !== 'shipped').map((r) => r.key)) : undefined;
   const goal = label(item.labels['goal']);
+  const review = await reviewPageOf(ctx, p, item, space.slug, today);
   const open = sprint.rows.filter((r) => r.group !== 'shipped');
   const hours = open.map((r) => needs.get(r.key));
   const waiting = open.filter((r) => r.waits?.length);
@@ -324,6 +329,7 @@ export async function planPageOf(ctx: AppContext, p: Principal, f: Found, space:
     ...(adds ? { adds: adds.address } : {}),
     fills: author && (state === 'draft' || (state === 'running' && own)),
     running: running.filter((r) => r.key !== item.key),
+    ...(review ? { review } : {}),
     sprint,
   };
 }

@@ -1,0 +1,255 @@
+/**
+ * What the hub woke this conversation with, as its person sees it (VAN-5041
+ * point 15): one line for each thing that is new, where it happened, and
+ * the full card of a question under its line. What the agent said and did
+ * about it folds behind the last line. A question belongs to the first
+ * place that asked it, so it is drawn once: its card while nothing was said
+ * after it, the line that it was asked once the person talked past it, and
+ * the line that it was answered. A wake with nothing new is one quiet line.
+ *
+ * In any other conversation an answer keeps the cards of what it names
+ * that waits on the person, under the newest answer that names it.
+ */
+import type { AskedQuestion } from '../../../../hub/src/sprout/contract.ts';
+import type { NewsLine } from '../../../../hub/src/tracking/wake-words.ts';
+import type { Conversation, Turn } from '../state/conversation.ts';
+import { pathOf, type AsksRow, type ReadRow } from './made.ts';
+import type { TimelineRow, TimelineRowOf } from './rows.ts';
+import { formatDuration } from './timestamp-format.ts';
+
+/** The questions a conversation put before its person, and whether they are read since the last thing it asked. */
+export interface Asked {
+  readonly list: readonly AskedQuestion[];
+  readonly current: boolean;
+}
+
+export type UpdateTone = 'ok' | 'bad' | 'ask' | 'was';
+
+/** One thing that happened, in one line. */
+export interface UpdateRow {
+  readonly kind: 'update';
+  readonly id: string;
+  readonly at: string;
+  readonly tone: UpdateTone;
+  /** What happened, and to what: Shipped, and the item. */
+  readonly word: string;
+  readonly title: string;
+  readonly says?: string;
+  /** The question on this line that still waits on the person. */
+  readonly waits?: string;
+  /** What a press of the line opens; none on a line with nothing behind it. */
+  readonly opens?: string;
+  readonly expanded?: boolean;
+}
+
+/** A wake that brought the person nothing new. */
+export interface CheckedInRow {
+  readonly kind: 'checked-in';
+  readonly id: string;
+  readonly at: string;
+  readonly label: string;
+  readonly opens: string;
+  readonly expanded: boolean;
+}
+
+/** The end of what a line opens: when, how long the turn took, which shows its steps, and what it read. */
+export interface UpdateFootRow {
+  readonly kind: 'update-foot';
+  readonly id: string;
+  readonly at: string;
+  readonly label: string;
+  /** The turn whose steps the label shows and hides; none when it has no steps folded. */
+  readonly steps?: string;
+  readonly expanded: boolean;
+  /** What the turn read or found. */
+  readonly things: ReadRow['things'];
+  /** The items its lines are about that it did not read. */
+  readonly about: readonly { readonly key: string; readonly title: string; readonly href: string }[];
+  readonly text?: string;
+  readonly fork?: string;
+}
+
+export type NewsRow = UpdateRow | CheckedInRow | UpdateFootRow;
+
+/** Where the hub spoke in the conversation: a wake with its news, or a message with none, which only ends the wake before it. */
+export interface HubMark {
+  readonly kind: 'hub-mark';
+  readonly id: string;
+  readonly at: string;
+  readonly news?: readonly NewsLine[];
+}
+
+export type MarkedRow = TimelineRow | HubMark;
+
+/** Whether the hub wakes this conversation with news: it is somebody's chief of staff. */
+export const isWoken = (conversation: Conversation | undefined): boolean => conversation?.entries.some((e) => e.kind === 'message' && e.news !== undefined) ?? false;
+
+/** How long, as a line says it: 3.4 s. */
+const took = (ms: number): string => formatDuration(ms).replace(/^([\d.]+)(m?s)$/, '$1 $2');
+
+/** What the agent answers when its line and its card already say it all. */
+const NOTHING = /^nothing to add\.?$/i;
+
+/** Where each question stands in the talk. */
+export interface Standing {
+  /** The rows of the questions first asked at an answer: a line for each the person talked past or answered, and the cards of the rest. */
+  readonly under: (turn: string) => TimelineRow[];
+  /** The questions that wait on the person after the talk moved on, oldest first. */
+  readonly past: readonly AskedQuestion[];
+  readonly lines: (mark: HubMark, turns: readonly Turn[]) => { readonly row: UpdateRow; readonly card?: AsksRow }[];
+  /** The turns each wake started. */
+  readonly turnsOf: (mark: HubMark) => readonly Turn[];
+}
+
+const NONE: Asked = { list: [], current: true };
+
+/** Reads where each question stands. `chief`: the hub wakes this conversation, so its questions keep their first place. `saying`: a message of the person's is on its way. */
+export function standingOf(conversation: Conversation, asked: Asked | undefined, chief: boolean, saying: boolean): Standing {
+  const { list, current } = asked ?? { ...NONE, current: false };
+  const messages = conversation.entries.filter((e) => e.kind === 'message');
+  const places = new Map<string, number>([...messages.map((e) => [e.id, e.seq] as const), ...conversation.turns.map((t) => [t.id, t.seq] as const)]);
+  const spoke = messages.findLast((e) => !e.hub && !e.resumes)?.seq ?? 0;
+  const isBehind = (place: string): boolean => saying || spoke > (places.get(place) ?? Infinity);
+  const isPast = (q: AskedQuestion): boolean => isBehind(q.places[0] ?? '');
+  const wakes = new Map<string, readonly Turn[]>();
+  messages.forEach((e, i) => {
+    if (e.news) wakes.set(e.id, conversation.turns.filter((t) => t.seq > e.seq && t.seq < (messages[i + 1]?.seq ?? Infinity)));
+  });
+  const woken = new Set([...wakes.values()].flatMap((turns) => turns.map((t) => t.id)));
+  const card = (place: string, questions: readonly AskedQuestion[]): AsksRow => ({ kind: 'turn-asks', id: `turn-asks:${place}`, questions });
+
+  const lineOf = (id: string, at: string, q: AskedQuestion): UpdateRow => {
+    if (q.state === 'answered') return { kind: 'update', id, at: q.at ?? at, tone: 'was', word: q.mine ? 'You answered' : 'Answered', title: q.answer ?? '', says: q.text };
+    if (q.state === 'gone') return { kind: 'update', id, at, tone: 'was', word: 'Asked you', title: q.title, says: q.text };
+    if (isPast(q)) return { kind: 'update', id, at, tone: 'ask', word: q.step ? 'Needs you' : 'Asked you', title: q.title, says: q.text, waits: q.text };
+    return { kind: 'update', id, at, tone: 'ask', word: q.step ? 'Needs you' : 'Asks you', title: q.title, waits: q.text };
+  };
+  const drawn = (id: string, at: string, q: AskedQuestion): { row: UpdateRow; card?: AsksRow } => ({ row: lineOf(id, at, q), ...(q.state === 'open' && q.card && !isPast(q) ? { card: card(q.id, [q]) } : {}) });
+
+  return {
+    turnsOf: (mark) => wakes.get(mark.id) ?? [],
+    past: chief ? list.filter((q) => q.state === 'open' && q.card && isPast(q)) : [],
+    under: (turn) => {
+      if (woken.has(turn)) return [];
+      if (!chief) {
+        const open = list.filter((q) => q.state === 'open' && q.card && q.places.at(-1) === turn);
+        return open.length ? [card(turn, open)] : [];
+      }
+      const here = list.filter((q) => q.places[0] === turn);
+      const at = conversation.turns.find((t) => t.id === turn)?.ended?.at ?? '';
+      const lines = here.filter((q) => q.state === 'answered' || (q.state === 'open' && isPast(q))).map((q) => lineOf(`update:${turn}:${q.id}`, at, q));
+      const open = here.filter((q) => q.state === 'open' && q.card && !isPast(q));
+      return [...lines.map((row, i) => (i === lines.length - 1 && !open.length ? { ...row, last: true as const } : row)), ...(open.length ? [card(turn, open)] : [])];
+    },
+    lines: (mark, turns) => {
+      const out: { row: UpdateRow; card?: AsksRow }[] = [];
+      const shown = new Set<string>();
+      for (const n of mark.news ?? []) {
+        const id = `update:${mark.id}:${n.what}:${n.key}${n.question ? `:${n.question}` : ''}`;
+        const q = n.question || n.what === 'asks' ? (list.find((x) => x.id === n.question) ?? list.find((x) => x.key === n.key && x.places.includes(mark.id))) : undefined;
+        if (n.what === 'shipped' || n.what === 'stopped') out.push({ row: { kind: 'update', id, at: mark.at, tone: n.what === 'shipped' ? 'ok' : 'bad', word: n.what === 'shipped' ? 'Shipped' : 'Stopped', title: n.title, ...(n.says ? { says: n.says } : {}) } });
+        else if (!q) {
+          // Until the questions are read the line stands without its card. One the person talked past, or one nowhere to be found, was asked, and that is all that is known.
+          const lost = n.what === 'asks' && (current || isBehind(mark.id));
+          out.push({ row: { kind: 'update', id, at: mark.at, tone: lost ? 'was' : 'ask', word: lost ? 'Asked you' : n.what === 'asks' ? 'Asks you' : 'Needs you', title: n.title, ...(n.says ? { says: n.says } : {}) } });
+        }
+        // An older place asked it first, and holds it.
+        if (!q || q.places[0] !== mark.id || shown.has(q.id)) continue;
+        shown.add(q.id);
+        const own = drawn(id, mark.at, q);
+        if (n.what !== 'stopped') out.push(own);
+        else if (own.card) out[out.length - 1] = { ...out[out.length - 1]!, card: own.card };
+        else out.push({ row: { ...own.row, id: `${id}:asked` } });
+      }
+      // What the woken turn put before the person itself.
+      for (const t of turns) for (const q of list) if (q.places[0] === t.id && q.state !== 'gone' && !shown.has(q.id)) shown.add(q.id) && out.push(drawn(`update:${t.id}:${q.id}`, t.ended?.at ?? t.startedAt, q));
+      return out;
+    },
+  };
+}
+
+/** Whether a row ends the wake before it: the person or the hub spoke, or the conversation itself changed. */
+const endsWake = (row: MarkedRow): boolean => row.kind === 'hub-mark' || (row.kind === 'message' && row.role === 'user') || (row.kind === 'event' && row.event.type !== 'subagent' && row.event.type !== 'moved');
+
+/** What stays in the talk when the agent's own words fold: what it asks, what it made or put before the person, and how it stands. */
+const STAYS: ReadonlySet<TimelineRow['kind']> = new Set<TimelineRow['kind']>(['ask', 'act', 'proposed-plan', 'made', 'failure', 'context-compaction', 'sent-message', 'html-render', 'working']);
+
+export interface NewsInput {
+  readonly standing: Standing;
+  /** What the reader opened: a wake's words, by `update:<turn>`. */
+  readonly opened?: ReadonlySet<string> | undefined;
+  /** Find reads every word, so while its bar is open every line is open. */
+  readonly finding?: boolean | undefined;
+}
+
+/** The key that opens the words of the wake a turn answered. */
+export const updateFold = (turn: string): string => `update:${turn}`;
+
+/** One wake as its rows: its lines, what the last one opens, what stays in the talk, and the card. */
+function wakeRows(mark: HubMark, rows: readonly TimelineRow[], { standing, opened, finding }: NewsInput): TimelineRow[] {
+  const turns = standing.turnsOf(mark);
+  const ended = turns.length > 0 && turns.every((t) => t.ended);
+  const lines = standing.lines(mark, turns);
+  const first = turns[0];
+  const opens = first ? updateFold(first.id) : '';
+  const expanded = finding === true || (ended && (opened?.has(opens) ?? false));
+  const label = `${turns.at(-1)?.ended?.outcome === 'stopped' ? 'You stopped after' : 'Worked for'} ${took(turns.reduce((ms, t) => ms + (t.ended?.ms ?? 0), 0))}`;
+
+  const note: TimelineRow[] = [];
+  if (expanded) {
+    const under = { under: true as const };
+    const steps = rows.filter((r): r is TimelineRowOf<'turn-fold'> => r.kind === 'turn-fold');
+    const reply = rows.findLast((r) => (r.kind === 'message' && r.role === 'assistant' && r.showMeta) || r.kind === 'assistant-meta');
+    for (const row of rows) {
+      if (STAYS.has(row.kind) || row.kind === 'read' || row.kind === 'assistant-meta' || (row.kind === 'turn-fold' && steps.length === 1)) continue;
+      if (row.kind !== 'message' || row.role !== 'assistant') note.push({ ...row, ...under });
+      else if (!NOTHING.test(row.text.trim())) note.push({ ...row, showMeta: false, stopped: false, ...under });
+    }
+    if (ended && first) {
+      const things = rows.flatMap((r) => (r.kind === 'read' ? r.things : []));
+      const read = new Set(things.map((t) => t.address));
+      const links = Object.assign({}, ...turns.map((t) => t.things?.links ?? {})) as NonNullable<Turn['things']>['links'];
+      const about = [...new Set((mark.news ?? []).map((n) => n.key))].flatMap((key) => (links[key] && !read.has(key) ? [{ key, title: links[key].title ?? key, href: pathOf(links[key].url) }] : []));
+      const said = reply?.kind === 'assistant-meta' || (reply?.kind === 'message' && reply.role === 'assistant') ? reply : undefined;
+      const fold = steps.length === 1 ? steps[0] : undefined;
+      note.push({ kind: 'update-foot', id: `update-foot:${mark.id}`, at: turns.at(-1)?.ended?.at ?? mark.at, label, ...(fold ? { steps: fold.turn } : {}), expanded: fold?.expanded ?? false, things, about, ...(said && !NOTHING.test(said.text.trim()) ? { text: said.text } : {}), ...(said?.fork ? { fork: said.fork } : {}), ...under });
+    }
+  }
+
+  const stays = rows.filter((r) => STAYS.has(r.kind));
+  const out: TimelineRow[] = [];
+  lines.forEach(({ row, card }, i) => {
+    const end = i === lines.length - 1;
+    out.push(end && ended ? { ...row, opens, expanded } : row);
+    if (end) out.push(...note, ...stays);
+    if (card) out.push(card);
+  });
+  // A wake whose turn has not ended yet, or never began, says nothing until it does.
+  if (!lines.length) out.push(...(ended ? [{ kind: 'checked-in' as const, id: `checked-in:${mark.id}`, at: mark.at, label: `Checked in for ${took(turns.reduce((ms, t) => ms + (t.ended?.ms ?? 0), 0))}. Nothing new.`, opens, expanded }] : []), ...note, ...stays);
+  const last = out.findLastIndex((r) => r.kind !== 'working');
+  return out.map((row, i) => (i === last ? { ...row, last: true } : row));
+}
+
+/** The rows with each wake drawn as its lines, and the hub's own marks taken out. */
+export function newsRows(rows: readonly MarkedRow[], input: NewsInput): TimelineRow[] {
+  const out: TimelineRow[] = [];
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]!;
+    if (row.kind !== 'hub-mark') {
+      out.push(row);
+      continue;
+    }
+    if (!row.news) continue;
+    const mine: TimelineRow[] = [];
+    for (let next = rows[index + 1]; next && !endsWake(next) && next.kind !== 'hub-mark'; next = rows[index + 1]) {
+      mine.push(next);
+      index += 1;
+    }
+    const wake = wakeRows(row, mine, input);
+    const above = out.at(-1);
+    // Wakes with nothing said between them read as one list.
+    if (wake.length && above?.last) out[out.length - 1] = { ...above, last: 'near' };
+    out.push(...wake);
+  }
+  return out;
+}

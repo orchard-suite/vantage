@@ -11,6 +11,7 @@ import { ITEM_SEVERITIES, type NodeOpenItem, type OpenItemKind, type ItemSeverit
 import type { Batch, ItemTarget } from './batch.ts';
 import { batchItemKey, entityKey } from './batch.ts';
 import type { FactValue } from './batch.ts';
+import type { Ended } from './tickets.ts';
 
 export interface ObservedItem {
   readonly key: string;
@@ -24,6 +25,8 @@ export interface ObservedItem {
   readonly updated?: string | undefined;
   /** An observed entity key, or a fact every matching entity carries. */
   readonly target: ItemTarget;
+  /** For a ticket its tracker dropped: how it ended there. */
+  readonly ended?: Ended | undefined;
   /** Last time the source reported it. */
   readonly observed: string;
 }

@@ -46,7 +46,8 @@ import { askStopped, letGo, machineOf, nudge } from './go-acts.ts';
 import { keepGo, takeGo } from './go-give.ts';
 import { put } from './write.ts';
 import { GO_OPEN, groupOf, MACHINE, NUDGE_MINUTES, seatOf, TRIES, type Go, type GoMove, type GoNews } from './go.ts';
-import { failedLine, workOut, type PassEvent } from './go-work.ts';
+import { brokeId, failedLine, workOut, type PassEvent } from './go-work.ts';
+import { couldNotStart, type NewsLine } from './wake-words.ts';
 import { aheadLines, wakeHub, wakeSession, type Starter } from './go-wake.ts';
 import { mendMovers } from './mover-mend.ts';
 import { fusesFor } from './fuse.ts';
@@ -135,10 +136,18 @@ export async function goPass(ctx: AppContext, orgId: string): Promise<{ read: nu
 /** SQL: an event that told (aliased `e`) told the person `$2`: a plan can carry the work of several. */
 const TOLD_TO = "coalesce(e.data ->> 'by', $2) = $2";
 
-/** What the last wake of the work told its person waits on them. */
-async function saidOf(db: Db, carriers: readonly string[], by: string): Promise<Set<string>> {
-  const row = await maybe<{ waits: string[] | null }>(db, `select e.data -> 'parts' -> 'waits' as waits from item_events e where e.item_id = any($1::text[]) and e.type = 'told' and e.data ? 'parts' and not (e.data ? 'quiet') and ${TOLD_TO} order by e.position desc limit 1`, [carriers, by]);
-  return new Set(row?.waits ?? []);
+/** What the last wake of the work told its person waits on them: each thing by its id, and by its words. Every item of the work is read, a closed one too: the wake is kept on the item that was first then. */
+async function saidOf(db: Db, orgId: string, by: string, grp: string, plan: string | undefined): Promise<Set<string>> {
+  const row = await maybe<{ waits: string[] | null; ids: string[] | null }>(
+    db,
+    `select e.data -> 'parts' -> 'waits' as waits, e.data -> 'parts' -> 'ids' as ids from item_events e
+      where e.type = 'told' and e.data ? 'parts' and not (e.data ? 'quiet')
+        and ${TOLD_TO}
+        and (e.item_id = $4 or e.item_id in (select g.id from items g where g.org_id = $1 and g.go is not null and ${groupOf('g')} = $3))
+      order by e.position desc limit 1`,
+    [orgId, by, grp, plan ?? null],
+  );
+  return new Set([...(row?.waits ?? []), ...(row?.ids ?? [])]);
 }
 
 interface Member {
@@ -174,10 +183,12 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
   if (go.walkIn) return endWalkIn(ctx, orgId, goals);
   const near = new Set(goals.flatMap((g) => [g.id, ...g.parts.map((x) => x.id)]));
   const { goals: holds, yes } = await fused(ctx, orgId, go.by, goals);
-  const c = workOut({ seat, ...(running && within ? { carries: within } : {}), ...(within ? { within } : {}) }, holds, all.filter((e) => near.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, [...ids, ...(plan ? [plan.id] : [])], go.by));
+  const c = workOut({ seat, ...(running && within ? { carries: within } : {}), ...(within ? { within } : {}) }, holds, all.filter((e) => near.has(e.item_id)), ranOut, machine, await saidOf(ctx.db, orgId, go.by, grp, plan?.id));
   const as: Principal | undefined = owner ? { ...owner, surface: 'mcp', agent: GO_AGENT, session: hubSession(GO_AGENT.id, grp) } : undefined;
   // A start acts as the person who gave the go: it delegates the item to the template it runs on, or to their own agents and starts its conversation on their machine; with no machine to start on, the conversation that started it opens the worker.
   const failed: string[] = [];
+  const lines: NewsLine[] = [...c.lines];
+  const waiting = [...c.ids];
   const broke: Record<string, string> = Object.fromEntries(fell);
   for (const g of [...c.start, ...c.restart]) {
     if (!as || !owner) break;
@@ -189,18 +200,20 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
       const line = failedLine(g, broke[g.id]!);
       c.log.push(line);
       failed.push(line);
+      lines.push({ what: 'stopped', key: g.key, title: g.title, says: couldNotStart(broke[g.id]!) });
+      waiting.push(brokeId(g, broke[g.id]!));
       ctx.log.warn('go.start.failed', { item: g.key, error: err as Error });
     }
   }
   const speaks = c.speaks || failed.length > 0;
   const begun = [...c.start, ...c.restart].filter((g) => !broke[g.id]);
-  const told: GoNews = failed.length ? { ...c.parts, waits: [...c.parts.waits, ...failed] } : c.parts;
+  const told = failed.length ? { ...c.parts, waits: [...c.parts.waits, ...failed] } : c.parts;
   // Work that closes says what its program holds next, so the turn it wakes answers from the hub, never from its own items.
-  const parts = c.done && speaks && owner && lead.scope ? { ...told, next: [...told.next, ...aheadLines(await programAhead(ctx, owner, lead.scope))] } : told;
+  const said = c.done && speaks && owner && lead.scope ? { ...told, next: [...told.next, ...aheadLines(await programAhead(ctx, owner, lead.scope))] } : told;
   const carrier = plan ?? goals.find((g) => !closed(g)) ?? goals[0]!;
   const starter: Starter = { orgId, by: go.by, ...(go.from ? { from: go.from } : {}), seat, scope: lead.scope, builder: !!go.handed, about: within ?? `${named(lead)}${members.length > 1 ? ` and the rest you started with it` : ''}`, carrier: { id: carrier.id, key: carrier.key } };
   const host = seat !== MACHINE || machine !== undefined;
-  await itemTransaction(ctx.db, async (tx) => {
+  const news = await itemTransaction(ctx.db, async (tx): Promise<GoNews> => {
     let acted = false;
     for (const g of goals) {
       if (closed(g)) continue;
@@ -209,7 +222,13 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
     }
     // Whoever may start builders in an item's space is asked for the yes its start waits on, once for all the work that waits on them.
     await syncGates(tx, go.by, goals, new Set([...c.held].flatMap(([id, limit]) => (limit === 'right' ? [id] : []))), yes, plan ? { name: named(plan), workspaceId: plan.workspaceId } : undefined);
-    for (const g of c.ask) await askStopped(tx, orgId, go.by, within, g, c.tries.get(g.id) ?? TRIES, host);
+    // An item that stopped is asked about here, and its line names the question, so the card shows under it and no later pass tells of it again.
+    const asked = new Map<string, string>();
+    for (const g of c.ask) {
+      const q = await askStopped(tx, orgId, go.by, within, g, c.tries.get(g.id) ?? TRIES, host);
+      if (q) asked.set(g.key, q);
+    }
+    const parts: GoNews = { ...said, lines: lines.map((l) => (l.what === 'stopped' && asked.has(l.key) ? { ...l, question: asked.get(l.key)! } : l)), ids: [...waiting, ...asked.values()] };
     // Each start, and each start that failed, is marked on its own item: the next pass reads it there.
     for (const g of goals) {
       const st = begun.includes(g);
@@ -224,11 +243,12 @@ async function carry(ctx: AppContext, orgId: string, grp: string, all: readonly 
     if (c.log.length && speaks) await wakeSession(ctx, tx, starter, parts);
     for (const n of c.nudge) await nudge(tx, orgId, n.goal, n.position);
     for (const l of c.look) await enqueue(tx, { orgId, kind: 'go-pass', payload: { look: l.goal.id }, runAt: new Date(Date.now() + NUDGE_MINUTES * 60_000), dedupeKey: `go-look:${l.goal.id}:${l.position}` });
+    return parts;
   });
   for (const g of c.drop) if (owner) await letGo(ctx, owner, g, !!plan);
   // A running plan that stopped moving gets a look from its space's planner (VAN-3211), once for this standstill; work someone else started in it may still move.
   if (plan && running && c.stalled && !(await movesIn(ctx.db, plan.id, grp))) await queuePlanLook(ctx.db, orgId, { plan: plan.id, look: 'stalled', shape: standstill(c.stalled) });
-  if (c.log.length && speaks) await wakeHub(ctx, starter, parts);
+  if (c.log.length && speaks) await wakeHub(ctx, starter, news);
   ctx.log.info('go.carried', { group: grp, failed: failed.length, started: c.start.map((g) => g.key), restarted: c.restart.map((g) => g.key), nudged: c.nudge.map((n) => n.goal.key), log: c.log.length, speaks, done: c.done });
 }
 

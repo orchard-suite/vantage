@@ -168,7 +168,7 @@ async function sproutExplains(ctx: AppContext, press: Press, o: ExplainRun): Pro
   const on = f ? await cardOn(ctx, p, f, press.card) : undefined;
   if (!f || !on) throw new Error('the item no longer shows this card');
   const def = f.kind.definition;
-  const facts = [...(await itemFacts(ctx, f)), 'The card they pressed it on:', cardText(f.item, stateOf(def, f.item.state)?.text ?? f.item.state, on.card)].join('\n');
+  const facts = [...(await itemFacts(ctx, p, f)), 'The card they pressed it on:', cardText(f.item, stateOf(def, f.item.state)?.text ?? f.item.state, on.card)].join('\n');
   const text = plainText(
     await writePlain(ctx, p, o, EXPLAIN_JOB, facts, (said) => {
       const got = Said.safeParse(jsonIn(said, '{'));

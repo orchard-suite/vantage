@@ -44,6 +44,12 @@ export const DESK_CSS = `
 .sg-2 button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .sg-2 button:disabled{color:var(--faint);cursor:default}
 .sg-was{display:inline-flex;align-items:center;gap:6px;color:var(--ok-ink);font-size:var(--fs-m)}
+/* A finished sprint's screens, a few of them, over the acts that open or end its review (VAN-3211). */
+.sg-lead:has(+.rc-strip){margin-block:11px}
+.rc-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 16px}
+.rc-strip figure{margin:0;display:grid;gap:5px;min-width:0}
+.rc-strip img{display:block;box-sizing:border-box;width:100%;height:86px;object-fit:cover;object-position:0 0;border:1px solid var(--line2);border-radius:var(--r-m)}
+.rc-strip figcaption{font-size:var(--fs-s);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sg-verdicts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:4px}
 .sg-v{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:56px;padding:10px 14px;border:1px solid var(--line2);border-radius:var(--r-l);background:var(--panel);color:var(--ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer;transition:background-color var(--d-1) var(--ease),border-color var(--d-1) var(--ease)}
 .sg-v:hover:not(:disabled){background:var(--hover);border-color:var(--faint)}
@@ -253,6 +259,7 @@ export const DESK_CSS = `
 .dv-undo{display:flex;flex-direction:column;gap:6px}.dv-plan{margin:0;padding-left:18px;color:var(--muted)}
 @container main (max-width:599px){
 .sg-verdicts,.sg-st>li{grid-template-columns:minmax(0,1fr)}
+.rc-strip{grid-template-columns:1fr 1fr}
 .sg-2{width:100%}.sg-2 button{flex:1;min-height:44px}
 .sg-v{min-height:52px}
 .sg-v kbd,.sg-keys,.sg-foot kbd{display:none}

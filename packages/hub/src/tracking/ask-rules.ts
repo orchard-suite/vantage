@@ -19,7 +19,7 @@ import { HUB_SETTLES } from '../insights/detector.ts';
 import type { ItemState } from './state.ts';
 
 /** Why the hub named the item's owner when nothing else moves it: the guesses a rule may refuse (VAN-3188 point 2). */
-export type Guess = 'go' | 'plan' | 'rest';
+export type Guess = 'go' | 'plan' | 'rest' | 'review';
 
 /** A turn as a rule reads it, before the fold names its mover. */
 export interface RuledTurn {
@@ -97,6 +97,11 @@ export const bodyNeeded = (item: ItemState, def: Pick<KindDef, 'base' | 'root'>)
 const DEC_16 = '2026-12-17T01:00:00.000Z';
 const DEC_18 = '2026-12-19T05:00:00.000Z';
 const DEC_27 = '2026-12-27T06:00:00.000Z';
+/** When a finished plan began to ask for its review. */
+const REVIEWS = '2026-12-28T15:00:00.000Z';
+
+/** Whether a finished plan asks its owner for a review: it ran, somebody answers for it, and it finished since reviews began (VAN-3211). */
+export const asksReview = (plan: Pick<ItemState, 'class' | 'began' | 'owner' | 'stateSince'>): boolean => plan.class === 'done' && plan.began !== null && plan.owner !== null && plan.stateSince >= REVIEWS;
 
 export const ASK_RULES: readonly AskRule[] = [
   {
@@ -160,6 +165,15 @@ export const ASK_RULES: readonly AskRule[] = [
     back: 'Start it any time from Plans in Orchestrate, or give it a start day there.',
     refuses: (t, i) => t.guess === 'rest' && rootOf(i.def) === 'plan' && i.item.class === 'not-started' && !i.item.labels['start'],
     instead: (_t, i) => ({ whose: 'waits', text: `nothing yet: it is a draft with no start day, and ${i.owner} starts it when they want it` }),
+  },
+  {
+    id: 'review-asks-what-ran',
+    record: 'VAN-3211',
+    since: REVIEWS,
+    why: 'Only a plan that ran asks you to review it, and one asks once: when it finishes.',
+    back: 'Open the plan from Plans in Orchestrate: what shipped in it is there.',
+    refuses: (t, i) => t.guess === 'review' && !asksReview(i.item),
+    instead: () => ({ whose: 'proof', text: 'nobody: it closed with nothing to review' }),
   },
   {
     id: 'old-words-are-the-hubs',

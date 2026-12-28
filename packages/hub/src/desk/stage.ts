@@ -24,6 +24,9 @@ import { askCard } from '../decisions/ask.ts';
 import { askedOf, cardOf, questionFor, stepsFor, type AskCard, type QuestionCard } from '../tracking/questions.ts';
 import { foundSteps, stepLooks } from '../tracking/step-checks.ts';
 import { asksNote, membersOf, openMoves, type MoveOption } from '../tracking/gate.ts';
+import type { ReviewCard } from '../review/contract.ts';
+import { draftsOn } from '../page-comments/store.ts';
+import { reviewLayer } from '../review/read.ts';
 import { isTriageMove, movesOnFirst } from '../tracking/triage-states.ts';
 import { proposalView } from '../tracking/proposal.ts';
 import type { ChangeCard } from '../tracking/proposal-card.ts';
@@ -63,8 +66,8 @@ export interface RevisionChange {
 /** One act on the stage: the call it makes, and what the reader adds to it. */
 export interface Act {
   readonly label: string;
-  /** The key that runs it on a desktop: a approves, d declines or sends back. */
-  readonly key?: 'a' | 'd' | 'n';
+  /** The key that runs it on a desktop: a approves or opens, d declines or sends back, f finishes, s skips. */
+  readonly key?: 'a' | 'd' | 'n' | 'f' | 's';
   readonly icon: 'check' | 'left' | 'close' | 'chat' | 'enter';
   /** A move, an answer, or a release posts; a hand-back to an agent puts the item's field. */
   readonly method: 'POST' | 'PUT';
@@ -126,6 +129,7 @@ type BareStage =
   | ({ readonly form: 'move'; readonly row: DeskRow; readonly item: ItemFacts; readonly moves: readonly string[]; readonly acts: readonly Act[]; /** The item it may repeat, read side by side, for work nobody started. */ readonly repeat: Repeat | null; /** It sits in its kind's first state, not started: new work its reader takes on or turns down. */ readonly opening: boolean } & Ends)
   | { readonly form: 'approval'; readonly row: DeskRow; readonly approval: Approval; readonly acts: readonly Act[]; readonly elsewhere: boolean }
   | { readonly form: 'gate'; readonly row: DeskRow; readonly gate: Gate; readonly acts: readonly Act[] }
+  | { readonly form: 'review'; readonly row: DeskRow; readonly review: ReviewCard; readonly acts: readonly Act[] }
   | { readonly form: 'mention'; readonly row: DeskRow; readonly mention: MentionItem; readonly acts: readonly Act[] }
   | ({ readonly form: 'check'; readonly row: DeskRow; readonly item: ItemFacts; readonly run: RunRecord | null; readonly proof: readonly string[]; readonly acts: readonly Act[] } & Ends);
 
@@ -463,6 +467,21 @@ async function bareStage(ctx: AppContext, p: Principal, row: DeskRow, m: Mine, m
       const f = await findItem(ctx, p, row.key);
       return { form: 'check', row, item: await x.facts(f, row.href), run: null, proof: [], ...(await x.ends(f, row.who)), acts: [] };
     }
+    case 'review': {
+      const review = row.plan?.review;
+      if (!review) throw new Error(`${row.id} no longer waits`);
+      const api = `/api/v1/plans/${encodeURIComponent(row.key)}/review`;
+      // Comments left on the page go with a finish, so the act that sends them says so.
+      const n = (await draftsOn(ctx.dbRead, p.userId, reviewLayer(decodeURIComponent(row.href.split('/')[2] ?? ''), row.key))).length;
+      return {
+        form: 'review', row, review,
+        acts: [
+          { label: 'Open the review', key: 'a', icon: 'enter', method: 'POST', api, body: {}, primary: true, href: row.href, result: 'see the pictures, and comment', outcome: { reach: 'nobody', before: 'Opens the sprint with a picture of each changed screen. The review waits in your Inbox until you finish it or skip it. No other work waits on it.', after: 'Opened.' } },
+          { label: n ? `Send ${n} and finish` : 'Finish it', key: 'f', icon: 'check', method: 'POST', api, body: { act: 'finish' }, note: 'note', result: n ? 'each comment becomes work' : 'you looked, nothing to change', outcome: { reach: 'nobody', before: `Ends the review. ${n ? `Each of your ${n === 1 ? 'one comment' : `${n} comments`} becomes a piece of work, and nothing starts by itself` : 'What shipped stays as it is'}.`, after: `The review of ${review.plan} is finished.` } },
+          { label: 'Skip it', key: 's', icon: 'close', method: 'POST', api, body: { act: 'skip' }, note: 'note', result: 'you did not look', outcome: { reach: 'nobody', before: `Ends the review and says nobody looked. ${n ? 'Your comments stay on the page, unsent.' : 'What shipped stays as it is.'}`, after: `You skipped the review of ${review.plan}.` } },
+        ],
+      };
+    }
     case 'insight':
       return insightStage(ctx, p, row, x);
     default:
@@ -504,6 +523,8 @@ export function askOf(s: BareStage): string {
       return 'Approve it?';
     case 'gate':
       return 'Let it run?';
+    case 'review':
+      return s.row.title;
     case 'mention':
       return 'Can you reply?';
     case 'check':

@@ -4481,10 +4481,12 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   turn under way as a steer (ORC-0077 point 12); with none,
   Sprout does: the press waits in `card_explains`, and a copy that runs
   Sprout writes it within seconds (`sprout/explain-run.ts`), in one
-  metered call on Sprout's own credential, with the card's facts and
+  metered call on Sprout's own credential, with the card's facts, the
+  item's, how each thing it is tied to stands or ended, and
   the cold reader's instructions (`desk/cold-reader.md`), the one file
   the daily eval run judges by too. The card reads
-  `GET /cards/<item>/explain` until the words are there. On a card of
+  `GET /cards/<item>/explain` until the words are there. A card put in
+  new words drops the explanation of its old ones. On a card of
   steps (VAN-0014 points 6, 7, and 13; `desk/explain-steps.ts`) the hub
   looks at every step again, then the side that asked explains each one
   left on its row (`explain: "<title>"`), in the same three lines. Or it
@@ -4847,7 +4849,20 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   leaves and something in it shipped (`finishPlans` in
   `tracking/plan-run.ts`, in the go pass). An
   end day that passes finishes nothing, and a close with open work is
-  refused (409), so a plan never loses its work. Only a plan with a
+  refused (409), so a plan never loses its work. A plan that ran and
+  shipped something opens its review as it finishes (`review` on the plan,
+  `review` events, `packages/hub/src/review/`): a fact on a finished plan,
+  never a state, so its work, its release, and the next plan go on. Its
+  owner has one card until they finish the review or skip it
+  (`POST /api/v1/plans/:key/review`). The plan's page is the review: what
+  does not match what was approved, what the owner said last time beside
+  what was done, each epic's screens before and after, and each changed
+  screen with no picture. A comment there is a page comment (VAN-5068)
+  whose anchor is a picture, a part of one, or an epic; one send ends the
+  review and files each as an item with its words and its picture, in the
+  owner's next draft plan or in none, with no go. The hub holds each
+  finished screen against its drawing, or its program's standard, in one
+  pass of its own (`review/check.ts`), one call for a screen, never twice. Only a plan with a
   cadence (`weekly`, `every two weeks`, `monthly`) ends the day after
   its end day, and hands what is left, first and in its order, to the
   plan the cadence makes. A plan put away stands in the shelf's state
@@ -5057,7 +5072,17 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   conversation that gave the go with a message that opens `Vantage: the
   work you started` (`tracking/go-wake.ts`): a Sprout conversation takes
   it as a message from the hub (the person's conversation of the day
-  once that one rolled into history), and a session on a machine gets a
+  once that one rolled into history), with the news as data beside the
+  words, and draws it as lines (`chat/timeline/news-rows.ts`):
+  `Shipped`, `Stopped`, `Asks you`, or `Needs you` with the item's
+  title, the full card under a question, and the turn's words and steps
+  folded behind the line. A wake with nothing new is one quiet line that
+  says how long it took. A question is news once, by its id, whatever
+  its wording. Its card sits in the talk until the person sends their
+  next message; then a strip over the message box holds it until they
+  answer, its place keeps `Asked you` (a step's keeps `Needs you`),
+  and the minimap marks it. An
+  answered one reads `You answered`. A session on a machine gets a
   `woke` event its listener resumes, with the news. A session that
   builds the work itself (a walk-in, or a run a `handout` gave it, a
   `handed` go) is never woken with it: the news is its own work, so the
@@ -6192,7 +6217,11 @@ VAN-0001 sets. The code is `packages/hub/src/tracking/`.
   needs its work (the `work` need: an item that came from it, or a
   `proof` link to work that exists, an item or another hub's item read
   by the `vantage-hub` connector), the hub resolves it by that proof
-  once the work is done, asks its owner when all of it was dropped, and
+  once the work is done, asks its owner when all of it was dropped (naming
+  each piece, why it was dropped, and what carries it on, read by
+  `tracking/ended.ts` or, for another hub's item, by the connector from
+  `GET /items/<item>/ended`; the open question is reworded as those
+  change, and withdrawn once work is open again), and
   a person may resolve it with a note. While it waits on its work it has
   no status of its own (VAN-3211, `tracking/request-status.ts`): its
   card, its row, and its stage line read the work's stage, the least far
@@ -7146,7 +7175,10 @@ same anchors the page draws).
   in it takes. Everything counted is a check with one
   judge: a number at or past its budget is over budget, a number past
   the range most of its last four weeks of days fell in, by a clear
-  margin, is outside its normal, and the rest are normal. An
+  margin, is outside its normal, one with too few calls behind it is
+  not judged, and the rest are normal. Each number shows on a bar of its
+  own with its budget at one place on every bar, in the color of its own
+  state. An
   admin reads all of it in the Health room (`/admin/health`; `/admin/load`
   redirects there) and at `load`: how many checks are normal, a box for
   each, the ones that are not with their number and trend, and where

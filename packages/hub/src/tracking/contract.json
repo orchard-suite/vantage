@@ -683,6 +683,15 @@
   },
   {
     "method": "get",
+    "path": "/items/:item/ended",
+    "params": [
+      "item"
+    ],
+    "query": [],
+    "body": []
+  },
+  {
+    "method": "get",
     "path": "/items/:item/history",
     "params": [
       "item"

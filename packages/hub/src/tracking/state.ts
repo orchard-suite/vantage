@@ -21,9 +21,9 @@ import { attestedAfter, confidenceLabels, type Confidence } from './goal-owner.t
 import type { ItemLink, LinkRel } from './link-shape.ts';
 import { broughtAt, lastActive } from './activity.ts';
 import type { InPlan } from './in-plan.ts';
+import { reviewAfter, type Review, type ReviewEvent } from './review-shape.ts';
 import type { Imported, Said, TrackedChange } from './import-shape.ts';
 export type { Choice, QuestionShape };
-
 /** The key an agent's claim adds to who worked an item, beside its person, so a second agent's check is by identity (VAN-3135). */ export const agentWorker = (agentId: string): string => `agent:${agentId}`;
 
 export type LabelValue = string | number;
@@ -89,6 +89,8 @@ export interface ItemState {
   readonly plan: InPlan | null;
   /** A person's start (VAN-3211 point 12): who gave it, when, and what they said, with what the check keeps as it carries the item; null when nobody started it. */
   readonly go: Go | null;
+  /** A finished plan's review (VAN-3211): open until its owner finishes or skips it; null for one that asks for none. */
+  readonly review: Review | null;
   /** Its tags (VAN-3219): plain words from its space's list, in the order the write gave them. */
   readonly tags: readonly string[];
   readonly position: number;
@@ -142,10 +144,9 @@ export interface Question extends QuestionShape {
   readonly heard?: StepHeard;
 }
 
-/** Who answers for an item: a person by id, or a team by id. */
-
 /** Why, when, and by whom an item was discarded (VAN-3109), and the item id that replaced it when one was named. */
 export interface Discarded { readonly at: string; readonly by: string; readonly note: string; readonly to?: string }
+/** Who answers for an item: a person by id, or a team by id. */
 export interface Owner {
   readonly kind: 'user' | 'team';
   readonly id: string;
@@ -276,6 +277,8 @@ export type EventData =
   | { readonly type: 'told'; /** What moved on an item that has a go and why, its log line (VAN-5041 point 16); `quiet` when no conversation was told. */ readonly news: string; /** The same lines in the three parts a woken turn tells. */ readonly parts?: GoNews; readonly quiet?: true; /** The items this pass started or started again, by id. */ readonly started?: readonly string[]; /** The items a start failed on, by id, each with why: each waits for its person to start it again. */ readonly failed?: Readonly<Record<string, string>>; /** On a running plan, whose starts in it this tells of, by id. */ readonly by?: string; /** Kept from before the go: a person's press on Start again, by id. */ readonly again?: readonly string[] }
   /** A person's start, its taking back, and what the check keeps on it as it carries the item (VAN-3211 point 12). */
   | ({ readonly type: 'go' } & GoGiven) | { readonly type: 'go-off'; readonly note: string } | ({ readonly type: 'go-kept' } & GoKept)
+  /** A finished plan's review opened, or its owner ended it (VAN-3211). */
+  | ({ readonly type: 'review' } & ReviewEvent)
   /** Values proposed for a move's needs, with why; it changes nothing (VANR-391). */
   | { readonly type: 'suggested'; readonly from: string; readonly to: string; readonly values: Readonly<Record<string, LabelValue>>; readonly why: Readonly<Record<string, string>>; readonly duplicate?: string; readonly unsure?: string }
   /** The item weighed against what its program wrote down (VAN-3151); it changes nothing. */
@@ -331,8 +334,6 @@ function movedGrade(d: Extract<EventData, { type: 'moved' }>, by: ItemEvent['by'
   return d.grade ?? (by === 'system' && !d.submits ? 'proven' : 'attested');
 }
 
-
-
 /** A question without what was said of it: a new round of Explain starts clean. */
 function unsaid(q: Question): Question {
   if (!q.said) return q;
@@ -341,7 +342,6 @@ function unsaid(q: Question): Question {
 }
 
 /** Folds one event into the state before it; `undefined` before the first event. */
-
 export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string): ItemState {
   const d = e.data;
   if (d.type === 'created') {
@@ -380,6 +380,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       rank: null,
       plan: null,
       go: null,
+      review: null,
       tags: [],
       labels: d.labels,
       revision: d.revision,
@@ -423,7 +424,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       // A move made from proof is placed when its newest proof landed (VAN-3057), never later than the move itself.
       const at = d.proven && d.proven < e.at ? d.proven : e.at;
       // A closed item asks nobody anything (VAN-3137): its open questions close with it.
-      return { ...s, ...(d.class === 'done' ? { questions: [] } : {}), state: d.to, class: d.class, stateSince: at, enteredFrom: d.from, failed: d.failed ? { ...d.failed, at } : before.failed?.stage === d.to ? null : before.failed, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
+      return { ...s, ...(d.class === 'done' ? { questions: [] } : {}), state: d.to, class: d.class, review: d.class === 'done' ? before.review : null, stateSince: at, enteredFrom: d.from, failed: d.failed ? { ...d.failed, at } : before.failed?.stage === d.to ? null : before.failed, began: before.began ?? (d.class === 'in-progress' ? at : null), attested: d.on ?? null, grade: movedGrade(d, e.by), ...(d.revision !== undefined ? { revision: d.revision } : {}), ...(d.submits ? { submitted: { ...d.submits, at } } : {}), ...(d.pin ? { footing: { at: e.at, ...d.pin } } : {}), notes: before.notes + (d.note ? 1 : 0) };
     }
     case 'mirrored': {
       const moved = d.state !== undefined && d.state !== before.state;
@@ -549,6 +550,8 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
       return { ...s, go: null };
     case 'go-kept':
       return before.go ? { ...s, go: goKept(before.go, d) } : s;
+    case 'review':
+      return { ...s, review: reviewAfter(before.review, d, e.at) };
     case 'tagged':
       return { ...s, tags: d.tags };
     case 'linked': {
@@ -582,12 +585,7 @@ export function fold(before: ItemState | undefined, e: ItemEvent, orgId: string)
     case 'checked':
       // A newer pass of the check that failed clears the mark (VAN-3064).
       return d.pass && before.failed?.check === d.check ? { ...s, failed: null } : s;
-    case 'against':
-    case 'switched':
-    case 'tracked':
-    case 'timed':
-    case 'checkpoint':
-    case 'masked':
+    case 'against': case 'switched': case 'tracked': case 'timed': case 'checkpoint': case 'masked':
       return s;
   }
 }
