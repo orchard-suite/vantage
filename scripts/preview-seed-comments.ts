@@ -18,7 +18,7 @@ import { append, createConversation, type Owner } from '../packages/hub/src/spro
 
 type Call = (method: string, path: string, body?: unknown) => Promise<unknown>;
 
-const CSS = `html,body{width:1920px;height:1080px;margin:0}body{box-sizing:border-box;padding:96px 104px;background:#f4f1ea;color:#1d1b17;font:400 30px/1.45 Inter;display:flex;flex-direction:column}
+const CSS = `html,body{width:1920px;height:1080px;margin:0}body{box-sizing:border-box;padding:96px 104px;background:#f4f1ea;color:#1d1b17;font:400 30px/1.45 Inter,Helvetica,Arial,sans-serif;display:flex;flex-direction:column}
 .kick{font-size:24px;font-weight:600;letter-spacing:.04em;color:#2f7a4c;margin:0 0 14px}h1{font-size:68px;line-height:1.1;margin:0 0 56px;font-weight:600}
 .cols{display:grid;gap:36px;flex:1;min-height:0}.two{grid-template-columns:1fr 1fr}.three{grid-template-columns:1fr 1fr 1fr}
 .card{background:#fffdf8;border:2px solid #d3ccbc;border-radius:22px;padding:40px 42px}.card h2{font-size:38px;margin:0 0 20px;font-weight:600}.card p{margin:0 0 18px;color:#5c574d}

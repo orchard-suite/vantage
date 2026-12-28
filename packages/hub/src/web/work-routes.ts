@@ -279,7 +279,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
     const charting = chartable && f.item.delegate !== null && (await lastWord(ctx.db, f.item.id)).next === CHART_NOTE;
     const members = await membersOf(ctx.db, p.orgId, f.kind.definition);
     const builds = buildsFor(p, f);
-    const [tl, files, body, working, locked, ahead] = await Promise.all([timelineOf(ctx, f, p), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f), builds ? startAhead(ctx, p, f) : undefined]);
+    const [tl, files, body, working, locked, ahead, from] = await Promise.all([timelineOf(ctx, f, p), removableFiles(ctx, p, f), bodyOf(ctx, f.item), itemAgents(ctx, p, f, f.caller.role === 'author'), itemLock(ctx, p, f), builds ? startAhead(ctx, p, f) : undefined, commentShown(ctx, p, f.item.id)]);
     // The lifecycle is drawn in the kind's own file, or in the file of the kind it builds on.
     const drawn = f.kind.definition.drawnIn;
     const drawer = drawn.kind ? await kindNamed(ctx.db, p.orgId, drawn.kind, f.kind.address.slice(0, f.kind.address.indexOf('/'))) : undefined;
@@ -361,7 +361,7 @@ export function workRoutes(ctx: AppContext): Hono<HubEnv> {
       feedback: !f.locked && isOwner(f.item.owner, f.caller) && shippedState(f.kind.definition, f.item.state) ? true : undefined,
       task: rootOf(f.kind.definition) === 'task' || undefined,
       yourSteps: await goSteps(ctx, p, f),
-      from: await commentShown(ctx, p, f.item.id),
+      from,
       doneTo: moves.find((o) => classOf(f.kind.definition, o.to) === 'done' && !asksNote(o.needs))?.to,
       ...(card.goal
         ? {
