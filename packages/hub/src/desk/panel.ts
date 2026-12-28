@@ -16,6 +16,7 @@ import { deliveryHref, type Delivery } from './delivery.ts';
 import { actorRows } from '../models/actor-events.ts';
 import { parseCarrierTarget } from '../tracking/commit-target.ts';
 import { criteriaOf, evidenceText, pictureSrc } from '../tracking/criteria.ts';
+import { fileViewHref } from '../tracking/file-preview.ts';
 import { statesByIds } from '../tracking/store.ts';
 import { runHref } from '../floor/words.ts';
 import { ended, runStand, unrun } from '../jobs/run-state.ts';
@@ -106,7 +107,7 @@ export async function shippedLately(ctx: AppContext, p: Principal, since = new D
     state: (kinds.get(r.kind_id) && stateOf(kinds.get(r.kind_id)!, r.state)?.text) ?? r.state,
     at: r.at,
     space: { slug: r.slug, name: r.name },
-    pictures: files.filter((f) => f.item_id === r.id).slice(0, PICTURES).map((f) => ({ name: f.name, src: `/api/v1/items/${encodeURIComponent(r.key)}/files/${encodeURIComponent(f.id)}` })),
+    pictures: files.filter((f) => f.item_id === r.id).slice(0, PICTURES).map((f) => ({ name: f.name, src: fileViewHref(r.key, f.id) })),
     lines: lines.get(r.id) ?? [],
     live: live.get(r.id) ?? null,
   }));

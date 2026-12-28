@@ -171,8 +171,8 @@ family's tint through the kit's `.fam-<family>` (`familyFor(name)` in
 
 ## Preview hub
 
-`scripts/preview-hub.ts` runs the hub in process over PGlite, seeded with
-a believable world from the fixture names, and serves it on the port you
+`scripts/preview-hub.ts` runs the hub in process, its database on the
+machine's shared test Postgres, seeded with a believable world from the fixture names, and serves it on the port you
 give, signed in as Ada Example, a Platform admin, with its days and times in
 America/Chicago:
 

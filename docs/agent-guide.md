@@ -4703,6 +4703,10 @@ its end:
   with no pieces no page, and no page uses it.
 - The item's page shows the picture beside its line, and the Inbox's
   shipped work lists each line with its evidence.
+- A person opens an item's files over its page, one after another: a
+  picture, a PDF, an HTML page, Markdown, or text up to 1 MB opens in
+  place, with its download beside it. Any other file only downloads, so
+  attach what a person should read in one of those forms (VAN-3113).
 ### Removing a file
 
 A file attached by mistake (a screenshot that shows private data, the
@@ -10764,7 +10768,7 @@ open in it: `at` a plan's key, or `now` for At work now; `view` or `query`
 what Work and Map are narrowed to; `in` an epic opened on the map; `lens`
 what the map's color says.
 
-**Plans** opens first. At its left is every plan the person has, by where
+**Plans** opens first, on At work now. At its left is every plan the person has, by where
 it is in its life: Running, Ready to start, Finished, and Put away, with
 At work now over them. A plan opens beside the list:
 
@@ -10792,6 +10796,9 @@ At work now over them. A plan opens beside the list:
   a dashed bar where it is likely to start, as long as work of its size
   usually takes, and the times move as work ends. "No time yet" means
   nobody can say, and its tooltip says why. Start now starts one at once.
+  Pointing at a line on today's runs draws a wire from the work it waits
+  on, through it, to all the work it frees, down to the last, and fades
+  the rest; on a touch screen a tap on the line does it.
   A plan nobody started that holds work a builder is at says how much
   more it holds, and that it starts only when the plan does.
 

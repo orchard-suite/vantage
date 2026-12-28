@@ -48,13 +48,16 @@ export async function syncBroker(db: Db, config: Pick<Config, 'BROKER'>): Promis
   else await db.query('delete from event_broker');
 }
 
-/** Keeps one event for the broker inside the caller's transaction, and queues its delivery; does nothing when no broker is set. */
+/**
+ * Keeps one event for the broker inside the caller's transaction, and queues its delivery; does nothing when no broker is set.
+ * It is stamped as it is written, not with its transaction's one time, so events of one change go out in the order they happened.
+ */
 export async function toOutbox(tx: Db, orgId: string, e: OutboxEvent): Promise<void> {
   const job = randomId();
   const rows = await tx.query<{ id: string }>(
     `with kept as (
-       insert into event_outbox (id, org_id, type, subject, time, extensions, data)
-       select $1, $2, $3, $4, coalesce($5::timestamptz, now()), $6, $7 where exists (select 1 from event_broker)
+       insert into event_outbox (id, org_id, type, subject, time, extensions, data, created_at)
+       select $1, $2, $3, $4, coalesce($5::timestamptz, now()), $6, $7, clock_timestamp() where exists (select 1 from event_broker)
        on conflict (id) do nothing returning org_id)
      insert into jobs (id, org_id, kind, payload, run_at, max_attempts, dedupe_key)
      select $8, org_id, 'broker', '{}'::jsonb, now(), 3, 'broker:' || org_id from kept
@@ -110,7 +113,8 @@ export async function deliverOutbox(ctx: AppContext, orgId: string, now = new Da
   let sent = 0;
   let failed = 0;
   for (;;) {
-    const rows = await ctx.db.query<OutboxRow>('select id, type, subject, time, extensions, data, attempts from event_outbox where org_id = $1 and delivered_at is null and next_at <= $2 order by created_at, id limit $3', [orgId, now, DELIVERY_BATCH]);
+    // The hub's clock tells milliseconds and the database's microseconds, so `now` stands for the whole of its millisecond: an event written just before this job is due.
+    const rows = await ctx.db.query<OutboxRow>("select id, type, subject, time, extensions, data, attempts from event_outbox where org_id = $1 and delivered_at is null and next_at < $2::timestamptz + interval '1 millisecond' order by created_at, id limit $3", [orgId, now, DELIVERY_BATCH]);
     if (!rows.length) break;
     const byId = new Map(rows.map((r) => [r.id, r]));
     const answer = await broker.send(bctx, rows.map((r) => envelopeOf(ctx, orgId, r))).catch((err: unknown) => ({ sent: [] as string[], failed: rows.map((r) => ({ id: r.id, reason: (err as Error).message })) }));
